@@ -1,0 +1,106 @@
+name: Privacy
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A pull request is judged by its head commit, so a newer run replaces the older one.
+  # Every push run gets a group of its own so no pushed commit goes unscanned.
+  group: privacy-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Linux x64 asset of the Betterleaks v1.10.1 release; the digest matches its checksums.txt.
+  BETTERLEAKS_VERSION: "1.10.1"
+  BETTERLEAKS_ARCHIVE: betterleaks_1.10.1_linux_x64.tar.gz
+  BETTERLEAKS_SHA256: c174b42d7aa60caf58c0c3e555c0e4bed01fe6b0d99a412bce777b5af4ce913e
+
+jobs:
+  # Both scans judge only what this fork adds on top of its upstream base (tools/privacy/fork-base,
+  # read from the scanned commit and checked to be an upstream ancestor of it). On a pull request
+  # the scanner, its rules and the secret-scan wrapper come from the base branch, named by its
+  # exact full ref, so a change cannot loosen the checks it is judged by. This workflow file
+  # itself runs as the pull request has it: read every change under .github/ before merging.
+  scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pick the trusted scanner
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -eu
+          tools=tools/privacy
+          if [ -n "$BASE_REF" ]; then
+            if ! base=$(git --no-replace-objects show-ref --verify --hash "refs/remotes/origin/$BASE_REF" 2>/dev/null) ||
+               ! base=$(git --no-replace-objects rev-parse --verify --quiet --end-of-options "$base^{commit}"); then
+              echo "privacy: refs/remotes/origin/$BASE_REF, the base branch of the pull request, is not in this clone" >&2
+              exit 2
+            fi
+            if git --no-replace-objects cat-file -e "$base:tools/privacy/privacy_scan.py" 2>/dev/null; then
+              tools="$RUNNER_TEMP/trusted"
+              mkdir -p "$tools"
+              for name in privacy_scan.py privacy_rules.json secret_scan.sh; do
+                git --no-replace-objects show "$base:tools/privacy/$name" > "$tools/$name"
+              done
+              echo "privacy: scanner taken from the base branch at $base" >&2
+            else
+              echo "::notice::The base branch has no privacy scanner yet; this pull request is judged by its own copy. Read it before merging."
+            fi
+            echo "PR_BASE=$base" >> "$GITHUB_ENV"
+          fi
+          echo "GUARD_TOOLS=$tools" >> "$GITHUB_ENV"
+          echo "SCAN_REV=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - name: Privacy scan of the fork's commits, messages and net diff
+        run: python3 -I -B "$GUARD_TOOLS/privacy_scan.py" --no-private --fork "$SCAN_REV" --net "$SCAN_REV"
+      - name: Install Betterleaks (pinned version, checked against its hash)
+        if: ${{ !cancelled() }}
+        run: |
+          set -eu
+          curl --proto '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/$BETTERLEAKS_ARCHIVE" \
+            "https://github.com/betterleaks/betterleaks/releases/download/v${BETTERLEAKS_VERSION}/${BETTERLEAKS_ARCHIVE}"
+          echo "${BETTERLEAKS_SHA256}  ${RUNNER_TEMP}/${BETTERLEAKS_ARCHIVE}" | sha256sum --check --strict -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/$BETTERLEAKS_ARCHIVE" -C "$RUNNER_TEMP/bin" betterleaks
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Secret scan of the fork's commits, messages and net diff
+        if: ${{ !cancelled() }}
+        run: |
+          set -eu
+          betterleaks version
+          sh "$GUARD_TOOLS/secret_scan.sh" fork "$SCAN_REV"
+          sh "$GUARD_TOOLS/secret_scan.sh" net "$SCAN_REV"
+          if [ -n "${PR_BASE:-}" ]; then
+            # The pull request's own commits once more with inline allow comments off: a change
+            # cannot exempt its own finding.
+            SECRET_SCAN_IGNORE_ALLOW=1 sh "$GUARD_TOOLS/secret_scan.sh" range "$SCAN_REV" "^$PR_BASE"
+          fi
+
+  # The guard's own tests run repository code, so they run apart from the scan job.
+  guard-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Betterleaks (pinned version, checked against its hash)
+        run: |
+          set -eu
+          curl --proto '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/$BETTERLEAKS_ARCHIVE" \
+            "https://github.com/betterleaks/betterleaks/releases/download/v${BETTERLEAKS_VERSION}/${BETTERLEAKS_ARCHIVE}"
+          echo "${BETTERLEAKS_SHA256}  ${RUNNER_TEMP}/${BETTERLEAKS_ARCHIVE}" | sha256sum --check --strict -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/$BETTERLEAKS_ARCHIVE" -C "$RUNNER_TEMP/bin" betterleaks
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Guard tests
+        run: python3 -B -m unittest discover -s tools/privacy/tests

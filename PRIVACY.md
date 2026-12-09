@@ -1,0 +1,100 @@
+# Privacy guard
+
+This repository is a public fork, and every commit it adds is public. It never holds anything
+that identifies a person, a machine or a network: addresses, hostnames, home-directory paths,
+personal emails, account names, keys or tokens.
+
+The fork keeps the full upstream history. The guard does not judge that history again; it judges
+only what this fork adds on top of it.
+
+## Turn it on in a new clone
+
+```bash
+git config core.hooksPath .githooks
+```
+
+The hooks need `python3` (standard library only) and [Betterleaks](https://github.com/betterleaks/betterleaks)
+(`brew install betterleaks`, or a release binary). Without Betterleaks every commit and push is
+refused: a guard that skips itself is no guard.
+
+## What is scanned
+
+The fork base is the upstream commit named in `tools/privacy/fork-base`. In scope are:
+
+- lines a commit or the index adds; for a merge, only lines that are new against every parent,
+  so what a merge brings in from upstream is not judged again;
+- the names of files the fork adds or renames;
+- the message, author and committer of every commit not reachable from the fork base;
+- the names of refs being pushed.
+
+Two scanners run over that content:
+
+1. `tools/privacy/privacy_scan.py` checks it against `tools/privacy/privacy_rules.json`
+   (private and link-local addresses, home paths, emails, token shapes, tunnel and local
+   hostnames, image generation metadata) and requires noreply addresses in commit identities.
+   It prints the rule that fired and where, never the matched value, and fails closed: content
+   it cannot read is a finding.
+2. `tools/privacy/secret_scan.sh` runs Betterleaks over the same content, with values redacted
+   and online validation off.
+
+## The hooks
+
+| Hook | Scans |
+|---|---|
+| `pre-commit` | lines the index adds, and the git identity |
+| `commit-msg` | the commit message |
+| `pre-merge-commit` | what a merge git commits on its own brings in (refuses upstream merges, see below) |
+| `pre-push` | every pushed commit not reachable from the fork base |
+
+After both scanners pass, each hook runs the upstream project's hook of the same name from
+`.vite-hooks/` (formatting and linting through Vite+), when Vite+ is installed. Pointing
+`core.hooksPath` at `.githooks` is what keeps `vp config` from installing its own dispatcher, so
+do not run `vp hooks enable` in a guarded clone: it would point `core.hooksPath` back at
+`.vite-hooks/_` and switch the guard off.
+
+## CI
+
+`.github/workflows/privacy.yml` runs on every push and pull request, on GitHub-hosted runners.
+The `scan` job runs both scanners over the fork's commits, their messages and the net diff from
+the fork base, with the public rules only. On a pull request the scanner, its rules and the
+Betterleaks wrapper come from the base branch, so a change cannot loosen the rules it is judged
+by, and the pull request's own commits are scanned once more with inline allow comments off.
+The workflow file itself runs as the pull request has it, so read every change under `.github/`
+before merging. The `guard-tests` job runs the guard's own tests.
+
+Turn on GitHub secret scanning with push protection for the repository as well.
+
+## Merging upstream
+
+The fork base has to move with every upstream merge, inside the merge commit itself, or the
+merged upstream commits are judged as if the fork had written them:
+
+```bash
+git fetch upstream
+git merge --no-commit upstream/main
+git rev-parse upstream/main > tools/privacy/fork-base
+git add tools/privacy/fork-base
+git commit
+```
+
+A plain `git merge upstream/main` is refused by the `pre-merge-commit` hook, because git does not
+tell that hook which commit is being merged and so cannot leave the upstream side out.
+
+The scanner refuses a fork base that is not an ancestor of the scanned commit, or that already
+contains `tools/privacy/fork-base` (a fork commit rather than an upstream one).
+
+## Private names
+
+The built-in rules cannot know the names that are private to you: machines, projects, people.
+Put them in a rules file of the same format outside the repository, at
+`~/.config/z3code/private_rules.json` or at the path in `Z3CODE_PRIVATE_RULES`. The hooks load
+it when present; set `Z3CODE_REQUIRE_PRIVATE=1` to make a missing file an error. CI never sees
+it, which is one more reason the local hooks have to be on.
+
+## False positives
+
+For the privacy scanner, add a narrow entry to `allow_literals` or `allow_patterns` in
+`tools/privacy/privacy_rules.json`. For Betterleaks, add an inline `betterleaks:allow` comment on
+the line and say why in the commit message.
+
+A clean scan is necessary and not sufficient. Read the whole diff before you commit.

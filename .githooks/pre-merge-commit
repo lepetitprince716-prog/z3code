@@ -1,0 +1,10 @@
+#!/bin/sh
+# git runs this instead of pre-commit for a merge it commits on its own. git has not recorded the
+# other side yet (no MERGE_HEAD), so the staged scan counts everything the merge brings in as
+# added: a merge of already-scanned fork branches passes, an upstream merge is refused.
+set -eu
+cd "$(git --no-replace-objects rev-parse --show-toplevel)"
+sh .githooks/pre-commit "$@" || {
+  echo "pre-merge-commit: refused. To merge upstream, run 'git merge --no-commit', advance tools/privacy/fork-base, then 'git commit' (see PRIVACY.md)." >&2
+  exit 1
+}

@@ -1,0 +1,4 @@
+# The upstream commit this fork's own changes are measured from. The privacy guard scans only
+# what is not reachable from it. Advance it inside the merge commit that brings in upstream
+# (see PRIVACY.md).
+590b24ce4dd309d8a2711f0da2fe1fa88aa3ba50

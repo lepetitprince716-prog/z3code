@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+cd "$(git --no-replace-objects rev-parse --show-toplevel)"
+python3 -I -B tools/privacy/privacy_scan.py --identity --staged
+sh tools/privacy/secret_scan.sh staged
+exec sh tools/privacy/upstream_hook.sh pre-commit "$@"

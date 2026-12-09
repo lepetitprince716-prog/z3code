@@ -1,0 +1,341 @@
+"""The fork-scoped privacy guard, driven through real git repositories in temporary directories.
+
+Each test builds an "upstream" history, forks it the way this repository is forked (a commit
+that adds tools/privacy/fork-base), and checks that only what the fork adds is judged.
+
+The secret-scan tests need Betterleaks on PATH (brew install betterleaks). Missing, they fail
+instead of skipping: a skipped guard test reads as green while the guard is not running.
+
+Run: python3 -B -m unittest discover -s tools/privacy/tests
+"""
+
+from __future__ import annotations
+
+import os
+import secrets
+import shutil
+import string
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+TOOLS = HERE.parent
+REPO = TOOLS.parent.parent
+SCANNER = TOOLS / "privacy_scan.py"
+NOREPLY = "1+tester@users.noreply.github.com"
+LAN = "192.168." + "7.20"  # split so this file itself holds no address or home path
+HOME = "/Us" + "ers/alice"
+
+
+def random_text(length: int) -> str:
+    return "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(length))
+
+
+def registry_token() -> str:
+    """A token shape Betterleaks knows and the privacy rules do not."""
+    return "np" + "m_" + random_text(36)
+
+
+class Repo:
+    """A throwaway repository with an upstream history and a fork on top of it."""
+
+    def __init__(self, top: Path):
+        self.top = top
+        empty = top.parent / "empty-rules.json"
+        empty.write_text('{"version": 1}\n', encoding="utf-8")
+        self.env = {
+            **os.environ,
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_AUTHOR_NAME": "Tester",
+            "GIT_AUTHOR_EMAIL": NOREPLY,
+            "GIT_COMMITTER_NAME": "Tester",
+            "GIT_COMMITTER_EMAIL": NOREPLY,
+            "Z3CODE_PRIVATE_RULES": str(empty),
+        }
+        top.mkdir()
+        self.git("init", "-q", "-b", "main")
+        self.git("config", "core.hooksPath", ".no-hooks")
+
+    def git(self, *args: str, check: bool = True, stdin: str | None = None) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            ["git", *args],
+            cwd=self.top,
+            env=self.env,
+            input=stdin,
+            capture_output=True,
+            text=True,
+            check=check,
+        )
+
+    def write(self, path: str, text: str) -> None:
+        target = self.top / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+
+    def commit(self, message: str, *paths: str) -> str:
+        self.git("add", "--", *(paths or (".",)))
+        self.git("commit", "-q", "-m", message)
+        return self.head()
+
+    def head(self) -> str:
+        return self.git("rev-parse", "HEAD").stdout.strip()
+
+    def fork(self, base: str) -> None:
+        """Add the fork-base file, as the fork's first commit does."""
+        self.write("tools/privacy/fork-base", f"# fork base\n{base}\n")
+        self.commit("Add the fork base", "tools/privacy/fork-base")
+
+    def scan(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [sys.executable, "-I", "-B", str(SCANNER), "--no-private", *args],
+            cwd=self.top,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def secret_scan(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            ["sh", str(TOOLS / "secret_scan.sh"), *args],
+            cwd=self.top,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+
+class GuardTest(unittest.TestCase):
+    def setUp(self) -> None:
+        holder = tempfile.TemporaryDirectory(prefix="z3code-guard-test-")
+        self.addCleanup(holder.cleanup)
+        self.tmp = Path(holder.name)
+        self.repo = Repo(self.tmp / "repo")
+        self.repo.write("app.txt", f"one\nupstream host {LAN}\nthree\n")
+        self.base = self.repo.commit("Upstream start")
+
+    def assertFindings(self, result: subprocess.CompletedProcess, *expected: str) -> None:
+        self.assertEqual(result.returncode, 1 if expected else 0, result.stderr + result.stdout)
+        self.assertEqual(sorted(result.stdout.splitlines()), sorted(expected))
+
+
+class ScopeTest(GuardTest):
+    def test_upstream_content_is_out_of_scope(self) -> None:
+        self.repo.fork(self.base)
+        self.repo.write("app.txt", f"one\nupstream host {LAN}\nthree\nfour\n")
+        self.repo.commit("Add a line")
+        self.assertFindings(self.repo.scan("--fork", "HEAD", "--net", "HEAD"))
+        # The upstream commit itself, scanned on purpose, shows what the fork scope leaves out.
+        self.assertEqual(self.repo.scan("--range", self.base).returncode, 1)
+
+    def test_added_line_is_found_at_its_line(self) -> None:
+        self.repo.fork(self.base)
+        self.repo.write("app.txt", f"one\nupstream host {LAN}\nthree\nfork host {LAN}\n")
+        commit = self.repo.commit("Add a host")[:12]
+        why = "private, CGNAT or link-local IPv4 address; it points at a home or fleet network"
+        self.assertFindings(
+            self.repo.scan("--fork", "HEAD", "--net", "HEAD"),
+            f"commit {commit} app.txt:4: lan_ip -- {why}",
+            f"fork diff app.txt:4: lan_ip -- {why}",
+        )
+
+    def test_staged_lines_only(self) -> None:
+        self.repo.fork(self.base)
+        self.repo.write("app.txt", f"one\nupstream host {LAN}\nthree\nmine {HOME}/notes\n")
+        self.repo.git("add", "app.txt")
+        result = self.repo.scan("--staged")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual([line.split(":")[0:2] for line in result.stdout.splitlines()], [["app.txt", "4"]])
+        self.repo.write("app.txt", f"one\nupstream host {LAN}\nthree\nfine\n")
+        self.repo.git("add", "app.txt")
+        self.assertFindings(self.repo.scan("--staged"))
+
+    def test_merge_from_upstream_judges_only_its_own_lines(self) -> None:
+        self.repo.fork(self.base)
+        self.repo.write("fork.txt", "fork work\n")
+        self.repo.commit("Fork work")
+        self.repo.git("switch", "-q", "-c", "upstream", self.base)
+        self.repo.write("up.txt", f"new upstream file with {LAN}\n")
+        upstream = self.repo.commit("Upstream moves on")
+        self.repo.git("switch", "-q", "main")
+        self.repo.git("merge", "-q", "--no-commit", "--no-ff", "upstream")
+        self.repo.write("tools/privacy/fork-base", f"{upstream}\n")
+        self.repo.write("fork.txt", f"fork work\nresolved by hand at {HOME}\n")
+        self.repo.git("add", "tools/privacy/fork-base", "fork.txt")
+        staged = self.repo.scan("--staged")
+        self.assertEqual(staged.returncode, 1, staged.stderr)
+        self.assertEqual([line.split(":")[0:2] for line in staged.stdout.splitlines()], [["fork.txt", "2"]])
+        self.repo.git("commit", "-q", "-m", "Merge upstream")
+        merge = self.repo.head()[:12]
+        result = self.repo.scan("--fork", "HEAD")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(
+            [line.split(":")[0] for line in result.stdout.splitlines()], [f"commit {merge} fork.txt"]
+        )
+
+    def test_new_file_name_is_scanned(self) -> None:
+        self.repo.fork(self.base)
+        self.repo.write(f"notes-{LAN}.txt", "hello\n")
+        self.repo.commit("Add notes")
+        result = self.repo.scan("--net", "HEAD")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("(file name):0: lan_ip", result.stdout)
+
+    def test_binary_outside_images_is_refused(self) -> None:
+        self.repo.fork(self.base)
+        (self.repo.top / "blob.bin").write_bytes(b"\0\1\2")
+        self.repo.commit("Add a binary")
+        self.assertIn("binary_not_allowed", self.repo.scan("--net", "HEAD").stdout)
+
+    def test_commit_message_and_identity(self) -> None:
+        self.repo.fork(self.base)
+        self.repo.write("a.txt", "a\n")
+        self.repo.env["GIT_AUTHOR_EMAIL"] = "someone@" + "example-mail.org"
+        self.repo.commit(f"Point at {LAN}", "a.txt")
+        result = self.repo.scan("--fork", "HEAD")
+        rules = {line.split(" -- ")[0].rsplit(" ", 1)[1] for line in result.stdout.splitlines()}
+        self.assertEqual(rules, {"email", "lan_ip"}, result.stdout)
+
+    def test_message_file_ignores_comments_and_scissors(self) -> None:
+        message = self.tmp / "MSG"
+        message.write_text(
+            f"Fix the thing\n# a comment with {HOME}\n"
+            "# ------------------------ >8 ------------------------\n"
+            f"diff below {LAN}\n",
+            encoding="utf-8",
+        )
+        self.assertFindings(self.repo.scan("--message", str(message)))
+        message.write_text(f"Fix the thing on {LAN}\n", encoding="utf-8")
+        self.assertEqual(self.repo.scan("--message", str(message)).returncode, 1)
+
+    def test_base_must_be_an_upstream_ancestor(self) -> None:
+        self.repo.fork(self.base)
+        self.repo.write("tools/privacy/fork-base", f"{self.repo.head()}\n")
+        self.repo.commit("Move the base onto the fork")
+        self.assertEqual(self.repo.scan("--fork", "HEAD").returncode, 2)
+        self.repo.git("switch", "-q", "--orphan", "other")
+        self.repo.write("x.txt", "x\n")
+        other = self.repo.commit("Unrelated root", "x.txt")
+        self.repo.git("switch", "-q", "main")
+        self.assertEqual(self.repo.scan("--fork", "HEAD", "--base", other).returncode, 2)
+
+    def test_extract_keeps_line_numbers(self) -> None:
+        self.repo.fork(self.base)
+        self.repo.write("app.txt", f"one\nupstream host {LAN}\nthree\nadded\n")
+        self.repo.commit("Add a line", "app.txt")
+        out = self.tmp / "out"
+        out.mkdir()
+        result = self.repo.scan("--net", "HEAD", "--extract-to", str(out))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((out / "fork-diff" / "app.txt").read_text(), "\n\n\nadded\n")
+
+
+class SecretScanTest(GuardTest):
+    def test_token_added_by_the_fork_is_found(self) -> None:
+        self.repo.fork(self.base)
+        self.repo.write("config.txt", f"registry = {registry_token()}\n")
+        self.repo.commit("Add config", "config.txt")
+        result = self.repo.secret_scan("fork", "HEAD")
+        self.assertNotEqual(result.returncode, 0, result.stderr)
+        self.assertIn("config.txt:1", result.stderr)
+        self.assertNotIn("registry =", result.stderr + result.stdout)
+
+    def test_token_in_upstream_is_out_of_scope(self) -> None:
+        self.repo.write("vendored.txt", f"registry = {registry_token()}\n")
+        base = self.repo.commit("Upstream carries a token")
+        self.repo.fork(base)
+        self.repo.write("a.txt", "clean\n")
+        self.repo.commit("Clean work", "a.txt")
+        for mode in ("fork", "net"):
+            result = self.repo.secret_scan(mode, "HEAD")
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_staged_and_message(self) -> None:
+        self.repo.fork(self.base)
+        self.repo.write("a.txt", f"token {registry_token()}\n")
+        self.repo.git("add", "a.txt")
+        self.assertNotEqual(self.repo.secret_scan("staged").returncode, 0)
+        message = self.tmp / "MSG"
+        message.write_text(f"Rotate {registry_token()}\n", encoding="utf-8")
+        self.assertNotEqual(self.repo.secret_scan("message", str(message)).returncode, 0)
+
+    def test_missing_betterleaks_fails(self) -> None:
+        self.repo.env["PATH"] = "/nonexistent"
+        result = subprocess.run(
+            ["/bin/sh", str(TOOLS / "secret_scan.sh"), "staged"],
+            cwd=self.repo.top,
+            env=self.repo.env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 3, result.stderr)
+
+
+class HookTest(GuardTest):
+    """The hooks as git runs them, with this checkout's guard files copied in."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        shutil.copytree(REPO / ".githooks", self.repo.top / ".githooks")
+        shutil.copytree(TOOLS, self.repo.top / "tools" / "privacy", ignore=shutil.ignore_patterns("tests", "__pycache__"))
+        self.repo.fork(self.base)
+        self.repo.commit("Add the guard", ".githooks", "tools")
+        self.repo.git("config", "core.hooksPath", ".githooks")
+
+    def test_commits(self) -> None:
+        self.repo.write("ok.txt", "fine\n")
+        self.repo.git("add", "ok.txt")
+        self.assertEqual(self.repo.git("commit", "-q", "-m", "Clean", check=False).returncode, 0)
+        self.repo.write("bad.txt", f"host {LAN}\n")
+        self.repo.git("add", "bad.txt")
+        self.assertNotEqual(self.repo.git("commit", "-q", "-m", "Dirty", check=False).returncode, 0)
+        self.repo.git("reset", "-q")
+        self.repo.write("ok2.txt", "fine\n")
+        self.repo.git("add", "ok2.txt")
+        result = self.repo.git("commit", "-q", "-m", f"Mention {LAN}", check=False)
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_plain_upstream_merge_is_refused(self) -> None:
+        fork = self.repo.git("branch", "--show-current").stdout.strip()
+        self.repo.git("switch", "-q", "-c", "upstream", self.base)
+        self.repo.write("up.txt", f"upstream host {LAN}\n")
+        self.repo.git("add", "up.txt")
+        self.repo.git("commit", "-q", "--no-verify", "-m", "Upstream moves on")
+        self.repo.git("switch", "-q", fork)
+        result = self.repo.git("merge", "-q", "--no-edit", "upstream", check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("git merge --no-commit", result.stderr)
+
+    def test_pre_push_reads_the_pushed_objects(self) -> None:
+        hook = str(self.repo.top / ".githooks" / "pre-push")
+
+        def push(stdin: str) -> subprocess.CompletedProcess:
+            return subprocess.run(
+                ["sh", hook, "origin", "https://example.com/r.git"],
+                cwd=self.repo.top,
+                env=self.repo.env,
+                input=stdin,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+
+        clean = self.repo.head()
+        result = push(f"refs/heads/main {clean} refs/heads/main {'0' * 40}\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.repo.write("bad.txt", f"host {LAN}\n")
+        self.repo.git("add", "bad.txt")
+        self.repo.git("commit", "-q", "--no-verify", "-m", "Made without hooks")
+        dirty = self.repo.head()
+        self.assertEqual(push(f"refs/heads/main {dirty} refs/heads/main {clean}\n").returncode, 1)
+        self.assertEqual(push(f"(delete) {'0' * 40} refs/heads/old {clean}\n").returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
