@@ -1,8 +1,7 @@
 # Security policy
 
-Report security vulnerabilities affecting T3 Code or T3 Tools-operated infrastructure to
-[security@t3.codes](mailto:security@t3.codes). Please do not disclose them publicly until we have had
-a reasonable opportunity to investigate and remediate them.
+z3code is an unofficial fork of T3 Code and is not maintained by T3 Tools, Inc. Do not send reports about z3code to T3 Tools.
 
-See the [full security policy](https://t3.codes/security-policy) for reporting details, scope,
-and safe harbor terms for good-faith research.
+Report a vulnerability in z3code privately through Security → Report a vulnerability on this repository. Please do not disclose it publicly before it has been looked at.
+
+A problem that also exists in T3 Code itself belongs with upstream; their repository says how to report it.

@@ -1,5 +1,9 @@
 # Contributing
 
+This file is upstream's and describes how T3 Code takes contributions. z3code works from
+its [specification](docs/z3code/spec.md), and this file is rewritten in work package WP7.
+Do not send issues or pull requests about z3code to upstream.
+
 T3 Code is a project built by and for the community of agentic devs pushing the absolute limits of
 modern AI tools.
 

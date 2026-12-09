@@ -1,10 +1,12 @@
 # Security
 
-Report vulnerabilities to [security@t3.codes](mailto:security@t3.codes). The
-[security policy](.github/SECURITY.md) covers disclosure and safe harbor.
+Report vulnerabilities in z3code as described in the
+[security policy](.github/SECURITY.md).
 
-The rest of this file is for agents and maintainers auditing T3 Code or triaging
-reports. It defines who is trusted with what, which boundaries a real finding
+The rest of this file is upstream's guide for agents and maintainers auditing T3 Code
+or triaging reports. It still describes upstream, including parts z3code removes, and
+is rewritten in work package WP7 of the [specification](docs/z3code/spec.md).
+It defines who is trusted with what, which boundaries a real finding
 crosses, and what is intended. The reasoning behind each boundary lives in
 [environment auth](docs/internals/04_environment-auth.md),
 [T3 Connect](docs/internals/06_t3-connect.md), and
