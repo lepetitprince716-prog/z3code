@@ -184,7 +184,7 @@ Whether a CLI version, model or account is eligible is the CLI's decision. z3cod
 
 ### The browser is ego lite
 
-Agents get one browser: [ego lite](https://github.com/citrolabs/ego-lite), driven through its public command-line interface. z3code embeds no browser and downloads none.
+Agents get one set of browser tools, and the browser behind them is [ego lite](https://github.com/citrolabs/ego-lite), driven through its public command-line interface. z3code embeds no browser and downloads none.
 
 - Two tools: `browser` runs a script against the thread's task space and returns text plus any screenshots as images; `browser_guide` returns the relevant part of ego lite's usage guide on request. Neither is loaded up front.
 - Each thread owns one task space, named after the thread. z3code stores it together with the browser instance it belongs to, because space ids are reused after a browser restart.
@@ -193,6 +193,7 @@ Agents get one browser: [ego lite](https://github.com/citrolabs/ego-lite), drive
 - When a thread hibernates or is archived, z3code ends the task space, closes the pages the agent opened and keeps the ones the user adopted. It deletes the screenshots it created.
 - The thread header lists the task space's pages by title and address and can bring ego lite to the front. Links in chat can open there.
 - When ego lite is not installed, the tools are not offered and Settings says why.
+- Everything specific to ego lite sits behind one interface in the server: whether the browser is installed, its runtime, a call against a thread's task space, the pages of that space, the hand-off state and the usage guide. Another local browser can later be added as a second backend of that interface. A thread uses one backend, so agents keep the same two tools, and the program a new backend starts is added to the programs list under [How it is enforced](#how-it-is-enforced) like any other.
 
 ## Session lifecycle and processes
 
