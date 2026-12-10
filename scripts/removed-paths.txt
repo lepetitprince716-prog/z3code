@@ -84,6 +84,7 @@ apps/server/src/cli/triage.ts
 apps/server/src/cli/workflow.test.ts
 apps/server/src/cli/workflow.ts
 apps/server/src/issue/
+apps/server/src/mcp/McpClientInput.ts
 apps/server/src/mcp/McpWebhookTransport.test.ts
 apps/server/src/mcp/McpWebhookTransport.ts
 apps/server/src/mcp/toolkits/issues/
@@ -109,6 +110,7 @@ apps/web/src/components/SavedViewsMenu.tsx
 apps/web/src/components/T3Wordmark.tsx
 apps/web/src/components/ThreadStatusIndicators.linkedPr.browser.test.tsx
 apps/web/src/components/ThreadStatusIndicators.test.ts
+apps/web/src/components/chat/PushHooksApprovalDetails.tsx
 apps/web/src/components/chat/ThreadDetailsIssueRows.tsx
 apps/web/src/components/chat/ThreadDetailsPrRow.browser.test.tsx
 apps/web/src/components/chat/ThreadDetailsPrRow.tsx
