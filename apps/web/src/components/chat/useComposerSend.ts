@@ -444,15 +444,11 @@ export function useComposerSend(input: ComposerSendInput) {
     e?: { preventDefault: () => void },
     dispatchMode: ComposerDispatchMode = "auto",
     submissionIntent: ComposerSubmissionIntent = "foreground",
-    detachedOverride?: {
-      readonly prompt: string;
-      readonly sendContext: ReturnType<NonNullable<ComposerHandleRef["current"]>["getSendContext"]>;
-    },
   ) => {
     e?.preventDefault();
     // What the user pressed send on; uploads below can take a while, and a redirect must not
     // decline approvals for a draft that changed meanwhile.
-    let promptAtSend = detachedOverride ? detachedOverride.prompt : promptRef.current;
+    let promptAtSend = promptRef.current;
     if (
       usageLimitsOffered &&
       usageLimitsKey !== null &&
@@ -471,9 +467,7 @@ export function useComposerSend(input: ComposerSendInput) {
     }
 
     // Read before any wait; the composer on screen may belong to another thread after it.
-    let sendCtx = detachedOverride
-      ? detachedOverride.sendContext
-      : composerRef.current?.getSendContext();
+    let sendCtx = composerRef.current?.getSendContext();
     const isCurrentRouteThread = () => currentRouteThreadKeyRef.current === routeThreadKey;
     // `/side` beats an open question and a plan follow-up, which would send the text to main.
     const sideChatCommand =
@@ -559,8 +553,7 @@ export function useComposerSend(input: ComposerSendInput) {
       if ((await heldForImages).status === "cancelled") return;
       const draftAfterHold = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
       if (!draftAfterHold) return;
-      // A dictation sent after leaving the thread carries its transcript outside the draft.
-      promptAtSend = detachedOverride ? detachedOverride.prompt : draftAfterHold.prompt;
+      promptAtSend = draftAfterHold.prompt;
       if (sendCtx) {
         sendCtx = {
           ...sendCtx,
@@ -1917,7 +1910,7 @@ export function useComposerSend(input: ComposerSendInput) {
   };
   const sendWithEnvironmentRefresh = async (...args: Parameters<typeof onSend>) => {
     const refresh =
-      args[3] || sendInFlightRef.current || readPendingEnvironmentChange() !== null
+      sendInFlightRef.current || readPendingEnvironmentChange() !== null
         ? null
         : refreshBeforeSend();
     if (refresh === null) return onSend(...args);
@@ -1935,8 +1928,5 @@ export function useComposerSend(input: ComposerSendInput) {
     if (result === false || result === "moved" || !draftReady || !sameRoute) return;
     return sendWithEnvironmentRefreshLatest(...args);
   };
-  // No load-balancing refresh: it bails once the draft is no longer displayed, which is the
-  // only time a detached send runs, so the draft keeps the environment it was dictated for.
-  const captureDetachedSend = useStableCallback(() => onSend);
-  return { onSend: onSendWithRouting, captureDetachedSend };
+  return { onSend: onSendWithRouting };
 }

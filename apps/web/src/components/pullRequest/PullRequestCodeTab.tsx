@@ -1438,9 +1438,6 @@ function PullRequestCodeTab({
       {annotation.metadata.draft && draft && canSelectLines ? (
         <PullRequestDraftCommentAnnotation
           draft={draft}
-          environmentId={environmentId}
-          projectId={reference.projectId}
-          ownerKey={JSON.stringify([environmentId, reviewKey, draft])}
           kind="draft"
           rangeLabel={`${draft.path}:${getReviewPositionAnchor(draft.position).line}`}
           completionScope={canCommentOnLines ? completionScope : null}

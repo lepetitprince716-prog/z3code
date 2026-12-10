@@ -1,28 +1,16 @@
 import { ASSISTANT_CITATION_MAX_COMMENT_LENGTH, type AssistantCitation } from "@t3tools/contracts";
 import { T, useGT, Var } from "gt-react";
-import {
-  use,
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  useState,
-  type Ref,
-  type RefObject,
-} from "react";
+import { useImperativeHandle, useRef, useState, type Ref, type RefObject } from "react";
 import { flushSync } from "react-dom";
 
 import { useFormattingLocale } from "~/i18n/I18nProvider";
-import { TextFieldSpeechControls, useTextFieldSpeech } from "~/speech/useTextFieldSpeech";
 import { textDirection } from "~/textDirection";
 
-import { ComposerContextActionsContext } from "../composerContextActions";
 import { Button } from "../ui/button";
 import { assistantCitationCommentChanged } from "./assistantCitationCommentDismissal";
 
-/** Lets the popover settle the editor's draft when the popover itself is dismissed. */
+/** Lets the popover ask about an unsaved comment when the popover itself is dismissed. */
 export type AssistantCitationCommentEditorHandle = {
-  /** False when nothing is being dictated; otherwise `settle` gets the comment once it is transcribed. */
-  finish: (settle: (comment: string) => void) => boolean;
   /** True when the comment has unsaved changes, after asking whether to discard them. */
   confirmDiscard: () => boolean;
 };
@@ -34,7 +22,6 @@ export function AssistantCitationCommentEditor({
   onSubmitAndSend,
   onCancel,
   onDraftChange,
-  onVoiceSetupOpenChange,
   editorRef,
 }: {
   citation: AssistantCitation;
@@ -43,7 +30,6 @@ export function AssistantCitationCommentEditor({
   onSubmitAndSend?: (comment: string) => boolean;
   onCancel: () => void;
   onDraftChange?: (comment: string) => void;
-  onVoiceSetupOpenChange?: (open: boolean) => void;
   editorRef?: Ref<AssistantCitationCommentEditorHandle>;
 }) {
   const gt = useGT();
@@ -53,32 +39,10 @@ export function AssistantCitationCommentEditor({
   const keepEditingRef = useRef<HTMLButtonElement>(null);
   const localInputRef = useRef<HTMLTextAreaElement | null>(null);
   const textareaRef = inputRef ?? localInputRef;
-  const { environmentId, projectId } = use(ComposerContextActionsContext);
   const updateComment = (text: string) => {
     setComment(text);
     onDraftChange?.(text);
   };
-  const speech = useTextFieldSpeech({
-    environmentId: environmentId ?? citation.environmentId,
-    projectId,
-    ownerKey: JSON.stringify([
-      "citation",
-      environmentId,
-      citation.threadId,
-      citation.messageId,
-      citation.start,
-      citation.end,
-    ]),
-    text: comment,
-    textareaRef,
-    onTextChange: updateComment,
-  });
-  const setupOpen = speech.setup.open;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the citation popover open while the voice setup dialog owns focus
-  useEffect(() => {
-    onVoiceSetupOpenChange?.(setupOpen);
-    return () => onVoiceSetupOpenChange?.(false);
-  }, [onVoiceSetupOpenChange, setupOpen]);
   const confirmDiscard = () => {
     if (!assistantCitationCommentChanged(comment, citation.comment)) return false;
     flushSync(() => setConfirmingDiscard(true));
@@ -93,24 +57,13 @@ export function AssistantCitationCommentEditor({
     flushSync(() => setConfirmingDiscard(false));
     textareaRef.current?.focus();
   };
-  useImperativeHandle(editorRef, () => ({
-    finish: (settle) => {
-      if (!speech.blocksSubmission || speech.preparing) return false;
-      speech.submitAfterDictation(settle);
-      return true;
-    },
-    confirmDiscard,
-  }));
+  useImperativeHandle(editorRef, () => ({ confirmDiscard }));
   const commentTooLong = comment.length > ASSISTANT_CITATION_MAX_COMMENT_LENGTH;
   const submit = () => {
-    speech.submitAfterDictation((text) => {
-      if (text.length <= ASSISTANT_CITATION_MAX_COMMENT_LENGTH) onSubmit(text);
-    });
+    if (!commentTooLong) onSubmit(comment);
   };
   const submitAndSend = () => {
-    speech.submitAfterDictation((text) => {
-      if (text.length <= ASSISTANT_CITATION_MAX_COMMENT_LENGTH) (onSubmitAndSend ?? onSubmit)(text);
-    });
+    if (!commentTooLong) (onSubmitAndSend ?? onSubmit)(comment);
   };
 
   return (
@@ -122,14 +75,12 @@ export function AssistantCitationCommentEditor({
         if (event.key === "Escape") {
           event.preventDefault();
           if (confirmingDiscard) keepEditing();
-          else if (speech.state.phase !== "idle") speech.cancel();
           else cancel();
         }
       }}
     >
       <textarea
         ref={textareaRef}
-        readOnly={speech.freezesEditor}
         aria-label={gt`Comment on selected text`}
         aria-description={gt`Enter to save the citation comment; Command/Ctrl+Enter to save and send; Shift+Enter for a new line.`}
         aria-invalid={commentTooLong || undefined}
@@ -138,13 +89,12 @@ export function AssistantCitationCommentEditor({
         dir={textDirection(comment)}
         className="field-sizing-content block max-h-40 min-h-16 w-full resize-none bg-transparent px-1 py-1.5 text-base outline-none placeholder:text-muted-foreground sm:text-sm"
         value={comment}
-        // Only user input ends the question; dictation focuses the field programmatically when it lands.
         onChange={(event) => {
           setConfirmingDiscard(false);
           updateComment(event.currentTarget.value);
         }}
         onPointerDown={() => flushSync(() => setConfirmingDiscard(false))}
-        // Late dictation refocuses the field; keep the question in control so Enter cannot save it.
+        // Keep the question in control so Enter cannot save the comment.
         onFocus={() => {
           if (confirmingDiscard) keepEditingRef.current?.focus();
         }}
@@ -179,8 +129,6 @@ export function AssistantCitationCommentEditor({
             <T>Discard your comment?</T>
           </p>
         ) : null}
-        <TextFieldSpeechControls speech={speech} />
-        {/* Wrap as a pair so the recording pill never pushes Save alone onto a new row under Cancel. */}
         {confirmingDiscard ? (
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="destructive-outline" size="xs" onClick={onCancel}>
@@ -204,7 +152,7 @@ export function AssistantCitationCommentEditor({
             </Button>
             <Button
               size="xs"
-              disabled={speech.preparing || (commentTooLong && !speech.blocksSubmission)}
+              disabled={commentTooLong}
               onPointerDown={(event) => event.preventDefault()}
               onClick={submit}
             >

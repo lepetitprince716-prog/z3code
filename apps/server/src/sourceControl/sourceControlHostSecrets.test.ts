@@ -115,7 +115,6 @@ it.effect("reads a collected reference again once it is invalidated", () =>
       },
     } as const;
     cache.set("cliproxy#key", "stale");
-    cache.set("voice#key", "stale");
     assert.deepEqual((yield* read()).bitbucket, {
       email: "me@example.test",
       accessToken: "stale",
@@ -125,18 +124,11 @@ it.effect("reads a collected reference again once it is invalidated", () =>
       resolver,
       Effect.succeed({
         sourceControlHosts: hosts,
-        cloudSpeechCredentials: {
-          openai: source("voice#key"),
-          xai: "",
-          openrouter: "",
-          elevenlabs: "",
-        },
         usageLimitSources,
         textGenerators: {},
       }),
     );
     assert.isFalse(cache.has("cliproxy#key"));
-    assert.isFalse(cache.has("voice#key"));
     assert.deepEqual((yield* read()).bitbucket, {
       email: "me@example.test",
       accessToken: "rotated",

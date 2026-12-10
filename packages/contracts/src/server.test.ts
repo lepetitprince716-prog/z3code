@@ -635,13 +635,7 @@ describe("SERVER_SETTINGS_DEFAULTS_DIGEST", () => {
     >;
     const digestInput = {
       defaults: encodedDefaults,
-      nested: [
-        "agentFeedback",
-        "cloudSpeechCredentials",
-        "observability",
-        "sourceControlWritingStyle",
-        "storageCleanup",
-      ],
+      nested: ["agentFeedback", "observability", "sourceControlWritingStyle", "storageCleanup"],
       legacy: ["projectAutoPullOverrides", "projectScriptOverrides"],
     };
     expect(SERVER_SETTINGS_DEFAULTS_DIGEST).toBe(canonicalJsonDigest(digestInput));
@@ -687,10 +681,6 @@ describe("sparse ServerSettings wire encoding", () => {
       observability: {
         ...DEFAULT_SERVER_SETTINGS.observability,
         otlpTracesUrl: "https://collector.example.test/v1/traces",
-      },
-      cloudSpeechCredentials: {
-        ...DEFAULT_SERVER_SETTINGS.cloudSpeechCredentials,
-        openai: "configured",
       },
       sourceControlWritingStyle: {
         ...DEFAULT_SERVER_SETTINGS.sourceControlWritingStyle,

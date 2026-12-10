@@ -13,7 +13,6 @@ import { useContext, useRef } from "react";
 import { flushSync } from "react-dom";
 
 import { m } from "~/i18n/messages";
-import { TextFieldSpeechControls, useTextFieldSpeech } from "~/speech/useTextFieldSpeech";
 import { cn } from "~/lib/utils";
 import { issueEnvironment, refreshIssueLists } from "~/state/issues";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -49,16 +48,6 @@ export function IssueCommentComposer({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const comment = useAtomCommand(issueEnvironment.comment, { reportFailure: false });
   const locked = blocked !== null || submitting;
-  const speech = useTextFieldSpeech({
-    environmentId,
-    projectId: reference.projectId,
-    ownerKey: JSON.stringify(["issue-comment", environmentId, reference]),
-    text: body,
-    textareaRef,
-    onTextChange: setBody,
-    disabled: locked,
-  });
-
   const submit = async (text: string) => {
     if (blocked !== null) return;
     const pending = beginIssueCommentPost(registry, draftAtom, text);
@@ -89,9 +78,8 @@ export function IssueCommentComposer({
       });
     }
   };
-  const submitAfterDictation = () => speech.submitAfterDictation((text) => void submit(text));
-  const submitDisabled =
-    speech.preparing || (body.trim().length === 0 && !speech.blocksSubmission) || locked;
+  const submitBody = () => void submit(body);
+  const submitDisabled = body.trim().length === 0 || locked;
 
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-3">
@@ -104,7 +92,7 @@ export function IssueCommentComposer({
             className="relative z-10 flex flex-col outline-none"
             onSubmit={(event) => {
               event.preventDefault();
-              submitAfterDictation();
+              submitBody();
             }}
           >
             <textarea
@@ -120,7 +108,6 @@ export function IssueCommentComposer({
               value={body}
               // Lock while posting because success clears the draft.
               disabled={locked}
-              readOnly={speech.freezesEditor}
               onChange={(event) => setBody(event.target.value)}
               onKeyDown={(event) => {
                 if (event.nativeEvent.isComposing || event.keyCode === 229) return;
@@ -131,7 +118,7 @@ export function IssueCommentComposer({
                   !event.altKey
                 ) {
                   event.preventDefault();
-                  if (!event.repeat) submitAfterDictation();
+                  if (!event.repeat) submitBody();
                 }
               }}
             />
@@ -169,7 +156,6 @@ export function IssueCommentComposer({
                   </MenuPopup>
                 </Menu>
               ) : null}
-              <TextFieldSpeechControls speech={speech} disabled={locked} />
               <button
                 type="submit"
                 className="flex size-8 items-center justify-center rounded-full bg-message-action text-message-action-foreground shadow-xs transition-all duration-150 enabled:cursor-pointer enabled:shadow-message-action/24 enabled:inset-shadow-control-highlight hover:scale-105 hover:bg-message-action-hover active:shadow-none active:inset-shadow-control-pressed disabled:pointer-events-none disabled:bg-foreground/12 disabled:text-muted-foreground disabled:shadow-none"
