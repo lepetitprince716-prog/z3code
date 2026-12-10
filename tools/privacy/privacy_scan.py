@@ -4,8 +4,9 @@
 The repository carries the full upstream history. The guard judges only what this fork adds on
 top of its upstream base (the commit named in tools/privacy/fork-base):
 
-- lines the index or a commit adds; for a merge, only lines that are new against every parent,
-  so content merged in from upstream is not judged again;
+- lines the index or a commit adds, not lines that only moved within a file; for a merge, only
+  lines that are new against every parent, so content merged in from upstream is not judged
+  again;
 - the names of files and submodules the fork adds or renames;
 - the message, author and committer of every commit not reachable from the base.
 
@@ -481,24 +482,34 @@ def line_count(data: bytes) -> int:
 
 
 def added_lines(root: Path, change: Change, data: bytes) -> frozenset[int]:
-    """Line numbers of the new blob that the old side does not have."""
+    """Line numbers of the new blob that the old side does not have.
+
+    A line that moved within the file shows in the diff as removed in one place and added in
+    another. A run of added lines counts when at least one of its lines is not among the removed
+    ones; a run made only of removed lines is content that moved.
+    """
     whole = frozenset(range(1, line_count(data) + 1))
     if change.status not in "MR" or ZERO_ID.fullmatch(change.old_blob):
         return whole
     if change.old_mode in (SUBMODULE_MODE, "120000") or change.mode == "120000":
         return whole
-    args = ["diff", "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "-a"]
+    # --minimal: git's faster default can report most of a large reordered file as changed.
+    args = ["diff", "-U0", "--minimal", "--no-color", "--no-ext-diff", "--no-textconv", "-a"]
     patch = git(args + [change.old_blob, change.blob], root)
-    lines: set[int] = set()
-    number = 0
-    in_hunk = False
+    removed: set[bytes] = set()
+    runs: list[tuple[int, list[bytes]]] = []
     for line in patch.split(b"\n"):
         match = HUNK.match(line)
         if match:
-            number, in_hunk = int(match.group(1)), True
-        elif in_hunk and line.startswith(b"+"):
-            lines.add(number)
-            number += 1
+            runs.append((int(match.group(1)), []))
+        elif runs and line.startswith(b"-"):
+            removed.add(line[1:])
+        elif runs and line.startswith(b"+"):
+            runs[-1][1].append(line[1:])
+    lines: set[int] = set()
+    for start, added in runs:
+        if not removed.issuperset(added):
+            lines.update(range(start, start + len(added)))
     return frozenset(lines)
 
 

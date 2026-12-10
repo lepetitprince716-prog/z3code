@@ -146,6 +146,20 @@ class ScopeTest(GuardTest):
             f"fork diff app.txt:4: lan_ip -- {why}",
         )
 
+    def test_moved_lines_are_judged_only_in_a_run_with_a_new_line(self) -> None:
+        self.repo.write("list.txt", f"a\nhost {LAN}\nb\nc\nd\n")
+        self.repo.fork(self.repo.commit("Upstream list"))
+        self.repo.write("list.txt", f"a\nb\nc\nd\nhost {LAN}\n")
+        self.repo.commit("Move a line")
+        self.assertFindings(self.repo.scan("--fork", "HEAD", "--net", "HEAD"))
+        self.repo.write("list.txt", f"a\nb\nc\nd\nmine\nhost {LAN}\n")
+        self.repo.commit("Add a line above it")
+        why = "private, CGNAT or link-local IPv4 address; it points at a home or fleet network"
+        self.assertFindings(
+            self.repo.scan("--fork", "HEAD", "--net", "HEAD"),
+            f"fork diff list.txt:6: lan_ip -- {why}",
+        )
+
     def test_staged_lines_only(self) -> None:
         self.repo.fork(self.base)
         self.repo.write("app.txt", f"one\nupstream host {LAN}\nthree\nmine {HOME}/notes\n")
