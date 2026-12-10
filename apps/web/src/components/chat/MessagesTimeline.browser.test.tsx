@@ -1597,6 +1597,31 @@ describe("MessagesTimeline attachments", () => {
     );
   });
 
+  it("shows changed paths and line counts beneath the reply without links or buttons", async () => {
+    const runId = RunId.make("run-changes");
+    await using _screen = await renderTimeline(
+      [message("Done", { role: "assistant", runId }, "changes-answer")],
+      {
+        turnDiffSummaries: [
+          {
+            runId,
+            completedAt: CREATED_AT,
+            assistantMessageId: MessageId.make("changes-answer"),
+            checkpointTurnCount: 1,
+            checkpointRef: "checkpoint-1" as never,
+            status: "ready",
+            files: [{ path: "src/index.ts", kind: "modified", additions: 3, deletions: 1 }],
+          },
+        ],
+      },
+    );
+    const row = page.getByRole("listitem").filter({ hasText: "src/index.ts" });
+    await expect.element(row).toBeVisible();
+    expect(row.element().textContent).toContain("+3");
+    expect(row.element().textContent).toContain("−1");
+    expect(row.element().querySelector("a, button")).toBeNull();
+  });
+
   it("shows the quoted lines of a file comment on a .diff file", async () => {
     const comment = {
       version: 1 as const,

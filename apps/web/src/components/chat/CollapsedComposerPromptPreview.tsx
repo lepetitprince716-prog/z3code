@@ -6,7 +6,6 @@ import { fileDisplayName } from "@t3tools/shared/path";
 import {
   CircleDashedIcon,
   ImageIcon,
-  MessageCircleIcon,
   MessagesSquareIcon,
   MonitorIcon,
   MousePointerClickIcon,
@@ -37,7 +36,6 @@ const CONTEXT_REFERENCE_ICONS: Record<
   file: (label, theme) => <PierreEntryIcon pathValue={label} kind="file" theme={theme} />,
   terminal: () => <TerminalIcon />,
   "preview-annotation": () => <MousePointerClickIcon />,
-  "review-comment": () => <MessageCircleIcon />,
   thread: () => <MessagesSquareIcon />,
   environment: () => <MonitorIcon />,
 };

@@ -15,7 +15,7 @@ vi.mock(import("../localApi"), async (original) => ({
   readLocalApi: () => ({ contextMenu: { show: showContextMenu } }) as never,
 }));
 
-const DIFF_SURFACE: RightPanelSurface = { id: "diff", kind: "diff" };
+const FILES_SURFACE: RightPanelSurface = { id: "files", kind: "files" };
 
 function panel(activeSurface: RightPanelSurface) {
   const noop = () => {};
@@ -29,7 +29,7 @@ function panel(activeSurface: RightPanelSurface) {
       isWeb: true,
       isDesktop: false,
     }),
-    surfaces: [DIFF_SURFACE],
+    surfaces: [FILES_SURFACE],
     environmentId: EnvironmentId.make("environment-local"),
     activeSurfaceId: activeSurface.id,
     pendingSurfaceIds: new Set(),
@@ -42,10 +42,8 @@ function panel(activeSurface: RightPanelSurface) {
     onCloseAllSurfaces: noop,
     onCopyFilePath: noop,
     onAddTerminal: noop,
-    onAddDiff: noop,
     onAddFiles: noop,
     terminalAvailable: true,
-    diffAvailable: true,
     filesAvailable: true,
     children: <div data-testid="surface-content" />,
   };
@@ -71,7 +69,7 @@ describe("add surface launcher", () => {
     const onAddFiles = vi.fn();
     await using _screen = await render(
       <RightPanelTabs
-        {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
+        {...(panel(FILES_SURFACE).props as RightPanelTabsProps)}
         open
         surfaces={[]}
         activeSurfaceId={null}

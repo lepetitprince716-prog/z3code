@@ -9,7 +9,6 @@ import type {
   SideThreadOpenTarget,
 } from "@t3tools/contracts";
 
-import type { ToolCallDiffTarget } from "../diffPanelStore";
 import type { LinkedThreadTarget } from "@t3tools/client-runtime/linked-thread";
 import type { useNavigate } from "@tanstack/react-router";
 
@@ -31,7 +30,6 @@ export function isInSideChatPane(target: EventTarget | null): boolean {
 export interface SideChatParentPanel {
   /** The thread whose panel shows the embedded one. */
   readonly hostRef: ScopedThreadRef;
-  readonly openToolDiff: (target: ToolCallDiffTarget) => void;
   readonly runShellCommand: (command: string) => void;
 }
 

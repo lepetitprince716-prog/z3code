@@ -12,11 +12,9 @@ import type {
   OrchestrationV2CheckpointScope,
   OrchestrationV2ThreadProjection,
   RunId,
-  ThreadTurnRepositoryDiff,
   VcsStatusResult,
   WorkspaceFolder,
 } from "@t3tools/contracts";
-import { quoteGitPatchPath, unquoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
 import { fileBasename, isAbsolutePath } from "@t3tools/shared/path";
 
 type ChangedFiles = OrchestrationV2Checkpoint["files"];
@@ -64,18 +62,6 @@ export interface TurnChanges {
   readonly totals: OrchestrationV2CheckpointFileTotals;
 }
 
-/** One patch of a turn diff. Its file paths are relative to `relativePath`. */
-export interface TurnDiffSection {
-  readonly key: string;
-  readonly name: string;
-  /** Null for the thread's own folder. */
-  readonly repositoryPath: string | null;
-  /** Empty for the thread's own folder. */
-  readonly relativePath: string;
-  readonly diff: string;
-}
-
-const ROOT_SECTION_KEY = ".";
 const NO_REPOSITORY_CHANGES: ReadonlyArray<TurnRepositoryChanges> = Object.freeze([]);
 const NO_TURN_REPOSITORY_CHANGES: ReadonlyMap<
   RunId,
@@ -321,70 +307,8 @@ export function turnHasChanges(turn: TurnChangesSource): boolean {
   return turn.files.length > 0 || (turn.repositories?.length ?? 0) > 0;
 }
 
-/** A repository file's path from the thread's folder, as the turn diff sections name it. */
 export function repositoryFilePath(relativePath: string, filePath: string): string {
   return relativePath === "" || relativePath === "." ? filePath : `${relativePath}/${filePath}`;
-}
-
-/**
- * The patches of a turn diff, the thread folder's own first. Empty patches are left out, so a
- * diff without repositories gives its one patch or nothing.
- */
-export function turnDiffSections(
-  diff: {
-    readonly diff: string;
-    readonly repositories?: ReadonlyArray<ThreadTurnRepositoryDiff> | undefined;
-  },
-  rootName: string,
-): ReadonlyArray<TurnDiffSection> {
-  const root: ReadonlyArray<TurnDiffSection> =
-    diff.diff.trim() === ""
-      ? []
-      : [
-          {
-            key: ROOT_SECTION_KEY,
-            name: rootName,
-            repositoryPath: null,
-            relativePath: "",
-            diff: diff.diff,
-          },
-        ];
-  return [
-    ...root,
-    ...(diff.repositories ?? []).flatMap((repository) =>
-      repository.diff.trim() === ""
-        ? []
-        : [
-            {
-              key: repository.repositoryPath,
-              name: repository.name,
-              repositoryPath: repository.repositoryPath,
-              relativePath: repository.relativePath,
-              diff: repository.diff,
-            },
-          ],
-    ),
-  ];
-}
-
-/**
- * The repository section a thread-relative path belongs to, and the path inside that repository.
- * Null for a file of the thread's own folder.
- */
-export function repositorySectionForPath(
-  sections: ReadonlyArray<TurnDiffSection>,
-  filePath: string,
-): { readonly section: TurnDiffSection; readonly path: string } | null {
-  let match: { readonly section: TurnDiffSection; readonly path: string } | null = null;
-  for (const section of sections) {
-    if (section.repositoryPath === null || section.relativePath === "") continue;
-    const prefix = `${section.relativePath}/`;
-    if (!filePath.startsWith(prefix)) continue;
-    if (match === null || section.relativePath.length > match.section.relativePath.length) {
-      match = { section, path: filePath.slice(prefix.length) };
-    }
-  }
-  return match;
 }
 
 /** How many repository sections a thread shows before the rest fold behind "Show N more". */
@@ -748,95 +672,4 @@ export function repositorySectionSummary(
     insertions: status.workingTree.insertions,
     deletions: status.workingTree.deletions,
   };
-}
-
-const TRUNCATION_MARKER = /(?:\r?\n){1,2}\[truncated\]\s*$/;
-const QUOTED_PATH = String.raw`"(?:[^"\\]|\\.)*"`;
-const GIT_HEADER_PATHS = new RegExp(`^(${QUOTED_PATH}|a/.*?) (${QUOTED_PATH}|b/.*)$`);
-const BINARY_FILES = new RegExp(
-  `^Binary files (${QUOTED_PATH}|.+?) and (${QUOTED_PATH}|.+) differ$`,
-);
-const HEADER_PATH_LINES = [
-  ["--- ", "a/"],
-  ["+++ ", "b/"],
-  ["rename from ", ""],
-  ["rename to ", ""],
-  ["copy from ", ""],
-  ["copy to ", ""],
-] as const;
-
-function pathInFolder(token: string, folder: string, side: "a/" | "b/" | ""): string {
-  const quoted = token.length >= 2 && token.startsWith('"') && token.endsWith('"');
-  const path = quoted ? unquoteGitPatchPath(token) : token;
-  if (path === "/dev/null" || !path.startsWith(side)) return token;
-  return quoteGitPatchPath(`${side}${folder}/${path.slice(side.length)}`);
-}
-
-function gitHeaderPaths(paths: string): readonly [string, string] | null {
-  // An unchanged name is repeated, which settles where a name holding " b/" ends.
-  const middle = (paths.length - 1) / 2;
-  if (
-    Number.isInteger(middle) &&
-    paths.startsWith("a/") &&
-    paths.startsWith(" b/", middle) &&
-    paths.slice(2, middle) === paths.slice(middle + 3)
-  ) {
-    return [paths.slice(0, middle), paths.slice(middle + 1)];
-  }
-  const match = GIT_HEADER_PATHS.exec(paths);
-  return match ? [match[1]!, match[2]!] : null;
-}
-
-function patchInFolder(patch: string, folder: string): string {
-  let inHeader = false;
-  return patch
-    .split("\n")
-    .map((line) => {
-      if (line.startsWith("diff --git ")) {
-        inHeader = true;
-        const paths = gitHeaderPaths(line.slice("diff --git ".length));
-        return paths === null
-          ? line
-          : `diff --git ${pathInFolder(paths[0], folder, "a/")} ${pathInFolder(paths[1], folder, "b/")}`;
-      }
-      if (!inHeader) return line;
-      if (line.startsWith("@@") || line === "GIT binary patch") {
-        inHeader = false;
-        return line;
-      }
-      for (const [lead, side] of HEADER_PATH_LINES) {
-        if (!line.startsWith(lead)) continue;
-        const tab = line.endsWith("\t") ? "\t" : "";
-        const token = line.slice(lead.length, line.length - tab.length);
-        return `${lead}${pathInFolder(token, folder, side)}${tab}`;
-      }
-      const binary = BINARY_FILES.exec(line);
-      return binary
-        ? // oxlint-disable-next-line t3code/no-untranslated-copy -- a line of Git patch text, parsed as a diff
-          `Binary files ${pathInFolder(binary[1]!, folder, "a/")} and ${pathInFolder(binary[2]!, folder, "b/")} differ`
-        : line;
-    })
-    .join("\n");
-}
-
-/**
- * A turn diff as the one patch review shows. Each tracked repository's files are renamed from
- * the thread's folder, so the same path in two repositories stays two files and a review comment
- * names a path the agent can open.
- */
-export function reviewTurnDiffText(diff: Parameters<typeof turnDiffSections>[0]): string {
-  const sections = turnDiffSections(diff, "");
-  if (sections.every((section) => section.repositoryPath === null)) return diff.diff;
-  let truncated = false;
-  const patches = sections.map((section) => {
-    const marker = TRUNCATION_MARKER.exec(section.diff);
-    truncated ||= marker !== null;
-    const text = marker === null ? section.diff : section.diff.slice(0, marker.index);
-    const patch =
-      section.relativePath === "" || section.relativePath === "."
-        ? text
-        : patchInFolder(text, section.relativePath);
-    return patch.endsWith("\n") ? patch : `${patch}\n`;
-  });
-  return `${patches.join("")}${truncated ? "\n[truncated]" : ""}`;
 }

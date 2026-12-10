@@ -170,6 +170,31 @@ export function AppearanceSettingsPanel() {
 
       <SettingsSection id="appearance-interface" title={gt`Interface`}>
         <SettingsRow
+          {...searchableSetting("proactive-panels")}
+          description={gt`Open the subagents panel when a new subagent starts.`}
+          resetAction={
+            settings.proactivePanelsEnabled !== DEFAULT_UNIFIED_SETTINGS.proactivePanelsEnabled ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset proactive panels to default`}
+                onClick={() =>
+                  updateSettings({
+                    proactivePanelsEnabled: DEFAULT_UNIFIED_SETTINGS.proactivePanelsEnabled,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.proactivePanelsEnabled}
+              onCheckedChange={(checked) =>
+                updateSettings({ proactivePanelsEnabled: Boolean(checked) })
+              }
+              aria-label={gt`Open subagents panel proactively`}
+            />
+          }
+        />
+        <SettingsRow
           {...searchableSetting("setting-appearance-contrast")}
           description={gt`Adjust the contrast of colors and borders across the interface.`}
           resetAction={

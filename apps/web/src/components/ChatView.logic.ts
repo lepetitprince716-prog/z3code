@@ -13,7 +13,6 @@ import {
   deriveThreadRuntime,
 } from "@t3tools/client-runtime/state/thread-execution";
 import { findRevertCheckpoint } from "@t3tools/client-runtime/state/thread-checkpoints";
-import { turnChanges } from "@t3tools/client-runtime/state/thread-repositories";
 import { COMPACT_COMMAND_PATTERN } from "@t3tools/client-runtime/state/context-window";
 import { derivePendingBackgroundWork } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import {
@@ -75,13 +74,7 @@ import {
   type CodexArtifactTemplate,
 } from "@t3tools/shared/codexArtifactTemplates";
 import { presentThreadShell } from "@t3tools/client-runtime/state/shell";
-import {
-  type ChatMessage,
-  isImageAttachment,
-  type SessionPhase,
-  type Thread,
-  type TurnDiffSummary,
-} from "../types";
+import { type ChatMessage, isImageAttachment, type SessionPhase, type Thread } from "../types";
 import {
   type ComposerFileAttachment,
   type ComposerImageAttachment,
@@ -104,13 +97,11 @@ import {
 } from "~/lib/composerContextReferences";
 import {
   previewAnnotationContextLabel,
-  reviewCommentContextLabel,
   terminalContextReference,
 } from "../lib/composerContextRecords";
 import type { ComposerDispatchMode } from "@t3tools/client-runtime/state/composer-dispatch";
 import type { DraftThreadEnvMode } from "../composerDraftStore";
 import { type ComposerSubmissionIntent } from "../composer-logic";
-import type { ReviewCommentContext } from "../reviewCommentContext";
 import { derivePhase, type TimelineEntry } from "../session-logic";
 import {
   NO_PROVIDER_MODEL_SELECTION,
@@ -159,7 +150,6 @@ export function resolveProactiveSubagentsOfferRevision(input: {
 
 interface ProactivePanelObservation {
   threadKey: string;
-  runningTurnId: RunId | null | undefined;
   subagentsKey: string | null | undefined;
   userActionTurnId: RunId | null;
   userActionRevision: number;
@@ -174,47 +164,11 @@ export function observeProactivePanelUserChoice(
     sameThread && input.runningTurnId !== null && input.runningTurnId !== previous.userActionTurnId;
   return {
     threadKey: input.threadKey,
-    runningTurnId: sameThread ? previous.runningTurnId : undefined,
     subagentsKey: sameThread ? previous.subagentsKey : undefined,
     userActionTurnId: input.runningTurnId ?? (sameThread ? previous.userActionTurnId : null),
     userActionRevision:
       !sameThread || newTurn ? input.userActionRevision : previous.userActionRevision,
   };
-}
-
-export function shouldOpenProactiveTurnDiff(input: {
-  previousRunningTurnId: RunId | null | undefined;
-  runningTurnId: RunId | null;
-  settledTurnId: RunId | null;
-  turnCompleted: boolean;
-}): boolean {
-  return (
-    input.runningTurnId === null &&
-    input.turnCompleted &&
-    input.settledTurnId !== null &&
-    (input.previousRunningTurnId === undefined ||
-      input.settledTurnId === input.previousRunningTurnId)
-  );
-}
-
-export function resolveProactiveTurnDiffAction(input: {
-  checkpoint: Pick<TurnDiffSummary, "status" | "files" | "filesTotal" | "repositories"> | undefined;
-  isGitRepo: boolean | undefined;
-}): "defer" | "ignore" | "open" {
-  // A turn that changed tracked repositories has a diff whatever the thread's own folder is.
-  if (input.checkpoint?.repositories === undefined) {
-    if (input.checkpoint === undefined || input.checkpoint.status === "missing") return "defer";
-    if (input.isGitRepo === undefined) return "defer";
-    if (
-      !input.isGitRepo ||
-      input.checkpoint.status !== "ready" ||
-      input.checkpoint.files.length === 0
-    ) {
-      return "ignore";
-    }
-  }
-  const { totals } = turnChanges(input.checkpoint);
-  return totals.count >= 3 || totals.additions + totals.deletions >= 50 ? "open" : "ignore";
 }
 
 export function codexArtifactTemplatePromptToAppend(
@@ -1318,7 +1272,6 @@ export interface ComposerSendContents {
   readonly terminalContexts: ReadonlyArray<TerminalContextDraft>;
   readonly sendableTerminalContexts: ReadonlyArray<TerminalContextDraft>;
   readonly previewAnnotations: ReadonlyArray<PreviewAnnotationPayload>;
-  readonly reviewComments: ReadonlyArray<ReviewCommentContext>;
   readonly threadContexts: ReadonlyArray<ThreadContextRecord>;
   readonly environmentContexts: ReadonlyArray<EnvironmentContextRecord>;
   /** The response the message replies to. `prompt` already leads with its reference. */
@@ -1349,7 +1302,6 @@ export function snapshotComposerSend(contents: ComposerSendContents) {
     attachments: [...images, ...files],
     terminalContexts,
     previewAnnotations: [...contents.previewAnnotations],
-    reviewComments: [...contents.reviewComments],
     threadContexts: [...contents.threadContexts],
     environmentContexts: [...contents.environmentContexts],
     replyTo: contents.replyTo,
@@ -1503,17 +1455,9 @@ export function deriveComposerSendTitle(
       ? formatInlineContextReference({ ...reference, label })
       : reference.source;
   });
-  const reviewComment = snapshot.reviewComments[0];
   const previewAnnotation = snapshot.previewAnnotations[0];
   const fallbackLabels = [
     terminalLabels.values().next().value,
-    reviewComment
-      ? resolve(
-          msg({
-            context: "title seed for a new thread started from a review comment",
-          })`Review: ${{ label: reviewCommentContextLabel(reviewComment, resolve) }}`,
-        )
-      : undefined,
     previewAnnotation ? previewAnnotationContextLabel(previewAnnotation, resolve) : undefined,
   ];
   return deriveThreadTitleSeed(

@@ -201,8 +201,6 @@ import {
   copyableAttachmentContextRecord,
   previewAnnotationContextId,
   previewAnnotationContextRecord,
-  reviewCommentContextId,
-  reviewCommentContextRecord,
   terminalContextReference,
   terminalContextRecord,
   threadContextReference,
@@ -298,7 +296,6 @@ import {
   useEnvironmentScope,
   usePreparedConnection,
 } from "../../state/session";
-import type { ReviewCommentContext } from "../../reviewCommentContext";
 import { useComposerRestingTransition } from "./useComposerRestingTransition";
 import {
   ComposerCommandMenuLayer,
@@ -398,7 +395,6 @@ export interface ChatComposerHandle {
     files: ComposerFileAttachment[];
     terminalContexts: TerminalContextDraft[];
     previewAnnotations: PreviewAnnotationPayload[];
-    reviewComments: ReviewCommentContext[];
     threadContexts: ThreadContextRecord[];
     environmentContexts: EnvironmentContextRecord[];
     selectedPromptEffort: string | null;
@@ -778,7 +774,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   );
   const composerTerminalContexts = composerDraft.terminalContexts;
   const composerPreviewAnnotations = composerDraft.previewAnnotations;
-  const composerReviewComments = composerDraft.reviewComments;
   const composerThreadContexts = attachmentDraft.threadContexts;
   const composerEnvironmentContexts = composerDraft.environmentContexts;
   const previewAnnotationIds = new Set(
@@ -870,7 +865,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   };
   const composerContextRecords = composerContextRecordsFromDraft({
     terminalContexts: composerTerminalContexts,
-    reviewComments: composerReviewComments,
     previewAnnotations: composerPreviewAnnotations,
     threadContexts: composerThreadContexts,
     environmentContexts: composerEnvironmentContexts,
@@ -934,9 +928,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   );
   const removeComposerDraftPreviewAnnotation = useComposerDraftStore(
     (store) => store.removePreviewAnnotation,
-  );
-  const removeComposerDraftReviewComment = useComposerDraftStore(
-    (store) => store.removeReviewComment,
   );
   const clearComposerDraftPersistedAttachments = useComposerDraftStore(
     (store) => store.clearPersistedAttachments,
@@ -1257,7 +1248,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     terminalContexts: composerTerminalContexts,
     elementContextCount:
       composerPreviewAnnotations.length +
-      composerReviewComments.length +
       composerThreadContexts.length +
       composerEnvironmentContexts.length,
   });
@@ -1270,8 +1260,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     composerImages.length + composerFiles.length === 0 &&
     composerDraft.persistedAttachments.length === 0 &&
     composerTerminalContexts.length === 0 &&
-    composerPreviewAnnotations.length === 0 &&
-    composerReviewComments.length === 0;
+    composerPreviewAnnotations.length === 0;
   const linkedEnvironments = useLinkedEnvironments(environmentId);
   const {
     items: composerMenuItems,
@@ -1440,7 +1429,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     removeComposerDraftFile(attachmentDraftTarget, fileId);
   };
 
-  const addComposerDraftReviewComment = useComposerDraftStore((store) => store.addReviewComment);
   const addComposerDraftPreviewAnnotation = useComposerDraftStore(
     (store) => store.addPreviewAnnotation,
   );
@@ -1469,9 +1457,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         .map(terminalContextRecord),
       ...composerThreadContexts.filter((record) => wanted.has(record.contextId)),
       ...composerEnvironmentContexts.filter((record) => wanted.has(record.contextId)),
-      ...composerReviewComments
-        .filter((c) => wanted.has(reviewCommentContextId(c.id)))
-        .map(reviewCommentContextRecord),
       ...composerPreviewAnnotations
         .filter((a) => wanted.has(previewAnnotationContextId(a.id)))
         .map((annotation) =>
@@ -1592,7 +1577,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const providerInputSignature = (promptValue: string) =>
     [
       composerPreviewAnnotations,
-      composerReviewComments,
       composerTerminalContexts,
       promptValue,
       selectedModel,
@@ -1875,24 +1859,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       restoredEnvironments.length > 0
     ) {
       setComposerDraftEnvironmentContexts(composerDraftTarget, nextEnvironments);
-    }
-
-    for (const comment of composerReviewComments) {
-      const contextId = reviewCommentContextId(comment.id);
-      if (!referenced.has(contextId)) {
-        retained.reviewComments.set(contextId, comment);
-        removeComposerDraftReviewComment(composerDraftTarget, comment.id);
-      }
-    }
-    const liveReviewIds = new Set<string>(
-      composerReviewComments.map((comment) => reviewCommentContextId(comment.id)),
-    );
-    for (const contextId of referenced) {
-      if (liveReviewIds.has(contextId)) continue;
-      const comment = retained.reviewComments.get(contextId);
-      if (comment) {
-        addComposerDraftReviewComment(composerDraftTarget, comment, { appendReference: false });
-      }
     }
 
     const attachmentChanges = reconcileAttachmentContextReferences({
@@ -2504,7 +2470,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       composerFilesRef.current.length === 0 &&
       composerTerminalContextsRef.current.length === 0 &&
       composerPreviewAnnotations.length === 0 &&
-      composerReviewComments.length === 0 &&
       composerEditorRef.current?.isCaretOnVisualEdge(edge) === true,
   );
 
@@ -2585,7 +2550,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     composerMenuOpen,
     isComposerCollapsedMobile,
     composerPreviewAnnotations,
-    composerReviewComments,
     composerThreadContexts,
     attachmentTargetKey,
     isComposerDraftTargetOpen: (key) =>
@@ -2706,7 +2670,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     composerImages.length + composerFiles.length + allPreparingComposerImages.length === 0 &&
     composerSendState.sendableTerminalContexts.length === 0 &&
     composerPreviewAnnotations.length === 0 &&
-    composerReviewComments.length === 0 &&
     composerThreadContexts.length === 0 &&
     composerEnvironmentContexts.length === 0;
   const codexFeedbackOffered = selectedProvider === "codex" && multipleModelSelections === null;
@@ -3731,7 +3694,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         files: composerFilesRef.current,
         terminalContexts: composerTerminalContextsRef.current,
         previewAnnotations: composerPreviewAnnotations,
-        reviewComments: composerReviewComments,
         threadContexts: composerThreadContexts,
         environmentContexts: composerEnvironmentContexts,
         selectedPromptEffort,
@@ -3767,7 +3729,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 message: validationMessage,
                 inputs: [
                   composerPreviewAnnotations,
-                  composerReviewComments,
                   composerTerminalContexts,
                   promptRef.current,
                   selectedModel,
@@ -3806,7 +3767,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       composerFilesRef,
       composerTerminalContextsRef,
       composerPreviewAnnotations,
-      composerReviewComments,
       composerThreadContexts,
       composerEnvironmentContexts,
       focusComposer,

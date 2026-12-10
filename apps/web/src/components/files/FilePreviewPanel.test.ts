@@ -3,50 +3,11 @@ import { openRtf, openNotebook, openDocument } from "./extendedDocumentPreview";
 import { openEpub } from "./epubPreview";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
-import { remapFileCommentAnnotations } from "./fileCommentAnnotations";
 import {
   resolveFilePreviewPath,
   shouldShowFileExplorer,
   workspaceAssetResource,
 } from "./filePreviewMode";
-
-describe("file comment annotations", () => {
-  it("keeps an annotation range attached when Pierre remaps its anchor line", () => {
-    expect(
-      remapFileCommentAnnotations([
-        {
-          lineNumber: 20,
-          metadata: {
-            entries: [
-              {
-                id: "comment-1",
-                kind: "comment",
-                startLine: 7,
-                endLine: 16,
-                text: "Keep this guarded.",
-              },
-            ],
-          },
-        },
-      ]),
-    ).toEqual([
-      {
-        lineNumber: 20,
-        metadata: {
-          entries: [
-            {
-              id: "comment-1",
-              kind: "comment",
-              startLine: 11,
-              endLine: 20,
-              text: "Keep this guarded.",
-            },
-          ],
-        },
-      },
-    ]);
-  });
-});
 
 describe("resolveFilePreviewPath", () => {
   it.each([

@@ -52,7 +52,7 @@ describe("useConnectLinkedEnvironment", () => {
   it.each([
     {
       choice: "switches tabs",
-      act: () => useRightPanelStore.getState().activateSurface(ref, "diff"),
+      act: () => useRightPanelStore.getState().activateSurface(ref, "files"),
       navigations: 0,
       isOpen: true,
     },
@@ -75,7 +75,7 @@ describe("useConnectLinkedEnvironment", () => {
       });
       useRightPanelStore.setState({ byThreadKey: {}, threadPanelVisibilityByThreadKey: {} });
       const store = useRightPanelStore.getState();
-      store.open(ref, "diff");
+      store.open(ref, "files");
       store.openLinkedThread(ref, surface);
       const requested = Promise.withResolvers<void>();
       const response = Promise.withResolvers<{ _tag: "Success" }>();
@@ -95,7 +95,7 @@ describe("useConnectLinkedEnvironment", () => {
       expect(
         selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref),
       ).toMatchObject({
-        activeSurfaceId: "diff",
+        activeSurfaceId: "files",
         isOpen,
       });
     },

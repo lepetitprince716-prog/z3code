@@ -52,7 +52,6 @@ function queuedEditInput(
     composerMenuOpen: false,
     isComposerCollapsedMobile: false,
     composerPreviewAnnotations: [],
-    composerReviewComments: [],
     composerThreadContexts: [],
     attachmentTargetKey: target,
     isComposerDraftTargetOpen: () => true,

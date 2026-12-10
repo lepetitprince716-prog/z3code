@@ -5151,6 +5151,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           return {
             ...thread,
             ...(command.title === undefined ? {} : { title: command.title, titleRenamed: true }),
+            ...(command.regenerateTitle === true
+              ? { titleRegeneration: { requestId: command.commandId, startedAt: now } }
+              : command.regenerateTitle === false || command.title !== undefined
+                ? { titleRegeneration: null }
+                : {}),
             ...(command.limitRecovery === undefined ? {} : { limitRecovery }),
             ...(command.limitRecovery !== undefined &&
             limitRecovery?.snooze === true &&

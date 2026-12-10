@@ -2,7 +2,7 @@ import type { CodeViewItem, File as FileInstance, FileDiff, PostRenderPhase } fr
 import type { FileOptions } from "@pierre/diffs/react";
 import { type ClipboardEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 
-import { StyledDiffCodeView } from "~/components/diffs/StyledDiffCodeView";
+import { StyledCodeView } from "./StyledCodeView";
 import { useClientSettings } from "~/hooks/useSettings";
 import { useRenderedAppearance } from "~/hooks/useTheme";
 import { useDiffThemeName } from "~/lib/diffRendering";
@@ -147,7 +147,7 @@ export default function ReadOnlySourcePreview(props: {
         if (root) selection.sync(root, text);
       }}
     >
-      <StyledDiffCodeView<unknown>
+      <StyledCodeView<unknown>
         // Not keyed on the text: a file that grows or finishes downloading keeps its scroll position.
         key={`${props.name}:${resolvedTheme}`}
         className="file-preview-virtualizer min-h-0 flex-1 overflow-auto"

@@ -17,8 +17,6 @@ import {
   addableTaskFolderRepositories,
   deriveTurnRepositoryChanges,
   repositoryCheckpointScopeIds,
-  repositoryFilePath,
-  repositorySectionForPath,
   repositorySectionSummary,
   resolveWorktreeRepositorySelection,
   rewindFileRestore,
@@ -28,7 +26,6 @@ import {
   threadGitRepositories,
   threadRepositoryScopes,
   threadRepositorySections,
-  turnDiffSections,
   worktreeRepositoryChoices,
 } from "./threadRepositories.ts";
 
@@ -403,47 +400,6 @@ describe("turn changes", () => {
       "api",
       "web",
     ]);
-  });
-});
-
-describe("turnDiffSections", () => {
-  const sections = turnDiffSections(
-    {
-      diff: "diff --git a/README.md b/README.md\n",
-      repositories: [
-        { name: "api", repositoryPath: "/work/api", relativePath: "api", diff: "diff api\n" },
-        { name: "empty", repositoryPath: "/work/empty", relativePath: "empty", diff: "" },
-        {
-          name: "api-client",
-          repositoryPath: "/work/api/client",
-          relativePath: "api/client",
-          diff: "diff client\n",
-        },
-        { name: "shared", repositoryPath: "/shared", relativePath: "../shared", diff: "diff s\n" },
-      ],
-    },
-    "wrapper",
-  );
-
-  it("puts the thread folder first and drops empty patches", () => {
-    expect(sections.map(({ key, name, relativePath }) => [key, name, relativePath])).toEqual([
-      [".", "wrapper", ""],
-      ["/work/api", "api", "api"],
-      ["/work/api/client", "api-client", "api/client"],
-      ["/shared", "shared", "../shared"],
-    ]);
-    expect(turnDiffSections({ diff: "" }, "wrapper")).toEqual([]);
-    expect(turnDiffSections({ diff: "", repositories: [] }, "wrapper")).toEqual([]);
-  });
-
-  it("maps a thread-relative path back to the innermost repository", () => {
-    expect(repositoryFilePath("api/client", "src/a.ts")).toBe("api/client/src/a.ts");
-    expect(repositoryFilePath("", "src/a.ts")).toBe("src/a.ts");
-    const match = repositorySectionForPath(sections, "api/client/src/a.ts");
-    expect([match?.section.name, match?.path]).toEqual(["api-client", "src/a.ts"]);
-    expect(repositorySectionForPath(sections, "../shared/x.ts")?.path).toBe("x.ts");
-    expect(repositorySectionForPath(sections, "README.md")).toBeNull();
-    expect(repositorySectionForPath(sections, "apiary/x.ts")).toBeNull();
   });
 });
 

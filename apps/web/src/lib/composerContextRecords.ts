@@ -7,8 +7,6 @@ import {
   COMPOSER_CONTEXT_PREVIEW_COMMENT_MAX_CHARS,
   COMPOSER_CONTEXT_PREVIEW_ELEMENTS_MAX,
   COMPOSER_CONTEXT_PREVIEW_STYLE_CHANGES_MAX,
-  COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS,
-  COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
   COMPOSER_CONTEXT_SHORT_STRING_MAX_CHARS,
   COMPOSER_CONTEXT_TERMINAL_TEXT_MAX_CHARS,
 } from "@t3tools/contracts";
@@ -60,7 +58,6 @@ import {
   normalizeTerminalContextText,
   type TerminalContextDraft,
 } from "./terminalContext";
-import type { ReviewCommentContext } from "~/reviewCommentContext";
 import type { MessageResolver } from "~/i18n/messages";
 import { changeRequestTermKind } from "~/components/changeRequestTerm";
 
@@ -79,7 +76,7 @@ function clampContextText(value: string, max: number): string {
   return `${value.slice(0, end)}${TRUNCATION_MARKER}`;
 }
 
-type ReviewCommentPresentation = ReviewCommentContext | ReviewCommentContextRecord;
+type ReviewCommentPresentation = ReviewCommentContextRecord;
 
 function basename(filePath: string): string {
   return filePath.split(/[\\/]/).at(-1) ?? filePath;
@@ -336,22 +333,8 @@ export function terminalContextReference(context: TerminalContextDraft): Compose
   };
 }
 
-export function reviewCommentContextId(commentId: string): ComposerContextId {
-  return toKindScopedComposerContextId("review-comment", commentId);
-}
-
 export function previewAnnotationContextId(annotationId: string): ComposerContextId {
   return toKindScopedComposerContextId("preview-annotation", annotationId);
-}
-
-export function reviewCommentContextReference(
-  comment: ReviewCommentContext,
-): ComposerContextReference {
-  return {
-    kind: "review-comment",
-    contextId: reviewCommentContextId(comment.id),
-    label: reviewCommentContextLabel(comment),
-  };
 }
 
 export function previewAnnotationContextReference(
@@ -450,28 +433,6 @@ export function terminalContextRecord(context: TerminalContextDraft): TerminalCo
   };
 }
 
-export function reviewCommentContextRecord(
-  comment: ReviewCommentContext,
-): ReviewCommentContextRecord {
-  return {
-    version: 1,
-    contextId: reviewCommentContextId(comment.id),
-    kind: "review-comment",
-    label: sanitizeComposerContextLabel(reviewCommentContextLabel(comment), "review-comment"),
-    sectionId: comment.sectionId,
-    sectionTitle: comment.sectionTitle,
-    filePath: comment.filePath,
-    startIndex: comment.startIndex,
-    endIndex: comment.endIndex,
-    rangeLabel: comment.rangeLabel,
-    text: clampContextText(comment.text, COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS),
-    diff: clampContextText(comment.diff, COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS),
-    ...(comment.fenceLanguage !== undefined ? { fenceLanguage: comment.fenceLanguage } : {}),
-    ...(comment.pullRequest !== undefined ? { pullRequest: comment.pullRequest } : {}),
-  };
-}
-
-// Stored in the record and read by the agent, so it stays English.
 function previewAnnotationTargetSummary(annotation: PreviewAnnotationPayload): string {
   const parts: string[] = [];
   const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
@@ -623,7 +584,6 @@ export function attachmentContextRecord(
 
 export function buildMessageContext(input: {
   terminalContexts: ReadonlyArray<TerminalContextDraft>;
-  reviewComments: ReadonlyArray<ReviewCommentContext>;
   previewAnnotations: ReadonlyArray<PreviewAnnotationPayload>;
   threadContexts?: ReadonlyArray<ThreadContextRecord>;
   environmentContexts?: ReadonlyArray<EnvironmentContextRecord>;
@@ -637,7 +597,6 @@ export function buildMessageContext(input: {
   );
   const records: ComposerContextRecord[] = [
     ...input.terminalContexts.map(terminalContextRecord),
-    ...input.reviewComments.map(reviewCommentContextRecord),
     ...(input.threadContexts ?? []),
     ...(input.environmentContexts ?? []),
     ...(input.replyTo ? [input.replyTo] : []),
@@ -732,22 +691,6 @@ export function terminalContextDraftFromRecord(
     lineStart: record.lineStart,
     lineEnd: record.lineEnd,
     text: record.text,
-  };
-}
-
-export function reviewCommentFromRecord(record: ReviewCommentContextRecord): ReviewCommentContext {
-  return {
-    id: producerIdFromComposerContextId("review-comment", record.contextId),
-    sectionId: record.sectionId,
-    sectionTitle: record.sectionTitle,
-    filePath: record.filePath,
-    startIndex: record.startIndex,
-    endIndex: record.endIndex,
-    rangeLabel: record.rangeLabel,
-    text: record.text,
-    diff: record.diff,
-    ...(record.fenceLanguage !== undefined ? { fenceLanguage: record.fenceLanguage } : {}),
-    ...(record.pullRequest !== undefined ? { pullRequest: record.pullRequest } : {}),
   };
 }
 

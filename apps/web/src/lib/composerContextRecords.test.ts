@@ -1,3 +1,4 @@
+import { ComposerContextId } from "@t3tools/contracts";
 import {
   EnvironmentId,
   MessageId,
@@ -15,7 +16,6 @@ import {
   previewAnnotationTargetText,
   resolveUserMessageContext,
   selectedMessageContextFragment,
-  reviewCommentContextRecord,
   terminalContextRecord,
   uploadedAttachmentContextRecord,
 } from "./composerContextRecords";
@@ -117,19 +117,6 @@ describe("composerContextRecords", () => {
           createdAt: "2026-01-01T00:00:00.000Z",
         },
       ],
-      reviewComments: [
-        {
-          id,
-          sectionId: "s",
-          sectionTitle: "Review",
-          filePath: "file.ts",
-          startIndex: 0,
-          endIndex: 0,
-          rangeLabel: "L1",
-          text: "Review",
-          diff: "",
-        },
-      ],
       previewAnnotations: [{ ...annotation, id }],
       attachments: [
         {
@@ -157,7 +144,7 @@ describe("composerContextRecords", () => {
         },
       ],
     })!;
-    expect(decodeMessageContext(context).records).toHaveLength(5);
+    expect(decodeMessageContext(context).records).toHaveLength(4);
     const preview = context.records.find((record) => record.kind === "preview-annotation");
     const image = context.records.find((record) => record.kind === "image");
     expect(preview).toMatchObject({ screenshotContextId: image!.contextId });
@@ -267,28 +254,7 @@ describe("composerContextRecords", () => {
     expect(record.elementIds?.[49]).toBe("el_49");
   });
 
-  it("clamps oversized review and terminal selections so the records still encode", () => {
-    const build = (diffLength: number) =>
-      reviewCommentContextRecord({
-        id: "rc-big",
-        sectionId: "file:a/b.ts",
-        sectionTitle: "File comment",
-        filePath: "a/b.ts",
-        startIndex: 0,
-        endIndex: 1,
-        rangeLabel: "L1",
-        text: "Why?",
-        diff: "d".repeat(diffLength),
-      });
-
-    const atLimit = build(32_000);
-    expect(atLimit.diff).toHaveLength(32_000);
-    const overLimit = build(32_001);
-    expect(overLimit.diff.length).toBeLessThanOrEqual(32_000);
-    expect(overLimit.diff.endsWith("… truncated …")).toBe(true);
-    expect(() => decodeMessageContext({ version: 1, records: [atLimit] })).not.toThrow();
-    expect(() => decodeMessageContext({ version: 1, records: [overLimit] })).not.toThrow();
-
+  it("clamps oversized terminal selections so the records still encode", () => {
     const terminal = terminalContextRecord({
       id: "term-big",
       threadId: ThreadId.make("t"),
@@ -315,12 +281,15 @@ describe("composerContextRecords", () => {
 
   it("resolves structured context directly and upgrades legacy text otherwise", () => {
     const structured = resolveUserMessageContext({
-      text: "hi [b.ts L4](t3-context://v1/review-comment/rc-1)",
+      text: "hi [b.ts L4](t3-context://v1/review-comment/review-comment_rc-1)",
       context: {
         version: 1,
         records: [
-          reviewCommentContextRecord({
-            id: "rc-1",
+          {
+            version: 1 as const,
+            kind: "review-comment" as const,
+            contextId: ComposerContextId.make("review-comment_rc-1"),
+            label: "b.ts L4",
             sectionId: "s",
             sectionTitle: "t",
             filePath: "a/b.ts",
@@ -329,7 +298,7 @@ describe("composerContextRecords", () => {
             rangeLabel: "L4",
             text: "",
             diff: "",
-          }),
+          },
         ],
       },
     });
@@ -339,29 +308,6 @@ describe("composerContextRecords", () => {
     });
     expect(legacy.text).toBe("hi\n\n[T line 1](t3-context://v1/terminal/legacy_terminal_1)");
     expect(legacy.recordsById.get("legacy_terminal_1")?.kind).toBe("terminal");
-  });
-});
-
-describe("producer ids that do not fit the grammar", () => {
-  it("folds review comment ids and keeps the raw id in the draft shape", () => {
-    const record = reviewCommentContextRecord({
-      id: "pull-request-finding:42",
-      sectionId: "s",
-      sectionTitle: "t",
-      filePath: "a/b.ts",
-      startIndex: 0,
-      endIndex: 0,
-      rangeLabel: "L1",
-      text: "",
-      diff: "",
-    });
-    expect(record.contextId).toMatch(/^review-comment_pull-request-finding-42-[0-9a-f]{16}$/);
-    expect(
-      resolveUserMessageContext({
-        text: `[b.ts L1](t3-context://v1/review-comment/${record.contextId})`,
-        context: { version: 1, records: [record] },
-      }).recordsById.has(record.contextId),
-    ).toBe(true);
   });
 });
 
@@ -376,8 +322,11 @@ describe("selectedMessageContextFragment", () => {
     lineEnd: 1,
     text: "A",
   });
-  const review = reviewCommentContextRecord({
-    id: "rc-1",
+  const review = {
+    version: 1 as const,
+    kind: "review-comment" as const,
+    contextId: ComposerContextId.make("review-comment_rc-1"),
+    label: "b.ts L4",
     sectionId: "s",
     sectionTitle: "t",
     filePath: "a/b.ts",
@@ -386,7 +335,7 @@ describe("selectedMessageContextFragment", () => {
     rangeLabel: "L4",
     text: "",
     diff: "",
-  });
+  };
   const input = {
     records: [terminal, review],
     environmentId: EnvironmentId.make("env"),

@@ -23,7 +23,6 @@ export type SettingsPath =
   | "/settings/diagnostics"
   | "/settings/appearance"
   | "/settings/chat"
-  | "/settings/diffs"
   | "/settings/keybindings"
   | "/settings/providers"
   | "/settings/tools"
@@ -102,7 +101,6 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/general": msg("General"),
   "/settings/appearance": msg("Appearance"),
   "/settings/chat": msg("Chat"),
-  "/settings/diffs": msg("Diffs & pull requests"),
   "/settings/keybindings": msg("Keybindings"),
   "/settings/providers": msg("Providers"),
   "/settings/threads": msg("Threads"),
@@ -137,13 +135,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
   {
     heading: msg("Preferences"),
     headingHidden: true,
-    paths: [
-      "/settings/general",
-      "/settings/appearance",
-      "/settings/chat",
-      "/settings/diffs",
-      "/settings/keybindings",
-    ],
+    paths: ["/settings/general", "/settings/appearance", "/settings/chat", "/settings/keybindings"],
   },
   {
     heading: msg("Agents"),
@@ -371,14 +363,6 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("transparent transparency solid menus dialogs composer")],
   },
   {
-    id: "diff-color-scheme",
-    title: msg("Diff colors"),
-    to: "/settings/diffs",
-    searchTerms: [
-      msg("red green blue orange additions deletions changes counts palette colorblind"),
-    ],
-  },
-  {
     id: "chat-width",
     title: msg("Chat width"),
     to: "/settings/appearance",
@@ -444,7 +428,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "code-font",
     title: msg("Code font"),
     to: "/settings/appearance",
-    searchTerms: [msg("typography family size monospace code blocks diffs file previews")],
+    searchTerms: [msg("typography family size monospace code blocks and file previews")],
   },
   {
     id: "terminal-font",
@@ -469,7 +453,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "word-wrap",
     title: msg("Word wrap"),
     to: "/settings/appearance",
-    searchTerms: [msg("long lines code blocks diffs file previews")],
+    searchTerms: [msg("long lines code blocks and file previews")],
   },
   {
     id: "composer-context",
@@ -675,32 +659,10 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("output token paragraph buffered wait turn legacy")],
   },
   {
-    id: "hide-whitespace-changes",
-    title: msg("Hide whitespace changes"),
-    to: "/settings/diffs",
-    searchTerms: [msg("diff ignore spaces edits default")],
-  },
-  {
-    id: "default-diff-file-state",
-    title: msg("Default diff file state"),
-    to: "/settings/diffs",
-    searchTerms: [msg("collapsed expanded collapse expand files pull request pr code tab")],
-  },
-  {
-    id: "diff-layout",
-    title: msg("Diff layout"),
-    to: "/settings/diffs",
-    searchTerms: [msg("stacked split side by side unified inline view")],
-  },
-  {
     id: "proactive-panels",
-    title: msg("Open subagents, pull requests, and changes panels proactively"),
-    to: "/settings/diffs",
-    searchTerms: [
-      msg(
-        "proactive automatically open subagents agents diff pull request pr right panel agent completion",
-      ),
-    ],
+    title: msg("Open subagents panel proactively"),
+    to: "/settings/appearance",
+    searchTerms: [msg("proactive automatically open subagents agents right panel")],
   },
   {
     id: "skills-in-slash-menu",
@@ -1222,7 +1184,6 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/general": null,
   "/settings/appearance": null,
   "/settings/chat": null,
-  "/settings/diffs": null,
   "/settings/keybindings": null,
   "/settings/providers": null,
   "/settings/threads": null,

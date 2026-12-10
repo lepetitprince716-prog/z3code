@@ -5,8 +5,8 @@ import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { type ClosedViewEntry, useClosedViewStore } from "./closedViewStore";
 
 const refA = scopeThreadRef("env-1" as EnvironmentId, ThreadId.make("thread-A"));
-const diff = (threadRef: typeof refA) =>
-  ({ kind: "panel-tab", threadRef, surface: { kind: "diff", id: "diff" } }) as const;
+const files = (threadRef: typeof refA) =>
+  ({ kind: "panel-tab", threadRef, surface: { kind: "files", id: "files" } }) as const;
 
 beforeEach(() => {
   useClosedViewStore.setState({ entries: [] });
@@ -21,7 +21,7 @@ describe("closedViewStore", () => {
       // Saved before a side chat's tab became a `thread` surface.
       surface: { id: "side-chat:side", kind: "side-chat", threadId: "side" } as never,
     });
-    const publicId = store.remember(diff(refA));
+    const publicId = store.remember(files(refA));
     const { storage, name } = useClosedViewStore.persist.getOptions();
     await storage!.setItem(name!, {
       state: {
@@ -71,6 +71,12 @@ describe("closedViewStore", () => {
             kind: "panel-tab",
             threadRef: refA,
             surface: { id: "pull-requests", kind: "pull-requests" },
+          },
+          {
+            id: "closed-diff",
+            kind: "panel-tab",
+            threadRef: refA,
+            surface: { id: "diff", kind: "diff" },
           },
           ...useClosedViewStore.getState().entries,
         ] as ClosedViewEntry[],

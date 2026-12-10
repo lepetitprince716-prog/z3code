@@ -664,7 +664,6 @@ describe("composerDraftStore environment contexts", () => {
     expect(
       buildMessageContext({
         terminalContexts: [],
-        reviewComments: [],
         previewAnnotations: [],
         environmentContexts: restored?.environmentContexts ?? [],
       })?.records,
@@ -1692,38 +1691,6 @@ describe("createDeferredStorage", () => {
     vi.advanceTimersByTime(300);
     expect(serialize).toHaveBeenCalledTimes(1);
     expect(base.setItem).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("composerDraftStore inline context references", () => {
-  const threadId = ThreadId.make("thread-inline-context");
-  const threadRef = scopeThreadRef(TEST_ENVIRONMENT_ID, threadId);
-  const reviewComment = {
-    id: "rc-1",
-    sectionId: "file:a/b.ts",
-    sectionTitle: "File comment",
-    filePath: "a/b.ts",
-    startIndex: 3,
-    endIndex: 3,
-    rangeLabel: "L4",
-    text: "Why?",
-    diff: "const x = 1;",
-  };
-  const reviewLink = "[b.ts L4](t3-context://v1/review-comment/review-comment_rc-1)";
-
-  beforeEach(() => {
-    resetComposerDraftStore();
-  });
-
-  it("appends a link when a review comment is added and strips it on removal", () => {
-    const store = useComposerDraftStore.getState();
-    store.setPrompt(threadRef, "look");
-    store.addReviewComment(threadRef, reviewComment);
-    expect(draftFor(threadId, TEST_ENVIRONMENT_ID)?.prompt).toBe(`look ${reviewLink} `);
-    store.addReviewComment(threadRef, { ...reviewComment, text: "edited" });
-    expect(draftFor(threadId, TEST_ENVIRONMENT_ID)?.prompt).toBe(`look ${reviewLink} `);
-    store.removeReviewComment(threadRef, "rc-1");
-    expect(draftFor(threadId, TEST_ENVIRONMENT_ID)?.prompt).toBe("look");
   });
 });
 

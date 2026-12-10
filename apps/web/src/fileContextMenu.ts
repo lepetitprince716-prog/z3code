@@ -9,7 +9,10 @@ import {
 } from "@t3tools/contracts";
 
 import { contextMenuSourceOf } from "./contextMenuSource";
-import { joinDiffFilePath, resolveDiffPathForWorkspace } from "./diffFileActions";
+import {
+  joinWorkspaceFilePath,
+  resolveRepositoryPathForWorkspace,
+} from "./components/files/workspaceFilePaths";
 import {
   revealInFileExplorerLabelForKind,
   revealInFileExplorerLabelForOs,
@@ -48,7 +51,7 @@ export interface FileContextMenuTarget {
 }
 
 function resolveFileContextMenuAbsolutePath(target: FileContextMenuTarget): string | null {
-  const workspaceFilePath = resolveDiffPathForWorkspace({
+  const workspaceFilePath = resolveRepositoryPathForWorkspace({
     filePath: target.filePath,
     workspaceRoot: target.workspaceRoot,
     repositoryRoot: target.repositoryRoot,
@@ -59,7 +62,7 @@ function resolveFileContextMenuAbsolutePath(target: FileContextMenuTarget): stri
       ? workspaceFilePath
       : null;
   }
-  return joinDiffFilePath(target.workspaceRoot, workspaceFilePath);
+  return joinWorkspaceFilePath(target.workspaceRoot, workspaceFilePath);
 }
 
 const EDITOR_LABEL_BY_ID = new Map(EDITORS.map((editor) => [editor.id, editor.label]));

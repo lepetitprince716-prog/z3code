@@ -116,7 +116,6 @@ import * as AnalyticsService from "./telemetry/AnalyticsService.ts";
 import * as AntigravityInstallation from "./provider/AntigravityInstallation.ts";
 import * as ProviderInstallation from "./provider/providerInstallation.ts";
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
-import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
 import * as NativeChildWorkQuery from "./orchestration-v2/NativeChildWorkQuery.ts";
 import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
@@ -162,7 +161,6 @@ import * as RelayClient from "@t3tools/shared/relayClient";
 import * as RemoteOpenTargets from "./environment/RemoteOpenTargets.ts";
 import * as RepositoryIdentityResolver from "./project/RepositoryIdentityResolver.ts";
 import * as ResourceTelemetry from "./resourceTelemetry/ResourceTelemetry.ts";
-import * as ReviewService from "./review/ReviewService.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
 import * as FeedbackStore from "./feedback/FeedbackStore.ts";
@@ -1608,7 +1606,6 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
     supported: true,
   }),
   Layer.mock(BackgroundPolicy.BackgroundPolicy)({}),
-  Layer.mock(CheckpointDiffQuery.CheckpointDiffQuery)({}),
   Layer.mock(NativeChildWorkQuery.NativeChildWorkQuery)({}),
   Layer.mock(CommandOutputHub.CommandOutputHub)({}),
   ThreadViewers.layer,
@@ -1644,7 +1641,6 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(RelayClient.RelayClient)({}),
   Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({}),
   Layer.mock(ResourceTelemetry.ResourceTelemetry)({}),
-  Layer.mock(ReviewService.ReviewService)({}),
   Layer.mock(ScheduledTasks.ScheduledTaskService)({}),
   Layer.mock(SecretRequests.SecretRequests)({}),
   Layer.mock(FeedbackStore.FeedbackStore)({}),
@@ -5462,10 +5458,10 @@ it.effect(
         id: RpcMessage.RequestId("upsert-kb"),
         tag: WS_METHODS.serverUpsertKeybinding,
         payload: {
-          key: "mod+d",
-          command: "diff.toggle",
+          key: "mod+alt+e",
+          command: "rightPanel.toggleMaximized",
           when: "false",
-          replace: { key: "mod+d", command: "diff.toggle", when: "!terminalFocus" },
+          replace: { key: "mod+alt+e", command: "rightPanel.toggleMaximized" },
           overridesOnly: true,
           keybindingsDefaultsDigest: KEYBINDINGS_DEFAULTS_DIGEST,
         },
@@ -5498,9 +5494,11 @@ it.effect(
       );
       assert.deepEqual(
         mergeWithDefaultKeybindings(compactKbEvent.payload.keybindings).filter(
-          (rule) => rule.command === "diff.toggle",
+          (rule) => rule.command === "rightPanel.toggleMaximized",
         ),
-        legacyKbEvent.payload.keybindings.filter((rule) => rule.command === "diff.toggle"),
+        legacyKbEvent.payload.keybindings.filter(
+          (rule) => rule.command === "rightPanel.toggleMaximized",
+        ),
       );
 
       yield* Queue.take(providerSubscribed);

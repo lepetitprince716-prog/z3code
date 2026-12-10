@@ -69,7 +69,7 @@ describe("reopenClosedView", () => {
 
 describe("planNextReopen", () => {
   const entries: ClosedViewEntry[] = [
-    { id: "a", kind: "panel-tab", threadRef, surface: { kind: "diff", id: "diff" } },
+    { id: "a", kind: "panel-tab", threadRef, surface: { kind: "subagents", id: "subagents" } },
     { id: "b", kind: "panel-tab", threadRef, surface: { kind: "files", id: "files" } },
   ];
   const known: ReopenOwnerState = {
@@ -82,8 +82,8 @@ describe("planNextReopen", () => {
   };
   const openDiff: ThreadRightPanelState = {
     isOpen: true,
-    activeSurfaceId: "diff",
-    surfaces: [{ kind: "diff", id: "diff" }],
+    activeSurfaceId: "subagents",
+    surfaces: [{ kind: "subagents", id: "subagents" }],
   };
 
   it.each([

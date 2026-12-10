@@ -11,7 +11,6 @@ import { AsyncResult } from "effect/reactivity";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { useDiffPanelStore } from "../diffPanelStore";
 import { useRightPanelStore } from "../rightPanelStore";
 import {
   readThreadDetailsExpanded,
@@ -212,7 +211,6 @@ import { useThreadActions } from "./useThreadActions";
 
 function seedThreadPanelState(ref: ScopedThreadRef) {
   useRightPanelStore.getState().show(ref);
-  useDiffPanelStore.getState().selectGitScope(ref, "branch");
   setThreadDetailsExpanded(ref, "pullRequests", true);
 }
 
@@ -220,18 +218,15 @@ function threadPanelStatePresence(ref: ScopedThreadRef) {
   const key = scopedThreadKey(ref);
   return {
     rightPanel: key in useRightPanelStore.getState().byThreadKey,
-    diffPanel: key in useDiffPanelStore.getState().byThreadKey,
     threadDetailsExpanded: readThreadDetailsExpanded(ref, "pullRequests"),
   };
 }
 const panelStateKept = {
   rightPanel: true,
-  diffPanel: true,
   threadDetailsExpanded: true,
 };
 const panelStateCleared = {
   rightPanel: false,
-  diffPanel: false,
   threadDetailsExpanded: false,
 };
 
@@ -304,7 +299,6 @@ beforeEach(() => {
   state.afterRequest = undefined;
   state.sessionLookupFails = false;
   useRightPanelStore.setState(useRightPanelStore.getInitialState(), true);
-  useDiffPanelStore.setState(useDiffPanelStore.getInitialState(), true);
   removeThreadDetailsExpanded(target);
   removeThreadDetailsExpanded(scopeThreadRef(secondary, ThreadId.make("side-chat")));
 });

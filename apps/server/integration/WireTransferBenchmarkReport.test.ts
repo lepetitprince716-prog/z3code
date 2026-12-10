@@ -32,11 +32,11 @@ const SCENARIO_BUCKET_MAP: ReadonlyArray<
   ["shell-resume-check", "reconnect-resume"],
   ["resume-idle-thread", "reconnect-resume"],
   ["resume-short-turn", "reconnect-resume"],
-  ["terminal-burst-and-reattach", "terminal-vcs-diff-sse"],
-  ["vcs-status-stream", "terminal-vcs-diff-sse"],
-  ["review-diff-preview", "terminal-vcs-diff-sse"],
-  ["projects-list-entries", "terminal-vcs-diff-sse"],
-  ["sse-event-stream", "terminal-vcs-diff-sse"],
+  ["terminal-burst-and-reattach", "terminal-vcs-files-sse"],
+  ["vcs-status-stream", "terminal-vcs-files-sse"],
+  ["projects-read-file", "terminal-vcs-files-sse"],
+  ["projects-list-entries", "terminal-vcs-files-sse"],
+  ["sse-event-stream", "terminal-vcs-files-sse"],
   ["telemetry-history-poll", "telemetry-diagnostics"],
 ];
 

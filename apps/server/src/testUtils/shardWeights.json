@@ -7,7 +7,6 @@
   "src/auth/McpOAuth.test.ts": 1.4,
   "src/auth/SessionStore.test.ts": 0.9,
   "src/auth/replayMarkers.test.ts": 3.7,
-  "src/checkpointing/CheckpointDiffQuery.test.ts": 1.1,
   "src/checkpointing/CheckpointStore.test.ts": 0.9,
   "src/cli/config.test.ts": 0.6,
   "src/cli/pair.test.ts": 1.5,

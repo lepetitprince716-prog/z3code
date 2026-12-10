@@ -27,13 +27,11 @@ import {
   type OrchestrationV2ProviderSession,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
-  type ReviewDiffPreviewInput,
   type ServerConfig as ServerConfigType,
   type ServerLifecycleStreamEvent,
 } from "@t3tools/contracts";
 import { MAX_SOCKET_ACK_WINDOW } from "@t3tools/shared/socketFrameParts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
@@ -64,7 +62,6 @@ import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import * as RpcSession from "../rpc/session.ts";
 import { v2Now, v2Projection, v2ThreadId } from "./orchestrationV2TestFixtures.ts";
 import { EnvironmentQueryStore } from "./queryPersistence.ts";
-import { createReviewEnvironmentAtoms } from "./review.ts";
 import { createServerEnvironmentAtoms } from "./server.ts";
 import { createThreadVisitTracker } from "./threadVisits.ts";
 
@@ -83,7 +80,6 @@ interface ClientWireEfficiencyResult {
 
 const CLIENT_WIRE_CEILINGS = {
   "lifecycle-subscriptions-on-connect": 3,
-  "diff-patch-refetches-on-unchanged-preview": 5,
   "command-unbounded-projection-prefetches": 2,
   "ws-client-acks-per-50-chunks": 50,
   "ws-client-ack-payload-bytes-per-50-chunks": 1_550,
@@ -284,14 +280,6 @@ const makeRpcRuntime = Effect.fn("WireEfficiency.makeRpcRuntime")(function* (
   return { runtime, registry, supervisor };
 });
 
-const readAtomValue = <A, E>(
-  registry: AtomRegistry.AtomRegistry,
-  atom: Atom.Atom<AsyncResult.AsyncResult<A, E>>,
-) =>
-  AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true }).pipe(
-    Effect.tap(() => Effect.yieldNow),
-  );
-
 const readStreamAtomValue = <A, E>(
   registry: AtomRegistry.AtomRegistry,
   atom: Atom.Atom<AsyncResult.AsyncResult<A, E>>,
@@ -375,94 +363,6 @@ const measureLifecycleSubscriptionsOnConnect = Effect.fn(
   expect(migration.status).toBe("complete");
 
   return lifecycleSubscriptions;
-});
-
-// 2. Diff file patch refetches triggered by unchanged preview generatedAt bumps.
-const measureDiffPatchRefetchesOnUnchangedPreview = Effect.fn(
-  "WireEfficiency.measureDiffPatchRefetchesOnUnchangedPreview",
-)(function* () {
-  let now = 0;
-  using _now = vi.spyOn(Date, "now").mockImplementation(() => now);
-  const filePaths = Array.from({ length: 5 }, (_, index) => `src/module-${index}.ts`);
-  let previewReads = 0;
-  let patchReads = 0;
-
-  const client = {
-    [WS_METHODS.reviewGetDiffPreview]: (input: ReviewDiffPreviewInput) =>
-      Effect.sync(() => {
-        if (input.file) {
-          patchReads += 1;
-        } else {
-          previewReads += 1;
-        }
-        return {
-          cwd: input.cwd,
-          generatedAt: DateTime.makeUnsafe(previewReads),
-          sources: [
-            {
-              id: "working-tree",
-              kind: "working-tree" as const,
-              title: "Uncommitted",
-              baseRef: "HEAD",
-              headRef: null,
-              diff: input.file ? `--- a/${input.file.path}\n+++ b/${input.file.path}\n+ok\n` : "",
-              diffHash: "unchanged-working-tree-hash",
-              truncated: false,
-              patchesDeferred: input.file === undefined,
-              files: filePaths.map((path) => ({
-                path,
-                previousPath: null,
-                additions: 1,
-                deletions: 0,
-              })),
-            },
-          ],
-        };
-      }),
-  } as unknown as WsRpcProtocolClient;
-
-  const { runtime, registry } = yield* makeRpcRuntime(client);
-  const review = createReviewEnvironmentAtoms(runtime);
-  const previewInput = {
-    cwd: "/workspace/wire-efficiency",
-    sourceKind: "working-tree",
-    metadataOnly: true,
-  } as const;
-  const previewAtom = review.diffPreview({ environmentId: ENV_ID, input: previewInput });
-  const patchAtoms = filePaths.map((path) =>
-    review.diffFilePatch({
-      environmentId: ENV_ID,
-      input: {
-        request: {
-          cwd: "/workspace/wire-efficiency",
-          sourceKind: "working-tree",
-          file: { sourceKind: "working-tree", path, previousPath: null },
-        },
-        cacheKey: path,
-        preview: previewInput,
-      },
-    }),
-  );
-
-  const unmounts = [registry.mount(previewAtom)];
-  yield* Effect.addFinalizer(() => Effect.sync(() => unmounts.forEach((unmount) => unmount())));
-
-  // Clients list patches from the loaded preview, so they mount once it settles.
-  const initialPreview = yield* readAtomValue(registry, previewAtom);
-  unmounts.push(...patchAtoms.map((atom) => registry.mount(atom)));
-  yield* Effect.forEach(patchAtoms, (atom) => readAtomValue(registry, atom));
-  expect(patchReads).toBe(filePaths.length);
-
-  // Revalidate preview later: diffHash and files are unchanged, only generatedAt advances.
-  now = 1_000;
-  const patchReadsBeforeRefresh = patchReads;
-  registry.refresh(previewAtom);
-  const refreshedPreview = yield* readAtomValue(registry, previewAtom);
-  expect(refreshedPreview.generatedAt).not.toEqual(initialPreview.generatedAt);
-  expect(refreshedPreview.sources[0]?.diffHash).toBe(initialPreview.sources[0]?.diffHash);
-  yield* Effect.forEach(patchAtoms, (atom) => readAtomValue(registry, atom));
-
-  return patchReads - patchReadsBeforeRefresh;
 });
 
 // 3 & 4. Full-projection prefetches issued by stopThreadSession and revertThreadCheckpoint.
@@ -948,9 +848,6 @@ describe("client wire efficiency benchmark", () => {
       const lifecycleSubscriptions = yield* measureLifecycleSubscriptionsOnConnect().pipe(
         Effect.scoped,
       );
-      const diffPatchRefetches = yield* measureDiffPatchRefetchesOnUnchangedPreview().pipe(
-        Effect.scoped,
-      );
       const unboundedPrefetches = yield* measureCommandProjectionPrefetches().pipe(Effect.scoped);
       const { ackFrames, ackPayloadBytes } = yield* measureClientStreamAcks().pipe(Effect.scoped);
       const visitDispatches = yield* measureThreadVisitDispatchesPer60sStream();
@@ -962,13 +859,6 @@ describe("client wire efficiency benchmark", () => {
           unit: "count",
           observed: lifecycleSubscriptions,
           ceiling: CLIENT_WIRE_CEILINGS["lifecycle-subscriptions-on-connect"],
-        },
-        {
-          id: "diff-patch-refetches-on-unchanged-preview",
-          label: "Diff file patches refetched on unchanged preview",
-          unit: "count",
-          observed: diffPatchRefetches,
-          ceiling: CLIENT_WIRE_CEILINGS["diff-patch-refetches-on-unchanged-preview"],
         },
         {
           id: "command-unbounded-projection-prefetches",

@@ -7,13 +7,12 @@ import {
   type UncontrolledCodeViewProps,
 } from "@pierre/diffs/react";
 /* oxlint-enable eslint/no-restricted-imports */
-import { useGT } from "gt-react";
 import type { Ref } from "react";
 
 import { DIFF_SURFACE_THEME_UNSAFE_CSS } from "~/lib/diffRendering";
-import { DiffWorkerPoolProvider } from "../DiffWorkerPoolProvider";
+import { CodeHighlightWorkerPoolProvider } from "./CodeHighlightWorkerPoolProvider";
 
-export const DIFF_VIEW_UNSAFE_CSS = `${DIFF_SURFACE_THEME_UNSAFE_CSS}
+const CODE_VIEW_UNSAFE_CSS = `${DIFF_SURFACE_THEME_UNSAFE_CSS}
 /* A 1fr track's automatic minimum grows with the currently mounted lines. In split
    wrap mode that shifts width between columns, rewraps rows and makes the virtualizer
    repeatedly correct the scroll position. Keep both code columns at the same width. */
@@ -215,37 +214,29 @@ export const DIFF_VIEW_UNSAFE_CSS = `${DIFF_SURFACE_THEME_UNSAFE_CSS}
 }
 `;
 
-export type StyledDiffCodeViewOptions<LAnnotation> = Omit<
+export type StyledCodeViewOptions<LAnnotation> = Omit<
   NonNullable<CodeViewProps<LAnnotation, undefined>["options"]>,
   "unsafeCSS" | "itemMetrics" | "layout"
 >;
 
-type StyledDiffCodeViewProps<LAnnotation> = (
+type StyledCodeViewProps<LAnnotation> = (
   | Omit<ControlledCodeViewProps<LAnnotation, undefined>, "options">
   | Omit<UncontrolledCodeViewProps<LAnnotation, undefined>, "options">
 ) & {
-  readonly options?: StyledDiffCodeViewOptions<LAnnotation>;
+  readonly options?: StyledCodeViewOptions<LAnnotation>;
   readonly viewerRef?: Ref<CodeViewHandle<LAnnotation, undefined>>;
   readonly unsafeCSSExtra?: string;
 };
 
-export function StyledDiffCodeView<LAnnotation = undefined>({
+export function StyledCodeView<LAnnotation = undefined>({
   options,
   viewerRef,
   className,
   unsafeCSSExtra,
   ...props
-}: StyledDiffCodeViewProps<LAnnotation>) {
-  const gt = useGT();
-  // The change bars are colour alone; this names each changed line for screen readers.
-  const lineKindCss = `[data-indicators="bars"] [data-line][data-line-type="change-deletion"]::before {
-  content: "" / ${JSON.stringify(gt({ context: "diff line, read by screen readers" })`Removed`)};
-}
-[data-indicators="bars"] [data-line][data-line-type="change-addition"]::before {
-  content: "" / ${JSON.stringify(gt({ context: "diff line, read by screen readers" })`Added`)};
-}`;
+}: StyledCodeViewProps<LAnnotation>) {
   return (
-    <DiffWorkerPoolProvider>
+    <CodeHighlightWorkerPoolProvider>
       <CodeView<LAnnotation>
         {...props}
         {...(viewerRef ? { ref: viewerRef } : {})}
@@ -257,8 +248,8 @@ export function StyledDiffCodeView<LAnnotation = undefined>({
         options={{
           ...options,
           unsafeCSS: unsafeCSSExtra
-            ? `${DIFF_VIEW_UNSAFE_CSS}\n${lineKindCss}\n${unsafeCSSExtra}`
-            : `${DIFF_VIEW_UNSAFE_CSS}\n${lineKindCss}`,
+            ? `${CODE_VIEW_UNSAFE_CSS}\n${unsafeCSSExtra}`
+            : `${CODE_VIEW_UNSAFE_CSS}`,
           itemMetrics: {
             diffHeaderHeight: 32,
             hunkSeparatorHeight: 24,
@@ -273,6 +264,6 @@ export function StyledDiffCodeView<LAnnotation = undefined>({
           layout: { paddingTop: 0, paddingBottom: 0, gap: 0 },
         }}
       />
-    </DiffWorkerPoolProvider>
+    </CodeHighlightWorkerPoolProvider>
   );
 }

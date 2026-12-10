@@ -1,4 +1,3 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
 import { joinPath } from "@t3tools/shared/fileLinks";
 import {
   isAbsolutePath,
@@ -6,16 +5,6 @@ import {
   normalizeFileMetadataPath,
   workspaceRelativeFilePath,
 } from "@t3tools/shared/path";
-
-import { useRightPanelStore } from "./rightPanelStore";
-
-interface OpenDiffFilePrimaryActionInput {
-  readonly threadRef: ScopedThreadRef | null;
-  readonly filePath: string;
-  readonly activeCwd: string | undefined;
-  readonly repositoryRoot?: string | undefined;
-  readonly openInEditor: (targetPath: string) => void;
-}
 
 function normalizedRelativePathSegments(
   filePath: string,
@@ -55,7 +44,7 @@ function repositoryRelativeWorkspaceSegments(
   return normalizedWorkspaceRoot.slice(repositoryPrefix.length).split(separator).filter(Boolean);
 }
 
-export function resolveDiffPathForWorkspace(input: {
+export function resolveRepositoryPathForWorkspace(input: {
   readonly filePath: string;
   readonly workspaceRoot: string | undefined;
   readonly repositoryRoot: string | undefined;
@@ -96,28 +85,6 @@ export function resolveDiffPathForWorkspace(input: {
   return relativeSegments.length > 0 ? relativeSegments.join("/") : null;
 }
 
-export function joinDiffFilePath(cwd: string, relativePath: string): string {
+export function joinWorkspaceFilePath(cwd: string, relativePath: string): string {
   return joinPath(cwd, relativePath, isWindowsAbsolutePath(cwd) ? "\\" : "/");
-}
-
-export function openDiffFilePrimaryAction({
-  threadRef,
-  filePath,
-  activeCwd,
-  repositoryRoot,
-  openInEditor,
-}: OpenDiffFilePrimaryActionInput): void {
-  const workspaceFilePath = resolveDiffPathForWorkspace({
-    filePath,
-    workspaceRoot: activeCwd,
-    repositoryRoot,
-  });
-  if (!workspaceFilePath) return;
-
-  if (threadRef) {
-    useRightPanelStore.getState().openFile(threadRef, workspaceFilePath);
-    return;
-  }
-
-  openInEditor(activeCwd ? joinDiffFilePath(activeCwd, workspaceFilePath) : workspaceFilePath);
 }

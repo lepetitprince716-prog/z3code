@@ -35,7 +35,6 @@ import {
   Bot,
   ChevronLeft,
   ChevronRight,
-  FileDiff,
   Files,
   MessagesSquare,
   Plus,
@@ -114,14 +113,12 @@ export interface RightPanelTabsProps {
   onMoveSurfaces?: (surfaceIds: readonly string[], targetId: string) => void;
   onCopyFilePath: (relativePath: string) => void;
   onAddTerminal: () => void;
-  onAddDiff: () => void;
   onAddFiles: () => void;
   /** Absent where subagents are not offered (e.g. non-thread pages). */
   onAddSubagents?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
   terminalAvailable: boolean;
-  diffAvailable: boolean;
   filesAvailable: boolean;
   subagentsAvailable?: boolean;
   subagentsStatus?: "approval" | "user_input" | "running" | null | undefined;
@@ -134,7 +131,6 @@ export interface RightPanelTabsProps {
 const SURFACE_DISABLED_REASONS = {
   terminal: msg("Terminal surfaces are only available from a project thread."),
   files: msg("Files are only available when a project is open."),
-  diff: msg("Diff is only available for server threads in Git repositories."),
   subagents: msg("This thread has no subagents yet."),
   sideChat: msg("Side chats start after the first message."),
 } as const;
@@ -157,7 +153,6 @@ const LAUNCHER_SHORTCUT_BLOCKING_LAYERS = [
 const SURFACE_UNAVAILABLE_HINTS = {
   terminal: msg("Available when a project is open."),
   files: msg("Available when a project is open."),
-  diff: msg("Available for Git repositories."),
   subagents: msg("No subagents in this thread yet."),
   sideChat: msg("Available after the first message."),
 } as const;
@@ -235,14 +230,12 @@ function SurfaceMenuItem(props: {
 function RightPanelEmptyState(props: {
   open: boolean;
   onAddTerminal: () => void;
-  onAddDiff: () => void;
   onAddFiles: () => void;
   /** Absent where subagents are not offered. */
   onAddSubagents?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
   terminalAvailable: boolean;
-  diffAvailable: boolean;
   filesAvailable: boolean;
   subagentsAvailable: boolean;
   sideChatAvailable: boolean;
@@ -268,14 +261,6 @@ function RightPanelEmptyState(props: {
       available: props.filesAvailable,
       disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.files),
       onClick: props.onAddFiles,
-    },
-    {
-      label: msg("Diff"),
-      icon: FileDiff,
-      shortcut: "D",
-      available: props.diffAvailable,
-      disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.diff),
-      onClick: props.onAddDiff,
     },
     ...(props.onAddSubagents
       ? [
@@ -442,8 +427,6 @@ function surfaceTitle(
   resolve: MessageResolver = m,
 ): string {
   switch (surface.kind) {
-    case "diff":
-      return resolve(msg("Diff"));
     case "files":
       return resolve(msg("Files"));
     case "file":
@@ -477,8 +460,6 @@ function SurfaceIcon({
   subagentsStatus?: "approval" | "user_input" | "running" | null | undefined;
 }) {
   switch (surface.kind) {
-    case "diff":
-      return <FileDiff className="size-3 shrink-0" />;
     case "files":
       return <Files className="size-3 shrink-0" />;
     case "file":
@@ -866,14 +847,6 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       available: props.filesAvailable,
       disabledReason: messages(SURFACE_DISABLED_REASONS.files),
       onClick: props.onAddFiles,
-    },
-    {
-      label: msg("Diff"),
-      icon: FileDiff,
-      shortcut: "D",
-      available: props.diffAvailable,
-      disabledReason: messages(SURFACE_DISABLED_REASONS.diff),
-      onClick: props.onAddDiff,
     },
     ...(props.onAddSubagents
       ? [
@@ -1287,12 +1260,10 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           <RightPanelEmptyState
             open={props.open ?? true}
             onAddTerminal={props.onAddTerminal}
-            onAddDiff={props.onAddDiff}
             onAddFiles={props.onAddFiles}
             onAddSubagents={props.onAddSubagents}
             onAddSideChat={props.onAddSideChat}
             terminalAvailable={props.terminalAvailable}
-            diffAvailable={props.diffAvailable}
             filesAvailable={props.filesAvailable}
             subagentsAvailable={props.subagentsAvailable === true}
             sideChatAvailable={props.sideChatAvailable === true}

@@ -51,7 +51,6 @@ import {
   waitForThreadShell,
 } from "../state/entities";
 import { useUiStateStore } from "../uiStateStore";
-import { useDiffPanelStore } from "../diffPanelStore";
 import { useRightPanelStore } from "../rightPanelStore";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { removeThreadDetailsExpanded } from "../threadDetailsExpandedStore";
@@ -259,7 +258,6 @@ function expireThreadUndos(target: ScopedThreadRef, kinds: readonly string[]) {
 
 function clearDeletedThreadPanelState(ref: ScopedThreadRef) {
   useRightPanelStore.getState().removeThread(ref);
-  useDiffPanelStore.getState().removeThread(ref);
   removeThreadDetailsExpanded(ref);
 }
 
