@@ -289,8 +289,27 @@ class PackageVersionTest(GuardTest):
                 f"See patches/left-pad{AT}1.3.0.patch.",
                 f"  patches/left-pad{AT}1.3.0-beta.patch",
                 f"  patches/left-pad{AT}1.3.0-rc.1.patch",
+                f'  "left-pad{AT}1.3.0": "patches/left-pad{AT}1.3.0.patch",',
+                f"  (patches/left-pad{AT}1.3.0.patch) and `patches/left-pad{AT}1.3.0.patch`",
+                f"  patches/left-pad{AT}1.3.0.patch: patches/left-pad{AT}1.3.0.patch\r",
             ),
             {},
+        )
+
+    def test_a_patch_name_ends_where_a_file_name_can_end(self) -> None:
+        lines = (
+            f"dev{AT}1.2.3.patch。example-mail.org",
+            f"dev{AT}1.2.3.patch．example-mail.org",
+            f"dev{AT}1.2.3.patché.example-mail.org",
+            f"dev{AT}1.2.3.patch.éxample-mail.org",
+            f"dev{AT}1.2.3.patch​.example-mail.org",
+            f"dev{AT}1.2.3.patch%2Eexample-mail.org",
+            f'"dev{AT}1.2.3.patch"{AT}example-mail.org',
+            f'"dev{AT}1.2.3.patch x"{AT}example-mail.org',
+        )
+        self.assertEqual(
+            self.rules_by_line(*lines),
+            {number: {"email"} for number in range(1, len(lines) + 1)},
         )
 
     def test_addresses_and_hosts_are_still_found(self) -> None:
