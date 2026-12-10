@@ -24,14 +24,14 @@ it.effect("reports a missing capability with the neutral error", () => {
   };
 
   return Effect.gen(function* () {
-    const error = yield* McpInvocationContext.requireMcpCapability("worktree").pipe(
+    const error = yield* McpInvocationContext.requireMcpCapability("background-wait").pipe(
       Effect.provideService(McpInvocationContext.McpInvocationContext, invocation),
       Effect.flip,
     );
 
     expect(error).toBeInstanceOf(McpCapabilityUnavailableError);
     expect(error).toMatchObject({
-      capability: "worktree",
+      capability: "background-wait",
       threadId: invocation.thread?.threadId,
     });
 
