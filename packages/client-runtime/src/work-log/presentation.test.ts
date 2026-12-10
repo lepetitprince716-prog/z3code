@@ -157,15 +157,6 @@ describe("resolveWorkEntryToolPresentation", () => {
     };
     expect(workEntryDisplayIndicatesToolFailure(childFailure)).toBe(false);
   });
-  it.each(["mcp__t3-code__preview_click", "T3-code.preview_click"])(
-    "recognizes browser tool names across providers: %s",
-    (label) => {
-      expect(resolveWorkEntryToolPresentation({ label })).toEqual({
-        displayName: "Clicking in the preview browser",
-        icon: "browser",
-      });
-    },
-  );
 });
 
 describe("workEntriesViewedImages", () => {

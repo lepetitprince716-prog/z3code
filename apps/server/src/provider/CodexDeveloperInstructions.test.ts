@@ -10,10 +10,10 @@ describe("buildCodexAdditionalContext", () => {
   describe.each([
     { model: "custom-model", modelName: "Custom 🦊 Model", reasoningEffort: "xhigh" },
   ])("with runtime $model", (runtime) => {
-    it.each([{ browser: true, device: true }])(
-      "keeps every entry within Codex's per-entry cap with tools %j",
-      (availability) => {
-        const context = buildCodexAdditionalContext(runtime, availability);
+    it.each([{ nativeSubagents: true }, { nativeSubagents: false }])(
+      "keeps every entry within Codex's per-entry cap with options %j",
+      (options) => {
+        const context = buildCodexAdditionalContext(runtime, options);
 
         for (const [key, entry] of Object.entries(context)) {
           // Codex counts ceil(UTF-8 bytes / 4) tokens, excluding keys and wrappers.

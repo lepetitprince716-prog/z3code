@@ -3580,7 +3580,6 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
         providerInstanceId: instanceId,
         endpoint: "http://127.0.0.1:3773/mcp",
         authorizationHeader: "Bearer thread-credential",
-        browserToolsAvailable: false,
       });
       yield* Effect.addFinalizer(() => mcpSessions.clear(threadId));
       const server = "t3-code-c26f2f1fb6fbbcc2";
@@ -3646,7 +3645,6 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
         providerInstanceId: instanceId,
         endpoint: "http://127.0.0.1:3773/mcp",
         authorizationHeader: "Bearer thread-credential",
-        browserToolsAvailable: false,
         tools: {
           servers: servers.map((name) => ({
             name,

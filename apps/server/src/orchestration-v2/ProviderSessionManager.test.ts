@@ -919,7 +919,7 @@ const layerPausingMcpRegistry = (pause: {
     }),
   ).pipe(Layer.provide(layerTestMcpRegistry));
 
-function makeBrowserAccessProject(projectId: ProjectId): Project {
+function makeAgentAccessProject(projectId: ProjectId): Project {
   return {
     id: projectId,
     title: "Browser access project",
@@ -952,12 +952,7 @@ const unreadableSettings = (layer: ReturnType<typeof ServerSettings.layerTest>) 
     }),
   ).pipe(Layer.provide(layer));
 
-function runBrowserAccessScenario(input: {
-  readonly enableAgentBrowserAccess: boolean;
-  readonly projectOverride: boolean;
-  readonly deviceOverride?: boolean;
-  readonly enableAgentDeviceAccess?: boolean;
-  readonly enableDeviceSupport?: boolean;
+function runAgentAccessScenario(input: {
   readonly createThread?: boolean;
   readonly projectExists?: boolean;
   readonly delegatedBy?: ThreadId;
@@ -971,14 +966,14 @@ function runBrowserAccessScenario(input: {
     const mcpConfigs = yield* Ref.make<
       ReadonlyArray<McpProviderSession.McpProviderSessionConfig | undefined>
     >([]);
-    const projectId = ProjectId.make("project-provider-session-manager-browser-access");
-    const threadId = ThreadId.make("thread-provider-session-manager-browser-access");
+    const projectId = ProjectId.make("project-provider-session-manager-agent-access");
+    const threadId = ThreadId.make("thread-provider-session-manager-agent-access");
     const layerProjectService = Layer.mock(ProjectService.ProjectService)({
       getById: (requestedProjectId) =>
         Effect.succeed(
           input.projectExists === false
             ? Option.none()
-            : Option.some(makeBrowserAccessProject(requestedProjectId)),
+            : Option.some(makeAgentAccessProject(requestedProjectId)),
         ),
     });
 
@@ -1019,25 +1014,14 @@ function runBrowserAccessScenario(input: {
             ? unreadableSettings
             : (layer: ReturnType<typeof ServerSettings.layerTest>) => layer)(
             ServerSettings.layerTest({
-              enableAgentBrowserAccess: input.enableAgentBrowserAccess,
               ...(input.mcpServers === undefined ? {} : { mcpServers: input.mcpServers }),
-              ...(input.enableAgentDeviceAccess === undefined
+              ...(input.projectMcpServers === undefined
                 ? {}
-                : { enableAgentDeviceAccess: input.enableAgentDeviceAccess }),
-              ...(input.enableDeviceSupport === undefined
-                ? {}
-                : { enableDeviceSupport: input.enableDeviceSupport }),
-              projectSettingsOverrides: {
-                [projectId]: {
-                  enableAgentBrowserAccess: input.projectOverride,
-                  ...(input.deviceOverride === undefined
-                    ? {}
-                    : { enableAgentDeviceAccess: input.deviceOverride }),
-                  ...(input.projectMcpServers === undefined
-                    ? {}
-                    : { mcpServers: input.projectMcpServers }),
-                },
-              },
+                : {
+                    projectSettingsOverrides: {
+                      [projectId]: { mcpServers: input.projectMcpServers },
+                    },
+                  }),
             }),
           ),
         }),
@@ -2445,7 +2429,7 @@ it.effect(
         assert.equal(resolved?.thread.threadId, threadId);
         assert.deepEqual(
           resolved?.capabilities,
-          new Set(["preview", "orchestration", "worktree", "pull-requests", "issues"]),
+          new Set(["orchestration", "worktree", "pull-requests", "issues"]),
         );
 
         assert.isFalse(yield* captured!.hasPendingWake!);
@@ -2518,81 +2502,10 @@ it.effect.each([{ relationshipToParent: "subagent", subagent: true }] as const)(
 );
 
 it.effect(
-  "ProviderSessionManagerV2 withholds the preview capability when agent browser access is off",
-  () =>
-    Effect.gen(function* () {
-      const state = yield* Ref.make(emptyState);
-      const mcpConfigs = yield* Ref.make<
-        ReadonlyArray<McpProviderSession.McpProviderSessionConfig | undefined>
-      >([]);
-      const effect = Effect.gen(function* () {
-        const eventSink = yield* EventSink.EventSinkV2;
-        const idAllocator = yield* IdAllocator.IdAllocatorV2;
-        const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
-        const registry = yield* McpSessionRegistry.McpSessionRegistry;
-        const now = yield* DateTime.now;
-        const threadId = ThreadId.make("thread-provider-session-manager-no-browser");
-        const providerSessionId = yield* idAllocator.allocate.providerSession({
-          providerInstanceId: modelSelection.instanceId,
-          threadId,
-        });
-
-        yield* eventSink.write({
-          events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
-        });
-        yield* manager.open({
-          threadId,
-          providerSessionId,
-          modelSelection,
-          runtimePolicy,
-        });
-
-        const captured = (yield* Ref.get(mcpConfigs))[0];
-        assert.isDefined(captured);
-        assert.equal(captured?.browserToolsAvailable, false);
-        const token = captured?.authorizationHeader.replace(/^Bearer\s+/, "");
-        const resolved = yield* registry.resolve(token!);
-        assert.deepEqual(
-          resolved?.capabilities,
-          new Set(["orchestration", "worktree", "pull-requests", "issues"]),
-        );
-
-        yield* manager.close(providerSessionId);
-      });
-
-      yield* effect.pipe(
-        Effect.provide(
-          layerTest({
-            state,
-            idleTimeoutMs: 1_000,
-            mcpConfigs,
-            serverSettingsLayer: ServerSettings.layerTest({
-              enableAgentBrowserAccess: false,
-            }).pipe(Layer.orDie),
-          }),
-        ),
-      );
-    }),
-);
-
-it.effect("ProviderSessionManagerV2 honors a project browser-access opt-out", () =>
-  Effect.gen(function* () {
-    const captured = yield* runBrowserAccessScenario({
-      enableAgentBrowserAccess: true,
-      projectOverride: false,
-    });
-    assert.isDefined(captured);
-    assert.equal(captured?.browserToolsAvailable, false);
-  }),
-);
-
-it.effect(
   "ProviderSessionManagerV2 fills MCP servers' environment variables and leaves out one that isn't set",
   () =>
     Effect.gen(function* () {
-      const captured = yield* runBrowserAccessScenario({
-        enableAgentBrowserAccess: true,
-        projectOverride: true,
+      const captured = yield* runAgentAccessScenario({
         mcpServers: {
           linear: {
             enabled: true,
@@ -5157,65 +5070,6 @@ it.effect.each(["missing", "file"] as const)(
         );
       }).pipe(Effect.provide(layerTest({ state, idleTimeoutMs: 60_000 })));
     }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
-);
-
-it.effect(
-  "ProviderSessionManagerV2 applies project device access independently of browser access",
-  () =>
-    Effect.gen(function* () {
-      const enabled = yield* runBrowserAccessScenario({
-        enableAgentBrowserAccess: false,
-        projectOverride: false,
-        deviceOverride: true,
-        enableDeviceSupport: true,
-      });
-      assert.isTrue(enabled?.capabilities?.has("device"));
-      assert.isFalse(enabled?.browserToolsAvailable);
-      const denied = yield* runBrowserAccessScenario({
-        enableAgentBrowserAccess: false,
-        projectOverride: false,
-        deviceOverride: true,
-        enableDeviceSupport: true,
-        projectExists: false,
-      });
-      assert.isFalse(denied?.capabilities?.has("device"));
-    }),
-);
-
-it.effect("ProviderSessionManagerV2 withholds device tools while device support is off", () =>
-  Effect.gen(function* () {
-    const global = yield* runBrowserAccessScenario({
-      enableAgentBrowserAccess: false,
-      projectOverride: false,
-      enableAgentDeviceAccess: true,
-      enableDeviceSupport: false,
-    });
-    assert.isFalse(
-      global?.capabilities?.has("device"),
-      "global agent device access granted device tools with device support off",
-    );
-    const project = yield* runBrowserAccessScenario({
-      enableAgentBrowserAccess: false,
-      projectOverride: false,
-      deviceOverride: true,
-      enableDeviceSupport: false,
-    });
-    assert.isFalse(
-      project?.capabilities?.has("device"),
-      "project agent device access granted device tools with device support off",
-    );
-    const missingProject = yield* runBrowserAccessScenario({
-      enableAgentBrowserAccess: false,
-      projectOverride: false,
-      enableAgentDeviceAccess: true,
-      enableDeviceSupport: false,
-      projectExists: false,
-    });
-    assert.isFalse(
-      missingProject?.capabilities?.has("device"),
-      "agent device access granted device tools with device support off for a missing project",
-    );
-  }),
 );
 
 // regression: #49432 the four-hour idle pin cap killed background work that dies with its process

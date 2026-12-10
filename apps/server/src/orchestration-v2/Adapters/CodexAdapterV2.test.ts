@@ -2730,7 +2730,6 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         providerInstanceId: ProviderInstanceId.make("codex"),
         endpoint: "http://127.0.0.1:43123/mcp",
         authorizationHeader: "Bearer secret-codex-token",
-        browserToolsAvailable: true,
       });
       const requests: Array<unknown> = [];
       const preamble = codexReplayPreamble({
@@ -2827,7 +2826,6 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         providerInstanceId: ProviderInstanceId.make("codex"),
         endpoint: "http://127.0.0.1:43123/mcp",
         authorizationHeader: "Bearer secret-codex-token",
-        browserToolsAvailable: true,
         tools: {
           servers: [
             {
@@ -4105,7 +4103,6 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         providerInstanceId: ProviderInstanceId.make("codex"),
         endpoint: "http://127.0.0.1:43123/mcp",
         authorizationHeader: "Bearer test",
-        browserToolsAvailable: true,
       });
       yield* harness.runtime.startTurn({
         ...makeCodexTestTurnInput({
@@ -4212,7 +4209,6 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         providerInstanceId: ProviderInstanceId.make("codex"),
         endpoint: "http://127.0.0.1:43123/mcp",
         authorizationHeader: "Bearer test",
-        browserToolsAvailable: true,
       });
       yield* harness.runtime.startTurn(
         makeCodexTestTurnInput({
@@ -12217,7 +12213,6 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           providerInstanceId: ProviderInstanceId.make("codex"),
           endpoint: "http://127.0.0.1:43123/mcp",
           authorizationHeader: "Bearer test",
-          browserToolsAvailable: true,
           hasPendingWake: Deferred.succeed(lookupStarted, undefined).pipe(
             Effect.andThen(Deferred.await(lookupAnswered)),
             Effect.as(true),

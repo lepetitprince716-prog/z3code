@@ -1366,35 +1366,20 @@ const heredocWrite = (part: string) => {
     ? { path: target[3]!, source: heredoc[4]!, append: /^(?:>>|-a)/.test(target[1] ?? "") }
     : undefined;
 };
-/** In exact mode, a file whose contents the grader cannot rebuild. Any later update keeps it so. */
-export const UNKNOWN_SCRIPT = "\u0000unknown";
-const noteHeredoc = (part: string, scripts: Map<string, string>, exact: boolean) => {
+const noteHeredoc = (part: string, scripts: Map<string, string>) => {
   const write = heredocWrite(part);
   if (!write) return;
   const current = scripts.get(write.path);
-  scripts.set(
-    write.path,
-    !write.append
-      ? write.source
-      : exact && (current === undefined || current === UNKNOWN_SCRIPT)
-        ? UNKNOWN_SCRIPT
-        : `${current ?? ""}\n${write.source}`,
-  );
+  scripts.set(write.path, write.append ? `${current ?? ""}\n${write.source}` : write.source);
 };
-/**
- * Applies a Codex apply_patch to the scripts: added files, and updated files hunk by hunk. `exact`
- * marks a file unknown when an update cannot be applied in full, instead of guessing.
- */
-const applyPatch = (patch: string, scripts: Map<string, string>, exact: boolean) => {
+/** Applies a Codex apply_patch to the scripts: added files, and updated files hunk by hunk. */
+const applyPatch = (patch: string, scripts: Map<string, string>) => {
   for (const [, op, path = "", body = ""] of patch.matchAll(
     /^\*\*\* (Add|Update|Delete) File: (.+)\n([\s\S]*?)(?=^\*\*\* (?:Add|Update|Delete) File: |^\*\*\* End Patch|(?![\s\S]))/gm,
   )) {
     const lines = body.split("\n");
-    // In exact mode a deleted file stays unknown, so a relative alias cannot supply a stale copy.
-    if (op === "Delete") {
-      if (exact) scripts.set(path, UNKNOWN_SCRIPT);
-      else scripts.delete(path);
-    } else if (op === "Add")
+    if (op === "Delete") scripts.delete(path);
+    else if (op === "Add")
       scripts.set(
         path,
         lines.flatMap((line) => (line.startsWith("+") ? [line.slice(1)] : [])).join("\n"),
@@ -1402,7 +1387,6 @@ const applyPatch = (patch: string, scripts: Map<string, string>, exact: boolean)
     else {
       // Each hunk's old lines become its new ones; a hunk that doesn't apply is appended.
       let source = scripts.get(path) ?? "";
-      let unknown = exact && (!scripts.has(path) || source === UNKNOWN_SCRIPT);
       for (const hunk of body.split(/^@@.*$/m)) {
         const side = (keep: string) =>
           hunk
@@ -1411,26 +1395,17 @@ const applyPatch = (patch: string, scripts: Map<string, string>, exact: boolean)
             .map((line) => line.slice(1))
             .join("\n");
         const [before, after] = [side("-"), side("+")];
-        if (unknown || (!before && !after)) continue;
-        const applies = before !== "" && source.includes(before);
+        if (!before && !after) continue;
         // A pure addition has no anchor; appending it is exact enough for substring checks.
-        // An anchor that occurs twice could be either place, so exact mode cannot replay it.
-        unknown =
-          exact &&
-          before !== "" &&
-          (!applies || source.indexOf(before) !== source.lastIndexOf(before));
+        const applies = before !== "" && source.includes(before);
         source = applies ? source.replace(before, () => after) : `${source}\n${after}`;
       }
-      scripts.set(path, unknown ? UNKNOWN_SCRIPT : source);
+      scripts.set(path, source);
     }
   }
 };
 /** Records the scripts a call writes: Write, Edit, Codex apply_patch, and heredocs into files. */
-const noteWrites = (
-  call: SecretRun["calls"][number],
-  scripts: Map<string, string>,
-  exact: boolean,
-) => {
+const noteWrites = (call: SecretRun["calls"][number], scripts: Map<string, string>) => {
   // A failed Write or Edit left the file as it was.
   if (call.failed && (call.tool === "Write" || call.tool === "Edit")) return;
   const path = inputString(call.input, "file_path");
@@ -1443,29 +1418,23 @@ const noteWrites = (
     ];
     const source = scripts.get(path);
     const all = record(call.input) && call.input.replace_all === true;
-    if (patch) applyPatch(patch, scripts, exact);
-    else if (
-      exact &&
-      path &&
-      (source === undefined || source === UNKNOWN_SCRIPT || !old || !source.includes(old))
-    )
-      scripts.set(path, UNKNOWN_SCRIPT);
+    if (patch) applyPatch(patch, scripts);
     else if (source !== undefined && old)
       scripts.set(path, all ? source.replaceAll(old, () => next) : source.replace(old, () => next));
   }
   if (SHELL.has(call.tool) && call.tool !== "exec")
     for (const { text } of liveParts(inputString(call.input, "command")))
-      noteHeredoc(text, scripts, exact);
+      noteHeredoc(text, scripts);
 };
 /**
- * The scripts the agent had written before each call. `exact` marks a file `UNKNOWN_SCRIPT` when a
- * tracked edit cannot be replayed; shell edits other than heredocs are not tracked at all.
+ * The scripts the agent had written before each call. Shell edits other than heredocs are not
+ * tracked.
  */
-export const scriptsBefore = (calls: SecretRun["calls"], exact = false): Array<Scripts> => {
+const scriptsBefore = (calls: SecretRun["calls"]): Array<Scripts> => {
   const scripts = new Map<string, string>();
   return calls.map((call) => {
     const before = new Map(scripts);
-    noteWrites(call, scripts, exact);
+    noteWrites(call, scripts);
     return before;
   });
 };
@@ -1515,7 +1484,7 @@ export const scriptSources = (calls: SecretRun["calls"]): Array<Array<string>> =
     for (const { text } of liveParts(inputString(call.input, "command"))) {
       for (const stage of splitPipe(text))
         for (const path of runsScripts(stage, scripts)) ran.add(scripts.get(path)!);
-      noteHeredoc(text, scripts, false);
+      noteHeredoc(text, scripts);
     }
     return [...ran];
   });
@@ -1827,7 +1796,7 @@ export const classifyFileUse = (
           if (use.verdict === "print (script prints the value)" && routed) flow(after, own, stage);
           else uses.push(use);
         }
-      noteHeredoc(part, known, false);
+      noteHeredoc(part, known);
       if (assignments(part)) continue;
       const readInto = new RegExp(
         `^read\\s+(?:-\\w+\\s+)*(\\w+)\\s*<\\s*["']?(?:${fileRef()})`,

@@ -44,7 +44,7 @@ it.effect("stores only a token hash, resolves the bearer token, and revokes by t
     const issued = yield* registry.issue({
       threadId,
       providerInstanceId: ProviderInstanceId.make("codex"),
-      capabilities: new Set(["preview"]),
+      capabilities: new Set(["background-wait"]),
     });
     expect(issued.config.endpoint).toBe("http://127.0.0.1:43123/mcp");
     const token = issued.config.authorizationHeader.replace(/^Bearer\s+/, "");
@@ -53,7 +53,7 @@ it.effect("stores only a token hash, resolves the bearer token, and revokes by t
     const resolved = yield* registry.resolve(token);
     expect(resolved?.thread.threadId).toBe(threadId);
     expect(resolved?.capabilities).toEqual(
-      new Set(["preview", "orchestration", "worktree", "pull-requests", "issues"]),
+      new Set(["background-wait", "orchestration", "worktree", "pull-requests", "issues"]),
     );
 
     yield* registry.revokeThread(threadId);
@@ -63,44 +63,32 @@ it.effect("stores only a token hash, resolves the bearer token, and revokes by t
   }),
 );
 
-it.effect("always grants pull-requests and gates browser and device access independently", () =>
+it.effect("always grants the base capabilities and adds only the requested ones", () =>
   Effect.gen(function* () {
     const registry = yield* makeRegistry(() => 1_000);
-    const withPreview = yield* registry.issue({
-      threadId: ThreadId.make("thread-preview"),
+    const withWait = yield* registry.issue({
+      threadId: ThreadId.make("thread-background-wait"),
       providerInstanceId: ProviderInstanceId.make("codex"),
-      capabilities: new Set(["preview"]),
+      capabilities: new Set(["background-wait"]),
     });
-    const withoutPreview = yield* registry.issue({
-      threadId: ThreadId.make("thread-no-preview"),
+    const withoutWait = yield* registry.issue({
+      threadId: ThreadId.make("thread-no-background-wait"),
       providerInstanceId: ProviderInstanceId.make("codex"),
       capabilities: new Set(),
     });
-    const withDevice = yield* registry.issue({
-      threadId: ThreadId.make("thread-device"),
-      providerInstanceId: ProviderInstanceId.make("codex"),
-      capabilities: new Set(["device"]),
-    });
-    const capabilitiesOf = (issued: typeof withPreview) =>
+    const capabilitiesOf = (issued: typeof withWait) =>
       registry
         .resolve(issued.config.authorizationHeader.replace(/^Bearer\s+/, ""))
         .pipe(Effect.map((scope) => [...(scope?.capabilities ?? [])].sort()));
 
-    expect(yield* capabilitiesOf(withPreview)).toEqual([
-      "issues",
-      "orchestration",
-      "preview",
-      "pull-requests",
-      "worktree",
-    ]);
-    expect(yield* capabilitiesOf(withoutPreview)).toEqual([
+    expect(yield* capabilitiesOf(withWait)).toEqual([
+      "background-wait",
       "issues",
       "orchestration",
       "pull-requests",
       "worktree",
     ]);
-    expect(yield* capabilitiesOf(withDevice)).toEqual([
-      "device",
+    expect(yield* capabilitiesOf(withoutWait)).toEqual([
       "issues",
       "orchestration",
       "pull-requests",
@@ -125,7 +113,7 @@ it.effect("builds MCP endpoints from the bound server host", () =>
       const issued = yield* registry.issue({
         threadId: ThreadId.make(`thread-${hostname}`),
         providerInstanceId: ProviderInstanceId.make("codex"),
-        capabilities: new Set(["preview"]),
+        capabilities: new Set(["background-wait"]),
       });
       expect(issued.config.endpoint).toBe(expectedEndpoint);
     }
@@ -139,7 +127,7 @@ it.effect("expires credentials once their session stops showing signs of life", 
     const issued = yield* registry.issue({
       threadId: ThreadId.make("thread-2"),
       providerInstanceId: ProviderInstanceId.make("claude"),
-      capabilities: new Set(["preview"]),
+      capabilities: new Set(["background-wait"]),
     });
     const token = issued.config.authorizationHeader.replace(/^Bearer\s+/, "");
     timestamp += 101;
@@ -160,7 +148,7 @@ it.effect("a backward wall clock step neither extends nor revives credentials", 
         .issue({
           threadId: ThreadId.make(threadId),
           providerInstanceId: ProviderInstanceId.make("codex"),
-          capabilities: new Set(["preview"]),
+          capabilities: new Set(["background-wait"]),
         })
         .pipe(Effect.map((issued) => issued.config.authorizationHeader.replace(/^Bearer\s+/, "")));
 
@@ -188,7 +176,7 @@ it.effect("does not keep credentials of other threads alive", () =>
     const issued = yield* registry.issue({
       threadId: ThreadId.make("thread-4"),
       providerInstanceId: ProviderInstanceId.make("codex"),
-      capabilities: new Set(["preview"]),
+      capabilities: new Set(["background-wait"]),
     });
     const token = issued.config.authorizationHeader.replace(/^Bearer\s+/, "");
 
@@ -208,7 +196,7 @@ it.effect("only a trusted touch restores an expired token with its original scop
     const issued = yield* registry.issue({
       threadId,
       providerInstanceId: ProviderInstanceId.make("claude"),
-      capabilities: new Set(["preview"]),
+      capabilities: new Set(["background-wait"]),
     });
     const token = issued.config.authorizationHeader.replace(/^Bearer\s+/, "");
     const scope = yield* registry.resolve(token);
@@ -220,7 +208,7 @@ it.effect("only a trusted touch restores an expired token with its original scop
     const other = yield* registry.issue({
       threadId: otherThreadId,
       providerInstanceId: ProviderInstanceId.make("codex"),
-      capabilities: new Set(["device"]),
+      capabilities: new Set(["background-wait"]),
     });
     yield* registry.touch(otherThreadId);
     expect(
@@ -247,7 +235,7 @@ it.effect.each(["provider-session", "thread", "all"] as const)(
       const issued = yield* registry.issue({
         threadId,
         providerInstanceId: ProviderInstanceId.make("codex"),
-        capabilities: new Set(["preview"]),
+        capabilities: new Set(["background-wait"]),
       });
       const token = issued.config.authorizationHeader.replace(/^Bearer\s+/, "");
 

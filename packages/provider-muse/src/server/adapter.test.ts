@@ -392,11 +392,9 @@ describe("MuseAdapterV2", () => {
         providerInstanceId: INSTANCE_ID,
         endpoint: "http://127.0.0.1:43210/mcp",
         authorizationHeader: "Bearer thread-scoped-test-token",
-        browserToolsAvailable: true,
       };
       for (const nativeId of [undefined, "saved-native-session"]) {
-        const browser = nativeId === undefined;
-        yield* sessions.set({ ...config, capabilities: new Set(browser ? ["preview"] : []) });
+        yield* sessions.set({ ...config, capabilities: new Set() });
         const fake = yield* makeFakeMuse();
         fake.host.initializeResult.grantedCapabilities.push("sessionMcp");
         const harness = yield* makeHarness(fake, INSTANCE_ID, nativeId);
@@ -418,7 +416,6 @@ describe("MuseAdapterV2", () => {
         });
         const turn = yield* fake.takeCall("turn/start");
         assert.match(JSON.stringify(turn.params.input), /t3_feedback/);
-        assert.equal(JSON.stringify(turn.params.input).includes("## T3 Code browser"), browser);
       }
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );

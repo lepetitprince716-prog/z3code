@@ -30,10 +30,6 @@ export function toolGroupSummaryIconName(
       return "terminal";
     case "thread-create":
       return "t3-code";
-    case "browser":
-      return "browser";
-    case "device":
-      return "device";
     case "search":
       return "globe";
     case "file-search":

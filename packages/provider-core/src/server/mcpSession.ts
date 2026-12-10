@@ -59,10 +59,7 @@ export interface McpProviderSessionConfig {
   readonly providerInstanceId: ProviderInstanceId;
   readonly endpoint: string;
   readonly authorizationHeader: string;
-  /** Omit preview_* instructions when the user withholds agent browser access. */
-  readonly browserToolsAvailable: boolean;
   readonly capabilities?: ReadonlySet<string>;
-  readonly agentDeviceEnvironment?: Readonly<Record<string, string>>;
   /** True while a delegated task this thread started will wake it with its result. */
   readonly hasPendingWake?: Effect.Effect<boolean>;
   /** The user's servers and skill switches; absent means none. */
@@ -72,20 +69,4 @@ export interface McpProviderSessionConfig {
    * Its failed startup then gets a Sign in card, which a plain gateway refusal never shows.
    */
   readonly gatewaySignInRequired?: (server: string) => Effect.Effect<boolean>;
-}
-
-export function withAgentDeviceEnvironment(
-  base: NodeJS.ProcessEnv,
-  config: Pick<McpProviderSessionConfig, "agentDeviceEnvironment"> | undefined,
-): NodeJS.ProcessEnv {
-  const extra = config?.agentDeviceEnvironment;
-  if (!extra) return base;
-  const separator = extra.PATH_SEPARATOR ?? ":";
-  const basePath = base.PATH ?? base.Path;
-  const { PATH: shimDir, PATH_SEPARATOR: _separator, ...rest } = extra;
-  return {
-    ...base,
-    ...rest,
-    ...(shimDir ? { PATH: basePath ? `${shimDir}${separator}${basePath}` : shimDir } : {}),
-  };
 }

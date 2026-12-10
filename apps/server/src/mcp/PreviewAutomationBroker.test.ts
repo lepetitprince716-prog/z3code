@@ -37,7 +37,7 @@ const scope = {
     providerInstanceId: ProviderInstanceId.make("codex"),
   },
   client: undefined,
-  capabilities: new Set(["preview"] as const),
+  capabilities: new Set(["orchestration"] as const),
   issuedAt: 1,
 };
 

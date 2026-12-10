@@ -466,7 +466,7 @@ const scope = {
   thread: testThread,
   client: undefined,
   requestNamespace: "browser-test",
-  capabilities: new Set(["preview"] as const),
+  capabilities: new Set(["orchestration"] as const),
   issuedAt: 1,
 };
 const asSession = (providerSessionId: string) => ({

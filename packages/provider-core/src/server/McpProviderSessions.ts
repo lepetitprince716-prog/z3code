@@ -130,14 +130,6 @@ export class McpProviderSessions extends Context.Service<
     // counts for every request of the thread asking `message` that has none yet. For those
     // instances that answer, not the client's reply, is what T3 goes by.
     readonly showsApprovalRequests: (providerInstanceId: ProviderInstanceId) => Effect.Effect<void>;
-    // An adapter that recovers T3 tool results says so for its provider instance, so screenshot
-    // results are kept only where something will take them back out.
-    readonly recoversToolResultImages: (
-      providerInstanceId: ProviderInstanceId,
-    ) => Effect.Effect<void>;
-    readonly areToolResultImagesRecovered: (
-      providerInstanceId: ProviderInstanceId,
-    ) => Effect.Effect<boolean>;
     readonly areApprovalRequestsShown: (
       providerInstanceId: ProviderInstanceId,
     ) => Effect.Effect<boolean>;
@@ -265,7 +257,6 @@ const make = Effect.gen(function* () {
   });
   const approvalRequests = yield* Ref.make(new Map<ThreadId, ReadonlyArray<KeptApprovalRequest>>());
   const approvalRequestsShownBy = yield* Ref.make<ReadonlySet<ProviderInstanceId>>(new Set());
-  const toolResultImagesRecoveredBy = yield* Ref.make<ReadonlySet<ProviderInstanceId>>(new Set());
   const withoutThread = <A>(kept: ReadonlyMap<ThreadId, A>, threadId: ThreadId) => {
     const next = new Map(kept);
     next.delete(threadId);
@@ -455,20 +446,6 @@ const make = Effect.gen(function* () {
     forgetApprovalRequest: Effect.fn("McpProviderSessions.forgetApprovalRequest")(
       function (threadId, id) {
         return Effect.asVoid(takeApprovalRequest(threadId, id));
-      },
-    ),
-    recoversToolResultImages: Effect.fn("McpProviderSessions.recoversToolResultImages")(
-      function (providerInstanceId) {
-        return Ref.update(toolResultImagesRecoveredBy, (current) =>
-          new Set(current).add(providerInstanceId),
-        );
-      },
-    ),
-    areToolResultImagesRecovered: Effect.fn("McpProviderSessions.areToolResultImagesRecovered")(
-      function (providerInstanceId) {
-        return Ref.get(toolResultImagesRecoveredBy).pipe(
-          Effect.map((current) => current.has(providerInstanceId)),
-        );
       },
     ),
     showsApprovalRequests: Effect.fn("McpProviderSessions.showsApprovalRequests")(

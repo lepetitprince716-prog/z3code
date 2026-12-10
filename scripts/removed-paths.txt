@@ -78,6 +78,11 @@ apps/mobile/
 apps/server/scripts/fetch-expo-schema.ts
 apps/server/src/cli/app.test.ts
 apps/server/src/cli/app.ts
+apps/server/src/mcp/McpDeviceToolkit.test.ts
+apps/server/src/mcp/toolkits/device/
+apps/server/src/mcp/toolkits/html/
+apps/server/src/mcp/toolkits/preview/
+apps/server/src/mcp/toolkits/previewControls/
 apps/web/public/.well-known/
 apps/web/public/favicon-16x16.png
 apps/web/src/browser/ElectronBrowserHost.browser.test.tsx
@@ -106,6 +111,13 @@ docs/operations/01_devcontainer.md
 docs/operations/03_release.md
 docs/user/custom-frontends.md
 docs/user/mobile-notifications.md
+evals/mcp-tool-use/agent-device-help.txt
+evals/mcp-tool-use/cases/browser-routing.ndjson
+evals/mcp-tool-use/cases/device-manager.ndjson
+evals/mcp-tool-use/cases/visual-preview.ndjson
+evals/mcp-tool-use/device-grading.ts
+evals/mcp-tool-use/devices.test.ts
+evals/mcp-tool-use/devices.ts
 evals/test-signal/
 infra/
 native/apple-speech/
@@ -122,6 +134,7 @@ oxlint-plugin-t3code/rules/no-mobile-uniwind-theme-escape-hatches.test.ts
 oxlint-plugin-t3code/rules/no-mobile-uniwind-theme-escape-hatches.ts
 oxlint-plugin-t3code/rules/require-registered-list-scroll.test.ts
 oxlint-plugin-t3code/rules/require-registered-list-scroll.ts
+packages/provider-core/src/server/mcpSession.test.ts
 packages/shared/src/desktopAppControl.test.ts
 packages/shared/src/desktopAppControl.ts
 packaging/
