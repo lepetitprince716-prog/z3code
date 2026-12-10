@@ -143,12 +143,12 @@ describe("Antigravity Auto", () => {
       for (const t3Call of [
         request("Run mcp_t3-code_t3_thread_list?"),
         request("Run mcp_t3-code_tool_search?"),
-        request("Run mcp_t3-code_tool_call?", { name: "preview_status", arguments: {} }),
+        request("Run mcp_t3-code_tool_call?", { name: "t3_thread_list", arguments: {} }),
         request("MCP Tool delegate_task", { ServerName: "t3-code", ToolName: "delegate_task" }),
         request("MCP Tool tool_call", {
           ServerName: "t3-code",
           ToolName: "tool_call",
-          Arguments: { name: "preview_status", arguments: {} },
+          Arguments: { name: "t3_thread_list", arguments: {} },
         }),
       ]) {
         expect(antigravityPermissionDisposition(policy, t3Call)).toBe("allow");
@@ -164,7 +164,7 @@ describe("Antigravity Auto", () => {
       }
       for (const otherCall of [
         // Names no server, so another MCP server's tool of the same name looks identical.
-        request("Running preview_status"),
+        request("Running t3_thread_list"),
         request("Running tool_call"),
         request("Run mcp_t3-code_tool_call?"),
         request("Run mcp_t3-code_tool_call?", { name: "tool_call", arguments: {} }),
@@ -176,10 +176,10 @@ describe("Antigravity Auto", () => {
           Arguments: { name: "unknown_tool", arguments: {} },
         }),
         request("Run mcp_github_create_issue"),
-        request("MCP Tool preview_status", { ServerName: "other", ToolName: "preview_status" }),
+        request("MCP Tool t3_thread_list", { ServerName: "other", ToolName: "t3_thread_list" }),
         request("MCP Tool tool_call", { ServerName: "other", ToolName: "tool_call" }),
-        request("Run mcp_t3-code_preview_status", {
-          CommandLine: "Run mcp_t3-code_preview_status",
+        request("Run mcp_t3-code_t3_thread_list", {
+          CommandLine: "Run mcp_t3-code_t3_thread_list",
         }),
         // A directly called tool's rawInput is its own arguments, whatever their names.
         request("Run mcp_github_create_issue", {
