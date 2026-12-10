@@ -7,7 +7,6 @@ import {
   NonNegativeInt,
   PositiveInt,
   ProjectId,
-  ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
 import {
@@ -587,24 +586,6 @@ export type ThreadIssueLink = typeof ThreadIssueLink.Type;
 export function threadIssueKeyOf(key: ThreadIssueKey): string {
   return `${key.tracker}\u0000${key.host.trim().toLowerCase()}\u0000${key.scope.trim().toLowerCase()}\u0000${key.key.trim()}`;
 }
-
-export function threadIssueKeysEqual(left: ThreadIssueKey, right: ThreadIssueKey): boolean {
-  return threadIssueKeyOf(left) === threadIssueKeyOf(right);
-}
-
-/** The threads an issue is linked to, most recently active first. */
-export const IssueLinkedThreadsResult = Schema.Struct({
-  threads: Schema.Array(
-    Schema.Struct({
-      id: ThreadId,
-      projectId: ProjectId,
-      title: Schema.String,
-      archivedAt: Schema.NullOr(IsoDateTime),
-      settled: Schema.Boolean,
-    }),
-  ),
-});
-export type IssueLinkedThreadsResult = typeof IssueLinkedThreadsResult.Type;
 
 /**
  * A tracker that is not a git host: it is reached with its own credential rather than a

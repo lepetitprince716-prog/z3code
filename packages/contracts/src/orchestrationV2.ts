@@ -65,7 +65,7 @@ import {
   OrchestrationGetTurnDiffResult,
 } from "./checkpointDiff.ts";
 import { ModelSelection } from "./modelSelection.ts";
-import { ThreadIssueKey, ThreadIssueLink, ThreadIssueLinkSource } from "./issue.ts";
+import { ThreadIssueLink } from "./issue.ts";
 import {
   ThreadLinkedPullRequest,
   ThreadPullRequestLink,
@@ -3887,23 +3887,6 @@ export const OrchestrationV2Command = Schema.Union([
     url: Schema.optional(TrimmedNonEmptyString),
     snapshot: ThreadPullRequestSnapshot,
     stack: Schema.NullOr(ThreadPullRequestStack),
-  }),
-  Schema.Struct({
-    type: Schema.Literal("thread.issue.link"),
-    commandId: CommandId,
-    threadId: ThreadId,
-    ...ThreadIssueKey.fields,
-    projectId: ProjectId,
-    url: TrimmedNonEmptyString,
-    displayKey: TrimmedNonEmptyString,
-    title: TrimmedNonEmptyString,
-    source: ThreadIssueLinkSource,
-  }),
-  Schema.Struct({
-    type: Schema.Literal("thread.issue.unlink"),
-    commandId: CommandId,
-    threadId: ThreadId,
-    ...ThreadIssueKey.fields,
   }),
   Schema.Struct({
     type: Schema.Literal("thread.pull-request.watch"),
