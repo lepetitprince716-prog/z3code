@@ -45,9 +45,7 @@ export type GitActionRequestInput = Pick<
   "action" | "commitMessage" | "featureBranch" | "expectedBranch" | "filePaths"
 >;
 
-export function changeRequestTerminologyFor(
-  gitStatus: VcsStatusResult | null,
-): ChangeRequestTerminology {
+function changeRequestTerminologyFor(gitStatus: VcsStatusResult | null): ChangeRequestTerminology {
   return sourceControlClients.get(gitStatus?.sourceControlProvider?.kind).changeRequest;
 }
 
@@ -431,19 +429,6 @@ function changeRequestKind(
     default:
       return "other";
   }
-}
-
-export function requiresDefaultBranchConfirmation(
-  action: GitStackedAction,
-  isDefaultBranch: boolean,
-): boolean {
-  if (!isDefaultBranch) return false;
-  return (
-    action === "push" ||
-    action === "create_pr" ||
-    action === "commit_push" ||
-    action === "commit_push_pr"
-  );
 }
 
 export function resolveDefaultBranchActionDialogCopy(

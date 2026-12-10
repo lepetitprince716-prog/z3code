@@ -1,7 +1,5 @@
 import {
-  type PullRequestAction,
   type PullRequestActor,
-  type PullRequestReviewVerdict,
   type RepositoryIdentity,
   secretSetting,
   SettingsSecretValue,
@@ -304,11 +302,6 @@ export interface SourceControlDefinition {
    * before treating it as one.
    */
   readonly changeRequestUrlFromReferenceAutolink: (url: URL) => string | null;
-  /**
-   * The actions this host can take on a change request, the same list its server provider
-   * declares in `capabilities.actions`.
-   */
-  readonly changeRequestActions: ReadonlySet<PullRequestAction>;
   readonly checkoutCommand: (changeRequest: ChangeRequestCheckoutInput) => string | null;
   /**
    * Matches a shell command that merges or closes a change request with this host's CLI, which
@@ -338,17 +331,11 @@ export interface SourceControlDefinition {
   /** Where the host lists a change request's checks. Absent means the change request's own page. */
   readonly changeRequestChecksUrl?: (changeRequestUrl: string) => string;
   /**
-   * The actions a server too old to report `capabilities.actions` could still take on this host's
-   * change requests. Absent means none.
-   */
-  readonly changeRequestActionsWhenUnreported?: ReadonlySet<PullRequestAction>;
-  /**
    * `host` when the server lists change requests in many repositories on this host with one read,
    * so a page's size bounds the rows of every repository together. Absent means one read per
    * repository.
    */
   readonly changeRequestListScope?: "host" | "repository";
-  readonly reviewSummaryRequired: (verdict: PullRequestReviewVerdict) => boolean;
   readonly checkoutCommandArgument: (input: string) => string | null;
   readonly isChangeRequestReference: (url: string) => boolean;
   readonly isChangeRequestInRepository: (
@@ -618,7 +605,7 @@ export function parseGitRemoteHost(remoteUrl: string): GitRemoteHost | null {
 }
 
 /** What a remote on a host no definition claims reads as. */
-export function unknownRemoteProvider(remote: GitRemoteHost): SourceControlProviderInfo {
+function unknownRemoteProvider(remote: GitRemoteHost): SourceControlProviderInfo {
   return {
     kind: SourceControlProviderKind.make("unknown"),
     name: remote.host,
@@ -663,10 +650,8 @@ const UNKNOWN_SOURCE_CONTROL_CLIENT: SourceControlDefinition = {
   changeRequestUrl: () => null,
   parseChangeRequestUrl: () => null,
   changeRequestUrlFromReferenceAutolink: () => null,
-  changeRequestActions: new Set(),
   checkoutCommand: () => null,
   authorProfileUrl: () => null,
-  reviewSummaryRequired: () => false,
   checkoutCommandArgument: () => null,
   isChangeRequestReference: () => false,
   checkoutChangeRequestHost: () => null,
@@ -978,16 +963,4 @@ export function makeSourceControlDefinitionRegistry(
       return null;
     },
   };
-}
-
-export function readSourceControlHostSettings<S extends SourceControlHostSettingsSchema>(
-  schema: S,
-  saved: unknown,
-): S["Type"] {
-  const decode = Schema.decodeUnknownOption(schema as Schema.Decoder<S["Type"]>);
-  const decoded = decode(saved ?? {});
-  if (decoded._tag === "Some") return decoded.value;
-  const fallback = decode({});
-  if (fallback._tag === "Some") return fallback.value;
-  throw new Error("A source control host settings schema must decode an empty object.");
 }

@@ -16,7 +16,7 @@ import {
 
 import { icon } from "./icon.ts";
 
-export const TANSTACK_SOURCE_HOST = "source.tanstack.com";
+const TANSTACK_SOURCE_HOST = "source.tanstack.com";
 
 /** Web pages name the owner with a leading `@`, as `/@TanStack/router`; clone URLs may omit it. */
 const CHANGE_REQUEST_PATH = /^\/(?:@|%40)?([^/@%]+\/[^/]+)\/pull\/(\d+)(?:\/|$)/u;
@@ -36,7 +36,7 @@ const isTanStackSourceHost = (hostname: string) => hostname.toLowerCase() === TA
  * A private pull request's branch lives in the companion `<owner>/<name>.private`, but the pull
  * request itself, its number and its page belong to `<owner>/<name>`; the companion has none.
  */
-export const pullRequestRepository = (repository: string) => repository.replace(/\.private$/iu, "");
+const pullRequestRepository = (repository: string) => repository.replace(/\.private$/iu, "");
 
 function parseChangeRequestUrl(url: URL) {
   const link = isTanStackSourceHost(url.hostname)
@@ -55,7 +55,7 @@ function parseChangeRequestUrl(url: URL) {
  * `owner/name` as the API names it. The web spells it `@owner/name`, and a client without this
  * definition percent-encodes that as `%40owner/name`.
  */
-export const withoutOwnerMark = (repository: string) => repository.replace(/^(?:@|%40)/iu, "");
+const withoutOwnerMark = (repository: string) => repository.replace(/^(?:@|%40)/iu, "");
 
 /**
  * Links stored with the web's spelling, or naming the private companion, compare equal to the
@@ -161,17 +161,6 @@ export const definition = defineSourceControl({
     return repositoryUrlFromPagePath(page, REPOSITORY_PAGE_PATH);
   },
   changeRequestUrlFromReferenceAutolink: () => null,
-  changeRequestActions: new Set([
-    "merge",
-    "ready",
-    "draft",
-    "close",
-    "reopen",
-    "update-branch",
-    "enable-auto-merge",
-    "disable-auto-merge",
-    "revert",
-  ] as const),
   checkoutCommand: ({ number }) => `src pr checkout ${number}`,
   changeRequestCloseCommand: /\bsrc\s+pr\s+(?:merge|close)\b/u,
   changeRequestCreateCommand: /\bsrc\s+pr\s+(?:create|new)\b/u,
@@ -179,7 +168,6 @@ export const definition = defineSourceControl({
     login.endsWith("[bot]")
       ? null
       : `https://${TANSTACK_SOURCE_HOST}/@${encodeURIComponent(login)}`,
-  reviewSummaryRequired: () => false,
   checkoutCommandArgument: (input) => CHECKOUT_COMMAND.exec(input)?.[1]?.trim() ?? null,
   isChangeRequestReference: (url) => parsePullRequestUrl(url) !== null,
   checkoutChangeRequestHost: () => null,

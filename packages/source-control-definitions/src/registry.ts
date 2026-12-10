@@ -8,8 +8,6 @@ import * as GitHub from "@t3tools/source-control-github/shared/definition";
 import * as GitLab from "@t3tools/source-control-gitlab/shared/definition";
 import * as TanStackSource from "@t3tools/source-control-tanstack-source/shared/definition";
 
-export { canonicalizePullRequestUrl as canonicalizeGitCafePullRequestUrl } from "@t3tools/source-control-gitcafe/shared/definition";
-
 /**
  * GitHub comes first as the client default for unknown hosts. GitCafe, TanStack Source and Origin
  * claim URLs first: GitHub and Forgejo accept the same routes on any hostname. GitLab's `/-/` routes

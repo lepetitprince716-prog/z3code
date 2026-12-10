@@ -20,7 +20,7 @@ const file = (commit: string, paints: ReadonlyArray<ReadonlyArray<number>>) =>
   decode({
     meta: { commit, platform: "linux-x64", chromium: "1", cpus: 8 },
     runs: paints.map((run) => ({
-      switches: run.map((paint) => switchTo("diff", paint)),
+      switches: run.map((paint) => switchTo("browser", paint)),
       memory: [{ label: "loaded", heapMB: 60, domNodes: 2_000, listeners: 1_000 }],
       idle: [
         {
@@ -49,9 +49,9 @@ describe("report math", () => {
       ]),
     );
     expect(worse.regressed).toEqual([
-      "switch.diff.revisit.contentMs",
-      "switch.diff.revisit.loafMs",
-      "switch.diff.revisit.paintMs",
+      "switch.browser.revisit.contentMs",
+      "switch.browser.revisit.loafMs",
+      "switch.browser.revisit.paintMs",
     ]);
     const same = compareClientMetrics(
       before,
@@ -70,7 +70,7 @@ describe("report math", () => {
       file("b", [[48, 48, 48, 48]]),
     );
     expect(result.regressed).toEqual([]);
-    expect(result.noisy).toContain("switch.diff.revisit.paintMs");
+    expect(result.noisy).toContain("switch.browser.revisit.paintMs");
     expect(result.table).toContain("one run, not gated");
   });
 });

@@ -177,23 +177,6 @@ export const measureHttpGet = Effect.fn("TransferBudget.measureHttpGet")(functio
   });
 });
 
-export const measureHttpPost = Effect.fn("TransferBudget.measureHttpPost")(function* (input: {
-  readonly url: string;
-  readonly body: string | Uint8Array;
-  readonly contentType?: string;
-  readonly headers?: Readonly<Record<string, string>>;
-  readonly acceptEncoding?: string;
-}) {
-  return yield* measureHttpRequest({
-    method: "POST",
-    url: input.url,
-    body: input.body,
-    ...(input.contentType !== undefined ? { contentType: input.contentType } : {}),
-    ...(input.headers !== undefined ? { headers: input.headers } : {}),
-    ...(input.acceptEncoding !== undefined ? { acceptEncoding: input.acceptEncoding } : {}),
-  });
-});
-
 export interface WebSocketTransferTotals {
   readonly wireBytes: number;
   readonly decodedBytes: number;

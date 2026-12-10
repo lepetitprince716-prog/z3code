@@ -112,31 +112,6 @@ export function reviewCommentContextLabel(
   return `${basename(comment.filePath)} ${rangeLabel}`;
 }
 
-const REVIEW_SECTION_TITLES: ReadonlyMap<string, string> = new Map([
-  ["File comment", msg("File comment")],
-  ["Review guide", msg("Review guide")],
-]);
-
-/** A stored review comment `sectionTitle` for display; the record itself stays English. */
-export function reviewCommentSectionText(sectionTitle: string, resolve: MessageResolver): string {
-  const known = REVIEW_SECTION_TITLES.get(sectionTitle);
-  if (known !== undefined) return resolve(known);
-  const number = /^PR #(\d+) review$/u.exec(sectionTitle)?.[1];
-  return number === undefined ? sectionTitle : resolve(msg`PR #${{ number }} review`);
-}
-
-/** A stored `rangeLabel` such as "+12 to +15" or "L3 to L9" for display. */
-export function reviewCommentRangeText(rangeLabel: string, resolve: MessageResolver): string {
-  const range = /^([+-]?L?\d+) to ([+-]?L?\d+)$/u.exec(rangeLabel);
-  return range === null
-    ? rangeLabel
-    : resolve(
-        msg({
-          context: "a range of lines in a file or diff",
-        })`${{ start: range[1]! }} to ${{ end: range[2]! }}`,
-      );
-}
-
 /** A preview annotation record's `targetSummary` rebuilt in the UI language when it has counts. */
 export function previewAnnotationTargetText(
   record: Pick<

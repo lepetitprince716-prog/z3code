@@ -122,9 +122,6 @@ export const definition = defineSourceControl({
   repositoryUrlFromPage: (url) =>
     isBitbucketHost(url.hostname) ? repositoryUrlFromPagePath(url, REPOSITORY_PAGE_PATH) : null,
   changeRequestUrlFromReferenceAutolink: () => null,
-  // No endpoint reopens a declined pull request, and nothing documented moves one in or out of
-  // draft, so neither is offered rather than failing when pressed.
-  changeRequestActions: new Set(["merge", "close"] as const),
   // Bitbucket has no checkout CLI.
   checkoutCommand: ({ number, headBranch, headRepositoryNameWithOwner }) =>
     headRepositoryNameWithOwner &&
@@ -133,7 +130,6 @@ export const definition = defineSourceControl({
       ? `git clone --single-branch --branch ${headBranch} https://bitbucket.org/${headRepositoryNameWithOwner}.git t3code-pr-${number}`
       : null,
   authorProfileUrl: () => null,
-  reviewSummaryRequired: () => false,
   checkoutCommandArgument: () => null,
   isChangeRequestReference: (reference) => {
     const url = parseUrl(reference);

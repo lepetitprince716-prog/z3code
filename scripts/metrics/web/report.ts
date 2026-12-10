@@ -25,8 +25,6 @@ export const SWITCH_CASES = [
   "working",
   "approval",
   "medium",
-  "diff",
-  "pull-request",
   "browser",
   "device",
 ] as const;
@@ -36,8 +34,6 @@ export const INTERACTION_CASES = [
   "type-long",
   "scroll-long",
   "palette",
-  "pr-tabs",
-  "surfaces",
   "terminal",
   "settings",
 ] as const;

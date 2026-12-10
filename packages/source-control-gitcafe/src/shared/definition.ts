@@ -37,7 +37,7 @@ function parseChangeRequestUrl(url: URL) {
 
 const KIND = SourceControlProviderKind.make("gitcafe");
 
-export function decodeGitCafePath(path: string): string | null {
+function decodeGitCafePath(path: string): string | null {
   try {
     const segments = path.split("/").map(decodeURIComponent);
     return segments.some((segment) => /[\s/]/u.test(segment)) ? null : segments.join("/");
@@ -103,18 +103,9 @@ export const definition = defineSourceControl({
       ? repositoryUrlFromPagePath(url, REPOSITORY_PAGE_PATH)
       : null,
   changeRequestUrlFromReferenceAutolink: () => null,
-  changeRequestActions: new Set([
-    "ready",
-    "draft",
-    "close",
-    "reopen",
-    "merge",
-    "update-branch",
-  ] as const),
   checkoutCommand: ({ number }) => `cafe pr checkout ${number}`,
   changeRequestCloseCommand: /\bcafe\s+(?:pr|stack)\s+(?:merge|close)\b/u,
   authorProfileUrl: () => null,
-  reviewSummaryRequired: () => false,
   checkoutCommandArgument: (input) => CHECKOUT_COMMAND.exec(input)?.[1]?.trim() ?? null,
   isChangeRequestReference: (url) => parsePullRequestUrl(url) !== null,
   checkoutChangeRequestHost: () => null,

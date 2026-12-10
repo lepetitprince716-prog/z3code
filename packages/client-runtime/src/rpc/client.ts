@@ -254,7 +254,7 @@ export const requestGuarded = Effect.fnUntraced(function* <TTag extends Environm
   return yield* requestInSession(yield* currentSession(), tag, input);
 });
 
-export function runStreamGuarded<TTag extends EnvironmentStreamCommandRpcTag>(
+function runStreamGuarded<TTag extends EnvironmentStreamCommandRpcTag>(
   tag: TTag,
   input: EnvironmentRpcInput<TTag>,
 ): Stream.Stream<

@@ -127,7 +127,7 @@ type NestedScopePaths = ReadonlyMap<CheckpointScopeId, ReadonlyArray<string>>;
  * its repository pins, which belongs to that repository's changes. Real paths, since a folder can
  * be reached through a symlink.
  */
-export const nestedScopePaths = Effect.fn("CheckpointService.nestedScopePaths")(function* (
+const nestedScopePaths = Effect.fn("CheckpointService.nestedScopePaths")(function* (
   scopes: ReadonlyArray<Pick<OrchestrationV2CheckpointScope, "id" | "cwd">>,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;

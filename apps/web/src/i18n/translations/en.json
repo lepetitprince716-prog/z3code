@@ -40,67 +40,6 @@
   "9166fb07e13f1ba7": "When you return",
   "6df173423afc9e8e": "Before the cache expires (beta)",
   "1606ea78606fccb5": "Never",
-  "4fe3f14368dcf0d5": ["Install Git from ", ["url"], " or with your package manager."],
-  "bf2f724f147bb77a": ["Install Jujutsu with ", ["command"], " or from ", ["url"], "."],
-  "defd1e4eedbc1afe": [
-    "Install the GitHub command-line tool (",
-    ["cli"],
-    ") via ",
-    ["url"],
-    " or your package manager (for example ",
-    ["command"],
-    ")."
-  ],
-  "6f62a89b8062fabc": [
-    "Install the GitLab command-line tool (",
-    ["cli"],
-    ") from ",
-    ["url"],
-    " or your package manager (for example ",
-    ["command"],
-    ")."
-  ],
-  "d5cc844bdcc7fde5": [
-    "Install the Azure command-line tools (",
-    ["cli"],
-    "), then enable Azure DevOps support with ",
-    ["command"],
-    "."
-  ],
-  "6af062189346cfa1": ["Install the Origin CLI with ", ["install"], ", then run ", ["login"], "."],
-  "795d518c8f085157": [
-    "Install ",
-    ["fj"],
-    " 0.6 or later from ",
-    ["fjUrl"],
-    " and run ",
-    ["fjLogin"],
-    ", or install ",
-    ["gt"],
-    " 2.0 or later from ",
-    ["gtUrl"],
-    " and run ",
-    ["gtLogin"],
-    " for each Forgejo or Gitea server."
-  ],
-  "b7670144df114730": [
-    "Install the GitCafe CLI with ",
-    ["install"],
-    ", then run ",
-    ["login"],
-    ", save a token in Settings, or set ",
-    ["variable"],
-    " on the server."
-  ],
-  "95195e5e89d4070e": [
-    "Install the TanStack Source CLI with ",
-    ["install"],
-    ", then run ",
-    ["login"],
-    ", save a token in Settings, or set ",
-    ["variable"],
-    " on the server."
-  ],
   "a279312cbf1d834e": "Waiting in the original thread",
   "ba8d5d38bac36bdf": "Sent",
   "d9fb5f81e4193e31": "Not sent",
@@ -304,9 +243,6 @@
     ]
   ],
   "fdd298e5952bda51": "Answer the question to edit queued messages",
-  "ea21c65daf87e2cb": "Enter a name for this view.",
-  "e904762129dd1de6": ["Use ", ["max"], " characters or fewer."],
-  "171d2bd28d10fcc1": "A view with this name already exists.",
   "e72bf3694ce42fdd": "equals",
   "128f0ff976464016": "does not equal",
   "5b87f053a6eade85": "is one of",
@@ -5938,10 +5874,6 @@
   "28d98f7503ffc06c": ["L", ["start"], " (before)"],
   "f5891060a52467c2": ["L", ["start"], " to L", ["end"], " (before)"],
   "f6297a96d28466a3": ["L", ["start"], " to L", ["end"]],
-  "a1578428b5f6df44": "File comment",
-  "3abbdc3094b1008f": "Review guide",
-  "ceaff808ba0d18b9": ["PR #", ["number"], " review"],
-  "872ff6a35b52bd14": [["start"], " to ", ["end"]],
   "86fc25cb12d6d443": [
     [
       "count",
@@ -7296,15 +7228,6 @@
   "0e88ab9f5175886c": ["Dropped ", ["item"], " at ", ["target"], "."],
   "01c4c228140e4c4d": ["Move ", ["name"]],
   "3ed9c97f8d57c3ee": "Thread details",
-  "43c5fbd02c6f330a": "Show less",
-  "28d123ab4d64cf98": [
-    "Show ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " more"
-  ],
   "42f634397f3960aa": "Show in thread details",
   "e3738ef0423ddfe7": "Reset to default",
   "378baf0052fef265": [
@@ -7482,6 +7405,14 @@
   "e9cc11706d0f04d4": "More thread actions",
   "e570baebc968676c": ["Side chats · ", ["runningSideChats"], " running"],
   "f3867dc4375508d8": "Side chats",
+  "28d123ab4d64cf98": [
+    "Show ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " more"
+  ],
   "89dbdb4e59a009c0": [
     {
       "i": 1,
@@ -7510,6 +7441,7 @@
   "09756246b4f00416": ["Stop localhost:", ["port"]],
   "8285b08beb0ea60b": "Open in your browser.",
   "3c7763243445b28d": "Stop server",
+  "43c5fbd02c6f330a": "Show less",
   "ab3eb29c2afd79f9": "Needs input",
   "bb587c71ad619254": "Could not load subagents",
   "56a3cb02e961194c": "No subagents yet",

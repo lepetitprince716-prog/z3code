@@ -48,7 +48,7 @@ function isRepositoryPath(repository: string): boolean {
 }
 
 /** Signing in through the T3 Code for GitHub app lifts the per-user API rate limit to the app's. */
-export const APP_SIGN_IN: SourceControlAppSignIn = {
+const APP_SIGN_IN: SourceControlAppSignIn = {
   appName: "T3 Code for GitHub",
   hosts: ["github.com"],
   installUrl: "https://github.com/apps/t3-code-for-github/installations/new",
@@ -115,19 +115,6 @@ export const definition = defineSourceControl({
     candidate.pathname = `/${match[1]}/pull/${match[2]}`;
     return candidate.toString();
   },
-  changeRequestActions: new Set([
-    "merge",
-    "ready",
-    "draft",
-    "close",
-    "reopen",
-    "delete-branch",
-    "update-branch",
-    "enable-auto-merge",
-    "disable-auto-merge",
-    "revert",
-    "approve-workflows",
-  ] as const),
   checkoutCommand: ({ number }) => `gh pr checkout ${number}`,
   changeRequestCloseCommand: /\bgh\s+(?:pr\s+(?:merge|close)|stack\s+merge)\b/u,
   // `new` is gh's alias for `create`.
@@ -139,12 +126,9 @@ export const definition = defineSourceControl({
       : new URL(`/${encodeURIComponent(login)}`, repositoryUrl).toString(),
   referenceAutolinks: gitHubReferenceAutolinks,
   changeRequestChecksUrl: (changeRequestUrl) => `${changeRequestUrl.replace(/\/+$/u, "")}/checks`,
-  // Before servers reported their actions, GitHub was the only host they acted on from a list.
-  changeRequestActionsWhenUnreported: new Set(["close", "merge", "ready", "reopen"] as const),
   // One search reads every repository on the host.
   changeRequestListScope: "host",
   hardLineBreaks: true,
-  reviewSummaryRequired: () => false,
   checkoutCommandArgument: (input) => CHECKOUT_COMMAND.exec(input)?.[1]?.trim() ?? null,
   isChangeRequestReference: (url) => CHANGE_REQUEST_REFERENCE.test(url),
   checkoutChangeRequestHost: (identity) => projectChangeRequestHost(identity, KIND),

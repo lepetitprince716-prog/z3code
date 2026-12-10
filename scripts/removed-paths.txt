@@ -96,6 +96,7 @@ apps/server/src/cli/triage.ts
 apps/server/src/cli/workflow.test.ts
 apps/server/src/cli/workflow.ts
 apps/server/src/device/
+apps/server/src/git/detachStackFrame.ts
 apps/server/src/git/linkCreatedPullRequest.test.ts
 apps/server/src/git/linkCreatedPullRequest.ts
 apps/server/src/git/refreshPushedPullRequests.ts
@@ -130,6 +131,7 @@ apps/server/src/orchestration-v2/ThreadPullRequestService.ts
 apps/server/src/orchestration-v2/noPullRequestRechecks.ts
 apps/server/src/orchestration-v2/pullRequestWatch.test.ts
 apps/server/src/orchestration-v2/pullRequestWatch.ts
+apps/server/src/orchestration-v2/testkit/pullRequestFixtures.ts
 apps/server/src/persistence/IssueTrackerBindings.ts
 apps/server/src/persistence/PullRequestFilesViewed.ts
 apps/server/src/persistence/PullRequestReviewGuides.ts
@@ -234,6 +236,7 @@ apps/web/src/browserFaviconStore.ts
 apps/web/src/browserHistoryStore.browser.test.ts
 apps/web/src/browserHistoryStore.test.ts
 apps/web/src/browserHistoryStore.ts
+apps/web/src/components/AnimatedWidth.tsx
 apps/web/src/components/ChatView.previewAttach.browser.test.tsx
 apps/web/src/components/CommandPalettePortForwardItems.tsx
 apps/web/src/components/DiffFilePathCopyButton.tsx
@@ -252,6 +255,8 @@ apps/web/src/components/ReopenClosedViewShortcut.browser.test.tsx
 apps/web/src/components/SavedViewsMenu.browser.test.tsx
 apps/web/src/components/SavedViewsMenu.tsx
 apps/web/src/components/SourceControlAppAccessNotice.tsx
+apps/web/src/components/StartTruncatedPath.tsx
+apps/web/src/components/T3AppIcon.tsx
 apps/web/src/components/T3Wordmark.tsx
 apps/web/src/components/ThreadLinkPicker.tsx
 apps/web/src/components/ThreadStatusIndicators.linkedPr.browser.test.tsx
@@ -418,6 +423,7 @@ apps/web/src/components/settings/useHostConnectionChecks.ts
 apps/web/src/components/settings/useSnapShotShortcutRecorder.tsx
 apps/web/src/components/sourceControlAppAccessToast.ts
 apps/web/src/components/ui/discovery-list.tsx
+apps/web/src/components/ui/preview-card.tsx
 apps/web/src/components/workflows/
 apps/web/src/desktopFrontend.test.ts
 apps/web/src/diffFileActions.test.ts
@@ -425,6 +431,7 @@ apps/web/src/diffFileActions.ts
 apps/web/src/diffPanelStore.test.ts
 apps/web/src/diffPanelStore.ts
 apps/web/src/hooks/useHtmlRenderTheme.ts
+apps/web/src/hooks/useIntentTarget.ts
 apps/web/src/hooks/useOpenPanelPullRequestUrl.ts
 apps/web/src/hooks/usePullRequestChecksRefresh.ts
 apps/web/src/hooks/usePullRequestLinking.ts
@@ -644,6 +651,7 @@ packages/contracts/src/preview.ts
 packages/contracts/src/previewAutomation.ts
 packages/contracts/src/previewCapture.ts
 packages/contracts/src/pullRequest.test.ts
+packages/contracts/src/pullRequest.ts
 packages/contracts/src/pullRequestReviewGuide.ts
 packages/contracts/src/readAloud.ts
 packages/contracts/src/review.ts
@@ -659,6 +667,7 @@ packages/shared/src/composerPullRequestMatches.test.ts
 packages/shared/src/composerPullRequestMatches.ts
 packages/shared/src/desktopAppControl.test.ts
 packages/shared/src/desktopAppControl.ts
+packages/shared/src/diffCutLines.ts
 packages/shared/src/htmlRender.test.ts
 packages/shared/src/mcpApp.test.ts
 packages/shared/src/mcpApp.ts
@@ -968,6 +977,7 @@ scripts/resolve-nightly-release.ts
 scripts/resolve-previous-release-tag.test.ts
 scripts/resolve-previous-release-tag.ts
 scripts/scenarios/archive-member-size-follows-app-language.e2e.ts
+scripts/scenarios/back-keeps-repository-lookup-dismissed.e2e.ts
 scripts/scenarios/browser-dialog-keeps-whole-emoji.e2e.ts
 scripts/scenarios/browser-history-keeps-visits-from-both-tabs.e2e.ts
 scripts/scenarios/browser-paste-keeps-whole-flag.e2e.ts
@@ -1015,6 +1025,7 @@ scripts/scenarios/pull-request-search-keeps-whole-characters.e2e.ts
 scripts/scenarios/pull-requests-continue-after-repository-error.e2e.ts
 scripts/scenarios/pull-requests-keep-failed-continuation.e2e.ts
 scripts/scenarios/reopening-browser-keeps-the-newer-thread.e2e.ts
+scripts/scenarios/repository-lookup-keeps-corrected-name.e2e.ts
 scripts/scenarios/server-preview-app-link-stops-loading.e2e.ts
 scripts/scenarios/slower-pull-request-reference-keeps-newer-selection.e2e.ts
 scripts/scenarios/t3-mobile.ts

@@ -113,14 +113,6 @@ export const definition = defineSourceControl({
     // Elsewhere the same path is a GitLab project nested under groups named `src` and `branch`.
     return repositoryUrl === null || known ? repositoryUrl : url.href;
   },
-  changeRequestActions: new Set([
-    "merge",
-    "close",
-    "reopen",
-    "update-branch",
-    "enable-auto-merge",
-    "disable-auto-merge",
-  ] as const),
   // `fj` does not check out by number, so the command is one any clone can run.
   checkoutCommand: ({ number, repositoryUrl }) =>
     repositoryUrl
@@ -130,8 +122,6 @@ export const definition = defineSourceControl({
   changeRequestCloseCommand: /\b(?:tea\s+(?:pr|pulls?)|(?:fj|gt)\s+pr)\s+(?:merge|m|close)\b/u,
   authorProfileUrl: () => null,
   hardLineBreaks: true,
-  // Forgejo refuses a change request review without a summary, even with inline comments.
-  reviewSummaryRequired: (verdict) => verdict === "request-changes",
   checkoutCommandArgument: (input) => CHECKOUT_COMMAND.exec(input)?.[1]?.trim() ?? null,
   isChangeRequestReference: (url) => CHANGE_REQUEST_REFERENCE.test(url),
   checkoutChangeRequestHost: () => null,

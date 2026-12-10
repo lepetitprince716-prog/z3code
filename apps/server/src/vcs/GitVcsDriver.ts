@@ -2978,7 +2978,7 @@ export const makeVcsDriver = Effect.gen(function* () {
   return VcsDriver.VcsDriver.of(driver);
 });
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const git = yield* makeGitVcsDriverCore();
   return GitVcsDriver.of(git);
 });

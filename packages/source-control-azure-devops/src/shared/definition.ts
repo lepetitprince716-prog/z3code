@@ -140,22 +140,12 @@ export const definition = defineSourceControl({
     return { ...link, scope, ...(scopeAlias === undefined ? {} : { scopeAlias }) };
   },
   changeRequestUrlFromReferenceAutolink: () => null,
-  changeRequestActions: new Set([
-    "merge",
-    "ready",
-    "draft",
-    "close",
-    "reopen",
-    "enable-auto-merge",
-    "disable-auto-merge",
-  ] as const),
   checkoutCommand: ({ number }) => `az repos pr checkout --id ${number}`,
   // Completing or abandoning is a status change, the same `update` this package runs.
   changeRequestCloseCommand:
     /\baz\s+repos\s+pr\s+update\b[^;&|]*--status[\s=]+["']?(?:completed|abandoned)\b/u,
   authorProfileUrl: () => null,
   hardLineBreaks: true,
-  reviewSummaryRequired: () => false,
   checkoutCommandArgument: (input) => {
     const args = CHECKOUT_COMMAND.exec(input)?.[1];
     return args ? checkoutCommandId(args) : null;

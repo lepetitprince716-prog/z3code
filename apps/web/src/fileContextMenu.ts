@@ -7,8 +7,6 @@ import {
   type EnvironmentId,
   type ContextMenuSource,
 } from "@t3tools/contracts";
-
-import { contextMenuSourceOf } from "./contextMenuSource";
 import {
   joinWorkspaceFilePath,
   resolveRepositoryPathForWorkspace,
@@ -227,19 +225,5 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
     capabilities,
     activate,
     show,
-  };
-}
-
-export function useFileContextMenuHandler(environmentId: EnvironmentId | null) {
-  const contextMenu = useFileContextMenu(environmentId);
-  return (
-    target: FileContextMenuTarget,
-    event?: Pick<MouseEvent, "type" | "button" | "detail" | "clientX" | "clientY">,
-  ) => {
-    void contextMenu.show(
-      target,
-      event ? { x: event.clientX, y: event.clientY } : undefined,
-      event ? contextMenuSourceOf(event) : undefined,
-    );
   };
 }
