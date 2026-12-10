@@ -17,12 +17,12 @@ Work in progress, with no release yet. The fork point is upstream commit `590b24
 
 ## Documents
 
-| Document | What it answers |
-|---|---|
-| [Specification](docs/z3code/spec.md) | What the fork removes and adds, and how each claim is checked |
+| Document                                      | What it answers                                                                                                        |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| [Specification](docs/z3code/spec.md)          | What the fork removes and adds, and how each claim is checked                                                          |
 | [Network audit](docs/z3code/network-audit.md) | Every outbound request, credential read and sign-in flow found in the upstream source, and what z3code does about each |
-| [Removal map](docs/z3code/removal-map.md) | Where each removed feature is registered in the code |
-| [Privacy guard](PRIVACY.md) | The checks every commit to this repository passes |
+| [Removal map](docs/z3code/removal-map.md)     | Where each removed feature is registered in the code                                                                   |
+| [Privacy guard](PRIVACY.md)                   | The checks every commit to this repository passes                                                                      |
 
 ## Licence
 

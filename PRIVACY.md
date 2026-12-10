@@ -39,12 +39,12 @@ Two scanners run over that content:
 
 ## The hooks
 
-| Hook | Scans |
-|---|---|
-| `pre-commit` | lines the index adds, and the git identity |
-| `commit-msg` | the commit message |
+| Hook               | Scans                                                                              |
+| ------------------ | ---------------------------------------------------------------------------------- |
+| `pre-commit`       | lines the index adds, and the git identity                                         |
+| `commit-msg`       | the commit message                                                                 |
 | `pre-merge-commit` | what a merge git commits on its own brings in (refuses upstream merges, see below) |
-| `pre-push` | every pushed commit not reachable from the fork base |
+| `pre-push`         | every pushed commit not reachable from the fork base                               |
 
 After both scanners pass, each hook runs the upstream project's hook of the same name from
 `.vite-hooks/` (formatting and linting through Vite+), when Vite+ is installed. Pointing

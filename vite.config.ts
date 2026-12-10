@@ -156,7 +156,8 @@ export default defineConfig({
       "**/*.graphql.ts",
       "packages/source-control-github/schema/**",
       "apps/server/schema/**",
-      "*.icon/**",
+      // Reference tables with long cells: column padding more than triples these files.
+      "docs/z3code/**",
     ],
     sortPackageJson: {},
   },
