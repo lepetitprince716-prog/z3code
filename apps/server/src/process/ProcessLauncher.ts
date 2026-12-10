@@ -30,8 +30,6 @@ const make = Effect.fn("ProcessLauncher.make")(function* (responseTimeout?: Dura
 
   const helper = NodeChildProcessSpawner.layerProxyProcess({
     executable: yield* HostProcess.ExecutablePath,
-    // A single executable cannot run `-e`, so it hosts the helper as a hidden subcommand of bin.ts.
-    args: (yield* HostProcess.IsExecutable) ? ["__process-launcher"] : undefined,
     env: {
       ...(yield* HostProcess.Environment),
       ELECTRON_RUN_AS_NODE: "1",

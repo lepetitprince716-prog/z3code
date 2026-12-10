@@ -24,9 +24,7 @@
         "prove-scenario.ts",
         "scenarios/*.ts",
         "setup-worktree.ts",
-        "prepare-server-compile-cache.cjs",
       ],
-      "ignoreDependencies": ["esbuild"],
     },
     "apps/server": {
       // Vite+ pack entries and the launcher used by installed background services.
@@ -45,8 +43,7 @@
       "ignoreIssues": { "**/*.graphql.ts": ["exports", "types", "namespaceMembers"] },
       // Keep the transitive Effect runtime pinned for standalone npm installs.
       // The Vite+ web build prerequisite.
-      // Native and disk-loaded provider packages stay external to the bundle; the
-      // CLI archive and desktop sidecar stage them from this manifest.
+      // Native and disk-loaded provider packages stay external to the bundle.
       "ignoreDependencies": [
         "@effect/platform-node-shared",
         "@t3tools/web",

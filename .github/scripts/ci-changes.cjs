@@ -1,16 +1,12 @@
-// Unknown paths run every job; recognized packages pull in their dependents.
-// scripts/check-changed.ts shares these decisions so local checks match CI.
+// Maps changed files to the packages they affect: unknown paths affect everything, and
+// recognized packages pull in their dependents. scripts/check-changed.ts uses it to pick local
+// checks. CI does not read it: every CI job runs on every change.
 const fs = require("node:fs");
 const path = require("node:path");
 
 const root = path.resolve(__dirname, "../..");
 
-const INERT = [
-  /^docs\//,
-  /^\.(agents|cursor|vscode|devcontainer|macroscope|repos)\//,
-  /^[^/]+\.md$/,
-  /^LICENSE$/,
-];
+const INERT = [/^docs\//, /^\.(agents|vscode)\//, /^[^/]+\.md$/, /^LICENSE$/];
 
 // Shared test setup affects every package.
 const RUNS_EVERYTHING = [

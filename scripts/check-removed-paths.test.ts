@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { findRevivedPaths, parseRemovedPaths } from "./check-removed-paths.ts";
+import { findInvalidEntries, findRevivedPaths, parseRemovedPaths } from "./check-removed-paths.ts";
 
 describe("check-removed-paths", () => {
   it("skips comments and blank lines", () => {
@@ -8,6 +8,18 @@ describe("check-removed-paths", () => {
       "apps/desktop/",
       "scripts/install.sh",
     ]);
+  });
+
+  it("rejects entries that could never match a tracked file", () => {
+    const invalid = [
+      "/apps/desktop/",
+      "./scripts/install.sh",
+      "apps/../scripts/install.sh",
+      "apps/desktop notes/",
+    ];
+    expect(findInvalidEntries([...invalid, "apps/desktop/", "scripts/install.sh"])).toEqual(
+      invalid,
+    );
   });
 
   it("reports files below a removed directory and exact removed files only", () => {

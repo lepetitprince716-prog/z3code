@@ -18,6 +18,7 @@ import {
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -284,6 +285,31 @@ it.effect("does not send a token to whatever took over a dead server's port", ()
 
     assert.equal(requests, 0);
     assert.equal((yield* readProjects(baseDir)).projects[0]?.workspaceRoot, workspaceRoot);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("rejects unknown command words without creating a home or project", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-cli-unknown-" });
+    const baseDir = NodePath.join(root, "home");
+    for (const word of [
+      "account",
+      "login",
+      "clients",
+      "conenct",
+      "package.json",
+      "C:new-project",
+    ]) {
+      const error = yield* runCli([word, "--base-dir", baseDir]).pipe(
+        Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} }))),
+        Effect.provideService(HostProcess.Platform, "linux"),
+        Effect.flip,
+      );
+      assert.include(String(error), `Unknown command "${word}"`);
+      assert.equal(yield* fs.exists(word), word === "package.json");
+      assert.isFalse(yield* fs.exists(baseDir));
+    }
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 

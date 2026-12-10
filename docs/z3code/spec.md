@@ -288,7 +288,7 @@ The fork started by adding the privacy guard and these documents and by removing
 
 | Package | Scope | Depends on | Done when |
 |---|---|---|---|
-| WP1 | Whole-directory removals; upstream's logos, wordmark and icons replaced by a neutral mark; workspace, catalog and patch cleanup; a lean CI on GitHub-hosted runners (install, typecheck, lint, tests); a script that fails when a removed path reappears | — | CI is green on what remains; no upstream logo or icon is left in the tree |
+| WP1 | Whole-directory removals; upstream's logos, wordmark and icons replaced by a neutral mark; workspace, catalog and patch cleanup; a lean CI on GitHub-hosted runners (install, typecheck, lint, tests, build); a script that fails when a removed path reappears | — | CI is green on what remains; no upstream logo or icon is left in the tree |
 | WP2 | Zero egress and no accounts; the guard, the policy header, the host, program and dependency lists, the run-time test | WP1 | The four checks pass and the audit document marks every row |
 | WP3 | Code tools | WP1 | Routes, tools and prompts for them are gone; checkpoints still restore |
 | WP4 | Speech, devices, built-in browser | WP1 | No browser or model download path remains |

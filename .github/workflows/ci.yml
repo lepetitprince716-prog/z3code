@@ -28,12 +28,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check removed paths
-        run: node scripts/check-removed-paths.ts
-
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: package.json
+
+      - name: Check removed paths
+        run: node scripts/check-removed-paths.ts
 
       - name: Install pnpm
         run: npm install --global "$(node -p "require('./package.json').packageManager")"
@@ -186,11 +186,65 @@ jobs:
       - name: Test
         run: vp run --filter t3 test --shard ${{ matrix.shard }}/${{ strategy.job-total }}
 
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+
+      - name: Install pnpm
+        run: npm install --global "$(node -p "require('./package.json').packageManager")"
+
+      - name: Resolve pnpm store
+        id: pnpm_store
+        run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm_store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Install
+        run: |
+          pnpm install --frozen-lockfile
+          echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Build
+        run: vp run build
+
+      # Source-level tests never load the production chunk graph, so boot the built client once.
+      - name: Install Chromium
+        run: node apps/web/node_modules/playwright/cli.js install --with-deps --only-shell chromium
+
+      - name: Boot the built web client
+        run: node apps/web/scripts/verify-built-boot.ts
+
+  # The runner image ships a Rust toolchain; the crate's lockfile pins its dependencies.
+  rust:
+    name: Test Resource Monitor
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test
+        run: cargo test --locked --manifest-path native/resource-monitor/Cargo.toml
+
   # One required status for branch protection: green only when every job above is.
   ci:
     name: CI
     if: ${{ always() }}
-    needs: [check, test, test_web, test_server]
+    needs: [check, test, test_web, test_server, build, rust]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

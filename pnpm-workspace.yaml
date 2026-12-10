@@ -19,7 +19,6 @@ allowBuilds:
   utf-8-validate: false
 
 catalog:
-  "@clerk/backend": 3.36.0
   "@clerk/clerk-js": 6.50.1
   "@clerk/electron": 0.1.25
   "@clerk/react": 6.20.1
@@ -97,7 +96,6 @@ overrides:
   "@anthropic-ai/claude-agent-sdk>@anthropic-ai/claude-agent-sdk-linux-x64-musl": "-"
   "@anthropic-ai/claude-agent-sdk>@anthropic-ai/claude-agent-sdk-win32-arm64": "-"
   "@anthropic-ai/claude-agent-sdk>@anthropic-ai/claude-agent-sdk-win32-x64": "-"
-  "@clerk/backend": "catalog:"
   "@clerk/clerk-js": "catalog:"
   "@clerk/clerk-js>@base-org/account": "-"
   "@clerk/clerk-js>@coinbase/wallet-sdk": "-"
@@ -126,7 +124,6 @@ overrides:
   # stays pinned on its own.
   "@opencode/protocol>effect": "catalog:"
   "@opencode/schema>effect": "catalog:"
-  node-abi: 4.33.0
   lightningcss: "catalog:"
   tailwindcss: "catalog:"
   # Ranges from @effect/platform-node, jsdom, unifont and libsql otherwise
@@ -192,10 +189,6 @@ peerDependencyRules:
     - vite
   allowedVersions:
     vite: "*"
-    # ws 7 (React Native dev tooling) only calls isValidUTF8, unchanged in v6.
-    "ws@7>utf-8-validate": "6"
-    # blume 2.2.7 pins oxc-transform-react 0.145 beside a plugin-react that asks for 0.152+.
-    "@vitejs/plugin-react>oxc-transform-react": "0.145"
 
 # pnpm 12 links agent skills that dependencies ship into .claude/skills once
 # approved. We curate our own skills, so deny these to keep installs quiet.
@@ -244,7 +237,6 @@ minimumReleaseAgeExclude:
   - "@voidzero-dev/vite-plus-win32-arm64-msvc@1.9.0"
   - "@voidzero-dev/vite-plus-win32-x64-msvc@1.9.0"
   - vite-plus@1.9.0
-  - "@clerk/backend@3.36.0"
   - "@clerk/clerk-js@6.50.1"
   - "@clerk/electron@0.1.25"
   - "@clerk/react@6.20.1"
