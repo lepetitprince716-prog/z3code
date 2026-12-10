@@ -13,19 +13,12 @@ export interface PromptLinkRepository {
   readonly url: string;
 }
 
-export interface PromptLinkPullRequest {
-  readonly repository: PromptLinkRepository;
-  readonly number: number;
-  readonly url: string;
-}
-
 /**
  * Reads the full URLs a link names. Only the client knows every source control host, so it
  * supplies this; null when no host it knows serves the URL.
  */
 export interface PromptLinkSourceControl {
   readonly repository: (url: string) => PromptLinkRepository | null;
-  readonly pullRequest: (url: string) => PromptLinkPullRequest | null;
 }
 
 export interface LinkedPrompt {
@@ -33,19 +26,13 @@ export interface LinkedPrompt {
   readonly hiddenCharacters: number;
 }
 
-export type NewThreadLink =
-  | {
-      readonly kind: "new";
-      readonly prompt: LinkedPrompt;
-      readonly repository: PromptLinkRepository | null;
-      readonly provider: string | null;
-      readonly model: string | null;
-    }
-  | {
-      readonly kind: "pull-request";
-      readonly pullRequest: PromptLinkPullRequest;
-      readonly prompt: LinkedPrompt | null;
-    };
+export interface NewThreadLink {
+  readonly kind: "new";
+  readonly prompt: LinkedPrompt;
+  readonly repository: PromptLinkRepository | null;
+  readonly provider: string | null;
+  readonly model: string | null;
+}
 
 export type PromptLinkResult<T> =
   | { readonly ok: true; readonly value: T }
@@ -112,23 +99,9 @@ function readRepository(
   return url === null ? null : sourceControl.repository(url);
 }
 
-function readPullRequest(
-  value: string,
-  sourceControl: PromptLinkSourceControl,
-): PromptLinkPullRequest | null {
-  const trimmed = value.trim();
-  const short = /^([^/\s#:]+)\/([^/\s#]+)(?:\/|#)(\d+)$/.exec(trimmed);
-  if (!short?.[1] || !short[2] || !short[3]) return sourceControl.pullRequest(trimmed);
-  const repositoryUrl = shortFormRepositoryUrl(short[1], short[2]);
-  return repositoryUrl === null
-    ? null
-    : sourceControl.pullRequest(`${repositoryUrl}/pull/${short[3]}`);
-}
-
 export type PromptLinkError =
   | "prompt-too-long"
   | "prompt-only-hidden"
-  | "unreadable-pull-request"
   | "missing-prompt"
   | "unreadable-repository";
 
@@ -138,8 +111,6 @@ function englishPromptLinkError(error: PromptLinkError): string {
       return `This prompt is longer than ${PROMPT_LINK_MAX_PROMPT_LENGTH.toLocaleString("en-US")} characters, so T3 Code did not open it.`;
     case "prompt-only-hidden":
       return "This prompt had only hidden characters, so it may be malicious. T3 Code did not open it.";
-    case "unreadable-pull-request":
-      return "This link names a pull request T3 Code cannot read.";
     case "missing-prompt":
       return "This link has no prompt.";
     case "unreadable-repository":
@@ -173,14 +144,6 @@ export function parseNewThreadLink(
   const params = new URLSearchParams(search);
   const prompt = readPrompt(params, describe);
   if (!prompt.ok) return prompt;
-  const pr = params.get("pr");
-  if (pr !== null) {
-    const pullRequest = readPullRequest(pr, sourceControl);
-    if (pullRequest === null) {
-      return { ok: false, error: describe("unreadable-pull-request") };
-    }
-    return { ok: true, value: { kind: "pull-request", pullRequest, prompt: prompt.value } };
-  }
   if (prompt.value === null) return { ok: false, error: describe("missing-prompt") };
   const repo = params.get("repo");
   const repository = repo === null ? null : readRepository(repo, sourceControl);

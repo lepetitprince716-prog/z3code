@@ -1,6 +1,6 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
-import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   canCreateProjectInEnvironment,
   getAddProjectInitialQuery,
@@ -10,8 +10,6 @@ import {
 } from "@t3tools/client-runtime/operations/projects";
 import {
   findPromptLinkProjects,
-  findPromptLinkPullRequestThread,
-  pickPromptLinkPullRequestThread,
   resolvePromptLinkModelSelection,
 } from "@t3tools/client-runtime/prompt-links";
 import {
@@ -19,15 +17,13 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import {
   type NewThreadLink,
   type PromptLinkRepository,
   promptLinkRepositoryName,
 } from "@t3tools/shared/promptLinks";
 import { useAtomValue } from "@effect/atom-react";
-import { useLocation, useNavigate } from "@tanstack/react-router";
-import { Atom } from "effect/reactivity";
+import { useLocation } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 
@@ -40,12 +36,10 @@ import { useProjects, useThreadShells, waitForProject } from "~/state/entities";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
 import { environmentPresentations } from "~/state/presentation";
-import { allReachableShellsLiveAtom, environmentShell } from "~/state/shell";
+import { allReachableShellsLiveAtom } from "~/state/shell";
 import { sourceControlEnvironment } from "~/state/sourceControl";
-import { pullRequestEnvironment } from "~/state/pullRequests";
 import { useAtomCommand } from "~/state/use-atom-command";
 
-import { usePullRequestHandoffs } from "../pullRequest/usePullRequestActions";
 import { sortScopedProjectsForSidebar } from "../Sidebar.logic";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
@@ -53,63 +47,24 @@ import { SidebarInset } from "../ui/sidebar";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { suggestAppAccessForRemote } from "../sourceControlAppAccessToast";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
-import { placeLinkedPrompt, warnAboutHiddenCharacters } from "./linkedPrompt";
+import { placeLinkedPrompt } from "./linkedPrompt";
 
 type LinkState =
   | { readonly status: "opening" }
   | { readonly status: "opened" }
   | { readonly status: "failed"; readonly message: string; readonly title?: string }
-  | { readonly status: "missing-repository"; readonly repository: PromptLinkRepository }
-  | {
-      readonly status: "pull-request-checkout";
-      readonly project: EnvironmentProject;
-    };
+  | { readonly status: "missing-repository"; readonly repository: PromptLinkRepository };
 
 type LinkLaunch =
-  | {
-      readonly kind: "thread";
-      readonly thread: Pick<ReturnType<typeof useThreadShells>[number], "environmentId" | "id">;
-    }
   | { readonly kind: "draft"; readonly project: EnvironmentProject }
   | { readonly kind: "scratch" }
   | { readonly kind: "settled" };
 
 const openedLinkKeys = new Set<string>();
 
-type PullRequestThreadLookup = {
-  readonly targets: ReadonlyArray<readonly [environmentId: EnvironmentId, projectId: ProjectId]>;
-  readonly repository: string;
-  readonly number: number;
-};
-
-// A pull request's thread can be an older settled thread no shell holds, so ask every
-// environment with the repository.
-const pullRequestThreadLookupAtom = Atom.family((key: string) => {
-  const { targets, repository, number } = JSON.parse(key) as PullRequestThreadLookup;
-  return Atom.make((get) =>
-    pickPromptLinkPullRequestThread(
-      targets
-        // A shell that is not live cannot answer, and its lookup would wait forever.
-        .filter(([environmentId]) => get(environmentShell.statusAtom(environmentId)) === "live")
-        .map(([environmentId, projectId]) => ({
-          environmentId,
-          result: get(
-            pullRequestEnvironment.linkedThreadsUncached({
-              environmentId,
-              input: { projectId, repository, number },
-            }),
-          ),
-        })),
-    ),
-  ).pipe(Atom.withLabel(`web-prompt-link-pull-request-thread:${key}`));
-});
-
-const NO_PULL_REQUEST_THREAD_LOOKUP = Atom.make(null);
-
 export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
   const locationKey = useLocation({ select: (location) => location.state.__TSR_key ?? "" });
   const gt = useGT();
-  const navigate = useNavigate();
   const ready = useAtomValue(allReachableShellsLiveAtom);
   const projects = useProjects();
   const threads = useThreadShells();
@@ -142,7 +97,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
     return latest?.environmentId ?? primaryEnvironmentId;
   };
 
-  const openDraft = async (project: EnvironmentProject, extraPrompt?: string) => {
+  const openDraft = async (project: EnvironmentProject) => {
     const opened = await handleNewThread(scopeProjectRef(project.environmentId, project.id), {
       replace: true,
     }).catch(() => null);
@@ -152,7 +107,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
     }
     setState({ status: "opened" });
     const notes: Array<string> = [];
-    if (link.kind === "new" && link.provider !== null) {
+    if (link.provider !== null) {
       const providers =
         appAtomRegistry
           .get(environmentPresentations.providersByEnvironmentAtom)
@@ -175,13 +130,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
         );
       }
     }
-    const text = [link.prompt?.text, extraPrompt].filter(Boolean).join("\n\n");
-    if (text.length === 0) return;
-    placeLinkedPrompt(
-      opened.draftId,
-      { text, hiddenCharacters: link.prompt?.hiddenCharacters ?? 0 },
-      notes,
-    );
+    placeLinkedPrompt(opened.draftId, link.prompt, notes);
   };
 
   const openScratchDraft = async () => {
@@ -194,7 +143,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
       });
       return;
     }
-    await openDraft(project, link.kind === "pull-request" ? link.pullRequest.url : undefined);
+    await openDraft(project);
   };
 
   const openWithoutProject = () => {
@@ -270,58 +219,18 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
       });
       return;
     }
-    if (link.kind === "pull-request") {
-      setState({
-        status: "failed",
-        title: gt`Cloning ${{ repository: promptLinkRepositoryName(repository) }}`,
-        message: gt`Open this link again when the clone finishes.`,
-      });
-      return;
-    }
     await openDraft(project);
   };
 
-  const localPullRequestThread =
-    ready && link.kind === "pull-request"
-      ? findPromptLinkPullRequestThread(threads, link.pullRequest)
-      : undefined;
-  // Mounted only while deciding, so "Open it again" asks the server again.
-  const lookupProjects =
-    ready &&
-    state.status === "opening" &&
-    !started &&
-    link.kind === "pull-request" &&
-    localPullRequestThread === undefined
-      ? findPromptLinkProjects(recentProjects(), link.pullRequest.repository)
-      : [];
-  const serverPullRequestThread = useAtomValue(
-    link.kind === "pull-request" && lookupProjects.length > 0
-      ? pullRequestThreadLookupAtom(
-          JSON.stringify({
-            targets: lookupProjects.map((project) => [project.environmentId, project.id]),
-            repository: link.pullRequest.repository.path,
-            number: link.pullRequest.number,
-          } satisfies PullRequestThreadLookup),
-        )
-      : NO_PULL_REQUEST_THREAD_LOOKUP,
-  );
-
-  if (ready && serverPullRequestThread !== undefined && state.status === "opening" && !started) {
+  if (ready && state.status === "opening" && !started) {
     setStarted(true);
-    const pullRequestThread = localPullRequestThread ?? serverPullRequestThread ?? undefined;
-    const repository = link.kind === "new" ? link.repository : link.pullRequest.repository;
+    const repository = link.repository;
     const project =
       repository === null ? undefined : findPromptLinkProjects(recentProjects(), repository)[0];
-    if (pullRequestThread !== undefined) {
-      setState({ status: "opened" });
-      setLaunch({ kind: "thread", thread: pullRequestThread });
-    } else if (repository === null) {
+    if (repository === null) {
       setLaunch({ kind: "scratch" });
     } else if (project === undefined) {
       setState({ status: "missing-repository", repository });
-      setLaunch({ kind: "settled" });
-    } else if (link.kind === "pull-request") {
-      setState({ status: "pull-request-checkout", project });
       setLaunch({ kind: "settled" });
     } else {
       setLaunch({ kind: "draft", project });
@@ -331,16 +240,6 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
   const runLaunch = useEffectEvent((next: LinkLaunch) => {
     openedLinkKeys.add(locationKey);
     switch (next.kind) {
-      case "thread": {
-        const threadRef = scopeThreadRef(next.thread.environmentId, next.thread.id);
-        if (link.prompt !== null) placeLinkedPrompt(threadRef, link.prompt);
-        void navigate({
-          to: "/$environmentId/$threadId",
-          params: { environmentId: next.thread.environmentId, threadId: next.thread.id },
-          replace: true,
-        });
-        return;
-      }
       case "scratch":
         void openScratchDraft();
         return;
@@ -397,57 +296,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
         </LinkPage>
       );
     }
-    case "pull-request-checkout":
-      return link.kind === "pull-request" ? (
-        <PullRequestLinkCheckout link={link} project={state.project} />
-      ) : null;
   }
-}
-
-/** Checkout runs setup from PR code, so links alone must not start it. */
-function PullRequestLinkCheckout({
-  link,
-  project,
-}: {
-  readonly link: Extract<NewThreadLink, { kind: "pull-request" }>;
-  readonly project: EnvironmentProject;
-}) {
-  const { handoff, startHandoff } = usePullRequestHandoffs({
-    environmentId: project.environmentId,
-    detail: {
-      projectId: project.id,
-      workspaceRoot: project.workspaceRoot,
-      url: link.pullRequest.url,
-    },
-  });
-  const gt = useGT();
-  const warnedRef = useRef(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- shows the hidden-characters warning toast once per linked prompt
-  useEffect(() => {
-    if (warnedRef.current || link.prompt === null) return;
-    warnedRef.current = true;
-    warnAboutHiddenCharacters(link.prompt);
-  }, [link.prompt]);
-  const { repository, number } = link.pullRequest;
-  return (
-    <LinkPage
-      title={gt`Check out ${{ pullRequest: `${promptLinkRepositoryName(repository)}#${number}` }}?`}
-      description={gt`This puts the pull request's code in a new worktree and runs your project's setup script on it.`}
-    >
-      <Button
-        size="sm"
-        disabled={handoff !== null}
-        onClick={() =>
-          void startHandoff(
-            "prompt-link",
-            link.prompt === null ? null : { prompt: link.prompt.text },
-          )
-        }
-      >
-        {handoff !== null ? gt`Checking out...` : gt`Check out`}
-      </Button>
-    </LinkPage>
-  );
 }
 
 function LinkPage({

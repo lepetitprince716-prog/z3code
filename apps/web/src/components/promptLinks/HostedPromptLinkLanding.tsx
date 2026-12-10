@@ -68,21 +68,6 @@ function summarize(
   }
   const link = parseNewThreadLink(url.search, resolve, { locale });
   if (!link.ok) return link;
-  if (link.value.kind === "pull-request") {
-    const { repository, number } = link.value.pullRequest;
-    return {
-      ok: true,
-      value: {
-        ...PROMPT_HEADER,
-        prompt: link.value.prompt,
-        details: [
-          resolve(
-            msg`Pull request ${{ pullRequest: `${promptLinkRepositoryName(repository)}#${number}` }}`,
-          ),
-        ],
-      },
-    };
-  }
   const { repository, provider, model } = link.value;
   return {
     ok: true,

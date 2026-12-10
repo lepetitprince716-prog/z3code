@@ -38,7 +38,6 @@ describe("sanitizeLinkedPrompt", () => {
 
 const noSourceControl: PromptLinkSourceControl = {
   repository: () => null,
-  pullRequest: () => null,
 };
 
 describe("parseNewThreadLink", () => {
@@ -61,24 +60,14 @@ describe("parseNewThreadLink", () => {
     const seen: Array<string> = [];
     const recording: PromptLinkSourceControl = {
       repository: (url) => (seen.push(url), null),
-      pullRequest: (url) => (seen.push(url), null),
     };
     for (const search of [
       "?prompt=x&repo=octocat/Hello-World.git",
       "?prompt=x&repo=https://bitbucket.org/a/b",
-      "?pr=octocat/Hello-World/4",
-      "?pr=octocat/Hello-World%234",
-      "?pr=https://bitbucket.org/a/b/pull-requests/4",
     ]) {
       parseNewThreadLink(search, recording);
     }
-    expect(seen).toEqual([
-      "https://github.com/octocat/Hello-World",
-      "https://bitbucket.org/a/b",
-      "https://github.com/octocat/Hello-World/pull/4",
-      "https://github.com/octocat/Hello-World/pull/4",
-      "https://bitbucket.org/a/b/pull-requests/4",
-    ]);
+    expect(seen).toEqual(["https://github.com/octocat/Hello-World", "https://bitbucket.org/a/b"]);
   });
 
   it("refuses links it cannot open safely", () => {
@@ -86,7 +75,6 @@ describe("parseNewThreadLink", () => {
     expect(parseNewThreadLink("?prompt=%E2%80%8B", noSourceControl).ok).toBe(false);
     expect(parseThreadLinkPrompt("?prompt=%E2%80%8B").ok).toBe(false);
     expect(parseNewThreadLink("?prompt=x&repo=a/b", noSourceControl).ok).toBe(false);
-    expect(parseNewThreadLink("?pr=a/b/1", noSourceControl).ok).toBe(false);
     expect(parseNewThreadLink(`?prompt=${"x".repeat(8_001)}`, noSourceControl).ok).toBe(false);
   });
 });

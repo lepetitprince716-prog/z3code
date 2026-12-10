@@ -1,4 +1,3 @@
-import { useGT } from "gt-react";
 import type {
   EditorId,
   EnvironmentId,
@@ -7,8 +6,6 @@ import type {
   ProjectScript,
   ResolvedKeybindingsConfig,
   ScopedThreadRef,
-  ThreadLinkedPullRequest,
-  ThreadPullRequestLink,
 } from "@t3tools/contracts";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { lazy, Suspense } from "react";
@@ -17,7 +14,6 @@ import SideThreadPane from "./SideThreadPane";
 import { ThreadSubagentsPanel } from "./ThreadSubagentsPanel";
 import type { ComposerImageAttachment, DraftId } from "../../composerDraftStore";
 import type { ShortcutMatchContext } from "../../keybindings";
-import { trackRequiredChunkLoad } from "../../lib/chunkReloadGuard";
 import type { SideChatParentPanel } from "../../lib/sideChatPane";
 import {
   type FileTabMode,
@@ -29,13 +25,6 @@ import {
   type PersistentThreadTerminalPanelProps,
 } from "../PersistentThreadTerminals";
 import { getConfiguredPreviewUrls } from "../preview/previewEmptyStateLogic";
-import { pullRequestPanelContext } from "../pullRequest/pullRequestDetail.logic";
-import { PullRequestDetailGhost } from "../pullRequest/PullRequestGhosts";
-import { PullRequestsUnavailableState } from "../pullRequest/PullRequestsUnavailableState";
-import {
-  loadPullRequestDetailPanel,
-  loadThreadPullRequestsPanel,
-} from "./rightPanelSurfacePreload";
 
 const PreviewPanel = lazy(() =>
   import("../preview/PreviewPanel").then((module) => ({ default: module.PreviewPanel })),
@@ -45,23 +34,11 @@ const DevicePanel = lazy(() =>
   import("../device/DevicePanel").then((module) => ({ default: module.DevicePanel })),
 );
 const FilePreviewPanel = lazy(() => import("../files/FilePreviewPanel"));
-const PullRequestDetailPanel = lazy(() => trackRequiredChunkLoad(loadPullRequestDetailPanel));
-const ThreadPullRequestsPanel = lazy(() => trackRequiredChunkLoad(loadThreadPullRequestsPanel));
 
 type RightPanelTerminalProps = Omit<
   PersistentThreadTerminalPanelProps,
   "visible" | "threadRef" | "surface"
 >;
-
-interface RightPanelPullRequestProps {
-  readonly capabilityKnown: boolean;
-  readonly supported: boolean;
-  readonly projectId: ProjectId | null;
-  readonly pullRequests: ReadonlyArray<ThreadPullRequestLink>;
-  readonly linkedPullRequest: ThreadLinkedPullRequest | null;
-  readonly branchPullRequest: ThreadLinkedPullRequest | null | undefined;
-  readonly onBack: (() => void) | undefined;
-}
 
 interface RightPanelFileProps {
   readonly onAttachFile?: ((readFile: () => Promise<File>) => Promise<void>) | undefined;
@@ -93,7 +70,6 @@ export function RightPanelSurfaceContent(props: {
   ) => void;
   readonly onCloseSurface: (surface: RightPanelSurface) => void;
   readonly terminal: RightPanelTerminalProps;
-  readonly pullRequest: RightPanelPullRequestProps;
   readonly files: RightPanelFileProps;
   readonly sideChatParentPanel: SideChatParentPanel;
   readonly onBackToSubagents?: (() => void) | undefined;
@@ -102,7 +78,6 @@ export function RightPanelSurfaceContent(props: {
     | undefined;
 }) {
   const { surface, threadRef, visible, onCloseSurface } = props;
-  const gt = useGT();
   if (surface === null) return null;
   switch (surface.kind) {
     case "preview":
@@ -137,75 +112,6 @@ export function RightPanelSurfaceContent(props: {
             workspaceMutationId={props.workspaceRevision}
             visible={visible}
           />
-        </Suspense>
-      );
-    case "pull-request": {
-      const pullRequest = props.pullRequest;
-      if (!pullRequest.capabilityKnown) return <PullRequestDetailGhost />;
-      if (!pullRequest.supported) {
-        return (
-          <PullRequestsUnavailableState
-            title={gt`Pull requests unavailable`}
-            error={gt`Update this environment's T3 Code server to browse pull requests.`}
-          />
-        );
-      }
-      return (
-        <Suspense fallback={null}>
-          <PullRequestDetailPanel
-            getShortcutContext={props.getShortcutContext}
-            shortcutsEnabled={visible && props.activeSurfaceId === surface.id}
-            key={`${scopedThreadKey(threadRef)}:${surface.id}`}
-            environmentId={
-              (surface.environmentId as EnvironmentId | undefined) ?? props.environmentId
-            }
-            onSelectPullRequest={(reference) => {
-              useRightPanelStore.getState().openPullRequest(threadRef, {
-                ...(surface.environmentId === undefined
-                  ? {}
-                  : { environmentId: surface.environmentId }),
-                projectId: reference.projectId,
-                repository: reference.repository,
-                number: reference.number,
-                ...(reference.host ? { host: reference.host } : {}),
-              });
-            }}
-            threadRef={threadRef}
-            reference={{
-              projectId: surface.projectId as ProjectId,
-              ...(surface.host ? { host: surface.host } : {}),
-              repository: surface.repository,
-              number: surface.number,
-            }}
-            initialTab={surface.detailTab ?? "summary"}
-            revealUrl={surface.revealUrl}
-            onRevealSettled={(revealUrl) => {
-              useRightPanelStore
-                .getState()
-                .settlePullRequestReveal(threadRef, surface.id, revealUrl);
-            }}
-            onTabChange={(tab) => {
-              useRightPanelStore.getState().setPullRequestDetailTab(threadRef, surface.id, tab);
-            }}
-            context={pullRequestPanelContext(
-              {
-                projectId: pullRequest.projectId,
-                pullRequests: pullRequest.pullRequests,
-                linkedPullRequest: pullRequest.linkedPullRequest,
-                branchPullRequest: pullRequest.branchPullRequest,
-              },
-              surface,
-            )}
-            composerDraftTarget={props.composerDraftTarget}
-            onBack={pullRequest.onBack}
-          />
-        </Suspense>
-      );
-    }
-    case "pull-requests":
-      return (
-        <Suspense fallback={null}>
-          <ThreadPullRequestsPanel threadRef={threadRef} />
         </Suspense>
       );
     case "subagents":

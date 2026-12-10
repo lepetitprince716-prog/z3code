@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import type { PullRequestState } from "@t3tools/contracts";
 import { msg } from "gt-react";
-import type { Unresolved } from "~/i18n/messages";
+import { m, type MessageResolver, type Unresolved } from "~/i18n/messages";
 
 export const PullRequestGlyph = {
   pullRequest: GitPullRequestArrowIcon,
@@ -54,3 +54,15 @@ export const PULL_REQUEST_STATE_PRESENTATION = {
     Icon: PullRequestGlyph.merged,
   },
 } as const satisfies Record<PullRequestState | "draft", Unresolved<PullRequestStatePresentation>>;
+
+export function resolvePullRequestState(
+  input: {
+    readonly state: PullRequestState;
+    readonly isDraft: boolean;
+  },
+  resolve: MessageResolver = m,
+): PullRequestStatePresentation {
+  const key = input.state === "open" && input.isDraft ? "draft" : input.state;
+  const presentation = PULL_REQUEST_STATE_PRESENTATION[key];
+  return { ...presentation, label: resolve(presentation.label) };
+}

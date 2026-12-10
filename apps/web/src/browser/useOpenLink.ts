@@ -1,4 +1,5 @@
 import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { MouseEvent } from "react";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -48,5 +49,16 @@ export function useOpenLink(threadRef: ScopedThreadRef | null | undefined): (
       console.error(result.cause);
     }
     await openInSystemBrowser(url);
+  };
+}
+
+/** Opens a link drawn as a button the way a click on a plain link would. */
+export function useOpenLinkButton(threadRef: ScopedThreadRef | null | undefined) {
+  const openLink = useOpenLink(threadRef);
+  return (event: MouseEvent<HTMLElement>, url: string) => {
+    if (event.button > 1) return;
+    event.preventDefault();
+    event.stopPropagation();
+    void openLink(url, { event }).catch((error: unknown) => console.error(error));
   };
 }

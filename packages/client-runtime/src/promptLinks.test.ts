@@ -2,13 +2,11 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   type RepositoryIdentity,
-  type ThreadPullRequestLink,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   findPromptLinkProjects,
-  findPromptLinkPullRequestThread,
   parseNewThreadLink,
   resolvePromptLinkModelSelection,
 } from "./promptLinks.ts";
@@ -120,37 +118,7 @@ describe("parseNewThreadLink", () => {
     }
   });
 
-  it("reads a pull request by GitHub short form or by any known host's URL", () => {
-    const t3code = { repository: github("pingdotgg/t3code"), number: 42 };
-    for (const [pr, pullRequest] of [
-      ["pingdotgg/t3code/42", t3code],
-      ["pingdotgg/t3code#42", t3code],
-      ["https://github.com/pingdotgg/t3code/pull/42/files", t3code],
-      [
-        "https://bitbucket.org/atlassian/python-bitbucket/pull-requests/7/overview",
-        {
-          repository: {
-            host: "bitbucket.org",
-            path: "atlassian/python-bitbucket",
-            url: "https://bitbucket.org/atlassian/python-bitbucket",
-          },
-          number: 7,
-        },
-      ],
-      ["https://source.tanstack.com/TanStack/router/pull/42", { repository: tanstack, number: 42 }],
-    ] as const) {
-      const expected = {
-        ...pullRequest,
-        url: `${pullRequest.repository.url}/${pullRequest.repository.host === "bitbucket.org" ? "pull-requests" : "pull"}/${pullRequest.number}`,
-      };
-      expect(parse({ pr })).toEqual({
-        ok: true,
-        value: { kind: "pull-request", pullRequest: expected, prompt: null },
-      });
-    }
-  });
-
-  it("refuses repositories and pull requests it cannot read", () => {
+  it("refuses repositories it cannot read", () => {
     for (const repo of ["../etc", "https://example.test/a/b", "file:///etc/passwd", "a"]) {
       expect(parse({ prompt: "x", repo }).ok).toBe(false);
     }
@@ -166,9 +134,6 @@ describe("parseNewThreadLink", () => {
       "https://bitbucket.example.test/scm/proj/web.git",
     ]) {
       expect(parse({ prompt: "x", repo }).ok, repo).toBe(false);
-    }
-    for (const pr of ["a/b", "https://example.test/a/b/pull/1", "https://github.com/a/b/pull/0"]) {
-      expect(parse({ pr }).ok).toBe(false);
     }
   });
 });
@@ -210,36 +175,6 @@ describe("findPromptLinkProjects", () => {
     expect(findPromptLinkProjects(projects, repository).map((project) => project.id)).toEqual([
       "ssh",
     ]);
-  });
-});
-
-describe("findPromptLinkPullRequestThread", () => {
-  it("takes the newest linked thread, never a side chat that inherited the link", () => {
-    const link: ThreadPullRequestLink = {
-      host: "github.com",
-      repository: "acme/web",
-      number: 7,
-      url: "https://github.com/acme/web/pull/7",
-      source: "manual",
-      linkedAt: "2026-01-01T00:00:00.000Z",
-      snapshot: null,
-      stack: null,
-    };
-    const thread = (id: string, updatedAt: string, sideChat?: boolean) => ({
-      id,
-      updatedAt,
-      pullRequests: [link],
-      ...(sideChat === undefined ? {} : { lineage: { sideChat } }),
-    });
-    const found = findPromptLinkPullRequestThread(
-      [
-        thread("old", "2026-01-01T00:00:00.000Z"),
-        thread("parent", "2026-01-02T00:00:00.000Z", false),
-        thread("side-chat", "2026-01-03T00:00:00.000Z", true),
-      ],
-      { repository: github("acme/web"), number: 7, url: "https://github.com/acme/web/pull/7" },
-    );
-    expect(found?.id).toBe("parent");
   });
 });
 

@@ -72,7 +72,7 @@ const RESTRICTED_PULL_REQUEST_GLYPH_IMPORTS = {
     "GitPullRequestCreateArrowIcon",
   ],
   message:
-    "Pick a glyph by meaning from PullRequestGlyph in apps/web/src/components/pullRequest/pullRequestIcons.tsx so every surface draws the same pull request the same way.",
+    "Pick a glyph by meaning from PullRequestGlyph in apps/web/src/components/pullRequestIcons.tsx so every surface draws the same pull request the same way.",
 };
 
 export default defineConfig({
@@ -360,7 +360,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["apps/web/src/components/pullRequest/pullRequestIcons.tsx"],
+        files: ["apps/web/src/components/pullRequestIcons.tsx"],
         rules: { "eslint/no-restricted-imports": ["error", { paths: RESTRICTED_IMPORT_PATHS }] },
       },
       {

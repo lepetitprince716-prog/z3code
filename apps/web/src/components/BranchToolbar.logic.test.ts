@@ -224,7 +224,6 @@ describe("shouldIncludeBranchPickerItem", () => {
           itemValue: "feature/ΟΣΑ",
           normalizedQuery,
           createBranchItemValue: null,
-          checkoutPullRequestItemValue: null,
         }),
       ).toBe(true);
     }

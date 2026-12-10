@@ -7,14 +7,8 @@ export const THREAD_DETAILS_ITEMS = [
   { id: "environment", label: msg("Environment and worktree"), defaultVisible: true },
   { id: "openIn", label: msg("Open in editor"), defaultVisible: true },
   { id: "scripts", label: msg("Project scripts"), defaultVisible: true },
-  { id: "branch", label: msg("Branch and pull request"), defaultVisible: true },
-  { id: "gitActions", label: msg("Git actions"), defaultVisible: true },
+  { id: "branch", label: msg("Branch"), defaultVisible: true },
   { id: "repositories", label: msg("Repositories"), defaultVisible: true },
-  {
-    id: "changes",
-    label: msg({ context: "thread details item: version control changes" })`Changes`,
-    defaultVisible: true,
-  },
   {
     id: "servers",
     label: msg({ context: "thread details item: running dev servers" })`Servers`,
@@ -47,6 +41,7 @@ type ThreadDetailsItemSettings = Pick<
 >;
 
 // People who turned on the retired Labs toggle keep Usage and Context until they change them here.
+// Repositories follows the retired Git actions item, which people may have hidden.
 function defaultVisible(item: ThreadDetailsItem, settings: ThreadDetailsItemSettings) {
   if (item.id === "usage" || item.id === "context") return settings.threadDetailsUsageEnabled;
   if (item.id === "repositories") return settings.threadDetailsItems.gitActions ?? true;
@@ -71,10 +66,7 @@ export function setThreadDetailsItem(
   visible: boolean,
 ): ClientSettings["threadDetailsItems"] {
   const { [item.id]: _previous, ...rest } = settings.threadDetailsItems;
-  const next = visible === defaultVisible(item, settings) ? rest : { ...rest, [item.id]: visible };
-  return item.id === "gitActions" && rest.repositories === undefined
-    ? { ...next, repositories: settings.threadDetailsItems.gitActions ?? true }
-    : next;
+  return visible === defaultVisible(item, settings) ? rest : { ...rest, [item.id]: visible };
 }
 
 export function isDefaultThreadDetailsVisibility(visibility: ThreadDetailsVisibility) {
@@ -87,8 +79,7 @@ export const THREAD_DETAILS_BLOCKS = [
   { id: "environment", group: "workspace", label: msg("Environment and worktree") },
   { id: "openIn", group: "workspace", label: msg("Open in editor") },
   { id: "scripts", group: "workspace", label: msg("Project scripts") },
-  { id: "branch", group: "versionControl", label: msg("Branch and pull request") },
-  { id: "git", group: "versionControl", label: msg("Git actions") },
+  { id: "branch", group: "versionControl", label: msg("Branch") },
   { id: "repositories", group: "versionControl", label: msg("Repositories") },
   {
     id: "servers",

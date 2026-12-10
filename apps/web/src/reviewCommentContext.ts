@@ -8,8 +8,6 @@ import {
   formatDiffExcerpt,
 } from "@t3tools/shared/diffExcerpt";
 
-import { isLineInFileDiff } from "./components/pullRequest/pullRequestDiff.logic";
-
 const ReviewCommentSelectionSchema = Schema.Struct({
   start: Schema.Number,
   side: Schema.Literals(["additions", "deletions"]),
@@ -378,7 +376,12 @@ export function resolveDiffReviewPosition(
       // over one comment anchored there.
       return line.oldLineNumber === null ||
         line.newLineNumber === null ||
-        !isLineInFileDiff(fileDiff, "right", line.newLineNumber)
+        !fileDiff.hunks.some(
+          (hunk) =>
+            line.newLineNumber !== null &&
+            line.newLineNumber >= hunk.additionStart &&
+            line.newLineNumber < hunk.additionStart + hunk.additionCount,
+        )
         ? null
         : {
             kind: "context",

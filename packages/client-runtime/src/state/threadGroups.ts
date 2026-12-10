@@ -1,11 +1,5 @@
 import { resolveSidebarRowLayout, type SidebarRowLayout } from "../threadRowLayout.ts";
 import type { ThreadGroup } from "@t3tools/contracts";
-import {
-  legacyThreadPullRequestKey,
-  resolveThreadCurrentPullRequestLink,
-  threadPullRequestKeyOf,
-  visibleThreadPullRequests,
-} from "../threadPullRequests.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 
 type Grouped = { readonly group?: ThreadGroup | null | undefined };
@@ -50,33 +44,12 @@ export function placePinnedGroups<T extends Grouped>(pinned: T[], active: T[]) {
   active.push(...stay);
 }
 
-type GroupMember = Pick<
-  EnvironmentThreadShell,
-  | "environmentId"
-  | "projectId"
-  | "modelSelection"
-  | "pullRequests"
-  | "linkedPullRequest"
-  | "branchPullRequest"
->;
-
-function pullRequestIdentity(thread: GroupMember) {
-  // Every shown link counts: a row with a second pull request shows a badge its sibling does not.
-  if (thread.pullRequests && resolveThreadCurrentPullRequestLink(thread.pullRequests)) {
-    return visibleThreadPullRequests(thread.pullRequests)
-      .map(threadPullRequestKeyOf)
-      .sort()
-      .join("\n");
-  }
-  const legacy = thread.linkedPullRequest ?? thread.branchPullRequest;
-  return legacy ? threadPullRequestKeyOf(legacyThreadPullRequestKey(legacy)) : null;
-}
+type GroupMember = Pick<EnvironmentThreadShell, "environmentId" | "projectId" | "modelSelection">;
 
 /** The traits that differ between the members of a group. Rows show only these. */
 export interface GroupDifferences {
   readonly environment: boolean;
   readonly model: boolean;
-  readonly pullRequest: boolean;
   readonly project: boolean;
   /** Two or more traits differ, so they take a line under the title. */
   readonly multiline: boolean;
@@ -84,19 +57,14 @@ export interface GroupDifferences {
 }
 
 // One shared object for each combination, so a row re-renders only when its traits change.
-const DIFFERENCES: readonly GroupDifferences[] = Array.from({ length: 16 }, (_, mask) => {
-  const [environment, model, pullRequest, project] = [1, 2, 4, 8].map((bit) => (mask & bit) !== 0);
-  const multiline = Number(environment) + Number(model) + Number(pullRequest) > 1;
-  const top = [
-    ...(project ? ["projectIcon"] : []),
-    "title",
-    ...(pullRequest ? ["pullRequest"] : []),
-  ];
+const DIFFERENCES: readonly GroupDifferences[] = Array.from({ length: 8 }, (_, mask) => {
+  const [environment, model, project] = [1, 2, 4].map((bit) => (mask & bit) !== 0);
+  const multiline = environment! && model!;
+  const top = [...(project ? ["projectIcon"] : []), "title"];
   const detail = [...(environment ? ["environment:wide"] : []), ...(model ? ["agents"] : [])];
   return {
     environment: environment!,
     model: model!,
-    pullRequest: pullRequest!,
     project: project!,
     multiline,
     // An item takes its first place, so a trait placed above is not hidden.
@@ -111,7 +79,6 @@ const DIFFERENCES: readonly GroupDifferences[] = Array.from({ length: 16 }, (_, 
         "branch",
         "terminals",
         "subagents",
-        "pullRequest",
         "issues",
         "agents",
         "time",
@@ -125,7 +92,6 @@ export function groupDifferences<T extends GroupMember>(
   projectKey: (thread: T) => string,
 ): GroupDifferences {
   const first = members[0]!;
-  const pullRequest = pullRequestIdentity(first);
   const differs = (same: (thread: T) => boolean) => members.some((thread) => !same(thread));
   return DIFFERENCES[
     (differs((t) => t.environmentId === first.environmentId) ? 1 : 0) |
@@ -136,8 +102,7 @@ export function groupDifferences<T extends GroupMember>(
       )
         ? 2
         : 0) |
-      (differs((t) => pullRequestIdentity(t) === pullRequest) ? 4 : 0) |
-      (differs((t) => projectKey(t) === projectKey(first)) ? 8 : 0)
+      (differs((t) => projectKey(t) === projectKey(first)) ? 4 : 0)
   ]!;
 }
 

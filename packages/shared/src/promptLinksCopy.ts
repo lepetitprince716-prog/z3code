@@ -36,8 +36,6 @@ function promptLinkErrorMessage(
           "This prompt had only hidden characters, so it may be malicious. T3 Code did not open it.",
         ),
       );
-    case "unreadable-pull-request":
-      return resolve(msg("This link names a pull request T3 Code cannot read."));
     case "missing-prompt":
       return resolve(msg("This link has no prompt."));
     case "unreadable-repository":

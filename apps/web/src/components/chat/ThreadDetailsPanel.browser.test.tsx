@@ -315,7 +315,6 @@ function Panel({
         showOpenInPicker={false}
         openInShortcutEnabled={false}
         gitCwd={state.folder}
-        workspaceMutationId={null}
         isGitRepo={isGitRepo}
         offersWorkspaceModes={offersWorkspaceModes}
         forceNewWorktree={forceNewWorktree}
@@ -389,21 +388,4 @@ it("updates the draft base branch instead of checking out a previous worktree wh
     worktreePath: null,
     envMode: "worktree",
   });
-});
-
-it("names the Changes row's line counts in words for screen readers", async () => {
-  using fixture = setup({
-    workspaceRoot: "/work/repo",
-    folder: "/work/repo",
-    repo: {
-      currentBranch: "feature",
-      refs: [{ name: "feature", current: true, isDefault: false, worktreePath: "/work/repo" }],
-    },
-    workingTree: { insertions: 84, deletions: 2 },
-  });
-
-  await using _screen = await render(<Panel fixture={fixture} isGitRepo />);
-
-  const changes = page.getByRole("button", { name: /^Changes/ });
-  await expect.element(changes).toHaveAccessibleName(/84 additions, 2 deletions/);
 });

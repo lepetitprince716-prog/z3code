@@ -472,7 +472,6 @@ describe("repositorySectionSummary", () => {
       changedFiles: 1,
       insertions: 3,
       deletions: 1,
-      pullRequest: null,
     });
     expect(
       repositorySectionSummary({
@@ -491,7 +490,6 @@ describe("repositorySectionSummary", () => {
       changedFiles: 7,
       insertions: 12,
       deletions: 4,
-      pullRequest: null,
     });
   });
 });

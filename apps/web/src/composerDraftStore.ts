@@ -419,9 +419,6 @@ const PersistedDraftThreadState = Schema.Struct({
   envMode: DraftThreadEnvModeSchema,
   startFromOrigin: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   workspaceExplicit: Schema.optionalKey(Schema.Boolean),
-  checkoutPullRequest: Schema.optionalKey(
-    Schema.Struct({ url: Schema.String, branch: Schema.String }),
-  ),
   worktreeRepositories: Schema.optionalKey(Schema.Array(Schema.String)),
   group: Schema.optionalKey(ThreadGroup),
   promotedTo: Schema.optionalKey(
@@ -522,8 +519,6 @@ export interface DraftSessionState {
   startFromOrigin: boolean;
   /** The user chose the workspace; without it a draft moving machine takes the new project's default. */
   workspaceExplicit?: true;
-  /** Linked to the thread when the draft is sent on this branch. */
-  checkoutPullRequest?: DraftCheckoutPullRequest;
   /**
    * Tracked repositories a new worktree thread gets a worktree for, by tracked path. Absent
    * until the user chooses, which leaves the choice to the server's default.
@@ -538,24 +533,6 @@ export interface DraftSessionState {
 }
 
 export type DraftThreadState = DraftSessionState;
-
-export interface DraftCheckoutPullRequest {
-  readonly url: string;
-  readonly branch: string;
-}
-
-/**
- * The pull request to link when this draft becomes a thread. Matching the branch at send time,
- * rather than clearing on every branch write, matters: right after a local checkout the live
- * branch sync briefly writes the stale pre-checkout branch back onto the draft before the fresh
- * git status lands.
- */
-export function checkoutPullRequestUrlToLink(
-  draft: Pick<DraftSessionState, "branch" | "checkoutPullRequest"> | null | undefined,
-): string | null {
-  const checkout = draft?.checkoutPullRequest;
-  return checkout && draft.branch === checkout.branch ? checkout.url : null;
-}
 
 interface ProjectDraftSession extends DraftSessionState {
   draftId: DraftId;
@@ -610,7 +587,6 @@ interface ComposerDraftStoreState {
       interactionMode?: ProviderInteractionMode;
       environmentSelection?: "auto" | "manual";
       loadBalancedEnvironmentId?: EnvironmentId | null;
-      checkoutPullRequest?: DraftCheckoutPullRequest | null;
       /** Omitted keeps the draft's group. */
       group?: ThreadGroup | null;
     },
@@ -630,7 +606,6 @@ interface ComposerDraftStoreState {
       interactionMode?: ProviderInteractionMode;
       environmentSelection?: "auto" | "manual";
       loadBalancedEnvironmentId?: EnvironmentId | null;
-      checkoutPullRequest?: DraftCheckoutPullRequest | null;
     },
   ) => void;
   setDraftThreadContext: (
@@ -647,7 +622,6 @@ interface ComposerDraftStoreState {
       interactionMode?: ProviderInteractionMode;
       environmentSelection?: "auto" | "manual";
       loadBalancedEnvironmentId?: EnvironmentId | null;
-      checkoutPullRequest?: DraftCheckoutPullRequest | null;
       worktreeRepositories?: ReadonlyArray<string> | null;
     },
   ) => void;
@@ -1769,7 +1743,6 @@ function createDraftThreadState(
     interactionMode?: ProviderInteractionMode;
     environmentSelection?: "auto" | "manual";
     loadBalancedEnvironmentId?: EnvironmentId | null;
-    checkoutPullRequest?: DraftCheckoutPullRequest | null;
     group?: ThreadGroup | null;
   },
 ): DraftThreadState {
@@ -1795,11 +1768,6 @@ function createDraftThreadState(
       : options.startFromOrigin;
   const environmentSelection =
     options?.environmentSelection ?? existingThread?.environmentSelection;
-  const checkoutPullRequest = resolveCheckoutPullRequest(
-    existingThread,
-    options?.checkoutPullRequest,
-    projectChanged,
-  );
   const group = options?.group === undefined ? existingThread?.group : options.group;
   return {
     threadId,
@@ -1828,7 +1796,6 @@ function createDraftThreadState(
     ...((options?.workspaceExplicit ?? existingThread?.workspaceExplicit)
       ? { workspaceExplicit: true as const }
       : {}),
-    ...(checkoutPullRequest ? { checkoutPullRequest } : {}),
     ...(!projectChanged && existingThread?.worktreeRepositories !== undefined
       ? { worktreeRepositories: existingThread.worktreeRepositories }
       : {}),
@@ -1844,23 +1811,6 @@ function worktreeRepositoriesEqual(
   if (left === right) return true;
   if (left === undefined || right === undefined || left.length !== right.length) return false;
   return left.every((path, index) => path === right[index]);
-}
-
-/** An explicit value wins; otherwise a checkout's pull request stays with its project. */
-function resolveCheckoutPullRequest(
-  existing: DraftThreadState | undefined,
-  explicit: DraftCheckoutPullRequest | null | undefined,
-  projectChanged: boolean,
-): DraftCheckoutPullRequest | undefined {
-  if (explicit !== undefined) return explicit ?? undefined;
-  return projectChanged ? undefined : existing?.checkoutPullRequest;
-}
-
-function checkoutPullRequestsEqual(
-  left: DraftCheckoutPullRequest | undefined,
-  right: DraftCheckoutPullRequest | undefined,
-): boolean {
-  return left === right || (left?.url === right?.url && left?.branch === right?.branch);
 }
 
 function scopedThreadRefsEqual(
@@ -1894,7 +1844,6 @@ function draftThreadsEqual(left: DraftThreadState | undefined, right: DraftThrea
     left.envMode === right.envMode &&
     left.startFromOrigin === right.startFromOrigin &&
     left.workspaceExplicit === right.workspaceExplicit &&
-    checkoutPullRequestsEqual(left.checkoutPullRequest, right.checkoutPullRequest) &&
     worktreeRepositoriesEqual(left.worktreeRepositories, right.worktreeRepositories) &&
     left.group?.id === right.group?.id &&
     left.group?.name === right.group?.name &&
@@ -1935,17 +1884,6 @@ function removeDraftThreadReferences(
     draftThreadsByThreadKey: restDraftThreadsByThreadKey,
     logicalProjectDraftThreadKeyByLogicalProjectKey: nextLogicalMappings,
   };
-}
-
-function normalizePersistedCheckoutPullRequest(value: unknown): DraftCheckoutPullRequest | null {
-  if (!value || typeof value !== "object") return null;
-  const { url, branch } = value as Record<string, unknown>;
-  return typeof url === "string" &&
-    url.length > 0 &&
-    typeof branch === "string" &&
-    branch.length > 0
-    ? { url, branch }
-    : null;
 }
 
 function normalizePersistedDraftThreads(
@@ -2010,9 +1948,6 @@ function normalizePersistedDraftThreads(
       const worktreePath = candidateDraftThread.worktreePath;
       const startFromOrigin = candidateDraftThread.startFromOrigin === true;
       const normalizedWorktreePath = typeof worktreePath === "string" ? worktreePath : null;
-      const checkoutPullRequest = normalizePersistedCheckoutPullRequest(
-        candidateDraftThread.checkoutPullRequest,
-      );
       const promotedToCandidate = candidateDraftThread.promotedTo;
       const promotedToRecord =
         promotedToCandidate && typeof promotedToCandidate === "object"
@@ -2071,7 +2006,6 @@ function normalizePersistedDraftThreads(
           : candidateDraftThread.loadBalancedEnvironmentId === null
             ? { loadBalancedEnvironmentId: null }
             : {}),
-        ...(checkoutPullRequest ? { checkoutPullRequest } : {}),
         ...(Array.isArray(candidateDraftThread.worktreeRepositories)
           ? {
               worktreeRepositories: candidateDraftThread.worktreeRepositories.filter(
@@ -2864,9 +2798,6 @@ function toHydratedDraftThreadState(
             persistedDraftThread.loadBalancedEnvironmentId as EnvironmentId | null,
         }
       : {}),
-    ...(persistedDraftThread.checkoutPullRequest
-      ? { checkoutPullRequest: persistedDraftThread.checkoutPullRequest }
-      : {}),
     ...(persistedDraftThread.worktreeRepositories
       ? { worktreeRepositories: persistedDraftThread.worktreeRepositories }
       : {}),
@@ -3131,11 +3062,6 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               (options.branch != null || options.worktreePath != null
                 ? "manual"
                 : existing.environmentSelection);
-            const checkoutPullRequest = resolveCheckoutPullRequest(
-              existing,
-              options.checkoutPullRequest,
-              projectChanged,
-            );
             const worktreeRepositories =
               options.worktreeRepositories === undefined
                 ? projectChanged
@@ -3168,7 +3094,6 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               ...((options.workspaceExplicit ?? existing.workspaceExplicit)
                 ? { workspaceExplicit: true as const }
                 : {}),
-              ...(checkoutPullRequest ? { checkoutPullRequest } : {}),
               ...(worktreeRepositories ? { worktreeRepositories } : {}),
               ...(existing.group ? { group: existing.group } : {}),
               promotedTo: existing.promotedTo ?? null,
@@ -3187,10 +3112,6 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               nextDraftThread.envMode === existing.envMode &&
               nextDraftThread.startFromOrigin === existing.startFromOrigin &&
               nextDraftThread.workspaceExplicit === existing.workspaceExplicit &&
-              checkoutPullRequestsEqual(
-                nextDraftThread.checkoutPullRequest,
-                existing.checkoutPullRequest,
-              ) &&
               worktreeRepositoriesEqual(
                 nextDraftThread.worktreeRepositories,
                 existing.worktreeRepositories,

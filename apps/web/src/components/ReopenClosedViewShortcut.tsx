@@ -23,15 +23,9 @@ import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { isPreviewFocused } from "../lib/previewFocus";
 import { isTerminalFocused } from "../lib/terminalFocus";
 import { isModelPickerOpen } from "../modelPickerVisibility";
+import { planNextReopen, reopenClosedView } from "../reopenClosedView";
 import {
-  planNextReopen,
-  pullRequestsSearchForRestore,
-  reopenClosedView,
-} from "../reopenClosedView";
-import {
-  PULL_REQUESTS_PANEL_REF,
   selectActiveRightPanel,
-  selectSelectedRightPanelSurface,
   selectThreadRightPanelState,
   useRightPanelStore,
 } from "../rightPanelStore";
@@ -51,7 +45,6 @@ import {
   resolveThreadRouteTarget,
 } from "../threadRoutes";
 import { toastManager } from "./ui/toast";
-import { readPullRequestListPreferences } from "./pullRequest/pullRequestListPreferences";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -73,9 +66,6 @@ const PREVIEW_FORWARDED_COMMANDS = [
   "preview.resetZoom",
   "preview.find",
 ] as const;
-
-const isGlobalPullRequests = (ref: ScopedThreadRef) =>
-  scopedThreadKey(ref) === scopedThreadKey(PULL_REQUESTS_PANEL_REF);
 
 /** The thread's family, which has rows the shell leaves out, or null when it does not arrive. */
 const readThreadFamily = (ref: ScopedThreadRef) =>
@@ -137,16 +127,6 @@ export function ReopenClosedViewShortcut() {
     return planNextReopen(entries, (entry) => {
       const ref = entry.threadRef;
       const panel = selectThreadRightPanelState(panelsByThread, ref);
-      if (isGlobalPullRequests(ref)) {
-        return {
-          environmentKnown: true,
-          catalogReady: true,
-          ownerExists: true,
-          sideChatExists: true,
-          shellLive: true,
-          panel,
-        };
-      }
       const shellLive =
         appAtomRegistry.get(environmentShell.stateValueAtom(ref.environmentId)).status === "live";
       return {
@@ -182,7 +162,6 @@ export function ReopenClosedViewShortcut() {
       const ref = plan.restore.threadRef;
       const key = scopedThreadKey(ref);
       if (
-        isGlobalPullRequests(ref) ||
         ownerFamilies.has(key) ||
         readThreadShell(ref) !== null ||
         useComposerDraftStore.getState().getDraftThreadByRef(ref) !== null
@@ -201,8 +180,7 @@ export function ReopenClosedViewShortcut() {
     }
     const drafts = useComposerDraftStore.getState();
     const ref = restore.threadRef;
-    const globalPullRequests = isGlobalPullRequests(ref);
-    const thread = globalPullRequests ? null : readThreadShell(ref);
+    const thread = readThreadShell(ref);
     const owner = thread ?? drafts.getDraftThreadByRef(ref) ?? familyRow(ownerFamilies, ref);
     const project = owner ? readProject(scopeProjectRef(ref.environmentId, owner.projectId)) : null;
     if (!(await reopenClosedView(restore, { openPreview, workspaceAvailable: project !== null }))) {
@@ -213,23 +191,11 @@ export function ReopenClosedViewShortcut() {
     // Leave the navigation if the user has already moved elsewhere.
     if (router.history.location !== request.location) return;
 
-    let destination;
-    if (globalPullRequests) {
-      const selected = selectSelectedRightPanelSurface(
-        useRightPanelStore.getState().byThreadKey,
-        ref,
-      );
-      destination = linkOptions({
-        to: "/pull-requests",
-        search: pullRequestsSearchForRestore(readPullRequestListPreferences(), selected),
-      });
-    } else {
-      const draftId = thread === null ? drafts.getDraftIdByRef(ref) : null;
-      destination =
-        draftId !== null
-          ? linkOptions({ to: "/draft/$draftId", params: buildDraftThreadRouteParams(draftId) })
-          : linkOptions({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(ref) });
-    }
+    const draftId = thread === null ? drafts.getDraftIdByRef(ref) : null;
+    const destination =
+      draftId !== null
+        ? linkOptions({ to: "/draft/$draftId", params: buildDraftThreadRouteParams(draftId) })
+        : linkOptions({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(ref) });
 
     const { history } = router;
     if (router.buildLocation(destination).publicHref === history.location.href) {

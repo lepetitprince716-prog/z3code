@@ -28,7 +28,7 @@ import {
   type AttachmentUploadState,
 } from "~/lib/attachmentUploadState";
 import { useAttachmentUploadProgress } from "~/hooks/useAttachmentUploadProgress";
-import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
+import { PullRequestGlyph } from "~/components/pullRequestIcons";
 import {
   fileContextReference,
   imageContextReference,
@@ -335,8 +335,6 @@ function PullRequestContextChip(props: { record: ReviewCommentContext; kind: Con
   return (
     <PullRequestChip
       metadata={metadata}
-      environmentId={actions.environmentId}
-      projectId={actions.projectId}
       label={reviewCommentContextLabel(props.record, messages)}
       kindLabel={pullRequestContextKindLabel(props.record, messages)}
       kind={props.kind}

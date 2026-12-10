@@ -1,20 +1,13 @@
 import {
   repositoryGroupingKeyOf,
-  type EnvironmentId,
   type ModelSelection,
-  type PullRequestLinkedThreadsResult,
   type RepositoryIdentity,
   type ServerProvider,
-  type ThreadLinkedPullRequest,
-  type ThreadId,
-  type ThreadPullRequestLink,
 } from "@t3tools/contracts";
 import { canonicalRepositoryPath } from "@t3tools/shared/git";
 import { resolveSelectableModel, type SelectableModelOption } from "@t3tools/shared/model";
-import type { AsyncResult } from "effect/reactivity";
 import type {
   NewThreadLink,
-  PromptLinkPullRequest,
   PromptLinkRepository,
   PromptLinkResult,
   PromptLinkSourceControl,
@@ -25,11 +18,6 @@ import {
 } from "@t3tools/shared/promptLinksCopy";
 import { mFallback, type M } from "gt-i18n";
 import { sourceControlClients } from "./sourceControlClients.ts";
-import {
-  threadPullRequestKeyOf,
-  threadPullRequestsOf,
-  visibleThreadPullRequests,
-} from "./threadPullRequests.ts";
 
 /** The repository URL a change request, commit or page URL is in; else the value itself. */
 function repositoryUrlOf(value: string): string {
@@ -92,23 +80,9 @@ function readRepository(value: string): PromptLinkRepository | null {
   return isRepositoryRoot(kind, host, path, webUrl) ? { host, path, url: webUrl } : null;
 }
 
-/** Reads a link's repository and pull request URLs with every built-in source control host. */
+/** Reads a link's repository URL with every built-in source control host. */
 export const promptLinkSourceControl: PromptLinkSourceControl = {
   repository: readRepository,
-  pullRequest: (value) => {
-    const parsed = sourceControlClients.parseChangeRequestUrl(value);
-    if (parsed === null) return null;
-    const { definition, link } = parsed;
-    const repository = readRepository(link.repositoryUrl);
-    if (repository === null) return null;
-    const url = definition.changeRequestUrl({
-      host: link.host,
-      repository: repository.path,
-      number: link.number,
-      webUrl: repository.url,
-    });
-    return { repository, number: link.number, url: url ?? value };
-  },
 };
 
 export function parseNewThreadLink(
@@ -142,53 +116,6 @@ export function findPromptLinkProjects<
       project.repositoryIdentity != null &&
       keys.has(repositoryKey(repositoryGroupingKeyOf(project.repositoryIdentity))),
   );
-}
-
-export function findPromptLinkPullRequestThread<
-  T extends {
-    readonly updatedAt: string;
-    readonly pullRequests?: ReadonlyArray<ThreadPullRequestLink> | undefined;
-    readonly linkedPullRequest?: ThreadLinkedPullRequest | null | undefined;
-    readonly lineage?: { readonly sideChat?: boolean | undefined } | undefined;
-  },
->(threads: ReadonlyArray<T>, pullRequest: PromptLinkPullRequest): T | undefined {
-  const key = threadPullRequestKeyOf({
-    host: pullRequest.repository.host,
-    repository: pullRequest.repository.path,
-    number: pullRequest.number,
-  });
-  let latest: T | undefined;
-  for (const thread of threads) {
-    if (latest !== undefined && thread.updatedAt <= latest.updatedAt) continue;
-    // Side chats inherit their parent's links but stay hidden.
-    if (thread.lineage?.sideChat === true) continue;
-    const linked = visibleThreadPullRequests(threadPullRequestsOf(thread)).some(
-      (link) => threadPullRequestKeyOf(link) === key,
-    );
-    if (linked) latest = thread;
-  }
-  return latest;
-}
-
-/**
- * The first open thread from per-environment pull request lookups, in the order given, once
- * every lookup before it has answered. `null` when none has one; `undefined` until then.
- */
-export function pickPromptLinkPullRequestThread(
-  lookups: ReadonlyArray<{
-    readonly environmentId: EnvironmentId;
-    readonly result: AsyncResult.AsyncResult<PullRequestLinkedThreadsResult, unknown>;
-  }>,
-): { readonly environmentId: EnvironmentId; readonly id: ThreadId } | null | undefined {
-  for (const { environmentId, result } of lookups) {
-    if (result._tag === "Initial" || result.waiting) return undefined;
-    const thread =
-      result._tag === "Success"
-        ? result.value.threads.find((candidate) => candidate.archivedAt === null)
-        : undefined;
-    if (thread !== undefined) return { environmentId, id: thread.id };
-  }
-  return null;
 }
 
 const PROVIDER_ALIASES: Record<string, string> = { claude: "claudeagent" };
