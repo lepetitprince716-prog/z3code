@@ -57,7 +57,7 @@ const MODE_OPTIONS: Record<SourceControlWritingStyleMode, { label: string; descr
     },
   };
 
-export function SourceControlWritingSettingsSection() {
+export function CommitWritingSettingsSection() {
   const messages = useMessages();
   const setting = useSearchableSetting();
   const gt = useGT();
@@ -274,7 +274,7 @@ export function SourceControlWritingSettingsSection() {
           control={
             !hasServerTargets ? (
               <span className="text-sm text-muted-foreground">
-                <T>Connect an environment to choose its source control writer model.</T>
+                <T>Connect an environment to choose its commit writer model.</T>
               </span>
             ) : (
               <div className="flex flex-wrap items-center justify-end gap-2">
@@ -292,7 +292,7 @@ export function SourceControlWritingSettingsSection() {
                     instanceEntries={writerEntries}
                     modelOptionsByInstance={modelOptionsByInstance}
                     triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
-                    triggerAriaLabel={gt`Source control writer model`}
+                    triggerAriaLabel={gt`Commit writer model`}
                     {...(mixedWriterModel ? { triggerLabel: gt`Mixed` } : {})}
                     {...(environmentId
                       ? {
@@ -310,7 +310,7 @@ export function SourceControlWritingSettingsSection() {
                       if (reason) {
                         toastManager.add({
                           type: "error",
-                          title: gt`Source control writer model not saved`,
+                          title: gt`Commit writer model not saved`,
                           description: reason,
                         });
                         return;
@@ -376,7 +376,7 @@ export function SourceControlWritingSettingsSection() {
                         : null,
                     });
                   }}
-                  aria-label={gt`Use a separate source control writer model`}
+                  aria-label={gt`Use a separate commit writer model`}
                 />
               </div>
             )

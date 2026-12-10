@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { SecretProviderId, SecretProviderKind } from "@t3tools/contracts";
+import { ProviderInstanceId, SecretProviderId, SecretProviderKind } from "@t3tools/contracts";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -42,14 +42,13 @@ test(
                 config: { account: "scenario" },
               },
             },
-            sourceControlHosts: {
-              github: {
-                tokens: {
-                  "github.com": {
-                    provider: PROVIDER,
-                    reference: REFERENCE_A,
-                  },
-                },
+            textGenerators: {
+              [ProviderInstanceId.make("scenario-generator")]: {
+                kind: "openaiCompatible",
+                label: "Scenario generator",
+                baseUrl: "https://example.test/v1",
+                enabled: true,
+                apiKey: { provider: PROVIDER, reference: REFERENCE_A },
               },
             },
           },
@@ -101,10 +100,10 @@ test(
       };
     });
 
-    await t3.open(`/settings/source-control?machine=${encodeURIComponent(environment)}`);
-    await screen.getByRole("button", "Toggle GitHub details", { exact: true }).tap();
-    const input = screen.getByRole("textbox", "GitHub token reference", { exact: true });
-    const check = screen.getByRole("button", "Check GitHub token", { exact: true });
+    await t3.open(`/settings/providers?machine=${encodeURIComponent(environment)}`);
+    await screen.getByRole("button", "Edit Scenario generator", { exact: true }).tap();
+    const input = screen.getByRole("textbox", "API key reference", { exact: true });
+    const check = screen.getByRole("button", "Check API key", { exact: true });
     const startCheck = async (count: number) => {
       await check.tap();
       await browser.evaluate(async (count) => {
@@ -129,7 +128,7 @@ test(
         await new Promise<number>((resolve) => requestAnimationFrame(resolve));
       }
       return (
-        document.querySelector<HTMLButtonElement>('button[aria-label="Check GitHub token"]')
+        document.querySelector<HTMLButtonElement>('button[aria-label="Check API key"]')
           ?.disabled === true
       );
     });

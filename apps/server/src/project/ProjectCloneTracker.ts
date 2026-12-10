@@ -289,7 +289,7 @@ export const make = Effect.gen(function* () {
         projectId: input.projectId,
         remoteUrl: prepared.remoteUrl,
         destinationPath: prepared.destinationPath,
-        repository: prepared.repository,
+        repository: null,
         phase: "running",
         stage: "connecting",
         percent: null,
@@ -320,7 +320,7 @@ export const make = Effect.gen(function* () {
           input: {
             cloneUrl: prepared.cloneUrl,
             destinationPath: prepared.destinationPath,
-            repository: prepared.repository,
+            repository: null,
             protocol: input.protocol ?? "auto",
           },
         });
@@ -368,7 +368,7 @@ export const make = Effect.gen(function* () {
         projectId,
         cwd: prepared.destinationPath,
         remoteUrl: prepared.remoteUrl,
-        repository: prepared.repository,
+        repository: null,
       };
     },
   );

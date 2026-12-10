@@ -9,13 +9,66 @@ import {
   ProjectId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
-import {
-  PullRequestActor,
-  PullRequestChecksState,
-  PullRequestMergeability,
-  PullRequestReviewDecision,
-  PullRequestState,
-} from "./pullRequest.ts";
+export const PullRequestState = Schema.Literals(["open", "closed", "merged"]);
+export type PullRequestState = typeof PullRequestState.Type;
+
+export const PullRequestReviewDecision = Schema.Literals([
+  "approved",
+  "changes-requested",
+  "review-required",
+]);
+export type PullRequestReviewDecision = typeof PullRequestReviewDecision.Type;
+
+export const PullRequestChecksState = Schema.Literals(["passing", "failing", "pending"]);
+export type PullRequestChecksState = typeof PullRequestChecksState.Type;
+
+export const PullRequestMergeability = Schema.Literals(["mergeable", "conflicting", "unknown"]);
+export type PullRequestMergeability = typeof PullRequestMergeability.Type;
+
+/** `fast-forward` refuses unless the head contains the base, where `rebase` rewrites the branch onto it. */
+export const PullRequestMergeMethod = Schema.Literals([
+  "merge",
+  "squash",
+  "rebase",
+  "fast-forward",
+]);
+export type PullRequestMergeMethod = typeof PullRequestMergeMethod.Type;
+
+export const PullRequestActor = Schema.Struct({
+  isBot: Schema.optional(Schema.Boolean),
+  login: TrimmedNonEmptyString,
+  name: Schema.NullOr(Schema.String),
+  avatarUrl: Schema.NullOr(Schema.String),
+});
+export type PullRequestActor = typeof PullRequestActor.Type;
+
+export const PullRequestLabel = Schema.Struct({
+  name: TrimmedNonEmptyString,
+  color: Schema.NullOr(Schema.String),
+  description: Schema.optional(Schema.NullOr(Schema.String)),
+});
+export type PullRequestLabel = typeof PullRequestLabel.Type;
+
+export const PullRequestReactionContent = Schema.Literals([
+  "thumbs-up",
+  "thumbs-down",
+  "laugh",
+  "hooray",
+  "confused",
+  "heart",
+  "rocket",
+  "eyes",
+]);
+export type PullRequestReactionContent = typeof PullRequestReactionContent.Type;
+
+export const PullRequestReaction = Schema.Struct({
+  content: PullRequestReactionContent,
+  count: PositiveInt,
+  /** Excludes the viewer's login when viewerHasReacted; count still includes them. */
+  actors: Schema.Array(TrimmedNonEmptyString),
+  viewerHasReacted: Schema.Boolean,
+});
+export type PullRequestReaction = typeof PullRequestReaction.Type;
 
 export const ThreadLinkedPullRequest = Schema.Struct({
   projectId: ProjectId,

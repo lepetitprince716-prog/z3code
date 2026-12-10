@@ -34,7 +34,7 @@ function createSettingsRouter(initialEntry = "/settings/general") {
   const general = createRoute({ getParentRoute: () => settings, path: "general" });
   const projects = createRoute({ getParentRoute: () => settings, path: "projects" });
   const keybindings = createRoute({ getParentRoute: () => settings, path: "keybindings" });
-  const sourceControl = createRoute({ getParentRoute: () => settings, path: "source-control" });
+  const worktrees = createRoute({ getParentRoute: () => settings, path: "worktrees" });
   const providers = createRoute({
     getParentRoute: () => settings,
     path: "providers",
@@ -58,14 +58,7 @@ function createSettingsRouter(initialEntry = "/settings/general") {
   });
   return createRouter({
     routeTree: root.addChildren([
-      settings.addChildren([
-        general,
-        projects,
-        keybindings,
-        sourceControl,
-        providers,
-        scheduledTasks,
-      ]),
+      settings.addChildren([general, projects, keybindings, worktrees, providers, scheduledTasks]),
       legacyProject,
     ]),
     history: createMemoryHistory({ initialEntries: [initialEntry] }),
@@ -91,7 +84,7 @@ describe("settings scope navigation", () => {
     await router.navigate({ to: "/settings/keybindings", hash: "", replace: true });
     expect(router.state.location.search).toEqual(checkoutSearch);
     expect(router.state.location.hash).toBe("");
-    await router.navigate({ to: "/settings/source-control", hash: "source-control-writing-style" });
+    await router.navigate({ to: "/settings/worktrees", hash: "source-control-writing-style" });
     expect(router.state.location.search).toEqual(checkoutSearch);
     expect(router.state.location.hash).toBe("source-control-writing-style");
     await router.navigate({ to: "/settings/projects", hash: "project-defaults" });

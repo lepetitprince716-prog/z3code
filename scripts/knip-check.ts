@@ -50,7 +50,6 @@ const EXPORT_WORKSPACES = [
   "packages/source-control-github",
   "packages/source-control-gitlab",
   "packages/source-control-tanstack-source",
-  "packages/source-control-testing",
 ];
 
 // Files that decide how an import resolves or what Knip reports, beyond the

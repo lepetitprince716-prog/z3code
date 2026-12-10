@@ -10,7 +10,6 @@ import { expect } from "vite-plus/test";
 import * as ServerConfig from "../config.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
-import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
@@ -21,7 +20,6 @@ const layer = GitManager.layer.pipe(
     Layer.mergeAll(
       Layer.mock(ProjectionStore.ProjectionStoreV2)({}),
       Layer.mock(ProjectStore.ProjectStoreV2)({}),
-      Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({}),
       ServerSettings.ServerSettingsService.layerTest(),
       GitVcsDriver.layer.pipe(
         Layer.provide(VcsProcess.layer),

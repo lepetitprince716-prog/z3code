@@ -27,7 +27,7 @@ import {
   useEnvironmentProjectClones,
   useProjectCloneToastHolds,
 } from "../state/projectClones";
-import { sourceControlEnvironment } from "../state/sourceControl";
+import { projectCloneEnvironment } from "../state/projectClone";
 import { useAtomCommand } from "../state/use-atom-command";
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { toastManager } from "./ui/toast";
@@ -77,10 +77,10 @@ function EnvironmentCloneToasts({ environmentId }: { environmentId: EnvironmentI
   const toastHolds = useProjectCloneToastHolds();
   const handleNewThread = useNewThreadHandler();
   const { draftId: routeDraftId } = useParams({ strict: false });
-  const cancelClone = useAtomCommand(sourceControlEnvironment.cancelProjectClone, {
+  const cancelClone = useAtomCommand(projectCloneEnvironment.cancelProjectClone, {
     reportFailure: false,
   });
-  const retryClone = useAtomCommand(sourceControlEnvironment.retryProjectClone, {
+  const retryClone = useAtomCommand(projectCloneEnvironment.retryProjectClone, {
     reportFailure: false,
   });
   const removeClonedProject = useRemoveClonedProject();

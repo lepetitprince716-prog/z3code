@@ -37,7 +37,7 @@ import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
 import { environmentPresentations } from "~/state/presentation";
 import { allReachableShellsLiveAtom } from "~/state/shell";
-import { sourceControlEnvironment } from "~/state/sourceControl";
+import { projectCloneEnvironment } from "~/state/projectClone";
 import { useAtomCommand } from "~/state/use-atom-command";
 
 import { sortScopedProjectsForSidebar } from "../Sidebar.logic";
@@ -45,7 +45,6 @@ import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
 import { SidebarInset } from "../ui/sidebar";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { suggestAppAccessForRemote } from "../sourceControlAppAccessToast";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { placeLinkedPrompt } from "./linkedPrompt";
 
@@ -72,7 +71,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const handleNewThread = useNewThreadHandler();
   const { scratchEnvironmentId, openScratchProject } = useScratchProject();
-  const startProjectClone = useAtomCommand(sourceControlEnvironment.startProjectClone, {
+  const startProjectClone = useAtomCommand(projectCloneEnvironment.startProjectClone, {
     reportFailure: false,
   });
   const [state, setState] = useState<LinkState>(() =>
@@ -207,7 +206,6 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
       setState({ status: "missing-repository", repository });
       return;
     }
-    void suggestAppAccessForRemote(environmentId, remoteUrl);
     const project = await waitForProject(
       scopeProjectRef(environmentId, result.value.projectId),
       5_000,

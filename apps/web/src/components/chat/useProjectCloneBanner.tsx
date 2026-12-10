@@ -10,7 +10,7 @@ import {
 import { DownloadIcon } from "lucide-react";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { useRemoveClonedProject } from "../../hooks/useRemoveClonedProject";
-import { sourceControlEnvironment } from "../../state/sourceControl";
+import { projectCloneEnvironment } from "../../state/projectClone";
 import { useProjectClone } from "../../state/projectClones";
 import { projectCloneDisplayName, type ScopedProjectRef } from "@t3tools/contracts";
 import { projectCloneProgressSummary } from "@t3tools/client-runtime/contract-labels";
@@ -26,10 +26,10 @@ export function useProjectCloneBanner(activeProjectRef: ScopedProjectRef | null)
   const gt = useGT();
   const messages = useMessages();
   const activeProjectClone = useProjectClone(activeProjectRef);
-  const cancelProjectClone = useAtomCommand(sourceControlEnvironment.cancelProjectClone, {
+  const cancelProjectClone = useAtomCommand(projectCloneEnvironment.cancelProjectClone, {
     reportFailure: false,
   });
-  const retryProjectClone = useAtomCommand(sourceControlEnvironment.retryProjectClone, {
+  const retryProjectClone = useAtomCommand(projectCloneEnvironment.retryProjectClone, {
     reportFailure: false,
   });
   const removeClonedProject = useRemoveClonedProject();

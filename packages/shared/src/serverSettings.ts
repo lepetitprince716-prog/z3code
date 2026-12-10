@@ -24,7 +24,6 @@ import {
   withIdleCompaction,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
-import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { deepMerge } from "./Struct.ts";
 import { fromLenientJson } from "./schemaJson.ts";
@@ -222,15 +221,6 @@ function mergeSettingsEntries<Value>(
   return Object.fromEntries(next);
 }
 
-// Secret persistence keys tokens by trimmed, lowercased host, so merge on the same key.
-const byHost = (tokens: unknown) =>
-  Object.fromEntries(
-    Object.entries(Predicate.isObject(tokens) ? tokens : {}).map(([host, token]) => [
-      host.trim().toLowerCase(),
-      token,
-    ]),
-  );
-
 const knownProjectOverrideKeys = new Set(Object.keys(ProjectSettingsOverrides.fields));
 
 function pickOverrideKeys(entry: ProjectSettingsOverrides | undefined, known: boolean) {
@@ -359,7 +349,6 @@ export function applyServerSettingsPatch(
     usageLimitSources: usageLimitSourcesPatch,
     textGenerators: textGeneratorsPatch,
     secretProviders: secretProvidersPatch,
-    sourceControlHosts: sourceControlHostsPatch,
     usagePriceOverrides: usagePriceOverridesPatch,
     usageModelAliases: usageModelAliasesPatch,
     mcpServers: mcpServersPatch,
@@ -514,35 +503,6 @@ export function applyServerSettingsPatch(
         }
       : {}),
     // Per host, a patched field replaces the saved one: deepMerge would keep a cleared account pin.
-    ...(sourceControlHostsPatch !== undefined
-      ? {
-          sourceControlHosts: {
-            ...current.sourceControlHosts,
-            ...Object.fromEntries(
-              Object.entries(sourceControlHostsPatch).map(([kind, fields]) => {
-                const saved = current.sourceControlHosts[kind];
-                return [
-                  kind,
-                  {
-                    ...saved,
-                    ...fields,
-                    // Older clients send the whole token map; a host missing from it keeps its saved
-                    // token. An empty map still clears them all.
-                    ...(Predicate.isObject(fields.tokens) && Object.keys(fields.tokens).length > 0
-                      ? {
-                          tokens: {
-                            ...byHost(saved?.tokens),
-                            ...byHost(fields.tokens),
-                          },
-                        }
-                      : {}),
-                  },
-                ];
-              }),
-            ),
-          },
-        }
-      : {}),
     ...(projectSettingsOverridesPatch !== undefined
       ? {
           projectSettingsOverrides: Object.fromEntries(

@@ -434,10 +434,12 @@ describe("settings mutation authorization", () => {
         expect(
           yield* client[WS_METHODS.serverUpdateSettings]({
             patch: {
-              sourceControlHosts: {
-                bitbucket: {
-                  email: "me@example.com",
-                  accessToken: {
+              textGenerators: {
+                [ProviderInstanceId.make("example")]: {
+                  kind: "openaiCompatible",
+                  baseUrl: "https://example.test/v1",
+                  enabled: true,
+                  apiKey: {
                     provider: SecretProviderId.make("personal"),
                     reference: "op://Private/OpenAI/credential",
                   },

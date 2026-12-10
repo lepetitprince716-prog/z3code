@@ -391,9 +391,9 @@
       "types": "./src/state/unstartedThreadModel.ts",
       "default": "./src/state/unstartedThreadModel.ts"
     },
-    "./state/source-control": {
-      "types": "./src/state/sourceControl.ts",
-      "default": "./src/state/sourceControl.ts"
+    "./state/project-clone": {
+      "types": "./src/state/projectClone.ts",
+      "default": "./src/state/projectClone.ts"
     },
     "./state/terminal": {
       "types": "./src/state/terminal.ts",

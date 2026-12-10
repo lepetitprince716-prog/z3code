@@ -1,3 +1,4 @@
+import { CommitWritingSettingsSection } from "./CommitWritingSettings";
 import { DEFAULT_UNIFIED_SETTINGS } from "@t3tools/contracts/settings";
 import { useGT } from "gt-react";
 
@@ -74,6 +75,7 @@ export function WorktreesSettingsPanel() {
       </SettingsSection>
       <SettingsSection id="worktree-branches" title={gt`Branches`}>
         <BranchNamingSettings />
+        <CommitWritingSettingsSection />
       </SettingsSection>
       <WorktreeCleanupSection />
     </SettingsPageContainer>

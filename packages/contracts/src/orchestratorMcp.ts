@@ -27,7 +27,7 @@ import {
   ScheduledTaskUpsertSchedule,
 } from "./scheduledTask.ts";
 import { ProviderInteractionMode, ProviderRequestKind, RuntimeMode } from "./providerPolicy.ts";
-import { PullRequestState } from "./pullRequest.ts";
+import { PullRequestState } from "./threadPullRequest.ts";
 import {
   ThreadLinkedPullRequest,
   ThreadPullRequestKey,

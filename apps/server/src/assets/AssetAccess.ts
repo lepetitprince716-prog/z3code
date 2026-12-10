@@ -2,7 +2,6 @@ import { FILE_PREVIEW_HTML_MAX_BYTES } from "@t3tools/shared/htmlRender";
 import type { AssetResource } from "@t3tools/contracts";
 import {
   AssetAttachmentNotFoundError,
-  AssetSourceControlMediaUrlValidationError,
   AssetPreviewTypeValidationError,
   AssetProjectFaviconInspectionError,
   AssetProjectFaviconNotFoundError,
@@ -14,7 +13,6 @@ import {
   AssetWorkspacePathValidationError,
   AssetWorkspaceResolutionError,
   AssetWorkspaceRootNormalizationError,
-  SOURCE_CONTROL_MEDIA_ASSET,
   ThreadId,
   NativeAppIconReference,
   TurnItemId,
@@ -57,12 +55,10 @@ import { findThemeBackground } from "../environmentTheme.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
-import * as BuiltInDrivers from "../sourceControl/builtInDrivers.ts";
 import { isWithinRoot } from "../workspace/KnownWorkspaces.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import { toHostDrivePath } from "../workspace/hostDrivePath.ts";
 import * as NativeAppIconResolver from "./NativeAppIconResolver.ts";
-import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import { extractIcnsPng } from "./icns.ts";
 import {
   mediaFileRevision,
@@ -199,15 +195,6 @@ const AssetClaimsSchema = Schema.Union([
     index: Schema.Number,
     expiresAt: Schema.Number,
   }),
-  Schema.Struct({
-    version: Schema.Literal(1),
-    kind: Schema.Literal(SOURCE_CONTROL_MEDIA_ASSET),
-    /** A host's `fetchUrl`, narrowed at mint time; the signature is what keeps it there. */
-    url: Schema.String,
-    cwd: Schema.String,
-    repository: Schema.optionalKey(Schema.String),
-    expiresAt: Schema.Number,
-  }),
 ]);
 type AssetClaims = typeof AssetClaimsSchema.Type;
 
@@ -229,13 +216,6 @@ export type ResolvedAsset =
       readonly kind: "bytes";
       readonly bytes: Uint8Array;
       readonly mimeType: string;
-    }
-  | {
-      readonly kind: "source-control-media";
-      readonly url: string;
-      readonly cwd: string;
-      readonly repository?: string;
-      readonly expiresAt: number;
     };
 
 function decodeClaims(encodedPayload: string): AssetClaims | null {
@@ -955,25 +935,6 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       fileName = "native-app-icon.png";
       break;
     }
-    case SOURCE_CONTROL_MEDIA_ASSET: {
-      const media = sourceControlDefinitions.mediaUrl(input.resource.url);
-      const drivers = yield* BuiltInDrivers.SourceControlDrivers;
-      // A host whose driver is off cannot serve the signed URL; failing here lets clients load
-      // the original URL directly.
-      if (media === null || (yield* drivers.get(media.definition.kind))?.fetchMedia === undefined) {
-        return yield* new AssetSourceControlMediaUrlValidationError({});
-      }
-      const { _tag, ...resource } = input.resource;
-      claims = {
-        version: 1,
-        kind: SOURCE_CONTROL_MEDIA_ASSET,
-        ...resource,
-        url: media.fetchUrl,
-        expiresAt,
-      };
-      fileName = media.fileName;
-      break;
-    }
   }
 
   if (claims.kind === "project-favicon" || claims.kind === "project-favicon-external") {
@@ -1073,11 +1034,6 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
       Effect.orElseSucceed(() => null),
     );
     return faviconPath === claims.filePath ? yield* projectFaviconAsset(faviconPath) : null;
-  }
-
-  if (claims.kind === SOURCE_CONTROL_MEDIA_ASSET) {
-    const { version: _version, ...media } = claims;
-    return { ...media, kind: "source-control-media" } satisfies ResolvedAsset;
   }
 
   if (claims.kind === "tool-output-image") {

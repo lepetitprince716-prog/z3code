@@ -5,10 +5,10 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { addProjectToMachine, withDecodedBom } from "./addProjectToMachine";
 
-const { clonesAtom, startReply, startHandled } = vi.hoisted(() => ({
+const { clonesAtom, startReply, cloneWatch } = vi.hoisted(() => ({
   clonesAtom: { current: null as Atom.Writable<ReadonlyArray<ProjectCloneSnapshot>> | null },
   startReply: { projectId: "" },
-  startHandled: { resolve: () => {} },
+  cloneWatch: { reads: 0, resolve: () => {} },
 }));
 
 vi.mock("@t3tools/client-runtime/state/runtime", async () => {
@@ -24,13 +24,15 @@ vi.mock("@t3tools/client-runtime/state/runtime", async () => {
 vi.mock("../state/projectClones", async () => {
   const { Atom } = await import("effect/reactivity");
   clonesAtom.current = Atom.make<ReadonlyArray<ProjectCloneSnapshot>>([]);
-  return { environmentProjectClonesAtom: () => clonesAtom.current };
+  return {
+    environmentProjectClonesAtom: () => {
+      if (++cloneWatch.reads === 2) cloneWatch.resolve();
+      return clonesAtom.current;
+    },
+  };
 });
-vi.mock("../state/sourceControl", () => ({ sourceControlEnvironment: {} }));
+vi.mock("../state/projectClone", () => ({ projectCloneEnvironment: {} }));
 vi.mock("../state/projects", () => ({ projectEnvironment: {} }));
-vi.mock("../components/sourceControlAppAccessToast", () => ({
-  suggestAppAccessForRemote: vi.fn(() => startHandled.resolve()),
-}));
 
 describe("withDecodedBom", () => {
   it.each([
@@ -66,8 +68,8 @@ describe("addProjectToMachine", () => {
     });
     const atom = clonesAtom.current!;
     appAtomRegistry.set(atom, [snapshot("failed", "2026-12-09T10:00:00.000Z", 7)]);
-    const handled = new Promise<void>((resolve) => {
-      startHandled.resolve = resolve;
+    const watchingClone = new Promise<void>((resolve) => {
+      cloneWatch.resolve = resolve;
     });
 
     const added = addProjectToMachine(
@@ -83,7 +85,7 @@ describe("addProjectToMachine", () => {
       },
       { waitUntilReady: true },
     );
-    await handled;
+    await watchingClone;
     appAtomRegistry.set(atom, [snapshot("running", "2026-12-09T10:05:00.000Z", 8)]);
     appAtomRegistry.set(atom, [snapshot("done", "2026-12-09T10:05:00.000Z", 9)]);
 

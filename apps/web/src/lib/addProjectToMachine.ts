@@ -16,10 +16,9 @@ import { create } from "zustand";
 
 import { m } from "../i18n/messages";
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { suggestAppAccessForRemote } from "../components/sourceControlAppAccessToast";
 import { environmentProjectClonesAtom } from "../state/projectClones";
 import { projectEnvironment } from "../state/projects";
-import { sourceControlEnvironment } from "../state/sourceControl";
+import { projectCloneEnvironment } from "../state/projectClone";
 
 /** Matches the server's read cap: a larger file would arrive truncated. */
 export const COPYABLE_FILE_MAX_BYTES = 1024 * 1024;
@@ -166,7 +165,7 @@ export async function addProjectToMachine(
   );
   const started = await runAtomCommand(
     appAtomRegistry,
-    sourceControlEnvironment.startProjectClone,
+    projectCloneEnvironment.startProjectClone,
     {
       environmentId: input.target.environmentId,
       input: {
@@ -194,7 +193,6 @@ export async function addProjectToMachine(
       setFileCopy(requestedKey, null);
     }
   }
-  void suggestAppAccessForRemote(input.target.environmentId, input.remoteUrl);
   if (reads.length === 0 && !options) return projectId;
 
   const finish = async () => {

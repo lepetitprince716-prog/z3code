@@ -136,7 +136,6 @@
   "src/serverRuntimeState.test.ts": 1,
   "src/serverSettings.test.ts": 0.8,
   "src/serviceLauncher.test.ts": 11,
-  "src/sourceControl/SourceControlProviderRegistry.test.ts": 0.5,
   "src/startupAccess.test.ts": 0.5,
   "src/storageCleanup.test.ts": 0.7,
   "src/terminal/Manager.test.ts": 0.7,

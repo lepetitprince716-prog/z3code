@@ -15,7 +15,7 @@ import {
   PullRequestReaction,
   PullRequestReactionContent,
   PullRequestState,
-} from "./pullRequest.ts";
+} from "./threadPullRequest.ts";
 
 /**
  * Which tracker an issue lives in. Git hosts reuse their `SourceControlProviderKind` spelling
