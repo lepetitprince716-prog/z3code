@@ -2,6 +2,8 @@
 
 z3code is a small, local-only GUI for coding agents. It is an unofficial fork based on the [T3 Code](https://github.com/pingdotgg/t3code) source code (MIT). It keeps the multi-provider chat, terminal and orchestration core and removes the rest. z3code is not affiliated with, endorsed by, or maintained by T3 Tools, Inc. This document defines what the fork is, what it removes, what it adds, and how each claim is checked. Where it disagrees with older text elsewhere in the repository, this document wins.
 
+This document describes the goal. Until the packages under [Work packages](#work-packages) land, the code in this repository is still upstream's and behaves like upstream.
+
 Two reference documents sit next to it:
 
 - [removal-map.md](removal-map.md) lists where each removed feature is registered in the code.
@@ -126,7 +128,7 @@ Upstream's own budget file, `apps/server/src/provider/agentContextBudget.json`, 
 
 The budget file holds the measured sizes. The budget test fails when a measured size differs from the file or exceeds its ceiling in this table, and it runs in CI.
 
-The appended text keeps what an agent cannot discover alone: that it runs in z3code, how to write file links, that `delegate_task` exists and when it beats a native subagent, the background-wait rule, the send-to-user rule, one line for the browser and one line for processes. Everything about pull requests, issues, devices, remote environments, feedback and previews goes.
+The appended text keeps what an agent cannot discover alone: that it runs in z3code, how to write file links, that `delegate_task` exists and when it beats a native subagent, the background-wait rule, the send-to-user rule, one line for the browser and one line for processes. Everything about pull requests, issues, devices, remote environments, feedback and previews goes, each with the package that removes the feature.
 
 Tools for pull requests, issues, previews, devices, milestones, workflows, feedback, themes, environment links and thread handoff between environments are removed, and so is the `environmentId` parameter on the rest.
 
@@ -182,7 +184,7 @@ Whether a CLI version, model or account is eligible is the CLI's decision. z3cod
 
 ### The browser is ego lite
 
-Agents get one browser: [ego lite](https://github.com/citrolabs/ego-lite), driven through its public command-line interface. z3code embeds no browser and downloads none.
+Agents get one set of browser tools, and the browser behind them is [ego lite](https://github.com/citrolabs/ego-lite), driven through its public command-line interface. z3code embeds no browser and downloads none.
 
 - Two tools: `browser` runs a script against the thread's task space and returns text plus any screenshots as images; `browser_guide` returns the relevant part of ego lite's usage guide on request. Neither is loaded up front.
 - Each thread owns one task space, named after the thread. z3code stores it together with the browser instance it belongs to, because space ids are reused after a browser restart.
@@ -191,6 +193,7 @@ Agents get one browser: [ego lite](https://github.com/citrolabs/ego-lite), drive
 - When a thread hibernates or is archived, z3code ends the task space, closes the pages the agent opened and keeps the ones the user adopted. It deletes the screenshots it created.
 - The thread header lists the task space's pages by title and address and can bring ego lite to the front. Links in chat can open there.
 - When ego lite is not installed, the tools are not offered and Settings says why.
+- Everything specific to ego lite sits behind one interface in the server: whether the browser is installed, its runtime, a call against a thread's task space, the pages of that space, the hand-off state and the usage guide. Another local browser can later be added as a second backend of that interface. A thread uses one backend, so agents keep the same two tools, and the program a new backend starts is added to the programs list under [How it is enforced](#how-it-is-enforced) like any other.
 
 ## Session lifecycle and processes
 
@@ -281,7 +284,7 @@ z3code ships no relay. Three things are kept so that a self-hosted setup or a na
 
 ## Work packages
 
-The fork started by adding the privacy guard and these documents and by removing upstream's CI workflows. WP1 lands first and alone. WP2, WP3 and WP4 touch the same registration files, so each rebases onto the others before merging. WP5 follows them, and WP6 follows WP5 because both rewrite the tool definitions. CI has no agent CLI, no ego lite and no `bd`, so WP8 to WP13 and WP16 are accepted on a machine that has them; their modules can be written earlier as new directories.
+The fork started by adding the privacy guard and these documents and by removing upstream's CI workflows. WP1 lands first and alone. WP2, WP3 and WP4 touch the same registration files, so each merges in the ones that landed before it and then lands itself. WP5 follows them, and WP6 follows WP5 because both rewrite the tool definitions. CI has no agent CLI, no ego lite and no `bd`, so WP8 to WP13 and WP16 are accepted on a machine that has them; their modules can be written earlier as new directories.
 
 | Package | Scope | Depends on | Done when |
 |---|---|---|---|
@@ -290,7 +293,7 @@ The fork started by adding the privacy guard and these documents and by removing
 | WP3 | Code tools | WP1 | Routes, tools and prompts for them are gone; checkpoints still restore |
 | WP4 | Speech, devices, built-in browser | WP1 | No browser or model download path remains |
 | WP5 | Rename: every user-visible name, the MCP server name, the tool names and the environment prefix | WP2–WP4 | A fresh start creates only `~/.z3code`; no upstream mark or name is visible; no `T3CODE_` variable is read |
-| WP6 | Prompt and tool budget; local titles | WP5 | The budget test passes under the ceilings; a first message starts no title run unless generated titles are on |
+| WP6 | Prompt and tool budget: shortening the prompt and tool text that remains after the removals; local titles | WP5 | The budget test passes under the ceilings; a first message starts no title run unless generated titles are on |
 | WP7 | README, contributor guide, security guide, user documentation, privacy page | WP5 | Documentation describes z3code only |
 | WP8 | One home for configuration: remove the server's own MCP server list, its sign-in gateway and sign-in relay, the secrets stored for it and for providers, the tool that collects a secret from the user, secret providers and the disabled-skills list; load each CLI's own configuration | WP5 | A Claude and a Codex session load the user's own skills and MCP servers with no z3code copy |
 | WP9 | Claude Code Mode | WP5 | A session reports Code Mode active and completes a turn that calls a z3code tool from code |
@@ -305,6 +308,7 @@ The fork started by adding the privacy guard and these documents and by removing
 Rules for every package:
 
 - A removed feature's tests go with it. No remaining test is weakened to pass.
+- A removed feature's prompt text and tool descriptions go in the package that removes the feature, not later in WP6.
 - Migrations are never edited. Stored events stay decodable.
 - New behaviour comes with a test that fails when the behaviour breaks.
 - Text in the repository is English and written for outside readers. Commits use conventional titles in plain language.
@@ -315,7 +319,7 @@ Rules for every package:
 
 ## Licence and attribution
 
-z3code keeps the MIT licence and upstream's copyright notice and adds its own. It is an unofficial fork based on the T3 Code source code, not affiliated with, endorsed by, or maintained by T3 Tools, Inc. Upstream's licence does not cover its names, logos or icons. z3code replaces the logos and icons in WP1 and the names in WP5. Until those land, files in this repository still carry them, and no build of z3code is published.
+z3code keeps the MIT licence and upstream's copyright notice; its own changes are released under the same licence. It is an unofficial fork based on the T3 Code source code, not affiliated with, endorsed by, or maintained by T3 Tools, Inc. Upstream's licence does not cover its names, logos or icons. z3code replaces the logos and icons in WP1 and the names in WP5. Until those land, files in this repository still carry them, and no build of z3code is published.
 
 ## Out of scope
 

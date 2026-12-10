@@ -1,8 +1,9 @@
 # Privacy guard
 
-This repository is a public fork, and every commit it adds is public. It never holds anything
-that identifies a person, a machine or a network: addresses, hostnames, home-directory paths,
-personal emails, account names, keys or tokens.
+This repository is a public fork, and every commit it adds is public. What the fork adds never
+holds anything that identifies a person, a machine or a network: addresses, hostnames,
+home-directory paths, personal emails, account names, keys or tokens. The one exception is the
+GitHub account that makes a commit: commit identities use its noreply address.
 
 The fork keeps the full upstream history. The guard does not judge that history again; it judges
 only what this fork adds on top of it.
@@ -23,7 +24,7 @@ The fork base is the upstream commit named in `tools/privacy/fork-base`. In scop
 
 - lines a commit or the index adds; for a merge, only lines that are new against every parent,
   so what a merge brings in from upstream is not judged again;
-- the names of files the fork adds or renames;
+- the names of files and submodules the fork adds or renames;
 - the message, author and committer of every commit not reachable from the fork base;
 - the names of refs being pushed.
 
@@ -56,11 +57,17 @@ do not run `vp hooks enable` in a guarded clone: it would point `core.hooksPath`
 
 `.github/workflows/privacy.yml` runs on every push and pull request, on GitHub-hosted runners.
 The `scan` job runs both scanners over the fork's commits, their messages and the net diff from
-the fork base, with the public rules only. On a pull request the scanner, its rules and the
-Betterleaks wrapper come from the base branch, so a change cannot loosen the rules it is judged
-by, and the pull request's own commits are scanned once more with inline allow comments off.
-The workflow file itself runs as the pull request has it, so read every change under `.github/`
-before merging. The `guard-tests` job runs the guard's own tests.
+the fork base, with the public rules only. On a pull request the scanner, its rules, the
+Betterleaks wrapper and the fork base come from the base branch, so a change cannot loosen the
+rules it is judged by or move its own commits out of scope, and the pull request's own commits
+are scanned once more with inline allow comments off. The workflow file itself runs as the pull
+request has it, so read every change under `.github/` before merging. The `guard-tests` job runs
+the guard's own tests.
+
+A pull request cannot move the fork base: the scan fails when its `tools/privacy/fork-base` names
+a different commit than the base branch's. If the base branch has moved its fork base, update the
+pull request branch from the base branch. An upstream merge is not made through a pull request;
+see the next section.
 
 Turn on GitHub secret scanning with push protection for the repository as well.
 
@@ -79,6 +86,11 @@ git commit
 
 A plain `git merge upstream/main` is refused by the `pre-merge-commit` hook, because git does not
 tell that hook which commit is being merged and so cannot leave the upstream side out.
+
+Make the merge yourself, in a clone with the hooks on, and push it to the branch directly, where
+the `pre-push` hook and CI judge it by the fork base it sets. Do not push a merge that someone
+else prepared: the fork base it names decides what is left unscanned. Proposed as a pull request,
+the same merge fails the scan, because a pull request cannot move the fork base.
 
 The scanner refuses a fork base that is not an ancestor of the scanned commit, or that already
 contains `tools/privacy/fork-base` (a fork commit rather than an upstream one).

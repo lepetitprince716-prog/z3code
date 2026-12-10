@@ -28,6 +28,8 @@ SCANNER = TOOLS / "privacy_scan.py"
 NOREPLY = "1+tester@users.noreply.github.com"
 LAN = "192.168." + "7.20"  # split so this file itself holds no address or home path
 HOME = "/Us" + "ers/alice"
+AT = "@"  # joined in at run time, for the same reason
+PRERELEASE = "7.1.0-beta.tsrs7"
 
 
 def random_text(length: int) -> str:
@@ -186,6 +188,23 @@ class ScopeTest(GuardTest):
         self.assertEqual(result.returncode, 1)
         self.assertIn("(file name):0: lan_ip", result.stdout)
 
+    def test_new_gitlink_name_is_scanned_and_its_target_is_not(self) -> None:
+        self.repo.fork(self.base)
+        name = f"vendor/lib-{LAN}"
+        absent = "1" * 40  # a gitlink's commit lives in another repository
+        self.repo.git("update-index", "--add", "--cacheinfo", f"160000,{absent},{name}")
+        self.repo.git("commit", "-q", "-m", "Add a submodule")
+        commit = self.repo.head()[:12]
+        why = "private, CGNAT or link-local IPv4 address; it points at a home or fleet network"
+        self.assertFindings(
+            self.repo.scan("--fork", "HEAD", "--net", "HEAD"),
+            f"commit {commit} {name} (file name):0: lan_ip -- {why}",
+            f"fork diff {name} (file name):0: lan_ip -- {why}",
+        )
+        self.repo.git("update-index", "--force-remove", name)
+        self.repo.git("commit", "-q", "-m", "Drop the submodule")
+        self.assertFindings(self.repo.scan("--range", "HEAD^!"))
+
     def test_binary_outside_images_is_refused(self) -> None:
         self.repo.fork(self.base)
         (self.repo.top / "blob.bin").write_bytes(b"\0\1\2")
@@ -235,6 +254,45 @@ class ScopeTest(GuardTest):
         self.assertEqual((out / "fork-diff" / "app.txt").read_text(), "\n\n\nadded\n")
 
 
+class PackageVersionTest(GuardTest):
+    """A package name, an at sign and a prerelease version is not an email address."""
+
+    def rules_by_line(self, *lines: str) -> dict[int, set[str]]:
+        self.repo.fork(self.base)
+        self.repo.write("pnpm-lock.yaml", "".join(f"{line}\n" for line in lines))
+        self.repo.commit("Add a lockfile", "pnpm-lock.yaml")
+        result = self.repo.scan("--net", "HEAD")
+        self.assertIn(result.returncode, (0, 1), result.stderr)
+        found: dict[int, set[str]] = {}
+        for finding in result.stdout.splitlines():
+            where, rule = finding.split(" -- ")[0].rsplit(" ", 1)
+            found.setdefault(int(where.rstrip(":").rsplit(":", 1)[1]), set()).add(rule)
+        return found
+
+    def test_prerelease_versions_are_not_addresses(self) -> None:
+        self.assertEqual(
+            self.rules_by_line(
+                f"  tsrs{AT}{PRERELEASE}:",
+                f"  '{AT}tsrs/linux-x64-gnu{AT}{PRERELEASE}':",
+                f"      nitrogen: nitrogen{AT}1.0.0-alpha.nightly.137.gd4793c40b8b8",
+                f"  vite-plus{AT}0.2.0(tsrs{AT}{PRERELEASE})(yaml{AT}2.8.0):",
+            ),
+            {},
+        )
+
+    def test_addresses_and_hosts_are_still_found(self) -> None:
+        self.assertEqual(
+            self.rules_by_line(
+                f"tsrs{AT}{PRERELEASE} is kept by someone{AT}example-mail.org",
+                f"dev{AT}1.2.3-rc.example-mail.org",
+                f"dev{AT}1.2.3-rc.dev",
+                f"dev{AT}1.2.3-rc.xn--p1ai",
+                f"pkg{AT}1.2.3-rc.{LAN}",
+            ),
+            {1: {"email"}, 2: {"email"}, 3: {"email"}, 4: {"email"}, 5: {"lan_ip"}},
+        )
+
+
 class SecretScanTest(GuardTest):
     def test_token_added_by_the_fork_is_found(self) -> None:
         self.repo.fork(self.base)
@@ -275,6 +333,90 @@ class SecretScanTest(GuardTest):
             check=False,
         )
         self.assertEqual(result.returncode, 3, result.stderr)
+
+
+class PullRequestTest(GuardTest):
+    """A pull request from branch pr into main, scanned the way CI does: base taken from main."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.repo.fork(self.base)
+        self.repo.write("work.txt", "fork work\n")
+        self.repo.commit("Fork work", "work.txt")
+        self.repo.git("switch", "-q", "-c", "pr")
+
+    def scans(self) -> list[subprocess.CompletedProcess]:
+        return [
+            self.repo.scan("--base-from", "main", "--fork", "HEAD", "--net", "HEAD"),
+            self.repo.secret_scan("fork", "HEAD", "main"),
+            self.repo.secret_scan("net", "HEAD", "main"),
+        ]
+
+    def test_clean_pull_request_passes(self) -> None:
+        self.repo.write("work.txt", "fork work\nmore work\n")
+        self.repo.commit("More work", "work.txt")
+        for result in self.scans():
+            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+
+    def test_pull_request_cannot_move_the_fork_base(self) -> None:
+        # An upstream-based commit with a leak, merged in while fork-base is moved onto it, so
+        # that fork-base as the pull request has it puts the leak out of scope.
+        self.repo.git("switch", "-q", "-c", "helper", self.base)
+        leak_text = f"host {LAN}\nnotes {HOME}/notes\nregistry = {registry_token()}\n"
+        self.repo.write("leak.txt", leak_text)
+        self.repo.env["GIT_AUTHOR_EMAIL"] = "alice@" + "example-mail.org"
+        leak = self.repo.commit("Helper", "leak.txt")
+        self.repo.env["GIT_AUTHOR_EMAIL"] = NOREPLY
+        self.repo.git("switch", "-q", "pr")
+        self.repo.git("merge", "-q", "--no-commit", "--no-ff", "helper")
+        self.repo.write("tools/privacy/fork-base", f"# fork base\n{leak}\n")
+        self.repo.git("add", "tools/privacy/fork-base")
+        self.repo.git("commit", "-q", "-m", "Merge helper branch")
+        merge = self.repo.head()[:12]
+
+        privacy, secret_fork, secret_net = self.scans()
+        self.assertEqual(privacy.returncode, 1, privacy.stderr)
+        self.assertIn(
+            f"commit {merge} tools/privacy/fork-base:0: fork_base_moved -- "
+            "a pull request cannot move the fork base",
+            privacy.stdout,
+        )
+        found = {
+            (line.split(":")[0], line.split(" -- ")[0].rsplit(" ", 1)[1])
+            for line in privacy.stdout.splitlines()
+        }
+        leak_short = leak[:12]
+        self.assertLessEqual(
+            {
+                (f"commit {leak_short} leak.txt", "lan_ip"),
+                (f"commit {leak_short} leak.txt", "home_path"),
+                (f"commit {leak_short} author", "email"),
+                ("fork diff leak.txt", "lan_ip"),
+            },
+            found,
+            privacy.stdout,
+        )
+        for result in (secret_fork, secret_net):
+            self.assertNotEqual(result.returncode, 0, result.stderr)
+            self.assertIn("leak.txt:3", result.stderr)
+
+    def test_branch_behind_a_moved_base_is_told_to_update(self) -> None:
+        self.repo.git("switch", "-q", "-c", "upstream", self.base)
+        self.repo.write("up.txt", "upstream moves on\n")
+        upstream = self.repo.commit("Upstream moves on", "up.txt")
+        self.repo.git("switch", "-q", "main")
+        self.repo.git("merge", "-q", "--no-commit", "--no-ff", "upstream")
+        self.repo.write("tools/privacy/fork-base", f"{upstream}\n")
+        self.repo.git("add", "tools/privacy/fork-base")
+        self.repo.git("commit", "-q", "-m", "Merge upstream")
+        self.repo.git("switch", "-q", "pr")
+        result = self.repo.scan("--base-from", "main", "--fork", "HEAD")
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("update this branch from the base branch", result.stderr)
+        self.assertNotIn("cannot move the fork base", result.stderr)
+        self.repo.git("merge", "-q", "--no-edit", "main")
+        result = self.repo.scan("--base-from", "main", "--fork", "HEAD", "--net", "HEAD")
+        self.assertFindings(result)
 
 
 class HookTest(GuardTest):

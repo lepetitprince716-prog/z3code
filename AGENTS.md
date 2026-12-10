@@ -1,11 +1,14 @@
 # z3code
 
-This repository is z3code, a fork of T3 Code. Read [docs/z3code/spec.md](docs/z3code/spec.md) first: it defines what the fork removes and adds, and it wins wherever it disagrees with the text below. The rest of this file still describes upstream and is rewritten in work package WP7.
+This repository is z3code, an unofficial fork of T3 Code, not affiliated with or endorsed by T3 Tools, Inc. Read [docs/z3code/spec.md](docs/z3code/spec.md) first: it defines what the fork removes and adds, and it wins wherever it disagrees with the text below. The rest of this file still describes upstream and is rewritten in work package WP7.
 
 ## Working on z3code
 
 - Work comes as the work packages in the specification, and its "Rules for every package" apply to every change.
 - Pull requests target the `z3code` branch of this repository. Never open a pull request or an issue against upstream T3 Code.
+- Push your work as a branch and open the pull request yourself. This replaces the rule further down that a pull request needs an explicit request. Do not merge it and do not push to `z3code`: a maintainer merges from a local clone once the Privacy check has passed, so every commit on `z3code` has been through the hooks.
+- Never force-push. Bring a pushed branch up to date by merging `z3code` into it, not by rebasing it.
+- A change under `.github/`, `tools/privacy/` or `.githooks/`, and any merge of upstream, waits for the repository owner's review before it lands.
 - A removal deletes the code path. Leave no setting, feature flag, empty implementation or error stub behind.
 - When the source and [docs/z3code/removal-map.md](docs/z3code/removal-map.md) disagree, the source is right; correct the map in the same change.
 - Everything here is public. Keep private hosts, paths, account names and credentials out, and commit through the repository's hooks, which [PRIVACY.md](PRIVACY.md) explains how to turn on.

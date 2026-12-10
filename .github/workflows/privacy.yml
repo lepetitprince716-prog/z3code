@@ -21,10 +21,12 @@ env:
 
 jobs:
   # Both scans judge only what this fork adds on top of its upstream base (tools/privacy/fork-base,
-  # read from the scanned commit and checked to be an upstream ancestor of it). On a pull request
-  # the scanner, its rules and the secret-scan wrapper come from the base branch, named by its
-  # exact full ref, so a change cannot loosen the checks it is judged by. This workflow file
-  # itself runs as the pull request has it: read every change under .github/ before merging.
+  # checked to be an upstream ancestor of the scanned commit). On a push the base is read from the
+  # scanned commit. On a pull request the scanner, its rules, the secret-scan wrapper and the fork
+  # base all come from the base branch, named by its exact full ref, so a change can neither loosen
+  # the checks it is judged by nor move the base past its own commits; a pull request whose
+  # tools/privacy/fork-base names another commit fails. This workflow file itself runs as the pull
+  # request has it: read every change under .github/ before merging.
   scan:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -52,7 +54,8 @@ jobs:
               for name in privacy_scan.py privacy_rules.json secret_scan.sh; do
                 git --no-replace-objects show "$base:tools/privacy/$name" > "$tools/$name"
               done
-              echo "privacy: scanner taken from the base branch at $base" >&2
+              echo "privacy: scanner and fork base taken from the base branch at $base" >&2
+              echo "BASE_FROM=$base" >> "$GITHUB_ENV"
             else
               echo "::notice::The base branch has no privacy scanner yet; this pull request is judged by its own copy. Read it before merging."
             fi
@@ -61,7 +64,7 @@ jobs:
           echo "GUARD_TOOLS=$tools" >> "$GITHUB_ENV"
           echo "SCAN_REV=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
       - name: Privacy scan of the fork's commits, messages and net diff
-        run: python3 -I -B "$GUARD_TOOLS/privacy_scan.py" --no-private --fork "$SCAN_REV" --net "$SCAN_REV"
+        run: python3 -I -B "$GUARD_TOOLS/privacy_scan.py" --no-private ${BASE_FROM:+--base-from "$BASE_FROM"} --fork "$SCAN_REV" --net "$SCAN_REV"
       - name: Install Betterleaks (pinned version, checked against its hash)
         if: ${{ !cancelled() }}
         run: |
@@ -77,8 +80,8 @@ jobs:
         run: |
           set -eu
           betterleaks version
-          sh "$GUARD_TOOLS/secret_scan.sh" fork "$SCAN_REV"
-          sh "$GUARD_TOOLS/secret_scan.sh" net "$SCAN_REV"
+          sh "$GUARD_TOOLS/secret_scan.sh" fork "$SCAN_REV" ${BASE_FROM:+"$BASE_FROM"}
+          sh "$GUARD_TOOLS/secret_scan.sh" net "$SCAN_REV" ${BASE_FROM:+"$BASE_FROM"}
           if [ -n "${PR_BASE:-}" ]; then
             # The pull request's own commits once more with inline allow comments off: a change
             # cannot exempt its own finding.
