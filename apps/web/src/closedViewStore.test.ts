@@ -44,6 +44,33 @@ describe("closedViewStore", () => {
     expect(useClosedViewStore.getState().entries.map((entry) => entry.id)).toEqual([publicId]);
   });
 
+  it("drops closed pull request tabs saved before that panel was removed", async () => {
+    const publicId = useClosedViewStore.getState().remember(diff(refA));
+    const { storage, name } = useClosedViewStore.persist.getOptions();
+    await storage!.setItem(name!, {
+      state: {
+        entries: [
+          {
+            id: "closed-pull-request",
+            kind: "panel-tab",
+            threadRef: refA,
+            surface: { id: "pull-request:env-1:project-1:github.com:a/b#1", kind: "pull-request" },
+          },
+          {
+            id: "closed-pull-requests",
+            kind: "panel-tab",
+            threadRef: refA,
+            surface: { id: "pull-requests", kind: "pull-requests" },
+          },
+          ...useClosedViewStore.getState().entries,
+        ] as ClosedViewEntry[],
+      },
+      version: 3,
+    });
+    await useClosedViewStore.persist.rehydrate();
+    expect(useClosedViewStore.getState().entries.map((entry) => entry.id)).toEqual([publicId]);
+  });
+
   it("removes private metadata and malformed entries from history saved by earlier versions", async () => {
     const store = useClosedViewStore.getState();
     const sideChatId = store.remember({

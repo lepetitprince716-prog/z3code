@@ -352,6 +352,34 @@ describe("rightPanelStore", () => {
     expect(panel.activeSurfaceId).toBe("thread:child");
   });
 
+  it("drops pull request tabs saved before that panel was removed", async () => {
+    useRightPanelStore.getState().open(refA, "diff");
+    const { storage, name } = useRightPanelStore.persist.getOptions();
+    const persisted = await storage!.getItem(name!);
+    useRightPanelStore.setState(useRightPanelStore.getInitialState());
+    await storage!.setItem(name!, {
+      state: {
+        ...(persisted!.state as object),
+        byThreadKey: {
+          "env-1:thread-A": {
+            isOpen: true,
+            activeSurfaceId: "pull-requests",
+            surfaces: [
+              { id: "diff", kind: "diff" },
+              { id: "pull-requests", kind: "pull-requests" },
+              { id: "pull-request:env-1:project-1:github.com:a/b#1", kind: "pull-request" },
+            ],
+          },
+        },
+      },
+      version: 17,
+    });
+    await useRightPanelStore.persist.rehydrate();
+    const panel = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+    expect(panel.surfaces.map((surface) => surface.id)).toEqual(["diff"]);
+    expect(panel.activeSurfaceId).not.toBe("pull-requests");
+  });
+
   it("keeps side chat tabs saved before they became thread surfaces", () => {
     const migrated = migratePersistedRightPanelState({
       byThreadKey: {
