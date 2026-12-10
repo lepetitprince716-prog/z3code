@@ -81,10 +81,16 @@ apps/server/src/cli/app.test.ts
 apps/server/src/cli/app.ts
 apps/server/src/cli/triage.test.ts
 apps/server/src/cli/triage.ts
+apps/server/src/cli/workflow.test.ts
+apps/server/src/cli/workflow.ts
+apps/server/src/mcp/McpWebhookTransport.test.ts
+apps/server/src/mcp/McpWebhookTransport.ts
 apps/server/src/mcp/toolkits/issues/
 apps/server/src/mcp/toolkits/pullRequests/
 apps/server/src/mcp/toolkits/workflow/
+apps/server/src/milestones/
 apps/server/src/triage/
+apps/server/src/workflows/
 apps/web/public/.well-known/
 apps/web/public/favicon-16x16.png
 apps/web/src/browser/ElectronBrowserHost.browser.test.tsx
@@ -94,6 +100,7 @@ apps/web/src/components/GitHubStarPrompt.tsx
 apps/web/src/components/T3Wordmark.tsx
 apps/web/src/components/chat/TriageDraftHero.tsx
 apps/web/src/components/settings/MobileAppSettingsRow.tsx
+apps/web/src/components/workflows/
 apps/web/src/desktopFrontend.test.ts
 apps/web/src/hooks/useStartTriage.ts
 apps/web/src/i18n/translations/de.json
@@ -107,6 +114,7 @@ apps/web/src/i18n/translations/ru.json
 apps/web/src/i18n/translations/sv.json
 apps/web/src/lib/triageTarget.test.ts
 apps/web/src/lib/triageTarget.ts
+apps/web/src/routes/_chat.workflows.tsx
 apps/web/vercel.ts
 apps/web/vite/desktopFrontend.ts
 assets/
@@ -120,11 +128,13 @@ docs/operations/03_release.md
 docs/user/custom-frontends.md
 docs/user/mobile-notifications.md
 docs/user/triage.md
+docs/user/workflows.md
 evals/mcp-tool-use/cases/issues.ndjson
 evals/mcp-tool-use/cases/pr-tools-vs-cli.ndjson
 evals/mcp-tool-use/cases/pull-requests.ndjson
 evals/mcp-tool-use/compare-arms.ts
 evals/test-signal/
+evals/workflow-authoring/
 infra/
 native/apple-speech/
 native/browser-secret/
@@ -140,6 +150,10 @@ oxlint-plugin-t3code/rules/no-mobile-uniwind-theme-escape-hatches.test.ts
 oxlint-plugin-t3code/rules/no-mobile-uniwind-theme-escape-hatches.ts
 oxlint-plugin-t3code/rules/require-registered-list-scroll.test.ts
 oxlint-plugin-t3code/rules/require-registered-list-scroll.ts
+packages/client-runtime/src/workflows.test.ts
+packages/client-runtime/src/workflows.ts
+packages/contracts/src/milestones.ts
+packages/contracts/src/workflow.ts
 packages/shared/src/desktopAppControl.test.ts
 packages/shared/src/desktopAppControl.ts
 packages/shared/src/triagePrompt.test.ts
@@ -239,9 +253,12 @@ scripts/resolve-nightly-release.ts
 scripts/resolve-previous-release-tag.test.ts
 scripts/resolve-previous-release-tag.ts
 scripts/scenarios/archive-member-size-follows-app-language.e2e.ts
+scripts/scenarios/cancelled-thread-drop-stays-cancelled.e2e.ts
+scripts/scenarios/closed-workflow-tab-reopens.e2e.ts
 scripts/scenarios/edit-from-here-dialog-buttons-fit-in-portuguese.e2e.ts
 scripts/scenarios/git-menu-branch-keeps-whole-characters.e2e.ts
 scripts/scenarios/issues-failed-next-page-waits-for-retry.e2e.ts
+scripts/scenarios/late-workflow-delete-keeps-current-file.e2e.ts
 scripts/scenarios/mobile-checkout-failure-details-on-open.e2e.ts
 scripts/scenarios/mobile-opens-a-seeded-thread.e2e.ts
 scripts/scenarios/mobile-usage-cost-follows-app-language.e2e.ts
@@ -250,7 +267,11 @@ scripts/scenarios/t3-mobile.ts
 scripts/scenarios/terminal-font-size-follows-app-language.e2e.ts
 scripts/scenarios/terminal-latched-modifier-reads-selected.e2e.ts
 scripts/scenarios/usage-provider-share-follows-app-language.e2e.ts
+scripts/scenarios/workflow-definition-follows-disk-after-undo.e2e.ts
+scripts/scenarios/workflow-mixed-line-endings-undo-clears-unsaved-changes.e2e.ts
+scripts/scenarios/workflow-run-title-keeps-whole-characters.e2e.ts
 scripts/scenarios/workflow-step-time-follows-app-language.e2e.ts
+scripts/scenarios/workflow-summary-keeps-nested-link-label.e2e.ts
 scripts/seed-issue-21397.py
 scripts/sign-macos.ts
 scripts/smoke-cli-archive.ts
@@ -259,3 +280,4 @@ scripts/sync-reference-repos.ts
 scripts/update-release-package-versions.test.ts
 scripts/update-release-package-versions.ts
 scripts/verify-windows-desktop-artifact.ts
+skills/t3-workflows/

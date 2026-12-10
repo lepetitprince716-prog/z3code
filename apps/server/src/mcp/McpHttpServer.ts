@@ -37,7 +37,6 @@ import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as DeviceService from "../device/DeviceService.ts";
 import * as HtmlRender from "../htmlRender/HtmlRender.ts";
-import * as MilestoneEvents from "../milestones/MilestoneEvents.ts";
 import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecutor.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
@@ -55,7 +54,6 @@ import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as McpToolAccess from "./McpToolAccess.ts";
 import * as McpToolExposure from "./McpToolExposure.ts";
 import * as ToolFailures from "./ToolFailures.ts";
-import * as McpWebhookTransport from "./McpWebhookTransport.ts";
 import { HTML_RENDER_TOOL_NAME } from "@t3tools/shared/htmlRender";
 import {
   compactT3McpToolOutput,
@@ -322,13 +320,11 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     Effect.map((settings) => ({
       linkedEnvironments: settings.linkedEnvironmentsEnabled,
       agentFeedback: settings.agentFeedback.mode,
-      workflows: settings.workflowsEnabled,
       threadGroups: settings.threadGroupsEnabled,
     })),
     Effect.orElseSucceed(() => ({
       linkedEnvironments: false,
       agentFeedback: "off" as const,
-      workflows: false,
       threadGroups: false,
     })),
   );
@@ -389,7 +385,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     );
     if (asked === undefined) return invalidModeLimit;
     const limited = McpInvocationContext.withRuntimeModeCeiling(asked, runtimeModeCeiling);
-    const { linkedEnvironments, agentFeedback, workflows, threadGroups } = yield* settingsFlags;
+    const { linkedEnvironments, agentFeedback, threadGroups } = yield* settingsFlags;
     if (limited.client?.linked === true && !linkedEnvironments) return linkedEnvironmentsOff;
     const origin = Option.getOrUndefined(Option.map(requestUrl(request), (url) => url.origin));
     const toolExposure = parseMcpToolExposureMode(request.headers[MCP_TOOL_EXPOSURE_HEADER]);
@@ -397,7 +393,6 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       ...limited,
       linkedEnvironments,
       agentFeedback,
-      workflows,
       threadGroups,
       origin,
       ...(toolExposure === undefined ? {} : { toolExposure }),
@@ -1834,69 +1829,6 @@ export const layerToolSearch = Layer.mergeAll(
   layerDeferredListing,
 ).pipe(Layer.provide(layerToolExposure));
 
-/**
- * A webhook subscription belongs to the outside client's session. Its id is the same for the
- * session's whole life, and a client signs in again rather than refreshing a token, so a new
- * sign-in is a new principal whose subscriptions the old session's end does not touch.
- */
-const webhookPrincipal = Effect.serviceOption(McpInvocationContext.McpInvocationContext).pipe(
-  Effect.flatMap((scope) => {
-    const client = Option.getOrUndefined(scope)?.client;
-    return client === undefined
-      ? Effect.fail(
-          new McpSchema.Forbidden({
-            message: "Webhook delivery needs an outside client's sign-in",
-          }),
-        )
-      : Effect.succeed(client.sessionId);
-  }),
-);
-
-/** Webhooks reach public addresses only, through a client pinned to the address it checked. */
-const layerWebhookTransport = Layer.unwrap(
-  Effect.gen(function* () {
-    const transport = McpWebhookTransport.make(yield* McpWebhookTransport.allowedHosts);
-    return Layer.merge(
-      Layer.succeed(McpServer.CallbackGuard, {
-        allowsPlaintext: transport.allowsPlaintext,
-        check: Effect.fn("McpHttpServer.webhookCallbackCheck")(function* (url: URL) {
-          return yield* transport
-            .check(url)
-            .pipe(Effect.mapError((error) => new McpServer.CallbackRejected(error)));
-        }),
-      }),
-      transport.layerClient,
-    );
-  }).pipe(Effect.orDie),
-);
-
-/**
- * Milestones as MCP events (SEP-3415) for outside clients to poll, stream or receive by webhook.
- * Protocol-level, so no thread lists them.
- */
-export const layerMilestoneEvents = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const annotations = Context.make(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromThreads);
-    const events = yield* MilestoneEvents.make;
-    for (const options of events.threads) {
-      yield* McpServer.registerEvent({ ...options, annotations });
-    }
-    // Listed only while Labs → Workflows is on, since no run can reach them otherwise.
-    const workflowAnnotations = Context.make(
-      McpSchema.EnabledWhen,
-      McpInvocationContext.hiddenUnlessWorkflowEvents,
-    );
-    for (const options of events.workflows) {
-      yield* McpServer.registerEvent({ ...options, annotations: workflowAnnotations });
-    }
-  }),
-).pipe(
-  Layer.provide(McpServer.layerEventWebhooks({ principal: webhookPrincipal })),
-  Layer.provide(layerWebhookTransport),
-);
-
 export const layer = layerMcpTransport(
-  Layer.mergeAll(layerTools, layerToolSearch, layerMilestoneEvents).pipe(
-    Layer.provide(ToolFailures.layer),
-  ),
+  Layer.mergeAll(layerTools, layerToolSearch).pipe(Layer.provide(ToolFailures.layer)),
 );
