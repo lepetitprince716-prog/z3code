@@ -25,12 +25,10 @@ import { isTerminalFocused } from "../lib/terminalFocus";
 import { isModelPickerOpen } from "../modelPickerVisibility";
 import {
   planNextReopen,
-  issuesSearchForRestore,
   pullRequestsSearchForRestore,
   reopenClosedView,
 } from "../reopenClosedView";
 import {
-  ISSUES_PANEL_REF,
   PULL_REQUESTS_PANEL_REF,
   selectActiveRightPanel,
   selectSelectedRightPanelSurface,
@@ -53,7 +51,6 @@ import {
   resolveThreadRouteTarget,
 } from "../threadRoutes";
 import { toastManager } from "./ui/toast";
-import { readIssueListPreferences } from "./issue/issueListPreferences";
 import { readPullRequestListPreferences } from "./pullRequest/pullRequestListPreferences";
 
 declare module "@tanstack/react-router" {
@@ -79,8 +76,6 @@ const PREVIEW_FORWARDED_COMMANDS = [
 
 const isGlobalPullRequests = (ref: ScopedThreadRef) =>
   scopedThreadKey(ref) === scopedThreadKey(PULL_REQUESTS_PANEL_REF);
-const isGlobalIssues = (ref: ScopedThreadRef) =>
-  scopedThreadKey(ref) === scopedThreadKey(ISSUES_PANEL_REF);
 
 /** The thread's family, which has rows the shell leaves out, or null when it does not arrive. */
 const readThreadFamily = (ref: ScopedThreadRef) =>
@@ -142,7 +137,7 @@ export function ReopenClosedViewShortcut() {
     return planNextReopen(entries, (entry) => {
       const ref = entry.threadRef;
       const panel = selectThreadRightPanelState(panelsByThread, ref);
-      if (isGlobalPullRequests(ref) || isGlobalIssues(ref)) {
+      if (isGlobalPullRequests(ref)) {
         return {
           environmentKnown: true,
           catalogReady: true,
@@ -188,7 +183,6 @@ export function ReopenClosedViewShortcut() {
       const key = scopedThreadKey(ref);
       if (
         isGlobalPullRequests(ref) ||
-        isGlobalIssues(ref) ||
         ownerFamilies.has(key) ||
         readThreadShell(ref) !== null ||
         useComposerDraftStore.getState().getDraftThreadByRef(ref) !== null
@@ -208,8 +202,7 @@ export function ReopenClosedViewShortcut() {
     const drafts = useComposerDraftStore.getState();
     const ref = restore.threadRef;
     const globalPullRequests = isGlobalPullRequests(ref);
-    const globalIssues = isGlobalIssues(ref);
-    const thread = globalPullRequests || globalIssues ? null : readThreadShell(ref);
+    const thread = globalPullRequests ? null : readThreadShell(ref);
     const owner = thread ?? drafts.getDraftThreadByRef(ref) ?? familyRow(ownerFamilies, ref);
     const project = owner ? readProject(scopeProjectRef(ref.environmentId, owner.projectId)) : null;
     if (!(await reopenClosedView(restore, { openPreview, workspaceAvailable: project !== null }))) {
@@ -221,20 +214,15 @@ export function ReopenClosedViewShortcut() {
     if (router.history.location !== request.location) return;
 
     let destination;
-    if (globalPullRequests || globalIssues) {
+    if (globalPullRequests) {
       const selected = selectSelectedRightPanelSurface(
         useRightPanelStore.getState().byThreadKey,
         ref,
       );
-      destination = globalPullRequests
-        ? linkOptions({
-            to: "/pull-requests",
-            search: pullRequestsSearchForRestore(readPullRequestListPreferences(), selected),
-          })
-        : linkOptions({
-            to: "/issues",
-            search: issuesSearchForRestore(readIssueListPreferences(), selected),
-          });
+      destination = linkOptions({
+        to: "/pull-requests",
+        search: pullRequestsSearchForRestore(readPullRequestListPreferences(), selected),
+      });
     } else {
       const draftId = thread === null ? drafts.getDraftIdByRef(ref) : null;
       destination =
