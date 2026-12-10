@@ -1933,7 +1933,6 @@ const runOnce = Effect.fn("serverMetrics.runOnce")(function* (options: RunOption
           const clientScope = Effect.acquireRelease(Scope.make(), (scope, exit) =>
             Scope.close(scope, exit),
           );
-          // Each client also polls pull requests the way the sidebar and an open PR do.
           const connect = Effect.fn("serverMetrics.soakClient")(function* (
             threadIds: ReadonlyArray<string>,
           ) {
@@ -1945,13 +1944,6 @@ const runOnce = Effect.fn("serverMetrics.runOnce")(function* (options: RunOption
               undefined,
               Duration.minutes(2),
             );
-            yield* forge
-              .pollLikeWebClient({
-                list: client.rpc["pullRequests.list"],
-                summary: client.rpc["pullRequests.summary"],
-                checks: client.rpc["pullRequests.checks"],
-              })
-              .pipe(Effect.forkScoped);
             return client;
           });
           let scope = yield* clientScope;

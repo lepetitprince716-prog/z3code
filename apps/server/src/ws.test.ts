@@ -28,7 +28,6 @@ import {
   OrchestrationV2WorktreeThreadIds,
   EnvironmentId,
   EventId,
-  GitManagerError,
   VcsProcessSpawnError,
   MessageId,
   mcpClientScopes,
@@ -159,9 +158,6 @@ import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderL
 import * as ProviderMaintenanceRunner from "./provider/providerMaintenanceRunner.ts";
 import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
-import * as PullRequestReviewGuideService from "./pullRequest/PullRequestReviewGuideService.ts";
-import * as PullRequestService from "./pullRequest/PullRequestService.ts";
-import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
 import * as RelayClient from "@t3tools/shared/relayClient";
 import * as RemoteOpenTargets from "./environment/RemoteOpenTargets.ts";
 import * as RepositoryIdentityResolver from "./project/RepositoryIdentityResolver.ts";
@@ -1645,9 +1641,6 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(ProviderLatestVersions.ProviderLatestVersions)({}),
   Layer.mock(ProviderMaintenanceRunner.ProviderMaintenanceRunner)({}),
   Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({}),
-  Layer.mock(PullRequestReviewGuideService.PullRequestReviewGuideService)({}),
-  Layer.mock(PullRequestService.PullRequestService)({}),
-  Layer.mock(PullRequestSyncReactor.PullRequestSyncReactor)({}),
   Layer.mock(RelayClient.RelayClient)({}),
   Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({}),
   Layer.mock(ResourceTelemetry.ResourceTelemetry)({}),
@@ -3335,69 +3328,6 @@ it.effect(
         recorded: [{ projectId, ...approval }],
       });
     }).pipe(Effect.provide(Layer.mergeAll(Layer.fresh(layerConfigSources)))),
-);
-
-it.effect("a git action that fails partway still refreshes the repository status", () =>
-  Effect.gen(function* () {
-    const failure = new GitManagerError({ operation: "test", cwd: "/repo", detail: "push failed" });
-    const refreshFailure = new GitManagerError({
-      operation: "refresh",
-      cwd: "/repo",
-      detail: "refresh failed",
-    });
-    const refreshed = yield* Deferred.make<string>();
-    const exits = yield* Queue.unbounded<Exit.Exit<unknown, unknown>>();
-    const services = Layer.mergeAll(
-      layerUnusedConfigRpcServices,
-      Layer.mock(GitWorkflowService.GitWorkflowService)({
-        runStackedAction: () => Effect.fail(failure),
-      }),
-      Layer.mock(VcsStatusBroadcaster.VcsStatusBroadcaster)({
-        refreshStatus: (cwd) =>
-          Deferred.succeed(refreshed, cwd).pipe(Effect.andThen(Effect.fail(refreshFailure))),
-      }),
-      Layer.mock(ExternalLauncher.ExternalLauncher)({}),
-      Layer.mock(ProviderRegistry.ProviderRegistry)({}),
-      Layer.mock(UsageLimitSources.UsageLimitSources)({}),
-      Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
-      Layer.mock(DirectEndpoints.DirectEndpoints)({}),
-      Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
-      Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
-      Layer.mock(ServerEnvironment.ServerEnvironment)({}),
-      Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
-    );
-    const server = yield* RpcServer.makeNoSerialization(WsRpcGroup, {
-      ...WS_RPC_SERVER_OPTIONS,
-      onFromServer: (response) =>
-        response._tag === "Exit" ? Queue.offer(exits, response.exit) : Effect.void,
-    }).pipe(
-      Effect.provide(
-        layerWsRpc(
-          {
-            sessionId: AuthSessionId.make("git-test"),
-            subject: "git-test",
-            method: "browser-session-cookie",
-            scopes: [AuthSourceControlWriteScope],
-          },
-          {},
-          { secretReferences: true },
-        ).pipe(
-          Layer.provide(services),
-          Layer.merge(RpcAuthorization.layer([AuthSourceControlWriteScope])),
-        ),
-      ),
-    );
-    yield* server.write(0, {
-      _tag: "Request",
-      id: RpcMessage.RequestId("git"),
-      tag: WS_METHODS.gitRunStackedAction,
-      payload: { actionId: "action", cwd: "/repo", action: "commit_push" },
-      headers: Headers.empty,
-    });
-    const exit = yield* Queue.take(exits);
-    assert.deepEqual(Exit.isFailure(exit) ? Cause.squash(exit.cause) : exit, failure);
-    assert.equal(yield* Deferred.await(refreshed), "/repo");
-  }).pipe(Effect.provide(Layer.mergeAll(Layer.fresh(layerConfigSources)))),
 );
 
 // Pruned history cannot be replayed: a cursor below the boundary must resync from a snapshot,

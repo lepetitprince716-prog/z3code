@@ -35,9 +35,6 @@ const COMMAND_FEATURES: {
   "thread.snooze": () => ({ feature: "thread.snooze" }),
   "thread.pin": () => ({ feature: "thread.pin" }),
   "thread.settle": () => ({ feature: "thread.settle" }),
-  "thread.pull-request.link": () => ({ feature: "thread.pull_request.link" }),
-  "thread.pull-request.watch": (command) =>
-    use("thread.pull_request.watch", command.watching ? "on" : "off"),
   "thread.runtime-mode.set": (command) => use("thread.runtime_mode.set", command.runtimeMode),
   "thread.interaction-mode.set": (command) =>
     use("thread.interaction_mode.set", command.interactionMode),
@@ -57,12 +54,6 @@ const METHOD_FEATURES: Readonly<Record<string, (payload: Payload) => FeatureUsag
   [WS_METHODS.terminalOpen]: () => ({ feature: "terminal.open" }),
   [WS_METHODS.shellOpenInEditor]: (payload) => use("editor.open", literal(payload, "editor")),
   [WS_METHODS.vcsCreateWorktree]: () => ({ feature: "worktree.create" }),
-  [WS_METHODS.gitRunStackedAction]: (payload) =>
-    use("git.stacked_action", literal(payload, "action")),
-  [WS_METHODS.pullRequestsRunAction]: (payload) =>
-    use("pull_request.action", literal(payload, "action")),
-  [WS_METHODS.pullRequestsSubmitReview]: () => ({ feature: "pull_request.review" }),
-  [WS_METHODS.pullRequestsComment]: () => ({ feature: "pull_request.comment" }),
   [WS_METHODS.scheduledTasksUpsert]: () => ({ feature: "scheduled_task.save" }),
   [WS_METHODS.scheduledTasksRunNow]: () => ({ feature: "scheduled_task.run_now" }),
   [WS_METHODS.agentSessionsImport]: () => ({ feature: "agent_session.import" }),

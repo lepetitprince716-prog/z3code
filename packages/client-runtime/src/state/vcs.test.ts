@@ -1,3 +1,5 @@
+import * as Exit from "effect/Exit";
+import { EnvironmentRpcUnavailableError } from "../rpc/client.ts";
 import { vi } from "vite-plus/test";
 import {
   EnvironmentId,
@@ -13,7 +15,6 @@ import {
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -32,10 +33,8 @@ import {
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as Persistence from "../platform/persistence.ts";
-import { EnvironmentRpcUnavailableError } from "../rpc/client.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import type { RpcSession } from "../rpc/session.ts";
-import { createGitEnvironmentAtoms } from "./git.ts";
 
 import { createVcsEnvironmentAtoms, makeCachedVcsRefsChanges, resolveQuickAction } from "./vcs.ts";
 import { invalidateVcsRefs, vcsRefsCacheStateAtom } from "./vcsRefInvalidation.ts";
@@ -456,8 +455,6 @@ describe("cached VCS refs", () => {
           input.localOnly && pickerRefreshFails
             ? Effect.fail(expectedError)
             : Ref.get(refsDigest).pipe(Effect.map((digest) => ({ refsDigest: digest }))),
-        [WS_METHODS.gitPreparePullRequestThread]: () =>
-          Effect.succeed({ branch: "feature/pr", worktreePath: null }),
       } as unknown as WsRpcProtocolClient;
       const supervisor = EnvironmentSupervisor.EnvironmentSupervisor.of({
         target: TARGET,
@@ -546,25 +543,6 @@ describe("cached VCS refs", () => {
       expect(yield* Ref.get(clears)).toBe(3);
       expect(registry.get(vcsRefsCacheStateAtom(TARGET)).revision).toBe(3);
 
-      const prepareResult = yield* Effect.exit(
-        createGitEnvironmentAtoms(runtime).preparePullRequestThread.run(registry, {
-          environmentId: TARGET.environmentId,
-          input: { cwd: "/repo", reference: "42", mode: "local" },
-        }),
-      );
-
-      expect(Exit.isSuccess(prepareResult)).toBe(true);
-      expect(yield* Ref.get(clears)).toBe(4);
-      expect(registry.get(vcsRefsCacheStateAtom(TARGET)).revision).toBe(4);
-
-      yield* refreshStatus;
-      expect(yield* Ref.get(clears)).toBe(5);
-      expect(registry.get(vcsRefsCacheStateAtom(TARGET)).revision).toBe(5);
-
-      yield* refreshStatus;
-      expect(yield* Ref.get(clears)).toBe(5);
-      expect(registry.get(vcsRefsCacheStateAtom(TARGET)).revision).toBe(5);
-
       yield* Effect.exit(
         atoms.pull.run(registry, {
           environmentId: TARGET.environmentId,
@@ -572,8 +550,8 @@ describe("cached VCS refs", () => {
         }),
       );
       yield* refreshStatus;
-      expect(yield* Ref.get(clears)).toBe(7);
-      expect(registry.get(vcsRefsCacheStateAtom(TARGET)).revision).toBe(7);
+      expect(yield* Ref.get(clears)).toBe(5);
+      expect(registry.get(vcsRefsCacheStateAtom(TARGET)).revision).toBe(5);
     }),
   );
 

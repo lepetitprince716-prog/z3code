@@ -1125,7 +1125,6 @@ it.effect.each(["failure", "interruption", "stale-attempt", "start-guard"] as co
         id: CheckpointScopeId.make("checkpoint-scope:run-execution-settings-failure"),
       } as OrchestrationV2CheckpointScope;
       const providerStarts = yield* Ref.make(0);
-      const refreshes = yield* Ref.make(0);
       const guardedWrites = yield* Ref.make(0);
       const writes = yield* Ref.make<ReadonlyArray<ReadonlyArray<OrchestrationV2DomainEvent>>>([]);
       const layerTest = RunExecutionService.layer.pipe(
@@ -1173,7 +1172,6 @@ it.effect.each(["failure", "interruption", "stale-attempt", "start-guard"] as co
             Layer.succeed(RunFinalizationService.RunFinalizationObserver, {
               refresh: () => Effect.void,
               refreshRepositories: () => Effect.void,
-              refreshAfterTurn: () => Ref.update(refreshes, (count) => count + 1),
             }),
           ),
         ),
@@ -1240,24 +1238,20 @@ it.effect.each(["failure", "interruption", "stale-attempt", "start-guard"] as co
         assert.isTrue(Exit.isFailure(result));
         if (Exit.isFailure(result)) assert.isTrue(Cause.hasInterruptsOnly(result.cause));
         assert.equal(yield* Ref.get(guardedWrites), 0);
-        assert.equal(yield* Ref.get(refreshes), 0);
         assert.isEmpty(events);
         return;
       }
       assert.isTrue(Exit.isSuccess(result));
       if (scenario === "start-guard") {
         assert.equal(yield* Ref.get(guardedWrites), 0);
-        assert.equal(yield* Ref.get(refreshes), 0);
         assert.isEmpty(events);
         return;
       }
       assert.equal(yield* Ref.get(guardedWrites), 1);
       if (scenario === "stale-attempt") {
-        assert.equal(yield* Ref.get(refreshes), 0);
         assert.isEmpty(events);
         return;
       }
-      assert.equal(yield* Ref.get(refreshes), 1);
       assert.deepEqual(
         events
           .filter(
@@ -2457,7 +2451,7 @@ it.effect("emits run_interrupt_result when superseded attempt still has a hard-s
       written.map((item) => item.type),
       ["run_interrupt_result"],
     );
-    assert.deepEqual(observed, ["pull-requests-refreshed"]);
+    assert.deepEqual(observed, []);
     const ids = backgroundScenarioIds("stop-then-steer-supersede");
     const expectedRequestId = yield* Effect.gen(function* () {
       const idAllocator = yield* IdAllocator.IdAllocatorV2;
@@ -2509,7 +2503,7 @@ it.effect.each([
         written.map((item) => item.type),
         ["run_interrupt_result"],
       );
-      assert.deepEqual(observed, ["run:interrupted", "pull-requests-refreshed"]);
+      assert.deepEqual(observed, ["run:interrupted"]);
       assert.equal(
         written[0]?.type === "run_interrupt_result" ? written[0].message : undefined,
         expected,
@@ -2539,14 +2533,14 @@ it.effect("does not refresh pull requests for auxiliary or stale provider termin
           rootTerminalEvent(ids, "cancelled"),
         ]),
     });
-    assert.deepEqual(observed, ["run:cancelled", "pull-requests-refreshed"]);
+    assert.deepEqual(observed, ["run:cancelled"]);
   }),
 );
 
-it.effect("refreshes pull requests after a provider stream exits with an error", () =>
+it.effect("persists an error when the provider event stream fails", () =>
   Effect.gen(function* () {
     const { written, observed } = yield* captureRootRunTermination({
-      key: "pull-request-refresh:stream-error",
+      key: "stream-error",
       shouldFinalizeRun: () => Effect.succeed(true),
       events: () =>
         Stream.fail(
@@ -2557,7 +2551,7 @@ it.effect("refreshes pull requests after a provider stream exits with an error",
           }),
         ),
     });
-    assert.deepEqual(observed, ["run:failed", "pull-requests-refreshed"]);
+    assert.deepEqual(observed, ["run:failed"]);
     assert.deepEqual(
       written.map((item) => item.type),
       ["error"],
@@ -2590,7 +2584,7 @@ it.effect("records a provider's input rejection at turn start in the terminal er
           }),
         ),
     });
-    assert.deepEqual(observed, ["run:failed", "pull-requests-refreshed"]);
+    assert.deepEqual(observed, ["run:failed"]);
     const error = written.find((item) => item.type === "error");
     assert.include(error?.failure.message ?? "", rejection);
   }),
@@ -2691,7 +2685,7 @@ it.effect.each(["failure", "defect", "interrupt-failure", "ownership-lost"] as c
           yield* Ref.get(backgroundWorkAtFinalization),
           failureMode === "interrupt-failure",
         );
-        assert.deepEqual(observed, ["run:failed", "pull-requests-refreshed"]);
+        assert.deepEqual(observed, ["run:failed"]);
         const error = written.find((item) => item.type === "error");
         assert.include(error?.failure.message ?? "", "(SQLITE_CANTOPEN)");
         const repaired = finalEvents.find((event) => event.type === "provider-turn.updated");
@@ -2752,7 +2746,7 @@ it.effect("ends a running root command when the provider stream fails mid-turn",
           }),
         ),
     });
-    assert.deepEqual(observed, ["run:failed", "pull-requests-refreshed"]);
+    assert.deepEqual(observed, ["run:failed"]);
     const ids = backgroundScenarioIds("stream-error-running-command");
     const endedCommand = written.find(
       (item) => item.id === ids.itemId && item.status !== "running",
@@ -2798,7 +2792,7 @@ it.effect("fails the run when a released session's interrupt exits interrupted",
       // An ACP session whose scope is already closing interrupts the join.
       interruptTurn: () => Effect.interrupt,
     });
-    assert.deepEqual(observed, ["run:failed", "pull-requests-refreshed"]);
+    assert.deepEqual(observed, ["run:failed"]);
     assert.isTrue(finalEvents.some((event) => event.type === "run.updated"));
   }),
 );
@@ -2942,7 +2936,7 @@ it.effect("fails the run when its event stream ends without a root terminal", ()
       shouldFinalizeRun: () => Effect.succeed(true),
       events: () => Stream.empty,
     });
-    assert.deepEqual(observed, ["run:failed", "pull-requests-refreshed"]);
+    assert.deepEqual(observed, ["run:failed"]);
     assert.equal(
       finalEvents.find((event) => event.type === "provider-thread.updated")?.payload.status,
       "idle",
@@ -3036,7 +3030,6 @@ function captureRootRunTermination(input: {
   readonly onStartFailure?: (
     error: RunExecutionService.RunExecutionServiceV2Error,
   ) => Effect.Effect<void>;
-  readonly refreshAfterTurn?: Effect.Effect<void>;
   readonly onSubscriptionClose?: Effect.Effect<void>;
   readonly shouldStartProviderTurn?: RunExecutionService.RunExecutionServiceV2StartRootRunInput["shouldStartProviderTurn"];
   readonly ingestNormalized?: ProviderEventIngestor.ProviderEventIngestorV2["Service"]["ingestNormalized"];
@@ -3165,10 +3158,6 @@ function captureRootRunTermination(input: {
           Layer.succeed(RunFinalizationService.RunFinalizationObserver, {
             refresh: () => Effect.void,
             refreshRepositories: () => Effect.void,
-            refreshAfterTurn: () =>
-              Ref.update(observed, (current) => [...current, "pull-requests-refreshed"]).pipe(
-                Effect.andThen(input.refreshAfterTurn ?? Effect.void),
-              ),
           }),
         ),
       ),

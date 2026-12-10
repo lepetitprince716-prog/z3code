@@ -816,14 +816,11 @@ const measureClientStreamAcks = Effect.fn("WireEfficiency.measureClientStreamAck
   yield* Fiber.join(readyFiber);
 
   const received = yield* Queue.unbounded<number>();
-  const streamFiber = yield* session.client[WS_METHODS.pullRequestsSubscribeRefreshes]({}).pipe(
-    Stream.runForEach((value) => Queue.offer(received, value as number)),
+  const streamFiber = yield* session.client[WS_METHODS.subscribeServerLifecycle]({}).pipe(
+    Stream.runForEach((value) => Queue.offer(received, value.sequence)),
     Effect.forkChild,
   );
-  const streamRequest = yield* awaitSocketRequest(
-    socket,
-    WS_METHODS.pullRequestsSubscribeRefreshes,
-  );
+  const streamRequest = yield* awaitSocketRequest(socket, WS_METHODS.subscribeServerLifecycle);
   const sentIndexBeforeChunks = socket.sent.length;
 
   for (let index = 1; index <= 50; index += 1) {
@@ -831,7 +828,14 @@ const measureClientStreamAcks = Effect.fn("WireEfficiency.measureClientStreamAck
       encodeJson({
         _tag: "Chunk",
         requestId: streamRequest.id,
-        values: [index],
+        values: [
+          {
+            version: 1,
+            sequence: index,
+            type: "legacyThreadMigration",
+            payload: { status: "complete", totalThreadCount: 0 },
+          },
+        ],
       }),
     );
     const value = yield* Queue.take(received);

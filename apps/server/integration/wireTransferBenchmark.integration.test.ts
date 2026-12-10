@@ -36,7 +36,6 @@ import {
   ProviderInstanceId,
   ProviderThreadId,
   ProviderTurnId,
-  PullRequestDiffResult,
   RunId,
   SERVER_SETTINGS_DEFAULTS_DIGEST,
   SourceControlProviderKind,
@@ -55,7 +54,6 @@ import {
   type OrchestrationV2SubscribeThreadInput,
   type OrchestrationV2ThreadStreamItem,
   type ProjectEntry,
-  type PullRequestDiffInput,
   type ResourceMonitorProcessSample,
   type ResourceMonitorSnapshotEvent,
   type ReviewDiffPreviewResult,
@@ -129,7 +127,6 @@ import * as Orchestrator from "../src/orchestration-v2/Orchestrator.ts";
 import * as ProjectStore from "../src/orchestration-v2/ProjectStore.ts";
 import * as ProjectionStore from "../src/orchestration-v2/ProjectionStore.ts";
 import * as ProviderSessionManager from "../src/orchestration-v2/ProviderSessionManager.ts";
-import * as PullRequestSyncReactor from "../src/orchestration-v2/PullRequestSyncReactor.ts";
 import * as ThreadLaunchService from "../src/orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../src/orchestration-v2/ThreadManagementService.ts";
 import * as ThreadSearch from "../src/orchestration-v2/ThreadSearch.ts";
@@ -168,9 +165,6 @@ import * as ProviderInstallationGate from "../src/provider/ProviderInstallationG
 import * as ProviderInstanceRegistry from "../src/provider/ProviderInstanceRegistry.ts";
 import * as ProviderMaintenanceRunner from "../src/provider/providerMaintenanceRunner.ts";
 import * as ProviderRegistry from "../src/provider/ProviderRegistry.ts";
-import * as PullRequestHttp from "../src/pullRequest/http.ts";
-import * as PullRequestReviewGuideService from "../src/pullRequest/PullRequestReviewGuideService.ts";
-import * as PullRequestService from "../src/pullRequest/PullRequestService.ts";
 import * as DesktopTelemetryReceiver from "../src/resourceTelemetry/DesktopTelemetryReceiver.ts";
 import * as HostResources from "../src/resourceTelemetry/HostResources.ts";
 import * as NativeTelemetryClient from "../src/resourceTelemetry/NativeTelemetryClient.ts";
@@ -209,7 +203,6 @@ import * as Ws from "../src/ws.ts";
 import {
   diffWebSocketTransferTotals,
   measureHttpGet,
-  measureHttpPost,
   openMeasuredWsClient,
   type HttpTransferMeasurement,
   type MeasuredWsClient,
@@ -323,9 +316,6 @@ const decodeShellSnapshot = Schema.decodeUnknownEffect(
 );
 const decodeShellResumable = Schema.decodeUnknownEffect(
   Schema.fromJsonString(Schema.toCodecJson(OrchestrationV2ShellResumable)),
-);
-const decodePullRequestDiff = Schema.decodeUnknownEffect(
-  Schema.fromJsonString(Schema.toCodecJson(PullRequestDiffResult)),
 );
 
 const BENCH_ENV_ID = EnvironmentId.make("wire-benchmark-env");
@@ -1028,11 +1018,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         currentTimeNanos: Effect.succeed(BigInt(telemetryNowMs) * 1_000_000n),
         currentTimeNanosUnsafe: () => BigInt(telemetryNowMs) * 1_000_000n,
       };
-      const prDiffFixture = {
-        patch: makeUnifiedPrDiff(15),
-        truncated: false,
-        nextCursor: null,
-      } satisfies PullRequestDiffResult;
 
       const layerPersistence = EventSink.layer.pipe(
         Layer.provideMerge(EventStore.layerFromOrchestrationEventStore),
@@ -1351,9 +1336,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(ProviderLatestVersions.ProviderLatestVersions)({}),
         Layer.mock(ProviderMaintenanceRunner.ProviderMaintenanceRunner)({}),
         Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({}),
-        Layer.mock(PullRequestReviewGuideService.PullRequestReviewGuideService)({}),
         Layer.mock(AgentMcpServers.AgentMcpServers)({}),
-        Layer.mock(PullRequestSyncReactor.PullRequestSyncReactor)({}),
         Layer.mock(RelayClient.RelayClient)({}),
         Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({}),
         Layer.mock(ReviewService.ReviewService)({
@@ -1418,9 +1401,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         layerEnrichment,
         Layer.succeed(TerminalManager.TerminalManager, terminalManager),
         Layer.mock(Orchestrator.OrchestratorV2)({}),
-        Layer.mock(PullRequestService.PullRequestService)({
-          diff: () => Effect.succeed(prDiffFixture),
-        }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,
           namedProjectsRoot: terminalCwd,
@@ -1479,7 +1459,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
             capabilities: {
               repositoryIdentity: true,
               connectionProbe: true,
-              pullRequests: true,
               commandOutputStreaming: true,
               shellThreadFamilies: true,
               shellOlderSettled: true,
@@ -1513,9 +1492,9 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         }),
       ).pipe(Layer.provideMerge(layerConfigAndAuth));
 
-      class BenchmarkHttpApi extends HttpApi.make("environment")
-        .add(EnvironmentHttpApi.groups.orchestration)
-        .add(EnvironmentHttpApi.groups.pullRequests) {}
+      class BenchmarkHttpApi extends HttpApi.make("environment").add(
+        EnvironmentHttpApi.groups.orchestration,
+      ) {}
 
       const layerHttpAuth = Layer.succeed(EnvironmentAuthenticatedAuth, (effect) =>
         effect.pipe(
@@ -1539,7 +1518,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       const layerRoutes = Layer.mergeAll(
         HttpApiBuilder.layer(BenchmarkHttpApi).pipe(
           Layer.provide(OrchestrationHttp.layer),
-          Layer.provide(PullRequestHttp.layer),
           Layer.provide(layerHttpAuth),
         ),
         layerSseRoute,
@@ -1789,15 +1767,15 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
 
       // Single-field settings edit + subscribed client settingsPatched broadcast.
       const updatedSettings = yield* wsConfig.client[WS_METHODS.serverUpdateSettings]({
-        patch: { sidebarAutoSettleOnMerge: false },
+        patch: { sidebarAutoSettleAfterDays: 7 },
         sparseResult: true,
         settingsDefaultsDigest: SERVER_SETTINGS_DEFAULTS_DIGEST,
       }).pipe(Effect.orDie);
-      assert.isFalse(updatedSettings.sidebarAutoSettleOnMerge);
+      assert.equal(updatedSettings.sidebarAutoSettleAfterDays, 7);
       const settingsEvent = yield* collectUntil(
         configQueue,
         (event) =>
-          event.type === "settingsPatched" && event.payload.set.sidebarAutoSettleOnMerge === false,
+          event.type === "settingsPatched" && event.payload.set.sidebarAutoSettleAfterDays === 7,
       );
       assert.isAbove(settingsEvent.length, 0);
       yield* wsConfig.recorder.awaitFlushed;
@@ -2716,33 +2694,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         }),
       );
       yield* wsWorkspace.close;
-
-      // Real PullRequestHttp.layer POST /api/pull-requests/diff.
-      const prDiffPayload: PullRequestDiffInput = {
-        projectId: BENCH_PROJECT_ID,
-        repository: "pingdotgg/t3code",
-        number: 48500,
-      };
-      const prDiffHttp = yield* measureHttpPost({
-        url: `${base}/api/pull-requests/diff`,
-        body: JSON.stringify(prDiffPayload),
-        acceptEncoding,
-        headers: { [ORCHESTRATION_PROTOCOL_HEADER]: String(ORCHESTRATION_PROTOCOL_VERSION) },
-      }).pipe(Effect.orDie);
-      assert.equal(prDiffHttp.status, 200);
-      const decodedPrDiff = yield* decodePullRequestDiff(
-        Buffer.from(prDiffHttp.decodedBody).toString(),
-      );
-      assert.include(decodedPrDiff.patch, "compactWireEnvelope");
-      scenarios.push(
-        httpScenarioInput({
-          bucket: "terminal-vcs-diff-sse",
-          id: "pr-diff-http",
-          label: "HTTP POST pull-requests diff 15 files",
-          transport: "http-post",
-          measurement: prDiffHttp,
-        }),
-      );
 
       // Real eventStreamResponse SSE route (peer & guest SSE compression visibility).
       const sseHttp = yield* httpGet("/api/benchmark/sse");

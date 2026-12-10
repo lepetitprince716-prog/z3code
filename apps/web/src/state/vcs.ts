@@ -1,5 +1,4 @@
 import {
-  createVcsActionManager,
   createVcsEnvironmentAtoms,
   createVcsStatusRevalidationAtomFamily,
 } from "@t3tools/client-runtime/state/vcs";
@@ -26,7 +25,6 @@ export const vcsEnvironment = {
   ...vcs,
   status: (target: Parameters<typeof vcs.status>[0]) => statusWithEquality(vcs.status(target)),
 };
-export const vcsActionManager = createVcsActionManager(connectionAtomRuntime);
 
 /** Only what a chat view reads, so changing file counts don't re-render it on every edit. */
 export const chatGitStatusAtom = Atom.family((status: ReturnType<typeof vcsEnvironment.status>) =>
