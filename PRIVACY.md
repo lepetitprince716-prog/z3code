@@ -23,7 +23,9 @@ refused: a guard that skips itself is no guard.
 The fork base is the upstream commit named in `tools/privacy/fork-base`. In scope are:
 
 - lines a commit or the index adds; for a merge, only lines that are new against every parent,
-  so what a merge brings in from upstream is not judged again;
+  so what a merge brings in from upstream is not judged again. A line that only moved within
+  its file is not an added line, unless its block of changes also holds a new line; changes no
+  more than three unchanged lines apart are one block;
 - the names of files and submodules the fork adds or renames;
 - the message, author and committer of every commit not reachable from the fork base;
 - the names of refs being pushed.
@@ -107,6 +109,9 @@ it, which is one more reason the local hooks have to be on.
 
 For the privacy scanner, add a narrow entry to `allow_literals` or `allow_patterns` in
 `tools/privacy/privacy_rules.json`. For Betterleaks, add an inline `betterleaks:allow` comment on
-the line and say why in the commit message.
+the line and say why in the commit message. The translation catalogs under
+`apps/web/src/i18n/translations/` are generated JSON and cannot carry that comment, so there the
+generic key rule skips an entry id: 16 hex digits in quotes that open a line. It still reads the
+texts, and every other rule reads the whole file.
 
 A clean scan is necessary and not sufficient. Read the whole diff before you commit.
