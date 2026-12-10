@@ -72,10 +72,17 @@ describe("closedViewStore", () => {
           {},
           { kind: "browser" },
           { kind: "browser", snapshot: null },
+          {
+            id: "closed-issue",
+            kind: "panel-tab",
+            threadRef: refA,
+            surface: { id: "issue:project-1:linear:team:T-1", kind: "issue" },
+          },
           ...useClosedViewStore.getState().entries,
         ] as ClosedViewEntry[],
       },
-      version: 0,
+      // The last version that could hold an issue tab.
+      version: 3,
     });
     await useClosedViewStore.persist.rehydrate();
     expect(useClosedViewStore.persist.hasHydrated()).toBe(true);
