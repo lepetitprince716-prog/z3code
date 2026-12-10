@@ -99,6 +99,7 @@ apps/server/src/preview/
 apps/server/src/project/threadWorkspaceRoot.ts
 apps/server/src/speech/
 apps/server/src/textGeneration/TranscriptionPostProcessing.ts
+apps/server/src/zipArchive.ts
 apps/web/public/.well-known/
 apps/web/public/favicon-16x16.png
 apps/web/src/assets/snap-shot-click.mp3
@@ -173,6 +174,7 @@ apps/web/src/components/desktop/SnapShotCoordinator.tsx
 apps/web/src/components/desktop/SnapShotShortcutKeys.tsx
 apps/web/src/components/device/
 apps/web/src/components/guest/GuestHtmlRender.tsx
+apps/web/src/components/permissions/PermissionChecklist.tsx
 apps/web/src/components/preview/AgentBrowserCursor.tsx
 apps/web/src/components/preview/BrowserMockup.tsx
 apps/web/src/components/preview/PreviewAnnotationSpeech.tsx
@@ -222,6 +224,7 @@ apps/web/src/components/preview/usePreviewSession.ts
 apps/web/src/components/settings/BrowserImportWizard.tsx
 apps/web/src/components/settings/CaptureShortcutConfig.browser.test.tsx
 apps/web/src/components/settings/CaptureShortcutConfig.tsx
+apps/web/src/components/settings/CatalogCombobox.tsx
 apps/web/src/components/settings/CloudVoiceConfiguration.browser.test.tsx
 apps/web/src/components/settings/CloudVoiceConfiguration.tsx
 apps/web/src/components/settings/DeviceHostEditor.tsx
@@ -261,6 +264,7 @@ apps/web/src/components/settings/speechModelBrowser.test.ts
 apps/web/src/components/settings/speechModelBrowser.ts
 apps/web/src/components/settings/useHostConnectionChecks.ts
 apps/web/src/components/settings/useSnapShotShortcutRecorder.tsx
+apps/web/src/components/ui/discovery-list.tsx
 apps/web/src/desktopFrontend.test.ts
 apps/web/src/i18n/translations/de.json
 apps/web/src/i18n/translations/es.json

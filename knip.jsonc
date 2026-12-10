@@ -40,14 +40,7 @@
       // Keep the transitive Effect runtime pinned for standalone npm installs.
       // The Vite+ web build prerequisite.
       // Native and disk-loaded provider packages stay external to the bundle.
-      "ignoreDependencies": [
-        "@effect/platform-node-shared",
-        "@t3tools/web",
-        "ffi-rs",
-        "koffi",
-        "speech-rule-engine",
-        "transcribe-cpp",
-      ],
+      "ignoreDependencies": ["@effect/platform-node-shared", "@t3tools/web", "ffi-rs"],
     },
     "apps/web": {
       // Worktree setup (scripts/setup-worktree.ts) runs this directly, and evidence
