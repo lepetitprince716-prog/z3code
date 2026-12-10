@@ -47,7 +47,7 @@ function useDiscoveredPorts(
   return useDiscoveredPortsState(environmentId, configuredUrls).servers;
 }
 
-export function useDiscoveredPortsState(
+function useDiscoveredPortsState(
   environmentId: EnvironmentId | null,
   configuredUrls?: ReadonlyArray<string>,
 ): DiscoveredPortsState {

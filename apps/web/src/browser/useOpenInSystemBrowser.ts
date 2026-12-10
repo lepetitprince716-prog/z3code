@@ -30,10 +30,7 @@ export function loopbackWebPort(url: string): number | null {
  * The address the system browser reaches an environment's loopback server at: the URL itself on
  * the desktop's own backends, otherwise the environment's private-network address.
  */
-export function resolveReachableExternalServerUrl(
-  environmentId: EnvironmentId,
-  rawUrl: string,
-): string {
+function resolveReachableExternalServerUrl(environmentId: EnvironmentId, rawUrl: string): string {
   const connection = readPreparedConnection(environmentId);
   if (!connection) throw new Error(`Environment ${environmentId} is not connected.`);
   const source = new URL(rawUrl);

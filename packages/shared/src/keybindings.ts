@@ -14,7 +14,6 @@ import {
 export {
   createKeybindingShortcutMatcher,
   duplicateSymbolLetterKey,
-  EVENT_CODE_SHORTCUT_KEYS,
   isMacPlatform,
   matchesKeybindingShortcut,
   matchesKeybindingShortcutModifiers,

@@ -186,7 +186,7 @@ export class ProjectFaviconResolver extends Context.Service<
   }
 >()("t3/project/ProjectFaviconResolver") {}
 
-export function decodeHtmlAttribute(value: string, html: boolean): string {
+function decodeHtmlAttribute(value: string, html: boolean): string {
   return value.replace(
     /&(?:([a-z][a-z\d]*)([;=]?)|#(?:(\d+)|x([a-f\d]+));?)/gi,
     (reference, name?: string, terminator?: string, decimal?: string, hex?: string) => {
