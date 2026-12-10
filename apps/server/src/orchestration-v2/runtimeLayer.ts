@@ -6,9 +6,6 @@ import * as Layer from "effect/Layer";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as OrchestrationCommandReceipts from "../persistence/OrchestrationCommandReceipts.ts";
 import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
-import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
-import * as PreviewAgentActivity from "../preview/PreviewAgentActivity.ts";
-import * as McpAppRequests from "../mcpApps/McpAppRequests.ts";
 import * as McpSignInNotices from "../mcp/McpSignInNotices.ts";
 import * as McpSignIn from "../mcpApps/McpSignIn.ts";
 import * as ProviderSessionRuntime from "../persistence/ProviderSessionRuntime.ts";
@@ -170,8 +167,6 @@ const layerProviderAuthServiceProvided = ProviderAuthService.layer.pipe(
 const layerRunExecutionServiceProvided = RunExecutionService.layer.pipe(
   Layer.provide(
     Layer.mergeAll(
-      McpAppModelContext.layer,
-      PreviewAgentActivity.layer,
       layerCheckpointServiceProvided,
       layerEventSink,
       IdAllocator.layer,
@@ -201,12 +196,7 @@ const layerProviderTurnStartServiceProvided = ProviderTurnStartService.layer.pip
 
 const layerProviderTurnControlServiceProvided = ProviderTurnControlService.layer.pipe(
   Layer.provide(
-    Layer.mergeAll(
-      layerEventSink,
-      McpAppModelContext.layer,
-      ProjectionStore.layer,
-      layerProviderSessionManagerProvided,
-    ),
+    Layer.mergeAll(layerEventSink, ProjectionStore.layer, layerProviderSessionManagerProvided),
   ),
 );
 const layerRuntimeRequestServiceProvided = RuntimeRequestService.layer.pipe(
@@ -396,17 +386,6 @@ const layerProviderRuntimeRecoveryProvided = ProviderRuntimeRecoveryService.laye
   ),
 );
 
-const layerMcpAppRequestsProvided = McpAppRequests.layer.pipe(
-  Layer.provide(
-    Layer.mergeAll(
-      McpAppModelContext.layer,
-      layerOrchestratorProvided,
-      layerThreadManagementProvided,
-      layerProviderSessionManagerProvided,
-    ),
-  ),
-);
-
 const layerMcpSignInProvided = McpSignIn.layer.pipe(
   Layer.provide(
     Layer.mergeAll(
@@ -423,7 +402,6 @@ const layerMcpSignInProvided = McpSignIn.layer.pipe(
 export const layer = Layer.mergeAll(
   layerCommandOutputHubProvided,
   layerOrchestratorProvided,
-  layerMcpAppRequestsProvided,
   layerMcpSignInProvided,
   layerThreadManagementProvided,
   layerEffectWorkerProvided,

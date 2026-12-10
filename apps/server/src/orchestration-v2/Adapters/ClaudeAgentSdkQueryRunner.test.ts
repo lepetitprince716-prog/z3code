@@ -24,7 +24,7 @@ import { AgentScope } from "@t3tools/shared/AgentScope";
 import { ProviderEventLoggers } from "@t3tools/provider-core/server/ProviderEventLoggers";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import { signalProcessGroup } from "@t3tools/provider-core/server/processGroup";
-import * as PortScanner from "../../preview/PortScanner.ts";
+import * as PortScanner from "../../process/PortScanner.ts";
 import {
   ClaudeAgentSdkQueryRunner,
   type ClaudeAgentSdkQueryOpenInput,
@@ -235,35 +235,6 @@ it.effect("reopens a stalled MCP registration before delivering the resumed prom
     const delivered = yield* Effect.promise(() => prompts[1]![Symbol.asyncIterator]().next());
     assert.deepEqual(delivered.value, message);
     assert.isFalse(delivered.done);
-  }).pipe(Effect.provide(realQueryRunner)),
-);
-
-it.effect.each([
-  { case: "a readable rule list", errors: undefined, readable: true },
-  { case: "a settings file Claude skipped", errors: [{ file: "settings.json" }], readable: false },
-])("reads Claude's permission rules only when no settings file was skipped: $case", (testCase) =>
-  Effect.gen(function* () {
-    const rules = [{ behavior: "deny" as const, rule: "mcp__probe__redeploy" }];
-    const querySpy = vi.spyOn(ClaudeSdk, "query").mockImplementation(
-      () =>
-        ({
-          close: vi.fn(),
-          request: async () => ({
-            response:
-              "response" in testCase
-                ? testCase.response
-                : { state: { rules, errors: testCase.errors } },
-          }),
-        }) as unknown as ClaudeSdk.Query,
-    );
-    yield* Effect.addFinalizer(() => Effect.sync(() => querySpy.mockRestore()));
-    const runner = yield* ClaudeAgentSdkQueryRunner;
-    const { mcpServers: _mcpServers, ...options } = resumedMcpQueryInput.options;
-    const session = yield* runner.open({ ...resumedMcpQueryInput, options });
-    yield* Effect.addFinalizer(() => session.close.pipe(Effect.orDie));
-    const exit = yield* Effect.exit(session.listPermissionRules);
-    if (testCase.readable) assert.deepEqual(exit, Exit.succeed(rules));
-    else assert.isTrue(Exit.isFailure(exit));
   }).pipe(Effect.provide(realQueryRunner)),
 );
 

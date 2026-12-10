@@ -114,7 +114,6 @@ describe("McpProviderSessions tool results", () => {
         providerInstanceId: ProviderInstanceId.make("codex"),
         endpoint: "http://127.0.0.1/mcp",
         authorizationHeader: "Bearer token",
-        browserToolsAvailable: false,
       });
       // A handler finishing for replaced session-1 must not populate session-2.
       yield* sessions.recordToolResult(

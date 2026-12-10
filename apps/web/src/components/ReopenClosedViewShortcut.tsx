@@ -17,27 +17,21 @@ import { isCommandPaletteOpen } from "../commandPaletteBus";
 import { useClosedViewStore } from "../closedViewStore";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { environmentCatalog } from "../connection/catalog";
-import { effectiveShortcutsForCommand, resolveShortcutCommand } from "../keybindings";
+import { resolveShortcutCommand } from "../keybindings";
 import { isEditableFocused } from "../lib/editableFocus";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { isPreviewFocused } from "../lib/previewFocus";
 import { isTerminalFocused } from "../lib/terminalFocus";
 import { isModelPickerOpen } from "../modelPickerVisibility";
 import { planNextReopen, reopenClosedView } from "../reopenClosedView";
-import {
-  selectActiveRightPanel,
-  selectThreadRightPanelState,
-  useRightPanelStore,
-} from "../rightPanelStore";
+import { selectThreadRightPanelState, useRightPanelStore } from "../rightPanelStore";
 import { blockConfirmationShortcut } from "../shortcuts/dispatcher";
 import { serverEnvironment } from "../state/server";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { readProject, readThreadShell } from "../state/entities";
-import { previewEnvironment } from "../state/preview";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { environmentShell } from "../state/shell";
 import { threadFamilies } from "../state/threads";
-import { useAtomCommand } from "../state/use-atom-command";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import {
   buildDraftThreadRouteParams,
@@ -51,21 +45,6 @@ declare module "@tanstack/react-router" {
     reopenedViewId?: string;
   }
 }
-
-const PREVIEW_FORWARDED_COMMANDS = [
-  "workspace.focusNext",
-  "workspace.focusPrevious",
-  "sidebar.toggle",
-  "rightPanel.toggle",
-  "rightPanel.toggleMaximized",
-  "rightPanel.new",
-  "rightPanel.close",
-  "preview.focusUrl",
-  "preview.zoomIn",
-  "preview.zoomOut",
-  "preview.resetZoom",
-  "preview.find",
-] as const;
 
 /** The thread's family, which has rows the shell leaves out, or null when it does not arrive. */
 const readThreadFamily = (ref: ScopedThreadRef) =>
@@ -103,15 +82,10 @@ export function ReopenClosedViewShortcut() {
     (state) =>
       selectThreadTerminalUiState(state.terminalUiStateByThreadKey, threadRef).terminalOpen,
   );
-  const previewOpen = useRightPanelStore(
-    (state) => selectActiveRightPanel(state.byThreadKey, threadRef) === "preview",
-  );
   const rightPanelOpen = useRightPanelStore(
     (state) => selectThreadRightPanelState(state.byThreadKey, threadRef).isOpen,
   );
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
-  const hasHistory = useClosedViewStore((state) => state.entries.length > 0);
-  const openPreview = useAtomCommand(previewEnvironment.open);
   const pending = useRef(Promise.resolve());
   type ReopenNavigation = { location: typeof router.history.location };
   const reopenNavigation = useRef<ReopenNavigation | null>(null);
@@ -141,7 +115,6 @@ export function ReopenClosedViewShortcut() {
             ? familyRow(ownerFamilies, ref) !== null
             : shellLive),
         sideChatExists:
-          entry.kind !== "panel-tab" ||
           entry.surface.kind !== "thread" ||
           readThreadShell(scopeThreadRef(ref.environmentId, entry.surface.threadId)) !== null ||
           // The shell leaves idle subagents out, so one it does not list may still exist.
@@ -183,7 +156,7 @@ export function ReopenClosedViewShortcut() {
     const thread = readThreadShell(ref);
     const owner = thread ?? drafts.getDraftThreadByRef(ref) ?? familyRow(ownerFamilies, ref);
     const project = owner ? readProject(scopeProjectRef(ref.environmentId, owner.projectId)) : null;
-    if (!(await reopenClosedView(restore, { openPreview, workspaceAvailable: project !== null }))) {
+    if (!reopenClosedView(restore, { workspaceAvailable: project !== null })) {
       useClosedViewStore.getState().defer(restore.id);
       return;
     }
@@ -265,7 +238,6 @@ export function ReopenClosedViewShortcut() {
           terminalFocus: isTerminalFocused(),
           terminalOpen,
           previewFocus: isPreviewFocused(),
-          previewOpen,
           rightPanelOpen,
           editableFocus: isEditableFocused(event.target),
           modelPickerOpen: isModelPickerOpen(),
@@ -285,44 +257,7 @@ export function ReopenClosedViewShortcut() {
       window.removeEventListener("keydown", onKeyDown, true);
       unsubscribe?.();
     };
-  }, [keybindings, previewOpen, rightPanelOpen, terminalOpen]);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers forwarded shortcut chords with the desktop preview bridge and clears them on cleanup
-  useEffect(() => {
-    const preview = window.desktopBridge?.preview;
-    if (!preview) return;
-    const options = {
-      context: {
-        previewFocus: true,
-        previewOpen: true,
-        rightPanelOpen: true,
-        terminalFocus: false,
-        terminalOpen,
-        editableFocus: false,
-        modelPickerOpen: false,
-        isDesktop: true,
-        isWeb: false,
-      },
-    };
-    // Guest browser processes miss app keydown listeners; desktop forwards the chords as menu actions.
-    const commands = [
-      ...(hasHistory ? (["view.reopenClosed"] as const) : []),
-      ...PREVIEW_FORWARDED_COMMANDS,
-    ];
-    void preview
-      .setForwardedShortcuts(
-        commands.flatMap((command) =>
-          effectiveShortcutsForCommand(keybindings, command, options).map((shortcut) => ({
-            command,
-            shortcut,
-          })),
-        ),
-      )
-      .catch(() => undefined);
-    return () => {
-      void preview.setForwardedShortcuts([]).catch(() => undefined);
-    };
-  }, [hasHistory, keybindings, terminalOpen]);
+  }, [keybindings, rightPanelOpen, terminalOpen]);
 
   return null;
 }

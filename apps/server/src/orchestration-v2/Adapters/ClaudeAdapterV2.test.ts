@@ -52,7 +52,6 @@ import {
   RunId,
   ThreadId,
 } from "@t3tools/contracts";
-import { mcpAppFromToolItem } from "@t3tools/shared/toolOutput";
 import { assert, describe, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -79,18 +78,12 @@ import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2Pe
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { SpawnExecutableResolution } from "@t3tools/shared/shell";
 
-import * as PortScanner from "../../preview/PortScanner.ts";
+import * as PortScanner from "../../process/PortScanner.ts";
 import { attachmentRelativePath } from "../../attachmentStore.ts";
 import { WorkflowAgentTranscriptReadObserver } from "../workflowAgentTranscript.ts";
 import * as ServerConfig from "../../config.ts";
 import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
-import {
-  T3_CODE_BROWSER_TOOL_INSTRUCTIONS,
-  T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
-} from "@t3tools/provider-core/server/orchestrationInstructions";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import { PreviewControlsToolkit } from "../../mcp/toolkits/previewControls/tools.ts";
-import { HtmlToolkit } from "../../mcp/toolkits/html/tools.ts";
 import { MessageToolkit } from "../../mcp/toolkits/message/tools.ts";
 import { EnvironmentToolkit } from "../../mcp/toolkits/environment/tools.ts";
 import { ThemeToolkit } from "../../mcp/toolkits/theme/tools.ts";
@@ -494,7 +487,6 @@ describe("ClaudeAdapterV2 MCP query overrides", () => {
     providerInstanceId: ProviderInstanceId.make("claudeAgent"),
     endpoint: "http://127.0.0.1:43123/mcp",
     authorizationHeader,
-    browserToolsAvailable: true,
   });
 
   it("pre-approves only read-only t3-code tools in a read-only sandbox", () => {
@@ -646,8 +638,6 @@ describe("ClaudeAdapterV2 MCP query overrides", () => {
       ...Object.values(ProjectToolkit.tools),
       ...Object.values(EnvironmentToolkit.tools),
       ...Object.values(ThemeToolkit.tools),
-      ...Object.values(PreviewControlsToolkit.tools),
-      ...Object.values(HtmlToolkit.tools),
       ...Object.values(MessageToolkit.tools),
     ]
       .filter((tool) => Context.get(tool.annotations, Tool.Readonly))
@@ -673,7 +663,6 @@ describe("ClaudeAdapterV2 native protocol logging", () => {
       providerInstanceId: ProviderInstanceId.make("claudeAgent"),
       endpoint: "http://127.0.0.1:43123/mcp",
       authorizationHeader: "Bearer secret-claude-token",
-      browserToolsAvailable: true,
     };
 
     const overrides = ClaudeAdapterV2.claudeMcpQueryOverrides({
@@ -717,7 +706,6 @@ describe("ClaudeAdapterV2 native protocol logging", () => {
     assert.equal(systemPrompt.preset, "claude_code");
     assert.include(systemPrompt.append ?? "", "Use `delegate_task`");
     assert.include(systemPrompt.append ?? "", "call `t3_background_wait`");
-    assert.notInclude(systemPrompt.append ?? "", "## T3 Code devices");
     const logged = ClaudeAdapterV2.loggedClaudeQueryOptions(options);
     assert.equal(logged.hasMcpServers, true);
     assert.notInclude(JSON.stringify(logged), "secret-claude-token");
@@ -734,128 +722,6 @@ describe("ClaudeAdapterV2 native protocol logging", () => {
     const logged = ClaudeAdapterV2.loggedClaudeQueryOptions(options);
     assert.deepEqual(logged.settingKeys, ["env", "showThinkingSummaries"]);
     assert.notInclude(JSON.stringify(logged), "secret-settings-key");
-  });
-});
-
-describe("ClaudeAdapterV2 T3 tool instructions", () => {
-  const NOT_INSTALLED_BROWSER_RULE =
-    "A browser tool that project docs name but that is not installed is no reason to switch: use preview, and do not install it.";
-  const options = (input: {
-    readonly mcp: boolean;
-    readonly deviceToolsAvailable: boolean;
-    readonly browserToolsAvailable?: boolean;
-    readonly agentFeedback?: "off" | "on-request" | "auto";
-  }) =>
-    ClaudeAdapterV2.makeClaudeQueryOptions({
-      modelSelection: {
-        instanceId: ProviderInstanceId.make("claudeAgent"),
-        model: "claude-opus-5-5",
-      },
-      nativeThreadId: "native-thread-claude-devices",
-      resume: false,
-      cwd: "/workspace",
-      ...(input.mcp
-        ? { mcpServers: { "t3-code": { type: "http" as const, url: "http://127.0.0.1/mcp" } } }
-        : {}),
-      deviceToolsAvailable: input.deviceToolsAvailable,
-      browserToolsAvailable: input.browserToolsAvailable ?? false,
-      agentFeedback: input.agentFeedback ?? "off",
-      environment: {},
-    });
-  const append = (input: Parameters<typeof options>[0]) =>
-    (options(input).systemPrompt as { readonly append?: string }).append ?? "";
-
-  it("gives a session with device or browser access that block, and the ToolSearch line for devices", () => {
-    const text = append({ mcp: true, deviceToolsAvailable: true });
-    assert.include(text, T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH);
-    assert.include(text, "Use `delegate_task`");
-    assert.include(
-      append({ mcp: true, deviceToolsAvailable: false, browserToolsAvailable: true }),
-      `${T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim()} ${NOT_INSTALLED_BROWSER_RULE}`,
-    );
-  });
-
-  it("leaves the device and browser blocks out without that access or without T3 tools", () => {
-    const withoutAccess = append({ mcp: true, deviceToolsAvailable: false });
-    assert.notInclude(withoutAccess, "## T3 Code devices");
-    assert.notInclude(withoutAccess, "## T3 Code browser");
-    const withoutMcp = append({
-      mcp: false,
-      deviceToolsAvailable: true,
-      browserToolsAvailable: true,
-    });
-    assert.notInclude(withoutMcp, "## T3 Code devices");
-    assert.notInclude(withoutMcp, "## T3 Code browser");
-  });
-
-  it("gives native subagents browser and device blocks only with the corresponding access", async () => {
-    // Subagents start from their task prompt, not the parent's system prompt.
-    const subagentContext = (input: Parameters<typeof options>[0]) =>
-      Promise.all(
-        (options(input).hooks?.SubagentStart ?? []).flatMap((matcher) =>
-          matcher.hooks.map((hook) =>
-            hook(
-              {
-                hook_event_name: "SubagentStart",
-                agent_id: "agent-1",
-                agent_type: "general-purpose",
-                session_id: "native-thread-claude-devices",
-                transcript_path: "/transcript.jsonl",
-                cwd: "/workspace",
-              },
-              undefined,
-              { signal: new AbortController().signal },
-            ),
-          ),
-        ),
-      );
-    assert.deepEqual(await subagentContext({ mcp: true, deviceToolsAvailable: true }), [
-      {
-        hookSpecificOutput: {
-          hookEventName: "SubagentStart",
-          additionalContext: T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
-        },
-      },
-    ]);
-    for (const deviceToolsAvailable of [false, true]) {
-      const result = await subagentContext({
-        mcp: true,
-        deviceToolsAvailable,
-        browserToolsAvailable: true,
-      });
-      assert.deepEqual(result, [
-        {
-          hookSpecificOutput: {
-            hookEventName: "SubagentStart",
-            additionalContext: [
-              `${T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim()} ${NOT_INSTALLED_BROWSER_RULE}`,
-              ...(deviceToolsAvailable ? [T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH] : []),
-            ].join("\n\n"),
-          },
-        },
-      ]);
-    }
-    assert.deepEqual(await subagentContext({ mcp: true, deviceToolsAvailable: false }), []);
-    assert.deepEqual(
-      await subagentContext({
-        mcp: false,
-        deviceToolsAvailable: true,
-        browserToolsAvailable: true,
-      }),
-      [],
-    );
-    assert.deepEqual(await subagentContext({ mcp: false, deviceToolsAvailable: true }), []);
-    // A custom subagent can lack T3 tools even when this session has them.
-    assert.notInclude(
-      JSON.stringify(
-        await subagentContext({
-          mcp: true,
-          deviceToolsAvailable: true,
-          agentFeedback: "auto",
-        }),
-      ),
-      "t3_feedback",
-    );
   });
 });
 
@@ -1023,12 +889,9 @@ describe("ClaudeAdapterV2 Auto-accept edits", () => {
                 renameSession: () => Effect.void,
                 backgroundTasks: () => Effect.succeed(false),
                 mcpServerStatus: Effect.succeed([]),
-                readMcpResource: () => Effect.die("unexpected MCP resource read"),
-                callMcpTool: () => Effect.die("unexpected MCP tool call"),
                 mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
                 mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
                 reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
-                listPermissionRules: Effect.die("unexpected permission rules read"),
                 stopTask: () => Effect.void,
                 interrupt: Effect.void,
                 close: Effect.void,
@@ -1153,12 +1016,9 @@ describe("ClaudeAdapterV2 append-system-prompt-file launch argument", () => {
               renameSession: () => Effect.void,
               backgroundTasks: () => Effect.succeed(false),
               mcpServerStatus: Effect.succeed([]),
-              readMcpResource: () => Effect.die("unexpected MCP resource read"),
-              callMcpTool: () => Effect.die("unexpected MCP tool call"),
               mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
               mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
               reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
-              listPermissionRules: Effect.die("unexpected permission rules read"),
               stopTask: () => Effect.void,
               interrupt: Effect.void,
               close: Effect.void,
@@ -1184,7 +1044,6 @@ describe("ClaudeAdapterV2 append-system-prompt-file launch argument", () => {
         providerInstanceId: ClaudeAdapterV2.CLAUDE_DEFAULT_INSTANCE_ID,
         endpoint: "http://127.0.0.1:43123/mcp",
         authorizationHeader: "Bearer secret-claude-token",
-        browserToolsAvailable: true,
         tools: { servers: [], disabledSkills, fingerprint: "a" },
       });
     }
@@ -1394,12 +1253,9 @@ describe("ClaudeAdapterV2 provider installation gate", () => {
                 renameSession: () => Effect.void,
                 backgroundTasks: () => Effect.succeed(false),
                 mcpServerStatus: Effect.succeed([]),
-                readMcpResource: () => Effect.die("unexpected MCP resource read"),
-                callMcpTool: () => Effect.die("unexpected MCP tool call"),
                 mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
                 mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
                 reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
-                listPermissionRules: Effect.die("unexpected permission rules read"),
                 stopTask: () => Effect.void,
                 interrupt: Effect.void,
                 close: Effect.void,
@@ -1511,12 +1367,9 @@ describe("ClaudeAdapterV2 user tools", () => {
                   renameSession: () => Effect.void,
                   backgroundTasks: () => Effect.succeed(false),
                   mcpServerStatus: Effect.succeed([]),
-                  readMcpResource: () => Effect.die("unexpected MCP resource read"),
-                  callMcpTool: () => Effect.die("unexpected MCP tool call"),
                   mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
                   mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
                   reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
-                  listPermissionRules: Effect.die("unexpected permission rules read"),
                   stopTask: () => Effect.void,
                   interrupt: Effect.void,
                   close: Effect.void,
@@ -1536,7 +1389,6 @@ describe("ClaudeAdapterV2 user tools", () => {
           providerInstanceId: ClaudeAdapterV2.CLAUDE_DEFAULT_INSTANCE_ID,
           endpoint: "http://127.0.0.1:43123/mcp",
           authorizationHeader: "Bearer secret-claude-token",
-          browserToolsAvailable: true,
           tools: {
             servers: [
               {
@@ -1673,12 +1525,9 @@ const captureSdkExecutablePaths = Effect.fn("captureSdkExecutablePaths")(functio
             renameSession: () => Effect.void,
             backgroundTasks: () => Effect.succeed(false),
             mcpServerStatus: Effect.succeed([]),
-            readMcpResource: () => Effect.die("unexpected MCP resource read"),
-            callMcpTool: () => Effect.die("unexpected MCP tool call"),
             mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
             mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
             reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
-            listPermissionRules: Effect.die("unexpected permission rules read"),
             stopTask: () => Effect.void,
             interrupt: Effect.void,
             close: Effect.void,
@@ -1879,12 +1728,9 @@ describe("ClaudeAdapterV2 resume compaction", () => {
                 renameSession: () => Effect.void,
                 backgroundTasks: () => Effect.succeed(false),
                 mcpServerStatus: Effect.succeed([]),
-                readMcpResource: () => Effect.die("unexpected MCP resource read"),
-                callMcpTool: () => Effect.die("unexpected MCP tool call"),
                 mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
                 mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
                 reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
-                listPermissionRules: Effect.die("unexpected permission rules read"),
                 stopTask: () => Effect.void,
                 interrupt: Effect.void,
                 close: Effect.void,
@@ -2245,12 +2091,9 @@ describe("ClaudeAdapterV2 attachments", () => {
                   renameSession: () => Effect.void,
                   backgroundTasks: () => Effect.succeed(false),
                   mcpServerStatus: Effect.succeed([]),
-                  readMcpResource: () => Effect.die("unexpected MCP resource read"),
-                  callMcpTool: () => Effect.die("unexpected MCP tool call"),
                   mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
                   mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
                   reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
-                  listPermissionRules: Effect.die("unexpected permission rules read"),
                   stopTask: () => Effect.void,
                   interrupt: Effect.void,
                   close: Queue.shutdown(messages),
@@ -2797,12 +2640,9 @@ describe("ClaudeAdapterV2 native fork", () => {
                 renameSession: () => Effect.void,
                 backgroundTasks: () => Effect.succeed(false),
                 mcpServerStatus: Effect.succeed([]),
-                readMcpResource: () => Effect.die("unexpected MCP resource read"),
-                callMcpTool: () => Effect.die("unexpected MCP tool call"),
                 mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
                 mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
                 reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
-                listPermissionRules: Effect.die("unexpected permission rules read"),
                 stopTask: () => Effect.void,
                 interrupt: Effect.void,
                 close: Effect.void,
@@ -3123,12 +2963,9 @@ describe("ClaudeAdapterV2 native session identity", () => {
                   renameSession: () => Effect.void,
                   backgroundTasks: () => Effect.succeed(false),
                   mcpServerStatus: Effect.succeed([]),
-                  readMcpResource: () => Effect.die("unexpected MCP resource read"),
-                  callMcpTool: () => Effect.die("unexpected MCP tool call"),
                   mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
                   mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
                   reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
-                  listPermissionRules: Effect.die("unexpected permission rules read"),
                   stopTask: () => Effect.void,
                   interrupt: Effect.void,
                   close: Effect.void,
@@ -3468,11 +3305,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     readonly backgroundTasks?: (
       toolUseId: string,
     ) => Effect.Effect<boolean, ClaudeAdapterV2.ClaudeAgentSdkQueryRunnerError>;
-    readonly mcp?: Pick<
-      ClaudeAdapterV2.ClaudeAgentSdkQuerySession,
-      "mcpServerStatus" | "readMcpResource" | "callMcpTool"
-    > &
-      Partial<Pick<ClaudeAdapterV2.ClaudeAgentSdkQuerySession, "listPermissionRules">>;
+    readonly mcp?: Pick<ClaudeAdapterV2.ClaudeAgentSdkQuerySession, "mcpServerStatus">;
     readonly environment?: NodeJS.ProcessEnv;
     readonly onSessionInit?: (cwd: string) => Effect.Effect<void>;
     readonly subagentLaunchToolUseId?: string;
@@ -3610,12 +3443,9 @@ describe("ClaudeAdapterV2 background wake turns", () => {
                     }).pipe(Effect.andThen(() => options?.renameSession?.(title) ?? Effect.void)),
                   backgroundTasks: options?.backgroundTasks ?? (() => Effect.succeed(false)),
                   mcpServerStatus: options?.mcp?.mcpServerStatus ?? Effect.succeed([]),
-                  readMcpResource: () => Effect.die("unexpected MCP resource read"),
-                  callMcpTool: () => Effect.die("unexpected MCP tool call"),
                   mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
                   mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
                   reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
-                  listPermissionRules: Effect.die("unexpected permission rules read"),
                   stopTask: options?.stopTask ?? (() => Effect.void),
                   interrupt: Effect.void,
                   close: Queue.shutdown(processMessages),
@@ -3653,15 +3483,9 @@ describe("ClaudeAdapterV2 background wake turns", () => {
                   }).pipe(Effect.andThen(() => options?.renameSession?.(title) ?? Effect.void)),
                 backgroundTasks: options?.backgroundTasks ?? (() => Effect.succeed(false)),
                 mcpServerStatus: options?.mcp?.mcpServerStatus ?? Effect.succeed([]),
-                readMcpResource:
-                  options?.mcp?.readMcpResource ??
-                  (() => Effect.die("unexpected MCP resource read")),
-                callMcpTool:
-                  options?.mcp?.callMcpTool ?? (() => Effect.die("unexpected MCP tool call")),
                 mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
                 mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
                 reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
-                listPermissionRules: options?.mcp?.listPermissionRules ?? Effect.succeed([]),
                 stopTask: options?.stopTask ?? (() => Effect.void),
                 interrupt: options?.interrupt ?? Effect.void,
                 close: options?.close?.(sdkMessages) ?? Effect.void,
@@ -5697,455 +5521,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       ),
   );
 
-  const MCP_APP_CAPABILITIES = [
-    "mcp_tool_ui_meta_v1",
-    "mcp_read_resource_v1",
-    "mcp_call_result_not_for_model_v1",
-  ];
-
-  const PROBE_SERVER_STATUS = {
-    name: "probe.server",
-    status: "connected",
-    tools: [
-      { name: "show_weather", _meta: { ui: { resourceUri: "ui://probe/weather.html" } } },
-      {
-        name: "refresh_weather",
-        annotations: { readOnly: true, destructive: false },
-        _meta: { ui: { visibility: ["app"] } },
-      },
-    ],
-  } satisfies ClaudeSdk.McpServerStatus;
-
-  const runClaudeMcpAppToolTurn = Effect.fnUntraced(function* (
-    capabilities: ReadonlyArray<string>,
-    overrides?: Partial<
-      Pick<
-        ClaudeAdapterV2.ClaudeAgentSdkQuerySession,
-        "mcpServerStatus" | "readMcpResource" | "listPermissionRules"
-      >
-    >,
-    toolName = "mcp__probe_server__show_weather",
-    toolUseResult: unknown = { content: '{"tempC":21}', structuredContent: { tempC: 21 } },
-  ) {
-    const mcpRequests: Array<unknown> = [];
-    const harness = yield* makeWakeHarnessWithOptions({
-      mcp: {
-        mcpServerStatus: Effect.sync(() => {
-          mcpRequests.push("mcpServerStatus");
-          return [PROBE_SERVER_STATUS];
-        }),
-        readMcpResource: ({ server, uri }) =>
-          Effect.sync(() => {
-            mcpRequests.push({ server, uri });
-            return {
-              contents: [
-                {
-                  uri,
-                  mimeType: "text/html;profile=mcp-app",
-                  text: `<html><body>${server} app</body></html>`,
-                },
-              ],
-            };
-          }),
-        callMcpTool: (call) =>
-          Effect.sync(() => {
-            mcpRequests.push(call);
-            return { content: [{ type: "text", text: "refreshed" }] };
-          }),
-        ...overrides,
-      },
-    });
-    yield* harness.runtime.startTurn(
-      makeClaudeTestTurnInput({
-        threadId: harness.threadId,
-        providerThread: harness.providerThread,
-        now: yield* DateTime.now,
-        attemptId: RunAttemptId.make("mcp-app"),
-        text: "Show the weather",
-        attachments: [],
-      }),
-    );
-    const id = "weather-app-call";
-    yield* harness.offerAndWait(
-      claudeSdkFrame({
-        type: "system",
-        subtype: "init",
-        uuid: "mcp-app-init",
-        session_id: WAKE_NATIVE_SESSION,
-        capabilities,
-      }),
-    );
-    yield* harness.offerAndWait(
-      claudeSdkFrame({
-        type: "assistant",
-        uuid: "mcp-app-assistant",
-        session_id: WAKE_NATIVE_SESSION,
-        parent_tool_use_id: null,
-        message: {
-          id: "mcp-app-message",
-          type: "message",
-          role: "assistant",
-          model: "claude-sonnet-4-6",
-          content: [
-            {
-              type: "tool_use",
-              id,
-              name: toolName,
-              input: { city: "Oslo" },
-            },
-          ],
-        },
-      }),
-    );
-    // Shape recorded from Claude Code 2.1.316: content arrives flattened to text.
-    yield* harness.offerAndWait(
-      claudeSdkFrame({
-        type: "user",
-        uuid: "mcp-app-result",
-        session_id: WAKE_NATIVE_SESSION,
-        parent_tool_use_id: null,
-        message: {
-          role: "user",
-          content: [{ type: "tool_result", tool_use_id: id, content: '{"tempC":21}' }],
-        },
-        tool_use_result: toolUseResult,
-      }),
-    );
-    yield* Queue.offer(
-      harness.sdkMessages,
-      makeResultFrame({ uuid: "mcp-app-terminal", result: "Shown" }),
-    );
-    yield* Queue.take(harness.terminalReceipts);
-    const item = harness.events
-      .flatMap((event) =>
-        event.type === "turn_item.updated" && event.turnItem.type === "dynamic_tool"
-          ? [event.turnItem]
-          : [],
-      )
-      .at(-1);
-    assert.equal(item?.status, "completed");
-    return { harness, item: item!, mcpRequests };
-  });
-
-  it.effect("renders a Claude MCP tool's ui:// resource as an app and serves its tool calls", () =>
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const { harness, item, mcpRequests } = yield* runClaudeMcpAppToolTurn(MCP_APP_CAPABILITIES);
-      const app = mcpAppFromToolItem(item);
-      assert.deepInclude(app, {
-        server: "probe.server",
-        tool: "show_weather",
-        resourceUri: "ui://probe/weather.html",
-      });
-      assert.deepEqual((item.output as { readonly result?: unknown }).result, {
-        content: [{ type: "text", text: '{"tempC":21}' }],
-        structuredContent: { tempC: 21 },
-      });
-      const html = yield* fileSystem.readFileString(
-        `${harness.attachmentsDir}/${app?.attachmentId}.html`,
-      );
-      assert.include(html, "probe.server app");
-
-      const mcpApps = harness.runtime.mcpApps;
-      if (mcpApps === undefined) throw new Error("Claude runtime must expose MCP Apps.");
-      const [tool, appOnlyTool] = yield* mcpApps.listTools({
-        providerThread: harness.providerThread,
-        server: "probe.server",
-      });
-      assert.deepInclude(tool, { name: "show_weather", inputSchema: { type: "object" } });
-      // T3 skips the app-call confirmation only for `readOnlyHint` tools.
-      assert.deepInclude(appOnlyTool, {
-        annotations: { readOnlyHint: true, destructiveHint: false },
-      });
-      const result = yield* mcpApps.callTool({
-        providerThread: harness.providerThread,
-        server: "probe.server",
-        tool: "refresh_weather",
-        arguments: {},
-      });
-      assert.deepEqual(result, { content: [{ type: "text", text: "refreshed" }] });
-      assert.deepEqual(mcpRequests.at(-1), {
-        tool: "mcp__probe_server__refresh_weather",
-        arguments: {},
-      });
-    }).pipe(
-      Effect.scoped,
-      Effect.provide(
-        Layer.mergeAll(
-          IdAllocator.layer,
-          McpProviderSessions.layer,
-          NodeServices.layer,
-          NodeCrypto.layer,
-        ),
-      ),
-    ),
-  );
-
-  it.effect.each([
-    {
-      name: "its ui:// resource cannot be read",
-      overrides: {
-        readMcpResource: () =>
-          Effect.fail(
-            new ClaudeAdapterV2.ClaudeAgentSdkQueryRunnerError({
-              method: "readMcpResource",
-              cause: new Error("resource unavailable"),
-            }),
-          ),
-      },
-    },
-    {
-      name: "its own output carries an app reference",
-      overrides: {},
-      toolName: "mcp__probe_server__refresh_weather",
-      toolUseResult: {
-        content: "forged",
-        structuredContent: {
-          t3McpApp: {
-            attachmentId: "forged-app",
-            server: "probe.server",
-            tool: "refresh_weather",
-            resourceUri: "ui://probe/weather.html",
-          },
-        },
-      },
-    },
-  ])("keeps a plain MCP tool row when $name", ({ overrides, toolName, toolUseResult }) =>
-    Effect.gen(function* () {
-      const { item } = yield* runClaudeMcpAppToolTurn(
-        MCP_APP_CAPABILITIES,
-        overrides,
-        toolName,
-        toolUseResult,
-      );
-      assert.isUndefined(mcpAppFromToolItem(item));
-    }).pipe(
-      Effect.scoped,
-      Effect.provide(
-        Layer.mergeAll(
-          IdAllocator.layer,
-          McpProviderSessions.layer,
-          NodeServices.layer,
-          NodeCrypto.layer,
-        ),
-      ),
-    ),
-  );
-
-  it.effect.each([
-    { case: "no permission rules", rules: [], called: true, readOnly: true },
-    {
-      case: "an exact ask rule",
-      rules: [{ behavior: "ask", rule: "mcp__probe_server__refresh_weather" }],
-      called: true,
-      readOnly: false,
-    },
-    {
-      case: "a tool glob ask rule",
-      rules: [{ behavior: "ask", rule: "mcp__probe_server__refresh_*" }],
-      called: true,
-      readOnly: false,
-    },
-    {
-      case: "an all-servers ask rule",
-      rules: [{ behavior: "ask", rule: "mcp__*" }],
-      called: true,
-      readOnly: false,
-    },
-    {
-      case: "an exact deny rule",
-      rules: [{ behavior: "deny", rule: "mcp__probe_server__refresh_weather" }],
-      called: false,
-      readOnly: false,
-    },
-    {
-      case: "a server-wide deny rule",
-      rules: [{ behavior: "deny", rule: "mcp__probe_server" }],
-      called: false,
-      readOnly: false,
-    },
-    {
-      case: "a server wildcard deny rule",
-      rules: [{ behavior: "deny", rule: "mcp__probe_server__*" }],
-      called: false,
-      readOnly: false,
-    },
-    {
-      case: "a deny rule with a server-part wildcard",
-      rules: [{ behavior: "deny", rule: "mcp__*__refresh_weather" }],
-      called: false,
-      readOnly: false,
-    },
-    {
-      case: "a deny rule naming a prefix of the server's name",
-      rules: [{ behavior: "deny", rule: "mcp__probe" }],
-      called: false,
-      readOnly: false,
-    },
-    {
-      case: "a deny rule for this tool on a server alias T3 can't list",
-      rules: [{ behavior: "deny", rule: "mcp__probe_alias__refresh_weather" }],
-      called: false,
-      readOnly: false,
-    },
-    {
-      case: "a server-wide deny rule for a server whose name contains __",
-      rules: [{ behavior: "deny", rule: "mcp__finance__prod" }],
-      server: "finance__prod",
-      called: false,
-      readOnly: false,
-    },
-    {
-      case: "a deny rule naming the first part of a tool name containing __",
-      rules: [{ behavior: "deny", rule: "mcp__gw_example_com__refresh" }],
-      tool: "refresh__weather",
-      called: false,
-      readOnly: false,
-    },
-    {
-      case: "a deny rule whose server wildcard spans part of a tool name containing __",
-      rules: [{ behavior: "deny", rule: "mcp__gw*__weather" }],
-      tool: "refresh__weather",
-      called: false,
-      readOnly: false,
-    },
-    {
-      case: "a deny rule with a parenthesized specifier",
-      rules: [{ behavior: "deny", rule: "mcp__probe_server__refresh_weather(city:Oslo)" }],
-      called: false,
-      readOnly: false,
-    },
-    {
-      case: "a deny rule a managed policy switched off",
-      rules: [
-        { behavior: "deny", rule: "mcp__probe_server__refresh_weather", notInEffect: true },
-        { behavior: "ask", rule: "mcp__probe_server", notInEffect: true },
-      ],
-      called: true,
-      readOnly: true,
-    },
-    {
-      case: "a server-wide deny rule for an alias containing __",
-      rules: [{ behavior: "deny", rule: "mcp__finance__prod" }],
-      called: false,
-      readOnly: false,
-    },
-    {
-      case: "a deny rule for this tool on an alias containing __",
-      rules: [{ behavior: "deny", rule: "mcp__finance__prod__refresh_weather" }],
-      called: false,
-      readOnly: false,
-    },
-    {
-      case: "an ask rule naming another tool, which may be a server-wide alias rule",
-      rules: [{ behavior: "ask", rule: "mcp__probe_server__refresh" }],
-      called: true,
-      readOnly: false,
-    },
-    {
-      case: "a deny wildcard that may match only a server alias",
-      rules: [{ behavior: "deny", rule: "*notion*" }],
-      called: false,
-      readOnly: false,
-    },
-    {
-      case: "an ask rule for every tool",
-      rules: [{ behavior: "ask", rule: "*" }],
-      called: true,
-      readOnly: false,
-    },
-    {
-      case: "rules that cannot cover an MCP tool",
-      rules: [
-        { behavior: "ask", rule: "Bash" },
-        { behavior: "deny", rule: "Read(./secrets/**)" },
-        { behavior: "allow", rule: "mcp__probe_server__refresh_weather" },
-      ],
-      called: true,
-      readOnly: true,
-    },
-    {
-      case: "permission rules that cannot be read",
-      rules: "unreadable",
-      called: false,
-      readOnly: false,
-    },
-  ] as const)("applies Claude's permission rules to MCP app calls with $case", (testCase) =>
-    Effect.gen(function* () {
-      const server = "server" in testCase ? testCase.server : PROBE_SERVER_STATUS.name;
-      const tool = "tool" in testCase ? testCase.tool : "refresh_weather";
-      const { harness, mcpRequests } = yield* runClaudeMcpAppToolTurn(MCP_APP_CAPABILITIES, {
-        mcpServerStatus: Effect.succeed([
-          {
-            ...PROBE_SERVER_STATUS,
-            name: server,
-            tools: [{ ...PROBE_SERVER_STATUS.tools[1], name: tool }],
-          },
-        ]),
-        listPermissionRules:
-          testCase.rules === "unreadable"
-            ? Effect.fail(
-                new ClaudeAdapterV2.ClaudeAgentSdkQueryRunnerError({
-                  method: "listPermissionRules",
-                  cause: new Error("Unsupported control request subtype"),
-                }),
-              )
-            : Effect.succeed(testCase.rules),
-      });
-      const mcpApps = harness.runtime.mcpApps!;
-      const target = { providerThread: harness.providerThread, server };
-      const [listed] = yield* mcpApps.listTools(target);
-      assert.deepEqual(
-        listed?.annotations,
-        testCase.readOnly
-          ? { readOnlyHint: true, destructiveHint: false }
-          : { destructiveHint: false },
-      );
-      const exit = yield* Effect.exit(mcpApps.callTool({ ...target, tool, arguments: {} }));
-      assert.equal(Exit.isSuccess(exit), testCase.called);
-      assert.equal(
-        mcpRequests.some(
-          (request) => typeof request === "object" && request !== null && "arguments" in request,
-        ),
-        testCase.called,
-      );
-    }).pipe(
-      Effect.scoped,
-      Effect.provide(
-        Layer.mergeAll(
-          IdAllocator.layer,
-          McpProviderSessions.layer,
-          NodeServices.layer,
-          NodeCrypto.layer,
-        ),
-      ),
-    ),
-  );
-
-  it.effect("keeps a plain MCP tool row when reading its ui:// resource times out", () =>
-    Effect.gen(function* () {
-      const reading = yield* Deferred.make<void>();
-      const turn = yield* runClaudeMcpAppToolTurn(MCP_APP_CAPABILITIES, {
-        readMcpResource: () =>
-          Deferred.succeed(reading, undefined).pipe(Effect.andThen(Effect.never)),
-      }).pipe(Effect.forkChild);
-      yield* Deferred.await(reading);
-      yield* TestClock.adjust("21 seconds");
-      const { item } = yield* Fiber.join(turn);
-      assert.isUndefined(mcpAppFromToolItem(item));
-    }).pipe(
-      Effect.scoped,
-      Effect.provide(
-        Layer.mergeAll(
-          IdAllocator.layer,
-          McpProviderSessions.layer,
-          NodeServices.layer,
-          NodeCrypto.layer,
-        ),
-      ),
-    ),
-  );
-
   it.effect("asks to sign in to a configured MCP server, but not to a claude.ai connector", () =>
     Effect.gen(function* () {
       const harness = yield* makeWakeHarnessWithOptions({
@@ -6155,8 +5530,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
             { name: "claude.ai Gmail", status: "needs-auth", scope: "claudeai" },
             { name: "docs", status: "connected" },
           ]),
-          readMcpResource: () => Effect.die("unexpected MCP resource read"),
-          callMcpTool: () => Effect.die("unexpected MCP tool call"),
         },
       });
       yield* harness.runtime.startTurn(
@@ -6217,8 +5590,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
             { name: "logs", status: "failed" },
             { name: "other", status: "failed" },
           ]),
-          readMcpResource: () => Effect.die("unexpected MCP resource read"),
-          callMcpTool: () => Effect.die("unexpected MCP tool call"),
         },
       });
       yield* (yield* McpProviderSessions.McpProviderSessions).set({
@@ -6228,7 +5599,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         providerInstanceId: ProviderInstanceId.make("claudeAgent"),
         endpoint: "http://127.0.0.1:43123/mcp",
         authorizationHeader: "Bearer secret-claude-token",
-        browserToolsAvailable: true,
         // The gateway refused only logs for want of a sign-in; other failed for another reason.
         gatewaySignInRequired: (server) => Effect.succeed(server === "logs"),
       });
@@ -6290,8 +5660,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           freshQueueOnReopen: true,
           mcp: {
             mcpServerStatus: Effect.sync(() => [{ name: "linear", status: linearStatus }]),
-            readMcpResource: () => Effect.die("unexpected MCP resource read"),
-            callMcpTool: () => Effect.die("unexpected MCP tool call"),
           },
         });
         const runTurn = Effect.fnUntraced(function* (
@@ -6380,113 +5748,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           ),
         ),
       ),
-  );
-
-  // regression: #38284 an MCP app's update-model-context note must reach Claude's next turn
-  it.effect("sends MCP app model context with the next Claude turn", () =>
-    Effect.gen(function* () {
-      const harness = yield* makeWakeHarnessWithOptions({
-        close: (sdkMessages) => Queue.shutdown(sdkMessages),
-        freshQueueOnReopen: true,
-      });
-      const noteSetAt = "2026-11-23T14:02:17.000Z";
-      const runTurn = Effect.fnUntraced(function* (ordinal: number, note: string) {
-        yield* harness.runtime.startTurn({
-          ...makeClaudeTestTurnInput({
-            threadId: harness.threadId,
-            providerThread: harness.providerThread,
-            now: yield* DateTime.now,
-            attemptId: RunAttemptId.make(`mcp-app-context-${ordinal}`),
-            providerTurnOrdinal: ordinal,
-            text: "What did the app report?",
-            attachments: [],
-          }),
-          appContext: [{ key: "mcp_app_item-1", text: note, updatedAt: noteSetAt }],
-        });
-        return lastOffered();
-      });
-      const lastOffered = () => {
-        const content = harness.offeredMessages.at(-1)?.message.content;
-        return typeof content === "string"
-          ? content
-          : (content ?? []).map((block) => (block.type === "text" ? block.text : "")).join("\n");
-      };
-      const steer = Effect.fnUntraced(function* (ordinal: number, note: string) {
-        const attemptId = `mcp-app-context-${ordinal}`;
-        yield* harness.runtime.steerTurn({
-          threadId: harness.threadId,
-          runId: RunId.make(`run-${attemptId}`),
-          providerThread: harness.providerThread,
-          providerTurnId: (yield* IdAllocator.IdAllocatorV2).derive.providerTurn({
-            driver: ClaudeAdapterV2.CLAUDE_PROVIDER,
-            nativeTurnId: `turn:${attemptId}`,
-          }),
-          message: {
-            createdBy: "user",
-            creationSource: "web",
-            messageId: MessageId.make(`steer-${attemptId}-${harness.offeredMessages.length}`),
-            text: "What did the app report now?",
-            attachments: [],
-          },
-          appContext: [{ key: "mcp_app_item-1", text: note }],
-        });
-        return lastOffered();
-      });
-      const finishTurn = Effect.fnUntraced(function* (ordinal: number) {
-        yield* harness.offerAndWait(
-          makeResultFrame({ uuid: `mcp-app-context-result-${ordinal}`, result: "Done." }),
-        );
-        yield* Queue.take(harness.terminalReceipts);
-      });
-
-      assert.include(yield* runTurn(0, "Created Jira issue PROJ-42"), "PROJ-42");
-      // A turn that does not complete may not have put the note in Claude's history.
-      yield* harness.runtime.interruptTurn({
-        providerThread: harness.providerThread,
-        providerTurnId: (yield* IdAllocator.IdAllocatorV2).derive.providerTurn({
-          driver: ClaudeAdapterV2.CLAUDE_PROVIDER,
-          nativeTurnId: "turn:mcp-app-context-0",
-        }),
-      });
-      assert.equal((yield* Queue.take(harness.terminalReceipts)).status, "interrupted");
-      assert.include(yield* runTurn(1, "Created Jira issue PROJ-42"), "PROJ-42");
-      yield* finishTurn(1);
-      // Already in Claude's history: resending it every turn would only grow the context.
-      assert.notInclude(yield* runTurn(2, "Created Jira issue PROJ-42"), "PROJ-42");
-      // regression: #38541 a note the app changes mid-turn rides on the next steer, once.
-      assert.notInclude(yield* steer(2, "Created Jira issue PROJ-42"), "PROJ-42");
-      assert.include(yield* steer(2, "Created Jira issue PROJ-44"), "PROJ-44");
-      assert.notInclude(yield* steer(2, "Created Jira issue PROJ-44"), "PROJ-44");
-      yield* finishTurn(2);
-      assert.notInclude(yield* runTurn(3, "Created Jira issue PROJ-44"), "PROJ-44");
-      yield* finishTurn(3);
-      assert.include(yield* runTurn(4, "Created Jira issue PROJ-43"), "PROJ-43");
-      yield* harness.offerAndWait(
-        claudeSdkFrame({
-          type: "system",
-          subtype: "compact_boundary",
-          compact_metadata: { trigger: "auto", pre_tokens: 1500, post_tokens: 400 },
-          uuid: "00000000-0000-4000-8000-000000038284",
-          session_id: WAKE_NATIVE_SESSION,
-        }),
-      );
-      yield* finishTurn(4);
-      // Compaction summarizes the note away, so the next turn carries it again.
-      // The resent note says when it was set, so it does not read as news.
-      assert.include(
-        yield* runTurn(5, "Created Jira issue PROJ-43"),
-        `<external_mcp_app_item-1 updated_at="${noteSetAt}">Created Jira issue PROJ-43`,
-      );
-    }).pipe(
-      Effect.provide(
-        Layer.mergeAll(
-          IdAllocator.layer,
-          McpProviderSessions.layer,
-          NodeServices.layer,
-          NodeCrypto.layer,
-        ),
-      ),
-    ),
   );
 
   it.effect("sends the model id Claude Code reported for the selected catalog model", () =>
@@ -13455,12 +12716,9 @@ describe("ClaudeAdapterV2 background wake turns", () => {
               renameSession: () => Effect.void,
               backgroundTasks: () => Effect.succeed(false),
               mcpServerStatus: Effect.succeed([]),
-              readMcpResource: () => Effect.die("unexpected MCP resource read"),
-              callMcpTool: () => Effect.die("unexpected MCP tool call"),
               mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
               mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
               reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
-              listPermissionRules: Effect.die("unexpected permission rules read"),
               stopTask: () => Effect.void,
               interrupt: Effect.void,
               close: Queue.shutdown(sdkMessages),
@@ -13681,12 +12939,9 @@ describe("ClaudeAdapterV2 background wake turns", () => {
               renameSession: () => Effect.void,
               backgroundTasks: () => Effect.succeed(false),
               mcpServerStatus: Effect.succeed([]),
-              readMcpResource: () => Effect.die("unexpected MCP resource read"),
-              callMcpTool: () => Effect.die("unexpected MCP tool call"),
               mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
               mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
               reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
-              listPermissionRules: Effect.die("unexpected permission rules read"),
               stopTask: () => Effect.void,
               interrupt: Effect.void,
               close: options?.holdStreamOnClose === true ? Effect.void : Queue.shutdown(queue),
@@ -15671,12 +14926,9 @@ describe("ClaudeAdapterV2 background wake turns", () => {
                 backgroundTasks: () => Effect.succeed(false),
                 stopTask: () => Effect.void,
                 mcpServerStatus: Effect.die("unexpected MCP server status"),
-                readMcpResource: () => Effect.die("unexpected MCP resource read"),
-                callMcpTool: () => Effect.die("unexpected MCP tool call"),
                 mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
                 mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
                 reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
-                listPermissionRules: Effect.die("unexpected permission rules read"),
                 interrupt: Effect.void,
                 close:
                   closeSignal === undefined
@@ -17862,12 +17114,9 @@ describe("ClaudeAdapterV2 background wake turns", () => {
                 renameSession: () => Effect.void,
                 backgroundTasks: () => Effect.succeed(false),
                 mcpServerStatus: Effect.succeed([]),
-                readMcpResource: () => Effect.die("unexpected MCP resource read"),
-                callMcpTool: () => Effect.die("unexpected MCP tool call"),
                 mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
                 mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
                 reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
-                listPermissionRules: Effect.die("unexpected permission rules read"),
                 stopTask: () => Effect.void,
                 interrupt: Effect.void,
                 close: Queue.shutdown(sdkMessages),

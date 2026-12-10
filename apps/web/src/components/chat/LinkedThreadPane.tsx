@@ -5,7 +5,6 @@ import { EyeIcon, PlugIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { SubagentPaneHeader } from "./SideThreadPane";
 
-import { useStableCallback } from "../../hooks/useStableCallback";
 import { type LinkedThreadSurface, linkedThreadTitle } from "../../linkedThreadSurface";
 import { useEnvironment } from "../../state/environments";
 import {
@@ -169,12 +168,6 @@ export function LinkedThread(props: {
       </Button>
     </AlertAction>
   ) : null;
-  // A file or visual lives on the linked environment, which this client has no way to ask.
-  const renderHtmlRender = useStableCallback(() => (
-    <p className="chat-content-lane text-xs text-muted-foreground">
-      {gt`Open this thread on ${{ label }} to see this visual.`}
-    </p>
-  ));
   const working = projection !== null && isLinkedThreadWorking(projection);
   const historyControls: MessagesTimelineHistoryControls | undefined =
     view === null || view.thread.historyCursor === null
@@ -235,7 +228,6 @@ export function LinkedThread(props: {
           attachmentUrls={noAttachmentUrls}
           onImageExpand={ignore}
           onFileOpen={ignore}
-          renderHtmlRender={renderHtmlRender}
         >
           {() => (
             <>

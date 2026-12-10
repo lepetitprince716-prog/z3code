@@ -104,7 +104,6 @@ import * as CheckpointDiffQuery from "../src/checkpointing/CheckpointDiffQuery.t
 import * as NpmRelease from "../src/cloud/npmRelease.ts";
 import * as ServerSelfUpdate from "../src/cloud/selfUpdate.ts";
 import * as ServerConfigModule from "../src/config.ts";
-import * as DeviceService from "../src/device/DeviceService.ts";
 import * as ProcessDiagnostics from "../src/diagnostics/ProcessDiagnostics.ts";
 import * as ProcessResourceMonitor from "../src/diagnostics/ProcessResourceMonitor.ts";
 import * as TraceDiagnostics from "../src/diagnostics/TraceDiagnostics.ts";
@@ -119,7 +118,6 @@ import * as GuestShareService from "../src/guest/GuestShareService.ts";
 import * as ServerHttp from "../src/http.ts";
 import * as Keybindings from "../src/keybindings.ts";
 import * as AgentMcpServers from "../src/mcp/AgentMcpServers.ts";
-import * as McpAppRequests from "../src/mcpApps/McpAppRequests.ts";
 import * as McpSignIn from "../src/mcpApps/McpSignIn.ts";
 import * as OtlpEndpointCheck from "../src/observability/OtlpEndpointCheck.ts";
 import * as CommandOutputHub from "../src/orchestration-v2/CommandOutputHub.ts";
@@ -145,9 +143,7 @@ import * as DatabaseStorage from "../src/persistence/DatabaseStorage.ts";
 import * as OrchestrationEventStore from "../src/persistence/OrchestrationEventStore.ts";
 import * as SqlitePersistence from "../src/persistence/Sqlite.ts";
 import * as ManagedPolicy from "../src/policy/ManagedPolicy.ts";
-import * as PreviewManager from "../src/preview/Manager.ts";
-import * as PortScanner from "../src/preview/PortScanner.ts";
-import * as ServerBrowser from "../src/preview/ServerBrowser.ts";
+import * as PortScanner from "../src/process/PortScanner.ts";
 import * as ExternalLauncher from "../src/process/externalLauncher.ts";
 import * as ProcessRunner from "../src/processRunner.ts";
 import * as AgentSessionImporter from "../src/project/AgentSessionImporter.ts";
@@ -1325,10 +1321,8 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(CheckpointDiffQuery.CheckpointDiffQuery)({}),
         Layer.mock(NativeChildWorkQuery.NativeChildWorkQuery)({}),
         Layer.mock(CodexInstallation.CodexInstallation)({ managedDirectory: "/unused" }),
-        Layer.mock(DeviceService.DeviceService)({}),
         Layer.mock(EnvironmentTheme.EnvironmentThemeService)({ streamChanges: Stream.never }),
         Layer.mock(HostResources.HostResources)({ pressure: Stream.never }),
-        Layer.mock(McpAppRequests.McpAppRequests)({}),
         Layer.mock(McpSignIn.McpSignIn)({}),
         Layer.mock(ModelManifest.ModelManifest)({}),
         Layer.mock(OtlpEndpointCheck.OtlpEndpointCheck)({}),
@@ -1339,7 +1333,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(PeerClientPairing.PeerClientPairing)({}),
         Layer.mock(ThreadHandoff.ThreadHandoff)({}),
         Layer.mock(PortScanner.PortDiscovery)({ trackAgent: () => () => undefined }),
-        Layer.mock(PreviewManager.PreviewManager)({}),
         Layer.mock(ProcessDiagnostics.ProcessDiagnostics)({}),
         Layer.mock(ProcessResourceMonitor.ProcessResourceMonitor)({}),
         Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({}),
@@ -1427,9 +1420,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(Orchestrator.OrchestratorV2)({}),
         Layer.mock(PullRequestService.PullRequestService)({
           diff: () => Effect.succeed(prDiffFixture),
-        }),
-        Layer.mock(ServerBrowser.ServerBrowser)({
-          profileReporter: Effect.succeed(() => Effect.void),
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,

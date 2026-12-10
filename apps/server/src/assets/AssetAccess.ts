@@ -1,3 +1,4 @@
+import { FILE_PREVIEW_HTML_MAX_BYTES } from "@t3tools/shared/htmlRender";
 import type { AssetResource } from "@t3tools/contracts";
 import {
   AssetAttachmentNotFoundError,
@@ -31,7 +32,6 @@ import {
   readImageDimensions,
   type ImageDimensions,
 } from "@t3tools/shared/imageDimensions";
-import { MCP_APP_MAX_HTML_BYTES } from "@t3tools/shared/mcpApp";
 import {
   isProjectFaviconPath,
   PROJECT_FAVICON_FALLBACK_MARKER,
@@ -164,8 +164,6 @@ const AssetClaimsSchema = Schema.Union([
     download: Schema.optionalKey(Schema.Boolean),
     fileName: Schema.optionalKey(Schema.String),
     mimeType: Schema.optionalKey(Schema.String),
-    renderIntent: Schema.optionalKey(Schema.Literal("mcp-app")),
-    mcpAppDocumentId: Schema.optionalKey(Schema.String),
     expiresAt: Schema.Number,
   }),
   Schema.Struct({
@@ -225,8 +223,7 @@ export type ResolvedAsset =
       readonly fileName?: string;
       readonly mimeType?: string;
       readonly file?: OpenMediaFile;
-      readonly renderIntent?: "mcp-app" | "file-preview";
-      readonly mcpAppDocumentProof?: string;
+      readonly renderIntent?: "file-preview";
     }
   | {
       readonly kind: "bytes";
@@ -257,10 +254,11 @@ function decodeRelativePath(value: string): string | null {
   }
 }
 
-export const readMcpAppHtml = Effect.fn("AssetAccess.readMcpAppHtml")(function* (filePath: string) {
+export const readFilePreviewHtml = Effect.fn("AssetAccess.readFilePreviewHtml")(function* (
+  filePath: string,
+) {
   const fileSystem = yield* FileSystem.FileSystem;
-  // Allow space for stored CSP tags, but bound reads if the attachment grows after minting.
-  const limit = MCP_APP_MAX_HTML_BYTES + 128 * 1024;
+  const limit = FILE_PREVIEW_HTML_MAX_BYTES + 128 * 1024;
   const chunks = yield* Stream.runCollect(fileSystem.stream(filePath, { bytesToRead: limit + 1 }));
   const size = chunks.reduce((total, chunk) => total + chunk.byteLength, 0);
   if (size > limit) return null;
@@ -796,14 +794,6 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
         ...(download ? { download: true } : {}),
         ...(input.resource.fileName !== undefined ? { fileName: input.resource.fileName } : {}),
         ...(mimeType !== undefined ? { mimeType } : {}),
-        ...(input.resource.renderIntent === "mcp-app" && inlinePreviewMimeType === "text/html"
-          ? {
-              renderIntent: "mcp-app" as const,
-              ...(input.resource.mcpAppDocumentId !== undefined
-                ? { mcpAppDocumentId: input.resource.mcpAppDocumentId }
-                : {}),
-            }
-          : {}),
         expiresAt,
       };
       fileName = input.resource.fileName ?? path.basename(attachmentPath);
@@ -1007,23 +997,12 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       Effect.mapError((cause) => new AssetSigningKeyLoadError({ resource: input.resource, cause })),
     );
   const token = `${encodedPayload}.${signature}`;
-  const mcpAppDocumentProof =
-    claims.kind === "attachment" && claims.mcpAppDocumentId !== undefined
-      ? yield* signer
-          .sign(`mcp-app-document:${encodedPayload}`)
-          .pipe(
-            Effect.mapError(
-              (cause) => new AssetSigningKeyLoadError({ resource: input.resource, cause }),
-            ),
-          )
-      : undefined;
   return {
     relativeUrl: `${ASSET_ROUTE_PREFIX}/${token}/${encodeURIComponent(fileName)}`,
     expiresAt,
     ...(sourcePath !== undefined ? { sourcePath } : {}),
     ...(imageDimensions !== null ? { imageDimensions } : {}),
     ...(fileRevision !== undefined ? { fileRevision } : {}),
-    ...(mcpAppDocumentProof !== undefined ? { mcpAppDocumentProof } : {}),
   };
 });
 
@@ -1065,20 +1044,12 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
       Effect.orElseSucceed(() => Option.none()),
     );
     if (Option.isNone(info) || info.value.type !== "File") return null;
-    const mcpAppDocumentProof =
-      claims.mcpAppDocumentId !== undefined
-        ? yield* signer.sign(`mcp-app-document:${encodedPayload}`).pipe(Effect.option)
-        : Option.none();
     return {
       kind: "file",
       path: attachmentPath,
       ...(claims.download ? { download: true } : {}),
       ...(claims.fileName !== undefined ? { fileName: claims.fileName } : {}),
       ...(claims.mimeType !== undefined ? { mimeType: claims.mimeType } : {}),
-      ...(claims.renderIntent === "mcp-app" ? { renderIntent: "mcp-app" as const } : {}),
-      ...(Option.isSome(mcpAppDocumentProof)
-        ? { mcpAppDocumentProof: mcpAppDocumentProof.value }
-        : {}),
     } satisfies ResolvedAsset;
   }
 

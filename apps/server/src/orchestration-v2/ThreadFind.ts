@@ -9,7 +9,6 @@ import {
 } from "@t3tools/contracts";
 import { searchableMessageSegments, searchablePlanSegments } from "@t3tools/shared/threadFindText";
 import { countThreadSearchOccurrences } from "@t3tools/shared/threadSearch";
-import { htmlRenderFromToolItem, mcpAppFromToolItem } from "@t3tools/shared/toolOutput";
 import * as Cache from "effect/Cache";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
@@ -18,7 +17,6 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as SqlClient from "effect/sql/SqlClient";
-import { JAVASCRIPT_TRIM_WHITESPACE } from "./deferredCommandMessage.ts";
 import {
   ProjectionStoreReadError,
   ProjectionStoreThreadNotFoundError,
@@ -36,7 +34,6 @@ interface FindPayload extends FindRow {
   readonly entryId: string;
   readonly runId: OrchestrationV2TurnItem["runId"];
   readonly type: OrchestrationV2TurnItem["type"];
-  readonly emptyText: boolean;
 }
 interface FindDocument extends FindRow {
   readonly entryId: string;
@@ -239,13 +236,11 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
       entry_id: string;
       run_id: OrchestrationV2TurnItem["runId"];
       item_type: OrchestrationV2TurnItem["type"];
-      empty_text: number | null;
     }>`
       SELECT item.thread_id, item.turn_item_id, item.payload_json,
         COALESCE(json_extract(item.payload_json, '$.messageId'), item.turn_item_id) AS entry_id,
         json_extract(item.payload_json, '$.runId') AS run_id,
-        json_extract(item.payload_json, '$.type') AS item_type,
-        trim(json_extract(item.payload_json, '$.text'), ${JAVASCRIPT_TRIM_WHITESPACE}) = '' AS empty_text
+        json_extract(item.payload_json, '$.type') AS item_type
       FROM orchestration_v2_projection_turn_items AS item
       JOIN json_each(${sources}) AS wanted
         ON item.thread_id = json_extract(wanted.value, '$.threadId')
@@ -267,7 +262,6 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
             entryId: payload.entry_id,
             runId: payload.run_id,
             type: payload.item_type,
-            emptyText: payload.empty_text === 1,
           });
     });
   });
@@ -375,25 +369,7 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
         return loaded;
       });
       const payloads = yield* loadAll(candidates);
-      // Only runs with an empty reply can hide its fallback, so other tool payloads stay unread.
-      const emptyReplyRunIds = new Set(
-        payloads.flatMap((row) =>
-          row.type === "assistant_message" && row.emptyText && row.runId !== null
-            ? [row.runId]
-            : [],
-        ),
-      );
-      const toolPayloads = yield* loadAll(
-        index
-          .map((row, position) => ({ ...row, position }))
-          .filter(
-            (row) =>
-              row.item.type === "dynamic_tool" &&
-              row.item.runId !== null &&
-              emptyReplyRunIds.has(row.item.runId),
-          ),
-      );
-      return { payloads, toolPayloads, cwd, sequence, cacheKey, documentKey, sourceThreadIds };
+      return { payloads, cwd, sequence, cacheKey, documentKey, sourceThreadIds };
     },
     (effect) => sql.withTransaction(effect).pipe(NodeSqliteClient.readOnly),
     (effect, input) =>
@@ -414,7 +390,6 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
         if (data.result) return Stream.succeed(data.result);
         const { cwd, sequence, cacheKey, documentKey, sourceThreadIds } = data;
         const payloads = data.payloads ?? [];
-        const toolPayloads = data.toolPayloads ?? [];
         const decode = (row: FindPayload) =>
           decodeItem(row.payload).pipe(
             Effect.map((item) => ({ ...row, item })),
@@ -429,17 +404,6 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
           const { item } = yield* decode(payload);
           if (item.type === "user_input_request" && item.questionAnswer)
             foldedAnswerRunIds.set(`async-answer:${item.questionAnswer.requestId}`, item.runId);
-        }
-        // The timeline hides an empty reply's fallback when its run shows an HTML render or MCP app.
-        const embeddedResultRunIds = new Set<OrchestrationV2TurnItem["runId"]>();
-        for (const payload of toolPayloads) {
-          const { item } = yield* decode(payload);
-          if (
-            item.type === "dynamic_tool" &&
-            ((item.status === "completed" && htmlRenderFromToolItem(item)) ||
-              mcpAppFromToolItem(item))
-          )
-            embeddedResultRunIds.add(item.runId);
         }
         const rows =
           data.rendered ??
@@ -458,15 +422,10 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
           } else {
             const decoded = yield* decode(row);
             const key = textKey(decoded.item, cwd, input.skills ?? [], input.theme);
-            const segments =
-              decoded.item.type === "assistant_message" &&
-              row.emptyText &&
-              embeddedResultRunIds.has(decoded.item.runId)
-                ? []
-                : yield* Cache.get(
-                    key.text.length <= 32_768 ? textCache.text : textCache.largeText,
-                    key,
-                  );
+            const segments = yield* Cache.get(
+              key.text.length <= 32_768 ? textCache.text : textCache.largeText,
+              key,
+            );
             rendered = { ...documentFor(decoded, 0), segments, sourceLength: key.text.length };
           }
           const document = {

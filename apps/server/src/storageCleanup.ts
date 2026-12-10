@@ -2206,15 +2206,14 @@ const make = Effect.gen(function* () {
     },
   );
 
-  const cleanFiles = Effect.fn("StorageCleanup.cleanFiles")(function* (
+  const cleanRotatedLogs = Effect.fn("StorageCleanup.cleanRotatedLogs")(function* (
     root: string,
-    days: number | null,
+    days: number,
     now: number,
-    rotatedLogs: boolean,
     removed: { files: number; bytes: number },
   ) {
-    if (days === null || !(yield* fs.exists(root))) return removed;
-    const deletedThreadLogs = rotatedLogs ? yield* deletedThreadProviderLogs(root) : new Set();
+    if (!(yield* fs.exists(root))) return removed;
+    const deletedThreadLogs = yield* deletedThreadProviderLogs(root);
     // A symlinked parent (a linked T3 home) is fine; a symlinked folder is not.
     const realRoot = yield* fs.realPath(root);
     const realParent = yield* fs.realPath(path.dirname(root));
@@ -2228,19 +2227,17 @@ const make = Effect.gen(function* () {
         const stat = yield* fs.lstat(target);
         if (stat.type === "SymbolicLink") continue;
         if ((yield* fs.realPath(target)) !== target) continue;
-        if (stat.type === "Directory" && rotatedLogs) {
+        if (stat.type === "Directory") {
           yield* visit(target);
         } else if (
           stat.type === "File" &&
-          (!rotatedLogs ||
-            /\.(?:log|ndjson)\.\d+$/.test(name) ||
+          (/\.(?:log|ndjson)\.\d+$/.test(name) ||
             deletedThreadLogs.has(path.relative(realRoot, target)))
         ) {
           const modified = Option.getOrNull(stat.mtime);
           if (modified !== null && modified.getTime() < now - days * DAY_MS) {
             const current = (yield* settingsService.getSettings).storageCleanup;
-            if ((rotatedLogs ? current.logsAfterDays : current.browserArtifactsAfterDays) !== days)
-              return;
+            if (current.logsAfterDays !== days) return;
             yield* fs.remove(target);
             removed.files++;
             removed.bytes += Number(stat.size);
@@ -2424,33 +2421,17 @@ const make = Effect.gen(function* () {
     deletedWorktreeWaits = deletedWorktrees.waiting;
     keptDeletedWorktrees = deletedWorktrees.kept;
     sweptDeletions = deletionsAtStart;
-    for (const category of [
-      {
-        kind: "browser-artifacts" as const,
-        root: config.browserArtifactsDir,
-        days: settings.browserArtifactsAfterDays,
-        label: "browser artifacts",
-        singularLabel: "browser artifact",
-      },
-      {
-        kind: "logs" as const,
-        root: config.logsDir,
-        days: settings.logsAfterDays,
-        label: "rotated logs",
-        singularLabel: "rotated log",
-      },
-    ]) {
-      if (category.days === null) continue;
+    if (settings.logsAfterDays !== null) {
       const removed = { files: 0, bytes: 0 };
-      yield* cleanFiles(category.root, category.days, now, category.kind === "logs", removed).pipe(
+      yield* cleanRotatedLogs(config.logsDir, settings.logsAfterDays, now, removed).pipe(
         Effect.map(({ files, bytes }) =>
           entries.push({
-            kind: category.kind,
+            kind: "logs",
             outcome: files > 0 ? "removed" : "kept",
             reason:
               files === 0
                 ? "No expired files"
-                : `Removed ${files} ${files === 1 ? category.singularLabel : category.label}`,
+                : `Removed ${files} ${files === 1 ? "rotated log" : "rotated logs"}`,
             path: null,
             projectPath: null,
             threadId: null,
@@ -2462,7 +2443,7 @@ const make = Effect.gen(function* () {
         Effect.catch((error) =>
           Effect.gen(function* () {
             entries.push({
-              kind: category.kind,
+              kind: "logs",
               outcome: "failed",
               reason: cleanupFailureReason(error),
               path: null,
@@ -2472,7 +2453,7 @@ const make = Effect.gen(function* () {
               bytes: removed.files > 0 ? removed.bytes : null,
               files: removed.files > 0 ? removed.files : null,
             });
-            yield* Effect.logWarning("storage file cleanup failed", { kind: category.kind, error });
+            yield* Effect.logWarning("storage file cleanup failed", { kind: "logs", error });
           }),
         ),
       );

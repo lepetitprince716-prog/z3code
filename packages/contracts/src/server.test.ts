@@ -635,18 +635,8 @@ describe("SERVER_SETTINGS_DEFAULTS_DIGEST", () => {
     >;
     const digestInput = {
       defaults: encodedDefaults,
-      nested: [
-        "agentFeedback",
-        "cloudSpeechCredentials",
-        "observability",
-        "sourceControlWritingStyle",
-        "storageCleanup",
-      ],
-      legacy: [
-        "projectAgentBrowserAccessOverrides",
-        "projectAutoPullOverrides",
-        "projectScriptOverrides",
-      ],
+      nested: ["agentFeedback", "observability", "sourceControlWritingStyle", "storageCleanup"],
+      legacy: ["projectAutoPullOverrides", "projectScriptOverrides"],
     };
     expect(SERVER_SETTINGS_DEFAULTS_DIGEST).toBe(canonicalJsonDigest(digestInput));
     expect(
@@ -692,10 +682,6 @@ describe("sparse ServerSettings wire encoding", () => {
         ...DEFAULT_SERVER_SETTINGS.observability,
         otlpTracesUrl: "https://collector.example.test/v1/traces",
       },
-      cloudSpeechCredentials: {
-        ...DEFAULT_SERVER_SETTINGS.cloudSpeechCredentials,
-        openai: "configured",
-      },
       sourceControlWritingStyle: {
         ...DEFAULT_SERVER_SETTINGS.sourceControlWritingStyle,
         mode: "conventional_commits" as const,
@@ -711,7 +697,6 @@ describe("sparse ServerSettings wire encoding", () => {
       projectSettingsOverrides: {
         [projectId]: {
           defaultAutoPull: true,
-          enableAgentBrowserAccess: false,
           defaultProjectScripts: [
             {
               id: "build",
@@ -724,7 +709,6 @@ describe("sparse ServerSettings wire encoding", () => {
         },
       },
       projectAutoPullOverrides: { [projectId]: true },
-      projectAgentBrowserAccessOverrides: { [projectId]: false },
       projectScriptOverrides: {
         [projectId]: [
           {
@@ -748,7 +732,6 @@ describe("sparse ServerSettings wire encoding", () => {
     const sparseCustom = encodeSparseServerSettings(customSettings);
     // Legacy project override maps mirror `projectSettingsOverrides` and are omitted on the wire.
     expect(sparseCustom).not.toHaveProperty("projectAutoPullOverrides");
-    expect(sparseCustom).not.toHaveProperty("projectAgentBrowserAccessOverrides");
     expect(sparseCustom).not.toHaveProperty("projectScriptOverrides");
     expect(sparseCustom.storageCleanup).toEqual({ worktreeOnMerge: true, logsAfterDays: 14 });
     expect(sparseCustom.observability).toEqual({
@@ -760,7 +743,6 @@ describe("sparse ServerSettings wire encoding", () => {
     expect(Duration.toMillis(roundTripped.automaticGitFetchInterval)).toBe(15_000);
     expect(Duration.toMillis(roundTripped.providerHealthRefreshInterval)).toBe(60_000);
     expect(roundTripped.projectAutoPullOverrides).toEqual({ [projectId]: true });
-    expect(roundTripped.projectAgentBrowserAccessOverrides).toEqual({ [projectId]: false });
     expect(roundTripped.projectScriptOverrides).toEqual(customSettings.projectScriptOverrides);
 
     // Non-derived legacy maps are preserved explicitly instead of being overwritten by derivation.

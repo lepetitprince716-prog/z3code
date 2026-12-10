@@ -8,7 +8,6 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type MouseEvent,
   type ReactNode,
 } from "react";
 import { PasswordResponses, TextLayer, type PDFDocumentProxy } from "pdfjs-dist";
@@ -86,7 +85,7 @@ function PdfPage(props: {
   onSize: (index: number, ratio: number) => void;
   onError: (error: string) => void;
   onPageLink: (index: number) => void;
-  onOpenLink: ((url: string, event: MouseEvent) => void) | undefined;
+  onOpenLink: ((url: string) => void) | undefined;
 }) {
   const gt = useGT();
   const [links, setLinks] = useState<readonly PdfLink[]>([]);
@@ -230,7 +229,7 @@ function PdfPage(props: {
                 onClick={(event) => {
                   if (!props.onOpenLink) return;
                   event.preventDefault();
-                  props.onOpenLink(link.url, event);
+                  props.onOpenLink(link.url);
                 }}
               />
             ) : (
@@ -264,7 +263,7 @@ export default function PdfViewer(props: {
   positionKey?: string;
   initialView?: PdfViewState;
   onViewChange?: (view: PdfViewState) => void;
-  onOpenLink?: (url: string, event: MouseEvent) => void;
+  onOpenLink?: (url: string) => void;
   actions?: ReactNode;
 }) {
   const gt = useGT();
@@ -578,7 +577,7 @@ export default function PdfViewer(props: {
           return;
         }
         const command = resolveShortcutCommand(event, keybindings, {
-          context: { previewFocus: true, previewOpen: true, rightPanelOpen: true },
+          context: { previewFocus: true, rightPanelOpen: true },
         });
         if (command !== "preview.find") return;
         event.preventDefault();

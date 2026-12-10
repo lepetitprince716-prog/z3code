@@ -50,8 +50,6 @@ import type { MessagesTimelineHistoryControls } from "../chat/MessagesTimeline";
 import { ReadOnlyThreadTimeline } from "../chat/ReadOnlyThreadTimeline";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { getDisplayModelName, getTriggerDisplayModelName } from "../chat/providerIconUtils";
-import type { TimelineRow } from "../chat/timelineRowContext";
-import { GuestHtmlRender } from "./GuestHtmlRender";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import {
@@ -454,11 +452,6 @@ function GuestThread({
     openInNewTab(guestAttachmentUrl(shareId, file.id)),
   );
   const hostImageUrl = useStableCallback((path: string) => guestMediaUrl(shareId, path));
-  const renderHtmlRender = useStableCallback(
-    (row: Extract<TimelineRow, { kind: "html-render" }>) => (
-      <GuestHtmlRender itemId={row.id} reference={row.htmlRender} shareId={shareId} />
-    ),
-  );
   return (
     <>
       <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-2.5">
@@ -475,7 +468,6 @@ function GuestThread({
           attachmentUrls={attachmentUrls}
           onImageExpand={openExpandedImage}
           onFileOpen={openFile}
-          renderHtmlRender={renderHtmlRender}
           renderFooter={(items) => {
             const unplaced = unplacedGuestMessages(messages, items, awaitingRowIds);
             return unplaced.length === 0 ? null : (

@@ -1,7 +1,7 @@
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
-import { msg, plural, part } from "gt-react";
+import { msg, plural } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
 import {
   findProviderHandoffAtRewindBoundary,
@@ -36,7 +36,6 @@ import type {
 } from "@t3tools/client-runtime/state/shell";
 import {
   ANTIGRAVITY_DEFAULT_MODEL,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   type AssetCreateUrlInput,
   type AssetCreateUrlResult,
   type ChatFileAttachment,
@@ -47,7 +46,6 @@ import {
   type MessageId,
   type ModelSelection,
   type OrchestrationMessageContext,
-  type PreviewAnnotationPayload,
   ProviderDriverKind,
   type ProviderInstanceId,
   type ProviderThreadId,
@@ -61,6 +59,7 @@ import {
   type RunId,
   type WorktreeSetupSnapshot,
 } from "@t3tools/contracts";
+import { type PreviewAnnotationPayload } from "../lib/previewAnnotationPayload";
 import { worktreeSetupAgentStarted } from "@t3tools/client-runtime/worktree-setup";
 import * as DateTime from "effect/DateTime";
 import { resolveAssetUrl } from "@t3tools/client-runtime/state/assets";
@@ -113,9 +112,6 @@ import type { DraftThreadEnvMode } from "../composerDraftStore";
 import { type ComposerSubmissionIntent } from "../composer-logic";
 import type { ReviewCommentContext } from "../reviewCommentContext";
 import { derivePhase, type TimelineEntry } from "../session-logic";
-import type { PreviewMiniPlayerSource } from "../previewMiniPlayerStore";
-import type { DesktopPreviewOverlay } from "../previewStateStore";
-import type { RightPanelSurface } from "../rightPanelStore";
 import {
   NO_PROVIDER_MODEL_SELECTION,
   resolveSelectableProviderInstanceEntry,
@@ -129,64 +125,6 @@ export const LAST_INVOKED_SCRIPT_BY_PROJECT_KEY = "t3code:last-invoked-script-by
 export const MAX_HIDDEN_MOUNTED_TERMINAL_THREADS = 10;
 
 export const ENVIRONMENT_RECONNECT_WARNING_GRACE_MS = 2_000;
-
-export function agentControlledBrowserCloseConfirmation(
-  surfaces: readonly RightPanelSurface[],
-  desktopByTabId: Readonly<Record<string, Pick<DesktopPreviewOverlay, "controller"> | undefined>>,
-  resolve: MessageResolver = m,
-): string | null {
-  const activeBrowserCount = surfaces.filter(
-    (surface) =>
-      surface.kind === "preview" &&
-      surface.resourceId !== null &&
-      desktopByTabId[surface.resourceId]?.controller === "agent",
-  ).length;
-  if (activeBrowserCount === 0) return null;
-  if (activeBrowserCount === 1) {
-    return [
-      resolve(msg("Close browser while the agent is using it?")),
-      resolve(
-        msg(
-          "The agent is actively controlling this browser. Closing it may interrupt the current browser action.",
-        ),
-      ),
-    ].join("\n");
-  }
-  return [
-    resolve(
-      msg`${plural(
-        { count: activeBrowserCount },
-        {
-          one: part`Close ${{ count: activeBrowserCount }} browsers while the agent is using them?`,
-          other: part`Close ${{ count: activeBrowserCount }} browsers while the agent is using them?`,
-        },
-      )}`,
-    ),
-    resolve(
-      msg(
-        "The agent is actively controlling these browsers. Closing them may interrupt the current browser actions.",
-      ),
-    ),
-  ].join("\n");
-}
-
-export function shouldRenderPreviewMiniPlayer(
-  source: PreviewMiniPlayerSource | null,
-  renderedRightPanelSurface: RightPanelSurface | null,
-): boolean {
-  if (source === null) return false;
-  if (source.kind === "browser") {
-    return !(
-      renderedRightPanelSurface?.kind === "preview" &&
-      renderedRightPanelSurface.resourceId === source.tabId
-    );
-  }
-  return !(
-    renderedRightPanelSurface?.kind === "device" &&
-    renderedRightPanelSurface.target?.hostId === source.hostId &&
-    renderedRightPanelSurface.target.deviceId === source.deviceId
-  );
-}
 
 export function shouldOpenProactiveSubagents(
   previousSubagentsKey: string | null | undefined,
@@ -1217,47 +1155,6 @@ export function shouldRefocusComposerOnWindowFocus(
       '[data-workspace-keyboard-focus], [data-sidebar-row]:focus-visible, [role="dialog"], [role="alertdialog"], [role="application"], [role="menu"], [role="listbox"], [data-slot$="-popup"], [data-terminal-owner], [aria-keyshortcuts]',
     ) === null
   );
-}
-
-/** Includes the annotation screenshot only within the attachment cap; exceeding it rejects the whole turn. */
-export function mergeDirectPreviewAnnotation(input: {
-  readonly images: ReadonlyArray<ComposerImageAttachment>;
-  readonly fileCount: number;
-  readonly previewAnnotations: ReadonlyArray<PreviewAnnotationPayload>;
-  readonly direct:
-    | {
-        readonly annotation: PreviewAnnotationPayload;
-        readonly image: ComposerImageAttachment | null;
-      }
-    | undefined;
-}): {
-  readonly images: ReadonlyArray<ComposerImageAttachment>;
-  readonly previewAnnotations: ReadonlyArray<PreviewAnnotationPayload>;
-} {
-  const { direct } = input;
-  if (!direct) return { images: input.images, previewAnnotations: input.previewAnnotations };
-  const imageAlreadyAttached =
-    direct.image !== null && input.images.some((image) => image.id === direct.image?.id);
-  const imageAppended =
-    direct.image !== null &&
-    !imageAlreadyAttached &&
-    input.images.length + input.fileCount < PROVIDER_SEND_TURN_MAX_ATTACHMENTS;
-  const images = direct.image && imageAppended ? [...input.images, direct.image] : input.images;
-  const previewAnnotations = input.previewAnnotations.some(
-    (annotation) => annotation.id === direct.annotation.id,
-  )
-    ? input.previewAnnotations
-    : [
-        ...input.previewAnnotations,
-        {
-          ...direct.annotation,
-          screenshot:
-            direct.annotation.screenshot && (imageAppended || imageAlreadyAttached)
-              ? { ...direct.annotation.screenshot, dataUrl: "" }
-              : null,
-        },
-      ];
-  return { images, previewAnnotations };
 }
 
 export { isThreadWokeUnseen } from "@t3tools/client-runtime/state/thread-settled";

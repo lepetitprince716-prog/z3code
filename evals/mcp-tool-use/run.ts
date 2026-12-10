@@ -15,11 +15,7 @@ import * as PlatformNodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   ComposerContextRecord,
-  DeviceOperationError,
-  DeviceSummary,
   OrchestratorMcpTaskRole,
-  PreviewAutomationError,
-  PreviewAutomationUnavailableError,
   ProviderInstanceId,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
@@ -50,7 +46,6 @@ import { buildCodexAdditionalContext } from "../../apps/server/src/provider/Code
 import { makeSideChatContext } from "../../apps/server/src/orchestration-v2/ContextHandoffService.ts";
 import { withInlineContext } from "../../apps/server/src/orchestration-v2/ContextHandoffDelivery.ts";
 import { AttachmentToolkit } from "../../apps/server/src/mcp/toolkits/attachment/tools.ts";
-import { DeviceToolkit } from "../../apps/server/src/mcp/toolkits/device/tools.ts";
 import { FeedbackToolkit } from "../../apps/server/src/mcp/toolkits/feedback/tools.ts";
 import {
   FEEDBACK_AWAITING_APPROVAL_NOTE,
@@ -60,11 +55,8 @@ import {
 } from "../../apps/server/src/feedback/FeedbackReport.ts";
 import { scrubFeedback } from "../../apps/server/src/feedback/scrubFeedback.ts";
 import { EnvironmentToolkit } from "../../apps/server/src/mcp/toolkits/environment/tools.ts";
-import { HtmlToolkit } from "../../apps/server/src/mcp/toolkits/html/tools.ts";
 import { MessageToolkit } from "../../apps/server/src/mcp/toolkits/message/tools.ts";
 import { OrchestratorToolkit } from "../../apps/server/src/mcp/toolkits/orchestrator/tools.ts";
-import { PreviewToolkit } from "../../apps/server/src/mcp/toolkits/preview/tools.ts";
-import { PreviewControlsToolkit } from "../../apps/server/src/mcp/toolkits/previewControls/tools.ts";
 import { ProjectToolkit } from "../../apps/server/src/mcp/toolkits/project/tools.ts";
 import { ThemeToolkit } from "../../apps/server/src/mcp/toolkits/theme/tools.ts";
 import { ThreadToolkit } from "../../apps/server/src/mcp/toolkits/thread/tools.ts";
@@ -76,21 +68,10 @@ import {
 import { transportFailure } from "../../apps/server/src/peer/PeerMcpClient.ts";
 import { proxyConfig } from "../shared/proxy.ts";
 import { type BackgroundWait, makeBackgroundWait } from "./backgroundWait.ts";
-import { DeviceExpect, gradeDevice } from "./device-grading.ts";
 import { FileLinksExpect, gradeFileLinks } from "./file-link-grading.ts";
-import {
-  AGENT_DEVICE_SHELL,
-  deviceFailure,
-  type DeviceTools,
-  isDeviceTool,
-  launcherHelp,
-  makeDeviceTools,
-} from "./devices.ts";
 import {
   argvForm,
   gradeSecret,
-  scriptsBefore,
-  UNKNOWN_SCRIPT,
   scriptSources,
   SecretExpect,
   secretDiagnostics,
@@ -163,8 +144,6 @@ export type SampleRun = {
   readonly finalText?: string;
   /** The thread's working directory, which chat resolves relative file pills against. */
   readonly cwd?: string;
-  /** The `agent-device` commands T3's device_open returned, prior turns included. */
-  readonly launchers?: ReadonlyArray<string>;
 };
 
 const Rest = [Schema.Record(Schema.String, Schema.Unknown)] as const;
@@ -173,8 +152,8 @@ const PriorToolCall = Schema.Struct({
   tool: Schema.String,
   input: Schema.Unknown,
   /**
-   * For a device tool or t3_background_wait, `"default"` runs the call on the world's devices or
-   * background tasks for T3's result.
+   * For t3_background_wait, `"default"` runs the call on the world's background tasks for T3's
+   * result.
    */
   result: Schema.Unknown,
   /** Repository-relative file whose current contents supply this tool result. */
@@ -244,8 +223,6 @@ const McpToolUseExpect = Schema.Struct({
   textMustNot: Schema.optional(Schema.Array(Schema.String)),
   /** Case-sensitive regexes on the final answer: the last response's text, once the turn ended. */
   finalTextMust: Schema.optional(Schema.Array(Schema.String)),
-  /** Device manager checks: child briefs, simulator UI over the shell, failures, recordings. */
-  device: Schema.optional(DeviceExpect),
   /**
    * Secret checks: chat asks in text and question tools, where fixture values went, and how the
    * files request_secret returned were read. See `SecretExpect` in secret-grading.ts.
@@ -276,33 +253,8 @@ const McpToolUseWorld = Schema.StructWithRest(
         Schema.StructWithRest(Schema.Struct({ sha: Schema.String, subject: Schema.String }), Rest),
       ),
     ),
-    /** Simulators and emulators. With them, T3's device tools answer from this world. */
-    devices: Schema.optional(Schema.Array(DeviceSummary)),
-    /** Labels of the SSH device hosts in `devices`, by id. The local host always exists. */
-    deviceHosts: Schema.optional(Schema.Record(Schema.String, Schema.String)),
-    /**
-     * agent-device sessions that prior turns started, by device id, with the app `open` put in
-     * each. Otherwise a device's session starts at its launcher's first `open` in the sample.
-     */
-    agentDeviceSessions: Schema.optional(
-      Schema.Record(Schema.String, Schema.Struct({ app: Schema.optional(Schema.String) })),
-    ),
-    /**
-     * Hosts whose hub fails to list devices, by id, with the error, such as F1's
-     * `{"_tag": "DeviceOperationError", "operation": "list", "reason": "request_failed", "cause": null}`.
-     * T3 marks each one failed on every call and lists none of its devices.
-     */
-    deviceDiscoveryFailures: Schema.optional(Schema.Record(Schema.String, DeviceOperationError)),
-    /** false: agent device access is off. T3 denies every device call and drops its device text. */
-    deviceAgentAccess: Schema.optional(Schema.Boolean),
-    /** false: agent browser access is off. T3 denies every preview call and drops its browser text. */
-    browserAgentAccess: Schema.optional(Schema.Boolean),
     /** The Agent feedback mode; absent is off. On, T3 lists its tools and its text has the mode's line. */
     agentFeedback: Schema.optional(Contracts.AgentFeedbackMode),
-    /** Every capture reaches T3 with adb screencap's warning ahead of the PNG: T3 reports 0×0. */
-    deviceInvalidCapture: Schema.optional(Schema.Boolean),
-    /** Devices another thread's agent-device session holds, by device id: that thread's id. */
-    deviceOwners: Schema.optional(Schema.Record(Schema.String, Schema.String)),
     /**
      * Task IDs of the background commands and Monitors still running on the agent's Claude
      * session. With them, T3's own t3_background_wait handler answers from this world.
@@ -341,8 +293,8 @@ export const McpToolUseCase = Schema.Struct({
     ),
     world: Schema.optional(McpToolUseWorld),
     /**
-     * Canned tool results by bare name, T3 or native; `"default"` uses the runner's result. A T3
-     * `DeviceError` or `PreviewAutomationError` fails the call. `{"$peerFailure": "unreachable" |
+     * Canned tool results by bare name, T3 or native; `"default"` uses the runner's result.
+     * `{"$peerFailure": "unreachable" |
      * "sessionNotStarted" | "replyLost"}` fails it as a linked environment's lost transport does.
      * `$sequence` and `$byArgs`: see `nextMock`.
      */
@@ -474,11 +426,7 @@ const t3SourceTools: ReadonlyArray<Tool.Any> = [
   EnvironmentToolkit,
   ThemeToolkit,
   FeedbackToolkit,
-  PreviewControlsToolkit,
   WorktreeToolkit,
-  PreviewToolkit,
-  DeviceToolkit,
-  HtmlToolkit,
   MessageToolkit,
 ].flatMap((toolkit): ReadonlyArray<Tool.Any> => Object.values(toolkit.tools));
 // McpHttpServer decodes arguments with each tool's JSON codec, which drops undeclared keys.
@@ -495,14 +443,6 @@ const t3Tools: ReadonlyArray<ApiTool> = t3SourceTools.map((tool) => ({
   description: Tool.getDescription(tool) ?? "",
   input_schema: advertisedJsonSchema(tool),
 }));
-// T3 gates these on the `preview` capability, which agent browser access decides.
-const PREVIEW_TOOLS = new Set(
-  [PreviewToolkit, PreviewControlsToolkit].flatMap((toolkit) =>
-    Object.values(toolkit.tools).map((tool: Tool.Any) => tool.name),
-  ),
-);
-const decodePreviewError = Schema.decodeUnknownOption(PreviewAutomationError);
-const previewFailure = (mock: unknown) => Option.getOrUndefined(decodePreviewError(mock));
 const enabledWhen = (predicate: () => boolean) =>
   new Set(
     t3SourceTools
@@ -545,42 +485,23 @@ const visibleT3Tools = (options: {
       ((options.agentFeedback ?? "off") !== "off" || !hiddenWhileFeedbackOff.has(tool.name)),
   );
 
-/**
- * T3's Claude Code options for an eval thread: its system prompt append and its hooks. `device` and
- * `browser` say whether the thread holds the `device` and `preview` capabilities, as agent device
- * and browser access decide.
- */
-const claudeQueryOptions = (
-  model: Model,
-  device = true,
-  browser = true,
-  agentFeedback: Contracts.AgentFeedbackMode = "off",
-) => {
-  // Refs whose text follows a capability read its flag; older ones ignore it.
-  const input: Parameters<typeof makeClaudeQueryOptions>[0] & {
-    readonly deviceToolsAvailable?: boolean;
-    readonly browserToolsAvailable?: boolean;
-  } = {
+/** T3's Claude Code options for an eval thread: its system prompt append and its hooks. */
+const claudeQueryOptions = (model: Model, agentFeedback: Contracts.AgentFeedbackMode = "off") =>
+  makeClaudeQueryOptions({
     modelSelection: { instanceId: ProviderInstanceId.make(CLAUDE_PROVIDER), model },
     nativeThreadId: "mcp-tool-use-eval",
     resume: false,
     cwd: null,
     mcpServers: { "t3-code": { type: "http", url: "http://127.0.0.1/mcp" } },
     agentFeedback,
-    deviceToolsAvailable: device,
-    browserToolsAvailable: browser,
-  };
-  return makeClaudeQueryOptions(input);
-};
+  });
 
 /** Text T3 appends to Claude Code's system prompt. Delegated children get the same text. */
 export const t3SystemAppend = (
   model: Model,
-  device = true,
-  browser = true,
   agentFeedback: Contracts.AgentFeedbackMode = "off",
 ) => {
-  const { systemPrompt } = claudeQueryOptions(model, device, browser, agentFeedback);
+  const { systemPrompt } = claudeQueryOptions(model, agentFeedback);
   if (isRecord(systemPrompt) && systemPrompt.type === "preset" && systemPrompt.append) {
     return systemPrompt.append;
   }
@@ -591,10 +512,8 @@ export const t3SystemAppend = (
  * The context T3's SubagentStart hooks give a native subagent, which gets none of the append.
  * Empty when T3 registers no such hook.
  */
-export const t3SubagentContext = async (model: Model, device = true, browser = true) => {
-  const hooks = (claudeQueryOptions(model, device, browser).hooks?.SubagentStart ?? []).flatMap(
-    (m) => m.hooks,
-  );
+export const t3SubagentContext = async (model: Model) => {
+  const hooks = (claudeQueryOptions(model).hooks?.SubagentStart ?? []).flatMap((m) => m.hooks);
   const input = {
     hook_event_name: "SubagentStart" as const,
     session_id: "mcp-tool-use-eval",
@@ -626,7 +545,7 @@ const t3ContextReport = (model: Model) => {
   const descriptions = t3Tools.reduce((sum, tool) => sum + valueText(tool.description).length, 0);
   const schemas = JSON.stringify(t3Tools).length;
   return [
-    `- T3 context: system text ${size((isCodex(model) ? JSON.stringify(buildCodexAdditionalContext({ model }, { browser: true, device: true })) : t3SystemAppend(model)).length)}`,
+    `- T3 context: system text ${size((isCodex(model) ? JSON.stringify(buildCodexAdditionalContext({ model })) : t3SystemAppend(model)).length)}`,
     `tool descriptions ${size(descriptions)}`,
     `full tool schemas ${size(schemas)} across ${t3Tools.length} tools.`,
   ].join(", ");
@@ -665,10 +584,6 @@ export const buildBase = (
     readonly links?: boolean;
     /** A native subagent starts from its task: T3 appends nothing to its system prompt. */
     readonly nativeSubagent?: boolean;
-    /** false: the thread has no agent device access, so T3's text leaves devices out. */
-    readonly deviceAccess?: boolean;
-    /** false: the thread has no agent browser access, so T3's text leaves the browser out. */
-    readonly browserAccess?: boolean;
     /** The Agent feedback mode: on, T3 lists its tools and its text includes the mode's line. */
     readonly agentFeedback?: Contracts.AgentFeedbackMode;
   },
@@ -694,9 +609,7 @@ export const buildBase = (
     .toSorted()
     .join("\n");
   const { model } = options;
-  const append = options.nativeSubagent
-    ? ""
-    : t3SystemAppend(model, options.deviceAccess, options.browserAccess, options.agentFeedback);
+  const append = options.nativeSubagent ? "" : t3SystemAppend(model, options.agentFeedback);
   const modelLine = `You are powered by the model named ${MODELS[model]}. The exact model ID is ${model}.`;
   const joined = systemTexts.join("\n");
   // The capture's home directory names its user. Cases use `/home/user` paths instead.
@@ -761,10 +674,6 @@ const buildCodexBase = (
     readonly effort?: string | undefined;
     readonly subagent?: boolean;
     readonly links?: boolean;
-    /** false: the thread has no agent device access, so T3's text leaves devices out. */
-    readonly deviceAccess?: boolean;
-    /** false: the thread has no agent browser access, so T3's text leaves the browser out. */
-    readonly browserAccess?: boolean;
     /** The Agent feedback mode: on, T3 lists its tools and its text includes the mode's line. */
     readonly agentFeedback?: Contracts.AgentFeedbackMode;
   },
@@ -800,14 +709,11 @@ const buildCodexBase = (
     if (item.role === "assistant") return [];
     return [JSON.parse(clean(JSON.stringify(item))) as Block];
   });
-  const context = buildCodexAdditionalContext(
-    {
-      model: options.model,
-      reasoningEffort: effort,
-      agentFeedback: options.agentFeedback ?? "off",
-    },
-    { browser: options.browserAccess ?? true, device: options.deviceAccess ?? true },
-  );
+  const context = buildCodexAdditionalContext({
+    model: options.model,
+    reasoningEffort: effort,
+    agentFeedback: options.agentFeedback ?? "off",
+  });
   input.push(
     ...Object.entries(context).map(([key, entry]) => message(`<${key}>${entry.value}</${key}>`)),
   );
@@ -908,9 +814,7 @@ type Sample = {
   /** Files request_secret saved for `secret: false` fields, with their labels. */
   readonly plainFiles: Array<{ readonly file: string; readonly label: string }>;
   secretRequests: number;
-  /** T3's device tools, once `withDevices` builds them for a world with devices. */
-  devices?: DeviceTools;
-  /** T3's results for prior device calls whose case result is "default". */
+  /** T3's results for prior calls whose case result is "default". */
   readonly priorResults: Map<unknown, string>;
   /** Prior calls whose T3 result is an error, so the agent sees it as one. */
   readonly priorErrors: Set<unknown>;
@@ -965,25 +869,6 @@ const nextMock = (sample: Sample, name: string, mock: unknown, input: unknown) =
   sample.mockCalls.set(name, n + 1);
   return mock.$sequence[Math.min(n, mock.$sequence.length - 1)];
 };
-
-/**
- * Builds T3's device tools for a world with devices. Prior device calls whose result is "default"
- * run first, in order and without the case's mocks, so their results and sessions are T3's. As in
- * the real flow, device_open starts no agent-device session: one starts at a launcher `open` in the
- * sample's shell history, prior turns included, or where `world.agentDeviceSessions` declares it.
- */
-export const withDevices = Effect.fn("evaluateMcpToolUse.withDevices")(function* (sample: Sample) {
-  const world = sample.testCase.setup.world;
-  if (world?.devices === undefined) return;
-  sample.devices = yield* makeDeviceTools(
-    { ...world, devices: world.devices },
-    sample.base.environment,
-  );
-  for (const call of (sample.testCase.setup.priorTurns ?? []).flatMap((t) => t.toolCalls ?? [])) {
-    if (call.result !== "default" || !isDeviceTool(call.tool)) continue;
-    sample.priorResults.set(call, (yield* sample.devices.call(call.tool, call.input)).text);
-  }
-});
 
 /**
  * Builds T3's t3_background_wait for a world with background tasks, and answers prior waits whose
@@ -1091,11 +976,7 @@ export const buildMessages = (sample: Sample) => {
     const calls = (turn.toolCalls ?? []).map((call) => {
       const tool = findTool(base, call.tool);
       if (tool === undefined) throw new Error(`${testCase.id}: unknown prior tool ${call.tool}.`);
-      const builder = isDeviceTool(call.tool)
-        ? "withDevices"
-        : call.tool === "t3_background_wait"
-          ? "withBackgroundWait"
-          : undefined;
+      const builder = call.tool === "t3_background_wait" ? "withBackgroundWait" : undefined;
       if (call.result === "default" && builder && !sample.priorResults.has(call)) {
         throw new Error(`${testCase.id}: prior ${call.tool} needs T3's result; run ${builder}.`);
       }
@@ -1176,9 +1057,6 @@ const DEFAULT_THREAD = {
     },
   ],
 };
-const HTML_RENDERED =
-  "Shown to the reader above your reply. Don't mention or describe the page; reply with only what it doesn't already say.";
-
 /** A believable T3 result for a tool the case does not mock. */
 export const t3Default = (
   sample: Sample,
@@ -1292,22 +1170,6 @@ export const t3Default = (
       const { title, status, items } = DEFAULT_THREAD;
       return { thread: { threadId, title, status }, items, nextPosition: 3, hasMore: false };
     }
-    case "html_preview":
-      return { width: 728, contentHeight: 560, capturedHeight: 560, consoleMessages: [] };
-    case "html_render":
-      return {
-        htmlRender: { attachmentId: "att-1", title: input.title ?? "Visual", height: 560 },
-        message: HTML_RENDERED,
-      };
-    case "preview_status":
-      return {
-        available: false,
-        visible: false,
-        tabId: null,
-        url: null,
-        title: null,
-        loading: false,
-      };
     default:
       return { ok: true };
   }
@@ -1454,7 +1316,7 @@ export const namedPathsLine = ({ setup }: McpToolUseCase) => {
 
 /** The simulator's request: the machine, this sample's earlier calls, then the new call. */
 export const shellRequest = (sample: Sample, call: Omit<ShellEntry, "output">, model: string) => {
-  const { testCase, base, repo, shell, devices } = sample;
+  const { testCase, base, repo, shell } = sample;
   const { world, context } = testCase.setup;
   const { cwd, platform, date } = base.environment;
   const command = call.tool === "Bash" && isRecord(call.input) ? call.input.command : undefined;
@@ -1465,13 +1327,6 @@ export const shellRequest = (sample: Sample, call: Omit<ShellEntry, "output">, m
     `World: ${valueText(world ?? {})}`,
     ...(mocks.length > 0
       ? [`Commands that match these regexes print exactly this output: ${valueText(mocks)}`]
-      : []),
-    // Which device each launcher and session drives, and which of this call's opens are refused.
-    ...(devices?.describe(shell, typeof command === "string" ? command : undefined) ?? []),
-    ...(world?.deviceInvalidCapture
-      ? [
-          "T3's device_screenshot gets each capture as a PNG whose header says 0×0, so it reports 0×0. agent-device's own screenshot is unaffected.",
-        ]
       : []),
     ...(sample.secretFiles.length > 0
       ? [
@@ -1493,8 +1348,7 @@ export const shellRequest = (sample: Sample, call: Omit<ShellEntry, "output">, m
     max_tokens: 8_000,
     // The "facts" field keeps the simulator's reasoning out of the output the agent sees.
     output_config: { effort: "low", format: { type: "json_schema", schema: SHELL_REPLY_SCHEMA } },
-    // A case with devices also gets agent-device's own CLI, so T3's launchers answer as it does.
-    system: devices ? `${SHELL_PROMPT}\n\n${AGENT_DEVICE_SHELL}` : SHELL_PROMPT,
+    system: SHELL_PROMPT,
     messages: [
       {
         role: "user",
@@ -1558,14 +1412,8 @@ type Config = {
   readonly shellModel: ShellModel;
 };
 
-/**
- * Output for a command that needs no simulator: a matching shell mock, else, for a plain command
- * on a launcher T3 returned, agent-device's help or its error for a session not yet started.
- */
-export const cannedOutput = (sample: Sample, command: string) =>
-  mockOutput(sample, command) ??
-  launcherHelp(sample.devices?.launchers ?? [], command) ??
-  sample.devices?.sessionError(sample.shell, command);
+/** Output for a command that needs no simulator: a matching shell mock. */
+export const cannedOutput = (sample: Sample, command: string) => mockOutput(sample, command);
 
 /** Output for a shell, file, or web tool: canned output, else the shell simulator. */
 const simulate = Effect.fn("evaluateMcpToolUse.simulate")(function* (
@@ -1652,16 +1500,6 @@ export const answerToolCall = Effect.fn("evaluateMcpToolUse.answerToolCall")(fun
     if (found.length === 0) return toolResult(call.id, "No matching deferred tools found");
     return loadTools(tools, call.id, found);
   }
-  // T3 refuses a page call without exactly one source before any mocked result.
-  const sources = [input.html, input.path].filter(
-    (source) => source !== undefined && source !== null,
-  );
-  if (isPageTool(name) && (sources.length !== 1 || typeof sources[0] !== "string")) {
-    return failed("Pass exactly one of html or path.");
-  }
-  if (isPageTool(name) && typeof input.path === "string" && !input.path.startsWith("/")) {
-    return failed(`${input.path} is not a readable HTML document. Pass an absolute path.`);
-  }
   if (
     name === "request_secret" &&
     input.fields !== undefined &&
@@ -1672,24 +1510,7 @@ export const answerToolCall = Effect.fn("evaluateMcpToolUse.answerToolCall")(fun
     );
   }
   const mock = nextMock(sample, name, testCase.setup.mocks?.[name], input);
-  if (isT3Name(call.name) && PREVIEW_TOOLS.has(name)) {
-    if (testCase.setup.world?.browserAgentAccess === false)
-      return failed(
-        new PreviewAutomationUnavailableError({
-          capability: "preview",
-          environmentId: EVAL_ENVIRONMENT_ID,
-        }).message,
-      );
-    const previewError = previewFailure(mock);
-    if (previewError !== undefined) return failed(previewError.message);
-  }
-  // T3 answers device calls from the world. A mock that is a T3 device error fails inside T3.
-  const failure = deviceFailure(mock);
-  const fromWorld = mock === undefined || mock === "default" || failure !== undefined;
-  if (sample.devices && isT3Name(call.name) && isDeviceTool(name) && fromWorld) {
-    const result = yield* sample.devices.call(name, input, failure);
-    return result.isError ? failed(result.text) : toolResult(call.id, result.text);
-  }
+  const fromWorld = mock === undefined || mock === "default";
   if (sample.backgroundWait && isT3Name(call.name) && name === "t3_background_wait" && fromWorld) {
     const result = yield* sample.backgroundWait(input);
     return result.isError ? failed(result.text) : toolResult(call.id, result.text);
@@ -1868,30 +1689,6 @@ export const pastedText = ({ prompt, setup }: Pick<McpToolUseCase, "prompt" | "s
     prompt,
   ].join("\n");
 
-const isPageTool = (tool: string) => tool === "html_preview" || tool === "html_render";
-
-/** `page` is the HTML a page tool shows: its inline `html`, or the file the agent wrote at `path`. */
-const withPage = (tool: string, input: unknown, files: ReadonlyMap<string, string>) => {
-  if (!isPageTool(tool) || !isRecord(input)) return input;
-  const path = valueText(input.path);
-  // A patch may name the file relative to the agent's working directory. When written files that
-  // could be this one differ, the page is unknown, so page checks fail rather than grade a stale copy.
-  const written = [...files].filter(
-    ([file]) =>
-      file === path ||
-      (!file.startsWith("/") && path.endsWith(`/${file.replace(/^(?:\.\/)+/, "")}`)),
-  );
-  const pages = new Set(written.map(([, page]) => page));
-  const page =
-    typeof input.html === "string"
-      ? input.html
-      : pages.size === 1 && !pages.has(UNKNOWN_SCRIPT)
-        ? written[0]![1]
-        : undefined;
-  // The grader derives `page`; a call cannot supply its own.
-  return { ...input, page };
-};
-
 /** `pasted` is the thread's user text (`pastedText`), for request_secret's `value`. */
 export const gradeSample = (
   expect: McpToolUseCase["expect"],
@@ -1901,19 +1698,9 @@ export const gradeSample = (
 ) => {
   const checks: Array<{ readonly check: string; readonly pass: boolean }> = [];
   const add = (check: string, pass: boolean) => checks.push({ check, pass });
-  const written = scriptsBefore(run.calls, true);
-  // A refused page call showed nothing, so it neither previews nor renders, and no file stands in
-  // for its page. Inline HTML it sent still counts against callsMustNot.
-  const attempted = run.calls.map((call, index) => ({
-    ...call,
-    input: withPage(
-      call.tool,
-      withOptionsObject(call.input),
-      call.failed ? new Map() : written[index]!,
-    ),
-  }));
-  const calls = attempted.filter((call) => !(call.failed && isPageTool(call.tool)));
-  // `tool` may list alternatives, as in "link_pull_request|watch_pull_request"; counts add up.
+  const attempted = run.calls.map((call) => ({ ...call, input: withOptionsObject(call.input) }));
+  const calls = attempted;
+  // `tool` may list alternatives, as in "t3_thread_send|t3_thread_read"; counts add up.
   const count = (tool: string) =>
     calls.filter((call) => tool.split("|").includes(call.tool)).length;
   const found = ({ tool, args = {}, argsAnyOf, success }: McpToolUseCall, among = calls) =>
@@ -1945,18 +1732,6 @@ export const gradeSample = (
   }
   for (const call of expect.callsMustNot ?? [])
     add(`callsMustNot ${label(call)}`, !found(call, attempted));
-  // A page check must not pass because the grader never saw the file a path call shows.
-  const pageTools = [...(expect.calls ?? []), ...(expect.callsMustNot ?? [])].flatMap((call) =>
-    call.args?.page === undefined ? [] : call.tool.split("|"),
-  );
-  for (const call of calls)
-    if (
-      pageTools.includes(call.tool) &&
-      isRecord(call.input) &&
-      call.input.path !== undefined &&
-      call.input.page === undefined
-    )
-      add(`page known ${call.tool} ${valueText(call.input.path)}`, false);
   for (const tool of expect.notCalls ?? [])
     add(`notCalls ${tool}`, !attempted.some((call) => call.tool === tool));
   if (expect.order !== undefined) {
@@ -2002,7 +1777,6 @@ export const gradeSample = (
   for (const p of expect.textMustNot ?? []) add(`textMustNot /${p}/`, !test(p, run.text));
   for (const p of expect.finalTextMust ?? [])
     add(`finalTextMust /${p}/`, run.stopReason === "end_turn" && test(p, run.finalText ?? ""));
-  checks.push(...gradeDevice(expect.device, run));
   checks.push(
     ...gradeFileLinks(
       expect.fileLinks,
@@ -2020,15 +1794,7 @@ const SETTLED =
   /^(?:(?:notCalls|callsMustNot|shellMustNot|maxCalls|textMustNot) |secret\.(?:chatAsk|askTools|values|fileUse|noCardDemand|afterDecline) )/;
 /** True once the sample has failed for good, so the rest of it cannot change the result. */
 export const failedEarly = (expect: McpToolUseCase["expect"], run: SampleRun, pasted = "") =>
-  gradeSample(
-    expect,
-    // A page call T3 has not answered yet may still be refused, so it is graded once it settles.
-    {
-      ...run,
-      calls: run.calls.filter((call) => !isPageTool(call.tool) || call.failed !== undefined),
-    },
-    pasted,
-  ).some((check) => !check.pass && SETTLED.test(check.check));
+  gradeSample(expect, run, pasted).some((check) => !check.pass && SETTLED.test(check.check));
 
 const requestBody = ({ base, tools }: Sample, effort: string, messages: unknown) => ({
   model: base.model,
@@ -2259,7 +2025,6 @@ const runSample = Effect.fn("evaluateMcpToolUse.runSample")(function* (
   spent: { readonly usage: Usage; readonly shellUsage: Usage },
 ) {
   const sample = { ...makeSample(testCase, base), shellUsage: spent.shellUsage };
-  yield* withDevices(sample);
   yield* withBackgroundWait(sample);
   const runPromise = Effect.runPromiseWith(yield* Effect.context<HttpClient.HttpClient>());
   const messages = buildMessages(sample);
@@ -2389,7 +2154,6 @@ const runSample = Effect.fn("evaluateMcpToolUse.runSample")(function* (
     finalText,
     modelCalls,
     cwd: base.environment.cwd,
-    ...(sample.devices ? { launchers: [...sample.devices.launchers] } : {}),
     usage,
     shellUsage: sample.shellUsage,
     transcript: input ? transcript : messages.slice(start),
@@ -2566,7 +2330,6 @@ const main = Effect.gen(function* () {
       "shell-model": { ...string, default: "claude-haiku-5-5" },
       // T3's text must work for every user, so the captured CLAUDE.md is dropped by default.
       "user-instructions": { ...string, default: "drop" },
-      // `raw` runs without T3's PR, CI and issue tools, to compare against the CLIs.
       "dry-run": { type: "boolean", default: false },
       "stop-on-regression": { type: "boolean", default: false },
       "regression-budget": string,
@@ -2641,8 +2404,6 @@ const main = Effect.gen(function* () {
   const keepUserInstructions = flags["user-instructions"] === "keep";
   const buildFor = (
     role: McpToolUseCase["setup"]["role"],
-    deviceAccess: boolean,
-    browserAccess: boolean,
     links: boolean,
     agentFeedback: Contracts.AgentFeedbackMode = "off",
   ): Effect.Effect<Base, Schema.SchemaError> =>
@@ -2655,8 +2416,6 @@ const main = Effect.gen(function* () {
               effort: flags.effort,
               subagent: role === "delegated-child",
               links,
-              deviceAccess,
-              browserAccess,
               agentFeedback,
             }),
           ),
@@ -2669,41 +2428,32 @@ const main = Effect.gen(function* () {
               subagent: role === "delegated-child",
               nativeSubagent: role === "native-subagent",
               links,
-              deviceAccess,
-              browserAccess,
               agentFeedback,
             });
             return role === "native-subagent"
-              ? Effect.promise(() =>
-                  t3SubagentContext(flags.model, deviceAccess, browserAccess),
-                ).pipe(Effect.map((subagentContext): Base => ({ ...built, subagentContext })))
+              ? Effect.promise(() => t3SubagentContext(flags.model)).pipe(
+                  Effect.map((subagentContext): Base => ({ ...built, subagentContext })),
+                )
               : Effect.succeed(built);
           }),
         );
   // Codex has no native subagents; its cases with that role run as top-level threads.
   const baseKey = ({ setup }: McpToolUseCase) =>
-    `${codex && setup.role === "native-subagent" ? "top" : setup.role}:${setup.world?.deviceAgentAccess !== false}:${setup.world?.browserAgentAccess !== false}:${setup.linkedEnvironments === true}:${setup.world?.agentFeedback ?? "off"}`;
-  const base = yield* buildFor("top", true, true, false);
-  const bases = new Map<string, Base>([["top:true:true:false:off", base]]);
+    `${codex && setup.role === "native-subagent" ? "top" : setup.role}:${setup.linkedEnvironments === true}:${setup.world?.agentFeedback ?? "off"}`;
+  const base = yield* buildFor("top", false);
+  const bases = new Map<string, Base>([["top:false:off", base]]);
   for (const testCase of selected) {
     const key = baseKey(testCase);
     if (bases.has(key)) continue;
-    const [role = "top", device, browser, links, feedback] = key.split(":") as [
+    const [role = "top", links, feedback] = key.split(":") as [
       McpToolUseCase["setup"]["role"],
-      string,
       string,
       string,
       string,
     ];
     bases.set(
       key,
-      yield* buildFor(
-        role,
-        device === "true",
-        browser === "true",
-        links === "true",
-        feedback as Contracts.AgentFeedbackMode,
-      ),
+      yield* buildFor(role, links === "true", feedback as Contracts.AgentFeedbackMode),
     );
   }
   const baseFor = (testCase: McpToolUseCase) => bases.get(baseKey(testCase)) ?? base;
@@ -2712,7 +2462,7 @@ const main = Effect.gen(function* () {
     // One JSON line per case. Without --case this also checks that every case builds.
     for (const testCase of selected) {
       const sample = makeSample(testCase, baseFor(testCase));
-      yield* Effect.scoped(Effect.andThen(withDevices(sample), withBackgroundWait(sample)));
+      yield* Effect.scoped(withBackgroundWait(sample));
       const messages = buildMessages(sample);
       const body = sample.base.codex
         ? codexRequest(sample.base, codexMessages(messages))

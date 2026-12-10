@@ -4,7 +4,6 @@ import {
   type EnvironmentId,
   McpCapabilityUnavailableError,
   OrchestratorMcpFailure,
-  PreviewAutomationUnavailableError,
   type ProviderInstanceId,
   type ProviderInteractionMode,
   type OrchestrationV2LinkedSender,
@@ -18,13 +17,7 @@ import * as Fiber from "effect/Fiber";
 import type { McpToolExposureMode } from "@t3tools/provider-core/server/mcpSession";
 import { formatThreadLink, hostedThreadLink } from "@t3tools/shared/threadLinks";
 
-const ALL_MCP_CAPABILITIES = [
-  "preview",
-  "orchestration",
-  "worktree",
-  "device",
-  "background-wait",
-] as const;
+const ALL_MCP_CAPABILITIES = ["orchestration", "worktree", "background-wait"] as const;
 export type McpCapability = (typeof ALL_MCP_CAPABILITIES)[number];
 
 export interface McpThreadCaller {
@@ -259,14 +252,10 @@ export const hiddenWhileFeedbackOff = (): boolean => {
   return scope?.agentFeedback !== undefined && scope.agentFeedback !== "off";
 };
 
-export type McpCapabilityError<C extends McpCapability> = C extends "preview"
-  ? PreviewAutomationUnavailableError
-  : McpCapabilityUnavailableError;
-
 const missingCapability = (
   invocation: McpInvocationScope,
   capability: McpCapability,
-): PreviewAutomationUnavailableError | McpCapabilityUnavailableError => {
+): McpCapabilityUnavailableError => {
   const fields = {
     environmentId: invocation.environmentId,
     ...(invocation.thread === undefined
@@ -277,30 +266,16 @@ const missingCapability = (
           providerInstanceId: invocation.thread.providerInstanceId,
         }),
   };
-  return capability === "preview"
-    ? new PreviewAutomationUnavailableError({ capability, ...fields })
-    : new McpCapabilityUnavailableError({ capability, ...fields });
+  return new McpCapabilityUnavailableError({ capability, ...fields });
 };
 
-export const requireMcpCapability = <const C extends McpCapability>(
-  capability: C,
-): Effect.Effect<McpInvocationScope, McpCapabilityError<C>, McpInvocationContext> =>
+export const requireMcpCapability = (
+  capability: McpCapability,
+): Effect.Effect<McpInvocationScope, McpCapabilityUnavailableError, McpInvocationContext> =>
   McpInvocationContext.pipe(
     Effect.filterOrFail(
       (invocation) => invocation.capabilities.has(capability),
-      (invocation) => missingCapability(invocation, capability) as McpCapabilityError<C>,
-    ),
-    Effect.withSpan("mcp.requireCapability"),
-  );
-
-export const requireThreadMcpCapability = <const C extends "preview" | "device">(
-  capability: C,
-): Effect.Effect<McpThreadInvocationScope, McpCapabilityError<C>, McpInvocationContext> =>
-  McpInvocationContext.pipe(
-    Effect.filterOrFail(
-      (invocation): invocation is McpThreadInvocationScope =>
-        invocation.capabilities.has(capability) && invocation.thread !== undefined,
-      (invocation) => missingCapability(invocation, capability) as McpCapabilityError<C>,
+      (invocation) => missingCapability(invocation, capability),
     ),
     Effect.withSpan("mcp.requireCapability"),
   );

@@ -1396,7 +1396,7 @@ describe("extractMcpToolCallIdentity", () => {
   });
 
   it("unwraps T3 tool_call proxy invocations to the target tool and arguments", () => {
-    const htmlArgs = { title: "Chart", html: "<p>hi</p>", height: 320 };
+    const htmlArgs = { query: "chart" };
     expect(
       extractMcpToolCallIdentity(
         toolCallFromUpdate({
@@ -1405,12 +1405,12 @@ describe("extractMcpToolCallIdentity", () => {
           kind: "other",
           title: "Run mcp_t3-code_tool_call",
           status: "pending",
-          rawInput: { name: "html_render", arguments: htmlArgs },
+          rawInput: { name: "t3_thread_search", arguments: htmlArgs },
         }),
       ),
     ).toEqual({
       server: "t3-code",
-      tool: "html_render",
+      tool: "t3_thread_search",
       input: htmlArgs,
     });
 
@@ -1445,14 +1445,14 @@ describe("extractMcpToolCallIdentity", () => {
           kind: "other",
           title: "tool_call",
           status: "pending",
-          rawInput: { name: "html_render", arguments: htmlArgs },
+          rawInput: { name: "t3_thread_search", arguments: htmlArgs },
         }),
       ),
     ).toBeUndefined();
   });
 
   it("recovers T3 identity from Kiro's @-scoped titles", () => {
-    for (const tool of ["html_render", "t3_thread_read", "delegate_task"]) {
+    for (const tool of ["t3_thread_search", "t3_thread_read", "delegate_task"]) {
       const toolCall = toolCallFromUpdate({
         sessionUpdate: "tool_call",
         toolCallId: "kiro-1",
@@ -1509,7 +1509,7 @@ describe("extractMcpToolCallIdentity", () => {
         ServerName: "t3-code",
         ToolName: "tool_call",
         Arguments: {
-          name: "html_render",
+          name: "t3_thread_search",
           arguments: { title: "Chart", html: "<p>hi</p>", height: 240 },
         },
       },
@@ -1517,7 +1517,7 @@ describe("extractMcpToolCallIdentity", () => {
 
     expect(extractMcpToolCallIdentity(toolCall)).toEqual({
       server: "t3-code",
-      tool: "html_render",
+      tool: "t3_thread_search",
       input: { title: "Chart", html: "<p>hi</p>", height: 240 },
     });
   });

@@ -5,7 +5,6 @@ import type {
 } from "@t3tools/contracts";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { commandItemOutput } from "@t3tools/shared/commandOutput";
-import { MCP_APP_OUTPUT_KEY } from "@t3tools/shared/mcpApp";
 import { viewedImagePreviewPath } from "@t3tools/shared/mediaPreview";
 import {
   collectToolFilePaths,
@@ -14,7 +13,6 @@ import {
 } from "@t3tools/shared/toolActivity";
 import {
   compactDynamicToolOutput,
-  mcpToolResultOutput,
   toolOutputImageBlocks,
   toolOutputImages,
 } from "@t3tools/shared/toolOutput";
@@ -339,18 +337,6 @@ export function turnItemNeedsDetailFetch(item: OrchestrationV2TurnItem): boolean
   }
 }
 
-// App calls store the provider result beside the app reference; its images get no preview.
-function dynamicToolOutputText(
-  item: Extract<OrchestrationV2TurnItem, { readonly type: "dynamic_tool" }>,
-): string | null {
-  const output = item.output;
-  if (!isRecord(output) || !(MCP_APP_OUTPUT_KEY in output) || !("result" in output)) {
-    return formatToolValue(output, viewedImagePreviewPath(item.viewedImagePath) !== undefined);
-  }
-  const result = output.result;
-  return formatToolValue(isRecord(result) ? mcpToolResultOutput(result) : result, false, []);
-}
-
 const MAX_FILE_READ_LINES = 2_000;
 
 export interface FileReadExcerpt {
@@ -602,7 +588,9 @@ export function turnItemOutputText(item: OrchestrationV2TurnItem): string | null
       return output?.trim() ? output : null;
     }
     case "dynamic_tool":
-      return item.outputOmitted === true ? null : dynamicToolOutputText(item);
+      return item.outputOmitted === true
+        ? null
+        : formatToolValue(item.output, viewedImagePreviewPath(item.viewedImagePath) !== undefined);
     case "file_search":
       return (
         fileSearchFailureText(item) ??

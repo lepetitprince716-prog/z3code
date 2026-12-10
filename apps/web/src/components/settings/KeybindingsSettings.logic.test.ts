@@ -206,7 +206,7 @@ describe("KeybindingsSettings.logic", () => {
       },
     });
     for (const [expression, condition] of [
-      ["previewOpen && !previewFocus", "previewOpen"],
+      ["terminalOpen && !previewFocus", "terminalOpen"],
       ["composerFocus && turnRunning && composerEmpty", "composerEmpty"],
     ] as const) {
       const draft = parseWhenExpressionDraft(expression);

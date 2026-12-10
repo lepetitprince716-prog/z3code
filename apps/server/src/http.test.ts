@@ -29,13 +29,6 @@ import {
 } from "effect/http";
 
 import {
-  injectMcpAppCsp,
-  injectMcpAppCookieBootstrap,
-  injectMcpAppDocumentBootstrap,
-  injectMcpAppThemeBootstrap,
-  MCP_APP_MAX_HTML_BYTES,
-} from "@t3tools/shared/mcpApp";
-import {
   AuthOrchestrationOperateScope,
   AuthSessionId,
   ORCHESTRATION_PROTOCOL_HEADER,
@@ -45,7 +38,10 @@ import {
   DESKTOP_READINESS_PROOF_PATH,
   isValidDesktopReadinessProof,
 } from "@t3tools/shared/desktopReadinessProof";
-import { FILE_PREVIEW_SCROLL_SCRIPT } from "@t3tools/shared/htmlRender";
+import {
+  FILE_PREVIEW_HTML_MAX_BYTES,
+  FILE_PREVIEW_SCROLL_SCRIPT,
+} from "@t3tools/shared/htmlRender";
 
 import { openMediaFile } from "./assets/MediaFile.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
@@ -54,67 +50,6 @@ import * as BrowserTraceCollector from "./observability/BrowserTraceCollector.ts
 
 import { assetResponseHeaders, assetFileResponse, downloadContentDisposition } from "./http.ts";
 import * as ServerHttp from "./http.ts";
-
-describe("MCP app asset responses", () => {
-  it.effect(
-    "transforms existing snapshots only with explicit render intent and fresh metadata",
-    () =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-mcp-theme-" });
-        const file = path.join(directory, "app.html");
-        const html = injectMcpAppCsp(
-          "<html><head><script>vendor()</script></head><body>☃</body></html>",
-          undefined,
-        );
-        yield* fs.writeFileString(file, html);
-        const proof = "document-proof";
-        const asset = {
-          path: file,
-          mimeType: "text/html",
-          renderIntent: "mcp-app" as const,
-          mcpAppDocumentProof: proof,
-        };
-        for (const method of ["GET", "HEAD"] as const) {
-          const response = HttpServerResponse.toWeb(
-            yield* assetFileResponse(asset, "bytes=0-1", undefined, method, true),
-          );
-          const expected = injectMcpAppDocumentBootstrap(
-            injectMcpAppCookieBootstrap(injectMcpAppThemeBootstrap(html)),
-            proof,
-          );
-          expect(response.status).toBe(200);
-          expect(response.headers.get("content-length")).toBe(
-            String(new TextEncoder().encode(expected).byteLength),
-          );
-          expect(response.headers.get("etag")).toBeNull();
-          expect(response.headers.get("last-modified")).toBeNull();
-          expect(response.headers.get("cache-control")).toBe("private, no-store");
-          expect(response.headers.get("referrer-policy")).toBe("no-referrer");
-          expect(response.headers.get("content-security-policy")).toBe(
-            "sandbox allow-scripts allow-forms allow-popups allow-downloads",
-          );
-          expect(yield* Effect.promise(() => response.text())).toBe(
-            method === "HEAD" ? "" : expected,
-          );
-        }
-        const fetched = HttpServerResponse.toWeb(yield* assetFileResponse(asset));
-        expect(yield* Effect.promise(() => fetched.text())).not.toContain(proof);
-        for (const download of [false, true]) {
-          const response = HttpServerResponse.toWeb(
-            yield* assetFileResponse({
-              path: file,
-              mimeType: "text/html",
-              download,
-              ...(download ? { renderIntent: "mcp-app" as const } : {}),
-            }),
-          );
-          expect(yield* Effect.promise(() => response.text())).toBe(html);
-        }
-      }).pipe(Effect.provide(layerFileResponse)),
-  );
-});
 
 describe("workspace page preview responses", () => {
   it.effect("append the scroll script only to inline HTML previews", () =>
@@ -806,14 +741,7 @@ describe("asset conditional requests", () => {
         ]) {
           // Matching conditional headers take precedence over Range requests (RFC 9110 §13.2.2).
           const unchanged = HttpServerResponse.toWeb(
-            yield* assetFileResponse(
-              yield* openAsset,
-              "bytes=0-2",
-              undefined,
-              "GET",
-              false,
-              conditional,
-            ),
+            yield* assetFileResponse(yield* openAsset, "bytes=0-2", undefined, "GET", conditional),
           );
           expect(unchanged.status).toBe(304);
           expect(unchanged.headers.get("etag")).toBe(etag);
@@ -824,7 +752,7 @@ describe("asset conditional requests", () => {
 
         // Date-only If-Modified-Since does not return 304 for signed files, avoiding stale same-second overwrites.
         const dateOnly = HttpServerResponse.toWeb(
-          yield* assetFileResponse(yield* openAsset, undefined, undefined, "GET", false, {
+          yield* assetFileResponse(yield* openAsset, undefined, undefined, "GET", {
             ifModifiedSince: lastModified!,
           }),
         );
@@ -833,7 +761,7 @@ describe("asset conditional requests", () => {
 
         // If-None-Match mismatch takes precedence over matching If-Modified-Since.
         const mismatched = HttpServerResponse.toWeb(
-          yield* assetFileResponse(yield* openAsset, undefined, undefined, "GET", false, {
+          yield* assetFileResponse(yield* openAsset, undefined, undefined, "GET", {
             ifNoneMatch: '"stale"',
             ifModifiedSince: lastModified!,
           }),
@@ -845,7 +773,7 @@ describe("asset conditional requests", () => {
         yield* fs.writeFileString(filePath, "png-bytes-same-second");
         yield* fs.utimes(filePath, sameSecondModified, sameSecondModified);
         const sameSecondDateOnly = HttpServerResponse.toWeb(
-          yield* assetFileResponse(yield* openAsset, undefined, undefined, "GET", false, {
+          yield* assetFileResponse(yield* openAsset, undefined, undefined, "GET", {
             ifModifiedSince: lastModified!,
           }),
         );
@@ -860,7 +788,7 @@ describe("asset conditional requests", () => {
         yield* fs.writeFileString(filePath, "png-bytes-version-2");
         yield* fs.utimes(filePath, secondModified, secondModified);
         const updated = HttpServerResponse.toWeb(
-          yield* assetFileResponse(yield* openAsset, undefined, undefined, "GET", false, {
+          yield* assetFileResponse(yield* openAsset, undefined, undefined, "GET", {
             ifNoneMatch: etag!,
           }),
         );
@@ -931,7 +859,6 @@ describe("asset conditional requests", () => {
               undefined,
               undefined,
               method,
-              false,
               { ifNoneMatch },
             ),
           );
@@ -950,7 +877,6 @@ describe("asset conditional requests", () => {
             undefined,
             undefined,
             "GET",
-            false,
             { ifModifiedSince: firstModified.toUTCString() },
           ),
         );
@@ -969,7 +895,6 @@ describe("asset conditional requests", () => {
             undefined,
             undefined,
             "GET",
-            false,
             { ifNoneMatch: differentScriptEtag },
           ),
         );
@@ -992,7 +917,6 @@ describe("asset conditional requests", () => {
             undefined,
             undefined,
             "GET",
-            false,
             { ifNoneMatch: etagV1!, ifModifiedSince: firstModified.toUTCString() },
           ),
         );
@@ -1010,7 +934,6 @@ describe("asset conditional requests", () => {
             undefined,
             undefined,
             "GET",
-            false,
             { ifNoneMatch: etagV2! },
           ),
         );
@@ -1022,7 +945,7 @@ describe("asset conditional requests", () => {
         const oversizedPage = path.join(directory, "huge.html");
         yield* fs.writeFileString(
           oversizedPage,
-          "x".repeat(MCP_APP_MAX_HTML_BYTES + 128 * 1024 + 1),
+          "x".repeat(FILE_PREVIEW_HTML_MAX_BYTES + 128 * 1024 + 1),
         );
         const oversized = HttpServerResponse.toWeb(
           yield* assetFileResponse(
@@ -1030,7 +953,6 @@ describe("asset conditional requests", () => {
             undefined,
             undefined,
             "GET",
-            false,
             { ifNoneMatch: "*" },
           ),
         );
@@ -1101,7 +1023,6 @@ describe("asset conditional requests", () => {
               undefined,
               undefined,
               method,
-              false,
               { ifNoneMatch },
             ),
           );
@@ -1120,7 +1041,6 @@ describe("asset conditional requests", () => {
             undefined,
             undefined,
             "GET",
-            false,
             { ifModifiedSince: firstModified.toUTCString() },
           ),
         );
@@ -1142,7 +1062,6 @@ describe("asset conditional requests", () => {
             undefined,
             undefined,
             "GET",
-            false,
             { ifNoneMatch: etagV1! },
           ),
         );
@@ -1159,7 +1078,6 @@ describe("asset conditional requests", () => {
             undefined,
             undefined,
             "GET",
-            false,
             { ifModifiedSince: firstModified.toUTCString() },
           ),
         );
@@ -1174,7 +1092,6 @@ describe("asset conditional requests", () => {
             undefined,
             undefined,
             "GET",
-            false,
             { ifNoneMatch: etagV2! },
           ),
         );
@@ -1190,7 +1107,6 @@ describe("asset conditional requests", () => {
               range,
               undefined,
               "GET",
-              false,
               { ifNoneMatch: etagV2! },
             ),
           );
@@ -1208,7 +1124,6 @@ describe("asset conditional requests", () => {
             "bytes=11-14",
             undefined,
             "GET",
-            false,
             { ifNoneMatch: etagV1! },
           ),
         );
@@ -1238,7 +1153,6 @@ describe("asset conditional requests", () => {
               "bytes=15-",
               undefined,
               "GET",
-              false,
               conditional,
             ),
           );
@@ -1266,7 +1180,6 @@ describe("asset conditional requests", () => {
             undefined,
             undefined,
             "GET",
-            false,
             { ifNoneMatch: "*" },
           ),
         );
@@ -1277,7 +1190,7 @@ describe("asset conditional requests", () => {
 
         // Oversized file-preview dependencies omit validators and never return 304 while preserving Range.
         const oversizedStyle = path.join(directory, "huge.css");
-        const oversizedBytes = new Uint8Array(MCP_APP_MAX_HTML_BYTES + 1).fill(120);
+        const oversizedBytes = new Uint8Array(FILE_PREVIEW_HTML_MAX_BYTES + 1).fill(120);
         yield* fs.writeFile(oversizedStyle, oversizedBytes);
         yield* fs.utimes(oversizedStyle, firstModified, firstModified);
         for (const conditional of [
@@ -1290,7 +1203,6 @@ describe("asset conditional requests", () => {
               undefined,
               undefined,
               "GET",
-              false,
               conditional,
             ),
           );
@@ -1331,7 +1243,7 @@ describe("asset conditional requests", () => {
         { path: canonicalPath, file, mimeType: "audio/wav" },
       ]) {
         const response = HttpServerResponse.toWeb(
-          yield* assetFileResponse(asset, undefined, undefined, "GET", false, { ifNoneMatch: "*" }),
+          yield* assetFileResponse(asset, undefined, undefined, "GET", { ifNoneMatch: "*" }),
         );
         expect(response.status).toBe(200);
         expect(response.headers.get("cache-control")).toBe("private, no-store");
@@ -1360,7 +1272,6 @@ describe("asset conditional requests", () => {
           undefined,
           undefined,
           "GET",
-          false,
           { ifNoneMatch: "*" },
         ).pipe(Effect.provideService(FileSystem.FileSystem, noMtimeFs)),
       );
@@ -1405,7 +1316,6 @@ describe("asset conditional requests", () => {
                   request.method === "GET" ? request.headers.range : undefined,
                   request.headers["if-range"],
                   request.method === "HEAD" ? "HEAD" : "GET",
-                  false,
                   { ifNoneMatch: request.headers["if-none-match"] },
                 );
               }),

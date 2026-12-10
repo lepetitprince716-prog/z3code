@@ -17,11 +17,15 @@ import {
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2RunAttempt,
+  OrchestrationV2DomainEventJson,
+  OrchestrationV2TurnItemJson,
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
 import type { ThreadRuntimeSummary } from "@t3tools/client-runtime/state/shell";
 import { deriveMessagesTimelineRows } from "./components/chat/MessagesTimeline.logic";
 import * as DateTime from "effect/DateTime";
+import * as Schema from "effect/Schema";
+import { turnItemOutputText } from "@t3tools/client-runtime/work-log/item-detail";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -44,6 +48,9 @@ import {
   withStreamedText,
 } from "./test-fixtures";
 import type { ChatMessage } from "./types";
+
+const decodeDomainEvent = Schema.decodeSync(Schema.fromJsonString(OrchestrationV2DomainEventJson));
+const encodeTurnItem = Schema.encodeSync(OrchestrationV2TurnItemJson);
 
 function streamingPlanArtifact(
   fixture: ReturnType<typeof makeStreamingWorkTimelineFixture>,
@@ -1154,7 +1161,7 @@ describe("native provider presentation in the v2 timeline", () => {
   );
 });
 
-describe("HTML renders in the timeline", () => {
+describe("tool results in the timeline", () => {
   const runId = RunId.make("render-run");
   const at = (second: number) =>
     DateTime.makeUnsafe(`2026-09-04T12:00:${String(second).padStart(2, "0")}.000Z`);
@@ -1181,7 +1188,6 @@ describe("HTML renders in the timeline", () => {
     sourceItemId: item.id,
     item,
   });
-  const htmlRender = { attachmentId: "render-thread-chart.html", title: "Chart", height: 420 };
   const renderCall = (
     status: OrchestrationV2TurnItem["status"],
     output?: unknown,
@@ -1189,8 +1195,8 @@ describe("HTML renders in the timeline", () => {
     ...base("render", 2),
     status,
     type: "dynamic_tool",
-    toolName: "mcp__t3-code__html_render",
-    input: { title: "Chart", height: 420 },
+    toolName: "weather.get_weather",
+    input: {},
     ...(output === undefined ? {} : { output }),
   });
   const command = (id: string, second: number): OrchestrationV2TurnItem => ({
@@ -1242,26 +1248,6 @@ describe("HTML renders in the timeline", () => {
       supportsConversationRollback: false,
     }).map((row) => row.kind);
 
-  it("shows a completed render in place, above the reply, through the turn fold", () => {
-    const entries = turn(
-      renderCall("completed", { structuredContent: { htmlRender }, content: [] }),
-    );
-    expect(entries.find((entry) => entry.kind === "html-render")).toMatchObject({
-      id: "render",
-      runId,
-      htmlRender,
-    });
-    expect(rowsFor(entries, false)).toEqual(["message", "turn-fold", "html-render", "message"]);
-    expect(rowsFor(entries, true)).toEqual([
-      "message",
-      "turn-fold",
-      "work",
-      "html-render",
-      "work",
-      "message",
-    ]);
-  });
-
   it("shows a sent message in place through the turn fold, and only once sent", () => {
     const sentMessage = "Draft reply:\n\n> Thanks, Thursday works.";
     const send = (
@@ -1285,31 +1271,34 @@ describe("HTML renders in the timeline", () => {
     expect(turn(send("running")).some((entry) => entry.kind === "sent-message")).toBe(false);
   });
 
-  it("hosts a captured MCP app after its tool row, from any provider's tool", () => {
-    const mcpApp = {
-      attachmentId: "render-thread-app-html",
-      server: "weather",
-      tool: "get_weather",
-      resourceUri: "ui://weather/dashboard",
-    };
-    const call = renderCall("completed", { t3McpApp: mcpApp, result: { content: [] } });
-    const entries = turn(
-      call.type === "dynamic_tool" ? { ...call, toolName: "weather.get_weather" } : call,
-    );
-    expect(entries.find((entry) => entry.kind === "mcp-app")).toMatchObject({
-      id: "mcp-app:render",
-      itemId: "render",
-      mcpApp,
+  it("decodes a stored MCP app tool event and shows ordinary tool output", () => {
+    const text = "Forecast: clear skies.";
+    const call = renderCall("completed", {
+      t3McpApp: {
+        attachmentId: "render-thread-app-html",
+        server: "weather",
+        tool: "get_weather",
+        resourceUri: "ui://weather/dashboard",
+      },
+      result: { content: [{ type: "text", text }] },
     });
-    expect(rowsFor(entries, false)).toEqual(["message", "turn-fold", "mcp-app", "message"]);
-  });
-
-  it.each([
-    ["errored", "completed", { structuredContent: { htmlRender }, isError: true }],
-  ] as const)("keeps a %s call in the work log", (_label, status, output) => {
-    const entries = turn(renderCall(status, output));
-    expect(entries.some((entry) => entry.kind === "html-render")).toBe(false);
-    expect(entries.find((entry) => entry.id === "render")?.kind).toBe("work");
+    const event = decodeDomainEvent(
+      JSON.stringify({
+        id: "old-tool-event",
+        type: "turn-item.updated",
+        threadId: call.threadId,
+        runId,
+        occurredAt: DateTime.formatIso(at(2)),
+        payload: encodeTurnItem(call),
+      }),
+    );
+    if (event.type !== "turn-item.updated") throw new Error("Expected a tool event");
+    expect(turnItemOutputText(event.payload)).toContain(text);
+    const entries = turn(event.payload);
+    expect(entries.filter((entry) => entry.id === "render").map((entry) => entry.kind)).toEqual([
+      "work",
+    ]);
+    expect(rowsFor(entries, false)).toEqual(["message", "turn-fold", "message"]);
   });
 });
 

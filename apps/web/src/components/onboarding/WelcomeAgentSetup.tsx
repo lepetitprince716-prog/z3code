@@ -20,7 +20,7 @@ import { CheckIcon, CopyIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { m } from "~/i18n/messages";
-import { isWebUrl } from "../../browser/webUrl";
+import { isWebUrl } from "../../lib/webUrl";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { ensureLocalApi } from "../../localApi";
 import { cn } from "../../lib/utils";

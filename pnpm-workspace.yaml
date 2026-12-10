@@ -13,8 +13,6 @@ allowBuilds:
   bufferutil: false
   core-js: false
   esbuild: true
-  # Ships prebuilds; its host-architecture probe triggers source builds during cross-packaging.
-  koffi: false
   node-pty: true
   utf-8-validate: false
 

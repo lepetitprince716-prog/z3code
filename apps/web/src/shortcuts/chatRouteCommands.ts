@@ -1,15 +1,10 @@
-import { AuthPreviewOperateScope, type EnvironmentId } from "@t3tools/contracts";
 import type { AnyRouter } from "@tanstack/react-router";
-import { msg } from "gt-react";
 
-import { stackedThreadToast, toastManager } from "~/components/ui/toast";
-import { m } from "~/i18n/messages";
-import { isPreviewAvailableFor } from "../browser/previewRuntime";
 import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
 import { useComposerDraftStore } from "../composerDraftStore";
-import { dispatchPreviewAction, type PreviewAction } from "../components/preview/previewActionBus";
 import { isAppModalPage } from "../components/sidebar/mainAppLocation";
-import { isBrowserSurfaceFocused, isPanelFindAvailable } from "../lib/previewFocus";
+import { requestPanelFind } from "../lib/panelFind";
+import { isPanelFindAvailable } from "../lib/previewFocus";
 import {
   resolveScopedNewThreadProjectRef,
   shouldCreateNewThreadInCurrentProject,
@@ -26,7 +21,7 @@ import {
   pickableProjectGroups,
   selectProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
-import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
+import { isRightPanelOpen } from "../rightPanelStore";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import {
   buildSidebarProjectSnapshots,
@@ -36,7 +31,6 @@ import { readProjects, readThreadShell } from "../state/entities";
 import { defaultProjectFallbackReadyAtom } from "../state/projects";
 import { environmentPresentations } from "../state/presentation";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
-import { readEnvironmentScope } from "../state/session";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { resolveThreadRouteTarget } from "../threadRoutes";
@@ -46,7 +40,7 @@ import { type CommandHandler, registerCommands } from "./dispatcher";
 const CHAT_ROUTE_ID = "/_chat";
 
 /**
- * New-thread and preview commands, live while a chat route is showing and no
+ * New-thread and panel find commands, live while a chat route is showing and no
  * modal page (Settings, Usage) covers it. Everything is read at event time, so
  * the scope is registered once instead of re-registering on every store change.
  */
@@ -66,21 +60,6 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
   const readRouteThreadRef = () => {
     const target = readRouteTarget();
     return target?.kind === "server" ? target.threadRef : null;
-  };
-  const readRouteEnvironmentId = () => {
-    const target = readRouteTarget();
-    if (!target) return null;
-    return target.kind === "server"
-      ? target.threadRef.environmentId
-      : (useComposerDraftStore.getState().getDraftSession(target.draftId)?.environmentId ?? null);
-  };
-  const readPreviewOpen = () => {
-    const threadRef = readRouteThreadRef();
-    // Store-only on purpose: the URL-aware arbitration lives in ChatView's
-    // preview toggle, which the action bus reaches.
-    return threadRef
-      ? selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, threadRef) === "preview"
-      : false;
   };
   const readThreadContext = () => {
     const lastUsedProjectKey = readLastUsedProjectKey();
@@ -114,8 +93,6 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
       primaryEnvironmentId: appAtomRegistry.get(primaryEnvironmentIdAtom),
       resolveEnvironmentLabel: () => null,
     });
-  const canOperatePreview = (environmentId: EnvironmentId) =>
-    readEnvironmentScope(environmentId, AuthPreviewOperateScope);
 
   const claim = (event: KeyboardEvent) => {
     event.preventDefault();
@@ -129,15 +106,6 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
       if (!started) openCommandPalette({ open: "new-thread-in" });
     });
   };
-
-  const previewCommand =
-    (action: PreviewAction): CommandHandler =>
-    (event) => {
-      if (!isBrowserSurfaceFocused()) return false;
-      claim(event);
-      const environmentId = readRouteEnvironmentId();
-      if (environmentId && canOperatePreview(environmentId)) dispatchPreviewAction(action);
-    };
 
   return registerCommands(
     {
@@ -186,35 +154,10 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
         }
         startNewLocal(event);
       },
-      "preview.toggle": (event) => {
-        claim(event);
-        const threadRef = readRouteThreadRef();
-        if (!threadRef || (!canOperatePreview(threadRef.environmentId) && !readPreviewOpen())) {
-          return;
-        }
-        if (!isPreviewAvailableFor(threadRef.environmentId)) {
-          toastManager.add(
-            stackedThreadToast({
-              type: "info",
-              title: m(msg("Preview is desktop-only")),
-              description: m(msg("Open T3 Code in the desktop app to use the in-app preview.")),
-            }),
-          );
-          return;
-        }
-        dispatchPreviewAction("toggle-panel");
-      },
-      "preview.refresh": previewCommand("refresh"),
-      "preview.focusUrl": previewCommand("focus-url"),
-      "preview.zoomIn": previewCommand("zoom-in"),
-      "preview.zoomOut": previewCommand("zoom-out"),
-      "preview.resetZoom": previewCommand("reset-zoom"),
       "preview.find": (event) => {
         if (!isPanelFindAvailable()) return false;
-        const environmentId = readRouteEnvironmentId();
-        if (!environmentId || !canOperatePreview(environmentId)) return false;
         claim(event);
-        dispatchPreviewAction("find");
+        requestPanelFind();
       },
     },
     {
@@ -232,7 +175,6 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
               ).terminalOpen
             : false,
           rightPanelOpen: isRightPanelOpen(threadRef),
-          previewOpen: readPreviewOpen(),
           draftThreadRoute: readRouteTarget()?.kind === "draft",
         };
       },

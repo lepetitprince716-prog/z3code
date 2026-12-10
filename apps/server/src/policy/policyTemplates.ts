@@ -114,18 +114,6 @@ const policies = (): ReadonlyArray<Policy> => [
     toggle: "WebhookTasks",
   },
   {
-    id: "BrowserCookieImport",
-    title: "Allow importing browser cookies",
-    help: "Disabled stops users from importing cookies from another browser into T3 Code's browser.",
-    toggle: "BrowserCookieImport",
-  },
-  {
-    id: "PreviewTunnel",
-    title: "Allow the preview tunnel",
-    help: "Disabled stops other devices from opening this machine's local servers through T3 Code: no in-app browser tabs loaded on the device, no Open on this device, no port forwarding. Browser tabs still stream from this machine.",
-    toggle: "PreviewTunnel",
-  },
-  {
     id: "WorktreeLayoutCommands",
     title: "Allow project worktree layout commands",
     help: "Disabled stops T3 Code from running the worktreeLayout commands a project's t3.json declares, whether or not a user approved them. Such a project gets no new worktree threads; existing thread folders are restored and removed without the project's commands.",
@@ -176,7 +164,7 @@ const policies = (): ReadonlyArray<Policy> => [
   {
     id: "Settings",
     title: "Managed settings (JSON)",
-    help: 'Defaults and locks for server settings, as the "settings" object of a T3 Code policy. Each key is a setting path; each value is {"value": ..., "locked": true|false}.\n\nExample: {"enableAgentBrowserAccess": {"value": false, "locked": true}}\n\nRun "t3 policy check" on a policy file with the same object to validate it first.',
+    help: 'Defaults and locks for server settings, as the "settings" object of a T3 Code policy. Each key is a setting path; each value is {"value": ..., "locked": true|false}.\n\nExample: {"removeAgentCreditsOnMerge": {"value": true, "locked": true}}\n\nRun "t3 policy check" on a policy file with the same object to validate it first.',
     elements: [{ kind: "text", name: "Settings", label: "Settings JSON", json: true }],
   },
   {

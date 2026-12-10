@@ -4,17 +4,6 @@ import {
 } from "@t3tools/contracts";
 import * as Predicate from "effect/Predicate";
 
-import {
-  HTML_RENDER_TOOL_NAME,
-  readHtmlRenderReference,
-  type HtmlRenderReference,
-} from "./htmlRender.ts";
-import {
-  claudeMcpToolName,
-  MCP_APP_OUTPUT_KEY,
-  readMcpAppReference,
-  type McpAppReference,
-} from "./mcpApp.ts";
 import { resolveT3McpToolId } from "./t3McpToolPresentation.ts";
 
 export const SEND_TO_USER_TOOL_NAME = "send_to_user";
@@ -51,8 +40,6 @@ interface CompactToolOutput {
   taskId?: string;
   scheduledTaskId?: string;
   status?: "rolled_back";
-  htmlRender?: HtmlRenderReference;
-  [MCP_APP_OUTPUT_KEY]?: McpAppReference;
   thread?: { threadId: string; title?: string; link?: string };
   threads?: Array<{ threadId?: string; status?: "rolled_back" }>;
   linkedCount?: number;
@@ -192,10 +179,6 @@ export function compactDynamicToolOutput(
     ) {
       output.sentMessage = data.sentMessage;
     }
-    const htmlRender = readHtmlRenderReference(data.htmlRender);
-    if (htmlRender !== undefined) output.htmlRender = htmlRender;
-    const mcpApp = readMcpAppReference(data[MCP_APP_OUTPUT_KEY]);
-    if (mcpApp !== undefined) output[MCP_APP_OUTPUT_KEY] = mcpApp;
     const thread = Predicate.isObject(data.thread) ? data.thread : undefined;
     const nestedThreadId = boundedId(thread?.threadId);
     if (nestedThreadId !== undefined) {
@@ -246,12 +229,6 @@ export function compactDynamicToolOutput(
     delete output.guides;
     delete output.checks;
   }
-  const app = output[MCP_APP_OUTPUT_KEY];
-  if (app?.csp !== undefined && oversized()) {
-    const { csp: _csp, ...rest } = app;
-    output[MCP_APP_OUTPUT_KEY] = rest;
-  }
-  if (oversized()) delete output[MCP_APP_OUTPUT_KEY];
   if (readsThread && output.thread && oversized()) {
     output.thread = { threadId: output.thread.threadId };
   }
@@ -260,20 +237,6 @@ export function compactDynamicToolOutput(
 
 // OpenCode 2 Code Mode reports a script's nested T3 tool calls as one item with the script's result.
 const OPENCODE_CODE_MODE_TOOL_NAME = "execute";
-
-export function htmlRenderFromToolItem(item: {
-  readonly toolName: string | null | undefined;
-  readonly output?: unknown;
-}): HtmlRenderReference | undefined {
-  if (
-    item.toolName !== OPENCODE_CODE_MODE_TOOL_NAME &&
-    resolveT3McpToolId(item.toolName) !== HTML_RENDER_TOOL_NAME
-  ) {
-    return undefined;
-  }
-  const output = compactDynamicToolOutput(item.output);
-  return output?.isError ? undefined : output?.htmlRender;
-}
 
 /** The text `send_to_user` showed the user, which clients render as the agent's own words. */
 export function sentMessageFromToolItem(item: {
@@ -290,21 +253,6 @@ export function sentMessageFromToolItem(item: {
   return output?.isError ? undefined : output?.sentMessage;
 }
 
-/** The thread-owned file `preview_recording_stop` stored for the agent. */
-export function previewRecordingIdFromToolItem(item: {
-  readonly toolName: string | null | undefined;
-  readonly output?: unknown;
-}): string | undefined {
-  if (resolveT3McpToolId(item.toolName) !== "preview_recording_stop") return undefined;
-  const budget: ResultReadBudget = {
-    remainingBytes: MAX_PARSED_BYTES,
-    remainingNodes: MAX_ENVELOPE_NODES,
-    exceeded: false,
-  };
-  const result = readResult(item.output, budget);
-  return result.failed || budget.exceeded ? undefined : boundedId(result.data?.id);
-}
-
 /**
  * Compact structured result a T3 MCP tool carries on its turn item.
  * Preserves every metadata field clients, summaries, and attachment retention read.
@@ -316,35 +264,7 @@ export function compactT3McpToolOutput(
   const resolved = resolveT3McpToolId(toolName);
   if (resolved === null) return undefined;
   const compact = compactDynamicToolOutput(value, resolved);
-  if (resolved === "preview_recording_stop" && !compact?.isError) {
-    const recordingId = previewRecordingIdFromToolItem({ toolName: resolved, output: value });
-    if (recordingId !== undefined) {
-      return { ...compact, id: recordingId };
-    }
-  }
   return compact === undefined ? undefined : { ...compact };
-}
-
-/** Accept app references only when server and tool match the item, so tools cannot impersonate another app source. */
-export function mcpAppFromToolItem(item: {
-  readonly toolName: string | null | undefined;
-  readonly output?: unknown;
-}): McpAppReference | undefined {
-  // Valid MCP app tool names always carry a server qualifier (`server.tool` or `mcp__server__tool`).
-  const toolName = item.toolName;
-  if (
-    item.output == null ||
-    !toolName ||
-    (!toolName.includes(".") && !toolName.startsWith("mcp__"))
-  ) {
-    return undefined;
-  }
-  const app = compactDynamicToolOutput(item.output)?.[MCP_APP_OUTPUT_KEY];
-  return app !== undefined &&
-    (toolName === `${app.server}.${app.tool}` ||
-      toolName === claudeMcpToolName(app.server, app.tool))
-    ? app
-    : undefined;
 }
 
 // A superset of every needle below, so most outputs are rejected by this single scan.

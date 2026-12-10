@@ -25,13 +25,13 @@ import type {
   MessageId,
   OrchestrationMessageContext,
   PreviewAnnotationContextRecord,
-  PreviewAnnotationPayload,
   ResponseContextRecord,
   ReviewCommentContextRecord,
   TerminalContextRecord,
   ThreadContextRecord,
   ThreadId,
 } from "@t3tools/contracts";
+import type { PreviewAnnotationPayload } from "./previewAnnotationPayload";
 import { mFallback, msg, plural as gtPlural, part, select } from "gt-react";
 import { upgradeLegacyContextMessage } from "@t3tools/shared/composerContextLegacy";
 import { graphemeCutIndex, trimCutPrefix } from "@t3tools/shared/String";

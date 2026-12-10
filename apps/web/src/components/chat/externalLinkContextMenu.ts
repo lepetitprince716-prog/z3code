@@ -3,45 +3,34 @@ import { msg } from "gt-react";
 
 import { m } from "../../i18n/messages";
 
-type ExternalLinkContextMenuAction = "open-in-preview" | "open-external" | "copy-link";
+type ExternalLinkContextMenuAction = "open-external" | "copy-link";
 
 type ExternalLinkContextMenuFailureOperation =
   | "show-link-context-menu"
-  | "open-link-in-preview"
   | "open-link-external"
   | "copy-link";
 
 const FAILURE_OPERATION_BY_ACTION = {
-  "open-in-preview": "open-link-in-preview",
   "open-external": "open-link-external",
   "copy-link": "copy-link",
 } as const satisfies Record<ExternalLinkContextMenuAction, ExternalLinkContextMenuFailureOperation>;
 
 const EXTERNAL_LINK_CONTEXT_MENU_ITEMS = [
-  { id: "open-in-preview", label: msg("Open in integrated browser") },
   { id: "open-external", label: msg("Open in system browser") },
   { id: "copy-link", label: msg("Copy Link") },
 ] as const satisfies readonly ContextMenuItem<ExternalLinkContextMenuAction>[];
 
-function externalLinkContextMenuItems(
-  canOpenInPreview: boolean,
-): readonly ContextMenuItem<ExternalLinkContextMenuAction>[] {
-  return (
-    canOpenInPreview
-      ? EXTERNAL_LINK_CONTEXT_MENU_ITEMS
-      : EXTERNAL_LINK_CONTEXT_MENU_ITEMS.filter((item) => item.id !== "open-in-preview")
-  ).map((item) => ({ id: item.id, label: m(item.label) }));
+function externalLinkContextMenuItems(): readonly ContextMenuItem<ExternalLinkContextMenuAction>[] {
+  return EXTERNAL_LINK_CONTEXT_MENU_ITEMS.map((item) => ({ id: item.id, label: m(item.label) }));
 }
 
 interface ShowExternalLinkContextMenuOptions {
   readonly href: string;
   readonly position: { readonly x: number; readonly y: number };
-  readonly canOpenInPreview?: boolean;
   readonly showContextMenu: (
     items: readonly ContextMenuItem<ExternalLinkContextMenuAction>[],
     position: { readonly x: number; readonly y: number },
   ) => Promise<ExternalLinkContextMenuAction | null>;
-  readonly openInPreview: (href: string) => Promise<void>;
   readonly openExternal: (href: string) => Promise<void>;
   readonly copyLink: (href: string) => Promise<unknown>;
   readonly reportFailure: (
@@ -72,25 +61,21 @@ export function resolveExternalWebLinkHost(href: string | undefined): string | n
 export async function showExternalLinkContextMenu({
   href,
   position,
-  canOpenInPreview = true,
   showContextMenu,
-  openInPreview,
   openExternal,
   copyLink,
   reportFailure,
 }: ShowExternalLinkContextMenuOptions): Promise<void> {
   let action: ExternalLinkContextMenuAction | null;
   try {
-    action = await showContextMenu(externalLinkContextMenuItems(canOpenInPreview), position);
+    action = await showContextMenu(externalLinkContextMenuItems(), position);
   } catch (cause) {
     reportFailure("show-link-context-menu", cause);
     return;
   }
 
   try {
-    if (action === "open-in-preview") {
-      await openInPreview(href);
-    } else if (action === "open-external") {
+    if (action === "open-external") {
       await openExternal(href);
     } else if (action === "copy-link") {
       await copyLink(href);

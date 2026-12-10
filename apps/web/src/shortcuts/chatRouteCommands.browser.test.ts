@@ -2,16 +2,14 @@ import { compileResolvedKeybindingsConfig } from "@t3tools/shared/keybindings";
 import type { AnyRouter } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { subscribePreviewAction, type PreviewAction } from "../components/preview/previewActionBus";
 import * as chatThreadActions from "../lib/chatThreadActions";
+import { subscribePanelFind } from "../lib/panelFind";
 import { isMacPlatform } from "../lib/utils";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { primaryServerKeybindingsAtom } from "../state/server";
-import * as session from "../state/session";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { installChatRouteCommands } from "./chatRouteCommands";
 
-vi.mock(import("../state/session"), { spy: true });
 vi.mock(import("../lib/chatThreadActions"), { spy: true });
 
 type Match = {
@@ -79,29 +77,7 @@ describe("chat route commands", () => {
     expect(pressEscape().defaultPrevented).toBe(true);
   });
 
-  it("leaves browser shortcuts to the app unless the focused right panel shows a browser", () => {
-    const { router } = routerAt(CHAT);
-    using stack = new DisposableStack();
-    stack.defer(installChatRouteCommands(router));
-    const panel = document.createElement("div");
-    panel.setAttribute("data-preview-panel-mode", "inline");
-    const pullRequestTab = document.createElement("button");
-    panel.append(pullRequestTab);
-    document.body.append(panel);
-    stack.defer(() => panel.remove());
-    pullRequestTab.focus();
-
-    for (const key of ["r", "l", "=", "+", "-", "0"])
-      expect(pressMod(key).defaultPrevented).toBe(false);
-
-    const browser = document.createElement("div");
-    browser.setAttribute("data-preview-view", "");
-    panel.append(browser);
-    for (const key of ["r", "l", "=", "+", "-", "0"])
-      expect(pressMod(key).defaultPrevented).toBe(true);
-  });
-
-  it("leaves Find unclaimed on Diff but routes it to Files and Browser on a thread", () => {
+  it("leaves Find unclaimed on Diff but routes it to Files on a thread", () => {
     const { router } = routerAt([
       ...CHAT,
       {
@@ -110,11 +86,10 @@ describe("chat route commands", () => {
         params: { environmentId: "local", threadId: "thread-1" },
       },
     ]);
-    using _scope = vi.spyOn(session, "readEnvironmentScope").mockReturnValue(true);
     using stack = new DisposableStack();
     stack.defer(installChatRouteCommands(router));
-    const actions: PreviewAction[] = [];
-    stack.defer(subscribePreviewAction((action) => actions.push(action)));
+    let finds = 0;
+    stack.defer(subscribePanelFind(() => finds++));
     const panel = document.createElement("div");
     panel.setAttribute("data-preview-panel-mode", "inline");
     const tab = document.createElement("button");
@@ -128,22 +103,12 @@ describe("chat route commands", () => {
     tab.focus();
 
     expect(pressMod("f").defaultPrevented).toBe(false);
-    expect(actions).toEqual([]);
+    expect(finds).toBe(0);
 
     tab.textContent = "Files";
     files.hidden = false;
     expect(pressMod("f").defaultPrevented).toBe(true);
-    expect(actions.splice(0)).toEqual(["find"]);
-
-    files.hidden = true;
-    const browser = document.createElement("div");
-    browser.setAttribute("data-preview-view", "");
-    browser.tabIndex = 0;
-    panel.append(browser);
-    browser.focus();
-
-    expect(pressMod("f").defaultPrevented).toBe(true);
-    expect(actions).toEqual(["find"]);
+    expect(finds).toBe(1);
   });
 
   it("runs New Local bindings conditioned on draftThreadRoute only on a draft", () => {

@@ -5,7 +5,10 @@ import {
   strokeBounds,
   type StrokeGeometry,
 } from "~/lib/annotationStroke";
-import type { PreviewAnnotationPoint, PreviewAnnotationRect } from "@t3tools/contracts";
+import type {
+  PreviewAnnotationPoint,
+  PreviewAnnotationRect,
+} from "../../lib/previewAnnotationPayload";
 import { useGT } from "gt-react";
 import { EraserIcon, MoveUpRightIcon, PencilIcon, TypeIcon, Undo2Icon } from "lucide-react";
 import { use, useEffect, useEffectEvent, useRef, useState, type PointerEvent } from "react";
@@ -84,7 +87,7 @@ interface ActiveStroke {
 }
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-// The browser panel's Draw tool paints 4 CSS pixels wide in its theme's primary color.
+// Keep the stroke width constant on screen regardless of image scale.
 const STROKE_SCREEN_WIDTH = 4;
 const LABEL_SCREEN_SIZE = 20;
 const LABEL_FONT_FAMILY = "system-ui, sans-serif";

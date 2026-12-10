@@ -120,8 +120,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --command-content-inset: 1rem;
   --floating-content-inset: 0.75rem;
   /* App layer order: the bottom terminal drawer (45, above the timeline minimap),
-     docked sheets, then the floating preview player (47–49, see
-     previewMiniPlayerLayout.ts), then dialogs and popovers (50 and up), including the
+     docked sheets, then dialogs and popovers (50 and up), including the
      thread details card when it opens as a popover and the composer suggestion menu. */
   --z-sheet: 46;
   --glass-blur: 12px;
@@ -141,7 +140,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --workspace-native-controls-inset: 0px;
   --workspace-titlebar-scroll-fade-height: 1.5rem;
   --chat-content-max-width: 46rem;
-  --html-preview-max-width: var(--chat-content-max-width);
   --thread-details-panel-width: 17.5rem;
   /* The prompt on phones: iOS zooms into any input under 16px on focus. */
   --font-size-prompt-touch: max(var(--font-size-prompt, 1rem), 16px);
@@ -471,31 +469,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     --app-theme-search-match-active-background,
     oklch(0.774202 0.151946 74.331)
   );
-}
-
-/* Read aloud keeps the text's own colour, so it stays legible under find matches on either theme.
-   The tokens carry the theme because a highlight selector cannot take the dark variant. */
-:root[data-read-aloud-highlights] ::highlight(t3-read-aloud-block) {
-  background-color: var(--read-aloud-block);
-}
-
-:root[data-read-aloud-highlights] ::highlight(t3-read-aloud-word) {
-  background-color: var(--read-aloud-word);
-}
-
-/* Formulas take the read-aloud tint whole; a text highlight through their SVG hides glyphs. */
-[data-read-aloud="block"] {
-  background-color: var(--read-aloud-block);
-}
-[data-read-aloud="word"] {
-  background-color: var(--read-aloud-word);
-}
-
-/* The word a click reads from while a reply is read aloud. */
-:root[data-read-aloud-highlights] ::highlight(t3-read-aloud-hover) {
-  text-decoration-line: underline;
-  text-decoration-thickness: 2px;
-  text-decoration-color: var(--read-aloud-word);
 }
 
 @utility dialog-glass {
@@ -1051,12 +1024,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     max-width: var(--chat-content-max-width);
   }
 
-  /* ChatCanvas sets these only while HTML previews run wider than the chat column. */
-  .html-preview-lane {
-    width: var(--html-preview-lane-width, auto);
-    margin-inline-start: var(--html-preview-lane-offset, 0px);
-  }
-
   .messages-timeline-row-frame {
     padding-inline: 0;
   }
@@ -1256,9 +1223,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --destructive-foreground: var(--error-foreground);
   --info: var(--color-blue-500);
   --info-foreground: var(--color-blue-700);
-  /* Read aloud: a soft wash on the block being read and a strong one on the spoken word. */
-  --read-aloud-block: color-mix(in srgb, var(--info) 9%, transparent);
-  --read-aloud-word: color-mix(in srgb, var(--info) 32%, transparent);
   /* Messages from a guest link, and the sidebar Request status. */
   --guest: var(--color-fuchsia-500);
   --guest-foreground: var(--color-fuchsia-600);
@@ -1316,8 +1280,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     --border: --alpha(var(--color-white) / 8%);
     --input: --alpha(var(--color-white) / 11%);
     --info-foreground: var(--color-blue-400);
-    --read-aloud-block: color-mix(in srgb, var(--info) 22%, transparent);
-    --read-aloud-word: color-mix(in srgb, var(--info) 55%, transparent);
     --guest-foreground: var(--color-fuchsia-300);
     --success-foreground: var(--color-emerald-400);
     --warning-foreground: var(--color-amber-400);
@@ -2528,16 +2490,6 @@ code {
 
 :root[data-chat-width="full"] {
   --chat-content-max-width: 100%;
-}
-
-/* HTML preview width setting. ChatCanvas measures this and never lays a
-   preview out narrower than the chat column. */
-:root[data-html-preview-width="wide"] {
-  --html-preview-max-width: 72rem;
-}
-
-:root[data-html-preview-width="full"] {
-  --html-preview-max-width: 100%;
 }
 
 :root[data-diff-color-scheme="blue-orange"] {

@@ -20,12 +20,12 @@ import {
   type MessageId,
   type ModelSelection,
   type OrchestrationMessageContext,
-  type PreviewAnnotationPayload,
   type RunId,
   type ScopedThreadRef,
   type ThreadContextRecord,
   type ThreadId,
 } from "@t3tools/contracts";
+import { type PreviewAnnotationPayload } from "../../lib/previewAnnotationPayload";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   restoreAttachmentOnlyBootstrapPrompt,

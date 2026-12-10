@@ -97,9 +97,6 @@ import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
-import * as DeviceHost from "../device/DeviceHost.ts";
-import * as DeviceService from "../device/DeviceService.ts";
-import * as PreviewManager from "../preview/Manager.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
 import * as ResourceCleanupService from "./ResourceCleanupService.ts";
 import * as ThreadLaunchService from "./ThreadLaunchService.ts";
@@ -410,65 +407,9 @@ const layerScheduledTasksTest = ScheduledTaskService.layer.pipe(
     ),
   ),
 );
-const bootedSimulatorReady: DeviceHost.DeviceHostAgentReady = {
-  nodePath: process.execPath,
-  hub: { origin: "http://device.test" },
-  agentDevice: null,
-  helpers: { serveSimAxSettings: null, serveSimCli: null },
-  run: () => Effect.die("Thread cleanup must not run host commands"),
-  releaseAgentSession: () => Effect.void,
-  devices: {
-    list: Effect.succeed({
-      devices: [
-        {
-          id: "phone",
-          name: "iPhone",
-          platform: "ios",
-          version: "26",
-          booted: true,
-          physical: false,
-        },
-      ],
-      detail: undefined,
-    }),
-    boot: () => Effect.die("The simulator is already booted"),
-    attach: () => Effect.void,
-    shutdown: () => Effect.die("Thread cleanup must keep the simulator booted"),
-    screenshot: () => Effect.die("unused screenshot"),
-  },
-};
-const bootedSimulatorHost = DeviceHost.DeviceHost.of({
-  id: "local",
-  label: "Local",
-  summary: Effect.succeed({
-    id: "local",
-    label: "Local",
-    kind: "local",
-    hubInstalled: true,
-    agentDeviceInstalled: true,
-    platforms: [{ platform: "ios", available: true }],
-  }),
-  platformAvailability: (platform) => Effect.succeed({ platform, available: true }),
-  ensureReady: () => Effect.succeed(bootedSimulatorReady),
-  ensureAgentReady: () => Effect.succeed(bootedSimulatorReady),
-  current: Effect.succeed(bootedSimulatorReady),
-  stopAgent: Effect.void,
-  stop: Effect.void,
-});
 const layerResourceCleanupTest = ResourceCleanupService.layer.pipe(
   Layer.provideMerge(layerScheduledTasksTest),
-  Layer.provideMerge(
-    Layer.effect(
-      DeviceService.DeviceService,
-      DeviceService.makeWithHosts(new Map([[bootedSimulatorHost.id, bootedSimulatorHost]])),
-    ),
-  ),
-  Layer.provide(
-    Layer.mergeAll(
-      Layer.mock(PreviewManager.PreviewManager)({ close: () => Effect.void }),
-      Layer.mock(TerminalManager.TerminalManager)({ close: () => Effect.void }),
-    ),
-  ),
+  Layer.provide(Layer.mock(TerminalManager.TerminalManager)({ close: () => Effect.void })),
 );
 
 const layerProjectDeletionTest = Layer.mergeAll(
@@ -638,61 +579,6 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
           (yield* tasks.list()).tasks.map((task) => task.id),
           remainingIds,
         );
-      }),
-  );
-
-  it.effect.each(["archive", "thread delete", "project delete"] as const)(
-    "%s releases the thread's devices and keeps them booted",
-    (lifecycle) =>
-      Effect.gen(function* () {
-        const projects = yield* ProjectService.ProjectService;
-        const orchestrator = yield* Orchestrator.OrchestratorV2;
-        const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
-        const devices = yield* DeviceService.DeviceService;
-        yield* devices.configure({ enabled: true, agentAccessEnabled: true });
-        const projectId = ProjectId.make(`device-cleanup-project:${lifecycle}`);
-        const threadId = ThreadId.make(`device-cleanup-thread:${lifecycle}`);
-        const otherThreadId = ThreadId.make(`device-surviving-thread:${lifecycle}`);
-        yield* projects.create({
-          commandId: CommandId.make(`device-cleanup-create-project:${lifecycle}`),
-          projectId,
-          title: "Device cleanup",
-          workspaceRoot: `/work/device-cleanup/${lifecycle}`,
-        });
-        for (const id of [threadId, otherThreadId]) {
-          yield* orchestrator.dispatch({
-            type: "thread.create",
-            commandId: CommandId.make(`device-cleanup-create:${id}`),
-            createdBy: "user",
-            creationSource: "web",
-            threadId: id,
-            projectId: id === threadId ? projectId : ProjectId.make("device-cleanup-other-project"),
-            title: "Device user",
-            modelSelection,
-            runtimeMode: "full-access",
-            interactionMode: "default",
-            branch: null,
-            worktreePath: null,
-          });
-          yield* devices.open({ threadId: id, deviceId: "phone", platform: "ios" });
-        }
-        const otherSessions = yield* devices.sessionsForThread(otherThreadId);
-
-        const commandId = CommandId.make(`device-cleanup:${lifecycle}`);
-        if (lifecycle === "project delete") {
-          yield* projects.delete({ commandId, projectId, force: true });
-        } else {
-          yield* orchestrator.dispatch({
-            type: lifecycle === "archive" ? "thread.archive" : "thread.delete",
-            commandId,
-            threadId,
-          });
-        }
-        yield* worker.drain();
-
-        assert.deepEqual(yield* devices.sessionsForThread(threadId), []);
-        assert.deepEqual(yield* devices.sessionsForThread(otherThreadId), otherSessions);
-        assert.isTrue((yield* devices.state).devices[0]?.booted);
       }),
   );
 
@@ -974,7 +860,7 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
     }),
   );
 
-  it.effect("deleted sources keep the html_render pages any live fork shows", () =>
+  it.effect("deleted sources keep the attachments any live fork shows", () =>
     Effect.gen(function* () {
       const projects = yield* ProjectService.ProjectService;
       const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -1005,7 +891,7 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
         createdBy: "user",
         creationSource: "web",
       });
-      const inherited = yield* writeHtmlRenderRun({
+      const inherited = yield* writeRunWithAttachment({
         threadId: sourceThreadId,
         key: "inherited",
         ordinal: 1,
@@ -1021,7 +907,7 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
           creationSource: "web",
         });
       yield* fork(sourceThreadId, inherited.runId, forkThreadId);
-      const forkPage = yield* writeHtmlRenderRun({
+      const forkPage = yield* writeRunWithAttachment({
         threadId: forkThreadId,
         key: "fork",
         ordinal: 1,
@@ -1031,8 +917,8 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
       // Project deletion goes newest first, so it reaches `second` before `first`.
       yield* TestClock.adjust("1 second");
       yield* fork(forkThreadId, forkPage.runId, second);
-      const firstRun = yield* writeHtmlRenderRun({ threadId: first, key: "first", ordinal: 1 });
-      const later = yield* writeHtmlRenderRun({
+      const firstRun = yield* writeRunWithAttachment({ threadId: first, key: "first", ordinal: 1 });
+      const later = yield* writeRunWithAttachment({
         threadId: sourceThreadId,
         key: "later",
         ordinal: 2,
@@ -3518,7 +3404,7 @@ it.layer(layerLegacyImportTest)("OrchestrationV2 legacy import", (it) => {
   );
 });
 
-const writeHtmlRenderRun = Effect.fn("test.writeHtmlRenderRun")(function* (input: {
+const writeRunWithAttachment = Effect.fn("test.writeRunWithAttachment")(function* (input: {
   readonly threadId: ThreadId;
   readonly key: string;
   readonly ordinal: number;
@@ -3572,44 +3458,20 @@ const writeHtmlRenderRun = Effect.fn("test.writeHtmlRenderRun")(function* (input
           nodeId: null,
           role: "user",
           text: "Publish a page",
-          attachments: [],
+          attachments: [
+            {
+              id: attachmentId,
+              type: "file",
+              name: "page.html",
+              mimeType: "text/html",
+              sizeBytes: 11,
+            },
+          ],
           streaming: false,
           createdBy: "user",
           creationSource: "web",
           createdAt: now,
           updatedAt: now,
-        },
-      },
-      {
-        id: EventId.make(`html-fork-item:${input.key}`),
-        type: "turn-item.updated",
-        threadId: input.threadId,
-        runId,
-        occurredAt: now,
-        payload: {
-          id: TurnItemId.make(`html-fork-item:${input.key}`),
-          type: "dynamic_tool",
-          threadId: input.threadId,
-          runId,
-          nodeId: null,
-          providerThreadId: null,
-          providerTurnId: null,
-          nativeItemRef: null,
-          parentItemId: null,
-          ordinal: 0,
-          status: "completed",
-          title: null,
-          startedAt: now,
-          completedAt: now,
-          updatedAt: now,
-          toolName: "mcp__t3-code__html_render",
-          input: {},
-          output: [
-            {
-              type: "text",
-              text: JSON.stringify({ htmlRender: { attachmentId, title: "Page", height: 300 } }),
-            },
-          ],
         },
       },
     ],

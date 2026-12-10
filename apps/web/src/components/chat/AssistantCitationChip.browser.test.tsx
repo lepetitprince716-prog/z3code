@@ -1,7 +1,6 @@
 import { type AssistantCitation, EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
 import { useState, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
-import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
@@ -11,13 +10,11 @@ import { act, render } from "../../../test/render";
 const mocks = vi.hoisted(() => ({
   observeSource: vi.fn(),
   dispose: vi.fn(),
-  transcribeCalls: 0,
-  transcript: null as Promise<string> | null,
 }));
 const environment = vi.hoisted(() => ({
   environmentId: "environment",
   serverConfig: {
-    environment: { capabilities: { voiceTranscription: true, cloudVoiceTranscription: false } },
+    environment: { capabilities: {} },
   },
 }));
 const preparedConnection = vi.hoisted(() => ({
@@ -36,48 +33,6 @@ vi.mock(import("../../state/environments"), async (importOriginal) => ({
   ...(await importOriginal()),
   useEnvironment: ((environmentId: string | null) =>
     environmentId === environment.environmentId ? environment : null) as never,
-}));
-vi.mock(import("../../speech/runEnvironmentSpeech"), () => ({
-  runEnvironmentSpeech: Effect.runPromise as never,
-}));
-vi.mock(import("@t3tools/client-runtime/voice-input"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  getEnvironmentSpeechStatus: (() =>
-    Effect.succeed({
-      supported: true,
-      state: "ready",
-      modelId: "test-model",
-      model: "Test",
-      size: 1,
-      supportsStreaming: false,
-      supportsTranslation: false,
-      acceleration: "auto",
-      benchmarkTier: "accelerated",
-      modelUnloadTimeout: "min_15",
-      gpuDevices: [],
-    })) as never,
-}));
-vi.mock(import("../../speech/browserVoiceInput"), () => ({
-  createAppleSpeechVoiceInputPlatform: vi.fn() as never,
-  createBrowserVoiceInputPlatform: (() => ({
-    recorder: {
-      uri: "blob:recording",
-      prepareToRecordAsync: async () => {},
-      record() {},
-      stop: async () => {},
-    },
-    transcriber: {
-      prepare: async () => ({
-        locale: "en",
-        transcribe: async () => {
-          mocks.transcribeCalls += 1;
-          return mocks.transcript ?? "dictated comment";
-        },
-      }),
-    },
-    cancelRecording() {},
-    deleteRecording() {},
-  })) as never,
 }));
 vi.mock(import("./AssistantCitationSource"), async (importOriginal) => ({
   ...(await importOriginal()),

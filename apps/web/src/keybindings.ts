@@ -50,7 +50,6 @@ export interface ShortcutMatchContext {
   terminalFocus: boolean;
   terminalOpen: boolean;
   previewFocus: boolean;
-  previewOpen: boolean;
   isWeb: boolean;
   isDesktop: boolean;
   editableFocus?: boolean;
@@ -88,7 +87,6 @@ function resolveContext(options: ShortcutMatchOptions | undefined): ShortcutMatc
     terminalFocus: false,
     terminalOpen: false,
     previewFocus: false,
-    previewOpen: false,
     isWeb: !isElectron,
     isDesktop: isElectron,
     editableFocus: false,
@@ -334,7 +332,7 @@ export function resolveChatShortcutCommand(
     : null;
 }
 
-export function formatShortcutKeyLabel(key: string): string {
+function formatShortcutKeyLabel(key: string): string {
   if (key === " ") return "Space";
   if (key.length === 1) return key.toUpperCase();
   if (key === "escape") return "Esc";

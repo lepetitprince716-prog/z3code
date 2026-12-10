@@ -8,7 +8,6 @@ import {
   type AuthGrantScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
-  AuthPreviewOperateScope,
   AuthProvidersManageScope,
   AuthRelayReadScope,
   AuthRelayConfigureScope,
@@ -50,11 +49,6 @@ export const AUTH_SCOPE_OPTIONS: ReadonlyArray<{
     scope: AuthEnvironmentMaintainScope,
     title: msg("Maintain environment"),
     description: msg("Update the server and control environment processes."),
-  },
-  {
-    scope: AuthPreviewOperateScope,
-    title: msg("Control previews"),
-    description: msg("Open browser previews and host browser automation."),
   },
   {
     scope: AuthDiagnosticsReadScope,

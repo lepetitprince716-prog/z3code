@@ -781,52 +781,6 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
-    case "html-preview": {
-      const count = selected.length;
-      label = done
-        ? resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Previewed ${{ count }} HTML page`,
-                other: part`Previewed ${{ count }} HTML pages`,
-              },
-            )}`,
-          )
-        : resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Tried to preview ${{ count }} HTML page`,
-                other: part`Tried to preview ${{ count }} HTML pages`,
-              },
-            )}`,
-          );
-      break;
-    }
-    case "html-render": {
-      const count = selected.length;
-      label = done
-        ? resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Rendered ${{ count }} HTML page`,
-                other: part`Rendered ${{ count }} HTML pages`,
-              },
-            )}`,
-          )
-        : resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Tried to render ${{ count }} HTML page`,
-                other: part`Tried to render ${{ count }} HTML pages`,
-              },
-            )}`,
-          );
-      break;
-    }
     case "send-to-user": {
       const count = selected.length;
       label = done
@@ -1351,52 +1305,6 @@ export function summarizeT3ToolCalls(
               {
                 one: part`Tried to list linked environments ${{ count }} time`,
                 other: part`Tried to list linked environments ${{ count }} times`,
-              },
-            )}`,
-          );
-      break;
-    }
-    case "browser": {
-      const count = selected.length;
-      label = done
-        ? resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Used browser ${{ count }} time`,
-                other: part`Used browser ${{ count }} times`,
-              },
-            )}`,
-          )
-        : resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Tried to use browser ${{ count }} time`,
-                other: part`Tried to use browser ${{ count }} times`,
-              },
-            )}`,
-          );
-      break;
-    }
-    case "device": {
-      const count = selected.length;
-      label = done
-        ? resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Used device controls ${{ count }} time`,
-                other: part`Used device controls ${{ count }} times`,
-              },
-            )}`,
-          )
-        : resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Tried to use device controls ${{ count }} time`,
-                other: part`Tried to use device controls ${{ count }} times`,
               },
             )}`,
           );

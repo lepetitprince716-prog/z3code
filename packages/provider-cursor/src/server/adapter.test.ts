@@ -84,7 +84,6 @@ describe("CursorAdapterV2", () => {
           providerInstanceId: instanceId,
           endpoint: "http://127.0.0.1:43123/mcp",
           authorizationHeader: "Bearer synthetic-cursor-token",
-          browserToolsAvailable: true,
         });
         let sentWithMcpOverride = true;
         const modelSelection = { instanceId, model: "composer-2.5" };
@@ -901,7 +900,9 @@ describe("CursorAdapterV2", () => {
   it.effect("sends T3 instructions to each Cursor conversation that lacks them", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
-      const workspace = yield* fileSystem.makeTempDirectoryScoped({ prefix: "cursor-v2-device-" });
+      const workspace = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "cursor-v2-instructions-",
+      });
       const sentMessages: Array<string> = [];
       const rewoundAfter: Array<string> = [];
       let rewindFails = false;
@@ -912,19 +913,17 @@ describe("CursorAdapterV2", () => {
       let teamBlocksT3 = false;
       let outage = false;
       const instanceId = ProviderInstanceId.make("cursor");
-      const threadId = ThreadId.make("cursor-device-thread");
+      const threadId = ThreadId.make("cursor-instructions-thread");
       const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
-      const setDeviceAccess = (device: boolean) =>
-        mcpSessions.set({
-          environmentId: EnvironmentId.make("cursor-device-environment"),
-          threadId,
-          providerSessionId: "cursor-device-session",
-          providerInstanceId: instanceId,
-          endpoint: "http://127.0.0.1:43123/mcp",
-          authorizationHeader: "Bearer synthetic-cursor-token",
-          browserToolsAvailable: true,
-          capabilities: new Set(device ? ["device", "preview"] : []),
-        });
+      const connectT3Mcp = mcpSessions.set({
+        environmentId: EnvironmentId.make("cursor-instructions-environment"),
+        threadId,
+        providerSessionId: "cursor-instructions-session",
+        providerInstanceId: instanceId,
+        endpoint: "http://127.0.0.1:43123/mcp",
+        authorizationHeader: "Bearer synthetic-cursor-token",
+        capabilities: new Set(),
+      });
       const modelSelection = { instanceId, model: "composer-2.5" };
       const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
         runtimeMode: "full-access",
@@ -938,7 +937,7 @@ describe("CursorAdapterV2", () => {
         Effect.provideService(CursorAgentSdk.CursorAgentSdkRunner, {
           assertComplete: Effect.void,
           open: (openInput) => {
-            const agentId = openInput.agentId ?? `native-cursor-device-${++createdAgents}`;
+            const agentId = openInput.agentId ?? `native-cursor-instructions-${++createdAgents}`;
             return Effect.succeed({
               agentId,
               listMessages: Effect.succeed([]),
@@ -1018,7 +1017,7 @@ describe("CursorAdapterV2", () => {
       );
       const runtime = yield* adapter.openSession({
         threadId,
-        providerSessionId: ProviderSessionId.make("cursor-device-session"),
+        providerSessionId: ProviderSessionId.make("cursor-instructions-session"),
         modelSelection,
         runtimePolicy,
       });
@@ -1030,10 +1029,10 @@ describe("CursorAdapterV2", () => {
       const now = yield* DateTime.now;
       const appThread = {
         id: threadId,
-        projectId: ProjectId.make("cursor-device-project"),
+        projectId: ProjectId.make("cursor-instructions-project"),
         createdBy: "user" as const,
         creationSource: "web" as const,
-        title: "Cursor devices",
+        title: "Cursor instructions",
         providerInstanceId: instanceId,
         modelSelection,
         runtimeMode: "full-access" as const,
@@ -1051,7 +1050,7 @@ describe("CursorAdapterV2", () => {
         lastVisitedAt: null,
         deletedAt: null,
       };
-      // Starts at run 5: a conversation from before device instructions existed, now resumed.
+      // Starts at run 5: a resumed conversation that was already told the orchestration instructions.
       let runOrdinal = 4;
       let lastProviderTurn: OrchestrationV2ProviderTurn | undefined;
       let notices = 0;
@@ -1075,14 +1074,14 @@ describe("CursorAdapterV2", () => {
           modelSelection: turnModelSelection,
           runtimePolicy,
           ...(nativeThreadHasTurns === undefined ? {} : { nativeThreadHasTurns }),
-          runId: RunId.make(`cursor-device-run-${runOrdinal}`),
+          runId: RunId.make(`cursor-instructions-run-${runOrdinal}`),
           runOrdinal,
           providerTurnOrdinal: runOrdinal,
-          attemptId: RunAttemptId.make(`cursor-device-attempt-${runOrdinal}`),
-          rootNodeId: NodeId.make(`cursor-device-root-${runOrdinal}`),
+          attemptId: RunAttemptId.make(`cursor-instructions-attempt-${runOrdinal}`),
+          rootNodeId: NodeId.make(`cursor-instructions-root-${runOrdinal}`),
           appThread,
           message: {
-            messageId: MessageId.make(`cursor-device-message-${runOrdinal}`),
+            messageId: MessageId.make(`cursor-instructions-message-${runOrdinal}`),
             createdBy: "user" as const,
             creationSource: "web" as const,
             text: "Open the app.",
@@ -1103,61 +1102,49 @@ describe("CursorAdapterV2", () => {
         const sent = sentMessages.at(-1)!;
         return {
           orchestration: sent.includes("## T3 Code orchestration"),
-          devices: sent.includes("## T3 Code devices"),
-          browser: sent.includes("## T3 Code browser"),
           runtime: sent.includes("<runtime_info>"),
         };
       });
-      const told = (orchestration: boolean, devices: boolean, runtime: boolean) => ({
-        orchestration,
-        devices,
-        browser: devices,
-        runtime,
-      });
+      const told = (orchestration: boolean, runtime: boolean) => ({ orchestration, runtime });
 
-      yield* setDeviceAccess(true);
-      assert.deepEqual(yield* send(), told(false, true, true));
-      assert.deepEqual(yield* send(), told(false, false, false));
+      yield* connectT3Mcp;
+      assert.deepEqual(yield* send(), told(false, true));
+      assert.deepEqual(yield* send(), told(false, false));
       yield* send(true);
       assert.deepEqual(
         yield* send(),
-        told(true, true, true),
+        told(true, true),
         "compaction drops what the conversation was told",
       );
-      yield* setDeviceAccess(false);
-      assert.deepEqual(yield* send(), told(false, false, false));
-      yield* setDeviceAccess(true);
-      assert.deepEqual(yield* send(), told(false, true, false), "device access turned on later");
-      assert.deepEqual(yield* send(), told(false, false, false));
 
       assert.deepEqual(
         yield* send(false, undefined, { model: "gemini-4-neon", status: "error" }),
-        told(false, false, true),
+        told(false, true),
         "a model change resends runtime instructions",
       );
       assert.deepEqual(
         yield* send(),
-        told(false, false, true),
+        told(false, true),
         "reverting after a failed model-change run resends runtime instructions",
       );
       assert.include(sentMessages.at(-1)!, "as composer-2.5");
       assert.deepEqual(
         yield* send(false, undefined, { status: "error" }),
-        told(false, false, false),
+        told(false, false),
         "an unchanged turn omits runtime instructions even when it fails",
       );
       assert.deepEqual(
         yield* send(),
-        told(false, false, false),
+        told(false, false),
         "a failed unchanged turn keeps delivered runtime instructions",
       );
       assert.deepEqual(
         yield* send(false, undefined, { model: "gemini-4-neon", status: "error" }),
-        told(false, false, true),
+        told(false, true),
       );
       assert.deepEqual(
         yield* send(false, undefined, { model: "gemini-4-neon" }),
-        told(false, false, true),
+        told(false, true),
         "a failed turn does not record runtime instructions as delivered",
       );
       assert.include(sentMessages.at(-1)!, "as gemini-4-neon");
@@ -1166,24 +1153,24 @@ describe("CursorAdapterV2", () => {
           model: "gemini-4-neon",
           summaryCompleted: { failed: true },
         }),
-        told(false, false, false),
+        told(false, false),
       );
       assert.deepEqual(
         yield* send(false, undefined, {
           model: "gemini-4-neon",
           summaryCompleted: {},
         }),
-        told(false, false, false),
+        told(false, false),
         "a failed auto-compaction keeps delivered instructions",
       );
       assert.deepEqual(
         yield* send(false, undefined, { model: "gemini-4-neon" }),
-        told(true, true, true),
+        told(true, true),
         "auto-compaction drops what the conversation was told",
       );
       assert.deepEqual(
         yield* send(false, undefined, { model: "gemini-4-neon" }),
-        told(false, false, false),
+        told(false, false),
       );
 
       const keptTurn = lastProviderTurn!;
@@ -1192,7 +1179,7 @@ describe("CursorAdapterV2", () => {
         providerThread,
         target: {
           type: "provider_turn",
-          checkpointId: CheckpointId.make("cursor-device-kept-checkpoint"),
+          checkpointId: CheckpointId.make("cursor-instructions-kept-checkpoint"),
           appRunOrdinal: runOrdinal - 1,
           providerTurn: keptTurn,
         },
@@ -1203,7 +1190,7 @@ describe("CursorAdapterV2", () => {
       rewindFails = false;
       assert.deepEqual(
         yield* send(false, true, { model: "gemini-4-neon" }),
-        told(false, false, false),
+        told(false, false),
         "a failed rewind leaves the conversation, and what it was told, unchanged",
       );
       const rewound = yield* rollbackToKept;
@@ -1217,7 +1204,7 @@ describe("CursorAdapterV2", () => {
       );
       assert.deepEqual(
         yield* send(false, true, { model: "gemini-4-neon" }),
-        told(true, true, true),
+        told(true, true),
         "the rewound conversation may have dropped instructions a later turn carried",
       );
 
@@ -1225,7 +1212,7 @@ describe("CursorAdapterV2", () => {
         providerThread,
         target: {
           type: "thread_start",
-          checkpointId: CheckpointId.make("cursor-device-checkpoint"),
+          checkpointId: CheckpointId.make("cursor-instructions-checkpoint"),
           appRunOrdinal: 0,
         },
         providerThreadTurns: [],
@@ -1239,7 +1226,7 @@ describe("CursorAdapterV2", () => {
       providerThread = rolledBack.providerThread;
       assert.deepEqual(
         yield* send(false, false, { model: "gemini-4-neon" }),
-        told(true, true, true),
+        told(true, true),
         "the fresh agent after a rollback has been told nothing",
       );
 
@@ -1250,13 +1237,13 @@ describe("CursorAdapterV2", () => {
       yield* Effect.flip(send(false, false));
       assert.deepEqual(
         yield* send(false, false),
-        told(false, false, true),
+        told(false, true),
         "a turn without T3's server leaves out its instructions",
       );
       assert.isUndefined(sentServers.at(-1));
       assert.property(sentServers.at(-2), "t3-code");
       assert.equal(notices, 1);
-      assert.deepEqual(yield* send(), told(false, false, false));
+      assert.deepEqual(yield* send(), told(false, false));
       assert.isUndefined(sentServers.at(-1));
       assert.equal(notices, 0, "later turns skip the blocked server without another notice");
     }).pipe(
@@ -2876,7 +2863,6 @@ describe("CursorAdapterV2", () => {
       providerInstanceId: ProviderInstanceId.make("cursor"),
       endpoint: "http://127.0.0.1:43123/mcp",
       authorizationHeader: "Bearer secret-cursor-mcp-token",
-      browserToolsAvailable: true,
     };
 
     assert.deepEqual(cursorMcpServers(mcpSession), {
@@ -3043,7 +3029,6 @@ describe("CursorAdapterV2", () => {
           providerInstanceId: instanceId,
           endpoint: "http://127.0.0.1:43123/mcp",
           authorizationHeader: "Bearer synthetic-cursor-token",
-          browserToolsAvailable: false,
         });
         const t3Servers = cursorMcpServers(yield* mcpSessions.read(threadId));
         const modelSelection = { instanceId, model: "composer-2.5" };

@@ -5,9 +5,9 @@ import {
   type EnvironmentId,
   type ThreadId,
 } from "@t3tools/contracts";
-import { isLoopbackHost } from "@t3tools/shared/preview";
+import { isLoopbackHost } from "@t3tools/shared/loopbackHost";
 
-import { previewEnvironment } from "./state/preview";
+import { localServerEnvironment } from "./state/localServers";
 import { useEnvironmentQuery } from "./state/query";
 
 const EMPTY_PORTS: ReadonlyArray<DiscoveredLocalServer> = Object.freeze([]);
@@ -47,7 +47,7 @@ function useDiscoveredPorts(
   return useDiscoveredPortsState(environmentId, configuredUrls).servers;
 }
 
-export function useDiscoveredPortsState(
+function useDiscoveredPortsState(
   environmentId: EnvironmentId | null,
   configuredUrls?: ReadonlyArray<string>,
 ): DiscoveredPortsState {
@@ -55,7 +55,7 @@ export function useDiscoveredPortsState(
   const query = useEnvironmentQuery(
     environmentId === null
       ? null
-      : previewEnvironment.discoveredServers({
+      : localServerEnvironment.discoveredServers({
           environmentId,
           input: boundedConfiguredUrls.length ? { configuredUrls: boundedConfiguredUrls } : {},
         }),

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
-import { DEFAULT_READ_ALOUD_SETTINGS } from "./readAloud.ts";
 import { type CommandId, ProjectId } from "./baseSchemas.ts";
 import {
   ProviderDriverKind,
@@ -47,7 +46,6 @@ describe("storage cleanup settings", () => {
       worktreeOnDelete: false,
       worktreeUnchanged: false,
       worktreeKeepWhen: "uncommitted-changes",
-      browserArtifactsAfterDays: null,
       logsAfterDays: null,
     });
   });
@@ -235,20 +233,17 @@ describe("ServerSettings.sourceControlWritingStyle", () => {
   });
 });
 
-const decodeDeviceHostSettings = Schema.decodeSync(ServerSettings);
-
-it("validates remote device hosts and rejects ambiguous host ids", () => {
-  const host = { id: "mini", label: "Mac mini", target: "user@mini", port: 2222 };
-  // Hosts saved before Expo hosts existed have no `kind`; they are SSH hosts.
-  expect(decodeDeviceHostSettings({ deviceHosts: [host] }).deviceHosts).toEqual([
-    { kind: "ssh", ...host },
-  ]);
-  expect(() => decodeDeviceHostSettings({ deviceHosts: [host, host] })).toThrow();
-  expect(() => decodeDeviceHostSettings({ deviceHosts: [{ ...host, id: "local" }] })).toThrow();
-  expect(() =>
-    decodeDeviceHostSettings({ deviceHosts: [{ ...host, target: "-oProxyCommand=bad" }] }),
-  ).toThrow();
-  expect(() => decodeDeviceHostSettings({ deviceHosts: [{ ...host, port: 0 }] })).toThrow();
+it("loads settings saved with keys of removed features and drops them", () => {
+  const settings = decodeServerSettings({
+    enableDeviceSupport: true,
+    deviceHosts: [{ id: "mini", label: "Mac mini", target: "user@mini", port: 2222 }],
+    htmlPreviewWidth: "wide",
+    defaultAutoPull: true,
+  });
+  expect(settings.defaultAutoPull).toBe(true);
+  expect(settings).not.toHaveProperty("deviceHosts");
+  expect(settings).not.toHaveProperty("enableDeviceSupport");
+  expect(settings).not.toHaveProperty("htmlPreviewWidth");
 });
 
 describe("ServerSettings project overrides across versions", () => {
@@ -319,25 +314,3 @@ describe("server model preferences", () => {
     expect(decodeServerSettingsPatch(input)).toEqual(input);
   });
 });
-
-it.each(["chatgpt", "openai"])(
-  "disables retired %s read aloud without resetting other preferences",
-  (provider) => {
-    const settings = decodeClientSettings({
-      speechCorrectionWord: "correct",
-      readAloud: {
-        ...DEFAULT_READ_ALOUD_SETTINGS,
-        provider,
-        speed: 1.25,
-        backgroundPlayback: false,
-      },
-    });
-    expect(settings.readAloud).toEqual({
-      ...DEFAULT_READ_ALOUD_SETTINGS,
-      provider: "off",
-      speed: 1.25,
-      backgroundPlayback: false,
-    });
-    expect(settings.speechCorrectionWord).toBe("correct");
-  },
-);

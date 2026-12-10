@@ -4,11 +4,6 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
 import type { ChatAttachment } from "@t3tools/contracts";
-import {
-  htmlRenderFromToolItem,
-  mcpAppFromToolItem,
-  previewRecordingIdFromToolItem,
-} from "@t3tools/shared/toolOutput";
 
 import {
   normalizeAttachmentRelativePath,
@@ -68,7 +63,7 @@ export function createPendingAttachmentId(extension?: string): string {
   return `${PENDING_ATTACHMENT_THREAD_SEGMENT}-${NodeCrypto.randomUUID()}${attachmentIdExtensionSuffix(extension)}`;
 }
 
-export function parseAttachmentUuid(attachmentId: string): string | null {
+function parseAttachmentUuid(attachmentId: string): string | null {
   const normalizedId = normalizeAttachmentRelativePath(attachmentId);
   if (!normalizedId || normalizedId.includes("/") || normalizedId.includes(".")) {
     return null;
@@ -126,25 +121,6 @@ export function parseThreadSegmentFromAttachmentId(attachmentId: string): string
     return null;
   }
   return match[1]?.toLowerCase() ?? null;
-}
-
-/** Only this thread's ids qualify, preserving source pages when deleting a fork. */
-export function threadHtmlRenderAttachmentIds(
-  threadId: string,
-  items: Iterable<{ readonly toolName: string | null | undefined; readonly output?: unknown }>,
-) {
-  const segment = toSafeThreadAttachmentSegment(threadId);
-  if (segment === null) return [];
-  return Array.from(items).flatMap((item) => {
-    const attachmentId =
-      htmlRenderFromToolItem(item)?.attachmentId ??
-      mcpAppFromToolItem(item)?.attachmentId ??
-      previewRecordingIdFromToolItem(item);
-    return attachmentId !== undefined &&
-      parseThreadSegmentFromAttachmentId(attachmentId) === segment
-      ? [attachmentId]
-      : [];
-  });
 }
 
 export function attachmentRelativePath(attachment: ChatAttachment): string | null {
