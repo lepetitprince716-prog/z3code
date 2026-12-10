@@ -78,6 +78,9 @@ apps/mobile/
 apps/server/scripts/fetch-expo-schema.ts
 apps/server/src/cli/app.test.ts
 apps/server/src/cli/app.ts
+apps/server/src/mcp/toolkits/issues/
+apps/server/src/mcp/toolkits/pullRequests/
+apps/server/src/mcp/toolkits/workflow/
 apps/web/public/.well-known/
 apps/web/public/favicon-16x16.png
 apps/web/src/browser/ElectronBrowserHost.browser.test.tsx
@@ -106,6 +109,10 @@ docs/operations/01_devcontainer.md
 docs/operations/03_release.md
 docs/user/custom-frontends.md
 docs/user/mobile-notifications.md
+evals/mcp-tool-use/cases/issues.ndjson
+evals/mcp-tool-use/cases/pr-tools-vs-cli.ndjson
+evals/mcp-tool-use/cases/pull-requests.ndjson
+evals/mcp-tool-use/compare-arms.ts
 evals/test-signal/
 infra/
 native/apple-speech/
