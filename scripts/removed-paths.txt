@@ -443,6 +443,7 @@ packages/shared/src/desktopAppControl.ts
 packages/shared/src/htmlRender.test.ts
 packages/shared/src/mcpApp.test.ts
 packages/shared/src/mcpApp.ts
+packages/shared/src/png.ts
 packages/shared/src/preview.test.ts
 packages/shared/src/preview.ts
 packages/shared/src/previewViewport.ts
