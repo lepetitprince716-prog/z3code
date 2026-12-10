@@ -15,7 +15,7 @@ export interface ReopenOwnerState {
   environmentKnown: boolean;
   catalogReady: boolean;
   ownerExists: boolean;
-  /** False only for a side chat tab whose thread is gone, or a workflow run gone from its list. */
+  /** False only for a side chat tab whose thread is gone. */
   sideChatExists: boolean;
   shellLive: boolean;
   panel: ThreadRightPanelState;

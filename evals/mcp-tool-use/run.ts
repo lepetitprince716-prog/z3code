@@ -1913,7 +1913,7 @@ export const gradeSample = (
     ),
   }));
   const calls = attempted.filter((call) => !(call.failed && isPageTool(call.tool)));
-  // `tool` may list alternatives, as in "link_pull_request|watch_pull_request"; counts add up.
+  // `tool` may list alternatives, as in "t3_thread_send|t3_thread_read"; counts add up.
   const count = (tool: string) =>
     calls.filter((call) => tool.split("|").includes(call.tool)).length;
   const found = ({ tool, args = {}, argsAnyOf, success }: McpToolUseCall, among = calls) =>
@@ -2566,7 +2566,6 @@ const main = Effect.gen(function* () {
       "shell-model": { ...string, default: "claude-haiku-5-5" },
       // T3's text must work for every user, so the captured CLAUDE.md is dropped by default.
       "user-instructions": { ...string, default: "drop" },
-      // `raw` runs without T3's PR, CI and issue tools, to compare against the CLIs.
       "dry-run": { type: "boolean", default: false },
       "stop-on-regression": { type: "boolean", default: false },
       "regression-budget": string,
