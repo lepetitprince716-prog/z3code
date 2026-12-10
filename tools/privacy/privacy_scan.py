@@ -6,7 +6,7 @@ top of its upstream base (the commit named in tools/privacy/fork-base):
 
 - lines the index or a commit adds; for a merge, only lines that are new against every parent,
   so content merged in from upstream is not judged again;
-- the names of files the fork adds or renames;
+- the names of files and submodules the fork adds or renames;
 - the message, author and committer of every commit not reachable from the base.
 
 It looks for personal data (LAN addresses, home paths, emails, credentials, image-generation
@@ -82,6 +82,14 @@ WHY_BINARY = (
 WHY_NOT_UTF8 = "file is not valid UTF-8, so it cannot be scanned"
 WHY_UNREADABLE = "content could not be read, so it cannot be scanned"
 WHY_BAD_IMAGE = "PNG chunks could not be parsed or decoded, so its metadata cannot be checked"
+WHY_BASE_MOVED = (
+    "a pull request cannot move the fork base: tools/privacy/fork-base must stay as the base "
+    "branch has it; merge upstream in a guarded clone and push the merge from there"
+)
+WHY_BASE_BEHIND = (
+    "the fork base of the base branch is not an ancestor of this commit; update this branch from "
+    "the base branch"
+)
 WHY_IDENTITY = (
     "email is not on the allowed_emails list; set your GitHub noreply address (Settings > Emails): "
     "git config user.email '<id>+<name>@users.noreply.github.com'"
@@ -456,7 +464,7 @@ def read_raw(root: Path, old: str, new: str | None) -> dict[str, Change]:
         names = 2 if status[0] in "RC" else 1
         path = os.fsdecode(fields[index + names])
         index += names + 1
-        if status[0] in "D" or mode == SUBMODULE_MODE:
+        if status[0] == "D" or (mode == SUBMODULE_MODE and status[0] not in "ARC"):
             continue
         changes[path] = Change(status[0], path, mode, blob, old_mode, old_blob)
     return changes
@@ -517,11 +525,16 @@ def fork_scope(
     for path in sorted(common):
         changes = [changes[path] for changes in per_parent]
         blob = changes[0].blob
+        new_name = all(change.status in "ARC" for change in changes)
+        if changes[0].mode == SUBMODULE_MODE:
+            # A gitlink names a commit of another repository: only its path is fork content.
+            if new_name:
+                scoped.append((Scoped(path, blob, frozenset(), True), b""))
+            continue
         if ZERO_ID.fullmatch(blob):
             scoped.append((Scoped(path, blob, frozenset(), False), b""))
             continue
         data = read_blob(root, blob)
-        new_name = all(change.status in "ARC" for change in changes)
         if is_binary(path, data, rules):
             lines = None
         else:
@@ -644,19 +657,25 @@ class Target(NamedTuple):
     text: str | None = None
 
 
-def read_base(root: Path, rev: str, override: str | None) -> str:
-    """The fork base for ``rev``: ``--base``, else tools/privacy/fork-base as ``rev`` has it."""
-    if override:
-        text = override
-    else:
-        try:
-            text = git(["cat-file", "blob", f"{rev}:{BASE_FILE}"], root).decode("utf-8")
-        except (ScanError, UnicodeDecodeError) as exc:
-            raise ScanError(f"{rev[:SHORT_SHA]} has no readable {BASE_FILE}") from exc
+def base_file(root: Path, rev: str) -> str:
+    """tools/privacy/fork-base as ``rev`` has it."""
+    try:
+        return git(["cat-file", "blob", f"{rev}:{BASE_FILE}"], root).decode("utf-8")
+    except (ScanError, UnicodeDecodeError) as exc:
+        raise ScanError(f"{rev[:SHORT_SHA]} has no readable {BASE_FILE}") from exc
+
+
+def named_base(text: str) -> str:
+    """The one commit id a fork-base text names."""
     ids = [line.strip() for line in text.split("\n") if line.strip() and not line.startswith("#")]
     if len(ids) != 1 or not OBJECT_ID.fullmatch(ids[0]):
         raise ScanError(f"{BASE_FILE} must name exactly one full commit id")
-    base = commit_id(root, ids[0])
+    return ids[0]
+
+
+def read_base(root: Path, rev: str, override: str | None) -> str:
+    """The fork base for ``rev``: ``override``, else tools/privacy/fork-base as ``rev`` has it."""
+    base = commit_id(root, named_base(override or base_file(root, rev)))
     if git_ok(["cat-file", "-e", f"{base}:{BASE_FILE}"], root):
         raise ScanError(
             f"the fork base {base[:SHORT_SHA]} already holds {BASE_FILE}, so it is not an upstream "
@@ -665,6 +684,25 @@ def read_base(root: Path, rev: str, override: str | None) -> str:
     if not git_ok(["merge-base", "--is-ancestor", base, rev], root):
         raise ScanError(f"the fork base {base[:SHORT_SHA]} is not an ancestor of {rev[:SHORT_SHA]}")
     return base
+
+
+def moved_base(root: Path, rev: str, trusted: str) -> list[Finding]:
+    """Hold ``rev`` to the fork base in ``trusted``, the base branch's file.
+
+    Naming another base is a finding; not containing the base branch's one is an error.
+    """
+    commit = commit_id(root, rev)
+    try:
+        own = named_base(base_file(root, commit))
+    except ScanError:
+        own = None
+    base = named_base(trusted)
+    if own == base:
+        return []
+    if not git_ok(["merge-base", "--is-ancestor", base, commit], root):
+        raise ScanError(f"{commit[:SHORT_SHA]}: {WHY_BASE_BEHIND}")
+    where = f"commit {commit[:SHORT_SHA]} {BASE_FILE}"
+    return [Finding(where, 0, "fork_base_moved", WHY_BASE_MOVED)]
 
 
 def parents_of(root: Path, oid: str) -> tuple[str, ...]:
@@ -720,25 +758,31 @@ def staged_target(root: Path) -> Target:
     return Target("", tuple(parents) or (EMPTY_TREE,))
 
 
-def collect_targets(args: argparse.Namespace) -> tuple[Path | None, list[Target]]:
-    """Turn the command line into scan targets."""
+def collect_targets(args: argparse.Namespace) -> tuple[Path | None, list[Target], list[Finding]]:
+    """Turn the command line into scan targets, plus findings about the fork base itself."""
     root = None
     targets: list[Target] = []
+    findings: list[Finding] = []
     if args.staged or args.range or args.fork or args.net:
         root = repo_root()
     if args.staged:
         targets.append(staged_target(root))
     if args.range:
         targets += commit_targets(root, args.range)
+    base = args.base
+    if args.base_from and (args.fork or args.net):
+        base = base_file(root, commit_id(root, args.base_from))
+        for rev in [*args.fork, *args.net]:
+            findings += moved_base(root, rev, base)
     for rev in args.fork:
-        targets += fork_targets(root, rev, args.base)
+        targets += fork_targets(root, rev, base)
     for rev in args.net:
-        targets.append(net_target(root, rev, args.base))
+        targets.append(net_target(root, rev, base))
     if args.message:
         targets.append(Target(args.message.as_posix(), text=message_text(args.message)))
     for name in args.ref_name:
         targets.append(Target("pushed ref name", text=name))
-    return root, targets
+    return root, targets, findings
 
 
 def scan_target(root: Path | None, target: Target, rules: RuleSet) -> list[Finding]:
@@ -825,10 +869,17 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="REV",
         help="lines 'git diff <fork base> REV' adds (repeatable)",
     )
-    parser.add_argument(
+    base = parser.add_mutually_exclusive_group()
+    base.add_argument(
         "--base",
         metavar="COMMIT",
         help=f"fork base to use instead of {BASE_FILE} as the scanned commit has it",
+    )
+    base.add_argument(
+        "--base-from",
+        metavar="REV",
+        help=f"take the fork base from {BASE_FILE} as REV (a pull request's base branch) has it; "
+        "a scanned commit that names another fork base is a finding",
     )
     parser.add_argument(
         "--identity",
@@ -874,14 +925,13 @@ def run(args: argparse.Namespace) -> int:
         if not top.is_dir() or any(top.iterdir()):
             raise ScanError(f"--extract-to needs an existing empty directory: {top}")
         rules = load_ruleset(args.rules)
-        root, targets = collect_targets(args)
+        root, targets, _ = collect_targets(args)
         for target in targets:
             extract_target(root, target, top, rules)
         return EXIT_CLEAN
     rules, note = load_rules(args.rules, use_private=not args.no_private)
     print(f"privacy_scan: {note}", file=sys.stderr)
-    root, targets = collect_targets(args)
-    findings: list[Finding] = []
+    root, targets, findings = collect_targets(args)
     if args.identity:
         findings += scan_identity(rules)
     for target in targets:

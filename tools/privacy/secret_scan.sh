@@ -3,10 +3,13 @@
 #
 #   sh tools/privacy/secret_scan.sh staged           lines the index adds
 #   sh tools/privacy/secret_scan.sh message FILE     one commit message file
-#   sh tools/privacy/secret_scan.sh fork REV         commits of REV not reachable from the fork base:
+#   sh tools/privacy/secret_scan.sh fork REV [BASE]  commits of REV not reachable from the fork base:
 #                                                    added lines and messages
-#   sh tools/privacy/secret_scan.sh net REV          lines 'git diff <fork base> REV' adds
+#   sh tools/privacy/secret_scan.sh net REV [BASE]   lines 'git diff <fork base> REV' adds
 #   sh tools/privacy/secret_scan.sh range REV...     commits 'git rev-list REV...' lists
+#
+# The fork base is tools/privacy/fork-base as REV has it, or as BASE has it when given (a pull
+# request's base branch, so the pull request cannot choose its own base).
 #
 # privacy_scan.py --extract-to writes the scoped content to a scratch directory (lines outside
 # the scope blanked, so line numbers hold) and Betterleaks scans that directory. Upstream
@@ -23,7 +26,7 @@
 set -eu
 
 usage() {
-  echo "usage: sh tools/privacy/secret_scan.sh staged | message FILE | fork REV | net REV | range REV..." >&2
+  echo "usage: sh tools/privacy/secret_scan.sh staged | message FILE | fork REV [BASE] | net REV [BASE] | range REV..." >&2
   exit 2
 }
 
@@ -33,7 +36,7 @@ shift
 case "$mode" in
   staged) [ "$#" -eq 0 ] || usage ;;
   message) [ "$#" -eq 1 ] && [ -r "$1" ] || usage ;;
-  fork | net) [ "$#" -eq 1 ] && [ -n "$1" ] || usage ;;
+  fork | net) [ "$#" -ge 1 ] && [ "$#" -le 2 ] && [ -n "$1" ] && [ -n "${2-x}" ] || usage ;;
   range) [ "$#" -ge 1 ] || usage ;;
   *) usage ;;
 esac
@@ -56,8 +59,8 @@ mkdir "$work/content"
 case "$mode" in
   staged) set -- --staged ;;
   message) set -- --message "$1" ;;
-  fork) set -- --fork "$1" ;;
-  net) set -- --net "$1" ;;
+  fork) set -- --fork "$1" ${2:+--base-from "$2"} ;;
+  net) set -- --net "$1" ${2:+--base-from "$2"} ;;
   range) set -- --range "$@" ;;
 esac
 python3 -I -B "$scanner" --rules "$rules" --extract-to "$work/content" "$@" || {
