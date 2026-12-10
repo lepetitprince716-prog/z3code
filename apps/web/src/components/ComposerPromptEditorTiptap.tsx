@@ -540,7 +540,7 @@ function ComposerCitationNodeView({ node, editor, getPos }: NodeViewProps) {
     const end = pos + current.nodeSize;
     const from = removeOnCancel.before && doc.textBetween(pos - 1, pos) === " " ? pos - 1 : pos;
     const to = removeOnCancel.after && doc.textBetween(end, end + 1) === " " ? end + 1 : end;
-    // A read-only composer (dictation) can still receive a new citation, so Cancel must undo it.
+    // Cancel removes the new citation even when the composer is read-only.
     const chain = editor.chain();
     (editor.isEditable ? chain.focus() : chain).deleteRange({ from, to }).run();
   };
@@ -646,7 +646,7 @@ function ComposerContextReferenceNodeView({ node, editor, getPos }: NodeViewProp
       as="span"
       className={CHIP_NODE_SELECTION_CLASS_NAME}
       onKeyDown={(event: ReactKeyboardEvent<HTMLElement>) => {
-        // Paste and drop still add chips while dictation makes the editor read-only; a focused chip removes itself.
+        // The editor does not handle deletion while read-only, so the focused chip does.
         if (
           editor.isEditable ||
           (event.key !== "Backspace" && event.key !== "Delete") ||
@@ -1817,7 +1817,7 @@ function ComposerPromptEditorTiptapInner(
   }, [editor]);
 
   const resumeEditingFocusRef = useRef(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- preserves native selection focus across temporarily making the editor read-only for dictation
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- preserves native selection focus while the editor is temporarily read-only
   useEffect(() => {
     if (!editor) return;
     if (disabled && editor.isEditable) resumeEditingFocusRef.current = editor.view.hasFocus();

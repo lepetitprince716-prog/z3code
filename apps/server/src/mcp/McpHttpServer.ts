@@ -594,7 +594,7 @@ const withToolAnalytics =
               yield* Clock.currentTimeMillis,
             );
           }
-          // Agents call status, read, and preview tools in tight loops, so an
+          // Agents call status and read tools in tight loops, so an
           // event per successful call floods analytics. Only failures count there.
           if (!handoff && outcome.outcome === "ok") return;
           const providers = Option.isSome(registry) ? yield* registry.value.getProviders : [];

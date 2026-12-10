@@ -674,7 +674,7 @@ const makeInstructionCompactionHarness = Effect.fnUntraced(function* (
     providerInstanceId: instanceId,
     endpoint: "http://127.0.0.1:43123/mcp",
     authorizationHeader: "Bearer instruction-compaction-token",
-    capabilities: new Set(["preview"]),
+    capabilities: new Set(["orchestration"]),
   });
   type Runtime = AcpSessionRuntime.AcpSessionRuntime["Service"];
   let sessionUpdate: Parameters<Runtime["handleSessionUpdate"]>[0] | undefined;

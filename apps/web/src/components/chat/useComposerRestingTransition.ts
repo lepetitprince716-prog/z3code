@@ -131,10 +131,8 @@ export function useComposerRestingTransition(
 
     const nextRect = element.getBoundingClientRect();
     const nextHeight = nextRect.height;
-    // The chat view resize-observes the overlay to place the timeline
-    // inset, the scroll-to-end pill, and the mini player. Publishing the
-    // destination height here turns that feedback into one update instead
-    // of a ChatView re-render on every animation frame.
+    // The chat view tracks the overlay height for the timeline inset and scroll-to-end pill.
+    // Publishing the destination height avoids a re-render on every animation frame.
     const overlay = element.closest<HTMLElement>('[data-chat-composer-overlay="true"]');
     const overlayRect = overlay?.getBoundingClientRect();
     const overlayHeight = overlayRect?.height ?? null;

@@ -922,7 +922,7 @@ const layerPausingMcpRegistry = (pause: {
 function makeAgentAccessProject(projectId: ProjectId): Project {
   return {
     id: projectId,
-    title: "Browser access project",
+    title: "Agent access project",
     workspaceRoot: process.cwd(),
     repositoryIdentity: null,
     faviconPath: null,
