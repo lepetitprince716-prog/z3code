@@ -55,8 +55,23 @@ def png(*chunks: bytes) -> bytes:
     return b"\x89PNG\r\n\x1a\n" + header + b"".join(chunks) + png_chunk(b"IEND", b"")
 
 
-def dib(pixels: bytes) -> bytes:
-    return struct.pack("<IiiHHIIiiII", 40, 1, 2, 1, 32, 0, len(pixels), 0, 0, 0, 0) + pixels
+def dib(
+    width: int = 16,
+    height: int = 16,
+    bits: int = 32,
+    *,
+    table: bytes = b"",
+    colour: bytes = b"",
+    mask: bytes = b"",
+    after: bytes = b"",
+) -> bytes:
+    """An icon bitmap entry; each section is zero-filled after the bytes given for it."""
+    table_size = 2**bits * 4 if bits <= 8 else 0
+    colour_size = (width * bits + 31) // 32 * 4 * height
+    mask_size = (width + 31) // 32 * 4 * height
+    header = struct.pack("<IiiHHIIiiII", 40, width, 2 * height, 1, bits, 0, colour_size + mask_size, 0, 0, 0, 0)
+    sections = (table.ljust(table_size, b"\0"), colour.ljust(colour_size, b"\0"), mask.ljust(mask_size, b"\0"))
+    return header + b"".join(sections) + after
 
 
 def ico(*images: bytes, gap: bytes = b"", tail: bytes = b"") -> bytes:
@@ -415,24 +430,52 @@ class ImageTest(GuardTest):
         return rules
 
     def test_icon_bitmap_pixels_are_not_scanned(self) -> None:
-        self.assertEqual(self.rules_in(".ico", ico(dib(LEAK))), set())
+        self.assertEqual(self.rules_in(".ico", ico(dib(colour=LEAK))), set())
+
+    def test_icon_bitmap_mask_is_not_scanned(self) -> None:
+        self.assertEqual(self.rules_in(".ico", ico(dib(mask=LEAK))), set())
+
+    def test_icon_bitmap_colour_table_is_not_scanned(self) -> None:
+        table = LEAK.rjust(256 * 4, b"\0")  # last bytes, so a table read too short leaves it scanned
+        self.assertEqual(self.rules_in(".ico", ico(dib(bits=8, table=table))), set())
+
+    def test_icon_bytes_after_a_bitmap_within_its_entry_are_scanned(self) -> None:
+        self.assertEqual(self.rules_in(".ico", ico(dib(after=LEAK))), {"lan_ip"})
+
+    def test_icon_entry_of_plain_text_is_scanned(self) -> None:
+        self.assertEqual(self.rules_in(".ico", ico(LEAK)), {"lan_ip"})
+
+    def test_icon_compressed_bitmap_is_scanned(self) -> None:
+        entry = bytearray(dib(colour=LEAK))
+        struct.pack_into("<I", entry, 16, 3)  # biCompression: BI_BITFIELDS
+        self.assertEqual(self.rules_in(".ico", ico(bytes(entry))), {"lan_ip"})
+
+    def test_icon_bitmap_taller_than_its_entry_is_scanned(self) -> None:
+        entry = bytearray(dib(colour=LEAK))
+        struct.pack_into("<i", entry, 8, 2 * 16 + 2)  # one more row than the entry holds
+        self.assertEqual(self.rules_in(".ico", ico(bytes(entry))), {"lan_ip"})
+
+    def test_icon_colour_table_longer_than_its_bit_depth_allows_is_scanned(self) -> None:
+        entry = bytearray(dib(bits=8, table=LEAK, after=bytes(4)))
+        struct.pack_into("<I", entry, 32, 257)  # biClrUsed; the entry still holds 257 entries
+        self.assertEqual(self.rules_in(".ico", ico(bytes(entry))), {"lan_ip"})
 
     def test_icon_png_text_is_scanned(self) -> None:
         image = ico(png(png_chunk(b"tEXt", b"Source\0" + LEAK)))
         self.assertEqual(self.rules_in(".ico", image), {"lan_ip"})
 
     def test_icon_png_generation_metadata_is_found(self) -> None:
-        image = ico(dib(b"pixels"), png(png_chunk(b"tEXt", b"parameters\0Steps: 20")))
+        image = ico(dib(), png(png_chunk(b"tEXt", b"parameters\0Steps: 20")))
         self.assertEqual(self.rules_in(".ico", image), {"generation_metadata"})
 
     def test_icon_bytes_after_the_images_are_scanned(self) -> None:
-        self.assertEqual(self.rules_in(".ico", ico(dib(b"pixels"), tail=LEAK)), {"lan_ip"})
+        self.assertEqual(self.rules_in(".ico", ico(dib(), tail=LEAK)), {"lan_ip"})
 
     def test_icon_bytes_between_directory_and_image_are_scanned(self) -> None:
-        self.assertEqual(self.rules_in(".ico", ico(dib(b"pixels"), gap=LEAK)), {"lan_ip"})
+        self.assertEqual(self.rules_in(".ico", ico(dib(), gap=LEAK)), {"lan_ip"})
 
     def test_icon_entry_pointing_outside_the_file_is_read_whole(self) -> None:
-        image = bytearray(ico(dib(LEAK)))
+        image = bytearray(ico(dib(colour=LEAK)))
         image[18:22] = struct.pack("<I", len(image))
         self.assertEqual(self.rules_in(".ico", bytes(image)), {"lan_ip"})
 

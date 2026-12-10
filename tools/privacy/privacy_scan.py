@@ -383,11 +383,37 @@ def read_png(data: bytes) -> tuple[list[str], bool]:
     return values + views, generated or any(map(has_class_type, views))
 
 
-def read_ico(data: bytes) -> tuple[list[str], bool]:
-    """Walk an ICO or CUR: embedded PNGs go to read_png, DIB bitmaps are pixels, the rest is raw.
+def bitmap_end(image: bytes) -> int:
+    """End of an icon bitmap entry's colour table and bitmaps, from its header; 0 if it is not one.
 
-    The directory and any bytes no image covers (gaps, trailing data) are read raw. Raises
-    ValueError or struct.error when an entry points outside the file or images overlap.
+    The entry must open with an uncompressed BITMAPINFOHEADER whose height counts both bitmaps
+    (the colour bitmap, then the 1-bit mask), and the bitmaps must fit inside the entry.
+    """
+    if len(image) < 40:
+        return 0
+    header = struct.unpack_from("<IiiHHIIiiII", image)
+    size, width, height, _, bits, compression, _, _, _, used, _ = header
+    if size != 40 or compression != 0 or width <= 0 or height <= 0 or height % 2:
+        return 0
+    if bits in (1, 4, 8) and used <= 2**bits:
+        table = (used or 2**bits) * 4
+    elif bits in (16, 24, 32) and used == 0:
+        table = 0
+    else:
+        return 0
+    row = (width * bits + 31) // 32 * 4 + (width + 31) // 32 * 4
+    end = 40 + table + height // 2 * row
+    return end if end <= len(image) else 0
+
+
+def read_ico(data: bytes) -> tuple[list[str], bool]:
+    """Walk an ICO or CUR: embedded PNGs go to read_png, bitmap entries skip their pixels.
+
+    A bitmap entry skips only its colour table and bitmaps, at the range its header gives; its
+    header and any bytes after the bitmaps are read raw, and an entry that does not lay out as a
+    bitmap is read raw whole. The directory and any bytes no image covers (gaps, trailing data)
+    are read raw. Raises ValueError or struct.error when an entry points outside the file or
+    images overlap.
     """
     (count,) = struct.unpack_from("<H", data, 4)
     pos = 6 + 16 * count
@@ -407,6 +433,9 @@ def read_ico(data: bytes) -> tuple[list[str], bool]:
             png_values, png_generated = read_png(image)
             values += png_values
             generated |= png_generated
+        else:
+            end = bitmap_end(image)
+            leftover += image[:40] + image[end:] if end else image
         pos = offset + size
     leftover += data[pos:]
     views = raw_views(bytes(leftover))
@@ -472,6 +501,10 @@ def scan_image(data: bytes, rules: RuleSet, suffix: str) -> list[Hit]:
     Every byte of the file is either a recognised pixel payload or scanned: PNG text is decoded,
     ICO, CUR and WebP are walked by structure, and a container that does not parse is read whole.
     JPEG, GIF and every other format are still read whole as raw bytes.
+
+    Recognised pixel payloads are the PNG IDAT and fdAT chunks and the WebP VP8, VP8L and ALPH
+    chunks, known by chunk type alone (their compressed image data is not inspected), and in an
+    icon's bitmap entry the colour table and the two bitmaps, at the range its header gives.
     """
     if data.startswith(PNG_SIGNATURE):
         try:
