@@ -284,7 +284,7 @@ z3code ships no relay. Three things are kept so that a self-hosted setup or a na
 
 ## Work packages
 
-The fork started by adding the privacy guard and these documents and by removing upstream's CI workflows. WP1 lands first and alone. WP2, WP3 and WP4 touch the same registration files, so each rebases onto the others before merging. WP5 follows them, and WP6 follows WP5 because both rewrite the tool definitions. CI has no agent CLI, no ego lite and no `bd`, so WP8 to WP13 and WP16 are accepted on a machine that has them; their modules can be written earlier as new directories.
+The fork started by adding the privacy guard and these documents and by removing upstream's CI workflows. WP1 lands first and alone. WP2, WP3 and WP4 touch the same registration files, so each merges in the ones that landed before it and then lands itself. WP5 follows them, and WP6 follows WP5 because both rewrite the tool definitions. CI has no agent CLI, no ego lite and no `bd`, so WP8 to WP13 and WP16 are accepted on a machine that has them; their modules can be written earlier as new directories.
 
 | Package | Scope | Depends on | Done when |
 |---|---|---|---|
