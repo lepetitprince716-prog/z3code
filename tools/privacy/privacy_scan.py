@@ -4,9 +4,9 @@
 The repository carries the full upstream history. The guard judges only what this fork adds on
 top of its upstream base (the commit named in tools/privacy/fork-base):
 
-- lines the index or a commit adds, not lines that only moved within a file; for a merge, only
-  lines that are new against every parent, so content merged in from upstream is not judged
-  again;
+- lines the index or a commit adds, not lines that only moved within a file with no new line
+  beside them; for a merge, only lines that are new against every parent, so content merged in
+  from upstream is not judged again;
 - the names of files and submodules the fork adds or renames;
 - the message, author and committer of every commit not reachable from the base.
 
@@ -63,6 +63,8 @@ IDENT_FIELDS = ("author", "committer", "tagger")
 IDENT_EMAIL = re.compile(r"<([^<>]*)>$")
 HUNK = re.compile(rb"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 SUBMODULE_MODE = "160000"
+# Runs of added lines with at most this many unchanged lines between them are one block.
+NEAR = 3
 SCISSORS = "# ------------------------ >8 ------------------------"
 
 CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
@@ -485,8 +487,10 @@ def added_lines(root: Path, change: Change, data: bytes) -> frozenset[int]:
     """Line numbers of the new blob that the old side does not have.
 
     A line that moved within the file shows in the diff as removed in one place and added in
-    another. A run of added lines counts when at least one of its lines is not among the removed
-    ones; a run made only of removed lines is content that moved.
+    another. Runs of added lines that lie within NEAR lines of each other are judged as one
+    block, so a rule that reads across lines keeps its context: a block counts when at least one
+    of its lines is not among the removed ones, and a block made only of removed lines is content
+    that moved.
     """
     whole = frozenset(range(1, line_count(data) + 1))
     if change.status not in "MR" or ZERO_ID.fullmatch(change.old_blob):
@@ -506,11 +510,22 @@ def added_lines(root: Path, change: Change, data: bytes) -> frozenset[int]:
             removed.add(line[1:])
         elif runs and line.startswith(b"+"):
             runs[-1][1].append(line[1:])
-    lines: set[int] = set()
+    blocks: list[list[tuple[int, list[bytes]]]] = []
+    end = 0
     for start, added in runs:
-        if not removed.issuperset(added):
-            lines.update(range(start, start + len(added)))
-    return frozenset(lines)
+        if not added:
+            continue
+        if not blocks or start - end > NEAR:
+            blocks.append([])
+        blocks[-1].append((start, added))
+        end = start + len(added)
+    return frozenset(
+        start + offset
+        for block in blocks
+        if not all(removed.issuperset(added) for _, added in block)
+        for start, added in block
+        for offset in range(len(added))
+    )
 
 
 def is_binary(path: str, data: bytes, rules: RuleSet | None) -> bool:

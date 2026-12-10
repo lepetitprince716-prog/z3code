@@ -146,18 +146,18 @@ class ScopeTest(GuardTest):
             f"fork diff app.txt:4: lan_ip -- {why}",
         )
 
-    def test_moved_lines_are_judged_only_in_a_run_with_a_new_line(self) -> None:
-        self.repo.write("list.txt", f"a\nhost {LAN}\nb\nc\nd\n")
+    def test_moved_lines_are_judged_only_in_a_block_with_a_new_line(self) -> None:
+        self.repo.write("list.txt", f"a\nhost {LAN}\nb\nc\nd\ne\n")
         self.repo.fork(self.repo.commit("Upstream list"))
-        self.repo.write("list.txt", f"a\nb\nc\nd\nhost {LAN}\n")
-        self.repo.commit("Move a line")
+        self.repo.write("list.txt", f"mine\na\nb\nc\nd\ne\nhost {LAN}\n")
+        self.repo.commit("Move a line and add one far from it")
         self.assertFindings(self.repo.scan("--fork", "HEAD", "--net", "HEAD"))
-        self.repo.write("list.txt", f"a\nb\nc\nd\nmine\nhost {LAN}\n")
+        self.repo.write("list.txt", f"mine\na\nb\nc\nd\ne\nalso mine\nhost {LAN}\n")
         self.repo.commit("Add a line above it")
         why = "private, CGNAT or link-local IPv4 address; it points at a home or fleet network"
         self.assertFindings(
             self.repo.scan("--fork", "HEAD", "--net", "HEAD"),
-            f"fork diff list.txt:6: lan_ip -- {why}",
+            f"fork diff list.txt:8: lan_ip -- {why}",
         )
 
     def test_staged_lines_only(self) -> None:
@@ -380,6 +380,18 @@ class SecretScanTest(GuardTest):
         for mode in ("fork", "net"):
             result = self.repo.secret_scan(mode, "HEAD")
             self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_key_under_a_header_that_only_moved_is_found(self) -> None:
+        begin, end = "-----BEGIN " + "PRIVATE KEY-----", "-----END " + "PRIVATE KEY-----"
+        notes = [f"line {number}" for number in range(8)]
+        self.repo.write("keys.md", "\n".join(["", *notes, begin, "PLACEHOLDER", end]) + "\n")
+        self.repo.fork(self.repo.commit("Upstream doc with a placeholder key"))
+        body = [random_text(64) for _ in range(12)]
+        self.repo.write("keys.md", "\n".join([begin, "", *body, end, *notes]) + "\n")
+        self.repo.commit("A key under the header, one unchanged line below it")
+        self.assertIn("keys.md:1: credential_shape", self.repo.scan("--net", "HEAD").stdout)
+        report = self.repo.secret_scan("net", "HEAD").stderr
+        self.assertIn("private-key fork-diff/keys.md:1", report)
 
     def test_catalog_entry_ids_are_not_keys(self) -> None:
         self.repo.fork(self.base)

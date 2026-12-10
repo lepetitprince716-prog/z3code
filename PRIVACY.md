@@ -24,7 +24,8 @@ The fork base is the upstream commit named in `tools/privacy/fork-base`. In scop
 
 - lines a commit or the index adds; for a merge, only lines that are new against every parent,
   so what a merge brings in from upstream is not judged again. A line that only moved within
-  its file is not an added line, unless it moved into a block that also holds new lines;
+  its file is not an added line, unless its block of changes also holds a new line; changes no
+  more than three unchanged lines apart are one block;
 - the names of files and submodules the fork adds or renames;
 - the message, author and committer of every commit not reachable from the fork base;
 - the names of refs being pushed.
