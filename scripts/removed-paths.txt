@@ -85,6 +85,8 @@ apps/web/public/.well-known/
 apps/web/public/favicon-16x16.png
 apps/web/src/browser/ElectronBrowserHost.browser.test.tsx
 apps/web/src/browser/ElectronBrowserHost.tsx
+apps/web/src/components/GitHubStarPrompt.test.ts
+apps/web/src/components/GitHubStarPrompt.tsx
 apps/web/src/components/T3Wordmark.tsx
 apps/web/src/components/settings/MobileAppSettingsRow.tsx
 apps/web/src/desktopFrontend.test.ts
