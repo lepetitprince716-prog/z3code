@@ -180,9 +180,6 @@ jobs:
           pnpm install --frozen-lockfile
           echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
 
-      - name: Install Chromium
-        run: node apps/server/node_modules/playwright-core/cli.js install --with-deps --only-shell chromium
-
       - name: Test
         run: vp run --filter t3 test --shard ${{ matrix.shard }}/${{ strategy.job-total }}
 
