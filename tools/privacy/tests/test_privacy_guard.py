@@ -28,6 +28,8 @@ SCANNER = TOOLS / "privacy_scan.py"
 NOREPLY = "1+tester@users.noreply.github.com"
 LAN = "192.168." + "7.20"  # split so this file itself holds no address or home path
 HOME = "/Us" + "ers/alice"
+AT = "@"  # joined in at run time, for the same reason
+PRERELEASE = "7.1.0-beta.tsrs7"
 
 
 def random_text(length: int) -> str:
@@ -233,6 +235,45 @@ class ScopeTest(GuardTest):
         result = self.repo.scan("--net", "HEAD", "--extract-to", str(out))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((out / "fork-diff" / "app.txt").read_text(), "\n\n\nadded\n")
+
+
+class PackageVersionTest(GuardTest):
+    """A package name, an at sign and a prerelease version is not an email address."""
+
+    def rules_by_line(self, *lines: str) -> dict[int, set[str]]:
+        self.repo.fork(self.base)
+        self.repo.write("pnpm-lock.yaml", "".join(f"{line}\n" for line in lines))
+        self.repo.commit("Add a lockfile", "pnpm-lock.yaml")
+        result = self.repo.scan("--net", "HEAD")
+        self.assertIn(result.returncode, (0, 1), result.stderr)
+        found: dict[int, set[str]] = {}
+        for finding in result.stdout.splitlines():
+            where, rule = finding.split(" -- ")[0].rsplit(" ", 1)
+            found.setdefault(int(where.rstrip(":").rsplit(":", 1)[1]), set()).add(rule)
+        return found
+
+    def test_prerelease_versions_are_not_addresses(self) -> None:
+        self.assertEqual(
+            self.rules_by_line(
+                f"  tsrs{AT}{PRERELEASE}:",
+                f"  '{AT}tsrs/linux-x64-gnu{AT}{PRERELEASE}':",
+                f"      nitrogen: nitrogen{AT}1.0.0-alpha.nightly.137.gd4793c40b8b8",
+                f"  vite-plus{AT}0.2.0(tsrs{AT}{PRERELEASE})(yaml{AT}2.8.0):",
+            ),
+            {},
+        )
+
+    def test_addresses_and_hosts_are_still_found(self) -> None:
+        self.assertEqual(
+            self.rules_by_line(
+                f"tsrs{AT}{PRERELEASE} is kept by someone{AT}example-mail.org",
+                f"dev{AT}1.2.3-rc.example-mail.org",
+                f"dev{AT}1.2.3-rc.dev",
+                f"dev{AT}1.2.3-rc.xn--p1ai",
+                f"pkg{AT}1.2.3-rc.{LAN}",
+            ),
+            {1: {"email"}, 2: {"email"}, 3: {"email"}, 4: {"email"}, 5: {"lan_ip"}},
+        )
 
 
 class SecretScanTest(GuardTest):
