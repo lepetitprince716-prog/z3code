@@ -19,7 +19,8 @@
 # are Betterleaks' defaults with the path prefilter switched off (it would skip lock files,
 # vendor folders and some suffixes by name); a config named in the environment is cleared. No
 # .betterleaksignore is read; a false positive takes an inline 'betterleaks:allow' comment.
-# SECRET_SCAN_IGNORE_ALLOW=1 switches inline allow comments off.
+# SECRET_SCAN_IGNORE_ALLOW=1 switches inline allow comments off. The one built-in exception is
+# for the entry ids of the translation catalogs, in the config written below.
 #
 # Exit status: 0 clean, 2 usage or extraction error, 3 Betterleaks missing, anything else:
 # findings or a Betterleaks failure.
@@ -69,7 +70,21 @@ python3 -I -B "$scanner" --rules "$rules" --extract-to "$work/content" "$@" || {
 }
 
 unset BETTERLEAKS_CONFIG GITLEAKS_CONFIG BETTERLEAKS_CONFIG_TOML GITLEAKS_CONFIG_TOML
-printf "prefilter = 'false'\n\n[extend]\nuseDefault = true\n" >"$work/config.toml"
+cat >"$work/config.toml" <<'EOF'
+prefilter = 'false'
+
+[extend]
+useDefault = true
+
+# A catalog entry id is a hash of its text. On the line after a text that ends in a word such
+# as "key" it reads as that key's value, and a line of generated JSON cannot carry an allow
+# comment.
+[[allowlists]]
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(^|/)apps/web/src/i18n/translations/[^/]+\.json$''']
+regexes = ['''^[0-9a-f]{16}$''']
+EOF
 printf '{{ range . }}{{ .RuleID }} {{ .File }}:{{ .StartLine }}\n{{ end }}' >"$work/report.tmpl"
 : >"$work/empty.ignore"
 

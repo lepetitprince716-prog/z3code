@@ -381,6 +381,20 @@ class SecretScanTest(GuardTest):
             result = self.repo.secret_scan(mode, "HEAD")
             self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_catalog_entry_ids_are_not_keys(self) -> None:
+        self.repo.fork(self.base)
+        catalog = "apps/web/src/i18n/translations/en.json"
+        entries = '{\n  "0f3a9c1d2b4e5f60": "API key",\n  "7b1e4d9a0c3f2e58": "Save"\n}\n'
+        self.repo.write(catalog, entries)
+        self.repo.write("notes.json", entries)
+        self.repo.commit("Add strings")
+        result = self.repo.secret_scan("fork", "HEAD")
+        self.assertIn("notes.json:2", result.stderr)
+        self.assertNotIn(catalog, result.stderr)
+        self.repo.write(catalog, entries.replace("Save", registry_token()))
+        self.repo.commit("Add a token", catalog)
+        self.assertIn(f"{catalog}:3", self.repo.secret_scan("fork", "HEAD").stderr)
+
     def test_staged_and_message(self) -> None:
         self.repo.fork(self.base)
         self.repo.write("a.txt", f"token {registry_token()}\n")
