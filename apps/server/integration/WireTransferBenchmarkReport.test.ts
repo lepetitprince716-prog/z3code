@@ -36,7 +36,6 @@ const SCENARIO_BUCKET_MAP: ReadonlyArray<
   ["vcs-status-stream", "terminal-vcs-diff-sse"],
   ["review-diff-preview", "terminal-vcs-diff-sse"],
   ["projects-list-entries", "terminal-vcs-diff-sse"],
-  ["pr-diff-http", "terminal-vcs-diff-sse"],
   ["sse-event-stream", "terminal-vcs-diff-sse"],
   ["telemetry-history-poll", "telemetry-diagnostics"],
 ];

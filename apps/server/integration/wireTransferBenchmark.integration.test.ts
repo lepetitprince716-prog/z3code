@@ -1767,15 +1767,15 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
 
       // Single-field settings edit + subscribed client settingsPatched broadcast.
       const updatedSettings = yield* wsConfig.client[WS_METHODS.serverUpdateSettings]({
-        patch: { sidebarAutoSettleAfterDays: 7 },
+        patch: { sidebarAutoSettleAfterDays: 14 },
         sparseResult: true,
         settingsDefaultsDigest: SERVER_SETTINGS_DEFAULTS_DIGEST,
       }).pipe(Effect.orDie);
-      assert.equal(updatedSettings.sidebarAutoSettleAfterDays, 7);
+      assert.equal(updatedSettings.sidebarAutoSettleAfterDays, 14);
       const settingsEvent = yield* collectUntil(
         configQueue,
         (event) =>
-          event.type === "settingsPatched" && event.payload.set.sidebarAutoSettleAfterDays === 7,
+          event.type === "settingsPatched" && event.payload.set.sidebarAutoSettleAfterDays === 14,
       );
       assert.isAbove(settingsEvent.length, 0);
       yield* wsConfig.recorder.awaitFlushed;

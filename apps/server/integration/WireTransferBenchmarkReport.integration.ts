@@ -54,7 +54,6 @@ const WIRE_SCENARIO_IDS = [
   "vcs-status-stream",
   "review-diff-preview",
   "projects-list-entries",
-  "pr-diff-http",
   "sse-event-stream",
   "telemetry-history-poll",
 ] as const;
@@ -161,7 +160,6 @@ const SCENARIO_CEILINGS: Readonly<
     "vcs-status-stream": { totalWireBytes: 1_350, totalDecodedBytes: 12_300 },
     "review-diff-preview": { totalWireBytes: 2_400, totalDecodedBytes: 66_500 },
     "projects-list-entries": { totalWireBytes: 650, totalDecodedBytes: 6_700 },
-    "pr-diff-http": { totalWireBytes: 1_650, totalDecodedBytes: 27_000 },
     "sse-event-stream": { totalWireBytes: 22_000, totalDecodedBytes: 20_000 },
     "telemetry-history-poll": { totalWireBytes: 2_950, totalDecodedBytes: 43_800 },
   },
@@ -190,7 +188,6 @@ const SCENARIO_CEILINGS: Readonly<
     "vcs-status-stream": { totalWireBytes: 12_400, totalDecodedBytes: 12_300 },
     "review-diff-preview": { totalWireBytes: 66_500, totalDecodedBytes: 66_500 },
     "projects-list-entries": { totalWireBytes: 6_700, totalDecodedBytes: 6_700 },
-    "pr-diff-http": { totalWireBytes: 27_500, totalDecodedBytes: 27_000 },
     "sse-event-stream": { totalWireBytes: 20_500, totalDecodedBytes: 20_000 },
     "telemetry-history-poll": { totalWireBytes: 43_800, totalDecodedBytes: 43_800 },
   },

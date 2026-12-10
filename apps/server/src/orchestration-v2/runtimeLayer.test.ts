@@ -3821,10 +3821,11 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         type: "message.dispatch",
         commandId: CommandId.make(`${prefix}-follow-up`),
         threadId,
-        createdBy: "user",
-        creationSource: "web",
+        createdBy: "agent",
+        creationSource: "server",
         messageId: wakeMessageId,
-        text: "Follow up",
+        text: "Background task finished",
+        notification: { source: { kind: "monitor" }, outcome: "updated", summary: "Finished" },
         attachments: [],
         dispatchMode: { type: "queue_after_active" },
       });
@@ -3842,21 +3843,21 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const eventSink = yield* EventSink.EventSinkV2;
-      const { threadId, activeRun, wakeRun } = yield* queuedFollowUp("pr-watch-held-wake");
+      const { threadId, activeRun, wakeRun } = yield* queuedFollowUp("settlement-held-wake");
       const now = yield* DateTime.now;
       // Startup recovery's command prefix skips the completion reaction, as after a restart.
       yield* eventSink.write({
-        commandId: CommandId.make("command:runtime-reconcile:pr-watch-held-wake"),
+        commandId: CommandId.make("command:runtime-reconcile:settlement-held-wake"),
         events: [
           {
-            id: EventId.make("pr-watch-held-wake-completed"),
+            id: EventId.make("settlement-held-wake-completed"),
             type: "run.updated",
             threadId,
             occurredAt: now,
             payload: { ...activeRun, status: "completed", completedAt: now },
           },
           {
-            id: EventId.make("pr-watch-held-wake-hold"),
+            id: EventId.make("settlement-held-wake-hold"),
             type: "run.updated",
             threadId,
             occurredAt: now,
@@ -3873,11 +3874,11 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
             snapshotAt: shell?.updatedAt ?? now,
           }),
         );
-      const early = yield* autoSettle("pr-watch-held-wake-early").pipe(Effect.exit);
+      const early = yield* autoSettle("settlement-held-wake-early").pipe(Effect.exit);
       assert.equal(early._tag, "Failure");
 
       yield* TestClock.adjust(Orchestrator.QUEUED_TURN_START_GRACE_MS);
-      yield* autoSettle("pr-watch-held-wake-late");
+      yield* autoSettle("settlement-held-wake-late");
       const after = yield* orchestrator.getThreadProjection(threadId);
       assert.isNotNull(after.thread.settledAt);
       assert.equal(after.runs.find((run) => run.id === wakeRun.id)?.status, "cancelled");

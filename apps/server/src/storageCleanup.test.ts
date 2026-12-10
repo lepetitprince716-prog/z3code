@@ -972,7 +972,7 @@ it.live("removes a task folder's clean worktrees and keeps the one with uncommit
 
 it.live.each([
   {
-    name: "removes a task folder whose thread's pull request was merged",
+    name: "removes a task folder whose finished branch was merged",
     trackedCommit: false,
     outcome: "removed",
   },
@@ -986,7 +986,7 @@ it.live.each([
     Effect.gen(function* () {
       const { service, fs, repo, command, setTaskFolders, setThreads } = yield* cleanupFixture({
         ...DEFAULT_SERVER_SETTINGS.storageCleanup,
-        worktreeOnMerge: true,
+        worktreeUnchanged: true,
         worktreeOnDelete: true,
         worktreeAfterDays: null,
         worktreeSettledAfterDays: null,
@@ -1026,7 +1026,7 @@ it.live.each([
         yield* fs.writeFileString(`${trackedCheckout}/tracked.txt`, "unpushed\n");
         yield* command(trackedCheckout, ["commit", "-am", "unpushed"]);
       }
-      // The project's branch was pushed, reviewed and merged.
+      // The project's branch is already on the default branch.
       yield* fs.writeFileString(`${projectCheckout}/tracked.txt`, "shipped\n");
       yield* command(projectCheckout, ["commit", "-am", "ship"]);
       yield* command(projectCheckout, ["push", "origin", "task"]);
@@ -1038,6 +1038,7 @@ it.live.each([
           branch: "task",
           worktreePath: projectCheckout,
           status: "completed",
+          settledAt: at(-DAY_MS),
           createdAt: at(-3 * DAY_MS),
           latestRunCompletedAt: at(-2 * DAY_MS),
           updatedAt: at(-2 * DAY_MS),
@@ -1064,7 +1065,7 @@ const mergedTaskFolderWithNestedCheckout = (
         yield* cleanupFixture({
           ...DEFAULT_SERVER_SETTINGS.storageCleanup,
           ...(ignoredNestedCheckout ? { worktreeKeepWhen: "tracked-changes" } : {}),
-          worktreeOnMerge: true,
+          worktreeUnchanged: true,
           worktreeOnDelete: true,
           worktreeAfterDays: null,
           worktreeSettledAfterDays: null,
@@ -1167,7 +1168,7 @@ if (operation === "create") {
       yield* fs.writeFileString(`${projectCheckout}/tracked.txt`, "shipped\n");
       yield* command(projectCheckout, ["commit", "-m", "ship", "--", "tracked.txt"]);
       yield* command(projectCheckout, ["push", "origin", "task"]);
-      yield* command(repo, ["merge", "--no-ff", "-m", "merge pull request", "task"]);
+      yield* command(repo, ["merge", "--no-ff", "-m", "merge task", "task"]);
       yield* command(repo, ["push", "origin", "main"]);
       setTaskFolders(taskFolders);
       setThreads([
@@ -1175,6 +1176,7 @@ if (operation === "create") {
           branch: "task",
           worktreePath: projectCheckout,
           status: "completed",
+          settledAt: at(-DAY_MS),
           createdAt: at(-3 * DAY_MS),
           latestRunCompletedAt: at(-2 * DAY_MS),
           updatedAt: at(-2 * DAY_MS),
@@ -1491,6 +1493,60 @@ describe("subagent worktree ownership", () => {
                   ? "Thread is running or has pending work"
                   : "Not settled",
       });
+    }).pipe(Effect.provide(cleanupTestLayer)),
+  );
+
+  it.effect("removes an isolated subagent worktree merged through its parent branch", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(NOW_MS);
+      const fixture = yield* cleanupFixture({
+        ...DEFAULT_SERVER_SETTINGS.storageCleanup,
+        worktreeOnMerge: true,
+        worktreeOnDelete: true,
+        worktreeAfterDays: 30,
+      });
+      const { repo, worktree, command, fs } = fixture;
+      const remote = yield* fs.makeTempDirectoryScoped({ prefix: "cleanup-remote-" });
+      yield* command(remote, ["init", "--bare", "-b", "main"]);
+      yield* command(repo, ["remote", "add", "origin", remote]);
+      yield* command(repo, ["push", "origin", "main"]);
+      yield* fs.writeFileString(`${worktree}/tracked.txt`, "subagent work\n");
+      yield* command(worktree, ["commit", "-am", "subagent work"]);
+      // The parent merges the subagent's branch before merging to main.
+      yield* command(repo, ["branch", "parent-branch", "main"]);
+      yield* command(repo, ["checkout", "parent-branch"]);
+      yield* command(repo, ["merge", "--no-ff", "-m", "merge subagent", "feature"]);
+      yield* command(repo, ["checkout", "main"]);
+      yield* command(repo, ["merge", "--no-ff", "-m", "merge parent branch", "parent-branch"]);
+      yield* command(repo, ["push", "origin", "main"]);
+      const parent = shell({
+        branch: "parent-branch",
+        status: "completed",
+        settledAt: at(-DAY_MS),
+        createdAt: at(-3 * DAY_MS),
+        updatedAt: at(-DAY_MS),
+      });
+      const child = shell({
+        id: ThreadId.make("child"),
+        branch: "feature",
+        worktreePath: worktree,
+        status: "completed",
+        createdAt: at(-3 * DAY_MS),
+        latestRunCompletedAt: at(-2 * DAY_MS),
+        updatedAt: at(-2 * DAY_MS),
+        lineage: {
+          parentThreadId: parent.id,
+          rootThreadId: parent.id,
+          relationshipToParent: "subagent",
+        },
+      });
+      fixture.setThreads([child, parent]);
+
+      const report = yield* fixture.service.runNow;
+      expect(report.entries.find((entry) => entry.threadId === child.id)).toMatchObject({
+        outcome: "removed",
+      });
+      expect(yield* fs.exists(worktree)).toBe(false);
     }).pipe(Effect.provide(cleanupTestLayer)),
   );
 
