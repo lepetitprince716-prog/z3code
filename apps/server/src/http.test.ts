@@ -1272,7 +1272,6 @@ describe("asset conditional requests", () => {
           undefined,
           undefined,
           "GET",
-          false,
           { ifNoneMatch: "*" },
         ).pipe(Effect.provideService(FileSystem.FileSystem, noMtimeFs)),
       );
