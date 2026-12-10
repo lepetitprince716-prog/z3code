@@ -659,9 +659,6 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.threadTitleInstructions !== DEFAULT_UNIFIED_SETTINGS.threadTitleInstructions
       ? [gt`Thread title instructions`]
       : []),
-    ...(settings.pullRequestLinksOpenInApp !== DEFAULT_UNIFIED_SETTINGS.pullRequestLinksOpenInApp
-      ? [gt`Open pull requests in T3 Code`]
-      : []),
   ];
 
   const restoreDefaults = async () => {

@@ -401,7 +401,7 @@ describe("scoped settings writes", () => {
     for (const scope of [project, checkout]) {
       expect(
         planScopedSettingsPatch(scope, environments, {
-          pullRequestLinksOpenInApp: false,
+          fontSizeInterface: 15,
         }),
       ).toMatchObject({
         clientPatch: {},
