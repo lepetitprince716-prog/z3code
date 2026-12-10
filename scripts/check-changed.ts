@@ -7,7 +7,7 @@
 // A dependency change also gets the unused-patch install check below. CI still
 // runs the full test suites and the jobs listed in the summary.
 //
-//   vp run check:changed                  compare against the closest merge base with any remote main
+//   vp run check:changed                  compare against the closest merge base with any remote z3code
 //   vp run check:changed <ref>            compare against the merge base with <ref>
 //   vp run check:changed --compact        only print failing/timed-out step output plus summary
 //   vp run check:changed --format         format changed files before running checks (opt-in)
@@ -269,8 +269,8 @@ export const comparisonBase = Effect.fn("checkChanged.comparisonBase")(function*
   const candidates = Option.isSome(explicitRef)
     ? [{ ref: explicitRef.value, rev: explicitRef.value }]
     : (yield* gitLines(root, ["remote"])).map((name) => ({
-        ref: name + "/main",
-        rev: "refs/remotes/" + name + "/main",
+        ref: name + "/z3code",
+        rev: "refs/remotes/" + name + "/z3code",
       }));
   let closest: { ref: string; base: string; ahead: number } | undefined;
   for (const { ref, rev } of candidates) {
@@ -283,7 +283,7 @@ export const comparisonBase = Effect.fn("checkChanged.comparisonBase")(function*
     if (!closest || ahead < closest.ahead) closest = { ref, base, ahead };
   }
   if (!closest) {
-    const tried = candidates.map(({ ref }) => ref).join(", ") || "a remote main";
+    const tried = candidates.map(({ ref }) => ref).join(", ") || "a remote z3code";
     return yield* Effect.fail(
       "check:changed: no merge base with " + tried + ". Run git fetch or pass a ref.",
     );
@@ -582,11 +582,9 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
   ).pipe(Effect.catch((error) => Effect.succeed({ ok: false, output: error.message })));
 
   // CI's Lint job checks that generated GraphQL operations match their sources.
-  const graphql = [
-    "apps/server",
-    "packages/issue-tracker-linear",
-    "packages/source-control-github",
-  ].filter((dir) => files.some((file) => file.startsWith(`${dir}/`)));
+  const graphql = ["apps/server", "packages/source-control-github"].filter((dir) =>
+    files.some((file) => file.startsWith(`${dir}/`)),
+  );
   // CI's Lint job checks the GT catalogs, which gt generates from these apps and the
   // packages they depend on.
   const runI18n = affected.includes("@t3tools/web");

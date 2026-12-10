@@ -265,37 +265,6 @@ describe("rightPanelStore", () => {
     );
   });
 
-  it("drops browser and device tabs saved by an earlier version", async () => {
-    const { storage, name, version } = useRightPanelStore.persist.getOptions();
-    await storage!.setItem(name!, {
-      state: {
-        byThreadKey: {
-          "env-1:thread-A": {
-            isOpen: true,
-            activeSurfaceId: "browser:tab-a",
-            surfaces: [
-              { id: "browser:tab-a", kind: "preview", resourceId: "tab-a" },
-              {
-                id: "device:host:sim",
-                kind: "device",
-                target: { hostId: "host", deviceId: "sim", platform: "ios", name: "iPhone" },
-              },
-              { id: "diff", kind: "diff" },
-            ],
-            dismissedDeviceSurfaceIds: ["device:host:sim"],
-          },
-        },
-      },
-      version: version! - 1,
-    });
-    await useRightPanelStore.persist.rehydrate();
-    expect(selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA)).toEqual({
-      isOpen: true,
-      activeSurfaceId: "diff",
-      surfaces: [{ id: "diff", kind: "diff" }],
-    });
-  });
-
   it("keeps saved linked threads it can show and drops surfaces it cannot", () => {
     const linked = {
       id: "linked-thread:stale-id",
@@ -336,6 +305,53 @@ describe("rightPanelStore", () => {
         },
         { id: "diff", kind: "diff" },
       ],
+    });
+  });
+
+  it("drops tabs of panels removed since the state was saved", async () => {
+    const { storage, name } = useRightPanelStore.persist.getOptions();
+    await storage!.setItem(name!, {
+      state: {
+        byThreadKey: {
+          "env-1:thread-A": {
+            isOpen: true,
+            activeSurfaceId: "issue:project-1:linear:team:T-1",
+            surfaces: [
+              { id: "browser:tab-a", kind: "preview", resourceId: "tab-a" },
+              {
+                id: "device:host:sim",
+                kind: "device",
+                target: { hostId: "host", deviceId: "sim", platform: "ios", name: "iPhone" },
+              },
+              {
+                id: "issue:project-1:linear:team:T-1",
+                kind: "issue",
+                projectId: "project-1",
+                tracker: "linear",
+                scope: "team",
+                key: "T-1",
+              },
+              {
+                id: "workflow-run:env-1:run-1",
+                kind: "workflow-run",
+                environmentId: "env-1",
+                runId: "run-1",
+                title: "Run",
+              },
+              { id: "diff", kind: "diff" },
+            ],
+            dismissedDeviceSurfaceIds: ["device:host:sim"],
+          },
+        },
+        threadPanelVisibilityByThreadKey: {},
+      } as never,
+      version: 18,
+    });
+    await useRightPanelStore.persist.rehydrate();
+    expect(selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA)).toEqual({
+      isOpen: true,
+      activeSurfaceId: "diff",
+      surfaces: [{ id: "diff", kind: "diff" }],
     });
   });
 

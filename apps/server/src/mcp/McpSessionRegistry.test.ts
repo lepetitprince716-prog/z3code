@@ -53,7 +53,7 @@ it.effect("stores only a token hash, resolves the bearer token, and revokes by t
     const resolved = yield* registry.resolve(token);
     expect(resolved?.thread.threadId).toBe(threadId);
     expect(resolved?.capabilities).toEqual(
-      new Set(["background-wait", "orchestration", "worktree", "pull-requests", "issues"]),
+      new Set(["background-wait", "orchestration", "worktree"]),
     );
 
     yield* registry.revokeThread(threadId);
@@ -83,17 +83,10 @@ it.effect("always grants the base capabilities and adds only the requested ones"
 
     expect(yield* capabilitiesOf(withWait)).toEqual([
       "background-wait",
-      "issues",
       "orchestration",
-      "pull-requests",
       "worktree",
     ]);
-    expect(yield* capabilitiesOf(withoutWait)).toEqual([
-      "issues",
-      "orchestration",
-      "pull-requests",
-      "worktree",
-    ]);
+    expect(yield* capabilitiesOf(withoutWait)).toEqual(["orchestration", "worktree"]);
   }),
 );
 

@@ -13,7 +13,7 @@ beforeEach(() => {
 });
 
 describe("closedViewStore", () => {
-  it("drops browser and device tabs and malformed entries from history saved by earlier versions", async () => {
+  it("drops removed tabs and malformed entries from saved history", async () => {
     const store = useClosedViewStore.getState();
     const sideChatId = store.remember({
       kind: "panel-tab",
@@ -48,10 +48,22 @@ describe("closedViewStore", () => {
             threadRef: refA,
             surface: { id: "device", kind: "device" },
           },
+          {
+            id: "closed-issue",
+            kind: "panel-tab",
+            threadRef: refA,
+            surface: { id: "issue:project-1:linear:team:T-1", kind: "issue" },
+          },
+          {
+            id: "closed-workflow-run",
+            kind: "panel-tab",
+            threadRef: refA,
+            surface: { id: "workflow-run:env-1:run-1", kind: "workflow-run" },
+          },
           ...useClosedViewStore.getState().entries,
         ] as ClosedViewEntry[],
       },
-      version: 0,
+      version: 4,
     });
     await useClosedViewStore.persist.rehydrate();
     expect(useClosedViewStore.persist.hasHydrated()).toBe(true);

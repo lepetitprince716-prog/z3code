@@ -2427,10 +2427,7 @@ it.effect(
         assert.isDefined(token);
         const resolved = yield* registry.resolve(token!);
         assert.equal(resolved?.thread.threadId, threadId);
-        assert.deepEqual(
-          resolved?.capabilities,
-          new Set(["orchestration", "worktree", "pull-requests", "issues"]),
-        );
+        assert.deepEqual(resolved?.capabilities, new Set(["orchestration", "worktree"]));
 
         assert.isFalse(yield* captured!.hasPendingWake!);
 

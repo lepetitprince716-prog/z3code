@@ -10,6 +10,7 @@ This repository is z3code, an unofficial fork of T3 Code, not affiliated with or
 - Never force-push. Bring a pushed branch up to date by merging `z3code` into it, not by rebasing it.
 - A change under `.github/`, `tools/privacy/` or `.githooks/`, and any merge of upstream, waits for the repository owner's review before it lands.
 - A removal deletes the code path. Leave no setting, feature flag, empty implementation or error stub behind.
+- Before pushing a removal, run the whole test suite of each app it touches; `vp run --filter @t3tools/web test` covers the web app's unit and browser tests. `vp run check:changed` runs only the tests beside changed files, so it misses a test elsewhere that still uses what was removed.
 - When the source and [docs/z3code/removal-map.md](docs/z3code/removal-map.md) disagree, the source is right; correct the map in the same change.
 - Everything here is public. Keep private hosts, paths, account names and credentials out, and commit through the repository's hooks, which [PRIVACY.md](PRIVACY.md) explains how to turn on.
 
