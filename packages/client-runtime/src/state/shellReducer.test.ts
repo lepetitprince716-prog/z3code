@@ -7,14 +7,9 @@ import {
   type ThreadPullRequestLink,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
-import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { v2Now, v2Project, v2ShellSnapshot, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
-import {
-  decodeShellSnapshotDeferringPullRequests,
-  type DeferredShellSnapshot,
-} from "./shellPullRequests.ts";
 import {
   applyShellStreamEvent,
   applyShellStreamEvents,
@@ -139,13 +134,15 @@ describe("reuseUnchangedThreadShells", () => {
   const linked = { ...v2ThreadShell, pullRequests: [link] };
   const other = { ...v2ThreadShell, id: ThreadId.make("thread-other"), title: "Other" };
 
-  it("keeps the previous object for an unchanged row, even without its deferred links", () => {
+  it("keeps the previous object for an unchanged row with stored links", () => {
     const previous = { ...v2ShellSnapshot, threads: [linked, other] };
-    const { pullRequests: _links, ...withoutLinks } = linked;
     const next = reuseUnchangedThreadShells(previous, {
       ...v2ShellSnapshot,
       snapshotSequence: 5,
-      threads: [withoutLinks, { ...other, title: "Renamed" }],
+      threads: [
+        { ...linked, pullRequests: [{ ...link }] },
+        { ...other, title: "Renamed" },
+      ],
     });
     expect(next.snapshotSequence).toBe(5);
     expect(next.threads[0]).toBe(linked);
@@ -364,106 +361,89 @@ describe("decodeShellSnapshotDeferringPullRequests with compact wire", () => {
     stack: null,
   };
 
-  it.live(
-    "preserves absent pullRequests separately from [] so reuseUnchangedThreadShells retains prior links",
-    () =>
-      Effect.gen(function* () {
-        const plainId = ThreadId.make("thread-plain");
-        const omittedId = ThreadId.make("thread-omitted");
-        const { pullRequests: _omittedLinks, ...omittedThread } = {
+  it("decodes stored pull request links in compact snapshots without a second load", () => {
+    const plainId = ThreadId.make("thread-plain");
+    const omittedId = ThreadId.make("thread-omitted");
+    const { pullRequests: _omittedLinks, ...omittedThread } = {
+      ...v2ThreadShell,
+      id: omittedId,
+      lineage: { ...v2ThreadShell.lineage, rootThreadId: omittedId },
+    };
+    const snapshot: OrchestrationV2ShellHttpSnapshot = {
+      ...v2ShellSnapshot,
+      snapshotSequence: 12,
+      threads: [
+        { ...v2ThreadShell, pullRequests: [link] },
+        {
           ...v2ThreadShell,
-          id: omittedId,
-          lineage: { ...v2ThreadShell.lineage, rootThreadId: omittedId },
-        };
-        const snapshot: OrchestrationV2ShellHttpSnapshot = {
+          id: plainId,
+          lineage: { ...v2ThreadShell.lineage, rootThreadId: plainId },
+          pullRequests: [],
+        },
+        omittedThread,
+      ],
+    };
+    const wire = JSON.parse(
+      JSON.stringify(encodeHttp({ ...snapshot, compactShell: true, idTable: true })),
+    );
+
+    const decoded = decodeHttp(wire);
+    expect(decoded.threads[0]?.id).toBe(v2ThreadShell.id);
+    expect(decoded.threads[0]?.pullRequests).toEqual([link]);
+    expect(decoded.threads[1]?.id).toBe(plainId);
+    expect(decoded.threads[1]?.pullRequests).toEqual([]);
+    expect(decoded.threads[2]?.id).toBe(omittedId);
+    expect(decoded.threads[2]?.pullRequests).toBeUndefined();
+
+    const previousSnapshot = decodeHttp(
+      JSON.parse(
+        JSON.stringify(
+          encodeHttp({
+            ...v2ShellSnapshot,
+            snapshotSequence: 11,
+            threads: [{ ...v2ThreadShell, pullRequests: [link] }],
+            compactShell: true,
+            idTable: true,
+          }),
+        ),
+      ),
+    );
+    const previousLinked = previousSnapshot.threads[0]!;
+    const reused = reuseUnchangedThreadShells(previousSnapshot, decoded);
+    expect(reused.threads[0]).toBe(previousLinked);
+
+    const { pullRequests: _stripped, ...withoutPullRequests } = v2ThreadShell;
+    const omittedWire = JSON.parse(
+      JSON.stringify(
+        encodeHttp({
           ...v2ShellSnapshot,
-          snapshotSequence: 12,
-          threads: [
-            { ...v2ThreadShell, pullRequests: [link] },
-            {
-              ...v2ThreadShell,
-              id: plainId,
-              lineage: { ...v2ThreadShell.lineage, rootThreadId: plainId },
-              pullRequests: [],
-            },
-            omittedThread,
-          ],
-        };
-        const wire = JSON.parse(
-          JSON.stringify(encodeHttp({ ...snapshot, compactShell: true, idTable: true })),
-        );
+          snapshotSequence: 13,
+          threads: [withoutPullRequests],
+          compactShell: true,
+          idTable: true,
+        }),
+      ),
+    );
+    const decodedOmitted = decodeHttp(omittedWire);
+    expect(decodedOmitted.threads[0]?.pullRequests).toBeUndefined();
+    const reusedOmitted = reuseUnchangedThreadShells(previousSnapshot, decodedOmitted);
+    expect(reusedOmitted.threads[0]?.pullRequests).toBeUndefined();
 
-        const decoded: DeferredShellSnapshot =
-          yield* decodeShellSnapshotDeferringPullRequests(wire);
-        expect(decoded.threads[0]?.id).toBe(v2ThreadShell.id);
-        expect(decoded.threads[0]?.pullRequests).toBeUndefined();
-        expect(decoded.threads[1]?.id).toBe(plainId);
-        expect(decoded.threads[1]?.pullRequests).toBeUndefined();
-        expect(decoded.threads[2]?.id).toBe(omittedId);
-        expect(decoded.threads[2]?.pullRequests).toBeUndefined();
-        expect(decoded.loadPullRequests).toBeDefined();
-
-        const previousSnapshot = decodeHttp(
-          JSON.parse(
-            JSON.stringify(
-              encodeHttp({
-                ...v2ShellSnapshot,
-                snapshotSequence: 11,
-                threads: [{ ...v2ThreadShell, pullRequests: [link] }],
-                compactShell: true,
-                idTable: true,
-              }),
-            ),
-          ),
-        );
-        const previousLinked = previousSnapshot.threads[0]!;
-        const reusedDeferred = reuseUnchangedThreadShells(previousSnapshot, decoded);
-        expect(reusedDeferred.threads[0]).toBe(previousLinked);
-        expect(reusedDeferred.threads[0]?.pullRequests).toEqual([link]);
-
-        const filled = yield* decoded.loadPullRequests!;
-        expect(filled.get(v2ThreadShell.id)).toEqual([link]);
-        expect(filled.get(plainId)).toEqual([]);
-        expect(filled.has(omittedId)).toBe(false);
-
-        const { pullRequests: _stripped, ...withoutPullRequests } = v2ThreadShell;
-        const omittedWire = JSON.parse(
-          JSON.stringify(
-            encodeHttp({
-              ...v2ShellSnapshot,
-              snapshotSequence: 13,
-              threads: [withoutPullRequests],
-              compactShell: true,
-              idTable: true,
-            }),
-          ),
-        );
-        const decodedOmitted: DeferredShellSnapshot =
-          yield* decodeShellSnapshotDeferringPullRequests(omittedWire);
-        expect(decodedOmitted.loadPullRequests).toBeUndefined();
-        expect(decodedOmitted.threads[0]?.pullRequests).toBeUndefined();
-        const reusedOmitted = reuseUnchangedThreadShells(previousSnapshot, decodedOmitted);
-        expect(reusedOmitted.threads[0]).toBe(previousLinked);
-
-        const explicitEmptyWire = JSON.parse(
-          JSON.stringify(
-            encodeHttp({
-              ...v2ShellSnapshot,
-              snapshotSequence: 14,
-              threads: [{ ...v2ThreadShell, pullRequests: [] }],
-              compactShell: true,
-              idTable: true,
-            }),
-          ),
-        );
-        const decodedExplicitEmpty = decodeHttp(explicitEmptyWire);
-        expect(decodedExplicitEmpty.threads[0]?.pullRequests).toEqual([]);
-        const replacedWithEmpty = reuseUnchangedThreadShells(
-          previousSnapshot,
-          decodedExplicitEmpty,
-        );
-        expect(replacedWithEmpty.threads[0]).not.toBe(previousLinked);
-        expect(replacedWithEmpty.threads[0]?.pullRequests).toEqual([]);
-      }),
-  );
+    const explicitEmptyWire = JSON.parse(
+      JSON.stringify(
+        encodeHttp({
+          ...v2ShellSnapshot,
+          snapshotSequence: 14,
+          threads: [{ ...v2ThreadShell, pullRequests: [] }],
+          compactShell: true,
+          idTable: true,
+        }),
+      ),
+    );
+    const decodedExplicitEmpty = decodeHttp(explicitEmptyWire);
+    expect(decodedExplicitEmpty.threads[0]?.pullRequests).toEqual([]);
+    const replacedWithEmpty = reuseUnchangedThreadShells(previousSnapshot, decodedExplicitEmpty);
+    expect(replacedWithEmpty.threads[0]).not.toBe(previousLinked);
+    expect(replacedWithEmpty.threads[0]?.pullRequests).toEqual([]);
+  });
 });

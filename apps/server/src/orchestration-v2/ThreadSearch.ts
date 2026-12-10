@@ -4,8 +4,6 @@ import {
   OrchestrationThreadSearchSource,
   OrchestrationV2AppThreadJson,
   OrchestrationV2ThreadOpens,
-  ThreadLinkedPullRequest,
-  ThreadPullRequestLink,
   type OrchestrationSearchThreadsInput,
   type OrchestrationSearchThreadsResult,
   type OrchestrationV2SearchThreadsInput,
@@ -34,7 +32,6 @@ import {
   scoreThreadSearch,
   type ThreadSearchSubject,
 } from "@t3tools/shared/paletteSearch";
-import { threadSearchPullRequests } from "@t3tools/shared/threadPullRequests";
 import {
   unaccentedMessageSearchText,
   indexedMessageCondition,
@@ -540,9 +537,6 @@ const OlderSettledTitleRow = Schema.Struct({
   id: ThreadId,
   title: Schema.String,
   branch: Schema.NullOr(Schema.String),
-  pullRequests: Schema.NullOr(Schema.fromJsonString(Schema.Array(ThreadPullRequestLink))),
-  linkedPullRequest: Schema.NullOr(Schema.fromJsonString(ThreadLinkedPullRequest)),
-  branchPullRequest: Schema.NullOr(Schema.fromJsonString(ThreadLinkedPullRequest)),
   opens: Schema.NullOr(Schema.String),
   createdAt: IsoDateTime,
   createdBy: Schema.NullOr(Schema.String),
@@ -629,9 +623,6 @@ export const make = Effect.gen(function* () {
         threads.thread_id AS id,
         json_extract(threads.payload_json, '$.title') AS title,
         json_extract(threads.payload_json, '$.branch') AS branch,
-        json_extract(threads.payload_json, '$.pullRequests') AS "pullRequests",
-        json_extract(threads.payload_json, '$.linkedPullRequest') AS "linkedPullRequest",
-        json_extract(threads.payload_json, '$.branchPullRequest') AS "branchPullRequest",
         json_extract(threads.payload_json, '$.opens') AS opens,
         json_extract(threads.payload_json, '$.createdAt') AS "createdAt",
         json_extract(threads.payload_json, '$.createdBy') AS "createdBy",
@@ -858,7 +849,6 @@ export const make = Effect.gen(function* () {
           title: row.thread.title,
           branch: row.thread.branch,
           projectTitle: row.projectTitle,
-          pullRequests: threadSearchPullRequests(row.thread),
           // Like the clients: what the user last wrote, else when the thread began.
           activityAt: Date.parse(
             latest.latestUserMessageAt ?? DateTime.formatIso(row.thread.createdAt),
@@ -928,11 +918,6 @@ export const make = Effect.gen(function* () {
           branch: row.branch,
           projectTitle: row.projectTitle,
           environmentLabel: environmentLabel ?? null,
-          pullRequests: threadSearchPullRequests({
-            pullRequests: row.pullRequests ?? undefined,
-            linkedPullRequest: row.linkedPullRequest,
-            branchPullRequest: row.branchPullRequest,
-          }),
           // Like the clients: what the user last wrote, else when the thread began.
           activityAt: Date.parse(latest.latestUserMessageAt ?? row.createdAt),
           opens,

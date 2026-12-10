@@ -2,9 +2,7 @@ import {
   backgroundWorkHoldsCompletion,
   backgroundWorkNeedsUserAction,
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
-import { isThreadPullRequestDismissed, threadPullRequestsOf } from "../threadPullRequests.ts";
 import type {
-  ThreadLinkedPullRequest,
   EnvironmentId,
   MessageId,
   OrchestrationProjectShell,
@@ -250,9 +248,6 @@ export interface EnvironmentThreadShell {
   readonly activeOrderKey: string | null;
   readonly activeOrderAt?: string | null;
   readonly group?: OrchestrationV2ThreadShell["group"];
-  readonly pullRequests: ReadonlyArray<import("@t3tools/contracts").ThreadPullRequestLink>;
-  readonly linkedPullRequest?: ThreadLinkedPullRequest | null;
-  readonly branchPullRequest?: ThreadLinkedPullRequest | null;
   /** Absent from rows built before issue linking; the server sends an empty list. */
   readonly issues?: ReadonlyArray<import("@t3tools/contracts").ThreadIssueLink>;
   /**
@@ -366,8 +361,6 @@ export function presentThreadShell(
       ? iso(thread.pendingRuntimeRequest.createdAt)
       : null,
   );
-  const pullRequests = threadPullRequestsOf(thread);
-  const branchPullRequest = thread.branchPullRequest ?? null;
   return {
     environmentId,
     id: thread.id,
@@ -382,12 +375,6 @@ export function presentThreadShell(
     interactionMode: thread.interactionMode,
     branch: thread.branch,
     worktreePath: thread.worktreePath,
-    pullRequests,
-    linkedPullRequest: thread.linkedPullRequest ?? null,
-    branchPullRequest:
-      branchPullRequest && !isThreadPullRequestDismissed(pullRequests, branchPullRequest.url)
-        ? branchPullRequest
-        : null,
     issues: thread.issues ?? [],
     lineage: thread.lineage,
     forkedFrom: thread.forkedFrom,

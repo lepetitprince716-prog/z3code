@@ -67,7 +67,6 @@
     ["command"],
     "."
   ],
-  "9596ea2497ab3328": "Add a Bitbucket token in Settings → Source control & issues.",
   "6af062189346cfa1": ["Install the Origin CLI with ", ["install"], ", then run ", ["login"], "."],
   "795d518c8f085157": [
     "Install ",
@@ -2037,8 +2036,6 @@
   "9dbe8b76006179c9": "Connection failed",
   "d6cc08524015978e": "Waiting for approval",
   "1519e7e4a83d00bb": "Failed to connect. Reconnecting...",
-  "279a88b41264b2ee": "Pull request routing preferences are unavailable on this client.",
-  "6321741d2a855181": "This environment does not have a saved connection endpoint.",
   "d1e6755c9ba29266": [
     "That address claims to be ",
     ["host"],
@@ -4000,7 +3997,6 @@
   "e52d745db2bfc09c": [["minutes"], "m ", ["seconds"], "s"],
   "69643c4709fff61e": [["hours"], "h ", ["minutes"], "m ", ["seconds"], "s"],
   "49be54dbb30869ff": [["hours"], "h ", ["seconds"], "s"],
-  "a0617ef433010e57": "PR",
   "419f0d628cf40808": "Branch",
   "ade9e61c4ba82bd0": "Project",
   "bbb46141e6b2842e": "ID or link",
@@ -4720,9 +4716,6 @@
   "14e47f82040ceff1": "Clipboard API is unavailable while copying command.",
   "fe23c9028563a843": "Failed to copy command to the clipboard.",
   "53aa3165c34a2082": "Copy command",
-  "d35e15e79ab8b8eb": "Untitled thread",
-  "0c4dbea074aef39c": "Linked thread",
-  "8000324897b0612e": "Archived thread",
   "ca2d1b0ec390a5b5": "Remote",
   "85d5e261e96d9d94": "Current thread",
   "c3d067503b300cdb": "Suggestions",
@@ -5148,19 +5141,6 @@
   "7785c646ab28ec28": "Could not check provider updates",
   "764dfb165791b02e": "Updating…",
   "d3ce1a00115898a6": "Update all",
-  "097873d204a07603": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ],
-    " #",
-    ["number"]
-  ],
   "cdf3e0b86fa4f6c9": ["Hold ", ["shortcut"], " or press twice to quit"],
   "d71dae2d1974f886": ["Press ", ["shortcut"], " again to quit"],
   "95edd468c7119d8f": "Could not reopen view",
@@ -5380,29 +5360,6 @@
   "ab72d114d0d156a9": "Save",
   "17a26127d9e6c769": "Create group",
   "b1d47cb8da547ee1": "Threads stay in their current lists.",
-  "91dd9851247de1ac": "this environment",
-  "02158996aa76f7f1": "Searching…",
-  "4fb8f22ba6bb3b31": "Search failed",
-  "06bdcfa05cbfd906": "Choose a thread",
-  "113f80410a1d881b": "Search threads or projects...",
-  "06a8cac168bb5f7d": [
-    "No active threads on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Threads on other environments can't be linked here."
-  ],
-  "250b26e22ab65d29": [
-    "No matching active threads on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Threads on other environments can't be linked here."
-  ],
-  "2f664754d005d9a7": "No active threads found.",
-  "6095e59daf8ac2d6": "Linked",
   "957f597e50409e51": "Thread completed",
   "641b628eee739c41": "Approval needed",
   "c49b9856256d0529": "Thread failed",
@@ -5550,7 +5507,6 @@
   "eae64567c6b7f98a": "This context is no longer available. Remove it or attach it again.",
   "2015dc02d7941a79": "Screenshot unavailable",
   "2011a2b6ad6ad620": [["label"], ". Show details"],
-  "235efc13ab0959f1": ["Open ", ["kind"], " ", ["label"], ": ", ["title"]],
   "d8b012879dd4aea8": ["Image attachment, ", ["name"], ", ", ["size"]],
   "c8cd74c7315ff2e9": ["Unavailable context, ", ["label"]],
   "37f1cbba3275d771": "This install is using the correct architecture.",
@@ -5637,10 +5593,6 @@
   "7c785ec68fc205f5": "Saving…",
   "374caa799474ba78": "Save changes",
   "e075244ca816ebf6": "Save action",
-  "c25af012d8b60677": "Open",
-  "5fff69737b24d87d": "Draft",
-  "bcdbd67c1aa33eca": "Closed",
-  "a47b852425d1385a": "Merged",
   "6a8b89b94e69fc3b": "Copy",
   "c5fc2d75a8e09dbd": "Path",
   "e33e526a47f7ef55": "Branch",
@@ -6007,61 +5959,6 @@
       {
         "one": [["count"], " marked region"],
         "other": [["count"], " marked regions"]
-      }
-    ]
-  ],
-  "ba58854bab834273": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ]
-  ],
-  "fb581dbaf544ca9c": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Open change request",
-        "mr": "Open merge request",
-        "other": "Open pull request"
-      }
-    ]
-  ],
-  "ac99fecad4de5994": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Draft change request",
-        "mr": "Draft merge request",
-        "other": "Draft pull request"
-      }
-    ]
-  ],
-  "e9884377d9b9ed5e": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Merged change request",
-        "mr": "Merged merge request",
-        "other": "Merged pull request"
-      }
-    ]
-  ],
-  "813305a79643db0f": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Closed change request",
-        "mr": "Closed merge request",
-        "other": "Closed pull request"
       }
     ]
   ],
@@ -6908,6 +6805,7 @@
   "02a9a9ff42e37247": "a linked environment",
   "4004d4b5a854dac4": ["On ", ["label"], " via ", ["via"], " · Working"],
   "bff148052d4f9ff3": ["On ", ["label"], " via ", ["via"]],
+  "91dd9851247de1ac": "this environment",
   "6e7b13e85e075f50": ["Connected to ", ["label"]],
   "1c2c38af6c109fe0": "This device is paired with it and can use its threads.",
   "e92cc2a7387f69a1": ["Connecting to ", ["label"], "…"],
@@ -7486,6 +7384,8 @@
   "eb14f029220a1981": "Dismiss error",
   "e2dd1df33d37f171": "ChatGPT usage limit reached",
   "847d9f569fae7112": "Copy request for admin",
+  "02158996aa76f7f1": "Searching…",
+  "4fb8f22ba6bb3b31": "Search failed",
   "de15a761c845d969": "Previous match",
   "0a64b8e3c2f85eed": "Next match",
   "a5c773ea160bd33a": "Close find",
@@ -7839,7 +7739,6 @@
   "a9a8ae7460482f89": ["File attachment, ", ["label"], ", ", ["size"]],
   "1856db128592c098": ["Browser element, ", ["label"]],
   "ebabfd5ade14ab44": "Review comment",
-  "4d7b4ca0905606d4": [["kind"], ", ", ["label"], ", ", ["title"]],
   "f8fb53241aca51c6": [["kind"], ", ", ["label"]],
   "3bc2316a45168232": ["Preview annotation, ", ["label"]],
   "cebc83d08a9ca1ac": "Output is no longer available.",
@@ -12203,6 +12102,7 @@
   "5c4e7c23312b0d86": "Destination thread",
   "8b479a8cc85ec5d8": "Search threads",
   "93b04434101c9bf1": "Search all threads...",
+  "d35e15e79ab8b8eb": "Untitled thread",
   "541e21fa1e96b792": "Scheduled task is incomplete",
   "e27927a14d0cbb8a": "Add a title, prompt, project, and model.",
   "a401b88ac0ef40f3": "Invalid filter",
@@ -13738,8 +13638,8 @@
   "72710f5a2462e0da": "colors borders interface",
   "b6ed2aab885b4c44": "transparent transparency solid menus dialogs composer",
   "a85e5014889a9732": "wide full width column layout messages composer monitor",
-  "817c75fd131771b6": "customize show hide panel card environment editor scripts branch pull request git changes servers automations lineage usage limits 5 hour weekly quota tokens context window",
-  "c99cb2f031511147": "customize layout sidebar thread row card line branch worktree environment machine project pull request terminals agents hide move",
+  "82f0b42ca30827a8": "customize show hide panel card environment editor scripts branch git changes servers automations lineage usage limits 5 hour weekly quota tokens context window",
+  "1910b49e5fdcbc02": "customize layout sidebar thread row card line branch worktree environment machine project terminals agents hide move",
   "a9c3ac6e1ee4a822": "reasoning effort thinking bars graph word label level composer",
   "d588ba32a73e7116": "latex tex katex equations formulas markdown",
   "083607c9731cf2e5": "dev nightly latest channel artwork pill label hide none",
@@ -13759,7 +13659,7 @@
   "cac7d70a0cd22347": "hide fold running monitoring threads inbox sidebar shelf",
   "743dda5e37bdd614": "beta folders project tree classic sidebar",
   "cb6e8342b756a092": "beta group related threads sidebar machines",
-  "43eeee8c6cc810b8": "beta boring sidebar folder rows multiline branch pull request details",
+  "f265e53bdd18d4d9": "beta boring sidebar folder rows multiline branch details",
   "0419a86dcbff1088": "beta popout pop out detach floating standalone thread window",
   "87826b0c9c56666e": "hide tool calls commands edits searches work log activity quiet chat zen final answers only",
   "c5fe746ec731243f": "accessibility a11y screen reader nvda jaws voiceover orca narrator speech announce read aloud messages activity steps",

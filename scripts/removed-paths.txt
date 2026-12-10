@@ -246,14 +246,17 @@ apps/web/src/components/GitActionsControl.logic.ts
 apps/web/src/components/GitActionsControl.tsx
 apps/web/src/components/GitHubStarPrompt.test.ts
 apps/web/src/components/GitHubStarPrompt.tsx
+apps/web/src/components/PullRequestContextDetails.tsx
 apps/web/src/components/PullRequestThreadDialog.tsx
 apps/web/src/components/ReopenClosedViewShortcut.browser.test.tsx
 apps/web/src/components/SavedViewsMenu.browser.test.tsx
 apps/web/src/components/SavedViewsMenu.tsx
 apps/web/src/components/SourceControlAppAccessNotice.tsx
 apps/web/src/components/T3Wordmark.tsx
+apps/web/src/components/ThreadLinkPicker.tsx
 apps/web/src/components/ThreadStatusIndicators.linkedPr.browser.test.tsx
 apps/web/src/components/ThreadStatusIndicators.test.ts
+apps/web/src/components/changeRequestTerm.ts
 apps/web/src/components/chat/ComposerSpeechButton.tsx
 apps/web/src/components/chat/DiffStatLabel.tsx
 apps/web/src/components/chat/GlobalVoiceInputIndicator.tsx
@@ -358,6 +361,7 @@ apps/web/src/components/preview/usePreviewBridge.ts
 apps/web/src/components/preview/usePreviewSession.test.ts
 apps/web/src/components/preview/usePreviewSession.ts
 apps/web/src/components/pullRequest/
+apps/web/src/components/pullRequestIcons.tsx
 apps/web/src/components/settings/BrowserImportWizard.tsx
 apps/web/src/components/settings/CaptureShortcutConfig.browser.test.tsx
 apps/web/src/components/settings/CaptureShortcutConfig.tsx
@@ -490,6 +494,7 @@ apps/web/src/state/sourceControl.ts
 apps/web/src/state/sourceControlActions.test.ts
 apps/web/src/state/sourceControlActions.ts
 apps/web/src/state/usePullRequestStack.ts
+apps/web/src/threadDetailsExpandedStore.ts
 apps/web/vercel.ts
 apps/web/vite/desktopFrontend.ts
 assets/
@@ -545,6 +550,9 @@ oxlint-plugin-t3code/rules/no-mobile-uniwind-theme-escape-hatches.ts
 oxlint-plugin-t3code/rules/require-registered-list-scroll.test.ts
 oxlint-plugin-t3code/rules/require-registered-list-scroll.ts
 packages/audio-cpp/
+packages/client-runtime/src/changeRequestLinks.test.ts
+packages/client-runtime/src/changeRequestLinks.ts
+packages/client-runtime/src/connection/pullRequestRoutingPermissions.ts
 packages/client-runtime/src/device/
 packages/client-runtime/src/diffFileOrder.test.ts
 packages/client-runtime/src/diffFileOrder.ts
@@ -566,6 +574,8 @@ packages/client-runtime/src/pullRequestActivityFilter.test.ts
 packages/client-runtime/src/pullRequestActivityFilter.ts
 packages/client-runtime/src/pullRequestAgentTasks.test.ts
 packages/client-runtime/src/pullRequestAgentTasks.ts
+packages/client-runtime/src/pullRequestChecks.test.ts
+packages/client-runtime/src/pullRequestChecks.ts
 packages/client-runtime/src/pullRequestDiffFold.test.ts
 packages/client-runtime/src/pullRequestDiffFold.ts
 packages/client-runtime/src/pullRequestEditing.test.ts
@@ -613,11 +623,14 @@ packages/client-runtime/src/state/pullRequestStatsPersistence.ts
 packages/client-runtime/src/state/pullRequests.test.ts
 packages/client-runtime/src/state/pullRequests.ts
 packages/client-runtime/src/state/review.ts
+packages/client-runtime/src/state/shellPullRequests.ts
 packages/client-runtime/src/state/sourceControl.ts
 packages/client-runtime/src/state/vcsAction.test.ts
 packages/client-runtime/src/state/vcsAction.ts
 packages/client-runtime/src/threadPullRequestCompatibility.test.ts
 packages/client-runtime/src/threadPullRequestCompatibility.ts
+packages/client-runtime/src/threadPullRequests.test.ts
+packages/client-runtime/src/threadPullRequests.ts
 packages/client-runtime/src/voice-input/
 packages/client-runtime/src/workflows.test.ts
 packages/client-runtime/src/workflows.ts
@@ -640,6 +653,10 @@ packages/contracts/src/workflow.ts
 packages/issue-tracker-jira/
 packages/issue-tracker-linear/
 packages/provider-core/src/server/mcpSession.test.ts
+packages/shared/src/changedFileKind.test.ts
+packages/shared/src/changedFileKind.ts
+packages/shared/src/composerPullRequestMatches.test.ts
+packages/shared/src/composerPullRequestMatches.ts
 packages/shared/src/desktopAppControl.test.ts
 packages/shared/src/desktopAppControl.ts
 packages/shared/src/htmlRender.test.ts
@@ -649,6 +666,8 @@ packages/shared/src/png.ts
 packages/shared/src/preview.test.ts
 packages/shared/src/preview.ts
 packages/shared/src/previewViewport.ts
+packages/shared/src/pullRequestComposerTrigger.test.ts
+packages/shared/src/pullRequestComposerTrigger.ts
 packages/shared/src/readAloud.test.ts
 packages/shared/src/readAloud.ts
 packages/shared/src/speech.test.ts

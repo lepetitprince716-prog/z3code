@@ -1650,6 +1650,42 @@ describe("MessagesTimeline attachments", () => {
       expect(dialog.element().textContent).toContain("-const retries = 1;\n+const retries = 3;"),
     );
   });
+
+  it("renders an older pull request attachment as a plain external link", async () => {
+    const url = "https://github.com/example/repo/pull/42";
+    const record = {
+      version: 1 as const,
+      kind: "review-comment" as const,
+      contextId: ComposerContextId.make("review-comment_link"),
+      label: "#42",
+      sectionId: "pull-request:42",
+      sectionTitle: "Pull request",
+      filePath: "PR #42",
+      startIndex: 0,
+      endIndex: 0,
+      rangeLabel: "",
+      text: "Tidy shell output",
+      diff: "",
+      pullRequest: {
+        number: 42,
+        title: "Tidy shell output",
+        url,
+        headBranch: "feature/tidy-shell",
+        baseBranch: "main",
+        state: "merged" as const,
+        isDraft: false,
+      },
+    };
+    await using _screen = await renderTimeline([
+      message(formatComposerContextReference(record), {
+        context: { version: 1, records: [record] },
+      }),
+    ]);
+    const link = page.getByRole("link", { name: "Tidy shell output" });
+    await expect.element(link).toHaveAttribute("href", url);
+    expect(link.element().tagName).toBe("A");
+    expect(link.element().textContent).toBe("Tidy shell output");
+  });
 });
 
 describe("MessagesTimeline thread find", () => {

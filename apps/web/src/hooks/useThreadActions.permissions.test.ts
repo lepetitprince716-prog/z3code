@@ -10,13 +10,8 @@ import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useRightPanelStore } from "../rightPanelStore";
-import {
-  readThreadDetailsExpanded,
-  removeThreadDetailsExpanded,
-  setThreadDetailsExpanded,
-} from "../threadDetailsExpandedStore";
 
 const state = vi.hoisted(() => ({
   serverConfig: { shellThreadFamilies: false },
@@ -211,23 +206,19 @@ import { useThreadActions } from "./useThreadActions";
 
 function seedThreadPanelState(ref: ScopedThreadRef) {
   useRightPanelStore.getState().show(ref);
-  setThreadDetailsExpanded(ref, "pullRequests", true);
 }
 
 function threadPanelStatePresence(ref: ScopedThreadRef) {
   const key = scopedThreadKey(ref);
   return {
     rightPanel: key in useRightPanelStore.getState().byThreadKey,
-    threadDetailsExpanded: readThreadDetailsExpanded(ref, "pullRequests"),
   };
 }
 const panelStateKept = {
   rightPanel: true,
-  threadDetailsExpanded: true,
 };
 const panelStateCleared = {
   rightPanel: false,
-  threadDetailsExpanded: false,
 };
 
 const primary = EnvironmentId.make("primary");
@@ -299,8 +290,6 @@ beforeEach(() => {
   state.afterRequest = undefined;
   state.sessionLookupFails = false;
   useRightPanelStore.setState(useRightPanelStore.getInitialState(), true);
-  removeThreadDetailsExpanded(target);
-  removeThreadDetailsExpanded(scopeThreadRef(secondary, ThreadId.make("side-chat")));
 });
 
 describe("thread action permissions", () => {
@@ -350,21 +339,17 @@ describe("thread action permissions", () => {
       },
     ];
     state.threads = [];
-    const sideChatRef = scopeThreadRef(secondary, ThreadId.make("side-chat"));
     seedThreadPanelState(target);
-    setThreadDetailsExpanded(sideChatRef, "pullRequests", true);
     const actions = useThreadActions();
     await actions.deleteThread(target);
     expect(state.requests).toEqual([]);
     expect(threadPanelStatePresence(target)).toEqual(panelStateKept);
-    expect(readThreadDetailsExpanded(sideChatRef, "pullRequests")).toBe(true);
     state.scopes.get(secondary)!.add(AuthOrchestrationOperateScope);
     expect((await actions.deleteThread(target))._tag).toBe("Success");
     expect(state.requests).toEqual([
       expect.objectContaining({ action: "delete", environmentId: secondary }),
     ]);
     expect(threadPanelStatePresence(target)).toEqual(panelStateCleared);
-    expect(readThreadDetailsExpanded(sideChatRef, "pullRequests")).toBe(false);
     expect(state.localEffects).toEqual([
       "release-uploads:thread",
       "clear-draft:thread",
@@ -459,10 +444,7 @@ describe("thread action permissions", () => {
         sideChat: true,
       },
     ]);
-    const sideChatRef = scopeThreadRef(secondary, sideChatId);
-    setThreadDetailsExpanded(sideChatRef, "issues", true);
     await expectWorktreeDelete("removed");
-    expect(readThreadDetailsExpanded(sideChatRef, "issues")).toBe(false);
   });
 
   it("offers to delete the worktree when idle subagents are omitted from the shell, and keeps it if family lookup fails", async () => {

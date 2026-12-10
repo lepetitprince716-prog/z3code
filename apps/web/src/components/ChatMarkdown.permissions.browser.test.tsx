@@ -103,11 +103,6 @@ vi.mock(import("../state/environments"), async (original) => ({
     serverConfig: null,
   })) as never,
 }));
-vi.mock(import("@t3tools/client-runtime/change-request-links"), async (original) => ({
-  ...(await original()),
-  resolvePullRequestPreviewTarget: () => null,
-  findProjectForChangeRequest: ((projects: readonly { id: ProjectId }[]) => projects[0]) as never,
-}));
 
 import ChatMarkdown from "./ChatMarkdown";
 

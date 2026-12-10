@@ -60,7 +60,6 @@ import {
   FolderPlusIcon,
   MessageSquareDashedIcon,
   LinkIcon,
-  MessageSquareIcon,
   PaletteIcon,
   RotateCcwIcon,
   SettingsIcon,
@@ -127,16 +126,12 @@ import {
   usePrimaryEnvironmentId,
 } from "../state/environments";
 import {
-  useAnyEnvironmentHiding,
   useDescendantSubagentShells,
-  useHiddenThreadKeys,
-  useEnvironmentThreadRefs,
   useProjects,
   useQuietThreadProjection,
   useVisibleThreadShells,
   waitForProject,
 } from "../state/entities";
-import { visibleLinkedThreads } from "@t3tools/client-runtime/state/threads";
 import { hasAnyThreadSubagents } from "@t3tools/client-runtime/state/thread-subagents";
 import { filterSearchableThreads } from "@t3tools/client-runtime/state/thread-search";
 import {
@@ -187,7 +182,6 @@ import {
   browseInputEndPaddingClass,
   buildBrowseGroups,
   buildRootGroups,
-  buildLinkedThreadActionItems,
   buildCommandPaletteRows,
   enumerateCommandPaletteItems,
   newThreadNoProjectIndex,
@@ -427,7 +421,7 @@ function OpenCommandPaletteDialog(props: {
   const [initialSearch] = useState(() => {
     if (props.initialContext) return props.initialContext;
     if (props.openIntent?.kind === "search") {
-      return { query: props.openIntent.query, linkedThreadSearch: props.openIntent };
+      return { query: props.openIntent.query };
     }
     if (workspaceFolder !== null) {
       const owner = environments.find(
@@ -436,17 +430,10 @@ function OpenCommandPaletteDialog(props: {
       const path = getAddProjectInitialQuery(owner?.serverConfig?.settings.addProjectBaseDirectory);
       return {
         query: isExplicitRelativeProjectPath(path) ? "~/" : path,
-        linkedThreadSearch: null,
       };
     }
-    return { query: "", linkedThreadSearch: null };
+    return { query: "" };
   });
-  const linkedThreadSearch = initialSearch.linkedThreadSearch;
-  // Rows were captured when the palette opened; drop any hidden since then.
-  const hiddenKeys = useHiddenThreadKeys();
-  const linkedEnvironmentId = linkedThreadSearch?.linkedThreads?.environmentId ?? null;
-  const hidingAnywhere = useAnyEnvironmentHiding();
-  const linkedThreadRefs = useEnvironmentThreadRefs(linkedEnvironmentId);
   const [searchState, dispatchSearch] = useReducer(reduceCommandPaletteSearchState, null, () => {
     const view = props.initialContext ? null : openIntentView(props.openIntent, messages);
     return view
@@ -1547,7 +1534,7 @@ function OpenCommandPaletteDialog(props: {
     keepOpen: true,
     shortcutCommand: "filePicker.toggle",
     run: async () => {
-      openChildSearch("files", { query, linkedThreadSearch });
+      openChildSearch("files", { query });
     },
   });
 
@@ -1560,7 +1547,7 @@ function OpenCommandPaletteDialog(props: {
     keepOpen: true,
     shortcutCommand: "projectSearch.toggle",
     run: async () => {
-      openChildSearch("content", { query, linkedThreadSearch });
+      openChildSearch("content", { query });
     },
   });
 
@@ -1773,8 +1760,6 @@ function OpenCommandPaletteDialog(props: {
                 ? changeAppearanceItem.groups
                 : (currentView?.groups ?? rootGroups);
 
-  const isLinkedThreadSearch =
-    linkedThreadSearch?.linkedThreads !== undefined && deferredQuery === linkedThreadSearch.query;
   const searchedGroups = filterCommandPaletteGroups(
     {
       activeGroups,
@@ -1790,31 +1775,8 @@ function OpenCommandPaletteDialog(props: {
         : {}),
       projectSearchItems: projectSearchItems,
       settingsSearchItems,
-      threadSearchItems:
-        isLinkedThreadSearch && linkedThreadSearch?.linkedThreads
-          ? buildLinkedThreadActionItems(
-              {
-                ...linkedThreadSearch.linkedThreads,
-                threads: visibleLinkedThreads(
-                  linkedThreadSearch.linkedThreads.threads,
-                  linkedThreadSearch.linkedThreads.environmentId,
-                  linkedThreadRefs,
-                  hiddenKeys,
-                  hidingAnywhere,
-                ),
-                query: linkedThreadSearch.query,
-                icon: <MessageSquareIcon className={ITEM_ICON_CLASS} />,
-                runThread: async (thread) => {
-                  await navigate({
-                    to: "/$environmentId/$threadId",
-                    params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id)),
-                  });
-                },
-              },
-              messages,
-            )
-          : allThreadItems,
-      threadMessageItems: isLinkedThreadSearch ? [] : threadMessageItems,
+      threadSearchItems: allThreadItems,
+      threadMessageItems,
       now: searchNow,
     },
     messages,
@@ -3011,7 +2973,7 @@ function OpenCommandPaletteDialog(props: {
     >
       {gt`Open in ${{ app: fileManagerName }}`}
     </CommandFooterAction>
-  ) : isThreadSearchPending && !isLinkedThreadSearch && !isBrowsing ? (
+  ) : isThreadSearchPending && !isBrowsing ? (
     // In the footer, so the list keeps its height while message results may
     // still arrive below it.
     <span className="text-muted-foreground text-xs">
