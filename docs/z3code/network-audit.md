@@ -263,6 +263,7 @@ Some destinations have no literal in the code path that uses them, or only a def
 | K-21 | Antigravity OAuth token, copied to a private directory for the `agy usage` command | `apps/server/src/provider/antigravityUsageLimits.ts:134-177` | P-11 | Through the Antigravity CLI only | removed (WP2) |
 | K-22 | Antigravity API key (Gemini or Vertex AI express key) stored by the server | `packages/contracts/src/settings.ts:945-958`; `apps/server/src/provider/antigravityAuthSupport.ts:211-216` | Injected into the Antigravity CLI's environment as `GEMINI_API_KEY` or `GOOGLE_API_KEY` | Through the Antigravity CLI | removed (WP8); the CLI reads its key from the environment z3code was started in |
 | K-23 | Account email reported by the Claude and Codex CLIs; Claude's organisation id read from its account file with usage access; the account id in Codex's usage answer | `apps/server/src/provider/ClaudeProvider.ts:580-591`, `:903-909`; `apps/server/src/provider/Drivers/ClaudeDriver.ts:233-237`, `:365-372`; `apps/server/src/provider/CodexProvider.ts:250`, `:1009-1010`, `:1146-1158`; `apps/server/src/provider/providerStatusCache.ts:134-142`; `apps/web/src/components/settings/ProviderInstanceCard.tsx:218-225` | Pushed to the UI with the provider snapshot and written with it to the provider status cache on disk | No | changed (WP11): held in memory for display, written to no file or log |
+| K-24 | `permissions.disableBypassPermissionsMode` in Claude's cached managed settings (`remote-settings.json` in Claude's config directory), and in `settings.json` there when an instance uses a config directory of its own | `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts:4144-4194`, `:4278-4296` | Deciding whether a session may run without permission prompts, the way the CLI itself decides | No | kept: local only |
 
 ## Sign-in flows
 
@@ -372,7 +373,7 @@ What runs upstream with nobody at the keyboard, once the server is started, and 
 
 - Traffic from the agent CLIs themselves. Claude Code, Codex, OpenCode, Pi and the Antigravity CLI contact their vendors, run their own update checks and may send their own telemetry. z3code starts them as child processes and does not proxy or filter their traffic. Their behavior is governed by each CLI's own settings.
 - Git operations the user or an agent starts: clone, fetch, pull, push. These go to the user's remotes with the user's git credentials.
-- Destinations the user configures in z3code: an OTLP collector, a text endpoint, the workstations the web UI is pointed at, and the workstations a server is linked to. MCP servers are configured in the agent CLIs and contacted by them.
+- Destinations the user configures in z3code: an OTLP collector, a text endpoint, the workstations the web UI is pointed at, and the workstations a server is linked to. MCP servers, and the connectors that come with the account a CLI is signed in to, are configured in the agent CLIs and contacted by them.
 - The user's browser opening external links the user clicks.
 
 ## Limits of this audit

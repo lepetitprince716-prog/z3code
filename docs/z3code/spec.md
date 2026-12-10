@@ -136,11 +136,12 @@ The appended text keeps what an agent cannot discover alone: that it runs in z3c
 
 Tools for pull requests, issues, previews, devices, milestones, workflows, feedback, themes, moving a thread to another workstation and asking the user to link one are removed. The `environmentId` parameter, which names another workstation, stays only on the tools that dispatch work, read, wait on and message a thread, list projects and report capabilities.
 
-Thread titles come from the first message, locally. Generated titles are optional: through the text endpoint when one is configured, or through a helper run of an agent CLI that starts without MCP servers, skills or plugins.
+Thread titles come from the first message, locally. Generated titles are optional: through the text endpoint when one is configured, or through a helper run of an agent CLI that starts without MCP servers, account connectors, skills or plugins.
 
 ### One home for skills, plugins, MCP servers and secrets
 
 - A session loads the agent CLI's own user and project configuration: instruction files, skills, plugins, hooks and MCP servers. For Claude this is requested explicitly instead of being left to an SDK default.
+- Connectors that come with the account a CLI is signed in to, such as Claude's account connectors and Codex's apps, count as that CLI's configuration. A session has them when the CLI loads them, and they are switched off in the CLI's own settings.
 - z3code adds exactly one MCP server to a session: its own. Upstream's separate list of user MCP servers, the credentials stored for them and its sign-in gateway are removed.
 - Upstream's list of disabled skills is removed as well. A skill is switched off in the CLI's own configuration.
 - Settings shows, read-only, the MCP servers and skills each CLI will load and the file that defines each.
@@ -224,7 +225,7 @@ An agent session is a CLI process with children: MCP servers, shells, dev server
 - Hibernation stops the process group that z3code started. A child is stopped only when its process id and start time match what was recorded at spawn. A process that has left that group, such as a job or a command the user detached with `setsid` or `systemd-run`, is never stopped. z3code never stops a process by name, path or environment marker.
 - Each thread shows its process count and memory. Sampling runs only while that readout is visible.
 - Agents get one tool, `processes`, which lists and stops processes in the calling thread's own tree and lists the thread's jobs apart from it, and one sentence in the prompt asking them to stop what they started once it is no longer needed. The tool is not loaded up front.
-- Helper runs such as title generation start without MCP servers, skills or plugins, one at a time.
+- Helper runs such as title generation start without MCP servers, account connectors, skills or plugins, one at a time.
 - Nothing checks providers on a timer. Whether a CLI is installed, and which version it prints, is read when the provider page opens, when a session fails to start, and on request.
 
 ### Jobs
