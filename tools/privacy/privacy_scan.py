@@ -468,8 +468,13 @@ def read_ico(data: bytes) -> tuple[list[str], bool]:
     return values + views, generated or any(map(looks_generated, views))
 
 
-def read_riff_chunks(data: bytes, pos: int, end: int, leftover: bytearray) -> None:
-    """Add every byte of the chunks in ``data[pos:end]`` to ``leftover``, except WebP pixels."""
+def read_riff_chunks(data: bytes, pos: int, end: int, leftover: bytearray, frames: bool) -> None:
+    """Add every byte of the chunks in ``data[pos:end]`` to ``leftover``, except WebP pixels.
+
+    With ``frames`` (the top level), an ANMF chunk is an animation frame: its header is added and
+    its own chunks are walked without ``frames``. Otherwise ANMF is added whole like any unknown
+    chunk, so frames are walked one level deep at most.
+    """
     while pos < end:
         kind, length = struct.unpack_from("<4sI", data, pos)
         start = pos + 8
@@ -477,11 +482,11 @@ def read_riff_chunks(data: bytes, pos: int, end: int, leftover: bytearray) -> No
         if stop + length % 2 > end:
             raise ValueError("chunk runs past its container")
         leftover += data[pos:start]
-        if kind == b"ANMF":
+        if kind == b"ANMF" and frames:
             if length < ANMF_HEADER:
                 raise ValueError("short ANMF chunk")
             leftover += data[start : start + ANMF_HEADER]
-            read_riff_chunks(data, start + ANMF_HEADER, stop, leftover)
+            read_riff_chunks(data, start + ANMF_HEADER, stop, leftover, frames=False)
         elif kind not in WEBP_PIXEL_CHUNKS:
             leftover += data[start:stop]
         pos = stop + length % 2
@@ -489,17 +494,19 @@ def read_riff_chunks(data: bytes, pos: int, end: int, leftover: bytearray) -> No
 
 
 def read_webp(data: bytes) -> tuple[list[str], bool]:
-    """Walk a WebP: skip VP8, VP8L and ALPH payloads, read every other byte raw.
+    """Walk a WebP: skip VP8, VP8L and ALPH payloads, read every other byte raw, in file order.
 
-    Chunk headers, metadata and unknown chunks, and bytes after the RIFF length are read raw.
-    Raises ValueError or struct.error when a length runs past its container.
+    Pixel payloads are skipped at the top level and inside a top-level ANMF frame. Chunk and
+    frame headers, metadata and unknown chunks, an ANMF chunk inside a frame (whole), and bytes
+    after the RIFF length are read raw. Raises ValueError or struct.error when a length runs past
+    its container.
     """
     (size,) = struct.unpack_from("<I", data, 4)
     end = 8 + size
     if end > len(data):
         raise ValueError("RIFF length runs past the file")
     leftover = bytearray(data[:12])
-    read_riff_chunks(data, 12, end, leftover)
+    read_riff_chunks(data, 12, end, leftover, frames=True)
     leftover += data[end:]
     views = raw_views(bytes(leftover))
     return views, any(map(looks_generated, views))
@@ -531,9 +538,10 @@ def scan_image(data: bytes, rules: RuleSet, suffix: str) -> list[Hit]:
     and each chunk's length, type and CRC are not read. JPEG, GIF and every other format are read
     whole as raw bytes.
 
-    Pixel payloads are the PNG IDAT and fdAT chunks and the WebP VP8, VP8L and ALPH chunks, known
-    by chunk type alone (their compressed image data is not inspected), and in an icon's bitmap
-    entry the colour table and the two bitmaps, at the range its header gives.
+    Pixel payloads are the PNG IDAT and fdAT chunks and the WebP VP8, VP8L and ALPH chunks (at
+    the top level or in a top-level frame), known by chunk type alone (their compressed image data
+    is not inspected), and in an icon's bitmap entry the colour table and the two bitmaps, at the
+    range its header gives.
     """
     if data.startswith(PNG_SIGNATURE):
         try:

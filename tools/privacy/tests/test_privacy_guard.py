@@ -535,6 +535,18 @@ class ImageTest(GuardTest):
         frame = bytes(16) + riff_chunk(b"VP8L", b"frame") + riff_chunk(b"XTRA", LEAK)
         self.assertEqual(self.rules_in(".webp", webp(header, riff_chunk(b"ANMF", frame))), {"lan_ip"})
 
+    def test_webp_frame_inside_a_frame_is_scanned(self) -> None:
+        inner = riff_chunk(b"ANMF", bytes(16) + riff_chunk(b"VP8L", LEAK))
+        image = webp(riff_chunk(b"VP8X", bytes(10)), riff_chunk(b"ANMF", bytes(16) + inner))
+        self.assertEqual(self.rules_in(".webp", image), {"lan_ip"})
+
+    def test_webp_deeply_nested_frames_are_scanned(self) -> None:
+        nested = riff_chunk(b"VP8L", bytes(4))
+        for _ in range(2000):
+            nested = riff_chunk(b"ANMF", bytes(16) + nested)
+        image = webp(nested, riff_chunk(b"EXIF", LEAK))
+        self.assertEqual(self.rules_in(".webp", image), {"lan_ip"})
+
     def test_webp_chunk_past_the_end_is_read_whole(self) -> None:
         image = bytearray(webp(riff_chunk(b"VP8 ", LEAK)))
         image[16:20] = struct.pack("<I", len(image))
