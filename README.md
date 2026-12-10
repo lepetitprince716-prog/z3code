@@ -1,12 +1,14 @@
 # z3code
 
-A small, local-only GUI for coding agents: one server process on your machine, a web UI in your browser, and the agent CLIs you already have signed in.
+z3code aims to be a small, local-only GUI for coding agents: one server process on your machine, a web UI in your browser, and the agent CLIs you already have signed in.
 
 z3code is an unofficial fork based on the [T3 Code](https://github.com/pingdotgg/t3code) source code. It is not affiliated with, endorsed by, or maintained by T3 Tools, Inc.
 
 ## Status
 
 Work in progress, with no release yet. The fork point is upstream commit `590b24ce`. Most of the code and documentation in this repository is still upstream's and still carries upstream's names. The [specification](docs/z3code/spec.md) lists the work that changes this, in order.
+
+Until those work packages land, a build from this repository behaves like upstream: product analytics are on by default, and the sign-in, update-check and remote-connection code is still present. The [network audit](docs/z3code/network-audit.md) lists every such path. The properties below describe the goal, not the current code.
 
 ## What it is meant to be
 

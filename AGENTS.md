@@ -1,6 +1,6 @@
 # z3code
 
-This repository is z3code, a fork of T3 Code. Read [docs/z3code/spec.md](docs/z3code/spec.md) first: it defines what the fork removes and adds, and it wins wherever it disagrees with the text below. The rest of this file still describes upstream and is rewritten in work package WP7.
+This repository is z3code, an unofficial fork of T3 Code, not affiliated with or endorsed by T3 Tools, Inc. Read [docs/z3code/spec.md](docs/z3code/spec.md) first: it defines what the fork removes and adds, and it wins wherever it disagrees with the text below. The rest of this file still describes upstream and is rewritten in work package WP7.
 
 ## Working on z3code
 
