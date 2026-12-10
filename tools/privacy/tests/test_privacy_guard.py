@@ -255,7 +255,7 @@ class ScopeTest(GuardTest):
 
 
 class PackageVersionTest(GuardTest):
-    """A package name, an at sign and a prerelease version is not an email address."""
+    """A package name, an at sign and a version is not an email address."""
 
     def rules_by_line(self, *lines: str) -> dict[int, set[str]]:
         self.repo.fork(self.base)
@@ -280,6 +280,38 @@ class PackageVersionTest(GuardTest):
             {},
         )
 
+    def test_patch_file_names_are_not_addresses(self) -> None:
+        self.assertEqual(
+            self.rules_by_line(
+                f"  left-pad{AT}1.3.0: patches/left-pad{AT}1.3.0.patch",
+                f"    path: patches/{AT}scope__left-pad{AT}1.3.0.patch",
+                f"  patches/left-pad{AT}{PRERELEASE}.patch",
+                f"See patches/left-pad{AT}1.3.0.patch.",
+                f"  patches/left-pad{AT}1.3.0-beta.patch",
+                f"  patches/left-pad{AT}1.3.0-rc.1.patch",
+                f'  "left-pad{AT}1.3.0": "patches/left-pad{AT}1.3.0.patch",',
+                f"  (patches/left-pad{AT}1.3.0.patch) and `patches/left-pad{AT}1.3.0.patch`",
+                f"  patches/left-pad{AT}1.3.0.patch: patches/left-pad{AT}1.3.0.patch\r",
+            ),
+            {},
+        )
+
+    def test_a_patch_name_ends_where_a_file_name_can_end(self) -> None:
+        lines = (
+            f"dev{AT}1.2.3.patch。example-mail.org",
+            f"dev{AT}1.2.3.patch．example-mail.org",
+            f"dev{AT}1.2.3.patché.example-mail.org",
+            f"dev{AT}1.2.3.patch.éxample-mail.org",
+            f"dev{AT}1.2.3.patch​.example-mail.org",
+            f"dev{AT}1.2.3.patch%2Eexample-mail.org",
+            f'"dev{AT}1.2.3.patch"{AT}example-mail.org',
+            f'"dev{AT}1.2.3.patch x"{AT}example-mail.org',
+        )
+        self.assertEqual(
+            self.rules_by_line(*lines),
+            {number: {"email"} for number in range(1, len(lines) + 1)},
+        )
+
     def test_addresses_and_hosts_are_still_found(self) -> None:
         self.assertEqual(
             self.rules_by_line(
@@ -288,8 +320,30 @@ class PackageVersionTest(GuardTest):
                 f"dev{AT}1.2.3-rc.dev",
                 f"dev{AT}1.2.3-rc.xn--p1ai",
                 f"pkg{AT}1.2.3-rc.{LAN}",
+                f"dev{AT}1.2.3.patch.example-mail.org",
+                f"dev{AT}1.2.3-rc.patch.example-mail.org",
+                f"dev{AT}1.2.3.patches",
+                f"dev{AT}example-mail.org.patch",
+                f"dev{AT}1.2.3-rc.example-mail.org.patch",
+                f"dev{AT}1.2.3-rc.dev.patch",
+                f"dev{AT}1.2.3-rc.xn--p1ai.patch",
+                f"dev{AT}1.2.3-example-mail.org.patch",
             ),
-            {1: {"email"}, 2: {"email"}, 3: {"email"}, 4: {"email"}, 5: {"lan_ip"}},
+            {
+                1: {"email"},
+                2: {"email"},
+                3: {"email"},
+                4: {"email"},
+                5: {"lan_ip"},
+                6: {"email"},
+                7: {"email"},
+                8: {"email"},
+                9: {"email"},
+                10: {"email"},
+                11: {"email"},
+                12: {"email"},
+                13: {"email"},
+            },
         )
 
 
