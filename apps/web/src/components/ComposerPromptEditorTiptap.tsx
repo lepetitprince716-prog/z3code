@@ -2098,7 +2098,7 @@ function ComposerPromptEditorTiptapInner(
 
   const focusAt = (nextCursor: number, exactExpandedCursor?: number) => {
     if (!editor) return;
-    // view.focus() writes selection immediately; bare DOM focus waits 20ms and can misplace fast dictation.
+    // view.focus() writes selection immediately; bare DOM focus waits 20ms and can misplace text that arrives first.
     editor.view.focus();
     if (snapshotRef.current.value !== latestValueRef.current) return;
     const boundedCursor = clampCollapsedComposerCursor(

@@ -736,7 +736,7 @@ describe("an Arabic line", () => {
 });
 
 it.each([true])(
-  "restores the caret after dictation unlocks the editor (rich text: %s)",
+  "restores the caret after the editor is disabled and enabled again (rich text: %s)",
   async (richTextEnabled) => {
     const ui = (disabled: boolean) => (
       <Composer value="Draft" richTextEnabled={richTextEnabled} skills={[]} disabled={disabled} />
