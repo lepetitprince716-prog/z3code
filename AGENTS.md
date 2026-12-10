@@ -1,4 +1,14 @@
-# T3 Code
+# z3code
+
+This repository is z3code, a fork of T3 Code. Read [docs/z3code/spec.md](docs/z3code/spec.md) first: it defines what the fork removes and adds, and it wins wherever it disagrees with the text below. The rest of this file still describes upstream and is rewritten in work package WP7.
+
+## Working on z3code
+
+- Work comes as the work packages in the specification, and its "Rules for every package" apply to every change.
+- Pull requests target the `z3code` branch of this repository. Never open a pull request or an issue against upstream T3 Code.
+- A removal deletes the code path. Leave no setting, feature flag, empty implementation or error stub behind.
+- When the source and [docs/z3code/removal-map.md](docs/z3code/removal-map.md) disagree, the source is right; correct the map in the same change.
+- Everything here is public. Keep private hosts, paths, account names and credentials out, and commit through the repository's hooks, which [PRIVACY.md](PRIVACY.md) explains how to turn on.
 
 T3 Code is a minimal GUI for coding agents. A Node WebSocket server wraps provider CLIs and agents (Codex, Claude Code, Cursor, Grok, OpenCode, Antigravity, Kiro, Pi, Muse Code, fx) and serves web, desktop, and mobile clients.
 
