@@ -1,5 +1,4 @@
-#!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off
+// @effect-diagnostics nodeBuiltinImport:off globalConsole:off - A one-shot CI check; synchronous Node APIs keep it small.
 // Fails when a tracked file sits at a path listed in scripts/removed-paths.txt.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
