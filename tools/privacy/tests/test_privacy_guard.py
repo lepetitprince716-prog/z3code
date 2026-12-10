@@ -397,15 +397,30 @@ class SecretScanTest(GuardTest):
         self.repo.fork(self.base)
         catalog = "apps/web/src/i18n/translations/en.json"
         entries = '{\n  "0f3a9c1d2b4e5f60": "API key",\n  "7b1e4d9a0c3f2e58": "Save"\n}\n'
-        self.repo.write(catalog, entries)
-        self.repo.write("notes.json", entries)
+        for path in (catalog, f"vendor/{catalog}", "notes.json"):
+            self.repo.write(path, entries)
+        self.repo.git("add", ".")
+        scans = [("staged/", self.repo.secret_scan("staged"))]
         self.repo.commit("Add strings")
-        result = self.repo.secret_scan("fork", "HEAD")
-        self.assertIn("notes.json:2", result.stderr)
-        self.assertNotIn(catalog, result.stderr)
-        self.repo.write(catalog, entries.replace("Save", registry_token()))
-        self.repo.commit("Add a token", catalog)
-        self.assertIn(f"{catalog}:3", self.repo.secret_scan("fork", "HEAD").stderr)
+        scans.append(("/files/", self.repo.secret_scan("fork", "HEAD")))
+        scans.append(("fork-diff/", self.repo.secret_scan("net", "HEAD")))
+        for folder, result in scans:
+            self.assertIn(f"{folder}notes.json:2", result.stderr)
+            self.assertIn(f"{folder}vendor/{catalog}:2", result.stderr)
+            self.assertNotIn(f"{folder}{catalog}", result.stderr)
+        text = "export API_" + "KEY=" + "f145e7a8" + "3d60b29c"
+        digits = "40718529" + "63041587"
+        more = (
+            f'"{text}",\n  "9c2d5e8f1a3b4c6d": "{registry_token()}",\n'
+            f'  "5d6e7f8091a2b3c4": "Asana",\n  "{digits}": "Save"'
+        )
+        self.repo.write(catalog, entries.replace('"Save"', more))
+        head = self.repo.commit("Add a key, a token and a client id to the texts", catalog)
+        folder = f"commit-{head[:12]}/files/"
+        report = self.repo.secret_scan("fork", "HEAD").stderr
+        self.assertIn(f"generic-api-key {folder}{catalog}:3", report)
+        self.assertIn(f"npm-access-token {folder}{catalog}:4", report)
+        self.assertIn(f"asana-client-id {folder}{catalog}:5", report)
 
     def test_staged_and_message(self) -> None:
         self.repo.fork(self.base)

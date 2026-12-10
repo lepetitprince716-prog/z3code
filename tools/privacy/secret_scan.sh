@@ -78,12 +78,14 @@ useDefault = true
 
 # A catalog entry id is a hash of its text. On the line after a text that ends in a word such
 # as "key" it reads as that key's value, and a line of generated JSON cannot carry an allow
-# comment.
+# comment. The paths are the folders privacy_scan.py --extract-to writes; the regex is the end
+# of what the rule matched: an id that opens its line.
 [[allowlists]]
 targetRules = ["generic-api-key"]
 condition = "AND"
-paths = ['''(^|/)apps/web/src/i18n/translations/[^/]+\.json$''']
-regexes = ['''^[0-9a-f]{16}$''']
+regexTarget = "match"
+paths = ['''^(?:staged|fork-diff|commit-[0-9a-f]+/files)/apps/web/src/i18n/translations/[^/]+\.json$''']
+regexes = ['''\n\s*"[0-9a-f]{16}"$''']
 EOF
 printf '{{ range . }}{{ .RuleID }} {{ .File }}:{{ .StartLine }}\n{{ end }}' >"$work/report.tmpl"
 : >"$work/empty.ignore"

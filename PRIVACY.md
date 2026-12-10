@@ -111,6 +111,7 @@ For the privacy scanner, add a narrow entry to `allow_literals` or `allow_patter
 `tools/privacy/privacy_rules.json`. For Betterleaks, add an inline `betterleaks:allow` comment on
 the line and say why in the commit message. The translation catalogs under
 `apps/web/src/i18n/translations/` are generated JSON and cannot carry that comment, so there the
-generic key rule skips an entry id (16 hex digits); every other rule still reads them.
+generic key rule skips an entry id: 16 hex digits in quotes that open a line. It still reads the
+texts, and every other rule reads the whole file.
 
 A clean scan is necessary and not sufficient. Read the whole diff before you commit.
