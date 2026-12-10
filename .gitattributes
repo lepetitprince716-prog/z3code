@@ -5,5 +5,4 @@
 *.bat text eol=crlf
 # GitHub's and Expo's GraphQL schemas and the operations graphqlgen writes from them.
 packages/source-control-github/schema/** linguist-generated
-apps/server/schema/** linguist-generated
 **/*.graphql.ts linguist-generated
