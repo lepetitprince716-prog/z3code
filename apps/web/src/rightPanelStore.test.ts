@@ -379,6 +379,47 @@ describe("rightPanelStore", () => {
     });
   });
 
+  it("drops tabs of panels removed since the state was saved", async () => {
+    const { storage, name } = useRightPanelStore.persist.getOptions();
+    await storage!.setItem(name!, {
+      state: {
+        byThreadKey: {
+          "env-1:thread-A": {
+            isOpen: true,
+            activeSurfaceId: "issue:project-1:linear:team:T-1",
+            surfaces: [
+              {
+                id: "issue:project-1:linear:team:T-1",
+                kind: "issue",
+                projectId: "project-1",
+                tracker: "linear",
+                scope: "team",
+                key: "T-1",
+              },
+              {
+                id: "workflow-run:env-1:run-1",
+                kind: "workflow-run",
+                environmentId: "env-1",
+                runId: "run-1",
+                title: "Run",
+              },
+              { id: "diff", kind: "diff" },
+            ],
+          },
+        },
+        threadPanelVisibilityByThreadKey: {},
+      } as never,
+      // The last version that could hold issue and workflow run tabs.
+      version: 17,
+    });
+    await useRightPanelStore.persist.rehydrate();
+    expect(selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA)).toEqual({
+      isOpen: true,
+      activeSurfaceId: "diff",
+      surfaces: [{ id: "diff", kind: "diff" }],
+    });
+  });
+
   it("opens a side chat or subagent once per thread, and never the panel's own thread", () => {
     const store = useRightPanelStore.getState();
     const child = ThreadId.make("child");

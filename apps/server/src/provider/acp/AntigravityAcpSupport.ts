@@ -13,7 +13,6 @@ import { FetchHttpClient, HttpBody, HttpClient, HttpClientResponse } from "effec
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Predicate from "effect/Predicate";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
@@ -49,7 +48,6 @@ export interface AntigravityAcpRuntimeInput extends Omit<
   | "clientInfo"
   | "onStderr"
   | "resumeMethod"
-  | "sessionMeta"
   | "transformSessionUpdate"
   | "transformStdout"
 > {
@@ -58,8 +56,6 @@ export interface AntigravityAcpRuntimeInput extends Omit<
   /** Serve `fs/read_text_file` from T3 instead of the agent's native reader. */
   readonly clientFileReads?: boolean;
   readonly clientCapabilities?: AcpSessionRuntime.AcpSessionRuntimeOptions["clientCapabilities"];
-  /** Conversational sessions only; helpers and probes leave the system prompt untouched. */
-  readonly sessionSystemPromptAppend?: string;
   readonly authMethod?: AntigravityAuthMethod;
   /** Servers the profile's own config already loads; agy keeps a session copy as `<name>_<hash>`. */
   readonly profileMcpNames?: ReadonlyArray<string>;
@@ -96,26 +92,6 @@ export const antigravityServesT3Code = (version: string) => {
   return parsed === undefined || compareVersions(parsed, OPEN_MODEL_ACCESS_RELEASE) >= 0;
 };
 
-export const antigravityAppendsSystemPrompt = (
-  initializeResult: EffectAcpSchema.InitializeResponse,
-) => {
-  const extension = initializeResult.agentCapabilities?._meta?.antigravity;
-  return (
-    Predicate.isObject(extension) &&
-    Predicate.isObject(extension.systemPrompt) &&
-    extension.systemPrompt.append === true
-  );
-};
-
-export function antigravitySessionMeta(
-  initializeResult: EffectAcpSchema.InitializeResponse,
-  systemPromptAppend?: string,
-): EffectAcpSchema.NewSessionRequest["_meta"] | undefined {
-  return systemPromptAppend !== undefined && antigravityAppendsSystemPrompt(initializeResult)
-    ? { antigravity: { systemPrompt: { append: systemPromptAppend } } }
-    : undefined;
-}
-
 export const makeAntigravityAcpRuntime = Effect.fn("makeAntigravityAcpRuntime")(function* (
   input: AntigravityAcpRuntimeInput,
 ): Effect.fn.Return<
@@ -150,8 +126,6 @@ export const makeAntigravityAcpRuntime = Effect.fn("makeAntigravityAcpRuntime")(
       // agy 1.5.22 advertises no mcpCapabilities but accepts the user's HTTP MCP servers.
       acceptsUnadvertisedHttpMcp: true,
       clientInfo: { name: "t3-code", title: "T3 Code", version: packageJson.version },
-      sessionMeta: (initializeResult) =>
-        antigravitySessionMeta(initializeResult, input.sessionSystemPromptAppend),
       clientCapabilities: {
         ...input.clientCapabilities,
         // Advertising writes swaps the agent's diff edits for whole-file client_edit_file.

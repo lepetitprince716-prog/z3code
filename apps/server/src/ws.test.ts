@@ -14,8 +14,6 @@ import {
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   type ManagedPolicySummary,
-  type WorkflowRun,
-  type WorkflowStep,
   AuthSessionId,
   AuthSourceControlWriteScope,
   AuthTerminalOperateScope,
@@ -167,9 +165,6 @@ import * as ProviderMaintenanceRunner from "./provider/providerMaintenanceRunner
 import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
 import * as PullRequestReviewGuideService from "./pullRequest/PullRequestReviewGuideService.ts";
-import * as IssueService from "./issue/IssueService.ts";
-import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
-import * as IssueTrackerConnections from "./issue/IssueTrackerConnections.ts";
 import * as PullRequestService from "./pullRequest/PullRequestService.ts";
 import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
 import * as RelayClient from "@t3tools/shared/relayClient";
@@ -178,8 +173,6 @@ import * as RepositoryIdentityResolver from "./project/RepositoryIdentityResolve
 import * as ResourceTelemetry from "./resourceTelemetry/ResourceTelemetry.ts";
 import * as ReviewService from "./review/ReviewService.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
-import * as Workflows from "./workflows/Workflows.ts";
-import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
 import * as FeedbackStore from "./feedback/FeedbackStore.ts";
 import * as GuestShareService from "./guest/GuestShareService.ts";
@@ -210,7 +203,6 @@ import * as WorkspaceFileSystem from "./workspace/WorkspaceFileSystem.ts";
 import * as WorktreeSetupTracker from "./project/WorktreeSetupTracker.ts";
 import * as ProjectFaviconResolver from "./project/ProjectFaviconResolver.ts";
 import * as TraceDiagnostics from "./diagnostics/TraceDiagnostics.ts";
-import * as TriageService from "./triage/TriageService.ts";
 import * as TextGenerators from "./textGeneration/TextGenerators.ts";
 import * as WorkspacePaths from "./workspace/WorkspacePaths.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
@@ -1611,7 +1603,6 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(SecretCheck.SecretCheck)({}),
   Layer.mock(WorkspacePaths.WorkspacePaths)({}),
   Layer.mock(TraceDiagnostics.TraceDiagnostics)({}),
-  Layer.mock(TriageService.TriageService)({}),
   Layer.mock(TextGenerators.TextGenerators)({}),
   Layer.mock(ProjectFaviconResolver.ProjectFaviconResolver)({}),
   Layer.mock(ProjectEnrichment.ProjectEnrichmentService)({}),
@@ -1664,17 +1655,12 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({}),
   Layer.mock(PullRequestReviewGuideService.PullRequestReviewGuideService)({}),
   Layer.mock(PullRequestService.PullRequestService)({}),
-  Layer.mock(IssueService.IssueService)({}),
-  Layer.mock(ThreadIssueService.ThreadIssueService)({}),
-  Layer.mock(IssueTrackerConnections.IssueTrackerConnections)({}),
   Layer.mock(PullRequestSyncReactor.PullRequestSyncReactor)({}),
   Layer.mock(RelayClient.RelayClient)({}),
   Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({}),
   Layer.mock(ResourceTelemetry.ResourceTelemetry)({}),
   Layer.mock(ReviewService.ReviewService)({}),
   Layer.mock(ScheduledTasks.ScheduledTaskService)({}),
-  Workflows.layerDisabled,
-  Layer.mock(WorkflowRuntime.WorkflowDefinitions)({}),
   Layer.mock(SecretRequests.SecretRequests)({}),
   Layer.mock(FeedbackStore.FeedbackStore)({}),
   Layer.mock(SecretResolver.SecretResolver)({}),
@@ -4808,110 +4794,7 @@ it.effect("ACP session RPCs list a thread missing its history and repair it on i
   ),
 );
 
-const workflowTags = [
-  WS_METHODS.workflowsGet,
-  WS_METHODS.workflowsAnswer,
-  WS_METHODS.workflowsResume,
-  WS_METHODS.workflowsCancel,
-] as const;
-const workflowRpcs = WsRpcGroup.omit(
-  ...[...WsRpcGroup.requests.keys()].filter(
-    (
-      tag,
-    ): tag is Exclude<
-      keyof typeof RpcAuthorization.RPC_REQUIRED_SCOPES,
-      (typeof workflowTags)[number]
-    > => !(workflowTags as ReadonlyArray<string>).includes(tag),
-  ),
-);
-const workflowRun: WorkflowRun = {
-  runId: "run-1",
-  workflow: "release",
-  version: 1,
-  title: "Release 1.2",
-  status: "paused",
-  detail: "build failed: exit 1",
-  result: null,
-  pauses: 1,
-  retired: false,
-  resumesAt: null,
-  parentRunId: null,
-  parentStep: null,
-  startedAt: "2026-11-01T00:00:00.000Z",
-  updatedAt: "2026-11-01T00:01:00.000Z",
-  endedAt: null,
-};
-const workflowStep: WorkflowStep = {
-  name: "build",
-  kind: "step",
-  status: "failed",
-  attempts: 2,
-  detail: "exit 1",
-  threadId: null,
-  environmentId: null,
-  result: null,
-  said: null,
-  startedAt: "2026-11-01T00:00:10.000Z",
-  endedAt: "2026-11-01T00:01:00.000Z",
-};
-
-/** A client for the workflow RPCs whose session holds `scopes`; `calls` records what reached the service. */
-const makeWorkflowClient = Effect.fn("test.makeWorkflowClient")(function* (
-  scopes: ReadonlyArray<AuthEnvironmentScope>,
-  calls: Array<unknown>,
-) {
-  const services = Layer.mergeAll(
-    layerUnusedConfigRpcServices,
-    Layer.mock(ExternalLauncher.ExternalLauncher)({}),
-    Layer.mock(ProviderRegistry.ProviderRegistry)({}),
-    Layer.mock(UsageLimitSources.UsageLimitSources)({}),
-    Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
-    Layer.mock(DirectEndpoints.DirectEndpoints)({}),
-    Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
-    Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
-    Layer.mock(ServerEnvironment.ServerEnvironment)({}),
-    Layer.mock(EnvironmentAuth.EnvironmentAuth)({
-      // Another client's session beside this one: the answer names only the one that sent it.
-      listClientSessions: () =>
-        Effect.succeed([
-          { current: false, client: { label: "Desktop", deviceType: "desktop" } },
-          { current: true, client: { label: "Pixel 9", deviceType: "mobile" } },
-        ] as never),
-    }),
-    Layer.mock(Workflows.Workflows)({
-      get: (runId) =>
-        runId === workflowRun.runId
-          ? Effect.succeed({
-              run: workflowRun,
-              steps: [workflowStep],
-              references: [],
-              questions: [],
-            })
-          : Effect.fail(new Workflows.WorkflowRunNotFoundError({ runId })),
-      answer: (runId, name, value, answeredBy) =>
-        Effect.sync(() => calls.push({ answer: [runId, name], value, answeredBy })),
-      resume: (runId) => Effect.sync(() => calls.push({ resume: runId })),
-      cancel: (runId, reason) => Effect.sync(() => calls.push({ cancel: runId, reason })),
-    }),
-  );
-  return yield* RpcTest.makeClient(workflowRpcs).pipe(
-    Effect.provide(
-      layerWsRpc(
-        {
-          sessionId: AuthSessionId.make("workflow-test"),
-          subject: "workflow-test",
-          method: "browser-session-cookie",
-          scopes: [...scopes],
-        },
-        {},
-        yield* ServerBrowser.ServerBrowser,
-        () => Effect.void,
-        { secretReferences: true },
-      ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
-    ),
-  );
-});
-const layerWorkflowRpcTest = Layer.mergeAll(
+const layerRpcClientTest = Layer.mergeAll(
   Layer.fresh(layerConfigSources),
   Layer.mock(PreviewAutomationBroker.PreviewAutomationBroker)({}),
   Layer.mock(ServerBrowser.ServerBrowser)({}),
@@ -5014,28 +4897,7 @@ it.effect("preparing an ACP Registry agent follows the policy's allowed provider
     const unmanaged = yield* makeAcpRegistryClient(calls, {});
     yield* unmanaged[WS_METHODS.serverPrepareAcpRegistryAgent]({ agentId: "example-agent" });
     assert.deepEqual(calls, ["prepare:example-agent", "prepare:example-agent"]);
-  }).pipe(Effect.provide(layerWorkflowRpcTest)),
-);
-
-it.effect("a session that can only read sees a workflow run but cannot steer it", () =>
-  Effect.gen(function* () {
-    const calls: Array<unknown> = [];
-    const client = yield* makeWorkflowClient([AuthOrchestrationReadScope], calls);
-
-    assert.equal((yield* client[WS_METHODS.workflowsGet]({ runId: "run-1" })).run.runId, "run-1");
-    const refused = yield* Effect.all([
-      client[WS_METHODS.workflowsAnswer]({ runId: "run-1", name: "approve", choice: "yes" }).pipe(
-        Effect.flip,
-      ),
-      client[WS_METHODS.workflowsResume]({ runId: "run-1" }).pipe(Effect.flip),
-      client[WS_METHODS.workflowsCancel]({ runId: "run-1" }).pipe(Effect.flip),
-    ]);
-    assert.deepEqual(
-      refused.map((error) => error._tag),
-      Array.from({ length: 3 }, () => "EnvironmentAuthorizationError"),
-    );
-    assert.deepEqual(calls, []);
-  }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+  }).pipe(Effect.provide(layerRpcClientTest)),
 );
 
 const omittableShellTags = [
@@ -6645,7 +6507,7 @@ it.effect(
         assert.deepEqual(omittedVisibleCheckpointItem.filesTotal, expectedFilesTotal);
         assert.strictEqual(omittedVisibleCheckpointItem.filesOmitted, true);
       }
-    }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+    }).pipe(Effect.provide(layerRpcClientTest), Effect.scoped),
 );
 
 it.effect(
@@ -6897,7 +6759,7 @@ it.effect(
         receivedStreamInputs.map((entry) => entry.skills),
         [[{ name: "project-skill", displayName: "Project Skill" }]],
       );
-    }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+    }).pipe(Effect.provide(layerRpcClientTest), Effect.scoped),
 );
 
 const vcsRefreshStatusRpcs = WsRpcGroup.omit(
@@ -6994,5 +6856,5 @@ it.effect("vcs.refreshStatus omits the full status payload when omitResult is tr
       { cwd: "/repo", localOnly: false },
       { cwd: "/repo", localOnly: true },
     ]);
-  }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+  }).pipe(Effect.provide(layerRpcClientTest), Effect.scoped),
 );

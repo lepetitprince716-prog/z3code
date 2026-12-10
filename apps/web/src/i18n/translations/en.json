@@ -196,25 +196,6 @@
   "883d489d2c10e9c0": ["Accepted for ", ["machine"]],
   "9438f05ee269d191": "Declined",
   "d507ee6caf81d7fd": "Closed",
-  "cd1f04ec5213bc69": ["closed this as ", ["reason"]],
-  "37e7b53aa3d58048": "closed this",
-  "1dde5015333c008e": "reopened this",
-  "5e7879b0689aad4c": ["added the ", ["label"], " label"],
-  "9ab86e201b2ca9e1": "added a label",
-  "37c363ef09a08a15": ["removed the ", ["label"], " label"],
-  "01fbee32560fd36f": "removed a label",
-  "c014d27805c34e8e": ["assigned ", ["person"]],
-  "6e23c5cd99081fc7": "assigned someone",
-  "c07d95e14410bb8b": ["unassigned ", ["person"]],
-  "007d60ba5506e8a4": "unassigned someone",
-  "ed297ef8e7dfae31": ["renamed this to “", ["title"], "”"],
-  "64629676edaa5096": "renamed this",
-  "701de6101d333379": ["referenced this from ", ["source"]],
-  "3a5a0fec59ad0d3d": "referenced this",
-  "89925bf629ed0b61": ["moved this to ", ["state"]],
-  "1436d705d1050f37": "changed the state",
-  "1076a1951e6b3b7a": "Writing to this tracker needs the source-control write scope.",
-  "926484cbb3c88023": "This issue is outside every project's own scope, so it is read-only here.",
   "9cc3c721b0c8d818": "Not known yet whether it is linked",
   "e4a5c813644623b8": "Already linked",
   "925784e5630d12ab": "This app is not connected to it",
@@ -281,7 +262,6 @@
   "4d4fa2e9cff279f9": [["label"], " On"],
   "c3ebf54d06929c29": [["label"], " Off"],
   "b6bcd5a674924f68": "Pull requests",
-  "b1b6544a2908aef6": "Issues",
   "883cb1fd1467ce6f": "Usage",
   "a4656c0da1840e7b": [
     "Using ",
@@ -1033,228 +1013,6 @@
       {
         "one": ["Tried to discard ", ["count"], " pending attachment"],
         "other": ["Tried to discard ", ["count"], " pending attachments"]
-      }
-    ]
-  ],
-  "d5bd9f385954e282": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Watching ", ["count"], " pull request"],
-        "other": ["Watching ", ["count"], " pull requests"]
-      }
-    ]
-  ],
-  "48a25443db00cfd3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to watch ", ["count"], " pull request"],
-        "other": ["Tried to watch ", ["count"], " pull requests"]
-      }
-    ]
-  ],
-  "ad84e1d9c7551773": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Stopped watching ", ["count"], " pull request"],
-        "other": ["Stopped watching ", ["count"], " pull requests"]
-      }
-    ]
-  ],
-  "b0207a2c1cec365b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to stop watching ", ["count"], " pull request"],
-        "other": ["Tried to stop watching ", ["count"], " pull requests"]
-      }
-    ]
-  ],
-  "d5a3e620a8c7c609": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Read ", ["count"], " review guide"],
-        "other": ["Read ", ["count"], " review guides"]
-      }
-    ]
-  ],
-  "3afa63f7ab9be83c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to read ", ["count"], " review guide"],
-        "other": ["Tried to read ", ["count"], " review guides"]
-      }
-    ]
-  ],
-  "6ae4859c99e1fee6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Listed issues ", ["count"], " time"],
-        "other": ["Listed issues ", ["count"], " times"]
-      }
-    ]
-  ],
-  "9e3d155e5b7ce987": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to list issues ", ["count"], " time"],
-        "other": ["Tried to list issues ", ["count"], " times"]
-      }
-    ]
-  ],
-  "684b8803fe7b6818": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Read ", ["count"], " issue"],
-        "other": ["Read ", ["count"], " issues"]
-      }
-    ]
-  ],
-  "fc262e20cab5e51e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to read ", ["count"], " issue"],
-        "other": ["Tried to read ", ["count"], " issues"]
-      }
-    ]
-  ],
-  "f9955d07abaf893a": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Filed ", ["count"], " issue"],
-        "other": ["Filed ", ["count"], " issues"]
-      }
-    ]
-  ],
-  "f375d8211721b817": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to file ", ["count"], " issue"],
-        "other": ["Tried to file ", ["count"], " issues"]
-      }
-    ]
-  ],
-  "3f367090db4eda5f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Commented on ", ["count"], " issue"],
-        "other": ["Commented on ", ["count"], " issues"]
-      }
-    ]
-  ],
-  "166b6715f3b3c17d": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to comment on ", ["count"], " issue"],
-        "other": ["Tried to comment on ", ["count"], " issues"]
-      }
-    ]
-  ],
-  "fe624e918c303c7f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Changed the state of ", ["count"], " issue"],
-        "other": ["Changed the state of ", ["count"], " issues"]
-      }
-    ]
-  ],
-  "fe82450b252e9336": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to change the state of ", ["count"], " issue"],
-        "other": ["Tried to change the state of ", ["count"], " issues"]
-      }
-    ]
-  ],
-  "20f346f2c784002c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Linked ", ["count"], " issue"],
-        "other": ["Linked ", ["count"], " issues"]
-      }
-    ]
-  ],
-  "24ad1bebc3d6d26c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to link ", ["count"], " issue"],
-        "other": ["Tried to link ", ["count"], " issues"]
-      }
-    ]
-  ],
-  "7422c8df2867398d": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Unlinked ", ["count"], " issue"],
-        "other": ["Unlinked ", ["count"], " issues"]
-      }
-    ]
-  ],
-  "27a4488b496300ab": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to unlink ", ["count"], " issue"],
-        "other": ["Tried to unlink ", ["count"], " issues"]
-      }
-    ]
-  ],
-  "6ce488aca787e6c3": "Checked linked issues",
-  "85bc02790a389d5b": "Tried to check linked issues",
-  "c5e8abebeb78e918": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Checked linked issues ", ["count"], " time"],
-        "other": ["Checked linked issues ", ["count"], " times"]
-      }
-    ]
-  ],
-  "3ba884d2d1a3bf41": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to check linked issues ", ["count"], " time"],
-        "other": ["Tried to check linked issues ", ["count"], " times"]
       }
     ]
   ],
@@ -2186,415 +1944,6 @@
       }
     ]
   ],
-  "ee013911cb499b1e": "Linked pull requests",
-  "55b3d573e44ed675": "Tried to link pull requests",
-  "a4929d2246c030dc": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Linked ", ["count"], " pull request"],
-        "other": ["Linked ", ["count"], " pull requests"]
-      }
-    ]
-  ],
-  "111753b9d199c017": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to link ", ["count"], " pull request"],
-        "other": ["Tried to link ", ["count"], " pull requests"]
-      }
-    ]
-  ],
-  "bfb41b8d99a6f69d": "Unlinked pull requests",
-  "3920d50c4926bb7f": "Tried to unlink pull requests",
-  "2616f2c36598d990": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Unlinked ", ["count"], " pull request"],
-        "other": ["Unlinked ", ["count"], " pull requests"]
-      }
-    ]
-  ],
-  "6aa38c9ff03e2b8f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to unlink ", ["count"], " pull request"],
-        "other": ["Tried to unlink ", ["count"], " pull requests"]
-      }
-    ]
-  ],
-  "9f42e4d4e7c6d292": "Checked linked pull requests",
-  "4ea34a7a4ea1a5fe": "Tried to check linked pull requests",
-  "4c37db780ca46a45": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Checked linked pull requests ", ["count"], " time"],
-        "other": ["Checked linked pull requests ", ["count"], " times"]
-      }
-    ]
-  ],
-  "192eaedcd8d0b221": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to check linked pull requests ", ["count"], " time"],
-        "other": ["Tried to check linked pull requests ", ["count"], " times"]
-      }
-    ]
-  ],
-  "d8c2d73904ed6464": "Started writing review guides",
-  "acd1a8e32393a144": "Tried to start writing review guides",
-  "877b66695a4420cf": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Started writing review guides ", ["count"], " time"],
-        "other": ["Started writing review guides ", ["count"], " times"]
-      }
-    ]
-  ],
-  "6aaebc8f7cf99094": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to start writing review guides ", ["count"], " time"],
-        "other": ["Tried to start writing review guides ", ["count"], " times"]
-      }
-    ]
-  ],
-  "618b3551410eea8b": [
-    [
-      "failed",
-      "plural",
-      {
-        "one": ["Could not start ", ["failed"], " review guide"],
-        "other": ["Could not start ", ["failed"], " review guides"]
-      }
-    ]
-  ],
-  "a8b4dd002a1ff797": [
-    [
-      "started",
-      "plural",
-      {
-        "one": ["Started ", ["started"], " review guide, ", ["failed"], " failed"],
-        "other": ["Started ", ["started"], " review guides, ", ["failed"], " failed"]
-      }
-    ]
-  ],
-  "ae80ac26ce50c78c": [
-    [
-      "started",
-      "plural",
-      {
-        "one": ["Tried to start ", ["started"], " review guide, ", ["failed"], " failed"],
-        "other": ["Tried to start ", ["started"], " review guides, ", ["failed"], " failed"]
-      }
-    ]
-  ],
-  "6c466123fc7afb1c": [
-    [
-      "started",
-      "plural",
-      {
-        "one": ["Started ", ["started"], " review guide"],
-        "other": ["Started ", ["started"], " review guides"]
-      }
-    ]
-  ],
-  "8c1099e71b4c5938": [
-    [
-      "started",
-      "plural",
-      {
-        "one": ["Tried to start ", ["started"], " review guide"],
-        "other": ["Tried to start ", ["started"], " review guides"]
-      }
-    ]
-  ],
-  "4c46497b3097aed7": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Read ", ["count"], " pull request"],
-        "other": ["Read ", ["count"], " pull requests"]
-      }
-    ]
-  ],
-  "a8968b7abd7a57e4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to read ", ["count"], " pull request"],
-        "other": ["Tried to read ", ["count"], " pull requests"]
-      }
-    ]
-  ],
-  "459a0c31f9863038": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Listed pull requests ", ["count"], " time"],
-        "other": ["Listed pull requests ", ["count"], " times"]
-      }
-    ]
-  ],
-  "81ccdc101f05cf17": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to list pull requests ", ["count"], " time"],
-        "other": ["Tried to list pull requests ", ["count"], " times"]
-      }
-    ]
-  ],
-  "9ff3645f0472c778": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Searched pull requests",
-        "other": ["Searched pull requests ", ["count"], " times"]
-      }
-    ]
-  ],
-  "692428608f5bf02f": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Tried to search pull requests",
-        "other": ["Tried to search pull requests ", ["count"], " times"]
-      }
-    ]
-  ],
-  "b3ac1bafdfdf800b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to open ", ["count"], " pull request"],
-        "other": ["Tried to open ", ["count"], " pull requests"]
-      }
-    ]
-  ],
-  "2d2774cfb87d6171": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Found ", ["count"], " open pull request"],
-        "other": ["Found ", ["count"], " open pull requests"]
-      }
-    ]
-  ],
-  "c8d38b96d239fd04": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Opened ", ["count"], " pull request"],
-        "other": ["Opened ", ["count"], " pull requests"]
-      }
-    ]
-  ],
-  "7aa6115c615934c6": [
-    [
-      "opened",
-      "plural",
-      {
-        "one": ["Opened ", ["opened"], " pull request, found ", ["existing"], " open"],
-        "other": ["Opened ", ["opened"], " pull requests, found ", ["existing"], " open"]
-      }
-    ]
-  ],
-  "c8b06dca3b7a562b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Updated ", ["count"], " pull request"],
-        "other": ["Updated ", ["count"], " pull requests"]
-      }
-    ]
-  ],
-  "81aa5ee351bbfbef": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to update ", ["count"], " pull request"],
-        "other": ["Tried to update ", ["count"], " pull requests"]
-      }
-    ]
-  ],
-  "9b854f5e338441ec": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Responded on pull requests ", ["count"], " time"],
-        "other": ["Responded on pull requests ", ["count"], " times"]
-      }
-    ]
-  ],
-  "1ded892230e8e671": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to respond on pull requests ", ["count"], " time"],
-        "other": ["Tried to respond on pull requests ", ["count"], " times"]
-      }
-    ]
-  ],
-  "8bd361a5eab11ad6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to merge ", ["count"], " pull request"],
-        "other": ["Tried to merge ", ["count"], " pull requests"]
-      }
-    ]
-  ],
-  "a1269ee753f73272": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Queued ", ["count"], " pull request to merge"],
-        "other": ["Queued ", ["count"], " pull requests to merge"]
-      }
-    ]
-  ],
-  "0288c52240119494": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Merged ", ["count"], " pull request"],
-        "other": ["Merged ", ["count"], " pull requests"]
-      }
-    ]
-  ],
-  "e43699e47fa07e86": [
-    [
-      "merged",
-      "plural",
-      {
-        "one": ["Merged ", ["merged"], " pull request, queued ", ["queued"]],
-        "other": ["Merged ", ["merged"], " pull requests, queued ", ["queued"]]
-      }
-    ]
-  ],
-  "2356c8d5dd6540f1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Read CI logs ", ["count"], " time"],
-        "other": ["Read CI logs ", ["count"], " times"]
-      }
-    ]
-  ],
-  "c4c0a742fff35d79": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to read CI logs ", ["count"], " time"],
-        "other": ["Tried to read CI logs ", ["count"], " times"]
-      }
-    ]
-  ],
-  "9eda63067b2c880e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to re-run CI ", ["count"], " time"],
-        "other": ["Tried to re-run CI ", ["count"], " times"]
-      }
-    ]
-  ],
-  "6c49a7f003b216bf": "Found no failed checks to re-run",
-  "9455d93e2466d900": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Re-ran CI ", ["count"], " time"],
-        "other": ["Re-ran CI ", ["count"], " times"]
-      }
-    ]
-  ],
-  "54621b78c1154894": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Could not re-run ", ["count"], " check"],
-        "other": ["Could not re-run ", ["count"], " checks"]
-      }
-    ]
-  ],
-  "8adb8e8731b1e926": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Re-ran ", ["count"], " check"],
-        "other": ["Re-ran ", ["count"], " checks"]
-      }
-    ]
-  ],
-  "4aff4e6968acdaf6": [
-    [
-      "rerun",
-      "plural",
-      {
-        "one": ["Re-ran ", ["rerun"], " check, ", ["refused"], " refused"],
-        "other": ["Re-ran ", ["rerun"], " checks, ", ["refused"], " refused"]
-      }
-    ]
-  ],
-  "7b7048dd26546035": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Reviewed ", ["count"], " pull request"],
-        "other": ["Reviewed ", ["count"], " pull requests"]
-      }
-    ]
-  ],
-  "9a2772060dcbd67b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to review ", ["count"], " pull request"],
-        "other": ["Tried to review ", ["count"], " pull requests"]
-      }
-    ]
-  ],
   "5887433c45d03e78": "Thread copied",
   "f8dd92a3549f906f": "Failed to copy thread",
   "86dc00963b0c0848": "PR link copied",
@@ -2606,7 +1955,6 @@
   "5ddfcfbf50681002": "Branch and worktree",
   "5f4b5c713e83e97f": "Running terminals",
   "cf8ae88059c0f90f": "Pull request",
-  "aa9d6b9fc5e5238a": "Linked issues",
   "f6ee86dff72ea9ff": "Provider",
   "bbb06b41a032f146": "Running subagents",
   "62d0b7045746d0a3": "Time and status",
@@ -2626,34 +1974,6 @@
   "b4dc01021faf4127": "Link this environment to T3 Connect for a public URL.",
   "c197c95f5ed66584": "Only this computer can call this address. Link T3 Connect for a public URL.",
   "656bc2938fa43ab7": "Works wherever this environment's address is reachable, for example over Tailscale or your own proxy. Link T3 Connect for a public URL.",
-  "50bf2c8a1914d74d": "No longer registered on this server",
-  "ff740b9a85183f7a": "Runs as part of other workflows",
-  "3a22d6e521b377c5": "Started by hand",
-  "8aa55921887920b0": ["Starts on ", ["triggers"]],
-  "a39bd5adbd093b60": "Needs you",
-  "8f12754030c723ca": "Working",
-  "295506a7f56f39ef": "Paused",
-  "4e534d11043e22f2": "Sleeping",
-  "02f1544098540869": "Queued",
-  "55023ba0bf45e03e": "Waiting",
-  "ec64197f38b8217c": "Done",
-  "f2d69af8bb8ab95f": "Stopped",
-  "942cf8575f9f220f": "Skipped",
-  "f00677a25c67c859": "Cancelled",
-  "ad45a833487361a1": ["Asks: ", ["question"], " and ", ["more"], " more"],
-  "afbd60f79b703561": ["Asks: ", ["question"]],
-  "794853f6ca41f68e": "A step failed",
-  "fad02ca165bc267f": "Running its own steps",
-  "a341e665c0919cf8": [["step"], " is working"],
-  "fa8574804caba656": ["Sleeping at ", ["step"]],
-  "2f83677044ff3a39": ["Queued for ", ["pool"]],
-  "9857884318f5d36c": ["Runs ", ["run"]],
-  "b587ba15d20394a8": [["count"], " runs under way"],
-  "6826ad7049c1da32": "Waiting",
-  "3f4c4394275ba960": ["Waiting for ", ["step"]],
-  "96e261ec462ae465": "Finished",
-  "8ba17ef39c0af4ea": "Ended early",
-  "714fc58594f960e9": [["seconds"], "s"],
   "b153ba11b13829e6": [
     "Approve this device on ",
     ["host"],
@@ -3352,30 +2672,6 @@
       }
     ]
   ],
-  "12ebc88b678d7a97": "Issues cannot be browsed for this host yet.",
-  "bee6095ec0820dd2": "Not connected. Add your personal API key to list its issues.",
-  "6c9e9697e0097edd": "Not connected. Add your API token to list its issues.",
-  "15054a99a0bf2e22": "The saved credential was rejected.",
-  "d1b3f4aa69283c36": [
-    "Connected as ",
-    ["account"],
-    " · no projects linked yet. Link one to a Linear team to list its issues."
-  ],
-  "020ad88a80ac8aa5": [
-    "Connected as ",
-    ["account"],
-    " · no projects linked yet. Link one to a Jira project to list its issues."
-  ],
-  "38eeb45ad3f80152": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Connected as ", ["account"], " · ", ["count"], " project linked"],
-        "other": ["Connected as ", ["account"], " · ", ["count"], " projects linked"]
-      }
-    ]
-  ],
   "a338ec1b5745c745": [["count"], "s"],
   "416268289fa2ef0f": [["count"], "m"],
   "87bf9917a9349f91": [["hours"], "h ", ["minutes"], "m"],
@@ -3900,16 +3196,6 @@
   "f1a5c9265c6696b0": "Declined command",
   "0e2fac3a29f00795": "Stopped command",
   "88a050751d858e0e": "Ran command",
-  "c86bded629290a45": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Checked linked pull requests",
-        "other": ["Checked linked pull requests ", ["count"], " times"]
-      }
-    ]
-  ],
   "79d29ded1c1edcd8": [
     [
       "count",
@@ -4003,314 +3289,6 @@
       {
         "one": ["Performed ", ["count"], " other action"],
         "other": ["Performed ", ["count"], " other actions"]
-      }
-    ]
-  ],
-  "e8f8c6d9d4065968": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Linked a pull request",
-        "declined": "Declined to link a pull request",
-        "failed": "Failed to link a pull request",
-        "inProgress": "Linking a pull request",
-        "other": "Linking a pull request",
-        "stopped": "Stopped linking a pull request"
-      }
-    ]
-  ],
-  "cd79b5cfc9b3a12b": [
-    [
-      "status",
-      "select",
-      {
-        "completed": ["Linked ", ["changeRequest"], " #", ["number"]],
-        "declined": ["Declined to link ", ["changeRequest"], " #", ["number"]],
-        "failed": ["Failed to link ", ["changeRequest"], " #", ["number"]],
-        "inProgress": ["Linking ", ["changeRequest"], " #", ["number"]],
-        "other": ["Linking ", ["changeRequest"], " #", ["number"]],
-        "stopped": ["Stopped linking ", ["changeRequest"], " #", ["number"]]
-      }
-    ]
-  ],
-  "a4b5b7841fdcc45a": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Linked pull requests",
-        "declined": "Declined to link pull requests",
-        "failed": "Failed to link pull requests",
-        "inProgress": "Linking pull requests",
-        "other": "Linking pull requests",
-        "stopped": "Stopped linking pull requests"
-      }
-    ]
-  ],
-  "f1a91fd5242051eb": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Unlinked a pull request",
-        "declined": "Declined to unlink a pull request",
-        "failed": "Failed to unlink a pull request",
-        "inProgress": "Unlinking a pull request",
-        "other": "Unlinking a pull request",
-        "stopped": "Stopped unlinking a pull request"
-      }
-    ]
-  ],
-  "407cff79abdeff12": [
-    [
-      "status",
-      "select",
-      {
-        "completed": ["Unlinked ", ["changeRequest"], " #", ["number"]],
-        "declined": ["Declined to unlink ", ["changeRequest"], " #", ["number"]],
-        "failed": ["Failed to unlink ", ["changeRequest"], " #", ["number"]],
-        "inProgress": ["Unlinking ", ["changeRequest"], " #", ["number"]],
-        "other": ["Unlinking ", ["changeRequest"], " #", ["number"]],
-        "stopped": ["Stopped unlinking ", ["changeRequest"], " #", ["number"]]
-      }
-    ]
-  ],
-  "340cc1b374fc2446": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Unlinked pull requests by state",
-        "declined": "Declined to unlink pull requests by state",
-        "failed": "Failed to unlink pull requests by state",
-        "inProgress": "Unlinking pull requests by state",
-        "other": "Unlinking pull requests by state",
-        "stopped": "Stopped unlinking pull requests by state"
-      }
-    ]
-  ],
-  "13a25e6203718ec1": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Checked linked pull requests",
-        "declined": "Declined to check linked pull requests",
-        "failed": "Failed to check linked pull requests",
-        "inProgress": "Checking linked pull requests",
-        "other": "Checking linked pull requests",
-        "stopped": "Stopped checking linked pull requests"
-      }
-    ]
-  ],
-  "496bff2884345755": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Watching a pull request",
-        "declined": "Declined to watch a pull request",
-        "failed": "Failed to watch a pull request",
-        "inProgress": "Watching a pull request",
-        "other": "Watching a pull request",
-        "stopped": "Stopped watching a pull request"
-      }
-    ]
-  ],
-  "cc4f9fbfd2386384": [
-    [
-      "status",
-      "select",
-      {
-        "completed": ["Watching ", ["changeRequest"], " #", ["number"]],
-        "declined": ["Declined to watch ", ["changeRequest"], " #", ["number"]],
-        "failed": ["Failed to watch ", ["changeRequest"], " #", ["number"]],
-        "inProgress": ["Watching ", ["changeRequest"], " #", ["number"]],
-        "other": ["Watching ", ["changeRequest"], " #", ["number"]],
-        "stopped": ["Stopped watching ", ["changeRequest"], " #", ["number"]]
-      }
-    ]
-  ],
-  "ea1c80c93d70dc13": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Stopped watching a pull request",
-        "declined": "Declined to stop watching a pull request",
-        "failed": "Failed to stop watching a pull request",
-        "inProgress": "Unwatching a pull request",
-        "other": "Unwatching a pull request",
-        "stopped": "Stopped unwatching a pull request"
-      }
-    ]
-  ],
-  "3e2d578f06c675ed": [
-    [
-      "status",
-      "select",
-      {
-        "completed": ["Stopped watching ", ["changeRequest"], " #", ["number"]],
-        "declined": ["Declined to stop watching ", ["changeRequest"], " #", ["number"]],
-        "failed": ["Failed to stop watching ", ["changeRequest"], " #", ["number"]],
-        "inProgress": ["Unwatching ", ["changeRequest"], " #", ["number"]],
-        "other": ["Unwatching ", ["changeRequest"], " #", ["number"]],
-        "stopped": ["Stopped unwatching ", ["changeRequest"], " #", ["number"]]
-      }
-    ]
-  ],
-  "01880bf738b9ce50": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Started writing review guides",
-        "declined": "Declined to write review guides",
-        "failed": "Failed to write review guides",
-        "inProgress": "Writing review guides",
-        "other": "Writing review guides",
-        "stopped": "Stopped writing review guides"
-      }
-    ]
-  ],
-  "8fa9e0fcb3e18af0": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Read a review guide",
-        "declined": "Declined to read a review guide",
-        "failed": "Failed to read a review guide",
-        "inProgress": "Reading a review guide",
-        "other": "Reading a review guide",
-        "stopped": "Stopped reading a review guide"
-      }
-    ]
-  ],
-  "8cd610fb84e1ef86": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Searched pull requests",
-        "declined": "Declined to search pull requests",
-        "failed": "Failed to search pull requests",
-        "inProgress": "Searching pull requests",
-        "other": "Searching pull requests",
-        "stopped": "Stopped searching pull requests"
-      }
-    ]
-  ],
-  "4a5012f148aa9326": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Listed issues",
-        "declined": "Declined to list issues",
-        "failed": "Failed to list issues",
-        "inProgress": "Listing issues",
-        "other": "Listing issues",
-        "stopped": "Stopped listing issues"
-      }
-    ]
-  ],
-  "0a1ce7036b8ea149": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Read an issue",
-        "declined": "Declined to read an issue",
-        "failed": "Failed to read an issue",
-        "inProgress": "Reading an issue",
-        "other": "Reading an issue",
-        "stopped": "Stopped reading an issue"
-      }
-    ]
-  ],
-  "9d414f1923a9d925": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Filed an issue",
-        "declined": "Declined to file an issue",
-        "failed": "Failed to file an issue",
-        "inProgress": "Filing an issue",
-        "other": "Filing an issue",
-        "stopped": "Stopped filing an issue"
-      }
-    ]
-  ],
-  "6eb1047712a33b30": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Commented on an issue",
-        "declined": "Declined to comment on an issue",
-        "failed": "Failed to comment on an issue",
-        "inProgress": "Commenting on an issue",
-        "other": "Commenting on an issue",
-        "stopped": "Stopped commenting on an issue"
-      }
-    ]
-  ],
-  "f9e46e77b34f2fff": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Changed an issue's state",
-        "declined": "Declined to change an issue's state",
-        "failed": "Failed to change an issue's state",
-        "inProgress": "Changing an issue's state",
-        "other": "Changing an issue's state",
-        "stopped": "Stopped changing an issue's state"
-      }
-    ]
-  ],
-  "347c1830c64f4364": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Linked an issue",
-        "declined": "Declined to link an issue",
-        "failed": "Failed to link an issue",
-        "inProgress": "Linking an issue",
-        "other": "Linking an issue",
-        "stopped": "Stopped linking an issue"
-      }
-    ]
-  ],
-  "bed9563787e512f6": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Unlinked an issue",
-        "declined": "Declined to unlink an issue",
-        "failed": "Failed to unlink an issue",
-        "inProgress": "Unlinking an issue",
-        "other": "Unlinking an issue",
-        "stopped": "Stopped unlinking an issue"
-      }
-    ]
-  ],
-  "a7e53d815b06c809": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Checked linked issues",
-        "declined": "Declined to check linked issues",
-        "failed": "Failed to check linked issues",
-        "inProgress": "Checking linked issues",
-        "other": "Checking linked issues",
-        "stopped": "Stopped checking linked issues"
       }
     ]
   ],
@@ -5702,6 +4680,7 @@
   "26916b8f5cd2d44b": "Email template",
   "06b52c7c27f85367": "Slack template",
   "a9fc75232c0c5868": [["ms"], "ms"],
+  "714fc58594f960e9": [["seconds"], "s"],
   "e52d745db2bfc09c": [["minutes"], "m ", ["seconds"], "s"],
   "69643c4709fff61e": [["hours"], "h ", ["minutes"], "m ", ["seconds"], "s"],
   "49be54dbb30869ff": [["hours"], "h ", ["seconds"], "s"],
@@ -5733,33 +4712,6 @@
     ["provider"],
     "."
   ],
-  "dd12e4956281f080": "Link a pull request",
-  "ed7f90b692b42cde": "Link pull requests",
-  "766eecc1c2a407e8": "Unlink a pull request",
-  "9b207e808b17bba9": "Unlink pull requests by state",
-  "390ef0d79b238cff": "Check linked pull requests",
-  "29489e2aaa5dfbda": "Watch a pull request",
-  "3d0a4088eec48975": "Stop watching a pull request",
-  "87b82145094d0571": "Write review guides",
-  "adc6158b841d1e4a": "Read a review guide",
-  "f329cd90021e9f9d": "Read a pull request",
-  "f063a3a6abaf3c2b": "List pull requests",
-  "a8a98015e8b21e26": "Search pull requests",
-  "2bf8adcfa47d8d6a": "Open a pull request",
-  "dc360738243c759c": "Update a pull request",
-  "1650099f658e2d29": "Respond on a pull request",
-  "39521aab44a1af98": "Review a pull request",
-  "38fde2d59c82c5f1": "Merge a pull request",
-  "22f467e9b33118ac": "Read CI logs",
-  "19a158e0e79f75a5": "Re-run CI",
-  "c0ccdf04ac123a4d": "List issues",
-  "7ecbb6ac7c1ff728": "Read an issue",
-  "751a7c7e9d81ed38": "File an issue",
-  "73d61ab5913c6ed3": "Comment on an issue",
-  "412acd7029956ab1": "Change an issue's state",
-  "565e362437d7ca22": "Link an issue",
-  "05c2fd21900a554a": "Unlink an issue",
-  "659c3e2a86becef7": "Check linked issues",
   "355f11d151598dc4": "Get orchestration capabilities",
   "11cedd35683a1ec6": "Delegate a child task",
   "0c5899baa4bdea45": "Get delegated task status",
@@ -6544,8 +5496,6 @@
   "b10f802fa3f8a882": "Try replying after the connection or pending input is resolved.",
   "837993cecee361ca": "Conversation",
   "8199deb7ae65312b": "Parent thread",
-  "0e6e50ef4a7327bf": "Step of the workflow run",
-  "dbd3febb5f3e109a": "Open run",
   "687716a9a272fdbc": ["Could not download ", ["name"]],
   "42c2b330d1501e1d": "The attachment is unavailable.",
   "e4213495c52a2956": "Failed to interrupt the current turn.",
@@ -6621,8 +5571,6 @@
   "abd95723403df0ca": ["New thread in ", ["project"]],
   "7ad1ff3a368cfe88": "New thread in...",
   "571ffaa4bc0b1432": "New thread without a project",
-  "9a9813c9ac981d18": "Triage an issue",
-  "e11e974339bb75ad": "An agent investigates a T3 Code problem and helps file an issue",
   "f6386ab1adfc0f0a": "Find in current thread",
   "0a11016604287688": "Find on page in browser",
   "1e4799a24780496c": "Copy prompt link",
@@ -6640,9 +5588,7 @@
   "a98430e73239726f": "Add project",
   "5e80a98bcdfca4b7": "Open WSL folder",
   "62b66356b58cb841": "Open pull requests",
-  "6e63446be265174c": "Open issues",
   "c239ef746faef305": "Use T3 Code in another app (MCP)",
-  "c4a57796810f295b": "Open workflows",
   "cb786d50180baabf": "Open usage",
   "43bf8f748f083289": "Focus Next Workspace Area",
   "b67bb846c01caafa": "Focus Previous Workspace Area",
@@ -7284,14 +6230,6 @@
   "0bafdf01b3799538": "Commit",
   "2d786f6466f42ba1": "Abort",
   "809d74fd98dd8b0f": "Check out feature branch & continue",
-  "cfb1a85746fe42a4": "Starring…",
-  "567b7f461cf778d0": "Thanks for the star!",
-  "db949852ac5b4c41": "It really helps T3 Code grow.",
-  "3c5be802ccc64b05": "Open GitHub",
-  "dd3a8796f47ecdb8": "Enjoying T3 Code?",
-  "99020a2649fd8ba8": "Give us a star on GitHub to let us know!",
-  "0bd1b8f50cb4b363": "Star on GitHub",
-  "a9c009ddc444e832": "Dismiss",
   "6df5a5badc04a75a": "This computer is off",
   "ae659281075cedc6": "No computer connected",
   "3ad17519c118edf8": "Turn it back on, or connect a different computer.",
@@ -7372,6 +6310,7 @@
   "b811b5f23bd8c714": ["Permissions have changed for ", ["label"]],
   "84e3d9146dd3e79f": "This connection still uses the old permissions, so some actions may no longer be available. Pair again using a new link with the permissions you need.",
   "0456cc6a5159b7f9": "Open Sharing & access",
+  "a9c009ddc444e832": "Dismiss",
   "5f1f54e42cd5b57a": "Previous worktree",
   "68b22e747355ffc4": ["Cloning ", ["name"]],
   "744985ab3a0d1e4e": "Cancel",
@@ -8838,17 +7777,6 @@
   "80d6f348b2263cd0": "Setting saved on some environments",
   "e75521c17d51ef09": ["Saved on ", ["environments"], "."],
   "5ddd22b70b76ed3e": "Open in side panel",
-  "8d739f39efade9eb": ["Could not copy. Type ", ["command"], " instead."],
-  "5d3ec9d6b326fe06": "Could not start triage",
-  "39c2d2c7b54388eb": [
-    ["description"],
-    " Run ",
-    ["command"],
-    " in a terminal on that machine instead."
-  ],
-  "540d71acaee1e158": "T3 Code could not open a new thread.",
-  "6e01e12de3f3f856": "This machine cannot start threads without a project.",
-  "2154e532c4f5d9e7": "Starting triage…",
   "73a5d7d37a9886ae": "Thread actions unavailable",
   "26510fdbb3f18bcb": "This thread has not loaded yet.",
   "bc7f37aa902e403d": "Cannot archive while the provider is active.",
@@ -10307,8 +9235,6 @@
   "912fdb97fe4427d7": "Cancel speech generation",
   "6f0e108a57a89d78": "Pull requests unavailable",
   "41a63028636d3638": "Update this environment's T3 Code server to browse pull requests.",
-  "9d4dd7d1d3c2c1bf": "Issues unavailable",
-  "c9036646186708d6": "Update this environment's T3 Code server to browse issues.",
   "d11234c744676a1e": ["Show ", ["label"]],
   "993dcd04611f9571": "Save securely",
   "37369a29116b293b": "Back to subagents",
@@ -10457,18 +9383,6 @@
     },
     " more"
   ],
-  "35e3215e8ad8e268": ["Issue ", ["key"], ": ", ["title"]],
-  "0d98ad687ea383e8": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " comment"],
-        "other": [["count"], " comments"]
-      }
-    ]
-  ],
-  "0d10fae8b000d03a": ["Assignees: ", ["names"]],
   "42f634397f3960aa": "Show in thread details",
   "e3738ef0423ddfe7": "Reset to default",
   "378baf0052fef265": [
@@ -11051,22 +9965,6 @@
   "72c2bd3bc227aba3": "Normal",
   "75cdbffdefbbae3a": "Ultrafast mode on",
   "79c3a186139f8c86": "Fast mode on",
-  "a772b49a38a3db40": "What went wrong?",
-  "0cb5a221e9e13a4e": "The agent reads T3 Code's logs and source here, and asks before it applies a fix or posts anything.",
-  "b29e1856c4aab31f": "This machine",
-  "275a97b4af3c6482": "Copy command, for a terminal",
-  "e7588632064e0364": "Copied",
-  "b5d49146d29126c6": [
-    "or run",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    }
-  ],
   "46119b67f9a0235a": ["Resumes ", ["time"]],
   "d476966d0432c477": ["Reset ", ["time"]],
   "48ccf4190b671dc7": ["Resets ", ["time"]],
@@ -12668,161 +11566,6 @@
   "c82c2e3732669c2f": "Attached files can total up to 10 MB per message.",
   "b8fa79bd3694a4d5": "This file cannot be attached. Images must be PNG, JPEG, GIF, or WebP.",
   "4ac4425e9c5460e8": "Could not load this item.",
-  "bbb158c9f8808458": "The comment could not be posted",
-  "c0a2d58ea50122a3": "The tracker refused it.",
-  "687d9e0b04e5d23e": "Add a comment",
-  "c28af7f82321f337": "Leave a comment",
-  "39e1686dc3a77742": "Internal note",
-  "bd9638c8c6126488": "Reply to customer",
-  "6a66deb361123960": "Posting comment",
-  "75a44bdd14d5f8f2": "Comment",
-  "ccb1bd8c7385aa66": "Loading issue",
-  "30eb15110eddb5cc": ["Open on ", ["provider"]],
-  "97881b6cf193fcf7": [
-    "opened ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "9c72f7f55c53e29b": [
-    "closed ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "166e4903e8ae7b37": "Labels",
-  "cdac45c7efe1cfcc": "none",
-  "115e0df4e8da2704": "Assignees",
-  "7dd58ad67a6de5ba": "none",
-  "e82721605094f507": "Could not change labels",
-  "4fcbe53002c54c39": "Could not change assignees",
-  "320bac1830ec4217": "Older comments could not be read",
-  "f0f60d747f7bcd07": "The issue could not be updated",
-  "2e281fa90f45f417": "The state could not be changed",
-  "62f63229f663a83d": "Change labels",
-  "dd633616606eb095": "Search labels",
-  "ae9c59703747ef5b": "This tracker has no labels.",
-  "dc0bf5383edd3960": "No label matches that.",
-  "e772edf928e3cf7f": "The labels could not be read.",
-  "d195950285932ca0": "More labels exist than are listed here.",
-  "7824baff79b90504": "Applied",
-  "9018947918c188ee": "Change assignees",
-  "fc859072a76ba3d6": "Search people",
-  "8dabcdb67e306bd5": "Nobody can be assigned here.",
-  "863056f6e3edfd60": "Nobody matches that.",
-  "07e4b3fa9dab4118": "The people could not be read.",
-  "f68c98020a1dcb99": "More people exist than are listed here.",
-  "44f66a3d0b227aa6": "Assigned",
-  "483ba9a20f8226cc": "Could not load this issue",
-  "49e9fd60a80f16b4": ["Issue state, ", ["state"]],
-  "03d3f7ee253e43a3": ["Open ", ["issue"], " on ", ["provider"]],
-  "a246ca71ed45239b": "Refresh issue",
-  "920a5aff23fb3601": "Could not refresh this issue",
-  "3ae8121f7b01bef0": "Issue title",
-  "133d7c7d7e275e56": "Edit title",
-  "92e0c20d16914811": "Labels",
-  "ceb04aa7bec4922a": "Changing labels needs triage access on this tracker.",
-  "d37430d49c7b81e2": "Assignees",
-  "6c153c606975ca7d": "Changing assignees needs triage access on this tracker.",
-  "43fd78982dfdb01f": "Description",
-  "5409427d66947407": "Edit description",
-  "0b1272e86761a7d9": "_No description provided._",
-  "7a35b2050efbd057": ["Activity (", ["count"], ")"],
-  "7bab2b82defa0500": "You cannot comment here.",
-  "516def6f5a881e00": "Closes this issue",
-  "fd93f4720ff70aaf": "None",
-  "b6a29fff7c7c0808": "None",
-  "54420465784bb1bd": "Load older comments",
-  "a315f1af55e1949b": "Comments could not be loaded.",
-  "9d82ebf35bfb4043": "Nothing has happened here yet.",
-  "72676bb6ee0259c2": "State",
-  "b41dac24853bef0c": "Involvement",
-  "5bcb1854d06fdb27": [["hidden"], " hidden"],
-  "e339f34bb2e4ad66": "Any",
-  "2b234896c0ffea22": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " label"],
-        "other": [["count"], " labels"]
-      }
-    ]
-  ],
-  "c6cd4fa0f73cfbee": "Anyone",
-  "74f2a3cac928b01b": "Show all",
-  "012b7628608bc604": "No matching projects.",
-  "af7eb4f9c7f0f575": "Filters",
-  "08247dd39b0c85ff": "Assignee",
-  "5cad5a7879c8d38c": "No labels found",
-  "74452d03a978e159": "The labels could not be read",
-  "d5f1d840bc1cacf6": "More labels exist than are listed here.",
-  "309a68dc21af399d": "Anyone",
-  "4dc86e84bb5ece63": "The people could not be read",
-  "4103b6b8e0ff3f46": "More people exist than are listed here.",
-  "85da5e5141fa2893": "Could not unlink the issue",
-  "8b025c5face1b204": "Could not link the issue",
-  "6d96e652810e6b8d": "The server refused it.",
-  "ce21db997b2c55f4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Linked from ", ["count"], " thread"],
-        "other": ["Linked from ", ["count"], " threads"]
-      }
-    ]
-  ],
-  "7f77eca3a806c5db": "Linked threads",
-  "06c4e05725e70fdf": [["label"], ". Search in the command palette."],
-  "1d1268c1a332a292": "Unlink from this thread",
-  "882a7614e3caa566": "Link to this thread",
-  "bdb2f1444e74c895": "Link issue to a thread",
-  "0b5fd614f5e2d41c": "Open",
-  "aafd11c2573b140b": "Closed",
-  "80934a4c6acdae70": "All",
-  "c2e2e420465925fb": "Everyone",
-  "f73cafb0c66c7b0e": "Assigned to me",
-  "ad695bcabf50c396": "Opened by me",
-  "8da8a448c6efc2b2": "Mentioning me",
-  "29d8b88c443dab1f": "Recently updated",
-  "b09ad1ea73a1d76c": "Newest",
-  "ee07a37a7d4fa36f": "The next page failed.",
-  "2efc3a752cd1f1d3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " project"],
-        "other": [["count"], " projects"]
-      }
-    ]
-  ],
-  "66f919cd9fe92841": "This tracker cannot be read right now.",
-  "487e4bdd845ad99f": "Issues breadcrumb",
-  "d1e2a4e443e39c86": "Select an issue first",
-  "e680f3baa388d993": "Search issues",
-  "259ecde6f0782070": "Sort issues",
-  "690ededdfdb226e2": "Sort",
-  "05853523f71247da": "Filter by tracker",
-  "bae60e3f04d27020": "Refresh issues",
-  "df23678c28c56593": "Every project is hidden",
-  "2ccf231996dc89c2": "No trackers to read",
-  "ffdb63a22901a1fa": "Add a project whose remote is on a supported tracker.",
-  "bde6b3c04b760b43": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " Showing the issues that loaded."
-  ],
-  "952ef13679903db1": "Nothing matches that.",
-  "50d0eefcbc70f840": "No issues under these filters.",
-  "c9cae7bac5f42342": "Load more",
-  "54f59582f641cbaf": "Issues",
-  "5e187b57c02408b8": "Issues Assigned to Me",
   "d10b9053652c352a": "App",
   "e97ae06dbdd1bb66": "Access",
   "11940688ec3a7047": "Connect",
@@ -13458,6 +12201,7 @@
   "2053d7c11214c657": "Continue here",
   "5765f408ae142259": "Get T3 Code",
   "d2e48075c05360e5": "Remember my choice",
+  "540d71acaee1e158": "T3 Code could not open a new thread.",
   "f3498c9e655a4498": [
     "The link asked for ",
     ["provider"],
@@ -13717,6 +12461,7 @@
   "8e9aeee24d96f240": "Unable to open check details",
   "0b74a6dd72e244e7": "Loading checks…",
   "2e27dde274c005b2": "No checks reported",
+  "74f2a3cac928b01b": "Show all",
   "3f0916d8b927f5ff": ["Open checks: ", ["summary"]],
   "fa82bf44ddb6ac2b": ["Checks: ", ["summary"]],
   "cb116c139cdace98": "No checks reported",
@@ -13841,6 +12586,7 @@
   ],
   "4f6e53e33e923a3f": "Show full comment",
   "909ecbe2bc11a886": "Could not post the comment",
+  "c28af7f82321f337": "Leave a comment",
   "236c1bc899ab6267": [
     "Comment on this ",
     [
@@ -13939,6 +12685,7 @@
   "23185f14edb9c8ae": "Discard pending line comments",
   "9864e63ca4ff358a": "Close composer",
   "29fb3b6df867952f": "Comment",
+  "e7588632064e0364": "Copied",
   "ea920c951eb5d3d8": "Resolve conflicts",
   "d5c847f276c0b2f0": [
     ["label"],
@@ -14403,6 +13150,8 @@
     " conversation"
   ],
   "17d60a07476eb42f": "Reviewers",
+  "166e4903e8ae7b37": "Labels",
+  "fd93f4720ff70aaf": "None",
   "ab8222ce9132da09": "Description",
   "6c14b6f2efbf820c": "Check the review guide model in Settings → Source control & issues.",
   "0ca61af04ea4ec60": "Reading the change...",
@@ -14418,10 +13167,21 @@
   "7adad5c4beaec7e8": ["Could not put ", ["names"], " on"],
   "105c3b2b04dec440": ["Could not take ", ["names"], " off"],
   "afc6809ede6abcbb": "The host refused it. Check that you have triage access on this repository.",
+  "62f63229f663a83d": "Change labels",
   "a8e2fb1d8b82f103": "Changing labels needs triage access on this repository",
+  "dd633616606eb095": "Search labels",
   "4ffd62e969e2e7f8": "This repository has no labels.",
+  "dc0bf5383edd3960": "No label matches that.",
+  "e772edf928e3cf7f": "The labels could not be read.",
   "3c355b596708d642": "This repository has more labels than are listed here. Apply the rest on the host.",
   "943e62f113ba6444": "Applied",
+  "97881b6cf193fcf7": [
+    "opened ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "67a25c6e94bff34b": [
     {
       "i": 1,
@@ -14479,6 +13239,7 @@
   "3979310f441ddd5c": "Anyone",
   "d14bfd1e3c33026c": "No labels found",
   "5570e40493f0df67": "Couldn't search labels on the host",
+  "e339f34bb2e4ad66": "Any",
   "8738fbeb3a1cf5db": [
     [
       "count",
@@ -14490,6 +13251,7 @@
     ]
   ],
   "fe4d961437e66da1": "State",
+  "b41dac24853bef0c": "Involvement",
   "336454176dc64618": "Draft",
   "724d858915fac684": "Review",
   "0437621fc311ddec": "Checks",
@@ -14498,6 +13260,7 @@
   "3f3beaaa9958fb00": "Project",
   "be82c3e203203181": "Anyone",
   "fcc675dbe55a5611": "Author",
+  "af7eb4f9c7f0f575": "Filters",
   "a11d1a8b55c4f3d4": "Pull request video",
   "308e55392bd026ba": [
     "Open attachment on",
@@ -14551,6 +13314,16 @@
   ],
   "1968340fef77df87": "Resolved",
   "4100e38c3ee5783a": "Open",
+  "0d98ad687ea383e8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " comment"],
+        "other": [["count"], " comments"]
+      }
+    ]
+  ],
   "5c9d185d1bf7a872": "Edit comment",
   "a56008a20d8b5b26": "Load more comments",
   "6437de1d2ec3e1ec": "Reply",
@@ -14929,6 +13702,8 @@
   ],
   "b834492b2dc4da77": "Review dismissed",
   "71bd2e95345758b0": "Reviewers",
+  "92e0c20d16914811": "Labels",
+  "43fd78982dfdb01f": "Description",
   "cc01216ec16e1229": [
     [
       "term",
@@ -14953,6 +13728,8 @@
       }
     ]
   ],
+  "0b1272e86761a7d9": "_No description provided._",
+  "5409427d66947407": "Edit description",
   "f7551c16659295e4": ["Comments (", ["count"], ")"],
   "d2c79b84220983ed": "Filter comments",
   "3ce1cc488235b668": [
@@ -15037,6 +13814,18 @@
       }
     ]
   ],
+  "ce21db997b2c55f4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Linked from ", ["count"], " thread"],
+        "other": ["Linked from ", ["count"], " threads"]
+      }
+    ]
+  ],
+  "7f77eca3a806c5db": "Linked threads",
+  "06c4e05725e70fdf": [["label"], ". Search in the command palette."],
   "5a33c5e987d76f57": "Unlink from this thread",
   "571dc3b42c0c2dfc": "Link to this thread",
   "50dad6540af5b344": [
@@ -15138,6 +13927,7 @@
   "1b6b154e03250c1c": "The linked item is not in the loaded activity.",
   "af31ac2ec89b2b15": "The title could not be saved",
   "c91dc386a8716928": "The host refused the new title.",
+  "133d7c7d7e275e56": "Edit title",
   "65532f45ab2a7a6f": [
     [
       "term",
@@ -15150,6 +13940,7 @@
     ],
     " title"
   ],
+  "a8a98015e8b21e26": "Search pull requests",
   "ccf87bd521a6262a": "Pull request scope",
   "4414a8cc89aee2a4": "Filter by state",
   "f2fd6e03515d9abc": "Filter by involvement",
@@ -15256,7 +14047,6 @@
   "15a560968264b0ed": "Open",
   "a4e0e1e0bad3dcd8": "No linked pull requests",
   "973b668999e33451": "Pull requests the agent opens from this thread land here. Link one yourself from a URL or a number.",
-  "24303a7d08e18647": "Issues",
   "c90f05b0ffda7189": [
     "synced",
     " ",
@@ -15345,6 +14135,7 @@
   "5fdab46eb9ca236f": "Authored",
   "bfe64d19a9ab2aa8": "Merge readiness",
   "b6edb2d330721604": "Blocked on me",
+  "29d8b88c443dab1f": "Recently updated",
   "331f9006b4859f9c": "Newest shown",
   "982b7558f3bba684": "Oldest shown",
   "570cc7f3230efa0a": "Largest shown",
@@ -17277,27 +16068,6 @@
   ],
   "e913ae62f3907911": "You are signed out of its sites. Server browser tabs open in this profile close now.",
   "7a4464dfc6c856e5": "Clear data",
-  "a7c420e54506ca34": "Issue trackers",
-  "6098c24bf1ab71d1": "Could not load issue trackers",
-  "81166a3a6d78cf1e": ["Enter the ", ["field"], " first."],
-  "0d38cd39d91bbb34": ["Toggle ", ["tracker"], " details"],
-  "97b38194c60f3fc7": ["Disconnect ", ["tracker"]],
-  "0aa4351f9b03a0f4": [
-    "Pick one or more ",
-    ["tracker"],
-    " ",
-    ["scope"],
-    "s for each project. Their issues list beside the repository's own, and agents file new issues in the first one unless asked for another."
-  ],
-  "15c195c21d74e854": [["tracker"], " ", ["scope"], " for ", ["project"]],
-  "08cbda46f4044edb": "Not bound",
-  "de1ce76602af2a2d": "Another account",
-  "27bc969b35a90c51": ["Connect a second ", ["tracker"], " workspace or user."],
-  "88800e359e197493": ["For the new ", ["tracker"], " account."],
-  "a2d95d39d3398bda": "Credential rejected",
-  "9eae463720500113": "Stored on the server.",
-  "b6e27ab2537ef874": "Create one",
-  "6d8e4ebc889bace9": "Add account",
   "efcff280a5c896b4": "Clear all conditions",
   "f9acaf4dcbd2ad74": "Remove condition",
   "5e4f65d543e41b85": "Remove group and its conditions",
@@ -17448,12 +16218,6 @@
   "53d1365efb943e75": "Share a thread with a guest who watches it live in a browser and sends messages you approve. Sign in to T3 Connect to use guest links.",
   "8d64869059ad6f90": "Guest links",
   "1c1929d5704758d3": "Linked environments",
-  "612cd1682e2c6ea7": "Run multi-step workflows from files in the workflows folder of this server's T3 home. Open them from the command palette. While off, nothing in that folder runs; runs wait until it is on again.",
-  "b43641ed4dc3539a": "Workflows",
-  "1740c3938dd7faa9": "How many skipped runs each workflow keeps in its history. Older skipped runs are deleted; runs that did something are always kept.",
-  "a8db80235fa5f820": "Reset skipped runs kept to default",
-  "b02798098387a77e": "Skipped runs kept",
-  "bb45f1f3e73b1a88": "Mixed",
   "1fdf38562bbcf86e": "Show a predicted next message in the empty composer after a Claude or Codex turn. Tab uses it. Each is an extra cached request on your plan. Needs Codex 0.165+. Claude threads update on restart.",
   "ab8c13ed56c1c28b": "Suggest next prompt",
   "4674823505f89562": "Agents reach HTTP MCP servers through T3 Code, which signs them in and keeps the sign-in out of the agent's config. Servers signed in elsewhere sign in again here. Open threads switch over when their agent restarts.",
@@ -17463,6 +16227,7 @@
   "eaa192350a5a77de": "Fast worktree checkout",
   "c883c4e2a030429c": "The selected machines use different agent feedback modes.",
   "81db114dcfa23e26": "Agent feedback",
+  "bb45f1f3e73b1a88": "Mixed",
   "ec7623deed751c05": [
     "Share a thread with a guest who watches it live in a browser and sends messages you approve. Needs T3 Connect: sign in and link this machine in",
     " ",
@@ -21111,7 +19876,7 @@
   "a85e5014889a9732": "wide full width column layout messages composer monitor",
   "43641551d79f7e37": "wide full width inline page render chart dashboard artifact centered",
   "817c75fd131771b6": "customize show hide panel card environment editor scripts branch pull request git changes servers automations lineage usage limits 5 hour weekly quota tokens context window",
-  "b5c67211f1634ede": "customize layout sidebar thread row card line branch worktree environment machine project pull request issues terminals agents hide move",
+  "c99cb2f031511147": "customize layout sidebar thread row card line branch worktree environment machine project pull request terminals agents hide move",
   "a9c3ac6e1ee4a822": "reasoning effort thinking bars graph word label level composer",
   "d588ba32a73e7116": "latex tex katex equations formulas markdown",
   "083607c9731cf2e5": "dev nightly latest channel artwork pill label hide none",
@@ -21123,7 +19888,7 @@
   "a21b972592cbd8b3": "typography text grayscale anti aliasing macos thin",
   "11d55d2e33a6a8b3": "long lines code blocks diffs file previews",
   "c545435b9a68df44": "combine matching repositories environments sidebar",
-  "39194bef4bf64ce3": "hide show sidebar tabs pull requests issues usage",
+  "6c143d2c8b198cf2": "hide show sidebar tabs pull requests usage",
   "097214df6550b5b2": "sort projects sidebar manual created recent",
   "f1057208d1899124": "snooze presets times later tonight tomorrow next week remind",
   "79cc709a153be9b7": "usage quota rate limit reset wake recover continue",
@@ -21138,8 +19903,6 @@
   "6a6e92b79568d715": "accessibility a11y screen reader nvda jaws voiceover orca narrator window title tab title alt tab taskbar thread status order working approval",
   "88a0f175a2ee5030": "beta share guest invite link teammate watch t3 connect tunnel",
   "5100b41c18d510a4": "beta link another machine vps peer agents work there delegate",
-  "250a9fc4b7e8bbda": "beta workflow durable runs automation steps schedule webhook folder",
-  "ad9c3407cab83d7a": "workflow history retention delete old skipped runs webhook",
   "7e4e0b984dd8e00d": "beta tab autocomplete predict next message claude codex ghost text",
   "68cb5aca87d53d1d": "beta mcp server gateway sign in oauth token claude codex connector proxy",
   "6c09c8eca7fa5da8": "Simlock device hosts (alpha)",
@@ -21249,7 +20012,6 @@
   "c20dc0afc7217fec": "auto pull default branch current checkout fast forward upstream",
   "28245cf117e2dba3": "Default merge method",
   "05687ad16a38bd2d": "pull request merge squash rebase last selected",
-  "8741aa00df2aae1a": "linear jira issues tracker team api key connect bind project",
   "c3b53d05717c10dd": "Source control",
   "21eb8942d936fa12": "Git fetch interval",
   "ae890328c0aa7f00": "automatic remote branch refresh background credentials security keys seconds off",
@@ -21460,17 +20222,6 @@
   "615d2fdc0a93bb24": "Woke",
   "3289313a9cc92802": "Done",
   "915c92ecde05b381": "Pending",
-  "231c9f85d96ddef0": ["Issue ", ["key"], ": ", ["title"], ", ", ["state"]],
-  "aa39617918698ec0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " linked issue"],
-        "other": [["count"], " linked issues"]
-      }
-    ]
-  ],
   "5d951bbad16901a1": "Pinned",
   "c44f94c59e5d5430": [
     [
@@ -22252,456 +21003,6 @@
   "31d67745f32ff01e": "7 days",
   "034099202926ab1d": "30 days",
   "c641e18bae73f231": "90 days",
-  "ce090394867122c2": "Leave without saving? Your changes to this file are lost.",
-  "b2b0196ed100a298": "Unsaved changes",
-  "e2c568e32501dd8e": "Saved and running",
-  "b02e4541d711fc02": "The file on disk does not load. The last version that did keeps running.",
-  "9bede76932d0f612": "Saved, but it does not run yet.",
-  "a452844ccad82afd": "Not saved. Nothing changed on the server.",
-  "aa9de22e6979bf06": "Could not save",
-  "eb70fb86f07d8766": [["name"], " is not connected"],
-  "afa988b92bfd930b": "Its workflows show again when it reconnects. Pick another environment to see its runs.",
-  "a35e203303a6dbf6": "Could not read the workflow files",
-  "d06916c7f844b313": ["Delete ", ["file"], "? The workflows it defines can no longer be started."],
-  "a2ffa16af33852b3": [
-    ["name"],
-    " is not connected. What you write here stays, and saves once it is back."
-  ],
-  "b84ceb271c31d4d2": "Deleted, but what runs has not caught up yet.",
-  "26fbf055c91139cc": "Not deleted. Nothing changed on the server.",
-  "975bae8637348e11": "These files do not fit together. What ran before keeps running.",
-  "f1b07f6969cbae2f": "File name",
-  "3a7cb50c01031bdc": "Defines no workflows",
-  "40fb3e84f3a54aca": [
-    "Line ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ":"
-  ],
-  "d94eb9ab3201b641": "Delete",
-  "84c900d1ae72adc6": "Save",
-  "5912d817be03247a": "The file changed on disk while you were editing. Saving replaces that change.",
-  "0b1e6f5608826387": "Load the file and drop my changes",
-  "f47b4c06aeb77c1c": "Loading the workflow files…",
-  "c7e4523200298174": [
-    "Every file in",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "defines workflows. A change to one is picked up without a restart."
-  ],
-  "0c165251a06f10f1": "New file",
-  "8e97cf734b4463e7": "Create",
-  "2ec0d5108fd6cebe": "No workflows yet. Make the first file here, or ask an agent to write one in that folder.",
-  "5601350626e8cfe9": "Does not load",
-  "4ac409f8bf70ce6e": "Other",
-  "7d6347e616f3d1dd": "Could not load workflow runs",
-  "e9afc8b777d5ad22": "This run is not here",
-  "cfb5a6c51e948b3f": "This link does not say which run this is from.",
-  "c39d3d15fe08b066": "This run no longer lists it.",
-  "fe37795066feca8e": "No workflow runs yet",
-  "7f9ba1635ae9dda1": "Workflow runs",
-  "7782481f5c90d8ae": "Questions waiting on you",
-  "929542200fbf35bf": "Filter",
-  "6ab17ee6d574224b": "Filter runs",
-  "d3f471b112c784d1": "Filter questions",
-  "7a14fd27fb7d2023": "Workflow",
-  "1f234f546c8cb9d5": "All workflows",
-  "1678039af0cea7ea": "Kind of question",
-  "543a3951db444a35": "All kinds",
-  "a38e1ea592180dcf": "Order",
-  "ac0aa5d12ede894b": "Loading workflow runs",
-  "cbffef669b8d6c8f": "Has not run yet.",
-  "3c5913885f50099a": "No run matches the filter.",
-  "faddd2cd3785f761": "Nothing waits on you.",
-  "42db5ac20ca78625": "No question matches the filter.",
-  "9df234c85ea4dd13": "Runs",
-  "cf89c8609f7d9be1": "Questions",
-  "ddb4eff81475fcdd": "Closed elsewhere",
-  "53df0600313b6fc3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " run"],
-        "other": [["count"], " runs"]
-      }
-    ]
-  ],
-  "6e273cbecdaed47a": [["count"], " waiting on you"],
-  "eea200a1bede92b3": [["count"], " waiting"],
-  "417e75621733422e": [["count"], " answered"],
-  "63b544ca065ab8d5": "Hide skipped",
-  "8ee0c7ef7b01eb58": ["Show ", ["count"], " skipped"],
-  "db71c0643c33a4eb": "The picked run",
-  "1a0156884c000be7": "The picked question",
-  "e9a2106deb26d981": "Back to the list",
-  "60fbd9ca94b40a70": ["Reason for ", ["title"]],
-  "f12c220132c148da": "Reason (r). Goes with whichever answer you pick.",
-  "df319c2f329d9589": "The run",
-  "e9fa2a9e07bc739a": "Open on its own page",
-  "43940245d18474c4": "Open on the web",
-  "5b2d286c615193ef": "Linked item",
-  "3b1102df77761fb7": "Nothing here waits on you.",
-  "6abe01667275d0ab": "Queue clear.",
-  "98c3e3f0f7430d74": [["count"], " answered in this session. "],
-  "032890dd9de2a6a3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " more waits outside this filter."],
-        "other": [["count"], " more wait outside this filter."]
-      }
-    ]
-  ],
-  "ca238566fb4e2e4a": "Keyboard shortcuts",
-  "cae5c3205c01d062": [
-    {
-      "t": "span",
-      "i": 1,
-      "c": "A workflow file has a problem."
-    },
-    " ",
-    "The last version that did keeps running."
-  ],
-  "ed8ce6ebc73dc12d": "Open the file",
-  "145e1f7503ba3b2c": [
-    "This environment has no run with that link.",
-    " ",
-    {
-      "t": "button",
-      "i": 1,
-      "c": "Back to the runs"
-    }
-  ],
-  "7934a79b6cf5cf3e": "Back to the list",
-  "783e616cb0476c17": [
-    "A workflow ties agents, code, schedules and questions to you into one run that survives restarts. Write one under",
-    " ",
-    {
-      "t": "button",
-      "i": 1,
-      "c": "Definitions"
-    },
-    ", or ask an agent to.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Read the guide"
-    }
-  ],
-  "4af0894e3bf41cce": "Loading the run…",
-  "5d8d278ff828102d": "All workflows",
-  "3b0f1659172107e4": "All kinds",
-  "33f61ceb98a7f91d": "Oldest first",
-  "fafb84c35e1cd95d": "Newest first",
-  "5609160185fd6322": [
-    "asked",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "c98009be9a273b31": "Open run",
-  "92b3fd4692be3196": "This question was closed somewhere else, so nothing here can answer it. Press J for the next one.",
-  "4533c2667c3e567d": [
-    "Answered ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". The run goes on without you."
-  ],
-  "77073122a060f708": [
-    "Sending ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "…"
-  ],
-  "04d149d37bd64a45": [
-    "Not answered: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Nothing changed; try again."
-  ],
-  "0dba2de5d251a13e": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " needs a reason. Write it, then press"
-  ],
-  "6e6338dff630da85": [
-    "Answer ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "? Press"
-  ],
-  "5dcc608130058a91": "You can read this question but not answer it here.",
-  "5a67b54b4d3b5e88": "Pick with a number, then confirm with Enter, or click a choice.",
-  "2c88228dcf68136f": "Click a choice, or press Esc and pick with a number.",
-  "a0853e7a9b995cd3": "Back to decision",
-  "1513a15edb785f58": "Back to run",
-  "a9daa49a2cea608e": "Back to question",
-  "b46c8cabe10d10dc": "What the run did",
-  "6bc7d41e095831d3": "Show all",
-  "fab2b840662befd1": "back to the decision",
-  "10adc9b6e0f77f91": "back to the run",
-  "63b70a451c08e1aa": "back to the list",
-  "0bfd940ca0057c26": "scroll",
-  "4150fabf1c2ab1e0": "its controls",
-  "80c048a9aa342fd6": "move",
-  "ad54b42fb39e5444": "move between controls",
-  "88e1a60a5763ae49": "press",
-  "6ae2c21c8ce9a9be": "pick a choice",
-  "ed21071d64e5b294": "confirm",
-  "de36e8073b449873": "cancel",
-  "de83551dc1d3e27f": "open linked item",
-  "0f2d3267c005ee86": "reason",
-  "e5f0a740f34abf81": "open run",
-  "b64bad46b0393fcc": "read the run",
-  "8779da9f65deb1b4": "filter",
-  "115c69de3202f664": "Open",
-  "a7cada74ffde72c4": [
-    [
-      "count",
-      "selectordinal",
-      {
-        "few": [["count"], "rd try"],
-        "one": [["count"], "st try"],
-        "other": [["count"], "th try"],
-        "two": [["count"], "nd try"]
-      }
-    ]
-  ],
-  "2d6ab186583e49a7": "queued, next in line",
-  "3b6b67cac10b6869": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["queued, ", ["count"], " ahead"],
-        "other": ["queued, ", ["count"], " ahead"]
-      }
-    ]
-  ],
-  "c28f63d5f6bd956f": "Could not resume the run",
-  "9f08e4bc38784043": ["Cancel ", ["title"], "? Its agents stop and the run cannot be resumed."],
-  "74f297a7ce3240b7": "Could not cancel the run",
-  "99703b94c6899d04": "Finished",
-  "68bbd009a6d1b2d9": "Stopped",
-  "e7306bac986e531e": "Skipped",
-  "381cb077d77f652c": "Cancelled",
-  "44d2da5f43eb82da": "Back to the list of runs",
-  "653d4c0672c71cf7": "Cancel run",
-  "d7d74ac6a9f96f6a": "Stop",
-  "3ef72248aecef948": ["took ", ["duration"]],
-  "4de86ef104523c56": [["duration"], " so far"],
-  "21e5f768537773a1": "What the run touched",
-  "16001dc86b606203": "What happened",
-  "7ac83c5d3de4625e": [["names"], " and ", ["count"], " more"],
-  "2b2b26d531b9208f": [["count"], " in parallel"],
-  "fcec2af28d2309e2": [["count"], " running"],
-  "d705a8ecb8581a52": "Asks you",
-  "59242bf7656eda70": "Paused",
-  "8abb35a2b7c99f0a": "Steps so far",
-  "06e22c4e59d9e3e0": "waits for your approval",
-  "f96ef44f51316f7c": "starting",
-  "f93922a9de93c2fb": "working",
-  "27476552e042a3c1": ["wakes in ", ["duration"]],
-  "02a653303ed085cc": "about to wake",
-  "5b5e1f0f58bc6344": "running",
-  "67a9703a0adc15f2": ["You said ", ["choice"]],
-  "a10e5816028d73f9": [["who"], " said ", ["choice"]],
-  "5d909061745095f6": "nobody answered",
-  "db1c267a8ced14b6": ["withdrawn by ", ["by"]],
-  "8035e62c81c88803": "Quick steps",
-  "cd29db2808e23bcb": ["Withdrawn by ", ["by"], "."],
-  "f6f26af74f5e9ec3": ["Withdrawn by ", ["by"], ": ", ["reason"]],
-  "61fd58806359dfce": "withdrawn",
-  "942e2a0941c2d777": "slept",
-  "3d1a88af11cc773c": "waited",
-  "fd9f4d3d3f64f954": "queued",
-  "eb26df2cde78651e": ["running for ", ["duration"]],
-  "5cf1711f75abaf49": "Watch live",
-  "2a1ec0dca9cd50a0": "Transcript",
-  "5c79467a48def53e": "cannot go on until its workflow version is registered again",
-  "44a664599c204f5c": "waits for you to resume it",
-  "47618e124a8c9437": ["tries again by itself in ", ["duration"]],
-  "394a8e237a31f40e": "about to try again by itself",
-  "00bca85ab38e38e2": "Why it paused",
-  "8c4411e98c9b2ba2": ["Paused at ", ["step"]],
-  "cd3a5d96dda4cc72": "Could not answer the question",
-  "b309ef79a47395cb": "Why, in a sentence. It goes with whichever answer you pick.",
-  "004c41aff9c97873": "Runs",
-  "2996e0b92cb5a68f": [
-    "Part of ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "6cab24f51bed3e5d": [
-    "started",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "8bffb377e2a6a7de": "its version is no longer registered",
-  "f92d9132f7b85d1a": "Loading steps…",
-  "6ebc59f64c761a49": "Nothing yet.",
-  "e3ae04e712a854da": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " said",
-    " ",
-    {
-      "t": "span",
-      "i": 2,
-      "c": {
-        "i": 3,
-        "v": "v"
-      }
-    },
-    "."
-  ],
-  "594d9397399d80fc": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " said",
-    " ",
-    {
-      "t": "span",
-      "i": 2,
-      "c": {
-        "i": 3,
-        "v": "v"
-      }
-    },
-    ": ",
-    {
-      "i": 4,
-      "v": "v"
-    }
-  ],
-  "eeabeaa8b868d168": [
-    "You said",
-    " ",
-    {
-      "t": "span",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    "."
-  ],
-  "74a3b24efdb1d2f9": [
-    "You said",
-    " ",
-    {
-      "t": "span",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    ": ",
-    {
-      "i": 3,
-      "v": "v"
-    }
-  ],
-  "182751b6ee839a4a": [
-    "answered",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "1c8fbdd3d75ac3ae": [
-    "Thread on ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "3d9761e81798fcd8": "Resume",
-  "8cebd63fc4c967d5": "Only the failed step runs again; what finished before it is kept.",
-  "bc1e0a2a0f1e9552": "Needs you",
-  "baafd874834e2074": "Go to decision",
-  "5ff658b6115e1070": [
-    "asked",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "· the run waits for you"
-  ],
-  "02dfe6c63fd0b8a1": "Add a reason",
-  "19abd94828a3bdbc": "Ask the agent first",
-  "15cf3d003cde7ed7": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " needs a reason."
-  ],
-  "5b89593fcd070edf": "may be stalled",
-  "16f1a3f1b6ae2035": "This thread is no longer there.",
-  "4963c6955bddfb92": "Loading the thread…",
-  "11dd359b78813cb2": "Workflows breadcrumb",
-  "6dee991a67aeabcf": "Environment",
-  "1cc2901cea59419c": "How to show workflows",
-  "5a91caa9e89d9378": "Definitions",
-  "97c2f81dfd3f97c7": "Workflows are off",
-  "6b3d4937bd201f1a": "No environment connected",
-  "1f4cbbe2dbf718ea": "Connect an environment to see its workflow runs.",
-  "2d6107cb78382d08": "Workflows",
-  "16f7df687349b399": "Definitions",
-  "bf25ea7a59cfa33d": "Needs you",
-  "ff20ebd6cbe36638": "All runs",
-  "f0a212aadfe1257b": "Loading the editor…",
-  "2400254d362de84d": "Loading workflow runs…",
-  "20f194e003885e95": [
-    "Turn them on for this server in",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Settings → Labs"
-    },
-    "."
-  ],
   "7196a691b6f6f9c1": [
     "Primary environment request failed during ",
     ["operation"],
