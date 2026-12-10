@@ -16,7 +16,6 @@ allowBuilds:
   # Ships prebuilds; its host-architecture probe triggers source builds during cross-packaging.
   koffi: false
   node-pty: true
-  sharp: true
   utf-8-validate: false
 
 catalog:
@@ -40,7 +39,6 @@ catalog:
   "@tailwindcss/oxide": 4.3.3
   "@tailwindcss/vite": 4.3.3
   "@types/node": 24.12.4
-  "@types/plist": 3.0.5
   "@types/react": ~19.3.0
   "@types/react-dom": ~19.3.0
   "@types/ws": 8.18.2
@@ -48,7 +46,6 @@ catalog:
   jsonc-parser: 3.3.1
   lightningcss: 1.33.0
   pele: ^1.8.0
-  plist: 3.1.1
   react: 19.3.0
   react-dom: 19.3.0
   tailwindcss: 4.3.3
