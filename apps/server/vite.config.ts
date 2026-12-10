@@ -6,12 +6,9 @@ import { defineConfig, mergeConfig } from "vite-plus";
 import baseConfig from "../../vite.config.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-version.ts";
-import rootPackageJson from "../../package.json" with { type: "json" };
 import packageJson from "./package.json" with { type: "json" };
 import { WeightedShardSequencer } from "./src/testUtils/weightedShardSequencer.ts";
 
-// NSIS install time tracks file count, not bytes.
-import { cliAssets } from "../../scripts/lib/cli-assets.ts";
 import {
   isExternalCliDependency,
   shouldBundleCliDependency,
@@ -21,7 +18,6 @@ export { shouldBundleCliDependency };
 
 const repoEnv = loadRepoEnv();
 const serverManifestPath = NodePath.join(import.meta.dirname, "package.json");
-// The desktop packager passes APP_VERSION; it can equal the manifest at a commit tagged otherwise.
 const buildVersion =
   process.env.APP_VERSION?.trim() ||
   resolveTaggedSourceVersion(NodePath.join(import.meta.dirname, "../.."), packageJson.version);
@@ -34,41 +30,6 @@ if (!TELEMETRY_CHANNELS.includes(telemetryChannel)) {
     `T3CODE_TELEMETRY_CHANNEL must be one of ${TELEMETRY_CHANNELS.join(", ")}, got "${telemetryChannel}".`,
   );
 }
-
-// tsdown SEA needs one chunk (sourcemaps count) and Node >=25.7, so package separately.
-// "bundle" emits the embedded CLI. "1" builds dist-exe/t3 from the bootstrap.
-const packMode = process.env.T3CODE_PACK_EXE;
-const packBootstrap = packMode === "1";
-const packExecutable = packBootstrap || packMode === "bundle";
-const cliAssetDir = process.env.T3CODE_CLI_ASSET_DIR ?? "";
-if (packExecutable && !cliAssetDir) throw new Error("Build the executable with build:exe.");
-const SEA_TARGETS = {
-  "darwin-arm64": { platform: "darwin", arch: "arm64" },
-  "darwin-x64": { platform: "darwin", arch: "x64" },
-  "linux-x64": { platform: "linux", arch: "x64" },
-  "win-arm64": { platform: "win", arch: "arm64" },
-  "win-x64": { platform: "win", arch: "x64" },
-} as const;
-const packExecutableTarget = process.env.T3CODE_PACK_EXE_TARGET?.trim();
-const cliNodeVersion = rootPackageJson.engines.node;
-if (packExecutable && !packExecutableTarget && process.versions.node !== cliNodeVersion) {
-  throw new Error(
-    `Native CLI executables must be built with Node ${cliNodeVersion}; running ${process.versions.node}.`,
-  );
-}
-if (packExecutableTarget && !Object.hasOwn(SEA_TARGETS, packExecutableTarget)) {
-  throw new Error(
-    `T3CODE_PACK_EXE_TARGET must be one of ${Object.keys(SEA_TARGETS).join(", ")}, got "${packExecutableTarget}".`,
-  );
-}
-const packExecutableTargets = packExecutableTarget
-  ? [
-      {
-        ...SEA_TARGETS[packExecutableTarget as keyof typeof SEA_TARGETS],
-        nodeVersion: cliNodeVersion,
-      },
-    ]
-  : undefined;
 
 // The root config's `projects` route repo-root runs to package configs,
 // including this one. Inheriting them would make this config a container.
@@ -107,14 +68,9 @@ export default mergeConfig(
           },
         },
       ],
-      // SEA embeds one entry; expose the workers as hidden subcommands.
-      entry: packBootstrap
-        ? ["src/bin.ts"]
-        : packExecutable
-          ? ["src/binMain.ts"]
-          : ["src/bin.ts", "src/claude-history-worker.ts"],
-      outDir: packBootstrap ? "dist-exe" : packExecutable ? cliAssetDir : "dist",
-      sourcemap: !packExecutable,
+      entry: ["src/bin.ts", "src/claude-history-worker.ts"],
+      outDir: "dist",
+      sourcemap: true,
       // V8 keeps every loaded module's source resident.
       minify: true,
       clean: true,
@@ -122,32 +78,13 @@ export default mergeConfig(
         // One non-ASCII character makes V8 store a chunk's whole source as UTF-16.
         charset: "ascii",
         keepNames: true,
-        // The SEA main can only resolve built-ins; bin.ts serves the CLI's chunks from SEA assets.
-        ...(packBootstrap ? { codeSplitting: false } : {}),
       },
-      ...(packBootstrap
-        ? {
-            exe: {
-              fileName: "t3",
-              outDir: "dist-exe",
-              ...(packExecutableTargets ? { targets: packExecutableTargets } : {}),
-              // Node SEA useCodeCache breaks import(), which the server needs.
-              seaConfig: {
-                useCodeCache: false,
-                // The bootstrap loads the embedded CLI with require(esm).
-                execArgv: ["--require-module"],
-                assets: cliAssets(cliAssetDir),
-              },
-            },
-          }
-        : {}),
       // jsonc-parser's UMD main requires its own files at runtime, which the bundle cannot follow.
       alias: { "jsonc-parser": "jsonc-parser/lib/esm/main.js" },
       deps: {
         // alwaysBundle=false has no opinion; neverBundle must retain transitive native acceleration.
         alwaysBundle: shouldBundleCliDependency,
-        neverBundle: (id: string) =>
-          (packBootstrap && id === "./binMain.ts") || isExternalCliDependency(id),
+        neverBundle: isExternalCliDependency,
         onlyBundle: false,
       },
       banner: {

@@ -7,8 +7,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-import { findEsmImportsOfExternalPackages } from "./cli-executable-imports.ts";
-
 import {
   isRuntimeExternalCliDependency,
   findInlinedExternalPackages,
@@ -177,26 +175,5 @@ describe("findInlinedExternalPackages", () => {
 
     assert.deepStrictEqual(result.inlined, ["node-addon-api", "node-gyp-build-optional-packages"]);
     assert.strictEqual(result.moduleCount, 4);
-  });
-});
-
-describe("findEsmImportsOfExternalPackages", () => {
-  it("flags static and dynamic imports of file-backed packages", () => {
-    const source = [
-      'import { FileFinder } from "@ff-labs/fff-node";',
-      'import * as fs from "fs";',
-      'import { createRequire } from "node:module";',
-      'const pty = () => import("node-pty");',
-      'const data = () => import("@ff-labs/fff-bin-linux-x64-gnu", { with: { type: "json" } });',
-      'const lazy = () => import(/* @vite-ignore */ "ffi-rs");',
-      'const local = () => import("./chunk-abc.mjs");',
-    ].join("\n");
-
-    assert.deepStrictEqual(findEsmImportsOfExternalPackages(source), [
-      "@ff-labs/fff-bin-linux-x64-gnu",
-      "@ff-labs/fff-node",
-      "ffi-rs",
-      "node-pty",
-    ]);
   });
 });
