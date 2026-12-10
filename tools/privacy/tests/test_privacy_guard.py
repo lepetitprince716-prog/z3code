@@ -455,6 +455,11 @@ class ImageTest(GuardTest):
         struct.pack_into("<i", entry, 8, 2 * 16 + 2)  # one more row than the entry holds
         self.assertEqual(self.rules_in(".ico", ico(bytes(entry))), {"lan_ip"})
 
+    def test_icon_bitmap_of_odd_height_is_scanned(self) -> None:
+        entry = bytearray(dib(colour=LEAK))
+        struct.pack_into("<i", entry, 8, 2 * 16 - 1)  # cannot count a colour bitmap and a mask
+        self.assertEqual(self.rules_in(".ico", ico(bytes(entry))), {"lan_ip"})
+
     def test_icon_colour_table_longer_than_its_bit_depth_allows_is_scanned(self) -> None:
         entry = bytearray(dib(bits=8, table=LEAK, after=bytes(4)))
         struct.pack_into("<I", entry, 32, 257)  # biClrUsed; the entry still holds 257 entries
@@ -467,6 +472,36 @@ class ImageTest(GuardTest):
     def test_icon_png_generation_metadata_is_found(self) -> None:
         image = ico(dib(), png(png_chunk(b"tEXt", b"parameters\0Steps: 20")))
         self.assertEqual(self.rules_in(".ico", image), {"generation_metadata"})
+
+    def test_icon_png_chunk_type_is_scanned_with_its_payload(self) -> None:
+        address = f" {LAN} ".encode()
+        image = ico(png(png_chunk(address[:4], address[4:])))
+        self.assertEqual(self.rules_in(".ico", image), {"lan_ip"})
+
+    def test_icon_png_chunk_crc_is_scanned_with_its_payload(self) -> None:
+        address = f" {LAN} ".encode()
+        payload, crc = address[:-4], address[-4:]
+        chunk = struct.pack(">I", len(payload)) + b"teXx" + payload + crc
+        self.assertEqual(self.rules_in(".ico", ico(png(chunk))), {"lan_ip"})
+
+    def test_icon_png_utf16_text_is_scanned(self) -> None:
+        value = f"{LEAK.decode()} ".encode("utf-16-le")
+        image = ico(png(png_chunk(b"tEXt", b"Title\0" + value)))
+        self.assertEqual(self.rules_in(".ico", image), {"lan_ip"})
+
+    def test_icon_png_bytes_after_iend_run_on_into_the_next_bytes(self) -> None:
+        image = ico(png() + LEAK[:9], tail=LEAK[9:])
+        self.assertEqual(self.rules_in(".ico", image), {"lan_ip"})
+
+    def test_icon_png_pixel_payloads_are_not_scanned(self) -> None:
+        for kind in (b"IDAT", b"fdAT"):
+            with self.subTest(kind=kind):
+                image = ico(png(png_chunk(kind, LEAK)))
+                self.assertEqual(self.rules_in(".ico", image), set())
+
+    def test_icon_png_compressed_text_is_decoded(self) -> None:
+        image = ico(png(png_chunk(b"zTXt", b"Source\0\0" + zlib.compress(LEAK))))
+        self.assertEqual(self.rules_in(".ico", image), {"lan_ip"})
 
     def test_icon_bytes_after_the_images_are_scanned(self) -> None:
         self.assertEqual(self.rules_in(".ico", ico(dib(), tail=LEAK)), {"lan_ip"})

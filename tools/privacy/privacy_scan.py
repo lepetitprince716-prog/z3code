@@ -30,7 +30,7 @@ import struct
 import subprocess
 import sys
 import zlib
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
@@ -353,6 +353,31 @@ def looks_generated(text: str) -> bool:
     return has_class_type(text) or a1111 or "parameters" in text
 
 
+def png_chunks(data: bytes) -> Iterator[tuple[bytes, int, int]]:
+    """Yield the type, payload start and payload end of each PNG chunk, up to and including IEND.
+
+    Each payload is followed by its 4-byte CRC. Raises ValueError or struct.error when a chunk
+    runs past the data or there is no IEND chunk.
+    """
+    pos, ended = len(PNG_SIGNATURE), False
+    while pos < len(data) and not ended:
+        length, kind = struct.unpack_from(">I4s", data, pos)
+        start = pos + 8
+        end = start + length + 4  # payload plus CRC
+        if end > len(data):
+            raise ValueError("truncated chunk")
+        yield kind, start, start + length
+        pos, ended = end, kind == b"IEND"
+    if not ended:
+        raise ValueError("no IEND chunk")
+
+
+def read_png_text(kind: bytes, payload: bytes) -> tuple[list[str], bool]:
+    """Decode a PNG text chunk; also whether its keyword or a field marks generation metadata."""
+    fields = decode_text_chunk(kind, payload)
+    return fields, fields[0].lower() in GENERATION_KEYS or any(map(has_class_type, fields))
+
+
 def read_png(data: bytes) -> tuple[list[str], bool]:
     """Walk a PNG: decode text chunks, read other chunks (not pixels) raw.
 
@@ -362,23 +387,15 @@ def read_png(data: bytes) -> tuple[list[str], bool]:
     values: list[str] = []
     generated = False
     leftover = bytearray()
-    pos, ended = len(PNG_SIGNATURE), False
-    while pos < len(data) and not ended:
-        length, kind = struct.unpack_from(">I4s", data, pos)
-        start = pos + 8
-        end = start + length + 4  # payload plus CRC
-        if end > len(data):
-            raise ValueError("truncated chunk")
+    for kind, start, stop in png_chunks(data):
         if kind in PNG_TEXT_CHUNKS:
-            fields = decode_text_chunk(kind, data[start : start + length])
+            fields, seen = read_png_text(kind, data[start:stop])
             values += fields
-            generated |= fields[0].lower() in GENERATION_KEYS or any(map(has_class_type, fields))
+            generated |= seen
         elif kind not in PNG_PIXEL_CHUNKS:
-            leftover += data[start : start + length]
-        pos, ended = end, kind == b"IEND"
-    if not ended:
-        raise ValueError("no IEND chunk")
-    leftover += data[pos:]
+            leftover += data[start:stop]
+        after = stop + 4
+    leftover += data[after:]
     views = raw_views(bytes(leftover))
     return values + views, generated or any(map(has_class_type, views))
 
@@ -407,13 +424,15 @@ def bitmap_end(image: bytes) -> int:
 
 
 def read_ico(data: bytes) -> tuple[list[str], bool]:
-    """Walk an ICO or CUR: embedded PNGs go to read_png, bitmap entries skip their pixels.
+    """Walk an ICO or CUR: read the whole file raw, in file order, except its pixel payloads.
 
-    A bitmap entry skips only its colour table and bitmaps, at the range its header gives; its
-    header and any bytes after the bitmaps are read raw, and an entry that does not lay out as a
-    bitmap is read raw whole. The directory and any bytes no image covers (gaps, trailing data)
-    are read raw. Raises ValueError or struct.error when an entry points outside the file or
-    images overlap.
+    An embedded PNG skips only the payloads of its IDAT and fdAT chunks; its signature, chunk
+    lengths, types and CRCs, other payloads and any bytes after IEND are read raw, and its text
+    chunks are also decoded. A bitmap entry skips only its colour table and bitmaps, at the range
+    its header gives; its header and any bytes after the bitmaps are read raw, and an entry that
+    does not lay out as a bitmap is read raw whole. The directory and any bytes no image covers
+    (gaps, trailing data) are read raw. Raises ValueError, struct.error or zlib.error when an
+    entry points outside the file, images overlap or an embedded PNG cannot be parsed.
     """
     (count,) = struct.unpack_from("<H", data, 4)
     pos = 6 + 16 * count
@@ -430,9 +449,16 @@ def read_ico(data: bytes) -> tuple[list[str], bool]:
         leftover += data[pos:offset]
         image = data[offset : offset + size]
         if image.startswith(PNG_SIGNATURE):
-            png_values, png_generated = read_png(image)
-            values += png_values
-            generated |= png_generated
+            kept = 0
+            for kind, start, stop in png_chunks(image):
+                if kind in PNG_TEXT_CHUNKS:
+                    fields, seen = read_png_text(kind, image[start:stop])
+                    values += fields
+                    generated |= seen
+                elif kind in PNG_PIXEL_CHUNKS:
+                    leftover += image[kept:start]
+                    kept = stop
+            leftover += image[kept:]
         else:
             end = bitmap_end(image)
             leftover += image[:40] + image[end:] if end else image
@@ -498,13 +524,16 @@ def read_container(data: bytes) -> tuple[list[str], bool]:
 def scan_image(data: bytes, rules: RuleSet, suffix: str) -> list[Hit]:
     """Scan an image with an allowed suffix, choosing the reader by signature, not by suffix.
 
-    Every byte of the file is either a recognised pixel payload or scanned: PNG text is decoded,
-    ICO, CUR and WebP are walked by structure, and a container that does not parse is read whole.
-    JPEG, GIF and every other format are still read whole as raw bytes.
+    ICO, CUR and WebP files are read whole as raw bytes, in file order, except their pixel
+    payloads, and the text chunks of a PNG inside an icon are decoded as well; a container that
+    does not parse is read whole. A PNG file has its text chunks decoded, and the payloads of its
+    other chunks (pixel payloads aside) and any bytes after IEND read as raw bytes; its signature
+    and each chunk's length, type and CRC are not read. JPEG, GIF and every other format are read
+    whole as raw bytes.
 
-    Recognised pixel payloads are the PNG IDAT and fdAT chunks and the WebP VP8, VP8L and ALPH
-    chunks, known by chunk type alone (their compressed image data is not inspected), and in an
-    icon's bitmap entry the colour table and the two bitmaps, at the range its header gives.
+    Pixel payloads are the PNG IDAT and fdAT chunks and the WebP VP8, VP8L and ALPH chunks, known
+    by chunk type alone (their compressed image data is not inspected), and in an icon's bitmap
+    entry the colour table and the two bitmaps, at the range its header gives.
     """
     if data.startswith(PNG_SIGNATURE):
         try:
