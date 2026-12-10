@@ -5,11 +5,6 @@ import {
 import * as Predicate from "effect/Predicate";
 
 import {
-  HTML_RENDER_TOOL_NAME,
-  readHtmlRenderReference,
-  type HtmlRenderReference,
-} from "./htmlRender.ts";
-import {
   claudeMcpToolName,
   MCP_APP_OUTPUT_KEY,
   readMcpAppReference,
@@ -51,7 +46,6 @@ interface CompactToolOutput {
   taskId?: string;
   scheduledTaskId?: string;
   status?: "rolled_back";
-  htmlRender?: HtmlRenderReference;
   [MCP_APP_OUTPUT_KEY]?: McpAppReference;
   thread?: { threadId: string; title?: string; link?: string };
   threads?: Array<{ threadId?: string; status?: "rolled_back" }>;
@@ -192,8 +186,6 @@ export function compactDynamicToolOutput(
     ) {
       output.sentMessage = data.sentMessage;
     }
-    const htmlRender = readHtmlRenderReference(data.htmlRender);
-    if (htmlRender !== undefined) output.htmlRender = htmlRender;
     const mcpApp = readMcpAppReference(data[MCP_APP_OUTPUT_KEY]);
     if (mcpApp !== undefined) output[MCP_APP_OUTPUT_KEY] = mcpApp;
     const thread = Predicate.isObject(data.thread) ? data.thread : undefined;
@@ -260,20 +252,6 @@ export function compactDynamicToolOutput(
 
 // OpenCode 2 Code Mode reports a script's nested T3 tool calls as one item with the script's result.
 const OPENCODE_CODE_MODE_TOOL_NAME = "execute";
-
-export function htmlRenderFromToolItem(item: {
-  readonly toolName: string | null | undefined;
-  readonly output?: unknown;
-}): HtmlRenderReference | undefined {
-  if (
-    item.toolName !== OPENCODE_CODE_MODE_TOOL_NAME &&
-    resolveT3McpToolId(item.toolName) !== HTML_RENDER_TOOL_NAME
-  ) {
-    return undefined;
-  }
-  const output = compactDynamicToolOutput(item.output);
-  return output?.isError ? undefined : output?.htmlRender;
-}
 
 /** The text `send_to_user` showed the user, which clients render as the agent's own words. */
 export function sentMessageFromToolItem(item: {

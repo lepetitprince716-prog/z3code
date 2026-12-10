@@ -78,6 +78,7 @@ apps/mobile/
 apps/server/scripts/fetch-expo-schema.ts
 apps/server/src/cli/app.test.ts
 apps/server/src/cli/app.ts
+apps/server/src/htmlRender/
 apps/server/src/mcp/McpDeviceToolkit.test.ts
 apps/server/src/mcp/toolkits/device/
 apps/server/src/mcp/toolkits/html/
@@ -88,6 +89,9 @@ apps/web/public/favicon-16x16.png
 apps/web/src/browser/ElectronBrowserHost.browser.test.tsx
 apps/web/src/browser/ElectronBrowserHost.tsx
 apps/web/src/components/T3Wordmark.tsx
+apps/web/src/components/chat/HtmlRenderDialog.tsx
+apps/web/src/components/chat/HtmlRenderFrame.tsx
+apps/web/src/components/guest/GuestHtmlRender.tsx
 apps/web/src/components/settings/MobileAppSettingsRow.tsx
 apps/web/src/desktopFrontend.test.ts
 apps/web/src/i18n/translations/de.json
@@ -137,6 +141,7 @@ oxlint-plugin-t3code/rules/require-registered-list-scroll.ts
 packages/provider-core/src/server/mcpSession.test.ts
 packages/shared/src/desktopAppControl.test.ts
 packages/shared/src/desktopAppControl.ts
+packages/shared/src/htmlRender.test.ts
 packaging/
 patches/@alchemy.run__test@*
 patches/@clerk__expo-native-components@*

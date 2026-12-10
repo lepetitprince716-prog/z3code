@@ -21,7 +21,7 @@ import type { ChatFileAttachment } from "~/types";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 import { MessagesTimeline, type MessagesTimelineHistoryControls } from "./MessagesTimeline";
 import { ScrollToEndButton } from "./TimelineOverlays";
-import type { TimelineRow, TurnItemSource } from "./timelineRowContext";
+import type { TurnItemSource } from "./timelineRowContext";
 import { useTimelineFollow } from "./useTimelineFollow";
 
 // The timeline needs an environment id to key its rows. No environment answers to this one, so a
@@ -50,7 +50,6 @@ export function ReadOnlyThreadTimeline(props: {
   ) => ReadonlyMap<string, string>;
   readonly onImageExpand: (preview: ExpandedImagePreview) => void;
   readonly onFileOpen: (file: ChatFileAttachment) => void;
-  readonly renderHtmlRender: (row: Extract<TimelineRow, { kind: "html-render" }>) => ReactNode;
   readonly renderFooter?: (items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>) => ReactNode;
   /** What stands below the timeline, where the composer would. */
   readonly children: (controls: { readonly scrollToEnd: () => void }) => ReactNode;
@@ -112,7 +111,6 @@ export function ReadOnlyThreadTimeline(props: {
             onImageExpand={props.onImageExpand}
             onFileOpen={props.onFileOpen}
             onFileDownload={props.onFileOpen}
-            renderHtmlRender={props.renderHtmlRender}
             turnItemSource={props.turnItemSource}
             historyControls={props.historyControls}
             activeThreadEnvironmentId={NO_ENVIRONMENT_ID}

@@ -1889,7 +1889,6 @@ function FilePreviewPanelContent({
               mimeType={attachment.mimeType}
               sizeBytes={attachment.sizeBytes}
               asset={{ environmentId, attachmentId: attachment.id }}
-              htmlRender={attachment.htmlRender === true}
               onAttachFile={onAttachFile}
               threadRef={threadRef}
             />

@@ -19,14 +19,9 @@ import {
 import { extractToolActivityPresentation } from "@t3tools/client-runtime/work-log/tool-presentation";
 import { classifyToolActivity, collectToolFilePaths } from "@t3tools/shared/toolActivity";
 import { formatReadToolLabel, formatSearchToolLabel } from "@t3tools/shared/toolActivityCopy";
-import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
 import { turnItemDetailRevision } from "@t3tools/client-runtime/work-log/item-detail";
 import type { McpAppReference } from "@t3tools/shared/mcpApp";
-import {
-  htmlRenderFromToolItem,
-  mcpAppFromToolItem,
-  sentMessageFromToolItem,
-} from "@t3tools/shared/toolOutput";
+import { mcpAppFromToolItem, sentMessageFromToolItem } from "@t3tools/shared/toolOutput";
 import {
   contextCompactionLabel,
   workEntryIndicatesToolFailure,
@@ -117,13 +112,6 @@ export type TimelineEntry = (
       readonly kind: "proposed-plan";
       readonly createdAt: string;
       readonly proposedPlan: ProposedPlan;
-    }
-  | {
-      readonly id: string;
-      readonly kind: "html-render";
-      readonly createdAt: string;
-      readonly runId: RunId | null;
-      readonly htmlRender: HtmlRenderReference;
     }
   | {
       readonly id: string;
@@ -722,23 +710,6 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         createdAt,
         historyOrdinal: item.ordinal,
         proposedPlan,
-        ...attemptMetadata,
-      });
-      continue;
-    }
-
-    const htmlRender =
-      item.type === "dynamic_tool" && item.status === "completed"
-        ? htmlRenderFromToolItem(item)
-        : undefined;
-    if (htmlRender !== undefined) {
-      entries.push({
-        id: item.id,
-        kind: "html-render",
-        createdAt,
-        historyOrdinal: item.ordinal,
-        runId: item.runId,
-        htmlRender,
         ...attemptMetadata,
       });
       continue;

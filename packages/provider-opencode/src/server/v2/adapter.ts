@@ -75,12 +75,7 @@ import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeI
 import { t3OrchestrationSystemPrompt } from "@t3tools/provider-core/server/orchestrationInstructions";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
 import { SKILL_MENTION_PATTERN } from "@t3tools/shared/composerInlineTokens";
-import { HTML_RENDER_TOOL_NAME } from "@t3tools/shared/htmlRender";
-import {
-  htmlRenderFromToolItem,
-  SEND_TO_USER_TOOL_NAME,
-  sentMessageFromToolItem,
-} from "@t3tools/shared/toolOutput";
+import { SEND_TO_USER_TOOL_NAME, sentMessageFromToolItem } from "@t3tools/shared/toolOutput";
 import { compareSemverVersions } from "@t3tools/shared/semver";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { modelSelectionsEqual, trimMessageText } from "@t3tools/shared/model";
@@ -109,7 +104,6 @@ import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter"
 import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
 import { OPENCODE_PROVIDER, openCodePermissionRequestKind } from "../adapter.ts";
 import {
-  openCodeCodeModeHtmlRenders,
   openCodeCodeModeSentMessages,
   openCodeCommandFailed,
   openCodeToolTurnItem,
@@ -284,8 +278,7 @@ interface ActiveTurn {
   unsent: boolean;
   readonly steers: Set<string>;
   readonly settledInbox: Set<string>;
-  // Reconnects replay finished tools, so each nested html_render / send_to_user takes its record only once.
-  readonly takenPages: Set<string>;
+  // Reconnects replay finished tools, so each nested send_to_user takes its record only once.
   readonly takenSentMessages: Map<string, string | null>;
   heldEnd: TurnTerminal | undefined;
   awaitingStart: boolean;
@@ -1592,10 +1585,6 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       );
       yield* emit({ type: "turn_item.updated", driver, turnItem });
       if (status === "running" || mcpServerName === undefined) return;
-      // A script that returns the reference already renders through its own item.
-      const returnedPage =
-        turnItem.type === "dynamic_tool" ? htmlRenderFromToolItem(turnItem) : undefined;
-      const pages = openCodeCodeModeHtmlRenders(result?.metadata, mcpServerName);
       const recoveredItems: Array<{
         readonly index: number;
         readonly id: string;
@@ -1609,20 +1598,6 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
         input: { message: sentMessage },
         output: { sentMessage },
       }));
-      for (const { index, input } of pages) {
-        const pageId = `${nativeId}:${HTML_RENDER_TOOL_NAME}:${index}`;
-        if (turn.takenPages.has(pageId)) continue;
-        turn.takenPages.add(pageId);
-        const page = yield* mcpSessions.takeHtmlRender(mcpOwnerThreadId, input);
-        if (page === undefined || page.attachmentId === returnedPage?.attachmentId) continue;
-        recoveredItems.push({
-          index,
-          id: pageId,
-          toolName: `t3-code.${HTML_RENDER_TOOL_NAME}`,
-          input: { title: page.title, height: page.height },
-          output: { htmlRender: page },
-        });
-      }
       recoveredItems.sort((left, right) => left.index - right.index);
       for (const item of recoveredItems) {
         yield* emitNode(state, turn, item.id, "tool_call", "completed", startedAt, updatedAt);
@@ -1788,7 +1763,6 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       unsent: false,
       steers: new Set(),
       settledInbox: new Set(),
-      takenPages: new Set(),
       takenSentMessages: new Map(),
       heldEnd: undefined,
       awaitingStart: options.awaitingStart,

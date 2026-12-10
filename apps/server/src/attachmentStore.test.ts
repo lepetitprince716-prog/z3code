@@ -12,7 +12,7 @@ import {
   planAttachmentClaim,
   parseThreadSegmentFromAttachmentId,
   sweepStalePendingAttachments,
-  threadHtmlRenderAttachmentIds,
+  threadToolOutputAttachmentIds,
 } from "./attachmentStore.ts";
 
 describe("attachmentStore", () => {
@@ -93,26 +93,21 @@ describe("attachmentStore", () => {
   });
 });
 
-describe("threadHtmlRenderAttachmentIds", () => {
-  it("returns pages this thread published and skips other threads' and failed calls", () => {
+describe("threadToolOutputAttachmentIds", () => {
+  it("returns files this thread's tools stored and skips other threads'", () => {
     const own = createAttachmentId("thread-a", "html")!;
     const other = createAttachmentId("thread-b", "html")!;
-    const render = (attachmentId: string, extra = {}) => ({
-      toolName: "mcp__t3-code__html_render",
-      output: [
-        {
-          type: "text",
-          text: JSON.stringify({ htmlRender: { attachmentId, title: "x", height: 300 }, ...extra }),
+    const app = (attachmentId: string) => ({
+      toolName: "weather.get_weather",
+      output: {
+        t3McpApp: {
+          attachmentId,
+          server: "weather",
+          tool: "get_weather",
+          resourceUri: "ui://weather/dashboard",
         },
-      ],
+      },
     });
-    expect(
-      threadHtmlRenderAttachmentIds("thread-a", [
-        render(own),
-        render(other),
-        render(createAttachmentId("thread-a", "html")!, { isError: true }),
-        { toolName: "mcp__t3-code__html_preview", output: render(own).output },
-      ]),
-    ).toEqual([own]);
+    expect(threadToolOutputAttachmentIds("thread-a", [app(own), app(other)])).toEqual([own]);
   });
 });

@@ -984,7 +984,7 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
     }),
   );
 
-  it.effect("deleted sources keep the html_render pages any live fork shows", () =>
+  it.effect("deleted sources keep the tool output files any live fork shows", () =>
     Effect.gen(function* () {
       const projects = yield* ProjectService.ProjectService;
       const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -3612,14 +3612,16 @@ const writeHtmlRenderRun = Effect.fn("test.writeHtmlRenderRun")(function* (input
           startedAt: now,
           completedAt: now,
           updatedAt: now,
-          toolName: "mcp__t3-code__html_render",
+          toolName: "weather.get_weather",
           input: {},
-          output: [
-            {
-              type: "text",
-              text: JSON.stringify({ htmlRender: { attachmentId, title: "Page", height: 300 } }),
+          output: {
+            t3McpApp: {
+              attachmentId,
+              server: "weather",
+              tool: "get_weather",
+              resourceUri: "ui://weather/dashboard",
             },
-          ],
+          },
         },
       },
     ],

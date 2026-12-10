@@ -1154,7 +1154,7 @@ describe("native provider presentation in the v2 timeline", () => {
   );
 });
 
-describe("HTML renders in the timeline", () => {
+describe("tool results in the timeline", () => {
   const runId = RunId.make("render-run");
   const at = (second: number) =>
     DateTime.makeUnsafe(`2026-09-04T12:00:${String(second).padStart(2, "0")}.000Z`);
@@ -1181,7 +1181,6 @@ describe("HTML renders in the timeline", () => {
     sourceItemId: item.id,
     item,
   });
-  const htmlRender = { attachmentId: "render-thread-chart.html", title: "Chart", height: 420 };
   const renderCall = (
     status: OrchestrationV2TurnItem["status"],
     output?: unknown,
@@ -1189,8 +1188,8 @@ describe("HTML renders in the timeline", () => {
     ...base("render", 2),
     status,
     type: "dynamic_tool",
-    toolName: "mcp__t3-code__html_render",
-    input: { title: "Chart", height: 420 },
+    toolName: "weather.get_weather",
+    input: {},
     ...(output === undefined ? {} : { output }),
   });
   const command = (id: string, second: number): OrchestrationV2TurnItem => ({
@@ -1242,26 +1241,6 @@ describe("HTML renders in the timeline", () => {
       supportsConversationRollback: false,
     }).map((row) => row.kind);
 
-  it("shows a completed render in place, above the reply, through the turn fold", () => {
-    const entries = turn(
-      renderCall("completed", { structuredContent: { htmlRender }, content: [] }),
-    );
-    expect(entries.find((entry) => entry.kind === "html-render")).toMatchObject({
-      id: "render",
-      runId,
-      htmlRender,
-    });
-    expect(rowsFor(entries, false)).toEqual(["message", "turn-fold", "html-render", "message"]);
-    expect(rowsFor(entries, true)).toEqual([
-      "message",
-      "turn-fold",
-      "work",
-      "html-render",
-      "work",
-      "message",
-    ]);
-  });
-
   it("shows a sent message in place through the turn fold, and only once sent", () => {
     const sentMessage = "Draft reply:\n\n> Thanks, Thursday works.";
     const send = (
@@ -1302,14 +1281,6 @@ describe("HTML renders in the timeline", () => {
       mcpApp,
     });
     expect(rowsFor(entries, false)).toEqual(["message", "turn-fold", "mcp-app", "message"]);
-  });
-
-  it.each([
-    ["errored", "completed", { structuredContent: { htmlRender }, isError: true }],
-  ] as const)("keeps a %s call in the work log", (_label, status, output) => {
-    const entries = turn(renderCall(status, output));
-    expect(entries.some((entry) => entry.kind === "html-render")).toBe(false);
-    expect(entries.find((entry) => entry.id === "render")?.kind).toBe("work");
   });
 });
 

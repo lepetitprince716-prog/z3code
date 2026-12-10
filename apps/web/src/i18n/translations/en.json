@@ -1258,46 +1258,6 @@
       }
     ]
   ],
-  "323f1084062c25e2": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Previewed ", ["count"], " HTML page"],
-        "other": ["Previewed ", ["count"], " HTML pages"]
-      }
-    ]
-  ],
-  "0d15945149507ad6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to preview ", ["count"], " HTML page"],
-        "other": ["Tried to preview ", ["count"], " HTML pages"]
-      }
-    ]
-  ],
-  "610a9e5faa8b697b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Rendered ", ["count"], " HTML page"],
-        "other": ["Rendered ", ["count"], " HTML pages"]
-      }
-    ]
-  ],
-  "d3a26798256de86d": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to render ", ["count"], " HTML page"],
-        "other": ["Tried to render ", ["count"], " HTML pages"]
-      }
-    ]
-  ],
   "2fdb19ea67ff5c1b": [
     [
       "count",
@@ -1755,46 +1715,6 @@
       {
         "one": ["Tried to list linked environments ", ["count"], " time"],
         "other": ["Tried to list linked environments ", ["count"], " times"]
-      }
-    ]
-  ],
-  "26cb6119cdefb0ca": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Used browser ", ["count"], " time"],
-        "other": ["Used browser ", ["count"], " times"]
-      }
-    ]
-  ],
-  "b66ced4e55bae19f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to use browser ", ["count"], " time"],
-        "other": ["Tried to use browser ", ["count"], " times"]
-      }
-    ]
-  ],
-  "d8865a052fc68f70": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Used device controls ", ["count"], " time"],
-        "other": ["Used device controls ", ["count"], " times"]
-      }
-    ]
-  ],
-  "527bcefa90d24de5": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to use device controls ", ["count"], " time"],
-        "other": ["Tried to use device controls ", ["count"], " times"]
       }
     ]
   ],
@@ -9819,20 +9739,6 @@
   "21d0ab2cb7685f9c": "Not now",
   "599ad83173ef7607": "Move",
   "8d565e4ae2a09706": "Link and move",
-  "7a8be2a02eeeb420": ["Expanded ", ["title"], " preview"],
-  "d14a69aabac45068": "Zoom out",
-  "f4dee37d2c7da429": "Reset zoom",
-  "ed87d2a3b152b0c5": "Zoom in",
-  "5ccfc760cd68a2d6": "Open full screen",
-  "2fe2e8bfed08e676": "Page unavailable",
-  "f66c9318201502e0": "Open full screen",
-  "4488906ebf9bef95": [
-    "Unable to load ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "578398896f46bdc1": "Theme color",
   "a907c8bc300025c5": "Red",
   "1f72c99a5d039dd0": "Orange",
@@ -9907,7 +9813,6 @@
   "b21c1d0c74f1cffd": "Join a network it is on, such as its Tailscale network, and try again. You can keep reading here.",
   "8166890d0907697b": [["label"], " needs a pairing code"],
   "cef6c171c6d117e9": "Create one on it, then add it to this device as an environment.",
-  "d5604fd43cb6d42a": ["Open this thread on ", ["label"], " to see this visual."],
   "96049c45cbd5f0e5": "Could not load earlier turns. Try again.",
   "0014ce0aaf1bd68a": "Read-only",
   "10ca916def8211d4": "Enter code",
@@ -12502,7 +12407,9 @@
       }
     ]
   ],
+  "d14a69aabac45068": "Zoom out",
   "8b66f7a0e87bdd36": "Fit width",
+  "ed87d2a3b152b0c5": "Zoom in",
   "7a7a8dede71dc0db": "Find in PDF",
   "c1c52ebba3cc943a": "Next matching page",
   "b2c0f3e7631946a4": "Loading image…",
@@ -13314,6 +13221,7 @@
   "4c4f501553cc93e7": "Open separate preview window",
   "c9935012bc34de07": "Hide device toolbar",
   "c753ee848199bf13": "Show device toolbar",
+  "f4dee37d2c7da429": "Reset zoom",
   "d6383e4d9c5818ca": "More",
   "9a4b206f464e2a69": "Find on page",
   "ca25cfeda6c731f5": "Hard reload",
@@ -15753,7 +15661,6 @@
   "fa19d6dfe885a810": "Comfortable",
   "82489df317cb56f7": "Wide",
   "238e97d628be7d44": "Full",
-  "3030dbd27556b44d": "Match chat",
   "6e884c1f8bd20472": "Word",
   "355a2fee28a2a337": "Bars",
   "9d870d19f23c6721": "Only built-in themes show artwork, so this theme shows the version pill.",
@@ -15772,10 +15679,6 @@
   "7f4b166614d1fe7c": "Reset chat width to default",
   "32c32aa9d218981f": "Chat width",
   "178bafafeb9d19bb": "Comfortable (default)",
-  "c4b380f3ddfed211": "Let HTML previews in a chat grow wider than its messages, which stay centered.",
-  "1c8dbd99150e8f2e": "Reset HTML preview width to default",
-  "42f01328ce4aba60": "HTML preview width",
-  "c940675f5257fa3a": "Match chat (default)",
   "00364d9cedf7c909": "Show reasoning effort in the composer as its name, such as High, or as bars.",
   "8945d4f46f6f548f": "Reset effort display to default",
   "ed11c79aa6b8865d": "Effort display",
@@ -21109,7 +21012,6 @@
   "b6ed2aab885b4c44": "transparent transparency solid menus dialogs composer",
   "621bd3cfb98d4ac9": "red green blue orange additions deletions changes counts palette colorblind",
   "a85e5014889a9732": "wide full width column layout messages composer monitor",
-  "43641551d79f7e37": "wide full width inline page render chart dashboard artifact centered",
   "817c75fd131771b6": "customize show hide panel card environment editor scripts branch pull request git changes servers automations lineage usage limits 5 hour weekly quota tokens context window",
   "b5c67211f1634ede": "customize layout sidebar thread row card line branch worktree environment machine project pull request issues terminals agents hide move",
   "a9c3ac6e1ee4a822": "reasoning effort thinking bars graph word label level composer",

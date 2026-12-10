@@ -120,7 +120,6 @@ export function AttachmentFilePreview(props: {
         environmentId: EnvironmentId;
         resource: Extract<AssetResource, { _tag: "media-file" | "draft-workspace-file" }>;
       };
-  htmlRender?: boolean;
   /** Shows the source only, for a host that owns the rendered view and its toggle. */
   sourceOnly?: boolean;
   threadRef?: ScopedThreadRef;
@@ -441,7 +440,6 @@ export function AttachmentFilePreview(props: {
       title={props.name}
       pdf={kind === "pdf"}
       isLocalFile={isLocalFile}
-      htmlRender={props.htmlRender === true}
       threadRef={props.threadRef}
       // Each mount signs or creates a new URL, so the URL cannot identify the file across visits.
       // A draft keeps its Blob key after upload, so finishing the upload does not reload the PDF.
