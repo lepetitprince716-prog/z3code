@@ -3,8 +3,10 @@
 # that brings a removed feature back gets noticed.
 #
 # One entry per line. An entry ending in "/" covers everything below that
-# directory; any other entry names one file. Add the paths a removal deletes in
-# the same change.
+# directory, and an entry ending in "*" covers every path that starts with the
+# text before it, which is how a patch for a removed package is listed whatever
+# its version; any other entry names one file. Add the paths a removal deletes
+# in the same change.
 .agents/skills/contribution-triage/
 .agents/skills/launch-video/
 .agents/skills/test-t3-mobile/
@@ -123,6 +125,35 @@ oxlint-plugin-t3code/rules/require-registered-list-scroll.ts
 packages/shared/src/desktopAppControl.test.ts
 packages/shared/src/desktopAppControl.ts
 packaging/
+patches/@alchemy.run__test@*
+patches/@clerk__expo-native-components@*
+patches/@exodus__bytes@*
+patches/@expo__ui@*
+patches/@react-native-menu__menu@*
+patches/@react-native__normalize-colors@*
+patches/@react-navigation%2Fnative-stack@*
+patches/alchemy@*
+patches/app-builder-lib@*
+patches/dbus-next@*
+patches/electron-updater@*
+patches/expo-audio@*
+patches/expo-modules-core@*
+patches/expo-network@*
+patches/expo-sharing@*
+patches/expo-video@*
+patches/expo-widgets@*
+patches/nitro-ui-cli@*
+patches/nitro-ui-dev@*
+patches/nitro-ui-navigation@*
+patches/nitro-ui-renderer@*
+patches/react-native-gesture-handler@*
+patches/react-native-image-viewing@*
+patches/react-native-keyboard-controller@*
+patches/react-native-pdf-jsi@*
+patches/react-native-reanimated@*
+patches/react-native-svg@*
+patches/react-native-webview@*
+patches/react-native-worklets@*
 scripts/apply-web-brand-assets.ts
 scripts/aur-release.test.ts
 scripts/build-cli-archive.test.ts

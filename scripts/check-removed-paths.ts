@@ -12,12 +12,16 @@ export function parseRemovedPaths(source: string): ReadonlyArray<string> {
     .filter((line) => line.length > 0 && !line.startsWith("#"));
 }
 
-// An entry is a repository-relative path as `git ls-files` prints it; any other spelling would
-// never match a tracked file and the entry would pass unnoticed.
+// An entry is a repository-relative path as `git ls-files` prints it, with "*" allowed as its last
+// character; any other spelling would never match a tracked file and the entry would pass unnoticed.
 export function findInvalidEntries(removedPaths: ReadonlyArray<string>): ReadonlyArray<string> {
   return removedPaths.filter(
     (entry) =>
-      entry.startsWith("/") || entry.startsWith("./") || entry.includes("..") || /\s/.test(entry),
+      entry.startsWith("/") ||
+      entry.startsWith("./") ||
+      entry.includes("..") ||
+      /\s/.test(entry) ||
+      entry.slice(0, -1).includes("*"),
   );
 }
 
@@ -25,10 +29,12 @@ export function findRevivedPaths(
   trackedFiles: ReadonlyArray<string>,
   removedPaths: ReadonlyArray<string>,
 ): ReadonlyArray<string> {
-  const files = new Set(removedPaths.filter((entry) => !entry.endsWith("/")));
-  const directories = removedPaths.filter((entry) => entry.endsWith("/"));
+  const files = new Set(removedPaths);
+  const prefixes = removedPaths.flatMap((entry) =>
+    entry.endsWith("/") ? [entry] : entry.endsWith("*") ? [entry.slice(0, -1)] : [],
+  );
   return trackedFiles.filter(
-    (file) => files.has(file) || directories.some((directory) => file.startsWith(directory)),
+    (file) => files.has(file) || prefixes.some((prefix) => file.startsWith(prefix)),
   );
 }
 
@@ -42,7 +48,7 @@ function main(): void {
     console.error("check-removed-paths: these entries in scripts/removed-paths.txt are not valid:");
     for (const entry of invalid) console.error(`  ${entry}`);
     console.error(
-      'Write each entry relative to the repository root, without a leading "/" or "./", "..", or whitespace.',
+      'Write each entry relative to the repository root, without a leading "/" or "./", "..", or whitespace, and with "*" only as its last character.',
     );
     process.exitCode = 1;
     return;
