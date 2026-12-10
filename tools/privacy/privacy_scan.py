@@ -72,6 +72,9 @@ CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 PNG_TEXT_CHUNKS = (b"tEXt", b"zTXt", b"iTXt")
 PNG_PIXEL_CHUNKS = (b"IDAT", b"fdAT")
+ICO_SIGNATURES = (b"\0\0\1\0", b"\0\0\2\0")  # icon, cursor
+WEBP_PIXEL_CHUNKS = (b"VP8 ", b"VP8L", b"ALPH")
+ANMF_HEADER = 16  # frame position, size, duration and flags, before the frame's own chunks
 GENERATION_KEYS = frozenset({"prompt", "workflow", "parameters", "comment", "description"})
 MAX_INFLATED = 64 * 1024 * 1024
 
@@ -380,16 +383,103 @@ def read_png(data: bytes) -> tuple[list[str], bool]:
     return values + views, generated or any(map(has_class_type, views))
 
 
+def read_ico(data: bytes) -> tuple[list[str], bool]:
+    """Walk an ICO or CUR: embedded PNGs go to read_png, DIB bitmaps are pixels, the rest is raw.
+
+    The directory and any bytes no image covers (gaps, trailing data) are read raw. Raises
+    ValueError or struct.error when an entry points outside the file or images overlap.
+    """
+    (count,) = struct.unpack_from("<H", data, 4)
+    pos = 6 + 16 * count
+    images = []
+    for number in range(count):
+        size, offset = struct.unpack_from("<II", data, 14 + 16 * number)
+        images.append((offset, size))
+    values: list[str] = []
+    generated = False
+    leftover = bytearray(data[:pos])
+    for offset, size in sorted(images):
+        if offset < pos or offset + size > len(data):
+            raise ValueError("image data overlaps or lies outside the file")
+        leftover += data[pos:offset]
+        image = data[offset : offset + size]
+        if image.startswith(PNG_SIGNATURE):
+            png_values, png_generated = read_png(image)
+            values += png_values
+            generated |= png_generated
+        pos = offset + size
+    leftover += data[pos:]
+    views = raw_views(bytes(leftover))
+    return values + views, generated or any(map(looks_generated, views))
+
+
+def read_riff_chunks(data: bytes, pos: int, end: int, leftover: bytearray) -> None:
+    """Add every byte of the chunks in ``data[pos:end]`` to ``leftover``, except WebP pixels."""
+    while pos < end:
+        kind, length = struct.unpack_from("<4sI", data, pos)
+        start = pos + 8
+        stop = start + length
+        if stop + length % 2 > end:
+            raise ValueError("chunk runs past its container")
+        leftover += data[pos:start]
+        if kind == b"ANMF":
+            if length < ANMF_HEADER:
+                raise ValueError("short ANMF chunk")
+            leftover += data[start : start + ANMF_HEADER]
+            read_riff_chunks(data, start + ANMF_HEADER, stop, leftover)
+        elif kind not in WEBP_PIXEL_CHUNKS:
+            leftover += data[start:stop]
+        pos = stop + length % 2
+        leftover += data[stop:pos]
+
+
+def read_webp(data: bytes) -> tuple[list[str], bool]:
+    """Walk a WebP: skip VP8, VP8L and ALPH payloads, read every other byte raw.
+
+    Chunk headers, metadata and unknown chunks, and bytes after the RIFF length are read raw.
+    Raises ValueError or struct.error when a length runs past its container.
+    """
+    (size,) = struct.unpack_from("<I", data, 4)
+    end = 8 + size
+    if end > len(data):
+        raise ValueError("RIFF length runs past the file")
+    leftover = bytearray(data[:12])
+    read_riff_chunks(data, 12, end, leftover)
+    leftover += data[end:]
+    views = raw_views(bytes(leftover))
+    return views, any(map(looks_generated, views))
+
+
+def read_container(data: bytes) -> tuple[list[str], bool]:
+    """Read an ICO, CUR or WebP by structure; anything else, or a file that will not parse, raw."""
+    reader = None
+    if data[:4] in ICO_SIGNATURES:
+        reader = read_ico
+    elif data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        reader = read_webp
+    if reader:
+        try:
+            return reader(data)
+        except (ValueError, struct.error, zlib.error):
+            pass
+    views = raw_views(data)
+    return views, any(map(looks_generated, views))
+
+
 def scan_image(data: bytes, rules: RuleSet, suffix: str) -> list[Hit]:
-    """Scan an image with an allowed suffix; PNG text is decoded, other formats are read raw."""
+    """Scan an image with an allowed suffix, choosing the reader by signature, not by suffix.
+
+    Every byte of the file is either a recognised pixel payload or scanned: PNG text is decoded,
+    ICO, CUR and WebP are walked by structure, and a container that does not parse is read whole.
+    JPEG, GIF and every other format are still read whole as raw bytes.
+    """
     if data.startswith(PNG_SIGNATURE):
         try:
             values, generated = read_png(data)
         except (ValueError, struct.error, zlib.error):
             return [Hit(1, "undecodable", WHY_BAD_IMAGE)]
     else:
-        values = raw_views(data)
-        generated = any(map(looks_generated, values))
+        values, generated = read_container(data)
     hits = scan_values(values, rules, suffix)
     if generated:
         hits.append(Hit(1, "generation_metadata", WHY_GENERATION))
