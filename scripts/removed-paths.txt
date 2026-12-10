@@ -37,6 +37,7 @@
 .github/scripts/thread-transfer-report.test.cjs
 .github/scripts/vercel-deployment-output.test.cjs
 .github/scripts/workflow-credentials.test.cjs
+.github/triage/
 .github/workflows/agent-context-budget.yml
 .github/workflows/deploy-relay.yml
 .github/workflows/desktop-macos-preview-publish.yml
