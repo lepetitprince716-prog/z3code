@@ -26,9 +26,9 @@ import * as Semaphore from "effect/Semaphore";
 import { FetchHttpClient, HttpClient } from "effect/http";
 
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
-import * as ProcessLauncher from "../process/ProcessLauncher.ts";
-import * as WindowsProcessEnvironment from "../process/windowsProcessEnvironment.ts";
-import * as WindowsTcpListeners from "../process/windowsTcpListeners.ts";
+import * as ProcessLauncher from "./ProcessLauncher.ts";
+import * as WindowsProcessEnvironment from "./windowsProcessEnvironment.ts";
+import * as WindowsTcpListeners from "./windowsTcpListeners.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { withoutParentSpan } from "../serverActivation.ts";
 
@@ -77,7 +77,7 @@ export class PortDiscovery extends Context.Service<
      */
     readonly hasAgentServerForThreads: (threadIds: ReadonlySet<ThreadId>) => Effect.Effect<boolean>;
   }
->()("t3/preview/PortScanner/PortDiscovery") {}
+>()("t3/process/PortScanner/PortDiscovery") {}
 
 /**
  * Agents launch with this set to their thread, and every job they start inherits it, so a

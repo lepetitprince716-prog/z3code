@@ -149,7 +149,7 @@ import * as OrchestrationEventStore from "../src/persistence/OrchestrationEventS
 import * as SqlitePersistence from "../src/persistence/Sqlite.ts";
 import * as ManagedPolicy from "../src/policy/ManagedPolicy.ts";
 import * as PreviewManager from "../src/preview/Manager.ts";
-import * as PortScanner from "../src/preview/PortScanner.ts";
+import * as PortScanner from "../src/process/PortScanner.ts";
 import * as ServerBrowser from "../src/preview/ServerBrowser.ts";
 import * as ExternalLauncher from "../src/process/externalLauncher.ts";
 import * as ProcessRunner from "../src/processRunner.ts";
