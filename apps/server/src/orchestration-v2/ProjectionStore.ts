@@ -111,10 +111,8 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import type * as Statement from "effect/sql/Statement";
 
-import { MCP_APP_OUTPUT_KEY } from "@t3tools/shared/mcpApp";
 import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
 import { TURN_FOLD_CLASSIFICATION_TEXT_MAX_CHARS } from "@t3tools/shared/turnFoldReplies";
-import { threadToolOutputAttachmentIds } from "../attachmentStore.ts";
 import { DELEGATED_TASK_MESSAGE_CONDITION } from "./delegatedTaskMessage.ts";
 import {
   DEFERRED_COMMAND_MESSAGE_CONDITION,
@@ -2582,11 +2580,11 @@ function shellFromState(input: {
   };
 }
 
-// Dynamic tool output the client renders inline (MCP apps, viewed images, delegated
+// Dynamic tool output the client renders inline (viewed images, delegated
 // tasks, messages sent to the user), so its work group never defers. Mirrors the LIKE backfill
-// in migration 095 (less its old htmlRender key): a tool name counts anywhere after the first
+// in migration 095, excluding removed renderers: a tool name counts anywhere after the first
 // toolName, so searching from there once avoids rescanning the payload for each nested one.
-const INLINE_WORK_OUTPUT = new RegExp(`${MCP_APP_OUTPUT_KEY}|"viewedImagePath"|sentMessage`, "i");
+const INLINE_WORK_OUTPUT = /"viewedImagePath"|sentMessage/i;
 const TOOL_NAME_PREFIX = /"toolName":"/i;
 const INLINE_TOOL_NAME = /(?:delegate.task|send.to.user)"/is;
 
@@ -8230,21 +8228,13 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       from: number,
       through: number,
     ) {
-      const [messages, renders, answerFiles] = yield* Effect.all([
+      const [messages, answerFiles] = yield* Effect.all([
         sql<{ id: string }>`
       SELECT DISTINCT json_extract(attachment.value, '$.id') AS id
       FROM orchestration_v2_projection_messages AS message,
         json_each(message.payload_json, '$.attachments') AS attachment
       WHERE message.thread_id = ${threadId}
         AND ${runOrdinalBetween("message.run_id", from, through)}
-    `,
-        sql<{ payload_json: string }>`
-      SELECT item.payload_json
-      FROM orchestration_v2_projection_turn_items AS item
-      WHERE item.thread_id = ${threadId}
-        AND item.type = 'dynamic_tool'
-        AND item.payload_json LIKE ${`%${MCP_APP_OUTPUT_KEY}%`}
-        AND ${runOrdinalBetween("item.run_id", from, through)}
     `,
         sql<{ id: string }>`
       SELECT DISTINCT json_extract(attachment.value, '$.id') AS id
@@ -8256,20 +8246,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         AND ${runOrdinalBetween("item.run_id", from, through)}
     `,
       ]);
-      return [
-        ...messages.map((row) => row.id),
-        ...answerFiles.map((row) => row.id),
-        ...threadToolOutputAttachmentIds(
-          threadId,
-          renders.map((row) => {
-            const item = parseEncodedPayload(row.payload_json);
-            return {
-              toolName: typeof item.toolName === "string" ? item.toolName : null,
-              output: item.output,
-            };
-          }),
-        ),
-      ];
+      return [...messages.map((row) => row.id), ...answerFiles.map((row) => row.id)];
     });
 
     const unshownRunAttachmentIds = Effect.fn("ProjectionStore.unshownRunAttachmentIds")(function* (

@@ -142,7 +142,6 @@ import {
   AssistantMetaTimelineRow,
   ProposedPlanTimelineRow,
   SentMessageTimelineRow,
-  McpAppTimelineRow,
 } from "./TimelineAssistantRows";
 import { V2EventTimelineRow } from "./TimelineV2EventRow";
 import { startTimelinePositionRestore } from "./useTimelinePositionRestore";
@@ -326,7 +325,6 @@ interface MessagesTimelineProps {
   availableRevertTurnCounts?: ReadonlyMap<RunId | null, number> | undefined;
   onRevertToTurnCount: (targetTurnCount: number, messageId: MessageId) => void;
   onUseArtifactTemplate?: (template: CodexArtifactTemplate) => void;
-  onSendAppMessage?: (text: string) => Promise<void>;
   onRunShellCommand?: (command: string) => void;
   isRevertingCheckpoint: boolean;
   onImageExpand: (preview: ExpandedImagePreview) => void;
@@ -431,7 +429,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
   availableRevertTurnCounts,
   onRevertToTurnCount,
   onUseArtifactTemplate = NOOP_USE_ARTIFACT_TEMPLATE,
-  onSendAppMessage,
   onRunShellCommand,
   isRevertingCheckpoint,
   onImageExpand,
@@ -493,7 +490,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const [playingAudioRows, setPlayingAudioRows] = useState<ReadonlyMap<HTMLAudioElement, string>>(
     () => new Map(),
   );
-  const [fullscreenAppRowId, setFullscreenAppRowId] = useState<string | null>(null);
   let paintedExpandedRunIds = expandedRunIds;
   let paintedExpandedWorkGroupIds = expandedWorkGroupIds;
   let paintedExpandedAttemptIds = expandedAttemptIds;
@@ -513,7 +509,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
     setSettlingListIdentity(listIdentityKey);
     // A viewer pinned in another thread must not keep live follow off here,
     // nor when that thread comes back.
-    setFullscreenAppRowId(null);
     paintedExpandedRunIds = rememberedPosition?.disclosures?.runs ?? new Set();
     paintedExpandedWorkGroupIds = rememberedPosition?.disclosures?.workGroups ?? new Set();
     paintedExpandedAttemptIds = rememberedPosition?.disclosures?.attempts ?? new Set();
@@ -831,11 +826,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
     setFindListReady(true);
   };
   const [minimapHasPersistentGutter, setMinimapHasPersistentGutter] = useState(false);
-  // Every full-screen viewer reports false when it unmounts, so a row that leaves the list
-  // while full screen releases its pin too.
-  const onAppFullscreenChange = (rowId: string, fullscreen: boolean) => {
-    setFullscreenAppRowId((current) => (fullscreen ? rowId : current === rowId ? null : current));
-  };
   const selectedRowIds = useSelectedTimelineRowIds(timelineViewportElement);
   const alwaysRenderIndices = [
     ...(restoringAlwaysRender?.indices ?? []),
@@ -849,7 +839,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
     ...(firstMessageRow ? [firstMessageRow.id] : []),
     ...(lastMessageRow && lastMessageRow !== firstMessageRow ? [lastMessageRow.id] : []),
     ...(citationAlwaysRender?.keys ?? []),
-    ...(fullscreenAppRowId === null ? [] : [fullscreenAppRowId]),
     ...new Set(
       [...playingAudioRows].filter(([audio]) => audio.isConnected).map(([, rowId]) => rowId),
     ),
@@ -1281,8 +1270,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
     onImageExpand,
     onFileOpen,
     onUseArtifactTemplate,
-    onSendAppMessage,
-    onAppFullscreenChange,
     onFileDownload,
     openPullRequest,
     onOpenToolDiff,
@@ -1320,7 +1307,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
     isCompacting: compactionAwaitingRow,
     isRevertingCheckpoint,
     backgroundWorktreeSetup,
-    awaitingUser: awaitingUser !== null,
     isPreparingWorktree,
     providerStartingLabel,
     providerStarting,
@@ -1403,15 +1389,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     listRef.current = list;
     const scrollNode: HTMLElement | null = list?.getScrollableNode() ?? null;
     registerTimeline?.(scrollNode);
-    const viewport = scrollNode
-      ? attachTimelineViewport(scrollNode, (frame) => {
-          const rowId = frame.closest<HTMLElement>("[data-timeline-row-id]")?.dataset.timelineRowId;
-          if (rowId && list) {
-            list.cancelScroll();
-            list.anchorVisibleContent({ key: rowId });
-          }
-        })
-      : null;
+    const viewport = scrollNode ? attachTimelineViewport(scrollNode) : null;
     viewportRef.current = viewport;
     const stopPreservingReadingPosition = scrollNode
       ? preserveReadingPosition(scrollNode, shouldPreserveReadingPosition)
@@ -1678,8 +1656,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
                 citationPositioning ||
                 (restoringThreadPosition && rememberedPosition?.atEnd === false) ||
                 anchoredEndSpace ||
-                !liveFollowEnabled ||
-                fullscreenAppRowId !== null
+                !liveFollowEnabled
                   ? false
                   : isWorking && !syncing && !prefersReducedMotion && settlingListIdentity === null
                     ? TIMELINE_MAINTAIN_SCROLL_AT_END_SMOOTH
@@ -1907,7 +1884,6 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
                   row.kind === "event" ||
                   row.kind === "attempt-fold" ||
                   row.kind === "sent-message" ||
-                  row.kind === "mcp-app" ||
                   row.kind === "viewed-images"
                 ? "pb-2"
                 : "pb-4",
@@ -1958,7 +1934,6 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       {row.kind === "proposed-plan" ? <ProposedPlanTimelineRow row={row} /> : null}
       {row.kind === "sent-message" ? <SentMessageTimelineRow row={row} /> : null}
       {row.kind === "viewed-images" ? <ViewedImagesTimelineRow row={row} /> : null}
-      {row.kind === "mcp-app" ? <McpAppTimelineRow row={row} /> : null}
       {row.kind === "working" ? <WorkingTimelineRow row={row} /> : null}
       {row.kind === "worktree-setup" ? <WorktreeSetupTimelineRow row={row} /> : null}
       {row.kind === "event" ? <V2EventTimelineRow row={row} /> : null}

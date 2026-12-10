@@ -59,7 +59,6 @@ import type {
   OrchestrationV2UserMessageInputIntent,
   RunAttemptId,
   ScheduledTaskId,
-  TurnItemId,
 } from "@t3tools/contracts";
 import { idleCompactionOf, isCompactionCommandMessage, RunId, ThreadId } from "@t3tools/contracts";
 import {
@@ -75,12 +74,7 @@ import {
 import { claudeResumeCompactionAge } from "@t3tools/shared/claudeCompaction";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { truncate } from "@t3tools/shared/String";
-import type { McpAppReference } from "@t3tools/shared/mcpApp";
-import {
-  compactDynamicToolOutput,
-  sentMessageFromToolItem,
-  mcpAppFromToolItem,
-} from "@t3tools/shared/toolOutput";
+import { compactDynamicToolOutput, sentMessageFromToolItem } from "@t3tools/shared/toolOutput";
 import * as DateTime from "effect/DateTime";
 import { mFallback, msg, plural, part, type M, type Msg } from "gt-i18n";
 import { runStopReasonLabel } from "../contractLabels.ts";
@@ -186,17 +180,6 @@ type RawThreadFeedEntry = (
       readonly runId: RunId | null;
       readonly text: string;
     }
-  | {
-      readonly type: "mcp-app";
-      readonly id: string;
-      readonly createdAt: string;
-      readonly runId: RunId | null;
-      /** The thread and item that own the app; a fork's inherited app is its source's. */
-      readonly sourceThreadId: ThreadId;
-      readonly itemId: TurnItemId;
-      readonly revision: string;
-      readonly app: McpAppReference;
-    }
 ) & { readonly historyEndOrdinal?: number | undefined };
 
 export type ThreadFeedEntry = ThreadFeedEntryContent & {
@@ -213,7 +196,7 @@ export function feedEntryHistoryEndOrdinal(entry: ThreadFeedEntry): number | und
 }
 
 type ThreadFeedEntryContent =
-  | Extract<RawThreadFeedEntry, { type: "message" | "sent-message" | "mcp-app" }>
+  | Extract<RawThreadFeedEntry, { type: "message" | "sent-message" }>
   | {
       readonly type: "activity-group";
       readonly id: string;
@@ -1387,9 +1370,7 @@ function feedEntryFoldRunId(entry: ThreadFeedEntry, runlessKey: RunId | null): R
   if (entry.type === "message") {
     return entry.message.role === "assistant" ? (entry.message.runId ?? runlessKey) : null;
   }
-  return entry.type === "activity-group" ||
-    entry.type === "sent-message" ||
-    entry.type === "mcp-app"
+  return entry.type === "activity-group" || entry.type === "sent-message"
     ? (entry.runId ?? runlessKey)
     : null;
 }
@@ -1780,7 +1761,6 @@ function latestRunsEqual(left: ThreadFeedLatestRun | null, right: ThreadFeedLate
 function staysOutOfFold(entry: ThreadFeedEntry): boolean {
   return (
     entry.type === "sent-message" ||
-    entry.type === "mcp-app" ||
     (entry.type === "activity-group" &&
       entry.activities.some(
         (activity) =>
@@ -3075,29 +3055,16 @@ export function buildThreadFeed(
       continue;
     }
     const activity = toFeedActivity(row, attemptId, resolve);
-    const rowEntries: RawThreadFeedEntry[] = [
-      { type: "activity", id: activity.id, createdAt, runId: item.runId, activity },
-    ];
-    // The card follows its tool activity: a feed restart resumes after a row's last entry.
-    const app = item.type === "dynamic_tool" ? mcpAppFromToolItem(item) : undefined;
-    if (app) {
-      rowEntries.push({
-        type: "mcp-app",
-        id: `mcp-app:${row.visibility}:${row.sourceThreadId}:${row.sourceItemId}`,
-        historyEndOrdinal: item.ordinal,
-        createdAt,
-        runId: item.runId,
-        sourceThreadId: row.sourceThreadId,
-        itemId: row.sourceItemId,
-        revision: turnItemDetailRevision(item),
-        app,
-      });
-    }
-    projectedEntriesCache.set(row, { attemptId, locale, entries: rowEntries });
-    for (const entry of rowEntries) {
-      entries.push(entry);
-      entryRows.push(index);
-    }
+    const entry: RawThreadFeedEntry = {
+      type: "activity",
+      id: activity.id,
+      createdAt,
+      runId: item.runId,
+      activity,
+    };
+    projectedEntriesCache.set(row, { attemptId, locale, entries: [entry] });
+    entries.push(entry);
+    entryRows.push(index);
   }
   const retainedMessageIds = new Set([
     ...foldedAnswerRunIdByMessageId.keys(),

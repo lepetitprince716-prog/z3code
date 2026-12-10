@@ -870,7 +870,7 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
     }),
   );
 
-  it.effect("deleted sources keep the tool output files any live fork shows", () =>
+  it.effect("deleted sources keep the attachments any live fork shows", () =>
     Effect.gen(function* () {
       const projects = yield* ProjectService.ProjectService;
       const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -901,7 +901,7 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
         createdBy: "user",
         creationSource: "web",
       });
-      const inherited = yield* writeHtmlRenderRun({
+      const inherited = yield* writeRunWithAttachment({
         threadId: sourceThreadId,
         key: "inherited",
         ordinal: 1,
@@ -917,7 +917,7 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
           creationSource: "web",
         });
       yield* fork(sourceThreadId, inherited.runId, forkThreadId);
-      const forkPage = yield* writeHtmlRenderRun({
+      const forkPage = yield* writeRunWithAttachment({
         threadId: forkThreadId,
         key: "fork",
         ordinal: 1,
@@ -927,8 +927,8 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
       // Project deletion goes newest first, so it reaches `second` before `first`.
       yield* TestClock.adjust("1 second");
       yield* fork(forkThreadId, forkPage.runId, second);
-      const firstRun = yield* writeHtmlRenderRun({ threadId: first, key: "first", ordinal: 1 });
-      const later = yield* writeHtmlRenderRun({
+      const firstRun = yield* writeRunWithAttachment({ threadId: first, key: "first", ordinal: 1 });
+      const later = yield* writeRunWithAttachment({
         threadId: sourceThreadId,
         key: "later",
         ordinal: 2,
@@ -3414,7 +3414,7 @@ it.layer(layerLegacyImportTest)("OrchestrationV2 legacy import", (it) => {
   );
 });
 
-const writeHtmlRenderRun = Effect.fn("test.writeHtmlRenderRun")(function* (input: {
+const writeRunWithAttachment = Effect.fn("test.writeRunWithAttachment")(function* (input: {
   readonly threadId: ThreadId;
   readonly key: string;
   readonly ordinal: number;
@@ -3468,46 +3468,20 @@ const writeHtmlRenderRun = Effect.fn("test.writeHtmlRenderRun")(function* (input
           nodeId: null,
           role: "user",
           text: "Publish a page",
-          attachments: [],
+          attachments: [
+            {
+              id: attachmentId,
+              type: "file",
+              name: "page.html",
+              mimeType: "text/html",
+              sizeBytes: 11,
+            },
+          ],
           streaming: false,
           createdBy: "user",
           creationSource: "web",
           createdAt: now,
           updatedAt: now,
-        },
-      },
-      {
-        id: EventId.make(`html-fork-item:${input.key}`),
-        type: "turn-item.updated",
-        threadId: input.threadId,
-        runId,
-        occurredAt: now,
-        payload: {
-          id: TurnItemId.make(`html-fork-item:${input.key}`),
-          type: "dynamic_tool",
-          threadId: input.threadId,
-          runId,
-          nodeId: null,
-          providerThreadId: null,
-          providerTurnId: null,
-          nativeItemRef: null,
-          parentItemId: null,
-          ordinal: 0,
-          status: "completed",
-          title: null,
-          startedAt: now,
-          completedAt: now,
-          updatedAt: now,
-          toolName: "weather.get_weather",
-          input: {},
-          output: {
-            t3McpApp: {
-              attachmentId,
-              server: "weather",
-              tool: "get_weather",
-              resourceUri: "ui://weather/dashboard",
-            },
-          },
         },
       },
     ],

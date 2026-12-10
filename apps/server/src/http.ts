@@ -6,12 +6,9 @@ import {
 } from "@t3tools/contracts";
 import { isDevProxiedPath } from "@t3tools/shared/devProxy";
 import {
-  injectMcpAppCookieBootstrap,
-  injectMcpAppDocumentBootstrap,
-  injectMcpAppThemeBootstrap,
-  MCP_APP_MAX_HTML_BYTES,
-} from "@t3tools/shared/mcpApp";
-import { FILE_PREVIEW_SCROLL_SCRIPT } from "@t3tools/shared/htmlRender";
+  FILE_PREVIEW_HTML_MAX_BYTES,
+  FILE_PREVIEW_SCROLL_SCRIPT,
+} from "@t3tools/shared/htmlRender";
 import { hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
 import {
   DESKTOP_READINESS_CHALLENGE_MAX_LENGTH,
@@ -32,7 +29,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Tracer from "effect/Tracer";
-import { cast, pipe } from "effect/Function";
+import { cast } from "effect/Function";
 import {
   HttpClient,
   HttpClientResponse,
@@ -48,7 +45,7 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import { OtlpTracer, OtlpSerialization } from "effect/observability";
 
 import * as ServerConfig from "./config.ts";
-import { ASSET_ROUTE_PREFIX, readMcpAppHtml, resolveAsset } from "./assets/AssetAccess.ts";
+import { ASSET_ROUTE_PREFIX, readFilePreviewHtml, resolveAsset } from "./assets/AssetAccess.ts";
 import { sourceControlMediaResponse } from "./assets/sourceControlMediaResponse.ts";
 import { statMediaFile, streamMediaFile, type OpenMediaFile } from "./assets/MediaFile.ts";
 import {
@@ -179,7 +176,7 @@ function assetByteRange(header: string, size: bigint) {
   };
 }
 
-const FILE_PREVIEW_ETAG_MAX_BYTES = MCP_APP_MAX_HTML_BYTES;
+const FILE_PREVIEW_ETAG_MAX_BYTES = FILE_PREVIEW_HTML_MAX_BYTES;
 
 const readBoundedFile = Effect.fn("readBoundedFile")(function* (filePath: string, limit: number) {
   const fs = yield* FileSystem.FileSystem;
@@ -264,13 +261,11 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
     readonly fileName?: string;
     readonly mimeType?: string;
     readonly file?: OpenMediaFile;
-    readonly renderIntent?: "mcp-app" | "file-preview";
-    readonly mcpAppDocumentProof?: string;
+    readonly renderIntent?: "file-preview";
   },
   rangeHeader?: string,
   ifRangeHeader?: string,
   method: "GET" | "HEAD" = "GET",
-  isFrameNavigation = false,
   conditionalHeaders?: {
     readonly ifNoneMatch?: string | undefined;
     readonly ifModifiedSince?: string | undefined;
@@ -282,33 +277,10 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
     // The signed URL stays the same while the workspace file changes, so a reload must revalidate.
     headers["Cache-Control"] = "private, no-cache";
   }
-  if (
-    asset.renderIntent === "mcp-app" &&
-    !asset.download &&
-    headers["Content-Type"] === "text/html; charset=utf-8"
-  ) {
-    const bytes = yield* readMcpAppHtml(asset.path);
-    if (bytes === null) {
-      return HttpServerResponse.text("MCP app is too large to preview.", { status: 413 });
-    }
-    const html = pipe(
-      new TextDecoder().decode(bytes),
-      injectMcpAppThemeBootstrap,
-      injectMcpAppCookieBootstrap,
-    );
-    // Never return the proof in a readable cross-origin fetch or cache it for one.
-    const proof = asset.mcpAppDocumentProof;
-    if (proof !== undefined) headers["Cache-Control"] = "private, no-store";
-    headers["Referrer-Policy"] = "no-referrer";
-    const body = new TextEncoder().encode(
-      proof === undefined || isFrameNavigation ? injectMcpAppDocumentBootstrap(html, proof) : html,
-    );
-    return bytesOrHeadResponse(body, headers, method);
-  }
   const isFilePreviewHtml =
     isFilePreview && !asset.download && headers["Content-Type"] === "text/html; charset=utf-8";
   if (isFilePreviewHtml) {
-    const bytes = yield* readMcpAppHtml(asset.path);
+    const bytes = yield* readFilePreviewHtml(asset.path);
     // A page too large to buffer falls through and is served as is, without scroll restoration.
     if (bytes !== null) {
       const script = new TextEncoder().encode(FILE_PREVIEW_SCROLL_SCRIPT);
@@ -742,9 +714,6 @@ export const layerAssetRoute = HttpRouter.add(
       request.method === "GET" ? request.headers.range : undefined,
       request.headers["if-range"],
       request.method === "HEAD" ? "HEAD" : "GET",
-      request.headers.origin === undefined &&
-        (request.headers["sec-fetch-mode"] ?? "navigate") === "navigate" &&
-        (request.headers["sec-fetch-dest"] ?? "iframe") === "iframe",
       {
         ifNoneMatch: request.headers["if-none-match"],
         ifModifiedSince: request.headers["if-modified-since"],

@@ -82,7 +82,6 @@ export type AssetUrlState =
       readonly sourcePath?: string;
       readonly imageDimensions?: AssetImageDimensions;
       readonly fileRevision?: string;
-      readonly mcpAppDocumentProof?: string;
     };
 
 export function blockedAssetUrlState(
@@ -126,9 +125,6 @@ export function assetUrlStateFromResult(
       ? { imageDimensions: result.value.imageDimensions }
       : {}),
     ...(result.value.fileRevision !== undefined ? { fileRevision: result.value.fileRevision } : {}),
-    ...(result.value.mcpAppDocumentProof !== undefined
-      ? { mcpAppDocumentProof: result.value.mcpAppDocumentProof }
-      : {}),
   };
 }
 

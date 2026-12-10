@@ -95,6 +95,11 @@ apps/server/src/mcp/toolkits/device/
 apps/server/src/mcp/toolkits/html/
 apps/server/src/mcp/toolkits/preview/
 apps/server/src/mcp/toolkits/previewControls/
+apps/server/src/mcpApps/McpAppModelContext.test.ts
+apps/server/src/mcpApps/McpAppModelContext.ts
+apps/server/src/mcpApps/McpAppRequests.test.ts
+apps/server/src/mcpApps/McpAppRequests.ts
+apps/server/src/mcpApps/McpAppSnapshot.ts
 apps/server/src/preview/
 apps/server/src/project/threadWorkspaceRoot.ts
 apps/server/src/speech/
@@ -102,6 +107,8 @@ apps/server/src/textGeneration/TranscriptionPostProcessing.ts
 apps/server/src/zipArchive.ts
 apps/web/public/.well-known/
 apps/web/public/favicon-16x16.png
+apps/web/src/assets/longLivedAssetUrls.test.ts
+apps/web/src/assets/longLivedAssetUrls.ts
 apps/web/src/assets/snap-shot-click.mp3
 apps/web/src/assets/snap-shot-whoosh.mp3
 apps/web/src/browser/BrowserDeviceToolbar.browser.test.tsx
@@ -161,6 +168,8 @@ apps/web/src/components/chat/ComposerSpeechButton.tsx
 apps/web/src/components/chat/GlobalVoiceInputIndicator.tsx
 apps/web/src/components/chat/HtmlRenderDialog.tsx
 apps/web/src/components/chat/HtmlRenderFrame.tsx
+apps/web/src/components/chat/McpAppFrame.browser.test.tsx
+apps/web/src/components/chat/McpAppFrame.tsx
 apps/web/src/components/chat/ReadAloudBar.tsx
 apps/web/src/components/chat/ReadAloudButton.tsx
 apps/web/src/components/chat/ThreadServersPanel.browser.test.tsx
@@ -168,6 +177,7 @@ apps/web/src/components/chat/VoiceInputErrorPill.tsx
 apps/web/src/components/chat/VoiceInputPill.tsx
 apps/web/src/components/chat/VoiceInputSetup.browser.test.tsx
 apps/web/src/components/chat/VoiceInputSetup.tsx
+apps/web/src/components/chat/mcpAppDocumentLink.ts
 apps/web/src/components/chat/useComposerImageGroups.ts
 apps/web/src/components/desktop/SnapShotCoordinator.browser.test.ts
 apps/web/src/components/desktop/SnapShotCoordinator.tsx
@@ -266,6 +276,7 @@ apps/web/src/components/settings/useHostConnectionChecks.ts
 apps/web/src/components/settings/useSnapShotShortcutRecorder.tsx
 apps/web/src/components/ui/discovery-list.tsx
 apps/web/src/desktopFrontend.test.ts
+apps/web/src/hooks/useHtmlRenderTheme.ts
 apps/web/src/i18n/translations/de.json
 apps/web/src/i18n/translations/es.json
 apps/web/src/i18n/translations/fr.json
@@ -294,6 +305,7 @@ apps/web/src/state/desktopSnapShot.ts
 apps/web/src/state/device.browser.test.tsx
 apps/web/src/state/device.test.ts
 apps/web/src/state/device.ts
+apps/web/src/state/mcpApps.ts
 apps/web/src/state/portForwards.ts
 apps/web/src/state/preview.ts
 apps/web/src/state/previewStream.ts
@@ -313,6 +325,7 @@ docs/user/browser.md
 docs/user/custom-frontends.md
 docs/user/default-browser.md
 docs/user/devices.md
+docs/user/html-renders.md
 docs/user/mobile-notifications.md
 docs/user/snap-shot.md
 docs/user/voice-input.md
@@ -342,6 +355,8 @@ oxlint-plugin-t3code/rules/require-registered-list-scroll.test.ts
 oxlint-plugin-t3code/rules/require-registered-list-scroll.ts
 packages/audio-cpp/
 packages/client-runtime/src/device/
+packages/client-runtime/src/mcpApps/host.test.ts
+packages/client-runtime/src/mcpApps/host.ts
 packages/client-runtime/src/preview/
 packages/client-runtime/src/readAloud.test.ts
 packages/client-runtime/src/readAloud.ts
@@ -349,6 +364,7 @@ packages/client-runtime/src/readAloudEmoji.test.ts
 packages/client-runtime/src/readAloudEmoji.ts
 packages/client-runtime/src/state/device.ts
 packages/client-runtime/src/state/deviceHubAccess.ts
+packages/client-runtime/src/state/mcpApps.ts
 packages/client-runtime/src/state/preview.ts
 packages/client-runtime/src/state/previewTunnel.ts
 packages/client-runtime/src/voice-input/
@@ -356,6 +372,7 @@ packages/contracts/src/browserImport.ts
 packages/contracts/src/browserProfile.ts
 packages/contracts/src/device.test.ts
 packages/contracts/src/device.ts
+packages/contracts/src/mcpApps.ts
 packages/contracts/src/preview.ts
 packages/contracts/src/previewAutomation.ts
 packages/contracts/src/previewCapture.ts
@@ -366,6 +383,8 @@ packages/provider-core/src/server/mcpSession.test.ts
 packages/shared/src/desktopAppControl.test.ts
 packages/shared/src/desktopAppControl.ts
 packages/shared/src/htmlRender.test.ts
+packages/shared/src/mcpApp.test.ts
+packages/shared/src/mcpApp.ts
 packages/shared/src/preview.test.ts
 packages/shared/src/preview.ts
 packages/shared/src/previewViewport.ts

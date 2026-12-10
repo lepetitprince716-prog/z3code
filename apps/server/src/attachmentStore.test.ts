@@ -7,12 +7,10 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   chatAttachmentStableKey,
-  createAttachmentId,
   createDeterministicAttachmentId,
   planAttachmentClaim,
   parseThreadSegmentFromAttachmentId,
   sweepStalePendingAttachments,
-  threadToolOutputAttachmentIds,
 } from "./attachmentStore.ts";
 
 describe("attachmentStore", () => {
@@ -90,24 +88,5 @@ describe("attachmentStore", () => {
     } finally {
       NodeFS.rmSync(attachmentsDir, { recursive: true, force: true });
     }
-  });
-});
-
-describe("threadToolOutputAttachmentIds", () => {
-  it("returns files this thread's tools stored and skips other threads'", () => {
-    const own = createAttachmentId("thread-a", "html")!;
-    const other = createAttachmentId("thread-b", "html")!;
-    const app = (attachmentId: string) => ({
-      toolName: "weather.get_weather",
-      output: {
-        t3McpApp: {
-          attachmentId,
-          server: "weather",
-          tool: "get_weather",
-          resourceUri: "ui://weather/dashboard",
-        },
-      },
-    });
-    expect(threadToolOutputAttachmentIds("thread-a", [app(own), app(other)])).toEqual([own]);
   });
 });

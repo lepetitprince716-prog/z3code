@@ -4,12 +4,6 @@ import {
 } from "@t3tools/contracts";
 import * as Predicate from "effect/Predicate";
 
-import {
-  claudeMcpToolName,
-  MCP_APP_OUTPUT_KEY,
-  readMcpAppReference,
-  type McpAppReference,
-} from "./mcpApp.ts";
 import { resolveT3McpToolId } from "./t3McpToolPresentation.ts";
 
 export const SEND_TO_USER_TOOL_NAME = "send_to_user";
@@ -46,7 +40,6 @@ interface CompactToolOutput {
   taskId?: string;
   scheduledTaskId?: string;
   status?: "rolled_back";
-  [MCP_APP_OUTPUT_KEY]?: McpAppReference;
   thread?: { threadId: string; title?: string; link?: string };
   threads?: Array<{ threadId?: string; status?: "rolled_back" }>;
   linkedCount?: number;
@@ -186,8 +179,6 @@ export function compactDynamicToolOutput(
     ) {
       output.sentMessage = data.sentMessage;
     }
-    const mcpApp = readMcpAppReference(data[MCP_APP_OUTPUT_KEY]);
-    if (mcpApp !== undefined) output[MCP_APP_OUTPUT_KEY] = mcpApp;
     const thread = Predicate.isObject(data.thread) ? data.thread : undefined;
     const nestedThreadId = boundedId(thread?.threadId);
     if (nestedThreadId !== undefined) {
@@ -238,12 +229,6 @@ export function compactDynamicToolOutput(
     delete output.guides;
     delete output.checks;
   }
-  const app = output[MCP_APP_OUTPUT_KEY];
-  if (app?.csp !== undefined && oversized()) {
-    const { csp: _csp, ...rest } = app;
-    output[MCP_APP_OUTPUT_KEY] = rest;
-  }
-  if (oversized()) delete output[MCP_APP_OUTPUT_KEY];
   if (readsThread && output.thread && oversized()) {
     output.thread = { threadId: output.thread.threadId };
   }
@@ -280,28 +265,6 @@ export function compactT3McpToolOutput(
   if (resolved === null) return undefined;
   const compact = compactDynamicToolOutput(value, resolved);
   return compact === undefined ? undefined : { ...compact };
-}
-
-/** Accept app references only when server and tool match the item, so tools cannot impersonate another app source. */
-export function mcpAppFromToolItem(item: {
-  readonly toolName: string | null | undefined;
-  readonly output?: unknown;
-}): McpAppReference | undefined {
-  // Valid MCP app tool names always carry a server qualifier (`server.tool` or `mcp__server__tool`).
-  const toolName = item.toolName;
-  if (
-    item.output == null ||
-    !toolName ||
-    (!toolName.includes(".") && !toolName.startsWith("mcp__"))
-  ) {
-    return undefined;
-  }
-  const app = compactDynamicToolOutput(item.output)?.[MCP_APP_OUTPUT_KEY];
-  return app !== undefined &&
-    (toolName === `${app.server}.${app.tool}` ||
-      toolName === claudeMcpToolName(app.server, app.tool))
-    ? app
-    : undefined;
 }
 
 // A superset of every needle below, so most outputs are rejected by this single scan.
