@@ -8,9 +8,9 @@ import type {
   ComposerContextId,
   EnvironmentContextRecord,
   EnvironmentId,
-  PreviewAnnotationPayload,
   ThreadContextRecord,
 } from "@t3tools/contracts";
+import type { PreviewAnnotationPayload } from "../lib/previewAnnotationPayload";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { videoMimeType } from "@t3tools/shared/video";

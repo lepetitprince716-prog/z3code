@@ -464,7 +464,7 @@ export function PullRequestActionsMenu({
             ) : null}
           </>
         ) : null}
-        <MenuItem onClick={(event) => void openLink(detail.url, { event }).catch(console.error)}>
+        <MenuItem onClick={() => void openLink(detail.url).catch(console.error)}>
           <ArrowUpRightIcon className="size-3.5" />
           {openOnHostText}
         </MenuItem>

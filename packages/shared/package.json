@@ -108,6 +108,10 @@
       "types": "./src/logging.ts",
       "import": "./src/logging.ts"
     },
+    "./loopbackHost": {
+      "types": "./src/loopbackHost.ts",
+      "import": "./src/loopbackHost.ts"
+    },
     "./releaseResource": {
       "types": "./src/releaseResource.ts",
       "import": "./src/releaseResource.ts"
@@ -391,14 +395,6 @@
     "./relayTracing": {
       "types": "./src/relayTracing.ts",
       "import": "./src/relayTracing.ts"
-    },
-    "./preview": {
-      "types": "./src/preview.ts",
-      "import": "./src/preview.ts"
-    },
-    "./previewViewport": {
-      "types": "./src/previewViewport.ts",
-      "import": "./src/previewViewport.ts"
     },
     "./mediaPreview": {
       "types": "./src/mediaPreview.ts",

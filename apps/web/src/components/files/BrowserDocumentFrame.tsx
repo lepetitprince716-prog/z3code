@@ -78,8 +78,8 @@ function PdfDocumentRevision(props: {
         positionKey={props.positionKey}
         initialView={props.initialView}
         onViewChange={props.onViewChange}
-        onOpenLink={(url, event) => {
-          void openLink(url, { event }).catch((cause: unknown) => console.error(cause));
+        onOpenLink={(url) => {
+          void openLink(url).catch((cause: unknown) => console.error(cause));
         }}
         actions={props.actions}
       />

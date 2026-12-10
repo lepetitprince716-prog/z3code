@@ -59,7 +59,6 @@ import * as ProviderCommitBatch from "./ProviderCommitBatch.ts";
 import * as ProviderEventIngestor from "./ProviderEventIngestor.ts";
 import * as ProviderUsageAnalytics from "../telemetry/ProviderUsageAnalytics.ts";
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
-import * as PreviewAgentActivity from "../preview/PreviewAgentActivity.ts";
 import * as RunExecutionService from "./RunExecutionService.ts";
 import * as RunFinalizationService from "./RunFinalizationService.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
@@ -91,7 +90,6 @@ const layerRunExecutionTest = RunExecutionService.layer.pipe(
   Layer.provide(
     Layer.mergeAll(
       McpAppModelContext.layerEmpty,
-      PreviewAgentActivity.layer,
       Layer.mock(CheckpointService.CheckpointServiceV2)({ captureBaseline: () => Effect.void }),
       layerTurnItemPositionsTest,
       mockEventSink({}),
@@ -855,7 +853,6 @@ it.effect("passes the thread's MCP app context to the provider under a safe key"
       RunExecutionService.layer.pipe(
         Layer.provide(
           Layer.mergeAll(
-            PreviewAgentActivity.layer,
             Layer.mock(McpAppModelContext.McpAppModelContext)({
               forThread: () =>
                 Effect.succeed([
@@ -1000,7 +997,6 @@ it.effect("starts the provider when checkpoint baseline capture fails", () =>
       Layer.provide(
         Layer.mergeAll(
           McpAppModelContext.layerEmpty,
-          PreviewAgentActivity.layer,
           Layer.mock(CheckpointService.CheckpointServiceV2)({
             captureBaseline: () =>
               Effect.fail(
@@ -1131,7 +1127,6 @@ it.effect("prompts the provider only after a forked baseline capture finishes", 
       Layer.provide(
         Layer.mergeAll(
           McpAppModelContext.layerEmpty,
-          PreviewAgentActivity.layer,
           Layer.mock(CheckpointService.CheckpointServiceV2)({
             captureBaseline: () =>
               Effect.sleep("1 second").pipe(
@@ -1232,7 +1227,6 @@ it.effect.each(["failure", "interruption", "stale-attempt", "start-guard"] as co
         Layer.provide(
           Layer.mergeAll(
             McpAppModelContext.layerEmpty,
-            PreviewAgentActivity.layer,
             Layer.mock(CheckpointService.CheckpointServiceV2)({
               captureBaseline: () =>
                 scenario === "start-guard" ? Effect.void : Effect.die("not reached"),
@@ -1417,7 +1411,6 @@ it.effect("ingests new member threads of an owned child after the root turn term
               ]),
           }),
           McpAppModelContext.layerEmpty,
-          PreviewAgentActivity.layer,
           Layer.mock(CheckpointService.CheckpointServiceV2)({ captureBaseline: () => Effect.void }),
           layerTurnItemPositionsTest,
           mockEventSink({
@@ -1974,7 +1967,6 @@ it.effect(
         Layer.provide(
           Layer.mergeAll(
             McpAppModelContext.layerEmpty,
-            PreviewAgentActivity.layer,
             Layer.mock(CheckpointService.CheckpointServiceV2)({
               captureBaseline: () => Effect.void,
             }),
@@ -2411,7 +2403,6 @@ it.effect("settles native subagents when a workspace handoff completes the root 
       Layer.provide(
         Layer.mergeAll(
           McpAppModelContext.layerEmpty,
-          PreviewAgentActivity.layer,
           Layer.mock(CheckpointService.CheckpointServiceV2)({
             captureBaseline: () => Effect.void,
           }),
@@ -3043,95 +3034,6 @@ it.effect("interrupts a provider turn that starts after Stop settled its attempt
   }),
 );
 
-// The server browser keeps an agent's tab focused for exactly this span.
-it.effect.each(["completed"] as const)(
-  "reports the thread executing until its %s run's event consumer ends",
-  (outcome) =>
-    Effect.gen(function* () {
-      const gate = yield* Deferred.make<void>();
-      const { previewActivityEnded } = yield* captureRootRunTermination({
-        key: `preview-activity:${outcome}`,
-        shouldFinalizeRun: () => Effect.succeed(true),
-        events: (ids) =>
-          Stream.fromEffect(Deferred.await(gate)).pipe(
-            Stream.flatMap(() =>
-              outcome === "completed"
-                ? Stream.make(rootTerminalEvent(ids, "completed"))
-                : Stream.fail(
-                    new ProviderAdapter.ProviderAdapterEventStreamError({
-                      driver,
-                      providerSessionId: ProviderSessionId.make("session:exited"),
-                      cause: "provider process exited",
-                    }),
-                  ),
-            ),
-          ),
-        afterStart: () =>
-          Effect.gen(function* () {
-            const activity = yield* PreviewAgentActivity.PreviewAgentActivity;
-            assert.isTrue(
-              yield* activity.active(ThreadId.make(`thread:preview-activity:${outcome}`)),
-            );
-            yield* Deferred.succeed(gate, undefined);
-          }),
-      });
-      assert.isTrue(previewActivityEnded);
-    }),
-);
-
-// Background commands keep the consumer alive for the whole session; only the agent's own
-// turn and the children it drives should hold the browser tab focused.
-it.effect.each([
-  { name: "ends once the root turn finishes beside background work", openSubagent: false },
-  { name: "stays while a run-owned subagent continues", openSubagent: true },
-])("preview activity $name", ({ openSubagent }) =>
-  Effect.gen(function* () {
-    const key = `preview-activity:background:${openSubagent}`;
-    const consumerWaiting = yield* Deferred.make<void>();
-    const release = yield* Deferred.make<void>();
-    const providerInstanceId = ProviderInstanceId.make("codex");
-    yield* captureRootRunTermination({
-      key,
-      shouldFinalizeRun: () => Effect.succeed(true),
-      hasPendingBackgroundWorkForThread: () => Effect.succeed(true),
-      events: (ids) =>
-        Stream.concat(
-          Stream.fromIterable([
-            ...(openSubagent
-              ? [
-                  {
-                    type: "subagent.updated",
-                    driver,
-                    subagent: makeRunOwnedSubagentFixture({
-                      ids,
-                      providerInstanceId,
-                      childThreadId: ids.childThreadId,
-                      driver,
-                      status: "running",
-                    }),
-                  } as const,
-                ]
-              : []),
-            rootTerminalEvent(ids, "completed"),
-          ] satisfies ReadonlyArray<ProviderAdapter.ProviderAdapterV2Event>),
-          Stream.fromEffect(
-            Deferred.succeed(consumerWaiting, undefined).pipe(
-              Effect.andThen(Deferred.await(release)),
-            ),
-          ).pipe(Stream.drain),
-        ),
-      afterStart: (closed) =>
-        Effect.gen(function* () {
-          yield* Deferred.await(consumerWaiting);
-          assert.isFalse(yield* Deferred.isDone(closed));
-          const activity = yield* PreviewAgentActivity.PreviewAgentActivity;
-          assert.equal(yield* activity.active(ThreadId.make(`thread:${key}`)), openSubagent);
-          yield* Deferred.succeed(release, undefined);
-        }),
-    });
-  }),
-);
-
 it.effect("fails the run when its event stream ends without a root terminal", () =>
   Effect.gen(function* () {
     const { observed, finalEvents } = yield* captureRootRunTermination({
@@ -3266,9 +3168,7 @@ function captureRootRunTermination(input: {
   readonly beforeTerminalWrite?: (
     request: Parameters<EventSink.EventSinkV2["Service"]["writeIfRunCurrent"]>[0],
   ) => Effect.Effect<boolean, EventSink.EventSinkV2Error>;
-  readonly afterStart?: (
-    closed: Deferred.Deferred<void>,
-  ) => Effect.Effect<void, never, PreviewAgentActivity.PreviewAgentActivity>;
+  readonly afterStart?: (closed: Deferred.Deferred<void>) => Effect.Effect<void>;
   /** Changes the stored rows after the provider reported them, as a concurrent Stop does. */
   readonly settleStored?: (
     work: RunExecutionService.UnsettledWork,
@@ -3400,10 +3300,9 @@ function captureRootRunTermination(input: {
           }),
         ),
       ),
-      Layer.provideMerge(PreviewAgentActivity.layer),
     );
 
-    const previewActivityEnded = yield* Effect.gen(function* () {
+    yield* Effect.gen(function* () {
       const runExecution = yield* RunExecutionService.RunExecutionServiceV2;
       const start = runExecution.startRootRun({
         commandId: CommandId.make(`command:${input.key}`),
@@ -3517,12 +3416,9 @@ function captureRootRunTermination(input: {
       );
       yield* input.afterStart?.(ingestionDone) ?? Effect.void;
       yield* Deferred.await(ingestionDone);
-      const activity = yield* PreviewAgentActivity.PreviewAgentActivity;
-      return !(yield* activity.active(ids.threadId));
     }).pipe(Effect.provide(layerTest));
 
     return {
-      previewActivityEnded,
       written: yield* Ref.get(writtenItems),
       finalEvents: yield* Ref.get(finalEvents),
       observed: yield* Ref.get(observed),
@@ -3877,9 +3773,6 @@ function runBackgroundItemScenario(
     readonly onEventsConsumed?: Effect.Effect<void>;
     // Owner-gated root snapshots store nothing, as after a newer run claims the thread.
     readonly providerThreadOwnerLost?: boolean;
-    readonly afterEvents?: (
-      activity: PreviewAgentActivity.PreviewAgentActivity["Service"],
-    ) => Effect.Effect<void>;
     readonly onFinalized?: (
       events: ReadonlyArray<OrchestrationV2DomainEvent>,
     ) => Effect.Effect<void>;
@@ -3890,9 +3783,6 @@ function runBackgroundItemScenario(
     const providerInstanceId = ProviderInstanceId.make("codex");
     const observed = yield* Ref.make<ReadonlyArray<string>>([]);
     const ingestionDone = yield* Deferred.make<void>();
-    const previewActivity = yield* PreviewAgentActivity.PreviewAgentActivity.pipe(
-      Effect.provide(PreviewAgentActivity.layer),
-    );
     let inSharedCommit = false;
     const coordinator =
       options?.batched === true
@@ -3915,7 +3805,6 @@ function runBackgroundItemScenario(
       Layer.provide(
         Layer.mergeAll(
           McpAppModelContext.layerEmpty,
-          Layer.succeed(PreviewAgentActivity.PreviewAgentActivity, previewActivity),
           Layer.mock(CheckpointService.CheckpointServiceV2)({ captureBaseline: () => Effect.void }),
           layerTurnItemPositionsTest,
           mockEventSink({
@@ -4005,12 +3894,7 @@ function runBackgroundItemScenario(
             const source = makeEvents(ids);
             const events = (Stream.isStream(source) ? source : Stream.fromIterable(source)).pipe(
               Stream.concat(
-                Stream.fromEffect(
-                  Effect.andThen(
-                    options?.onEventsConsumed ?? Effect.void,
-                    options?.afterEvents?.(previewActivity) ?? Effect.void,
-                  ),
-                ).pipe(Stream.drain),
+                Stream.fromEffect(options?.onEventsConsumed ?? Effect.void).pipe(Stream.drain),
               ),
             );
             return {

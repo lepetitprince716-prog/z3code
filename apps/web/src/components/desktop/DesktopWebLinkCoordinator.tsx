@@ -1,11 +1,10 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
-import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { promptLinkAppPath } from "@t3tools/shared/promptLinks";
 import { readPairingAppLink, resolveRemotePairingTarget } from "@t3tools/shared/remote";
@@ -16,26 +15,18 @@ import * as Stream from "effect/Stream";
 import { useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { openFileInPreview, openUrlInPreview } from "../../browser/openFileInPreview";
-import { isPreviewAvailableFor } from "../../browser/previewRuntime";
 import { requestConfirmDialog } from "../../confirmDialog";
 import { connectPairing } from "../../connection/onboarding";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
-import { useComposerDraftStore } from "../../composerDraftStore";
-import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
-import { useScratchProject } from "../../hooks/useScratchProject";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useOpenChangeRequestLink } from "../../lib/openPullRequestLink";
-import { selectActiveRightPanelSurface, useRightPanelStore } from "../../rightPanelStore";
+import { readLocalApi } from "../../localApi";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { resolveThreadRouteTarget } from "../../threadRoutes";
-import { assetEnvironment } from "../../state/assets";
 import { readProject, readThreadShell } from "../../state/entities";
-import { useEnvironmentHttpBaseUrl, usePrimaryEnvironment } from "../../state/environments";
-import { previewEnvironment } from "../../state/preview";
+import { usePrimaryEnvironment } from "../../state/environments";
 import { allReachableShellsLiveAtom } from "../../state/shell";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 
 /** A link handed over by the OS is a plain click: nothing about it asks for the browser. */
@@ -56,47 +47,13 @@ const projectsSettled = (): Promise<void> =>
     ),
   );
 
-function routeThreadRef(routeParams: Record<string, string | undefined>): ScopedThreadRef | null {
-  const target = resolveThreadRouteTarget(routeParams);
-  if (target === null) return null;
-  if (target.kind === "server") return target.threadRef;
-  const session = useComposerDraftStore.getState().getDraftSession(target.draftId);
-  if (!session || session.promotedTo) return null;
-  return scopeThreadRef(session.environmentId, session.threadId);
-}
-
-/**
- * HTML files are served by this machine's environment, so only its threads can
- * take them.
- */
-function threadShowingBrowser(
-  threadRef: ScopedThreadRef | null,
-  fileEnvironmentId: EnvironmentId | null,
-): ScopedThreadRef | null {
-  if (threadRef === null || !isPreviewAvailableFor(threadRef.environmentId)) return null;
-  if (fileEnvironmentId !== null && threadRef.environmentId !== fileEnvironmentId) return null;
-  const surface = selectActiveRightPanelSurface(
-    useRightPanelStore.getState().byThreadKey,
-    threadRef,
-  );
-  return surface?.kind === "preview" ? threadRef : null;
-}
-
 export function DesktopWebLinkCoordinator() {
   const router = useRouter();
   const gt = useGT();
   const primaryEnvironment = usePrimaryEnvironment();
   const openPullRequestsInApp = useClientSettings((settings) => settings.pullRequestLinksOpenInApp);
   const openChangeRequest = useOpenChangeRequestLink();
-  const { scratchEnvironmentId, scratchWorkspaceRootFor, openScratchProject } = useScratchProject();
-  const openThread = useNewThreadHandler();
-  const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
-  const createAssetUrl = useAtomQueryRunner(assetEnvironment.createUrl, {
-    reportFailure: false,
-    refresh: true,
-  });
   const connectPairingEnvironment = useAtomCommand(connectPairing, { reportFailure: false });
-  const httpBaseUrl = useEnvironmentHttpBaseUrl(primaryEnvironment?.environmentId ?? null);
   const queueRef = useRef(Promise.resolve());
   const pairedUrlsRef = useRef(new Set<string>());
   const webLinks = window.desktopBridge?.webLinks;
@@ -151,69 +108,16 @@ export function DesktopWebLinkCoordinator() {
     });
   };
 
-  const startThread = async (
-    url: string,
-    activeEnvironmentId: EnvironmentId | null,
-  ): Promise<ScopedThreadRef | null> => {
-    const environmentId =
-      activeEnvironmentId !== null && scratchWorkspaceRootFor(activeEnvironmentId) !== null
-        ? activeEnvironmentId
-        : scratchEnvironmentId(primaryEnvironment?.environmentId ?? null);
-    if (environmentId === null) {
+  const openInSystemBrowser = async (url: string) => {
+    const localApi = readLocalApi();
+    if (!localApi) {
       reportFailure(url);
-      return null;
+      return;
     }
-    const project = await openScratchProject(environmentId, gt`Could not open the link`);
-    if (!project) return null;
-    const opened = await openThread(scopeProjectRef(project.environmentId, project.id));
-    if (!opened) {
-      reportFailure(url);
-      return null;
-    }
-    const threadRef = scopeThreadRef(project.environmentId, opened.threadId);
-    useRightPanelStore.getState().requestMaximize(threadRef);
-    return threadRef;
+    await localApi.shell
+      .openExternal(url)
+      .catch((error: unknown) => reportFailure(url, thrownErrorMessage(error, m) ?? url));
   };
-
-  const openInBrowser = useEffectEvent(async (url: string) => {
-    const routeParams = router.state.matches.at(-1)?.params ?? {};
-    const isFile = url.startsWith("file:");
-    // Only this machine's environment serves files, so fail before starting a thread.
-    if (isFile && httpBaseUrl === null) {
-      reportFailure(url);
-      return;
-    }
-    const primaryEnvironmentId = primaryEnvironment?.environmentId ?? null;
-    const activeThreadRef = routeThreadRef(routeParams);
-    const threadRef =
-      threadShowingBrowser(activeThreadRef, isFile ? primaryEnvironmentId : null) ??
-      (await startThread(
-        url,
-        // Files need this machine's environment; a webpage follows the thread on screen.
-        isFile ? primaryEnvironmentId : (activeThreadRef?.environmentId ?? null),
-      ));
-    if (threadRef === null) return;
-    const result = isFile
-      ? httpBaseUrl === null
-        ? null
-        : await openFileInPreview({
-            threadRef,
-            filePath: decodeURIComponent(new URL(url).pathname),
-            workspaceRoot: undefined,
-            httpBaseUrl,
-            createAssetUrl,
-            openPreview,
-          })
-      : await openUrlInPreview({ threadRef, url, openPreview });
-    if (result === null) {
-      reportFailure(url);
-      return;
-    }
-    if (result._tag === "Failure") {
-      const error = squashAtomCommandFailure(result);
-      reportFailure(url, thrownErrorMessage(error, m) ?? url);
-    }
-  });
 
   const openLink = useEffectEvent(async (url: string) => {
     const pairingUrl = readPairingAppLink(url);
@@ -241,11 +145,13 @@ export function DesktopWebLinkCoordinator() {
         : undefined;
     // A commit the thread's workspace lacks continues here, after its lookup.
     const openUnavailableCommit = () => {
-      queueRef.current = queueRef.current.then(() => openInBrowser(url)).catch(() => undefined);
+      queueRef.current = queueRef.current
+        .then(() => openInSystemBrowser(url))
+        .catch(() => undefined);
     };
     if (openChangeRequest(externalClick, url, commitThreadRef, undefined, openUnavailableCommit))
       return;
-    await openInBrowser(url);
+    await openInSystemBrowser(url);
   });
 
   const receiveLink = useEffectEvent((url: string) => {

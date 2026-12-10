@@ -459,7 +459,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   anchorMessageId,
   onAnchorReady,
   onAnchorSizeChanged,
-  contentInsetEndAdjustment: composerInsetEnd,
+  contentInsetEndAdjustment,
   onIsAtEndChange,
   liveFollowEnabled,
   onViewportAttach,
@@ -474,9 +474,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
       .os === "windows";
   const gt = useGT();
   const canvas = use(ChatCanvasTimelineContext);
-  const previewEndInset = canvas?.previewEndInset;
-  const contentInsetEndAdjustment =
-    previewEndInset == null ? composerInsetEnd : Math.max(composerInsetEnd, previewEndInset);
   const listIdentityKey = displayThreadKey ?? routeThreadKey;
   // LegendList keys its WeakMap size cache by keyExtractor; a per-mount instance lets
   // unmounted timelines and their detached DOM be collected.

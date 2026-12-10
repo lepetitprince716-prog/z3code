@@ -63,10 +63,6 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 
 ### Workspace tools & media
 
-- [Built-in browser](./browser.md) — Preview tabs, profiles, viewports, element picker, annotations, recordings, and agent browser access.
-- [Import browser sessions](./browser-import.md) — Copying cookies from Chrome, Safari, Firefox, Zen, or Helium into the desktop preview browser.
-- [Use T3 Code as your default browser](./default-browser.md) — Opening links and HTML files in T3 Code on macOS.
-- [Devices](./devices.md) — Live iOS Simulators, Android Emulators, physical Android devices, SSH device hosts, and Simlock pools.
 - [MCP apps](./html-renders.md) — Interactive MCP Apps below their tool calls.
 - [SnapShots](./snap-shot.md) — Desktop window capture with accessibility text attached to drafts.
 - [Voice input](./voice-input.md) — On-device, environment, and cloud speech-to-text dictation and transcript cleanup.

@@ -5,9 +5,9 @@ import {
   type ComposerContextRecord,
   type EnvironmentId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  type PreviewAnnotationPayload,
   type ThreadContextRecord,
 } from "@t3tools/contracts";
+import { type PreviewAnnotationPayload } from "../../lib/previewAnnotationPayload";
 import {
   type ComposerFileAttachment,
   type ComposerThreadDraftState,

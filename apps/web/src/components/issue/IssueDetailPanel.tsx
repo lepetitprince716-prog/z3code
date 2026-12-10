@@ -695,7 +695,7 @@ export function IssueDetailPanel({
               render={<a href={detail.url} target="_blank" rel="noopener noreferrer" />}
               onClick={(event) => {
                 event.preventDefault();
-                void openLink(detail.url, { event }).catch(console.error);
+                void openLink(detail.url).catch(console.error);
               }}
             >
               {detail.displayKey}
@@ -1011,7 +1011,7 @@ export function IssueDetailPanel({
                           }
                           onClick={(event) => {
                             event.preventDefault();
-                            void openLink(item.comment.url!, { event }).catch(console.error);
+                            void openLink(item.comment.url!).catch(console.error);
                           }}
                         >
                           {formatRelativeTimeLabel(item.comment.createdAt, undefined, messages)}

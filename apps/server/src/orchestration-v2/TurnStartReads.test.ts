@@ -457,22 +457,27 @@ it.effect.each(["sqlite"] as const)(
           },
         },
       });
-      const recordingId = "thread-completion-reads-0b9f6c1e-3c1d-4f7a-9d2e-5a6b7c8d9e0f-webm";
+      const appFileId = "thread-completion-reads-0b9f6c1e-3c1d-4f7a-9d2e-5a6b7c8d9e0f-html";
       yield* store.apply({
-        id: EventId.make("attachment:recording-event"),
+        id: EventId.make("attachment:mcp-app-event"),
         type: "turn-item.updated",
         threadId,
         runId: oldRunId,
         occurredAt: now,
         payload: {
           ...item,
-          id: TurnItemId.make("attachment:recording"),
+          id: TurnItemId.make("attachment:mcp-app"),
           type: "dynamic_tool",
-          toolName: "mcp__t3-code__preview_recording_stop",
+          toolName: "weather.get_weather",
           input: {},
-          output: [
-            { type: "text", text: JSON.stringify({ id: recordingId, mimeType: "video/webm" }) },
-          ],
+          output: {
+            t3McpApp: {
+              attachmentId: appFileId,
+              server: "weather",
+              tool: "get_weather",
+              resourceUri: "ui://weather/dashboard",
+            },
+          },
         },
       });
       assert.deepEqual((yield* store.getThreadAttachmentIds(threadId)).toSorted(), [
@@ -480,7 +485,7 @@ it.effect.each(["sqlite"] as const)(
         "answer-image",
         "attachment:old",
         "message-file",
-        recordingId,
+        appFileId,
       ]);
     }).pipe(Effect.provide(layerDatabase)),
 );

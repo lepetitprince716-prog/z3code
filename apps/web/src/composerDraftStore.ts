@@ -19,9 +19,7 @@ import {
   ProviderOptionSelection,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   ProviderOptionSelections,
-  PreviewAnnotationPayloadSchema,
   PastedTextAttachmentSource,
-  type PreviewAnnotationPayload,
   RuntimeMode,
   ThreadContextRecord,
   ThreadGroup,
@@ -32,6 +30,10 @@ import {
   ThreadId,
   SnapShotSource,
 } from "@t3tools/contracts";
+import {
+  PreviewAnnotationPayloadSchema,
+  type PreviewAnnotationPayload,
+} from "./lib/previewAnnotationPayload";
 import {
   parseScopedProjectKey,
   parseScopedThreadKey,
@@ -58,7 +60,6 @@ import type {
 } from "@t3tools/client-runtime/state/shell";
 import { waitForDraftHeroTransition } from "./components/chat/draftHeroTransition";
 import { getLocalStorageItem } from "./hooks/useLocalStorage";
-import { readThreadPreviewState } from "./previewStateStore";
 import {
   readInstanceCustomModels,
   resolveAppModelSelection,
@@ -1732,12 +1733,6 @@ export function readComposerDraftPrompt(target: ComposerThreadTarget): string | 
   return state.draftsByThreadKey[threadKey]?.prompt ?? "";
 }
 
-function draftThreadHasOpenPreview(draftThread: DraftThreadState | undefined): boolean {
-  if (draftThread === undefined) return false;
-  const ref = scopeThreadRef(draftThread.environmentId, draftThread.threadId);
-  return Object.keys(readThreadPreviewState(ref).sessions).length > 0;
-}
-
 function isComposerThreadKeyInUse(mappings: Record<string, string>, threadKey: string): boolean {
   return Object.values(mappings).includes(threadKey);
 }
@@ -2452,8 +2447,7 @@ export function partializeComposerDraftStoreState(
         ([threadKey, draftThread]) =>
           mappedDraftKeys.has(threadKey) ||
           isDraftThreadPromoting(draftThread) ||
-          composerDraftHasUserContent(state.draftsByThreadKey[threadKey]) ||
-          draftThreadHasOpenPreview(draftThread),
+          composerDraftHasUserContent(state.draftsByThreadKey[threadKey]),
       )
       .map(([threadKey]) => threadKey),
   );
@@ -3062,8 +3056,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               !isDraftThreadPromoting(previousDraftThread) &&
               !composerDraftHasUserContent(
                 state.draftsByThreadKey[previousThreadKeyForLogicalProject],
-              ) &&
-              !draftThreadHasOpenPreview(previousDraftThread)
+              )
             ) {
               delete nextDraftThreadsByThreadKey[previousThreadKeyForLogicalProject];
               if (state.draftsByThreadKey[previousThreadKeyForLogicalProject] !== undefined) {

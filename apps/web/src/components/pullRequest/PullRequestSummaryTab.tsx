@@ -153,7 +153,7 @@ function CommentIdentity({
               className="text-muted-foreground hover:text-foreground hover:underline"
               onClick={(event) => {
                 event.preventDefault();
-                void openLink(url, { event }).catch(console.error);
+                void openLink(url).catch(console.error);
               }}
             />
           ) : (

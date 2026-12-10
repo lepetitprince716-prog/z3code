@@ -30,11 +30,11 @@ import {
   type OrchestrationV2ThreadShell,
   type OrchestrationV2ShellSnapshot,
   type ModelSelection,
-  type PreviewAnnotationPayload,
   type ProviderOptionSelection,
   type ScopedThreadRef,
   type ServerProvider,
 } from "@t3tools/contracts";
+import { type PreviewAnnotationPayload } from "./lib/previewAnnotationPayload";
 import { createModelSelection } from "@t3tools/shared/model";
 
 const CODEX_INSTANCE = ProviderInstanceId.make("codex");

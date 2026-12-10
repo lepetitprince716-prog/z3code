@@ -92,7 +92,6 @@ const shortcutContext = () => ({
   terminalFocus: isTerminalFocused(),
   terminalOpen: false,
   previewFocus: false,
-  previewOpen: false,
   isWeb: !isElectron,
   isDesktop: isElectron,
 });

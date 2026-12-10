@@ -61,12 +61,6 @@ export * from "./agentSessions.ts";
 export * from "./assets.ts";
 export * from "./review.ts";
 export * from "./mcpApps.ts";
-export * from "./browserImport.ts";
-export * from "./browserProfile.ts";
-export * from "./device.ts";
-export * from "./preview.ts";
-export * from "./previewAutomation.ts";
-export * from "./previewCapture.ts";
 export * from "./usage.ts";
 export * from "./scheduledTask.ts";
 export * from "./milestones.ts";
@@ -82,3 +76,4 @@ export * from "./settingsSecretValue.ts";
 export * from "./clientRpcPermissions.ts";
 
 export * from "./readAloud.ts";
+export * from "./localServer.ts";

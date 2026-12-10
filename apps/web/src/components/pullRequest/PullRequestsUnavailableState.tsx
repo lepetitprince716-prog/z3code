@@ -57,7 +57,7 @@ export function PullRequestsUnavailableState({
               render={<a href={host.url} target="_blank" rel="noopener noreferrer" />}
               onClick={(event) => {
                 event.preventDefault();
-                void openLink(host.url, { event }).catch(console.error);
+                void openLink(host.url).catch(console.error);
               }}
             >
               <ExternalLinkIcon aria-hidden className="size-3.5" />

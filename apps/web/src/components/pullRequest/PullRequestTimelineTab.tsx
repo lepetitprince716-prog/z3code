@@ -226,10 +226,7 @@ function AddToChatButton({
   );
 }
 
-type OpenOnHost = (
-  url: string,
-  event: { readonly metaKey: boolean; readonly ctrlKey: boolean; readonly button?: number },
-) => void;
+type OpenOnHost = (url: string) => void;
 
 function OpenOnHostButton({ url, onOpen }: { url: string | null; onOpen: OpenOnHost }) {
   const gt = useGT();
@@ -239,7 +236,7 @@ function OpenOnHostButton({ url, onOpen }: { url: string | null; onOpen: OpenOnH
       variant="ghost-muted"
       className="-mr-1 shrink-0"
       aria-label={gt`Open activity on host`}
-      onClick={(event) => onOpen(url, event)}
+      onClick={() => onOpen(url)}
     >
       <ExternalLinkIcon className="size-3" />
     </Button>
@@ -991,8 +988,8 @@ export function PullRequestTimelineTab({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the hold observes DOM outside React and must end with the tab
   useEffect(() => () => stopHolding.current?.(), []);
   const openLink = useOpenLink(threadRef);
-  const openOnHost: OpenOnHost = (url, event) => {
-    void openLink(url, { event }).catch(console.error);
+  const openOnHost: OpenOnHost = (url) => {
+    void openLink(url).catch(console.error);
   };
 
   const rowKey = (row: PullRequestTimelineRow) => {

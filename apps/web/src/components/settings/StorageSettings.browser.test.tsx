@@ -111,7 +111,6 @@ function setup() {
       worktreeOnMerge: false,
       worktreeOnDelete: false,
       worktreeUnchanged: false,
-      browserArtifactsAfterDays: null,
       logsAfterDays: null,
     },
     projectSettingsOverrides: {},
@@ -131,14 +130,14 @@ const panel = () => (
   </RegistryProvider>
 );
 
-const rule = "Delete old browser artifacts";
+const rule = "Delete old rotated logs";
 const ruleSwitch = (screen: Screen) => screen.getByRole("switch", { name: rule });
 const daysInput = (screen: Screen) => screen.getByLabelText(`${rule} in days`);
 const saves = () => state.update.mock.calls.map(([patch]) => patch.storageCleanup);
 const withSavedAge = (days: number) => {
   state.settings = {
     ...state.settings,
-    storageCleanup: { ...state.settings.storageCleanup, browserArtifactsAfterDays: days },
+    storageCleanup: { ...state.settings.storageCleanup, logsAfterDays: days },
   };
 };
 
@@ -152,7 +151,7 @@ it("saves a newly enabled retention rule only once its age is committed", async 
 
   await userEvent.fill(daysInput(screen), "30");
   await userEvent.keyboard("{Enter}");
-  expect(saves()).toEqual([{ browserArtifactsAfterDays: 30 }]);
+  expect(saves()).toEqual([{ logsAfterDays: 30 }]);
   await expect.element(daysInput(screen)).toHaveFocus();
   await expect.element(ruleSwitch(screen)).toBeChecked();
 });
@@ -224,5 +223,5 @@ it("saves a stepped first age only once it is committed", async () => {
   await expect.element(daysInput(screen)).toHaveValue("10");
   expect(state.update).not.toHaveBeenCalled();
   await userEvent.keyboard("{Enter}");
-  expect(saves()).toEqual([{ browserArtifactsAfterDays: 10 }]);
+  expect(saves()).toEqual([{ logsAfterDays: 10 }]);
 });

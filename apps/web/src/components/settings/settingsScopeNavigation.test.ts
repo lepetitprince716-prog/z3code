@@ -33,7 +33,7 @@ function createSettingsRouter(initialEntry = "/settings/general") {
   });
   const general = createRoute({ getParentRoute: () => settings, path: "general" });
   const projects = createRoute({ getParentRoute: () => settings, path: "projects" });
-  const integrations = createRoute({ getParentRoute: () => settings, path: "integrations" });
+  const keybindings = createRoute({ getParentRoute: () => settings, path: "keybindings" });
   const sourceControl = createRoute({ getParentRoute: () => settings, path: "source-control" });
   const providers = createRoute({
     getParentRoute: () => settings,
@@ -61,7 +61,7 @@ function createSettingsRouter(initialEntry = "/settings/general") {
       settings.addChildren([
         general,
         projects,
-        integrations,
+        keybindings,
         sourceControl,
         providers,
         scheduledTasks,
@@ -88,7 +88,7 @@ describe("settings scope navigation", () => {
   it("preserves the checkout through category and settings-search navigation", async () => {
     const router = createSettingsRouter();
     await router.navigate({ to: "/settings/general", search: checkoutSearch, hash: "new-threads" });
-    await router.navigate({ to: "/settings/integrations", hash: "", replace: true });
+    await router.navigate({ to: "/settings/keybindings", hash: "", replace: true });
     expect(router.state.location.search).toEqual(checkoutSearch);
     expect(router.state.location.hash).toBe("");
     await router.navigate({ to: "/settings/source-control", hash: "source-control-writing-style" });

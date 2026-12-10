@@ -9,7 +9,6 @@ import {
 } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
 
 import { act, render } from "../../test/render";
 import { useRightPanelStore } from "../rightPanelStore";
@@ -106,18 +105,6 @@ vi.mock(import("../hooks/useFileMetadata"), async (original) => ({
 }));
 vi.mock(import("./files/useFileDownload"), () => ({ useFileDownload: () => state.download }));
 vi.mock(import("../env"), async (original) => ({ ...(await original()), isElectron: true }));
-// Desktop can forward this environment's ports: it runs on another machine.
-vi.mock(import("../state/portForwards"), async (original) => ({
-  ...(await original()),
-  canForwardPorts: () => true,
-  useForwardLocality: () => "remote" as const,
-  usePortForwards: () => [],
-  forwardPort: (async (environmentId: string, remotePort: number) => ({
-    environmentId,
-    remotePort,
-    localPort: 45000,
-  })) as never,
-}));
 vi.mock(import("../state/environments"), async (original) => ({
   ...(await original()),
   useEnvironment: (() => ({
@@ -267,21 +254,4 @@ it.each(["link-to-thread"])("rechecks %s after a native context menu returns", a
       }),
     }),
   );
-});
-
-it("opens a remote environment's localhost link in the system browser through a forward", async () => {
-  using _setup = setup();
-  await using screen = await renderMarkdown("[App](http://localhost:3000/docs?x=1#top)");
-  // Keeps the test page from following the link; React's handlers run before this.
-  const stopNavigation = (event: Event) => event.preventDefault();
-  window.addEventListener("click", stopNavigation);
-  try {
-    await userEvent.click(screen.anchor(), { modifiers: ["ControlOrMeta"] });
-  } finally {
-    window.removeEventListener("click", stopNavigation);
-  }
-  await vi.waitFor(() =>
-    expect(state.openExternal).toHaveBeenCalledWith("http://localhost:45000/docs?x=1#top"),
-  );
-  expect(state.openExternal).not.toHaveBeenCalledWith("http://localhost:3000/docs?x=1#top");
 });

@@ -35,7 +35,7 @@ export function PullRequestMoreReplies({
           className="hover:text-foreground hover:underline"
           onClick={(event) => {
             event.preventDefault();
-            void openLink(url, { event }).catch(console.error);
+            void openLink(url).catch(console.error);
           }}
         >
           <T>View on host</T>

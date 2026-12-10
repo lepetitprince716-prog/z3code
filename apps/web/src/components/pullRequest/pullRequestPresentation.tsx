@@ -536,7 +536,7 @@ export function PullRequestActorLabel({
             }
             onClick={(event) => {
               event.preventDefault();
-              void openLink(profileUrl, { event }).catch(console.error);
+              void openLink(profileUrl).catch(console.error);
             }}
           />
         ) : (

@@ -3,8 +3,8 @@ import {
   MessageId,
   OrchestrationMessageContext,
   ThreadId,
-  type PreviewAnnotationPayload,
 } from "@t3tools/contracts";
+import { type PreviewAnnotationPayload } from "./previewAnnotationPayload";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 

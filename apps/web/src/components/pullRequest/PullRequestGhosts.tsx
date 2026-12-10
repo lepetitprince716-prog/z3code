@@ -172,9 +172,9 @@ export function PullRequestDetailGhost({
               <>
                 <span className="min-w-0 truncate font-medium">{seed.repository}</span>
                 <InlineButton
-                  onClick={(event) => void openLink(seed.url, { event }).catch(console.error)}
+                  onClick={() => void openLink(seed.url).catch(console.error)}
                   onAuxClick={(event) => {
-                    if (event.button === 1) void openLink(seed.url, { event }).catch(console.error);
+                    if (event.button === 1) void openLink(seed.url).catch(console.error);
                   }}
                   aria-label={gt`Open ${select(
                     { term: changeRequestTermKind(terminology) },

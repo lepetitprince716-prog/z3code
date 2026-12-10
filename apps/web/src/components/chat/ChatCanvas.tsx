@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties } from "react";
 import { useStore } from "zustand";
 import { ChatCanvasContext, ChatCanvasTimelineContext } from "./ChatCanvasContext";
-import type { ChatCanvasPreview } from "./chatCanvasLayout";
 import {
   resolveChatCanvasModel,
   selectCanvasMeasurements,
@@ -49,8 +48,6 @@ function measureTransitionWidths(element: HTMLElement, transitions: CSSTransitio
 export function ChatCanvas({
   store,
   threadRef,
-  preview,
-  composerOverlayElement,
   detailsCardTopInset = 0,
   rightPanelOpen,
   children,
@@ -61,9 +58,6 @@ export function ChatCanvas({
   rightPanelOpen: boolean;
   /** The thread whose details card sits on the canvas; other threads' measurements are stale. */
   threadRef: ScopedThreadRef | null;
-  /** The thread's mini player while it renders on this canvas. */
-  preview: ChatCanvasPreview | null;
-  composerOverlayElement: HTMLElement | null;
   detailsCardTopInset?: number;
 }) {
   const elementRef = useRef<HTMLDivElement | null>(null);
@@ -128,7 +122,6 @@ export function ChatCanvas({
           maxChatWidth: Number.parseFloat(styles.width),
           minChatWidth: Number.parseFloat(styles.minWidth),
           detailsCardWidth: Number.parseFloat(getComputedStyle(detailsCardProbe).width),
-          composerHeight: composerOverlayElement?.getBoundingClientRect().height ?? 0,
           timelineGutter: timelineElement
             ? (timelineElement.offsetWidth - timelineElement.clientWidth) / 2
             : 0,
@@ -139,14 +132,13 @@ export function ChatCanvas({
     measure();
     const observed: Element[] = [element, probe, detailsCardProbe];
     if (findBar) observed.push(findBar);
-    if (composerOverlayElement) observed.push(composerOverlayElement);
     if (timelineElement) observed.push(timelineElement);
     const stopObserving = observeResize(observed, measure);
     return () => {
       disposed = true;
       stopObserving();
     };
-  }, [store, composerOverlayElement, timelineElement, detailsCardTopInset, rightPanelOpen]);
+  }, [store, timelineElement, detailsCardTopInset, rightPanelOpen]);
   const detailsCardInlineOpen = useRightPanelStore((state) =>
     threadRef === null
       ? false
@@ -156,33 +148,24 @@ export function ChatCanvas({
     measurements,
     detailsCardMeasurement,
     threadRef,
-    preview,
     detailsCardInlineOpen,
   });
   const context = {
     container: model.container,
     lane: model.lane,
     layout: model.layout,
-    previewKey: preview?.key ?? null,
     measureDetailsCard: store.getState().measureDetailsCard,
     detailsCardTopInset: model.detailsCardTopInset,
-    preferredDetailsCard: model.preferredDetailsCard,
     detailsCardPlacement: model.detailsCardPlacement,
   };
   const { layout } = context;
-  const frame = layout.overlapsChat ? layout.frame : null;
-  const height = model.container.height;
-  // A floating preview over the lower half of the chat covers the timeline's last rows.
-  const previewEndInset =
-    !frame || frame.y + frame.height / 2 < height / 2 ? null : Math.ceil(height - frame.y);
-  const timelineContext = { previewEndInset, registerTimeline };
+  const timelineContext = { registerTimeline };
   return (
     <ChatCanvasContext value={context}>
       <div
         {...props}
         ref={elementRef}
         data-chat-canvas
-        data-preview-overlaps-chat={layout.overlapsChat || undefined}
         className="relative flex min-h-0 min-w-0 flex-1 flex-col"
         style={
           {

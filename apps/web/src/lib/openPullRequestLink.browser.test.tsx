@@ -94,7 +94,6 @@ function setup() {
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     pullRequestLinksOpenInApp: true,
-    browserLinkTarget: "system",
   });
   useDiffPanelStore.setState({
     byThreadKey: {},

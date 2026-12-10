@@ -81,9 +81,9 @@ function NumberLink({
         <button
           type="button"
           {...(focusable ? {} : { tabIndex: -1 })}
-          onClick={(event) => void openLink(detail.url, { event }).catch(console.error)}
+          onClick={() => void openLink(detail.url).catch(console.error)}
           onAuxClick={(event) => {
-            if (event.button === 1) void openLink(detail.url, { event }).catch(console.error);
+            if (event.button === 1) void openLink(detail.url).catch(console.error);
           }}
           onContextMenu={(event) => openNumberContextMenu(event, detail)}
           className={cn(
@@ -155,12 +155,9 @@ export function PullRequestDetailCrumbs({
                 repositoryUrl ? (
                   <button
                     type="button"
-                    onClick={(event) =>
-                      void openLink(repositoryUrl, { event }).catch(console.error)
-                    }
+                    onClick={() => void openLink(repositoryUrl).catch(console.error)}
                     onAuxClick={(event) => {
-                      if (event.button === 1)
-                        void openLink(repositoryUrl, { event }).catch(console.error);
+                      if (event.button === 1) void openLink(repositoryUrl).catch(console.error);
                     }}
                     className="min-w-0 cursor-pointer truncate text-left font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
                   >
