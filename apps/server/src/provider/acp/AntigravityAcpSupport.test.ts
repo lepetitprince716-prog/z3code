@@ -13,7 +13,6 @@ import {
   applyAntigravityAcpModelSelection,
   antigravityPermissionDisposition,
   antigravityServesT3Code,
-  antigravitySessionMeta,
   antigravitySessionMode,
   buildAntigravityPrompt,
   readAntigravityProfileMcpNames,
@@ -62,24 +61,6 @@ describe("antigravityServesT3Code", () => {
     ["1.5.1", true],
   ] as const)("%s → %s", (version, serves) => {
     expect(antigravityServesT3Code(version)).toBe(serves);
-  });
-});
-
-describe("Antigravity system prompt append", () => {
-  it.each([false, true])("advertised append %s", (advertisedAppend) => {
-    const initialize = {
-      protocolVersion: 1,
-      ...(advertisedAppend
-        ? { agentCapabilities: { _meta: { antigravity: { systemPrompt: { append: true } } } } }
-        : {}),
-    };
-    // Helpers send no append.
-    expect(antigravitySessionMeta(initialize)).toBeUndefined();
-    expect(antigravitySessionMeta(initialize, "<pull_request_linking/>")).toEqual(
-      advertisedAppend
-        ? { antigravity: { systemPrompt: { append: "<pull_request_linking/>" } } }
-        : undefined,
-    );
   });
 });
 

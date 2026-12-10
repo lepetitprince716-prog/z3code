@@ -146,6 +146,20 @@ class ScopeTest(GuardTest):
             f"fork diff app.txt:4: lan_ip -- {why}",
         )
 
+    def test_moved_lines_are_judged_only_in_a_block_with_a_new_line(self) -> None:
+        self.repo.write("list.txt", f"a\nhost {LAN}\nb\nc\nd\ne\n")
+        self.repo.fork(self.repo.commit("Upstream list"))
+        self.repo.write("list.txt", f"mine\na\nb\nc\nd\ne\nhost {LAN}\n")
+        self.repo.commit("Move a line and add one far from it")
+        self.assertFindings(self.repo.scan("--fork", "HEAD", "--net", "HEAD"))
+        self.repo.write("list.txt", f"mine\na\nb\nc\nd\ne\nalso mine\nhost {LAN}\n")
+        self.repo.commit("Add a line above it")
+        why = "private, CGNAT or link-local IPv4 address; it points at a home or fleet network"
+        self.assertFindings(
+            self.repo.scan("--fork", "HEAD", "--net", "HEAD"),
+            f"fork diff list.txt:8: lan_ip -- {why}",
+        )
+
     def test_staged_lines_only(self) -> None:
         self.repo.fork(self.base)
         self.repo.write("app.txt", f"one\nupstream host {LAN}\nthree\nmine {HOME}/notes\n")
@@ -366,6 +380,47 @@ class SecretScanTest(GuardTest):
         for mode in ("fork", "net"):
             result = self.repo.secret_scan(mode, "HEAD")
             self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_key_under_a_header_that_only_moved_is_found(self) -> None:
+        begin, end = "-----BEGIN " + "PRIVATE KEY-----", "-----END " + "PRIVATE KEY-----"
+        notes = [f"line {number}" for number in range(8)]
+        self.repo.write("keys.md", "\n".join(["", *notes, begin, "PLACEHOLDER", end]) + "\n")
+        self.repo.fork(self.repo.commit("Upstream doc with a placeholder key"))
+        body = [random_text(64) for _ in range(12)]
+        self.repo.write("keys.md", "\n".join([begin, "", *body, end, *notes]) + "\n")
+        self.repo.commit("A key under the header, one unchanged line below it")
+        self.assertIn("keys.md:1: credential_shape", self.repo.scan("--net", "HEAD").stdout)
+        report = self.repo.secret_scan("net", "HEAD").stderr
+        self.assertIn("private-key fork-diff/keys.md:1", report)
+
+    def test_catalog_entry_ids_are_not_keys(self) -> None:
+        self.repo.fork(self.base)
+        catalog = "apps/web/src/i18n/translations/en.json"
+        entries = '{\n  "0f3a9c1d2b4e5f60": "API key",\n  "7b1e4d9a0c3f2e58": "Save"\n}\n'
+        for path in (catalog, f"vendor/{catalog}", "notes.json"):
+            self.repo.write(path, entries)
+        self.repo.git("add", ".")
+        scans = [("staged/", self.repo.secret_scan("staged"))]
+        self.repo.commit("Add strings")
+        scans.append(("/files/", self.repo.secret_scan("fork", "HEAD")))
+        scans.append(("fork-diff/", self.repo.secret_scan("net", "HEAD")))
+        for folder, result in scans:
+            self.assertIn(f"{folder}notes.json:2", result.stderr)
+            self.assertIn(f"{folder}vendor/{catalog}:2", result.stderr)
+            self.assertNotIn(f"{folder}{catalog}", result.stderr)
+        text = "export API_" + "KEY=" + "f145e7a8" + "3d60b29c"
+        digits = "40718529" + "63041587"
+        more = (
+            f'"{text}",\n  "9c2d5e8f1a3b4c6d": "{registry_token()}",\n'
+            f'  "5d6e7f8091a2b3c4": "Asana",\n  "{digits}": "Save"'
+        )
+        self.repo.write(catalog, entries.replace('"Save"', more))
+        head = self.repo.commit("Add a key, a token and a client id to the texts", catalog)
+        folder = f"commit-{head[:12]}/files/"
+        report = self.repo.secret_scan("fork", "HEAD").stderr
+        self.assertIn(f"generic-api-key {folder}{catalog}:3", report)
+        self.assertIn(f"npm-access-token {folder}{catalog}:4", report)
+        self.assertIn(f"asana-client-id {folder}{catalog}:5", report)
 
     def test_staged_and_message(self) -> None:
         self.repo.fork(self.base)

@@ -426,7 +426,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/appearance",
     searchTerms: [
       msg(
-        "customize layout sidebar thread row card line branch worktree environment machine project pull request issues terminals agents hide move",
+        "customize layout sidebar thread row card line branch worktree environment machine project pull request terminals agents hide move",
       ),
     ],
   },
@@ -512,7 +512,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "navigation-entries",
     title: msg("Navigation entries"),
     to: "/settings/general",
-    searchTerms: [msg("hide show sidebar tabs pull requests issues usage")],
+    searchTerms: [msg("hide show sidebar tabs pull requests usage")],
   },
   {
     id: "project-order",
@@ -618,22 +618,6 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/labs",
     scope: "environment-defaults",
     searchTerms: [msg("beta link another machine vps peer agents work there delegate")],
-  },
-  {
-    id: "workflows-beta",
-    title: msg("Workflows"),
-    to: "/settings/labs",
-    scope: "environment-defaults",
-    searchTerms: [msg("beta workflow durable runs automation steps schedule webhook folder")],
-  },
-  {
-    id: "workflow-skipped-runs",
-    title: msg("Skipped runs kept"),
-    to: "/settings/labs",
-    // Shown only while workflows are on, so search lands on the switch that turns them on.
-    targetId: "workflows-beta",
-    scope: "environment-defaults",
-    searchTerms: [msg("workflow history retention delete old skipped runs webhook")],
   },
   {
     id: "prompt-suggestions-beta",
@@ -1356,13 +1340,6 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/source-control",
     scope: "project-defaults",
     searchTerms: [msg("pull request merge squash rebase last selected")],
-  },
-  {
-    id: "issue-trackers",
-    title: msg("Issue trackers"),
-    to: "/settings/source-control",
-    scope: "environment-defaults",
-    searchTerms: [msg("linear jira issues tracker team api key connect bind project")],
   },
   {
     id: "source-control",

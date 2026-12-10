@@ -15,7 +15,7 @@ export interface ReopenOwnerState {
   environmentKnown: boolean;
   catalogReady: boolean;
   ownerExists: boolean;
-  /** False only for a side chat tab whose thread is gone, or a workflow run gone from its list. */
+  /** False only for a side chat tab whose thread is gone. */
   sideChatExists: boolean;
   shellLive: boolean;
   panel: ThreadRightPanelState;
@@ -66,24 +66,6 @@ export function pullRequestsSearchForRestore<S extends object>(
     ...(selected.environmentId === undefined
       ? {}
       : { selectedEnvironmentId: selected.environmentId as EnvironmentId }),
-  };
-}
-
-export function issuesSearchForRestore<S extends object>(
-  preferences: S,
-  selected: RightPanelSurface | null,
-) {
-  if (selected?.kind !== "issue") return preferences;
-  return {
-    ...preferences,
-    ...(selected.environmentId === undefined
-      ? {}
-      : { selectedEnvironmentId: selected.environmentId as EnvironmentId }),
-    selectedProjectId: selected.projectId as ProjectId,
-    ...(selected.host === undefined ? {} : { selectedHost: selected.host }),
-    tracker: selected.tracker,
-    scope: selected.scope,
-    key: selected.key,
   };
 }
 
@@ -154,17 +136,12 @@ export async function reopenClosedView(
     case "pull-request":
       panels.openPullRequest(ref, surface);
       break;
-    case "issue":
-      panels.openIssue(ref, surface);
-      break;
     case "thread":
       panels.openThread(ref, surface.threadId);
       break;
     case "linked-thread":
       panels.openLinkedThread(ref, surface);
       break;
-    case "workflow-run":
-      return false;
     default:
       panels.open(ref, surface.kind);
   }
