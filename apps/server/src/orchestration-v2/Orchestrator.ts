@@ -549,12 +549,6 @@ export interface OrchestratorV2Shape {
     },
     OrchestratorV2Error
   >;
-  readonly getPullRequestSnapshot: (
-    options: Parameters<ProjectionStoreV2["Service"]["getPullRequestSnapshot"]>[0],
-  ) => Effect.Effect<
-    Effect.Success<ReturnType<ProjectionStoreV2["Service"]["getPullRequestSnapshot"]>>,
-    OrchestratorV2Error
-  >;
   readonly getAgentAwarenessSnapshot: (
     threadId?: ThreadId,
     options?: Parameters<ProjectionStoreV2["Service"]["getAgentAwarenessSnapshot"]>[1],
@@ -18179,11 +18173,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           .pipe(Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause })));
       },
     ),
-    getPullRequestSnapshot: Effect.fn("OrchestratorV2.getPullRequestSnapshot")(function (options) {
-      return projectionStore
-        .getPullRequestSnapshot(options)
-        .pipe(Effect.mapError(shellProjectionError));
-    }),
     getAgentAwarenessSnapshot: Effect.fn("OrchestratorV2.getAgentAwarenessSnapshot")(
       function (threadId, options) {
         return projectionStore

@@ -360,16 +360,6 @@ const makeHarness = Effect.fn("makeThreadSettlementHarness")(function* (options:
         ),
     }),
     Layer.mock(ProjectionStore.ProjectionStoreV2)({
-      getThreadsWithPullRequests: (_threadId, readOptions) =>
-        Ref.get(snapshots).pipe(
-          Effect.map((snapshot) =>
-            snapshot.threads
-              .filter(
-                (thread) => readOptions?.includeArchived === true || thread.archivedAt === null,
-              )
-              .map((thread) => ({ ...thread, pullRequests: thread.pullRequests ?? [] })),
-          ),
-        ),
       ...options.projections,
       getSettlementCandidates: (threadId) =>
         Ref.update(candidateReads, (reads) => [...reads, threadId]).pipe(

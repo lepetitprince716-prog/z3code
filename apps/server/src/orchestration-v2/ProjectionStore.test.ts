@@ -6743,79 +6743,6 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           .filter((id) => id === readThreadId || id === laterThreadId);
 
       yield* createThread(readThreadId);
-      yield* sql`UPDATE orchestration_v2_projection_threads
-        SET payload_json = json_set(payload_json, '$.linkedPullRequest', json(${JSON.stringify({
-          projectId: "project:shell-read",
-          repository: "acme/project",
-          number: 42,
-          url: "https://github.com/acme/project/pull/42",
-        })})) WHERE thread_id = ${readThreadId}`;
-      const [latest] = yield* sql<{ readonly sequence: number }>`
-        SELECT COALESCE(MAX(sequence), 0) AS sequence FROM orchestration_events`;
-      const trace = traceSqlStatements();
-      const discovery = yield* projectionStore
-        .getPullRequestSnapshot({})
-        .pipe(Effect.withTracer(trace.tracer));
-      assert.deepEqual(
-        discovery.threads
-          .map((thread) => thread.id)
-          .filter((id) => id === readThreadId || id === laterThreadId),
-        [readThreadId],
-      );
-      assert.strictEqual(discovery.snapshotSequence, latest?.sequence);
-      assert.strictEqual(trace.queryTransactions.length, 2);
-      assert.isNotNull(trace.queryTransactions[0]);
-      assert.strictEqual(new Set(trace.queryTransactions).size, 1);
-      assert.isFalse(
-        trace.statements.some((query) =>
-          /orchestration_v2_projection_(runs|messages|turn_items|provider_threads)/.test(query),
-        ),
-      );
-      const fullShell = (yield* projectionStore.getShellSnapshot()).threads.find(
-        (thread) => thread.id === readThreadId,
-      )!;
-      const metadata = discovery.threads.find((thread) => thread.id === readThreadId)!;
-      for (const key of Object.keys(metadata) as Array<keyof typeof metadata>) {
-        assert.deepEqual(metadata[key], fullShell[key]);
-      }
-      const narrow = yield* projectionStore.getPullRequestSnapshot({ threadId: readThreadId });
-      assert.deepEqual(
-        narrow.threads,
-        discovery.threads.filter((thread) => thread.id === readThreadId),
-      );
-      const settledPayload = (settledAt: string | null, archivedAt: string | null) => sql`
-        UPDATE orchestration_v2_projection_threads
-        SET payload_json = json_set(payload_json, '$.settledAt', ${settledAt}, '$.archivedAt', ${archivedAt}),
-          archived_at = ${archivedAt}
-        WHERE thread_id = ${readThreadId}
-      `;
-      yield* settledPayload(DateTime.formatIso(now), null);
-      assert.isFalse(
-        (yield* projectionStore.getPullRequestSnapshot({ unsettledOnly: true })).threads.some(
-          (thread) => thread.id === readThreadId,
-        ),
-      );
-      assert.strictEqual(
-        (yield* projectionStore.getPullRequestSnapshot({ threadId: readThreadId })).threads.length,
-        1,
-      );
-      yield* settledPayload(null, DateTime.formatIso(now));
-      assert.isFalse(
-        (yield* projectionStore.getPullRequestSnapshot({})).threads.some(
-          (thread) => thread.id === readThreadId,
-        ),
-      );
-      assert.strictEqual(
-        (yield* projectionStore.getPullRequestSnapshot({ threadId: readThreadId })).threads.length,
-        1,
-      );
-      yield* sql`UPDATE orchestration_v2_projection_threads SET deleted_at = '2026-11-03T00:00:00.000Z' WHERE thread_id = ${readThreadId}`;
-      assert.deepEqual(
-        (yield* projectionStore.getPullRequestSnapshot({ threadId: readThreadId })).threads,
-        [],
-      );
-      yield* sql`UPDATE orchestration_v2_projection_threads SET deleted_at = NULL WHERE thread_id = ${readThreadId}`;
-      yield* settledPayload(null, null);
       const decode = yield* sql.withTransaction(projectionStore.readShellSnapshot());
       yield* createThread(laterThreadId);
 
@@ -10878,7 +10805,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
     }),
   );
 
-  it.effect("a pull request watch keeps a finished thread working until it ends", () =>
+  it.effect("a stored pull request watch stays readable without holding a finished thread", () =>
     Effect.gen(function* () {
       const store = yield* ProjectionStore.ProjectionStoreV2;
       const threadId = ThreadId.make("thread:watched-pull-request");
@@ -10970,31 +10897,22 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         return shell && projectThreadAwarenessV2({ environmentId, project, thread: shell })?.phase;
       });
 
-      yield* syncPullRequests("watched", [
-        {
-          ...link,
-          watch: {
-            startedAt: DateTime.formatIso(at),
-            headSha: null,
-            failedChecks: [],
-            passed: false,
-            passedChecks: [],
-            remarksThrough: DateTime.formatIso(at),
-            remarkIds: [],
-            conflicting: false,
-            wakes: 0,
-          },
-        },
-      ]);
-      assert.deepEqual((yield* store.getThreadShell(threadId))?.pendingBackgroundTasks, [
-        {
-          taskId: "pull-request-watch:github.com/pingdotgg/t3code#7",
-          description: "Watching pull request #7",
-          kind: "monitor",
-          awaited: true,
-        },
-      ]);
-      assert.equal(yield* phase, "running");
+      const watch = {
+        startedAt: DateTime.formatIso(at),
+        headSha: null,
+        failedChecks: [],
+        passed: false,
+        passedChecks: [],
+        remarksThrough: DateTime.formatIso(at),
+        remarkIds: [],
+        conflicting: false,
+        wakes: 0,
+      };
+      yield* syncPullRequests("watched", [{ ...link, watch }]);
+      const shell = yield* store.getThreadShell(threadId);
+      assert.deepEqual(shell?.pullRequests, [{ ...link, watch }]);
+      assert.deepEqual(shell?.pendingBackgroundTasks, []);
+      assert.equal(yield* phase, "completed");
 
       yield* syncPullRequests("unwatched", [link]);
       assert.deepEqual((yield* store.getThreadShell(threadId))?.pendingBackgroundTasks, []);
