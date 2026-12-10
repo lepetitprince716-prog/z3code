@@ -334,7 +334,6 @@ it.layer(NodeServices.layer)("AntigravityTextGeneration", (it) => {
           startupSkills,
           outputs: [
             '{"subject":"  Repair Google login.\\nExtra line","body":"  Keep the remote callback.  ","branch":"Repair Login"}',
-            '```json\n{"title":" Repair Google login\\nExtra line","body":"  ## Summary\\nSupport remote callbacks.  "}\n```',
             '{"branch":" Repair Google Login "}',
             '{"title":"  \\"Repair Google login\\"  "}',
           ],
@@ -354,16 +353,6 @@ it.layer(NodeServices.layer)("AntigravityTextGeneration", (it) => {
           branch: "feature/repair-login",
         });
         expect(
-          yield* fixture.textGeneration.generatePrContent({
-            ...common,
-            baseBranch: "main",
-            headBranch: "feature/login",
-            commitSummary: "Repair login",
-            diffSummary: "M login.ts",
-            diffPatch: "+handleRemoteCallback()",
-          }),
-        ).toEqual({ title: "Repair Google login", body: "## Summary\nSupport remote callbacks." });
-        expect(
           yield* fixture.textGeneration.generateBranchName({
             ...common,
             message: "Repair Google login",
@@ -372,11 +361,11 @@ it.layer(NodeServices.layer)("AntigravityTextGeneration", (it) => {
         expect(yield* fixture.textGeneration.generateThreadTitle(fixture.titleInput)).toEqual({
           title: "Repair Google login",
         });
-        expect(new Set(fixture.state.workspaces).size).toBe(4);
+        expect(new Set(fixture.state.workspaces).size).toBe(3);
         expect(fixture.state.workspaces).not.toContain(fixture.projectDirectory);
-        expect(fixture.state.nativeFilesAtClose).toEqual([true, true, true, true]);
-        expect(fixture.state.selectedModes).toEqual(["default", "default", "default", "default"]);
-        expect(fixture.state.selectedModels).toEqual(Array(4).fill(modelSelection.model));
+        expect(fixture.state.nativeFilesAtClose).toEqual([true, true, true]);
+        expect(fixture.state.selectedModes).toEqual(["default", "default", "default"]);
+        expect(fixture.state.selectedModels).toEqual(Array(3).fill(modelSelection.model));
         expect(fixture.state.prompts[0]?.prompt).toEqual([
           { type: "text", text: expect.stringContaining("+handleRemoteCallback()") },
         ]);

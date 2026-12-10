@@ -308,13 +308,16 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
       ),
   );
 
-  it.effect("preserves custom PR instructions while allowing checkout inspection", () =>
+  it.effect("preserves custom commit instructions while allowing checkout inspection", () =>
     withFakeCodexEnv(
       {
-        output: JSON.stringify({ title: "Remove default shapes", body: "Removes default shapes." }),
-        launchArgs: "--config 'developer_instructions=\"Use TEAM: as the PR title prefix\"'",
+        output: JSON.stringify({
+          subject: "Remove default shapes",
+          body: "Removes default shapes.",
+        }),
+        launchArgs: "--config 'developer_instructions=\"Use TEAM: as the commit subject prefix\"'",
         requiredCwd: process.cwd(),
-        requireInstructions: "Use TEAM: as the PR title prefix",
+        requireInstructions: "Use TEAM: as the commit subject prefix",
         forbidArg: "--config features.shell_tool=false",
         mcpServers: [
           { name: "augmenter", enabled: true },
@@ -326,17 +329,14 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
       },
       (textGeneration) =>
         Effect.gen(function* () {
-          const result = yield* textGeneration.generatePrContent({
+          const result = yield* textGeneration.generateCommitMessage({
             cwd: process.cwd(),
-            baseBranch: "main",
-            headBranch: "remove-default-shapes",
-            commitSummary: "Remove default shapes",
-            diffSummary: "shapes.ts | 2 --",
-            diffPatch: "-addDefaultShapes();",
-            threadContext: "user: in a few minutes PR will be up then $babysit-pr",
+            branch: "remove-default-shapes",
+            stagedSummary: "shapes.ts | 2 --",
+            stagedPatch: "-addDefaultShapes();",
             modelSelection: DEFAULT_TEST_MODEL_SELECTION,
           });
-          expect(result.title).toBe("Remove default shapes");
+          expect(result.subject).toBe("Remove default shapes");
         }),
     ),
   );
@@ -567,9 +567,7 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
         orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
         textGeneration: TextGeneration.TextGeneration.of({
           generateCommitMessage: () => Effect.die("unused"),
-          generatePrContent: () => Effect.die("unused"),
           generateBranchName: () => Effect.die("unused"),
-          generateReviewGuide: () => Effect.die("unused"),
           generateThreadTitle: (input) =>
             Effect.sync(() => {
               calls.push(input.modelSelection);
@@ -644,92 +642,4 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
           : threadDefault,
     ]);
   }),
-);
-
-it.effect(
-  "a review guide aimed at a text generator falls back to an agent that can read the checkout",
-  () =>
-    Effect.gen(function* () {
-      const claude = ProviderInstanceId.make("claudeAgent");
-      const driver = ProviderDriverKind.make("claudeAgent");
-      const calls: ModelSelection[] = [];
-      const instance = {
-        instanceId: claude,
-        driverKind: driver,
-        continuationIdentity: { driverKind: driver, continuationKey: claude },
-        displayName: undefined,
-        enabled: true,
-        snapshot: {
-          getSnapshot: Effect.succeed<ServerProvider>({
-            instanceId: claude,
-            driver,
-            enabled: true,
-            installed: true,
-            status: "ready",
-            auth: { status: "authenticated" },
-            version: null,
-            checkedAt: "1970-01-01T00:00:00Z",
-            models: [],
-            slashCommands: [],
-            skills: [],
-          }),
-        } as ProviderInstance["snapshot"],
-        orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
-        textGeneration: TextGeneration.TextGeneration.of({
-          generateCommitMessage: () => Effect.die("unused"),
-          generatePrContent: () => Effect.die("unused"),
-          generateBranchName: () => Effect.die("unused"),
-          generateThreadTitle: () => Effect.die("unused"),
-          generateReviewGuide: (input) =>
-            Effect.sync(() => {
-              calls.push(input.modelSelection);
-              return {} as TextGeneration.ReviewGuideGenerationResult;
-            }),
-        }),
-      } satisfies ProviderInstance;
-      const serviceWith = (instances: ReadonlyArray<ProviderInstance>) =>
-        TextGeneration.make.pipe(
-          Effect.provide(
-            Layer.mergeAll(
-              Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
-                listInstances: Effect.succeed(instances),
-                getInstance: (id) =>
-                  Effect.succeed(instances.find((candidate) => candidate.instanceId === id)),
-              }),
-              ServerSettings.layerTest({}),
-              Layer.mock(TextGenerators.TextGenerators)({
-                runner: (id) =>
-                  Effect.succeed(
-                    id === "openrouter"
-                      ? () => Effect.die("a text generator cannot investigate")
-                      : undefined,
-                  ),
-              }),
-              Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
-                resolveLink: () => Effect.die("unused"),
-              }),
-              ProviderInstallationGate.layer,
-            ),
-          ),
-        );
-      const input = {
-        cwd: "/tmp",
-        projectCwd: "/tmp",
-        number: 1,
-        title: "Change",
-        description: "",
-        baseBranch: "main",
-        baseCommit: "abc",
-        settledReview: "",
-        modelSelection: { instanceId: ProviderInstanceId.make("openrouter"), model: "some/model" },
-      };
-      yield* (yield* serviceWith([instance])).generateReviewGuide(input);
-      expect(calls.map((selection) => selection.instanceId)).toEqual([claude]);
-
-      // With no agent ready, it says what is missing instead of looking up a provider by that id.
-      const failure = yield* Effect.flip((yield* serviceWith([])).generateReviewGuide(input));
-      expect(failure.detail).toMatch(
-        /^Review guides need a coding agent that can read the checkout/,
-      );
-    }),
 );

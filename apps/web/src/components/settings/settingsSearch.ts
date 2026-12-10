@@ -1031,22 +1031,12 @@ const SETTINGS_SEARCH_ITEMS = [
   ...sourceControlHostSearchItems(sourceControlClients.definitions),
   {
     id: "source-control-writing-style",
-    title: msg("Commit and pull request writing"),
+    title: msg("Commit message writing"),
     to: "/settings/source-control",
     searchTerms: [
       msg(
-        "repository conventions conventional commits custom instructions commit messages change pr pull request merge request titles descriptions body style prompt write my own",
+        "repository conventions conventional commits custom instructions commit messages subjects body style prompt write my own",
       ),
-    ],
-    environmentOnly: true,
-    scope: "project-defaults",
-  },
-  {
-    id: "follow-change-request-templates",
-    title: msg("Follow pull request templates"),
-    to: "/settings/source-control",
-    searchTerms: [
-      msg("repository pr pull request merge request change request description structure"),
     ],
     environmentOnly: true,
     scope: "project-defaults",
@@ -1055,35 +1045,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "source-control-writer-model",
     title: msg("Source control writer model"),
     to: "/settings/source-control",
-    searchTerms: [
-      msg("override generated commit change request pr titles descriptions branch bookmark"),
-    ],
-    environmentOnly: true,
-    scope: "project-defaults",
-  },
-  {
-    id: "review-guides",
-    title: msg("Review guides (beta)"),
-    to: "/settings/source-control",
-    searchTerms: [msg("pull request pr guided review guide tour beta experimental")],
-    environmentOnly: true,
-  },
-  {
-    id: "review-guide-model",
-    title: msg("Review guide model"),
-    to: "/settings/source-control",
-    // Hidden until review guides are on, so a search lands on the switch that shows it.
-    targetId: "review-guides",
-    searchTerms: [msg("pull request pr guided review guide brief maintainer")],
-    environmentOnly: true,
-    scope: "project-defaults",
-  },
-  {
-    id: "review-guide-instructions",
-    title: msg("Review guide instructions"),
-    to: "/settings/source-control",
-    targetId: "review-guides",
-    searchTerms: [msg("pull request pr guided review guide preferences taste prompt custom")],
+    searchTerms: [msg("override generated commit messages branch bookmark")],
     environmentOnly: true,
     scope: "project-defaults",
   },

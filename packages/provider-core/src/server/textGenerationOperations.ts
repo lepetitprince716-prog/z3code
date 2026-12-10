@@ -10,15 +10,9 @@ import type { ProviderTextGeneration } from "./textGeneration.ts";
 import {
   buildBranchNamePrompt,
   buildCommitMessagePrompt,
-  buildPrContentPrompt,
-  buildReviewGuidePrompt,
   buildThreadTitlePrompt,
 } from "./textGenerationPrompts.ts";
-import {
-  sanitizeCommitSubject,
-  sanitizePrTitle,
-  sanitizeThreadTitle,
-} from "./textGenerationUtils.ts";
+import { sanitizeCommitSubject, sanitizeThreadTitle } from "./textGenerationUtils.ts";
 
 export type Operation = keyof ProviderTextGeneration;
 
@@ -31,34 +25,11 @@ export interface Request<S extends Schema.Top> {
   readonly attachments?: ReadonlyArray<ChatAttachment> | undefined;
   /** Bounds the model's answer; a runner that times it itself excludes its provider's startup. */
   readonly responseTimeout?: `${number} ${Duration.Unit}` | undefined;
-  /** Investigate cwd with read-only tools across turns; fail if the runner cannot guarantee read-only access. */
-  readonly investigate?:
-    | {
-        readonly timeoutMs: number;
-        /** cwd holds the content under review; paths the user configured resolve here instead. */
-        readonly projectCwd: string;
-      }
-    | undefined;
 }
-
-const INVESTIGATION_TIMEOUT_MS = 15 * 60_000;
-
-export const investigationUnsupported = (operation: Operation, provider: string) =>
-  new TextGenerationError({
-    operation,
-    detail: `${provider} cannot investigate a checkout read-only. Choose another review guide model, or source control writer model when none is set.`,
-  });
 
 export type Runner = <S extends Schema.Top>(
   request: Request<S>,
 ) => Effect.Effect<S["Type"], TextGenerationError, S["DecodingServices"]>;
-
-export const withoutInvestigation =
-  (provider: string, run: Runner): Runner =>
-  (request) =>
-    request.investigate
-      ? Effect.fail(investigationUnsupported(request.operation, provider))
-      : run(request);
 
 export const timeoutResponse =
   (request: Pick<Request<Schema.Top>, "operation" | "responseTimeout">) =>
@@ -144,28 +115,6 @@ export function fromRunner(
     };
   });
 
-  const generatePrContent: ProviderTextGeneration["generatePrContent"] = Effect.fn(
-    `${name}.generatePrContent`,
-  )(function* (input) {
-    const generated = yield* run({
-      operation: "generatePrContent",
-      cwd: input.cwd,
-      modelSelection: input.modelSelection,
-      ...buildPrContentPrompt({
-        baseBranch: input.baseBranch,
-        headBranch: input.headBranch,
-        commitSummary: input.commitSummary,
-        diffSummary: input.diffSummary,
-        diffPatch: input.diffPatch,
-        policy: input.policy,
-        changeRequestTemplate: input.changeRequestTemplate,
-        threadContext: input.threadContext,
-        producedBy: input.producedBy,
-      }),
-    });
-    return { title: sanitizePrTitle(generated.title), body: generated.body.trim() };
-  });
-
   const generateBranchName: ProviderTextGeneration["generateBranchName"] = Effect.fn(
     `${name}.generateBranchName`,
   )(function* (input) {
@@ -208,23 +157,9 @@ export function fromRunner(
     };
   });
 
-  const generateReviewGuide: ProviderTextGeneration["generateReviewGuide"] = Effect.fn(
-    `${name}.generateReviewGuide`,
-  )(function* (input) {
-    return yield* run({
-      operation: "generateReviewGuide",
-      cwd: input.cwd,
-      modelSelection: input.modelSelection,
-      investigate: { timeoutMs: INVESTIGATION_TIMEOUT_MS, projectCwd: input.projectCwd },
-      ...buildReviewGuidePrompt(input),
-    });
-  });
-
   return {
     generateCommitMessage,
-    generatePrContent,
     generateBranchName,
     generateThreadTitle,
-    generateReviewGuide,
   } satisfies ProviderTextGeneration;
 }
