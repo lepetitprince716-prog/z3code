@@ -127,11 +127,11 @@ describe("persistClientSettingsPatch", () => {
       });
     });
 
-    const firstSettings = { ...DEFAULT_CLIENT_SETTINGS, snapShotFlash: false };
-    const secondSettings = { ...firstSettings, snapShotPlaySound: false };
-    const first = persistClientSettingsPatch({ snapShotFlash: false });
+    const firstSettings = { ...DEFAULT_CLIENT_SETTINGS, confirmTerminalClose: false };
+    const secondSettings = { ...firstSettings, confirmThreadDelete: false };
+    const first = persistClientSettingsPatch({ confirmTerminalClose: false });
     await firstStarted;
-    const second = persistClientSettingsPatch({ snapShotPlaySound: false });
+    const second = persistClientSettingsPatch({ confirmThreadDelete: false });
 
     expect(persistenceMocks.setClientSettings).toHaveBeenCalledTimes(1);
     expect(getClientSettings()).toEqual(secondSettings);

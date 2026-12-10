@@ -64,7 +64,6 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 ### Workspace tools & media
 
 - [MCP apps](./html-renders.md) — Interactive MCP Apps below their tool calls.
-- [SnapShots](./snap-shot.md) — Desktop window capture with accessibility text attached to drafts.
 - [Prompt links](./prompt-links.md) — Shareable prefilled draft links and thread links.
 
 ### Projects, automation & customization
