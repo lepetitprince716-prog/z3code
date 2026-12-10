@@ -632,7 +632,6 @@ function codexMcpToolOutput(
     : { error: item.error.message, result: resultOutput };
 }
 
-// A hung MCP resource read must not hold run ingestion open.
 // Session setup and turn start requests answer promptly; silence this long means a wedged app-server.
 const CODEX_APP_SERVER_REQUEST_DEADLINE = "2 minutes";
 
