@@ -103,18 +103,13 @@ test(
     const savedNotes = () =>
       runPromise(FileSystem.FileSystem.use((fs) => fs.readFileString(`${project}/notes.txt`)));
     try {
-      const diffTab = screen.getByText("Diff", { exact: true });
-      if (!(await diffTab.isVisible())) {
-        await screen.getByRole("button", "Toggle right panel", { exact: true }).tap();
-      }
-      await diffTab.tap();
-      await screen.getByRole("button", "Refresh diff", { exact: true }).tap();
-      await screen.getByRole("button", "Expand all files", { exact: true }).tap();
-      await browser
-        .locator('[data-line-type="change-addition"]')
-        .getByText(/^(First|Final) draft$/)
-        .waitFor();
-      await app.screenshot("saved-notes-in-working-tree-diff");
+      await browser.keyboard.press("ControlOrMeta+p");
+      const search = screen.getByPlaceholder("Search files…");
+      await search.fill("notes.txt");
+      await screen.getByRole("option", "notes.txt", { exact: false }).tap();
+      await search.waitFor({ state: "hidden" });
+      await editor.getByText(/^(First|Final) draft$/).waitFor();
+      await app.screenshot("saved-notes-reopened");
     } finally {
       // Runs after the capture so a missing save, not the capture, is the reported failure.
       await expect.poll(savedNotes).toBe("Final draft");
