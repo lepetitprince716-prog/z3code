@@ -3,16 +3,12 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { type ChatAttachment, type ModelSelection, TextGenerationError } from "@t3tools/contracts";
-import { formatGeneratedBranchName, sanitizeFeatureBranchName } from "@t3tools/shared/git";
+import { formatGeneratedBranchName } from "@t3tools/shared/git";
 import { extractJsonObject } from "@t3tools/shared/schemaJson";
 
 import type { ProviderTextGeneration } from "./textGeneration.ts";
-import {
-  buildBranchNamePrompt,
-  buildCommitMessagePrompt,
-  buildThreadTitlePrompt,
-} from "./textGenerationPrompts.ts";
-import { sanitizeCommitSubject, sanitizeThreadTitle } from "./textGenerationUtils.ts";
+import { buildBranchNamePrompt, buildThreadTitlePrompt } from "./textGenerationPrompts.ts";
+import { sanitizeThreadTitle } from "./textGenerationUtils.ts";
 
 export type Operation = keyof ProviderTextGeneration;
 
@@ -91,30 +87,6 @@ export function fromRunner(
     ? runner
     : (request) => runner(request).pipe(timeoutResponse(request));
 
-  const generateCommitMessage: ProviderTextGeneration["generateCommitMessage"] = Effect.fn(
-    `${name}.generateCommitMessage`,
-  )(function* (input) {
-    const generated = yield* run({
-      operation: "generateCommitMessage",
-      cwd: input.cwd,
-      modelSelection: input.modelSelection,
-      ...buildCommitMessagePrompt({
-        branch: input.branch,
-        stagedSummary: input.stagedSummary,
-        stagedPatch: input.stagedPatch,
-        includeBranch: input.includeBranch === true,
-        policy: input.policy,
-      }),
-    });
-    return {
-      subject: sanitizeCommitSubject(generated.subject),
-      body: generated.body.trim(),
-      ...("branch" in generated && typeof generated.branch === "string"
-        ? { branch: sanitizeFeatureBranchName(generated.branch) }
-        : {}),
-    };
-  });
-
   const generateBranchName: ProviderTextGeneration["generateBranchName"] = Effect.fn(
     `${name}.generateBranchName`,
   )(function* (input) {
@@ -157,7 +129,6 @@ export function fromRunner(
   });
 
   return {
-    generateCommitMessage,
     generateBranchName,
     generateThreadTitle,
   } satisfies ProviderTextGeneration;

@@ -23,8 +23,7 @@ const cursorSdkMock = vi.hoisted(() => ({
   prompt: vi.fn<(prompt: string, options: unknown) => Promise<RunResult>>(async () => ({
     id: "run-cursor-text-generation-test",
     status: "finished",
-    result:
-      '{"subject":"Add generated commit message","body":"- verify cursor sdk text generation"}',
+    result: '{"branch":"add-generated-branch-name"}',
   })),
 }));
 
@@ -80,8 +79,7 @@ beforeEach(() => {
   cursorSdkMock.prompt.mockResolvedValue({
     id: "run-cursor-text-generation-test",
     status: "finished",
-    result:
-      '{"subject":"Add generated commit message","body":"- verify cursor sdk text generation"}',
+    result: '{"branch":"add-generated-branch-name"}',
   });
 });
 
@@ -96,17 +94,15 @@ describe("CursorTextGeneration", () => {
       );
       const input = {
         cwd: process.cwd(),
-        branch: "feature/cursor",
-        stagedSummary: "M file.ts",
-        stagedPatch: "diff",
+        message: "Update project files",
         modelSelection: createModelSelection(ProviderInstanceId.make("cursor"), "auto"),
       };
-      yield* generation.generateCommitMessage(input);
+      yield* generation.generateBranchName(input);
       expect(cursorSdkMock.create).toHaveBeenLastCalledWith(
         expect.objectContaining({ apiKey: "first-browser-key" }),
       );
       apiKey = "second-browser-key";
-      yield* generation.generateCommitMessage(input);
+      yield* generation.generateBranchName(input);
       expect(cursorSdkMock.create).toHaveBeenLastCalledWith(
         expect.objectContaining({ apiKey: "second-browser-key" }),
       );
@@ -136,15 +132,13 @@ describe("CursorTextGeneration", () => {
         CURSOR_API_KEY: "test-cursor-key",
       });
 
-      const generated = yield* textGeneration.generateCommitMessage({
+      const generated = yield* textGeneration.generateBranchName({
         cwd: process.cwd(),
-        branch: "feature/cursor-text-generation",
-        stagedSummary: "M apps/server/src/textGeneration/CursorTextGeneration.ts",
-        stagedPatch: "diff --git a/apps/server/src/textGeneration/CursorTextGeneration.ts",
+        message: "Update project files",
         modelSelection: createModelSelection(ProviderInstanceId.make("cursor"), "composer-2"),
       });
 
-      expect(generated.subject).toBe("Add generated commit message");
+      expect(generated.branch).toBe("add-generated-branch-name");
       expect(cursorSdkMock.create).toHaveBeenCalledTimes(3);
       for (const [options] of cursorSdkMock.create.mock.calls) {
         expect(options).toMatchObject({ mode: "agent", tools: [] });
@@ -173,31 +167,28 @@ describe("CursorTextGeneration", () => {
         id: "run-cursor-text-generation-test",
         status: "finished",
         result:
-          'Sure, here is the JSON:\n```json\n{\n  "subject": "Update README dummy comment with attribution and date",\n  "body": ""\n}\n```\nDone.',
+          'Sure, here is the JSON:\n```json\n{\n  "branch": "update-readme-attribution-and-date"\n}\n```\nDone.',
       });
       const textGeneration = yield* makeCursorTextGeneration(cursorSettings, {
         CURSOR_API_KEY: "test-cursor-key",
       });
 
-      const generated = yield* textGeneration.generateCommitMessage({
+      const generated = yield* textGeneration.generateBranchName({
         cwd: process.cwd(),
-        branch: "feature/cursor-noisy-json",
-        stagedSummary: "M README.md",
-        stagedPatch: "diff --git a/README.md b/README.md",
+        message: "Update project files",
         modelSelection: {
           instanceId: ProviderInstanceId.make("cursor"),
           model: "composer-2",
         },
       });
 
-      expect(generated.subject).toBe("Update README dummy comment with attribution and date");
-      expect(generated.body).toBe("");
+      expect(generated.branch).toBe("update-readme-attribution-and-date");
       expect(cursorSdkMock.prompt).toHaveBeenCalledOnce();
     }).pipe(Effect.provide(layerTest)),
   );
 
-  it.effect.each([{ name: "invalid JSON", result: "Add a generated commit message" }])(
-    "retries $name with a fresh agent before returning a commit message",
+  it.effect.each([{ name: "invalid JSON", result: "Add a generated branch name" }])(
+    "retries $name with a fresh agent before returning a branch name",
     ({ result }) =>
       Effect.gen(function* () {
         cursorSdkMock.prompt
@@ -207,23 +198,20 @@ describe("CursorTextGeneration", () => {
             return {
               id: "valid-output",
               status: "finished",
-              result: '{"subject":"Add generated commit message","body":""}',
+              result: '{"branch":"add-generated-branch-name"}',
             };
           });
         const generation = yield* makeCursorTextGeneration(cursorSettings, {
           CURSOR_API_KEY: "test-cursor-key",
         });
-        const generated = yield* generation.generateCommitMessage({
+        const generated = yield* generation.generateBranchName({
           cwd: process.cwd(),
-          branch: "feature/cursor",
-          stagedSummary: "M file.ts",
-          stagedPatch: "diff",
+          message: "Update project files",
           modelSelection: createModelSelection(ProviderInstanceId.make("cursor"), "auto"),
         });
 
         expect(generated).toEqual({
-          subject: "Add generated commit message",
-          body: "",
+          branch: "add-generated-branch-name",
         });
         expect(cursorSdkMock.create).toHaveBeenCalledTimes(2);
         expect(cursorSdkMock.close).toHaveBeenCalledTimes(2);

@@ -49,7 +49,6 @@ const unsupportedTextGeneration: ProviderTextGeneration = (() => {
       }),
     );
   return {
-    generateCommitMessage: () => unsupported("generateCommitMessage"),
     generateBranchName: () => unsupported("generateBranchName"),
     generateThreadTitle: () => unsupported("generateThreadTitle"),
   };

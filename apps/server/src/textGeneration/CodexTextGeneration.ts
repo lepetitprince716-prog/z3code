@@ -70,7 +70,6 @@ type CodexTextGenerationSnapshot = Pick<ServerProvider, "models" | "version" | "
 // Codex's own snake_case feature names; Codex special-cases an ephemeral "thread_title".
 const CODEX_THREAD_SOURCE = {
   generateThreadTitle: "thread_title",
-  generateCommitMessage: "commit_message",
   generateBranchName: "branch_name",
 } as const satisfies Record<TextGenerationOperations.Operation, string>;
 // Without it `codex exec` tags these threads "user", like a user's own chat. Codex 0.150 added it.

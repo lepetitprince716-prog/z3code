@@ -4,7 +4,6 @@ import { limitTitleMessage } from "./threadTitleContext.ts";
 import type { BranchNamingOptions, ChatAttachment } from "@t3tools/contracts";
 
 import { limitSection } from "./textGenerationUtils.ts";
-import type { TextGenerationPolicy } from "@t3tools/provider-core/server/textGenerationPolicy";
 
 const EARLIER_CONTENT_TRUNCATION_MARKER = "[Earlier content truncated]\n\n";
 
@@ -16,65 +15,10 @@ function policyInstruction(
   return trimmed ? ["", heading, limitSection(trimmed, 20_000)] : [];
 }
 
-export interface CommitMessagePromptInput {
-  branch: string | null;
-  stagedSummary: string;
-  stagedPatch: string;
-  includeBranch?: boolean;
-  policy?: TextGenerationPolicy | undefined;
-}
-
-export function buildCommitMessagePrompt(input: CommitMessagePromptInput) {
-  const wantsBranch = input.includeBranch === true;
-
-  const prompt = [
-    "You write concise git commit messages.",
-    wantsBranch
-      ? "Return a JSON object with keys: subject, body, branch."
-      : "Return a JSON object with keys: subject, body.",
-    "Rules:",
-    "- subject must be imperative, <= 72 chars, and no trailing period",
-    "- body can be empty string or short bullet points",
-    ...(wantsBranch
-      ? ["- branch must be a short semantic git branch fragment for this change"]
-      : []),
-    "- capture the primary user-visible or developer-visible change",
-    ...policyInstruction(input.policy?.commitInstructions),
-    "",
-    `Branch: ${input.branch ?? "(detached)"}`,
-    "",
-    "Staged files:",
-    limitSection(input.stagedSummary, 6_000),
-    "",
-    "Staged patch:",
-    limitSection(input.stagedPatch, 40_000),
-  ].join("\n");
-
-  if (wantsBranch) {
-    return {
-      prompt,
-      outputSchema: Schema.Struct({
-        subject: Schema.String,
-        body: Schema.String,
-        branch: Schema.String,
-      }),
-    };
-  }
-
-  return {
-    prompt,
-    outputSchema: Schema.Struct({
-      subject: Schema.String,
-      body: Schema.String,
-    }),
-  };
-}
-
 export interface BranchNamePromptInput {
   naming?: BranchNamingOptions | undefined;
   message: string;
   attachments?: ReadonlyArray<ChatAttachment> | undefined;
-  policy?: TextGenerationPolicy | undefined;
 }
 
 interface PromptFromMessageInput {
@@ -138,10 +82,7 @@ export function buildBranchNamePrompt(input: BranchNamePromptInput) {
     ],
     message: input.message,
     attachments: input.attachments,
-    additionalInstructions:
-      input.naming?.mode === "custom"
-        ? input.naming.instructions
-        : input.policy?.branchInstructions,
+    additionalInstructions: input.naming?.mode === "custom" ? input.naming.instructions : undefined,
   });
   const outputSchema = Schema.Struct({
     branch: Schema.String,

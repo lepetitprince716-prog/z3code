@@ -8,25 +8,7 @@ import type {
 import type * as Duration from "effect/Duration";
 import type * as Effect from "effect/Effect";
 
-import type { TextGenerationPolicy } from "./textGenerationPolicy.ts";
 import type { ThreadTitleForkSource } from "./textGenerationPrompts.ts";
-
-export interface CommitMessageGenerationInput {
-  cwd: string;
-  branch: string | null;
-  stagedSummary: string;
-  stagedPatch: string;
-  includeBranch?: boolean;
-  policy?: TextGenerationPolicy | undefined;
-  modelSelection: ModelSelection;
-  projectId?: ProjectId | null | undefined;
-}
-
-export interface CommitMessageGenerationResult {
-  subject: string;
-  body: string;
-  branch?: string | undefined;
-}
 
 export interface BranchNameGenerationInput {
   naming?: BranchNamingOptions | undefined;
@@ -61,10 +43,6 @@ export interface ThreadTitleGenerationResult {
 }
 
 export interface ProviderTextGeneration {
-  readonly generateCommitMessage: (
-    input: CommitMessageGenerationInput,
-  ) => Effect.Effect<CommitMessageGenerationResult, TextGenerationError>;
-
   readonly generateBranchName: (
     input: BranchNameGenerationInput,
   ) => Effect.Effect<BranchNameGenerationResult, TextGenerationError>;

@@ -23,8 +23,6 @@ import * as TextGenerationOperations from "@t3tools/provider-core/server/textGen
 export type {
   BranchNameGenerationInput,
   BranchNameGenerationResult,
-  CommitMessageGenerationInput,
-  CommitMessageGenerationResult,
   ThreadTitleGenerationInput,
   ThreadTitleGenerationResult,
 } from "@t3tools/provider-core/server/textGeneration";
@@ -33,7 +31,7 @@ export class TextGeneration extends Context.Service<TextGeneration, ProviderText
   "t3/textGeneration/TextGeneration",
 ) {}
 
-type TextGenerationOp = "generateCommitMessage" | "generateBranchName" | "generateThreadTitle";
+type TextGenerationOp = "generateBranchName" | "generateThreadTitle";
 
 const resolveInstance = (
   registry: ProviderInstanceRegistry.ProviderInstanceRegistry["Service"],
@@ -143,14 +141,6 @@ export const make = Effect.gen(function* () {
     );
   });
   return TextGeneration.of({
-    generateCommitMessage: Effect.fn("TextGeneration.generateCommitMessage")(function (input) {
-      return generate(
-        "generateCommitMessage",
-        input.modelSelection,
-        input.projectId,
-        (service, modelSelection) => service.generateCommitMessage({ ...input, modelSelection }),
-      );
-    }),
     generateBranchName: Effect.fn("TextGeneration.generateBranchName")(function (input) {
       return generate(
         "generateBranchName",

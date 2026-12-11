@@ -307,16 +307,15 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
       ),
   );
 
-  it.effect("preserves custom commit instructions while allowing checkout inspection", () =>
+  it.effect("preserves custom developer instructions while allowing checkout inspection", () =>
     withFakeCodexEnv(
       {
         output: JSON.stringify({
-          subject: "Remove default shapes",
-          body: "Removes default shapes.",
+          branch: "remove-default-shapes",
         }),
-        launchArgs: "--config 'developer_instructions=\"Use TEAM: as the commit subject prefix\"'",
+        launchArgs: "--config 'developer_instructions=\"Use TEAM as the project namespace\"'",
         requiredCwd: process.cwd(),
-        requireInstructions: "Use TEAM: as the commit subject prefix",
+        requireInstructions: "Use TEAM as the project namespace",
         forbidArg: "--config features.shell_tool=false",
         mcpServers: [
           { name: "augmenter", enabled: true },
@@ -328,14 +327,12 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
       },
       (textGeneration) =>
         Effect.gen(function* () {
-          const result = yield* textGeneration.generateCommitMessage({
+          const result = yield* textGeneration.generateBranchName({
             cwd: process.cwd(),
-            branch: "remove-default-shapes",
-            stagedSummary: "shapes.ts | 2 --",
-            stagedPatch: "-addDefaultShapes();",
+            message: "Update project files",
             modelSelection: DEFAULT_TEST_MODEL_SELECTION,
           });
-          expect(result.subject).toBe("Remove default shapes");
+          expect(result.branch).toBe("remove-default-shapes");
         }),
     ),
   );
@@ -410,19 +407,16 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
     withFakeCodexEnv(
       {
         output: JSON.stringify({
-          subject: "Add important change",
-          body: "",
+          branch: "add-important-change",
         }),
         launchArgs: "--strict-config --oss --local-provider ollama --listen off",
         requireArg: "--strict-config --oss --local-provider ollama",
         forbidArg: "--listen",
       },
       (textGeneration) =>
-        textGeneration.generateCommitMessage({
+        textGeneration.generateBranchName({
           cwd: process.cwd(),
-          branch: "feature/codex-effect",
-          stagedSummary: "M README.md",
-          stagedPatch: "diff --git a/README.md b/README.md",
+          message: "Update project files",
           modelSelection: DEFAULT_TEST_MODEL_SELECTION,
         }),
     ),
@@ -565,7 +559,6 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
         snapshot: { getSnapshot: Effect.succeed(snapshot) } as ProviderInstance["snapshot"],
         orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
         textGeneration: TextGeneration.TextGeneration.of({
-          generateCommitMessage: () => Effect.die("unused"),
           generateBranchName: () => Effect.die("unused"),
           generateThreadTitle: (input) =>
             Effect.sync(() => {

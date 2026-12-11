@@ -159,8 +159,7 @@ const OpenCodeRuntimeTestDouble: OpenCodeRuntime.OpenCodeRuntime["Service"] = {
                   {
                     type: "text",
                     text: JSON.stringify({
-                      subject: "Improve OpenCode reuse",
-                      body: "Reuse one server for the full action.",
+                      branch: "improve-opencode-reuse",
                     }),
                   },
                 ],
@@ -187,11 +186,9 @@ const DEFAULT_TEST_MODEL_SELECTION = {
   instanceId: ProviderInstanceId.make("opencode"),
   model: "openai/gpt-5",
 };
-const DEFAULT_COMMIT_MESSAGE_INPUT = {
+const DEFAULT_BRANCH_NAME_INPUT = {
   cwd: process.cwd(),
-  branch: "feature/opencode-reuse",
-  stagedSummary: "M README.md",
-  stagedPatch: "diff --git a/README.md b/README.md",
+  message: "Update project files",
   modelSelection: DEFAULT_TEST_MODEL_SELECTION,
 };
 
@@ -260,11 +257,11 @@ const advanceIdleClock = Effect.gen(function* () {
 });
 
 it.layer(layerOpenCodeTextGenerationTest)("OpenCodeTextGeneration", (it) => {
-  it.effect("omits stale reasoning variants when generating commit messages", () =>
+  it.effect("omits stale reasoning variants when generating branch names", () =>
     withOpenCodeTextGeneration(DEFAULT_OPENCODE_SETTINGS, (textGeneration) =>
       Effect.gen(function* () {
-        yield* textGeneration.generateCommitMessage({
-          ...DEFAULT_COMMIT_MESSAGE_INPUT,
+        yield* textGeneration.generateBranchName({
+          ...DEFAULT_BRANCH_NAME_INPUT,
           modelSelection: {
             ...DEFAULT_TEST_MODEL_SELECTION,
             options: [
@@ -294,7 +291,7 @@ it.layer(layerOpenCodeTextGenerationTest)("OpenCodeTextGeneration", (it) => {
           return new Promise<never>(() => {});
         };
         const fiber = yield* textGeneration
-          .generateCommitMessage(DEFAULT_COMMIT_MESSAGE_INPUT)
+          .generateBranchName(DEFAULT_BRANCH_NAME_INPUT)
           .pipe(Effect.forkChild);
         const signal = yield* Deferred.await(started);
 
@@ -306,7 +303,7 @@ it.layer(layerOpenCodeTextGenerationTest)("OpenCodeTextGeneration", (it) => {
           return otherReply.promise;
         };
         const otherFiber = yield* textGeneration
-          .generateCommitMessage(DEFAULT_COMMIT_MESSAGE_INPUT)
+          .generateBranchName(DEFAULT_BRANCH_NAME_INPUT)
           .pipe(Effect.forkChild);
         const otherSignal = yield* Deferred.await(otherStarted);
         yield* Fiber.interrupt(fiber);
@@ -323,10 +320,10 @@ it.layer(layerOpenCodeTextGenerationTest)("OpenCodeTextGeneration", (it) => {
 
         otherReply.resolve({
           data: {
-            parts: [{ type: "text", text: '{"subject":"Other generation completed","body":""}' }],
+            parts: [{ type: "text", text: '{"branch":"other-generation-completed"}' }],
           },
         });
-        expect((yield* Fiber.join(otherFiber)).subject).toBe("Other generation completed");
+        expect((yield* Fiber.join(otherFiber)).branch).toBe("other-generation-completed");
         expect(runtimeMock.state.startCalls).toEqual(["fake-opencode"]);
         expect(runtimeMock.state.promptUrls).toEqual([
           "http://127.0.0.1:4301",
@@ -356,7 +353,7 @@ it.layer(layerOpenCodeTextGenerationTest)("OpenCodeTextGeneration", (it) => {
           return Promise.reject(new Error("abort observed"));
         };
         const fiber = yield* textGeneration
-          .generateCommitMessage(DEFAULT_COMMIT_MESSAGE_INPUT)
+          .generateBranchName(DEFAULT_BRANCH_NAME_INPUT)
           .pipe(Effect.forkChild);
         const signal = yield* Deferred.await(started);
         yield* TestClock.adjust(Duration.minutes(3));
@@ -378,23 +375,20 @@ it.layer(layerOpenCodeTextGenerationTest)("OpenCodeTextGeneration", (it) => {
             parts: [
               {
                 type: "text",
-                text: 'Here is the result:\n{"subject":"Tighten OpenCode parsing","body":"Handle JSON text output locally."}',
+                text: 'Here is the result:\n{"branch":"tighten-opencode-parsing"}',
               },
             ],
           },
         };
 
-        const result = yield* textGeneration.generateCommitMessage({
+        const result = yield* textGeneration.generateBranchName({
           cwd: process.cwd(),
-          branch: "feature/opencode-reuse",
-          stagedSummary: "M README.md",
-          stagedPatch: "diff --git a/README.md b/README.md",
+          message: "Update project files",
           modelSelection: DEFAULT_TEST_MODEL_SELECTION,
         });
 
         expect(result).toEqual({
-          subject: "Tighten OpenCode parsing",
-          body: "Handle JSON text output locally.",
+          branch: "tighten-opencode-parsing",
         });
       }),
     ),
@@ -409,7 +403,7 @@ it.layer(layerOpenCodeTextGenerationExistingServerTest)(
         EXTERNAL_SERVER_WITHOUT_AUTH_OPENCODE_SETTINGS,
         (textGeneration) =>
           Effect.gen(function* () {
-            yield* textGeneration.generateCommitMessage(DEFAULT_COMMIT_MESSAGE_INPUT);
+            yield* textGeneration.generateBranchName(DEFAULT_BRANCH_NAME_INPUT);
             expect(runtimeMock.state.authHeaders).toEqual([null]);
           }),
         { OPENCODE_SERVER_PASSWORD: "local-secret" },
@@ -419,18 +413,14 @@ it.layer(layerOpenCodeTextGenerationExistingServerTest)(
     it.effect("reuses a configured OpenCode server URL without spawning or applying idle TTL", () =>
       withOpenCodeTextGeneration(EXISTING_SERVER_OPENCODE_SETTINGS, (textGeneration) =>
         Effect.gen(function* () {
-          yield* textGeneration.generateCommitMessage({
+          yield* textGeneration.generateBranchName({
             cwd: process.cwd(),
-            branch: "feature/opencode-reuse",
-            stagedSummary: "M README.md",
-            stagedPatch: "diff --git a/README.md b/README.md",
+            message: "Update project files",
             modelSelection: DEFAULT_TEST_MODEL_SELECTION,
           });
-          yield* textGeneration.generateCommitMessage({
+          yield* textGeneration.generateBranchName({
             cwd: process.cwd(),
-            branch: "feature/opencode-reuse",
-            stagedSummary: "M README.md",
-            stagedPatch: "diff --git a/README.md b/README.md",
+            message: "Update project files",
             modelSelection: DEFAULT_TEST_MODEL_SELECTION,
           });
 

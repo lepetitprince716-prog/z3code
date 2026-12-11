@@ -6,7 +6,7 @@ describe("normalizeCliError", () => {
   it("does not expose CLI failure details in the public error message", () => {
     const result = normalizeCliError(
       "codex",
-      "generateCommitMessage",
+      "generateBranchName",
       new Error("request failed with access_token=secret-token"),
       "Failed to generate a commit message",
     );
