@@ -3,6 +3,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import { isCiEnvironment, isDoNotTrackSet } from "@t3tools/shared/otelEnvironment";
 import type { ClientOs } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
+import * as ServerConfig from "../config.ts";
 import * as Config from "effect/Config";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Context from "effect/Context";
@@ -21,7 +22,6 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import packageJson from "../../package.json" with { type: "json" };
-import * as ServerConfig from "../config.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { getTelemetryIdentity, type TelemetryOwner } from "./Identify.ts";
 
@@ -177,7 +177,6 @@ export const make = Effect.gen(function* () {
     );
   });
   const httpClient = yield* HttpClient.HttpClient;
-  const serverConfig = yield* ServerConfig.ServerConfig;
   const { distinctId, installId } = yield* getTelemetryIdentity;
   const crypto = yield* SecureRandom.SecureRandom;
   const bufferRef = yield* Ref.make<ReadonlyArray<BufferedAnalyticsEvent>>([]);
@@ -193,7 +192,7 @@ export const make = Effect.gen(function* () {
   >({ server: new Set(), client: new Set() });
   // The background flush and the shutdown flush must not send the same batch at once.
   const flushLock = yield* Semaphore.make(1);
-  const clientType = serverConfig.mode === "desktop" ? "desktop-app" : "cli-web-client";
+  const clientType = "cli-web-client";
   const hostPlatform = yield* HostProcess.Platform;
   const hostArchitecture = yield* HostProcess.Architecture;
   const wslDistro = Option.getOrUndefined(
@@ -266,7 +265,6 @@ export const make = Effect.gen(function* () {
               serverArch: hostArchitecture,
               serverWslDistro: wslDistro,
               serverAppVersion: packageJson.version,
-              serverMode: serverConfig.mode,
             },
         timestamp: event.capturedAt,
       })),

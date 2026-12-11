@@ -29,9 +29,6 @@ export const telemetryChannel: ReleaseChannel =
 
 export const DEFAULT_PORT = 3773;
 
-export const RuntimeMode = Schema.Literals(["web", "desktop"]);
-export type RuntimeMode = typeof RuntimeMode.Type;
-
 export const StartupPresentation = Schema.Literals(["browser", "headless"]);
 export type StartupPresentation = typeof StartupPresentation.Type;
 
@@ -84,7 +81,6 @@ export class ServerConfig extends Context.Service<
     readonly otlpLogsSource?: OtlpEndpointSource;
     readonly otlpLogsVariable?: string;
     readonly otelEnvironment: OtelEnvironment.OtelEnvironment;
-    readonly mode: RuntimeMode;
     readonly port: number;
     readonly host: string | undefined;
     /** Set when the host was defaulted to a private-network listener for the service. */
@@ -97,14 +93,6 @@ export class ServerConfig extends Context.Service<
     readonly devAllowedOrigins: ReadonlyArray<string>;
     readonly noBrowser: boolean;
     readonly startupPresentation: StartupPresentation;
-    readonly desktopBootstrapToken: string | undefined;
-    readonly desktopBootstrapSecret?: string | undefined;
-    readonly desktopReadinessSecret?: string | undefined;
-    readonly shellEnvironmentPrepared?: boolean | undefined;
-    readonly desktopTelemetryFd?: number | undefined;
-    readonly desktopTelemetryControlFd?: number | undefined;
-    readonly desktopAppUpdate?: boolean | undefined;
-    readonly resourceMonitorPath?: string | undefined;
     readonly autoBootstrapProjectFromCwd: boolean;
     readonly logWebSocketEvents: boolean;
     readonly tailscaleServeEnabled: boolean;
@@ -123,7 +111,7 @@ export const sampleRoutineSpans = (config: ServerConfig["Service"]) =>
 export const make = (config: ServerConfig["Service"]) => ServerConfig.of(config);
 
 export const otlpResource = (
-  config: Pick<ServerConfig["Service"], "mode" | "otelEnvironment">,
+  config: Pick<ServerConfig["Service"], "otelEnvironment">,
   hostName: string,
 ) => ({
   serviceName: "t3code-server",
@@ -131,7 +119,7 @@ export const otlpResource = (
   attributes: {
     "service.namespace": "t3code",
     "service.runtime": "t3-server",
-    "t3code.server.managed_by": config.mode === "desktop" ? "desktop" : "standalone",
+    "t3code.server.managed_by": "standalone",
     "service.instance.id": processServiceInstanceId(config.otelEnvironment.resourceAttributes),
     ...releaseResourceAttributes(telemetryChannel, config.otelEnvironment.resourceAttributes),
     "host.name": config.otelEnvironment.resourceAttributes["host.name"] || hostName,
@@ -254,17 +242,12 @@ const makeTest = Effect.fn("ServerConfig.makeTest")(function* (
     cwd,
     baseDir,
     ...derivedPaths,
-    mode: "web",
     autoBootstrapProjectFromCwd: false,
     logWebSocketEvents: false,
     tailscaleServeEnabled: false,
     tailscaleServePort: 443,
     port: 0,
     host: undefined,
-    desktopBootstrapToken: undefined,
-    desktopTelemetryFd: undefined,
-    desktopTelemetryControlFd: undefined,
-    resourceMonitorPath: undefined,
     staticDir: undefined,
     devUrl,
     devAllowedOrigins: [],

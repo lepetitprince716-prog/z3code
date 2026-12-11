@@ -170,7 +170,6 @@ import * as ProviderRegistry from "../src/provider/ProviderRegistry.ts";
 import * as PullRequestHttp from "../src/pullRequest/http.ts";
 import * as PullRequestReviewGuideService from "../src/pullRequest/PullRequestReviewGuideService.ts";
 import * as PullRequestService from "../src/pullRequest/PullRequestService.ts";
-import * as DesktopTelemetryReceiver from "../src/resourceTelemetry/DesktopTelemetryReceiver.ts";
 import * as HostResources from "../src/resourceTelemetry/HostResources.ts";
 import * as NativeTelemetryClient from "../src/resourceTelemetry/NativeTelemetryClient.ts";
 import * as ResourceAttribution from "../src/resourceTelemetry/ResourceAttribution.ts";
@@ -1047,13 +1046,11 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         NodeCrypto.layer,
       ).pipe(Layer.provideMerge(NodeServices.layer));
 
-      const layerDesktopTelemetry = DesktopTelemetryReceiver.layerTest();
       const layerSettingsAndPower = Layer.mergeAll(
         ServerSettings.layer.pipe(
           Layer.provide(Layer.merge(ServerSecretStore.layer, ManagedPolicy.layerTest())),
         ),
-        HostPowerMonitor.layer.pipe(Layer.provide(layerDesktopTelemetry)),
-        layerDesktopTelemetry,
+        HostPowerMonitor.layer,
       ).pipe(Layer.provideMerge(layerCoreServices));
 
       const layerConfigAndAuth = Layer.mergeAll(
@@ -1272,7 +1269,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
                 NativeTelemetryClient.layerTest({
                   readHistory: () => Effect.succeed(telemetrySnapshots),
                 }),
-                layerDesktopTelemetry,
                 ResourceAttribution.layer,
               ),
             ),
@@ -1411,7 +1407,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         layerThreadManagement,
         layerGitWorkflow,
         layerVcs,
-        layerDesktopTelemetry,
         layerTelemetry,
         layerEnrichment,
         Layer.succeed(TerminalManager.TerminalManager, terminalManager),

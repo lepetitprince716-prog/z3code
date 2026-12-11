@@ -1,6 +1,4 @@
 import {
-  type DesktopElectronProcessMetric,
-  type DesktopHostTelemetrySnapshot,
   type ResourceMonitorProcessSample,
   type ResourceMonitorSnapshotEvent,
 } from "@t3tools/contracts";
@@ -51,59 +49,25 @@ function nativeSnapshot(
   };
 }
 
-function electronMetric(
-  input: Partial<DesktopElectronProcessMetric> &
-    Pick<DesktopElectronProcessMetric, "pid" | "creationTimeMs" | "type">,
-): DesktopElectronProcessMetric {
-  return {
-    cpuPercent: 0,
-    idleWakeupsPerSecond: 0,
-    workingSetBytes: 1_024,
-    peakWorkingSetBytes: 2_048,
-    ...input,
-  };
-}
-
-function desktopSnapshot(
-  sampledAtUnixMs: number,
-  electronProcesses: ReadonlyArray<DesktopElectronProcessMetric>,
-): DesktopHostTelemetrySnapshot {
-  const sampledAt = DateTime.makeUnsafe(sampledAtUnixMs);
-  return {
-    version: 1,
-    type: "desktopTelemetry",
-    sequence: 1,
-    sampledAtUnixMs,
-    electronPid: electronProcesses[0]?.pid ?? 10_000,
-    power: {
-      source: "electron-main",
-      idle: "false",
-      idleSeconds: 0,
-      locked: "false",
-      suspended: false,
-      onBattery: "false",
-      lowPowerMode: "unknown",
-      thermalState: "nominal",
-      stale: false,
-      updatedAt: sampledAt,
-    },
-    speedLimitPercent: Option.none(),
-    electronProcesses: [...electronProcesses],
-  };
-}
-
 function merge(input: {
   readonly native: ResourceMonitorSnapshotEvent;
-  readonly desktop?: DesktopHostTelemetrySnapshot;
   readonly previous?: MergeProcessesResult;
   readonly sidecarPid?: number;
+  readonly electronRoot?: { pid: number; startTimeMs: number };
 }): MergeProcessesResult {
   return mergeProcesses({
     serverPid: SERVER_PID,
     sidecarPid: Option.fromUndefinedOr(input.sidecarPid),
     fallbackSampledAtMs: input.native.sampledAtUnixMs,
     nativeSnapshot: Option.some(input.native),
-    desktopSnapshot: Option.fromUndefinedOr(input.desktop),
+    ...(input.electronRoot === undefined
+      ? {}
+      : {
+          electronRootPids: new Set([input.electronRoot.pid]),
+          electronRootStartTimes: new Map([
+            [input.electronRoot.pid, input.electronRoot.startTimeMs],
+          ]),
+        }),
     previous: input.previous?.previous ?? new Map(),
     counters: input.previous?.counters ?? emptyTelemetryCounters(),
     updatePrevious: true,
@@ -139,7 +103,7 @@ describe("resource telemetry process model", () => {
     expect(result.groups.allT3.processStarts).toBe(5);
   });
 
-  it("deduplicates Electron metrics and classifies Electron descendants", () => {
+  it("classifies descendants of a recorded Electron root", () => {
     const electronStart = 10_000;
     const result = merge({
       native: nativeSnapshot(BASE_TIME_MS, [
@@ -155,20 +119,7 @@ describe("resource telemetry process model", () => {
           electronRole: "renderer",
         }),
       ]),
-      desktop: desktopSnapshot(BASE_TIME_MS, [
-        electronMetric({
-          pid: 300,
-          creationTimeMs: electronStart + 500,
-          type: "Browser",
-          name: "electron",
-        }),
-        electronMetric({
-          pid: 301,
-          creationTimeMs: electronStart + 500,
-          type: "Utility",
-          name: "network-service",
-        }),
-      ]),
+      electronRoot: { pid: 300, startTimeMs: electronStart },
     });
 
     expect(result.processes.filter((process) => process.identity.pid === 300)).toHaveLength(1);
@@ -194,13 +145,11 @@ describe("resource telemetry process model", () => {
       processSample({ pid: 301, ppid: 300, startTimeMs: 3_000, cpuPercent: 3 }),
       processSample({ pid: 900, ppid: SERVER_PID, startTimeMs: 3_000, cpuPercent: 1 }),
     ];
-    const desktop = desktopSnapshot(BASE_TIME_MS, [
-      electronMetric({ pid: 300, creationTimeMs: 1_000, type: "Browser" }),
-    ]);
+
     const first = merge({
       sidecarPid: 900,
       native: nativeSnapshot(BASE_TIME_MS, samples),
-      desktop,
+      electronRoot: { pid: 300, startTimeMs: 1_000 },
     });
     const result = merge({
       sidecarPid: 900,
@@ -215,7 +164,7 @@ describe("resource telemetry process model", () => {
         })),
         2,
       ),
-      desktop,
+      electronRoot: { pid: 300, startTimeMs: 1_000 },
     });
 
     expect(result.processes.find((process) => process.identity.pid === 200)?.category).toBe(

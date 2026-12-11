@@ -66,7 +66,7 @@ export const WorktreeSubmodules = Schema.Literals(["recursive", "top-level", "no
 export type WorktreeSubmodules = typeof WorktreeSubmodules.Type;
 export type ExecutionEnvironmentPlatform = typeof ExecutionEnvironmentPlatform.Type;
 
-export const ServerSelfUpdateMethod = Schema.Literals(["boot-service", "respawn", "desktop-app"]);
+export const ServerSelfUpdateMethod = Schema.Literals(["boot-service", "respawn"]);
 export type ServerSelfUpdateMethod = typeof ServerSelfUpdateMethod.Type;
 
 // Not trimmed: a path that differs from the installed one would update the wrong home.
@@ -84,11 +84,7 @@ export const ServerInstallation = Schema.Union([
 ]);
 export type ServerInstallation = typeof ServerInstallation.Type;
 
-export const ServerSelfUpdateCapability = Schema.Literals([
-  "boot-service",
-  "respawn",
-  "desktop-managed",
-]);
+export const ServerSelfUpdateCapability = Schema.Literals(["boot-service", "respawn"]);
 export type ServerSelfUpdateCapability = typeof ServerSelfUpdateCapability.Type;
 
 export const ExecutionEnvironmentCapabilities = Schema.Struct({
@@ -181,9 +177,6 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   environmentIcon: Schema.optionalKey(Schema.Boolean),
   /** Settings accept `environmentName`, and the descriptor's label follows it live. */
   environmentName: Schema.optionalKey(Schema.Boolean),
-  desktopAppUpdate: Schema.optionalKey(Schema.Boolean),
-  /** The desktop app switches update tracks when a server update request names one. */
-  desktopAppChannelSwitch: Schema.optionalKey(Schema.Boolean),
   /** Subscribe to command output only when advertised; older servers never send it. */
   commandOutputStreaming: Schema.optionalKey(Schema.Boolean),
   /** Server links to other environments (`PeerLink`) and its agents can work

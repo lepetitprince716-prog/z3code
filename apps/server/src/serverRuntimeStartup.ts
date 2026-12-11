@@ -58,7 +58,6 @@ import { headlessServeOutput, resolveLocalOrigin } from "./startupAccess.ts";
 export class ServerRuntimeStartupError extends Schema.TaggedError<ServerRuntimeStartupError>()(
   "ServerRuntimeStartupError",
   {
-    mode: ServerConfig.RuntimeMode,
     host: Schema.NullOr(Schema.String),
     port: Schema.Number,
     cause: Schema.Defect(),
@@ -374,17 +373,15 @@ const runStartupPhase = <A, E, R>(phase: string, effect: Effect.Effect<A, E, R>)
   );
 
 /**
- * Web mode prints the one-time pairing URL; the browser opens on the pairing page without it,
+ * Startup prints the one-time pairing URL; the browser opens on the pairing page without it,
  * because another OS account can read the launcher's command line.
  */
 export const openStartupBrowser = Effect.gen(function* () {
   const serverConfig = yield* ServerConfig.ServerConfig;
   const target =
     serverConfig.devUrl?.toString() ?? resolveLocalOrigin(serverConfig.host, serverConfig.port);
-  if (serverConfig.mode !== "desktop") {
-    const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
-    yield* announceStartupPairingUrl(yield* serverAuth.issueStartupPairingUrl(target));
-  }
+  const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
+  yield* announceStartupPairingUrl(yield* serverAuth.issueStartupPairingUrl(target));
   yield* runStartupPhase("browser.open", maybeOpenBrowser(target));
 });
 
@@ -472,7 +469,6 @@ const make = Effect.fn("serverRuntimeStartup.make")(function* (options?: Startup
     Effect.gen(function* () {
       yield* commandGate.failCommandReady(
         new ServerRuntimeStartupError({
-          mode: serverConfig.mode,
           host: serverConfig.host ?? null,
           port: serverConfig.port,
           cause: "Server runtime is shutting down.",
@@ -698,7 +694,6 @@ const make = Effect.fn("serverRuntimeStartup.make")(function* (options?: Startup
       kind: "server",
       root: true,
       attributes: {
-        "server.mode": serverConfig.mode,
         "server.port": serverConfig.port,
         "server.host": serverConfig.host ?? "default",
       },
@@ -710,7 +705,6 @@ const make = Effect.fn("serverRuntimeStartup.make")(function* (options?: Startup
       Effect.flatMap((startupExit) => {
         if (Exit.isSuccess(startupExit)) return Effect.void;
         const error = new ServerRuntimeStartupError({
-          mode: serverConfig.mode,
           host: serverConfig.host ?? null,
           port: serverConfig.port,
           cause: startupExit.cause,

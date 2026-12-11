@@ -94,7 +94,6 @@ import { useUiStateStore } from "~/uiStateStore";
 import {
   resolveServerConfigVersionMismatch,
   resolveServerSelfUpdateCapability,
-  supportsDesktopAppUpdate,
 } from "~/versionSkew";
 import { hasCloudPublicConfig } from "~/cloud/publicConfig";
 import { RemoveT3ConnectEnvironmentDialog } from "../clerk/RemoveT3ConnectEnvironmentDialog";
@@ -317,15 +316,13 @@ function ConnectionsSettingsContent({
     ({ environment, updateStatus }): ServerUpdateTarget[] => {
       const mismatch = resolveServerConfigVersionMismatch(environment.serverConfig, m);
       const selfUpdate = resolveServerSelfUpdateCapability(environment.serverConfig);
-      const desktopAppUpdate = supportsDesktopAppUpdate(environment.serverConfig);
       if (
         !mismatch ||
         updateStatus === "running" ||
         !environment.entry.enabled ||
         environment.connection.phase !== "connected" ||
         isDesktopLocalConnectionTarget(environment.entry.target) ||
-        selfUpdate === null ||
-        (selfUpdate === "desktop-managed" && !desktopAppUpdate)
+        selfUpdate === null
       ) {
         return [];
       }
@@ -335,7 +332,6 @@ function ConnectionsSettingsContent({
           serverLabel: environment.label,
           selfUpdate,
           installation: environment.serverConfig?.environment.capabilities.serverInstallation,
-          desktopAppUpdate,
           targetVersion: mismatch.clientVersion,
         },
       ];
@@ -1401,7 +1397,6 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                       installation={
                         primaryServerConfig?.environment.capabilities.serverInstallation
                       }
-                      desktopAppUpdate={supportsDesktopAppUpdate(primaryServerConfig)}
                       targetVersion={primaryVersionMismatch.clientVersion}
                       label={
                         primaryServerUpdateState.status === "failed"

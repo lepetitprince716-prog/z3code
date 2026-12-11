@@ -24,11 +24,7 @@ import * as Socket from "effect/socket/Socket";
 
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
 import { makeWsRpcProtocolClient, PING_TIMEOUT } from "../rpc/protocol.ts";
-import {
-  isLegacyUpdateHandoffLoss,
-  localizeServerSelfUpdateError,
-  resolveServerUpdateProgressResult,
-} from "../state/server.ts";
+import { isLegacyUpdateHandoffLoss, resolveServerUpdateProgressResult } from "../state/server.ts";
 import * as RelayEnvironmentDiscovery from "../relay/discovery.ts";
 import * as ConnectionResolver from "./resolver.ts";
 import * as EnvironmentRegistry from "./registry.ts";
@@ -107,11 +103,7 @@ export const updateOutdatedHost = Effect.fn("clientRuntime.connection.updateOutd
     }
 
     const capabilities = descriptor.capabilities;
-    if (
-      capabilities.serverSelfUpdate === undefined ||
-      (capabilities.serverSelfUpdate === "desktop-managed" &&
-        capabilities.desktopAppUpdate !== true)
-    ) {
+    if (capabilities.serverSelfUpdate === undefined) {
       return yield* new OutdatedHostUpdateError({
         environmentId,
         ...translatableMessage(
@@ -164,7 +156,6 @@ export const updateOutdatedHost = Effect.fn("clientRuntime.connection.updateOutd
                   Effect.exit,
                 );
                 const selfUpdateMethod = capabilities.serverSelfUpdate;
-                // Desktop preparation needs its terminal commit token.
                 const accepted =
                   receivedProgress &&
                   (selfUpdateMethod === "boot-service" || selfUpdateMethod === "respawn")
@@ -192,23 +183,9 @@ export const updateOutdatedHost = Effect.fn("clientRuntime.connection.updateOutd
                 ),
               );
 
-        if (
-          updateResult.method === "desktop-app" &&
-          updateResult.desktopUpdateToken !== undefined
-        ) {
-          // The commit relaunches the desktop app, so a dropped socket is success.
-          yield* client[WS_METHODS.serverCommitDesktopUpdate]({
-            requestId: updateResult.desktopUpdateToken,
-          }).pipe(
-            Effect.catchCauseIf(
-              (cause) => isLegacyUpdateHandoffLoss(cause),
-              () => Effect.void,
-            ),
-          );
-        }
         return updateResult;
       }),
-    ).pipe(Effect.mapError(localizeServerSelfUpdateError));
+    );
 
     yield* onStage("resuming");
     const pollUrls = [

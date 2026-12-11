@@ -82,8 +82,7 @@ const currentSession = {
   },
 } as const satisfies AuthSessionState;
 
-const success = (method: "boot-service" | "desktop-app" = "boot-service", version = "0.0.31") =>
-  AsyncResult.success({ targetVersion: version, method });
+const success = () => AsyncResult.success({ targetVersion: "0.0.31", method: "boot-service" });
 
 let sessionAtom: Atom.Writable<SessionResult>;
 

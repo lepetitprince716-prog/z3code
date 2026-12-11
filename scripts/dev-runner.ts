@@ -393,8 +393,6 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
     delete output.T3CODE_LOG_WS_EVENTS;
   }
 
-  output.T3CODE_MODE = "web";
-
   return output;
 });
 

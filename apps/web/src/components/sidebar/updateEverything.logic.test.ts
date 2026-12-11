@@ -31,9 +31,6 @@ function machine(
         capabilities: {
           repositoryIdentity: true,
           ...(selfUpdate ? { serverSelfUpdate: selfUpdate } : {}),
-          ...(selfUpdate === "desktop-managed"
-            ? { desktopAppUpdate: true, desktopAppChannelSwitch: true }
-            : {}),
         },
       },
       settings: { continueThreadsAfterServerUpdate: false },
@@ -43,20 +40,6 @@ function machine(
     canMaintain: true,
     updateState: { status: "idle" },
     ...overrides,
-  };
-}
-
-// A desktop-mode server the desktop app cannot control, such as a WSL backend or an older app.
-function withoutDesktopControl(base: UpdateEverythingMachine): UpdateEverythingMachine {
-  return {
-    ...base,
-    serverConfig: {
-      ...base.serverConfig!,
-      environment: {
-        ...base.serverConfig!.environment,
-        capabilities: { repositoryIdentity: true, serverSelfUpdate: "desktop-managed" },
-      },
-    },
   };
 }
 
@@ -76,10 +59,9 @@ describe("collectServerUpdateTargets", () => {
   it("updates remote servers that can move to the target and names every skipped one", () => {
     const { targets, skipped } = collectServerUpdateTargets(
       [
-        machine("this-app", "0.0.40", "desktop-managed", { hostedByThisApp: true }),
+        machine("this-app", "0.0.40", "boot-service", { hostedByThisApp: true }),
         machine("service", "0.0.40", "boot-service"),
         machine("nightly-service", "0.0.49-nightly.20261001.3", "boot-service"),
-        machine("other-desktop", "0.0.49-nightly.20261001.3", "desktop-managed"),
         machine("offline", "0.0.40", "boot-service", { connected: false }),
         machine("never-connected", "0.0.40", "boot-service", { serverConfig: null }),
         machine("no-scope", "0.0.40", "boot-service", { canMaintain: false }),
@@ -94,14 +76,12 @@ describe("collectServerUpdateTargets", () => {
         machine("current", "0.0.50", "boot-service"),
         machine("current-offline", "0.0.50", "boot-service", { connected: false }),
         machine("manual", "0.0.40", undefined),
-        withoutDesktopControl(machine("wsl-backend", "0.0.40", "desktop-managed")),
       ],
       "0.0.50",
     );
 
     expect(targets.map((target) => [target.serverLabel, target.targetVersion])).toEqual([
       ["service", "0.0.50"],
-      ["other-desktop", "0.0.50"],
     ]);
     expect(skipped.map((entry) => [entry.label, entry.reason])).toEqual([
       ["nightly-service", "on the nightly channel"],
@@ -110,7 +90,6 @@ describe("collectServerUpdateTargets", () => {
       ["no-scope", "no permission"],
       ["busy", "already updating"],
       ["manual", "needs a manual update"],
-      ["wsl-backend", "update T3 Code on that machine"],
     ]);
   });
 });
@@ -140,35 +119,20 @@ describe("collectChannelSwitchTargets", () => {
     const stable = { channel: "latest" as const, version: "0.1.3", databaseMigration: 69 };
     const { targets, skipped } = collectChannelSwitchTargets(
       [
-        host(machine("this-app", NIGHTLY, "desktop-managed", { hostedByThisApp: true }), 72),
+        host(machine("this-app", NIGHTLY, "boot-service", { hostedByThisApp: true }), 72),
         host(machine("old-service", OLD_NIGHTLY, "boot-service"), 69),
         // Service launchers refuse older versions, even when the database allows it.
         host(machine("newer-service", NEWER_NIGHTLY, "boot-service"), 69),
-        host(machine("linux-desktop", OLD_NIGHTLY, "desktop-managed"), 69),
         host(machine("new-service", NIGHTLY, "boot-service"), 72),
         host(machine("old-server", "0.1.2-nightly.20260901.3000", "boot-service"), undefined),
-        host(machine("mac-desktop", OLD_NIGHTLY, "desktop-managed"), 69, "darwin"),
         host(machine("preview", "0.1.3-preview.20261026.3702", "boot-service"), 69),
         host(machine("stable", "0.1.3", "boot-service"), 69),
-        host(machine("stable-desktop", "0.1.2", "desktop-managed"), 68),
-        // Already current, but its saved track may still say Nightly.
-        host(machine("current-desktop", "0.1.3", "desktop-managed"), 69, "darwin"),
       ],
       stable,
     );
 
-    expect(
-      targets.map((target) => [
-        target.serverLabel,
-        target.targetVersion,
-        target.channel,
-        target.trackOnly ?? false,
-      ]),
-    ).toEqual([
-      ["old-service", "0.1.3", undefined, false],
-      ["linux-desktop", "0.1.3", "latest", false],
-      ["stable-desktop", "0.1.3", "latest", false],
-      ["current-desktop", "0.1.3", "latest", true],
+    expect(targets.map((target) => [target.serverLabel, target.targetVersion])).toEqual([
+      ["old-service", "0.1.3"],
     ]);
     expect(targets.every((target) => target.targetDatabaseMigration === 69)).toBe(true);
     expect(skipped.map((entry) => [entry.label, entry.reason])).toEqual([
@@ -178,7 +142,6 @@ describe("collectChannelSwitchTargets", () => {
         "its database has changes 0.1.3 does not support yet; stay on Nightly until Stable has them",
       ],
       ["old-server", "its server predates database checks; update it on Nightly first"],
-      ["mac-desktop", "switch the Mac app on that Mac"],
       ["preview", "runs a preview build"],
     ]);
   });
@@ -202,9 +165,6 @@ describe("collectChannelSwitchTargets", () => {
         host(machine("service", "0.1.2", "boot-service"), 70),
         // A Stable tag built a migration the latest Nightly does not have yet.
         host(machine("ahead", "0.1.3", "boot-service"), 73),
-        withoutDesktopControl(machine("old-desktop", "0.1.2", "desktop-managed")),
-        // Already on Nightly, so it needs an update rather than a channel switch.
-        withoutDesktopControl(machine("behind-desktop", OLD_NIGHTLY, "desktop-managed")),
         machine("current", NIGHTLY, "boot-service"),
         // The server refuses a track its policy rules out, so the dialog skips it up front.
         managedHost(host(machine("no-nightly", "0.1.2", "boot-service"), 70)),
@@ -220,8 +180,6 @@ describe("collectChannelSwitchTargets", () => {
         "ahead",
         `its database has changes ${NIGHTLY} does not support yet; stay on Stable until Nightly has them`,
       ],
-      ["old-desktop", "change the update track on that machine"],
-      ["behind-desktop", "update T3 Code on that machine"],
       [
         "no-nightly",
         "Example Corp manages T3 Code updates. Only stable releases can be installed.",
@@ -314,7 +272,6 @@ describe("resolveRestoredRetry", () => {
       serverLabel: "remote",
       selfUpdate: "boot-service",
       installation: undefined,
-      desktopAppUpdate: false,
       targetVersion: "0.1.12",
     });
     const run = { localVersion: null, phase: "servers" as const, restartAt: null, machines: [] };

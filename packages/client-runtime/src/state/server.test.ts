@@ -64,11 +64,8 @@ import {
   resolveServerWelcomeState,
   resolveServerUpdateProgressResult,
   serverUpdateStateAtom,
-  serverUpdateFailureText,
   validateServerUpdateReadyEvent,
-  waitForDesktopUpdateTarget,
 } from "./server.ts";
-import { errorDisplayMessage, errorI18nMessage } from "../errors/translatable.ts";
 import { bumpMcpGatewayRevision } from "./mcpGatewayRevision.ts";
 import { runAtomCommand } from "./runtime.ts";
 
@@ -110,37 +107,6 @@ function session(client: WsRpcProtocolClient): RpcSession {
 }
 
 describe("update restart reconnect nudges", () => {
-  it.effect("retries a desktop commit that was lost before delivery", () =>
-    Effect.gen(function* () {
-      const readyEvents =
-        yield* Queue.unbounded<Parameters<typeof matchesServerUpdateReadyEvent>[1]>();
-      const ready = (serverVersion: string) =>
-        ({
-          version: 1 as const,
-          sequence: 1,
-          type: "ready" as const,
-          payload: {
-            at: "2026-09-01T00:00:00.000Z",
-            environment: { serverVersion },
-          },
-        }) as Parameters<typeof matchesServerUpdateReadyEvent>[1];
-      yield* Queue.offerAll(readyEvents, [ready("0.0.30"), ready("0.0.31")]);
-      const retries = yield* Ref.make(0);
-      const disconnect = new RpcClientError.RpcClientError({
-        reason: new Socket.SocketCloseError({ code: 1006 }),
-      });
-
-      const result = yield* waitForDesktopUpdateTarget(
-        "0.0.31",
-        Queue.take(readyEvents),
-        Ref.update(retries, (count) => count + 1).pipe(Effect.andThen(Effect.fail(disconnect))),
-      );
-
-      expect(result.payload.environment.serverVersion).toBe("0.0.31");
-      expect(yield* Ref.get(retries)).toBe(1);
-    }),
-  );
-
   it.effect("retries rejected credentials only while the update restart is in progress", () =>
     Effect.gen(function* () {
       const retries = yield* Ref.make(0);
@@ -171,21 +137,13 @@ describe("accepted server update recovery", () => {
     { loss: "interrupt", resumes: true },
     { loss: "socket", resumes: true },
     { loss: "server_error", resumes: false },
-    { loss: "track_mismatch", method: "desktop-managed", resumes: false },
-    { loss: "track_mismatch", method: "desktop-managed", unary: true, resumes: false },
     { loss: "no_progress", resumes: false },
     { loss: "cancel", resumes: false },
     { loss: "socket", method: "respawn", resumes: true },
-    { loss: "socket", method: "desktop-managed", resumes: false },
-  ] as const)("handles $loss with $method, unary=$unary and recovery=$resumes", (scenario) =>
+  ] as const)("handles $loss with $method and recovery=$resumes", (scenario) =>
     Effect.gen(function* () {
       const { loss, resumes } = scenario;
       const method = "method" in scenario ? scenario.method : "boot-service";
-      const trackMismatch = new ServerSelfUpdateError({
-        reason:
-          "This Stable build can't update from the Nightly track on its own. Switch the update track back to Stable, or use Review beside Update track to retry the switch to Nightly.",
-        trackMismatch: { buildChannel: "latest", savedChannel: "nightly" },
-      });
       const observing = yield* Deferred.make<void>();
       const cancelFiber = yield* Deferred.make<Fiber.Fiber<unknown, unknown>>();
       const oldReadyObserved = yield* Deferred.make<void>();
@@ -198,7 +156,7 @@ describe("accepted server update recovery", () => {
           serverVersion: "0.0.30",
           capabilities: {
             serverSelfUpdate: method,
-            serverSelfUpdateProgress: !("unary" in scenario),
+            serverSelfUpdateProgress: true,
           },
         },
       } as ServerConfig;
@@ -225,7 +183,6 @@ describe("accepted server update recovery", () => {
                 ),
               )
             : Stream.make(ready("0.0.30")).pipe(Stream.concat(Stream.never)),
-        [WS_METHODS.serverUpdateServer]: () => Effect.fail(trackMismatch),
         [WS_METHODS.serverUpdateServerWithProgress]: () =>
           Stream.unwrap(
             Effect.sync(() => {
@@ -249,11 +206,9 @@ describe("accepted server update recovery", () => {
                           ? new ServerSelfUpdateError({
                               reason: "Archive verification failed.",
                             })
-                          : loss === "track_mismatch"
-                            ? trackMismatch
-                            : new RpcClientError.RpcClientError({
-                                reason: new Socket.SocketCloseError({ code: 1006 }),
-                              }),
+                          : new RpcClientError.RpcClientError({
+                              reason: new Socket.SocketCloseError({ code: 1006 }),
+                            }),
                       ),
               ),
             ),
@@ -324,18 +279,6 @@ describe("accepted server update recovery", () => {
         expect(AsyncResult.isFailure(failure)).toBe(true);
         const failed = registry.get(serverUpdateStateAtom(TARGET.environmentId));
         expect(failed).toMatchObject({ status: "failed" });
-        if (
-          loss === "track_mismatch" &&
-          AsyncResult.isFailure(failure) &&
-          failed.status === "failed"
-        ) {
-          const cause = Cause.squash(failure.cause);
-          const marked = errorI18nMessage(cause);
-          expect(marked).toHaveLength(2);
-          expect(failed.i18nMessage).toEqual(marked);
-          expect(errorDisplayMessage(cause)).toBe(trackMismatch.message);
-          expect(serverUpdateFailureText(failed)).toBe(trackMismatch.message);
-        }
         return;
       }
       expect(first).toBe("observing");

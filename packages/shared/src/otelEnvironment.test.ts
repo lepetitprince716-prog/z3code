@@ -186,7 +186,7 @@ describe("OtelEnvironment", () => {
         expected: undefined,
       },
       {
-        name: "an unset signal takes the first non-blank fallback, without the T3CODE_OTLP_HEADERS",
+        name: "an unset signal takes the persisted setting, without the T3CODE_OTLP_HEADERS",
         otel: withLogs(OtelEnvironment.OtelSignal.Unset()),
         t3Url: undefined,
         expected: {
@@ -195,24 +195,13 @@ describe("OtelEnvironment", () => {
           source: "settings" as const,
         },
       },
-      {
-        name: "a desktop bootstrap URL that differs from the setting wins as the desktop's own",
-        otel: withLogs(OtelEnvironment.OtelSignal.Unset()),
-        t3Url: undefined,
-        bootstrapUrl: "http://desktop:4318/v1/logs",
-        expected: {
-          url: "http://desktop:4318/v1/logs",
-          export: t3Export,
-          source: "bootstrap" as const,
-        },
-      },
-    ])("$name", ({ otel, t3Url, bootstrapUrl = "", expected }) => {
+    ])("$name", ({ otel, t3Url, expected }) => {
       assert.deepStrictEqual(
         OtelEnvironment.resolveSignalEndpoint(
           otel,
           "logs",
           { url: t3Url, export: t3Export },
-          { bootstrapUrl, settingsUrl: "http://settings:4318/v1/logs" },
+          { settingsUrl: "http://settings:4318/v1/logs" },
         ),
         expected,
       );

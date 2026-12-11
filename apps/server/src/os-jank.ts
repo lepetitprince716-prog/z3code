@@ -147,15 +147,15 @@ function hydratePosixHome(
   }
 }
 
-export const fixPath = Effect.fn("fixPath")(function* (options?: {
-  readonly shellEnvironmentPrepared?: boolean | undefined;
-}): Effect.fn.Return<void, never, FileSystem.FileSystem | Path.Path> {
+export const fixPath = Effect.fn("fixPath")(function* (): Effect.fn.Return<
+  void,
+  never,
+  FileSystem.FileSystem | Path.Path
+> {
   const platform = yield* HostProcess.Platform;
   const env = yield* HostProcess.Environment;
 
   if (platform === "win32") {
-    // Desktop already populated the child env; repeating PowerShell probes costs seconds.
-    if (options?.shellEnvironmentPrepared === true) return;
     const repairedEnvironment = yield* resolveWindowsEnvironment(env).pipe(
       Effect.catchDefect((defect) =>
         Effect.sync(() => {
@@ -184,7 +184,6 @@ export const fixPath = Effect.fn("fixPath")(function* (options?: {
       }),
     ),
   );
-  if (options?.shellEnvironmentPrepared === true) return;
   yield* Effect.sync(() => hydratePosixPath(env, platform)).pipe(
     Effect.catchDefect((defect) =>
       Effect.sync(() => {

@@ -9,7 +9,6 @@ import { managedUpdatesDenial } from "@t3tools/client-runtime/contract-labels";
 import type { AsyncResult } from "effect/reactivity";
 import { environmentSession } from "~/state/session";
 import type {
-  DesktopUpdateChannel,
   EnvironmentId,
   ServerInstallation,
   ServerSelfUpdateCapability,
@@ -29,7 +28,6 @@ import { type ComponentProps, useRef, useState } from "react";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
 
-import { requestConfirmDialog } from "~/confirmDialog";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { serverEnvironment, updateOutdatedServer } from "~/state/server";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
@@ -72,12 +70,10 @@ function refusedCrossing(
   target: {
     readonly selfUpdate: ServerSelfUpdateCapability | null;
     readonly targetVersion: string;
-    readonly channel?: DesktopUpdateChannel | undefined;
   },
   serverVersion: string | undefined,
 ): boolean {
   return (
-    target.channel === undefined &&
     target.selfUpdate !== null &&
     serverVersion !== undefined &&
     crossesReleaseTrack(serverVersion, target.targetVersion)
@@ -101,14 +97,9 @@ export interface ServerUpdateTarget {
   readonly serverLabel: string;
   readonly selfUpdate: ServerSelfUpdateCapability | null;
   readonly installation?: ServerInstallation | undefined;
-  readonly desktopAppUpdate?: boolean;
   readonly targetVersion: string;
-  /** Set only by a track switch; the host's desktop app moves to this track. */
-  readonly channel?: DesktopUpdateChannel;
   /** A track switch's checked release migration; the host re-checks its own database. */
   readonly targetDatabaseMigration?: number;
-  /** The host already runs its track's newest build and only saves the track. */
-  readonly trackOnly?: boolean;
 }
 
 type UpdateButtonProps = Pick<ComponentProps<typeof Button>, "variant" | "size" | "className"> & {
@@ -127,7 +118,7 @@ export function useServerUpdate() {
     target: ServerUpdateTarget,
     { quiet = false }: { readonly quiet?: boolean } = {},
   ): Promise<ServerUpdateOutcome> => {
-    const { environmentId, serverLabel, selfUpdate, targetVersion } = target;
+    const { environmentId, serverLabel, targetVersion } = target;
     const denial = readUpdatesDenial(environmentId);
     if (denial !== undefined) {
       if (!quiet) {
@@ -149,7 +140,6 @@ export function useServerUpdate() {
       environmentId,
       input: {
         targetVersion,
-        ...(target.channel === undefined ? {} : { channel: target.channel }),
         ...(target.targetDatabaseMigration === undefined
           ? {}
           : { targetDatabaseMigration: target.targetDatabaseMigration }),
@@ -172,10 +162,7 @@ export function useServerUpdate() {
       toastManager.add({
         type: "success",
         title: m(msg`${{ serverLabel }} updated`),
-        description:
-          selfUpdate === "desktop-managed"
-            ? m(msg`Desktop app relaunched on ${{ version: result.value.targetVersion }}.`)
-            : m(msg`Reconnected on t3@${{ version: result.value.targetVersion }}.`),
+        description: m(msg`Reconnected on t3@${{ version: result.value.targetVersion }}.`),
       });
     }
     return { status: "updated" };
@@ -200,7 +187,6 @@ export function ServerUpdatesAction({
   const eligible = targets.filter(
     (target) =>
       target.selfUpdate !== null &&
-      (target.selfUpdate !== "desktop-managed" || target.desktopAppUpdate) &&
       managedUpdatesDenial(serverConfigs.get(target.environmentId)?.managedPolicy, messages) ===
         undefined &&
       !refusedCrossing(target, serverConfigs.get(target.environmentId)?.environment.serverVersion),
@@ -213,15 +199,6 @@ export function ServerUpdatesAction({
       const available = eligible.filter(
         (target) => !pendingUpdateEnvironmentIds.has(target.environmentId),
       );
-      const desktopTargets = available.filter((target) => target.selfUpdate === "desktop-managed");
-      if (desktopTargets.length > 0) {
-        const confirmed =
-          (await requestConfirmDialog(
-            gt`Update the T3 Code desktop apps on ${{ servers: desktopTargets.map((target) => target.serverLabel).join(", ") }}? They will close and relaunch on those machines.`,
-            { initialFocus: "confirm" },
-          )) ?? true;
-        if (!confirmed) return;
-      }
       await Promise.all(available.map((target) => update(target)));
     });
     pending.current = false;
@@ -280,9 +257,7 @@ export function ServerUpdateAction({
   serverLabel,
   selfUpdate,
   installation,
-  desktopAppUpdate = false,
   targetVersion,
-  channel,
   label,
   variant = "outline",
   size = "xs",
@@ -291,7 +266,6 @@ export function ServerUpdateAction({
 }: ServerUpdateTarget & UpdateButtonProps) {
   const gt = useGT();
   const messages = useMessages();
-  const isDesktopAppUpdate = selfUpdate === "desktop-managed";
   const serverVersion = useServerConfigs().get(environmentId)?.environment.serverVersion;
   const sessionStateAtom = environmentSession.sessionStateAtom(environmentId);
   const canUpdate = useAtomValue(sessionStateAtom, canUpdateServer);
@@ -336,22 +310,11 @@ export function ServerUpdateAction({
     ) {
       return;
     }
-    if (isDesktopAppUpdate) {
-      const confirmed =
-        (await requestConfirmDialog(
-          gt`Update the T3 Code desktop app that runs the ${{ serverLabel }}? It will close and relaunch on that machine.`,
-          { initialFocus: "confirm" },
-        )) ?? true;
-      if (!confirmed) {
-        return;
-      }
-    }
     if (!canUpdateServer(appAtomRegistry.get(sessionStateAtom))) return;
     await update({
       environmentId,
       serverLabel,
       selfUpdate,
-      desktopAppUpdate,
       targetVersion,
     });
   };
@@ -368,15 +331,7 @@ export function ServerUpdateAction({
     );
   }
 
-  if (selfUpdate === "desktop-managed" && !desktopAppUpdate) {
-    return (
-      <span className="text-muted-foreground text-xs">
-        <T>Update the desktop app on that machine to update this server.</T>
-      </span>
-    );
-  }
-
-  if (refusedCrossing({ selfUpdate, targetVersion, channel }, serverVersion)) {
+  if (refusedCrossing({ selfUpdate, targetVersion }, serverVersion)) {
     return <CrossTrackNote />;
   }
 

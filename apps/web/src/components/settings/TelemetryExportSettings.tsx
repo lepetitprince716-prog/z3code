@@ -42,11 +42,6 @@ const SIGNALS = [
 type SignalDescriptor = (typeof SIGNALS)[number];
 type SignalKey = SignalDescriptor["key"];
 
-const OVERRIDE_LABELS = {
-  environment: msg("Set by environment"),
-  bootstrap: msg("Set by desktop"),
-} as const;
-
 function runningOverride(
   running: ServerObservability | undefined,
   { key, sourceKey, variableKey }: SignalDescriptor,
@@ -54,8 +49,8 @@ function runningOverride(
 ) {
   const url = running?.[key];
   const source = running?.[sourceKey];
-  if (url === undefined || (source !== "environment" && source !== "bootstrap")) return undefined;
-  return { url, label: resolve(OVERRIDE_LABELS[source]), variable: running?.[variableKey] };
+  if (url === undefined || source !== "environment") return undefined;
+  return { url, label: resolve(msg("Set by environment")), variable: running?.[variableKey] };
 }
 
 type EndpointCheck = { readonly url: string; readonly result: OtlpEndpointCheckResult | null };

@@ -82,6 +82,8 @@ apps/server/scripts/fetch-expo-schema.ts
 apps/server/scripts/speech-catalog.test.ts
 apps/server/scripts/speech-catalog.ts
 apps/server/scripts/sync-speech-catalog.ts
+apps/server/src/bootstrap.test.ts
+apps/server/src/bootstrap.ts
 apps/server/src/cli/app.test.ts
 apps/server/src/cli/app.ts
 apps/server/src/cli/browser.test.ts
@@ -91,6 +93,8 @@ apps/server/src/cli/triage.test.ts
 apps/server/src/cli/triage.ts
 apps/server/src/cli/workflow.test.ts
 apps/server/src/cli/workflow.ts
+apps/server/src/desktopUpdate/DesktopAppUpdate.test.ts
+apps/server/src/desktopUpdate/DesktopAppUpdate.ts
 apps/server/src/device/
 apps/server/src/guest/
 apps/server/src/htmlRender/
@@ -119,6 +123,9 @@ apps/server/src/orchestration-v2/ThreadIssueService.ts
 apps/server/src/persistence/IssueTrackerBindings.ts
 apps/server/src/preview/
 apps/server/src/project/threadWorkspaceRoot.ts
+apps/server/src/provider/ProviderHostPathWatcher.ts
+apps/server/src/resourceTelemetry/DesktopTelemetryReceiver.test.ts
+apps/server/src/resourceTelemetry/DesktopTelemetryReceiver.ts
 apps/server/src/speech/
 apps/server/src/textGeneration/TranscriptionPostProcessing.ts
 apps/server/src/triage/
@@ -475,6 +482,10 @@ packages/issue-tracker-linear/
 packages/provider-core/src/server/mcpSession.test.ts
 packages/shared/src/desktopAppControl.test.ts
 packages/shared/src/desktopAppControl.ts
+packages/shared/src/desktopBootstrapToken.test.ts
+packages/shared/src/desktopBootstrapToken.ts
+packages/shared/src/desktopReadinessProof.test.ts
+packages/shared/src/desktopReadinessProof.ts
 packages/shared/src/htmlRender.test.ts
 packages/shared/src/mcpApp.test.ts
 packages/shared/src/mcpApp.ts

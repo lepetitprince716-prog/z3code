@@ -1,7 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off
 import * as NodeChildProcess from "node:child_process";
 import * as NodeEvents from "node:events";
-import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
@@ -18,10 +17,6 @@ import * as Stream from "effect/Stream";
 import { Command } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-import {
-  DesktopBackendBootstrap,
-  type DesktopBackendBootstrap as DesktopBackendBootstrapValue,
-} from "@t3tools/contracts";
 import * as NetService from "@t3tools/shared/Net";
 import { DEFAULT_SIGNAL_EXPORT } from "@t3tools/shared/observability";
 import * as OtelEnvironment from "@t3tools/shared/otelEnvironment";
@@ -37,22 +32,7 @@ import { resolveServerConfig, sharedServerCommandFlags } from "./config.ts";
 const deriveExplicitServerPaths = (baseDir: string, devUrl: URL | undefined) =>
   deriveServerPaths(baseDir, devUrl, { baseDirIsExplicit: true });
 
-const encodeDesktopBootstrap = Schema.encodeEffect(Schema.fromJsonString(DesktopBackendBootstrap));
 const encodeUnknownJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
-
-const makeDesktopBootstrap = (
-  overrides: Partial<DesktopBackendBootstrapValue> = {},
-): DesktopBackendBootstrapValue => ({
-  mode: "desktop",
-  noBrowser: true,
-  port: 4888,
-  t3Home: "/tmp/t3-bootstrap-home",
-  host: "127.0.0.1",
-  desktopBootstrapToken: "desktop-bootstrap-token",
-  tailscaleServeEnabled: false,
-  tailscaleServePort: 443,
-  ...overrides,
-});
 
 const liveProcess = Effect.acquireRelease(
   Effect.promise(async () => {
@@ -87,25 +67,6 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
     devAllowedOrigins: [],
   } as const;
 
-  const openBootstrapFd = Effect.fn(function* (payload: DesktopBackendBootstrapValue) {
-    const fs = yield* FileSystem.FileSystem;
-    const filePath = yield* fs.makeTempFileScoped({ prefix: "t3-bootstrap-", suffix: ".ndjson" });
-    const encoded = yield* encodeDesktopBootstrap(payload);
-    yield* fs.writeFileString(filePath, `${encoded}\n`);
-    return yield* Effect.acquireRelease(
-      Effect.sync(() => NodeFS.openSync(filePath, "r")),
-      // Windows cannot reopen the fd through /proc or /dev/fd, so the reader closes it.
-      (fd) =>
-        Effect.sync(() => {
-          try {
-            NodeFS.closeSync(fd);
-          } catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== "EBADF") throw error;
-          }
-        }),
-    );
-  });
-
   it.effect("keeps stale records and supervised startup out of the manual launch preflight", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -113,11 +74,10 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
       const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-cli-preflight-" });
       const child = yield* liveProcess;
       assert(child.pid !== undefined);
-      for (const [name, pid, mode, rejectRunningServer] of [
-        ["stale", 2_147_483_647, "web", true],
-        ["own-pid", process.pid, "web", true],
-        ["desktop", child.pid, "desktop", true],
-        ["serve", child.pid, "web", false],
+      for (const [name, pid, rejectRunningServer] of [
+        ["stale", 2_147_483_647, true],
+        ["own-pid", process.pid, true],
+        ["serve", child.pid, false],
       ] as const) {
         const baseDir = path.join(root, name);
         const stateDir = path.join(baseDir, "userdata");
@@ -136,7 +96,6 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         const configResult = yield* resolveServerConfig(
           {
             ...minimalWebFlags(baseDir),
-            mode: Option.some(mode),
             port: Option.some(8788),
             cwd: Option.some(cwd),
           },
@@ -235,14 +194,12 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         Effect.flatMap((fs) => fs.makeTempDirectoryScoped({ prefix: "t3-cli-dev-auth-invalid-" })),
       );
       const flags = {
-        mode: Option.some("web" as const),
         port: Option.some(8788),
         host: Option.none<string>(),
         baseDir: Option.some(baseDir),
         cwd: Option.none<string>(),
         devUrl: Option.some(new URL("http://127.0.0.1:5173")),
         noBrowser: Option.none<boolean>(),
-        bootstrapFd: Option.none<number>(),
         autoBootstrapProjectFromCwd: Option.none<boolean>(),
         logWebSocketEvents: Option.none<boolean>(),
         tailscaleServeEnabled: Option.none<boolean>(),
@@ -256,10 +213,6 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         Effect.provide(Layer.mergeAll(layerConfig, NetService.layer)),
         Effect.flip,
       );
-      const desktop = yield* resolveServerConfig(
-        { ...flags, mode: Option.some("desktop" as const) },
-        Option.none(),
-      ).pipe(Effect.provide(Layer.mergeAll(layerConfig, NetService.layer)));
       const staticWeb = yield* resolveServerConfig(
         { ...flags, devUrl: Option.none() },
         Option.none(),
@@ -268,26 +221,14 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
       expect(String(error)).not.toContain(secret);
       const serialized = yield* encodeUnknownJson(error);
       expect(serialized).not.toContain(secret);
-      expect(desktop.devAuthToken).toBeUndefined();
       expect(staticWeb.devAuthToken).toBeUndefined();
     }),
   );
 
-  it.effect("applies flag then env precedence over bootstrap envelope values", () =>
+  it.effect("prefers explicit flags to environment values", () =>
     Effect.gen(function* () {
       const { join } = yield* Path.Path;
       const baseDir = join(NodeOS.tmpdir(), "t3-cli-config-env-wins");
-      const fd = yield* openBootstrapFd(
-        makeDesktopBootstrap({
-          port: 4888,
-          host: "127.0.0.2",
-          t3Home: "/tmp/t3-bootstrap-home",
-          noBrowser: false,
-          desktopBootstrapToken: "desktop-token",
-          tailscaleServeEnabled: false,
-          tailscaleServePort: 443,
-        }),
-      );
       const derivedPaths = yield* deriveExplicitServerPaths(
         baseDir,
         new URL("http://127.0.0.1:4173"),
@@ -295,14 +236,12 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
 
       const resolved = yield* resolveServerConfig(
         {
-          mode: Option.none(),
           port: Option.some(8788),
           host: Option.some("127.0.0.1"),
           baseDir: Option.none(),
           cwd: Option.none(),
           devUrl: Option.some(new URL("http://127.0.0.1:4173")),
           noBrowser: Option.none(),
-          bootstrapFd: Option.none(),
           autoBootstrapProjectFromCwd: Option.none(),
           logWebSocketEvents: Option.none(),
           tailscaleServeEnabled: Option.none(),
@@ -316,9 +255,8 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
             ConfigProvider.layer(
               ConfigProvider.fromEnv({
                 env: {
-                  T3CODE_MODE: "web",
-                  T3CODE_BOOTSTRAP_FD: String(fd),
                   T3CODE_HOME: baseDir,
+                  T3CODE_PORT: "4888",
                   T3CODE_NO_BROWSER: "true",
                   T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "true",
                   T3CODE_LOG_WS_EVENTS: "true",
@@ -333,7 +271,6 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
       expect(resolved).toEqual({
         logLevel: "Debug",
         ...defaultObservabilityConfig,
-        mode: "web",
         port: 8788,
         cwd: process.cwd(),
         baseDir,
@@ -343,7 +280,6 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         devUrl: new URL("http://127.0.0.1:4173"),
         noBrowser: true,
         startupPresentation: "browser",
-        desktopBootstrapToken: "desktop-token",
         autoBootstrapProjectFromCwd: true,
         logWebSocketEvents: true,
         tailscaleServeEnabled: false,
@@ -360,14 +296,12 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
 
       const resolved = yield* resolveServerConfig(
         {
-          mode: Option.some("web"),
           port: Option.some(3773),
           host: Option.none(),
           baseDir: Option.some(baseDir),
           cwd: Option.none(),
           devUrl: Option.none(),
           noBrowser: Option.none(),
-          bootstrapFd: Option.none(),
           autoBootstrapProjectFromCwd: Option.none(),
           logWebSocketEvents: Option.none(),
           tailscaleServeEnabled: Option.none(),
@@ -397,7 +331,6 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
       expect(resolved).toEqual({
         logLevel: "Info",
         ...defaultObservabilityConfig,
-        mode: "web",
         port: 3773,
         cwd: process.cwd(),
         baseDir,
@@ -407,7 +340,6 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         devUrl: undefined,
         noBrowser: true,
         startupPresentation: "headless",
-        desktopBootstrapToken: undefined,
         autoBootstrapProjectFromCwd: false,
         logWebSocketEvents: false,
         tailscaleServeEnabled: false,
@@ -417,14 +349,12 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
   );
 
   const minimalWebFlags = (baseDir: string) => ({
-    mode: Option.some("web" as const),
     port: Option.some(3773),
     host: Option.none<string>(),
     baseDir: Option.some(baseDir),
     cwd: Option.none<string>(),
     devUrl: Option.none<URL>(),
     noBrowser: Option.none<boolean>(),
-    bootstrapFd: Option.none<number>(),
     autoBootstrapProjectFromCwd: Option.none<boolean>(),
     logWebSocketEvents: Option.none<boolean>(),
     tailscaleServeEnabled: Option.none<boolean>(),
@@ -472,7 +402,6 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
           return 50_123;
         });
       const resolvePort = (flags: {
-        readonly mode?: Option.Option<"web" | "desktop">;
         readonly port: Option.Option<number>;
         readonly host?: Option.Option<string>;
       }) =>
@@ -497,15 +426,12 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         [3773, "100.64.0.7"],
       ]);
       expect(yield* resolvePort({ port: Option.some(8788) })).toBe(8788);
-      expect(
-        yield* resolvePort({ mode: Option.some("desktop" as const), port: Option.none() }),
-      ).toBe(3773);
       expect(selected).toHaveLength(2);
     }),
   );
 
   it.effect(
-    "resolves each signal's endpoint through T3CODE_OTLP_*_URL, an OTEL endpoint, the bootstrap envelope, and persisted Settings, in that order",
+    "resolves each signal's endpoint through T3CODE_OTLP_*_URL, an OTEL endpoint, and persisted Settings, in that order",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -520,19 +446,10 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
           `${JSON.stringify({ observability: { otlpLogsUrl: "http://settings:4318/v1/logs" } })}\n`,
         );
 
-        const fd = yield* openBootstrapFd(
-          makeDesktopBootstrap({
-            otlpMetricsUrl: "http://bootstrap:4318/v1/metrics",
-            otlpLogsUrl: "",
-          }),
-        );
-
         const resolved = yield* resolveServerConfig(
           {
             ...minimalWebFlags(baseDir),
-            mode: Option.some("desktop"),
             port: Option.some(4888),
-            bootstrapFd: Option.some(fd),
           },
           Option.none(),
         ).pipe(
@@ -634,6 +551,7 @@ it.live("listens only on loopback when the server starts without arguments", () 
         {
           env: {
             T3CODE_HOME: baseDir,
+            T3CODE_PORT: "4888",
             T3CODE_NO_BROWSER: "true",
             T3CODE_TELEMETRY_ENABLED: "false",
           },

@@ -58,15 +58,5 @@ describe("orchestration protocol compatibility", () => {
     expect(withCapabilities({ repositoryIdentity: true })).not.toHaveProperty(
       "serverUpdateRequired",
     );
-    expect(
-      withCapabilities({ repositoryIdentity: true, serverSelfUpdate: "desktop-managed" }),
-    ).not.toHaveProperty("serverUpdateRequired");
-    expect(
-      withCapabilities({
-        repositoryIdentity: true,
-        serverSelfUpdate: "desktop-managed",
-        desktopAppUpdate: true,
-      }),
-    ).toMatchObject({ serverUpdateRequired: true });
   });
 });

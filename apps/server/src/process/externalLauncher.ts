@@ -34,7 +34,6 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { makeStaleWhileRevalidate } from "../environment/staleWhileRevalidate.ts";
 import * as WindowsShellOpen from "./windowsShellOpen.ts";
-import * as DesktopTelemetryReceiver from "../resourceTelemetry/DesktopTelemetryReceiver.ts";
 import { toHostDrivePath } from "../workspace/hostDrivePath.ts";
 import { WindowsVerbatimSpawn } from "./windowsVerbatimSpawn.ts";
 export {
@@ -883,7 +882,6 @@ const revealWindowsItem = Effect.fn("externalLauncher.revealWindowsItem")(functi
 const launchEditor = Effect.fn("externalLauncher.launchEditor")(function* (
   input: LaunchEditorInput,
   folderHandlers: Effect.Effect<WindowsFolderHandlers>,
-  revealInDesktopApp: (path: string) => Effect.Effect<boolean>,
   openFolder: WindowsShellOpen.WindowsFolderOpener,
 ) {
   // Clients send `~/` host paths as written, and launches run without a shell to expand them.
@@ -910,8 +908,6 @@ const launchEditor = Effect.fn("externalLauncher.launchEditor")(function* (
       const ownClass = handlers.get(windowsFolderClass(parent));
       if (folder === "stock" && ownClass === "stock") {
         // Each explorer.exe /select leaves an Explorer process running after its window closes;
-        // the desktop app selects the file in the running Explorer instead.
-        if (yield* revealInDesktopApp(normalizeWindowsFileManagerPath(launch.target))) return;
         return yield* revealWindowsItem(launch.target);
       }
       // A replacement manager opens the parent like the PowerShell reveal's Invoke-Item, without
@@ -1124,14 +1120,6 @@ export const make = Effect.gen(function* () {
     EDITOR_DISCOVERY_CACHE_TTL,
   );
 
-  // Optional: only a server hosted by the desktop app has one, and the CLI builds this layer too.
-  const desktop = yield* Effect.serviceOption(DesktopTelemetryReceiver.DesktopTelemetryReceiver);
-  const revealInDesktopApp = (target: string) =>
-    Option.match(desktop, {
-      onNone: () => Effect.succeed(false),
-      onSome: (receiver) =>
-        receiver.revealItemInFolder(target).pipe(Effect.orElseSucceed(() => false)),
-    });
   const openFolder =
     (yield* WindowsShellOpen.Opener) ??
     (yield* Effect.acquireRelease(
@@ -1166,7 +1154,7 @@ export const make = Effect.gen(function* () {
     launchEditor: Effect.fnUntraced(
       function* (input) {
         return yield* provideCommandResolutionServices(
-          launchEditor(input, cachedWindowsFolderHandlers, revealInDesktopApp, openFolder),
+          launchEditor(input, cachedWindowsFolderHandlers, openFolder),
         );
       },
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),

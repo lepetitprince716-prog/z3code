@@ -16,17 +16,12 @@ const SESSION_COOKIE_NAME = "t3_session";
 
 /** Cookies span ports; use separate names for servers sharing a hostname. */
 export function resolveSessionCookieName(input: {
-  readonly mode: "web" | "desktop";
   readonly port: number;
   readonly host: string | undefined;
   readonly instanceKey: string;
   readonly environmentId: string;
   readonly development: boolean;
 }): string {
-  if (input.mode === "desktop") {
-    return `${SESSION_COOKIE_NAME}_${input.port}`;
-  }
-
   const instanceHash = NodeCrypto.createHash("sha256")
     .update(
       !input.development && isRemoteReachableHost(input.host)
@@ -44,13 +39,10 @@ export function resolveSessionCookieName(input: {
 }
 
 export function resolveLegacySessionCookieName(input: {
-  readonly mode: "web" | "desktop";
   readonly host: string | undefined;
   readonly development: boolean;
 }): string | undefined {
-  return input.mode === "web" && !input.development && isRemoteReachableHost(input.host)
-    ? SESSION_COOKIE_NAME
-    : undefined;
+  return !input.development && isRemoteReachableHost(input.host) ? SESSION_COOKIE_NAME : undefined;
 }
 
 /**

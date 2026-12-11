@@ -30,7 +30,6 @@ describe("deriveAuthClientMetadata", () => {
 describe("session cookie isolation", () => {
   it("isolates loopback web servers by port and server state", () => {
     const first = resolveSessionCookieName({
-      mode: "web",
       port: 5775,
       host: "127.0.0.1",
       instanceKey: "/tmp/t3-agent-one",
@@ -38,7 +37,6 @@ describe("session cookie isolation", () => {
       development: true,
     });
     const second = resolveSessionCookieName({
-      mode: "web",
       port: 5775,
       host: "127.0.0.1",
       instanceKey: "/tmp/t3-agent-two",
@@ -54,7 +52,6 @@ describe("session cookie isolation", () => {
   // regression: #8085 isolate remote web session cookies
   it("isolates remote web servers by server state", () => {
     const first = resolveSessionCookieName({
-      mode: "web",
       port: 3773,
       host: "192.168.1.50",
       instanceKey: "/srv/t3-one",
@@ -62,7 +59,6 @@ describe("session cookie isolation", () => {
       development: false,
     });
     const second = resolveSessionCookieName({
-      mode: "web",
       port: 5775,
       host: "192.168.1.50",
       instanceKey: "/srv/t3-two",

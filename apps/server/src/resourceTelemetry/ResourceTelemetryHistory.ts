@@ -1,5 +1,4 @@
 import type {
-  DesktopHostTelemetrySnapshot,
   ResourceMonitorSnapshotEvent,
   ResourceTelemetryHealth,
   ResourceTelemetryHistory,
@@ -56,7 +55,6 @@ export interface BuildResourceTelemetryHistoryInput {
   readonly sampleIntervalMs: number;
   readonly serverPid: number;
   readonly sidecarPid: Option.Option<number>;
-  readonly desktopSnapshot: Option.Option<DesktopHostTelemetrySnapshot>;
   readonly snapshots: ReadonlyArray<ResourceMonitorSnapshotEvent>;
   readonly health: ResourceTelemetryHealth;
 }
@@ -203,8 +201,7 @@ export function buildResourceTelemetryHistory(
     snapshots.every(
       (snapshot, index) => index === 0 || snapshot.sequence === snapshots[index - 1]!.sequence + 1,
     );
-  // Snapshots omitting externalProcesses fall back to the current desktop snapshot, so historical
-  // classification can change across reads without advancing sinceTimestamp.
+  // Only snapshots with recorded external processes can use the incremental format.
   const hasExplicitExternalProcesses = snapshots.every(
     (snapshot) => snapshot.externalProcesses !== undefined,
   );
@@ -232,19 +229,7 @@ export function buildResourceTelemetryHistory(
           )
         : 1;
     previousSnapshotAtMs = snapshot.sampledAtUnixMs;
-    const recordedExternalProcesses =
-      snapshot.externalProcesses ??
-      Option.match(input.desktopSnapshot, {
-        onNone: () => [],
-        onSome: (desktopSnapshot) => [
-          {
-            pid: desktopSnapshot.electronPid,
-            startTimeMs: desktopSnapshot.electronProcesses.find(
-              (metric) => metric.pid === desktopSnapshot.electronPid,
-            )?.creationTimeMs,
-          },
-        ],
-      });
+    const recordedExternalProcesses = snapshot.externalProcesses ?? [];
     const electronRootPids = new Set(recordedExternalProcesses.map((process) => process.pid));
     const electronRootStartTimes = new Map(
       recordedExternalProcesses.flatMap((process) =>
@@ -278,7 +263,6 @@ export function buildResourceTelemetryHistory(
       sidecarPid: input.sidecarPid,
       fallbackSampledAtMs: snapshot.sampledAtUnixMs,
       nativeSnapshot: Option.some(snapshot),
-      desktopSnapshot: Option.none(),
       electronRootPids,
       electronRootStartTimes,
       previous,

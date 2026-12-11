@@ -14,11 +14,7 @@ import { compareSemverVersions } from "@t3tools/shared/semver";
 import { msg, plural, part } from "gt-react";
 
 import { m, type MessageResolver } from "~/i18n/messages";
-import {
-  resolveServerSelfUpdateCapability,
-  resolveVersionMismatch,
-  supportsDesktopAppUpdate,
-} from "~/versionSkew";
+import { resolveServerSelfUpdateCapability, resolveVersionMismatch } from "~/versionSkew";
 import type { ServerUpdateOutcome, ServerUpdateTarget } from "../ServerUpdateAction";
 
 export interface UpdateEverythingMachine {
@@ -74,10 +70,6 @@ export interface SkippedMachine {
   readonly reason: string;
 }
 
-// Desktop servers without the desktop control fd (older apps, WSL backends: wsl.exe cannot pass
-// fds) cannot be updated from here, and their desktop app is not necessarily the stale part.
-const UPDATE_ON_THAT_MACHINE = msg("update T3 Code on that machine");
-
 /** The registry can know a release this app's own check has not found yet. Only a newer release on
  * the app's track raises the version servers move to. */
 export function resolveFleetTargetVersion(
@@ -92,8 +84,7 @@ export function resolveFleetTargetVersion(
 }
 
 /** Skip current and app-hosted servers; the latter update with the app and would relaunch mid-run.
- * Desktop-managed servers use their own feed. Each server's updater checks that it can install the
- * release before it restarts, so no registry precheck runs here. */
+ */
 export function collectServerUpdateTargets(
   machines: ReadonlyArray<UpdateEverythingMachine>,
   targetVersion: string,
@@ -121,31 +112,17 @@ export function collectServerUpdateTargets(
       continue;
     }
     const selfUpdate = resolveServerSelfUpdateCapability(config);
-    const managedDenial = managedMachineUpdateDenial(
-      config,
-      selfUpdate === "desktop-managed" ? undefined : targetVersion,
-      resolve,
-    );
+    const managedDenial = managedMachineUpdateDenial(config, targetVersion, resolve);
     if (managedDenial !== undefined) {
       skip(managedDenial);
       continue;
     }
-    const desktopAppUpdate = supportsDesktopAppUpdate(config);
     if (selfUpdate === null) {
       skip(resolve(msg("needs a manual update")));
       continue;
     }
-    if (selfUpdate === "desktop-managed" && !desktopAppUpdate) {
-      skip(resolve(UPDATE_ON_THAT_MACHINE));
-      continue;
-    }
     const serverChannel = cliReleaseChannelOf(config.environment.serverVersion);
-    // A desktop app installs its own track's newest release. Nightly builds run ahead of Stable, so a
-    // Nightly host behind a Stable target has something newer; a Stable host may not.
-    if (
-      serverChannel !== cliReleaseChannelOf(targetVersion) &&
-      (selfUpdate !== "desktop-managed" || serverChannel === "stable")
-    ) {
+    if (serverChannel !== cliReleaseChannelOf(targetVersion)) {
       skip(resolve(msg`on the ${{ channel: serverChannel }} channel`));
       continue;
     }
@@ -154,7 +131,6 @@ export function collectServerUpdateTargets(
       serverLabel: machine.label,
       selfUpdate,
       installation: config.environment.capabilities.serverInstallation,
-      desktopAppUpdate,
       targetVersion,
     };
     targets.push(target);
@@ -302,11 +278,10 @@ export function localSwitchBlockReason(
 
 /**
  * The server refuses these with the same message; say so before the run instead of after.
- * `targetVersion` is undefined when the server picks its own version, as desktop apps do.
  */
 function managedMachineUpdateDenial(
   config: NonNullable<UpdateEverythingMachine["serverConfig"]>,
-  targetVersion: string | undefined,
+  targetVersion: string,
   resolve: MessageResolver,
 ): string | undefined {
   const policy = config.managedPolicy;
@@ -314,15 +289,12 @@ function managedMachineUpdateDenial(
     managedUpdatesDenial(policy, resolve) ??
     (policy !== undefined &&
     policy.limits?.updates?.allowNightly === false &&
-    targetVersion !== undefined &&
     cliReleaseChannelOf(targetVersion) !== "stable"
       ? managedNightlyDeniedMessage(policy.organization, resolve)
       : undefined)
   );
 }
 
-/** Servers move to the release; desktop-managed hosts reinstall their app on its track. A desktop
- * host already current gets a track-only request, since its saved track may still differ. */
 export function collectChannelSwitchTargets(
   machines: ReadonlyArray<UpdateEverythingMachine>,
   release: ChannelSwitchRelease,
@@ -343,9 +315,7 @@ export function collectChannelSwitchTargets(
       serverLabel: machine.label,
       selfUpdate,
       installation: config?.environment.capabilities.serverInstallation,
-      desktopAppUpdate: config !== null && supportsDesktopAppUpdate(config),
       targetVersion,
-      ...(selfUpdate === "desktop-managed" ? { channel: release.channel } : {}),
       ...(release.databaseMigration === undefined
         ? {}
         : { targetDatabaseMigration: release.databaseMigration }),
@@ -357,15 +327,6 @@ export function collectChannelSwitchTargets(
       sameTrack &&
       resolveVersionMismatch(serverVersion, release.version) === null
     ) {
-      const move = trackSwitchMove(config, true, resolve);
-      if (
-        !("skip" in move) &&
-        move.selfUpdate === "desktop-managed" &&
-        unavailableReason(machine, resolve) === null &&
-        managedMachineUpdateDenial(config, release.version, resolve) === undefined
-      ) {
-        targets.push({ ...target(move.selfUpdate, serverVersion), trackOnly: true });
-      }
       continue;
     }
     const unavailable = unavailableReason(machine, resolve);
@@ -378,7 +339,7 @@ export function collectChannelSwitchTargets(
       skip(managedDenial);
       continue;
     }
-    const move = trackSwitchMove(config, sameTrack, resolve);
+    const move = trackSwitchMove(config, resolve);
     if ("skip" in move) {
       skip(move.skip);
       continue;
@@ -420,7 +381,7 @@ export function awaitsTrackSwitch(
     !machine.hostedByThisApp &&
     config !== null &&
     !isOnTrack(config.environment.serverVersion, channel) &&
-    !("skip" in trackSwitchMove(config, false, m))
+    !("skip" in trackSwitchMove(config, m))
   );
 }
 
@@ -431,7 +392,6 @@ function isOnTrack(version: string, channel: DesktopUpdateChannel): boolean {
 /** How a switch moves a host, or why it never can from here, whatever the release. */
 function trackSwitchMove(
   config: NonNullable<UpdateEverythingMachine["serverConfig"]>,
-  sameTrack: boolean,
   resolve: MessageResolver,
 ): { readonly selfUpdate: ServerSelfUpdateCapability } | { readonly skip: string } {
   if (cliReleaseChannelOf(config.environment.serverVersion) === "preview") {
@@ -439,18 +399,6 @@ function trackSwitchMove(
   }
   const selfUpdate = resolveServerSelfUpdateCapability(config);
   if (selfUpdate === null) return { skip: resolve(msg("needs a manual update")) };
-  if (selfUpdate !== "desktop-managed") return { selfUpdate };
-  if (config.environment.capabilities.desktopAppChannelSwitch !== true) {
-    return {
-      skip: resolve(
-        sameTrack ? UPDATE_ON_THAT_MACHINE : msg("change the update track on that machine"),
-      ),
-    };
-  }
-  // Squirrel.Mac renames the bundle for the new track and then cannot relaunch it.
-  if (!sameTrack && config.environment.platform.os === "darwin") {
-    return { skip: resolve(msg("switch the Mac app on that Mac")) };
-  }
   return { selfUpdate };
 }
 
@@ -787,7 +735,7 @@ export interface UpdateEverythingPlan {
 export interface UpdateEverythingRow {
   readonly environmentId: EnvironmentId | null;
   readonly label: string;
-  readonly app: "this-app" | "server" | "desktop-app" | null;
+  readonly app: "this-app" | "server" | null;
   readonly skipped: string | null;
   readonly providers: ReadonlyArray<string>;
 }
@@ -1012,7 +960,7 @@ export function describeUpdateEverything(
   }
   for (const server of plan.servers) {
     update(server.environmentId, server.serverLabel, {
-      app: server.selfUpdate === "desktop-managed" ? "desktop-app" : "server",
+      app: "server",
     });
   }
   for (const machine of plan.providerMachines) {
@@ -1024,10 +972,7 @@ export function describeUpdateEverything(
 
   return {
     summary,
-    version:
-      plan.localVersion ??
-      plan.servers.find((server) => server.selfUpdate !== "desktop-managed")?.targetVersion ??
-      null,
+    version: plan.localVersion ?? plan.servers[0]?.targetVersion ?? null,
     providerCount,
     rows: Array.from(rows.values()),
   };

@@ -36,11 +36,7 @@ export function orchestrationProtocolCompatibilityError(
 }
 
 function canSelfUpdate(descriptor: ExecutionEnvironmentDescriptor): boolean {
-  const { serverSelfUpdate, desktopAppUpdate } = descriptor.capabilities;
-  return (
-    serverSelfUpdate !== undefined &&
-    (serverSelfUpdate !== "desktop-managed" || desktopAppUpdate === true)
-  );
+  return descriptor.capabilities.serverSelfUpdate !== undefined;
 }
 
 export function appendOrchestrationProtocol(socketUrl: string): string {

@@ -30,9 +30,7 @@ restarts never depend on npm cache eviction or a moving tag.
 ## Client acknowledgement
 
 An accepted update RPC is only pending. Clients correlate the launcher's update ID with the
-reconnected ready state to distinguish commit from rollback. Desktop updates use a two-phase handoff
-(prepare token while connected, commit after receiving it) because installing stops the bundled
-backend.
+reconnected ready state to distinguish commit from rollback.
 
 ## Recovering interrupted threads
 

@@ -95,12 +95,6 @@ export function resolveServerSelfUpdateCapability(
   return serverConfig?.environment.capabilities.serverSelfUpdate ?? null;
 }
 
-export function supportsDesktopAppUpdate(
-  serverConfig: Pick<ServerConfig, "environment"> | null | undefined,
-): boolean {
-  return serverConfig?.environment.capabilities.desktopAppUpdate === true;
-}
-
 export function manualServerUpdateCommand(
   targetVersion: string,
   installation?: ServerInstallation,

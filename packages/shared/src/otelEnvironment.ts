@@ -376,7 +376,7 @@ export const resolveSignalEndpoint = (
   otel: OtelEnvironment,
   signal: SignalName,
   t3: { readonly url: string | undefined; readonly export: SignalExport },
-  fallback: { readonly bootstrapUrl: string | undefined; readonly settingsUrl: string | undefined },
+  fallback: { readonly settingsUrl: string | undefined },
 ): SignalEndpoint | undefined => {
   if (otel.disabled) {
     return undefined;
@@ -399,12 +399,8 @@ export const resolveSignalEndpoint = (
     }),
     Off: () => undefined,
     Unset: (): SignalEndpoint | undefined => {
-      const settingsUrl = blankAsUnset(fallback.settingsUrl);
-      // The desktop forwards the saved setting as its bootstrap URL, so only a differing one is
-      // the desktop's own.
-      const url = blankAsUnset(fallback.bootstrapUrl) ?? settingsUrl;
+      const url = blankAsUnset(fallback.settingsUrl);
       if (url === undefined) return undefined;
-      if (url !== settingsUrl) return { url, export: t3.export, source: "bootstrap" };
       // A saved endpoint is not the operator's, so it does not get their T3CODE_OTLP_HEADERS.
       return { url, export: { ...t3.export, headers: undefined }, source: "settings" };
     },

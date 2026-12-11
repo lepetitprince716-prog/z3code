@@ -12,6 +12,8 @@ import {
   RelayEnvironmentLinkProofPayload,
   type RelayLinkProofRequest,
 } from "@t3tools/contracts/relay";
+import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
 import * as Layer from "effect/Layer";
@@ -42,7 +44,6 @@ import * as ManagedEndpointRuntime from "./ManagedEndpointRuntime.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";
 
-const DESKTOP_BOOTSTRAP_TOKEN = "test-desktop-bootstrap-token";
 const NON_LOOPBACK_ORIGIN = "http://172.24.162.233:3773";
 const proofRequest: RelayLinkProofRequest = {
   challenge: "test-challenge",
@@ -67,64 +68,74 @@ const layerConfig = Layer.effect(
     const config = yield* ServerConfig.ServerConfig;
     return {
       ...config,
-      mode: "desktop" as const,
       host: "0.0.0.0",
       port: 3773,
-      desktopBootstrapToken: DESKTOP_BOOTSTRAP_TOKEN,
     };
   }),
 ).pipe(Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-link-proof-test-" })));
 
 // Real credential issuance, verification, origin checks and signing; no relay or tunnel is started.
-const layerLinkProofRoutes = HttpApiBuilder.layer(LinkProofTestApi).pipe(
-  Layer.provide([AuthHttp.layer, ConnectHttp.layer]),
-  Layer.provide(AuthHttp.layerAuthenticatedAuth),
-  Layer.provide(ServerHttp.layerApiBodyLimit),
-  Layer.provide(CloudLink.layer),
-  Layer.provide(ServerSettings.ServerSettingsService.layerTest()),
-  Layer.provide(EnvironmentKeys.layer),
-  Layer.provide(
-    Layer.mock(ConnectReachability.ConnectReachability)({ latest: () => Effect.succeedNone }),
-  ),
-  Layer.provide(EnvironmentAuth.layer),
-  Layer.provide([
-    ManagedPolicy.layerTest(),
-    SqlitePersistence.layerMemory,
-    ServerEnvironment.layerIdentity,
-    Layer.mock(ServerEnvironment.ServerEnvironment)({
-      getDescriptor: Effect.succeed({
-        environmentId: EnvironmentId.make("wsl-environment"),
-        label: "WSL",
-        platform: { os: "linux", arch: "x64" },
-        serverVersion: "0.0.0-test",
-        capabilities: { repositoryIdentity: false },
-      }),
-    }),
-    Layer.mock(ManagedEndpointRuntime.CloudManagedEndpointRuntime)({
-      withLinkStateLock: (effect) => effect,
-    }),
-    Layer.mock(CliTokenManager.CloudCliTokenManager)({}),
-    Layer.mock(AgentAwarenessRelay.AgentAwarenessRelay)({}),
-    Layer.mock(HttpServer.HttpServer)({
-      address: NetAddress.inetAddressFromIpStringUnsafe("0.0.0.0", 3773),
-    }),
-    Layer.succeed(
-      HttpClient.HttpClient,
-      HttpClient.make(() => Effect.die("Unexpected relay call")),
+const layerLinkProofRoutes = (
+  capture: (auth: EnvironmentAuth.EnvironmentAuth["Service"]) => void,
+) =>
+  HttpApiBuilder.layer(LinkProofTestApi).pipe(
+    Layer.provide([AuthHttp.layer, ConnectHttp.layer]),
+    Layer.provide(AuthHttp.layerAuthenticatedAuth),
+    Layer.provide(ServerHttp.layerApiBodyLimit),
+    Layer.provide(CloudLink.layer),
+    Layer.provide(ServerSettings.ServerSettingsService.layerTest()),
+    Layer.provide(EnvironmentKeys.layer),
+    Layer.provide(
+      Layer.mock(ConnectReachability.ConnectReachability)({ latest: () => Effect.succeedNone }),
     ),
-  ]),
-  Layer.provideMerge(ServerSecretStore.layer),
-  Layer.provide(layerConfig),
-  Layer.provideMerge(HttpPlatform.layer.pipe(Layer.provideMerge(Etag.layerWeak))),
-  Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-);
+    Layer.provide(
+      EnvironmentAuth.layer.pipe(
+        Layer.tap((context) =>
+          Effect.sync(() => capture(Context.get(context, EnvironmentAuth.EnvironmentAuth))),
+        ),
+      ),
+    ),
+    Layer.provide([
+      ManagedPolicy.layerTest(),
+      SqlitePersistence.layerMemory,
+      ServerEnvironment.layerIdentity,
+      Layer.mock(ServerEnvironment.ServerEnvironment)({
+        getDescriptor: Effect.succeed({
+          environmentId: EnvironmentId.make("wsl-environment"),
+          label: "WSL",
+          platform: { os: "linux", arch: "x64" },
+          serverVersion: "0.0.0-test",
+          capabilities: { repositoryIdentity: false },
+        }),
+      }),
+      Layer.mock(ManagedEndpointRuntime.CloudManagedEndpointRuntime)({
+        withLinkStateLock: (effect) => effect,
+      }),
+      Layer.mock(CliTokenManager.CloudCliTokenManager)({}),
+      Layer.mock(AgentAwarenessRelay.AgentAwarenessRelay)({}),
+      Layer.mock(HttpServer.HttpServer)({
+        address: NetAddress.inetAddressFromIpStringUnsafe("0.0.0.0", 3773),
+      }),
+      Layer.succeed(
+        HttpClient.HttpClient,
+        HttpClient.make(() => Effect.die("Unexpected relay call")),
+      ),
+    ]),
+    Layer.provideMerge(ServerSecretStore.layer),
+    Layer.provide(layerConfig),
+    Layer.provideMerge(HttpPlatform.layer.pipe(Layer.provideMerge(Etag.layerWeak))),
+    Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+  );
 
 const responseJson = (response: Response) => Effect.promise(() => response.json());
 
 // Scoped: the web handler and its layer are disposed when the test's scope closes.
 const linkProofClient = Effect.gen(function* () {
+  const mint = Promise.withResolvers<EnvironmentAuth.EnvironmentAuth["Service"]>();
   const { handler } = yield* Effect.acquireRelease(
-    Effect.sync(() => HttpRouter.toWebHandler(layerLinkProofRoutes, { disableLogger: true })),
+    Effect.sync(() =>
+      HttpRouter.toWebHandler(layerLinkProofRoutes(mint.resolve), { disableLogger: true }),
+    ),
     (web) => Effect.promise(() => web.dispose()),
   );
   const post = (
@@ -172,7 +183,15 @@ const linkProofClient = Effect.gen(function* () {
       Effect.flatMap(responseJson),
       Effect.map((state) => (state as { linkableHere?: boolean }).linkableHere),
     );
-  return { post, exchange, linkableHere };
+  yield* Effect.promise(() => handler(new Request(`${NON_LOOPBACK_ORIGIN}/unknown`)));
+  const auth = yield* Effect.promise(() => mint.promise);
+  // The HTTP handler uses the live clock for expiration; issue its pairing grant there too.
+  const exchangeAdmin = (scope?: string) =>
+    auth.issueStartupPairingCredential().pipe(
+      Effect.provideService(Clock.Clock, Context.get(Context.empty(), Clock.Clock)),
+      Effect.flatMap(({ credential }) => exchange(credential, scope)),
+    );
+  return { post, exchange, exchangeAdmin, linkableHere };
 });
 
 describe("link proof over a non-loopback transport", () => {
@@ -180,8 +199,8 @@ describe("link proof over a non-loopback transport", () => {
     "signs this server's loopback origin for a remote client allowed to configure the relay",
     () =>
       Effect.gen(function* () {
-        const { post, exchange } = yield* linkProofClient;
-        const admin = yield* exchange(DESKTOP_BOOTSTRAP_TOKEN);
+        const { post, exchange, exchangeAdmin } = yield* linkProofClient;
+        const admin = yield* exchangeAdmin();
         const paired = yield* post(
           "/api/auth/pairing-token",
           { scopes: ["relay:read", "relay:configure"] },
@@ -220,8 +239,8 @@ describe("link proof over a non-loopback transport", () => {
 
   it.effect("offers Turn on to any session allowed to configure the relay", () =>
     Effect.gen(function* () {
-      const { post, exchange, linkableHere } = yield* linkProofClient;
-      const desktop = yield* exchange(DESKTOP_BOOTSTRAP_TOKEN);
+      const { post, exchange, exchangeAdmin, linkableHere } = yield* linkProofClient;
+      const desktop = yield* exchangeAdmin();
       const pair = (scopes: ReadonlyArray<string>) =>
         post("/api/auth/pairing-token", { scopes }, { authorization: `Bearer ${desktop}` }).pipe(
           Effect.flatMap(responseJson),
@@ -235,10 +254,10 @@ describe("link proof over a non-loopback transport", () => {
     }),
   );
 
-  it.effect("requires relay configuration permission even for desktop bootstrap", () =>
+  it.effect("requires relay configuration permission even for administrative pairing", () =>
     Effect.gen(function* () {
-      const { post, exchange } = yield* linkProofClient;
-      const token = yield* exchange(DESKTOP_BOOTSTRAP_TOKEN, "relay:write");
+      const { post, exchangeAdmin } = yield* linkProofClient;
+      const token = yield* exchangeAdmin("relay:write");
       const response = yield* post("/api/connect/link-proof", proofRequest, {
         authorization: `Bearer ${token}`,
       });
@@ -253,14 +272,14 @@ describe("link proof over a non-loopback transport", () => {
 
   it.effect("allows relay writers to set preferences without creating a link", () =>
     Effect.gen(function* () {
-      const { post, exchange } = yield* linkProofClient;
+      const { post, exchangeAdmin } = yield* linkProofClient;
       const path = "/api/connect/live-activity-preference";
       const payload = { liveActivitiesEnabled: true };
-      const readToken = yield* exchange(DESKTOP_BOOTSTRAP_TOKEN, "relay:read");
+      const readToken = yield* exchangeAdmin("relay:read");
       const denied = yield* post(path, payload, { authorization: `Bearer ${readToken}` });
       expect(denied.status).toBe(403);
 
-      const writeToken = yield* exchange(DESKTOP_BOOTSTRAP_TOKEN, "relay:write");
+      const writeToken = yield* exchangeAdmin("relay:write");
       const unlinked = yield* post(path, payload, { authorization: `Bearer ${writeToken}` });
       expect(unlinked.status).toBe(200);
       expect(yield* responseJson(unlinked)).toEqual({ ok: false });
@@ -269,8 +288,8 @@ describe("link proof over a non-loopback transport", () => {
 
   it.effect("requires explicit permission to configure the relay", () =>
     Effect.gen(function* () {
-      const { post, exchange } = yield* linkProofClient;
-      const admin = yield* exchange(DESKTOP_BOOTSTRAP_TOKEN);
+      const { post, exchange, exchangeAdmin } = yield* linkProofClient;
+      const admin = yield* exchangeAdmin();
       const paired = yield* post(
         "/api/auth/pairing-token",
         {},

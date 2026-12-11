@@ -77,7 +77,6 @@ const makeDiskSessionStoreLayer = Effect.fn("makeDiskSessionStoreLayer")(functio
       layerServerConfig({
         ...paths,
         baseDir,
-        mode: "web",
         devUrl,
         ...(token === undefined ? {} : { devAuthToken: Redacted.make(token) }),
       }),

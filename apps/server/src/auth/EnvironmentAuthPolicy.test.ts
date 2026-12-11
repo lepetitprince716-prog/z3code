@@ -30,17 +30,16 @@ const layerEnvironmentAuthPolicy = (overrides?: Partial<ServerConfig.ServerConfi
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
   "EnvironmentAuthPolicy.layer",
   (it) => {
-    it.effect("uses remote-reachable policy for desktop mode when bound beyond loopback", () =>
+    it.effect("uses remote-reachable policy when bound beyond loopback", () =>
       Effect.gen(function* () {
         const policy = yield* EnvironmentAuthPolicy.EnvironmentAuthPolicy;
         const descriptor = yield* policy.getDescriptor();
 
         expect(descriptor.policy).toBe("remote-reachable");
-        expect(descriptor.bootstrapMethods).toEqual(["desktop-bootstrap", "one-time-token"]);
+        expect(descriptor.bootstrapMethods).toEqual(["one-time-token"]);
       }).pipe(
         Effect.provide(
           layerEnvironmentAuthPolicy({
-            mode: "desktop",
             host: "0.0.0.0",
           }),
         ),
@@ -59,7 +58,6 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
       }).pipe(
         Effect.provide(
           layerEnvironmentAuthPolicy({
-            mode: "web",
             host: "127.0.0.1",
             port: 3773,
           }),

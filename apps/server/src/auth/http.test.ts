@@ -42,7 +42,6 @@ const layerConfig = Layer.effect(
     const config = yield* ServerConfig.ServerConfig;
     return {
       ...config,
-      mode: "web",
       devUrl: new URL("http://127.0.0.1:5173"),
       devAuthToken: Redacted.make(DEV_TOKEN),
     } satisfies ServerConfig.ServerConfig["Service"];

@@ -14,36 +14,16 @@ import * as SessionStore from "./SessionStore.ts";
 import * as PairingGrantStore from "./PairingGrantStore.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 
-const layerServerConfig = (
-  overrides?: Partial<Pick<ServerConfig.ServerConfig["Service"], "desktopBootstrapToken">>,
-) =>
-  Layer.effect(
-    ServerConfig.ServerConfig,
-    Effect.gen(function* () {
-      const config = yield* ServerConfig.ServerConfig;
-      return {
-        ...config,
-        ...overrides,
-      } satisfies ServerConfig.ServerConfig["Service"];
-    }),
-  ).pipe(
-    Layer.provide(
-      ServerConfig.layerTest(process.cwd(), {
-        prefix: "t3-auth-control-plane-test-",
-      }),
-    ),
-  );
+const layerServerConfig = () =>
+  ServerConfig.layerTest(process.cwd(), { prefix: "t3-auth-control-plane-test-" });
 
-const layerEnvironmentAuth = (
-  overrides?: Partial<Pick<ServerConfig.ServerConfig["Service"], "desktopBootstrapToken">>,
-  policy?: ManagedPolicyDocument,
-) =>
+const layerEnvironmentAuth = (policy?: ManagedPolicyDocument) =>
   EnvironmentAuth.layer.pipe(
     Layer.provide(ManagedPolicy.layerTest(policy)),
     Layer.provideMerge(ServerSecretStore.layer),
     Layer.provideMerge(SqlitePersistence.layerMemory),
     Layer.provide(ServerEnvironment.layerIdentity),
-    Layer.provide(layerServerConfig(overrides)),
+    Layer.provide(layerServerConfig()),
   );
 
 const desktopAndLocalOnly: ManagedPolicyDocument = {
@@ -67,7 +47,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
           "Example Corp's policy does not allow remote clients, so this server cannot create pairing links.",
         );
         assert.isAbove(startup.credential.length, 0);
-      }).pipe(Effect.provide(layerEnvironmentAuth(undefined, desktopAndLocalOnly))),
+      }).pipe(Effect.provide(layerEnvironmentAuth(desktopAndLocalOnly))),
     );
 
     it.effect("revokes link-paired clients on startup under a policy without remote clients", () =>

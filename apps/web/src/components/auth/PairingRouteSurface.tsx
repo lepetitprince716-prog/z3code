@@ -1,5 +1,4 @@
 import { Alert, AlertDescription } from "../ui/alert";
-import type { AuthSessionState } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages } from "gt-react";
 import React, { startTransition, useEffect, useEffectEvent, useRef, useState } from "react";
 
@@ -26,11 +25,9 @@ export function PairingPendingSurface() {
 }
 
 export function PairingRouteSurface({
-  auth,
   initialErrorMessage,
   onAuthenticated,
 }: {
-  auth: AuthSessionState["auth"];
   initialErrorMessage?: string;
   onAuthenticated: () => void;
 }) {
@@ -87,7 +84,7 @@ export function PairingRouteSurface({
     <StandalonePage>
       <StandalonePageHeader
         title={gt`Pair with this environment`}
-        description={describeAuthGate(auth.bootstrapMethods, messages)}
+        description={describeAuthGate(messages)}
       />
 
       <form className="mt-6 space-y-4" onSubmit={(event) => void handleSubmit(event)}>
@@ -131,7 +128,7 @@ export function PairingRouteSurface({
       </form>
 
       <div className="mt-6 rounded-lg border border-border/70 bg-background/55 px-3 py-3 text-xs leading-relaxed text-muted-foreground">
-        {describeSupportedMethods(auth.bootstrapMethods, messages)}
+        {describeSupportedMethods(messages)}
       </div>
     </StandalonePage>
   );
@@ -149,42 +146,11 @@ function errorMessageFromUnknown(error: unknown): string {
   return m(msg("Authentication failed."));
 }
 
-function describeAuthGate(
-  bootstrapMethods: ReadonlyArray<string>,
-  resolve: MessageResolver,
-): string {
-  if (bootstrapMethods.includes("desktop-bootstrap")) {
-    return resolve(
-      msg("This environment expects a trusted pairing credential before the app can connect."),
-    );
-  }
-
+function describeAuthGate(resolve: MessageResolver): string {
   return resolve(msg("Enter a pairing token to start a session with this environment."));
 }
 
-function describeSupportedMethods(
-  bootstrapMethods: ReadonlyArray<string>,
-  resolve: MessageResolver,
-): string {
-  if (
-    bootstrapMethods.includes("desktop-bootstrap") &&
-    bootstrapMethods.includes("one-time-token")
-  ) {
-    return resolve(
-      msg(
-        "Desktop-managed pairing and one-time pairing tokens are both accepted for this environment.",
-      ),
-    );
-  }
-
-  if (bootstrapMethods.includes("desktop-bootstrap")) {
-    return resolve(
-      msg(
-        "This environment is desktop-managed. Open it from the desktop app or paste a bootstrap credential if one was issued explicitly.",
-      ),
-    );
-  }
-
+function describeSupportedMethods(resolve: MessageResolver): string {
   return resolve(
     msg(
       "This environment accepts one-time pairing tokens. Pairing links can open this page directly, or you can paste the token here.",
