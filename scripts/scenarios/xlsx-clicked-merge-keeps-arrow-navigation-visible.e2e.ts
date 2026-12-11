@@ -36,7 +36,7 @@ test(
     const thread = await t3.thread({ project, title: "Review budget", messages: ["Start"] });
     await t3.open(thread);
     await screen.getByText("fixture turn complete", { exact: false }).waitFor();
-    await browser.keyboard.press("Control+p");
+    await browser.keyboard.press("ControlOrMeta+p");
     await screen.getByPlaceholder("Search files…").fill("budget.xlsx");
     await screen.getByRole("option", "budget.xlsx", { exact: false }).tap();
     const grid = screen.getByRole("grid", "Budget");

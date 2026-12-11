@@ -12,7 +12,7 @@ test(
     const thread = await t3.thread({ project, title: "Check inventory", messages: ["Start"] });
     await t3.open(thread);
     await screen.getByText("fixture turn complete", { exact: false }).waitFor();
-    await browser.keyboard.press("Control+p");
+    await browser.keyboard.press("ControlOrMeta+p");
     await screen.getByPlaceholder("Search files…").fill("inventory.csv");
     await screen.getByRole("option", "inventory.csv", { exact: false }).tap();
 
