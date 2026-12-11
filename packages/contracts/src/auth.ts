@@ -259,12 +259,10 @@ export const AuthWebSocketTicketResult = Schema.Struct({
 export type AuthWebSocketTicketResult = typeof AuthWebSocketTicketResult.Type;
 
 /**
- * Media routes share a ticket across requests; RPC uses a separate ticket.
- * Use a path segment so the DPoP mint proof covers it; `htu` excludes query parameters,
- * which could be stripped to change the ticket's use.
- * Older clients mint at the bare path and receive tickets valid for either use.
+ * The path identifies the RPC ticket's purpose, which the DPoP proof covers.
+ * Older clients mint an unbound ticket at the bare path.
  */
-export const AuthWebSocketTicketUse = Schema.Literals(["rpc", "media"]);
+export const AuthWebSocketTicketUse = Schema.Literal("rpc");
 export type AuthWebSocketTicketUse = typeof AuthWebSocketTicketUse.Type;
 
 export const AuthWebSocketTicketParams = Schema.Struct({ use: AuthWebSocketTicketUse });

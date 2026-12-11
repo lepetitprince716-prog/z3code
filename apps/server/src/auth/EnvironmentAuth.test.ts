@@ -969,7 +969,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         const host = "192.168.1.50:3773";
         const socketUrl = `http://${host}/ws`;
         const iat = Math.floor((yield* DateTime.now).epochMilliseconds / 1_000);
-        const upgrade = (ticket: string, use: "rpc" | "media", proof?: string) =>
+        const upgrade = (ticket: string, proof?: string) =>
           serverAuth.authenticateWebSocketUpgrade(
             {
               method: "GET",
@@ -977,15 +977,17 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
               cookies: {},
               headers: { host },
             } as never,
-            use,
+            "rpc",
           );
 
         const rpc = yield* serverAuth.issueWebSocketTicket(session, { use: "rpc" });
-        const bare = yield* Effect.flip(upgrade(Redacted.value(rpc.ticket), "rpc"));
+        expect((yield* sessions.verifyWebSocketToken(Redacted.value(rpc.ticket))).audience).toBe(
+          "rpc",
+        );
+        const bare = yield* Effect.flip(upgrade(Redacted.value(rpc.ticket)));
         expect(bare._tag).toBe("ServerAuthInvalidCredentialError");
         const signed = yield* upgrade(
           Redacted.value(rpc.ticket),
-          "rpc",
           key.sign({ method: "GET", url: socketUrl, token: Redacted.value(rpc.ticket), iat }),
         );
         expect(signed.sessionId).toBe(session.sessionId);
@@ -993,32 +995,17 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         const wrongKey = yield* Effect.flip(
           upgrade(
             Redacted.value(rpc.ticket),
-            "rpc",
             other.sign({ method: "GET", url: socketUrl, token: Redacted.value(rpc.ticket), iat }),
           ),
         );
         expect(wrongKey._tag).toBe("ServerAuthInvalidCredentialError");
-        const onMedia = yield* Effect.flip(
-          upgrade(
-            Redacted.value(rpc.ticket),
-            "media",
-            key.sign({ method: "GET", url: socketUrl, token: Redacted.value(rpc.ticket), iat }),
-          ),
-        );
-        expect(onMedia._tag).toBe("ServerAuthInvalidCredentialError");
-
-        const media = yield* serverAuth.issueWebSocketTicket(session, { use: "media" });
-        expect((yield* upgrade(Redacted.value(media.ticket), "media")).sessionId).toBe(
-          session.sessionId,
-        );
-        const mediaOnRpc = yield* Effect.flip(upgrade(Redacted.value(media.ticket), "rpc"));
-        expect(mediaOnRpc._tag).toBe("ServerAuthInvalidCredentialError");
 
         // Clients that predate ticket binding still connect with the unbound ticket they mint.
         const legacy = yield* serverAuth.issueWebSocketTicket(session);
-        expect((yield* upgrade(Redacted.value(legacy.ticket), "rpc")).sessionId).toBe(
-          session.sessionId,
-        );
+        expect(
+          (yield* sessions.verifyWebSocketToken(Redacted.value(legacy.ticket))).audience,
+        ).toBeUndefined();
+        expect((yield* upgrade(Redacted.value(legacy.ticket))).sessionId).toBe(session.sessionId);
       }).pipe(
         Effect.provide(layerEnvironmentAuth({ desktopBootstrapToken: "desktop-bootstrap-token" })),
       ),
