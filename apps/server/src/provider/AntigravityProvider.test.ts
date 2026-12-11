@@ -281,7 +281,6 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
         status: "disabled",
         auth: { status: "unknown" },
         models: [],
-        setup: { canAuthenticate: true, canInstall: true },
         showInteractionModeToggle: false,
         supportsConversationRollback: true,
         supportsTextGeneration: false,

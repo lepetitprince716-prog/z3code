@@ -7,7 +7,6 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
 import * as AcpRegistrySupport from "@t3tools/provider-acp-registry/server/AcpRegistrySupport";
-import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import {
   AuthEnvironmentScope,
@@ -158,14 +157,8 @@ import * as RepositoryIdentityResolver from "../src/project/RepositoryIdentityRe
 import * as ThreadWorkspaceService from "../src/project/ThreadWorkspaceService.ts";
 import * as WorktreeSetupTracker from "../src/project/WorktreeSetupTracker.ts";
 import * as AcpRegistrySessions from "../src/provider/AcpRegistrySessions.ts";
-import * as AntigravityInstallation from "../src/provider/AntigravityInstallation.ts";
-import * as CodexInstallation from "../src/provider/CodexInstallation.ts";
 import * as DocumentText from "../src/provider/DocumentText.ts";
-import * as ModelManifest from "../src/provider/ModelManifest.ts";
-import * as ProviderInstallation from "../src/provider/providerInstallation.ts";
-import * as ProviderInstallationGate from "../src/provider/ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "../src/provider/ProviderInstanceRegistry.ts";
-import * as ProviderMaintenanceRunner from "../src/provider/providerMaintenanceRunner.ts";
 import * as ProviderRegistry from "../src/provider/ProviderRegistry.ts";
 import * as PullRequestHttp from "../src/pullRequest/http.ts";
 import * as PullRequestReviewGuideService from "../src/pullRequest/PullRequestReviewGuideService.ts";
@@ -1313,17 +1306,11 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
           record: () => Effect.succeed(false),
           recordOwners: () => Effect.void,
         }),
-        Layer.mock(AntigravityInstallation.AntigravityInstallation)({
-          managedDirectory: "/unused",
-          supported: true,
-        }),
         Layer.mock(CheckpointDiffQuery.CheckpointDiffQuery)({}),
         Layer.mock(NativeChildWorkQuery.NativeChildWorkQuery)({}),
-        Layer.mock(CodexInstallation.CodexInstallation)({ managedDirectory: "/unused" }),
         Layer.mock(EnvironmentTheme.EnvironmentThemeService)({ streamChanges: Stream.never }),
         Layer.mock(HostResources.HostResources)({ pressure: Stream.never }),
         Layer.mock(McpSignIn.McpSignIn)({}),
-        Layer.mock(ModelManifest.ModelManifest)({}),
         Layer.mock(OtlpEndpointCheck.OtlpEndpointCheck)({}),
         Layer.mock(PairingGrantStore.PairingGrantStore)({}),
         Layer.mock(PeerLinks.PeerLinks)({}),
@@ -1339,15 +1326,12 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
           getShell: () => Effect.succeedNone,
         }),
         Layer.mock(ProjectSetupScriptRunner.ProjectSetupScriptRunner)({}),
-        Layer.mock(ProviderInstallation.ProviderInstallation)({}),
         Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
           listInstances: Effect.succeed([
             { instanceId: CODEX_PROVIDER, snapshotForCwd: () => Effect.die("unused") } as never,
             { instanceId: CLAUDE_PROVIDER, snapshotForCwd: () => Effect.die("unused") } as never,
           ]),
         }),
-        Layer.mock(ProviderLatestVersions.ProviderLatestVersions)({}),
-        Layer.mock(ProviderMaintenanceRunner.ProviderMaintenanceRunner)({}),
         Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({}),
         Layer.mock(PullRequestReviewGuideService.PullRequestReviewGuideService)({}),
         Layer.mock(AgentMcpServers.AgentMcpServers)({}),
@@ -1401,7 +1385,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
               }),
             ),
         }),
-        ProviderInstallationGate.layer,
         FetchHttpClient.layer,
         FeatureFlags.layerTest(),
       );

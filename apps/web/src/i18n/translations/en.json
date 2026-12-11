@@ -245,48 +245,6 @@
   "c3ebf54d06929c29": [["label"], " Off"],
   "b6bcd5a674924f68": "Pull requests",
   "883cb1fd1467ce6f": "Usage",
-  "a4656c0da1840e7b": [
-    "Using ",
-    ["names"],
-    " requires ",
-    ["providerName"],
-    " ",
-    ["version"],
-    " or newer, but the claude-code Homebrew cask only has ",
-    ["latestVersion"],
-    ". Switch to the claude-code@latest cask: ",
-    ["command"]
-  ],
-  "20538d70a2b66a9f": [
-    [
-      "runtime",
-      "select",
-      {
-        "codex": [
-          "Using ",
-          ["names"],
-          " requires the Codex CLI ",
-          ["version"],
-          " or newer, but the newest this install can update to is ",
-          ["latestVersion"],
-          ". Install the Codex CLI another way or wait for a newer release."
-        ],
-        "other": [
-          "Using ",
-          ["names"],
-          " requires ",
-          ["providerName"],
-          " ",
-          ["version"],
-          " or newer, but the newest this install can update to is ",
-          ["latestVersion"],
-          ". Install ",
-          ["providerName"],
-          " another way or wait for a newer release."
-        ]
-      }
-    ]
-  ],
   "0cf800d9fc9b0151": [
     [
       "runtime",
@@ -5660,84 +5618,6 @@
   "4951ced799fd3053": "Add project action…",
   "58ed621df434a204": "Script actions",
   "b61178c878fa19de": "Actions",
-  "497de5948b2f22db": [["provider"], " updated: ", ["version"]],
-  "85abacfc1b8d1398": [["provider"], " updated"],
-  "2fd03f62620acaab": "New sessions will use the updated provider.",
-  "cb1b1265696a5ca0": "New sessions will use the updated providers.",
-  "b05986334730cc93": [["provider"], " ", ["version"], " update failed"],
-  "1482213d4e81a5b6": [["provider"], " update failed"],
-  "666af1b83069d690": "Provider update failed.",
-  "eb94b23fe20192fe": "Provider update did not finish.",
-  "eb080430ec6f90b7": "Provider updated",
-  "dfd683e458979c89": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " providers updated"],
-        "other": [["count"], " providers updated"]
-      }
-    ]
-  ],
-  "d401d208d8c246e9": [
-    [
-      "total",
-      "plural",
-      {
-        "one": [["failed"], " of ", ["total"], " provider updates failed"],
-        "other": [["failed"], " of ", ["total"], " provider updates failed"]
-      }
-    ]
-  ],
-  "c36d8cc2ca5c87b3": "Provider update failed",
-  "cddefc89c74b753c": "Provider updates failed",
-  "f6fa827ac8537e98": ["Updating ", ["provider"]],
-  "a32905165825492a": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Updating ", ["count"], " providers"],
-        "other": ["Updating ", ["count"], " providers"]
-      }
-    ]
-  ],
-  "d46fa2743ebbb495": [["providers"], " update in progress."],
-  "9aa0f96c7dfa23e0": [["providers"], " updates are in progress."],
-  "02ec80299165619d": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " provider updates failed"],
-        "other": [["count"], " provider updates failed"]
-      }
-    ]
-  ],
-  "f5e82c05eb031bff": [["provider"], " still needs an update"],
-  "b3ed76a98fa8e927": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " providers still need updates"],
-        "other": [["count"], " providers still need updates"]
-      }
-    ]
-  ],
-  "c7dc53543ebb1c74": [
-    ["providers"],
-    " still appears outdated. Review provider settings for details."
-  ],
-  "91bfb9996047cceb": [
-    ["providers"],
-    " still appear outdated. Review provider settings for details."
-  ],
-  "ba9fd08b4b063516": [["providers"], " failed to update. Check provider settings for details."],
-  "3f3fb8081d9b9948": "Refresh failed.",
-  "7785c646ab28ec28": "Could not check provider updates",
-  "764dfb165791b02e": "Updating…",
-  "d3ce1a00115898a6": "Update all",
   "097873d204a07603": [
     [
       "term",
@@ -8224,7 +8104,6 @@
   "08434be2072a0dad": "No favorites yet",
   "a6979d1580d6e58e": "Searching project models...",
   "1c0ea80db888744e": "No models found",
-  "1b4fa45dbaca4b1d": "Provider settings",
   "573648d51e8407c4": [["label"], ": Disabled in settings."],
   "4133fd562fbb0859": [["label"], ": Unavailable. ", ["message"]],
   "bb351f81dd72771f": [["label"], ": Limited. ", ["message"]],
@@ -14625,10 +14504,6 @@
   "ed66a38561f3551f": "Toggle account email visibility",
   "b7dfcbdfda54b4e4": "Click to reveal email",
   "7d0ec1fcdf687fe3": "Click to hide email",
-  "c47139011d99f0e2": "Updating",
-  "3cc17a9a8be985ae": ["Install ", ["version"]],
-  "a4678daede86a9b0": "Reinstall",
-  "2029bda2eb50edc2": "Update now",
   "e02e5f476042e71b": ["Clear ", ["field"]],
   "7933b7e2039e7160": "Variables",
   "105ecbbcd01f2146": "API keys, base URLs, and other per-instance CLI settings.",
@@ -14646,18 +14521,10 @@
   "6354a335c8a432c8": "On",
   "90fc5f40ed8b2f39": "Off",
   "9c879fc1e77251e8": "Disabled",
-  "34021b408b41eecb": "Reinstall needed",
-  "33c02c55555d380f": "This installation is missing files it needs to start. Reinstall it to fix it.",
-  "ec1f688f2993ccac": "Starting update",
-  "965f8441ae89f0ab": [["provider"], " update command copied"],
-  "f8629709823c09c4": "Run it in a terminal when you are ready to update.",
-  "1dab73615bc88ab3": ["Could not copy ", ["provider"], " update command"],
   "d756b352c0ab8b98": "Incompatible",
   "cefb1c0307768675": "Unsupported",
   "bd07ccc79ad985fc": "Limited support",
-  "99bf362c59c64097": [["status"], ", view details"],
   "2e8d6bb7d3ab294e": ["Select ", ["provider"]],
-  "18e3d04a9ccf0009": ["Updating · ", ["progress"]],
   "c8dd07c646952679": ["Reset ", ["provider"], " enablement to default"],
   "0cd107bb75be1dc8": "Reset to the device setting",
   "46d65943e4f39c17": ["Enable ", ["provider"]],
@@ -14680,7 +14547,6 @@
       "v": "v"
     }
   ],
-  "04f54f84318fea01": "or, update manually using",
   "a6f85db69fe94dc7": [
     "This instance uses",
     " ",
@@ -14822,8 +14688,6 @@
   "2420c0c7634ef489": "Loading devices",
   "f2d49e0ae3c10f18": "Connect an execution environment before configuring providers.",
   "2ecca76dafee06b1": "Reading connected execution environments.",
-  "e466d65f3252de93": ["Could not update ", ["provider"]],
-  "f3d22b20bb1626fd": "The provider update command could not be started.",
   "bf8dc75bfb03ff52": "Could not update provider instance",
   "1e152e52e1854268": "This environment does not support this setting. Update T3 Code on it.",
   "169deb753849aaea": ["Remove the ", ["provider"], " provider instance?"],
@@ -15543,7 +15407,6 @@
   "a9790e6e86fd66cb": "Screen reader announcements",
   "b885cead8901c361": "Screen reader window title",
   "6e01051c277edcf0": "Response streaming",
-  "bcc780e6b128c078": "Provider update checks",
   "57f49234792f5ab8": "Continue threads after restarts",
   "786cf46a0c226dc5": "Background activity",
   "ed2b58aa84b4ca1c": "Keep awake while agents work",
@@ -15672,9 +15535,6 @@
   "cd3bbca43f9ed096": "The selected targets use different streaming modes.",
   "8875da1dd20012e8": "Reset response streaming to default",
   "474db3fce8eb73f9": "Updates",
-  "c509b1f3f867965e": "Check installed provider CLIs for newer available versions and fetch model catalog updates. When off, new models may not appear.",
-  "0f07e21a024523ec": "Reset provider update checks to default",
-  "be59e72e2dd9153b": "Check provider versions",
   "300f34b1fe2a3b6a": "Automatically resume interrupted threads after an update, crash, or machine restart on the selected environments.",
   "e65136ce506339f5": "All selected connected environments must support restart continuation.",
   "2bcccc63d8bf9734": "Reset continue threads after restarts to default",
@@ -16975,12 +16835,6 @@
   "0beaafddbbdc15ea": "The provider failed its startup checks.",
   "bcc224427dcbd12b": ["Authenticated · ", ["method"]],
   "c3d8eeb0eb52e4da": "Available",
-  "ae7501d6e36b6604": "Unsupported version",
-  "ba7fdeef79575be4": "Known broken version",
-  "2b9999cdd82a2860": ["Use ", ["version"], " for full support."],
-  "cbd76164d9b3af6b": "Update for full support.",
-  "de77a717df4b04a4": ["Update available: install ", ["version"], "."],
-  "84f8299ec3ca6406": "Update available: install the latest provider version.",
   "34eb59d0956c8bd9": "On webhook",
   "2b216db27a077978": ["Once, ", ["time"]],
   "40373ae98a848e74": ["Every ", ["minutes"], " min"],
@@ -17134,7 +16988,6 @@
   "6aa85bf2d9d5f5e1": "enter return command ctrl multiline prompt new line composer",
   "f4746c09bca05263": "queue steer running turn send default behavior composer",
   "638e14382e89a758": "subagent side chat linked thread click right panel side panel main view command ctrl middle click",
-  "dc537c6650e2c7b3": "installed cli versions newer available codex claude cursor grok fx kiro opencode",
   "e53f6cbec5550e10": "resume running active interrupted work restart reboot machine crash desktop update automatically",
   "613eaeb9848690c9": "caffeinate sleep prevent stay awake power laptop lid inhibit",
   "97da9f198299a802": "balanced performance battery saver advanced git fetch provider health refresh host power monitor idle policy",
@@ -17306,8 +17159,6 @@
   "47b0ec14afc8d78e": ", failed",
   "d65c42826207b5ea": ", done",
   "ed6d7d499e49f776": ", working",
-  "e2d530b6975f1016": "Dismiss provider update notice",
-  "3cef7762c22f5fb1": "Dismiss until provider status changes",
   "0d3c18666db35887": ["Group actions for ", ["name"]],
   "fff4e0dabbb7668d": "New thread in group",
   "e63f39d2dec63ede": "Unpin group",
@@ -17502,16 +17353,6 @@
       }
     ]
   ],
-  "f1eaa39a17043034": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " provider update"],
-        "other": [["count"], " provider updates"]
-      }
-    ]
-  ],
   "531d6135bd5925a8": "Checking for more…",
   "5f1892b54fb11d35": [
     [
@@ -17569,7 +17410,6 @@
       }
     }
   ],
-  "3d9a2f6b9c114039": "Providers",
   "f4baf8deafbb227d": "Skipped",
   "f938bb483eb3d189": "restarts last",
   "c7a96a282279387e": "update T3 Code on that machine",
@@ -17630,7 +17470,6 @@
   "dd9d2b582d4110bb": "Downloading",
   "ec53e7669c2028c5": ["Downloading ", ["percent"], "%"],
   "ad034b5017a756fd": [["machine"], " failed"],
-  "dc8379827614781d": "updating providers",
   "702991d004304b1c": "waiting",
   "ff69810de5340bfb": "done",
   "165a1c9ccc2ccb64": "failed",
@@ -17642,46 +17481,6 @@
       {
         "one": [["machines"], " is still restarting."],
         "other": [["machines"], " are still restarting."]
-      }
-    ]
-  ],
-  "510fc278326d3020": [
-    "Update this app, ",
-    [
-      "servers",
-      "plural",
-      {
-        "one": [["servers"], " server"],
-        "other": [["servers"], " servers"]
-      }
-    ],
-    ", and ",
-    [
-      "providers",
-      "plural",
-      {
-        "one": [["providers"], " provider"],
-        "other": [["providers"], " providers"]
-      }
-    ]
-  ],
-  "1bced8645b636cf9": [
-    "Updated this app, ",
-    [
-      "servers",
-      "plural",
-      {
-        "one": [["servers"], " server"],
-        "other": [["servers"], " servers"]
-      }
-    ],
-    ", and ",
-    [
-      "providers",
-      "plural",
-      {
-        "one": [["providers"], " provider"],
-        "other": [["providers"], " providers"]
       }
     ]
   ],
@@ -17704,68 +17503,6 @@
       {
         "one": [["servers"], " server"],
         "other": [["servers"], " servers"]
-      }
-    ]
-  ],
-  "b522a0f7e58274df": [
-    "Update this app and ",
-    [
-      "providers",
-      "plural",
-      {
-        "one": [["providers"], " provider"],
-        "other": [["providers"], " providers"]
-      }
-    ]
-  ],
-  "bde5b19a84d2c099": [
-    "Updated this app and ",
-    [
-      "providers",
-      "plural",
-      {
-        "one": [["providers"], " provider"],
-        "other": [["providers"], " providers"]
-      }
-    ]
-  ],
-  "169f5097f7df38bc": [
-    "Update ",
-    [
-      "servers",
-      "plural",
-      {
-        "one": [["servers"], " server"],
-        "other": [["servers"], " servers"]
-      }
-    ],
-    " and ",
-    [
-      "providers",
-      "plural",
-      {
-        "one": [["providers"], " provider"],
-        "other": [["providers"], " providers"]
-      }
-    ]
-  ],
-  "50f2dbc80465fa2b": [
-    "Updated ",
-    [
-      "servers",
-      "plural",
-      {
-        "one": [["servers"], " server"],
-        "other": [["servers"], " servers"]
-      }
-    ],
-    " and ",
-    [
-      "providers",
-      "plural",
-      {
-        "one": [["providers"], " provider"],
-        "other": [["providers"], " providers"]
       }
     ]
   ],
@@ -17793,28 +17530,6 @@
       }
     ]
   ],
-  "e1d8d85e5aa14824": [
-    "Update ",
-    [
-      "providers",
-      "plural",
-      {
-        "one": [["providers"], " provider"],
-        "other": [["providers"], " providers"]
-      }
-    ]
-  ],
-  "8c02abf264b9f963": [
-    "Updated ",
-    [
-      "providers",
-      "plural",
-      {
-        "one": [["providers"], " provider"],
-        "other": [["providers"], " providers"]
-      }
-    ]
-  ],
   "98fa843b3d894abe": ["Update ", ["items"]],
   "e419a0d544b3220c": "Could not start the update",
   "ef55990f7990c126": [["machine"], ": ", ["failure"]],
@@ -17827,7 +17542,6 @@
     ["version"],
     " again from the update button."
   ],
-  "9e415f0ae5ad30e1": "Provider update interrupted",
   "aed147971ae54e39": "Failed to copy",
   "6f1987ad33d55517": [["label"], " saturation and brightness"],
   "7370efcc114209eb": [["label"], " saturation"],

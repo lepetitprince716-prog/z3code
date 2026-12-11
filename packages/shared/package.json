@@ -535,10 +535,6 @@
       "types": "./src/gitPatchPath.ts",
       "import": "./src/gitPatchPath.ts"
     },
-    "./vendorCliInstall": {
-      "types": "./src/vendorCliInstall.ts",
-      "import": "./src/vendorCliInstall.ts"
-    },
     "./oauthCallback": {
       "types": "./src/oauthCallback.ts",
       "import": "./src/oauthCallback.ts"

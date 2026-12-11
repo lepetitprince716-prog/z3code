@@ -20,7 +20,6 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { readCustomModelEntries } from "@t3tools/shared/model";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { createProviderVersionAdvisory } from "./maintenanceResolver.ts";
 import { collectUint8StreamText } from "./collectStreamText.ts";
 
 const WINDOWS_COMMAND_NOT_FOUND_PATTERNS = [
@@ -43,7 +42,6 @@ export const isWindowsCommandNotFound = Effect.fn("isWindowsCommandNotFound")(fu
 });
 
 export const DEFAULT_TIMEOUT_MS = 4_000;
-export const AUTH_PROBE_TIMEOUT_MS = 10_000;
 
 export const resolveProviderProbeTimeoutMs = (
   provider: string,
@@ -238,55 +236,6 @@ export function providerModelsFromSettings(
   return [...resolvedBuiltInModels, ...customEntries];
 }
 
-export function buildSelectOptionDescriptor(input: {
-  readonly id: string;
-  readonly label: string;
-  readonly options:
-    | ReadonlyArray<{
-        value: string;
-        label: string;
-        description?: string | undefined;
-        isDefault?: boolean | undefined;
-      }>
-    | undefined;
-  readonly description?: string;
-  readonly promptInjectedValues?: ReadonlyArray<string>;
-}) {
-  const options = (input.options ?? []).map((option) => ({
-    id: option.value,
-    label: option.label,
-    ...(option.description ? { description: option.description } : {}),
-    ...(option.isDefault ? { isDefault: true } : {}),
-  }));
-  const currentValue = options.find((option) => option.isDefault)?.id;
-  return {
-    id: input.id,
-    label: input.label,
-    type: "select" as const,
-    options,
-    ...(currentValue ? { currentValue } : {}),
-    ...(input.description ? { description: input.description } : {}),
-    ...(input.promptInjectedValues && input.promptInjectedValues.length > 0
-      ? { promptInjectedValues: [...input.promptInjectedValues] }
-      : {}),
-  };
-}
-
-export function buildBooleanOptionDescriptor(input: {
-  readonly id: string;
-  readonly label: string;
-  readonly currentValue?: boolean;
-  readonly description?: string;
-}) {
-  return {
-    id: input.id,
-    label: input.label,
-    type: "boolean" as const,
-    ...(input.description ? { description: input.description } : {}),
-    ...(typeof input.currentValue === "boolean" ? { currentValue: input.currentValue } : {}),
-  };
-}
-
 export function buildServerProvider(input: {
   driver?: ProviderDriverKind;
   presentation: ServerProviderPresentation;
@@ -298,13 +247,6 @@ export function buildServerProvider(input: {
   skills?: ReadonlyArray<ServerProviderSkill>;
   probe: ProviderProbeResult;
 }): ServerProviderDraft {
-  const versionAdvisory = input.driver
-    ? createProviderVersionAdvisory({
-        driver: input.driver,
-        currentVersion: input.probe.version,
-        checkedAt: input.checkedAt,
-      })
-    : undefined;
   return {
     displayName: input.presentation.displayName,
     ...(typeof input.presentation.supportsConversationRollback === "boolean"
@@ -325,8 +267,6 @@ export function buildServerProvider(input: {
     version: input.probe.version,
     status: input.enabled ? input.probe.status : "disabled",
     auth: input.probe.auth,
-    // Drivers with in-app setup replace these CLI-owned defaults.
-    setup: { canInstall: false },
     checkedAt: input.checkedAt,
     ...(input.probe.message ? { message: input.probe.message } : {}),
     models: input.models,
@@ -336,7 +276,6 @@ export function buildServerProvider(input: {
     slashCommands: [...(input.slashCommands ?? [])],
     skills: [...(input.skills ?? [])],
     ...(input.probe.usageLimits ? { usageLimits: input.probe.usageLimits } : {}),
-    ...(versionAdvisory ? { versionAdvisory } : {}),
   };
 }
 

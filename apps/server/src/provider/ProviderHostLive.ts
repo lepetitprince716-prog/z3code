@@ -26,16 +26,10 @@ export const layer = Layer.effect(
     );
     // Optional so hosts built without the preview layer still construct.
     const portDiscovery = yield* Effect.serviceOption(PortScanner.PortDiscovery);
-    // Optional like the services above; without it the bundled policy still applies.
-    const manifest = yield* Effect.serviceOption(ModelManifest.ModelManifest);
-    const currentManifest = Option.match(manifest, {
-      onNone: () => Effect.succeed(ModelManifest.BUNDLED_MODEL_MANIFEST),
-      onSome: (service) => service.current,
-    });
     return ProviderHost.ProviderHost.of({
-      compatibility: Effect.fn("ProviderHost.compatibility")(function* (driver, version) {
-        return ModelManifest.providerCompatibility(yield* currentManifest, driver, version);
-      }),
+      compatibility: Effect.fn("ProviderHost.compatibility")((driver, version) =>
+        Effect.succeed(ModelManifest.providerCompatibility(driver, version)),
+      ),
       paths: {
         cwd: config.cwd,
         baseDir: config.baseDir,

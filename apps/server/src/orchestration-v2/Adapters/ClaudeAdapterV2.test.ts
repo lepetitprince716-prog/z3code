@@ -105,7 +105,6 @@ import type * as ProviderContinuationRequests from "@t3tools/provider-core/serve
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import * as ClaudeAdapterV2 from "./ClaudeAdapterV2.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import * as ProviderInstallationGate from "../../provider/ProviderInstallationGate.ts";
 import { withInlineContext } from "../ContextHandoffDelivery.ts";
 
 vi.mock("@anthropic-ai/claude-agent-sdk", async (importOriginal) => ({
@@ -1215,8 +1214,8 @@ describe("ClaudeAdapterV2 append-system-prompt-file launch argument", () => {
   );
 });
 
-describe("ClaudeAdapterV2 provider installation gate", () => {
-  it.effect("opens each turn's Claude process inside the installation gate", () =>
+describe("ClaudeAdapterV2 startup phases", () => {
+  it.effect("opens the Claude process on turn start and reports launch phases", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const log: Array<string> = [];
@@ -1230,14 +1229,6 @@ describe("ClaudeAdapterV2 provider installation gate", () => {
         path: yield* Path.Path,
         random: yield* SecureRandom.SecureRandom,
         idAllocator: yield* IdAllocator.IdAllocatorV2,
-        installationGate: ProviderInstallationGate.ProviderInstallationGate.of({
-          execute: (gatedInstanceId, effect) =>
-            Effect.sync(() => log.push(`enter ${gatedInstanceId}`)).pipe(
-              Effect.andThen(effect),
-              Effect.ensuring(Effect.sync(() => log.push("exit"))),
-            ),
-          update: () => Effect.die("unused"),
-        }),
         queryRunner: {
           allocateSessionId: Effect.succeed("native-thread-claude-gate"),
           open: (input) =>
@@ -1300,7 +1291,6 @@ describe("ClaudeAdapterV2 provider installation gate", () => {
         }),
       );
 
-      assert.deepStrictEqual(log, [`enter ${instanceId}`, "open query", "exit"]);
       // Once the open's own step ends, the CLI is still launching when the turn runs.
       const startup = yield* runtime.events.pipe(
         Stream.filter(
@@ -1583,7 +1573,6 @@ describe("ClaudeAdapterV2 executable path", () => {
         Layer.mergeAll(
           IdAllocator.layer,
           McpProviderSessions.layer,
-          ProviderInstallationGate.layer,
           NodeServices.layer,
           NodeCrypto.layer,
         ),

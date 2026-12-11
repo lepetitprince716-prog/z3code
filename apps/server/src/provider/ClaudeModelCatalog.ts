@@ -405,28 +405,6 @@ export function formatClaudeVersionUpgradeMessage(
 }
 
 /** The status check words the upgrade before the install channel reports its newest version. */
-export function scopeClaudeUpgradeMessageToChannel<
-  P extends {
-    readonly message?: string | undefined;
-    readonly version: string | null;
-    readonly versionAdvisory?:
-      | { readonly latestVersion: string | null; readonly updateCommand: string | null }
-      | undefined;
-  },
->(catalog: ClaudeModelCatalog, provider: P): P {
-  const channel = provider.versionAdvisory;
-  if (
-    !channel?.latestVersion ||
-    provider.message === undefined ||
-    provider.message !== formatClaudeVersionUpgradeMessage(catalog, provider.version)
-  ) {
-    return provider;
-  }
-  const message = formatClaudeVersionUpgradeMessage(catalog, provider.version, channel);
-  return message === undefined ? provider : { ...provider, message };
-}
-
-/** Claude Code's effort levels, lowest first. */
 export const CLAUDE_EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"] as const;
 export type ClaudeEffortLevel = (typeof CLAUDE_EFFORT_LEVELS)[number];
 

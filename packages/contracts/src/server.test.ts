@@ -101,15 +101,6 @@ describe("provider status deltas", () => {
         checkedAt: "2026-04-10T00:00:00.000Z",
         windows: [{ id: "session", kind: "session", label: "Session", usedPercent: 20 }],
       },
-      versionAdvisory: {
-        status: "current",
-        currentVersion: "1.0.0",
-        latestVersion: "1.0.0",
-        updateCommand: null,
-        canUpdate: false,
-        checkedAt: "2026-04-10T00:00:00.000Z",
-        message: null,
-      },
     });
     const claude = decodeServerProvider({ ...baseProviderSnapshot, instanceId: "claudeAgent" });
     const nextProviders = [
@@ -669,7 +660,6 @@ describe("sparse ServerSettings wire encoding", () => {
     const customSettings = {
       ...serverNormalizedDefault,
       defaultAutoPull: true,
-      enableProviderUpdateChecks: false,
       defaultThreadEnvMode: "worktree" as const,
       idleCompaction: "beforeCacheExpires" as const,
       compactIdleThreads: true,
@@ -839,7 +829,6 @@ describe("sparse ServerSettings wire encoding", () => {
       sparseSettings: { defaultAutoPull: true },
     });
     expect(compact.settings.defaultAutoPull).toBe(true);
-    expect(compact.settings.enableProviderUpdateChecks).toBe(true);
     expect(compact).not.toHaveProperty("sparseSettings");
   });
 

@@ -52,7 +52,7 @@ const makeInstance = (
 
 const personalAdapter = makeAdapter(personalId);
 const layerRegistry = ProviderAdapterRegistry.layerFromProviderInstanceRegistry.pipe(
-  Layer.provide(ModelManifest.layerTest),
+  Layer.provide(ModelManifest.layerModelCatalog),
 );
 
 const openOn = Effect.fn("openOn")(function* (instance: ProviderInstance) {

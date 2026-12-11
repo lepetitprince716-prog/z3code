@@ -7,7 +7,6 @@ import {
   type ProviderRuntimeModeLimit,
   type SecretReference,
   type ServerProvider,
-  type ServerProviderUpdateState,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -31,7 +30,6 @@ import * as Semaphore from "effect/Semaphore";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
-import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as ModelManifest from "./ModelManifest.ts";
 import { applyProviderCompatibility } from "./providerCompatibility.ts";
 import * as ServerConfig from "../config.ts";
@@ -50,11 +48,6 @@ import type {
   ProviderInstance,
   ProviderWorkspaceSnapshot,
 } from "@t3tools/provider-core/server/driver";
-import {
-  makeManualOnlyProviderMaintenanceCapabilities,
-  type ProviderMaintenanceCapabilities,
-  latestProviderVersionCacheKeys,
-} from "@t3tools/provider-core/server/maintenanceResolver";
 import type { ProviderSnapshotSource } from "./builtInProviderCatalog.ts";
 
 export type ProviderMaintenanceActionKind = "update";
@@ -90,15 +83,6 @@ export class ProviderRegistry extends Context.Service<
       value: string,
     ) => Effect.Effect<ReadonlyArray<ServerProvider>>;
 
-    /** Runs each instance's `beforeUpdate` so nothing T3 keeps idle holds the binary being replaced. */
-    readonly prepareUpdate: (instanceIds: ReadonlyArray<ProviderInstanceId>) => Effect.Effect<void>;
-
-    /** Only refreshed instances can verify an update; the published list still includes every row. */
-    readonly refreshAfterUpdate: (
-      provider: ProviderDriverKind,
-      selectedInstanceId: ProviderInstanceId,
-    ) => Effect.Effect<ReadonlyArray<ServerProvider>>;
-
     readonly refreshWorkspaceSnapshot: (input: {
       readonly instanceId: ProviderInstanceId;
       readonly cwd: string;
@@ -128,12 +112,6 @@ export class ProviderRegistry extends Context.Service<
     }) => Effect.Effect<void>;
 
     /**
-     * For an opened model picker: refetch a model manifest older than a few
-     * minutes. When it changed, recheck latest CLI versions and probe providers.
-     */
-    readonly refreshModelCatalog: Effect.Effect<void>;
-
-    /**
      * Refresh usage limits without login-shell PATH, maintenance, or full health probes.
      * `fresh` marks a user's refresh; see `ManagedServerProvider.refreshUsage`.
      */
@@ -141,19 +119,6 @@ export class ProviderRegistry extends Context.Service<
       instanceId?: ProviderInstanceId,
       options?: { readonly fresh?: boolean },
     ) => Effect.Effect<void>;
-
-    readonly getProviderMaintenanceCapabilitiesForInstance: (
-      instanceId: ProviderInstanceId,
-      provider: ProviderDriverKind,
-      options?: { readonly fresh?: boolean },
-    ) => Effect.Effect<ProviderMaintenanceCapabilities>;
-
-    readonly setProviderMaintenanceActionState: (input: {
-      readonly instanceIds: ReadonlyArray<ProviderInstanceId>;
-      readonly action: ProviderMaintenanceActionKind;
-      readonly state: ServerProviderUpdateState | null;
-      readonly targetVersion?: string | undefined;
-    }) => Effect.Effect<ReadonlyArray<ServerProvider>>;
 
     readonly streamChanges: Stream.Stream<ReadonlyArray<ServerProvider>>;
   }
@@ -172,12 +137,6 @@ const loadProviders = (
       concurrency: "unbounded",
     },
   );
-
-const makeManualProviderMaintenanceCapabilities = (provider: ProviderDriverKind) =>
-  makeManualOnlyProviderMaintenanceCapabilities({
-    provider,
-    packageName: null,
-  });
 
 const hasModelCapabilities = (model: ServerProvider["models"][number]): boolean =>
   (model.capabilities?.optionDescriptors?.length ?? 0) > 0;
@@ -517,8 +476,6 @@ export const layer = Layer.effect(
     const instanceRegistry = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
     const instanceRegistryMutator =
       yield* ProviderInstanceRegistryMutator.ProviderInstanceRegistryMutator;
-    const manifestService = yield* ModelManifest.ModelManifest;
-    const latestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
     const serviceScope = yield* Effect.scope;
     const config = yield* ServerConfig.ServerConfig;
     const fileSystem = yield* FileSystem.FileSystem;
@@ -596,18 +553,14 @@ export const layer = Layer.effect(
         ),
       ),
     );
-    const initialManifest = yield* manifestService.current;
-    const classifyCompatibility = (
-      provider: ServerProvider,
-      manifest: ModelManifest.ModelManifestData,
-    ) =>
+    const classifyCompatibility = (provider: ServerProvider) =>
       applyProviderCompatibility(
         provider,
-        manifest.compatibility,
+        ModelManifest.BUNDLED_MODEL_MANIFEST.compatibility,
         ModelManifest.BUNDLED_MODEL_MANIFEST.compatibility,
       );
     const providersRef = yield* Ref.make<ReadonlyArray<ServerProvider>>(
-      bootProviders.map((provider) => classifyCompatibility(provider, initialManifest)),
+      bootProviders.map(classifyCompatibility),
     );
     const workspaceRefreshesRef = yield* Ref.make<
       ReadonlyMap<ProviderInstance, ReadonlyMap<string, Deferred.Deferred<void>>>
@@ -616,13 +569,6 @@ export const layer = Layer.effect(
       readonly instance: ProviderInstance;
       readonly cwd: string;
     }>();
-    const maintenanceActionStatesRef = yield* Ref.make<
-      ReadonlyMap<
-        ProviderInstanceId,
-        { readonly update?: ServerProviderUpdateState; readonly targetVersion?: string | undefined }
-      >
-    >(new Map());
-
     const liveSubsRef = yield* Ref.make<ReadonlyMap<ProviderInstanceId, ProviderInstance>>(
       new Map(),
     );
@@ -649,21 +595,6 @@ export const layer = Layer.effect(
       );
     });
 
-    const applyProviderUpdateState = Effect.fn("applyProviderUpdateState")(function* (
-      provider: ServerProvider,
-    ) {
-      const maintenanceActionStates = yield* Ref.get(maintenanceActionStatesRef);
-      const updateState = maintenanceActionStates.get(provider.instanceId)?.update;
-      if (!updateState) {
-        const { updateState: _updateState, ...providerWithoutUpdateState } = provider;
-        return providerWithoutUpdateState;
-      }
-      return {
-        ...provider,
-        updateState,
-      };
-    });
-
     const upsertProviders = Effect.fn("upsertProviders")(function* (
       nextProviders: ReadonlyArray<ServerProvider>,
       options?: {
@@ -672,14 +603,6 @@ export const layer = Layer.effect(
         readonly replace?: boolean;
       },
     ) {
-      const manifest = yield* manifestService.current;
-      const nextProvidersWithUpdateState = yield* Effect.forEach(
-        nextProviders,
-        applyProviderUpdateState,
-        {
-          concurrency: "unbounded",
-        },
-      );
       const [previousProviders, providers, providersToPersist] = yield* Ref.modify(
         providersRef,
         (previousProviders) => {
@@ -688,7 +611,7 @@ export const layer = Layer.effect(
           );
           const updatedKeys = new Set<ProviderInstanceId>();
 
-          for (const provider of nextProvidersWithUpdateState) {
+          for (const provider of nextProviders) {
             const key = snapshotInstanceKey(provider);
             updatedKeys.add(key);
             mergedProviders.set(
@@ -700,9 +623,7 @@ export const layer = Layer.effect(
           }
 
           const providers = orderProviderSnapshots(
-            [...mergedProviders.values()].map((provider) =>
-              classifyCompatibility(provider, manifest),
-            ),
+            [...mergedProviders.values()].map(classifyCompatibility),
           );
           const providersToPersist = providers.filter((provider) =>
             updatedKeys.has(snapshotInstanceKey(provider)),
@@ -727,82 +648,8 @@ export const layer = Layer.effect(
       return providers;
     });
 
-    const compatibilityRefreshRunning = yield* Ref.make(false);
-    // Reclassify the current model after fetch; republishing the old probe could overwrite newer health results.
-    const refreshCompatibility = Effect.gen(function* () {
-      if (!(yield* Ref.getAndSet(compatibilityRefreshRunning, true))) {
-        yield* manifestService.refresh.pipe(
-          Effect.andThen(upsertProviders([], { persist: false })),
-          Effect.ensuring(Ref.set(compatibilityRefreshRunning, false)),
-          Effect.forkIn(serviceScope),
-        );
-      }
-    });
-    const syncProvider = Effect.fn("syncProvider")(function* (
-      provider: ServerProvider,
-      options?: {
-        readonly publish?: boolean;
-      },
-    ) {
-      // Latest-version status cannot resolve a failed recommended-version install.
-      if (provider.versionAdvisory?.status === "current") {
-        yield* Ref.update(maintenanceActionStatesRef, (previous) => {
-          const action = previous.get(provider.instanceId);
-          if (
-            action?.targetVersion !== undefined ||
-            (action?.update?.status !== "unchanged" && action?.update?.status !== "failed")
-          ) {
-            return previous;
-          }
-          const next = new Map(previous);
-          next.delete(provider.instanceId);
-          return next;
-        });
-      }
-      const providers = yield* upsertProviders([provider], options);
-      yield* refreshCompatibility;
-      return providers;
-    });
-
-    const setProviderMaintenanceActionState = Effect.fn("setProviderMaintenanceActionState")(
-      function* (input: {
-        readonly instanceIds: ReadonlyArray<ProviderInstanceId>;
-        readonly action: "update";
-        readonly state: ServerProviderUpdateState | null;
-        readonly targetVersion?: string | undefined;
-      }) {
-        const targetIds = new Set(input.instanceIds);
-        if (targetIds.size === 0) {
-          return yield* Ref.get(providersRef);
-        }
-        yield* Ref.update(maintenanceActionStatesRef, (previous) => {
-          const next = new Map(previous);
-          for (const instanceId of targetIds) {
-            if (input.state === null || input.state.status === "idle") {
-              next.delete(instanceId);
-            } else {
-              next.set(instanceId, { update: input.state, targetVersion: input.targetVersion });
-            }
-          }
-          return next;
-        });
-
-        const existingProviders = yield* Ref.get(providersRef);
-        const matchingProviders = existingProviders.filter((candidate) =>
-          targetIds.has(candidate.instanceId),
-        );
-        if (matchingProviders.length === 0) {
-          return existingProviders;
-        }
-
-        const nextProviders = yield* Effect.forEach(matchingProviders, applyProviderUpdateState, {
-          concurrency: "unbounded",
-        });
-        return yield* upsertProviders(nextProviders, {
-          persist: false,
-        });
-      },
-    );
+    const syncProvider = (provider: ServerProvider, options?: { readonly publish?: boolean }) =>
+      upsertProviders([provider], options);
 
     const isCurrentInstance = (instance: ProviderInstance) =>
       instanceRegistry
@@ -864,9 +711,6 @@ export const layer = Layer.effect(
       Option.Option<{ readonly completion: RefreshAllCompletion; readonly generation: number }>
     >(Option.none());
 
-    // What the last full pass could see; a later manifest fetch does not reach providers by itself.
-    const probedManifestUpdatedAt = yield* Ref.make(initialManifest.updatedAt);
-
     const refreshAll = Effect.fn("refreshAll")(function* () {
       yield* refreshHostPath;
       const targetGeneration = yield* Ref.get(cacheGenerationRef);
@@ -911,20 +755,15 @@ export const layer = Layer.effect(
         if (claimed.kind === "owner") {
           // Detach shared passes so the first caller's interruption cannot cancel other callers' work.
           // Syncing first keeps a refresh right after a rebuild from probing the replaced instance.
-          yield* manifestService.current.pipe(
-            Effect.flatMap(({ updatedAt }) =>
-              syncLiveSourcesAndContinue.pipe(
-                Effect.andThen(Ref.get(liveSubsRef)),
-                Effect.flatMap((instances) =>
-                  Effect.forEach(instances.values(), (instance) => refreshOneSource(instance), {
-                    concurrency: "unbounded",
-                    discard: true,
-                  }),
-                ),
-                Effect.andThen(Ref.get(providersRef)),
-                Effect.tap(() => Ref.set(probedManifestUpdatedAt, updatedAt)),
-              ),
+          yield* syncLiveSourcesAndContinue.pipe(
+            Effect.andThen(Ref.get(liveSubsRef)),
+            Effect.flatMap((instances) =>
+              Effect.forEach(instances.values(), (instance) => refreshOneSource(instance), {
+                concurrency: "unbounded",
+                discard: true,
+              }),
             ),
+            Effect.andThen(Ref.get(providersRef)),
             Effect.onExit((exit) =>
               Ref.update(refreshAllInFlightRef, (current) =>
                 Option.isSome(current) && current.value.completion === claimed.completion
@@ -1003,120 +842,6 @@ export const layer = Layer.effect(
       return yield* Ref.get(providersRef);
     });
 
-    const prepareUpdate = Effect.fn("prepareUpdate")(function* (
-      instanceIds: ReadonlyArray<ProviderInstanceId>,
-    ) {
-      yield* Effect.forEach(
-        instanceIds,
-        (instanceId) =>
-          instanceRegistry
-            .getInstance(instanceId)
-            .pipe(Effect.flatMap((instance) => instance?.beforeUpdate ?? Effect.void)),
-        { concurrency: "unbounded", discard: true },
-      );
-    });
-
-    const refreshAfterUpdate = Effect.fn("refreshAfterUpdate")(function* (
-      provider: ProviderDriverKind,
-      selectedInstanceId: ProviderInstanceId,
-    ) {
-      yield* manifestService.forceRefresh;
-      const instances = (yield* instanceRegistry.listInstances).filter(
-        (instance) =>
-          instance.driverKind === provider &&
-          (instance.enabled || instance.instanceId === selectedInstanceId),
-      );
-      const failedInstances = new Set<ProviderInstanceId>();
-      const recoverInstanceFailure = Effect.fn("recoverPostUpdateRefreshFailure")(function* (
-        instanceId: ProviderInstanceId,
-        cause: Cause.Cause<unknown>,
-      ) {
-        if (Cause.hasInterruptsOnly(cause)) {
-          return yield* Effect.interrupt;
-        }
-        yield* Effect.logError("provider post-update refresh failed", {
-          instanceId,
-          cause: Cause.pretty(cause),
-        });
-        failedInstances.add(instanceId);
-        // A cached ready snapshot cannot verify a successful update.
-        return yield* updateProviders((providers) =>
-          providers.map((candidate) =>
-            candidate.instanceId === instanceId
-              ? { ...candidate, status: "error", message: "Provider refresh failed after update." }
-              : candidate,
-          ),
-        );
-      });
-      // Instances can share the replaced service, so none may invalidate before it restarts.
-      const selectedInstance = instances.find(
-        (instance) => instance.instanceId === selectedInstanceId,
-      );
-      if (selectedInstance?.afterUpdate !== undefined) {
-        // The probe below reports what is running, so a failed hook needs no status of its own.
-        yield* selectedInstance.afterUpdate.pipe(
-          Effect.catchCause((cause) =>
-            Cause.hasInterruptsOnly(cause)
-              ? Effect.interrupt
-              : Effect.logError("provider post-update hook failed", {
-                  instanceId: selectedInstance.instanceId,
-                  cause: Cause.pretty(cause),
-                }),
-          ),
-        );
-      }
-      // Accounts can share an installation, but discovery must use each
-      // instance's own executable, environment, and credentials.
-      yield* Effect.forEach(
-        instances,
-        (instance) =>
-          Effect.gen(function* () {
-            yield* instance.invalidateCaches ?? Effect.void;
-            const maintenance = yield* instance.snapshot.resolveMaintenance({ fresh: true });
-            yield* Effect.forEach(
-              latestProviderVersionCacheKeys(maintenance),
-              latestVersions.invalidate,
-              { discard: true },
-            );
-          }).pipe(Effect.catchCause((cause) => recoverInstanceFailure(instance.instanceId, cause))),
-        { concurrency: "unbounded", discard: true },
-      );
-      yield* Effect.forEach(
-        instances.filter((instance) => !failedInstances.has(instance.instanceId)),
-        (instance) =>
-          refreshOneSource(instance).pipe(
-            Effect.catchCause((cause) => recoverInstanceFailure(instance.instanceId, cause)),
-          ),
-        { concurrency: "unbounded", discard: true },
-      );
-      // A replaced instance's cached row did not come from this pass's probe.
-      const refreshedInstances = yield* Effect.filter(
-        instances.filter((instance) => !failedInstances.has(instance.instanceId)),
-        isCurrentInstance,
-      );
-      const refreshedInstanceIds = new Set(
-        refreshedInstances.map((instance) => instance.instanceId),
-      );
-      return (yield* Ref.get(providersRef)).filter((candidate) =>
-        refreshedInstanceIds.has(candidate.instanceId),
-      );
-    });
-
-    const getProviderMaintenanceCapabilitiesForInstance = Effect.fn(
-      "getProviderMaintenanceCapabilitiesForInstance",
-    )(function* (
-      instanceId: ProviderInstanceId,
-      provider: ProviderDriverKind,
-      options?: { readonly fresh?: boolean },
-    ) {
-      // liveSubsRef trails reconciliation and could run a retired instance's command; read the registry.
-      const instance = yield* instanceRegistry.getInstance(instanceId);
-      if (!instance || instance.driverKind !== provider) {
-        return makeManualProviderMaintenanceCapabilities(provider);
-      }
-      return yield* instance.snapshot.resolveMaintenance(options);
-    });
-
     const syncLiveSources = syncSemaphore.withPermits(1)(
       Effect.gen(function* () {
         const instances = yield* instanceRegistry.listInstances;
@@ -1192,9 +917,8 @@ export const layer = Layer.effect(
               if (
                 awaitingBootInstances.has(instance) &&
                 (yield* instance.snapshot.isAwaitingFirstCheck ?? Effect.succeed(false))
-              ) {
-                return yield* refreshCompatibility;
-              }
+              )
+                return;
               yield* correlateSnapshotWithSource(source, provider).pipe(
                 Effect.flatMap(syncProvider),
               );
@@ -1247,15 +971,6 @@ export const layer = Layer.effect(
         if (haveProvidersChanged(previousProviders, providers)) {
           yield* PubSub.publish(changesPubSub, providers);
         }
-        yield* Ref.update(maintenanceActionStatesRef, (previous) => {
-          const next = new Map(previous);
-          for (const instanceId of previous.keys()) {
-            if (!knownInstanceIds.has(instanceId)) {
-              next.delete(instanceId);
-            }
-          }
-          return next;
-        });
       }),
     );
     const syncLiveSourcesAndContinue = syncLiveSources.pipe(
@@ -1485,42 +1200,15 @@ export const layer = Layer.effect(
     const invalidateModelCaches = Effect.fn("ProviderRegistry.invalidateModelCaches")(function* (
       input: Parameters<ProviderRegistry["Service"]["invalidateModelCaches"]>[0],
     ) {
-      yield* manifestService.forceRefresh;
       const instances = yield* instanceRegistry.listInstances;
       yield* Effect.forEach(
         instances.filter(
           (instance) => input.instanceId === undefined || input.instanceId === instance.instanceId,
         ),
-        (instance) =>
-          Effect.gen(function* () {
-            yield* instance.invalidateCaches ?? Effect.void;
-            // Instance and full refreshes resolve installer metadata fresh
-            // themselves; a cached workspace refresh needs it resolved here.
-            const maintenance = yield* instance.snapshot.resolveMaintenance({
-              fresh:
-                input.instanceId !== undefined && input.cwd !== undefined && input.fresh !== true,
-            });
-            yield* Effect.forEach(
-              latestProviderVersionCacheKeys(maintenance),
-              latestVersions.invalidate,
-              { discard: true },
-            );
-          }),
+        (instance) => instance.invalidateCaches ?? Effect.void,
         { concurrency: "unbounded", discard: true },
       );
       yield* Ref.update(cacheGenerationRef, (generation) => generation + 1);
-    });
-
-    const refreshModelCatalog = Effect.fn("ProviderRegistry.refreshModelCatalog")(function* () {
-      const { updatedAt } = yield* manifestService.refreshOnDemand;
-      // The first pass can be one that started before the fetch, so allow one more.
-      for (let pass = 0; pass < 2; pass++) {
-        if ((yield* Ref.get(probedManifestUpdatedAt)) === updatedAt) return;
-        // A new model usually ships with the CLI release that supports it.
-        yield* latestVersions.invalidateAll;
-        yield* Ref.update(cacheGenerationRef, (generation) => generation + 1);
-        yield* refreshAll();
-      }
     });
 
     const refreshOneUsage = Effect.fn("refreshOneUsage")(function* (
@@ -1637,21 +1325,13 @@ export const layer = Layer.effect(
         applySecretAndRefresh(reference, value).pipe(Effect.catchCause(recoverRefreshFailure)),
       refreshWorkspaceSnapshot: (input) =>
         refreshWorkspaceSnapshot(input).pipe(Effect.catchCause(recoverRefreshFailure)),
-      prepareUpdate,
-      refreshAfterUpdate,
       runtimeModeLimits,
       invalidateModelCaches,
-      refreshModelCatalog: refreshModelCatalog().pipe(
-        Effect.catchCause(recoverRefreshFailure),
-        Effect.asVoid,
-      ),
       refreshUsageLimits: (instanceId, options) =>
         refreshUsageLimits(instanceId, options).pipe(
           Effect.catchCause(recoverRefreshFailure),
           Effect.asVoid,
         ),
-      getProviderMaintenanceCapabilitiesForInstance,
-      setProviderMaintenanceActionState,
       get streamChanges() {
         return Stream.fromPubSub(changesPubSub);
       },

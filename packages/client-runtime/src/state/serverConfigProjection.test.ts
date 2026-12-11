@@ -388,11 +388,6 @@ describe("applyServerConfigProjection checkStampsUpdated", () => {
         checkedAt: "2026-10-25T00:00:00.000Z",
         windows: [{ id: "session", kind: "session", label: "Session", usedPercent: 20 }],
       },
-      versionAdvisory: {
-        latestVersion: "1.0.0",
-        status: "current",
-        checkedAt: "2026-10-25T00:00:00.000Z",
-      },
     } as unknown as ServerConfig["providers"][number];
     const claude = {
       ...codex,
@@ -445,7 +440,6 @@ describe("applyServerConfigProjection checkStampsUpdated", () => {
             instanceId: "codex" as ServerConfig["providers"][number]["instanceId"],
             checkedAt: "2026-10-25T00:05:00.000Z",
             usageLimitsCheckedAt: "2026-10-25T00:05:00.000Z",
-            versionAdvisoryCheckedAt: "2026-10-25T00:05:00.000Z",
           },
         ],
         usageLimitSources: [
@@ -460,7 +454,6 @@ describe("applyServerConfigProjection checkStampsUpdated", () => {
     const config = Option.getOrThrow(updated).config;
     expect(config.providers[0]?.checkedAt).toBe("2026-10-25T00:05:00.000Z");
     expect(config.providers[0]?.usageLimits?.checkedAt).toBe("2026-10-25T00:05:00.000Z");
-    expect(config.providers[0]?.versionAdvisory?.checkedAt).toBe("2026-10-25T00:05:00.000Z");
     expect(config.providers[0]?.models).toBe(models);
     expect(config.providers[0]?.slashCommands).toBe(slashCommands);
     expect(config.providers[0]?.skills).toBe(skills);

@@ -19,17 +19,14 @@ import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
-import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as OpenCode2TextGeneration from "./v2/textGeneration.ts";
 import { makeOpenCodeTextGeneration } from "./textGeneration.ts";
-import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
-import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { compareSemverVersions } from "@t3tools/shared/semver";
 import * as OpenCodeAdapterV2 from "./adapter.ts";
@@ -69,7 +66,6 @@ import {
 import * as OpenCodeServerOwner from "./OpenCodeServerOwner.ts";
 import * as OpenCode2Client from "./v2/OpenCode2Client.ts";
 import * as OpenCode2Server from "./v2/OpenCode2Server.ts";
-import { replaceOutdatedService } from "./v2/OpenCode2Service.ts";
 import {
   defaultProviderContinuationIdentity,
   type ProviderDriver,
@@ -78,14 +74,6 @@ import {
 import { withInstanceIdentity } from "@t3tools/provider-core/server/instanceIdentity";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import { providerProbeEnvironment } from "@t3tools/provider-core/server/snapshotProbe";
-import {
-  enrichProviderSnapshotWithVersionAdvisory,
-  makeCachedProviderMaintenanceResolution,
-  makeManualOnlyProviderMaintenanceCapabilities,
-  makePackageManagedProviderMaintenanceResolver,
-  normalizeCommandPath,
-  resolveProviderMaintenanceCapabilitiesEffect,
-} from "@t3tools/provider-core/server/maintenanceResolver";
 import {
   haveProviderSnapshotSettingsChanged,
   makeProviderSnapshotSettingsSource,
@@ -106,45 +94,6 @@ function isLocalOpenCodeServerUrl(serverUrl: string): boolean {
     /^127\.(?:\d{1,3}\.){2}\d{1,3}$/.test(url.hostname)
   );
 }
-
-function isOpenCodeNativeCommandPath(commandPath: string): boolean {
-  const normalized = normalizeCommandPath(commandPath);
-  return (
-    normalized.endsWith("/.opencode/bin/opencode") ||
-    normalized.endsWith("/.opencode/bin/opencode.exe")
-  );
-}
-
-function openCodeNativeHome(commandPath: string): string | null {
-  const slashed = commandPath.replaceAll("\\", "/");
-  const match = /\/\.opencode\/bin\/opencode(?:\.exe)?$/i.exec(slashed);
-  if (!match) return null;
-  return match.index === 0 ? "/" : slashed.slice(0, match.index);
-}
-
-/** Update only within the installed package generation; 2.x converts the shared database in place. */
-export const openCodeUpdateFor = (generation: ProbedOpenCode["generation"]) =>
-  makePackageManagedProviderMaintenanceResolver({
-    provider: DRIVER_KIND,
-    npmPackageName: generation === "v2" ? "@opencode/cli" : "opencode-ai",
-    nativeUpdate: {
-      // `isOpenCodeNativeCommandPath` is the curl installer's own binary. Name the
-      // method so OpenCode does not have to infer it from `process.execPath`, which
-      // fails when the binary is launched through a wrapper or shim.
-      args: ["upgrade", "--method", "curl"],
-      isCommandPath: isOpenCodeNativeCommandPath,
-      requiresCommandPath: true,
-      // The curl installer writes to `$HOME/.opencode/bin`, so point HOME at the install it replaces.
-      env: (context) => {
-        const home =
-          openCodeNativeHome(context.realCommandPath) ??
-          openCodeNativeHome(context.resolvedCommandPath);
-        return home ? { HOME: home } : {};
-      },
-    },
-    // mise's `opencode` follows releases into 2.x, so it would upgrade 1.x across that line.
-    mise: { tool: "opencode", upgrade: generation === "v2" },
-  });
 
 type OpenCodeRuntimeProbe = Effect.Success<
   ReturnType<typeof makeOpenCodeRuntimeProbe<OpenCodeRuntime.OpenCodeRuntimeError>>
@@ -247,7 +196,6 @@ export type OpenCodeDriverEnv =
   | SecureRandom.SecureRandom
   | FileSystem.FileSystem
   | HttpClient.HttpClient
-  | ProviderLatestVersions.ProviderLatestVersions
   | OpenCodeRuntime.OpenCodeRuntime
   | Path.Path;
 
@@ -273,13 +221,10 @@ export const OpenCodeDriver: ProviderDriver<
     usageAccess = Effect.succeed(false),
     config,
   }) {
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const fileSystem = yield* FileSystem.FileSystem;
     const pathService = yield* Path.Path;
     const openCodeRuntime = yield* OpenCodeRuntime.OpenCodeRuntime;
-    const agentScope = yield* AgentScope;
     const httpClient = yield* HttpClient.HttpClient;
-    const latestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
     const digest = yield* Digest.Digest;
     const host = yield* ProviderHost.ProviderHost;
     const processEnv = yield* mergeProviderInstanceEnvironment(environment);
@@ -322,49 +267,6 @@ export const OpenCodeDriver: ProviderDriver<
               }),
             ),
           );
-    const noUpdate = makeManualOnlyProviderMaintenanceCapabilities({
-      provider: DRIVER_KIND,
-      packageName: null,
-    });
-    const maintenanceFor = (probed: typeof runtimeProbe.get) =>
-      probed.pipe(
-        Effect.map((result) => result.generation),
-        Effect.option,
-        Effect.flatMap((generation) =>
-          Option.isNone(generation)
-            ? Effect.succeed(noUpdate)
-            : resolveProviderMaintenanceCapabilitiesEffect(openCodeUpdateFor(generation.value), {
-                binaryPath: effectiveConfig.binaryPath,
-                env: processEnv,
-                npmCacheDir: pathService.join(host.paths.providerStatusCacheDir, "npm"),
-              }),
-        ),
-        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-        Effect.provideService(FileSystem.FileSystem, fileSystem),
-        Effect.provideService(Path.Path, pathService),
-      );
-    const cachedMaintenance = yield* makeCachedProviderMaintenanceResolution(
-      maintenanceFor(
-        isLocalOpenCodeServerUrl(effectiveConfig.serverUrl)
-          ? probeOpenCodeBinary(
-              effectiveConfig.binaryPath,
-              providerProbeEnvironment(processEnv),
-            ).pipe(
-              Effect.provideService(OpenCodeRuntime.OpenCodeRuntime, openCodeRuntime),
-              Effect.catch(() => runtimeProbe.get),
-            )
-          : runtimeProbe.get,
-      ),
-    );
-    const resolveMaintenance = (options?: { readonly fresh?: boolean }) =>
-      !effectiveConfig.enabled
-        ? Effect.succeed(noUpdate)
-        : options?.fresh === true
-          ? runtimeProbe.refresh.pipe(
-              Effect.ignore,
-              Effect.andThen(cachedMaintenance({ fresh: true })),
-            )
-          : cachedMaintenance();
     const openCodeV1Adapter = yield* OpenCodeAdapterV2.OpenCodeAdapterV2Driver.create({
       instanceId,
       displayName,
@@ -715,34 +617,8 @@ export const OpenCodeDriver: ProviderDriver<
             ),
           );
 
-    const serverUrl = effectiveConfig.serverUrl.trim();
-    const afterUpdate =
-      serverUrl.length > 0
-        ? replaceOutdatedService({
-            binaryPath: effectiveConfig.binaryPath,
-            serverUrl,
-            environment: processEnv,
-          }).pipe(
-            Effect.ensuring(openCode2Server.forget),
-            Effect.mapError(
-              (cause) =>
-                new ProviderDriverError({
-                  driver: DRIVER_KIND,
-                  instanceId,
-                  detail: "Failed to replace the OpenCode service after an update.",
-                  cause,
-                }),
-            ),
-            Effect.provideService(AgentScope, agentScope),
-            Effect.provideService(OpenCodeRuntime.OpenCodeRuntime, openCodeRuntime),
-            Effect.provideService(FileSystem.FileSystem, fileSystem),
-            Effect.provideService(Path.Path, pathService),
-          )
-        : Effect.void;
-
     const snapshotSettings = yield* makeProviderSnapshotSettingsSource(effectiveConfig);
     const snapshot = yield* makeManagedServerProvider<ProviderSnapshotSettings<OpenCodeSettings>>({
-      resolveMaintenance,
       getSettings: snapshotSettings.getSettings,
       streamSettings: snapshotSettings.streamSettings,
       haveSettingsChanged: haveProviderSnapshotSettingsChanged,
@@ -759,62 +635,15 @@ export const OpenCodeDriver: ProviderDriver<
       checkProvider,
       checkUsageLimits,
       recoverUsageOnInterval: true,
+      enrichSnapshot: ({ snapshot, publishSnapshot, signalEnriched }) =>
+        Stream.runForEach(catalogWatch.changes, (catalog) =>
+          catalog === undefined
+            ? signalEnriched
+            : publishSnapshot(withOpenCode2Catalog(snapshot, effectiveConfig, catalog)).pipe(
+                Effect.andThen(signalEnriched),
+              ),
+        ),
       awaitEnrichmentOnRefresh: true,
-      enrichSnapshot: Effect.fn("enrichSnapshot")(function ({
-        settings,
-        snapshot,
-        publishSnapshot,
-        signalEnriched,
-      }) {
-        let enriched = snapshot;
-        let catalog: ReadonlyArray<OpenCode2Model> | undefined;
-        let advisoryReady = false;
-        // Each publication replaces the whole snapshot, so both sources publish their combination.
-        const publishing = Semaphore.makeUnsafe(1);
-        const publish = publishing.withPermit(
-          Effect.suspend(() =>
-            publishSnapshot(
-              catalog === undefined
-                ? enriched
-                : withOpenCode2Catalog(enriched, effectiveConfig, catalog),
-            ),
-          ),
-        );
-        return Effect.all(
-          [
-            resolveMaintenance().pipe(
-              Effect.flatMap((maintenanceCapabilities) =>
-                enrichProviderSnapshotWithVersionAdvisory(snapshot, maintenanceCapabilities, {
-                  enableProviderUpdateChecks: settings.enableProviderUpdateChecks,
-                }),
-              ),
-              Effect.provideService(HttpClient.HttpClient, httpClient),
-              Effect.provideService(ProviderLatestVersions.ProviderLatestVersions, latestVersions),
-              Effect.flatMap((enrichedSnapshot) => {
-                enriched = enrichedSnapshot;
-                advisoryReady = true;
-                return publish;
-              }),
-              Effect.onExit((exit) =>
-                Exit.hasInterrupts(exit)
-                  ? Effect.void
-                  : Effect.suspend(() => {
-                      const shouldPublishCatalog = !advisoryReady && catalog !== undefined;
-                      advisoryReady = true;
-                      return shouldPublishCatalog
-                        ? publish.pipe(Effect.andThen(signalEnriched))
-                        : signalEnriched;
-                    }),
-              ),
-            ),
-            Stream.runForEach(catalogWatch.changes, (listed) => {
-              catalog = listed;
-              return advisoryReady ? publish : Effect.void;
-            }),
-          ],
-          { concurrency: "unbounded", discard: true },
-        );
-      }),
     }).pipe(
       Effect.mapError(
         (cause) =>
@@ -834,7 +663,10 @@ export const OpenCodeDriver: ProviderDriver<
       displayName,
       accentColor,
       enabled,
-      snapshot,
+      snapshot: {
+        ...snapshot,
+        refresh: runtimeProbe.refresh.pipe(Effect.ignore, Effect.andThen(snapshot.refresh)),
+      },
       // A scan never installs OpenCode: without an offline probe result it fails and keeps the
       // last inventory rather than guessing 1.x.
       snapshotForCwd: (cwd) =>
@@ -940,12 +772,6 @@ export const OpenCodeDriver: ProviderDriver<
             ),
       workspaceRescans: Stream.merge(catalogWatch.rescans, Stream.fromQueue(skillRescans)),
       invalidateCaches: openCode2Server.forget,
-      // On Windows a running server locks the executable the installer must replace.
-      beforeUpdate: Effect.all([serverOwner.closeIdle, openCode2Server.closeIdle], {
-        concurrency: "unbounded",
-        discard: true,
-      }),
-      afterUpdate,
       orchestrationAdapter,
       textGeneration,
     } satisfies ProviderInstance;

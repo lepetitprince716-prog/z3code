@@ -36,7 +36,7 @@ const dependencies = ServerConfig.layerTest(process.cwd(), {
       ProviderEventLoggers.NoOpProviderEventLoggers,
     ),
   ),
-  Layer.provideMerge(ModelManifest.layerTest),
+  Layer.provideMerge(ModelManifest.layerModelCatalog),
   Layer.provideMerge(IdAllocator.layer),
   Layer.provideMerge(McpProviderSessions.layer),
 );
@@ -93,8 +93,6 @@ const makeHarness = Effect.fn("AntigravityRuntimeHealthTest.makeHarness")(functi
 
   const installation = yield* AntigravityInstallation.makeAntigravityInstallation({
     baseDir: root,
-    releaseAsset: null,
-    updateChecksEnabled: Effect.succeed(false),
   });
   const instance = yield* AntigravityDriver.create({
     instanceId: ProviderInstanceId.make(path.basename(root)),

@@ -10,7 +10,6 @@ const provider = (instanceId: string, checkedAt: string, status = "ready") =>
     status,
     checkedAt,
     models,
-    versionAdvisory: { status: "current", checkedAt },
   }) as unknown as ServerProvider;
 
 describe("reuseProvidersIgnoringCheckedAt", () => {

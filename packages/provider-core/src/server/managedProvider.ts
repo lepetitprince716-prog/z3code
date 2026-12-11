@@ -49,21 +49,6 @@ function withUsageLimits(
   return usageLimits ? { ...rest, usageLimits } : rest;
 }
 
-// A probe cannot know the latest version, so until enrichment looks it up again, keep the last
-// answer for the same installed version. Otherwise known updates blink out on every recheck.
-function keepKnownLatestVersion(previous: ServerProvider, probed: ServerProvider): ServerProvider {
-  const known = previous.versionAdvisory;
-  const currentVersion =
-    probed.installedVersion !== undefined ? probed.installedVersion : probed.version;
-  return probed.enabled &&
-    probed.installed &&
-    known?.latestVersion &&
-    !probed.versionAdvisory?.latestVersion &&
-    known.currentVersion === currentVersion
-    ? { ...probed, versionAdvisory: known }
-    : probed;
-}
-
 const FAILED_CHECK_RECHECK_DELAY = "30 seconds";
 // Bounds `provider.refresh` so a stalled or long-lived enrichment cannot wedge callers indefinitely.
 const ENRICHMENT_REFRESH_TIMEOUT = Duration.seconds(25);
@@ -97,7 +82,6 @@ function unpackUsageLimitsProbe(result: UsageLimitsProbeResult) {
 export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(function* <
   Settings,
 >(input: {
-  readonly resolveMaintenance: ManagedServerProvider["resolveMaintenance"];
   readonly getSettings: Effect.Effect<Settings, ServerSettingsError>;
   readonly streamSettings: Stream.Stream<Settings>;
   readonly haveSettingsChanged: (previous: Settings, next: Settings) => boolean;
@@ -383,9 +367,7 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
               : labeledProbe,
             usageLimits,
           );
-          const next = input.enrichSnapshot
-            ? keepKnownLatestVersion(state.snapshot, usageSnapshot)
-            : usageSnapshot;
+          const next = usageSnapshot;
           return [
             { snapshot: next, generation: nextGeneration },
             {
@@ -745,12 +727,9 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
   );
 
   return {
-    resolveMaintenance: input.resolveMaintenance,
     getSnapshot: Ref.get(snapshotStateRef).pipe(Effect.map((state) => state.snapshot)),
     isAwaitingFirstCheck: Ref.get(snapshotStateRef).pipe(Effect.map((state) => !state.checked)),
-    refresh: input
-      .resolveMaintenance({ fresh: true })
-      .pipe(Effect.andThen(refreshSnapshot), Effect.tapError(Effect.logError), Effect.orDie),
+    refresh: refreshSnapshot().pipe(Effect.tapError(Effect.logError), Effect.orDie),
     applyUsageLimits,
     refreshUsage: () => refreshUsage(),
     get streamChanges() {

@@ -68,12 +68,11 @@ export class ProviderAdapterRegistryV2 extends Context.Service<
 export const layerFromProviderInstanceRegistry: Layer.Layer<
   ProviderAdapterRegistryV2,
   never,
-  ProviderInstanceRegistry.ProviderInstanceRegistry | ModelManifest.ModelManifest
+  ProviderInstanceRegistry.ProviderInstanceRegistry
 > = Layer.effect(
   ProviderAdapterRegistryV2,
   Effect.gen(function* () {
     const instances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
-    const manifest = yield* ModelManifest.ModelManifest;
     return ProviderAdapterRegistryV2.of({
       get: Effect.fn("ProviderAdapterRegistryV2.get")(function (instanceId) {
         return instances.getInstance(instanceId).pipe(
@@ -81,28 +80,23 @@ export const layerFromProviderInstanceRegistry: Layer.Layer<
             if (instance === undefined)
               return new ProviderAdapterRegistryLookupError({ instanceId });
             const adapter = instance.orchestrationAdapter;
-            const refuseBroken = Effect.fnUntraced(function* (snapshot: ServerProvider) {
-              return snapshot.version
+            const refuseBroken = (snapshot: ServerProvider) =>
+              snapshot.version
                 ? brokenRuntimeError({
                     instanceId,
                     name: snapshot.displayName ?? instance.displayName ?? adapter.driver,
                     version: snapshot.version,
-                    advisory: ModelManifest.providerCompatibility(
-                      yield* manifest.current,
-                      adapter.driver,
-                      snapshot.version,
-                    ),
+                    advisory: ModelManifest.providerCompatibility(adapter.driver, snapshot.version),
                   })
                 : undefined;
-            });
             return Effect.succeed({
               ...adapter,
               openSession: (input) => {
                 const open = Effect.gen(function* () {
                   if (!adapter.checksVersionAtHandshake) {
-                    let refused = yield* refuseBroken(yield* instance.snapshot.getSnapshot);
+                    let refused = refuseBroken(yield* instance.snapshot.getSnapshot);
                     // The last probe may predate an update, so look again before refusing.
-                    if (refused) refused = yield* refuseBroken(yield* instance.snapshot.refresh);
+                    if (refused) refused = refuseBroken(yield* instance.snapshot.refresh);
                     if (refused) return yield* refused;
                   }
                   return yield* adapter.openSession(input);
@@ -110,7 +104,7 @@ export const layerFromProviderInstanceRegistry: Layer.Layer<
                 return open.pipe(
                   Effect.mapError((cause) =>
                     isProviderSetupError(cause)
-                      ? new ProviderAdapter.ProviderAdapterV2OpenSessionError({
+                      ? new ProviderAdapter.ProviderAdapterOpenSessionError({
                           driver: adapter.driver,
                           providerSessionId: input.providerSessionId,
                           cause,

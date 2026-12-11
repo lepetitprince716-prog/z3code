@@ -219,50 +219,11 @@ export const ServerProviderCompatibilityStatus = Schema.Literals([
 ]);
 export const ServerProviderCompatibilityAdvisory = Schema.Struct({
   status: ServerProviderCompatibilityStatus,
-  latestVersionStatus: Schema.optionalKey(ServerProviderCompatibilityStatus),
   message: Schema.NullOr(TrimmedNonEmptyString),
   recommendedVersion: Schema.NullOr(TrimmedNonEmptyString),
   recommendedRange: Schema.NullOr(TrimmedNonEmptyString),
 });
 export type ServerProviderCompatibilityAdvisory = typeof ServerProviderCompatibilityAdvisory.Type;
-
-export const ServerProviderVersionAdvisoryStatus = Schema.Literals([
-  "unknown",
-  "current",
-  "behind_latest",
-]);
-export type ServerProviderVersionAdvisoryStatus = typeof ServerProviderVersionAdvisoryStatus.Type;
-
-export const ServerProviderVersionAdvisory = Schema.Struct({
-  status: ServerProviderVersionAdvisoryStatus,
-  currentVersion: Schema.NullOr(TrimmedNonEmptyString),
-  latestVersion: Schema.NullOr(TrimmedNonEmptyString),
-  updateCommand: Schema.NullOr(TrimmedNonEmptyString),
-  canUpdate: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  canInstallVersion: Schema.optionalKey(Schema.Boolean),
-  checkedAt: Schema.NullOr(IsoDateTime),
-  message: Schema.NullOr(TrimmedNonEmptyString),
-});
-export type ServerProviderVersionAdvisory = typeof ServerProviderVersionAdvisory.Type;
-
-export const ServerProviderUpdateStatus = Schema.Literals([
-  "idle",
-  "queued",
-  "running",
-  "succeeded",
-  "failed",
-  "unchanged",
-]);
-export type ServerProviderUpdateStatus = typeof ServerProviderUpdateStatus.Type;
-
-export const ServerProviderUpdateState = Schema.Struct({
-  status: ServerProviderUpdateStatus,
-  startedAt: Schema.NullOr(IsoDateTime),
-  finishedAt: Schema.NullOr(IsoDateTime),
-  message: Schema.NullOr(TrimmedNonEmptyString),
-  output: Schema.NullOr(Schema.String.check(Schema.isMaxLength(10_000))),
-});
-export type ServerProviderUpdateState = typeof ServerProviderUpdateState.Type;
 
 export const ServerProvider = Schema.Struct({
   // Only instanceId is stable enough for provider routing.
@@ -279,12 +240,6 @@ export const ServerProvider = Schema.Struct({
   supportedRuntimeModes: Schema.optional(ForwardCompatibleArray(RuntimeMode)),
   supportsConversationRollback: Schema.optional(Schema.Boolean),
   supportsTextGeneration: Schema.optional(Schema.Boolean),
-  setup: Schema.optional(
-    Schema.Struct({
-      canInstall: Schema.Boolean,
-      documentationUrl: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(2_048))),
-    }),
-  ),
   nativeSessions: Schema.optional(
     Schema.Struct({
       canList: Schema.Boolean,
@@ -331,9 +286,7 @@ export const ServerProvider = Schema.Struct({
    */
   workspaceRescannedAt: Schema.optionalKey(IsoDateTime),
   usageLimits: Schema.optional(ServerProviderUsageLimits),
-  versionAdvisory: Schema.optionalKey(ServerProviderVersionAdvisory),
   compatibilityAdvisory: Schema.optionalKey(ServerProviderCompatibilityAdvisory),
-  updateState: Schema.optionalKey(ServerProviderUpdateState),
   /**
    * Stands for the machine slash commands and skills, which are then left out. Sent to clients
    * that ask for catalog digests; they load both lists with their next cwd snapshot.
@@ -540,7 +493,6 @@ export const ServerProviderCheckStamp = Schema.Struct({
   instanceId: ProviderInstanceId,
   checkedAt: Schema.optionalKey(IsoDateTime),
   usageLimitsCheckedAt: Schema.optionalKey(IsoDateTime),
-  versionAdvisoryCheckedAt: Schema.optionalKey(Schema.NullOr(IsoDateTime)),
 });
 export type ServerProviderCheckStamp = typeof ServerProviderCheckStamp.Type;
 
@@ -573,18 +525,11 @@ export function serverProviderCheckStamps(
       before.usageLimits !== undefined &&
       after.usageLimits !== undefined &&
       before.usageLimits.checkedAt !== after.usageLimits.checkedAt;
-    const versionAdvisoryChanged =
-      before.versionAdvisory !== undefined &&
-      after.versionAdvisory !== undefined &&
-      before.versionAdvisory.checkedAt !== after.versionAdvisory.checkedAt;
-    if (!checkedAtChanged && !usageLimitsChanged && !versionAdvisoryChanged) continue;
+    if (!checkedAtChanged && !usageLimitsChanged) continue;
     stamps.push({
       instanceId: after.instanceId,
       ...(checkedAtChanged ? { checkedAt: after.checkedAt } : {}),
       ...(usageLimitsChanged ? { usageLimitsCheckedAt: after.usageLimits!.checkedAt } : {}),
-      ...(versionAdvisoryChanged
-        ? { versionAdvisoryCheckedAt: after.versionAdvisory!.checkedAt }
-        : {}),
     });
   }
   return stamps;
@@ -608,17 +553,7 @@ export function applyServerProviderCheckStamps(
       provider.usageLimits.checkedAt !== stamp.usageLimitsCheckedAt
         ? { ...provider.usageLimits, checkedAt: stamp.usageLimitsCheckedAt }
         : provider.usageLimits;
-    const versionAdvisory =
-      stamp.versionAdvisoryCheckedAt !== undefined &&
-      provider.versionAdvisory !== undefined &&
-      provider.versionAdvisory.checkedAt !== stamp.versionAdvisoryCheckedAt
-        ? { ...provider.versionAdvisory, checkedAt: stamp.versionAdvisoryCheckedAt }
-        : provider.versionAdvisory;
-    if (
-      checkedAt === provider.checkedAt &&
-      usageLimits === provider.usageLimits &&
-      versionAdvisory === provider.versionAdvisory
-    ) {
+    if (checkedAt === provider.checkedAt && usageLimits === provider.usageLimits) {
       return provider;
     }
     changed = true;
@@ -626,7 +561,6 @@ export function applyServerProviderCheckStamps(
       ...provider,
       checkedAt,
       ...(usageLimits === undefined ? {} : { usageLimits }),
-      ...(versionAdvisory === undefined ? {} : { versionAdvisory }),
     };
   });
   return changed ? next : previous;
@@ -1376,6 +1310,11 @@ export const ServerConfigStreamEvent = Schema.Union([
 ]);
 export type ServerConfigStreamEvent = typeof ServerConfigStreamEvent.Type;
 
+export const ServerProviderUpdatedPayload = Schema.Struct({
+  providers: ServerProviders,
+});
+export type ServerProviderUpdatedPayload = typeof ServerProviderUpdatedPayload.Type;
+
 export const ServerSelfUpdateOutcome = Schema.Struct({
   id: TrimmedNonEmptyString,
   fromVersion: TrimmedNonEmptyString,
@@ -1442,31 +1381,6 @@ export const ServerLifecycleStreamEvent = Schema.Union([
   ServerLifecycleStreamLegacyThreadMigrationEvent,
 ]);
 export type ServerLifecycleStreamEvent = typeof ServerLifecycleStreamEvent.Type;
-
-export const ServerProviderUpdatedPayload = Schema.Struct({
-  providers: ServerProviders,
-});
-export type ServerProviderUpdatedPayload = typeof ServerProviderUpdatedPayload.Type;
-
-export const ServerProviderUpdateInput = Schema.Struct({
-  provider: ProviderDriverKind,
-  targetVersion: Schema.optionalKey(TrimmedNonEmptyString),
-  instanceId: Schema.optionalKey(ProviderInstanceId),
-});
-export type ServerProviderUpdateInput = typeof ServerProviderUpdateInput.Type;
-
-export class ServerProviderUpdateError extends Schema.TaggedError<ServerProviderUpdateError>()(
-  "ServerProviderUpdateError",
-  {
-    provider: ProviderDriverKind,
-    reason: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect()),
-  },
-) {
-  override get message(): string {
-    return `Provider update failed for ${this.provider}: ${this.reason}`;
-  }
-}
 
 export const DatabaseMigrationProgress = Schema.Struct({
   current: Schema.Int.check(Schema.isGreaterThan(0)),

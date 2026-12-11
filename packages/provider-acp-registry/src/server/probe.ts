@@ -99,7 +99,7 @@ function advertisedReasoningEffort(
   );
 }
 
-export function normalizeAcpRegistryWebUrl(value: string): string | undefined {
+function normalizeAcpRegistryWebUrl(value: string): string | undefined {
   if (value.length > 2_048 || !URL.canParse(value)) return undefined;
   const url = new URL(value);
   return url.protocol === "https:" || url.protocol === "http:" ? url.href : undefined;
