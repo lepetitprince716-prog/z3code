@@ -15,7 +15,8 @@ test(
     const bytes = (() => {
       try {
         NodeFS.writeFileSync(NodePath.join(temp, "notes.txt"), "Backup notes\n");
-        return NodeChildProcess.execFileSync("tar", ["-czf", "-", "notes.txt"], { cwd: temp });
+        NodeChildProcess.execFileSync("tar", ["-czf", "backup.gz", "notes.txt"], { cwd: temp });
+        return NodeFS.readFileSync(NodePath.join(temp, "backup.gz"));
       } finally {
         NodeFS.rmSync(temp, { recursive: true, force: true });
       }

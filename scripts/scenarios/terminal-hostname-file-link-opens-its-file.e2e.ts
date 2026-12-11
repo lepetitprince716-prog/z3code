@@ -5,7 +5,9 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
 import { T3_HOME } from "../e2e.config.ts";
+import { run } from "./shell.ts";
 import { runPromise, test, WEB } from "./t3.ts";
+import { gnuLsFileLink } from "./terminal-file-link.ts";
 
 const EDITOR_ARGS = `${T3_HOME}/editor-args.txt`;
 
@@ -27,6 +29,18 @@ test(
       Effect.flatMap(FileSystem.FileSystem, (fs) => fs.remove(EDITOR_ARGS, { force: true })),
     );
     const project = await t3.project("demo", { "one.txt": "hello\n" });
+    await runPromise(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const { stdout } = yield* run("hostname", []);
+        const absolutePath = yield* fs.realPath(`${project}/one.txt`);
+        const print = gnuLsFileLink(absolutePath, "one.txt", stdout.replace(/\n$/, ""));
+        yield* fs.writeFileString(
+          `${project}/print-link.sh`,
+          `for i in $(seq 1 100); do ${print}; done; touch ls.done\n`,
+        );
+      }),
+    );
     const thread = await t3.thread({ project, title: "List", messages: ["List it"] });
     await t3.open(thread);
 
@@ -36,9 +50,7 @@ test(
     await expect(input).toHaveAttribute("data-workspace-focus-default", "");
     await input.focus();
     // GNU ls writes `file://<hostname>/<path>`. Enough rows to scroll, so every row is the link.
-    await browser.keyboard.type(
-      "for i in $(seq 1 100); do command ls --hyperlink=always --color=never -1 one.txt; done; touch ls.done\n",
-    );
+    await browser.keyboard.type("bash print-link.sh\n");
     await expect.poll(() => readLines(`${project}/ls.done`), { timeout: 30_000 }).toEqual([""]);
     await browser.setViewport({ width: 1000, height: 700 });
     await app.screenshot("listed-and-resized");
