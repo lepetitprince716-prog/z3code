@@ -339,6 +339,7 @@ apps/web/src/components/ProviderUpdateLaunchNotification.logic.ts
 apps/web/src/components/ProviderUpdatesAction.browser.test.tsx
 apps/web/src/components/ProviderUpdatesAction.tsx
 apps/web/src/components/T3Wordmark.tsx
+apps/web/src/components/chat/ComposerFeedback.tsx
 apps/web/src/components/chat/ComposerSpeechButton.tsx
 apps/web/src/components/chat/GlobalVoiceInputIndicator.tsx
 apps/web/src/components/chat/HtmlRenderDialog.tsx
@@ -603,6 +604,8 @@ packages/client-runtime/src/state/issues.ts
 packages/client-runtime/src/state/mcpApps.ts
 packages/client-runtime/src/state/preview.ts
 packages/client-runtime/src/state/previewTunnel.ts
+packages/client-runtime/src/state/threadFeedback.test.ts
+packages/client-runtime/src/state/threadFeedback.ts
 packages/client-runtime/src/voice-input/
 packages/client-runtime/src/workflows.test.ts
 packages/client-runtime/src/workflows.ts
