@@ -156,22 +156,13 @@ export function resolveSubagentPillSegment(
 export interface SubagentThreadTarget {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
-  /** Set when the thread is read through the environment that links to it, not opened there. */
-  readonly linked?: { readonly viaEnvironmentId: EnvironmentId; readonly label: string };
 }
 
-/**
- * Where an agent's thread opens: here, in the linked environment that runs it when this app is
- * connected there, or read-only through this environment's link. Once the link is gone a saved
- * environment opens in place, where the app can reconnect to it; with neither, the read-only view
- * says what to link again. Null when there is no thread.
- */
+/** A local thread or a thread on a workstation saved in this client. */
 export function subagentThreadTarget(
   subagent: Pick<Subagent, "childThreadId" | "remoteChild">,
   environmentId: EnvironmentId,
   ownConnection: (environmentId: EnvironmentId) => { readonly connected: boolean } | undefined,
-  /** Whether `environmentId` still holds a link to the given environment. */
-  isLinked: (environmentId: EnvironmentId) => boolean,
 ): SubagentThreadTarget | null {
   if (subagent.childThreadId !== null) {
     return { environmentId, threadId: subagent.childThreadId };
@@ -182,12 +173,9 @@ export function subagentThreadTarget(
   const open = resolveLinkedThreadOpen({
     environmentId: remote.environmentId,
     viaEnvironmentId: environmentId,
-    own: ownConnection(remote.environmentId),
-    linked: isLinked(remote.environmentId),
+    saved: ownConnection(remote.environmentId) !== undefined,
   });
-  return open === "direct"
-    ? target
-    : { ...target, linked: { viaEnvironmentId: environmentId, label: remote.label } };
+  return open === "direct" ? target : null;
 }
 
 /** How an agent row's Stop reaches the agent, or null when it offers none. */

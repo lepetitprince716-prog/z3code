@@ -1,4 +1,4 @@
-import { EnvironmentId, type ServerConfig, ThreadId, TurnItemId } from "@t3tools/contracts";
+import { EnvironmentId, type ServerConfig } from "@t3tools/contracts";
 
 import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
@@ -6,50 +6,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { BearerConnectionProfile } from "./connection/catalog.ts";
 import { BearerConnectionTarget } from "./connection/model.ts";
 import type { EnvironmentPresentation } from "./connection/presentation.ts";
-import {
-  ANOTHER_ADDRESS,
-  linkableMachines,
-  linkRequestAnswerInput,
-  linkRequestFailureMessage,
-  linkRequestTarget,
-  linkRequestTargetName,
-} from "./linkRequest.ts";
-
-const item = {
-  id: TurnItemId.make("turn-item:link-request:1"),
-  threadId: ThreadId.make("thread-1"),
-};
-
-describe("linkRequestAnswerInput", () => {
-  const vps = {
-    environmentId: EnvironmentId.make("environment-vps"),
-    label: "VPS",
-    urls: ["https://vps.ts.net", "http://10.0.0.2:3773"],
-  };
-
-  it("answers with the machine picked and every address known for it", () => {
-    expect(
-      linkRequestAnswerInput(item, {
-        type: "link",
-        target: vps,
-        access: "auto",
-        pairingCode: "  abc  ",
-      }),
-    ).toEqual({
-      threadId: item.threadId,
-      turnItemId: item.id,
-      answer: { type: "link", ...vps, access: "auto", pairingCode: "abc" },
-    });
-    expect(
-      linkRequestAnswerInput(item, {
-        type: "link",
-        target: { url: " https://box.ts.net " },
-        access: "auto",
-        pairingCode: "abc",
-      }),
-    ).toMatchObject({ answer: { urls: ["https://box.ts.net"] } });
-  });
-});
+import { linkableMachines, linkRequestFailureMessage } from "./linkRequest.ts";
 
 const presentation = (
   id: string,
@@ -141,71 +98,11 @@ describe("linkableMachines", () => {
   });
 });
 
-describe("linkRequestTarget", () => {
-  const box = {
-    environmentId: EnvironmentId.make("environment-box"),
-    label: "Box",
-    machine: "server",
-    connected: true,
-    linked: false,
-    urls: ["http://10.0.0.2:3773", "https://box.t3connect.example/"],
-  } as const;
-
-  it("takes a machine from an address the agent gave only where this app already reaches it", () => {
-    // Anything can answer at an address as the box, so an id beside one is not trusted.
-    const unfamiliar = {
-      url: "https://other.example",
-      environmentId: box.environmentId,
-      label: "Box",
-    };
-    expect(linkRequestTarget(unfamiliar, [box], null)).toEqual({ kind: "address" });
-    expect(linkRequestTarget(unfamiliar, [box], box.environmentId)).toEqual({ kind: "address" });
-    expect(linkRequestTargetName(unfamiliar)).toBe("https://other.example");
-    // A username in the address must not pass for the host the code goes to.
-    expect(linkRequestTargetName({ url: "https://box.t3connect.example@other.example/x" })).toBe(
-      "https://other.example",
-    );
-    // A known address in another spelling is the box, linked at its own addresses only.
-    expect(
-      linkRequestTarget({ url: "https://BOX.t3connect.example:443/mcp" }, [box], null),
-    ).toEqual({
-      kind: "machine",
-      environmentId: box.environmentId,
-      label: "Box",
-      urls: box.urls,
-      linked: false,
-    });
-    expect(linkRequestTarget({ url: "http://box.t3connect.example" }, [box], null)).toEqual({
-      kind: "address",
-    });
-    expect(linkRequestTarget({ url: "not a url" }, [box], null)).toEqual({ kind: "address" });
-    expect(linkRequestTarget({ url: "blob:https://box.t3connect.example/1" }, [box], null)).toEqual(
-      { kind: "address" },
-    );
-    // A private address two machines share names neither.
-    const mini = { ...box, environmentId: EnvironmentId.make("environment-mini") };
-    expect(linkRequestTarget({ url: "http://10.0.0.2:3773" }, [box, mini], null)).toEqual({
-      kind: "address",
-    });
-  });
-
-  it("links the machine the agent named or the user picked, at the addresses this app has", () => {
-    expect(linkRequestTarget({ environmentId: box.environmentId }, [box], null)).toMatchObject({
-      kind: "machine",
-      label: "Box",
-      urls: box.urls,
-    });
-    expect(linkRequestTarget({}, [box], box.environmentId)).toMatchObject({ kind: "machine" });
-    expect(linkRequestTarget({}, [box], ANOTHER_ADDRESS)).toEqual({ kind: "address" });
-    expect(linkRequestTarget({}, [box], null)).toEqual({ kind: "none" });
-  });
-});
-
 describe("linkRequestFailureMessage", () => {
   it("passes through only known user-facing errors", () => {
     expect(
-      linkRequestFailureMessage({ _tag: "PeerLinkRequestError", message: "Already answered." }),
-    ).toBe("Already answered.");
+      linkRequestFailureMessage({ _tag: "PeerPairingCodeError", message: "Pairing refused." }),
+    ).toBe("Pairing refused.");
     expect(linkRequestFailureMessage({ _tag: "SchemaError", message: "code=abc" })).toBe(
       "Could not answer the request. Try again.",
     );

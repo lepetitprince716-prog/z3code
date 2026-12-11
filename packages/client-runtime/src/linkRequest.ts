@@ -1,10 +1,7 @@
 import { errorDisplayMessage } from "./errors/translatable.ts";
 import {
-  type AuthMcpClientAccess,
   type EnvironmentId,
   type EnvironmentMachineKind,
-  type OrchestrationV2TurnItem,
-  type PeerLinkRequestAnswerInput,
   type PeerLinkName,
   type PeerLinkSummary,
   resolveEnvironmentMachineKind,
@@ -16,8 +13,6 @@ import type { EnvironmentPresentation } from "./connection/presentation.ts";
 import { connectionRoutes, routeHttpBaseUrl } from "./connection/routes.ts";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
-
-export type LinkRequestItem = Extract<OrchestrationV2TurnItem, { readonly type: "link_request" }>;
 
 /** Whether an environment offers links: it supports them and its Linked environments beta is on. */
 export const offersLinkedEnvironments = (
@@ -46,11 +41,6 @@ export function linkedEnvironmentNames(input: {
   );
 }
 
-/** The access a request opens with: the agent's suggestion, else supervised. */
-export const linkRequestDefaultAccess = (
-  item: Pick<LinkRequestItem, "requestedAccess">,
-): AuthMcpClientAccess => item.requestedAccess ?? "approval-required";
-
 const parsedUrl = (url: string) => {
   try {
     return new URL(url);
@@ -70,7 +60,7 @@ export const linkDestination = (address: string): string => originOf(address) ??
 
 /** What the card calls the other environment: where the address asked for leads, never a name it answers with. */
 export const linkRequestTargetName = (
-  item: Pick<LinkRequestItem, "url">,
+  item: { readonly url?: string | undefined },
   resolve: M = mFallback,
 ): string => (item.url === undefined ? resolve(msg("a machine")) : linkDestination(item.url));
 
@@ -130,223 +120,11 @@ export function linkableMachines(input: {
     });
 }
 
-const words = (text: string) =>
-  ` ${text
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .join(" ")
-    .trim()} `;
-const NO_MATCH = 4;
-
-/**
- * How well a machine's name matches the agent's hint, which is often the
- * user's own words ("my box"): exact, prefix, substring, then a hint that
- * names it among other words ("the box on hetzner").
- */
-const hintRank = (label: string, hint: string) => {
-  const name = label.trim().toLowerCase();
-  const wanted = hint
-    .trim()
-    .toLowerCase()
-    .replace(/^(?:my|our|the)\s+/, "");
-  if (name === wanted) return 0;
-  if (name.startsWith(wanted)) return 1;
-  if (name.includes(wanted)) return 2;
-  if (words(wanted).includes(words(name))) return 3;
-  return NO_MATCH;
-};
-
-/** The machines best match for the agent's hint first, each rank in catalog order. */
-export function rankMachinesByHint<T extends { readonly label: string }>(
-  machines: ReadonlyArray<T>,
-  hint: string | undefined,
-): ReadonlyArray<T> {
-  if (hint === undefined || hint.trim().length === 0) return machines;
-  return machines
-    .map((machine, index) => ({ machine, index, rank: hintRank(machine.label, hint) }))
-    .sort((a, b) => a.rank - b.rank || a.index - b.index)
-    .map(({ machine }) => machine);
-}
-
-/** The machine a card opens on: the one it names, else the hint's best match. */
-export function linkRequestInitialMachine(
-  item: Pick<LinkRequestItem, "environmentId" | "hint">,
-  machines: ReadonlyArray<LinkableMachine>,
-): EnvironmentId | null {
-  if (item.environmentId !== undefined) return item.environmentId;
-  if (item.hint === undefined) return null;
-  const [best] = rankMachinesByHint(machines, item.hint);
-  return best !== undefined && hintRank(best.label, item.hint) < NO_MATCH
-    ? best.environmentId
-    : null;
-}
-
 /** The machine choice for linking by an address typed in. */
 export const ANOTHER_ADDRESS = "another-address";
 
-/**
- * What a link request links: a machine from the client's catalog, or an address.
- * `urls` is empty when the client knows no direct address for the machine,
- * so the user types one.
- */
-export type LinkRequestTarget =
-  | { readonly kind: "none" }
-  | {
-      readonly kind: "machine";
-      readonly environmentId: EnvironmentId;
-      readonly label: string;
-      readonly urls: ReadonlyArray<string>;
-      readonly linked: boolean;
-    }
-  | { readonly kind: "address" };
-
-/**
- * Anything can answer at an address as any machine, so an address the agent
- * gave is a machine only where this client already reaches that machine. Its
- * pairing code is minted for, and sent to, the client's own addresses alone.
- */
-export function linkRequestTarget(
-  item: Pick<LinkRequestItem, "environmentId" | "url">,
-  machines: ReadonlyArray<LinkableMachine>,
-  choice: string | null,
-  resolve: M = mFallback,
-): LinkRequestTarget {
-  const asked = item.url === undefined ? undefined : originOf(item.url);
-  // Two machines on separate networks can share a private address.
-  const [reached, ...others] =
-    asked === undefined
-      ? []
-      : machines.filter((machine) => machine.urls.some((url) => originOf(url) === asked));
-  const chosen =
-    item.url === undefined
-      ? (item.environmentId ?? choice)
-      : reached !== undefined && others.length === 0
-        ? reached.environmentId
-        : ANOTHER_ADDRESS;
-  if (chosen === null) return { kind: "none" };
-  if (chosen === ANOTHER_ADDRESS) return { kind: "address" };
-  const machine = machines.find((candidate) => candidate.environmentId === chosen);
-  return {
-    kind: "machine",
-    environmentId: machine?.environmentId ?? (chosen as EnvironmentId),
-    label: machine?.label ?? linkRequestTargetName(item, resolve),
-    urls: machine?.urls ?? [],
-    linked: machine?.linked ?? false,
-  };
-}
-
-/** What a link request card shows: the actions while pending, otherwise a one-line outcome. */
-export type LinkRequestDisplay =
-  | { readonly kind: "pending" }
-  | { readonly kind: "pending-elsewhere"; readonly label: string }
-  | {
-      readonly kind: "answered";
-      readonly outcome: "linked" | "declined" | "ended" | "failed";
-      readonly label: string;
-    };
-
-/**
- * `visibility` is the projected row's: a request inherited from another
- * thread (a fork) can only be answered where it was asked. `accessLabel`
- * names an access level the way the client's access picker does.
- */
-export function linkRequestDisplay(
-  item: Pick<LinkRequestItem, "linkStatus" | "url" | "linkedLabel" | "linkedAccess" | "failure">,
-  visibility: "local" | "inherited" | "synthetic",
-  accessLabel: (access: AuthMcpClientAccess) => string,
-  resolve: M = mFallback,
-): LinkRequestDisplay {
-  switch (item.linkStatus) {
-    case "pending":
-      return visibility === "local"
-        ? { kind: "pending" }
-        : {
-            kind: "pending-elsewhere",
-            label: resolve(msg("Waiting for an answer in the original thread")),
-          };
-    case "linked": {
-      const target =
-        item.linkedLabel ?? (item.url === undefined ? undefined : linkDestination(item.url));
-      const access = item.linkedAccess === undefined ? undefined : accessLabel(item.linkedAccess);
-      return {
-        kind: "answered",
-        outcome: "linked",
-        label:
-          access === undefined
-            ? target === undefined
-              ? resolve(msg("Linked a machine"))
-              : resolve(msg`Linked ${{ target }}`)
-            : target === undefined
-              ? resolve(msg`Linked a machine · ${{ access }}`)
-              : resolve(msg`Linked ${{ target }} · ${{ access }}`),
-      };
-    }
-    case "declined":
-      return { kind: "answered", outcome: "declined", label: resolve(msg("Declined")) };
-    case "failed":
-      return {
-        kind: "answered",
-        outcome: "failed",
-        label:
-          item.failure === undefined
-            ? resolve(msg("Could not link: the other environment refused"))
-            : resolve(msg`Could not link: ${{ failure: item.failure }}`),
-      };
-    case "cancelled":
-      return { kind: "answered", outcome: "ended", label: resolve(msg("Request ended")) };
-  }
-}
-
-/**
- * Builds the RPC payload for an answer. A link with a blank code returns null,
- * since the server rejects it; callers keep Link disabled instead.
- */
-export function linkRequestAnswerInput(
-  item: Pick<LinkRequestItem, "id" | "threadId">,
-  answer:
-    | {
-        readonly type: "link";
-        /** The machine picked, or an address typed in its place. */
-        readonly target:
-          | Pick<LinkableMachine, "environmentId" | "label" | "urls">
-          | { readonly url: string };
-        readonly access: AuthMcpClientAccess;
-        readonly pairingCode: string;
-      }
-    | { readonly type: "use-existing"; readonly environmentId: EnvironmentId }
-    | { readonly type: "decline" },
-): PeerLinkRequestAnswerInput | null {
-  const base = { threadId: item.threadId, turnItemId: item.id };
-  if (answer.type !== "link") return { ...base, answer };
-  const pairingCode = answer.pairingCode.trim();
-  if (pairingCode.length === 0) return null;
-  const { target } = answer;
-  if ("url" in target) {
-    const url = target.url.trim();
-    if (url.length === 0) return null;
-    return { ...base, answer: { type: "link", urls: [url], access: answer.access, pairingCode } };
-  }
-  const [first, ...rest] = target.urls;
-  if (first === undefined) return null;
-  return {
-    ...base,
-    answer: {
-      type: "link",
-      environmentId: target.environmentId,
-      label: target.label,
-      urls: [first, ...rest],
-      access: answer.access,
-      pairingCode,
-    },
-  };
-}
-
 /** Failures whose message is written for the user and never echoes the request payload. */
-const USER_FACING_FAILURE_TAGS = new Set([
-  "PeerLinkRequestError",
-  "EnvironmentAuthorizationError",
-  "PeerPairingCodeError",
-]);
+const USER_FACING_FAILURE_TAGS = new Set(["EnvironmentAuthorizationError", "PeerPairingCodeError"]);
 
 /**
  * Inline error copy for a failed answer. Only known errors pass their message

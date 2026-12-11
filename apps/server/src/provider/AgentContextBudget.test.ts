@@ -8,7 +8,6 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as HandoffTestkit from "../peer/handoff/ThreadHandoff.testkit.ts";
 import { McpSchema, McpServer } from "effect/ai";
 
 import { AssetSigner } from "../assets/AssetSigner.ts";
@@ -30,11 +29,9 @@ import {
 import { OrchestratorV2 } from "../orchestration-v2/Orchestrator.ts";
 import { ProviderAdapterRegistryV2 } from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import { ThreadLaunchService } from "../orchestration-v2/ThreadLaunchService.ts";
-import { ThreadImportService } from "../orchestration-v2/ThreadImportService.ts";
 import { ThreadManagementService } from "../orchestration-v2/ThreadManagementService.ts";
 import { ThreadSearch } from "../orchestration-v2/ThreadSearch.ts";
 import { PeerForwarding } from "../peer/PeerForwarding.ts";
-import { PeerLinkRequests } from "../peer/PeerLinkRequests.ts";
 import { PeerLinks } from "../peer/PeerLinks.ts";
 import { RemoteDelegation } from "../peer/RemoteDelegation.ts";
 import { ManagedProjectFolders } from "../project/ManagedProjectFolders.ts";
@@ -74,7 +71,6 @@ const toolHandlerServices = Layer.mergeAll(
   ThreadViewers.layer,
   Layer.mock(OrchestratorV2)({}),
   Layer.mock(PeerForwarding)({}),
-  Layer.mock(PeerLinkRequests)({}),
   Layer.mock(PeerLinks)({}),
   Layer.mock(ProjectCloneTracker)({}),
   Layer.mock(ProjectService)({}),
@@ -95,8 +91,6 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(ServerSettingsService)({}),
   Layer.mock(SourceControlRepositoryService)({}),
   Layer.mock(ThreadLaunchService)({}),
-  Layer.mock(ThreadImportService)({}),
-  HandoffTestkit.layerUnused,
   Layer.mock(ThreadManagementService)({}),
   Layer.mock(ThreadSearch)({}),
   Layer.mock(VcsStatusBroadcaster)({}),
@@ -166,10 +160,7 @@ it.effect("agent context matches the committed budget", () =>
             // No agent in a thread is offered these, so they cost no agent any context.
             .filter(({ annotations }) => {
               const enabledWhen = Context.getOrUndefined(annotations, McpSchema.EnabledWhen);
-              return (
-                enabledWhen !== McpInvocationContext.hiddenFromThreads &&
-                enabledWhen !== McpInvocationContext.linkedCallersOnly
-              );
+              return enabledWhen !== McpInvocationContext.hiddenFromThreads;
             })
             .map(({ tool }) => ({
               name: tool.name,

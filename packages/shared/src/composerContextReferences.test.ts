@@ -353,8 +353,8 @@ describe("provider projection", () => {
     expect(projected).toContain('<context kind="environment" id="env_vps">');
     expect(projected).toContain("label: vps");
     expect(projected).toContain("environmentId: environment-vps");
-    expect(projected).toContain("pass this environmentId to t3_thread_handoff");
-    expect(projected).toContain("link it if needed with t3_environment_link");
+    expect(projected).toContain("use target.environmentId in delegate_task");
+    expect(projected).toContain("link it in Settings → Connections");
     expect(projected).not.toMatch(/https?:/);
   });
 
@@ -508,15 +508,17 @@ describe("threadLinkContextReferences", () => {
   const reference = (environmentId: string, threadId: string, label: string) =>
     `[${label}](t3-context://v1/thread/${threadContextRecord(thread(environmentId, threadId), label).contextId})`;
 
-  it("makes a chip of a copied link, a v2 link, and a labeled link, titled here", () => {
+  it("makes chips of a copied page link, an autolink, and a labeled thread link", () => {
+    const copied = {
+      href: "https://workstation.example.test/threads/env-1/t1",
+      ref: thread("env-1", "t1"),
+    };
     const pasted = threadLinkContextReferences(
-      [
-        "https://app.t3.codes/threads/env-1/t1",
-        "<t3-thread://v2/env-1/t2>",
-        "[Written](https://app.t3.codes/threads/env-2/t3)",
-      ].join(" "),
+      [copied.href, "<t3-thread://v2/env-1/t2>", "[Written](t3-thread://v2/env-2/t3)"].join(" "),
       [],
       ({ threadId }) => (threadId === "t3" ? undefined : `Title ${threadId}`),
+      undefined,
+      copied,
     );
     expect(pasted.text).toBe(
       [

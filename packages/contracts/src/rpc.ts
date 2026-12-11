@@ -14,22 +14,12 @@ import {
 } from "./agentTools.ts";
 import {
   PeerLink,
-  PeerLinkClientPairingInput,
-  PeerLinkLinkPairingInput,
-  PeerLinkClientPairingResult,
   PeerLinkCreateInput,
   PeerLinkError,
   PeerLinkName,
   PeerLinkRemoveInput,
   PeerLinkRemoveResult,
-  PeerLinkRequestAnswerInput,
-  PeerLinkRequestError,
-  ThreadHandoffError,
   PeerLinkSummary,
-  PeerLinkThreadHistoryInput,
-  PeerLinkSubscribeThreadInput,
-  PeerLinkThreadItemInput,
-  PeerLinkThreadReadError,
 } from "./peerLink.ts";
 import {
   ChatGptReconnectProfileInput,
@@ -43,13 +33,11 @@ import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 import {
-  EnvironmentId,
   IsoDateTime,
   NonNegativeInt,
   ProjectId,
   ThreadId,
   TrimmedNonEmptyString,
-  TurnItemId,
 } from "./baseSchemas.ts";
 import { SecretSourceCheckResult } from "./settingsSecretValue.ts";
 import { SecretReference } from "./secretReference.ts";
@@ -264,8 +252,6 @@ import {
   OrchestrationV2CommandOutputError,
   OrchestrationV2GetThreadProjectionError,
   OrchestrationV2RpcSchemas,
-  OrchestrationV2ThreadHistoryPage,
-  OrchestrationV2ThreadHandoff,
   OrchestrationV2ThreadLaunchError,
 } from "./orchestrationV2.ts";
 import {
@@ -510,18 +496,8 @@ export const WS_METHODS = {
   serverReclaimDatabaseSpace: "server.reclaimDatabaseSpace",
   peerLinksList: "peerLinks.list",
   peerLinksNames: "peerLinks.names",
-  threadHandoffOptions: "threadHandoff.options",
-  threadHandoffStart: "threadHandoff.start",
-  threadHandoffCancel: "threadHandoff.cancel",
-  threadHandoffAdopt: "threadHandoff.adopt",
   peerLinksLink: "peerLinks.link",
   peerLinksUnlink: "peerLinks.unlink",
-  peerLinksAnswerRequest: "peerLinks.answerRequest",
-  peerLinksSubscribeThread: "peerLinks.subscribeThread",
-  peerLinksThreadHistoryPage: "peerLinks.threadHistoryPage",
-  peerLinksThreadItem: "peerLinks.threadItem",
-  peerLinksPairClient: "peerLinks.pairClient",
-  peerLinksPairLink: "peerLinks.pairLink",
   serverGetSettings: "server.getSettings",
   serverUpdateSettings: "server.updateSettings",
   serverDiscoverSourceControl: "server.discoverSourceControl",
@@ -853,63 +829,6 @@ const WsServerGetDatabaseStorageRpc = Rpc.make(WS_METHODS.serverGetDatabaseStora
   error: EnvironmentAuthorizationError,
 });
 
-const ThreadHandoffProjectChoice = Schema.Struct({
-  id: Project.fields.id,
-  title: Project.fields.title,
-  workspaceRoot: Project.fields.workspaceRoot,
-});
-export type ThreadHandoffProjectChoice = typeof ThreadHandoffProjectChoice.Type;
-
-const ThreadHandoffOption = Schema.Struct({
-  environmentId: EnvironmentId,
-  label: Schema.String,
-  projectId: Schema.NullOr(ProjectId),
-  reason: Schema.NullOr(Schema.String),
-  projectSelectionRequired: Schema.optionalKey(Schema.Boolean),
-  projectChoices: Schema.optionalKey(Schema.Array(ThreadHandoffProjectChoice)),
-});
-export type ThreadHandoffOption = typeof ThreadHandoffOption.Type;
-
-const WsThreadHandoffOptionsRpc = Rpc.make(WS_METHODS.threadHandoffOptions, {
-  payload: Schema.Struct({ threadId: ThreadId }),
-  success: Schema.Struct({ options: Schema.Array(ThreadHandoffOption) }),
-  error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
-});
-
-const WsThreadHandoffStartRpc = Rpc.make(WS_METHODS.threadHandoffStart, {
-  payload: Schema.Struct({
-    threadId: ThreadId,
-    environmentId: EnvironmentId,
-    projectId: Schema.optional(ProjectId),
-    /** The agent's request this accepts, when the move answers one. */
-    turnItemId: Schema.optional(TurnItemId),
-  }),
-  success: OrchestrationV2ThreadHandoff,
-  error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
-});
-
-const WsThreadHandoffCancelRpc = Rpc.make(WS_METHODS.threadHandoffCancel, {
-  /**
-   * With `turnItemId` it declines that request; without, it cancels a move waiting on its turn
-   * or clears a failed one. `handoffId` limits it to that move, so a stale dismiss can't end a
-   * newer one.
-   */
-  payload: Schema.Struct({
-    threadId: ThreadId,
-    turnItemId: Schema.optional(TurnItemId),
-    handoffId: Schema.optional(TrimmedNonEmptyString),
-  }),
-  success: Schema.Struct({}),
-  error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
-});
-
-/** Makes a thread that was moved here over a limited link an ordinary thread of this environment. */
-const WsThreadHandoffAdoptRpc = Rpc.make(WS_METHODS.threadHandoffAdopt, {
-  payload: Schema.Struct({ threadId: ThreadId }),
-  success: Schema.Struct({}),
-  error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
-});
-
 const WsServerReclaimDatabaseSpaceRpc = Rpc.make(WS_METHODS.serverReclaimDatabaseSpace, {
   payload: Schema.Struct({}),
   error: Schema.Union([DatabaseReclaimError, EnvironmentAuthorizationError]),
@@ -938,43 +857,6 @@ const WsPeerLinksUnlinkRpc = Rpc.make(WS_METHODS.peerLinksUnlink, {
   payload: PeerLinkRemoveInput,
   success: PeerLinkRemoveResult,
   error: Schema.Union([PeerLinkError, EnvironmentAuthorizationError]),
-});
-
-/** A linked environment's thread, as its own thread subscription streams it. */
-const WsPeerLinksSubscribeThreadRpc = Rpc.make(WS_METHODS.peerLinksSubscribeThread, {
-  payload: PeerLinkSubscribeThreadInput,
-  success: OrchestrationV2RpcSchemas.subscribeThread.output,
-  error: Schema.Union([PeerLinkThreadReadError, EnvironmentAuthorizationError]),
-  stream: true,
-});
-
-const WsPeerLinksThreadHistoryPageRpc = Rpc.make(WS_METHODS.peerLinksThreadHistoryPage, {
-  payload: PeerLinkThreadHistoryInput,
-  success: OrchestrationV2ThreadHistoryPage,
-  error: Schema.Union([PeerLinkThreadReadError, EnvironmentAuthorizationError]),
-});
-
-const WsPeerLinksThreadItemRpc = Rpc.make(WS_METHODS.peerLinksThreadItem, {
-  payload: PeerLinkThreadItemInput,
-  success: OrchestrationV2RpcSchemas.getTurnItem.output,
-  error: Schema.Union([PeerLinkThreadReadError, EnvironmentAuthorizationError]),
-});
-
-const WsPeerLinksPairClientRpc = Rpc.make(WS_METHODS.peerLinksPairClient, {
-  payload: PeerLinkClientPairingInput,
-  success: PeerLinkClientPairingResult,
-  error: Schema.Union([PeerLinkError, EnvironmentAuthorizationError]),
-});
-
-const WsPeerLinksPairLinkRpc = Rpc.make(WS_METHODS.peerLinksPairLink, {
-  payload: PeerLinkLinkPairingInput,
-  success: PeerLinkClientPairingResult,
-  error: Schema.Union([PeerLinkError, EnvironmentAuthorizationError]),
-});
-
-const WsPeerLinksAnswerRequestRpc = Rpc.make(WS_METHODS.peerLinksAnswerRequest, {
-  payload: PeerLinkRequestAnswerInput,
-  error: Schema.Union([PeerLinkRequestError, EnvironmentAuthorizationError]),
 });
 
 // No in-tree caller; installed Swift TestFlight builds still request it.
@@ -2211,18 +2093,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerUpdateSettingsRpc,
   WsPeerLinksListRpc,
   WsPeerLinksNamesRpc,
-  WsThreadHandoffOptionsRpc,
-  WsThreadHandoffStartRpc,
-  WsThreadHandoffCancelRpc,
-  WsThreadHandoffAdoptRpc,
   WsPeerLinksLinkRpc,
   WsPeerLinksUnlinkRpc,
-  WsPeerLinksAnswerRequestRpc,
-  WsPeerLinksSubscribeThreadRpc,
-  WsPeerLinksThreadHistoryPageRpc,
-  WsPeerLinksThreadItemRpc,
-  WsPeerLinksPairClientRpc,
-  WsPeerLinksPairLinkRpc,
   WsServerDiscoverSourceControlRpc,
   WsServerCheckSecretSourceRpc,
   WsServerSearchAcpRegistryRpc,

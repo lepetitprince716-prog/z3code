@@ -37,9 +37,6 @@ export async function runCliCommand() {
   } else if (command === "__shell-open") {
     const { runWindowsShellOpenWorker } = await import("./process/windowsShellOpenWorker.ts");
     runWindowsShellOpenWorker();
-  } else if (command === "__peer-name-lookup") {
-    const { runPeerNameLookupWorker } = await import("./peer/peerNameLookupWorker.ts");
-    runPeerNameLookupWorker();
   } else if (command === "__cursor-sdk-worker") {
     const [NodeServices, { runCursorSdkWorker }] = await Promise.all([
       import("@effect/platform-node/NodeServices"),

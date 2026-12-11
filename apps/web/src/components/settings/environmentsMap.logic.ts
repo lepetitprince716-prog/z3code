@@ -569,9 +569,8 @@ export type FleetLinkOffer =
       /**
        * `code-less`: the client mints the pairing code on the target with its own session there.
        * `pairing-code`: the user brings one from the target.
-       * `through-link`: a machine that links to the target at full access gets the code there.
        */
-      readonly path: "code-less" | "pairing-code" | "through-link";
+      readonly path: "code-less" | "pairing-code";
       /** The pair is already linked, so linking again renews it. */
       readonly renews: boolean;
       readonly target:
@@ -581,19 +580,11 @@ export type FleetLinkOffer =
             readonly kind: "address";
             /** The source's own saved addresses when it links there already, else another host's. */
             readonly addresses: ReadonlyArray<string>;
-            /** The addresses are the source's own, so a code from any path links at them. */
-            readonly saved: boolean;
             /**
              * The machine the addresses must answer as. Only set when the source's links are
              * known, so naming it never lets a link the source already has move elsewhere.
              */
             readonly expected?: { readonly environmentId: EnvironmentId; readonly label: string };
-            /** The linked machine itself, and the one that can get a pairing code from it. */
-            readonly through?: {
-              readonly viaEnvironmentId: EnvironmentId;
-              readonly environmentId: EnvironmentId;
-              readonly label: string;
-            };
           };
     };
 
@@ -622,47 +613,18 @@ export function fleetLinkOffer(
   } as const;
   if (target.kind === "target") {
     const known = source.outgoing === "loaded";
-    // Only a full-access link may mint a code there, and only a session that manages access on
-    // the machine holding that link may ask it to.
-    // A code got through a link always names the machine, so it too needs the source's links.
-    const via = graph.edges.find(
-      (edge): edge is FleetLinkEdge =>
-        known &&
-        edge.kind === "link" &&
-        edge.to === target.id &&
-        edge.from !== source.id &&
-        edge.link.access === "full-access" &&
-        edge.health.kind === "reachable" &&
-        graph.nodes.some(
-          (node) =>
-            node.id === edge.from &&
-            node.kind === "environment" &&
-            node.phase === "connected" &&
-            node.canWriteAccess,
-        ),
-    );
     // A link the source has keeps its own addresses, even if the client thinks it expired.
     const ownUrls = own?.link.urls.filter((url) => url.trim() !== "") ?? [];
     return {
       ...base,
-      path: via === undefined ? "pairing-code" : "through-link",
+      path: "pairing-code",
       target: {
         kind: "address",
         addresses: own !== undefined ? ownUrls : target.address === null ? [] : [target.address],
-        saved: ownUrls.length > 0,
         // A link the source has without an address of its own names no machine at another's.
         ...(known && (own === undefined || ownUrls.length > 0)
           ? { expected: { environmentId: target.environmentId, label: target.label } }
           : {}),
-        ...(via === undefined
-          ? {}
-          : {
-              through: {
-                viaEnvironmentId: via.sourceEnvironmentId,
-                environmentId: target.environmentId,
-                label: target.label,
-              },
-            }),
       },
     };
   }

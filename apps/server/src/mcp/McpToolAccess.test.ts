@@ -12,10 +12,22 @@ import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import { McpSchema, McpServer, Tool, Toolkit } from "effect/ai";
+import { advertisedJsonSchema } from "./advertisedJsonSchema.ts";
+import { AttachmentToolkit } from "./toolkits/attachment/tools.ts";
+import { EnvironmentToolkit } from "./toolkits/environment/tools.ts";
+import { FeedbackToolkit } from "./toolkits/feedback/tools.ts";
+import { MessageToolkit } from "./toolkits/message/tools.ts";
+import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
+import { ProjectToolkit } from "./toolkits/project/tools.ts";
+import { ThemeToolkit } from "./toolkits/theme/tools.ts";
+import { ThreadToolkit } from "./toolkits/thread/tools.ts";
+import { ToolSearchToolkit } from "./toolkits/toolSearch/tools.ts";
+import { WorktreeToolkit } from "./toolkits/worktree/tools.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as McpHttpServer from "./McpHttpServer.ts";
@@ -159,6 +171,40 @@ const probeHandlers: McpToolAccess.Handlers<typeof ProbeToolkit.tools> = {
 const layerProbeHandlers = McpToolAccess.toLayer(ProbeToolkit, probeHandlers);
 
 const unchecked = () => ran;
+
+it("only dispatch and its companion tools take workstation targets", () => {
+  const tools = {
+    ...AttachmentToolkit.tools,
+    ...EnvironmentToolkit.tools,
+    ...FeedbackToolkit.tools,
+    ...MessageToolkit.tools,
+    ...OrchestratorToolkit.tools,
+    ...ProjectToolkit.tools,
+    ...ThemeToolkit.tools,
+    ...ThreadToolkit.tools,
+    ...ToolSearchToolkit.tools,
+    ...WorktreeToolkit.tools,
+  };
+  const targets = Object.entries(tools).flatMap(([name, tool]) => {
+    const { properties } = advertisedJsonSchema(tool);
+    if (!Predicate.isObject(properties)) return [];
+    const target = properties.target;
+    return "environmentId" in properties ||
+      (Predicate.isObject(target) &&
+        Predicate.isObject(target.properties) &&
+        "environmentId" in target.properties)
+      ? [name]
+      : [];
+  });
+  expect(targets.sort()).toEqual([
+    "delegate_task",
+    "orchestrator_capabilities",
+    "t3_project_list",
+    "t3_thread_read",
+    "t3_thread_send",
+    "t3_thread_wait",
+  ]);
+});
 
 // `@ts-expect-error` fails the build if one ever compiles. Never called.
 export const refusedAtCompileTime = () => {

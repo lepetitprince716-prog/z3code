@@ -33,7 +33,7 @@ export function LinkAddressWarning({ address }: { readonly address: string }) {
 }
 
 /** Whether a machine is linked already, or how this app knows it when not connected to it. */
-export function LinkMachineBadge({ machine }: { readonly machine: LinkableMachine }) {
+function LinkMachineBadge({ machine }: { readonly machine: LinkableMachine }) {
   const gt = useGT();
   if (machine.linked) {
     return (

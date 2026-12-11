@@ -265,7 +265,7 @@ describe("rightPanelStore", () => {
     );
   });
 
-  it("keeps saved linked threads it can show and drops surfaces it cannot", () => {
+  it("drops saved linked-thread tabs and keeps supported surfaces", () => {
     const linked = {
       id: "linked-thread:stale-id",
       kind: "linked-thread",
@@ -292,19 +292,8 @@ describe("rightPanelStore", () => {
     expect(selectThreadRightPanelState(migrated.byThreadKey, refA)).toEqual({
       isOpen: true,
       // The saved id no longer names a surface, so the first one left is shown.
-      activeSurfaceId: "linked-thread:env-1:env-b:there",
-      surfaces: [
-        {
-          id: "linked-thread:env-1:env-b:there",
-          kind: "linked-thread",
-          viaEnvironmentId: "env-1",
-          environmentId: "env-b",
-          threadId: "there",
-          label: "fs-17",
-          title: null,
-        },
-        { id: "diff", kind: "diff" },
-      ],
+      activeSurfaceId: "diff",
+      surfaces: [{ id: "diff", kind: "diff" }],
     });
   });
 

@@ -416,9 +416,7 @@ export function EnvironmentsMap(
                 ...(offer.target.addresses.length > 1
                   ? { alternateAddresses: offer.target.addresses.slice(1) }
                   : {}),
-                ...(offer.target.saved ? { saved: true } : {}),
                 ...(offer.target.expected ? { expected: offer.target.expected } : {}),
-                ...(offer.target.through ? { through: offer.target.through } : {}),
               },
     }));
   };
@@ -1254,9 +1252,6 @@ function actionText(action: FleetLinkAction | null, target: string, gt: GT): str
   const { offer } = action;
   if (offer === null) return gt`Cannot link to this`;
   if (offer.path === "code-less") {
-    return offer.renews ? gt`Renew link to ${{ target }}` : gt`Link to ${{ target }}`;
-  }
-  if (offer.path === "through-link") {
     return offer.renews ? gt`Renew link to ${{ target }}` : gt`Link to ${{ target }}`;
   }
   return offer.renews

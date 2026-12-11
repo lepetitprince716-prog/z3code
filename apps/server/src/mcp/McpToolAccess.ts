@@ -426,8 +426,7 @@ const checkedHandlers = <Handlers>(declarations: Declarations<Handlers>): Handle
 
 /**
  * A tool runs in a linked environment when its parameters take this target
- * as `environmentId`. Other tools may name an environment for their own
- * reasons, such as the one to link or to move a thread to.
+ * as `environmentId`. Task dispatch handles its own nested target.
  */
 const takesLinkedEnvironment = (tool: Tool.Any) => {
   const parameters: unknown = tool.parametersSchema;

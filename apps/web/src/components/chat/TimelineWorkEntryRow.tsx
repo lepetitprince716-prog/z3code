@@ -61,7 +61,6 @@ import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { environmentPresentations } from "../../state/presentation";
 import { orchestrationEnvironment } from "../../state/orchestration";
-import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useEnvironmentQuerySelector } from "../../state/query";
 import { useTurnItemDetail } from "../../state/queries";
 import { workEntryDisplayLabel, workEntryReadOutput } from "./MessagesTimeline.logic";
@@ -133,10 +132,8 @@ export function useThreadReadTarget(
   return {
     environmentId,
     threadId,
-    sourceEnvironmentId,
     title,
-    useLinkedRoute: remote && connectionPhase === null,
-    checkLinkedRoute: remote && !connected,
+    canOpen: !remote || connectionPhase !== null,
   };
 }
 
@@ -199,10 +196,6 @@ export function ThreadReadLabel({
   label: NonNullable<ReturnType<typeof threadReadLabel>>;
   linked: boolean;
 }) {
-  const links = useLinkedEnvironments(
-    linked && label.checkLinkedRoute ? label.sourceEnvironmentId : null,
-    linked && label.checkLinkedRoute ? label.environmentId : undefined,
-  );
   const linkProps = {
     className:
       "min-w-0 truncate rounded-sm text-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring",
@@ -210,25 +203,16 @@ export function ThreadReadLabel({
     onKeyDown: stopRowToggle,
     children: label.title,
   };
-  const title = !linked ? (
-    <span className="min-w-0 truncate">{label.title}</span>
-  ) : label.useLinkedRoute || links.has(label.environmentId) ? (
-    <Link
-      {...linkProps}
-      to="/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId"
-      params={{
-        viaEnvironmentId: label.sourceEnvironmentId,
-        linkedEnvironmentId: label.environmentId,
-        linkedThreadId: label.threadId,
-      }}
-    />
-  ) : (
-    <Link
-      {...linkProps}
-      to="/$environmentId/$threadId"
-      params={{ environmentId: label.environmentId, threadId: label.threadId }}
-    />
-  );
+  const title =
+    !linked || !label.canOpen ? (
+      <span className="min-w-0 truncate">{label.title}</span>
+    ) : (
+      <Link
+        {...linkProps}
+        to="/$environmentId/$threadId"
+        params={{ environmentId: label.environmentId, threadId: label.threadId }}
+      />
+    );
   return (
     <span className="flex min-w-0">
       {label.status === "completed" ? (

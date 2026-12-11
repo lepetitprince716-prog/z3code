@@ -26,12 +26,47 @@ import {
   OrchestrationV2ShellStreamItem,
   OrchestrationV2SubscribeThreadInput,
   OrchestrationV2ThreadHistoryPage,
+  OrchestrationV2ThreadHandoff,
   OrchestrationV2TurnItem,
   OrchestrationV2TurnItemJson,
   withMessageSenderNote,
 } from "./orchestrationV2.ts";
 
 const now = DateTime.makeUnsafe("2026-04-20T00:00:00.000Z");
+const decodeStoredItem = Schema.decodeUnknownSync(Schema.toCodecJson(OrchestrationV2TurnItem));
+const decodeStoredMove = Schema.decodeUnknownSync(OrchestrationV2ThreadHandoff);
+
+it("decodes stored link requests, move requests, and completed moves", () => {
+  const shared = {
+    id: "item-1",
+    threadId: "thread-1",
+    runId: null,
+    nodeId: null,
+    providerThreadId: null,
+    providerTurnId: null,
+    nativeItemRef: null,
+    parentItemId: null,
+    ordinal: 0,
+    status: "completed",
+    title: null,
+    startedAt: null,
+    completedAt: null,
+    updatedAt: DateTime.formatIso(now),
+  };
+  const link = { type: "link_request", reason: "Run work elsewhere", linkStatus: "linked" };
+  const request = { type: "handoff_request", handoffStatus: "accepted" };
+  expect(decodeStoredItem({ ...shared, ...link })).toMatchObject(link);
+  expect(decodeStoredItem({ ...shared, ...request })).toMatchObject(request);
+  const move = {
+    state: "departed",
+    handoffId: "move-1",
+    environmentId: "environment-2",
+    label: "Workstation",
+    threadId: "thread-2",
+  };
+  expect(decodeStoredMove(move)).toEqual(move);
+});
+
 const decodeAppThread = Schema.decodeUnknownSync(OrchestrationV2AppThread);
 const decodeDomainEvent = Schema.decodeUnknownSync(OrchestrationV2DomainEvent);
 

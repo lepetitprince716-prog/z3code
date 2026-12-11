@@ -174,10 +174,6 @@
   "d07e2b7e8fb4477a": "The file could not be loaded. Reconnect and try again.",
   "efae3b7c2acd13c8": "Preview cancelled.",
   "3e707505cd7d6d4c": "Streaming file previews are unavailable in this runtime.",
-  "f2fb5b61a63f3149": "Accepted",
-  "883d489d2c10e9c0": ["Accepted for ", ["machine"]],
-  "9438f05ee269d191": "Declined",
-  "d507ee6caf81d7fd": "Closed",
   "9cc3c721b0c8d818": "Not known yet whether it is linked",
   "e4a5c813644623b8": "Already linked",
   "925784e5630d12ab": "This app is not connected to it",
@@ -203,40 +199,7 @@
   "8e4409d2062d8f3d": "Could not get a pairing code there",
   "123b603bb41f3798": "Could not link",
   "778771cda9fabf61": "a machine",
-  "3286abe604774ebb": "Waiting for an answer in the original thread",
-  "c2214771bde36125": "Linked a machine",
-  "2cf067643b7be5e5": ["Linked ", ["target"]],
-  "19b00cde38765136": ["Linked a machine · ", ["access"]],
-  "e6555a3c44282e13": ["Linked ", ["target"], " · ", ["access"]],
-  "20f581223726cde5": "Could not link: the other environment refused",
-  "d68415f421614d0b": ["Could not link: ", ["failure"]],
-  "008aed57fa05dfe6": "Request ended",
   "27fa584b3d179633": "Could not answer the request. Try again.",
-  "19f516bedbfd712b": ["Could not read this thread through ", ["via"]],
-  "7f700cec3baf64a3": [["via"], " may need an update before it can read linked threads."],
-  "7e59fcb08a09e02e": ["Linked environments is off on ", ["via"]],
-  "568fddcf0fabb55d": [
-    "Turn it on in ",
-    ["via"],
-    "'s Settings → Labs to read threads on the machines it links to."
-  ],
-  "8c390d604223f58f": [["via"], " is no longer linked to ", ["label"]],
-  "3a6f11d4be6c0bfe": [
-    "Link it again in ",
-    ["via"],
-    "'s Settings → Connections to read its threads from here."
-  ],
-  "47719334d5ef34c0": ["The link from ", ["via"], " to ", ["label"], " expired"],
-  "35cbc86f31fe3919": [
-    "Link it again in ",
-    ["via"],
-    "'s Settings → Connections with a new pairing code."
-  ],
-  "f77fafdba4d1a4d0": [["label"], " refused the read"],
-  "0d6574bb41b3c877": ["This thread is no longer on ", ["label"]],
-  "c60676440f8e2566": "It may have been deleted there.",
-  "0127d42a4267b052": [["label"], " needs an update"],
-  "f1db5aba0c2017ff": [["label"], " is not answering ", ["via"]],
   "961568ec31c542e9": [["first"], " and ", ["second"]],
   "ece098da718ddc46": [["first"], ", and ", ["last"]],
   "4a6cef2560bb9a7d": [["first"], ", ", ["rest"]],
@@ -401,7 +364,10 @@
   "8e204ff0a93b163a": "Kept out of chat, in a private file this agent's commands can read for 24 hours",
   "a378af4be3c2c500": "Kept out of chat, in private files this agent's commands can read for 24 hours",
   "a5d0450a81e31cfa": "Paste the secret",
+  "3286abe604774ebb": "Waiting for an answer in the original thread",
   "5b9acf8a434c232e": "Saved securely and kept private",
+  "9438f05ee269d191": "Declined",
+  "008aed57fa05dfe6": "Request ended",
   "383ec0d25615ca90": ["Use a 1Password reference like ", ["example"], "."],
   "6e0ac92f285866e9": ["Not available on this server: ", ["hint"]],
   "a033a865a7861bfe": ["Authenticated as ", ["account"], " · ", ["detail"]],
@@ -5622,7 +5588,6 @@
   "9a471246c0b75e69": "Subagents",
   "87c43dba480dd8e0": "Watch and open subagents running for this thread.",
   "e00d3a5841d2ccdc": "Ask a side question while this thread keeps working.",
-  "39727ba5f67a4a40": ["Thread on ", ["label"]],
   "f95dc5670367329e": "needs approval",
   "89d8a5ccb300286d": "needs input",
   "d619870e078d6648": "running",
@@ -6506,7 +6471,6 @@
   "a63790d180d14271": "Regenerate title",
   "9d28d58651b90271": "Mark unread",
   "37217296b2d03faf": "Move to project…",
-  "73b1134b02efda15": "Continue on another machine…",
   "c3f232dde5df8094": "Show all projects",
   "67e4f470a455ad23": ["Filter by ", ["project"]],
   "be9c6f9e4e9bd781": "Turn into project",
@@ -7615,24 +7579,6 @@
       }
     ]
   ],
-  "a43197fc01c3931b": "The thread could not be moved.",
-  "f8aff030f772cdeb": "Machine to continue on",
-  "95aa1ee493ef0d9d": "Asking linked machines…",
-  "3142a6397a47397d": "Choose a machine",
-  "bd89fcb9c155edd4": [["machine"], " (not linked yet)"],
-  "abb2b1c0ab8a69cf": [
-    "This machine is not linked to ",
-    ["machine"],
-    " yet. Moving the thread links them first, with a code this device creates there. Choose what agents here may do there."
-  ],
-  "0f07629ec19e8b16": "No project is available on this machine.",
-  "ecda9fcf706022e0": "Add project and move",
-  "f857fb59247dda45": "Move this thread to another machine?",
-  "1ad453f8658db1fe": "It moves with its conversation and its code, uncommitted changes included. This copy becomes read-only.",
-  "6b2743e5e1d65c18": "Only someone who can run agents on this machine can move it or decline.",
-  "21d0ab2cb7685f9c": "Not now",
-  "599ad83173ef7607": "Move",
-  "8d565e4ae2a09706": "Link and move",
   "578398896f46bdc1": "Theme color",
   "a907c8bc300025c5": "Red",
   "1f72c99a5d039dd0": "Orange",
@@ -7652,81 +7598,6 @@
   "39aaa5d9fd739713": "Erase",
   "ad422c0ee1a91555": "Stroke color",
   "e1f48e1e3fde408a": "The drawing could not be saved. Try again or cancel.",
-  "a6acbdd310cb0a6e": "Link a machine to this environment",
-  "3b9e74970ae903b3": ["Link ", ["target"], " to this environment"],
-  "6f9afd26b0a99540": "Choose machine…",
-  "426f839dd0edd25a": "Review link…",
-  "d6ea3e6e3cae3dbb": "Link a machine",
-  "9244ee7f89e09a0a": ["Link ", ["targetName"]],
-  "36493e9b3a8ee7a1": "Agents here can then launch, message and wait on threads there. Revoke it in that machine's Sharing & access.",
-  "746aed20f0de2083": "Machine",
-  "c01870a0f6e931c1": "Access",
-  "d2a1bf41151c3ed6": "Paste the code",
-  "39b198b273068df8": "Linking…",
-  "27c5912abdd81aef": "Use this link",
-  "2e0d5a4cbdfc4afd": "Link",
-  "a752a4c8a0a665c4": "Machine",
-  "a5d211c810f56b07": "Decline",
-  "481373fbd4042755": "Only a session that manages access here can answer this.",
-  "474774458cbb272c": "Address",
-  "89a68ae66d9266dc": "This app has no address for a machine that another machine can reach. Enter its https or Tailscale address.",
-  "890d9af4a3637219": [
-    "This app has no address for ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " that another machine can reach. Enter its https or Tailscale address."
-  ],
-  "7ebb23e6bf9b19e8": "Pairing code",
-  "e8235ebb43ad7228": "Create a link on a machine: Settings → Sharing & access → Authorized clients → Create link, then paste its code here.",
-  "328711cef53afae8": [
-    "Create a link on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ": Settings → Sharing & access → Authorized clients → Create link, then paste its code here."
-  ],
-  "b45e9badadee2740": [
-    "This environment is already linked to ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". The agent can use that link as it is; change its access in Settings → Environments."
-  ],
-  "000b0df227182d39": "Another address…",
-  "02a9a9ff42e37247": "a linked environment",
-  "4004d4b5a854dac4": ["On ", ["label"], " via ", ["via"], " · Working"],
-  "bff148052d4f9ff3": ["On ", ["label"], " via ", ["via"]],
-  "6e7b13e85e075f50": ["Connected to ", ["label"]],
-  "1c2c38af6c109fe0": "This device is paired with it and can use its threads.",
-  "e92cc2a7387f69a1": ["Connecting to ", ["label"], "…"],
-  "46825d7858411a48": [["label"], " is not reachable from this device"],
-  "b21c1d0c74f1cffd": "Join a network it is on, such as its Tailscale network, and try again. You can keep reading here.",
-  "8166890d0907697b": [["label"], " needs a pairing code"],
-  "cef6c171c6d117e9": "Create one on it, then add it to this device as an environment.",
-  "96049c45cbd5f0e5": "Could not load earlier turns. Try again.",
-  "0014ce0aaf1bd68a": "Read-only",
-  "10ca916def8211d4": "Enter code",
-  "a446e3bda256c2b3": "Connect to interact",
-  "969a58ef2619f301": [
-    "Reading from ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "…"
-  ],
-  "c3e8cd9bf44e2f43": "Showing what was read before.",
-  "df5fdc7a4d8c2be3": [
-    "on ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "40feda290b02e463": ["Language: ", ["language"]],
   "851e344cd1d660bb": "Disable line wrap",
   "7680872380257a67": "Wrap lines",
@@ -7751,7 +7622,6 @@
   "66c4ee40252d9dec": "Copy as HTML",
   "e2e660429c930759": "Copy for chat apps",
   "7b8a7cd89a22d822": "Copy as PNG",
-  "392217ef284328ee": ["Read the thread on ", ["label"]],
   "247271111f0b1553": ["Sign in to ", ["server"]],
   "44217ed844aab32e": ["Don't ask to sign in to ", ["server"], " again"],
   "83be7aade7ff6360": "Signed in",
@@ -8054,6 +7924,7 @@
   "41a63028636d3638": "Update this environment's T3 Code server to browse pull requests.",
   "d11234c744676a1e": ["Show ", ["label"]],
   "993dcd04611f9571": "Save securely",
+  "a5d211c810f56b07": "Decline",
   "37369a29116b293b": "Back to subagents",
   "c4e024a0269050de": ["Delete side chat \"", ["title"], "\"?"],
   "a64b88f40d61fcbb": "This permanently clears its conversation history.",
@@ -8431,34 +8302,6 @@
   "de15a761c845d969": "Previous match",
   "0a64b8e3c2f85eed": "Next match",
   "a5c773ea160bd33a": "Close find",
-  "4a4f474fd09e90fd": ["Moving to ", ["machine"]],
-  "735861fe5a3126ac": ["Continues on ", ["machine"]],
-  "54636ba8f7b5d514": "This thread was moved here over a limited link",
-  "e12d120334726a46": [
-    "Its agent can change only what ",
-    ["origin"],
-    " started here and cannot use this machine's links, until you make it a normal thread."
-  ],
-  "f98692d4248cd7c5": "Could not make it a normal thread",
-  "7f7d9cafe0ef59ce": "Make it a normal thread",
-  "25acf871e04fd9e1": ["Moving to ", ["machine"], " when this turn ends"],
-  "baf64071cc2e04c5": "Sending a message keeps it here instead.",
-  "a7035bda0397843c": "Could not cancel the move",
-  "7741c39a6118bd1b": "Keep it here",
-  "9fc74d4e879282e0": ["Moving to ", ["machine"], "…"],
-  "fa8c2a354a92a66a": ["This thread continues on ", ["machine"]],
-  "99203222db28dd1c": "This copy is read-only.",
-  "be370e07948a1bd6": ["Open on ", ["machine"]],
-  "8b89c0dbe806dc05": ["Could not move to ", ["machine"]],
-  "54aa046892677e0e": "Try again",
-  "ad21c43bec138cbf": ["Could not move the thread to ", ["machine"]],
-  "eb1ec0903b8ed338": "This machine has no linked machines.",
-  "36b67972144524cb": "Link one in Settings",
-  "6984eaf8ef935d1e": "Move thread",
-  "66e4b3e778f6dc5b": ["Move to ", ["machine"]],
-  "5c22704c8f35eb62": "Continue on another machine",
-  "f174b5d3c91658f9": "The thread moves with its conversation and its code, including commits you have not pushed and uncommitted changes. This copy becomes read-only.",
-  "619892264737e0aa": "Asking linked machines…",
   "560be3ec0622a04c": "running",
   "f854bef94bef8739": "failed",
   "5eec9a47686ed263": "stopped",
@@ -8530,6 +8373,13 @@
       "v": "v"
     },
     " failed"
+  ],
+  "df5fdc7a4d8c2be3": [
+    "on ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "075398ac562d74b0": "Disconnect agent session",
   "dc702d4d869058ac": ["Could not add ", ["name"]],
@@ -9757,6 +9607,7 @@
     " in a new tab. Sign in with your account, then come back here."
   ],
   "68cefbce5ffdea09": ["Open ", ["host"]],
+  "d2a1bf41151c3ed6": "Paste the code",
   "d06020f3ae92e53d": [["host"], " shows a code when you finish. Paste it here."],
   "f7fb3d2fbe739eec": "Finish",
   "842e4cebfe93d23f": ["Code from ", ["host"]],
@@ -10942,6 +10793,7 @@
   "da5fce0e699f036b": "Could not write a review guide",
   "62130ebf52fc7259": "An agent is reading the change. A large one takes a few minutes. You can leave; you will be told when it is ready.",
   "d2b16acc2521e9f2": "A guide is a tour of the change: stops through the code in reading order, with the calls only a maintainer can make.",
+  "54aa046892677e0e": "Try again",
   "67a00ee3872d64a9": "Rewriting this guide. You will be told when the new one is ready.",
   "2039a182936c952f": "Written before the latest push.",
   "89fe22755a8eca0f": "Could not rewrite this guide. Check the review guide model in Settings → Source control.",
@@ -12225,6 +12077,7 @@
   "6376c778fad07067": "Enter a backend host and pairing code.",
   "b9ef8b708adba03c": "Use local SSH config, agent, and tunnels for the backend.",
   "e147ee6a5a38e6cd": "Host",
+  "7ebb23e6bf9b19e8": "Pairing code",
   "5e11277c0af743da": "Paste a full pairing URL here to fill both fields automatically.",
   "5cb52026e1ff75f1": "SSH host or alias",
   "41f365a84e96f8ec": "Loading hosts…",
@@ -13469,10 +13322,12 @@
   "3836976622328d61": "What agents here may do there",
   "b20c269e7ad96f42": "An agent never gets more access there than its own mode here. Below full access, it can change only threads this link started, not that machine's own threads, projects or settings.",
   "3aea27773d2ebc38": "Another address…",
+  "3142a6397a47397d": "Choose a machine",
   "9cab5bd6475291cf": "Check this address",
   "03ce9bea5f88ddbd": "This app cannot confirm it is one of your machines. The pairing code you paste is sent there.",
   "30b696434167411f": "Linked",
   "80bbda74ee500b82": "Machine",
+  "000b0df227182d39": "Another address…",
   "613383a88d730855": "Link several environments",
   "5b94e4df777b5267": ["Link several machines from ", ["source"]],
   "7a06c344a44a1337": "Select none",
@@ -13481,6 +13336,7 @@
     "Could not check which machines are already linked, so none can be picked: ",
     ["error"]
   ],
+  "39b198b273068df8": "Linking…",
   "d62626684b0158f0": "Linked both ways",
   "bb486e5e3f188b25": "Linked one way",
   "84612fadbee54841": "Linked",
@@ -13553,19 +13409,11 @@
   "6ae265d3fb660da8": "Could not load linked environments",
   "0b6c86f601844b68": "No linked environments",
   "d50466100b38d76a": "Link another machine running T3 Code, such as a VPS, so agents here can launch and drive threads there.",
-  "193ef0f7d070bed2": [["via"], " could not get a pairing code from ", ["target"]],
-  "bd3cdefd7c725f7f": "Enter its address and a pairing code from it instead.",
   "0e731b3862330fb5": "Could not link the environment",
   "97f7b4eb0cb13847": ["Linked ", ["source"], " and ", ["target"], " both ways"],
   "eb9b861bbe2728a8": ["Linked ", ["label"]],
   "f9d267be945341da": ["Could not link ", ["target"], " back to ", ["source"]],
   "e01e1cfb9b6fd380": ["Link ", ["source"], " to ", ["target"]],
-  "bda91b2c8428f104": [
-    ["via"],
-    " links to ",
-    ["target"],
-    " at full access, so it gets the pairing code. No code to paste."
-  ],
   "d7417ba9f3a49bf5": "From Sharing & access there, or t3 pair",
   "6cb06b0b48367329": ["Also link ", ["target"], " back to ", ["source"]],
   "0af6c0790a164197": ["Agents on ", ["target"], " can then work on ", ["source"], " too."],
@@ -13586,6 +13434,23 @@
   "130e51beb6cf5aad": "Link an environment",
   "122c3e355699e69d": "Agents here can then launch, message and wait on threads there. It appears under Authorized clients in that environment's Sharing & access, where it can be revoked.",
   "dc9a0b68d101e904": "Already linked. Linking again renews it with the access you pick.",
+  "474774458cbb272c": "Address",
+  "890d9af4a3637219": [
+    "This app has no address for ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " that another machine can reach. Enter its https or Tailscale address."
+  ],
+  "328711cef53afae8": [
+    "Create a link on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": Settings → Sharing & access → Authorized clients → Create link, then paste its code here."
+  ],
   "eee9cceb562f819c": "Couldn't change this setting.",
   "d05c902c7595fac6": "Run agents on this computer. Turn off to use T3 Code only with remote environments.",
   "6dae9abc78e31699": "Turned off. Agents only run in remote environments.",
