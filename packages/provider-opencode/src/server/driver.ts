@@ -1,4 +1,4 @@
-import { ProviderDriverKind, settingsSecretLiteral } from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts";
 import { OpenCodeSettings } from "../settings.ts";
 import type * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -35,7 +35,6 @@ import { makeManagedServerProvider } from "@t3tools/provider-core/server/managed
 import * as OpenCodeRuntime from "./OpenCodeRuntime.ts";
 import {
   makeOpenCodeRuntimeProbe,
-  probeOpenCodeRuntime,
   probeOpenCodeBinary,
   type ProbedOpenCode,
 } from "./versionProbe.ts";
@@ -58,18 +57,6 @@ import {
 const decodeOpenCodeSettings = Schema.decodeSync(OpenCodeSettings);
 
 const DRIVER_KIND = ProviderDriverKind.make("opencode");
-
-// A loopback server runs on this environment, but can outlive its CLI installation.
-// Its reported version may therefore differ from the installed executable after an update.
-function isLocalOpenCodeServerUrl(serverUrl: string): boolean {
-  const url = URL.parse(serverUrl.trim());
-  if (url?.protocol !== "http:" && url?.protocol !== "https:") return false;
-  return (
-    url.hostname === "localhost" ||
-    url.hostname === "[::1]" ||
-    /^127\.(?:\d{1,3}\.){2}\d{1,3}$/.test(url.hostname)
-  );
-}
 
 type OpenCodeRuntimeProbe = Effect.Success<
   ReturnType<typeof makeOpenCodeRuntimeProbe<OpenCodeRuntime.OpenCodeRuntimeError>>
@@ -205,12 +192,9 @@ export const OpenCodeDriver: ProviderDriver<
       ...config,
       enabled,
       binaryPath: expandHomePath(config.binaryPath, yield* HostProcess.HomeDirectory),
-      // The instance registry has already read a referenced password from its secret provider.
-      serverPassword: settingsSecretLiteral(config.serverPassword),
     } satisfies OpenCodeSettings;
     const probeRuntime = (probeEnv: NodeJS.ProcessEnv) =>
-      probeOpenCodeRuntime(effectiveConfig, probeEnv).pipe(
-        Effect.provideService(HttpClient.HttpClient, httpClient),
+      probeOpenCodeBinary(effectiveConfig.binaryPath, probeEnv).pipe(
         Effect.provideService(OpenCodeRuntime.OpenCodeRuntime, openCodeRuntime),
       );
     const runtimeProbe = yield* makeOpenCodeRuntimeProbe(
@@ -218,17 +202,14 @@ export const OpenCodeDriver: ProviderDriver<
     );
     // A mise shim cannot install OpenCode offline; a session or text generation the user started
     // may, so without a cached result it probes once online and caches what mise installed.
-    const resolveRuntime =
-      effectiveConfig.serverUrl.trim().length > 0
-        ? runtimeProbe.get
-        : runtimeProbe.lastSuccess.pipe(
-            Effect.flatMap(
-              Option.match({
-                onSome: Effect.succeed,
-                onNone: () => probeRuntime(processEnv).pipe(Effect.tap(runtimeProbe.record)),
-              }),
-            ),
-          );
+    const resolveRuntime = runtimeProbe.lastSuccess.pipe(
+      Effect.flatMap(
+        Option.match({
+          onSome: Effect.succeed,
+          onNone: () => probeRuntime(processEnv).pipe(Effect.tap(runtimeProbe.record)),
+        }),
+      ),
+    );
     const openCodeV1Adapter = yield* OpenCodeAdapterV2.OpenCodeAdapterV2Driver.create({
       instanceId,
       displayName,
@@ -249,8 +230,6 @@ export const OpenCodeDriver: ProviderDriver<
     );
     const openCode2Server = yield* OpenCode2Server.make({
       binaryPath: effectiveConfig.binaryPath,
-      serverUrl: effectiveConfig.serverUrl,
-      serverPassword: effectiveConfig.serverPassword,
       directory: host.paths.cwd,
       environment: processEnv,
     }).pipe(
@@ -269,19 +248,16 @@ export const OpenCodeDriver: ProviderDriver<
       ),
     });
     const catalogWatch = yield* makeOpenCode2CatalogWatch(processEnv);
-    // An external server may not have the host's cwd; without a location it uses its own default.
-    const machineDirectory = (connection: OpenCode2Server.OpenCode2Connection) =>
-      connection.external ? undefined : host.paths.cwd;
     const followMachineCatalog = (connection: OpenCode2Server.OpenCode2Connection) =>
       catalogWatch.follow(
         connection.url,
         connection.events,
-        loadOpenCode2DirectoryCatalog(connection.client, machineDirectory(connection)),
+        loadOpenCode2DirectoryCatalog(connection.client, host.paths.cwd),
       );
     const loadOpenCode2Models = yield* makeOpenCode2ModelLoader(
       openCode2Server.withConnection((connection) =>
         followMachineCatalog(connection).pipe(
-          Effect.andThen(loadOpenCode2Catalog(connection.client, machineDirectory(connection))),
+          Effect.andThen(loadOpenCode2Catalog(connection.client, host.paths.cwd)),
         ),
       ),
       processEnv,
@@ -289,12 +265,11 @@ export const OpenCodeDriver: ProviderDriver<
     const serverOwner = yield* OpenCodeServerOwner.make({
       binaryPath: effectiveConfig.binaryPath,
       directory: host.paths.cwd,
-      ...(effectiveConfig.serverPassword ? { serverPassword: effectiveConfig.serverPassword } : {}),
       environment: processEnv,
     });
     const textGeneration = selectOpenCodeRuntimeTextGeneration(
       resolveRuntime,
-      yield* makeOpenCodeTextGeneration(effectiveConfig).pipe(
+      yield* makeOpenCodeTextGeneration().pipe(
         Effect.provideService(OpenCodeServerOwner.OpenCodeServerOwner, serverOwner),
       ),
       yield* OpenCode2TextGeneration.make().pipe(
@@ -302,39 +277,15 @@ export const OpenCodeDriver: ProviderDriver<
       ),
     );
 
-    const checkProvider = Effect.all(
-      {
-        // A configured loopback server reports its running version. Probe the local
-        // CLI separately so a completed npm update is not mistaken for a failure
-        // while that independently managed server still runs the previous binary.
-        installedVersion:
-          effectiveConfig.enabled && isLocalOpenCodeServerUrl(effectiveConfig.serverUrl)
-            ? probeOpenCodeBinary(
-                effectiveConfig.binaryPath,
-                providerProbeEnvironment(processEnv),
-              ).pipe(
-                Effect.map((probed) => probed.version),
-                Effect.orElseSucceed(() => undefined),
-              )
-            : Effect.void,
-        provider: checkOpenCodeProviderStatus(
-          effectiveConfig,
-          host.paths.cwd,
-          runtimeProbe.refresh,
-          loadOpenCode2Models,
-          processEnv,
-          host.compatibility,
-        ).pipe(
-          Effect.annotateLogs({ providerInstanceId: instanceId }),
-          Effect.annotateSpans({ providerInstanceId: instanceId }),
-        ),
-      },
-      { concurrency: "unbounded" },
+    const checkProvider = checkOpenCodeProviderStatus(
+      effectiveConfig,
+      host.paths.cwd,
+      runtimeProbe.refresh,
+      loadOpenCode2Models,
+      host.compatibility,
     ).pipe(
-      Effect.map(({ provider, installedVersion }) => ({
-        ...provider,
-        ...(installedVersion === undefined ? {} : { installedVersion }),
-      })),
+      Effect.annotateLogs({ providerInstanceId: instanceId }),
+      Effect.annotateSpans({ providerInstanceId: instanceId }),
       Effect.map(stampIdentity),
       Effect.provideService(OpenCodeServerOwner.OpenCodeServerOwner, serverOwner),
       Effect.provideService(OpenCodeRuntime.OpenCodeRuntime, openCodeRuntime),
@@ -387,7 +338,6 @@ export const OpenCodeDriver: ProviderDriver<
         ...snapshot,
         refresh: runtimeProbe.refresh.pipe(Effect.ignore, Effect.andThen(snapshot.refresh)),
       },
-      invalidateCaches: openCode2Server.forget,
       orchestrationAdapter,
       textGeneration,
     } satisfies ProviderInstance;

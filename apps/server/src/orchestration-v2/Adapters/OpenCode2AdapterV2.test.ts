@@ -32,11 +32,11 @@ import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as ByteSize from "effect/ByteSize";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
-import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Exit from "effect/Exit";
 import { TestClock } from "effect/testing";
@@ -229,10 +229,8 @@ const withInstructions = (
       ];
 };
 
-const openCode2ReplayRuntimeWithInstructions = (
-  entries: ReadonlyArray<ProviderReplayEntry>,
-  options?: { readonly external?: boolean },
-) => openCode2ReplayRuntime(withInstructions(entries), options);
+const openCode2ReplayRuntimeWithInstructions = (entries: ReadonlyArray<ProviderReplayEntry>) =>
+  openCode2ReplayRuntime(withInstructions(entries));
 
 const opening: ReadonlyArray<ProviderReplayEntry> = [
   out("event.subscribe"),
@@ -364,7 +362,6 @@ const resumed = (
     readonly pendingBackgroundTasks?: OrchestrationV2ProviderThread["pendingBackgroundTasks"];
     readonly goal?: OrchestrationV2ProviderThread["goal"];
     readonly contextUsage?: OrchestrationV2ProviderThread["contextUsage"];
-    readonly external?: boolean;
     readonly supervised?: boolean;
     readonly processExit?: Effect.Effect<void>;
     readonly beforeResponse?: (path: string) => Effect.Effect<void>;
@@ -411,7 +408,6 @@ const resumed = (
         ...(options?.borrowers === undefined ? {} : { borrowers: options.borrowers }),
         ...(options?.fileSystem === undefined ? {} : { fileSystem: options.fileSystem }),
         ...(options?.onPrompt === undefined ? {} : { onPrompt: options.onPrompt }),
-        ...(options?.external === undefined ? {} : { external: options.external }),
         ...(options?.processExit === undefined ? {} : { processExit: options.processExit }),
         ...(options?.beforeResponse === undefined
           ? {}
@@ -719,23 +715,6 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
       const terminal = yield* terminalOf(runtime).pipe(Effect.forkScoped);
       yield* runtime.startTurn(turnInput(thread));
       assert.equal((yield* Fiber.join(terminal))?.status, "interrupted");
-    }),
-  );
-
-  it.effect("stops running turns on an external server when the session closes", () =>
-    Effect.gen(function* () {
-      const scope = yield* Scope.make();
-      const { runtime, thread } = yield* resumed(
-        [
-          out("session.prompt", { sessionID: SESSION, text: "<any>" }),
-          promptAccepted,
-          out("session.interrupt", { sessionID: SESSION }),
-          reply("session.interrupt", { interrupted: true }),
-        ],
-        { external: true },
-      ).pipe(Scope.provide(scope));
-      yield* runtime.startTurn(turnInput(thread));
-      yield* Scope.close(scope, Exit.void);
     }),
   );
 
@@ -1120,7 +1099,6 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
         {
           version: discovery === "shell" ? "2.2.1" : "2.2.6",
           shellRecovery: inventory,
-          external: true,
           ...(discovery === "anchored" ? { lastRunOrdinal: 7 } : {}),
           ...(awaited
             ? {
@@ -2641,45 +2619,38 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
       }),
   );
 
-  it.effect.each([
-    {
-      server: "an external server keeps rejecting requests",
-      external: true,
-      status: 503,
-      tries: 5,
-    },
-    { server: "an owned server rejects its credentials", external: false, status: 401, tries: 1 },
-  ])("bounds recovery when $server", ({ external, status, tries }) =>
-    Effect.gen(function* () {
-      const attempts = yield* Queue.unbounded<void>();
-      const { runtime, thread } = yield* resumed(
-        [
-          out("session.prompt", { sessionID: SESSION, text: "<any>" }),
-          promptAccepted,
-          { type: "runtime_exit", status: "success" },
-          ...Array.from({ length: tries }, () => [
-            out("event.subscribe"),
-            out("session.active"),
-            reply("session.active", { status, body: { message: "Unavailable" } }),
-          ]).flat(),
-        ],
-        {
-          external,
-          beforeResponse: (path) =>
-            path === "/api/session/active"
-              ? Queue.offer(attempts, undefined).pipe(Effect.asVoid)
-              : Effect.void,
-        },
-      );
-      const terminal = yield* terminalOf(runtime).pipe(Effect.forkScoped);
-      yield* runtime.startTurn(turnInput(thread));
-      for (let attempt = 1; attempt < tries; attempt += 1) {
+  it.effect.each([{ server: "the server rejects its credentials", status: 401, tries: 1 }])(
+    "bounds recovery when $server",
+    ({ status, tries }) =>
+      Effect.gen(function* () {
+        const attempts = yield* Queue.unbounded<void>();
+        const { runtime, thread } = yield* resumed(
+          [
+            out("session.prompt", { sessionID: SESSION, text: "<any>" }),
+            promptAccepted,
+            { type: "runtime_exit", status: "success" },
+            ...Array.from({ length: tries }, () => [
+              out("event.subscribe"),
+              out("session.active"),
+              reply("session.active", { status, body: { message: "Unavailable" } }),
+            ]).flat(),
+          ],
+          {
+            beforeResponse: (path) =>
+              path === "/api/session/active"
+                ? Queue.offer(attempts, undefined).pipe(Effect.asVoid)
+                : Effect.void,
+          },
+        );
+        const terminal = yield* terminalOf(runtime).pipe(Effect.forkScoped);
+        yield* runtime.startTurn(turnInput(thread));
+        for (let attempt = 1; attempt < tries; attempt += 1) {
+          yield* Queue.take(attempts);
+          yield* TestClock.adjust("2 seconds");
+        }
         yield* Queue.take(attempts);
-        yield* TestClock.adjust("2 seconds");
-      }
-      yield* Queue.take(attempts);
-      assert.equal((yield* Fiber.join(terminal))?.status, "failed");
-    }),
+        assert.equal((yield* Fiber.join(terminal))?.status, "failed");
+      }),
   );
 
   it.effect.each(["lists", "stream"] as const)(
@@ -3090,6 +3061,9 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
               },
             },
           });
+        const fileSystem = yield* FileSystem.FileSystem;
+        const imagePath = "/work/opencode2/image.png";
+        const image = Uint8Array.from(Buffer.from("iVBORw0KGgo=", "base64"));
         const { runtime, thread } = yield* resumed(
           [
             out("session.prompt", { sessionID: SESSION, text: "<any>" }),
@@ -3114,17 +3088,22 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
             event("session.execution.succeeded", { sessionID: SESSION }),
             notice("ses_other"),
             notice(SESSION),
-            ...(outcome === "completed"
-              ? [
-                  out("image.read", {
-                    path: "/api/fs/read/image.png",
-                    "location[directory]": WORK,
-                  }),
-                  reply("image.read", { imageBase64: "iVBORw0KGgo=" }),
-                ]
-              : []),
           ],
-          { external: true },
+          {
+            fileSystem: {
+              ...fileSystem,
+              stat: (path) =>
+                fileSystem
+                  .stat(path === imagePath ? process.cwd() : path)
+                  .pipe(
+                    Effect.map((info) =>
+                      path === imagePath ? { ...info, size: ByteSize.bytes(image.length) } : info,
+                    ),
+                  ),
+              readFile: (path) =>
+                path === imagePath ? Effect.succeed(image) : fileSystem.readFile(path),
+            },
+          },
         );
         let launched = false;
         const events = yield* runtime.events.pipe(
@@ -3169,7 +3148,7 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
         );
         assert.isTrue(rosters.some((tasks) => tasks.some((task) => task.taskId === "image_test")));
         assert.deepEqual(rosters.at(-1), []);
-      }),
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   it.effect("projects successful native todo updates into one checklist", () =>
@@ -3633,47 +3612,63 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
         promptAccepted,
       ];
       const succeeded = event("session.execution.succeeded", { sessionID: SESSION });
-      const runtime = yield* openCode2ReplayRuntime(
-        [
-          ...opening,
-          out("session.get", { sessionID: SESSION }),
-          replyData("session.get", sessionInfo()),
-          ...noOpenRequests,
-          userToolRules(["docs", "docs_wiki"], ["grill-me"]),
-          reply("session.update", null),
-          ...addUserMcp("docs"),
-          ...addUserMcp("docs_wiki"),
-          out("session.instructions.entry.put", {
-            sessionID: SESSION,
-            key: "t3-code",
-            value: "<any>",
-          }),
-          reply("session.instructions.entry.put", null),
-          ...prompt,
-          succeeded,
-          // Settings drop docs_wiki and OpenCode keeps it: a deny outranks the `docs_*` allow.
-          userToolRules(["docs"], ["grill-me"], ["docs_wiki"]),
-          reply("session.update", null),
-          removeUserMcp("docs_wiki"),
-          reply("mcp.remove", { status: 500, body: { message: "busy" } }),
-          ...addUserMcp("docs"),
-          ...prompt,
-          // An external server keeps its MCP servers while T3's event stream reconnects.
-          ...reconnected({}, "succeeded"),
-          removeUserMcp("docs_wiki"),
-          reply("mcp.remove", null),
-          // Idle Location eviction may have dropped an unchanged server.
-          ...addUserMcp("docs"),
-          ...prompt,
-          succeeded,
-          // A removal that fails on unload is retried when the session closes.
-          removeUserMcp("docs"),
-          reply("mcp.remove", { status: 500, body: { message: "busy" } }),
-          removeUserMcp("docs"),
-          reply("mcp.remove", null),
-        ],
-        { external: true },
-      );
+      const server = "t3-code-c26f2f1fb6fbbcc2";
+      const register = [
+        out("mcp.add", {
+          server,
+          "location[directory]": WORK,
+          config: {
+            type: "remote",
+            url: "http://127.0.0.1:3773/mcp",
+            headers: { Authorization: "Bearer thread-credential" },
+            oauth: false,
+          },
+        }),
+        reply("mcp.add", null),
+      ];
+      const runtime = yield* openCode2ReplayRuntime([
+        ...opening,
+        out("session.get", { sessionID: SESSION }),
+        replyData("session.get", sessionInfo()),
+        ...noOpenRequests,
+        userToolRules(["docs", "docs_wiki"], ["grill-me"]),
+        reply("session.update", null),
+        ...register,
+        ...addUserMcp("docs"),
+        ...addUserMcp("docs_wiki"),
+        out("session.instructions.entry.put", {
+          sessionID: SESSION,
+          key: "t3-code",
+          value: "<any>",
+        }),
+        reply("session.instructions.entry.put", null),
+        ...prompt,
+        succeeded,
+        // Settings drop docs_wiki and OpenCode keeps it: a deny outranks the `docs_*` allow.
+        userToolRules(["docs"], ["grill-me"], ["docs_wiki"]),
+        reply("session.update", null),
+        ...register,
+        removeUserMcp("docs_wiki"),
+        reply("mcp.remove", { status: 500, body: { message: "busy" } }),
+        ...addUserMcp("docs"),
+        ...prompt,
+        // The server keeps its MCP registrations while the event stream reconnects.
+        ...reconnected({}, "succeeded"),
+        ...register,
+        removeUserMcp("docs_wiki"),
+        reply("mcp.remove", null),
+        // Idle Location eviction may have dropped an unchanged server.
+        ...addUserMcp("docs"),
+        ...prompt,
+        succeeded,
+        out("mcp.remove", { server, "location[directory]": WORK }),
+        reply("mcp.remove", null),
+        // A removal that fails on unload is retried when the session closes.
+        removeUserMcp("docs"),
+        reply("mcp.remove", { status: 500, body: { message: "busy" } }),
+        removeUserMcp("docs"),
+        reply("mcp.remove", null),
+      ]);
       const thread = yield* runtime.resumeThread({
         providerThread: providerThread(yield* DateTime.now),
         threadId,
@@ -3685,7 +3680,7 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
         const terminal = yield* terminalOf(runtime).pipe(Effect.forkScoped);
         const started = yield* runtime.startTurn(turnInput(thread)).pipe(Effect.forkScoped);
         // Before 2.2.6 a turn that adds a server waits for OpenCode to load its tools.
-        yield* TestClock.adjust("250 millis");
+        yield* TestClock.adjust("500 millis");
         yield* Fiber.join(started);
         assert.equal((yield* Fiber.join(terminal))?.status, "completed");
       }
@@ -3717,109 +3712,101 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
     }).pipe(Effect.provide(NodeCrypto.layer)),
   );
 
-  it.effect.each([
-    {
-      external: false,
-      name: "sends only existing supported images as turn and steer prompt files with path text",
-    },
-    {
-      external: true,
-      name: "keeps turn and steer attachment paths without local files for external servers",
-    },
-  ])("$name", ({ external }) =>
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const attachmentsDir = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3 oc2 #images-",
-      });
-      const image = (id: string, name: string, mimeType = "image/png") =>
-        ChatImageAttachment.make({
-          type: "image",
-          id: ChatAttachmentId.make(`thread-opencode2-adapter-${id}-1234-1234-1234-123456789abc`),
-          name,
-          mimeType,
+  it.effect(
+    "sends only existing supported images as turn and steer prompt files with path text",
+    () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const attachmentsDir = yield* fileSystem.makeTempDirectoryScoped({
+          prefix: "t3 oc2 #images-",
+        });
+        const image = (id: string, name: string, mimeType = "image/png") =>
+          ChatImageAttachment.make({
+            type: "image",
+            id: ChatAttachmentId.make(`thread-opencode2-adapter-${id}-1234-1234-1234-123456789abc`),
+            name,
+            mimeType,
+            sizeBytes: 4,
+          });
+        const screenshot = image("12345678", "screen shot.png");
+        const chart = image("abcdefab", "chart.webp", "image/webp");
+        const missing = image("23456789", "missing.png");
+        const unsupported = image("34567890", "diagram.svg", "image/svg+xml");
+        const document = ChatFileAttachment.make({
+          type: "file",
+          id: ChatAttachmentId.make(
+            "thread-opencode2-adapter-45678901-1234-1234-1234-123456789abc",
+          ),
+          name: "requirements.pdf",
+          mimeType: "application/pdf",
           sizeBytes: 4,
         });
-      const screenshot = image("12345678", "screen shot.png");
-      const chart = image("abcdefab", "chart.webp", "image/webp");
-      const missing = image("23456789", "missing.png");
-      const unsupported = image("34567890", "diagram.svg", "image/svg+xml");
-      const document = ChatFileAttachment.make({
-        type: "file",
-        id: ChatAttachmentId.make("thread-opencode2-adapter-45678901-1234-1234-1234-123456789abc"),
-        name: "requirements.pdf",
-        mimeType: "application/pdf",
-        sizeBytes: 4,
-      });
-      for (const attachment of [screenshot, chart, unsupported, document]) {
-        yield* fileSystem.writeFileString(
-          resolveAttachmentPath({ attachmentsDir, attachment })!,
-          "data",
+        for (const attachment of [screenshot, chart, unsupported, document]) {
+          yield* fileSystem.writeFileString(
+            resolveAttachmentPath({ attachmentsDir, attachment })!,
+            "data",
+          );
+        }
+        const prompts: Array<unknown> = [];
+        const steerId = "msg_recorded_steer_image";
+        const { runtime, thread } = yield* resumed(
+          [
+            out("session.prompt", { sessionID: SESSION, text: "<any>" }),
+            promptAccepted,
+            event("session.execution.started", { sessionID: SESSION }),
+            out("session.prompt", { sessionID: SESSION, id: steerId, delivery: "steer" }),
+            replyData("session.prompt", {
+              id: steerId,
+              sessionID: SESSION,
+              time: { created: 1790656601500 },
+              type: "user",
+              payload: { text: "And this one?" },
+              delivery: "steer",
+            }),
+            event("session.inbox.delivered", { sessionID: SESSION, inboxID: steerId }),
+            event("session.execution.succeeded", { sessionID: SESSION }),
+          ],
+          { attachmentsDir, onPrompt: (input) => prompts.push(input) },
         );
-      }
-      const prompts: Array<unknown> = [];
-      const steerId = "msg_recorded_steer_image";
-      const { runtime, thread } = yield* resumed(
-        [
-          out("session.prompt", { sessionID: SESSION, text: "<any>" }),
-          promptAccepted,
-          event("session.execution.started", { sessionID: SESSION }),
-          out("session.prompt", { sessionID: SESSION, id: steerId, delivery: "steer" }),
-          replyData("session.prompt", {
-            id: steerId,
-            sessionID: SESSION,
-            time: { created: 1790656601500 },
-            type: "user",
-            payload: { text: "And this one?" },
-            delivery: "steer",
-          }),
-          event("session.inbox.delivered", { sessionID: SESSION, inboxID: steerId }),
-          event("session.execution.succeeded", { sessionID: SESSION }),
-        ],
-        { attachmentsDir, external, onPrompt: (input) => prompts.push(input) },
-      );
-      const ids = yield* IdAllocator.IdAllocatorV2;
-      const terminal = yield* terminalOf(runtime).pipe(Effect.forkScoped);
-      const input = turnInput(thread);
-      yield* runtime.startTurn({
-        ...input,
-        message: {
-          ...input.message,
-          text: "What is in this image?",
-          attachments: [screenshot, missing, unsupported, document],
-        },
-      });
-      yield* runtime.steerTurn({
-        threadId,
-        runId: input.runId,
-        providerThread: thread,
-        providerTurnId: ids.derive.providerTurn({
-          driver: OPENCODE_PROVIDER,
-          nativeTurnId: `${SESSION}:attempt:attempt:opencode2-adapter`,
-        }),
-        message: {
-          ...input.message,
-          messageId: MessageId.make("message:opencode2-adapter:steer"),
-          text: "And this one?",
-          attachments: [chart, missing, unsupported, document],
-        },
-      });
-      assert.equal((yield* Fiber.join(terminal))?.status, "completed");
-      assert.equal(prompts.length, 2);
-      for (const [index, attachment] of [screenshot, chart].entries()) {
-        const path = resolveAttachmentPath({ attachmentsDir, attachment })!;
-        assert.deepInclude(prompts[index], {
-          text: [
-            index === 0 ? "What is in this image?" : "And this one?",
-            `[Attached image "${attachment.name}" is saved at: ${path}]`,
-            `[Attached image "missing.png" is saved at: ${attachmentsDir}/${missing.id}.png]`,
-            `[Attached image "diagram.svg" is saved at: ${attachmentsDir}/${unsupported.id}.svg]`,
-            `[Attached file "requirements.pdf" is saved at: ${attachmentsDir}/${document.id}.pdf]`,
-          ].join("\n\n"),
+        const ids = yield* IdAllocator.IdAllocatorV2;
+        const terminal = yield* terminalOf(runtime).pipe(Effect.forkScoped);
+        const input = turnInput(thread);
+        yield* runtime.startTurn({
+          ...input,
+          message: {
+            ...input.message,
+            text: "What is in this image?",
+            attachments: [screenshot, missing, unsupported, document],
+          },
         });
-        if (external) {
-          assert.notProperty(prompts[index], "files");
-        } else {
+        yield* runtime.steerTurn({
+          threadId,
+          runId: input.runId,
+          providerThread: thread,
+          providerTurnId: ids.derive.providerTurn({
+            driver: OPENCODE_PROVIDER,
+            nativeTurnId: `${SESSION}:attempt:attempt:opencode2-adapter`,
+          }),
+          message: {
+            ...input.message,
+            messageId: MessageId.make("message:opencode2-adapter:steer"),
+            text: "And this one?",
+            attachments: [chart, missing, unsupported, document],
+          },
+        });
+        assert.equal((yield* Fiber.join(terminal))?.status, "completed");
+        assert.equal(prompts.length, 2);
+        for (const [index, attachment] of [screenshot, chart].entries()) {
+          const path = resolveAttachmentPath({ attachmentsDir, attachment })!;
+          assert.deepInclude(prompts[index], {
+            text: [
+              index === 0 ? "What is in this image?" : "And this one?",
+              `[Attached image "${attachment.name}" is saved at: ${path}]`,
+              `[Attached image "missing.png" is saved at: ${attachmentsDir}/${missing.id}.png]`,
+              `[Attached image "diagram.svg" is saved at: ${attachmentsDir}/${unsupported.id}.svg]`,
+              `[Attached file "requirements.pdf" is saved at: ${attachmentsDir}/${document.id}.pdf]`,
+            ].join("\n\n"),
+          });
           assert.deepInclude(prompts[index], {
             files: [
               {
@@ -3829,8 +3816,7 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
             ],
           });
         }
-      }
-    }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(IdAllocator.layer, NodeServices.layer))),
+      }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(IdAllocator.layer, NodeServices.layer))),
   );
 
   it.effect.each([

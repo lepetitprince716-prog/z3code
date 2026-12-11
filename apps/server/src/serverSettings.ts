@@ -101,7 +101,21 @@ const normalizeProviderInstances = (settings: ServerSettings): ServerSettings =>
   let changed = false;
   const providerInstances: Record<string, ProviderInstanceConfig> = {};
   for (const [instanceId, instance] of Object.entries(settings.providerInstances)) {
-    const config = instance.config;
+    let config = instance.config;
+    if (
+      instance.driver === "opencode" &&
+      typeof config === "object" &&
+      config !== null &&
+      ("serverUrl" in config || "serverPassword" in config)
+    ) {
+      const {
+        serverUrl: _url,
+        serverPassword: _password,
+        ...local
+      } = config as Record<string, unknown>;
+      config = local;
+      changed = true;
+    }
     // Leave malformed flags for driver schema validation rather than silently repairing them.
     if (
       config === null ||
@@ -109,7 +123,8 @@ const normalizeProviderInstances = (settings: ServerSettings): ServerSettings =>
       Array.isArray(config) ||
       typeof (config as { readonly enabled?: unknown }).enabled !== "boolean"
     ) {
-      providerInstances[instanceId] = instance;
+      providerInstances[instanceId] =
+        config === instance.config ? instance : { ...instance, config };
       continue;
     }
     const { enabled: configEnabled, ...restConfig } = config as Record<string, unknown> & {

@@ -6,7 +6,6 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
-import * as UrlParams from "effect/http/UrlParams";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { describe } from "vite-plus/test";
@@ -111,34 +110,5 @@ describe("OpenCode2Client message history", () => {
           "metadata" in fields && "recent" in fields.metadata ? previous.id : (fields.recent ?? ""),
       });
     }),
-  );
-});
-
-describe("OpenCode2Client native image jobs", () => {
-  it.effect.each([{ path: "/work/image.png", location: "/work" }])(
-    "reads remote image $path through its native filesystem location",
-    ({ path, location }) =>
-      Effect.gen(function* () {
-        const transport = HttpClient.make((request) =>
-          Effect.sync(() => {
-            assert.strictEqual(request.url, "http://remote.test/api/fs/read/image.png");
-            assert.deepEqual(UrlParams.toRecord(request.urlParams), {
-              "location[directory]": location,
-            });
-            return HttpClientResponse.fromWeb(
-              request,
-              new Response(Buffer.from("iVBORw0KGgo=", "base64")),
-            );
-          }),
-        );
-        const service = yield* OpenCode2Client.make.pipe(
-          Effect.provideService(HttpClient.HttpClient, transport),
-        );
-        const api = yield* service.connect({ baseUrl: "http://remote.test", password: "secret" });
-        assert.deepEqual(yield* api.readImage(path, "/work"), {
-          uri: "data:image/png;base64,iVBORw0KGgo=",
-          mime: "image/png",
-        });
-      }),
   );
 });

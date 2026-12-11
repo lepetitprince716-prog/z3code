@@ -10,9 +10,7 @@ import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
-import * as HttpClient from "effect/http/HttpClient";
 import { beforeEach } from "vite-plus/test";
-import { settingsSecretLiteral } from "@t3tools/contracts";
 
 import { OpenCodeSettings } from "../settings.ts";
 import type { ProviderCompatibilityLookup } from "@t3tools/provider-core/server/compatibility";
@@ -24,12 +22,7 @@ import {
   makeOpenCode2ModelLoader,
   type OpenCode2Model,
 } from "./status.ts";
-import { probeOpenCodeRuntime } from "./versionProbe.ts";
-import {
-  OPENCODE_1_RESPONSES,
-  OPENCODE_2_RESPONSES,
-  replayOpenCodeServer,
-} from "./probeResponses.fixture.ts";
+import { probeOpenCodeBinary } from "./versionProbe.ts";
 import { DEFAULT_VARIANT_CHOICE_ID } from "@t3tools/shared/model";
 const decodeOpenCodeSettings = Schema.decodeSync(OpenCodeSettings);
 
@@ -83,11 +76,7 @@ const OpenCodeRuntimeTestDouble: OpenCodeRuntime.OpenCodeRuntime["Service"] = {
           runtimeMock.state.closeCalls += 1;
         }),
       );
-      const effectiveServerPassword = OpenCodeRuntime.resolveOpenCodeServerPassword({
-        external: false,
-        ...(serverPassword !== undefined ? { serverPassword } : {}),
-        ...(environment !== undefined ? { environment } : {}),
-      });
+      const effectiveServerPassword = serverPassword ?? environment?.OPENCODE_SERVER_PASSWORD;
       return {
         url: "http://127.0.0.1:4301",
         ...(effectiveServerPassword !== undefined
@@ -96,30 +85,6 @@ const OpenCodeRuntimeTestDouble: OpenCodeRuntime.OpenCodeRuntime["Service"] = {
         version: "1.14.19",
         isRunning: Effect.succeed(true),
         exitCode: Effect.never,
-      };
-    }),
-  connectToOpenCodeServer: ({ serverUrl, serverPassword }) =>
-    Effect.gen(function* () {
-      if (runtimeMock.state.connectionError) {
-        return yield* new OpenCodeRuntime.OpenCodeRuntimeError({
-          operation: "global.health",
-          detail: runtimeMock.state.connectionError.message,
-          cause: runtimeMock.state.connectionError,
-        });
-      }
-      if (!serverUrl) {
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            runtimeMock.state.closeCalls += 1;
-          }),
-        );
-      }
-      return {
-        url: serverUrl ?? "http://127.0.0.1:4301",
-        ...(serverPassword ? { serverPassword } : {}),
-        version: "1.14.19",
-        exitCode: null,
-        external: Boolean(serverUrl),
       };
     }),
   runOpenCodeCommand: () =>
@@ -161,24 +126,20 @@ const layerTest = Layer.succeed(OpenCodeRuntime.OpenCodeRuntime, OpenCodeRuntime
   Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
 );
 
-// As the instance registry hands them to the driver: a referenced password is already read.
 const makeOpenCodeSettings = (overrides?: Partial<OpenCodeSettings>) => {
   const settings = decodeOpenCodeSettings({
     enabled: true,
     binaryPath: "opencode",
-    serverUrl: "",
-    serverPassword: "",
     customModels: [],
     ...overrides,
   });
-  return { ...settings, serverPassword: settingsSecretLiteral(settings.serverPassword) };
+  return settings;
 };
 
 const checkProvider = Effect.fn("checkProvider")(function* (
   settings: ReturnType<typeof makeOpenCodeSettings>,
   cwd = process.cwd(),
   environment?: NodeJS.ProcessEnv,
-  server = replayOpenCodeServer(OPENCODE_1_RESPONSES, settings.serverPassword),
   openCode2Models: Effect.Effect<
     ReadonlyArray<OpenCode2Model>,
     OpenCodeRuntime.OpenCodeRuntimeError
@@ -190,11 +151,9 @@ const checkProvider = Effect.fn("checkProvider")(function* (
       const serverOwner = yield* OpenCodeServerOwner.make({
         binaryPath: settings.binaryPath,
         directory: cwd,
-        ...(settings.serverPassword ? { serverPassword: settings.serverPassword } : {}),
         ...(environment ? { environment } : {}),
       });
-      const probe = probeOpenCodeRuntime(settings, environment).pipe(
-        Effect.provideService(HttpClient.HttpClient, server),
+      const probe = probeOpenCodeBinary(settings.binaryPath, environment).pipe(
         Effect.provideService(OpenCodeRuntime.OpenCodeRuntime, OpenCodeRuntimeTestDouble),
       );
       return yield* checkOpenCodeProviderStatus(
@@ -202,7 +161,6 @@ const checkProvider = Effect.fn("checkProvider")(function* (
         cwd,
         probe,
         openCode2Models,
-        environment,
         compatibility,
       ).pipe(Effect.provideService(OpenCodeServerOwner.OpenCodeServerOwner, serverOwner));
     }),
@@ -370,7 +328,6 @@ it.layer(layerTest)("checkOpenCodeProviderStatus", (it) => {
         makeOpenCodeSettings(),
         process.cwd(),
         undefined,
-        undefined,
         Effect.succeed([
           { providerID: "opencode", id: "big-pickle", name: "Big Pickle", variants: [] },
           {
@@ -501,7 +458,6 @@ it.layer(layerTest)("checkOpenCodeProviderStatus", (it) => {
         makeOpenCodeSettings(),
         process.cwd(),
         undefined,
-        undefined,
         Effect.succeed(
           releases.map(([providerID, id, family, releaseDate, status, cost]) => ({
             providerID,
@@ -520,56 +476,11 @@ it.layer(layerTest)("checkOpenCodeProviderStatus", (it) => {
   );
 });
 
-it.layer(layerTest)("checkOpenCodeProviderStatus with configured server URL", (it) => {
-  it.effect.each(["401 Unauthorized", "status=403 body={}"])(
-    "keeps explicit authentication rejection actionable: %s",
-    (detail) =>
-      Effect.gen(function* () {
-        runtimeMock.state.connectionError = new Error(detail);
-        const snapshot = yield* checkProvider(
-          makeOpenCodeSettings({ serverUrl: "http://127.0.0.1:9999" }),
-        );
-
-        NodeAssert.equal(snapshot.status, "error");
-        NodeAssert.equal(snapshot.auth.status, "unauthenticated");
-        NodeAssert.equal(
-          snapshot.message,
-          "OpenCode server rejected authentication. Check the server URL and password.",
-        );
-      }),
-  );
-
-  it.effect("routes a configured OpenCode 2 server to the 2.x check, never via 1.x", () =>
-    Effect.gen(function* () {
-      const settings = makeOpenCodeSettings({
-        serverUrl: "http://127.0.0.1:9999",
-        serverPassword: "secret-password",
-      });
-      const snapshot = yield* checkProvider(
-        settings,
-        process.cwd(),
-        undefined,
-        replayOpenCodeServer(OPENCODE_2_RESPONSES, "secret-password"),
-      );
-
-      NodeAssert.equal(snapshot.status, "warning");
-      NodeAssert.equal(snapshot.version, "2.0.18");
-      NodeAssert.equal("installedVersion" in snapshot, false);
-      NodeAssert.deepEqual(snapshot.supportedRuntimeModes, [
-        "approval-required",
-        "auto-accept-edits",
-        "auto",
-        "full-access",
-      ]);
-      NodeAssert.equal(runtimeMock.state.sdkClientInputs.length, 0);
-    }),
-  );
-
+it.layer(layerTest)("OpenCode version compatibility", (it) => {
   it.effect("reports a version the policy rates broken before loading inventory", () =>
     Effect.gen(function* () {
       const snapshot = yield* checkProvider(
         makeOpenCodeSettings(),
-        undefined,
         undefined,
         undefined,
         undefined,

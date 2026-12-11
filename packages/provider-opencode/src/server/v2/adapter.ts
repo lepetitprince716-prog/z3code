@@ -694,7 +694,6 @@ const INTERRUPT_TIMEOUT = 10_000;
 const INSTRUCTIONS_KEY = "t3-code";
 const RECONNECT_ATTEMPTS = 5;
 const RECONNECT_DELAY = "2 seconds";
-const RECONCILE_TIMEOUT = "15 seconds";
 const RECONNECT_WAIT = "30 seconds";
 const OWNED_RECONNECT_SCHEDULE = Schedule.exponential(RECONNECT_DELAY).pipe(
   Schedule.modifyDelay(({ duration }) =>
@@ -731,18 +730,13 @@ const OWNED_RECOVERY_RETRY = {
   while: (error: unknown) => !isPermanentRecoveryError(error),
 };
 // Retries an owned server's request until it answers or the process exits.
-const whileAlive = <A, E, R>(
-  processExit: Effect.Effect<unknown> | undefined,
-  effect: Effect.Effect<A, E, R>,
-) =>
-  processExit === undefined
-    ? effect
-    : effect.pipe(
-        Effect.retry(OWNED_RECOVERY_RETRY),
-        Effect.raceFirst(
-          processExit.pipe(Effect.andThen(Effect.fail(new OpenCode2ServerExitedError()))),
-        ),
-      );
+const whileAlive = <A, E, R>(processExit: Effect.Effect<unknown>, effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(
+    Effect.retry(OWNED_RECOVERY_RETRY),
+    Effect.raceFirst(
+      processExit.pipe(Effect.andThen(Effect.fail(new OpenCode2ServerExitedError()))),
+    ),
+  );
 class OpenCode2ServerExitedError extends Schema.TaggedError<OpenCode2ServerExitedError>()(
   "OpenCode2ServerExitedError",
   {},
@@ -3204,27 +3198,23 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       const files: Array<{ uri: string; mime: string }> = [];
       yield* Effect.gen(function* () {
         if (outcome !== "completed" || previewPath === undefined) return;
-        const image = yield* (
-          connection.external
-            ? connection.readImage(previewPath, state.directory)
-            : Effect.gen(function* () {
-                const mime = OpenCode2Client.imagePreviewMime(paths.extname(previewPath));
-                const info = yield* fileSystem.stat(previewPath);
-                if (mime === undefined || info.size > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES)
-                  return yield* new OpenCode2Client.OpenCode2ImageError({
-                    cause: "Unsupported image preview",
-                  });
-                const bytes = yield* fileSystem.readFile(previewPath);
-                if (bytes.byteLength > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES)
-                  return yield* new OpenCode2Client.OpenCode2ImageError({
-                    cause: "Image exceeds preview limit",
-                  });
-                return {
-                  uri: `data:${mime};base64,${Buffer.from(bytes).toString("base64")}`,
-                  mime,
-                };
-              })
-        ).pipe(Effect.timeout(INVENTORY_TIMEOUT), Effect.option);
+        const image = yield* Effect.gen(function* () {
+          const mime = OpenCode2Client.imagePreviewMime(paths.extname(previewPath));
+          const info = yield* fileSystem.stat(previewPath);
+          if (mime === undefined || info.size > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES)
+            return yield* new OpenCode2Client.OpenCode2ImageError({
+              cause: "Unsupported image preview",
+            });
+          const bytes = yield* fileSystem.readFile(previewPath);
+          if (bytes.byteLength > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES)
+            return yield* new OpenCode2Client.OpenCode2ImageError({
+              cause: "Image exceeds preview limit",
+            });
+          return {
+            uri: `data:${mime};base64,${Buffer.from(bytes).toString("base64")}`,
+            mime,
+          };
+        }).pipe(Effect.timeout(INVENTORY_TIMEOUT), Effect.option);
         if (Option.isSome(image)) files.push(image.value);
       }).pipe(
         Effect.ensuring(
@@ -4007,18 +3997,14 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       }
       // An owned process's exit, rather than a read deadline, bounds recovery; the bounded retry
       // below then borrows a restarted server. HTTP waits stay outside the event lock so Stop can still settle.
-      yield* next.processExit === undefined
-        ? reconcile().pipe(Effect.timeout(RECONCILE_TIMEOUT))
-        : whileAlive(next.processExit, reconcile());
+      yield* whileAlive(next.processExit, reconcile());
       return stream;
     }).pipe(
       // Borrows and process exits stay bounded; only a live owned process is waited on above.
       Effect.retry({
         times: RECONNECT_ATTEMPTS - 1,
         schedule: Schedule.spaced(RECONNECT_DELAY),
-        ...(connection.processExit === undefined
-          ? {}
-          : { while: (error: unknown) => !isPermanentRecoveryError(error) }),
+        while: (error: unknown) => !isPermanentRecoveryError(error),
       }),
     );
 
@@ -4123,20 +4109,6 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
         { concurrency: 4, discard: true },
       );
     }).pipe(Effect.repeat(Schedule.spaced("2 seconds")), Effect.forkScoped);
-
-    // External servers outlive T3; stop their turns before losing observation.
-    if (connection.external) {
-      yield* Effect.addFinalizer(() =>
-        Effect.forEach(
-          [...threads].filter(([, state]) => state.active !== undefined),
-          ([sessionId]) =>
-            client.session
-              .interrupt({ sessionID: Session.ID.make(sessionId) })
-              .pipe(Effect.timeout("1 second"), Effect.ignore({ log: true })),
-          { concurrency: 8, discard: true },
-        ),
-      );
-    }
 
     const readModels = (directory: string) =>
       Effect.suspend(() => {
@@ -4539,8 +4511,6 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
 
     const promptFiles = Effect.fnUntraced(function* (attachments: ReadonlyArray<ChatAttachment>) {
       const files: Array<{ uri: string; name: string }> = [];
-      // An external server may not share T3's attachment directory.
-      if (connection.external) return files;
       for (const attachment of attachments) {
         if (!isProviderNativeImageAttachment(attachment)) continue;
         const path = host.resolveAttachmentPath(attachment);
@@ -4598,7 +4568,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       mcpSession: McpProviderSession.McpProviderSessionConfig | undefined,
     ) {
       // Unlike T3's own endpoint, the user's servers do not depend on reaching
-      // T3, so an external OpenCode server gets them too.
+      // T3.
       const servers = mcpSession?.tools?.servers ?? [];
       if (servers.length === 0 && state.userMcp.length === 0) return;
       const prefix = yield* userMcpPrefixFor(threadId);
@@ -4663,9 +4633,8 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       const mcpSession = yield* mcpSessions.read(turnInput.threadId);
       const directory = turnInput.runtimePolicy.cwd ?? host.paths.cwd;
       const name = yield* mcpServerNameFor(turnInput.threadId);
-      // An external server may not reach T3's MCP endpoint, as with 1.x.
       const wanted =
-        mcpSession === undefined || connection.external
+        mcpSession === undefined
           ? undefined
           : { name, directory, credential: mcpSession.authorizationHeader };
       if (

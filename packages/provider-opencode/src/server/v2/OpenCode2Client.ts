@@ -1,5 +1,3 @@
-import * as Path from "effect/Path";
-import { PROVIDER_SEND_TURN_MAX_IMAGE_BYTES } from "@t3tools/contracts";
 import { OpenCode, type OpenCodeClient } from "@opencode/client/effect";
 import { OpenCodeEvent } from "@opencode/protocol/groups/event";
 import * as Context from "effect/Context";
@@ -100,10 +98,6 @@ export interface OpenCode2Api {
   readonly imageJobs: (
     sessionID: string,
   ) => Effect.Effect<ReadonlyArray<typeof NativeImageJob.Type>, OpenCode2ImageError>;
-  readonly readImage: (
-    path: string,
-    directory: string,
-  ) => Effect.Effect<{ uri: string; mime: string }, OpenCode2ImageError>;
   readonly events: Effect.Effect<
     Stream.Stream<
       OpenCode2StreamEvent,
@@ -272,7 +266,6 @@ const fillCompactionRecents = HttpClient.transformResponse(
 /** @public */
 export const make = Effect.gen(function* () {
   const httpClient = yield* HttpClient.HttpClient;
-  const paths = yield* Path.Path.pipe(Effect.provide(Path.layer));
   return OpenCode2Client.of({
     connect: Effect.fn("OpenCode2Client.connect")(function ({ baseUrl, password }) {
       const authenticated = HttpClient.mapRequest(
@@ -312,32 +305,6 @@ export const make = Effect.gen(function* () {
                 ),
                 Effect.mapError((cause) => new OpenCode2ImageError({ cause })),
               ),
-          readImage: Effect.fn("OpenCode2Client.readImage")(
-            function* (path: string, directory: string) {
-              const mime = imagePreviewMime(paths.extname(path));
-              if (mime === undefined)
-                return yield* new OpenCode2ImageError({ cause: "Unsupported image format" });
-              const relative = paths.relative(directory, path);
-              // OpenCode confines reads to the requested location, including its own temp images.
-              const outside =
-                relative === ".." ||
-                relative.startsWith(`..${paths.sep}`) ||
-                paths.isAbsolute(relative);
-              const location = outside ? paths.dirname(path) : directory;
-              const file = outside ? paths.basename(path) : relative;
-              const response = yield* authenticated
-                .get(`${baseUrl}/api/fs/read/${encodeURIComponent(file)}`, {
-                  urlParams: { "location[directory]": location },
-                })
-                .pipe(Effect.flatMap(HttpClientResponse.filterStatusOk));
-              const bytes = yield* response.arrayBuffer;
-              if (bytes.byteLength > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES)
-                return yield* new OpenCode2ImageError({ cause: "Image exceeds preview limit" });
-              return { uri: `data:${mime};base64,${Buffer.from(bytes).toString("base64")}`, mime };
-            },
-            Effect.timeout("10 seconds"),
-            Effect.mapError((cause) => new OpenCode2ImageError({ cause })),
-          ),
           events: readEvents.pipe(
             Effect.provideService(
               HttpClient.HttpClient,

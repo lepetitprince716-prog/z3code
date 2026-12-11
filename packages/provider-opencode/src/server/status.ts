@@ -7,7 +7,6 @@ import {
   type ServerProviderModel,
   type ServerProviderSkill,
   type ServerProviderSlashCommand,
-  settingsSecretLiteral,
 } from "@t3tools/contracts";
 import type { OpenCodeSettings } from "../settings.ts";
 import * as Cause from "effect/Cause";
@@ -80,52 +79,13 @@ function normalizedErrorMessage(cause: unknown): string | undefined {
 
 function formatOpenCodeProbeError(input: {
   readonly cause: unknown;
-  readonly isExternalServer: boolean;
   readonly phase: "version" | "inventory";
-  readonly serverUrl: string;
 }): {
   readonly installed: boolean;
   readonly message: string;
-  readonly authStatus?: "unauthenticated";
 } {
   const detail = normalizedErrorMessage(input.cause);
   const lower = detail?.toLowerCase() ?? "";
-
-  if (input.isExternalServer) {
-    // Bare auth-code digits can be part of the endpoint's port or path.
-    if (
-      /(?:^|\s)(?:status(?:\s+code)?(?:\s*[:=]\s*|\s+)|http(?:\/\d(?:\.\d)?)?\s+)(?:401|403)\b/.test(
-        lower,
-      ) ||
-      /\b(?:unauthorized|forbidden)\b/.test(lower)
-    ) {
-      return {
-        installed: true,
-        authStatus: "unauthenticated",
-        message: "OpenCode server rejected authentication. Check the server URL and password.",
-      };
-    }
-
-    if (
-      lower.includes("econnrefused") ||
-      lower.includes("enotfound") ||
-      lower.includes("fetch failed") ||
-      lower.includes("networkerror") ||
-      lower.includes("timed out") ||
-      lower.includes("timeout") ||
-      lower.includes("socket hang up")
-    ) {
-      return {
-        installed: true,
-        message: `Couldn't reach the configured OpenCode server at ${input.serverUrl}. Check that the server is running and the URL is correct.`,
-      };
-    }
-
-    return {
-      installed: true,
-      message: detail ?? "Failed to connect to the configured OpenCode server.",
-    };
-  }
 
   if (lower.includes("enoent") || lower.includes("notfound")) {
     return {
@@ -163,7 +123,6 @@ function formatOpenCodeProbeError(input: {
 // The status check owns the span; keep handled failures visible without adding another span.
 const logDiscoveryFailure = Effect.fnUntraced(function* (input: {
   readonly phase: "version" | "inventory" | "models";
-  readonly isExternalServer: boolean;
   readonly version?: string;
   readonly cause?: Cause.Cause<unknown>;
 }) {
@@ -172,7 +131,6 @@ const logDiscoveryFailure = Effect.fnUntraced(function* (input: {
     provider: "opencode",
     phase: input.phase,
     outcome,
-    serverMode: input.isExternalServer ? "external" : "managed",
     ...(input.version === undefined ? {} : { version: input.version }),
   };
   yield* Effect.annotateCurrentSpan({
@@ -501,10 +459,7 @@ export const makePendingOpenCodeProvider = Effect.fn(
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message:
-          openCodeSettings.serverUrl.trim().length > 0
-            ? "OpenCode is disabled in T3 Code settings. A server URL is configured."
-            : "OpenCode is disabled in T3 Code settings.",
+        message: "OpenCode is disabled in T3 Code settings.",
       },
     });
   }
@@ -957,7 +912,6 @@ const checkOpenCode2 = Effect.fn("checkOpenCode2")(function* (
   if (result._tag === "Failure") {
     yield* logDiscoveryFailure({
       phase: "models",
-      isExternalServer: settings.serverUrl.trim().length > 0,
       version,
       cause: result.cause,
     });
@@ -977,7 +931,6 @@ const checkOpenCode2 = Effect.fn("checkOpenCode2")(function* (
   if (result.value.length === 0) {
     yield* logDiscoveryFailure({
       phase: "models",
-      isExternalServer: settings.serverUrl.trim().length > 0,
       version,
     });
   }
@@ -1002,7 +955,6 @@ export const checkOpenCodeProviderStatus = Effect.fn("checkOpenCodeProviderStatu
     ReadonlyArray<OpenCode2Model>,
     OpenCodeRuntime.OpenCodeRuntimeError
   >,
-  environment?: NodeJS.ProcessEnv,
   compatibility: ProviderCompatibilityLookup = noCompatibilityPolicy,
 ): Effect.fn.Return<
   ServerProviderDraft,
@@ -1013,7 +965,6 @@ export const checkOpenCodeProviderStatus = Effect.fn("checkOpenCodeProviderStatu
   const serverOwner = yield* OpenCodeServerOwner.OpenCodeServerOwner;
   const checkedAt = DateTime.formatIso(yield* DateTime.now);
   const customModels = openCodeSettings.customModels;
-  const isExternalServer = openCodeSettings.serverUrl.trim().length > 0;
 
   const fallback = (
     cause: unknown,
@@ -1022,9 +973,7 @@ export const checkOpenCodeProviderStatus = Effect.fn("checkOpenCodeProviderStatu
   ) => {
     const failure = formatOpenCodeProbeError({
       cause,
-      isExternalServer,
       phase,
-      serverUrl: openCodeSettings.serverUrl,
     });
     return buildServerProvider({
       presentation: OPENCODE_PRESENTATION,
@@ -1035,7 +984,7 @@ export const checkOpenCodeProviderStatus = Effect.fn("checkOpenCodeProviderStatu
         installed: failure.installed,
         version,
         status: "error",
-        auth: { status: failure.authStatus ?? "unknown" },
+        auth: { status: "unknown" },
         message: failure.message,
       },
     });
@@ -1052,9 +1001,7 @@ export const checkOpenCodeProviderStatus = Effect.fn("checkOpenCodeProviderStatu
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message: isExternalServer
-          ? "OpenCode is disabled in T3 Code settings. A server URL is configured."
-          : "OpenCode is disabled in T3 Code settings.",
+        message: "OpenCode is disabled in T3 Code settings.",
       },
     });
   }
@@ -1071,7 +1018,7 @@ export const checkOpenCodeProviderStatus = Effect.fn("checkOpenCodeProviderStatu
     ),
   );
   if (probedExit._tag === "Failure") {
-    yield* logDiscoveryFailure({ phase: "version", isExternalServer, cause: probedExit.cause });
+    yield* logDiscoveryFailure({ phase: "version", cause: probedExit.cause });
     return fallback(Cause.squash(probedExit.cause));
   }
   const probed = probedExit.value;
@@ -1103,7 +1050,7 @@ export const checkOpenCodeProviderStatus = Effect.fn("checkOpenCodeProviderStatu
   const refused = yield* refuseBroken(probed.version);
   if (refused !== undefined) return refused;
 
-  const installedVersion = isExternalServer ? {} : { installedVersion: probed.version };
+  const installedVersion = { installedVersion: probed.version };
   let version = probed.version;
   const loadInventory = Effect.fnUntraced(function* (server: {
     readonly url: string;
@@ -1120,21 +1067,8 @@ export const checkOpenCodeProviderStatus = Effect.fn("checkOpenCodeProviderStatu
       }),
     );
   });
-  const inventoryEffect = isExternalServer
-    ? openCodeRuntime
-        .connectToOpenCodeServer({
-          binaryPath: openCodeSettings.binaryPath,
-          directory: cwd,
-          serverUrl: openCodeSettings.serverUrl,
-          ...(settingsSecretLiteral(openCodeSettings.serverPassword)
-            ? { serverPassword: settingsSecretLiteral(openCodeSettings.serverPassword) }
-            : {}),
-          ...(environment !== undefined ? { environment } : {}),
-        })
-        .pipe(Effect.flatMap(loadInventory), Effect.scoped)
-    : serverOwner.withServer(loadInventory);
   const inventoryExit = yield* Effect.exit(
-    inventoryEffect.pipe(
+    serverOwner.withServer(loadInventory).pipe(
       Effect.mapError(
         (cause) =>
           new OpenCodeProbeError({
@@ -1150,7 +1084,6 @@ export const checkOpenCodeProviderStatus = Effect.fn("checkOpenCodeProviderStatu
   if (inventoryExit._tag === "Failure") {
     yield* logDiscoveryFailure({
       phase: "inventory",
-      isExternalServer,
       version,
       cause: inventoryExit.cause,
     });
@@ -1168,7 +1101,7 @@ export const checkOpenCodeProviderStatus = Effect.fn("checkOpenCodeProviderStatu
   const connectedCount = inventoryExit.value.providerList.connected.length;
   const catalogReady = connectedCount > 0 && catalogModels !== undefined;
   if (connectedCount > 0 && catalogModels === undefined) {
-    yield* logDiscoveryFailure({ phase: "inventory", isExternalServer, version });
+    yield* logDiscoveryFailure({ phase: "inventory", version });
   }
   return {
     ...buildServerProvider({
@@ -1190,10 +1123,8 @@ export const checkOpenCodeProviderStatus = Effect.fn("checkOpenCodeProviderStatu
           connectedCount > 0 && !catalogReady
             ? "OpenCode upstream providers are connected, but it did not list any models yet."
             : connectedCount > 0
-              ? `${connectedCount} upstream provider${connectedCount === 1 ? "" : "s"} connected through ${isExternalServer ? "the configured OpenCode server" : "OpenCode"}.`
-              : isExternalServer
-                ? "Connected to the configured OpenCode server, but it did not report any connected upstream providers."
-                : "OpenCode is available, but it did not report any connected upstream providers.",
+              ? `${connectedCount} upstream provider${connectedCount === 1 ? "" : "s"} connected through OpenCode.`
+              : "OpenCode is available, but it did not report any connected upstream providers.",
       },
     }),
     ...installedVersion,
