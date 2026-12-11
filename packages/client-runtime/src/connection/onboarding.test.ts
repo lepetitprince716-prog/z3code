@@ -15,7 +15,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as RpcHttp from "../rpc/http.ts";
 import type * as RpcSession from "../rpc/session.ts";
 import * as ClientCapabilities from "../platform/capabilities.ts";
-import * as ManagedRelay from "../relay/managedRelay.ts";
+import { ManagedRelayDpopSigner } from "../authorization/dpopSigner.ts";
 import * as Persistence from "../platform/persistence.ts";
 import { fetchRemoteSessionState } from "../authorization/remote.ts";
 import {
@@ -602,8 +602,8 @@ describe("connection onboarding", () => {
           layerPairingOnboarding({ accessTokenRenewal: renews }),
           signer
             ? Layer.succeed(
-                ManagedRelay.ManagedRelayDpopSigner,
-                ManagedRelay.ManagedRelayDpopSigner.of({
+                ManagedRelayDpopSigner,
+                ManagedRelayDpopSigner.of({
                   thumbprint: Effect.succeed("device-key"),
                   createProof: (proof) => Effect.succeed(`proof:${proof.url}`),
                 }),
@@ -840,8 +840,8 @@ describe("pairing directly over T3 Connect", () => {
         ),
         Layer.provideMerge(
           Layer.succeed(
-            ManagedRelay.ManagedRelayDpopSigner,
-            ManagedRelay.ManagedRelayDpopSigner.of({
+            ManagedRelayDpopSigner,
+            ManagedRelayDpopSigner.of({
               thumbprint: Effect.succeed("device-key"),
               createProof: (proof) => Effect.succeed(`proof:${proof.url}`),
             }),

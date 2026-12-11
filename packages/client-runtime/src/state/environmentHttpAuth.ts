@@ -15,7 +15,7 @@ import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import type { PreparedConnection, PreparedHttpAuthorization } from "../connection/model.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
-import * as ManagedRelay from "../relay/managedRelay.ts";
+import { ManagedRelayDpopSigner } from "../authorization/dpopSigner.ts";
 import {
   executeEnvironmentHttpRequest,
   makeEnvironmentHttpApiGroupClient,
@@ -64,7 +64,7 @@ const buildEnvironmentAuthHeaders = Effect.fn("environmentHttpAuth.buildEnvironm
     authorization: PreparedHttpAuthorization | null,
     method: HttpMethod.HttpMethod,
     url: string,
-    signer: Option.Option<ManagedRelay.ManagedRelayDpopSigner["Service"]>,
+    signer: Option.Option<ManagedRelayDpopSigner["Service"]>,
   ): Effect.fn.Return<EnvironmentHttpAuthHeaders, RemoteEnvironmentAuthFetchError> {
     if (authorization === null) {
       return {};
@@ -148,7 +148,7 @@ export const executeConnectedEnvironmentHttpRequest = Effect.fn(
   return yield* executeAuthenticatedEnvironmentHttpRequest({
     ...input,
     prepared: prepared.value,
-    signer: yield* Effect.serviceOption(ManagedRelay.ManagedRelayDpopSigner),
+    signer: yield* Effect.serviceOption(ManagedRelayDpopSigner),
     remoteAuthorization: yield* Effect.serviceOption(
       RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization,
     ),
@@ -167,7 +167,7 @@ const executeEnvironmentRequest = Effect.fnUntraced(function* <
     PreparedConnection,
     "environmentId" | "httpBaseUrl" | "httpAuthorization" | "target"
   >;
-  readonly signer: Option.Option<ManagedRelay.ManagedRelayDpopSigner["Service"]>;
+  readonly signer: Option.Option<ManagedRelayDpopSigner["Service"]>;
   readonly remoteAuthorization?: Option.Option<
     RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization["Service"]
   >;

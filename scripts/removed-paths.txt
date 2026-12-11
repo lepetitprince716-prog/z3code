@@ -177,6 +177,7 @@ apps/web/src/browserFaviconStore.ts
 apps/web/src/browserHistoryStore.browser.test.ts
 apps/web/src/browserHistoryStore.test.ts
 apps/web/src/browserHistoryStore.ts
+apps/web/src/cloud/dpop.ts
 apps/web/src/components/ChatView.previewAttach.browser.test.tsx
 apps/web/src/components/CommandPalettePortForwardItems.tsx
 apps/web/src/components/GitHubStarPrompt.test.ts
@@ -410,6 +411,8 @@ packages/client-runtime/src/readAloud.test.ts
 packages/client-runtime/src/readAloud.ts
 packages/client-runtime/src/readAloudEmoji.test.ts
 packages/client-runtime/src/readAloudEmoji.ts
+packages/client-runtime/src/relay/dpopProof.test.ts
+packages/client-runtime/src/relay/dpopProof.ts
 packages/client-runtime/src/state/device.ts
 packages/client-runtime/src/state/deviceHubAccess.ts
 packages/client-runtime/src/state/issueTrackers.test.ts

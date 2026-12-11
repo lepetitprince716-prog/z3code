@@ -1,6 +1,6 @@
 import { msg } from "gt-react";
 import { m } from "../i18n/messages";
-import { DpopProof } from "@t3tools/client-runtime/relay";
+import { DpopProof } from "@t3tools/client-runtime/authorization";
 import { computeDpopJwkThumbprint, DpopPublicJwk } from "@t3tools/shared/dpop";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -28,7 +28,7 @@ const DPOP_KEY_STORE_NAME = "keys";
 const DPOP_KEY_ID = "relay-dpop-proof-key";
 const decodeDpopPublicJwk = Schema.decodeUnknownEffect(DpopPublicJwk);
 
-export const layer = Layer.mergeAll(Digest.layerWebCrypto, Signature.layerWebCrypto).pipe(
+const layerCrypto = Layer.mergeAll(Digest.layerWebCrypto, Signature.layerWebCrypto).pipe(
   Layer.provideMerge(SecureRandom.layerWebCrypto),
 );
 
@@ -142,7 +142,7 @@ const generateBrowserDpopKey = Effect.gen(function* () {
 });
 
 /** The stored key, or a new one persisted on first use, as a DPoP proof key. */
-export const loadOrCreateProofKey = Effect.fn("dpop.loadOrCreateProofKey")(function* () {
+const loadOrCreateProofKey = Effect.fn("dpop.loadOrCreateProofKey")(function* () {
   const signature = yield* Signature.Signature;
   const stored = yield* readStoredBrowserDpopKey();
   const browserKey = stored ?? (yield* generateBrowserDpopKey);
@@ -165,3 +165,8 @@ export const loadOrCreateProofKey = Effect.fn("dpop.loadOrCreateProofKey")(funct
       ),
   } satisfies DpopProof.DpopProofKey;
 });
+
+export const layerSigner = DpopProof.layerSigner({
+  keyStore: "indexed-db",
+  loadOrCreateKey: loadOrCreateProofKey(),
+}).pipe(Layer.provideMerge(layerCrypto));

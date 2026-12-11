@@ -8,7 +8,7 @@ import * as RelayTracing from "@t3tools/shared/relayTracing";
 import * as PrimaryEnvironmentHttpClient from "../environments/primary/httpClient";
 import * as PrimaryEnvironmentHttpLayer from "../environments/primary/httpLayer";
 
-import * as Dpop from "../cloud/dpop";
+import * as Dpop from "../connection/dpop";
 import * as ManagedRelayLayer from "../cloud/managedRelayLayer";
 import {
   relayTelemetryEnabled,
@@ -36,7 +36,7 @@ const layerRelayTracing = RelayTracing.layer(
 
 type RuntimeLayerSource =
   | typeof layerHttpClient
-  | typeof Dpop.layer
+  | typeof Dpop.layerSigner
   | typeof Socket.layerWebSocketConstructorGlobal
   | typeof layerRelayTracing
   | typeof ClientTracer.layer
@@ -65,12 +65,12 @@ export function __setPrimaryHttpRunnerForTests(runner?: PrimaryHttpEffectRunner)
 
 const layerRuntime = Layer.mergeAll(
   layerHttpClient,
-  Dpop.layer,
+  Dpop.layerSigner,
   Socket.layerWebSocketConstructorGlobal,
   ClientTracer.layer,
   layerRelayTracing,
   ManagedRelayLayer.layer(configuredRelayUrl()).pipe(
-    Layer.provide(Layer.mergeAll(layerHttpClient, Dpop.layer)),
+    Layer.provide(Layer.mergeAll(layerHttpClient, Dpop.layerSigner)),
   ),
 );
 

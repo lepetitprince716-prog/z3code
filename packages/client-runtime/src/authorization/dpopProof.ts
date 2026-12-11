@@ -1,5 +1,5 @@
-// RFC 9449 DPoP proofs for relay requests. Platforms supply the key: web keeps a
-// non-extractable WebCrypto key, mobile signs with the platform's P-256 through a native module.
+// RFC 9449 DPoP proofs use a platform-supplied key. The browser stores a
+// non-extractable WebCrypto key in IndexedDB.
 import { msg } from "gt-i18n";
 import { MarkedText, translatableMessage } from "../errors/translatable.ts";
 import { normalizeDpopHtu, type DpopPublicJwk } from "@t3tools/shared/dpopCommon";
@@ -18,7 +18,7 @@ import {
   ManagedRelayDpopKeyLoadError,
   ManagedRelayDpopProofCreationError,
   ManagedRelayDpopSigner,
-} from "./managedRelay.ts";
+} from "./dpopSigner.ts";
 
 export class DpopProofError extends Schema.TaggedError<DpopProofError>()("DpopProofError", {
   message: Schema.String,
@@ -66,7 +66,7 @@ export const createProof = Effect.fn("DpopProof.createProof")(function* (input: 
   return `${header}.${payload}.${Base64Url.encode(signature)}`;
 });
 
-/** A relay DPoP signer that loads its key once and keeps it; a failed load is retried. */
+/** A DPoP signer that loads its key once and keeps it; a failed load is retried. */
 export const layerSigner = <E, R>(options: {
   readonly keyStore: ManagedRelayDpopKeyLoadError["keyStore"];
   readonly loadOrCreateKey: Effect.Effect<DpopProofKey, E, R>;

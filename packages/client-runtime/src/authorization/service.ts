@@ -36,6 +36,7 @@ import { isNearbyAddress } from "../connection/routes.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
 import { environmentEndpointUrl } from "../environment/endpoint.ts";
 import * as ClientCapabilities from "../platform/capabilities.ts";
+import { ManagedRelayDpopSigner } from "./dpopSigner.ts";
 import * as ManagedRelay from "../relay/managedRelay.ts";
 import * as TokenStore from "./tokenStore.ts";
 import * as Clock from "effect/Clock";
@@ -188,7 +189,7 @@ const makeWithOptions = Effect.fn("RemoteEnvironmentAuthorization.make")(functio
   options: RemoteEnvironmentAuthorizationOptions = {},
 ) {
   const serviceScope = yield* Scope.Scope;
-  const signer = yield* ManagedRelay.ManagedRelayDpopSigner;
+  const signer = yield* ManagedRelayDpopSigner;
   const relay = yield* ManagedRelay.ManagedRelayClient;
   const cloudSession = yield* ClientCapabilities.CloudSession;
   const deviceIdentity = yield* ClientCapabilities.RelayDeviceIdentity;

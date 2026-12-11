@@ -29,6 +29,7 @@ import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as ConnectionCredentialStore from "./credentialStore.ts";
 import * as TokenStore from "../authorization/tokenStore.ts";
 import * as ClientCapabilities from "../platform/capabilities.ts";
+import { ManagedRelayDpopSigner } from "../authorization/dpopSigner.ts";
 import * as ManagedRelay from "../relay/managedRelay.ts";
 import * as RpcHttp from "../rpc/http.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
@@ -1447,7 +1448,7 @@ describe("EnvironmentSupervisor", () => {
             return Promise.reject(new Error(`Unexpected HTTP request to ${request.url}`));
         }
       }) satisfies typeof fetch;
-      const signer = ManagedRelay.ManagedRelayDpopSigner.of({
+      const signer = ManagedRelayDpopSigner.of({
         thumbprint: Effect.succeed("test-thumbprint"),
         createProof: () => Effect.succeed("test-proof"),
       });
@@ -1493,7 +1494,7 @@ describe("EnvironmentSupervisor", () => {
         Effect.provide(
           Layer.mergeAll(
             layerHttp,
-            Layer.succeed(ManagedRelay.ManagedRelayDpopSigner, signer),
+            Layer.succeed(ManagedRelayDpopSigner, signer),
             Layer.succeed(ManagedRelay.ManagedRelayClient, relay),
             Layer.succeed(ClientCapabilities.CloudSession, {
               identity: Effect.succeedSome({ accountId: "test-account" }),

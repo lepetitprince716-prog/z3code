@@ -18,7 +18,7 @@ import * as Schema from "effect/Schema";
 
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import { RelayConnectionTarget } from "../connection/model.ts";
-import * as ManagedRelay from "../relay/managedRelay.ts";
+import { ManagedRelayDpopSigner } from "../authorization/dpopSigner.ts";
 import { executeAuthenticatedEnvironmentHttpRequest } from "./environmentHttpAuth.ts";
 import { createRuntimeCommand } from "./runtime.ts";
 
@@ -81,7 +81,7 @@ const callConnectMcpApproval = Effect.fn("clientRuntime.state.connectMcpApproval
           label: authorized.label,
         }),
       },
-      signer: yield* Effect.serviceOption(ManagedRelay.ManagedRelayDpopSigner),
+      signer: yield* Effect.serviceOption(ManagedRelayDpopSigner),
       // A token for an unsaved environment is not cached, so reuse this one until it is rejected.
       remoteAuthorization: Option.some(
         RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization.of({

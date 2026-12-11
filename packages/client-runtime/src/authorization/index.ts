@@ -4,3 +4,5 @@ export {
   type AuthorizedRemoteHttpEnvironment,
 } from "./service.ts";
 export * as TokenStore from "./tokenStore.ts";
+export * as DpopProof from "./dpopProof.ts";
+export * from "./dpopSigner.ts";
