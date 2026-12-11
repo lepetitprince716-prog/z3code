@@ -260,7 +260,7 @@ describe("desktop-local media fallback", () => {
         _tag: "media-file",
         threadId,
         path: file.path,
-        ...(file.relative ? { hostOnly: true } : {}),
+        ...(file.relative ? { hostOnly: true as const } : {}),
       } as const;
       calls.length = 0;
       return AtomRegistry.getResult(
