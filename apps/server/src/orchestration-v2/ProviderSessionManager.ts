@@ -53,7 +53,6 @@ import {
   withMetrics,
 } from "../observability/Metrics.ts";
 import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
-import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as PortScanner from "../process/PortScanner.ts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import {
@@ -286,9 +285,6 @@ export interface ProviderSessionManagerV2Shape {
   readonly close: (
     providerSessionId: ProviderSessionId,
   ) => Effect.Effect<void, ProviderSessionManagerV2Error>;
-  readonly closeInstance: (
-    instanceId: ProviderInstanceId,
-  ) => Effect.Effect<void, ProviderSessionManagerV2Error>;
   readonly release: (input: {
     readonly providerSessionId: ProviderSessionId;
     readonly reason: ProviderSessionReleaseReason;
@@ -489,7 +485,6 @@ export const layerWithOptions = (
   | ProjectionStore.ProjectionStoreV2
   | ProviderEventIngestor.ProviderEventIngestorV2
   | ProviderAdapterRegistry.ProviderAdapterRegistryV2
-  | ProviderInstallationGate.ProviderInstallationGate
   | ThreadCommandExecutor.ThreadCommandExecutor
 > =>
   Layer.effect(
@@ -544,7 +539,6 @@ export const layerWithOptions = (
           : portDiscovery.value
               .hasAgentServerForThreads(threadIds)
               .pipe(Effect.catchCause(() => Effect.succeed(false)));
-      const installationGate = yield* ProviderInstallationGate.ProviderInstallationGate;
       // Labs flag, read live: Codex per turn (its shared session outlives a toggle), Claude per query.
       // Unreadable settings keep it off.
       const promptSuggestionsEnabled = Option.isNone(serverSettings)
@@ -3604,7 +3598,7 @@ export const layerWithOptions = (
                 }
               });
               const sessionScope = yield* Scope.fork(sessionScopes);
-              // Keep port discovery scanning while any provider session is open, including ACP/Muse.
+              // Keep port discovery scanning while a provider session is open.
               if (Option.isSome(portDiscovery)) {
                 const releaseAgent = portDiscovery.value.trackAgent();
                 yield* Scope.addFinalizer(sessionScope, Effect.sync(releaseAgent));
@@ -3613,29 +3607,26 @@ export const layerWithOptions = (
               const sessionClosed = yield* Deferred.make<void>();
               yield* Scope.addFinalizer(sessionScope, Deferred.done(sessionClosed, Exit.void));
               yield* agentScope.clear(input.threadId);
-              const runtime = yield* installationGate
-                .execute(
-                  input.modelSelection.instanceId,
-                  adapter.openSession({
-                    threadId: input.threadId,
-                    providerSessionId: input.providerSessionId,
-                    modelSelection: input.modelSelection,
-                    runtimePolicy: input.runtimePolicy,
-                    promptSuggestions: promptSuggestionsEnabled,
-                    ...(input.resumeFromSession === undefined
-                      ? {}
-                      : { resumeFromSession: input.resumeFromSession }),
-                    ...(input.initialNativeThreadId === undefined
-                      ? {}
-                      : { initialNativeThreadId: input.initialNativeThreadId }),
-                    ...(input.initialProviderItemIdentityVersion === undefined
-                      ? {}
-                      : {
-                          initialProviderItemIdentityVersion:
-                            input.initialProviderItemIdentityVersion,
-                        }),
-                  }),
-                )
+              const runtime = yield* adapter
+                .openSession({
+                  threadId: input.threadId,
+                  providerSessionId: input.providerSessionId,
+                  modelSelection: input.modelSelection,
+                  runtimePolicy: input.runtimePolicy,
+                  promptSuggestions: promptSuggestionsEnabled,
+                  ...(input.resumeFromSession === undefined
+                    ? {}
+                    : { resumeFromSession: input.resumeFromSession }),
+                  ...(input.initialNativeThreadId === undefined
+                    ? {}
+                    : { initialNativeThreadId: input.initialNativeThreadId }),
+                  ...(input.initialProviderItemIdentityVersion === undefined
+                    ? {}
+                    : {
+                        initialProviderItemIdentityVersion:
+                          input.initialProviderItemIdentityVersion,
+                      }),
+                })
                 .pipe(
                   Effect.provideService(Scope.Scope, sessionScope),
                   // Bound scope close after cleanup; a wedged finalizer must not hold the open lock or interrupter.
@@ -3787,39 +3778,6 @@ export const layerWithOptions = (
                 }),
             ),
           ),
-        closeInstance: Effect.fn("ProviderSessionManager.closeInstance")(
-          function* (instanceId) {
-            const active = [...(yield* Ref.get(sessions)).values()].filter(
-              (entry) => entry.runtime.instanceId === instanceId,
-            );
-            const outcomes = yield* Effect.forEach(
-              active,
-              (entry) =>
-                releaseEntry({
-                  providerSessionId: entry.runtime.providerSessionId,
-                  reason: "manual_shutdown",
-                  detail: `Provider instance ${instanceId} logged out.`,
-                }).pipe(Effect.exit),
-              { concurrency: "unbounded" },
-            );
-            const failure = outcomes.find(Exit.isFailure);
-            if (failure !== undefined && Exit.isFailure(failure)) {
-              return yield* Effect.failCause(failure.cause);
-            }
-          },
-          (effect, instanceId) =>
-            effect.pipe(
-              Effect.mapError(
-                (cause) =>
-                  new ProviderSessionCloseError({
-                    providerSessionId: ProviderSessionId.make(
-                      `provider-session:provider-instance:${instanceId}`,
-                    ),
-                    cause,
-                  }),
-              ),
-            ),
-        ),
         release: releaseEntry,
         releaseUnlessBusy: Effect.fn("ProviderSessionManager.releaseUnlessBusy")(function* (input) {
           const key = sessionKey(input.providerSessionId);

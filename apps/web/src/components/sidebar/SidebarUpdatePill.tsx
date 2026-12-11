@@ -29,7 +29,6 @@ import {
   shouldToastDesktopUpdateActionResult,
 } from "../desktopUpdate.logic";
 import { showDesktopUpdateDownloadedToast } from "../desktopUpdate.toast";
-import { useCheckProviderUpdates } from "../ProviderUpdatesAction";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SidebarMenuItem } from "../ui/sidebar";
@@ -240,7 +239,6 @@ function SidebarUpdateControl() {
   const localUpdateVersion =
     state && action !== "none" ? getDesktopUpdateDownloadedVersion(state) : null;
   const everything = useUpdateEverything(localUpdateVersion, undefined, isConfirmingEverything);
-  const checkProviderUpdates = useCheckProviderUpdates();
   const runsEverything = everything.hasUpdates && !isDownloading;
   // A local update alone still confirms through the dialog when it would leave servers behind.
   const confirmsEverything =
@@ -309,9 +307,7 @@ function SidebarUpdateControl() {
         bridge && action === "none" && canCheckForUpdate(state)
           ? bridge.checkForUpdate()
           : undefined;
-      void Promise.allSettled([appCheck, checkProviderUpdates({ quiet: true })]).then(() =>
-        setProviderCheck(null),
-      );
+      void Promise.allSettled([appCheck]).then(() => setProviderCheck(null));
       return;
     }
 
@@ -380,8 +376,9 @@ function SidebarUpdateControl() {
         );
       });
     setProviderCheck("button");
-    const providersChecked = checkProviderUpdates().finally(() => setProviderCheck(null));
-    void Promise.allSettled([appCheck, providersChecked]).then(() => setIsActionPending(false));
+    void Promise.allSettled([appCheck])
+      .finally(() => setProviderCheck(null))
+      .then(() => setIsActionPending(false));
   };
 
   const runEverything = async () => {
@@ -430,7 +427,6 @@ function SidebarUpdateControl() {
       onOpenChange={setIsConfirmingEverything}
       version={everything.version}
       serversOnly={localUpdateVersion === null}
-      providerCount={everything.providerCount}
       rows={everything.rows}
       restarts={everything.restarts}
       checking={providerCheck === "dialog"}
@@ -470,7 +466,6 @@ function SidebarUpdateControl() {
                     saveUpdateEverythingResult({
                       localVersion: localUpdateVersion,
                       updatedServers: 0,
-                      updatedProviders: 0,
                       failures: [],
                       restarting: [],
                     });

@@ -731,15 +731,6 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
-    id: "provider-update-checks",
-    title: msg("Provider update checks"),
-    to: "/settings/maintenance",
-    searchTerms: [
-      msg("installed cli versions newer available codex claude cursor grok fx kiro opencode"),
-    ],
-    scope: "environment-defaults",
-  },
-  {
     id: "continue-threads-after-server-update",
     title: msg("Continue threads after restarts"),
     to: "/settings/maintenance",
@@ -930,22 +921,10 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Providers"),
     to: "/settings/providers",
     searchTerms: [
-      msg("ChatGPT account"),
       msg(
-        "agents cli codex claude cursor grok fx kiro opencode antigravity google sign in sign out install subscription instances authentication api key models configuration binary path config directory codex_home shadow home endpoint arguments environment variables display name accent color custom favorite hidden auto compact native sessions import resume",
+        "agents cli codex claude opencode antigravity google pi acp sign in instances authentication api key models configuration binary path config directory codex_home shadow home endpoint arguments environment variables display name accent color custom favorite hidden auto compact native sessions import resume",
       ),
     ],
-  },
-  {
-    id: "usage-providers",
-    title: msg("Usage providers"),
-    to: "/settings/providers",
-    searchTerms: [
-      msg(
-        "usage sources CLIProxyAPI CLI proxy hub quota subscription limits management key add remove",
-      ),
-    ],
-    providerSettingsOnly: true,
   },
   {
     id: "text-generators",
@@ -953,7 +932,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/providers",
     searchTerms: [
       msg(
-        "model api api key openai openrouter anthropic ollama lm studio custom endpoint base url thread titles commit messages",
+        "model api api key openai compatible ollama lm studio custom endpoint base url thread titles commit messages",
       ),
     ],
     providerSettingsOnly: true,
@@ -981,7 +960,7 @@ const SETTINGS_SEARCH_ITEMS = [
     // One entry: Found in your agents is hidden from connections that can't add servers.
     searchTerms: [
       msg("tools mcp server add edit remove oauth"),
-      msg("import mcp servers claude codex grok cursor kiro antigravity config"),
+      msg("import mcp servers claude codex antigravity config"),
     ],
   },
   {
@@ -1039,9 +1018,9 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "worktree-branch-naming",
-    title: msg("Worktree branch naming"),
+    title: msg("Worktree branch prefix"),
     to: "/settings/worktrees",
-    searchTerms: [msg("static semantic prefix custom prompt instructions feat fix refactor chore")],
+    searchTerms: [msg("worktree branch prefix random hexadecimal")],
     environmentOnly: true,
     scope: "project-defaults",
   },
@@ -1072,9 +1051,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "source-control-writer-model",
     title: msg("Source control writer model"),
     to: "/settings/source-control",
-    searchTerms: [
-      msg("override generated commit change request pr titles descriptions branch bookmark"),
-    ],
+    searchTerms: [msg("override generated commit change request pr titles descriptions")],
     environmentOnly: true,
     scope: "project-defaults",
   },

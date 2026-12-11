@@ -14,6 +14,26 @@ const CodexModelAdapter = Schema.Struct({
 });
 const decodeCodexModelAdapter = Schema.decodeUnknownOption(CodexModelAdapter);
 
+const codexModelMinVersion = (entry: ModelCatalog.ProviderCatalogModel) =>
+  Option.getOrUndefined(decodeCodexModelAdapter(entry.adapter ?? {}))?.codex?.minVersion;
+
+export function codexModelsFromCatalog(
+  catalog: ModelCatalog.ProviderCatalog | undefined,
+  version: string | null,
+) {
+  if (catalog === undefined) return [];
+  return catalog.models.flatMap((entry) => {
+    const minVersion = codexModelMinVersion(entry);
+    return version &&
+      minVersion &&
+      parseSemver(version) &&
+      parseSemver(minVersion) &&
+      compareSemverVersions(version, minVersion) < 0
+      ? []
+      : [ModelCatalog.catalogServerModel(catalog, entry)];
+  });
+}
+
 /** Codex catalogs omit models released after the installed CLI. */
 function codexUpdateRequiredModels(
   catalog: ModelCatalog.ProviderCatalog | undefined,
@@ -24,8 +44,7 @@ function codexUpdateRequiredModels(
   const discovered = new Set(draft.models.map((model) => codexModelFamily(model.slug)));
   return catalog.models.flatMap((entry) => {
     if (entry.status !== "current" || discovered.has(codexModelFamily(entry.slug))) return [];
-    const minVersion = Option.getOrUndefined(decodeCodexModelAdapter(entry.adapter ?? {}))?.codex
-      ?.minVersion;
+    const minVersion = codexModelMinVersion(entry);
     if (!minVersion || parseSemver(minVersion) === null) return [];
     if (compareSemverVersions(version, minVersion) >= 0) return [];
     return [

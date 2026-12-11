@@ -1,16 +1,15 @@
-import type { EnvironmentId, UsageLimitsReport } from "@t3tools/contracts";
+import type { UsageLimitsReport } from "@t3tools/contracts";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
-import { msg, T, useGT, useMessages, plural, part } from "gt-react";
+import { msg, useGT, useMessages, plural, part } from "gt-react";
 import { GaugeIcon } from "lucide-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
-import { ensureLocalApi } from "../../localApi";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { Button } from "../ui/button";
 import { providerClients } from "../settings/providerDriverMeta";
 import { RedactedSensitiveText } from "../settings/RedactedSensitiveText";
-import { LimitWindows, ResetCredits } from "../usage/UsageLimits";
+import { LimitWindows } from "../usage/UsageLimits";
 import { ComposerBanner } from "./ComposerBanner";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 
@@ -50,7 +49,6 @@ function AccountSummary({ account }: { readonly account: UsageLimitsReport["acco
 export function usageLimitsBannerItem(
   id: string,
   report: UsageLimitsReport,
-  environmentId: EnvironmentId,
   onDismiss: () => void,
   resolve: MessageResolver = m,
 ): ComposerBannerStackItem {
@@ -77,7 +75,7 @@ export function usageLimitsBannerItem(
     description: summary,
     dismissLabel: resolve(msg("Dismiss usage limits")),
     onDismiss,
-    children: <UsageLimitsBannerBody report={report} environmentId={environmentId} />,
+    children: <UsageLimitsBannerBody report={report} />,
   };
 }
 
@@ -129,24 +127,14 @@ export function modelFallbackBannerItem(
   };
 }
 
-function UsageLimitsBannerBody({
-  report,
-  environmentId,
-}: {
-  readonly report: UsageLimitsReport;
-  readonly environmentId: EnvironmentId;
-}) {
+function UsageLimitsBannerBody({ report }: { readonly report: UsageLimitsReport }) {
   const messages = useMessages();
   const now = Date.parse(report.createdAt);
   return (
     <ComposerBanner.Scroll>
       <ComposerBanner.Body className="flex flex-col gap-2 pt-1 pb-1.5 pe-2">
         {report.accounts.map((account) => {
-          const resetCreditInput =
-            account.resetCreditInput ??
-            (account.instanceId ? { instanceId: account.instanceId } : undefined);
           const notice = limitsNotice(account.limits, messages);
-          const externalUsage = account.limits.externalUsage;
           return (
             <div key={account.id} className="flex min-w-0 flex-col gap-1">
               {report.accounts.length > 1 ? (
@@ -165,32 +153,9 @@ function UsageLimitsBannerBody({
                   now={now}
                 />
               )}
-              {externalUsage ? (
-                <Button
-                  size="sm"
-                  variant="link"
-                  className="self-start"
-                  onClick={() => void ensureLocalApi().shell.openExternal(externalUsage.url)}
-                >
-                  <T>Manage usage</T>
-                </Button>
-              ) : null}
-              {resetCreditInput && account.limits.resetCredits ? (
-                <ResetCredits
-                  environmentId={environmentId}
-                  input={resetCreditInput}
-                  credits={account.limits.resetCredits}
-                  now={now}
-                />
-              ) : null}
             </div>
           );
         })}
-        {report.notices.map((notice) => (
-          <span key={notice} className="text-xs text-muted-foreground">
-            {notice}
-          </span>
-        ))}
       </ComposerBanner.Body>
     </ComposerBanner.Scroll>
   );

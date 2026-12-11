@@ -1955,47 +1955,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       },
     ).pipe(Effect.map((result) => result.exitCode === 0));
 
-  const resolveAvailableBranchName = Effect.fn("resolveAvailableBranchName")(function* (
-    cwd: string,
-    requestedBranch: string,
-  ) {
-    // Exceeding the limit fails the command, so the set is never built from a partial list.
-    const { stdout } = yield* executeGit(
-      "GitVcsDriver.resolveAvailableBranchName",
-      cwd,
-      ["for-each-ref", "--format=%(refname:strip=2)", "refs/heads/"],
-      { maxOutputBytes: 16 * 1024 * 1024 },
-    );
-    // Reserve case variants too: loose refs can live on case-insensitive filesystems.
-    const branches = new Set(
-      stdout
-        .split("\n")
-        .filter(Boolean)
-        .map((name) => name.toLowerCase()),
-    );
-    // A branch nested under a name (`t3-fix/child`) blocks it as surely as one with the name.
-    const blockedNames = new Set(branches);
-    for (const branch of branches) {
-      const segments = branch.split("/");
-      for (let index = 1; index < segments.length; index += 1) {
-        blockedNames.add(segments.slice(0, index).join("/"));
-      }
-    }
-    // An ancestor ref blocks every suffix beneath it, so flatten to a sibling.
-    const segments = requestedBranch.split("/");
-    const blockedByParent = segments.some(
-      (_, index) => index > 0 && branches.has(segments.slice(0, index).join("/").toLowerCase()),
-    );
-    const desiredBranch = blockedByParent ? segments.join("-") : requestedBranch;
-    if (!blockedNames.has(desiredBranch.toLowerCase())) return desiredBranch;
-    // Recurring tasks reuse one name on every run, so no fixed cap; a free suffix exists within
-    // `blockedNames.size + 1` tries.
-    for (let suffix = 1; ; suffix += 1) {
-      const candidate = `${desiredBranch}-${suffix}`;
-      if (!blockedNames.has(candidate.toLowerCase())) return candidate;
-    }
-  });
-
   // `--abbrev-ref` prints `remotes/origin/<name>` when a local `origin/<name>` branch exists.
   const readCurrentUpstreamRef = Effect.fn("readCurrentUpstreamRef")(function* (
     cwd: string,
@@ -9671,53 +9630,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     );
   });
 
-  const renameBranch: GitVcsDriver.GitVcsDriver["Service"]["renameBranch"] = Effect.fn(
-    "renameBranch",
-  )(function* (input) {
-    if (input.oldBranch === input.newBranch) {
-      return { branch: input.newBranch };
-    }
-    // Parallel launches often generate the same name; picking it under the lock that serializes
-    // the renames keeps a second launch from choosing a name the first is about to take.
-    return yield* withSharedConfigLock(
-      input.cwd,
-      Effect.gen(function* () {
-        const targetBranch = input.exactName
-          ? input.newBranch
-          : yield* resolveAvailableBranchName(input.cwd, input.newBranch);
-
-        yield* executeGit(
-          "GitVcsDriver.renameBranch",
-          input.cwd,
-          ["branch", "-m", "--", input.oldBranch, targetBranch],
-          {
-            timeoutMs: 10_000,
-            fallbackErrorDetail: "git branch rename failed",
-          },
-        ).pipe(
-          // Git exits non-zero after moving the ref when it cannot rewrite the locked config.
-          Effect.catch((error) =>
-            Effect.all(
-              [branchExists(input.cwd, input.oldBranch), branchExists(input.cwd, targetBranch)],
-              { concurrency: "unbounded" },
-            ).pipe(
-              Effect.orElseSucceed(() => [true, false] as const),
-              Effect.flatMap(([oldExists, newExists]) =>
-                !oldExists && newExists
-                  ? Effect.logWarning(
-                      "GitVcsDriver.renameBranch: renamed the branch but could not move its config entries",
-                    )
-                  : Effect.fail(error),
-              ),
-            ),
-          ),
-        );
-
-        return { branch: targetBranch };
-      }),
-    );
-  });
-
   const switchRef: GitVcsDriver.GitVcsDriver["Service"]["switchRef"] = Effect.fn("switchRef")(
     function* (input) {
       const [localInputExists, remoteExists] = yield* Effect.all(
@@ -10160,9 +10072,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     }),
     deleteLocalBranch: Effect.fnUntraced(function* (input) {
       return yield* withListRefsInvalidation(input.cwd, deleteLocalBranch(input));
-    }),
-    renameBranch: Effect.fnUntraced(function* (input) {
-      return yield* withListRefsInvalidation(input.cwd, renameBranch(input));
     }),
     createRef: Effect.fnUntraced(function* (input) {
       return yield* withListRefsInvalidation(input.cwd, createRef(input));

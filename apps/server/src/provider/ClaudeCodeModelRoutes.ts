@@ -75,11 +75,10 @@ type ReportedModel = Pick<ClaudeModelInfo, "value" | "resolvedModel">;
 
 /**
  * Claude Code's reported model ids, applied to a turn only where its cwd resolves model settings
- * as the probe's cwd did. `settle` releases turns waiting for the first probe, whatever its outcome.
+ * as the reporting session did. `settle` releases turns after the initial version check.
  */
 export const makeClaudeCodeModelRoutes = Effect.fn("makeClaudeCodeModelRoutes")(function* (
   settingsKey: (cwd: string | null) => Effect.Effect<string | undefined>,
-  probeCwd: string,
 ) {
   const firstProbeSettled = yield* Deferred.make<void>();
   const reported = yield* Ref.make<{
@@ -88,9 +87,10 @@ export const makeClaudeCodeModelRoutes = Effect.fn("makeClaudeCodeModelRoutes")(
   }>({ models: [], settingsKey: undefined });
   return {
     record: Effect.fn("ClaudeCodeModelRoutes.record")(function* (
+      cwd: string,
       models: ReadonlyArray<ReportedModel>,
     ) {
-      yield* Ref.set(reported, { models, settingsKey: yield* settingsKey(probeCwd) });
+      yield* Ref.set(reported, { models, settingsKey: yield* settingsKey(cwd) });
     }),
     settle: Deferred.succeed(firstProbeSettled, undefined).pipe(Effect.asVoid),
     route: Effect.fn("ClaudeCodeModelRoutes.route")(function* (
@@ -98,7 +98,7 @@ export const makeClaudeCodeModelRoutes = Effect.fn("makeClaudeCodeModelRoutes")(
       cwd: string | null,
       launchSettings?: ClaudeSdkSettings,
     ) {
-      // Leave room for the sequential version and capability probes before falling back once;
+      // Leave room for the first version check before falling back once;
       // an expired wait counts as settled so later calls do not wait again.
       yield* Deferred.await(firstProbeSettled).pipe(
         Effect.timeoutOption("2 minutes"),
@@ -108,7 +108,7 @@ export const makeClaudeCodeModelRoutes = Effect.fn("makeClaudeCodeModelRoutes")(
       const { models, settingsKey: probeKey } = yield* Ref.get(reported);
       const routed = withClaudeCodeModelRoutes(base, models);
       // Project settings can point an alias at another model, so routes hold only where the
-      // cwd resolves the same model settings as the probe's.
+      // cwd resolves the same model settings as the reporting session's.
       if (routed === base || probeKey === undefined) return base;
       return (yield* settingsKey(cwd)) === probeKey ? routed : base;
     }),

@@ -767,27 +767,6 @@ it.live("gives every repository one branch name when one of them already has it"
         "feature-2",
         "main",
       ]);
-
-      const renamed = yield* (yield* TaskFolders.TaskFolders).renameBranch({
-        root: taskFolder.root,
-        oldBranch: "feature-2",
-        // Taken in `web` only, so every checkout moves past it together.
-        newBranch: "feature",
-      });
-      assert.equal(renamed.branch, "feature-2");
-      yield* run(api, "branch", "fix-login");
-      assert.deepEqual(
-        yield* (yield* TaskFolders.TaskFolders).renameBranch({
-          root: taskFolder.root,
-          oldBranch: "feature-2",
-          newBranch: "fix-login",
-        }),
-        { branch: "fix-login-2" },
-      );
-      assert.equal(
-        yield* run(path.join(taskFolder.root, "web"), "symbolic-ref", "--short", "HEAD"),
-        "fix-login-2",
-      );
     }),
   ),
 );

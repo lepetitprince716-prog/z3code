@@ -1,11 +1,6 @@
 import { msg, useMessages } from "gt-react";
 import { m } from "~/i18n/messages";
-import type {
-  EnvironmentId,
-  ProviderInstanceId,
-  ServerProvider,
-  UsageLimitSourceSnapshots,
-} from "@t3tools/contracts";
+import type { ProviderInstanceId, ServerProvider } from "@t3tools/contracts";
 import { collectProviderUsageLimits, hasProviderUsageLimits } from "@t3tools/shared/usageLimits";
 import { useState } from "react";
 import { useStableCallback } from "../../hooks/useStableCallback";
@@ -14,25 +9,13 @@ import { usageLimitsBannerItem } from "./ComposerUsageLimits";
 
 /** Keep opened data live. Retain hidden panels during reconnect; clear when quota-spending work resumes. */
 export function useUsageLimitsPanel(input: {
-  readonly environmentId: EnvironmentId;
   readonly threadKey: string;
   readonly panelKey: string | null;
   readonly providerInstanceId: ProviderInstanceId | null;
-  readonly model: string | null;
   readonly providerDriver: ServerProvider["driver"] | null;
   readonly providers: readonly ServerProvider[];
-  readonly sources: UsageLimitSourceSnapshots;
 }) {
-  const {
-    environmentId,
-    threadKey,
-    panelKey,
-    providerInstanceId,
-    model,
-    providerDriver,
-    providers,
-    sources,
-  } = input;
+  const { threadKey, panelKey, providerInstanceId, providerDriver, providers } = input;
   const messages = useMessages();
   const [panel, setPanel] = useState<{
     readonly key: string;
@@ -44,7 +27,7 @@ export function useUsageLimitsPanel(input: {
   }
   const report =
     panel !== null && panelKey !== null && panel.key === panelKey && providerInstanceId !== null
-      ? collectProviderUsageLimits(providerInstanceId, providers, sources, panel.now, model)
+      ? collectProviderUsageLimits(providerInstanceId, providers, panel.now)
       : null;
   const banner =
     report !== null && panel !== null
@@ -52,20 +35,18 @@ export function useUsageLimitsPanel(input: {
         usageLimitsBannerItem(
           `usage-limits:${panel.key}:${panel.now}`,
           report,
-          environmentId,
           () => setPanel(null),
           messages,
         )
       : null;
   // Intercept /usage-limits only when Limits has selected-provider data.
-  const offered =
-    providerDriver !== null && hasProviderUsageLimits(providerDriver, providers, sources);
+  const offered = providerDriver !== null && hasProviderUsageLimits(providerDriver, providers);
 
   const open = useStableCallback(() => {
     const now = Date.now();
     const nextReport =
       providerInstanceId !== null && panelKey !== null
-        ? collectProviderUsageLimits(providerInstanceId, providers, sources, now, model)
+        ? collectProviderUsageLimits(providerInstanceId, providers, now)
         : null;
     if (nextReport && panelKey !== null) {
       setPanel({ key: panelKey, threadKey, now });

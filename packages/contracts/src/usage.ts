@@ -9,7 +9,7 @@ import {
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 
 /** Bump for incompatible UsageSummary changes; skipped unknown array variants need no bump. */
-export const USAGE_CONTRACT_VERSION = 6 as const;
+export const USAGE_CONTRACT_VERSION = 7 as const;
 
 export const USAGE_MERGE_COMPATIBLE_SINCE = 4 as const;
 
@@ -111,17 +111,6 @@ export const UsageSource = Schema.Struct({
 });
 export type UsageSource = typeof UsageSource.Type;
 
-export const UsagePricingStatus = Schema.Literals(["fresh", "cached", "unavailable"]);
-export type UsagePricingStatus = typeof UsagePricingStatus.Type;
-
-export const UsagePricing = Schema.Struct({
-  status: UsagePricingStatus,
-  source: TrimmedNonEmptyString,
-  fetchedAt: Schema.NullOr(Schema.String),
-  knownModels: NonNegativeInt,
-});
-export type UsagePricing = typeof UsagePricing.Type;
-
 /**
  * Matches a provider's original model ID, before usage model aliases apply. Omit provider to
  * match any; a string provider lets older clients carry selectors for providers they lack.
@@ -176,7 +165,6 @@ export const UsageSummary = Schema.Struct({
   untilDay: UsageDay,
   buckets: ForwardCompatibleArray(UsageBucket),
   sources: ForwardCompatibleArray(UsageSource),
-  pricing: UsagePricing,
   scanDurationMs: NonNegativeInt,
   /** The filter the server applied; absent means unfiltered, including servers that predate filters. */
   modelFilter: Schema.optional(UsageModelFilter),

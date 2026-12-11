@@ -1,3 +1,5 @@
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 // @effect-diagnostics-next-line nodeBuiltinImport:off - Exercise HTTP authentication with the real SDK.
 import * as NodeHttp from "node:http";
 import * as ChildProcess from "effect/process/ChildProcess";
@@ -63,9 +65,7 @@ import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter"
 
 const encodeUnknownJson = Schema.encodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 const decodeOpenCodeSettings = Schema.decodeEffect(OpenCodeSettings);
-const OPEN_CODE_TEST_SETTINGS = Schema.decodeSync(OpenCodeSettings)({
-  serverUrl: "http://test.invalid",
-});
+const OPEN_CODE_TEST_SETTINGS = Schema.decodeSync(OpenCodeSettings)({});
 
 function promiseGate<A>() {
   let resolve!: (value: A) => void;
@@ -242,12 +242,11 @@ const makeOpenCodeRuntimeHarness = Effect.fn("makeOpenCodeRuntimeHarness")(funct
     environment: {},
   }).pipe(
     Effect.provideService(OpenCodeRuntime.OpenCodeRuntime, {
-      connectToOpenCodeServer: () =>
+      startOpenCodeServerProcess: () =>
         Effect.succeed({
           url: "http://test.invalid",
           version: "1.14.19",
-          external: turnSettings.exitCode === undefined,
-          exitCode: turnSettings.exitCode ?? null,
+          exitCode: turnSettings.exitCode ?? Effect.never,
         }),
       createOpenCodeSdkClient: () => client,
     } as unknown as OpenCodeRuntime.OpenCodeRuntime["Service"]),
@@ -849,9 +848,34 @@ describe("OpenCodeAdapterV2", () => {
     }).pipe(Effect.provide(Layer.merge(IdAllocator.layer, McpProviderSessions.layer))),
   );
 
-  it.effect("adds the user's MCP servers only to an OpenCode server T3 started", () =>
+  it.effect("omits the model in a prompt using the OpenCode default", () =>
     Effect.gen(function* () {
-      const register = Effect.fn("register")(function* (suffix: string, owned: boolean) {
+      const prompts: ReadonlyArray<unknown>[] = [];
+      const harness = yield* makeOpenCodeRuntimeHarness(
+        "configured-model",
+        "root",
+        {
+          event: { subscribe: async () => ({ stream: asyncEventStream().stream }) },
+          session: {
+            create: async () => ({ data: { id: "root", time: { created: 1, updated: 1 } } }),
+            promptAsync: async (...args: ReadonlyArray<unknown>) => {
+              prompts.push(args);
+              return { data: true };
+            },
+          },
+        },
+        {},
+        { model: "default" },
+      );
+      yield* harness.startTurn();
+      assert.lengthOf(prompts, 1);
+      assert.notProperty(prompts[0]?.[0], "model");
+    }).pipe(Effect.provide(Layer.merge(IdAllocator.layer, McpProviderSessions.layer))),
+  );
+
+  it.effect("adds the user's MCP servers to the local OpenCode server", () =>
+    Effect.gen(function* () {
+      const register = Effect.fn("register")(function* (suffix: string) {
         const added: string[] = [];
         yield* setUserTools(ThreadId.make(`thread-opencode-${suffix}`), {
           servers: [
@@ -877,13 +901,11 @@ describe("OpenCodeAdapterV2", () => {
             },
           },
           {},
-          owned ? { exitCode: Effect.never } : {},
+          { exitCode: Effect.never },
         );
         return added;
       });
-      assert.deepEqual(yield* register("user-mcp-owned", true), ["t3-code", "reports"]);
-      // Another thread in the same directory would reach a server added to a shared one.
-      assert.deepEqual(yield* register("user-mcp-external", false), []);
+      assert.deepEqual(yield* register("user-mcp-owned"), ["t3-code", "reports"]);
     }).pipe(Effect.provide(Layer.merge(IdAllocator.layer, McpProviderSessions.layer))),
   );
 
@@ -3672,8 +3694,12 @@ describe("OpenCodeAdapterV2", () => {
         environment: {},
       }).pipe(
         Effect.provideService(OpenCodeRuntime.OpenCodeRuntime, {
-          connectToOpenCodeServer: () =>
-            Effect.succeed({ url: "http://test.invalid", external: true }),
+          startOpenCodeServerProcess: () =>
+            Effect.succeed({
+              url: "http://test.invalid",
+              version: "1.14.19",
+              exitCode: Effect.never,
+            }),
           createOpenCodeSdkClient: () => client,
         } as unknown as OpenCodeRuntime.OpenCodeRuntime["Service"]),
         Effect.provideService(ProviderHost.ProviderHost, {
@@ -4116,8 +4142,12 @@ describe("OpenCodeAdapterV2", () => {
         environment: {},
       }).pipe(
         Effect.provideService(OpenCodeRuntime.OpenCodeRuntime, {
-          connectToOpenCodeServer: () =>
-            Effect.succeed({ url: "http://test.invalid", external: true }),
+          startOpenCodeServerProcess: () =>
+            Effect.succeed({
+              url: "http://test.invalid",
+              version: "1.14.19",
+              exitCode: Effect.never,
+            }),
           createOpenCodeSdkClient: () => client,
         } as unknown as OpenCodeRuntime.OpenCodeRuntime["Service"]),
         Effect.provideService(ProviderHost.ProviderHost, {
@@ -4414,18 +4444,16 @@ describe("OpenCodeAdapterV2", () => {
       } as unknown as OpencodeClient;
       const unused = (operation: string) => () => Effect.die(`${operation} is not used`);
       const runtime: OpenCodeRuntime.OpenCodeRuntime["Service"] = {
-        startOpenCodeServerProcess: unused("startOpenCodeServerProcess"),
-        connectToOpenCodeServer: () =>
+        startOpenCodeServerProcess: () =>
           Effect.succeed({
             url: "test://opencode",
             version: "test",
-            exitCode: null,
-            external: true,
+            exitCode: Effect.never,
+            isRunning: Effect.succeed(true),
           }),
         runOpenCodeCommand: unused("runOpenCodeCommand"),
         createOpenCodeSdkClient: () => fakeClient,
         loadOpenCodeInventory: unused("loadOpenCodeInventory"),
-        loadOpenCodeSkills: unused("loadOpenCodeSkills"),
       };
       const instanceId = ProviderInstanceId.make("opencode");
       const threadId = ThreadId.make("thread-opencode-adopt");
@@ -4780,9 +4808,11 @@ it.effect.each([false, true])(
     }).pipe(Effect.provide(Layer.merge(IdAllocator.layer, McpProviderSessions.layer))),
 );
 
-it.live.each([true, false])("opens an authenticated OpenCode session (external=%s)", (external) =>
+it.live("opens an authenticated local OpenCode session", () =>
   Effect.gen(function* () {
-    const password = external ? "settings-password" : "environment-password";
+    const password = Buffer.from(
+      yield* (yield* SecureRandom.SecureRandom).randomBytes(16),
+    ).toString("hex");
     const requests: string[] = [];
     let eventConnected!: () => void;
     const eventRequest = new Promise<void>((resolve) => {
@@ -4867,11 +4897,8 @@ it.live.each([true, false])("opens an authenticated OpenCode session (external=%
     const instanceId = ProviderInstanceId.make("opencode-auth");
     const adapter = yield* makeOpenCodeAdapterV2({
       instanceId,
-      settings: yield* decodeOpenCodeSettings({
-        serverUrl: external ? url : "",
-        ...(external ? { serverPassword: password } : {}),
-      }),
-      environment: { OPENCODE_SERVER_PASSWORD: "environment-password" },
+      settings: yield* decodeOpenCodeSettings({}),
+      environment: { OPENCODE_SERVER_PASSWORD: password },
     }).pipe(Effect.provide(runtimeLayer));
     const session = yield* adapter.openSession({
       threadId: ThreadId.make("thread-opencode-auth"),
@@ -4888,11 +4915,12 @@ it.live.each([true, false])("opens an authenticated OpenCode session (external=%
     yield* Effect.promise(() => eventRequest);
     assert.include(requests, "/event");
     assert.include(requests, "/global/health");
-    assert.equal(managedStarts, external ? 0 : 1);
+    assert.equal(managedStarts, 1);
   }).pipe(
     Effect.scoped,
     Effect.provide([
       NodeServices.layer,
+      NodeCrypto.layer,
       TestProviderHost.layer().pipe(Layer.provide(NodeServices.layer)),
       IdAllocator.layer,
       McpProviderSessions.layer,

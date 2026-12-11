@@ -1,18 +1,9 @@
-import {
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@t3tools/contracts";
-import * as Effect from "effect/Effect";
-import { Atom, AtomRegistry } from "effect/reactivity";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
-  createProviderWorkspaceSnapshotRefreshAtomFamily,
   getProviderSkillsForSlashMenu,
   getProviderSlashCommandsForSlashMenu,
-  isProviderWorkspaceSnapshotScanning,
   resolveProviderSkillsForCwd,
   resolveProviderSlashCommandsForCwd,
   resolveProvidersForCwd,
@@ -112,134 +103,5 @@ describe("workspace provider snapshots", () => {
     ]);
     expect(resolveProvidersForCwd(providers, "/workspace/project-a")[0]).toBe(provider);
     expect(resolveProvidersForCwd(providers, "/workspace/project-b")).toBe(providers);
-  });
-});
-
-describe("provider workspace snapshot refresh atom", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  const cwd = "/workspace/project-a";
-  const environmentId = EnvironmentId.make("env");
-  const withSnapshot = (
-    checkedAt: string,
-    slashCommandsPending?: boolean,
-  ): ReadonlyArray<ServerProvider> => [
-    {
-      ...provider,
-      workspaceSnapshots: [
-        {
-          ...provider.workspaceSnapshots[0]!,
-          checkedAt,
-          ...(slashCommandsPending ? { slashCommandsPending } : {}),
-        },
-      ],
-    },
-  ];
-  const noSnapshot: ReadonlyArray<ServerProvider> = [{ ...provider, workspaceSnapshots: [] }];
-
-  type Response = () =>
-    | ReadonlyArray<ServerProvider>
-    | null
-    | Promise<ReadonlyArray<ServerProvider> | null>;
-
-  function setup(
-    initialProviders: ReadonlyArray<ServerProvider>,
-    initialResponses?: Response[],
-    // The client drops a reply whose provider changed while it was in flight.
-    options?: { readonly droppedReplies?: number },
-  ) {
-    let droppedReplies = options?.droppedReplies ?? 0;
-    const providersAtom = Atom.make<ReadonlyArray<ServerProvider> | null>(initialProviders);
-    const responses: Response[] = [...(initialResponses ?? [])];
-    const run = vi.fn(() =>
-      Effect.promise(async () => (responses.shift() ?? (() => null))()).pipe(
-        Effect.flatMap((providers) => {
-          if (providers === null) return Effect.fail("offline");
-          if (droppedReplies > 0) droppedReplies -= 1;
-          else registry.set(providersAtom, providers);
-          return Effect.succeed({ providers });
-        }),
-      ),
-    );
-    const family = createProviderWorkspaceSnapshotRefreshAtomFamily({
-      providers: () => providersAtom,
-      refreshProviders: { label: "refresh", run },
-    });
-    const registry = AtomRegistry.make();
-    const atom = family({ environmentId, instanceId: provider.instanceId, cwd });
-    const unmount = registry.mount(atom);
-    return { registry, atom, family, providersAtom, responses, run, unmount };
-  }
-
-  it("scans a missing snapshot once and skips a repeat inside the TTL", async () => {
-    vi.useFakeTimers({ now: Date.parse("2026-01-01T00:00:00.000Z") });
-    const { registry, atom, family, responses, run, unmount } = setup(noSnapshot);
-    // A second composer on the same target shares the scan.
-    registry.mount(family({ environmentId, instanceId: provider.instanceId, cwd }))();
-    expect(run).toHaveBeenCalledTimes(1);
-    expect(run).toHaveBeenCalledWith(expect.anything(), {
-      environmentId,
-      input: { instanceId: provider.instanceId, cwd },
-    });
-    responses.push(() => withSnapshot("2026-01-01T00:00:00.000Z"));
-    await vi.advanceTimersByTimeAsync(0);
-    registry.refresh(atom);
-    expect(run).toHaveBeenCalledTimes(1);
-    unmount();
-  });
-
-  it("does not rescan a current snapshot, and rescans once it ages past the TTL", () => {
-    vi.useFakeTimers({ now: Date.parse("2026-01-01T00:01:00.000Z") });
-    const { registry, atom, run, unmount } = setup(withSnapshot("2026-01-01T00:00:00.000Z"));
-    expect(run).not.toHaveBeenCalled();
-    vi.setSystemTime(Date.parse("2026-01-01T00:05:00.000Z"));
-    registry.refresh(atom);
-    expect(run).toHaveBeenCalledTimes(1);
-    unmount();
-  });
-
-  it("cools down a failed scan, then retries on its own while the scan stays pending", async () => {
-    vi.useFakeTimers({ now: Date.parse("2026-01-01T00:00:00.000Z") });
-    const { registry, atom, run, unmount } = setup(withSnapshot("2026-01-01T00:00:00.000Z", true));
-    expect(run).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(0);
-    registry.refresh(atom);
-    expect(run).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(9_999);
-    expect(run).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(run).toHaveBeenCalledTimes(2);
-    unmount();
-    await vi.advanceTimersByTimeAsync(20_000);
-    expect(run).toHaveBeenCalledTimes(2);
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it("stops retrying after three failed scans until the TTL lapses", async () => {
-    vi.useFakeTimers({ now: Date.parse("2026-01-01T00:00:00.000Z") });
-    const { registry, atom, run, unmount } = setup(withSnapshot("2026-01-01T00:00:00.000Z", true));
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(run).toHaveBeenCalledTimes(3);
-    registry.refresh(atom);
-    await vi.advanceTimersByTimeAsync(0);
-    expect(run).toHaveBeenCalledTimes(3);
-    expect(vi.getTimerCount()).toBe(0);
-    vi.setSystemTime(Date.parse("2026-01-01T00:10:00.000Z"));
-    registry.refresh(atom);
-    expect(run).toHaveBeenCalledTimes(4);
-    unmount();
-  });
-
-  it("reports skills loading while a missing snapshot is scanned, until it arrives", async () => {
-    vi.useFakeTimers({ now: Date.parse("2026-01-01T00:00:00.000Z") });
-    const scanned = withSnapshot("2026-01-01T00:00:00.000Z");
-    const { registry, atom, providersAtom, unmount } = setup(noSnapshot, [() => scanned]);
-    expect(isProviderWorkspaceSnapshotScanning(registry.get(atom))).toBe(true);
-    registry.set(providersAtom, scanned);
-    await vi.advanceTimersByTimeAsync(0);
-    expect(isProviderWorkspaceSnapshotScanning(registry.get(atom))).toBe(false);
-    unmount();
   });
 });

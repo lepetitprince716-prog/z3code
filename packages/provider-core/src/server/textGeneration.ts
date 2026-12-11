@@ -1,12 +1,10 @@
 import type {
-  BranchNamingOptions,
   ChatAttachment,
   ModelSelection,
   ProjectId,
   PullRequestReviewGuide,
   TextGenerationError,
 } from "@t3tools/contracts";
-import type * as Duration from "effect/Duration";
 import type * as Effect from "effect/Effect";
 
 import type { TextGenerationPolicy } from "./textGenerationPolicy.ts";
@@ -17,7 +15,6 @@ export interface CommitMessageGenerationInput {
   branch: string | null;
   stagedSummary: string;
   stagedPatch: string;
-  includeBranch?: boolean;
   policy?: TextGenerationPolicy | undefined;
   modelSelection: ModelSelection;
   projectId?: ProjectId | null | undefined;
@@ -47,21 +44,6 @@ export interface PrContentGenerationInput {
 export interface PrContentGenerationResult {
   title: string;
   body: string;
-}
-
-export interface BranchNameGenerationInput {
-  naming?: BranchNamingOptions | undefined;
-  cwd: string;
-  message: string;
-  attachments?: ReadonlyArray<ChatAttachment> | undefined;
-  modelSelection: ModelSelection;
-  projectId?: ProjectId | null | undefined;
-  /** How long to wait for the model's answer once the provider is ready, not for it to start. */
-  responseTimeout?: `${number} ${Duration.Unit}` | undefined;
-}
-
-export interface BranchNameGenerationResult {
-  branch: string;
 }
 
 export interface ThreadTitleGenerationInput {
@@ -119,10 +101,6 @@ export interface ProviderTextGeneration {
   readonly generatePrContent: (
     input: PrContentGenerationInput,
   ) => Effect.Effect<PrContentGenerationResult, TextGenerationError>;
-
-  readonly generateBranchName: (
-    input: BranchNameGenerationInput,
-  ) => Effect.Effect<BranchNameGenerationResult, TextGenerationError>;
 
   readonly generateThreadTitle: (
     input: ThreadTitleGenerationInput,

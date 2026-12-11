@@ -42,32 +42,19 @@ const request = {
   modelSelection: { instanceId: ID, model: "some/model" },
 } as const;
 
-it.effect.each([
-  {
-    kind: "openaiCompatible",
-    path: "/v1/chat/completions",
-    auth: ["authorization", "Bearer secret"],
-    reply: { choices: [{ message: { content: '{"title":"Fix login"}' } }] },
-  },
-  {
-    kind: "anthropic",
-    path: "/v1/messages",
-    auth: ["x-api-key", "secret"],
-    reply: { content: [{ type: "text", text: '{"title":"Fix login"}' }] },
-  },
-] as const)("$kind generates structured text with its API's request shape", (api) =>
+it.effect("generates structured text with an OpenAI-compatible API", () =>
   Effect.gen(function* () {
     const upstream = vi.fn<typeof fetch>(async (url, init) => {
-      expect(new URL(String(url)).pathname).toBe(api.path);
+      expect(new URL(String(url)).pathname).toBe("/v1/chat/completions");
       expect(init?.redirect).toBe("error");
-      expect(new Headers(init?.headers).get(api.auth[0])).toBe(api.auth[1]);
+      expect(new Headers(init?.headers).get("authorization")).toBe("Bearer secret");
       const body = JSON.parse(String(init?.body));
       expect(body.model).toBe("some/model");
       expect(body.messages).toEqual([{ role: "user", content: "Name this thread." }]);
-      return Response.json(api.reply);
+      return Response.json({ choices: [{ message: { content: '{"title":"Fix login"}' } }] });
     });
     const generators = yield* TextGenerators.TextGenerators.pipe(
-      Effect.provide(layer({ kind: api.kind, apiKey: "secret" })),
+      Effect.provide(layer({ apiKey: "secret" })),
     );
     const run = yield* generators.runner(ID);
     expect(run).toBeDefined();

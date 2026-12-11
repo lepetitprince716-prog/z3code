@@ -348,7 +348,7 @@ describe("resolveComposerProviderSelection", () => {
     ).toBe(sessionEntry.driverKind);
   });
 
-  it("keeps a signed-out selection instead of silently switching providers", () => {
+  it("keeps a signed-out selection and lets the CLI check sign-in again", () => {
     const signedOutEntry = entry("antigravity", "google_work", {
       status: "error",
       auth: { status: "unauthenticated" },
@@ -364,7 +364,7 @@ describe("resolveComposerProviderSelection", () => {
     expect(selection.selectedProviderEntry?.instanceId).toBe(signedOutEntry.instanceId);
     expect(
       getAntigravitySendBlockReason(selection.selectedProviderEntry?.snapshot, "gemini-pro"),
-    ).toBe("Sign in to Antigravity in provider settings before sending.");
+    ).toBeNull();
   });
 
   it("does not continue an existing Antigravity thread in another profile after deletion", () => {

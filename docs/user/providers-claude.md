@@ -1,15 +1,10 @@
 # Claude
 
-T3 Code drives your Claude Code installation, login, skills, and plugins.
+T3 Code uses your local Claude Code CLI, skills, and plugins.
 
 ## Set up Claude Code
 
-Click **Set up** next to Claude Code on the Welcome page, or open Claude Code in **Settings → Providers**. T3 Code installs Claude Code with Anthropic's installer if it is missing, then starts Claude Code's own sign-in.
-
-- Sign-in happens at claude.ai in your browser. T3 Code never asks for your Claude password.
-- **Another device**: claude.ai shows a code after you sign in. Paste it into T3 Code.
-- **Sign-in method**: Choose **Claude subscription** or **Anthropic Console**.
-- You can still run `claude auth login` yourself, or choose **Do it in a terminal instead**. See [provider setup](./install.md#providers).
+Install [Claude Code](https://claude.com/product/claude-code) and run `claude auth login` in a terminal on the workstation. Then enable Claude Code in **Settings → Providers**. Set **Binary path** if the CLI is not on the server's `PATH`.
 
 ## Multiple accounts and presets
 

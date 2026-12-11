@@ -65,7 +65,6 @@ it("the empty thread the server made on Codex uses the agent that is set up", as
     status: "error",
     auth: { status: "unknown" },
     message: "Codex CLI (`codex`) is not installed or not on PATH.",
-    setup: { canAuthenticate: true, canInstall: true },
   });
 
   await expect.element(page.getByRole("button", { name: /Opus 4\.6/ })).toBeVisible();

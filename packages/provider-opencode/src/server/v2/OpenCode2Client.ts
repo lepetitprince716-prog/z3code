@@ -1,5 +1,3 @@
-import * as Path from "effect/Path";
-import { PROVIDER_SEND_TURN_MAX_IMAGE_BYTES } from "@t3tools/contracts";
 import { OpenCode, type OpenCodeClient } from "@opencode/client/effect";
 import { OpenCodeEvent } from "@opencode/protocol/groups/event";
 import * as Context from "effect/Context";
@@ -16,8 +14,6 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
-
-import { readServerUsageLimits } from "./usageLimits.ts";
 
 /** OpenCode 2 accepts only HTTP Basic auth, always with this user name. */
 const OPENCODE_USERNAME = "opencode";
@@ -96,19 +92,12 @@ const decodeImageJob = Schema.decodeUnknownOption(NativeImageJob);
 /** events resolves on subscription acceptance; subscribe before work because the stream is volatile. */
 export interface OpenCode2Api {
   readonly client: OpenCodeClient;
-  readonly usageLimits: (
-    directory: string | undefined,
-  ) => Effect.Effect<import("@t3tools/contracts").ServerProviderUsageLimits | undefined>;
   readonly shellJobs?: (
     sessionID: string,
   ) => Effect.Effect<typeof ShellJobs.Type, HttpClientError.HttpClientError | Schema.SchemaError>;
   readonly imageJobs: (
     sessionID: string,
   ) => Effect.Effect<ReadonlyArray<typeof NativeImageJob.Type>, OpenCode2ImageError>;
-  readonly readImage: (
-    path: string,
-    directory: string,
-  ) => Effect.Effect<{ uri: string; mime: string }, OpenCode2ImageError>;
   readonly events: Effect.Effect<
     Stream.Stream<
       OpenCode2StreamEvent,
@@ -274,10 +263,22 @@ const fillCompactionRecents = HttpClient.transformResponse(
   }),
 );
 
+const omitDefaultSessionModel = (request: HttpClientRequest.HttpClientRequest) => {
+  if (
+    request.method !== "POST" ||
+    !request.url.endsWith("/api/session") ||
+    request.body._tag !== "Uint8Array" ||
+    request.body.text === undefined
+  )
+    return request;
+  // The SDK writes null for an omitted model; send no model field so OpenCode chooses its default.
+  const { model, ...payload } = JSON.parse(request.body.text) as Record<string, unknown>;
+  return model === null ? HttpClientRequest.bodyJsonUnsafe(request, payload) : request;
+};
+
 /** @public */
 export const make = Effect.gen(function* () {
   const httpClient = yield* HttpClient.HttpClient;
-  const paths = yield* Path.Path.pipe(Effect.provide(Path.layer));
   return OpenCode2Client.of({
     connect: Effect.fn("OpenCode2Client.connect")(function ({ baseUrl, password }) {
       const authenticated = HttpClient.mapRequest(
@@ -285,16 +286,12 @@ export const make = Effect.gen(function* () {
         HttpClientRequest.setHeader("Authorization", basicAuthorization(password)),
       );
       return OpenCode.make({ baseUrl }).pipe(
-        Effect.provideService(HttpClient.HttpClient, fillCompactionRecents(authenticated)),
+        Effect.provideService(
+          HttpClient.HttpClient,
+          fillCompactionRecents(HttpClient.mapRequest(authenticated, omitDefaultSessionModel)),
+        ),
         Effect.map((client) => ({
           client,
-          usageLimits: (directory) =>
-            readServerUsageLimits(directory).pipe(
-              Effect.provideService(
-                HttpClient.HttpClient,
-                HttpClient.mapRequest(authenticated, HttpClientRequest.prependUrl(baseUrl)),
-              ),
-            ),
           shellJobs: Effect.fn("OpenCode2Client.shellJobs")(function (sessionID: string) {
             return authenticated
               .get(`${baseUrl}/api/experimental/job`, {
@@ -324,32 +321,6 @@ export const make = Effect.gen(function* () {
                 ),
                 Effect.mapError((cause) => new OpenCode2ImageError({ cause })),
               ),
-          readImage: Effect.fn("OpenCode2Client.readImage")(
-            function* (path: string, directory: string) {
-              const mime = imagePreviewMime(paths.extname(path));
-              if (mime === undefined)
-                return yield* new OpenCode2ImageError({ cause: "Unsupported image format" });
-              const relative = paths.relative(directory, path);
-              // OpenCode confines reads to the requested location, including its own temp images.
-              const outside =
-                relative === ".." ||
-                relative.startsWith(`..${paths.sep}`) ||
-                paths.isAbsolute(relative);
-              const location = outside ? paths.dirname(path) : directory;
-              const file = outside ? paths.basename(path) : relative;
-              const response = yield* authenticated
-                .get(`${baseUrl}/api/fs/read/${encodeURIComponent(file)}`, {
-                  urlParams: { "location[directory]": location },
-                })
-                .pipe(Effect.flatMap(HttpClientResponse.filterStatusOk));
-              const bytes = yield* response.arrayBuffer;
-              if (bytes.byteLength > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES)
-                return yield* new OpenCode2ImageError({ cause: "Image exceeds preview limit" });
-              return { uri: `data:${mime};base64,${Buffer.from(bytes).toString("base64")}`, mime };
-            },
-            Effect.timeout("10 seconds"),
-            Effect.mapError((cause) => new OpenCode2ImageError({ cause })),
-          ),
           events: readEvents.pipe(
             Effect.provideService(
               HttpClient.HttpClient,

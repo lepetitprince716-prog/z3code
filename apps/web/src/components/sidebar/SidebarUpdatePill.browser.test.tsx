@@ -48,7 +48,6 @@ vi.mock("./useUpdateEverything", async () => {
         hasUpdates: mocks.hasUpdates,
         summary: "Update everything",
         version: null,
-        providerCount: 0,
         rows: mocks.rows,
         machines: [],
         restarts: [],
@@ -122,7 +121,6 @@ describe("SidebarUpdatePill update everything", () => {
           label: "Remote box",
           app: null,
           skipped: "not connected",
-          providers: [],
         },
       ],
     });

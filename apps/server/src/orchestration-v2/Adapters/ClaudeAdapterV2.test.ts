@@ -105,7 +105,6 @@ import type * as ProviderContinuationRequests from "@t3tools/provider-core/serve
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import * as ClaudeAdapterV2 from "./ClaudeAdapterV2.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import * as ProviderInstallationGate from "../../provider/ProviderInstallationGate.ts";
 import { withInlineContext } from "../ContextHandoffDelivery.ts";
 
 vi.mock("@anthropic-ai/claude-agent-sdk", async (importOriginal) => ({
@@ -1215,11 +1214,11 @@ describe("ClaudeAdapterV2 append-system-prompt-file launch argument", () => {
   );
 });
 
-describe("ClaudeAdapterV2 provider installation gate", () => {
-  it.effect("opens each turn's Claude process inside the installation gate", () =>
+describe("ClaudeAdapterV2 startup phases", () => {
+  it.effect("opens the Claude process on turn start and reports launch phases", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
-      const log: Array<string> = [];
+      let opened = false;
       const instanceId = ClaudeAdapterV2.CLAUDE_DEFAULT_INSTANCE_ID;
       const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
         instanceId,
@@ -1230,19 +1229,11 @@ describe("ClaudeAdapterV2 provider installation gate", () => {
         path: yield* Path.Path,
         random: yield* SecureRandom.SecureRandom,
         idAllocator: yield* IdAllocator.IdAllocatorV2,
-        installationGate: ProviderInstallationGate.ProviderInstallationGate.of({
-          execute: (gatedInstanceId, effect) =>
-            Effect.sync(() => log.push(`enter ${gatedInstanceId}`)).pipe(
-              Effect.andThen(effect),
-              Effect.ensuring(Effect.sync(() => log.push("exit"))),
-            ),
-          update: () => Effect.die("unused"),
-        }),
         queryRunner: {
           allocateSessionId: Effect.succeed("native-thread-claude-gate"),
           open: (input) =>
             Effect.gen(function* () {
-              log.push("open query");
+              opened = true;
               if (input.onStartupPhase !== undefined) yield* input.onStartupPhase("mcp");
               return {
                 messages: Stream.never,
@@ -1284,7 +1275,7 @@ describe("ClaudeAdapterV2 provider installation gate", () => {
         modelSelection: CLAUDE_TEST_MODEL_SELECTION,
         runtimePolicy,
       });
-      assert.deepStrictEqual(log, []);
+      assert.isFalse(opened);
       // No CLI runs until a turn launches one, and turn start publishes this record.
       assert.equal(runtime.providerSession.startupPhase, "launch");
 
@@ -1300,7 +1291,6 @@ describe("ClaudeAdapterV2 provider installation gate", () => {
         }),
       );
 
-      assert.deepStrictEqual(log, [`enter ${instanceId}`, "open query", "exit"]);
       // Once the open's own step ends, the CLI is still launching when the turn runs.
       const startup = yield* runtime.events.pipe(
         Stream.filter(
@@ -1310,6 +1300,7 @@ describe("ClaudeAdapterV2 provider installation gate", () => {
         Stream.take(4),
         Stream.runCollect,
       );
+      assert.isTrue(opened);
       assert.deepStrictEqual(
         Array.from(startup, (event) =>
           event.type === "provider_session.updated"
@@ -1583,7 +1574,6 @@ describe("ClaudeAdapterV2 executable path", () => {
         Layer.mergeAll(
           IdAllocator.layer,
           McpProviderSessions.layer,
-          ProviderInstallationGate.layer,
           NodeServices.layer,
           NodeCrypto.layer,
         ),
@@ -7234,7 +7224,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       const terminal = yield* Queue.take(harness.terminalReceipts);
       assert.equal(terminal.status, "failed");
       if (terminal.status !== "failed") return;
-      assert.include(terminal.failure.message, "run `claude auth login`");
+      assert.include(terminal.failure.message, "Run `claude auth login`");
       assert.include(terminal.failure.message, configDir);
       assert.include(terminal.failure.message, JSON.stringify(cwd));
       assert.notInclude(terminal.failure.message, "repeated API errors");

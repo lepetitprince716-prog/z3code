@@ -125,7 +125,6 @@ function makeTestAdapter(input: {
   readonly rejectedNativeThreads?: Ref.Ref<ReadonlySet<string>>;
   readonly failedRunOrdinals?: ReadonlySet<number>;
   readonly promptDroppedRunOrdinals?: ReadonlySet<number>;
-  readonly nativeTurnKept?: (nativeTurnId: string) => boolean;
   readonly brokenRunOrdinals?: ReadonlySet<number>;
   readonly interruptedRunOrdinals?: ReadonlySet<number>;
   readonly cancelledRunOrdinals?: ReadonlySet<number>;
@@ -219,12 +218,6 @@ function makeTestAdapter(input: {
           ...(input.canReuseContextUsage === undefined
             ? {}
             : { canReuseContextUsage: input.canReuseContextUsage }),
-          ...(input.nativeTurnKept === undefined
-            ? {}
-            : {
-                nativeTurnKept: ({ nativeTurnId }) =>
-                  Effect.succeed(input.nativeTurnKept!(nativeTurnId)),
-              }),
           ...(input.backgroundWork === undefined
             ? {}
             : {
@@ -5666,17 +5659,14 @@ describe("orchestration v2 provider switching", () => {
   it.effect.each([
     "same-provider-retry",
     "cancelled-dropped",
-    "cancelled-by-restart",
     "switch-away-and-return",
     "persisted-failure",
   ] as const)("handles an inline context handoff after a failed returning turn (%s)", (variant) =>
     Effect.gen(function* () {
       const cwd = yield* checkpointWorkspace(`dropped-handoff-${variant}`);
       const capturedTurns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
-      // A restart cancels the turn with no adapter left to report the drop.
-      const cutByRestart = variant === "cancelled-by-restart";
-      const dropped = variant !== "persisted-failure" && !cutByRestart;
-      const cancelled = variant === "cancelled-dropped" || cutByRestart;
+      const dropped = variant !== "persisted-failure";
+      const cancelled = variant === "cancelled-dropped";
       const layerRegistry = ProviderAdapterRegistry.layerFromAdapters([
         makeTestAdapter({
           instanceId: CODEX_MODEL_SELECTION.instanceId,
@@ -5694,9 +5684,6 @@ describe("orchestration v2 provider switching", () => {
             ? { cancelledRunOrdinals: new Set([3]) }
             : { failedRunOrdinals: new Set([3]) }),
           ...(dropped ? { promptDroppedRunOrdinals: new Set([3]) } : {}),
-          ...(cutByRestart
-            ? { nativeTurnKept: (nativeTurnId: string) => !nativeTurnId.endsWith(":3") }
-            : {}),
         }),
         makeTestAdapter({
           instanceId: CLAUDE_MODEL_SELECTION.instanceId,
@@ -5778,7 +5765,7 @@ describe("orchestration v2 provider switching", () => {
           assert.equal(run3Handoff?.delivery?.status, "inline");
         }
 
-        if (variant === "same-provider-retry" || variant === "cancelled-dropped" || cutByRestart) {
+        if (variant === "same-provider-retry" || variant === "cancelled-dropped") {
           // Run 4: stay on Codex; must re-deliver run 2's handoff.
           const afterRun4 = yield* send("Resume", CODEX_MODEL_SELECTION);
           const turns = yield* Ref.get(capturedTurns);
@@ -5818,98 +5805,6 @@ describe("orchestration v2 provider switching", () => {
           ProviderReplayHarness.layerWithRegistry(
             {
               name: `dropped-handoff-${variant}`,
-              runtimePolicyOverride: {
-                cwd,
-                approvalPolicy: "never",
-                sandboxPolicy: {
-                  type: "readOnly",
-                  access: { type: "fullAccess" },
-                  networkAccess: false,
-                },
-              },
-            },
-            layerRegistry,
-          ),
-        ),
-      );
-    }),
-  );
-
-  it.effect("resends a stopped request the provider dropped once its session closed", () =>
-    Effect.gen(function* () {
-      const cwd = yield* checkpointWorkspace("stopped-request-dropped");
-      const capturedTurns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
-      const layerRegistry = ProviderAdapterRegistry.layerFromAdapters([
-        makeTestAdapter({
-          instanceId: CODEX_MODEL_SELECTION.instanceId,
-          driver: CODEX_DRIVER,
-          capabilities: CodexProviderCapabilitiesV2,
-          modelSelection: CODEX_MODEL_SELECTION,
-          responseByRunOrdinal: { 1: "hello", 2: "", 3: "Answer." },
-          capturedTurns,
-          interruptedRunOrdinals: new Set([2]),
-          // Stopped before its first checkpoint: the provider never kept run 2.
-          nativeTurnKept: (nativeTurnId) => !nativeTurnId.endsWith(":2"),
-        }),
-      ]);
-
-      yield* Effect.gen(function* () {
-        const orchestrator = yield* Orchestrator.OrchestratorV2;
-        const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
-        const testThreadId = ThreadId.make("thread:stopped-request-dropped");
-        yield* orchestrator.dispatch({
-          type: "thread.create",
-          createdBy: "user",
-          creationSource: "web",
-          commandId: CommandId.make("command:stopped-request-dropped:create"),
-          threadId: testThreadId,
-          projectId,
-          title: "Stopped request dropped",
-          modelSelection: CODEX_MODEL_SELECTION,
-          runtimeMode: "full-access",
-          interactionMode: "default",
-          branch: null,
-          worktreePath: cwd,
-        });
-        let step = 0;
-        const send = (text: string) =>
-          Effect.gen(function* () {
-            step += 1;
-            yield* orchestrator.dispatch({
-              type: "message.dispatch",
-              createdBy: "user",
-              creationSource: "web",
-              commandId: CommandId.make(`command:stopped-request-dropped:msg-${step}`),
-              threadId: testThreadId,
-              messageId: MessageId.make(`message:stopped-request-dropped:${step}`),
-              text,
-              attachments: [],
-              modelSelection: CODEX_MODEL_SELECTION,
-              dispatchMode: { type: "start_immediately" },
-            });
-            yield* worker.drain();
-            yield* waitForIdle(testThreadId);
-            yield* worker.drain();
-            return yield* orchestrator.getThreadProjection(testThreadId);
-          });
-
-        yield* send("Say hello");
-        const afterStop = yield* send("List every prime number below 300");
-        const stopped = afterStop.runs.find((run) => run.ordinal === 2)!;
-        assert.equal(stopped.status, "interrupted");
-
-        const afterNext = yield* send("Did I ask you anything about math?");
-        const nextTurn = (yield* Ref.get(capturedTurns)).at(-1)!;
-        assert.include(nextTurn.text, "List every prime number below 300");
-        const stoppedTurn = afterNext.providerTurns.find(
-          (turn) => turn.runAttemptId === stopped.activeAttemptId,
-        );
-        assert.equal(stoppedTurn?.promptDropped, true);
-      }).pipe(
-        Effect.provide(
-          ProviderReplayHarness.layerWithRegistry(
-            {
-              name: "stopped-request-dropped",
               runtimePolicyOverride: {
                 cwd,
                 approvalPolicy: "never",
