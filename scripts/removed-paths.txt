@@ -191,6 +191,7 @@ apps/web/src/components/chat/HtmlRenderFrame.tsx
 apps/web/src/components/chat/McpAppFrame.browser.test.tsx
 apps/web/src/components/chat/McpAppFrame.tsx
 apps/web/src/components/chat/McpServerIconsContext.tsx
+apps/web/src/components/chat/McpSignInCard.tsx
 apps/web/src/components/chat/ReadAloudBar.tsx
 apps/web/src/components/chat/ReadAloudButton.tsx
 apps/web/src/components/chat/ThreadDetailsIssueRows.tsx
@@ -425,6 +426,7 @@ packages/client-runtime/src/state/issueTrackers.ts
 packages/client-runtime/src/state/issues.test.ts
 packages/client-runtime/src/state/issues.ts
 packages/client-runtime/src/state/mcpApps.ts
+packages/client-runtime/src/state/mcpGatewayRevision.ts
 packages/client-runtime/src/state/preview.ts
 packages/client-runtime/src/state/previewTunnel.ts
 packages/client-runtime/src/voice-input/

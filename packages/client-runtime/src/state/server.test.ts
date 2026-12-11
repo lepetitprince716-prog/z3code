@@ -69,7 +69,6 @@ import {
   waitForDesktopUpdateTarget,
 } from "./server.ts";
 import { errorDisplayMessage, errorI18nMessage } from "../errors/translatable.ts";
-import { bumpMcpGatewayRevision } from "./mcpGatewayRevision.ts";
 import { runAtomCommand } from "./runtime.ts";
 
 const CONFIG = {
@@ -1403,144 +1402,6 @@ describe("live host resources", () => {
   );
 });
 
-describe("MCP gateway query inputs", () => {
-  it.effect(
-    "refreshes the MCP gateway listing on configuration and sign-in changes using one lifecycle subscription",
-    () =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          let lifecycleCalls = 0;
-          let gatewayCalls = 0;
-          const client = {
-            [WS_METHODS.subscribeServerConfig]: () => Stream.never,
-            [WS_METHODS.subscribeServerLifecycle]: () => {
-              lifecycleCalls += 1;
-              return Stream.never;
-            },
-            [WS_METHODS.mcpGatewayServers]: () =>
-              Effect.sync(() => {
-                gatewayCalls += 1;
-                return { enabled: true, servers: [] };
-              }),
-            [WS_METHODS.mcpGatewaySignInComplete]: () => Effect.succeed({ signedIn: true }),
-          } as unknown as WsRpcProtocolClient;
-          const supervisor = EnvironmentSupervisor.EnvironmentSupervisor.of({
-            target: TARGET,
-            state: yield* SubscriptionRef.make<SupervisorConnectionState>({
-              ...AVAILABLE_CONNECTION_STATE,
-              phase: "connected",
-            }),
-            session: yield* SubscriptionRef.make(Option.some(session(client))),
-            prepared: yield* SubscriptionRef.make(Option.none<PreparedConnection>()),
-            connect: Effect.void,
-            disconnect: Effect.void,
-            retryNow: Effect.void,
-          });
-          const run: EnvironmentRegistry.EnvironmentRegistry["Service"]["run"] = (_id, effect) =>
-            Effect.provideService(effect, EnvironmentSupervisor.EnvironmentSupervisor, supervisor);
-          const runStream: EnvironmentRegistry.EnvironmentRegistry["Service"]["runStream"] = (
-            _id,
-            stream,
-          ) =>
-            Stream.provideService(stream, EnvironmentSupervisor.EnvironmentSupervisor, supervisor);
-          const environments = EnvironmentRegistry.EnvironmentRegistry.of({
-            run,
-            runStream,
-            followStream: runStream,
-            stateChanges: () => Stream.never,
-            retryNow: () => Effect.void,
-          } as unknown as EnvironmentRegistry.EnvironmentRegistry["Service"]);
-          const runtime = Atom.runtime(
-            Layer.mergeAll(
-              Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environments),
-              Layer.succeed(RpcPermissionGuard, { authorize: () => Effect.void }),
-              Layer.succeed(Persistence.EnvironmentCacheStore, {
-                loadServerConfig: () => Effect.succeedNone,
-              } as unknown as Persistence.EnvironmentCacheStore["Service"]),
-            ),
-          );
-          const baseConfig = {
-            ...CONFIG,
-            settings: {
-              defaultAutoPull: false,
-              mcpGatewayEnabled: true,
-              mcpServers: {
-                linear: {
-                  enabled: true,
-                  transport: { type: "http", url: "https://mcp.linear.app/v1" },
-                },
-              },
-            },
-          } as unknown as ServerConfig;
-          const configAtom = Atom.make<ServerConfig | null>(baseConfig).pipe(Atom.keepAlive);
-          const atoms = createServerEnvironmentAtoms(runtime, {
-            initialConfigValueAtom: () => configAtom,
-          });
-          const registry = yield* Effect.acquireRelease(Effect.sync(AtomRegistry.make), (value) =>
-            Effect.sync(() => value.dispose()),
-          );
-
-          const gatewayAtom = atoms.mcpGatewayServers({
-            environmentId: TARGET.environmentId,
-            input: {},
-          });
-          const unmounts = [
-            registry.mount(atoms.welcome({ environmentId: TARGET.environmentId, input: {} })),
-            registry.mount(atoms.updateOutcome({ environmentId: TARGET.environmentId, input: {} })),
-            registry.mount(
-              atoms.legacyThreadMigration({ environmentId: TARGET.environmentId, input: {} }),
-            ),
-            registry.mount(gatewayAtom),
-          ];
-          yield* Effect.addFinalizer(() => Effect.sync(() => unmounts.forEach((u) => u())));
-
-          yield* AtomRegistry.getResult(registry, gatewayAtom, { suspendOnWaiting: true });
-          expect(lifecycleCalls).toBe(1);
-          expect(gatewayCalls).toBe(1);
-
-          // Changing an MCP HTTP server URL refreshes gateway servers.
-          registry.set(configAtom, {
-            ...baseConfig,
-            settings: {
-              ...baseConfig.settings,
-              mcpServers: {
-                linear: {
-                  enabled: true,
-                  transport: { type: "http", url: "https://mcp.linear.app/v2" },
-                },
-              },
-            },
-          } as unknown as ServerConfig);
-          yield* AtomRegistry.getResult(registry, gatewayAtom, { suspendOnWaiting: true });
-          expect(gatewayCalls).toBe(2);
-
-          // Unrelated settings changes leave mcpGatewayServers untouched.
-          registry.set(configAtom, {
-            ...baseConfig,
-            settings: {
-              ...baseConfig.settings,
-              defaultAutoPull: true,
-              mcpServers: {
-                linear: {
-                  enabled: true,
-                  transport: { type: "http", url: "https://mcp.linear.app/v2" },
-                },
-              },
-            },
-          } as unknown as ServerConfig);
-          yield* AtomRegistry.getResult(registry, gatewayAtom, { suspendOnWaiting: true });
-          expect(gatewayCalls).toBe(2);
-
-          // Bumping mcpGatewayRevision (as sign-in completion / sign-out does) refreshes the query.
-          bumpMcpGatewayRevision(registry, TARGET.environmentId);
-          yield* AtomRegistry.getResult(registry, gatewayAtom, { suspendOnWaiting: true });
-          expect(gatewayCalls).toBe(3);
-          expect(lifecycleCalls).toBe(1);
-        }),
-      ),
-  );
-});
-
 describe("resource telemetry history", () => {
   it.effect.each([
     ["resourceTelemetryHistory", WS_METHODS.serverGetResourceTelemetryHistory],
@@ -2066,21 +1927,15 @@ describe("usage summary revision deduplication", () => {
 });
 
 describe("derived server query triggers", () => {
-  it.effect("keeps toolsList and mcpGatewayServers stable across unrelated config updates", () =>
+  it.effect("keeps toolsList stable across unrelated config updates", () =>
     Effect.scoped(
       Effect.gen(function* () {
         let toolsCalls = 0;
-        let gatewayCalls = 0;
         const client = {
           [WS_METHODS.toolsList]: () =>
             Effect.sync(() => {
               toolsCalls += 1;
               return { tools: [], mcpServers: [] };
-            }),
-          [WS_METHODS.mcpGatewayServers]: () =>
-            Effect.sync(() => {
-              gatewayCalls += 1;
-              return { enabled: false, servers: [] };
             }),
         } as unknown as WsRpcProtocolClient;
         const supervisor = EnvironmentSupervisor.EnvironmentSupervisor.of({
@@ -2142,7 +1997,6 @@ describe("derived server query triggers", () => {
             disabledSkills: [],
             mcpServers: {},
             projectSettingsOverrides: {},
-            mcpGatewayEnabled: false,
             secretProviders: [],
           },
         } as unknown as ServerConfig;
@@ -2167,25 +2021,13 @@ describe("derived server query triggers", () => {
           (value) => Effect.sync(() => value.dispose()),
         );
         const toolsAtom = atoms.toolsList({ environmentId: TARGET.environmentId, input: {} });
-        const gatewayAtom = atoms.mcpGatewayServers({
-          environmentId: TARGET.environmentId,
-          input: {},
-        });
         const unmountTools = registry.mount(toolsAtom);
-        const unmountGateway = registry.mount(gatewayAtom);
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            unmountTools();
-            unmountGateway();
-          }),
-        );
+        yield* Effect.addFinalizer(() => Effect.sync(unmountTools));
 
         yield* AtomRegistry.getResult(registry, toolsAtom, { suspendOnWaiting: true });
-        yield* AtomRegistry.getResult(registry, gatewayAtom, { suspendOnWaiting: true });
         expect(toolsCalls).toBe(1);
-        expect(gatewayCalls).toBe(1);
 
-        // Unrelated updates (usage limit polls, checkedAt/slashCommands, unrelated settings) must not refetch either query.
+        // Unrelated updates (usage limit polls, checkedAt/slashCommands, unrelated settings) must not refetch toolsList.
         registry.set(configAtom, {
           ...baseConfig,
           usageLimitSources: [{ id: "usage-1" }],
@@ -2207,55 +2049,14 @@ describe("derived server query triggers", () => {
         } as unknown as ServerConfig);
         yield* Effect.yieldNow;
         expect(toolsCalls).toBe(1);
-        expect(gatewayCalls).toBe(1);
 
-        // A skill toggle refetches only toolsList.
+        // A skill toggle refetches toolsList.
         registry.set(configAtom, {
           ...baseConfig,
           settings: { ...baseConfig.settings, disabledSkills: ["skill-a"] },
         } as unknown as ServerConfig);
         yield* AtomRegistry.getResult(registry, toolsAtom, { suspendOnWaiting: true });
         expect(toolsCalls).toBe(2);
-        expect(gatewayCalls).toBe(1);
-
-        // Toggling the MCP gateway refetches only mcpGatewayServers.
-        registry.set(configAtom, {
-          ...baseConfig,
-          settings: {
-            ...baseConfig.settings,
-            disabledSkills: ["skill-a"],
-            mcpGatewayEnabled: true,
-          },
-        } as unknown as ServerConfig);
-        yield* AtomRegistry.getResult(registry, gatewayAtom, { suspendOnWaiting: true });
-        expect(toolsCalls).toBe(2);
-        expect(gatewayCalls).toBe(2);
-
-        // Remounting while fresh after the projected trigger atom was disposed must not refetch.
-        unmountGateway();
-        yield* Effect.promise(() => Promise.resolve().then(() => Promise.resolve()));
-        const remountGateway = registry.mount(gatewayAtom);
-        yield* AtomRegistry.getResult(registry, gatewayAtom, { suspendOnWaiting: true });
-        expect(gatewayCalls).toBe(2);
-
-        // Changing a relevant field while unmounted stays silent until remount, then refetches once.
-        remountGateway();
-        yield* Effect.promise(() => Promise.resolve().then(() => Promise.resolve()));
-        registry.set(configAtom, {
-          ...baseConfig,
-          settings: {
-            ...baseConfig.settings,
-            disabledSkills: ["skill-a"],
-            mcpGatewayEnabled: false,
-          },
-        } as unknown as ServerConfig);
-        yield* Effect.yieldNow;
-        expect(gatewayCalls).toBe(2);
-
-        const remountAfterChange = registry.mount(gatewayAtom);
-        yield* Effect.addFinalizer(() => Effect.sync(remountAfterChange));
-        yield* AtomRegistry.getResult(registry, gatewayAtom, { suspendOnWaiting: true });
-        expect(gatewayCalls).toBe(3);
       }),
     ),
   );

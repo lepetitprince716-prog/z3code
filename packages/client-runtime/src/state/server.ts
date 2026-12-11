@@ -91,7 +91,6 @@ import {
 } from "./serverConfigProjection.ts";
 import { mFallback, msg, select, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
-import { bumpMcpGatewayRevision, mcpGatewayRevision } from "./mcpGatewayRevision.ts";
 
 export type { ServerConfigProjection } from "./serverConfigProjection.ts";
 
@@ -1787,19 +1786,6 @@ export function createServerEnvironmentAtoms<R, E>(
       };
     }).pipe(Atom.withEquality(sameData)),
   );
-  const mcpGatewayInputs = Atom.family((environmentId: EnvironmentId) =>
-    Atom.make((get) => {
-      const settings = get(settingsValueAtom(environmentId));
-      return {
-        enabled: settings?.mcpGatewayEnabled ?? false,
-        mcpServers: settings?.mcpServers ?? null,
-        secretProviders: settings?.secretProviders ?? null,
-        revision: get(mcpGatewayRevision(environmentId)),
-      };
-    }).pipe(Atom.withEquality(sameData)),
-  );
-  const bumpMcpGateway = (registry: AtomRegistry.AtomRegistry, environmentId: EnvironmentId) =>
-    Effect.sync(() => bumpMcpGatewayRevision(registry, environmentId));
   const lifecycleStateFamily = Atom.family((environmentId: EnvironmentId) =>
     runtime
       .atom(serverLifecycleStateChanges(environmentId), {
@@ -1931,30 +1917,10 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.toolsList,
       refreshTrigger: ({ environmentId }) => toolsListInputs(environmentId),
     }),
-    /** The environment's MCP servers as the Labs gateway sees them, sign-in state included. */
-    mcpGatewayServers: createEnvironmentRpcQueryAtomFamily(runtime, {
-      label: "environment-data:server:mcp-gateway-servers",
-      tag: WS_METHODS.mcpGatewayServers,
-      refreshTrigger: ({ environmentId }) => mcpGatewayInputs(environmentId),
-    }),
     /** Servers the environment's agents load from their own configs. */
     agentMcpServers: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:agent-mcp-servers",
       tag: WS_METHODS.toolsAgentMcpServers,
-    }),
-    mcpGatewaySignInStart: createEnvironmentRpcCommand(runtime, {
-      label: "environment-data:server:mcp-gateway-sign-in-start",
-      tag: WS_METHODS.mcpGatewaySignInStart,
-    }),
-    mcpGatewaySignInComplete: createEnvironmentRpcCommand(runtime, {
-      label: "environment-data:server:mcp-gateway-sign-in-complete",
-      tag: WS_METHODS.mcpGatewaySignInComplete,
-      onSuccess: ({ environmentId }, registry) => bumpMcpGateway(registry, environmentId),
-    }),
-    mcpGatewaySignOut: createEnvironmentRpcCommand(runtime, {
-      label: "environment-data:server:mcp-gateway-sign-out",
-      tag: WS_METHODS.mcpGatewaySignOut,
-      onSuccess: ({ environmentId }, registry) => bumpMcpGateway(registry, environmentId),
     }),
     providerAuthState: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:provider:auth-state",
