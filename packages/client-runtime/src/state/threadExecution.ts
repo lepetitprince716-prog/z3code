@@ -527,7 +527,6 @@ export function deriveThreadStructureRuntime(
       runs: projection.runs,
     }),
   );
-  // A pull request watch can hold a thread that never ran.
   if (latestRun === null && !backgroundWorkHoldsRun) return null;
   const activeRunId =
     latestMatchingRun(projection, (run) => INTERRUPTIBLE_RUN_STATUSES.has(run.status))?.id ?? null;
@@ -817,38 +816,6 @@ function joinWithAnd(parts: ReadonlyArray<string>, resolve: M): string {
   return resolve(msg`${{ items: parts.slice(0, -1).join(", ") }} and ${{ last: parts.at(-1)! }}`);
 }
 
-export function compactBackgroundWorkLabels<Label>(
-  items: ReadonlyArray<{
-    readonly taskId: string;
-    readonly kind: BackgroundWorkKind;
-    readonly label: Label;
-  }>,
-  resolve: M = mFallback,
-) {
-  if (items.length < 2) return items;
-
-  const watches = new Map<string, string>();
-  for (const item of items) {
-    if (item.kind !== "monitor" || !isPullRequestWatchTask(item)) continue;
-    const reference = /#\d+$/u.exec(item.taskId)?.[0];
-    if (reference !== undefined) watches.set(item.taskId, reference);
-  }
-  if (watches.size < 2) return items;
-
-  const numbers = [...watches.values()];
-  const references =
-    new Set(numbers).size === numbers.length
-      ? numbers
-      : [...watches.keys()].map((taskId) => taskId.slice(taskId.indexOf(":") + 1));
-  const list = joinWithAnd(references, resolve);
-  const label = resolve(msg`Watching pull requests ${{ references: list }}`);
-  const first = watches.keys().next().value;
-  return items.flatMap<{ readonly taskId: string; readonly label: Label | string }>((item) => {
-    if (item.taskId === first) return [{ taskId: item.taskId, label }];
-    return watches.has(item.taskId) ? [] : [item];
-  });
-}
-
 // The Claude adapter forces a stuck query closed after 10 seconds.
 export const BACKGROUND_WORK_STOP_RETRY_AFTER_MS = 10_000;
 
@@ -873,9 +840,10 @@ export function presentPendingBackgroundWork(
   tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>,
   resolve: M = mFallback,
 ): PendingBackgroundWorkPresentation | null {
-  if (tasks.length === 0) return null;
-  const waiting = backgroundWorkHoldsCompletion(tasks);
-  const items = tasks
+  const active = tasks.filter((task) => !isPullRequestWatchTask(task));
+  if (active.length === 0) return null;
+  const waiting = backgroundWorkHoldsCompletion(active);
+  const items = active
     .map((task): PendingBackgroundWorkItem => {
       const description = task.description?.trim();
       const label =

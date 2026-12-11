@@ -148,7 +148,6 @@ vi.mock(import("~/state/vcs"), async (importOriginal) => {
       aheadCount: 0,
       behindCount: 0,
       aheadOfDefaultCount: 0,
-      pr: null,
     }),
   );
   return {
@@ -218,7 +217,6 @@ function setup(input: {
           aheadCount: 0,
           behindCount: 0,
           aheadOfDefaultCount: 0,
-          pr: null,
         }),
       )
     : null;

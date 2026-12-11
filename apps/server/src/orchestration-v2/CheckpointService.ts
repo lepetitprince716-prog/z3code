@@ -805,9 +805,6 @@ export const layer: Layer.Layer<
               : yield* Effect.all([
                   checkpointStore.diffCheckpoints({
                     ...refs,
-                    fallbackFromToHead: false,
-                    ignoreWhitespace: false,
-                    format: "numstat",
                     // An earlier checkpoint can predate a nested folder getting its own scope.
                     ...(input.excludePaths === undefined
                       ? {}

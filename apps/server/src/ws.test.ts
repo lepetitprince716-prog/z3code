@@ -6564,7 +6564,6 @@ it.effect("vcs.refreshStatus omits the full status payload when omitResult is tr
       hasUpstream: true,
       aheadCount: 1,
       behindCount: 0,
-      pr: null,
       refsDigest: "digest-1",
     };
     let includeRefsDigest = true;

@@ -756,7 +756,6 @@ function makeVcsLocalStatus(fileCount: number, editRevision: number): VcsStatusL
     refName: "feat/wire-transfer-benchmarks",
     hasWorkingTreeChanges: true,
     workingTree: { files, insertions, deletions },
-    branchChanges: { baseRef: "main", insertions, deletions },
   };
 }
 
@@ -764,14 +763,6 @@ const VCS_REMOTE_STATUS: VcsStatusRemoteResult = {
   hasUpstream: true,
   aheadCount: 4,
   behindCount: 0,
-  pr: {
-    number: 48500,
-    title: "perf(wire): benchmark bidirectional RX+TX transfer across real handlers",
-    url: "https://github.com/pingdotgg/t3code/pull/48500",
-    baseRef: "main",
-    headRef: "feat/wire-transfer-benchmarks",
-    state: "open",
-  },
 };
 
 function makeResourceTelemetrySnapshots(

@@ -55,19 +55,11 @@ const baseRemoteStatus: VcsStatusRemoteResult = {
   hasUpstream: true,
   aheadCount: 0,
   behindCount: 0,
-  pr: null,
 };
 
-const remoteStatusWithPr: VcsStatusRemoteResult = {
+const movedRemoteStatus: VcsStatusRemoteResult = {
   ...baseRemoteStatus,
-  pr: {
-    number: 2978,
-    title: "[codex] Rewrite client connection architecture",
-    url: "https://github.com/pingdotgg/t3code/pull/2978",
-    baseRef: "main",
-    headRef: "upstream-topic",
-    state: "open",
-  },
+  aheadCount: 1,
 };
 
 function layerTestFor(state: {
@@ -80,7 +72,6 @@ function layerTestFor(state: {
   remoteInvalidationCalls: number;
   remoteStatusRefreshUpstreamValues?: Array<boolean | undefined>;
   remoteStatusReusedDetails?: Array<boolean>;
-  localStatusBranchChanges?: Array<boolean>;
   refSnapshot?: string | null;
   worktreeStamp?: string | null;
   recheckPollStamp?: Effect.Effect<string | null>;
@@ -117,13 +108,9 @@ function layerTestFor(state: {
     ),
     Layer.provide(
       Layer.mock(GitWorkflowService.GitWorkflowService)({
-        localStatus: (_input, options) =>
+        localStatus: () =>
           Effect.suspend(() => {
             state.localStatusCalls += 1;
-            const includeBranchChanges = options?.includeBranchChanges !== false;
-            state.localStatusBranchChanges?.push(includeBranchChanges);
-            const { branchChanges: _branchChanges, ...withoutBranchChanges } =
-              state.currentLocalStatus;
             if (state.failLocalStatus) {
               return (state.onLocalStatusFailure ?? Effect.void).pipe(
                 Effect.andThen(
@@ -138,7 +125,7 @@ function layerTestFor(state: {
               );
             }
             return (state.beforeLocalStatus ?? Effect.void).pipe(
-              Effect.as(includeBranchChanges ? state.currentLocalStatus : withoutBranchChanges),
+              Effect.as(state.currentLocalStatus),
             );
           }),
         repositoryRoot: () => Effect.sync(() => (state.currentLocalStatus.isRepo ? "/repo" : null)),
@@ -586,7 +573,7 @@ describe("VcsStatusBroadcaster", () => {
   it.effect("publishes terminal branch switches and validates cached status reads", () => {
     const state: Parameters<typeof layerTestFor>[0] = {
       currentLocalStatus: baseLocalStatus,
-      currentRemoteStatus: remoteStatusWithPr,
+      currentRemoteStatus: movedRemoteStatus,
       localStatusCalls: 0,
       remoteStatusCalls: 0,
       localInvalidationCalls: 0,
@@ -617,7 +604,7 @@ describe("VcsStatusBroadcaster", () => {
       const invalidations = state.localInvalidationCalls;
       const refreshed = yield* broadcaster.refreshStatus("/repo", { localOnly: true });
       assert.equal(refreshed.refName, "main");
-      assert.isNull(refreshed.pr);
+      assert.isFalse(refreshed.hasUpstream);
       assert.equal(state.localInvalidationCalls, invalidations + 1);
       assert.equal(state.remoteStatusCalls, 1);
       assert.equal(state.remoteInvalidationCalls, 1);
@@ -625,7 +612,7 @@ describe("VcsStatusBroadcaster", () => {
         { _tag: "remoteUpdated", remote: null },
         { _tag: "localUpdated", local: state.currentLocalStatus },
       ]);
-      assert.isNull((yield* broadcaster.getStatus({ cwd: "/repo" })).pr);
+      assert.equal((yield* broadcaster.getStatus({ cwd: "/repo" })).aheadCount, 0);
       assert.equal(state.remoteStatusCalls, 2);
       state.currentLocalStatus = { ...state.currentLocalStatus, hasWorkingTreeChanges: true };
       yield* broadcaster.refreshLocalStatus("/repo");
@@ -633,7 +620,7 @@ describe("VcsStatusBroadcaster", () => {
       state.currentRemoteStatus = null;
       const queried = yield* broadcaster.getStatus({ cwd: "/repo" });
       assert.equal(queried.refName, "union");
-      assert.isNull(queried.pr);
+      assert.isFalse(queried.hasUpstream);
       const snapshot = yield* broadcaster
         .streamStatus({ cwd: "/repo", includeRemote: false })
         .pipe(Stream.take(1), Stream.runCollect);
@@ -654,7 +641,7 @@ describe("VcsStatusBroadcaster", () => {
     () => {
       const state = {
         currentLocalStatus: baseLocalStatus,
-        currentRemoteStatus: { ...remoteStatusWithPr, aheadCount: 2, behindCount: 3 },
+        currentRemoteStatus: { ...movedRemoteStatus, aheadCount: 2, behindCount: 3 },
         localStatusCalls: 0,
         remoteStatusCalls: 0,
         localInvalidationCalls: 0,
@@ -773,15 +760,18 @@ describe("VcsStatusBroadcaster", () => {
       const releaseRemote = yield* Deferred.make<void>();
       state.beforeRemoteStatus = Deferred.await(releaseRemote);
       state.currentLocalStatus = { ...baseLocalStatus, refName: "main" };
-      state.currentRemoteStatus = remoteStatusWithPr;
+      state.currentRemoteStatus = movedRemoteStatus;
       yield* broadcaster.refreshAfterCheckout("/repo");
 
       assert.equal((yield* Deferred.await(localPublished)).refName, "main");
       assert.isFalse(yield* Deferred.isDone(remotePublished));
 
       yield* Deferred.succeed(releaseRemote, undefined);
-      assert.deepStrictEqual(yield* Deferred.await(remotePublished), remoteStatusWithPr);
-      assert.equal((yield* broadcaster.getStatus({ cwd: "/repo" })).pr?.number, 2978);
+      assert.deepStrictEqual(yield* Deferred.await(remotePublished), movedRemoteStatus);
+      assert.equal(
+        (yield* broadcaster.getStatus({ cwd: "/repo" })).aheadCount,
+        movedRemoteStatus.aheadCount,
+      );
     }).pipe(Effect.provide(layerTestFor(state)), Effect.scoped);
   });
 
@@ -809,7 +799,7 @@ describe("VcsStatusBroadcaster", () => {
         Effect.forkScoped,
       );
       yield* Deferred.await(subscribed);
-      state.currentRemoteStatus = remoteStatusWithPr;
+      state.currentRemoteStatus = movedRemoteStatus;
       yield* TestClock.adjust("30 seconds");
       yield* Queue.take(remoteUpdates);
       const localCalls = state.localStatusCalls;
@@ -822,7 +812,7 @@ describe("VcsStatusBroadcaster", () => {
       assert.equal(state.localStatusCalls, localCalls);
 
       state.refSnapshot = "fetched";
-      state.currentRemoteStatus = remoteStatusWithPr;
+      state.currentRemoteStatus = movedRemoteStatus;
       yield* TestClock.adjust("30 seconds");
       yield* Queue.take(remoteUpdates);
       assert.equal(state.localStatusCalls, localCalls + 1);
@@ -839,15 +829,15 @@ describe("VcsStatusBroadcaster", () => {
       state.refSnapshot = "base-moved-during-lookup";
       state.currentLocalStatus = {
         ...baseLocalStatus,
-        branchChanges: { baseRef: "origin/main", insertions: 1, deletions: 0 },
+        hasWorkingTreeChanges: true,
       };
       yield* Deferred.succeed(finishLookup, undefined);
       yield* Fiber.join(tick);
       yield* Queue.take(remoteUpdates);
       assert.equal(state.localStatusCalls, localCalls + 2);
       assert.deepStrictEqual(
-        (yield* broadcaster.getStatus({ cwd: "/repo" })).branchChanges,
-        state.currentLocalStatus.branchChanges,
+        (yield* broadcaster.getStatus({ cwd: "/repo" })).hasWorkingTreeChanges,
+        true,
       );
     }).pipe(Effect.provide(layerTestFor(state)), Effect.scoped);
   });
@@ -928,82 +918,21 @@ describe("VcsStatusBroadcaster", () => {
       );
       yield* Deferred.await(subscribed);
       routineReads.length = 0;
-      state.currentRemoteStatus = remoteStatusWithPr;
+      state.currentRemoteStatus = movedRemoteStatus;
       yield* TestClock.adjust("30 seconds");
       yield* Queue.take(remoteUpdates);
       assert.isTrue(routineReads.length > 0 && routineReads.every(Boolean));
     }).pipe(Effect.provide(layerTestFor(state)), Effect.scoped);
   });
 
-  it.effect("reads Changes totals only while a subscriber shows them", () => {
-    const branchChanges = { baseRef: "origin/main", insertions: 3, deletions: 1 };
-    const state: Parameters<typeof layerTestFor>[0] = {
-      currentLocalStatus: { ...baseLocalStatus, branchChanges },
-      currentRemoteStatus: baseRemoteStatus,
-      localStatusCalls: 0,
-      remoteStatusCalls: 0,
-      localInvalidationCalls: 0,
-      remoteInvalidationCalls: 0,
-      localStatusBranchChanges: [],
-    };
-
-    return Effect.gen(function* () {
-      const broadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
-      const paletteEvents = yield* Queue.unbounded<VcsStatusStreamEvent>();
-      yield* broadcaster.streamStatus({ cwd: "/repo", includeRemote: false }).pipe(
-        Stream.runForEach((event) => Queue.offer(paletteEvents, event)),
-        Effect.forkScoped,
-      );
-      const paletteSnapshot = yield* Queue.take(paletteEvents);
-      assert.strictEqual(paletteSnapshot._tag, "snapshot");
-      if (paletteSnapshot._tag === "snapshot") {
-        assert.isUndefined(paletteSnapshot.local.branchChanges);
-      }
-      yield* broadcaster.refreshLocalStatus("/repo");
-      assert.deepStrictEqual(state.localStatusBranchChanges, [false, false]);
-
-      const headerScope = yield* Scope.make();
-      const headerEvents = yield* Queue.unbounded<VcsStatusStreamEvent>();
-      yield* broadcaster.streamStatus({ cwd: "/repo" }).pipe(
-        Stream.runForEach((event) => Queue.offer(headerEvents, event)),
-        Effect.forkIn(headerScope),
-      );
-      const headerSnapshot = yield* Queue.take(headerEvents);
-      assert.strictEqual(headerSnapshot._tag, "snapshot");
-      if (headerSnapshot._tag === "snapshot") {
-        assert.deepStrictEqual(headerSnapshot.local.branchChanges, branchChanges);
-      }
-      const paletteUpdate = yield* Queue.take(paletteEvents);
-      assert.strictEqual(paletteUpdate._tag, "localUpdated");
-      if (paletteUpdate._tag === "localUpdated") {
-        assert.deepStrictEqual(paletteUpdate.local.branchChanges, branchChanges);
-      }
-      // The header's first remote poll also rereads local status.
-      while ((yield* Queue.take(headerEvents))._tag !== "remoteUpdated") {}
-      const turnEnd = yield* broadcaster.refreshLocalStatus("/repo");
-      assert.deepStrictEqual(turnEnd.branchChanges, branchChanges);
-
-      yield* Scope.close(headerScope, Exit.void);
-      yield* broadcaster.refreshLocalStatus("/repo");
-      assert.deepStrictEqual(state.localStatusBranchChanges, [
-        false,
-        false,
-        true,
-        true,
-        true,
-        false,
-      ]);
-    }).pipe(Effect.provide(layerTestFor(state)), Effect.scoped);
-  });
-
-  it.effect("an explicit refresh re-reads local totals only after refs moved", () => {
+  it.effect("an explicit refresh re-reads local status only after refs moved", () => {
     const totals = (insertions: number): VcsStatusLocalResult => ({
       ...baseLocalStatus,
-      branchChanges: { baseRef: "origin/main", insertions, deletions: 0 },
+      workingTree: { files: [], insertions, deletions: 0 },
     });
     const state: Parameters<typeof layerTestFor>[0] = {
       currentLocalStatus: totals(745),
-      currentRemoteStatus: remoteStatusWithPr,
+      currentRemoteStatus: movedRemoteStatus,
       localStatusCalls: 0,
       remoteStatusCalls: 0,
       localInvalidationCalls: 0,
@@ -1015,12 +944,12 @@ describe("VcsStatusBroadcaster", () => {
       const subscribed = yield* Deferred.make<void>();
       const updates: Array<VcsStatusStreamEvent["_tag"]> = [];
       const receivedUpdates = yield* Deferred.make<void>();
-      // The subscription stays open so every refresh below runs while totals are watched.
+      // The subscription stays open so updates from each refresh can be checked.
       yield* broadcaster.streamStatus({ cwd: "/repo", includeRemote: false }).pipe(
         Stream.runForEach((event) => {
           if (event._tag === "snapshot") return Deferred.succeed(subscribed, undefined);
           updates.push(event._tag);
-          return updates.length === 4 ? Deferred.succeed(receivedUpdates, undefined) : Effect.void;
+          return updates.length === 3 ? Deferred.succeed(receivedUpdates, undefined) : Effect.void;
         }),
         Effect.forkScoped,
       );
@@ -1057,15 +986,11 @@ describe("VcsStatusBroadcaster", () => {
       });
       const moved = yield* broadcaster.refreshStatus("/repo");
       assert.equal(state.localStatusCalls, 2);
-      assert.deepStrictEqual(moved.branchChanges, totals(0).branchChanges);
+      assert.deepStrictEqual(moved.workingTree, totals(0).workingTree);
       assert.isString(moved.refsDigest);
       assert.notEqual(moved.refsDigest, unmoved.refsDigest);
       yield* Deferred.await(receivedUpdates);
-      assert.deepStrictEqual(
-        updates,
-        // The first refresh adds the totals this palette-style subscription skipped.
-        ["localUpdated", "remoteUpdated", "remoteUpdated", "localUpdated"],
-      );
+      assert.deepStrictEqual(updates, ["remoteUpdated", "remoteUpdated", "localUpdated"]);
 
       state.localStatusCalls = 0;
       state.refSnapshot = null;
@@ -1085,7 +1010,7 @@ describe("VcsStatusBroadcaster", () => {
     });
     const state: Parameters<typeof layerTestFor>[0] = {
       currentLocalStatus: baseLocalStatus,
-      currentRemoteStatus: remoteStatusWithPr,
+      currentRemoteStatus: movedRemoteStatus,
       localStatusCalls: 0,
       remoteStatusCalls: 0,
       localInvalidationCalls: 0,
@@ -1134,7 +1059,7 @@ describe("VcsStatusBroadcaster", () => {
       if (result._tag === "Failure") assert.strictEqual(result.failure, remoteError);
       const cached = yield* broadcaster.getStatus({ cwd: "/repo" });
       assert.isTrue(cached.hasWorkingTreeChanges);
-      assert.deepStrictEqual(cached.pr, remoteStatusWithPr.pr);
+      assert.deepStrictEqual(cached.aheadCount, movedRemoteStatus.aheadCount);
       assert.deepStrictEqual(yield* Deferred.await(published), state.currentLocalStatus);
     }).pipe(Effect.provide(layerTestFor(state)));
   });
@@ -1148,7 +1073,7 @@ describe("VcsStatusBroadcaster", () => {
       yield* fs.writeFileString(headPath, "ref: refs/heads/main\n");
       const state = {
         currentLocalStatus: { ...baseLocalStatus, isDefaultRef: true, refName: "main" },
-        currentRemoteStatus: remoteStatusWithPr as VcsStatusRemoteResult | null,
+        currentRemoteStatus: movedRemoteStatus as VcsStatusRemoteResult | null,
         localStatusCalls: 0,
         remoteStatusCalls: 0,
         localInvalidationCalls: 0,
@@ -1185,8 +1110,10 @@ describe("VcsStatusBroadcaster", () => {
         yield* Deferred.await(checkedOut);
 
         assert.deepStrictEqual(
-          clientStates.filter((status) => status.refName === "repro").map((status) => status.pr),
-          [null, null],
+          clientStates
+            .filter((status) => status.refName === "repro")
+            .map((status) => status.hasUpstream),
+          [false, false],
         );
         // A checkout must not trigger a network fetch. Its two HEAD.lock events can arrive apart
         // and refresh twice.
@@ -1198,7 +1125,7 @@ describe("VcsStatusBroadcaster", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.live("a terminal commit or soft reset refreshes local-only Changes totals", () =>
+  it.live("a terminal commit or soft reset refreshes local working tree counts", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -1558,10 +1485,10 @@ describe("VcsStatusBroadcaster", () => {
       );
       const first = yield* broadcaster.refreshStatus("/repo").pipe(Effect.forkScoped);
       yield* Deferred.await(fetchStarted);
-      // Every read after the first sees a PR, so a caller that reused the
+      // Every read after the first sees a new ahead count, so a caller that reused the
       // first refresh would get a status from before its own request.
       state.beforeRemoteStatus = Effect.sync(() => {
-        state.currentRemoteStatus = remoteStatusWithPr;
+        state.currentRemoteStatus = movedRemoteStatus;
       });
       const later = yield* Effect.all(
         [broadcaster.refreshStatus("/repo"), broadcaster.refreshStatus("/repo")],
@@ -1569,10 +1496,10 @@ describe("VcsStatusBroadcaster", () => {
       ).pipe(Effect.forkScoped({ startImmediately: true }));
       yield* Deferred.succeed(finishFetch, undefined);
 
-      assert.isNull((yield* Fiber.join(first)).pr);
+      assert.equal((yield* Fiber.join(first)).aheadCount, 0);
       const [second, third] = yield* Fiber.join(later);
-      assert.deepStrictEqual(second.pr, remoteStatusWithPr.pr);
-      assert.deepStrictEqual(third.pr, remoteStatusWithPr.pr);
+      assert.deepStrictEqual(second.aheadCount, movedRemoteStatus.aheadCount);
+      assert.deepStrictEqual(third.aheadCount, movedRemoteStatus.aheadCount);
       assert.equal(state.remoteStatusCalls, 2);
 
       yield* broadcaster.refreshStatus("/repo");

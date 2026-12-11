@@ -1,18 +1,13 @@
 import { SourceControlProviderKind } from "@t3tools/contracts";
 import {
   defineSourceControl,
-  isChangeRequestInProjectRepository,
-  isChangeRequestOnProjectHost,
   type ParsedChangeRequestUrl,
-  projectChangeRequestHost,
 } from "@t3tools/source-control-core/shared/definition";
 import { icon } from "./icon.ts";
 
 /** Origin's git host; its browser pages live under `cursor.com/codebase` instead. */
 const CURSOR_ORIGIN_GIT_HOST = "origin.cursor.com";
 const CURSOR_ORIGIN_WEB_BASE_URL = "https://cursor.com/codebase";
-
-const CHECKOUT_COMMAND = /^origin\s+pr\s+checkout\s+(.+)$/i;
 const CHANGE_REQUEST_PATH = /^\/codebase\/([^/]+\/[^/]+)\/pull\/(\d+)(?:\/|$)/u;
 const REPOSITORY_PAGE_PATH =
   /^\/codebase\/([^/]+\/[^/]+?)(?:\/(?:tree|blob|commits|pulls?)(?:\/|$)|\/?$)/u;
@@ -40,20 +35,8 @@ function parseChangeRequestUrl(url: URL): ParsedChangeRequestUrl | null {
 export const definition = defineSourceControl({
   kind: KIND,
   label: "Cursor Origin",
-  pickerLabel: "Cursor Origin",
   icon,
-  searchKeywords: ["cursor", "origin"],
-  changeRequest: {
-    shortLabel: "PR",
-    shortLabelWithArticle: "a PR",
-    singular: "pull request",
-    plural: "pull requests",
-  },
-  repositoryPathHint: "owner/repo",
   publicHost: CURSOR_ORIGIN_GIT_HOST,
-  publishDescription: CURSOR_ORIGIN_GIT_HOST,
-  publishHost: () => CURSOR_ORIGIN_GIT_HOST,
-  newRepositoryOwner: (account) => ({ owner: account }),
   defaultCloneTransport: "https",
   changeRequestUrl: ({ repository, number }) =>
     `${CURSOR_ORIGIN_WEB_BASE_URL}/${repository}/pull/${number}`,
@@ -68,25 +51,8 @@ export const definition = defineSourceControl({
     }
     return `https://${CURSOR_ORIGIN_GIT_HOST}/${repository}`;
   },
-  changeRequestUrlFromReferenceAutolink: () => null,
-  checkoutCommand: ({ number }) => `origin pr checkout ${number}`,
-  changeRequestCloseCommand: /\borigin\s+pr\s+(?:merge|close)\b/u,
-  authorProfileUrl: () => null,
-  checkoutCommandArgument: (input) => CHECKOUT_COMMAND.exec(input)?.[1]?.trim() ?? null,
-  isChangeRequestReference: (url) => {
-    try {
-      return parseChangeRequestUrl(new URL(url)) !== null;
-    } catch {
-      return false;
-    }
-  },
-  checkoutChangeRequestHost: (identity) => projectChangeRequestHost(identity, KIND),
   recognizeRemote: ({ hostname }) =>
     hostname === CURSOR_ORIGIN_GIT_HOST
       ? { kind: KIND, name: "Cursor Origin", baseUrl: CURSOR_ORIGIN_WEB_BASE_URL }
       : null,
-  isChangeRequestInRepository: (identity, link) =>
-    isChangeRequestInProjectRepository(projectChangeRequestHost(identity, KIND), identity, link),
-  canReadChangeRequestOnHost: (identity, link) =>
-    isChangeRequestOnProjectHost(projectChangeRequestHost(identity, KIND), identity, link),
 });

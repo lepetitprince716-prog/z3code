@@ -1,6 +1,6 @@
 import {
   makeSourceControlDefinitionRegistry,
-  recognizeRemoteWith,
+  parseGitRemoteHost,
 } from "@t3tools/source-control-core/shared/definition";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -32,7 +32,6 @@ describe("GitLab change request URLs", () => {
       "https://gitlab.com/t3code/-/merge_requests/12",
       "https://gitlab.com/g//-/merge_requests/5",
     ]) {
-      expect(definition.isChangeRequestReference(url), url).toBe(false);
       expect(parse(url), url).toBeNull();
     }
     for (const url of [
@@ -40,7 +39,6 @@ describe("GitLab change request URLs", () => {
       "http://git.internal/a/b/c/-/merge_requests/7#note_1",
       "https://code.acme.test/a/b/c/-/merge_requests/7/diffs",
     ]) {
-      expect(definition.isChangeRequestReference(url), url).toBe(true);
       expect(parse(url), url).toMatchObject({ repository: "a/b/c", number: 7 });
     }
   });
@@ -81,7 +79,7 @@ describe("GitLab change request URLs", () => {
 });
 
 describe("GitLab remotes", () => {
-  const recognize = (url: string) => recognizeRemoteWith(definition, url);
+  const recognize = (url: string) => definition.recognizeRemote(parseGitRemoteHost(url)!);
 
   it("keeps an HTTP port in the base URL and drops an SSH one", () => {
     expect(recognize("https://gitlab.com:8443/group/repo.git")).toEqual({
@@ -109,17 +107,5 @@ describe("GitLab repository keys", () => {
   ])("names %s on gitlab.com, where its merge requests live", (remoteUrl) => {
     const canonicalKey = registry.repositoryKeyFromRemote(remoteUrl);
     expect(canonicalKey).toBe("gitlab.com/group/sub/project");
-    const link = parse("https://gitlab.com/group/sub/project/-/merge_requests/5")!;
-    expect(
-      definition.isChangeRequestInRepository(
-        {
-          canonicalKey,
-          displayName: "group/sub/project",
-          locator: { source: "git-remote", remoteName: "origin", remoteUrl },
-        },
-        link,
-      ),
-    ).toBe(true);
-    expect(registry.changeRequestHost({ canonicalKey }, "gitlab")).toBe("gitlab.com");
   });
 });

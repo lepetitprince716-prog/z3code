@@ -39,9 +39,7 @@ export interface VcsProcessInput {
   readonly maxOutputBytes?: number;
   readonly outputMode?: ProcessRunner.ProcessRunInput["outputMode"];
   readonly appendTruncationMarker?: boolean;
-  readonly classifyFailure?: (stderr: string) => VcsProcessExitFailureKind | null;
   readonly notFoundDetail?: string;
-  readonly concurrency?: { readonly key: string; readonly limit: number };
 }
 
 export interface VcsProcessOutput {
@@ -65,16 +63,8 @@ const DEFAULT_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_OUTPUT_BYTES = 1_000_000;
 const OUTPUT_TRUNCATED_MARKER = "\n\n[truncated]";
 const VCS_PROCESS_CONCURRENCY = 8;
-// Forge CLIs can take seconds per call; cap them together so git, checkpoints included, keeps slots.
+// Reserve slots for Git, including checkpoint operations.
 const NON_GIT_PROCESS_CONCURRENCY = VCS_PROCESS_CONCURRENCY / 2;
-
-/**
- * Background non-git calls, such as the pull request sync sweep's, get slots of their own and take
- * none from foreground reads or git.
- */
-const Background = Context.Reference<boolean>("t3/vcs/VcsProcess/Background", {
-  defaultValue: () => false,
-});
 
 /** Shown to users when a Git command fails because another process holds the index lock. */
 export const GIT_INDEX_LOCKED_DETAIL =
@@ -188,15 +178,10 @@ export const unsetInheritedRepositoryEnv = (
       .map((name) => [name, undefined]),
   );
 
-const classifyNonZeroExit = (
-  stderr: string,
-  classifyFailure: VcsProcessInput["classifyFailure"],
-): VcsProcessExitFailureKind => {
+const classifyNonZeroExit = (stderr: string): VcsProcessExitFailureKind => {
   const normalized = stderr.toLowerCase();
-  const commandKind = classifyFailure?.(stderr) ?? null;
 
   if (
-    commandKind === "authentication" ||
     normalized.includes("authentication failed") ||
     normalized.includes("not logged in") ||
     normalized.includes("no oauth token") ||
@@ -206,7 +191,6 @@ const classifyNonZeroExit = (
   }
 
   if (
-    commandKind === "rate-limited" ||
     normalized.includes("api rate limit") ||
     normalized.includes("rate limit exceeded") ||
     normalized.includes("secondary rate limit") ||
@@ -216,7 +200,7 @@ const classifyNonZeroExit = (
     return "rate-limited";
   }
 
-  return commandKind ?? "command-failed";
+  return "command-failed";
 };
 
 // Classify before discarding stderr; keep paths and process output out of errors.
@@ -240,17 +224,6 @@ export const make = Effect.gen(function* () {
   const hostPlatform = yield* HostProcess.Platform;
   const vcsProcesses = yield* Semaphore.make(VCS_PROCESS_CONCURRENCY);
   const nonGitProcesses = yield* Semaphore.make(NON_GIT_PROCESS_CONCURRENCY);
-  const backgroundProcesses = yield* Semaphore.make(NON_GIT_PROCESS_CONCURRENCY - 1);
-  const keyedProcesses = new Map<string, Semaphore.Semaphore>();
-  const keyedPermit = (concurrency: NonNullable<VcsProcessInput["concurrency"]>) => {
-    let semaphore = keyedProcesses.get(concurrency.key);
-    if (semaphore === undefined) {
-      semaphore = Semaphore.makeUnsafe(concurrency.limit);
-      keyedProcesses.set(concurrency.key, semaphore);
-    }
-    return semaphore.withPermits(1);
-  };
-
   const spawn = Effect.fn("VcsProcess.spawn")(function* (
     input: VcsProcessInput,
     baseError: VcsProcessErrorContext,
@@ -367,7 +340,7 @@ export const make = Effect.gen(function* () {
     }
 
     if (!input.allowNonZeroExit && result.code !== 0) {
-      const failureKind = classifyNonZeroExit(result.stderr, input.classifyFailure);
+      const failureKind = classifyNonZeroExit(result.stderr);
       const error = VcsProcessExitError.fromProcessExit(
         baseError,
         {
@@ -430,16 +403,7 @@ export const make = Effect.gen(function* () {
         }),
       );
     }
-    const background = input.command !== "git" && (yield* Background);
-    const shared =
-      input.command === "git"
-        ? bounded
-        : background
-          ? runUnbounded(input)
-          : nonGitProcesses.withPermits(1)(bounded);
-    const keyed = input.concurrency === undefined ? shared : keyedPermit(input.concurrency)(shared);
-    // Taken first, so a background call still waiting holds no keyed permit another call needs.
-    return yield* background ? backgroundProcesses.withPermits(1)(keyed) : keyed;
+    return yield* input.command === "git" ? bounded : nonGitProcesses.withPermits(1)(bounded);
   });
 
   return VcsProcess.of({ run });

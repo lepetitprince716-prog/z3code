@@ -22,7 +22,6 @@ const status = (insertions: number, path = "a.txt", refName = "dev") =>
     hasUpstream: true,
     aheadCount: 0,
     behindCount: 0,
-    pr: null,
   });
 
 it("rereads the Uncommitted list when Git status reports a commit no mutation made", async () => {
@@ -71,7 +70,6 @@ it("rereads the Uncommitted list when filesOmitted uses filesDigest at the same 
       hasUpstream: true,
       aheadCount: 0,
       behindCount: 0,
-      pr: null,
     });
   const read = (current: VcsStatusResult) => {
     const detail = workingTreeStatusRevision(current);

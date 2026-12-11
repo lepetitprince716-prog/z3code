@@ -55,7 +55,6 @@ it.layer(layer)("GitManager", (it) => {
         aheadCount: 0,
         behindCount: 0,
         aheadOfDefaultCount: 0,
-        pr: null,
       });
     }),
   );

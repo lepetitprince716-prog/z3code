@@ -38,11 +38,7 @@ import {
 import { isMissingExecutable } from "@t3tools/source-control-core/server/discovery";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { quoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
-import {
-  makeGitVcsDriverCore,
-  PATCH_RENDER_PREFIX_ARGS,
-  splitNullSeparatedGitStdoutPaths,
-} from "./GitVcsDriverCore.ts";
+import { makeGitVcsDriverCore, splitNullSeparatedGitStdoutPaths } from "./GitVcsDriverCore.ts";
 import * as CheckoutCloner from "./CheckoutCloner.ts";
 import * as CheckpointCaptureIndex from "./checkpointCaptureIndex.ts";
 import * as VcsDriver from "./VcsDriver.ts";
@@ -95,7 +91,6 @@ export interface GitStatusDetails {
   upstreamRef: string | null;
   hasWorkingTreeChanges: boolean;
   workingTree: VcsStatusResult["workingTree"];
-  branchChanges?: VcsStatusResult["branchChanges"];
   hasUpstream: boolean;
   aheadCount: number;
   behindCount: number;
@@ -104,7 +99,6 @@ export interface GitStatusDetails {
 
 export interface GitLocalStatusOptions {
   readonly includeDivergence?: boolean;
-  readonly includeBranchChanges?: boolean;
 }
 
 export interface GitRemoteStatusDetails {
@@ -217,12 +211,6 @@ export interface GitPushTarget {
   branchName: string;
   /** The tracked upstream is current, yet pushes go to this configured push remote. */
   viaPushRemote: boolean;
-}
-
-export interface GitRangeContext {
-  commitSummary: string;
-  diffSummary: string;
-  diffPatch: string;
 }
 
 export interface GitRenameBranchInput {
@@ -423,10 +411,6 @@ export class GitVcsDriver extends Context.Service<
       cwd: string,
       current: { readonly branch: string; readonly hasUpstream: boolean },
     ) => Effect.Effect<GitPushTarget | null, GitCommandError>;
-    readonly readRangeContext: (
-      cwd: string,
-      baseRef: string,
-    ) => Effect.Effect<GitRangeContext, GitCommandError>;
     readonly readConfigValue: (
       cwd: string,
       key: string,
@@ -2594,38 +2578,14 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
 
     diffCheckpoints: Effect.fn("GitVcsDriver.checkpoints.diffCheckpoints")(function* (input) {
       const operation = "GitVcsDriver.checkpoints.diffCheckpoints";
-      if (input.filePaths?.length === 0) return "";
       yield* Effect.annotateCurrentSpan({
         "checkpoint.cwd": input.cwd,
         "checkpoint.from_ref": input.fromCheckpointRef,
         "checkpoint.to_ref": input.toCheckpointRef,
-        "checkpoint.ignore_whitespace": input.ignoreWhitespace,
-        "checkpoint.format": input.format ?? "patch",
-        "checkpoint.fallback_from_to_head": input.fallbackFromToHead,
       });
 
       const diffExclusions = excludedPathspecs(input.excludePaths);
-      let fromRevision = input.range?.from ?? (yield* resolveTurnStart(input));
-      if (input.fallbackFromToHead === true && input.range === undefined) {
-        const resolvedFromCommit = yield* resolveCheckpointCommit(
-          input.cwd,
-          input.fromCheckpointRef,
-        );
-        if (!resolvedFromCommit) {
-          const headCommit = yield* resolveHeadCommit(input.cwd);
-          if (!headCommit) {
-            return yield* new VcsProcessExitError({
-              operation,
-              command: "git diff",
-              cwd: input.cwd,
-              exitCode: 1,
-              detail: "Checkpoint ref is unavailable for diff operation.",
-            });
-          }
-          fromRevision = headCommit;
-        }
-      }
-
+      const fromRevision = input.range?.from ?? (yield* resolveTurnStart(input));
       const result = yield* execute({
         operation,
         cwd: input.cwd,
@@ -2633,28 +2593,21 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
           // Not --no-relative, which Git before 2.28 rejects.
           "-c",
           "diff.relative=false",
-          "-c",
-          "diff.suppressBlankEmpty=false",
           "diff",
-          ...(input.format === "numstat" ? ["--numstat", "-z"] : ["--patch"]),
+          "--numstat",
+          "-z",
           "--no-color",
           "--no-ext-diff",
           "--no-textconv",
           "--submodule=short",
-          ...PATCH_RENDER_PREFIX_ARGS,
-          ...(input.ignoreWhitespace ? ["--ignore-all-space"] : []),
           `${fromRevision}^{commit}`,
           `${input.range?.to ?? input.toCheckpointRef}^{commit}`,
           // Paths are repository-relative, while cwd can be a subdirectory.
-          ...(input.filePaths
-            ? ["--", ...input.filePaths.map((file) => `:(top,literal)${file}`), ...diffExclusions]
-            : diffExclusions.length > 0
-              ? ["--", ":(top)", ...diffExclusions]
-              : []),
+          ...(diffExclusions.length > 0 ? ["--", ":(top)", ...diffExclusions] : []),
         ],
         allowNonZeroExit: true,
-        maxOutputBytes: input.maxOutputBytes ?? VcsDriver.CHECKPOINT_DIFF_MAX_OUTPUT_BYTES,
-        outputMode: input.format === "numstat" ? "error" : "truncate",
+        maxOutputBytes: VcsDriver.CHECKPOINT_DIFF_MAX_OUTPUT_BYTES,
+        outputMode: "error",
       });
 
       if (result.exitCode !== 0) {

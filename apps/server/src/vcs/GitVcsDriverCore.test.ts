@@ -10,7 +10,6 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import { assert, it, describe } from "@effect/vitest";
 import { afterAll, vi } from "vite-plus/test";
 import * as Cause from "effect/Cause";
-import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -2274,8 +2273,8 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
     );
   });
 
-  describe("review diff previews", () => {
-    it.effect("honors configured remote-qualified bases for Changes and ahead counts", () =>
+  describe("branch bases and ahead counts", () => {
+    it.effect("honors configured remote-qualified bases for ahead counts", () =>
       Effect.gen(function* () {
         const cwd = yield* makeTmpDir();
         const fork = yield* makeTmpDir();
@@ -2302,19 +2301,13 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
 
         for (const baseRef of ["upstream/main", "canonical/team/main", "release/v2"]) {
           yield* git(cwd, ["config", "branch.feature/configured-base.gh-merge-base", baseRef]);
-          const status = yield* driver.statusDetailsLocal(cwd, { includeBranchChanges: true });
-          assert.deepStrictEqual(status.branchChanges, { baseRef, insertions: 1, deletions: 0 });
+          const status = yield* driver.statusDetailsLocal(cwd);
           assert.strictEqual(status.aheadCount, 1);
         }
 
         for (const baseRef of ["origin/main", "upstream/missing", "main"]) {
           yield* git(cwd, ["config", "branch.feature/configured-base.gh-merge-base", baseRef]);
-          const status = yield* driver.statusDetailsLocal(cwd, { includeBranchChanges: true });
-          assert.deepStrictEqual(status.branchChanges, {
-            baseRef: "origin/main",
-            insertions: 2,
-            deletions: 0,
-          });
+          const status = yield* driver.statusDetailsLocal(cwd);
           assert.strictEqual(status.aheadCount, 2);
         }
 
@@ -2326,12 +2319,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         yield* writeTextFile(cwd, "upstream.txt", "feature edits upstream file\n");
         for (const shadowRef of ["refs/heads/upstream/main", "refs/tags/upstream/main"]) {
           yield* git(cwd, ["update-ref", shadowRef, "HEAD~2"]);
-          const status = yield* driver.statusDetailsLocal(cwd, { includeBranchChanges: true });
-          assert.deepStrictEqual(status.branchChanges, {
-            baseRef: "refs/remotes/upstream/main",
-            insertions: 2,
-            deletions: 1,
-          });
+          const status = yield* driver.statusDetailsLocal(cwd);
           assert.strictEqual(status.aheadCount, 1);
           yield* git(cwd, ["update-ref", "-d", shadowRef]);
         }
@@ -2361,12 +2349,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         yield* git(cwd, ["add", "feature.txt"]);
         yield* git(cwd, ["commit", "-m", "feature work"]);
 
-        const status = yield* driver.statusDetailsLocal(cwd, { includeBranchChanges: true });
-        assert.deepStrictEqual(status.branchChanges, {
-          baseRef: "upstream/main",
-          insertions: 1,
-          deletions: 0,
-        });
+        const status = yield* driver.statusDetailsLocal(cwd);
         assert.strictEqual(status.aheadCount, 1);
       }),
     );
@@ -2411,17 +2394,15 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         // diff-files never refreshes, so it lists every entry whose stat data is stale.
         assert.include(yield* git(cwd, ["diff-files", "--name-only"]), "tracked.txt");
 
-        const status = yield* driver.statusDetailsLocal(cwd, { includeBranchChanges: true });
+        yield* driver.statusDetailsLocal(cwd);
 
-        assert.strictEqual(status.branchChanges?.insertions, 0);
-        assert.strictEqual(status.branchChanges?.deletions, 0);
         assert.strictEqual(yield* git(cwd, ["diff-files", "--name-only"]), "");
 
         const indexPath = path.join(cwd, ".git", "index");
         // Git rewrites an index with racily clean entries even if the refreshed bytes match.
         yield* fileSystem.utimes(indexPath, 1_000_000_000, 1_000_000_000);
         const before = NodeFS.statSync(indexPath, { bigint: true });
-        yield* driver.statusDetailsLocal(cwd, { includeBranchChanges: true });
+        yield* driver.statusDetailsLocal(cwd);
         const after = NodeFS.statSync(indexPath, { bigint: true });
         assert.strictEqual(after.mtimeNs, before.mtimeNs);
         assert.strictEqual(after.ino, before.ino);
@@ -2458,7 +2439,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
           yield* fileSystem.utimes(path.join(cwd, name), 1_000_000_000, 1_000_000_000);
         }
 
-        yield* driver.statusDetailsLocal(cwd, { includeBranchChanges: true });
+        yield* driver.statusDetailsLocal(cwd);
 
         // The real index may not be swapped, so the shared index it names has to outlive the refresh.
         const after = yield* sharedIndexes;
@@ -2486,7 +2467,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
           "UNTR",
         );
 
-        yield* driver.statusDetailsLocal(cwd, { includeBranchChanges: true });
+        yield* driver.statusDetailsLocal(cwd);
 
         assert.strictEqual(yield* git(cwd, ["diff-files", "--name-only"]), "");
         assert.include(
@@ -2519,205 +2500,78 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         }
         const before = NodeFS.statSync(submoduleIndex).ino;
 
-        yield* driver.statusDetailsLocal(cwd, { includeBranchChanges: true });
+        yield* driver.statusDetailsLocal(cwd);
 
         // A rewrite would mean a Git child took the submodule's index.lock during T3's read.
         assert.strictEqual(NodeFS.statSync(submoduleIndex).ino, before);
       }).pipe(withGitFileProtocol),
     );
 
-    it.effect("reads Changes totals with untracked files when requested", () =>
+    it.effect("reports many untracked files with the selected Git status mode", () =>
       Effect.gen(function* () {
         const cwd = yield* makeTmpDir();
         yield* initRepoWithCommit(cwd);
-        const driver = yield* GitVcsDriver.GitVcsDriver;
-        const pathService = yield* Path.Path;
-        yield* git(cwd, ["branch", "-M", "main"]);
-        yield* git(cwd, ["checkout", "-b", "feature/totals"]);
-        yield* writeTextFile(cwd, "README.md", "# test\ncommitted\n");
-        yield* git(cwd, ["commit", "-am", "commit edit"]);
-        yield* writeTextFile(cwd, "nested/untracked.txt", "one\ntwo\n");
-        yield* writeTextFile(cwd, "new [1].txt", "literal\n");
-
-        const nested = pathService.join(cwd, "nested");
-        const alias = pathService.join(yield* makeTmpDir(), "alias");
-        const platform = yield* HostProcess.Platform;
-        yield* Effect.promise(() =>
-          NodeFS.promises.symlink(nested, alias, platform === "win32" ? "junction" : "dir"),
-        );
-        const status = yield* driver.statusDetailsLocal(alias, {
-          includeBranchChanges: true,
-        });
-        assert.deepStrictEqual(status.branchChanges, {
-          baseRef: "main",
-          insertions: 4,
-          deletions: 0,
-        });
-        yield* driver.ensureRemote({ cwd: alias, preferredName: "origin", url: cwd });
-        assert.isTrue((yield* driver.statusDetailsLocal(alias)).hasOriginRemote);
-        assert.isUndefined((yield* driver.statusDetailsLocal(cwd)).branchChanges);
-      }),
-    );
-
-    it.effect(
-      "counts many untracked files exactly while collapsing their directory in status",
-      () =>
-        Effect.gen(function* () {
-          const cwd = yield* makeTmpDir();
-          yield* initRepoWithCommit(cwd);
-          const delegate = yield* ChildProcessSpawner.ChildProcessSpawner;
-          const untrackedScanRoots: string[][] = [];
-          const indexCommands = new Set<string>();
-          const spawner = ChildProcessSpawner.make((command) => {
-            if (ChildProcess.isStandardCommand(command)) {
-              const indexCommand = [
-                "status",
-                "diff-index",
-                "ls-files",
-                "diff",
-                "update-index",
-                "add",
-              ].find((name) => command.args.includes(name));
-              if (indexCommand !== undefined) {
-                // The index refresh writes the user's index, so it keeps their untracked cache.
-                const untrackedCache = command.args.includes("--refresh") ? "keep" : "false";
-                assert.deepStrictEqual(
-                  command.args.slice(0, 4),
-                  ["-c", "core.fsmonitor=false", "-c", `core.untrackedCache=${untrackedCache}`],
-                  indexCommand,
-                );
-                indexCommands.add(indexCommand);
-              }
-              if (indexCommand === "ls-files" && command.args.includes("--others")) {
-                untrackedScanRoots.push(
-                  command.args.slice(command.args.indexOf("--") + 1).map(String),
-                );
-              }
-            }
-            return delegate.spawn(command);
-          });
-          const driver = yield* makeGitVcsDriverCore().pipe(
-            Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-          );
-          yield* git(cwd, ["branch", "-M", "main"]);
-          yield* git(cwd, ["checkout", "-b", "feature/many-untracked"]);
-          yield* writeTextFile(cwd, ".git/info/exclude", "ignored.txt\n");
-          yield* writeTextFile(cwd, "bulk[1]/ignored.txt", "ignored\n");
-          const clean = yield* driver.statusDetailsLocal(cwd, { includeBranchChanges: true });
-          assert.deepStrictEqual(clean.branchChanges, {
-            baseRef: "main",
-            insertions: 0,
-            deletions: 0,
-          });
-          assert.deepStrictEqual(untrackedScanRoots, []);
-          yield* Effect.forEach(
-            Array.from({ length: 1_001 }, (_, index) => `bulk[1]/${index}.txt`),
-            (file) => writeTextFile(cwd, file, "one\ntwo\n"),
-            { concurrency: 32, discard: true },
-          );
-
-          for (const scenario of ["normal", "all", "no", "long names"]) {
-            if (scenario === "long names") {
-              yield* Effect.forEach(
-                Array.from({ length: 50 }, (_, index) => `${"a".repeat(180)}-${index}.txt`),
-                (file) => writeTextFile(cwd, file, "long name\n"),
-                { concurrency: 32, discard: true },
-              );
-            }
-            const mode = scenario === "long names" ? "normal" : scenario;
-            yield* git(cwd, ["config", "status.showUntrackedFiles", mode]);
-            untrackedScanRoots.length = 0;
-            const status = yield* driver.statusDetailsLocal(cwd, { includeBranchChanges: true });
-            assert.deepStrictEqual(status.branchChanges, {
-              baseRef: "main",
-              insertions: scenario === "long names" ? 2_052 : 2_002,
-              deletions: 0,
-            });
-            assert.deepStrictEqual(untrackedScanRoots, [
-              scenario === "normal" || scenario === "no" ? [":(top,literal)bulk[1]/"] : [],
-            ]);
-            if (scenario === "normal" || scenario === "no") {
+        const delegate = yield* ChildProcessSpawner.ChildProcessSpawner;
+        const indexCommands = new Set<string>();
+        const spawner = ChildProcessSpawner.make((command) => {
+          if (ChildProcess.isStandardCommand(command)) {
+            const indexCommand = [
+              "status",
+              "diff-index",
+              "ls-files",
+              "diff",
+              "update-index",
+              "add",
+            ].find((name) => command.args.includes(name));
+            if (indexCommand !== undefined) {
+              // The index refresh writes the user's index, so it keeps their untracked cache.
+              const untrackedCache = command.args.includes("--refresh") ? "keep" : "false";
               assert.deepStrictEqual(
-                status.workingTree.files.map((file) => file.path),
-                ["bulk[1]/"],
+                command.args.slice(0, 4),
+                ["-c", "core.fsmonitor=false", "-c", `core.untrackedCache=${untrackedCache}`],
+                indexCommand,
               );
-            } else if (scenario === "all") {
-              assert.lengthOf(status.workingTree.files, 1_001);
+              indexCommands.add(indexCommand);
             }
           }
-          assert.sameMembers(
-            [...indexCommands],
-            ["status", "diff-index", "ls-files", "diff", "update-index", "add"],
-          );
-        }),
-    );
+          return delegate.spawn(command);
+        });
+        const driver = yield* makeGitVcsDriverCore().pipe(
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+        );
+        yield* git(cwd, ["branch", "-M", "main"]);
+        yield* git(cwd, ["checkout", "-b", "feature/many-untracked"]);
+        yield* writeTextFile(cwd, ".git/info/exclude", "ignored.txt\n");
+        yield* writeTextFile(cwd, "bulk[1]/ignored.txt", "ignored\n");
+        yield* driver.statusDetailsLocal(cwd);
+        yield* Effect.forEach(
+          Array.from({ length: 1_001 }, (_, index) => `bulk[1]/${index}.txt`),
+          (file) => writeTextFile(cwd, file, "one\ntwo\n"),
+          { concurrency: 32, discard: true },
+        );
 
-    it.effect(
-      "reports a new repository without waiting on a huge untracked file's line count",
-      () =>
-        Effect.gen(function* () {
-          const cwd = yield* makeTmpDir();
-          yield* git(cwd, ["init", "-b", "main"]);
-          yield* writeTextFile(cwd, "small.txt", "line\n");
-          yield* writeTextFile(cwd, "large.data", "");
-          const fileSystem = yield* FileSystem.FileSystem;
-          const pathService = yield* Path.Path;
-          yield* fileSystem.truncate(pathService.join(cwd, "large.data"), 8 * 1024 * 1024 * 1024);
-          const delegate = yield* ChildProcessSpawner.ChildProcessSpawner;
-          const totalsDiffSettled = yield* Deferred.make<void>();
-          const largeFileDiffAbandonedAt = yield* Deferred.make<number>();
-          // Stands in for `git diff --numstat` reading gigabytes of untracked file content.
-          const readsLargeFile = (command: ChildProcess.Command) => {
-            const indexFile =
-              ChildProcess.isStandardCommand(command) &&
-              command.args.includes("--numstat") &&
-              command.options.env?.GIT_INDEX_FILE;
-            return (
-              typeof indexFile === "string" &&
-              NodeFS.readFileSync(indexFile).includes(Buffer.from("large.data"))
+        for (const scenario of ["normal", "all", "no", "long names"]) {
+          if (scenario === "long names") {
+            yield* Effect.forEach(
+              Array.from({ length: 50 }, (_, index) => `${"a".repeat(180)}-${index}.txt`),
+              (file) => writeTextFile(cwd, file, "long name\n"),
+              { concurrency: 32, discard: true },
             );
-          };
-          const spawner = ChildProcessSpawner.make((command) =>
-            readsLargeFile(command)
-              ? Deferred.succeed(totalsDiffSettled, undefined).pipe(
-                  Effect.as(
-                    ChildProcessSpawner.makeHandle({
-                      ...makeSuccessfulHandle(""),
-                      isRunning: Effect.succeed(true),
-                      exitCode: Effect.never.pipe(
-                        Effect.onInterrupt(() =>
-                          Clock.currentTimeMillis.pipe(
-                            Effect.flatMap((now) =>
-                              Deferred.succeed(largeFileDiffAbandonedAt, now),
-                            ),
-                          ),
-                        ),
-                      ),
-                    }),
-                  ),
-                )
-              : delegate.spawn(command),
-          );
-          const driver = yield* makeGitVcsDriverCore().pipe(
-            Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-          );
-          const startedAt = yield* Clock.currentTimeMillis;
-
-          const status = yield* driver
-            .statusDetailsLocal(cwd, { includeDivergence: false, includeBranchChanges: true })
-            .pipe(Effect.forkChild);
-          yield* Effect.raceFirst(Deferred.await(totalsDiffSettled), Fiber.await(status));
-          // Git's default command timeout, which is what releases the status on main.
-          yield* TestClock.adjust("30 seconds");
-          const reported = yield* Fiber.join(status);
-
-          const statusHeldForMs = (yield* Deferred.isDone(largeFileDiffAbandonedAt))
-            ? (yield* Deferred.await(largeFileDiffAbandonedAt)) - startedAt
-            : 0;
-          assert.isAtMost(statusHeldForMs, 5_000, "status waited on the untracked line count");
-          assert.isTrue(reported.isRepo);
-          assert.strictEqual(reported.branch, "main");
-        }).pipe(Effect.provide(layerServerConfig)),
+          }
+          const mode = scenario === "long names" ? "normal" : scenario;
+          yield* git(cwd, ["config", "status.showUntrackedFiles", mode]);
+          const status = yield* driver.statusDetailsLocal(cwd);
+          if (scenario === "normal" || scenario === "no") {
+            assert.deepStrictEqual(
+              status.workingTree.files.map((file) => file.path),
+              ["bulk[1]/"],
+            );
+          } else if (scenario === "all") {
+            assert.lengthOf(status.workingTree.files, 1_001);
+          }
+        }
+        assert.sameMembers([...indexCommands], ["status", "diff-index", "update-index"]);
+      }),
     );
 
     it.effect("reports renamed and non-ASCII files by paths that can be committed", () =>
@@ -3002,11 +2856,6 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
           ]);
           const configuredBase = yield* readPoll();
           assert.notEqual(configuredBase, movedBase);
-          assert.equal(
-            (yield* driver.statusDetailsLocal(linked, { includeBranchChanges: true })).branchChanges
-              ?.baseRef,
-            "origin/main",
-          );
           yield* git(linked, ["branch", "--unset-upstream"]);
           yield* readPoll();
           yield* git(linked, ["checkout", "--detach", "HEAD"]);
@@ -4246,9 +4095,10 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
             yield* driver.readConfigValue(cwd, "branch.feature/remote.t3-merge-base"),
             branch,
           );
-          const comparisonBase = (yield* driver.statusDetailsLocal(worktreePath, {
-            includeBranchChanges: true,
-          })).branchChanges!.baseRef;
+          const comparisonBase = yield* driver.readConfigValue(
+            worktreePath,
+            "branch.feature/remote.t3-merge-base-ref",
+          );
           assert.equal(
             yield* git(worktreePath, ["rev-parse", `${comparisonBase}^{commit}`]),
             commit,
@@ -5811,9 +5661,10 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         });
 
         assert.equal(yield* git(worktreePath, ["rev-parse", "HEAD"]), remoteHead);
-        const comparisonBase = (yield* driver.statusDetailsLocal(worktreePath, {
-          includeBranchChanges: true,
-        })).branchChanges!.baseRef;
+        const comparisonBase = yield* driver.readConfigValue(
+          worktreePath,
+          "branch.t3code/fetched-origin.t3-merge-base-ref",
+        );
         assert.equal(
           yield* git(worktreePath, ["rev-parse", `${comparisonBase}^{commit}`]),
           remoteHead,
@@ -5833,7 +5684,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
       }),
     );
 
-    it.effect("fetches the selected worktree base for Changes", () =>
+    it.effect("fetches the selected worktree base", () =>
       Effect.gen(function* () {
         const cwd = yield* makeTmpDir();
         const fork = yield* makeTmpDir("git-fork-");
@@ -5893,18 +5744,13 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         yield* writeTextFile(worktreePath, "feature.txt", "feature work\n");
         yield* git(worktreePath, ["add", "feature.txt"]);
         yield* git(worktreePath, ["commit", "-m", "feature work"]);
-        const status = yield* driver.statusDetailsLocal(worktreePath, {
-          includeBranchChanges: true,
-        });
+        const status = yield* driver.statusDetailsLocal(worktreePath);
         assert.strictEqual(status.aheadCount, 1);
-        assert.strictEqual(status.branchChanges?.insertions, 1);
-        assert.strictEqual(status.branchChanges?.deletions, 0);
         // gh pr create consumes this setting verbatim as the hosted target branch.
         assert.equal(
           yield* driver.readConfigValue(worktreePath, "branch.feature/from-upstream.t3-merge-base"),
           "release",
         );
-        assert.equal(status.branchChanges?.baseRef, "upstream/release");
       }),
     );
 
@@ -6435,63 +6281,6 @@ describe("Windows long path configuration", () => {
     Effect.gen(function* () {
       assert.equal(yield* readGitConfig("win32", "core.longpaths"), "true");
       assert.equal(yield* readGitConfig("win32", "user.name"), "inherited-name");
-    }),
-  );
-});
-
-it.layer(layerTest)("branch change totals after a failed read", (it) => {
-  it.effect("do not list untracked files again on every status read", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const cwd = yield* makeTmpDir("git-untracked-totals-");
-      yield* initRepoWithCommit(cwd);
-      const many = path.join(cwd, "many");
-      yield* fs.makeDirectory(many);
-      yield* Effect.forEach(
-        Array.from({ length: 5_001 }, (_, index) => index),
-        (index) => fs.writeFileString(path.join(many, `file-${index}`), ""),
-        { concurrency: 64, discard: true },
-      );
-
-      let listings = 0;
-      const delegate = yield* ChildProcessSpawner.ChildProcessSpawner;
-      const spawner = ChildProcessSpawner.make((command) =>
-        Effect.suspend(() => {
-          if (
-            ChildProcess.isStandardCommand(command) &&
-            command.args.includes("ls-files") &&
-            command.args.includes("--others")
-          )
-            listings++;
-          return delegate.spawn(command);
-        }),
-      );
-      const driver = yield* makeGitVcsDriverCore().pipe(
-        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-        Effect.provide(layerServerConfig),
-      );
-      const read = driver.statusDetailsLocal(cwd, { includeBranchChanges: true });
-
-      assert.strictEqual((yield* read).branchChanges, undefined, "too many files to count");
-      assert.strictEqual(listings, 1);
-      yield* read;
-      yield* read;
-      assert.strictEqual(listings, 1, "the failed listing is not repeated within the backoff");
-
-      yield* TestClock.adjust("1 minute");
-      yield* read;
-      assert.strictEqual(listings, 2, "it is retried once the backoff passes");
-      yield* TestClock.adjust("1 minute");
-      yield* read;
-      assert.strictEqual(listings, 2, "and the next backoff is longer");
-
-      // A change at the untracked-roots level scans again at once and counts again.
-      yield* fs.remove(many, { recursive: true });
-      yield* writeTextFile(cwd, "notes.txt", "one\ntwo\n");
-      const status = yield* read;
-      assert.strictEqual(listings, 3);
-      assert.deepStrictEqual(status.branchChanges, { baseRef: null, insertions: 2, deletions: 0 });
     }),
   );
 });

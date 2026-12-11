@@ -1,20 +1,10 @@
+import { SourceControlProviderKind } from "@t3tools/contracts";
 import {
-  makeProviderSettingsSchema,
-  SettingsSecretValue,
-  SourceControlProviderKind,
-} from "@t3tools/contracts";
-import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
-import {
-  buildCommitUrl,
   changeRequestUrlBelow,
   defineSourceControl,
-  isChangeRequestInProjectRepository,
-  isChangeRequestOnProjectHost,
   parseChangeRequestPath,
   parseCommitPath,
   parseIssuePath,
-  projectChangeRequestHost,
   repositoryUrlFromPagePath,
 } from "@t3tools/source-control-core/shared/definition";
 import { icon } from "./icon.ts";
@@ -27,7 +17,6 @@ const CHANGE_REQUEST_PATH = /^\/([^/]+\/[^/]+)\/pulls?\/(\d+)(?:\/|$)/u;
 const COMMIT_PATH = /^\/([^/]+\/[^/]+)\/commit\/([0-9a-f]+)\/?$/iu;
 const ISSUE_PATH = /^\/([^/]+\/[^/]+)\/issues\/(\d+)(?:\/|$)/u;
 const REPOSITORY_PAGE_PATH = /^\/([^/]+\/[^/]+)\/(?:tree|blob)\/[^/]/u;
-const CHECKOUT_COMMAND = /^cafe\s+pr\s+checkout\s+(\S.*)$/iu;
 
 function parseChangeRequestUrl(url: URL) {
   return GITCAFE_HOSTS.has(url.hostname.toLowerCase())
@@ -46,40 +35,11 @@ function decodeGitCafePath(path: string): string | null {
   }
 }
 
-export const settings = makeProviderSettingsSchema({
-  token: SettingsSecretValue.pipe(
-    Schema.withDecodingDefault(Effect.succeed("")),
-    Schema.annotateKey({
-      title: "Token",
-      description:
-        "A git.cafe token, used before CAFE_TOKEN and the cafe login, so GitCafe works without the CLI signed in.",
-      providerSettingsForm: { control: "password" },
-    }),
-  ),
-});
-export type GitCafeSettings = typeof settings.Type;
-
 export const definition = defineSourceControl({
   kind: KIND,
   label: "GitCafe",
-  pickerLabel: "GitCafe",
   icon,
-  changeRequest: {
-    shortLabel: "PR",
-    shortLabelWithArticle: "a PR",
-    singular: "pull request",
-    plural: "pull requests",
-  },
-  repositoryPathHint: "owner/repo",
-  // Escaped and plain spellings of one remote must select, and list, the same repository.
-  repositorySelector: ({ displayName, owner, name }) => {
-    const path = displayName || (owner && name ? `${owner}/${name}` : "");
-    return decodeGitCafePath(path)?.replace(/\.git$/u, "") || null;
-  },
   publicHost: "git.cafe",
-  publishDescription: "git.cafe",
-  publishHost: () => "git.cafe",
-  newRepositoryOwner: (account) => (account ? { owner: account } : null),
   defaultCloneTransport: "ssh",
   changeRequestUrl: ({ host, repository, number, webUrl }) =>
     webUrl
@@ -95,40 +55,14 @@ export const definition = defineSourceControl({
     const scope = link && decodeGitCafePath(link.scope)?.toLowerCase();
     return link && scope ? { ...link, scope } : null;
   },
-  commitUrl: (input) => buildCommitUrl(input, "commit"),
   parseCommitUrl: (url) =>
     GITCAFE_HOSTS.has(url.hostname.toLowerCase()) ? parseCommitPath(url, COMMIT_PATH) : null,
   repositoryUrlFromPage: (url) =>
     GITCAFE_HOSTS.has(url.hostname.toLowerCase())
       ? repositoryUrlFromPagePath(url, REPOSITORY_PAGE_PATH)
       : null,
-  changeRequestUrlFromReferenceAutolink: () => null,
-  checkoutCommand: ({ number }) => `cafe pr checkout ${number}`,
-  changeRequestCloseCommand: /\bcafe\s+(?:pr|stack)\s+(?:merge|close)\b/u,
-  authorProfileUrl: () => null,
-  checkoutCommandArgument: (input) => CHECKOUT_COMMAND.exec(input)?.[1]?.trim() ?? null,
-  isChangeRequestReference: (url) => parsePullRequestUrl(url) !== null,
-  checkoutChangeRequestHost: () => null,
   recognizeRemote: ({ hostname }) =>
     GITCAFE_HOSTS.has(hostname)
       ? { kind: KIND, name: "GitCafe", baseUrl: `https://${hostname}` }
       : null,
-  isChangeRequestInRepository: (identity, link) =>
-    isChangeRequestInProjectRepository(projectChangeRequestHost(identity, KIND), identity, link),
-  canReadChangeRequestOnHost: (identity, link) =>
-    isChangeRequestOnProjectHost(projectChangeRequestHost(identity, KIND), identity, link),
-  settings,
 });
-
-export function parsePullRequestUrl(value: string) {
-  try {
-    return parseChangeRequestUrl(new URL(value));
-  } catch {
-    return null;
-  }
-}
-
-export function canonicalizePullRequestUrl(value: string): string {
-  const link = parsePullRequestUrl(value);
-  return link === null ? value : definition.changeRequestUrl(link);
-}

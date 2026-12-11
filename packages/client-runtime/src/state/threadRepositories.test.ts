@@ -424,7 +424,6 @@ describe("repositorySectionSummary", () => {
     hasUpstream: true,
     aheadCount: 0,
     behindCount: 0,
-    pr: null,
   };
 
   it("uses workingTree.fileCount when files are omitted and falls back to files.length", () => {

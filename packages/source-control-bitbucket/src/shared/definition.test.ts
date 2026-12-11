@@ -1,6 +1,6 @@
 import {
   makeSourceControlDefinitionRegistry,
-  recognizeRemoteWith,
+  parseGitRemoteHost,
 } from "@t3tools/source-control-core/shared/definition";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -10,11 +10,6 @@ const parse = (url: string) => definition.parseChangeRequestUrl(new URL(url));
 
 describe("Bitbucket change request URLs", () => {
   it("reads a pull request on Bitbucket hosts", () => {
-    expect(
-      definition.isChangeRequestReference(
-        "https://bitbucket.org/workspace/repo/pull-requests/5/diff",
-      ),
-    ).toBe(true);
     expect(parse("https://bitbucket.org/workspace/repo/pull-requests/5/diff")).toEqual({
       host: "bitbucket.org",
       repository: "workspace/repo",
@@ -29,7 +24,7 @@ describe("Bitbucket change request URLs", () => {
 });
 
 describe("Bitbucket remotes", () => {
-  const recognize = (url: string) => recognizeRemoteWith(definition, url);
+  const recognize = (url: string) => definition.recognizeRemote(parseGitRemoteHost(url)!);
 
   it("recognises bitbucket.org and hosts with a bitbucket label", () => {
     expect(recognize("git@bitbucket.org:workspace/repo.git")).toEqual({
@@ -63,17 +58,6 @@ describe("Bitbucket repository keys", () => {
     (remoteUrl) => {
       const canonicalKey = registry.repositoryKeyFromRemote(remoteUrl);
       expect(canonicalKey).toBe("bitbucket.org/workspace/repo");
-      const link = parse("https://bitbucket.org/workspace/repo/pull-requests/5")!;
-      expect(
-        definition.isChangeRequestInRepository(
-          {
-            canonicalKey,
-            displayName: "workspace/repo",
-            locator: { source: "git-remote", remoteName: "origin", remoteUrl },
-          },
-          link,
-        ),
-      ).toBe(true);
     },
   );
 });

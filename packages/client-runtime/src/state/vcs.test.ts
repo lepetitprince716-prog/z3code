@@ -237,7 +237,6 @@ describe("status subscriptions", () => {
           hasUpstream: true,
           aheadCount: 0,
           behindCount,
-          pr: null,
           ...(refsRevision === undefined ? {} : { refsRevision }),
         },
       });
@@ -869,7 +868,7 @@ describe("shared VCS status streams", () => {
         yield* Queue.offer(fullEvents, {
           _tag: "snapshot",
           local: localSnapshot("feature/full"),
-          remote: { hasUpstream: true, aheadCount: 3, behindCount: 1, pr: null },
+          remote: { hasUpstream: true, aheadCount: 3, behindCount: 1 },
         });
         expect(
           yield* waitForStatus(fullAtom, (value) => value.refName === "feature/full"),
@@ -889,7 +888,7 @@ describe("shared VCS status streams", () => {
         yield* Queue.offer(fullFilesEvents, {
           _tag: "snapshot",
           local: localSnapshot("feature/files", false),
-          remote: { hasUpstream: true, aheadCount: 3, behindCount: 1, pr: null },
+          remote: { hasUpstream: true, aheadCount: 3, behindCount: 1 },
         });
         expect(
           yield* waitForStatus(
@@ -917,7 +916,7 @@ describe("shared VCS status streams", () => {
         yield* Queue.offer(fullEvents, {
           _tag: "snapshot",
           local: localSnapshot("feature/full-after-commit"),
-          remote: { hasUpstream: true, aheadCount: 3, behindCount: 1, pr: null },
+          remote: { hasUpstream: true, aheadCount: 3, behindCount: 1 },
         });
         expect(
           yield* waitForStatus(fullAtom, (value) => value.refName === "feature/full-after-commit"),
@@ -962,7 +961,7 @@ describe("shared VCS status streams", () => {
         yield* Queue.offer(fullEvents, {
           _tag: "snapshot",
           local: localSnapshot("feature/full-again"),
-          remote: { hasUpstream: true, aheadCount: 1, behindCount: 0, pr: null },
+          remote: { hasUpstream: true, aheadCount: 1, behindCount: 0 },
         });
         expect(
           yield* waitForStatus(fullAtom, (value) => value.refName === "feature/full-again"),
@@ -1030,7 +1029,6 @@ function status(overrides: Partial<VcsStatusResult> = {}): VcsStatusResult {
     hasUpstream: true,
     aheadCount: 0,
     behindCount: 0,
-    pr: null,
     ...overrides,
   };
 }

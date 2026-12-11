@@ -32,11 +32,6 @@ import { GitManagerServiceError } from "@t3tools/contracts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { isNonRepositoryGitStderr } from "../vcs/GitVcsDriverCore.ts";
 
-export interface GitLocalStatusOptions {
-  /** Defaults to true. The branch-wide totals cost about half of a local status read. */
-  readonly includeBranchChanges?: boolean;
-}
-
 export interface GitRemoteStatusOptions extends GitVcsDriver.GitRemoteStatusOptions {
   /** Details the caller just read without fetching; used instead of reading them again. */
   readonly statusDetails?: GitVcsDriver.GitRemoteStatusDetails;
@@ -59,7 +54,6 @@ export class GitManager extends Context.Service<
     ) => Effect.Effect<VcsStatusResult, GitManagerServiceError>;
     readonly localStatus: (
       input: VcsStatusInput,
-      options?: GitLocalStatusOptions,
     ) => Effect.Effect<VcsStatusLocalResult, GitManagerServiceError>;
     readonly remoteStatus: (
       input: VcsStatusInput,
@@ -167,12 +161,9 @@ const make = Effect.gen(function* () {
     behindCount: 0,
     aheadOfDefaultCount: 0,
   };
-  const readLocalStatus = Effect.fn("readLocalStatus")(function* (
-    cwd: string,
-    includeBranchChanges: boolean,
-  ) {
+  const readLocalStatus = Effect.fn("readLocalStatus")(function* (cwd: string) {
     const details = yield* gitCore
-      .statusDetailsLocal(cwd, { includeDivergence: false, includeBranchChanges })
+      .statusDetailsLocal(cwd, { includeDivergence: false })
       .pipe(
         Effect.catchIf(isNotGitRepositoryError, () => Effect.succeed(nonRepositoryStatusDetails)),
       );
@@ -188,25 +179,15 @@ const make = Effect.gen(function* () {
       refName: details.branch,
       hasWorkingTreeChanges: details.hasWorkingTreeChanges,
       workingTree: details.workingTree,
-      ...(details.branchChanges ? { branchChanges: details.branchChanges } : {}),
     } satisfies VcsStatusLocalResult;
   });
-  const makeLocalStatusResultCache = (includeBranchChanges: boolean) =>
-    Cache.makeWith((cwd: string) => readLocalStatus(cwd, includeBranchChanges), {
-      capacity: STATUS_RESULT_CACHE_CAPACITY,
-      timeToLive: (exit) => (Exit.isSuccess(exit) ? STATUS_RESULT_CACHE_TTL : Duration.zero),
-    });
-  // Separate entries, so a read without totals is never served to a caller that shows them.
-  const localStatusResultCache = yield* makeLocalStatusResultCache(true);
-  const localStatusWithoutBranchChangesCache = yield* makeLocalStatusResultCache(false);
+  const localStatusResultCache = yield* Cache.makeWith(readLocalStatus, {
+    capacity: STATUS_RESULT_CACHE_CAPACITY,
+    timeToLive: (exit) => (Exit.isSuccess(exit) ? STATUS_RESULT_CACHE_TTL : Duration.zero),
+  });
   const invalidateLocalStatusResultCache = (cwd: string) =>
     normalizeStatusCacheKey(cwd).pipe(
-      Effect.flatMap((cacheKey) =>
-        Effect.all([
-          Cache.invalidate(localStatusResultCache, cacheKey),
-          Cache.invalidate(localStatusWithoutBranchChangesCache, cacheKey),
-        ]),
-      ),
+      Effect.flatMap((cacheKey) => Cache.invalidate(localStatusResultCache, cacheKey)),
     );
   const readRemoteStatus = Effect.fn("readRemoteStatus")(function* (
     cwd: string,
@@ -226,7 +207,6 @@ const make = Effect.gen(function* () {
       aheadCount: details.aheadCount,
       behindCount: details.behindCount,
       aheadOfDefaultCount: details.aheadOfDefaultCount,
-      pr: null,
     } satisfies VcsStatusRemoteResult;
   });
   const remoteStatusResultCache = yield* Cache.makeWith((cwd: string) => readRemoteStatus(cwd), {
@@ -263,14 +243,9 @@ const make = Effect.gen(function* () {
     return remoteUrl ? sourceControlDefinitions.recognizeRemote(remoteUrl) : null;
   });
   const localStatus: GitManager["Service"]["localStatus"] = Effect.fn("localStatus")(
-    function* (input, options) {
+    function* (input) {
       const cacheKey = yield* normalizeStatusCacheKey(input.cwd);
-      return yield* Cache.get(
-        options?.includeBranchChanges === false
-          ? localStatusWithoutBranchChangesCache
-          : localStatusResultCache,
-        cacheKey,
-      );
+      return yield* Cache.get(localStatusResultCache, cacheKey);
     },
   );
   const remoteStatus: GitManager["Service"]["remoteStatus"] = Effect.fn("remoteStatus")(

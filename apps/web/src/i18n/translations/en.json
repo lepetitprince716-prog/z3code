@@ -2177,186 +2177,6 @@
   "4e2c7d3a46bfc1a4": "Could not authorize the environment request.",
   "a38602a0ece3f34d": "The environment rejected the renewed session authorization.",
   "83297c79d5753217": "This environment is not connected.",
-  "e97081b544864b59": "Commit",
-  "e7b903477a595cf7": "Push",
-  "f6a09d428343a9b9": ["View ", ["shortLabel"]],
-  "2143520ca11ac13e": ["Create ", ["shortLabel"]],
-  "cdaf8495788f5c45": "Git action in progress.",
-  "0b2a63f4f56a2294": "Git status is unavailable.",
-  "09afcdf63ff36582": [
-    [
-      "kind",
-      "select",
-      {
-        "generic": "Create and checkout a branch before pushing or opening a change request.",
-        "mr": "Create and checkout a branch before pushing or opening an MR.",
-        "other": [
-          "Create and checkout a branch before pushing or opening ",
-          ["changeRequest"],
-          "."
-        ],
-        "pr": "Create and checkout a branch before pushing or opening a PR."
-      }
-    ]
-  ],
-  "c8d546b7a4352f76": "Commit & push",
-  "8606cf0257c46069": ["Commit, push & ", ["shortLabel"]],
-  "f6aa056be674d440": [
-    [
-      "kind",
-      "select",
-      {
-        "generic": "Add an \"origin\" remote before pushing or creating a change request.",
-        "mr": "Add an \"origin\" remote before pushing or creating an MR.",
-        "other": ["Add an \"origin\" remote before pushing or creating ", ["changeRequest"], "."],
-        "pr": "Add an \"origin\" remote before pushing or creating a PR."
-      }
-    ]
-  ],
-  "874f580f14f98712": "No local commits to push.",
-  "b13035c4c3e6ccae": ["Push & create ", ["shortLabel"]],
-  "1c62465168172651": "Sync branch",
-  "a4cec41b7334e4c0": "Branch has diverged from upstream. Rebase/merge first.",
-  "ffc50cdf55ade72c": "Pull",
-  "773c05ddfc6e1fd3": "Branch is up to date. No action needed.",
-  "4ff099da295322ea": "Worktree is clean. Make changes before committing.",
-  "3185100fcff5e9b5": "Commit is currently unavailable.",
-  "208b09bf47d09af2": "Detached HEAD: checkout a branch before pushing.",
-  "4c0ada2e443d6ec8": "Commit or stash local changes before pushing.",
-  "967be4590b4e8cee": "Branch is behind upstream. Pull/rebase before pushing.",
-  "2f6451d740159f3f": "Add an \"origin\" remote before pushing.",
-  "ab6c5c4ec7614435": "Push is currently unavailable.",
-  "e0080dcb2944e8cd": ["View ", ["shortLabel"], " is currently unavailable."],
-  "c078adba3169f37a": [
-    [
-      "kind",
-      "select",
-      {
-        "generic": "Detached HEAD: checkout a branch before creating a change request.",
-        "mr": "Detached HEAD: checkout a branch before creating an MR.",
-        "other": ["Detached HEAD: checkout a branch before creating ", ["changeRequest"], "."],
-        "pr": "Detached HEAD: checkout a branch before creating a PR."
-      }
-    ]
-  ],
-  "4fd533f92a56594a": [
-    [
-      "kind",
-      "select",
-      {
-        "generic": "Add an \"origin\" remote before creating a change request.",
-        "mr": "Add an \"origin\" remote before creating an MR.",
-        "other": ["Add an \"origin\" remote before creating ", ["changeRequest"], "."],
-        "pr": "Add an \"origin\" remote before creating a PR."
-      }
-    ]
-  ],
-  "9e63c7a3ca9ae59d": [
-    [
-      "kind",
-      "select",
-      {
-        "generic": "No local commits to include in a change request.",
-        "mr": "No local commits to include in an MR.",
-        "other": ["No local commits to include in ", ["changeRequest"], "."],
-        "pr": "No local commits to include in a PR."
-      }
-    ]
-  ],
-  "4fcad24f8b86e331": [
-    [
-      "kind",
-      "select",
-      {
-        "generic": "Branch is behind upstream. Pull/rebase before creating a change request.",
-        "mr": "Branch is behind upstream. Pull/rebase before creating an MR.",
-        "other": [
-          "Branch is behind upstream. Pull/rebase before creating ",
-          ["changeRequest"],
-          "."
-        ],
-        "pr": "Branch is behind upstream. Pull/rebase before creating a PR."
-      }
-    ]
-  ],
-  "c81b5fc1ee2bc0e6": ["Create ", ["shortLabel"], " is currently unavailable."],
-  "bc98e8d56c68de29": "Commit & push to default branch?",
-  "7421576012c25066": [
-    "This action will commit and push changes on \"",
-    ["branch"],
-    "\". You can continue on this branch or create a feature branch and run the same action there."
-  ],
-  "cf48122cc0de72b7": ["Commit & push to ", ["branch"]],
-  "c6a62a801b7b9054": "Push to default branch?",
-  "01717a8c21b9b8f8": [
-    "This action will push local commits on \"",
-    ["branch"],
-    "\". You can continue on this branch or create a feature branch and run the same action there."
-  ],
-  "3e12875cfcd4c782": ["Push to ", ["branch"]],
-  "f4f6ceda3c10578f": ["Commit, push & create ", ["shortLabel"], " from default branch?"],
-  "4680723b6d1db669": [
-    [
-      "kind",
-      "select",
-      {
-        "generic": [
-          "This action will commit, push, and create a change request on \"",
-          ["branch"],
-          "\". You can continue on this branch or create a feature branch and run the same action there."
-        ],
-        "mr": [
-          "This action will commit, push, and create an MR on \"",
-          ["branch"],
-          "\". You can continue on this branch or create a feature branch and run the same action there."
-        ],
-        "other": [
-          "This action will commit, push, and create ",
-          ["changeRequest"],
-          " on \"",
-          ["branch"],
-          "\". You can continue on this branch or create a feature branch and run the same action there."
-        ],
-        "pr": [
-          "This action will commit, push, and create a PR on \"",
-          ["branch"],
-          "\". You can continue on this branch or create a feature branch and run the same action there."
-        ]
-      }
-    ]
-  ],
-  "736e4e2ee18a6b47": ["Commit, push & create ", ["shortLabel"]],
-  "5fa8f1eec56e4cc5": ["Push & create ", ["shortLabel"], " from default branch?"],
-  "6d3dd673a2fcb218": [
-    [
-      "kind",
-      "select",
-      {
-        "generic": [
-          "This action will push local commits and create a change request on \"",
-          ["branch"],
-          "\". You can continue on this branch or create a feature branch and run the same action there."
-        ],
-        "mr": [
-          "This action will push local commits and create an MR on \"",
-          ["branch"],
-          "\". You can continue on this branch or create a feature branch and run the same action there."
-        ],
-        "other": [
-          "This action will push local commits and create ",
-          ["changeRequest"],
-          " on \"",
-          ["branch"],
-          "\". You can continue on this branch or create a feature branch and run the same action there."
-        ],
-        "pr": [
-          "This action will push local commits and create a PR on \"",
-          ["branch"],
-          "\". You can continue on this branch or create a feature branch and run the same action there."
-        ]
-      }
-    ]
-  ],
   "a338ec1b5745c745": [["count"], "s"],
   "416268289fa2ef0f": [["count"], "m"],
   "87bf9917a9349f91": [["hours"], "h ", ["minutes"], "m"],
@@ -2572,7 +2392,6 @@
     ]
   ],
   "e9f7bbee69f6ff6b": [["items"], " and ", ["last"]],
-  "9cbfb8fc9be6b579": ["Watching pull requests ", ["references"]],
   "6c9cb181dee397d3": ["Waiting · ", ["label"]],
   "d6e16bc660376879": ["Running · ", ["label"]],
   "82aeb2358dc16045": ["Waiting on ", ["groups"]],
@@ -4728,7 +4547,6 @@
   "5af4328e261126f1": "Clone",
   "81afb4e119ef782b": "Create & Add",
   "200b118f02777c45": "Add",
-  "3cdc82d6554f7846": "Continue",
   "07a2b40b2bd52db5": "Thread search is unavailable on this server.",
   "e830dd7964291ac8": "Update the server to enable it.",
   "e42d269c5e4530d6": "Unable to run command",
@@ -4740,6 +4558,7 @@
   "19c0dd65fb15f5dc": "Creating",
   "50438f6f8c6a1bfd": "Create",
   "034129c5fe38c1ab": ["Create (", ["shortcut"], ")"],
+  "3cdc82d6554f7846": "Continue",
   "b3c32a92bdd14224": [["action"], " (Enter)"],
   "3d7f0127e2fee356": "Saving…",
   "3de978c3bdd21ee5": "Cloning",

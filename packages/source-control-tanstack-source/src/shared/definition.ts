@@ -1,17 +1,11 @@
-import { makeProviderSettingsSchema, SourceControlProviderKind } from "@t3tools/contracts";
+import { SourceControlProviderKind } from "@t3tools/contracts";
 import {
-  buildCommitUrl,
   changeRequestUrlBelow,
   defineSourceControl,
-  hostCredentialSettingsFields,
-  isChangeRequestInProjectRepository,
-  isChangeRequestOnProjectHost,
   parseChangeRequestPath,
   parseCommitPath,
   parseIssuePath,
-  projectChangeRequestHost,
   repositoryUrlFromPagePath,
-  type SourceControlMediaUrl,
 } from "@t3tools/source-control-core/shared/definition";
 
 import { icon } from "./icon.ts";
@@ -23,10 +17,6 @@ const CHANGE_REQUEST_PATH = /^\/(?:@|%40)?([^/@%]+\/[^/]+)\/pull\/(\d+)(?:\/|$)/
 const ISSUE_PATH = /^\/(?:@|%40)?([^/@%]+\/[^/]+)\/issues\/(\d+)(?:\/|$)/u;
 const COMMIT_PATH = /^\/(?:@|%40)?([^/@%]+\/[^/]+)\/commit\/([0-9a-f]+)\/?$/iu;
 const REPOSITORY_PAGE_PATH = /^\/(@[^/@]+\/[^/]+)\/(?:tree|blob)\/[^/]/u;
-/** `https://<host>/<owner>/<repo>/assets/<path>`; the web also spells the owner `@owner`. */
-const ASSET_PATH = /^\/(?:@|%40)?([\w.-]+)\/([\w.-]+)\/assets\/([^?#]*[^/])$/u;
-const PINNED_VERSION = /^\d+$/u;
-const CHECKOUT_COMMAND = /^src\s+pr\s+checkout\s+(.+)$/iu;
 
 const KIND = SourceControlProviderKind.make("tanstack-source");
 
@@ -77,61 +67,11 @@ function repositoryKeyFromRemote(key: string): string | null {
     : `${TANSTACK_SOURCE_HOST}/${match[1].replace(/\.git$/u, "")}`;
 }
 
-/**
- * Assets of a private repository answer 404 to a request without the reader's token, so every
- * asset goes through the server, which also loads public ones without a sign-in.
- */
-function tanStackSourceMediaUrl(url: URL): SourceControlMediaUrl | null {
-  if (url.protocol !== "https:" || url.port !== "" || !isTanStackSourceHost(url.hostname)) {
-    return null;
-  }
-  const match = ASSET_PATH.exec(url.pathname);
-  const [, owner, name, path] = match ?? [];
-  if (owner === undefined || name === undefined || path === undefined) return null;
-  if ([owner, name].some((segment) => segment === "." || segment === "..")) return null;
-  const version = url.searchParams.get("v");
-  const pinned = version !== null && PINNED_VERSION.test(version);
-  const fetchUrl = `https://${TANSTACK_SOURCE_HOST}/${owner}/${name}/assets/${path}${pinned ? `?v=${version}` : ""}`;
-  let fileName: string;
-  try {
-    fileName = decodeURIComponent(path.split("/").pop() ?? "");
-  } catch {
-    fileName = path.split("/").pop() ?? "";
-  }
-  fileName = fileName.replace(/[\p{Cc}\\/]/gu, "");
-  // Not `immutable`, even when pinned: a private asset must not outlive the reader's access in
-  // a persistent client cache.
-  return { fetchUrl, fileName: fileName.length > 0 ? fileName : "source-asset" };
-}
-
-export const settings = makeProviderSettingsSchema(hostCredentialSettingsFields);
-export type TanStackSourceSettings = typeof settings.Type;
-
 export const definition = defineSourceControl({
   kind: KIND,
   label: "TanStack Source",
-  pickerLabel: "TanStack Source",
   icon,
-  searchKeywords: ["tanstack", "src"],
-  credentials: {
-    cliName: "src",
-    cliLabel: "TanStack Source CLI",
-    loginCommand: "src auth login --web",
-    tokenEnvVar: "SRC_TOKEN",
-    tokenAccess: "read and write access to repositories, issues and pull requests",
-    newTokenUrl: (host) => `https://${host}/settings/tokens`,
-  },
-  changeRequest: {
-    shortLabel: "PR",
-    shortLabelWithArticle: "a PR",
-    singular: "pull request",
-    plural: "pull requests",
-  },
-  repositoryPathHint: "owner/repo",
   publicHost: TANSTACK_SOURCE_HOST,
-  publishDescription: TANSTACK_SOURCE_HOST,
-  publishHost: () => TANSTACK_SOURCE_HOST,
-  newRepositoryOwner: (account) => ({ owner: account }),
   defaultCloneTransport: "https",
   changeRequestUrl: ({ host, repository, number, webUrl }) =>
     !Number.isSafeInteger(number) || number < 1
@@ -143,13 +83,6 @@ export const definition = defineSourceControl({
           )
         : `https://${host}/@${pullRequestRepository(withoutOwnerMark(repository))}/pull/${number}`,
   parseChangeRequestUrl,
-  commitUrl: (input) =>
-    buildCommitUrl(
-      input.webUrl
-        ? input
-        : { ...input, webUrl: `https://${input.host}/@${withoutOwnerMark(input.repository)}` },
-      "commit",
-    ),
   parseIssueUrl: (url) =>
     isTanStackSourceHost(url.hostname) ? parseIssuePath(url, ISSUE_PATH) : null,
   parseCommitUrl: (url) =>
@@ -160,36 +93,10 @@ export const definition = defineSourceControl({
     page.pathname = page.pathname.replace(/^\/%40/iu, "/@");
     return repositoryUrlFromPagePath(page, REPOSITORY_PAGE_PATH);
   },
-  changeRequestUrlFromReferenceAutolink: () => null,
-  checkoutCommand: ({ number }) => `src pr checkout ${number}`,
-  changeRequestCloseCommand: /\bsrc\s+pr\s+(?:merge|close)\b/u,
-  changeRequestCreateCommand: /\bsrc\s+pr\s+(?:create|new)\b/u,
-  authorProfileUrl: ({ login }) =>
-    login.endsWith("[bot]")
-      ? null
-      : `https://${TANSTACK_SOURCE_HOST}/@${encodeURIComponent(login)}`,
-  checkoutCommandArgument: (input) => CHECKOUT_COMMAND.exec(input)?.[1]?.trim() ?? null,
-  isChangeRequestReference: (url) => parsePullRequestUrl(url) !== null,
-  checkoutChangeRequestHost: () => null,
-  changeRequestHeadRef: (number) => `refs/pull/${number}/head`,
   repositoryKeyFromRemote,
   canonicalRepositoryKey,
-  mediaUrl: tanStackSourceMediaUrl,
   recognizeRemote: ({ hostname }) =>
     isTanStackSourceHost(hostname)
       ? { kind: KIND, name: "TanStack Source", baseUrl: `https://${TANSTACK_SOURCE_HOST}` }
       : null,
-  isChangeRequestInRepository: (identity, link) =>
-    isChangeRequestInProjectRepository(projectChangeRequestHost(identity, KIND), identity, link),
-  canReadChangeRequestOnHost: (identity, link) =>
-    isChangeRequestOnProjectHost(projectChangeRequestHost(identity, KIND), identity, link),
-  settings,
 });
-
-export function parsePullRequestUrl(value: string) {
-  try {
-    return parseChangeRequestUrl(new URL(value));
-  } catch {
-    return null;
-  }
-}

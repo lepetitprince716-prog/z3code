@@ -1302,7 +1302,7 @@ it.effect.each([
 });
 
 it.effect.each(["stable", "upstream/release"])(
-  "launches from %s with the fetched commit and remote PR base",
+  "launches from %s with the fetched commit and remote branch base",
   (baseRef) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -1372,9 +1372,10 @@ it.effect.each(["stable", "upstream/release"])(
           (yield* command(worktreePath, ["rev-parse", "HEAD"])).stdout.trim(),
           remoteHead,
         );
-        const comparisonBase = (yield* git.statusDetailsLocal(worktreePath, {
-          includeBranchChanges: true,
-        })).branchChanges!.baseRef;
+        const comparisonBase = yield* git.readConfigValue(
+          worktreePath,
+          "branch.feature.t3-merge-base-ref",
+        );
         assert.equal(
           (yield* command(worktreePath, ["rev-parse", `${comparisonBase}^{commit}`])).stdout.trim(),
           remoteHead,
