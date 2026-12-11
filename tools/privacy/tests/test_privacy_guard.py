@@ -11,6 +11,7 @@ Run: python3 -B -m unittest discover -s tools/privacy/tests
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import secrets
 import shutil
@@ -551,6 +552,31 @@ class ImageTest(GuardTest):
         image = bytearray(webp(riff_chunk(b"VP8 ", LEAK)))
         image[16:20] = struct.pack("<I", len(image))
         self.assertEqual(self.rules_in(".webp", bytes(image)), {"lan_ip"})
+
+    def test_icon_bitmap_header_does_not_run_on_into_the_bytes_after_the_bitmaps(self) -> None:
+        entry = bytearray(dib(after=LAN.encode()))
+        entry[39:40] = b"9"  # last byte of biClrImportant
+        self.assertEqual(self.rules_in(".ico", ico(bytes(entry))), {"lan_ip"})
+
+    def test_icon_png_chunk_type_does_not_run_on_into_the_crc_after_a_pixel_payload(self) -> None:
+        crc = b"fd" + b"12"
+        idat = struct.pack(">I", 4) + b"IDAT" + bytes(4) + crc
+        after = png_chunk(b"teXx", bytes(0x3A3A))  # its length field reads "\0\0::"
+        self.assertEqual(self.rules_in(".ico", ico(png(idat + after))), {"lan_ip"})
+
+    def test_webp_chunk_length_does_not_run_on_into_the_bytes_after_a_pixel_payload(self) -> None:
+        image = webp(riff_chunk(b"VP8L", bytes(57)))  # length 57: its first byte reads "9"
+        self.assertEqual(self.rules_in(".webp", image + LAN.encode("utf-16-le")), {"lan_ip"})
+
+    def test_webp_riff_length_too_short_for_webp_is_read_whole(self) -> None:
+        spec = importlib.util.spec_from_file_location("privacy_scan", SCANNER)
+        scanner = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = scanner  # dataclasses look up their module here
+        self.addCleanup(sys.modules.pop, spec.name)
+        spec.loader.exec_module(scanner)
+        image = b"RIFF" + struct.pack("<I", 0) + b"WEBP" + riff_chunk(b"VP8 ", b"frame")
+        views, _ = scanner.read_container(image)
+        self.assertEqual(views[0], image.decode("latin-1"))
 
 
 class SecretScanTest(GuardTest):

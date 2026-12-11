@@ -75,6 +75,7 @@ PNG_PIXEL_CHUNKS = (b"IDAT", b"fdAT")
 ICO_SIGNATURES = (b"\0\0\1\0", b"\0\0\2\0")  # icon, cursor
 WEBP_PIXEL_CHUNKS = (b"VP8 ", b"VP8L", b"ALPH")
 ANMF_HEADER = 16  # frame position, size, duration and flags, before the frame's own chunks
+CUT = b"\n"  # stands in for a pixel payload cut from a raw read, so its neighbours are not joined
 GENERATION_KEYS = frozenset({"prompt", "workflow", "parameters", "comment", "description"})
 MAX_INFLATED = 64 * 1024 * 1024
 
@@ -309,7 +310,10 @@ def inflate(raw: bytes) -> bytes:
 
 
 def decode_text_chunk(kind: bytes, payload: bytes) -> list[str]:
-    """Return ``[keyword, text, ...]`` of a tEXt, zTXt or iTXt chunk; ValueError if malformed."""
+    """Return ``[keyword, text, ...]`` of a tEXt, zTXt or iTXt chunk.
+
+    Raises ValueError when the chunk is malformed, zlib.error when its compressed text is corrupt.
+    """
     key, sep, rest = payload.partition(b"\0")
     if not sep:
         raise ValueError("text chunk has no keyword separator")
@@ -430,9 +434,11 @@ def read_ico(data: bytes) -> tuple[list[str], bool]:
     lengths, types and CRCs, other payloads and any bytes after IEND are read raw, and its text
     chunks are also decoded. A bitmap entry skips only its colour table and bitmaps, at the range
     its header gives; its header and any bytes after the bitmaps are read raw, and an entry that
-    does not lay out as a bitmap is read raw whole. The directory and any bytes no image covers
-    (gaps, trailing data) are read raw. Raises ValueError, struct.error or zlib.error when an
-    entry points outside the file, images overlap or an embedded PNG cannot be parsed.
+    does not lay out as a bitmap is read raw whole. Each skipped part (one IDAT or fdAT payload, or
+    a bitmap entry's colour table and bitmaps together) is read as one newline, so the bytes on
+    either side of it do not run together. The directory and any bytes no image covers (gaps,
+    trailing data) are read raw. Raises ValueError, struct.error or zlib.error when an entry
+    points outside the file, images overlap or an embedded PNG cannot be parsed.
     """
     (count,) = struct.unpack_from("<H", data, 4)
     pos = 6 + 16 * count
@@ -456,12 +462,12 @@ def read_ico(data: bytes) -> tuple[list[str], bool]:
                     values += fields
                     generated |= seen
                 elif kind in PNG_PIXEL_CHUNKS:
-                    leftover += image[kept:start]
+                    leftover += image[kept:start] + CUT
                     kept = stop
             leftover += image[kept:]
         else:
             end = bitmap_end(image)
-            leftover += image[:40] + image[end:] if end else image
+            leftover += image[:40] + CUT + image[end:] if end else image
         pos = offset + size
     leftover += data[pos:]
     views = raw_views(bytes(leftover))
@@ -471,9 +477,10 @@ def read_ico(data: bytes) -> tuple[list[str], bool]:
 def read_riff_chunks(data: bytes, pos: int, end: int, leftover: bytearray, frames: bool) -> None:
     """Add every byte of the chunks in ``data[pos:end]`` to ``leftover``, except WebP pixels.
 
-    With ``frames`` (the top level), an ANMF chunk is an animation frame: its header is added and
-    its own chunks are walked without ``frames``. Otherwise ANMF is added whole like any unknown
-    chunk, so frames are walked one level deep at most.
+    Each VP8, VP8L or ALPH payload is added as one newline, so the bytes on either side of it do
+    not run together. With ``frames`` (the top level), an ANMF chunk is an animation frame: its
+    header is added and its own chunks are walked without ``frames``. Otherwise ANMF is added
+    whole like any unknown chunk, so frames are walked one level deep at most.
     """
     while pos < end:
         kind, length = struct.unpack_from("<4sI", data, pos)
@@ -487,7 +494,9 @@ def read_riff_chunks(data: bytes, pos: int, end: int, leftover: bytearray, frame
                 raise ValueError("short ANMF chunk")
             leftover += data[start : start + ANMF_HEADER]
             read_riff_chunks(data, start + ANMF_HEADER, stop, leftover, frames=False)
-        elif kind not in WEBP_PIXEL_CHUNKS:
+        elif kind in WEBP_PIXEL_CHUNKS:
+            leftover += CUT
+        else:
             leftover += data[start:stop]
         pos = stop + length % 2
         leftover += data[stop:pos]
@@ -496,15 +505,16 @@ def read_riff_chunks(data: bytes, pos: int, end: int, leftover: bytearray, frame
 def read_webp(data: bytes) -> tuple[list[str], bool]:
     """Walk a WebP: skip VP8, VP8L and ALPH payloads, read every other byte raw, in file order.
 
-    Pixel payloads are skipped at the top level and inside a top-level ANMF frame. Chunk and
-    frame headers, metadata and unknown chunks, an ANMF chunk inside a frame (whole), and bytes
-    after the RIFF length are read raw. Raises ValueError or struct.error when a length runs past
-    its container.
+    Pixel payloads are skipped at the top level and inside a top-level ANMF frame, each read as
+    one newline so the bytes on either side of it do not run together. Chunk and frame headers,
+    metadata and unknown chunks, an ANMF chunk inside a frame (whole), and bytes after the RIFF
+    length are read raw. Raises ValueError or struct.error when the RIFF length cannot hold the
+    WEBP form type or a length runs past its container.
     """
     (size,) = struct.unpack_from("<I", data, 4)
     end = 8 + size
-    if end > len(data):
-        raise ValueError("RIFF length runs past the file")
+    if size < 4 or end > len(data):
+        raise ValueError("RIFF length is too short for WEBP or runs past the file")
     leftover = bytearray(data[:12])
     read_riff_chunks(data, 12, end, leftover, frames=True)
     leftover += data[end:]
@@ -532,16 +542,17 @@ def scan_image(data: bytes, rules: RuleSet, suffix: str) -> list[Hit]:
     """Scan an image with an allowed suffix, choosing the reader by signature, not by suffix.
 
     ICO, CUR and WebP files are read whole as raw bytes, in file order, except their pixel
-    payloads, and the text chunks of a PNG inside an icon are decoded as well; a container that
-    does not parse is read whole. A PNG file has its text chunks decoded, and the payloads of its
-    other chunks (pixel payloads aside) and any bytes after IEND read as raw bytes; its signature
-    and each chunk's length, type and CRC are not read. JPEG, GIF and every other format are read
-    whole as raw bytes.
+    payloads, each read as one newline so the bytes on either side of it do not run together, and
+    the text chunks of a PNG inside an icon are decoded as well; a container that does not parse
+    is read whole. A PNG file has its text chunks decoded, and the payloads of its other chunks
+    (pixel payloads aside) and any bytes after IEND read as raw bytes; its signature and each
+    chunk's length, type and CRC are not read. JPEG, GIF and every other format are read whole as
+    raw bytes.
 
     Pixel payloads are the PNG IDAT and fdAT chunks and the WebP VP8, VP8L and ALPH chunks (at
     the top level or in a top-level frame), known by chunk type alone (their compressed image data
-    is not inspected), and in an icon's bitmap entry the colour table and the two bitmaps, at the
-    range its header gives.
+    is not inspected), and in an icon's bitmap entry its colour table and two bitmaps as one
+    payload, at the range its header gives.
     """
     if data.startswith(PNG_SIGNATURE):
         try:
