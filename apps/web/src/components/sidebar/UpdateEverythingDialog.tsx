@@ -46,7 +46,6 @@ interface UpdateEverythingDialogProps {
   readonly version: string | null;
   /** `version` is where servers move to; this app has no update in this run. */
   readonly serversOnly?: boolean;
-  readonly providerCount: number;
   readonly rows: ReadonlyArray<UpdateEverythingRow>;
   readonly restarts: ReadonlyArray<RestartingMachine>;
   readonly onConfirm: () => void;
@@ -98,7 +97,6 @@ const APP_LABELS = {
 function UpdateEverythingDialogContent({
   version,
   serversOnly = false,
-  providerCount,
   rows,
   restarts,
   onConfirm,
@@ -130,7 +128,7 @@ function UpdateEverythingDialogContent({
   );
   const running = stopped + continuing;
   const restarting = new Set(restarts.map((machine) => machine.environmentId));
-  const updating = rows.filter((row) => row.app !== null || row.providers.length > 0);
+  const updating = rows.filter((row) => row.app !== null);
   const skipped = rows.filter((row) => row.skipped !== null);
   const hasNothingToUpdate = title === undefined && updating.length === 0;
   const hasBody = notes.length > 0 || updating.length > 0 || skipped.length > 0;
@@ -169,19 +167,7 @@ function UpdateEverythingDialogContent({
                 T3 Code <span className="font-mono text-xs">{version}</span>
               </>
             )}
-            {version !== null && providerCount > 0 ? " · " : null}
-            {providerCount > 0
-              ? gt`${plural(
-                  { count: providerCount },
-                  {
-                    one: part`${{ count: providerCount }} provider update`,
-                    other: part`${{ count: providerCount }} provider updates`,
-                  },
-                )}`
-              : null}
-            {checking
-              ? `${version !== null || providerCount > 0 ? " · " : ""}${gt`Checking for more…`}`
-              : null}
+            {checking ? `${version !== null ? " · " : ""}${gt`Checking for more…`}` : null}
           </AlertDialogDescription>
         ) : null}
       </AlertDialogHeader>
@@ -193,11 +179,10 @@ function UpdateEverythingDialogContent({
                 {note}
               </p>
             ))}
-            {/* Machine names truncate first. Provider lists wrap between names, never inside one. */}
             {updating.length > 0 ? (
               <div
                 role="table"
-                className="grid grid-cols-[minmax(4rem,max-content)_max-content_minmax(min-content,1fr)_max-content] gap-x-4 text-sm"
+                className="grid grid-cols-[minmax(4rem,max-content)_max-content_max-content] gap-x-4 text-sm"
               >
                 <div
                   role="row"
@@ -207,9 +192,6 @@ function UpdateEverythingDialogContent({
                     <T>Machine</T>
                   </span>
                   <span role="columnheader">T3 Code</span>
-                  <span role="columnheader">
-                    <T>Providers</T>
-                  </span>
                   <span role="columnheader" />
                 </div>
                 {updating.map((row) => (
@@ -234,14 +216,6 @@ function UpdateEverythingDialogContent({
                           <T>restarts last</T>
                         </span>
                       ) : null}
-                    </span>
-                    <span role="cell">
-                      {row.providers.map((provider, index) => (
-                        <Fragment key={provider}>
-                          <span className="whitespace-nowrap">{provider}</span>
-                          {index < row.providers.length - 1 ? ", " : null}
-                        </Fragment>
-                      ))}
                     </span>
                     <span role="cell" className="text-right">
                       {row.environmentId !== null && restarting.has(row.environmentId) ? (

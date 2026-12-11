@@ -295,20 +295,15 @@ function createTextGeneration(
   overrides: Partial<FakeGitTextGeneration> = {},
 ): TextGeneration.TextGeneration["Service"] {
   const implementation: FakeGitTextGeneration = {
-    generateCommitMessage: (input) =>
+    generateCommitMessage: () =>
       Effect.succeed({
         subject: "Implement stacked git actions",
         body: "",
-        ...(input.includeBranch ? { branch: "feature/implement-stacked-git-actions" } : {}),
       }),
     generatePrContent: () =>
       Effect.succeed({
         title: "Add stacked git actions",
         body: "## Summary\n- Add stacked git workflow\n\n## Testing\n- Not run",
-      }),
-    generateBranchName: () =>
-      Effect.succeed({
-        branch: "update-workflow",
       }),
     generateThreadTitle: () =>
       Effect.succeed({
@@ -336,17 +331,6 @@ function createTextGeneration(
           (cause) =>
             new TextGenerationError({
               operation: "generatePrContent",
-              detail: "fake text generation failed",
-              ...(cause !== undefined ? { cause } : {}),
-            }),
-        ),
-      ),
-    generateBranchName: (input) =>
-      implementation.generateBranchName(input).pipe(
-        Effect.mapError(
-          (cause) =>
-            new TextGenerationError({
-              operation: "generateBranchName",
               detail: "fake text generation failed",
               ...(cause !== undefined ? { cause } : {}),
             }),
@@ -2425,13 +2409,12 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
 
       const { manager } = yield* makeManager({
         textGeneration: {
-          generateCommitMessage: (input) =>
+          generateCommitMessage: () =>
             Effect.sync(() => {
               generatedCount += 1;
               return {
                 subject: "Implement stacked git actions",
                 body: "",
-                ...(input.includeBranch ? { branch: "feature/implement-stacked-git-actions" } : {}),
               };
             }),
         },

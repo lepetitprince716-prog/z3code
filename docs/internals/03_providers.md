@@ -12,7 +12,7 @@ clients read declared capabilities, never provider names.
   to a provider instance so two accounts on the same driver cannot share mutable state. Strip
   ambient credentials the instance did not configure.
 - **Strict ACP compliance for non-first-party agents.** Generic
-  [ACP Registry](../user/providers-acp.md) and local ACP commands follow the ACP specification
+  [local ACP commands](../user/providers-acp.md) follow the ACP specification
   strictly—never deviate from the spec or add agent-id checks, vendor extensions, or
   driver-specific workarounds in the shared ACP adapter for non-first-party agents. If an upstream
   ACP agent deviates from or lacks part of the spec, let orchestration degrade through capabilities
@@ -33,8 +33,7 @@ explicit decision to own that integration. Existing exceptions establish no prec
 
 Decline workarounds for agents that violate the ACP spec and ask the author to file an issue with
 the agent's maintainer, including a minimal protocol transcript and the relevant spec section.
-Missing portable capabilities belong upstream in ACP. Vendor-neutral primitives, including shared
-ACP text generation and user-hosted HTTP quota sources, are welcome.
+Missing portable capabilities belong upstream in ACP. Vendor-neutral primitives, including shared ACP text generation, are welcome.
 
 A misleading permission guarantee in T3 is a T3 bug. Correct the shared behavior so the capability
 and permission claims match what the protocol can enforce.
@@ -65,11 +64,8 @@ and permission claims match what the protocol can enforce.
 ## Process, setup, and security boundaries
 
 - **Health checks must stay passive.** Background status and model probes must never open a session
-  that starts MCP servers, runs hooks, or launches a login flow. Reserve heavier probes for explicit
-  refresh or setup.
-- **Updates run only through a provably owning installer.** Prove ownership from the resolved
-  executable path (or use a self-updater that checks its own install); leave ambiguous, pinned, or
-  read-only installs (such as Nix) manual-only.
+  or run a provider CLI command other than `--version`. Users install, update and sign in to
+  provider CLIs in a terminal.
 - **Attachments stay outside the project workspace.** Never copy uploads into the project tree to
   bypass a provider's sandbox or approval rules.
 - **T3 MCP tools.** Inject the thread's authenticated MCP server so agents can reach T3 tools, and
@@ -78,8 +74,7 @@ and permission claims match what the protocol can enforce.
 ## Model manifest
 
 The bundled [`model-manifest.json`](../../apps/server/src/provider/model-manifest.json) enables
-offline startup while remote fetches from `main` update metadata between releases. A bundled
-manifest outranks the cached remote copy by `updatedAt`, so **bump `updatedAt` on every edit**.
+offline startup. The app does not download a model catalog; live sessions can add to the bundled list.
 Declare broken-version minimums in the manifest policy rather than as driver constants. Test catalog
 and adapter semantics with synthetic model names so adding a model never requires duplicating config
 in tests.

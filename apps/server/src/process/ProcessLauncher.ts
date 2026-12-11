@@ -1,6 +1,5 @@
 import * as NodeChildProcessSpawner from "@effect/platform-node-shared/NodeChildProcessSpawner";
 import * as Context from "effect/Context";
-import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -21,7 +20,7 @@ export class ProcessLauncher extends Context.Reference<{
 
 // On Linux, libuv forks the whole server for every spawn and blocks the event loop while the
 // kernel copies its page tables, so commands are launched by a small long-lived helper instead.
-const make = Effect.fn("ProcessLauncher.make")(function* (responseTimeout?: Duration.Input) {
+const make = Effect.fn("ProcessLauncher.make")(function* () {
   const fallback = Context.make(
     ChildProcessSpawner.ChildProcessSpawner,
     yield* ChildProcessSpawner.ChildProcessSpawner,
@@ -37,7 +36,6 @@ const make = Effect.fn("ProcessLauncher.make")(function* (responseTimeout?: Dura
       // `node --watch` children would report their imports over the helper's IPC channel.
       WATCH_REPORT_DEPENDENCIES: undefined,
     },
-    responseTimeout,
   });
   // The trampoline keeps a hung cwd or PATH entry from stalling the helper, and with it every command.
   // Fresh: the server has already built this layer around the forking spawner.

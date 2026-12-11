@@ -17,7 +17,6 @@ import * as Scope from "effect/Scope";
 import * as EffectAcpErrors from "effect-acp/errors";
 
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
-import type { AntigravityAuth } from "../../provider/AntigravityAuth.ts";
 import type * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
 import {
   antigravityPermissionDisposition,
@@ -106,7 +105,6 @@ export interface AntigravityAdapterV2Options {
     EffectAcpErrors.AcpError | ProviderSetupError,
     Scope.Scope
   >;
-  readonly withProcess: AntigravityAuth["withProcess"];
   readonly defaultModel: Effect.Effect<string | undefined>;
   readonly supportsNativeGoals?: Effect.Effect<boolean>;
   readonly onSessionStarted?: (
@@ -182,14 +180,11 @@ export function makeAntigravityAcpAdapterFlavor(
       let profileMcpChecked = false;
       let stopProfileMcpWait: Deferred.Deferred<void> | undefined;
       const runtime = yield* options
-        .withProcess(
-          Scope.close(scope, Exit.void),
-          options.makeRuntime({
-            ...input,
-            ...(profileMcpLogFile === undefined ? {} : { profileMcpLogFile }),
-            clientFileReads: true,
-          }),
-        )
+        .makeRuntime({
+          ...input,
+          ...(profileMcpLogFile === undefined ? {} : { profileMcpLogFile }),
+          clientFileReads: true,
+        })
         .pipe(Effect.provideService(Scope.Scope, scope));
       // Repair keeps state across updates, so each runtime must have one session-update handler.
       const reads = makeAntigravityReadRepair();

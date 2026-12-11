@@ -15,7 +15,6 @@ import {
   type TextGeneratorModel,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
-import { msg, useMessages } from "gt-react";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 
@@ -24,74 +23,17 @@ import {
   type ProviderInstanceEntry,
   providerInstanceEntriesFor,
 } from "./providerInstances";
-import { m, type MessageResolver } from "./i18n/messages";
 import { appAtomRegistry } from "./rpc/atomRegistry";
 import { formatEnvironmentQueryError } from "./state/query";
 import { serverEnvironment } from "./state/server";
 
-export interface TextGeneratorPreset {
-  readonly id: "openai" | "openrouter" | "anthropic" | "custom";
-  readonly label: string;
-  readonly kind: TextGeneratorKind;
-  /** Empty for a custom server, whose URL the user enters. */
-  readonly baseUrl: string;
-}
-
-export const TEXT_GENERATOR_PRESETS: ReadonlyArray<TextGeneratorPreset> = [
-  { id: "openai", label: "OpenAI", kind: "openaiCompatible", baseUrl: "https://api.openai.com/v1" },
-  {
-    id: "openrouter",
-    label: "OpenRouter",
-    kind: "openaiCompatible",
-    baseUrl: "https://openrouter.ai/api/v1",
-  },
-  {
-    id: "anthropic",
-    label: "Anthropic",
-    kind: "anthropic",
-    baseUrl: "https://api.anthropic.com/v1",
-  },
-  {
-    id: "custom",
-    label: msg("Custom (OpenAI-compatible)"),
-    kind: "openaiCompatible",
-    baseUrl: "",
-  },
-];
-
-export function textGeneratorDisplayName(
-  config: TextGeneratorConfig,
-  resolve: MessageResolver = m,
-): string {
+export function textGeneratorDisplayName(config: TextGeneratorConfig): string {
   if (config.label) return config.label;
-  const preset = TEXT_GENERATOR_PRESETS.find(
-    (candidate) => candidate.baseUrl === config.baseUrl && candidate.kind === config.kind,
-  );
-  if (preset) return resolve(preset.label);
   try {
     return new URL(config.baseUrl).host;
   } catch {
     return config.baseUrl;
   }
-}
-
-/**
- * The service a text generator reaches, which picks its picker icon. It stands in for the driver
- * kind in picker entries only, so generators of one service share an icon and get instance badges.
- */
-export function textGeneratorBrand(config: Pick<TextGeneratorConfig, "kind" | "baseUrl">) {
-  if (config.kind === "anthropic") return ProviderDriverKind.make("anthropic");
-  let url: URL | null = null;
-  try {
-    url = new URL(config.baseUrl);
-  } catch {}
-  const host = url?.hostname ?? "";
-  if (host === "openrouter.ai" || host.endsWith(".openrouter.ai")) {
-    return ProviderDriverKind.make("openrouter");
-  }
-  if (host === "api.openai.com") return ProviderDriverKind.make("openai");
-  if (url?.port === "11434" || host.includes("ollama")) return ProviderDriverKind.make("ollama");
-  return ProviderDriverKind.make("openaiCompatible");
 }
 
 /**
@@ -243,7 +185,6 @@ function textGeneratorSnapshot(
   config: TextGeneratorConfig,
   result: AsyncResult.AsyncResult<ReadonlyArray<TextGeneratorModel>, string>,
   selectedModels: ReadonlyArray<string>,
-  resolve: MessageResolver,
 ): ServerProvider {
   const discovered = AsyncResult.isSuccess(result) ? result.value.map(toProviderModel) : [];
   const missing = [...new Set(selectedModels)]
@@ -257,8 +198,8 @@ function textGeneratorSnapshot(
   const failure = Option.getOrUndefined(AsyncResult.error(result));
   return {
     instanceId: id,
-    driver: textGeneratorBrand(config),
-    displayName: textGeneratorDisplayName(config, resolve),
+    driver: ProviderDriverKind.make(config.kind),
+    displayName: textGeneratorDisplayName(config),
     supportsTextGeneration: true,
     enabled: config.enabled,
     installed: true,
@@ -292,7 +233,6 @@ export function useTextGenerationTargets(input: {
   readonly entries: ReadonlyArray<ProviderInstanceEntry>;
 } {
   const { environmentId, settings } = input;
-  const resolve = useMessages();
   const generators =
     environmentId === null
       ? []
@@ -324,7 +264,6 @@ export function useTextGenerationTargets(input: {
       input.selections.flatMap((selection) =>
         selection?.instanceId === id && selection.model ? [selection.model] : [],
       ),
-      resolve,
     ),
   );
   const providers = input.providers.filter(

@@ -24,7 +24,6 @@ import { providerOptionDescriptors, refuseAgentModePick } from "../../delegatedT
 import { firstLineTitle } from "../../firstLineTitle.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import type * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
-import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageIntake.ts";
 import * as ThreadSearch from "../../../orchestration-v2/ThreadSearch.ts";
 import * as ScheduledTasks from "../../../scheduledTasks/ScheduledTaskService.ts";
 import { queuedRunsInDeliveryOrder } from "../../../orchestration-v2/QueuedRunOrder.ts";
@@ -380,26 +379,12 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
         switch (input.action) {
           case "edit": {
             const text = yield* required(input.text, "text");
-            const { threads, projection } = yield* readThread(input.threadId);
-            // An agent must not turn a person's queued message into a provider sign-out.
-            const command = yield* ThreadMessageIntake.withQueuedAttachmentsOnSignOutText({
+            return yield* dispatch(input.threadId, (common) => ({
+              ...common,
               type: "queued-run.edit",
-              commandId: yield* newCommandId(),
-              threadId: projection.thread.id,
               runId,
               text,
-            }).pipe(
-              Effect.mapError((error) =>
-                error._tag === "EnvironmentAuthorizationError"
-                  ? new OrchestratorMcpFailure({
-                      code: "invalid_request",
-                      message: "A queued message cannot be edited into a provider sign-out.",
-                    })
-                  : dispatchFailure(error),
-              ),
-            );
-            const result = yield* threads.dispatch(command).pipe(Effect.mapError(dispatchFailure));
-            return { sequence: result.sequence };
+            }));
           }
           case "reorder": {
             const beforeRunId = yield* required(input.beforeRunId, "beforeRunId");

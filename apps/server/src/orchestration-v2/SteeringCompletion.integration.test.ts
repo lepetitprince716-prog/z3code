@@ -1044,7 +1044,7 @@ it.effect.each(
         queued.modelSelection,
         status === "preparing" && !direct ? composerSelection : runSelection,
       );
-      for (const text of ["/compact", "/logout"]) {
+      for (const text of ["/compact"]) {
         yield* orchestrator.dispatch({
           type: "message.dispatch",
           commandId: CommandId.make(`queue-${text}`),

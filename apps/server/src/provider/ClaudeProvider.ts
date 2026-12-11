@@ -5,38 +5,25 @@ import {
   type ServerProvider,
   type ServerProviderModel,
   type ServerProviderSlashCommand,
-  type ServerProviderResetCredits,
 } from "@t3tools/contracts";
-import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
-import * as Schema from "effect/Schema";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { createModelCapabilities } from "@t3tools/shared/model";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as LaunchedChild from "../process/launchedChild.ts";
-import * as SpawnWorker from "../process/SpawnWorker.ts";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import {
-  query as claudeQuery,
   type ModelInfo as ClaudeModelInfo,
-  type Options as ClaudeQueryOptions,
+  type SDKControlInitializeResponse,
   type SlashCommand as ClaudeSlashCommand,
-  type SDKControlGetUsageResponse,
-  type SDKUserMessage,
-  type SettingSource,
-  type SpawnOptions as ClaudeSpawnOptions,
 } from "@anthropic-ai/claude-agent-sdk";
 
 import {
   buildServerProvider,
   COMPACT_SLASH_COMMAND,
-  DEFAULT_TIMEOUT_MS,
   isCommandMissingCause,
   parseCliVersionResult,
   providerModelsFromSettings,
@@ -44,24 +31,8 @@ import {
   spawnAndCollect,
   type ServerProviderDraft,
 } from "@t3tools/provider-core/server/snapshotProbe";
-import { resolveClaudeSdkExecutablePath } from "./Drivers/ClaudeExecutable.ts";
-import {
-  claudeSignedOutMessage,
-  hasClaudeManagedMcpConfig,
-  makeClaudeEnvironment,
-} from "./Drivers/ClaudeHome.ts";
-import {
-  customClaudeApiEndpointHost,
-  discoverClaudeSkills,
-  readClaudeSettingsEnv,
-} from "./Drivers/ClaudeSkills.ts";
-import type { ProviderWorkspaceSnapshot } from "@t3tools/provider-core/server/driver";
-import { makeUnavailableUsageLimits } from "@t3tools/provider-core/server/usageLimits";
-import {
-  type ClaudeScopedLimitNames,
-  claudeUsageResponseToLimits,
-  recordClaudeUsageResponse,
-} from "./claudeUsageLimits.ts";
+import { claudeSignedOutMessage, makeClaudeEnvironment } from "./Drivers/ClaudeHome.ts";
+import { customClaudeApiEndpointHost, readClaudeSettingsEnv } from "./Drivers/ClaudeSkills.ts";
 import {
   BUNDLED_CLAUDE_MODEL_CATALOG,
   CLAUDE_EFFORT_LEVELS,
@@ -210,7 +181,7 @@ function apiProviderAuthMetadata(
 /** Probe completion only proves Claude started. Only tokenSource: "none" disproves auth. */
 function claudeAuthStatus(
   capabilities: Pick<
-    ClaudeCapabilitiesProbe,
+    ClaudeSessionCapabilities,
     "email" | "subscriptionType" | "tokenSource" | "apiKeySource" | "apiProvider"
   >,
 ): "authenticated" | "unauthenticated" {
@@ -224,76 +195,7 @@ function claudeAuthStatus(
     : "unauthenticated";
 }
 
-// Bedrock initialization includes backend startup and awsAuthRefresh, taking longer than first-party auth.
-const CAPABILITIES_PROBE_TIMEOUT_MS = 25_000;
-// Native CLI startup on Windows can exceed the shared probe deadline.
 const CLAUDE_VERSION_CHECK_TIMEOUT_MS = 20_000;
-
-const CLAUDE_CAPABILITIES_PROBE_SETTING_SOURCES = [
-  "user",
-  "project",
-  "local",
-] as const satisfies ReadonlyArray<SettingSource>;
-
-/**
- * The SDK's own spawn forks the whole server on Linux and hands libuv the workspace as cwd, so a
- * mount that stops answering freezes the server. The server's spawner launches the CLI from the
- * process launcher and enters the cwd in the child.
- */
-function spawnClaudeProbeThroughLauncher(launch: LaunchedChild.Spawn) {
-  return ({ command, args, cwd, env, signal }: ClaudeSpawnOptions) =>
-    // The probe ignores stderr.
-    launch(command, args, { cwd, env, signal, stdio: ["pipe", "pipe", "ignore"] }) as ReturnType<
-      NonNullable<ClaudeQueryOptions["spawnClaudeCodeProcess"]>
-    >;
-}
-
-/** Windows runs CreateProcess on the calling thread, so the probe launches from a launcher thread. */
-function spawnClaudeProbeOffThread({ command, args, cwd, env, signal }: ClaudeSpawnOptions) {
-  const child = SpawnWorker.spawnPiped(command, args, { cwd, env, signal, windowsHide: true });
-  // The probe ignores stderr; drain it so a full pipe cannot stall the CLI.
-  child.stderr.resume();
-  return child;
-}
-
-export function buildClaudeCapabilitiesProbeQueryOptions(input: {
-  readonly executablePath: string;
-  readonly abortController: AbortController;
-  readonly environment: NodeJS.ProcessEnv;
-  readonly cwd: string | undefined;
-  readonly managedMcpConfig: boolean;
-  readonly spawnVia: LaunchedChild.Spawn | "launcher-thread" | undefined;
-}): ClaudeQueryOptions {
-  const { spawnVia } = input;
-  return {
-    ...(spawnVia === "launcher-thread"
-      ? { spawnClaudeCodeProcess: spawnClaudeProbeOffThread }
-      : spawnVia !== undefined
-        ? { spawnClaudeCodeProcess: spawnClaudeProbeThroughLauncher(spawnVia) }
-        : {}),
-    persistSession: false,
-    pathToClaudeCodeExecutable: input.executablePath,
-    abortController: input.abortController,
-    settingSources: [...CLAUDE_CAPABILITIES_PROBE_SETTING_SOURCES],
-    // Keep settings for slash-command discovery, but disable hooks so health checks do not run SessionStart repeatedly.
-    settings: { disableAllHooks: true },
-    allowedTools: [],
-    // Exclude filesystem MCP servers; omit strict mode when managed-mcp.json already excludes them and forbids the flag.
-    mcpServers: {},
-    ...(input.managedMcpConfig ? {} : { strictMcpConfig: true }),
-    env: {
-      ...providerProbeEnvironment(input.environment),
-      // Disable claude.ai MCP separately; it is discovered outside filesystem config.
-      ENABLE_CLAUDEAI_MCP_SERVERS: "false",
-      // Skipping this avoids a Windows tasklist | findstr process tree on every refresh.
-      FORCE_CODE_TERMINAL: undefined,
-      CLAUDE_CODE_AUTO_CONNECT_IDE: "0",
-      CLAUDE_CODE_IDE_SKIP_AUTO_INSTALL: "1",
-    },
-    ...(input.cwd ? { cwd: input.cwd } : {}),
-    stderr: () => {},
-  };
-}
 
 // Older Claude Code CLIs send a plugin's unquoted YAML `argument-hint: [a|b]` as an array,
 // despite the SDK typing these fields as strings.
@@ -303,7 +205,7 @@ function nonEmptyProbeString(value: unknown): string | undefined {
   return candidate ? candidate : undefined;
 }
 
-export type ClaudeCapabilitiesProbe = {
+export type ClaudeSessionCapabilities = {
   readonly email: string | undefined;
   readonly workspaceId?: string | undefined;
   readonly subscriptionType: string | undefined;
@@ -313,16 +215,13 @@ export type ClaudeCapabilitiesProbe = {
   readonly apiProvider: string | undefined;
   readonly slashCommands: ReadonlyArray<ServerProviderSlashCommand>;
   readonly models?: ReadonlyArray<ClaudeModelInfo>;
-  /** Undefined means get_usage failed; absent windows on success mean no subscription windows, as with API keys. */
-  readonly usage?: Pick<SDKControlGetUsageResponse, "rate_limits_available" | "rate_limits">;
-  readonly usageCheckedAt?: string;
   /** Each settings source's `maxEffortLevel` caps; Claude Code clamps every higher effort. */
   readonly effortCapSources?: ReadonlyArray<ClaudeEffortCapSource>;
 };
 
 // `getSettings` exists at runtime but is missing from the SDK's `Query` type, and older CLIs
 // reject the control request.
-type ClaudeSettingsQuery = {
+export type ClaudeSettingsQuery = {
   readonly getSettings?: () => Promise<{
     readonly effective?: unknown;
     readonly sources?: unknown;
@@ -446,173 +345,34 @@ function dedupeSlashCommands(
   return [...commandsByName.values()];
 }
 
-function waitForAbortSignal(signal: AbortSignal): Promise<void> {
-  if (signal.aborted) {
-    return Promise.resolve();
-  }
-  return new Promise((resolve) => {
-    signal.addEventListener("abort", () => resolve(), { once: true });
-  });
+export function readClaudeSessionCapabilities(
+  init: SDKControlInitializeResponse,
+  settings: Awaited<ReturnType<NonNullable<ClaudeSettingsQuery["getSettings"]>>> | undefined,
+): ClaudeSessionCapabilities {
+  const account = init.account as
+    | {
+        readonly email?: string;
+        readonly subscriptionType?: string;
+        readonly tokenSource?: string;
+        readonly apiKeySource?: string;
+        readonly apiProvider?: string;
+      }
+    | undefined;
+  const effortCapSources = parseClaudeEffortCapSources(settings);
+  return {
+    email: account?.email,
+    subscriptionType: account?.subscriptionType,
+    tokenSource: account?.tokenSource,
+    apiKeySource: account?.apiKeySource,
+    apiProvider: account?.apiProvider,
+    slashCommands: dedupeSlashCommands([
+      COMPACT_SLASH_COMMAND,
+      ...parseClaudeInitializationCommands(init.commands),
+    ]),
+    ...(init.models?.length ? { models: init.models } : {}),
+    ...(effortCapSources ? { effortCapSources } : {}),
+  };
 }
-
-/**
- * With gateway model discovery on, Claude Code refreshes its model cache in the background after
- * initialization, so the probe subprocess outlives init by Claude Code's discovery timeout.
- */
-function claudeGatewayDiscoveryGraceMs(environment: Readonly<Record<string, unknown>>): number {
-  const enabled = String(environment.CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY ?? "")
-    .trim()
-    .toLowerCase();
-  if (!enabled || enabled === "0" || enabled === "false") return 0;
-  if (!String(environment.ANTHROPIC_BASE_URL ?? "").trim()) return 0;
-  const configured = Number(environment.CLAUDE_CODE_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS);
-  return Number.isFinite(configured) && configured > 0 ? configured : 3_000;
-}
-
-class ClaudeCapabilitiesProbeSdkError extends Schema.TaggedError<ClaudeCapabilitiesProbeSdkError>()(
-  "ClaudeCapabilitiesProbeSdkError",
-  { operation: Schema.Literals(["initialize", "usage", "settings"]), cause: Schema.Defect() },
-) {
-  override get message(): string {
-    return `Claude capability probe ${this.operation} failed.`;
-  }
-}
-
-/** A never-yielding prompt allows local initialization IPC without sending an Anthropic request. */
-const probeClaudeCapabilities = (
-  claudeSettings: ClaudeSettings,
-  environment?: NodeJS.ProcessEnv,
-  cwd?: string,
-  includeStatus: boolean | "usageOnly" = true,
-) => {
-  const includeUsage = includeStatus !== false;
-  const includeSettings = includeStatus === true;
-  const abort = new AbortController();
-  const abortProbe = Effect.sync(() => {
-    if (!abort.signal.aborted) abort.abort();
-  });
-  return Effect.gen(function* () {
-    const claudeEnvironment = yield* makeClaudeEnvironment(claudeSettings, environment);
-    const executablePath = yield* resolveClaudeSdkExecutablePath(
-      claudeSettings.binaryPath,
-      claudeEnvironment,
-    );
-    const managedMcpConfig = yield* hasClaudeManagedMcpConfig();
-    // Workspace and usage-only probes discard models; the machine probe refreshes the shared cache.
-    const graceMs = includeSettings
-      ? claudeGatewayDiscoveryGraceMs({
-          ...claudeEnvironment,
-          ...(yield* readClaudeSettingsEnv(claudeSettings, cwd, claudeEnvironment)),
-        })
-      : 0;
-    const platform = yield* HostProcess.Platform;
-    const spawnVia =
-      platform === "win32"
-        ? "launcher-thread"
-        : platform === "linux"
-          ? LaunchedChild.makeLaunch(yield* ChildProcessSpawner.ChildProcessSpawner)
-          : undefined;
-    return yield* Effect.tryPromise({
-      try: async () => {
-        const q = claudeQuery({
-          // oxlint-disable-next-line require-yield -- never yields, so no prompt reaches the API
-          prompt: (async function* (): AsyncGenerator<SDKUserMessage> {
-            await waitForAbortSignal(abort.signal);
-          })(),
-          options: buildClaudeCapabilitiesProbeQueryOptions({
-            executablePath,
-            abortController: abort,
-            environment: claudeEnvironment,
-            cwd,
-            managedMcpConfig,
-            spawnVia,
-          }),
-        });
-        const init = await q.initializationResult();
-        return { q, init, graceMs };
-      },
-      catch: (cause) => new ClaudeCapabilitiesProbeSdkError({ operation: "initialize", cause }),
-    });
-  }).pipe(
-    Effect.timeout(
-      resolveProviderProbeTimeoutMs("claude", CAPABILITIES_PROBE_TIMEOUT_MS, environment),
-    ),
-    Effect.flatMap(({ q, init, graceMs }) =>
-      Effect.gen(function* () {
-        // Usage has its own deadline so a slow optional request cannot discard initialization.
-        // Only the rate limits are read, so skip the local transcript scan that fills
-        // `behaviors`: with a few GB of transcripts it outlasts the deadline.
-        // The effort caps are read in parallel under the same deadline; workspace probes skip both.
-        const usageCheckedAt = DateTime.formatIso(yield* DateTime.now);
-        const { getSettings } = q as ClaudeSettingsQuery;
-        const [usageResult, settingsResult] = yield* Effect.all(
-          [
-            includeUsage
-              ? Effect.tryPromise({
-                  try: () =>
-                    q.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({
-                      skipBehaviors: true,
-                    }),
-                  catch: (cause) =>
-                    new ClaudeCapabilitiesProbeSdkError({ operation: "usage", cause }),
-                }).pipe(Effect.timeout(DEFAULT_TIMEOUT_MS), Effect.result)
-              : Effect.undefined,
-            includeSettings && getSettings
-              ? Effect.tryPromise({
-                  try: () => getSettings.call(q),
-                  catch: (cause) =>
-                    new ClaudeCapabilitiesProbeSdkError({ operation: "settings", cause }),
-                }).pipe(Effect.timeout(DEFAULT_TIMEOUT_MS), Effect.result)
-              : Effect.undefined,
-          ],
-          { concurrency: "unbounded" },
-        );
-        const usage =
-          usageResult && Result.isSuccess(usageResult)
-            ? {
-                rate_limits_available: usageResult.success.rate_limits_available,
-                rate_limits: usageResult.success.rate_limits,
-              }
-            : undefined;
-        const effortCapSources = parseClaudeEffortCapSources(
-          settingsResult && Result.isSuccess(settingsResult) ? settingsResult.success : undefined,
-        );
-        const account = init.account as
-          | {
-              readonly email?: string;
-              readonly subscriptionType?: string;
-              readonly tokenSource?: string;
-              readonly apiKeySource?: string;
-              readonly apiProvider?: string;
-            }
-          | undefined;
-        return {
-          email: account?.email,
-          subscriptionType: account?.subscriptionType,
-          tokenSource: account?.tokenSource,
-          apiKeySource: account?.apiKeySource,
-          apiProvider: account?.apiProvider,
-          slashCommands: parseClaudeInitializationCommands(init.commands),
-          ...(init.models?.length ? { models: init.models } : {}),
-          ...(usage ? { usage, usageCheckedAt } : {}),
-          ...(effortCapSources ? { effortCapSources } : {}),
-        } satisfies ClaudeCapabilitiesProbe;
-      }).pipe(
-        Effect.tap(() =>
-          graceMs > 0
-            ? Effect.sleep(graceMs).pipe(Effect.andThen(abortProbe), Effect.forkDetach)
-            : abortProbe,
-        ),
-      ),
-    ),
-    Effect.onError(() => abortProbe),
-    Effect.tapError((error) =>
-      Effect.logWarning("Claude capability probe failed.", { errorTag: error._tag }),
-    ),
-  );
-};
-
-type ClaudeCapabilitiesProbeError = Effect.Error<ReturnType<typeof probeClaudeCapabilities>>;
 
 const runClaudeCommand = Effect.fn("runClaudeCommand")(function* (
   claudeSettings: ClaudeSettings,
@@ -632,50 +392,12 @@ const runClaudeCommand = Effect.fn("runClaudeCommand")(function* (
   return yield* spawnAndCollect(claudeSettings.binaryPath, command);
 });
 
-export const probeClaudeWorkspaceSnapshot = Effect.fn("probeClaudeWorkspaceSnapshot")(function* (
-  claudeSettings: ClaudeSettings,
-  machineSnapshot: ServerProvider,
-  cwd: string,
-  environment?: NodeJS.ProcessEnv,
-): Effect.fn.Return<
-  ProviderWorkspaceSnapshot,
-  never,
-  ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path
-> {
-  if (!claudeSettings.enabled) return machineSnapshot;
-  const skills = yield* discoverClaudeSkills(claudeSettings, cwd, environment);
-  const fileSystem = yield* FileSystem.FileSystem;
-  // A deleted worktree can never answer the probe. Pending would make clients rescan it forever.
-  const cwdExists = yield* fileSystem.exists(cwd).pipe(Effect.orElseSucceed(() => true));
-  const probeResult = cwdExists
-    ? yield* probeClaudeCapabilities(claudeSettings, environment, cwd, false).pipe(Effect.result)
-    : undefined;
-  const capabilities =
-    probeResult && Result.isSuccess(probeResult) ? probeResult.success : undefined;
-  return {
-    ...machineSnapshot,
-    skills,
-    // With no answer from the workspace (a failed probe or a deleted worktree), the machine
-    // probe's commands are the best known list.
-    slashCommands: dedupeSlashCommands([
-      COMPACT_SLASH_COMMAND,
-      ...(capabilities?.slashCommands ?? machineSnapshot.slashCommands),
-    ]),
-    slashCommandsPending: cwdExists && !capabilities,
-  };
-});
-
 export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(function* (
   claudeSettings: ClaudeSettings,
-  resolveCapabilities?: (
-    claudeSettings: ClaudeSettings,
-  ) => Effect.Effect<ClaudeCapabilitiesProbe | undefined, ClaudeCapabilitiesProbeError>,
+  capabilities?: ClaudeSessionCapabilities,
   environment?: NodeJS.ProcessEnv,
   cwd?: string,
   modelCatalog: ClaudeModelCatalog = BUNDLED_CLAUDE_MODEL_CATALOG,
-  /** Shared with the adapter so turn events reuse the scoped-bucket names this probe saw. */
-  scopedLimitNames?: Ref.Ref<ClaudeScopedLimitNames>,
-  resolveResetCredits?: (version: string) => Effect.Effect<ServerProviderResetCredits | undefined>,
 ): Effect.fn.Return<
   ServerProviderDraft,
   never,
@@ -781,13 +503,6 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
   const updateRequiredModels = resolveClaudeUpdateRequiredModels(modelCatalog, parsedVersion);
   const versionUpgradeMessage = formatClaudeVersionUpgradeMessage(modelCatalog, parsedVersion);
 
-  const probeResult = resolveCapabilities
-    ? yield* resolveCapabilities(claudeSettings).pipe(Effect.result)
-    : undefined;
-  const capabilities =
-    probeResult && Result.isSuccess(probeResult) ? probeResult.success : undefined;
-  const probeFailure =
-    probeResult && Result.isFailure(probeResult) ? probeResult.failure : undefined;
   const { models: reportedModels, hasNonCatalogModels } = claudeReportedModels(
     modelCatalog,
     claudeSettings.customModels,
@@ -801,10 +516,11 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
     ),
     capabilities?.effortCapSources ?? [],
   );
-  // Skills are scanned per project when a composer asks (probeClaudeWorkspaceSnapshot), not at startup.
   const skills: ServerProvider["skills"] = [];
-  const slashCommands = [COMPACT_SLASH_COMMAND, ...(capabilities?.slashCommands ?? [])];
-  const dedupedSlashCommands = dedupeSlashCommands(slashCommands);
+  const slashCommands = dedupeSlashCommands([
+    COMPACT_SLASH_COMMAND,
+    ...(capabilities?.slashCommands ?? []),
+  ]);
 
   if (!capabilities) {
     return buildServerProvider({
@@ -813,18 +529,14 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
       checkedAt,
       models,
       updateRequiredModels,
-      slashCommands: dedupedSlashCommands,
+      slashCommands,
       skills,
       probe: {
         installed: true,
         version: parsedVersion,
-        status: "warning",
+        status: "ready",
         auth: { status: "unknown" },
-        message: probeFailure
-          ? Cause.isTimeoutError(probeFailure)
-            ? `Timed out after ${resolveProviderProbeTimeoutMs("claude", CAPABILITIES_PROBE_TIMEOUT_MS, resolvedEnvironment) / 1_000}s while checking Claude account status.`
-            : "Claude Agent CLI failed while checking account status."
-          : "Could not verify Claude authentication status from initialization result.",
+        ...(versionUpgradeMessage ? { message: versionUpgradeMessage } : {}),
       },
     });
   }
@@ -845,7 +557,7 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
       checkedAt,
       models,
       updateRequiredModels,
-      slashCommands: dedupedSlashCommands,
+      slashCommands,
       skills,
       probe: {
         installed: true,
@@ -854,7 +566,7 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
         auth: { status: "unauthenticated" },
         message:
           configDir === undefined
-            ? "Claude Code is not signed in. Sign in to Claude Code in this provider's settings, or run `claude auth login`, then try again."
+            ? "Claude Code is not signed in. Run `claude auth login` in a terminal on this workstation, then try again."
             : claudeSignedOutMessage({ configDir, cwd: path.resolve(cwd ?? ".") }),
       },
     });
@@ -871,32 +583,13 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
       authMethod: capabilities.tokenSource,
       apiKeySource: capabilities.apiKeySource,
     });
-  const usageCheckedAt = capabilities.usageCheckedAt ?? checkedAt;
-  const usageLimits = !capabilities.usage
-    ? makeUnavailableUsageLimits({ checkedAt, reason: "probeFailed" })
-    : scopedLimitNames
-      ? yield* recordClaudeUsageResponse(scopedLimitNames, {
-          response: capabilities.usage,
-          checkedAt: usageCheckedAt,
-        })
-      : claudeUsageResponseToLimits({
-          response: capabilities.usage,
-          checkedAt: usageCheckedAt,
-        }).limits;
-  const resetCredits =
-    resolveResetCredits &&
-    capabilities.subscriptionType &&
-    !usageLimits.unavailable &&
-    parsedVersion
-      ? yield* resolveResetCredits(parsedVersion)
-      : undefined;
   const provider = buildServerProvider({
     presentation: CLAUDE_PRESENTATION,
     enabled: claudeSettings.enabled,
     checkedAt,
     models,
     updateRequiredModels,
-    slashCommands: dedupedSlashCommands,
+    slashCommands,
     skills,
     probe: {
       installed: true,
@@ -909,7 +602,6 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
         ...(authMetadata ? authMetadata : {}),
       },
       ...(versionUpgradeMessage ? { message: versionUpgradeMessage } : {}),
-      usageLimits: resetCredits ? { ...usageLimits, resetCredits } : usageLimits,
     },
   });
   // Claude Code lists gateway models only while its one gateway cache holds this base URL, and
@@ -961,5 +653,3 @@ export const makePendingClaudeProvider = Effect.fn("ClaudeProvider.makePendingCl
     });
   },
 );
-
-export { probeClaudeCapabilities };

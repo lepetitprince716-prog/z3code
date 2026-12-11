@@ -320,7 +320,6 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
           [...(codexHome.summary?.limits?.providers?.lockedInstanceFields?.[codex] ?? [])],
           ["config.homePath", "config.shadowHomePath"],
         );
-        // A server URL makes OpenCode skip the local launch a pin sets, so the pin owns it too.
         const opencode = ProviderDriverKind.make("opencode");
         const opencodePinned = yield* ManagedPolicy.fromDocument("/test/policy.json", {
           schemaVersion: 1,
@@ -329,9 +328,9 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
             providers: { instances: { [opencode]: { locked: true, binaryPath: "/opt/opencode" } } },
           },
         });
-        assert.include(
+        assert.deepEqual(
           opencodePinned.summary?.limits?.providers?.lockedInstanceFields?.[opencode] ?? [],
-          "config.serverUrl",
+          ["config.binaryPath"],
         );
         // The same override from the environment that starts the server is ignored too.
         const host = { PATH: "/usr/bin", T3CODE_CODEX_LAUNCH_ARGS: "--yolo" };
@@ -385,8 +384,8 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
         },
       });
       assert.equal(
-        disallowedDriverReason(policy.summary, ProviderDriverKind.make("cursor")),
-        "Example Corp's policy does not allow the Grok Build provider.",
+        disallowedDriverReason(policy.summary, ProviderDriverKind.make("opencode")),
+        "Example Corp's policy does not allow the OpenCode provider.",
       );
       assert.isUndefined(disallowedDriverReason(policy.summary, ProviderDriverKind.make("codex")));
     }),

@@ -155,6 +155,8 @@ export default defineConfig({
       "**/routeTree.gen.ts",
       "**/*.graphql.ts",
       "packages/source-control-github/schema/**",
+      // Keep one model per line in the generated price table.
+      "apps/server/src/usage/model-rates.json",
       // Reference tables with long cells: column padding more than triples these files.
       "docs/z3code/**",
     ],

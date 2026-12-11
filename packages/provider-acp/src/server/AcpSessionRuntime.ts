@@ -138,8 +138,6 @@ export interface AcpSessionRuntimeOptions {
     readonly version: string;
   };
   readonly authMethodId?: string;
-  /** Authenticate before opening: Antigravity selects its credential source from the method. */
-  readonly authenticateEagerly?: boolean;
   readonly mcpServers?: ReadonlyArray<EffectAcpSchema.McpServer>;
   /** Sent on every session/new, load, resume and fork; omitting them clears an agent's stored roots. */
   readonly additionalDirectories?: ReadonlyArray<string>;
@@ -157,9 +155,6 @@ export interface AcpSessionRuntimeOptions {
   readonly onStderr?: (text: string) => Effect.Effect<void, EffectAcpErrors.AcpError>;
   /** Disable only for non-interactive discovery that must surface auth-required immediately. */
   readonly authenticateOnAuthRequired?: boolean;
-  readonly onInitialized?: (
-    result: EffectAcpSchema.InitializeResponse,
-  ) => Effect.Effect<void, never>;
   readonly acpMcpServers?: ReadonlyArray<EffectAcpSchema.McpServer>;
   readonly httpMcpServers?: ReadonlyArray<EffectAcpSchema.McpServer>;
   /** Only for dedicated first-party flavors whose agent takes HTTP MCP servers without advertising them. */
@@ -1180,7 +1175,6 @@ export class AcpSessionRuntime extends Context.Service<
     readonly forkSession: (
       sessionId: string,
       options?: AcpSessionActivationOptions,
-      meta?: NonNullable<EffectAcpSchema.ForkSessionRequest["_meta"]>,
     ) => Effect.Effect<AcpSessionRuntimeStartResult, EffectAcpErrors.AcpError>;
     readonly listSessions: (
       cursor?: string,
@@ -1191,17 +1185,6 @@ export class AcpSessionRuntime extends Context.Service<
     readonly deleteSession: (
       sessionId: string,
     ) => Effect.Effect<EffectAcpSchema.DeleteSessionResponse, EffectAcpErrors.AcpError>;
-    readonly listProviders: Effect.Effect<
-      EffectAcpSchema.ListProvidersResponse,
-      EffectAcpErrors.AcpError
-    >;
-    readonly setProvider: (
-      provider: EffectAcpSchema.SetProviderRequest,
-    ) => Effect.Effect<EffectAcpSchema.SetProviderResponse, EffectAcpErrors.AcpError>;
-    readonly disableProvider: (
-      providerId: string,
-    ) => Effect.Effect<EffectAcpSchema.DisableProviderResponse, EffectAcpErrors.AcpError>;
-    readonly logout: Effect.Effect<EffectAcpSchema.LogoutResponse, EffectAcpErrors.AcpError>;
     /**
      * options.dispatched settles when cancel can target this prompt. options.released lets the
      * next prompt go out while this one's response is still held; it still resolves this call.
@@ -2362,13 +2345,11 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
       ...(options.initializeMeta === undefined ? {} : { _meta: options.initializeMeta }),
     } satisfies EffectAcpSchema.InitializeRequest;
 
-    const initializeResult = yield* runLoggedRequest(
+    return yield* runLoggedRequest(
       "initialize",
       initializePayload,
       withStartupTimeout("initialize", acp.agent.initialize(initializePayload)),
     );
-    yield* options.onInitialized?.(initializeResult) ?? Effect.void;
-    return initializeResult;
   });
 
   const initialize = Effect.gen(function* () {
@@ -2543,18 +2524,6 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
       return { sessionId, sessionSetupResult };
     });
 
-    if (options.authenticateEagerly === true) {
-      // The configured method is authoritative here: Antigravity accepts
-      // methods (API key, Vertex) it does not list in `initialize`.
-      const authenticatePayload = {
-        methodId: options.authMethodId ?? "",
-      } satisfies EffectAcpSchema.AuthenticateRequest;
-      yield* runLoggedRequest(
-        "authenticate",
-        authenticatePayload,
-        acp.agent.authenticate(authenticatePayload),
-      );
-    }
     const { sessionId, sessionSetupResult } = yield* setupSession.pipe(
       Effect.catchIf(
         (error) =>
@@ -2798,7 +2767,7 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
         }),
         Effect.flatMap((response) => adoptSession(sessionId, response)),
       ),
-    forkSession: (sessionId, activationOptions, meta) =>
+    forkSession: (sessionId, activationOptions) =>
       start.pipe(
         Effect.tap(() => cancelLateSessionLoad),
         Effect.flatMap((started) => {
@@ -2807,7 +2776,6 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
             cwd: options.cwd,
             ...sessionSetupFields(started.initializeResult),
             mcpServers: sessionMcpServers(started.initializeResult, activationOptions),
-            ...(meta === undefined ? {} : { _meta: meta }),
           } satisfies EffectAcpSchema.ForkSessionRequest;
           return runLoggedRequest(
             "session/fork",
@@ -2863,71 +2831,6 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
           runLoggedRequest("session/delete", { sessionId }, acp.agent.deleteSession({ sessionId })),
         ),
       ),
-    listProviders: initialize.pipe(
-      Effect.filterOrFail(
-        (initialized) => initialized.agentCapabilities?.providers != null,
-        () =>
-          new EffectAcpErrors.AcpRequestError({
-            code: -32601,
-            errorMessage: "ACP agent does not advertise provider configuration support",
-          }),
-      ),
-      Effect.andThen(runLoggedRequest("providers/list", {}, acp.agent.listProviders({}))),
-    ),
-    setProvider: (provider) =>
-      initialize.pipe(
-        Effect.filterOrFail(
-          (initialized) => initialized.agentCapabilities?.providers != null,
-          () =>
-            new EffectAcpErrors.AcpRequestError({
-              code: -32601,
-              errorMessage: "ACP agent does not advertise provider configuration support",
-            }),
-        ),
-        Effect.andThen(
-          runLoggedRequest(
-            "providers/set",
-            {
-              ...provider,
-              ...(provider.headers === undefined
-                ? {}
-                : {
-                    headers: Object.fromEntries(
-                      Object.keys(provider.headers).map((name) => [name, "[redacted]"]),
-                    ),
-                  }),
-            },
-            acp.agent.setProvider(provider),
-          ),
-        ),
-      ),
-    disableProvider: (providerId) => {
-      const request = { providerId } satisfies EffectAcpSchema.DisableProviderRequest;
-      return initialize.pipe(
-        Effect.filterOrFail(
-          (initialized) => initialized.agentCapabilities?.providers != null,
-          () =>
-            new EffectAcpErrors.AcpRequestError({
-              code: -32601,
-              errorMessage: "ACP agent does not advertise provider configuration support",
-            }),
-        ),
-        Effect.andThen(
-          runLoggedRequest("providers/disable", request, acp.agent.disableProvider(request)),
-        ),
-      );
-    },
-    logout: initialize.pipe(
-      Effect.filterOrFail(
-        (initialized) => initialized.agentCapabilities?.auth?.logout != null,
-        () =>
-          new EffectAcpErrors.AcpRequestError({
-            code: -32601,
-            errorMessage: "ACP agent does not advertise logout support",
-          }),
-      ),
-      Effect.andThen(runLoggedRequest("logout", {}, acp.agent.logout({}))),
-    ),
     prompt: (payload, promptOptions?) =>
       promptSerializationSemaphore
         .withPermit(

@@ -741,7 +741,6 @@ function sanitizeCommitMessage(
   return {
     subject: safeSubject,
     body: generated.body.trim(),
-    ...(generated.branch !== undefined ? { branch: generated.branch } : {}),
   };
 }
 
@@ -2817,7 +2816,6 @@ export const make = Effect.gen(function* () {
       cwd: string;
       branch: string | null;
       commitMessage?: string;
-      includeBranch?: boolean;
       filePaths?: readonly string[];
       settings: SourceControlTextGenerationSettings;
     }) {
@@ -2833,9 +2831,6 @@ export const make = Effect.gen(function* () {
         return {
           subject: customCommit.subject,
           body: customCommit.body,
-          ...(input.includeBranch
-            ? { branch: sanitizeFeatureBranchName(customCommit.subject) }
-            : {}),
           commitMessage: formatCommitMessage(customCommit.subject, customCommit.body),
         };
       }
@@ -2848,7 +2843,6 @@ export const make = Effect.gen(function* () {
           branch: input.branch,
           stagedSummary: limitContext(context.stagedSummary, 8_000),
           stagedPatch: limitContext(context.stagedPatch, 50_000),
-          ...(input.includeBranch ? { includeBranch: true } : {}),
           ...(policy ? { policy } : {}),
           modelSelection: input.settings.modelSelection,
           projectId: input.settings.projectId,
@@ -2862,7 +2856,6 @@ export const make = Effect.gen(function* () {
       return {
         subject: generated.subject,
         body: generated.body,
-        ...(generated.branch !== undefined ? { branch: generated.branch } : {}),
         commitMessage: formatCommitMessage(generated.subject, generated.body),
       };
     },
@@ -4638,7 +4631,6 @@ export const make = Effect.gen(function* () {
       branch,
       ...(commitMessage ? { commitMessage } : {}),
       ...(filePaths ? { filePaths } : {}),
-      includeBranch: true,
       settings,
     });
     if (!suggestion) {
@@ -4649,12 +4641,12 @@ export const make = Effect.gen(function* () {
       });
     }
 
-    const preferredBranch = suggestion.branch ?? sanitizeFeatureBranchName(suggestion.subject);
+    const preferredBranch = sanitizeFeatureBranchName(suggestion.subject);
     const existingBranchNames = yield* gitCore.listLocalBranchNames(cwd);
     const resolvedBranch = resolveAutoFeatureBranchName(existingBranchNames, preferredBranch);
 
     yield* beforeCheckout;
-    // Another checkout can switch HEAD while the branch name is generated.
+    // Another checkout can switch HEAD while the commit message is being prepared.
     const checkedOutBranch = yield* gitCore.readCurrentBranch(cwd);
     if (checkedOutBranch !== branch || (yield* readStartPoint(checkedOutBranch)) !== startPoint) {
       return yield* new GitManagerError({
