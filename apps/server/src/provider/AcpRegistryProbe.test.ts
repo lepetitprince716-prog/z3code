@@ -21,7 +21,6 @@ import {
   makeAcpRegistryTextGeneration,
   normalizeAcpRegistryAuthMethods,
   normalizeAcpRegistryCommands,
-  probeAcpRegistryConfiguration,
 } from "@t3tools/provider-acp-registry/testing";
 import * as AcpRegistrySupport from "@t3tools/provider-acp-registry/server/AcpRegistrySupport";
 
@@ -325,56 +324,6 @@ describe("ACP Registry probe", () => {
       Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
     );
   });
-
-  it.live.each(["fails"] as const)(
-    "deletes its health-probe session when deletion is advertised and %s",
-    (deleteOutcome) =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "acp-probe-delete-" });
-        const requestLogPath = NodePath.join(directory, "requests.ndjson");
-        const catalog = AcpRegistrySupport.AcpRegistryCatalog.of({
-          inspect: () => Effect.die("unused inspect"),
-          resolve: () =>
-            Effect.succeed({
-              agent: {
-                id: "mock-agent",
-                name: "Mock Agent",
-                version: "1.0.0",
-                description: "ACP probe cleanup test agent",
-                distribution: { npx: { package: "mock-agent@1.0.0" } },
-              },
-              spawn: {
-                command: "node",
-                args: [mockAgentPath],
-                env: {
-                  ...process.env,
-                  T3_ACP_V2_MANAGEMENT: "1",
-                  T3_ACP_REQUEST_LOG_PATH: requestLogPath,
-                  ...(deleteOutcome === "fails" ? { T3_ACP_FAIL_DELETE_SESSION: "1" } : {}),
-                },
-              },
-            }),
-        });
-
-        const result = yield* probeAcpRegistryConfiguration({
-          instanceId,
-          settings: decodeSettings({ agentId: "mock-agent" }),
-          cwd: process.cwd(),
-          environment: process.env,
-        }).pipe(Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, catalog));
-        expect(result.probe.ready).toBe(true);
-        expect(result.probe.sessionManagement.canDelete).toBe(true);
-
-        const requests = (yield* fs.readFileString(requestLogPath))
-          .split("\n")
-          .filter((line) => line.length > 0)
-          .map((line) => JSON.parse(line));
-        expect(requests.filter((request) => request.method === "session/delete")).toEqual([
-          expect.objectContaining({ params: { sessionId: "mock-session-1" } }),
-        ]);
-      }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
-  );
 
   it.live.each([
     { model: "default", omitModelOptions: false, customModels: [], writes: 0 },

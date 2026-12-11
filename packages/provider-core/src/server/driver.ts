@@ -51,7 +51,6 @@ export interface ProviderInstance {
   readonly runtimeModeLimitsForCwd?: (
     cwd: string,
   ) => Effect.Effect<ReadonlyArray<ProviderRuntimeModeLimit>>;
-  readonly refreshModels?: () => Effect.Effect<void, ProviderDriverError>;
   readonly invalidateCaches?: Effect.Effect<void>;
   readonly orchestrationAdapter: ProviderAdapter.ProviderAdapterV2["Service"];
   readonly textGeneration: ProviderTextGeneration;

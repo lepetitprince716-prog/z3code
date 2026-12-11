@@ -67,17 +67,17 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
           expect(yield* installation.resolve(cli)).toMatchObject({
             executablePath: cli,
             source: "override",
-            version: null,
+            version: "1.5.18",
           });
           expect(yield* installation.resolve(alias)).toMatchObject({
             executablePath: alias,
             source: "override",
-            version: null,
+            version: "1.5.18",
           });
           expect(yield* installation.resolve("agy", { PATH: cliDirectory })).toMatchObject({
             executablePath: alias,
             source: "override",
-            version: null,
+            version: "1.5.18",
           });
           expect(
             yield* installation.resolve(undefined, {
@@ -177,12 +177,11 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
           );
           expect((yield* fs.readFileString(probeLog)).trim().split("\n")).toEqual([
             "--version|true",
-            "acp --help|true",
           ]);
           expect(yield* installation.resolve(externalExecutable)).toMatchObject({
             executablePath: externalExecutable,
             source: "override",
-            version: null,
+            version: "1.5.18",
           });
           expect(yield* installation.resolve("agy")).toMatchObject({ source: "override" });
           expect(
@@ -258,7 +257,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
           ).toMatchObject({
             source: "override",
             executablePath: externalExecutable,
-            version: null,
+            version: "1.5.19",
           });
 
           // A timed-out probe must escalate past SIGTERM and retry after the bounded cooldown.
@@ -274,9 +273,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
               if (command._tag !== "StandardCommand") {
                 return yield* Effect.die("unexpected command");
               }
+              expect(command.args).toEqual(["--version"]);
               observedForceKillAfter.push(command.options.forceKillAfter);
               timeoutAttempts += 1;
-              const isVersion = command.args[0] === "--version";
               const shouldHang = timeoutAttempts === 1;
               if (shouldHang) {
                 yield* Deferred.succeed(hungSpawned, undefined);
@@ -286,9 +285,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
                 stdin: Sink.drain,
                 stdout: shouldHang
                   ? Stream.never
-                  : Stream.fromIterable([
-                      new TextEncoder().encode(isVersion ? "1.5.18\n" : "acp\n"),
-                    ]),
+                  : Stream.fromIterable([new TextEncoder().encode("1.5.18\n")]),
                 stderr: Stream.empty,
                 all: Stream.empty,
                 exitCode: shouldHang
@@ -331,8 +328,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
             executablePath: slowAgy,
             version: "1.5.18",
           });
-          expect(timeoutAttempts).toBe(3);
-          expect(observedForceKillAfter).toEqual(["1 second", "1 second", "1 second"]);
+          expect(timeoutAttempts).toBe(2);
+          expect(observedForceKillAfter).toEqual(["1 second", "1 second"]);
 
           // Launcher shims expire in memory so upgrading the underlying tool does not stay stale.
           const launcherDir = path.join(baseDir, "launcher-ttl-bin");
@@ -342,14 +339,12 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
           let launcherVersion = "1.5.11";
           const launcherSpawner = ChildProcessSpawner.make((command) => {
             if (command._tag !== "StandardCommand") return Effect.die("unexpected command");
-            const isVersion = command.args[0] === "--version";
+            expect(command.args).toEqual(["--version"]);
             return Effect.succeed(
               ChildProcessSpawner.makeHandle({
                 pid: ChildProcessSpawner.ProcessId(1000),
                 stdin: Sink.drain,
-                stdout: Stream.fromIterable([
-                  new TextEncoder().encode(isVersion ? `${launcherVersion}\n` : "acp\n"),
-                ]),
+                stdout: Stream.fromIterable([new TextEncoder().encode(`${launcherVersion}\n`)]),
                 stderr: Stream.empty,
                 all: Stream.empty,
                 exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),

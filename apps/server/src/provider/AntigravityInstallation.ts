@@ -117,7 +117,6 @@ function hashProbeEnvironment(env: NodeJS.ProcessEnv, base?: NodeJS.ProcessEnv):
 
 interface ProbedExternalAntigravity {
   readonly version: string | null;
-  readonly supportsAcp: boolean;
   readonly retryable?: boolean;
 }
 
@@ -133,8 +132,8 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
       fs,
       path,
       toPersisted: (probed) =>
-        probed.supportsAcp && probed.version !== null && !probed.retryable ? probed.version : null,
-      fromPersisted: (version) => ({ version, supportsAcp: true }),
+        probed.version !== null && !probed.retryable ? probed.version : null,
+      fromPersisted: (version) => ({ version }),
       shouldRetry: (probed) => probed?.retryable === true,
     });
     const compatibility = (version: string) =>
@@ -246,7 +245,6 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
             if (versionResult.retryable) {
               return {
                 version: null,
-                supportsAcp: false,
                 retryable: true,
               } satisfies ProbedExternalAntigravity;
             }
@@ -255,22 +253,10 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
                 ? null
                 : parseAntigravityCliVersion(versionResult.output);
             if (version === null) return null;
-            const acpResult = yield* runExternalProbeCommand(
-              executablePath,
-              ["acp", "--help"],
-              processEnvironment,
-              false,
-            );
-            return {
-              version,
-              supportsAcp: acpResult.output !== null,
-              ...(acpResult.retryable ? { retryable: true } : {}),
-            } satisfies ProbedExternalAntigravity;
+            return { version } satisfies ProbedExternalAntigravity;
           }),
         });
-        return probed === null || probed.version === null
-          ? null
-          : { version: probed.version, supportsAcp: probed.supportsAcp };
+        return probed === null || probed.version === null ? null : { version: probed.version };
       },
       Effect.orElseSucceed(() => null),
     );
@@ -330,10 +316,15 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
         const realExecutablePath = yield* fs.realPath(candidate);
         // Keep launcher symlinks intact: version-manager shims dispatch by their invoked name.
         if (!isAntigravityCli(candidate, realExecutablePath)) continue;
+        const probed = yield* probeExternalVersion(
+          candidate,
+          realExecutablePath,
+          processEnvironment,
+        );
         return {
           executablePath: candidate,
           source: "override" as const,
-          version: null,
+          version: probed?.version ?? null,
         } satisfies AntigravityExecutable;
       }
       return yield* installationError(
@@ -373,16 +364,8 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
           version: probed.version,
         } satisfies AntigravityExecutable;
         const compatible = yield* isCompatiblePathVersion(probed.version);
-        if (probed.supportsAcp && compatible) {
-          return { _tag: "compatible" as const, executable };
-        }
-        // Keep older CLIs that predate `acp --help` as incompatible candidates so the user can see which version is installed.
-        if (probed.supportsAcp || !compatible) {
-          incompatible ??= executable;
-        } else {
-          // `acp --help` failed or timed out on a supported version: keep it usable but unverified.
-          unversioned ??= { ...executable, version: null };
-        }
+        if (compatible) return { _tag: "compatible" as const, executable };
+        incompatible ??= executable;
       }
       const fallback = incompatible ?? unversioned;
       return fallback === null ? null : { _tag: "incompatible" as const, executable: fallback };

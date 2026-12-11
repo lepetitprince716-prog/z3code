@@ -191,7 +191,7 @@ it.layer(layerTest)("CodexDriver", (it) => {
       const codexHome = yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-auth-watch-" });
       const watchedPath = yield* Deferred.make<string>();
       const homeEvents = yield* Queue.unbounded<FileSystem.WatchEvent>();
-      const probes = yield* Queue.unbounded<ReadonlyArray<string>>();
+      const probes = yield* Queue.unbounded<ReadonlyArray<unknown>>();
       yield* CodexDriver.create({
         instanceId: ProviderInstanceId.make("codex-auth-watch"),
         displayName: "Codex auth watch",

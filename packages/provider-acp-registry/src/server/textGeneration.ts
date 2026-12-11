@@ -13,16 +13,13 @@ import { findModelConfigOption } from "@t3tools/provider-acp/server/runtimeModel
 import { flattenSelectChoices } from "@t3tools/provider-acp/server/sessionConfig";
 
 import * as AcpRegistrySupport from "./AcpRegistrySupport.ts";
-import {
-  makeAcpRegistryManagementRuntime,
-  type AcpRegistryConfigurationProbeInput,
-} from "./probe.ts";
+import { makeAcpRegistryManagementRuntime, type AcpRegistryManagementInput } from "./probe.ts";
 
 const TIMEOUT = "3 minutes";
 const isTextGenerationError = Schema.is(TextGenerationError);
 
 export const makeAcpRegistryTextGeneration = Effect.fn("AcpRegistryTextGeneration.make")(function* (
-  input: Omit<AcpRegistryConfigurationProbeInput, "cwd">,
+  input: Omit<AcpRegistryManagementInput, "cwd">,
 ) {
   const catalog = yield* AcpRegistrySupport.AcpRegistryCatalog;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;

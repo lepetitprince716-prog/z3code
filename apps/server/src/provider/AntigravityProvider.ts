@@ -41,8 +41,6 @@ const EMPTY_MODEL_CAPABILITIES = createModelCapabilities({ optionDescriptors: []
 const MAX_WORKSPACE_SNAPSHOTS = 32;
 const HEALTH_CHECK_TIMEOUT_MS = 90_000;
 const SIGN_IN_MESSAGE = "Sign in with Google to use Antigravity.";
-const AUTH_UNCHECKED_MESSAGE =
-  "Antigravity is installed. Google account access is not checked yet.";
 // Set while a finished quota read republishes, so that health check does not read again.
 // Each read launches agy, which unpacks about 1 GB, so minute-long health checks read less often.
 
@@ -251,9 +249,6 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
   const signInMessage = usesCredentials
     ? `Connect with ${options.auth.label} to use Antigravity and load models.`
     : SIGN_IN_MESSAGE;
-  const authUncheckedMessage = usesCredentials
-    ? `Antigravity is installed. Connect with ${options.auth.label} to load models.`
-    : AUTH_UNCHECKED_MESSAGE;
   const checkedAt = DateTime.formatIso(yield* DateTime.now);
   const initialDraft = {
     ...buildServerProvider({
@@ -357,7 +352,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
           ? undefined
           : draft.auth.status === "unauthenticated"
             ? signInMessage
-            : authUncheckedMessage);
+            : undefined);
       return {
         ...state,
         draft: {
@@ -365,7 +360,11 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
           installed: !missingInstallation,
           // Lightweight custom-launcher probes lack versions; preserve the real handshake's version.
           version: version === "unknown" ? previousVersion : version || previousVersion,
-          status: errorMessage ? "error" : authenticated ? "ready" : "warning",
+          status: errorMessage
+            ? "error"
+            : draft.auth.status === "unauthenticated"
+              ? "warning"
+              : "ready",
           checkedAt: updatedAt,
           ...(missingInstallation
             ? {
@@ -478,10 +477,9 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
 
   const onConfigOptionsUpdated = Effect.fn("AntigravityProvider.onConfigOptionsUpdated")(function* (
     configOptions: ReadonlyArray<EffectAcpSchema.SessionConfigOption>,
-    update?: { readonly fromCatalogProbe?: boolean },
   ) {
-    // Only catalog probes report a model's default level; live sessions carry per-thread overrides.
-    const authoritative = update?.fromCatalogProbe === true;
+    // Config updates carry per-thread overrides.
+    const authoritative = false;
     observeThinkingLevels(configOptions, authoritative);
     const models = buildAntigravityModelsFromSession({ configOptions }, thinkingLevels, {
       defaultModel: defaultModelSlug,

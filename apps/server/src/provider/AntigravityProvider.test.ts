@@ -304,13 +304,9 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
         const snapshot = yield* harness.provider.snapshot.getSnapshot;
         expect(snapshot).toMatchObject({
           installed: true,
-          status: "warning",
+          status: "ready",
           version: "1.5.12",
           auth: { status: "unknown", ...(auth ? { type: auth.type } : {}) },
-          message:
-            auth?.type === "gemini-api-key" || auth?.type === "agent-platform"
-              ? `Antigravity is installed. Connect with ${auth.label} to load models.`
-              : "Antigravity is installed. Google account access is not checked yet.",
           models: [],
         });
         expect(yield* Ref.get(harness.probeCalls)).toBe(1);
@@ -580,18 +576,12 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
           options: [{ id: "low" }, { id: "medium" }],
         });
 
-        // A catalog probe records each model's default level and keeps the default model intact.
-        yield* harness.provider.onConfigOptionsUpdated(
-          [switchedToCarbon, thinking("medium", ["low", "medium", "high"])],
-          { fromCatalogProbe: true },
-        );
-        const probed = yield* harness.provider.snapshot.getSnapshot;
-        expect(probed.models.find((model) => model.slug === "neon")?.isDefault).toBe(true);
-        expect(
-          probed.models.find((model) => model.slug === "carbon")?.capabilities
-            ?.optionDescriptors?.[0],
-        ).toMatchObject({ id: "thought_level", currentValue: "medium" });
-
+        yield* harness.provider.onConfigOptionsUpdated([
+          switchedToCarbon,
+          thinking("medium", ["low", "medium", "high"]),
+        ]);
+        const reported = yield* harness.provider.snapshot.getSnapshot;
+        expect(reported.models.find((model) => model.slug === "neon")?.isDefault).toBe(true);
         // After a restart, resuming a session on another model at xhigh leaves unobserved
         // models and default identity unset so the registry retains the cached defaults.
         const restarted = yield* makeHarness();
@@ -608,7 +598,7 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
           { resumed: true },
         );
         const merged = mergeProviderSnapshot(
-          probed,
+          reported,
           yield* restarted.provider.snapshot.getSnapshot,
         );
         const mergedNeon = merged.models.find((model) => model.slug === "neon");
@@ -623,7 +613,6 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
         expect(mergedCarbon?.aliases).toBeUndefined();
         expect(mergedCarbon?.capabilities?.optionDescriptors?.[0]).toMatchObject({
           id: "thought_level",
-          currentValue: "medium",
         });
 
         // A later authoritative session start replaces the cached default model.
