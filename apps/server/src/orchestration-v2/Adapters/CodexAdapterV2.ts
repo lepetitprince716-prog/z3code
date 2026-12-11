@@ -21,13 +21,14 @@ import {
   type CodexTurnTokenUsageState,
 } from "../../provider/CodexTurnTokenUsage.ts";
 import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapshot";
-import type { CodexEffectiveRuntime } from "../../provider/CodexManagedRuntime.ts";
 import { classifyCodexManagedError } from "../../provider/CodexManagedErrors.ts";
 import {
   buildCodexInitializeParams,
   codexAppServerEnvironment,
   codexDefaultReasoningEffortOverride,
   resolveCodexAppServerArgs,
+  readCodexSessionCatalog,
+  type CodexSessionCatalog,
 } from "../../provider/CodexProvider.ts";
 import {
   codexRateLimitsToUpdate,
@@ -48,7 +49,6 @@ import {
   parseGoalCommand,
   ProviderDriverKind,
   ProviderMcpSignInError,
-  ProviderSetupError,
   type ServerProviderCompatibilityAdvisory,
   type ServerProviderModel,
   isDelegatedAppThread,
@@ -145,10 +145,7 @@ import {
 } from "../../provider/EventNdjsonLogger.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import { resolveCodexLaunchArgs } from "../../provider/codexLaunchArgs.ts";
-import {
-  mergeProviderInstanceEnvironment,
-  withVendorCliInstallPath,
-} from "@t3tools/provider-core/server/instanceEnvironment";
+import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import {
@@ -939,7 +936,6 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapterV2.buildCodexTur
     readonly models?: ReadonlyArray<ServerProviderModel>;
     readonly hasT3Mcp?: boolean;
     readonly agentFeedback?: AgentFeedbackMode;
-    readonly subscriptionSharing?: boolean;
     /** Set only for a model that offers Cyber Access; custom models never do. */
     readonly cyberAccess?: { readonly defaultProgram: string | undefined } | undefined;
     /** The user's `model_reasoning_summary` from the Codex config, when set. */
@@ -967,11 +963,7 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapterV2.buildCodexTur
     const selectedEffort = codexReasoningEffort(input.models ?? [], input.modelSelection);
     const effort =
       selectedEffort === undefined ? undefined : yield* decodeTurnReasoningEffort(selectedEffort);
-    // ChatGPT subscription sharing rejects service tiers.
-    const serviceTier =
-      input.subscriptionSharing === true
-        ? undefined
-        : getCodexServiceTierOptionValue(input.modelSelection);
+    const serviceTier = getCodexServiceTierOptionValue(input.modelSelection);
     // A chosen program goes as is, even one the model lacks, so Codex rejects it visibly.
     const cyberAccessProgram =
       input.cyberAccess === undefined
@@ -982,14 +974,11 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapterV2.buildCodexTur
           ].find(isCodexCyberAccessProgram);
     const t3Context =
       input.hasT3Mcp === true
-        ? buildCodexAdditionalContext(
-            {
-              model: input.modelSelection.model,
-              reasoningEffort: effort ?? undefined,
-              agentFeedback: input.agentFeedback ?? "off",
-            },
-            { nativeSubagents: input.subscriptionSharing !== true },
-          )
+        ? buildCodexAdditionalContext({
+            model: input.modelSelection.model,
+            reasoningEffort: effort ?? undefined,
+            agentFeedback: input.agentFeedback ?? "off",
+          })
         : undefined;
     // Its own entry, so the folder list reaches the model without T3 Code's MCP tools too.
     const workspaceInstructions = buildWorkspaceInstructions(input.runtimePolicy);
@@ -2056,6 +2045,7 @@ function isSensitiveCodexProtocolKey(key: string): boolean {
   const normalized = key.replace(/[^a-z0-9]/gi, "").toLowerCase();
   return (
     normalized.endsWith("authorization") ||
+    normalized.endsWith("email") ||
     normalized.endsWith("apikey") ||
     normalized.endsWith("token") ||
     normalized.endsWith("password") ||
@@ -2149,7 +2139,7 @@ export const createCodexAdapterV2 = Effect.fn("CodexAdapterV2.createCodexAdapter
   { instanceId, environment, enabled, config }: ProviderAdapterDriverCreateInput<CodexSettings>,
   hooks: Pick<
     CodexAdapterV2Options,
-    "onUsageLimits" | "resolveRuntime" | "compatibility" | "models"
+    "onUsageLimits" | "onSessionCatalog" | "compatibility" | "models"
   > = {},
 ) {
   const clientFactory = yield* CodexAppServerClientFactory;
@@ -2186,11 +2176,7 @@ export const createCodexAdapterV2 = Effect.fn("CodexAdapterV2.createCodexAdapter
   return yield* makeCodexAdapterV2({
     instanceId,
     settings,
-    // Managed setup runs its private runtime, so only an existing Codex looks on the vendor PATH.
-    environment:
-      config.setupMode === "managed"
-        ? mergedEnvironment
-        : yield* withVendorCliInstallPath(mergedEnvironment),
+    environment: mergedEnvironment,
     clientFactory,
     digest,
     fileSystem,
@@ -2208,9 +2194,9 @@ export interface CodexAdapterV2Options {
   readonly environment: NodeJS.ProcessEnv;
   readonly clientFactory: CodexAppServerClientFactoryShape;
   readonly onUsageLimits?: ManagedServerProvider["applyUsageLimits"];
+  readonly onSessionCatalog?: (cwd: string, catalog: CodexSessionCatalog) => Effect.Effect<void>;
   /** The provider's published models, read per turn for catalog defaults. */
   readonly models?: Effect.Effect<ReadonlyArray<ServerProviderModel>>;
-  readonly resolveRuntime?: Effect.Effect<CodexEffectiveRuntime, ProviderSetupError, Scope.Scope>;
   readonly compatibility?: (
     version: string,
   ) => Effect.Effect<ServerProviderCompatibilityAdvisory | undefined>;
@@ -2234,16 +2220,6 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
   const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
   // The elicitation handler shows T3 Code's own requests and passes on the person's answer to each.
   yield* mcpSessions.showsApprovalRequests(adapterOptions.instanceId);
-  const gatewaySignInRequired = (threadId: ThreadId, server: string) =>
-    mcpSessions
-      .read(threadId)
-      .pipe(
-        Effect.flatMap((session) =>
-          session?.gatewaySignInRequired === undefined
-            ? Effect.succeed(false)
-            : session.gatewaySignInRequired(server),
-        ),
-      );
   const serverSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
   const readMcpSession = (threadId: ThreadId | null) =>
     threadId === null ? Effect.undefined : mcpSessions.read(threadId);
@@ -2266,28 +2242,15 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
     openSession: Effect.fn("CodexAdapterV2.openSession")(
       function* (input) {
         const scope = yield* Scope.Scope;
-        const resolvedRuntime =
-          adapterOptions.resolveRuntime === undefined
-            ? undefined
-            : yield* adapterOptions.resolveRuntime.pipe(
-                Effect.mapError(
-                  (cause) =>
-                    new ProviderAdapter.ProviderAdapterOpenSessionError({
-                      driver: CODEX_PROVIDER,
-                      providerSessionId: input.providerSessionId,
-                      cause,
-                    }),
-                ),
-              );
         const client = yield* clientFactory.open({
           instanceId: adapterOptions.instanceId,
           threadId: input.threadId,
           providerSessionId: input.providerSessionId,
           runtimePolicy: input.runtimePolicy,
-          settings: resolvedRuntime?.config ?? adapterOptions.settings,
-          environment: resolvedRuntime?.environment ?? adapterOptions.environment,
+          settings: adapterOptions.settings,
+          environment: adapterOptions.environment,
         });
-        const codexZone = codexTimeZone(resolvedRuntime?.environment ?? adapterOptions.environment);
+        const codexZone = codexTimeZone(adapterOptions.environment);
         const additionalContextByThread = yield* Ref.make(
           new Map<string, NonNullable<CodexTurnStartParams["additionalContext"]>>(),
         );
@@ -2401,6 +2364,15 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             if (refused) return yield* refused;
             yield* client.notify("initialized", undefined);
             yield* Ref.set(initialized, true);
+            if (adapterOptions.onSessionCatalog) {
+              const cwd = input.runtimePolicy.cwd ?? process.cwd();
+              const catalog = yield* readCodexSessionCatalog(client, cwd).pipe(
+                Effect.timeoutOption("10 seconds"),
+                Effect.orElseSucceed(() => Option.none()),
+              );
+              if (Option.isSome(catalog))
+                yield* adapterOptions.onSessionCatalog(cwd, catalog.value);
+            }
           }),
         );
         // A failed open is discarded, so the next turn spawns the updated binary.
@@ -2895,13 +2867,9 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             shownMcpStartupFailures.set(nativeThreadId, shown);
             for (const [name, failure] of failures) {
               if (shown.get(name) === failure.message) continue;
-              // A server T3 relays fails its handshake when T3 must sign it in again; Codex can't
-              // tell that from any other failure, so the gateway says.
-              const signIn =
-                failure.signIn || (yield* gatewaySignInRequired(context.projectionThreadId, name));
               // Only a sign-in stands between this server and starting: the user turned that off.
               if (
-                signIn &&
+                failure.signIn &&
                 (yield* ServerSettings.mcpSignInNoticeDismissed(serverSettings, name))
               ) {
                 continue;
@@ -2929,7 +2897,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                   status: "completed",
                   title: `MCP server ${name} failed to start`,
                   message: failure.message,
-                  ...(signIn ? { mcpSignIn: { server: name } } : {}),
+                  ...(failure.signIn ? { mcpSignIn: { server: name } } : {}),
                   startedAt,
                   completedAt: startedAt,
                   updatedAt: startedAt,
@@ -8349,7 +8317,6 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               modelSelection: turnInput.modelSelection,
               hasT3Mcp: mcpSession !== undefined,
               agentFeedback: turnInput.agentFeedback ?? "off",
-              subscriptionSharing: adapterOptions.resolveRuntime !== undefined,
               ...(configuredReasoningSummary === undefined ? {} : { configuredReasoningSummary }),
             });
             const pendingTurn = { turnInput, hasPrompt: codexInput.length > 0, startSent: false };
@@ -8607,10 +8574,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           threadId: string,
           modelSelection: ModelSelection | undefined,
         ) {
-          const serviceTier =
-            adapterOptions.resolveRuntime === undefined
-              ? getCodexServiceTierOptionValue(modelSelection)
-              : undefined;
+          const serviceTier = getCodexServiceTierOptionValue(modelSelection);
           if (serviceTier === undefined) return;
           const applied = yield* client
             .request("thread/settings/update", { threadId, serviceTier })
@@ -9572,45 +9536,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 ),
               ),
           ),
-          uploadFeedback: Effect.fn("CodexAdapterV2.uploadFeedback")(
-            function* (feedbackInput) {
-              const threadId = yield* getNativeThreadId(feedbackInput.providerThread);
-              const response = yield* ensureInitialized.pipe(
-                Effect.andThen(
-                  client.request("feedback/upload", {
-                    classification: "bug",
-                    includeLogs: true,
-                    ...(feedbackInput.reason ? { reason: feedbackInput.reason } : {}),
-                    threadId,
-                  }),
-                ),
-              );
-              return { feedbackId: response.threadId };
-            },
-            Effect.mapError(
-              (cause) =>
-                new ProviderAdapter.ProviderAdapterProtocolError({
-                  driver: CODEX_PROVIDER,
-                  detail: "Failed to upload Codex thread feedback.",
-                  payload: cause,
-                }),
-            ),
-          ),
           mcpSignIn: {
-            // Codex reconnects every loaded thread's servers from their config, the thread-level
-            // gateway entries included.
-            reconnect: Effect.fn("CodexAdapterV2.mcpSignIn.reconnect")(function* ({ server }) {
-              yield* ensureInitialized.pipe(
-                Effect.andThen(client.request("config/mcpServer/reload", undefined)),
-                Effect.mapError(
-                  () =>
-                    new ProviderMcpSignInError({
-                      server,
-                      detail: `Signed in, but ${server} didn't reconnect. Restart the agent session to use it.`,
-                    }),
-                ),
-              );
-            }),
             start: Effect.fn("CodexAdapterV2.mcpSignIn.start")(
               function* ({ providerThread, server }) {
                 const threadId = yield* getNativeThreadId(providerThread);

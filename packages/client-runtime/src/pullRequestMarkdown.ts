@@ -1,7 +1,5 @@
 import { markdownFlowLineLookup } from "@t3tools/shared/markdownChunks";
 import { markdownLinkDestinationScanner } from "@t3tools/shared/markdownLinks";
-import * as Effect from "effect/Effect";
-import { Atom } from "effect/reactivity";
 import { GITHUB_EMOJI_ALIASES } from "./githubEmojiAliases.ts";
 import { sourceControlClients } from "./sourceControlClients.ts";
 
@@ -232,32 +230,6 @@ function attachmentFromLine(
   if (media === undefined) return null;
   const label = link?.label.trim();
   return label ? { url, media, label } : { url, media };
-}
-
-export function makePullRequestMediaKindAtom(
-  fetchMedia: (
-    url: string,
-    options: { headers: Record<string, string>; signal: AbortSignal },
-  ) => Promise<Pick<Response, "ok" | "headers" | "body">>,
-) {
-  return Atom.family((url: string | null) =>
-    Atom.make(
-      Effect.promise(async (signal) => {
-        if (url === null) return null;
-        try {
-          const response = await fetchMedia(url, { headers: { Range: "bytes=0-0" }, signal });
-          void response.body?.cancel().catch(() => undefined);
-          if (!response.ok) return null;
-          const type = response.headers.get("content-type")?.trim().toLowerCase();
-          if (type?.startsWith("image/")) return "image" as const;
-          if (type?.startsWith("video/")) return "video" as const;
-          return null;
-        } catch {
-          return null;
-        }
-      }),
-    ),
-  );
 }
 
 type TableRows = ReadonlyArray<ReadonlyArray<PullRequestBodyTableCell>>;

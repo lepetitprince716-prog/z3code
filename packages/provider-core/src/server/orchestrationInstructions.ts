@@ -83,29 +83,6 @@ export function t3AcpPromptWithInstructions(input: {
   return `<t3_code_instructions>\n${instructions.join("\n\n")}\n</t3_code_instructions>\n\n<user_request>\n${input.prompt}\n</user_request>`;
 }
 
-function prependT3OrchestrationInstructions(prompt: string, instructions: string): string {
-  return `<t3_code_orchestration_instructions>${instructions.trim()}</t3_code_orchestration_instructions>\n\n<user_request>\n${prompt}\n</user_request>`;
-}
-
-/** For providers whose instructions ride on the prompt, so a compacted conversation loses them. */
-export function t3OrchestrationPrompt(input: {
-  readonly prompt: string;
-  readonly hasT3Mcp: boolean;
-  readonly orchestrationDelivered: boolean;
-  /** Guidance for this provider's own tools, sent until `providerInstructionsDelivered`. */
-  readonly providerInstructions?: string;
-  readonly providerInstructionsDelivered?: boolean;
-}): string {
-  if (!input.hasT3Mcp) return input.prompt;
-  const instructions = [
-    input.orchestrationDelivered ? undefined : T3_CODE_ORCHESTRATION_INSTRUCTIONS,
-    input.providerInstructionsDelivered === true ? undefined : input.providerInstructions,
-  ].flatMap((part) => (part === undefined ? [] : [part.trim()]));
-  return instructions.length === 0
-    ? input.prompt
-    : prependT3OrchestrationInstructions(input.prompt, instructions.join("\n\n"));
-}
-
 export function t3OrchestrationSystemPrompt(hasT3Mcp: boolean): string | undefined {
   return hasT3Mcp ? T3_CODE_ORCHESTRATION_INSTRUCTIONS : undefined;
 }

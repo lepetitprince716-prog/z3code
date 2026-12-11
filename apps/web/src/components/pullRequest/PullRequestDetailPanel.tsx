@@ -337,7 +337,6 @@ function resolvePullRequestReference(
 function pullRequestMarkdownContext(
   provider: string | null,
   url: string | null,
-  repository: string | null,
   threadRef: ScopedThreadRef | null,
 ) {
   return {
@@ -346,7 +345,6 @@ function pullRequestMarkdownContext(
     ),
     lineBreaks: sourceControlClients.find(provider ?? "")?.hardLineBreaks ?? false,
     threadRef,
-    repository,
   };
 }
 
@@ -741,7 +739,6 @@ export function PullRequestDetailPanel({
   const markdownContext = pullRequestMarkdownContext(
     detail?.provider ?? null,
     detail?.url ?? null,
-    detail?.repository ?? null,
     threadRef,
   );
   const authorProfileUrl =

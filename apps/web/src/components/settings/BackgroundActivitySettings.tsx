@@ -208,8 +208,8 @@ function BackgroundActivityAdvancedDialog({
                 </div>
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   <T>
-                    Refresh provider availability, versions, and auth state. Model catalog updates
-                    follow Provider update checks.
+                    Refresh installed provider versions and availability. Sessions report models and
+                    sign-in status.
                   </T>
                 </p>
               </div>

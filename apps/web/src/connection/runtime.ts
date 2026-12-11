@@ -24,11 +24,8 @@ export const WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS = {
   keybindingsOverridesOnly: true,
   sparseSettings: true,
   environmentThemes: shouldSubscribeEnvironmentThemes,
-  usageLimitSources: true,
   hostPressure: true,
   usageLimitsCommand: true,
-  providerCatalogsOnDemand: true,
-  providerCatalogDigests: true,
   providerStatusDeltas: true,
   modelCapabilityProfiles: true,
 } satisfies ServerConfigSubscriptionOptions;

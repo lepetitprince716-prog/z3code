@@ -245,6 +245,7 @@ export class OpenCodeReplayController {
   async *events(
     signal?: AbortSignal,
     beforeEmit?: (label: string | undefined) => Promise<void>,
+    waitForProcessScope = false,
   ): AsyncIterable<unknown> {
     while (true) {
       if (signal?.aborted === true) return;
@@ -264,6 +265,14 @@ export class OpenCodeReplayController {
         }
       }
       if (entry?.type === "runtime_exit") {
+        if (
+          waitForProcessScope &&
+          entry.status === "success" &&
+          this.cursor === this.transcript.entries.length - 1
+        ) {
+          await this.changed(signal);
+          continue;
+        }
         this.advance();
         if (entry.status === "success") {
           this.exited = true;
@@ -340,7 +349,7 @@ function makeReplayClient(controller: OpenCodeReplayController): OpencodeClient 
     event: {
       subscribe: async (_input?: unknown, options?: { readonly signal?: AbortSignal }) => {
         await controller.expectOutbound({ type: "event.subscribe" });
-        return { stream: controller.events(options?.signal) };
+        return { stream: controller.events(options?.signal, undefined, true) };
       },
     },
     session: {
@@ -381,18 +390,11 @@ function layerOpenCodeReplayRuntime(transcript: OpenCodeSdkReplayTranscript) {
       const client = makeReplayClient(controller);
       return OpenCodeRuntime.OpenCodeRuntime.of({
         startOpenCodeServerProcess: () =>
-          Effect.fail(
-            new OpenCodeRuntime.OpenCodeRuntimeError({
-              operation: "startOpenCodeServerProcess",
-              detail: "OpenCode replay uses an external in-memory SDK boundary.",
-            }),
-          ),
-        connectToOpenCodeServer: () =>
           Effect.succeed({
             url: "replay://opencode",
             version: "0.0.0-replay",
-            exitCode: null,
-            external: true,
+            exitCode: Effect.never,
+            isRunning: Effect.succeed(true),
           }),
         runOpenCodeCommand: () =>
           Effect.fail(
@@ -409,13 +411,6 @@ function layerOpenCodeReplayRuntime(transcript: OpenCodeSdkReplayTranscript) {
               detail: "OpenCode replay does not load inventory.",
             }),
           ),
-        loadOpenCodeSkills: () =>
-          Effect.fail(
-            new OpenCodeRuntime.OpenCodeRuntimeError({
-              operation: "loadOpenCodeSkills",
-              detail: "OpenCode replay does not load skills.",
-            }),
-          ),
       } satisfies OpenCodeRuntime.OpenCodeRuntime["Service"]);
     }),
   );
@@ -428,7 +423,7 @@ function layerOpenCodeProviderAdapterRegistryReplay(transcript: OpenCodeSdkRepla
       environment: [],
       displayName: undefined,
       enabled: true,
-      config: { ...OpenCodeAdapterV2Driver.defaultConfig(), serverUrl: "replay://opencode" },
+      config: OpenCodeAdapterV2Driver.defaultConfig(),
     }).pipe(Effect.map((adapter) => [adapter])),
   ).pipe(
     Layer.provide(

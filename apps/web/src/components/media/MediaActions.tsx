@@ -149,7 +149,7 @@ export function MediaActions({
   const [tooltipOpen, setTooltipOpen] = useState(false);
   const menuOpen = useRef(false);
   const reference = source.reference;
-  const tooltip = reference?.kind === "file" ? reference.path : (reference?.url ?? source.name);
+  const tooltip = reference?.path ?? source.name;
 
   const showMenu = async (position: { x: number; y: number }, menuSource: ContextMenuSource) => {
     const api = readLocalApi();
@@ -166,12 +166,10 @@ export function MediaActions({
         Boolean(focusedClipboard()?.write) &&
         typeof ClipboardItem !== "undefined";
       const items: ContextMenuItem<MediaActionId>[] = [];
-      if (reference?.kind === "file") {
+      if (reference) {
         items.push({ id: "copy-full-path", label: m(msg("Copy full path")) });
         if (reference.relativePath)
           items.push({ id: "copy-relative-path", label: m(msg("Copy relative path")) });
-      } else if (reference?.kind === "url") {
-        items.push({ id: "copy-url", label: m(msg("Copy URL")) });
       }
       if (source.onOpenFile)
         items.push({
@@ -199,42 +197,24 @@ export function MediaActions({
           ? m(msg("Could not copy full path"))
           : action === "copy-relative-path"
             ? m(msg("Could not copy relative path"))
-            : action === "copy-url"
-              ? m(msg("Could not copy url"))
-              : action === "open-file"
-                ? m(msg("Could not open in file viewer"))
-                : action === "save"
-                  ? isImage
-                    ? m(msg("Could not save image"))
-                    : m(msg("Could not save video"))
-                  : action === "copy-image"
-                    ? m(msg("Could not copy image"))
-                    : m(msg("Could not complete media action"));
-      const text =
-        action === "copy-full-path" && reference?.kind === "file"
-          ? reference.path
-          : action === "copy-relative-path" && reference?.kind === "file"
-            ? reference.relativePath
-            : action === "copy-url" && reference?.kind === "url"
-              ? reference.url
-              : undefined;
-      if (text !== undefined) {
-        const clipboardText =
-          reference?.kind === "file" ? formatFilePathForClipboard(text, reference.path) : text;
-        await writeTextToClipboard(
-          clipboardText,
-          reference?.kind === "file"
-            ? {
-                target: "file path",
-                unavailableMessage: msg("Clipboard API is unavailable while copying file path."),
-                failureMessage: msg("Failed to copy file path to the clipboard."),
-              }
-            : {
-                target: "URL",
-                unavailableMessage: msg("Clipboard API is unavailable while copying URL."),
-                failureMessage: msg("Failed to copy URL to the clipboard."),
-              },
-        );
+            : action === "open-file"
+              ? m(msg("Could not open in file viewer"))
+              : action === "save"
+                ? isImage
+                  ? m(msg("Could not save image"))
+                  : m(msg("Could not save video"))
+                : action === "copy-image"
+                  ? m(msg("Could not copy image"))
+                  : m(msg("Could not complete media action"));
+      if (action === "copy-full-path" || action === "copy-relative-path") {
+        const path = action === "copy-full-path" ? reference?.path : reference?.relativePath;
+        if (path !== undefined) {
+          await writeTextToClipboard(formatFilePathForClipboard(path, reference?.path), {
+            target: "file path",
+            unavailableMessage: msg("Clipboard API is unavailable while copying file path."),
+            failureMessage: msg("Failed to copy file path to the clipboard."),
+          });
+        }
       } else if (action === "open-file") {
         assertCanReadMedia();
         source.onOpenFile?.();
@@ -294,7 +274,7 @@ export function MediaActions({
           void showMenu({ x: bounds.left, y: bounds.bottom }, "keyboard");
         }}
       />
-      <TooltipPopup variant={reference?.kind === "file" ? "path" : "code"}>{tooltip}</TooltipPopup>
+      <TooltipPopup variant={reference ? "path" : "code"}>{tooltip}</TooltipPopup>
     </Tooltip>
   );
 }

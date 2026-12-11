@@ -1,7 +1,5 @@
 import { vi } from "vite-plus/test";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
-import * as CodexInstallation from "./CodexInstallation.ts";
-import * as CodexManagedTokenBroker from "./CodexManagedTokenBroker.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -16,7 +14,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
-import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
@@ -32,8 +29,6 @@ import {
   ServerSettings,
   ServerProvider,
   type ServerProviderSlashCommand,
-  type ServerProviderUpdateState,
-  type ServerProviderVersionAdvisoryStatus,
   type ServerSettings as ContractServerSettings,
 } from "@t3tools/contracts";
 import { HttpClient, HttpClientResponse } from "effect/http";
@@ -47,21 +42,18 @@ import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
 import {
   checkCodexProviderStatus,
   makePendingCodexProvider,
-  type CodexAppServerProviderSnapshot,
+  type CodexSessionCatalog,
 } from "./CodexProvider.ts";
 import { BUNDLED_CLAUDE_MODEL_CATALOG } from "./ClaudeModelCatalog.ts";
-import { checkClaudeProviderStatus, probeClaudeWorkspaceSnapshot } from "./ClaudeProvider.ts";
+import { checkClaudeProviderStatus } from "./ClaudeProvider.ts";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as AntigravityInstallation from "./AntigravityInstallation.ts";
 import * as ModelManifest from "./ModelManifest.ts";
 import { applyProviderCompatibility } from "./providerCompatibility.ts";
-import * as ResetCreditCoordinator from "./resetCreditCoordinator.ts";
-import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as OpenCodeRuntime from "@t3tools/provider-opencode/server/OpenCodeRuntime";
 import * as OpenCodeServerLedger from "@t3tools/provider-opencode/server/OpenCodeServerLedger";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
-import * as ProviderInstallationGate from "./ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistryHydration from "./ProviderInstanceRegistryHydration.ts";
 import * as PortScanner from "../process/PortScanner.ts";
 import * as ServerConfig from "../config.ts";
@@ -80,9 +72,7 @@ import type {
 import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 import * as ProviderInstanceRegistryMutator from "./ProviderInstanceRegistryMutator.ts";
 import * as ProviderRegistry from "./ProviderRegistry.ts";
-import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
-import { makeManualOnlyProviderMaintenanceCapabilities } from "@t3tools/provider-core/server/maintenanceResolver";
 vi.mock("@anthropic-ai/claude-agent-sdk", { spy: true });
 
 const decodeServerProvider = Schema.decodeSync(ServerProvider);
@@ -105,8 +95,6 @@ const defaultClaudeSettings: ClaudeSettings = Schema.decodeSync(ClaudeSettings)(
 const decodeCodexSettings = Schema.decodeSync(CodexSettings);
 const defaultCodexSettings: CodexSettings = Schema.decodeSync(CodexSettings)({});
 
-process.env.T3CODE_CURSOR_ENABLED = "1";
-
 const encoder = new TextEncoder();
 const TEST_EPOCH = DateTime.makeUnsafe("1970-01-01T00:00:00.000Z");
 const withBundledCompatibility = (snapshot: ServerProvider) =>
@@ -125,7 +113,7 @@ const layerTestHttpClient = Layer.succeed(
   HttpClient.make((request) =>
     Effect.succeed(HttpClientResponse.fromWeb(request, Response.json({ version: "0.0.0" }))),
   ),
-).pipe(Layer.provideMerge(ModelManifest.layerTest));
+).pipe(Layer.provideMerge(ModelManifest.layerModelCatalog));
 
 const layerBackgroundPolicyAlwaysRun = Layer.mock(BackgroundPolicy.BackgroundPolicy)({
   reportClientActivity: () => Effect.void,
@@ -151,139 +139,6 @@ const layerBackgroundPolicyAlwaysRun = Layer.mock(BackgroundPolicy.BackgroundPol
   }),
   shouldRunScopeWork: () => Effect.succeed(true),
   shouldRunOpportunisticWork: Effect.succeed(true),
-});
-
-const makeWorkspaceRescanHarness = Effect.gen(function* () {
-  const instanceId = ProviderInstanceId.make("claude");
-  const driver = ProviderDriverKind.make("claudeCode");
-  const provider = {
-    instanceId,
-    driver,
-    status: "ready",
-    enabled: true,
-    installed: true,
-    auth: { status: "authenticated" },
-    checkedAt: "1970-01-01T00:00:00.000Z",
-    version: "1.0.0",
-    models: [],
-    slashCommands: [],
-    skills: [],
-  } as const satisfies ServerProvider;
-  const scans = yield* Queue.unbounded<{
-    readonly cwd: string;
-    readonly result: Deferred.Deferred<ProviderWorkspaceSnapshot>;
-  }>();
-  const makeInstance = Effect.gen(function* () {
-    const rescans = yield* Queue.unbounded<string>();
-    const reports = yield* Queue.unbounded<string>();
-    const instance: ProviderInstance = {
-      instanceId,
-      driverKind: driver,
-      continuationIdentity: { driverKind: driver, continuationKey: "claude:rescan-test" },
-      displayName: undefined,
-      enabled: true,
-      snapshot: {
-        resolveMaintenance: () =>
-          Effect.succeed(
-            makeManualOnlyProviderMaintenanceCapabilities({
-              provider: driver,
-              packageName: null,
-            }),
-          ),
-        getSnapshot: Effect.succeed(provider),
-        refresh: Effect.succeed(provider),
-        streamChanges: Stream.empty,
-        applyUsageLimits: () => Effect.void,
-      },
-      // A pull-based stream pulls the next report only after the registry queued the last.
-      workspaceRescans: Stream.fromQueue(rescans).pipe(
-        Stream.tap((cwd) => Queue.offer(reports, cwd)),
-      ),
-      snapshotForCwd: (cwd) =>
-        Effect.gen(function* () {
-          const result = yield* Deferred.make<ProviderWorkspaceSnapshot>();
-          yield* Queue.offer(scans, { cwd, result });
-          return yield* Deferred.await(result);
-        }),
-      orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
-      textGeneration: {} as ProviderInstance["textGeneration"],
-    };
-    return { instance, rescans, reports };
-  });
-  const first = yield* makeInstance;
-  const instances = yield* Ref.make([first.instance]);
-  const changes = yield* PubSub.unbounded<void>();
-  const scope = yield* Scope.make();
-  yield* Effect.addFinalizer(() => Scope.close(scope, Exit.void));
-  const services = yield* Layer.build(
-    ProviderRegistry.layer.pipe(
-      Layer.provide(layerUnusedMutator),
-      Layer.provideMerge(
-        Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
-          getInstance: (id) =>
-            Ref.get(instances).pipe(Effect.map((all) => all.find((i) => i.instanceId === id))),
-          listInstances: Ref.get(instances),
-          listUnavailable: Effect.succeed([]),
-          streamChanges: Stream.fromPubSub(changes),
-          subscribeChanges: PubSub.subscribe(changes),
-        }),
-      ),
-      Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-workspace-rescan-" })),
-      Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-    ),
-  ).pipe(Scope.provide(scope));
-  const registry = yield* ProviderRegistry.ProviderRegistry.pipe(Effect.provide(services));
-  const snapshot = (name: string): ProviderWorkspaceSnapshot => ({
-    ...provider,
-    skills: [{ name, path: `/workspace/${name}/SKILL.md`, enabled: true }],
-  });
-  const nextScan = Effect.fnUntraced(function* (cwd: string) {
-    const scan = yield* Queue.take(scans);
-    assert.equal(scan.cwd, cwd);
-    return (name: string, workspaceModels?: ProviderWorkspaceSnapshot["workspaceModels"]) =>
-      Deferred.succeed(scan.result, {
-        ...snapshot(name),
-        ...(workspaceModels ? { workspaceModels } : {}),
-      });
-  });
-  const refresh = (cwd: string, fresh = false) =>
-    registry.refreshWorkspaceSnapshot({ instanceId, cwd, fresh });
-  const seed = Effect.fnUntraced(function* (cwd: string) {
-    const pending = yield* refresh(cwd).pipe(Effect.forkChild);
-    const complete = yield* nextScan(cwd);
-    yield* complete("initial");
-    yield* Fiber.join(pending);
-  });
-  // A later requested cwd reaching the serial consumer proves the previous rescan settled,
-  // including when that rescan correctly publishes no change. Seed "/barrier" first; it rescans
-  // to the skills it was seeded with, so it never stamps workspaceRescannedAt.
-  const drainRescans = Effect.gen(function* () {
-    yield* Queue.offer(first.rescans, "/barrier");
-    const complete = yield* nextScan("/barrier");
-    yield* complete("initial");
-  });
-  const skillsOf = (cwd: string) =>
-    Effect.map(registry.getProviders, (providers) =>
-      providers[0]?.workspaceSnapshots?.find((s) => s.cwd === cwd)?.skills?.map((s) => s.name),
-    );
-  const rescannedAtOf = Effect.map(
-    registry.getProviders,
-    (providers) => providers[0]?.workspaceRescannedAt,
-  );
-  return {
-    first,
-    makeInstance,
-    instances,
-    changes,
-    registry,
-    scans,
-    nextScan,
-    refresh,
-    seed,
-    drainRescans,
-    skillsOf,
-    rescannedAtOf,
-  };
 });
 
 function selectDescriptor(
@@ -321,16 +176,15 @@ type TestClaudeCapabilities = {
 };
 
 function claudeCapabilities(overrides: Partial<TestClaudeCapabilities> = {}) {
-  return () =>
-    Effect.succeed({
-      email: undefined,
-      subscriptionType: undefined,
-      tokenSource: undefined,
-      apiKeySource: undefined,
-      apiProvider: undefined,
-      slashCommands: [],
-      ...overrides,
-    });
+  return {
+    email: undefined,
+    subscriptionType: undefined,
+    tokenSource: undefined,
+    apiKeySource: undefined,
+    apiProvider: undefined,
+    slashCommands: [],
+    ...overrides,
+  };
 }
 
 function mockHandle(result: { stdout: string; stderr: string; code: number }) {
@@ -390,11 +244,8 @@ const codexModelCapabilities = createModelCapabilities({
   ],
 }) satisfies NonNullable<ServerProvider["models"][number]["capabilities"]>;
 
-function makeCodexProbeSnapshot(
-  input: Partial<CodexAppServerProviderSnapshot> = {},
-): CodexAppServerProviderSnapshot {
+function makeCodexSessionCatalog(input: Partial<CodexSessionCatalog> = {}): CodexSessionCatalog {
   return {
-    version: "1.0.0",
     account: {
       account: {
         type: "chatgpt",
@@ -473,96 +324,9 @@ const awaitPersistedProvider = (
     Effect.forkScoped,
   );
 
-const codexUpdateSnapshot = (advisory: ServerProviderVersionAdvisoryStatus) =>
-  ({
-    instanceId: ProviderInstanceId.make("codex"),
-    driver: ProviderDriverKind.make("codex"),
-    status: "ready",
-    enabled: true,
-    installed: true,
-    auth: { status: "authenticated" },
-    checkedAt: "2026-06-10T00:00:00.000Z",
-    version: "1.0.0",
-    models: [],
-    slashCommands: [],
-    skills: [],
-    versionAdvisory: {
-      status: advisory,
-      currentVersion: "1.0.0",
-      latestVersion: advisory === "unknown" ? null : advisory === "current" ? "1.0.0" : "2.0.0",
-      updateCommand: null,
-      canUpdate: true,
-      checkedAt: "2026-06-10T00:00:00.000Z",
-      message: null,
-    },
-  }) as const satisfies ServerProvider;
-
-const makeUpdateState = (status: ServerProviderUpdateState["status"]) =>
-  ({
-    status,
-    startedAt: "2026-06-10T00:00:00.000Z",
-    finishedAt: status === "queued" || status === "running" ? null : "2026-06-10T00:01:00.000Z",
-    message: `update ${status}`,
-    output: null,
-  }) satisfies ServerProviderUpdateState;
-
-// One Codex instance whose probe returns whatever `snapshot` currently holds.
-const buildRegistryOverSnapshot = Effect.fn("buildRegistryOverSnapshot")(function* (
-  snapshot: Ref.Ref<ServerProvider>,
-) {
-  const driver = ProviderDriverKind.make("codex");
-  const instance = {
-    instanceId: ProviderInstanceId.make("codex"),
-    driverKind: driver,
-    continuationIdentity: { driverKind: driver, continuationKey: "codex:instance:codex" },
-    displayName: undefined,
-    enabled: true,
-    snapshot: {
-      resolveMaintenance: () =>
-        Effect.succeed(
-          makeManualOnlyProviderMaintenanceCapabilities({ provider: driver, packageName: null }),
-        ),
-      getSnapshot: Ref.get(snapshot),
-      refresh: Ref.get(snapshot),
-      streamChanges: Stream.empty,
-      applyUsageLimits: () => Effect.void,
-    },
-    orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
-    textGeneration: {} as ProviderInstance["textGeneration"],
-  } satisfies ProviderInstance;
-  const layerInstanceRegistry = Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
-    getInstance: (instanceId) =>
-      Effect.succeed(instanceId === instance.instanceId ? instance : undefined),
-    listInstances: Effect.succeed([instance]),
-    listUnavailable: Effect.succeed([]),
-    streamChanges: Stream.empty,
-    subscribeChanges: Effect.flatMap(PubSub.unbounded<void>(), PubSub.subscribe),
-  });
-  const scope = yield* Scope.make();
-  yield* Effect.addFinalizer(() => Scope.close(scope, Exit.void));
-  return yield* Layer.build(
-    ProviderRegistry.layer.pipe(
-      Layer.provide(layerUnusedMutator),
-      Layer.provideMerge(layerInstanceRegistry),
-      Layer.provideMerge(
-        ServerConfig.layerTest(process.cwd(), { prefix: "t3-provider-registry-update-state-" }),
-      ),
-      Layer.provideMerge(layerBackgroundPolicyAlwaysRun),
-      Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-    ),
-  ).pipe(Scope.provide(scope));
-});
-
 const layerTestNodeServices = Layer.mergeAll(
-  ProviderLatestVersions.layer,
   NodeServices.layer,
   NodeCrypto.layer,
-  Layer.mock(CodexManagedTokenBroker.CodexManagedTokenBroker)({
-    endpoint: Effect.succeed("unused-private-pipe"),
-  }),
-  Layer.mock(CodexInstallation.CodexInstallation)({
-    managedDirectory: "unused-managed-installation",
-  }),
   Layer.mock(ServerSecretStore.ServerSecretStore)({}),
   Layer.succeed(ServerEnvironment.ServerEnvironmentIdentity, {
     getEnvironmentId: Effect.succeed(EnvironmentId.make("00000000-0000-4000-8000-000000000001")),
@@ -585,23 +349,16 @@ it.layer(
   Layer.mergeAll(layerTestNodeServices, ServerSettingsModule.layerTest(), layerTestHttpClient),
 )("ProviderRegistry", (it) => {
   describe("checkCodexProviderStatus", () => {
-    it.effect("uses the app-server account and model list for provider status", () =>
-      Effect.gen(function* () {
-        const status = yield* checkCodexProviderStatus(defaultCodexSettings, () =>
-          Effect.succeed(
-            makeCodexProbeSnapshot({
-              skills: [
-                {
-                  name: "github:gh-fix-ci",
-                  path: "/Users/test/.codex/skills/gh-fix-ci/SKILL.md",
-                  enabled: true,
-                  displayName: "CI Debug",
-                  shortDescription: "Debug failing GitHub Actions checks",
-                },
-              ],
-            }),
-          ),
+    it.effect("uses session account and models with a version-only check", () => {
+      const calls: string[][] = [];
+      return Effect.gen(function* () {
+        const status = yield* checkCodexProviderStatus(
+          defaultCodexSettings,
+          undefined,
+          undefined,
+          makeCodexSessionCatalog({}),
         );
+        assert.deepEqual(calls, [["--version"]]);
         assert.strictEqual(status.status, "ready");
         assert.strictEqual(status.installed, true);
         assert.strictEqual(status.version, "1.0.0");
@@ -609,7 +366,6 @@ it.layer(
         assert.strictEqual(status.auth.type, "chatgpt");
         assert.strictEqual(status.auth.label, "ChatGPT Pro 200 Subscription");
         assert.strictEqual(status.auth.email, "test@example.com");
-        assert.deepStrictEqual(status.setup, { canAuthenticate: false, canInstall: false });
         assert.deepStrictEqual(status.models, [
           {
             slug: "gpt-live-codex",
@@ -618,73 +374,46 @@ it.layer(
             capabilities: codexModelCapabilities,
           },
         ]);
-        assert.deepStrictEqual(status.skills, [
-          {
-            name: "github:gh-fix-ci",
-            path: "/Users/test/.codex/skills/gh-fix-ci/SKILL.md",
-            enabled: true,
-            displayName: "CI Debug",
-            shortDescription: "Debug failing GitHub Actions checks",
-          },
-        ]);
         assert.deepStrictEqual(status.slashCommands.slice(1), [
           {
             name: "goal",
             description: "Set a goal Codex keeps working toward until it is done",
             input: { hint: "Objective, or pause, resume, clear" },
           },
-          {
-            name: "feedback",
-            description: "Send this thread and Codex logs to OpenAI",
-            input: { hint: "Describe the issue (optional)" },
-          },
         ]);
-      }),
-    );
+      }).pipe(
+        Effect.provide(
+          layerMockSpawner((args) => {
+            calls.push([...args]);
+            return { stdout: "codex-cli 1.0.0\n", stderr: "", code: 0 };
+          }),
+        ),
+      );
+    });
 
-    it.effect("returns unauthenticated when app-server requires OpenAI auth", () =>
-      Effect.gen(function* () {
-        const status = yield* checkCodexProviderStatus(defaultCodexSettings, () =>
-          Effect.succeed(
-            makeCodexProbeSnapshot({
-              account: {
-                account: null,
-                requiresOpenaiAuth: true,
-              },
-            }),
+    it.effect.each([true, false])(
+      "uses the session's account auth requirement: %s",
+      (requiresOpenaiAuth) =>
+        Effect.gen(function* () {
+          const status = yield* checkCodexProviderStatus(
+            defaultCodexSettings,
+            undefined,
+            undefined,
+            makeCodexSessionCatalog({ account: { account: null, requiresOpenaiAuth } }),
+          );
+          assert.strictEqual(status.status, requiresOpenaiAuth ? "error" : "ready");
+          assert.strictEqual(
+            status.auth.status,
+            requiresOpenaiAuth ? "unauthenticated" : "unknown",
+          );
+          if (requiresOpenaiAuth) {
+            assert.strictEqual(status.message, "Codex CLI is not signed in. Run `codex login`.");
+          }
+        }).pipe(
+          Effect.provide(
+            layerMockSpawner(() => ({ stdout: "codex-cli 1.0.0\n", stderr: "", code: 0 })),
           ),
-        );
-
-        assert.strictEqual(status.status, "error");
-        assert.strictEqual(status.auth.status, "unauthenticated");
-        assert.strictEqual(
-          status.message,
-          "Codex CLI is not signed in. Sign in from Codex's provider settings, or run `codex login`.",
-        );
-        assert.deepStrictEqual(status.usageLimits?.unavailable, {
-          reason: "probeFailed",
-          message:
-            "Codex CLI is not signed in. Sign in from Codex's provider settings, or run `codex login`.",
-        });
-      }),
-    );
-
-    it.effect("returns ready with unknown auth when app-server does not require OpenAI auth", () =>
-      Effect.gen(function* () {
-        const status = yield* checkCodexProviderStatus(defaultCodexSettings, () =>
-          Effect.succeed(
-            makeCodexProbeSnapshot({
-              account: {
-                account: null,
-                requiresOpenaiAuth: false,
-              },
-            }),
-          ),
-        );
-
-        assert.strictEqual(status.status, "ready");
-        assert.strictEqual(status.auth.status, "unknown");
-      }),
+        ),
     );
 
     it.effect("reads the version of a Codex CLI too old to run app-server (#20351)", () =>
@@ -705,15 +434,14 @@ it.layer(
         );
         const settings = decodeCodexSettings({ binaryPath, homePath: codexHome });
 
-        const status = yield* checkCodexProviderStatus(settings, undefined, {
+        const status = yield* checkCodexProviderStatus(settings, {
           ...process.env,
           FAKE_CODEX_ENV: "kept",
         });
 
-        assert.strictEqual(status.status, "error");
+        assert.strictEqual(status.status, "ready");
         assert.strictEqual(status.installed, true);
         assert.strictEqual(status.version, "0.1.4161006");
-        assert.match(status.message ?? "", /^Codex app-server provider probe failed: /);
         const classified = withBundledCompatibility({
           ...status,
           instanceId: ProviderInstanceId.make("codex"),
@@ -723,12 +451,10 @@ it.layer(
       }),
     );
 
-    it.effect("keeps Codex's built-in slash commands when the app-server probe fails", () =>
+    it.effect("keeps Codex's built-in slash commands when the version check fails", () =>
       Effect.gen(function* () {
         if ((yield* HostProcess.Platform) === "win32") return;
-        const { binaryPath } = yield* writeFakeCodexCli(
-          [`if [ "$1" = "--version" ]; then echo 0.174.0; exit 0; fi`, `exit 1`].join("\n"),
-        );
+        const { binaryPath } = yield* writeFakeCodexCli("exit 1");
         const settings = decodeCodexSettings({ binaryPath });
 
         const status = yield* checkCodexProviderStatus(settings);
@@ -736,7 +462,7 @@ it.layer(
         assert.strictEqual(status.status, "error");
         assert.deepStrictEqual(
           status.slashCommands.map((command) => command.name),
-          ["compact", "goal", "feedback"],
+          ["compact", "goal"],
         );
       }),
     );
@@ -747,7 +473,7 @@ it.layer(
 
         assert.deepStrictEqual(
           status.slashCommands.map((command) => command.name),
-          ["compact", "goal", "feedback"],
+          ["compact", "goal"],
         );
       }),
     );
@@ -1036,7 +762,7 @@ it.layer(
         ...previousProvider,
         checkedAt: "2026-08-13T00:01:00.000Z",
         auth: { status: "unknown" },
-        message: "Checking ACP authentication, models, and commands in the background...",
+        modelsIncomplete: true,
         models: [{ slug: "default", name: "Default", isCustom: false, capabilities: null }],
       } satisfies ServerProvider;
       const confirmedCheckingProvider = {
@@ -1206,38 +932,35 @@ it.layer(
       );
     });
 
-    it.each(["kiro", "claudeAgent"] as const)(
-      "keeps %s models a ready probe can omit",
-      (driver) => {
-        const previousProvider = {
-          instanceId: ProviderInstanceId.make(driver),
-          driver: ProviderDriverKind.make(driver),
-          status: "ready",
-          enabled: true,
-          installed: true,
-          auth: { status: "authenticated" },
-          checkedAt: "2026-10-30T00:00:00.000Z",
-          version: "1.0.0",
-          models: [
-            { slug: "built-in-model", name: "Built-in", isCustom: false, capabilities: null },
-            { slug: "listed-model", name: "Listed", isCustom: false, capabilities: null },
-          ],
-          slashCommands: [],
-          skills: [],
-        } as const satisfies ServerProvider;
-        const partialProvider = {
-          ...previousProvider,
-          checkedAt: "2026-10-30T00:01:00.000Z",
-          models: [previousProvider.models[0]],
-          ...(driver === "claudeAgent" ? { modelsIncomplete: true } : {}),
-        } satisfies ServerProvider;
+    it.each(["claudeAgent"] as const)("keeps %s models a ready probe can omit", (driver) => {
+      const previousProvider = {
+        instanceId: ProviderInstanceId.make(driver),
+        driver: ProviderDriverKind.make(driver),
+        status: "ready",
+        enabled: true,
+        installed: true,
+        auth: { status: "authenticated" },
+        checkedAt: "2026-10-30T00:00:00.000Z",
+        version: "1.0.0",
+        models: [
+          { slug: "built-in-model", name: "Built-in", isCustom: false, capabilities: null },
+          { slug: "listed-model", name: "Listed", isCustom: false, capabilities: null },
+        ],
+        slashCommands: [],
+        skills: [],
+      } as const satisfies ServerProvider;
+      const partialProvider = {
+        ...previousProvider,
+        checkedAt: "2026-10-30T00:01:00.000Z",
+        models: [previousProvider.models[0]],
+        ...(driver === "claudeAgent" ? { modelsIncomplete: true } : {}),
+      } satisfies ServerProvider;
 
-        assert.deepStrictEqual(
-          ProviderRegistry.mergeProviderSnapshot(previousProvider, partialProvider).models,
-          [...previousProvider.models],
-        );
-      },
-    );
+      assert.deepStrictEqual(
+        ProviderRegistry.mergeProviderSnapshot(previousProvider, partialProvider).models,
+        [...previousProvider.models],
+      );
+    });
 
     it("drops a Claude gateway model the same gateway no longer lists (#43603)", () => {
       const auth = {
@@ -1404,6 +1127,7 @@ it.layer(
         checkedAt: "2026-10-03T00:02:00.000Z",
         status: "ready",
         version: "1.0.0",
+        modelsIncomplete: true,
         message: "Pi is available, but T3 Code could not refresh its models and commands.",
       } satisfies ServerProvider;
 
@@ -1421,6 +1145,15 @@ it.layer(
             [defaultModel, customModel, currentModel, removedModel],
           );
         }
+      });
+
+      it("removes models omitted by a Pi session even when its auth status is unknown", () => {
+        const refreshed = ProviderRegistry.mergeProviderSnapshot(cachedProvider, {
+          ...pendingProvider,
+          status: "ready",
+          models: [defaultModel, currentModel],
+        });
+        assert.deepStrictEqual(refreshed.models, [defaultModel, currentModel]);
       });
     });
 
@@ -1489,13 +1222,6 @@ it.layer(
             displayName: undefined,
             enabled: true,
             snapshot: {
-              resolveMaintenance: () =>
-                Effect.succeed(
-                  makeManualOnlyProviderMaintenanceCapabilities({
-                    provider: cachedProvider.driver,
-                    packageName: null,
-                  }),
-                ),
               getSnapshot: Ref.get(currentProvider),
               isAwaitingFirstCheck: Ref.get(currentProvider).pipe(
                 Effect.map((provider) => provider === pendingProvider),
@@ -1599,13 +1325,6 @@ it.layer(
             displayName: undefined,
             enabled: true,
             snapshot: {
-              resolveMaintenance: () =>
-                Effect.succeed(
-                  makeManualOnlyProviderMaintenanceCapabilities({
-                    provider: cachedProvider.driver,
-                    packageName: null,
-                  }),
-                ),
               getSnapshot: Effect.succeed(failedProvider),
               isAwaitingFirstCheck: Effect.succeed(false),
               refresh: Effect.succeed(failedProvider),
@@ -1820,10 +1539,6 @@ it.layer(
 
     it.effect("invalidates model caches only for an explicit model refresh", () =>
       Effect.gen(function* () {
-        const forceRefreshCalls = yield* Ref.make(0);
-        const manifest = yield* Ref.make(ModelManifest.BUNDLED_MODEL_MANIFEST);
-        const updateEvents = yield* Ref.make<ReadonlyArray<string>>([]);
-        const hookFails = yield* Ref.make(false);
         const makeInstance = (name: string) =>
           Effect.gen(function* () {
             const driver = ProviderDriverKind.make("codex");
@@ -1844,8 +1559,6 @@ it.layer(
             const snapshotRef = yield* Ref.make<ServerProvider>(provider);
             const invalidations = yield* Ref.make(0);
             const probes = yield* Ref.make(0);
-            const maintenanceReads = yield* Ref.make<ReadonlyArray<boolean | "afterUpdate">>([]);
-            const usageReads = yield* Ref.make<ReadonlyArray<boolean>>([]);
             const instance = {
               instanceId,
               driverKind: driver,
@@ -1856,56 +1569,18 @@ it.layer(
               displayName: undefined,
               enabled: true,
               snapshot: {
-                resolveMaintenance: (options) =>
-                  Ref.update(maintenanceReads, (reads) => [...reads, options?.fresh === true]).pipe(
-                    Effect.as(
-                      makeManualOnlyProviderMaintenanceCapabilities({
-                        provider: driver,
-                        packageName: `${name}-package`,
-                      }),
-                    ),
-                  ),
                 getSnapshot: Ref.get(snapshotRef),
                 refresh: Ref.update(probes, (count) => count + 1).pipe(
                   Effect.andThen(Ref.get(snapshotRef)),
                 ),
-                refreshUsage: (options) =>
-                  Ref.update(usageReads, (reads) => [...reads, options?.fresh === true]).pipe(
-                    Effect.andThen(
-                      Ref.update(snapshotRef, (current) => ({
-                        ...current,
-                        usageLimits: { checkedAt: "2026-06-10T00:05:00.000Z", windows: [] },
-                      })),
-                    ),
-                  ),
                 streamChanges: Stream.empty,
                 applyUsageLimits: () => Effect.void,
               },
-              invalidateCaches: Ref.update(invalidations, (count) => count + 1).pipe(
-                Effect.andThen(
-                  Ref.update(updateEvents, (events) => [...events, `invalidate:${name}`]),
-                ),
-              ),
-              afterUpdate: Ref.update(maintenanceReads, (reads) => [
-                ...reads,
-                "afterUpdate" as const,
-              ]).pipe(
-                Effect.andThen(
-                  Ref.update(updateEvents, (events) => [...events, `afterUpdate:${name}`]),
-                ),
-                Effect.andThen(Ref.get(hookFails)),
-                Effect.flatMap((fails) =>
-                  fails
-                    ? Effect.fail(new ProviderDriverError({ driver, instanceId, detail: "hook" }))
-                    : Effect.void,
-                ),
-              ),
+              invalidateCaches: Ref.update(invalidations, (count) => count + 1),
               orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
               textGeneration: {} as ProviderInstance["textGeneration"],
             } satisfies ProviderInstance;
-            const takeMaintenanceReads = Ref.getAndSet(maintenanceReads, []);
-            const takeUsageReads = Ref.getAndSet(usageReads, []);
-            return { instance, invalidations, probes, takeMaintenanceReads, takeUsageReads };
+            return { instance, invalidations, probes };
           });
         const first = yield* makeInstance("codex_first");
         const second = yield* makeInstance("codex_second");
@@ -1921,120 +1596,24 @@ it.layer(
             subscribeChanges: Effect.flatMap(PubSub.unbounded<void>(), PubSub.subscribe),
           },
         );
-        const layerModelManifest = Layer.succeed(ModelManifest.ModelManifest, {
-          current: Ref.get(manifest),
-          refresh: Effect.succeed(ModelManifest.BUNDLED_MODEL_MANIFEST),
-          forceRefresh: Ref.update(forceRefreshCalls, (count) => count + 1).pipe(
-            Effect.as(ModelManifest.BUNDLED_MODEL_MANIFEST),
-          ),
-          refreshOnDemand: Ref.get(manifest),
-          refreshInBackground: Effect.void,
-        });
-        const layerLatestVersions = Layer.effect(
-          ProviderLatestVersions.ProviderLatestVersions,
-          ProviderLatestVersions.make([
-            ["codex_first-package", "1.0.0"],
-            ["codex_second-package", "1.0.0"],
-          ]),
-        );
-        const readCachedVersion = (key: string, latest = "2.0.0") =>
-          ProviderLatestVersions.ProviderLatestVersions.use((latestVersions) =>
-            latestVersions.cached(key, Effect.succeed(latest)),
-          );
-
         yield* Effect.gen(function* () {
           const registry = yield* ProviderRegistry.ProviderRegistry;
 
           yield* registry.refreshInstance(first.instance.instanceId);
           yield* registry.refresh();
-          assert.strictEqual(yield* Ref.get(forceRefreshCalls), 0);
           assert.strictEqual(yield* Ref.get(first.invalidations), 0);
-          assert.strictEqual(yield* readCachedVersion("codex_first-package"), "1.0.0");
-          yield* first.takeMaintenanceReads;
 
           yield* registry.invalidateModelCaches({ instanceId: first.instance.instanceId });
-          // The instance refresh that follows resolves installer metadata fresh itself.
-          assert.deepStrictEqual(yield* first.takeMaintenanceReads, [false]);
-          assert.strictEqual(yield* Ref.get(forceRefreshCalls), 1);
           assert.strictEqual(yield* Ref.get(first.invalidations), 1);
           assert.strictEqual(yield* Ref.get(second.invalidations), 0);
-          assert.strictEqual(yield* readCachedVersion("codex_first-package"), "2.0.0");
-          assert.strictEqual(yield* readCachedVersion("codex_second-package"), "1.0.0");
 
           yield* registry.invalidateModelCaches({});
           assert.strictEqual(yield* Ref.get(first.invalidations), 2);
           assert.strictEqual(yield* Ref.get(second.invalidations), 1);
-          assert.strictEqual(yield* readCachedVersion("codex_second-package"), "2.0.0");
-          yield* first.takeMaintenanceReads;
-
-          // Only a cached workspace refresh leaves the fresh resolution to this call.
-          const workspace = { instanceId: first.instance.instanceId, cwd: process.cwd() };
-          yield* registry.invalidateModelCaches(workspace);
-          assert.deepStrictEqual(yield* first.takeMaintenanceReads, [true]);
-          yield* registry.invalidateModelCaches({ ...workspace, fresh: true });
-          assert.deepStrictEqual(yield* first.takeMaintenanceReads, [false]);
-
-          // An opened model picker probes only when the manifest differs from what the last pass saw.
-          const probesBefore = yield* Ref.get(second.probes);
-          yield* registry.refreshModelCatalog;
-          assert.strictEqual(yield* Ref.get(second.probes), probesBefore);
-          assert.strictEqual(yield* readCachedVersion("codex_second-package", "3.0.0"), "2.0.0");
-          yield* Ref.set(manifest, {
-            ...ModelManifest.BUNDLED_MODEL_MANIFEST,
-            updatedAt: "2999-01-01T00:00:00Z",
-          });
-          yield* registry.refreshModelCatalog;
-          yield* registry.refreshModelCatalog;
-          assert.strictEqual(yield* Ref.get(second.probes), probesBefore + 1);
-          // A changed manifest also rechecks latest CLI versions.
-          assert.strictEqual(yield* readCachedVersion("codex_second-package", "3.0.0"), "3.0.0");
-
-          // A limits refresh updates limits directly and skips full probes and maintenance checks.
-          const probesBeforeLimits = yield* Ref.get(first.probes);
-          yield* first.takeMaintenanceReads;
-          yield* registry.refreshUsageLimits();
-          assert.strictEqual(yield* Ref.get(first.probes), probesBeforeLimits);
-          assert.deepStrictEqual(yield* first.takeMaintenanceReads, []);
-          const refreshedFirst = (yield* registry.getProviders).find(
-            (entry) => entry.instanceId === first.instance.instanceId,
-          );
-          assert.strictEqual(refreshedFirst?.usageLimits?.checkedAt, "2026-06-10T00:05:00.000Z");
-          // Only a user's refresh lets providers skip their read interval.
-          assert.deepStrictEqual(yield* first.takeUsageReads, [false]);
-          yield* registry.refreshUsageLimits(undefined, { fresh: true });
-          yield* registry.refreshUsageLimits(second.instance.instanceId, { fresh: true });
-          assert.deepStrictEqual(yield* first.takeUsageReads, [true]);
-          assert.deepStrictEqual(yield* second.takeUsageReads, [false, true, true]);
-
-          yield* first.takeMaintenanceReads;
-          yield* Ref.set(updateEvents, []);
-          yield* registry.refreshAfterUpdate(first.instance.driverKind, first.instance.instanceId);
-          assert.deepStrictEqual((yield* first.takeMaintenanceReads).slice(0, 2), [
-            "afterUpdate",
-            true,
-          ]);
-          assert.notInclude(yield* second.takeMaintenanceReads, "afterUpdate");
-          // Instances sharing the replaced service must not cache its old version.
-          assert.strictEqual((yield* Ref.get(updateEvents))[0], "afterUpdate:codex_first");
-
-          // A failed hook leaves the probe to report what is running.
-          yield* Ref.set(hookFails, true);
-          const probesBeforeFailedHook = yield* Ref.get(first.probes);
-          const refreshed = yield* registry.refreshAfterUpdate(
-            first.instance.driverKind,
-            first.instance.instanceId,
-          );
-          assert.strictEqual(yield* Ref.get(first.probes), probesBeforeFailedHook + 1);
-          assert.include(
-            refreshed.map((provider) => provider.instanceId),
-            first.instance.instanceId,
-          );
         }).pipe(
           Effect.provide(
             ProviderRegistry.layer.pipe(
               Layer.provideMerge(layerInstanceRegistry),
-              Layer.provideMerge(layerModelManifest),
-              Layer.provideMerge(layerLatestVersions),
               Layer.provide(layerUnusedMutator),
               Layer.provideMerge(
                 ServerConfig.layerTest(process.cwd(), {
@@ -2046,99 +1625,6 @@ it.layer(
           ),
         );
       }),
-    );
-
-    it.effect(
-      "a second request for a cwd being scanned gets its result, even if the first leaves",
-      () =>
-        Effect.gen(function* () {
-          const driver = ProviderDriverKind.make("codex");
-          const instanceId = ProviderInstanceId.make("codex");
-          const provider = {
-            instanceId,
-            driver,
-            status: "ready",
-            enabled: true,
-            installed: true,
-            auth: { status: "authenticated" },
-            checkedAt: "2026-06-10T00:00:00.000Z",
-            version: "1.0.0",
-            models: [],
-            slashCommands: [],
-            skills: [],
-          } as const satisfies ServerProvider;
-          const scanStarted = yield* Deferred.make<void>();
-          const releaseScan = yield* Deferred.make<void>();
-          const scans = yield* Ref.make(0);
-          const instance: ProviderInstance = {
-            instanceId,
-            driverKind: driver,
-            continuationIdentity: { driverKind: driver, continuationKey: "codex:instance:codex" },
-            displayName: undefined,
-            enabled: true,
-            snapshot: {
-              resolveMaintenance: () =>
-                Effect.succeed(
-                  makeManualOnlyProviderMaintenanceCapabilities({
-                    provider: driver,
-                    packageName: null,
-                  }),
-                ),
-              getSnapshot: Effect.succeed(provider),
-              refresh: Effect.succeed(provider),
-              streamChanges: Stream.empty,
-              applyUsageLimits: () => Effect.void,
-            },
-            snapshotForCwd: () =>
-              Ref.update(scans, (count) => count + 1).pipe(
-                Effect.andThen(Deferred.succeed(scanStarted, undefined)),
-                Effect.andThen(Deferred.await(releaseScan)),
-                Effect.as(provider),
-              ),
-            orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
-            textGeneration: {} as ProviderInstance["textGeneration"],
-          };
-          const layerInstanceRegistry = Layer.succeed(
-            ProviderInstanceRegistry.ProviderInstanceRegistry,
-            {
-              getInstance: (requestedId) =>
-                Effect.succeed(requestedId === instanceId ? instance : undefined),
-              listInstances: Effect.succeed([instance]),
-              listUnavailable: Effect.succeed([]),
-              streamChanges: Stream.empty,
-              subscribeChanges: Effect.flatMap(PubSub.unbounded<void>(), PubSub.subscribe),
-            },
-          );
-          const scope = yield* Scope.make();
-          yield* Effect.addFinalizer(() => Scope.close(scope, Exit.void));
-          const runtimeServices = yield* Layer.build(
-            ProviderRegistry.layer.pipe(
-              Layer.provide(layerUnusedMutator),
-              Layer.provideMerge(layerInstanceRegistry),
-              Layer.provideMerge(
-                ServerConfig.layerTest(process.cwd(), {
-                  prefix: "t3-provider-registry-shared-workspace-scan-",
-                }),
-              ),
-              Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-            ),
-          ).pipe(Scope.provide(scope));
-
-          yield* Effect.gen(function* () {
-            const registry = yield* ProviderRegistry.ProviderRegistry;
-            const refresh = registry.refreshWorkspaceSnapshot({ instanceId, cwd: "/workspace" });
-            const first = yield* Effect.forkChild(refresh);
-            yield* Deferred.await(scanStarted);
-            const second = yield* Effect.forkChild(refresh, { startImmediately: true });
-            yield* Fiber.interrupt(first);
-            yield* Deferred.succeed(releaseScan, undefined);
-            assert.deepStrictEqual(
-              (yield* Fiber.join(second))[0]?.workspaceSnapshots?.map((snapshot) => snapshot.cwd),
-              ["/workspace"],
-            );
-            assert.strictEqual(yield* Ref.get(scans), 1);
-          }).pipe(Effect.provide(runtimeServices));
-        }),
     );
 
     // A login shell stand-in that prints the capture with one more PATH entry, as a profile edited
@@ -2196,13 +1682,6 @@ it.layer(
               displayName: undefined,
               enabled: true,
               snapshot: {
-                resolveMaintenance: () =>
-                  Effect.succeed(
-                    makeManualOnlyProviderMaintenanceCapabilities({
-                      provider: driver,
-                      packageName: null,
-                    }),
-                  ),
                 getSnapshot: Effect.succeed(provider),
                 refresh: Effect.succeed(provider),
                 streamChanges: Stream.empty,
@@ -2256,117 +1735,6 @@ it.layer(
       }),
     );
 
-    it.effect("rescans a requested cwd whose snapshot is still current", () =>
-      Effect.gen(function* () {
-        const h = yield* makeWorkspaceRescanHarness;
-        yield* h.seed("/barrier");
-        yield* h.seed("/workspace");
-        assert.deepEqual(yield* h.skillsOf("/workspace"), ["initial"]);
-        yield* Queue.offer(h.first.rescans, "/workspace");
-        const complete = yield* h.nextScan("/workspace");
-        yield* complete("hook");
-        yield* h.drainRescans;
-        assert.deepEqual(yield* h.skillsOf("/workspace"), ["hook"]);
-        // Clients that fetched the old skills are told to fetch again.
-        const scannedAt = (yield* h.registry.getProviders)[0]?.workspaceSnapshots?.find(
-          (snapshot) => snapshot.cwd === "/workspace",
-        )?.checkedAt;
-        assert.isString(scannedAt);
-        assert.equal(yield* h.rescannedAtOf, scannedAt);
-      }),
-    );
-
-    it.effect("scans scanCwd and keys the workspace snapshot by cwd", () =>
-      Effect.gen(function* () {
-        const driver = ProviderDriverKind.make("codex");
-        const instanceId = ProviderInstanceId.make("codex");
-        const provider = {
-          instanceId,
-          driver,
-          status: "ready",
-          enabled: true,
-          installed: true,
-          auth: { status: "authenticated" },
-          checkedAt: "2026-06-10T00:00:00.000Z",
-          version: "1.0.0",
-          models: [],
-          slashCommands: [],
-          skills: [],
-        } as const satisfies ServerProvider;
-        const scannedDirectories = yield* Ref.make<ReadonlyArray<string>>([]);
-        const instance: ProviderInstance = {
-          instanceId,
-          driverKind: driver,
-          continuationIdentity: { driverKind: driver, continuationKey: "codex:instance:codex" },
-          displayName: undefined,
-          enabled: true,
-          snapshot: {
-            resolveMaintenance: () =>
-              Effect.succeed(
-                makeManualOnlyProviderMaintenanceCapabilities({
-                  provider: driver,
-                  packageName: null,
-                }),
-              ),
-            getSnapshot: Effect.succeed(provider),
-            refresh: Effect.succeed(provider),
-            streamChanges: Stream.empty,
-            applyUsageLimits: () => Effect.void,
-          },
-          snapshotForCwd: (directory) =>
-            Ref.update(scannedDirectories, (directories) => [...directories, directory]).pipe(
-              Effect.as({
-                ...provider,
-                skills: [{ name: "finalize", path: `${directory}/finalize`, enabled: true }],
-              }),
-            ),
-          orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
-          textGeneration: {} as ProviderInstance["textGeneration"],
-        };
-        const layerInstanceRegistry = Layer.succeed(
-          ProviderInstanceRegistry.ProviderInstanceRegistry,
-          {
-            getInstance: (requestedId) =>
-              Effect.succeed(requestedId === instanceId ? instance : undefined),
-            listInstances: Effect.succeed([instance]),
-            listUnavailable: Effect.succeed([]),
-            streamChanges: Stream.empty,
-            subscribeChanges: Effect.flatMap(PubSub.unbounded<void>(), PubSub.subscribe),
-          },
-        );
-        const scope = yield* Scope.make();
-        yield* Effect.addFinalizer(() => Scope.close(scope, Exit.void));
-        const runtimeServices = yield* Layer.build(
-          ProviderRegistry.layer.pipe(
-            Layer.provide(layerUnusedMutator),
-            Layer.provideMerge(layerInstanceRegistry),
-            Layer.provideMerge(
-              ServerConfig.layerTest(process.cwd(), {
-                prefix: "t3-provider-registry-scan-cwd-",
-              }),
-            ),
-            Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-          ),
-        ).pipe(Scope.provide(scope));
-
-        yield* Effect.gen(function* () {
-          const registry = yield* ProviderRegistry.ProviderRegistry;
-          const providers = yield* registry.refreshWorkspaceSnapshot({
-            instanceId,
-            cwd: "/worktree",
-            scanCwd: "/project",
-          });
-          assert.deepStrictEqual(yield* Ref.get(scannedDirectories), ["/project"]);
-          assert.deepStrictEqual(
-            providers[0]?.workspaceSnapshots
-              ?.find((snapshot) => snapshot.cwd === "/worktree")
-              ?.skills?.map((skill) => skill.path),
-            ["/project/finalize"],
-          );
-        }).pipe(Effect.provide(runtimeServices));
-      }),
-    );
-
     it.effect("shares one in-flight pass between concurrent untargeted refreshes", () =>
       Effect.gen(function* () {
         const driver = ProviderDriverKind.make("codex");
@@ -2398,13 +1766,6 @@ it.layer(
             displayName: undefined,
             enabled: true,
             snapshot: {
-              resolveMaintenance: () =>
-                Effect.succeed(
-                  makeManualOnlyProviderMaintenanceCapabilities({
-                    provider: driver,
-                    packageName: null,
-                  }),
-                ),
               getSnapshot: Ref.get(latestSnapshot),
               refresh: Effect.gen(function* () {
                 const call = yield* Ref.updateAndGet(refreshCalls, (count) => count + 1);
@@ -2437,19 +1798,11 @@ it.layer(
             subscribeChanges: Effect.flatMap(PubSub.unbounded<void>(), PubSub.subscribe),
           },
         );
-        const layerModelManifest = Layer.succeed(ModelManifest.ModelManifest, {
-          current: Effect.succeed(ModelManifest.BUNDLED_MODEL_MANIFEST),
-          refresh: Effect.succeed(ModelManifest.BUNDLED_MODEL_MANIFEST),
-          forceRefresh: Effect.succeed(ModelManifest.BUNDLED_MODEL_MANIFEST),
-          refreshOnDemand: Effect.succeed(ModelManifest.BUNDLED_MODEL_MANIFEST),
-          refreshInBackground: Effect.void,
-        });
         const scope = yield* Scope.make();
         yield* Effect.addFinalizer(() => Scope.close(scope, Exit.void));
         const runtimeServices = yield* Layer.build(
           ProviderRegistry.layer.pipe(
             Layer.provide(layerUnusedMutator),
-            Layer.provide(layerModelManifest),
             Layer.provideMerge(instanceRegistryLayer),
             Layer.provideMerge(
               ServerConfig.layerTest(process.cwd(), {
@@ -2542,13 +1895,6 @@ it.layer(
           displayName: undefined,
           enabled: true,
           snapshot: {
-            resolveMaintenance: () =>
-              Effect.succeed(
-                makeManualOnlyProviderMaintenanceCapabilities({
-                  provider: driver,
-                  packageName: null,
-                }),
-              ),
             getSnapshot: Ref.get(snapshotRef),
             // Like a managed provider: publish the probe, let enrichment publish its result,
             // then return the probe after a slow tail such as ACP's refreshMethods.
@@ -2684,13 +2030,6 @@ it.layer(
             displayName: undefined,
             enabled: true,
             snapshot: {
-              resolveMaintenance: () =>
-                Effect.succeed(
-                  makeManualOnlyProviderMaintenanceCapabilities({
-                    provider: openCodeDriver,
-                    packageName: null,
-                  }),
-                ),
               getSnapshot: Effect.succeed(initialProvider),
               refresh: Effect.succeed(authoritativeProvider),
               streamChanges: Stream.fromPubSub(changes),
@@ -2788,13 +2127,6 @@ it.layer(
           displayName: undefined,
           enabled: true,
           snapshot: {
-            resolveMaintenance: () =>
-              Effect.succeed(
-                makeManualOnlyProviderMaintenanceCapabilities({
-                  provider: codexDriver,
-                  packageName: null,
-                }),
-              ),
             getSnapshot: Effect.succeed(cachedProvider),
             refresh: Effect.die(new Error("simulated refresh failure")),
             streamChanges: Stream.empty,
@@ -2848,38 +2180,6 @@ it.layer(
       }),
     );
 
-    describe("update results across refreshes", () => {
-      const instanceId = ProviderInstanceId.make("codex");
-
-      it.effect.each([
-        { status: "unchanged", advisory: "current", retired: true },
-        { status: "unchanged", advisory: "behind_latest", retired: false },
-        { status: "running", advisory: "current", retired: false },
-      ] as const)(
-        "a $status update result is retired: $retired when a refresh reports the provider $advisory",
-        ({ status, advisory, retired }) =>
-          Effect.gen(function* () {
-            const snapshot = yield* Ref.make<ServerProvider>(codexUpdateSnapshot("behind_latest"));
-            const runtimeServices = yield* buildRegistryOverSnapshot(snapshot);
-
-            yield* Effect.gen(function* () {
-              const registry = yield* ProviderRegistry.ProviderRegistry;
-              const state = makeUpdateState(status);
-              yield* registry.setProviderMaintenanceActionState({
-                instanceIds: [instanceId],
-                action: "update",
-                state,
-              });
-              yield* Ref.set(snapshot, codexUpdateSnapshot(advisory));
-
-              const [refreshed] = yield* registry.refresh(ProviderDriverKind.make("codex"));
-
-              expect(refreshed?.updateState).toEqual(retired ? undefined : state);
-            }).pipe(Effect.provide(runtimeServices));
-          }),
-      );
-    });
-
     it.effect("re-probes when settings change the codex binaryPath", () =>
       Effect.gen(function* () {
         const firstMissing = `t3code_codex_first_`;
@@ -2915,13 +2215,7 @@ it.layer(
         const layerProviderRegistry = ProviderRegistry.layer.pipe(
           Layer.provideMerge(
             ProviderInstanceRegistryHydration.layer.pipe(
-              Layer.provide(
-                Layer.mergeAll(
-                  PortScanner.layerTest,
-                  ProviderInstallationGate.layer,
-                  SqlitePersistence.layerMemory,
-                ),
-              ),
+              Layer.provide(Layer.mergeAll(PortScanner.layerTest, SqlitePersistence.layerMemory)),
             ),
           ),
           Layer.provideMerge(AntigravityInstallation.AntigravityInstallation.layer),
@@ -2941,10 +2235,8 @@ it.layer(
               ProviderEventLoggers.NoOpProviderEventLoggers,
             ),
           ),
-          Layer.provideMerge(ProviderLatestVersions.layer),
           Layer.provideMerge(McpProviderSessions.layer),
-          Layer.provideMerge(ModelManifest.layerTest),
-          Layer.provideMerge(ResetCreditCoordinator.layerTest),
+          Layer.provideMerge(ModelManifest.layerModelCatalog),
           Layer.provideMerge(
             OpenCodeRuntime.layer.pipe(Layer.provide(OpenCodeServerLedger.layerTest)),
           ),
@@ -3021,6 +2313,24 @@ it.layer(
   });
 
   describe("checkClaudeProviderStatus", () => {
+    it.effect("checks Claude with only --version and offers bundled models", () => {
+      const calls: string[][] = [];
+      return Effect.gen(function* () {
+        const snapshot = yield* checkClaudeProviderStatus(defaultClaudeSettings);
+        assert.deepEqual(calls, [["--version"]]);
+        assert.strictEqual(snapshot.status, "ready");
+        assert.deepEqual(snapshot.auth, { status: "unknown" });
+        assert.isNotEmpty(snapshot.models);
+      }).pipe(
+        Effect.provide(
+          layerMockSpawner((args) => {
+            calls.push([...args]);
+            return { stdout: "2.1.219\n", stderr: "", code: 0 };
+          }),
+        ),
+      );
+    });
+
     it.effect("adds models Claude Code reports that the catalog does not know", () =>
       Effect.gen(function* () {
         const status = yield* checkClaudeProviderStatus(
@@ -3088,7 +2398,7 @@ it.layer(
       ),
     );
 
-    it.effect("leaves skills unscanned until a project's composer asks for them", () =>
+    it.effect("leaves skills unscanned during the health check", () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
@@ -3104,17 +2414,6 @@ it.layer(
           ANTHROPIC_BASE_URL: "",
         });
         assert.deepStrictEqual(status.skills, []);
-
-        const workspace = yield* probeClaudeWorkspaceSnapshot(
-          settings,
-          status as ServerProvider,
-          path.join(homePath, "missing-project"),
-          { ANTHROPIC_BASE_URL: "" },
-        );
-        assert.deepStrictEqual(
-          workspace.skills.map((skill) => skill.name),
-          ["review"],
-        );
       }).pipe(
         Effect.provide(
           layerMockSpawner((args) => {

@@ -335,13 +335,19 @@ export function markdownDestinationHostPath(source: string): string | null {
   );
 }
 
-const DIRECT_IMAGE_SOURCE_PATTERN = /^(?:https?:|data:|blob:|\/\/)/i;
+const DIRECT_IMAGE_SOURCE_PATTERN = /^(?:data:|blob:)/i;
+const REMOTE_IMAGE_SOURCE_PATTERN = /^(?:https?:|\/\/)/i;
 const URI_SCHEME_PATTERN = /^[A-Za-z][A-Za-z0-9+.-]*:/;
 
 export type MarkdownImageSource =
   | { readonly _tag: "Direct"; readonly uri: string }
+  | { readonly _tag: "Remote"; readonly uri: string }
   | { readonly _tag: "WorkspaceFile"; readonly path: string; readonly relative?: true }
   | { readonly _tag: "Blocked" };
+
+export function remoteMarkdownImageLabel(uri: string, alt: unknown): string {
+  return (typeof alt === "string" && alt) || uri;
+}
 
 // A POSIX filename may contain a backslash, so only Windows roots treat it as a separator.
 function joinWorkspacePath(workspaceRoot: string, relativePath: string): string {
@@ -378,6 +384,9 @@ export function classifyMarkdownImageSource(
   }
   if (DIRECT_IMAGE_SOURCE_PATTERN.test(source)) {
     return { _tag: "Direct", uri: source };
+  }
+  if (REMOTE_IMAGE_SOURCE_PATTERN.test(source)) {
+    return { _tag: "Remote", uri: source };
   }
 
   const path = markdownDestinationHostPath(source);

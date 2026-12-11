@@ -12,7 +12,6 @@ export const TextGenerationPolicy = Schema.Struct({
   kind: TextGenerationPolicyKind,
   commitInstructions: Schema.optional(Schema.String),
   changeRequestInstructions: Schema.optional(Schema.String),
-  branchInstructions: Schema.optional(Schema.String),
   inferRepositoryConventions: Schema.Boolean,
 });
 export type TextGenerationPolicy = typeof TextGenerationPolicy.Type;

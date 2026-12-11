@@ -127,7 +127,6 @@ export type QueryAnswerHandler<Input, A> = (
 ) => Effect.Effect<void>;
 
 interface EnvironmentSubscriptionAtomOptions<Input, A, E, R> {
-  readonly sensitiveInput?: boolean;
   readonly label: string;
   readonly subscribe: (input: Input, environmentId: EnvironmentIdType) => Stream.Stream<A, E, R>;
   readonly completeWhen?: (value: A) => boolean;
@@ -958,10 +957,7 @@ export function createEnvironmentSubscriptionAtomFamily<R, ER, Input, A, E>(
   >,
 ) {
   const idleTtlMs = options.idleTtlMs ?? 5 * 60_000;
-  const label = (key: string) =>
-    options.sensitiveInput
-      ? `${options.label}:${parseEnvironmentRpcKey<Input>(key).environmentId}`
-      : `${options.label}:${key}`;
+  const label = (key: string) => `${options.label}:${key}`;
   const live = Atom.family((key: string) => {
     const target = parseEnvironmentRpcKey<Input>(key);
     return runtime

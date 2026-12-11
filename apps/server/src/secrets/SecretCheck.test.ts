@@ -11,8 +11,6 @@ import {
   type ServerProvider,
 } from "@t3tools/contracts";
 import type { AnyProviderDriver, ProviderInstance } from "@t3tools/provider-core/server/driver";
-import { makeManualOnlyProviderMaintenanceCapabilities } from "@t3tools/provider-core/server/maintenanceResolver";
-import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import { defineSecretProviderDriver } from "@t3tools/secret-provider-core/server/driver";
 import { defineSecretProvider } from "@t3tools/secret-provider-core/shared/definition";
@@ -118,13 +116,6 @@ const setup = Effect.fn("SecretCheckTest.setup")(function* (
           displayName: undefined,
           enabled: input.enabled,
           snapshot: {
-            resolveMaintenance: () =>
-              Effect.succeed(
-                makeManualOnlyProviderMaintenanceCapabilities({
-                  provider: driverKind,
-                  packageName: null,
-                }),
-              ),
             getSnapshot: Effect.succeed(snapshot),
             refresh: Effect.sync(() => {
               refreshed.push(input.instanceId);
@@ -186,8 +177,7 @@ const setup = Effect.fn("SecretCheckTest.setup")(function* (
 
 const layerTest = Layer.mergeAll(
   ServerConfig.layerTest(process.cwd(), { prefix: "t3-secret-check-" }),
-  ModelManifest.layerTest,
-  ProviderLatestVersions.layer,
+  ModelManifest.layerModelCatalog,
   Layer.succeed(
     HttpClient.HttpClient,
     HttpClient.make((request) =>

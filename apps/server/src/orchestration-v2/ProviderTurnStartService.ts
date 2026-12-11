@@ -48,7 +48,6 @@ import { withTurnStartReservation, withWorkspaceLease } from "../workspace/works
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
-import * as ProviderAuthService from "../provider/ProviderAuthService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
   makeRestoreMissingWorktree,
@@ -197,50 +196,6 @@ export const findBaselineSourceOrdinal = Effect.fn("findBaselineSourceOrdinal")(
   }
   return undefined;
 });
-
-const CUT_TURN_SETTLED = "cut-turn-settled";
-
-/**
- * The latest cancelled or interrupted turn when no adapter said whether it kept the request. Later
- * runs whose request the provider never got are passed over, since a session carries a stopped
- * request into the next turn and anything they carried was lost with them.
- */
-function unsettledStoppedProviderTurn(
-  projection: Pick<OrchestrationV2ThreadProjection, "runs" | "providerTurns">,
-  run: Pick<OrchestrationV2Run, "ordinal">,
-  providerThread: Pick<OrchestrationV2ProviderThread, "id" | "nativeThreadRef">,
-) {
-  const previousRuns = projection.runs
-    .filter(
-      (candidate) =>
-        candidate.ordinal < run.ordinal &&
-        candidate.providerThreadId === providerThread.id &&
-        candidate.startedAt !== null,
-    )
-    .toSorted((left, right) => right.ordinal - left.ordinal);
-  for (const previous of previousRuns) {
-    const turn =
-      previous.activeAttemptId === null
-        ? undefined
-        : projection.providerTurns.findLast(
-            (candidate) =>
-              candidate.runAttemptId === previous.activeAttemptId &&
-              candidate.providerThreadId === providerThread.id,
-          );
-    if (turn === undefined || !isDeliveredProviderTurn(turn)) continue;
-    const nativeTurnId = turn.nativeTurnRef?.nativeId;
-    if (
-      (previous.status !== "cancelled" && previous.status !== "interrupted") ||
-      nativeTurnId == null ||
-      (turn.status !== "cancelled" && turn.status !== "interrupted") ||
-      (turn.nativeThreadRef !== undefined &&
-        turn.nativeThreadRef.nativeId !== providerThread.nativeThreadRef?.nativeId)
-    )
-      return undefined;
-    return { run: previous, turn, nativeTurnId };
-  }
-  return undefined;
-}
 
 export const isProviderTurnStartError = Schema.is(ProviderTurnStartError);
 const isProviderAdapterProtocolError = Schema.is(ProviderAdapter.ProviderAdapterProtocolError);
@@ -410,7 +365,6 @@ export const layer: Layer.Layer<
   | GitWorkflowService.GitWorkflowService
   | ProjectService.ProjectService
   | ProjectSetupScriptRunner.ProjectSetupScriptRunner
-  | ProviderAuthService.ProviderAuthService
   | ProjectionStore.ProjectionStoreV2
   | ProviderSessionManager.ProviderSessionManagerV2
   | RunExecutionService.RunExecutionServiceV2
@@ -429,7 +383,6 @@ export const layer: Layer.Layer<
     const path = yield* Path.Path;
     const projects = yield* ProjectService.ProjectService;
     const setupScripts = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
-    const providerAuth = yield* ProviderAuthService.ProviderAuthService;
     const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
     const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
     const runExecution = yield* RunExecutionService.RunExecutionServiceV2;
@@ -965,104 +918,41 @@ export const layer: Layer.Layer<
       }
       if (
         providerMessage.attachments.length === 0 &&
-        providerMessage.text.trimStart().startsWith("/")
+        providerMessage.text.trim().toLowerCase() === "/compact" &&
+        !projection.hasConversation
       ) {
-        const isEmptyCompaction =
-          providerMessage.text.trim().toLowerCase() === "/compact" && !projection.hasConversation;
-        // Preparation may select a new provider; account commands still target the last native session.
-        const nativeThreads = new Map(
-          projection.providerThreads
-            .filter(
-              (candidate) => candidate.ownerNodeId === null && candidate.nativeThreadRef !== null,
-            )
-            .map((candidate) => [candidate.id, candidate]),
-        );
-        const previousNativeRun = projection.runs.reduce<OrchestrationV2Run | undefined>(
-          (previous, candidate) =>
-            candidate.ordinal < run.ordinal &&
-            candidate.providerThreadId !== null &&
-            nativeThreads.has(candidate.providerThreadId) &&
-            (previous === undefined || candidate.ordinal > previous.ordinal)
-              ? candidate
-              : previous,
-          undefined,
-        );
-        const nativeThread = nativeThreads.get(
-          previousNativeRun?.providerThreadId ??
-            projection.thread.activeProviderThreadId ??
-            providerThread.id,
-        );
-        const authInstanceId = nativeThread?.providerInstanceId ?? run.providerInstanceId;
-        const authResult = isEmptyCompaction
-          ? null
-          : yield* Effect.result(
-              providerAuth.tryHandlePromptCommand({
-                instanceId: authInstanceId,
-                text: projectComposerContextForProvider({
-                  text: providerMessage.text,
-                  records: providerMessage.context?.records ?? [],
-                }),
-                hasAttachments: false,
-                // A scheduled delivery keeps its task author's createdBy.
-                sentByPerson:
-                  providerMessage.createdBy === "user" &&
-                  providerMessage.scheduledTaskId === undefined,
-              }),
-            );
-        if (isEmptyCompaction || authResult?._tag === "Failure" || authResult?.success) {
-          const now = yield* DateTime.now;
-          const failure = isEmptyCompaction
-            ? makeProviderFailure({
-                class: "validation_error",
-                message: "Start a conversation before compacting this thread.",
-              })
-            : authResult?._tag === "Failure"
-              ? makeProviderFailure({
-                  class: "permission_error",
-                  message: authResult.failure.detail,
-                })
-              : undefined;
-          const status = failure === undefined ? "completed" : "failed";
-          yield* settleRunBeforeStart({
-            run,
-            rootNode,
-            attempt,
-            turnItems: projection.turnItems,
-            signal: isEmptyCompaction ? "empty-compaction" : "provider-sign-out",
-            status,
-            now,
-            startedAt: now,
-            providerInstanceId: authInstanceId,
-            itemProviderThreadId: nativeThread?.id ?? providerThread.id,
-            item:
-              failure !== undefined
-                ? {
-                    type: "error",
-                    title: isEmptyCompaction
-                      ? "Cannot compact an empty thread"
-                      : "Provider sign-out failed",
-                    failure,
-                  }
-                : {
-                    type: "command_execution",
-                    title: "Provider signed out",
-                    input: providerMessage.text.trim(),
-                    output: "Provider signed out",
-                    exitCode: 0,
-                  },
-            providerThreadUpdate: {
-              ...providerThread,
-              status:
-                providerThread.status === "error"
-                  ? "error"
-                  : providerThread.nativeThreadRef === null
-                    ? "not_loaded"
-                    : "idle",
-              updatedAt: now,
-            },
-          });
-          return;
-        }
+        const now = yield* DateTime.now;
+        yield* settleRunBeforeStart({
+          run,
+          rootNode,
+          attempt,
+          turnItems: projection.turnItems,
+          signal: "empty-compaction",
+          status: "failed",
+          now,
+          startedAt: now,
+          providerInstanceId: run.providerInstanceId,
+          itemProviderThreadId: providerThread.id,
+          item: {
+            type: "error",
+            title: "Cannot compact an empty thread",
+            failure: makeProviderFailure({
+              class: "validation_error",
+              message: "Start a conversation before compacting this thread.",
+            }),
+          },
+          providerThreadUpdate: {
+            ...providerThread,
+            status:
+              providerThread.status === "error"
+                ? "error"
+                : providerThread.nativeThreadRef === null
+                  ? "not_loaded"
+                  : "idle",
+            updatedAt: now,
+          },
+        });
+        return;
       }
       const recreateResult = yield* Effect.result(restoreMissingWorktree(projection.thread));
       if (recreateResult._tag === "Failure") {
@@ -1191,7 +1081,6 @@ export const layer: Layer.Layer<
       // restart superseded, and the session cannot be reused until those turns stop.
       const abandonedTurns = abandonedProviderTurns(projection, run, providerThread.id);
       const abandonedTurn = abandonedTurns.at(-1)?.turn;
-      let providerTurns = projection.providerTurns;
       if (abandonedTurn !== undefined) {
         const liveSession = yield* providerSessions.get(providerSessionId);
         if (Option.isSome(liveSession)) {
@@ -1238,10 +1127,6 @@ export const layer: Layer.Layer<
           events: repairEvents,
         });
         if (!repaired.committed) return;
-        const repairedTurns = new Map(
-          repairEvents.map((event) => [event.payload.id, event.payload]),
-        );
-        providerTurns = providerTurns.map((turn) => repairedTurns.get(turn.id) ?? turn);
       }
       const sourceOrdinalWithinScope = yield* findBaselineSourceOrdinal(
         projection.runs,
@@ -1354,94 +1239,6 @@ export const layer: Layer.Layer<
           },
         });
         return;
-      }
-      const cutTurn = unsettledStoppedProviderTurn(
-        { runs: projection.runs, providerTurns },
-        run,
-        providerThread,
-      );
-      // A cut turn the provider did not keep may itself have carried an earlier stopped request,
-      // which is lost with it, so keep asking back to a turn the provider kept.
-      const droppedCutTurns: Array<NonNullable<typeof cutTurn>> = [];
-      for (
-        let candidate = cutTurn;
-        candidate !== undefined &&
-        session.nativeTurnKept !== undefined &&
-        !(yield* (
-          session
-            .nativeTurnKept({ providerThread, nativeTurnId: candidate.nativeTurnId })
-            // As when the turn ends: an unknown answer resends the request rather than losing it.
-            .pipe(Effect.orElseSucceed(() => false))
-        ));
-        candidate = unsettledStoppedProviderTurn(
-          { runs: projection.runs, providerTurns },
-          candidate.run,
-          providerThread,
-        )
-      ) {
-        droppedCutTurns.push(candidate);
-      }
-      const earliestCutTurn = droppedCutTurns.at(-1);
-      if (earliestCutTurn !== undefined) {
-        // Settle them as a Stop would: mark each request dropped and take back their inline
-        // context, so this turn resends all of it. Starting again reads the settled state.
-        const occurredAt = yield* DateTime.now;
-        const allocateEventId = () =>
-          idAllocator.allocate.event({ threadId: projection.thread.id });
-        // Its attempt starts before it delivers anything, so later inline deliveries are its own,
-        // including handoffs carried from an earlier run that they still target.
-        const cutStartedAt =
-          projection.attempts.find(
-            (candidate) => candidate.id === earliestCutTurn.run.activeAttemptId,
-          )?.startedAt ?? earliestCutTurn.run.startedAt;
-        const settled = yield* eventSink.writeIfRunCurrent({
-          threadId: projection.thread.id,
-          runId: run.id,
-          activeAttemptId: attempt.id,
-          expectedStatus: "starting",
-          events: [
-            ...(yield* Effect.forEach(droppedCutTurns, (dropped) =>
-              Effect.map(allocateEventId(), (id) => ({
-                id,
-                type: "provider-turn.updated" as const,
-                threadId: projection.thread.id,
-                runId: dropped.run.id,
-                nodeId: dropped.turn.nodeId,
-                providerInstanceId: dropped.run.providerInstanceId,
-                occurredAt,
-                payload: { ...dropped.turn, promptDropped: true as const },
-              })),
-            )),
-            ...(yield* Effect.forEach(
-              projection.contextHandoffs.filter(
-                (handoff) =>
-                  handoff.delivery?.status === "inline" &&
-                  handoff.delivery.nativeThreadId === providerThread.nativeThreadRef?.nativeId &&
-                  (droppedCutTurns.some((dropped) => handoff.targetRunId === dropped.run.id) ||
-                    (cutStartedAt !== null &&
-                      DateTime.isGreaterThanOrEqualTo(handoff.updatedAt, cutStartedAt))),
-              ),
-              ({ delivery: _delivery, ...handoff }) => {
-                const owner =
-                  droppedCutTurns.find((dropped) => handoff.targetRunId === dropped.run.id) ??
-                  earliestCutTurn;
-                return Effect.map(allocateEventId(), (id) => ({
-                  id,
-                  type: "context-handoff.updated" as const,
-                  threadId: projection.thread.id,
-                  runId: owner.run.id,
-                  providerInstanceId: owner.run.providerInstanceId,
-                  occurredAt,
-                  payload: { ...handoff, updatedAt: occurredAt },
-                }));
-              },
-            )),
-          ],
-        });
-        if (!settled.committed) return;
-        // The restarted start captures the same baseline; never let the two write at once.
-        yield* baseline;
-        return CUT_TURN_SETTLED;
       }
       const loadFromProvider = Effect.fn("ProviderTurnStartService.loadFromProvider")(function* (
         load: Effect.Effect<OrchestrationV2ProviderThread, ProviderAdapter.ProviderAdapterV2Error>,
@@ -3015,23 +2812,16 @@ export const layer: Layer.Layer<
             (yield* projects
               .getById(thread.projectId, { includeDeleted: true })
               .pipe(Effect.map((project) => Option.getOrUndefined(project)?.workspaceRoot)));
-          // Settling a turn a restart cut off changes what a start reads, so it starts once more.
-          const startSettled = start(input, captureStartingRun).pipe(
-            Effect.filterOrElse(
-              (started) => started !== CUT_TURN_SETTLED,
-              () => start(input, captureStartingRun),
-            ),
-            Effect.map((started) => (started === CUT_TURN_SETTLED ? undefined : started)),
-          );
+          const startTurn = start(input, captureStartingRun);
           const providerTurn = yield* cwd === undefined
-            ? startSettled
+            ? startTurn
             : withTurnStartReservation(
                 fileSystem,
                 path,
                 path.resolve(cwd),
                 thread.worktreePath === null
-                  ? startSettled
-                  : withWorkspaceLease(path.resolve(thread.worktreePath), startSettled),
+                  ? startTurn
+                  : withWorkspaceLease(path.resolve(thread.worktreePath), startTurn),
               );
           if (providerTurn !== undefined && "worktreeSetup" in providerTurn) {
             yield* providerTurn.worktreeSetup;

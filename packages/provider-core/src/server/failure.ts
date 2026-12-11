@@ -205,7 +205,7 @@ function curatedCauseMessages(cause: unknown): {
           if ((cause as Record<string, unknown>).code !== -32000) break;
           return {
             known:
-              "The provider needs you to sign in. Sign in from its provider settings or with its own CLI or app, then retry the turn.",
+              "The provider needs you to sign in. Sign in with its own CLI or app, then retry the turn.",
             category: categoryMessage(),
           };
         case "ContextHandoffDeliveryUncertainError":

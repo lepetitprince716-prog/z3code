@@ -117,7 +117,7 @@ const seedDevReplayInstance = Effect.fn("ProviderInstanceRegistryHydration.seedD
       displayName: "Replay (dev)",
       ...existing,
       driver: ProviderDriverKind.make("acpRegistry"),
-      config: { ...existingConfig, source: "local", commandPath, commandArgs: [agentPath] },
+      config: { ...existingConfig, commandPath, commandArgs: [agentPath] },
     };
     yield* serverSettings.updateProviderInstance({
       operation: "upsert",

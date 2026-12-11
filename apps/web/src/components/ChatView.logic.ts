@@ -553,16 +553,16 @@ export function getAntigravitySendBlockReason(
 ): string | null {
   if (provider?.driver !== "antigravity") return null;
   if (!provider.installed) {
-    return resolve(msg("Install Antigravity in provider settings before sending."));
-  }
-  if (provider.auth.status === "unauthenticated") {
-    return resolve(msg("Sign in to Antigravity in provider settings before sending."));
+    return resolve(msg("Install the Antigravity CLI on this workstation before sending."));
   }
   const slug = model.trim();
   if (slug.length === 0) return resolve(msg("Choose an Antigravity model before sending."));
-  if (provider.auth.status === "unknown") return null;
+  // The CLI checks sign-in when the session opens, including after a terminal login.
+  if (provider.auth.status !== "authenticated") return null;
   if (provider.models.length === 0) {
-    return resolve(msg("Refresh Antigravity models in provider settings before sending."));
+    return resolve(
+      msg("Antigravity did not report any models. Check the instance’s sign-in and try again."),
+    );
   }
   if (
     provider.status === "ready" &&

@@ -240,12 +240,14 @@ describe("ServerSettings.sourceControlWritingStyle", () => {
 it("loads settings saved with keys of removed features and drops them", () => {
   const settings = decodeServerSettings({
     requireConnectDeviceApproval: true,
+    mcpGatewayEnabled: true,
     enableDeviceSupport: true,
     deviceHosts: [{ id: "mini", label: "Mac mini", target: "user@mini", port: 2222 }],
     htmlPreviewWidth: "wide",
     defaultAutoPull: true,
   });
   expect(settings.defaultAutoPull).toBe(true);
+  expect(settings).not.toHaveProperty("mcpGatewayEnabled");
   expect(settings).not.toHaveProperty("deviceHosts");
   expect(settings).not.toHaveProperty("enableDeviceSupport");
   expect(settings).not.toHaveProperty("htmlPreviewWidth");
