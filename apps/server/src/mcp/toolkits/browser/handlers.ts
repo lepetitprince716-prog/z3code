@@ -37,7 +37,7 @@ export const layer = McpToolAccess.toLayer(BrowserToolkit, {
           return { output: result.output, screenshots: result.screenshots };
         case "UserInControl":
           return {
-            output: `The user has control of this task space in ego lite. Stop and wait until they say they are done, then start your next script with \`task = await takeOverTaskSpace("${result.spaceName}");\`.`,
+            output: `The user has control of this thread's task space, "${result.spaceName}", in ego lite. Stop and wait until they say you may continue.\n\n${result.output}`,
             screenshots: [],
           };
         case "TimedOut":

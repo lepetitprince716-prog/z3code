@@ -33,8 +33,8 @@ export type BrowserScriptResult =
   | { readonly _tag: "Failed"; readonly output: string }
   | { readonly _tag: "Unreachable"; readonly output: string }
   | { readonly _tag: "TimedOut"; readonly timeoutMs: number }
-  /** The user took the task space over; the agent resumes it by this name once they are done. */
-  | { readonly _tag: "UserInControl"; readonly spaceName: string };
+  /** The user holds the task space; the agent's own script reclaims it once the user agrees. */
+  | { readonly _tag: "UserInControl"; readonly spaceName: string; readonly output: string };
 
 export class BrowserBackend extends Context.Service<
   BrowserBackend,
@@ -49,7 +49,7 @@ export class BrowserBackend extends Context.Service<
     }) => Effect.Effect<BrowserScriptResult, BrowserBackendError>;
     /** Without a topic, the guide's contents and opening section. */
     readonly guide: (topic: string | undefined) => Effect.Effect<string, BrowserBackendError>;
-    /** Closes the pages the agent opened, keeps the ones the user adopted, and deletes the thread's screenshots. */
+    /** Finishes a space the agent controls, keeping the user's pages, leaves one the user holds alone, and deletes the thread's screenshots. */
     readonly endTaskSpace: (threadId: ThreadId) => Effect.Effect<void, BrowserBackendError>;
   }
 >()("t3/browser/BrowserBackend") {}

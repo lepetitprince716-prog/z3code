@@ -21,7 +21,7 @@ const CLI = "ego-browser";
 const APP_INFO_PLIST = "/Applications/ego lite.app/Contents/Info.plist";
 const UNREACHABLE_EXIT_CODE = 5;
 // Printed without `--session`, an uncaught SDK error has no `error_code`; ego lite's own host
-// recognizes a takeover by this text.
+// recognizes a takeover by this text, and the prelude's stand-in `task` throws it too.
 const USER_IN_CONTROL_TEXT = "Control of this task space is with the user";
 const UNAVAILABLE: BrowserAvailability = { available: false };
 
@@ -29,18 +29,28 @@ const UNAVAILABLE: BrowserAvailability = { available: false };
 const taskSpaceName = (threadId: ThreadId) =>
   `z3code-${NodeCrypto.createHash("sha256").update(threadId).digest("hex").slice(0, 16)}`;
 
-// One line, so the agent's line numbers stay its own. While the user holds the space, `task`
-// stays unset and the agent's script takes it back with takeOverTaskSpace.
+const findSpace = (name: string) =>
+  `(await listTaskSpaces()).find((entry) => entry.name === ${name})`;
+
+// One line, so the agent's line numbers stay its own, and no top-level names, so the agent may
+// declare `task` itself. A space the user holds is never taken back here: `task` throws on use,
+// and the agent's own script reclaims the space once the user agrees. `await` asks for `then`.
 const scriptPrelude = (spaceName: string, shotsDir: string) => {
   const name = JSON.stringify(spaceName);
-  return `const SHOTS = ${JSON.stringify(shotsDir)}; let task; try { task = await useTaskSpace(${name}); } catch (error) { if (error.error_code === "EGO_TASK_SPACE_NOT_FOUND") task = await createTaskSpace(${name}); else if (error.error_code !== "EGO_TASK_SPACE_USER_IN_CONTROL") throw error; } `;
+  return `globalThis.SHOTS = ${JSON.stringify(shotsDir)}; globalThis.task = await (async () => { const space = ${findSpace(name)}; if (space === undefined) return createTaskSpace(${name}); if (space.ownership === "agent") return useTaskSpace(${name}); const held = new Error(\`${USER_IN_CONTROL_TEXT}. Once they say you may continue, take it back with: task = await \${space.ownership === "user" ? "claimTaskSpace" : "takeOverTaskSpace"}(${name});\`); return new Proxy({}, { get: (_, key) => { if (key !== "then") throw held; } }); })(); `;
 };
 
-const finishScript = (spaceName: string) =>
-  `try { const t = await useTaskSpace(${JSON.stringify(spaceName)}); await t.finish({ keep: [] }); } catch (error) { if (error.error_code !== "EGO_TASK_SPACE_NOT_FOUND") throw error; }`;
+// Only a space the agent controls is finished; one the user holds is theirs to keep.
+const finishScript = (spaceName: string) => {
+  const name = JSON.stringify(spaceName);
+  return `const space = ${findSpace(name)}; if (space?.ownership === "agent") await (await useTaskSpace(${name})).finish({ keep: [] });`;
+};
+
+const THREAD_USAGE =
+  "In the browser tool, `task` is already this thread's task space and `SHOTS` an absolute folder whose PNG files come back as images. Where the guide below creates or opens a space by name, use `task` instead, and work in no other space.";
 
 interface GuideSection {
-  readonly title: string;
+  readonly headings: ReadonlyArray<string>;
   readonly text: string;
 }
 
@@ -48,10 +58,13 @@ const guideSections = (guide: string): ReadonlyArray<GuideSection> =>
   guide
     .split(/^(?=## )/m)
     .slice(1)
-    .map((text) => ({ title: text.slice(3, text.indexOf("\n")).trim(), text: text.trimEnd() }));
+    .map((text) => ({
+      headings: [...text.matchAll(/^#{2,3} (.+)$/gm)].map(([, heading]) => heading ?? ""),
+      text: text.trimEnd(),
+    }));
 
 const guideContents = (sections: ReadonlyArray<GuideSection>) =>
-  `Sections:\n${sections.map((section) => `- ${section.title}`).join("\n")}`;
+  `Sections:\n${sections.map((section) => `- ${section.headings.join(" / ")}`).join("\n")}`;
 
 const make = Effect.gen(function* () {
   const processRunner = yield* ProcessRunner.ProcessRunner;
@@ -123,7 +136,7 @@ const make = Effect.gen(function* () {
         };
       }
       if (output.includes(USER_IN_CONTROL_TEXT)) {
-        return { _tag: "UserInControl", spaceName };
+        return { _tag: "UserInControl", spaceName, output };
       }
       return result.code === UNREACHABLE_EXIT_CODE
         ? { _tag: "Unreachable", output }
@@ -161,13 +174,15 @@ const make = Effect.gen(function* () {
   const guide = Effect.fn("EgoLite.guide")(function* (topic: string | undefined) {
     const sections = guideSections(yield* readGuide);
     if (topic === undefined) {
-      return [guideContents(sections), sections[0]?.text ?? ""].join("\n\n");
+      return [THREAD_USAGE, guideContents(sections), sections[0]?.text ?? ""].join("\n\n");
     }
     const needle = topic.toLowerCase();
-    const matches = sections.filter((section) => section.title.toLowerCase().includes(needle));
-    return matches.length === 0
-      ? guideContents(sections)
-      : matches.map((section) => section.text).join("\n\n");
+    const matches = sections.filter((section) =>
+      section.headings.some((heading) => heading.toLowerCase().includes(needle)),
+    );
+    const body =
+      matches.length === 0 ? [guideContents(sections)] : matches.map((section) => section.text);
+    return [THREAD_USAGE, ...body].join("\n\n");
   });
 
   const endTaskSpace = Effect.fn("EgoLite.endTaskSpace")(function* (threadId: ThreadId) {
