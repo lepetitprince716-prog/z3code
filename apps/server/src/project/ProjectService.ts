@@ -228,7 +228,6 @@ export const make = Effect.gen(function* () {
     faviconPath: row.faviconPath ?? enrichment?.faviconPath ?? null,
     defaultModelSelection: row.defaultModelSelection,
     defaultThreadEnvMode: row.defaultThreadEnvMode,
-    autoPull: row.autoPull,
     projectIcon: row.projectIcon,
     scripts: row.scripts,
     trackedFolders: row.trackedFolders,
@@ -585,15 +584,11 @@ export const make = Effect.gen(function* () {
   // Once project settings are folded, project defaults resolve from Settings only, where the app's editor saves them.
   const saveProjectSettings = (
     projectId: ProjectId,
-    input: Pick<
-      ProjectUpdateInput,
-      "scripts" | "defaultModelSelection" | "defaultThreadEnvMode" | "autoPull"
-    >,
+    input: Pick<ProjectUpdateInput, "scripts" | "defaultModelSelection" | "defaultThreadEnvMode">,
   ) =>
     input.scripts === undefined &&
     input.defaultModelSelection === undefined &&
-    input.defaultThreadEnvMode === undefined &&
-    input.autoPull === undefined
+    input.defaultThreadEnvMode === undefined
       ? Effect.void
       : serverSettings.getSettings.pipe(
           // A patch replaces the project's whole entry, so its other overrides are carried over.
@@ -607,7 +602,6 @@ export const make = Effect.gen(function* () {
               ...(input.defaultThreadEnvMode == null
                 ? {}
                 : { defaultThreadEnvMode: input.defaultThreadEnvMode }),
-              ...(input.autoPull === undefined ? {} : { defaultAutoPull: input.autoPull }),
             };
             // A cleared project default inherits the machine's setting again.
             if (input.defaultModelSelection === null) delete entry.defaultModelSelection;
@@ -694,7 +688,6 @@ export const make = Effect.gen(function* () {
         ...(input.defaultModelSelection === undefined
           ? {}
           : { defaultModelSelection: input.defaultModelSelection }),
-        ...(input.autoPull === undefined ? {} : { autoPull: input.autoPull }),
         ...(input.projectIcon === undefined ? {} : { projectIcon: input.projectIcon }),
         ...(input.faviconPath === undefined ? {} : { faviconPath: input.faviconPath }),
         ...(input.defaultThreadEnvMode === undefined

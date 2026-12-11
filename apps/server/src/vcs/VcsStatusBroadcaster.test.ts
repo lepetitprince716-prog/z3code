@@ -33,7 +33,6 @@ import * as VcsAutomaticFetchInterval from "./VcsAutomaticFetchInterval.ts";
 import * as VcsStatusBroadcaster from "./VcsStatusBroadcaster.ts";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
-import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
 
 const TEST_EPOCH = DateTime.makeUnsafe("1970-01-01T00:00:00.000Z");
 
@@ -727,71 +726,6 @@ describe("VcsStatusBroadcaster", () => {
         assert.equal(state.remoteInvalidationCalls, 1);
         assert.equal(state.remoteStatusCalls, 1);
       }).pipe(Effect.provide(layerTestFor(state)));
-    },
-  );
-
-  it.effect.skipIf(!symlinksSupported)(
-    "automatically pulls an enabled clean default branch when status detects it is behind",
-    () => {
-      let remoteStatus: VcsStatusRemoteResult = { ...baseRemoteStatus, behindCount: 2 };
-      let pullCalls = 0;
-      let configuredWorkspaceRoot = "";
-      const localStatus: VcsStatusLocalResult = {
-        ...baseLocalStatus,
-        isDefaultRef: true,
-        refName: "main",
-      };
-      const layerTest = VcsStatusBroadcaster.layer.pipe(
-        Layer.provideMerge(NodeServices.layer),
-        Layer.provide(layerBackgroundPolicy(() => true)),
-        Layer.provide(
-          Layer.succeed(VcsStatusBroadcaster.VcsAutoPullPolicy, {
-            isEnabled: (cwd) => Effect.succeed(cwd === configuredWorkspaceRoot),
-          }),
-        ),
-        Layer.provide(
-          Layer.mock(GitWorkflowService.GitWorkflowService)({
-            localStatus: () => Effect.succeed(localStatus),
-            currentBranch: () => Effect.succeed(localStatus.refName),
-            readStatusRefreshRefs: () => Effect.succeed("refs"),
-            readStatusPoll: () => Effect.succeed(null),
-            readRefSnapshot: () => Effect.succeed("refs"),
-            remoteStatus: () => Effect.succeed(remoteStatus),
-            invalidateLocalStatus: () => Effect.void,
-            invalidateRemoteStatus: () => Effect.void,
-            invalidateStatus: () => Effect.void,
-            pullCurrentBranch: () =>
-              Effect.sync(() => {
-                pullCalls += 1;
-                remoteStatus = { ...remoteStatus, behindCount: 0 };
-                return {
-                  status: "pulled" as const,
-                  refName: "main",
-                  upstreamRef: "origin/main",
-                };
-              }),
-          }),
-        ),
-      );
-
-      return Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const realDir = yield* fileSystem.makeTempDirectoryScoped({
-          prefix: "t3-vcs-auto-pull-real-",
-        });
-        const linkParent = yield* fileSystem.makeTempDirectoryScoped({
-          prefix: "t3-vcs-auto-pull-link-",
-        });
-        configuredWorkspaceRoot = path.join(linkParent, "repo-link");
-        yield* fileSystem.symlink(realDir, configuredWorkspaceRoot);
-
-        const broadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
-        const status = yield* broadcaster.refreshStatus(configuredWorkspaceRoot);
-
-        assert.equal(pullCalls, 1);
-        assert.equal(status.behindCount, 0);
-      }).pipe(Effect.provide(layerTest));
     },
   );
 

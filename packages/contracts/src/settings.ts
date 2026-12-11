@@ -1019,7 +1019,6 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
   "defaultThreadEnvMode",
   "newWorktreesStartFromOrigin",
   "worktreeSubmodules",
-  "defaultAutoPull",
   "defaultProjectScripts",
   "textGenerationModelSelection",
   "threadTitleInstructions",
@@ -1056,7 +1055,6 @@ export const ProjectSettingsOverrides = Schema.Struct({
   defaultThreadEnvMode: Schema.optionalKey(ThreadEnvMode),
   newWorktreesStartFromOrigin: Schema.optionalKey(Schema.Boolean),
   worktreeSubmodules: ForwardCompatibleOptional(WorktreeSubmodules),
-  defaultAutoPull: Schema.optionalKey(Schema.Boolean),
   defaultProjectScripts: Schema.optionalKey(Schema.Array(ProjectScript)),
   textGenerationModelSelection: Schema.optionalKey(ModelSelection),
   threadTitleInstructions: Schema.optionalKey(TrimmedString),
@@ -1227,14 +1225,10 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
 
-  defaultAutoPull: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   defaultProjectScripts: Schema.Array(ProjectScript).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
   projectScriptOverrides: Schema.Record(ProjectId, Schema.NullOr(Schema.Array(ProjectScript))).pipe(
-    Schema.withDecodingDefault(Effect.succeed({})),
-  ),
-  projectAutoPullOverrides: Schema.Record(ProjectId, Schema.Boolean).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
   defaultModelSelection: Schema.NullOr(ModelSelection).pipe(
@@ -1455,10 +1449,7 @@ const SPARSE_NESTED_SETTINGS_KEYS: ReadonlySet<string> = new Set([
   "sourceControlWritingStyle",
 ]);
 
-const LEGACY_PROJECT_OVERRIDE_KEYS = [
-  "projectAutoPullOverrides",
-  "projectScriptOverrides",
-] as const;
+const LEGACY_PROJECT_OVERRIDE_KEYS = ["projectScriptOverrides"] as const;
 
 /** Compiled defaults digest gating sparse wire settings; mismatches fall back to full settings. */
 export const SERVER_SETTINGS_DEFAULTS_DIGEST = canonicalJsonDigest({
@@ -1503,24 +1494,18 @@ function sameJsonValue(left: unknown, right: unknown): boolean {
 }
 
 function deriveLegacyProjectOverridesEncoded(projectSettingsOverrides: unknown): {
-  readonly projectAutoPullOverrides: Record<string, unknown>;
   readonly projectScriptOverrides: Record<string, unknown>;
 } {
-  const projectAutoPullOverrides: Record<string, unknown> = {};
   const projectScriptOverrides: Record<string, unknown> = {};
   if (isPlainJsonRecord(projectSettingsOverrides)) {
     for (const [projectId, rawEntry] of Object.entries(projectSettingsOverrides)) {
       if (!isPlainJsonRecord(rawEntry)) continue;
-      if (rawEntry.defaultAutoPull !== undefined) {
-        projectAutoPullOverrides[projectId] = rawEntry.defaultAutoPull;
-      }
       if (rawEntry.defaultProjectScripts !== undefined) {
         projectScriptOverrides[projectId] = rawEntry.defaultProjectScripts;
       }
     }
   }
   return {
-    projectAutoPullOverrides,
     projectScriptOverrides,
   };
 }
@@ -1532,7 +1517,7 @@ function stripDefaultEncodedServerSettings(
   const sparse: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(encoded)) {
     if (value === undefined) continue;
-    if (key === "projectAutoPullOverrides" || key === "projectScriptOverrides") {
+    if (key === "projectScriptOverrides") {
       if (!sameJsonValue(value, derivedLegacy[key])) {
         sparse[key] = value;
       }
@@ -1909,13 +1894,9 @@ export const ServerSettingsPatch = Schema.Struct({
   continueThreadsAfterServerUpdate: Schema.optionalKey(Schema.Boolean),
   keepAwakeWhileAgentsWork: Schema.optionalKey(Schema.Boolean),
   requireConnectDeviceApproval: Schema.optionalKey(Schema.Boolean),
-  defaultAutoPull: Schema.optionalKey(Schema.Boolean),
   defaultProjectScripts: Schema.optionalKey(Schema.Array(ProjectScript)),
   projectScriptOverrides: Schema.optionalKey(
     Schema.Record(ProjectId, Schema.NullOr(Schema.Array(ProjectScript))),
-  ),
-  projectAutoPullOverrides: Schema.optionalKey(
-    Schema.Record(ProjectId, Schema.NullOr(Schema.Boolean)),
   ),
   defaultModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
   defaultRuntimeMode: Schema.optionalKey(RuntimeMode),

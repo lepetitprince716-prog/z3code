@@ -1462,7 +1462,7 @@ describe("MCP gateway query inputs", () => {
           const baseConfig = {
             ...CONFIG,
             settings: {
-              defaultAutoPull: false,
+              sidebarAutoSettleKeepPullRequests: false,
               mcpGatewayEnabled: true,
               mcpServers: {
                 linear: {
@@ -1519,7 +1519,7 @@ describe("MCP gateway query inputs", () => {
             ...baseConfig,
             settings: {
               ...baseConfig.settings,
-              defaultAutoPull: true,
+              sidebarAutoSettleKeepPullRequests: true,
               mcpServers: {
                 linear: {
                   enabled: true,
@@ -2138,7 +2138,7 @@ describe("derived server query triggers", () => {
             },
           ],
           settings: {
-            defaultAutoPull: false,
+            sidebarAutoSettleKeepPullRequests: false,
             disabledSkills: [],
             mcpServers: {},
             projectSettingsOverrides: {},
@@ -2203,7 +2203,7 @@ describe("derived server query triggers", () => {
               ],
             },
           ],
-          settings: { ...baseConfig.settings, defaultAutoPull: true },
+          settings: { ...baseConfig.settings, sidebarAutoSettleKeepPullRequests: true },
         } as unknown as ServerConfig);
         yield* Effect.yieldNow;
         expect(toolsCalls).toBe(1);

@@ -594,13 +594,13 @@ it.effect(
       const pollsBeforeSettingsEdit = pollCount;
       yield* Queue.offer(settingsChanges, {
         ...hubSettings,
-        defaultAutoPull: !hubSettings.defaultAutoPull,
+        sidebarAutoSettleKeepPullRequests: !hubSettings.sidebarAutoSettleKeepPullRequests,
         usageLimitSources: structuredClone(hubSettings.usageLimitSources),
       });
       yield* Queue.take(settingsPulled);
       yield* Queue.offer(settingsChanges, {
         ...hubSettings,
-        defaultAutoPull: hubSettings.defaultAutoPull,
+        sidebarAutoSettleKeepPullRequests: hubSettings.sidebarAutoSettleKeepPullRequests,
         usageLimitSources: structuredClone(hubSettings.usageLimitSources),
       });
       yield* Queue.take(settingsPulled);
@@ -769,7 +769,7 @@ it.effect(
 
       currentSettings = {
         ...currentSettings,
-        defaultAutoPull: !currentSettings.defaultAutoPull,
+        sidebarAutoSettleKeepPullRequests: !currentSettings.sidebarAutoSettleKeepPullRequests,
         usageLimitSources: structuredClone(currentSettings.usageLimitSources),
         secretProviders: structuredClone(currentSettings.secretProviders),
       };

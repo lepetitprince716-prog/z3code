@@ -170,22 +170,25 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         config.settingsPath,
         `{
           "responseStreamingMode": "token",
-          "defaultAutoPull": true,
+          "sidebarAutoSettleKeepPullRequests": true,
           "projectSettingsOverrides": {
-            "legacy": { "responseStreamingMode": "token", "defaultAutoPull": true },
+            "legacy": { "responseStreamingMode": "token", "sidebarAutoSettleKeepPullRequests": true },
             "buffered": { "responseStreamingMode": "turn" },
-            "inherited": { "defaultAutoPull": false }
+            "inherited": { "sidebarAutoSettleKeepPullRequests": false }
           }
         }`,
       );
 
       const settings = yield* service.getSettings;
       assert.equal(settings.responseStreamingMode, "paragraph");
-      assert.isTrue(settings.defaultAutoPull);
+      assert.isTrue(settings.sidebarAutoSettleKeepPullRequests);
       assert.deepEqual(settings.projectSettingsOverrides, {
-        [ProjectId.make("legacy")]: { responseStreamingMode: "paragraph", defaultAutoPull: true },
+        [ProjectId.make("legacy")]: {
+          responseStreamingMode: "paragraph",
+          sidebarAutoSettleKeepPullRequests: true,
+        },
         [ProjectId.make("buffered")]: { responseStreamingMode: "turn" },
-        [ProjectId.make("inherited")]: { defaultAutoPull: false },
+        [ProjectId.make("inherited")]: { sidebarAutoSettleKeepPullRequests: false },
       });
 
       yield* service.updateSettings({ responseStreamingMode: "turn" });
@@ -1405,7 +1408,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       };
       yield* serverSettings.updateSettings({
         projectSettingsOverrides: {
-          [project]: { defaultAutoPull: false, mcpServers: { linear } },
+          [project]: { sidebarAutoSettleKeepPullRequests: false, mcpServers: { linear } },
         },
       });
 
@@ -1414,7 +1417,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       });
 
       assert.deepStrictEqual(saved.projectSettingsOverrides[project], {
-        defaultAutoPull: false,
+        sidebarAutoSettleKeepPullRequests: false,
         mcpServers: {
           // The stored secret is kept.
           linear: {
@@ -1702,19 +1705,11 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
           [legacyProject]: {
             defaultModelSelection: model,
             defaultThreadEnvMode: "worktree",
-            defaultAutoPull: true,
           },
-          [scriptedProject]: { defaultAutoPull: true, defaultProjectScripts: [script] },
+          [scriptedProject]: { defaultProjectScripts: [script] },
         },
       );
 
-      assert.deepEqual<ServerSettings["projectAutoPullOverrides"]>(
-        settings.projectAutoPullOverrides,
-        {
-          [legacyProject]: true,
-          [scriptedProject]: true,
-        },
-      );
       assert.deepEqual<ServerSettings["projectScriptOverrides"]>(settings.projectScriptOverrides, {
         [scriptedProject]: [script],
       });
@@ -1730,7 +1725,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
   );
 
   it.effect.each([
-    { label: "malformed JSON", broken: '{"defaultAutoPull": tru' },
+    { label: "malformed JSON", broken: '{"sidebarAutoSettleKeepPullRequests": tru' },
     { label: "invalid retention", broken: '{"usageHistoryRetentionDays": 0}' },
   ])("leaves settings.json with $label untouched and disables destructive defaults", ({ broken }) =>
     Effect.gen(function* () {
@@ -1816,7 +1811,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         });
 
         const rejected = yield* service
-          .updateSettings({ removeAgentCreditsOnMerge: true, defaultAutoPull: true })
+          .updateSettings({
+            removeAgentCreditsOnMerge: true,
+            sidebarAutoSettleKeepPullRequests: true,
+          })
           .pipe(Effect.flip);
         assert.equal(rejected.operation, "write-managed-setting");
         assert.equal(rejected.managedSetting, "removeAgentCreditsOnMerge");
@@ -1824,7 +1822,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
           rejected.message,
           "removeAgentCreditsOnMerge is managed by Example Corp and cannot be changed.",
         );
-        assert.isFalse((yield* service.getSettings).defaultAutoPull);
+        assert.isFalse((yield* service.getSettings).sidebarAutoSettleKeepPullRequests);
 
         const projectRejected = yield* service
           .updateSettings({
@@ -1834,8 +1832,11 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         assert.equal(projectRejected.managedSetting, "removeAgentCreditsOnMerge");
 
         // Unrelated writes, and writes that keep the locked value, go through.
-        yield* service.updateSettings({ removeAgentCreditsOnMerge: false, defaultAutoPull: true });
-        assert.isTrue((yield* service.getSettings).defaultAutoPull);
+        yield* service.updateSettings({
+          removeAgentCreditsOnMerge: false,
+          sidebarAutoSettleKeepPullRequests: true,
+        });
+        assert.isTrue((yield* service.getSettings).sidebarAutoSettleKeepPullRequests);
 
         // The user's own value stays on disk, ready for when the policy is removed.
         const stored = JSON.parse(yield* fs.readFileString(config.settingsPath));
@@ -1903,7 +1904,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
           "approval-required",
         );
 
-        yield* service.updateSettings({ defaultAutoPull: true });
+        yield* service.updateSettings({ sidebarAutoSettleKeepPullRequests: true });
         const stored = JSON.parse(yield* fs.readFileString(config.settingsPath));
         assert.equal(stored.defaultRuntimeMode, "auto");
         assert.equal(stored.projectSettingsOverrides[raised].defaultRuntimeMode, "full-access");
@@ -2326,7 +2327,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         assert.equal(commandArgs.managedSetting, "providerInstances.acp_devin.config.commandArgs");
 
         // Unrelated writes carry the stored instance through unchanged, duplicates included.
-        yield* service.updateSettings({ defaultAutoPull: true });
+        yield* service.updateSettings({ sidebarAutoSettleKeepPullRequests: true });
 
         // What the client was shown saves, with user-owned edits, and the stored values survive.
         yield* service.updateProviderInstance({

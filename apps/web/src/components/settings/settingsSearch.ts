@@ -1021,13 +1021,6 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
-    id: "automatic-pull",
-    title: msg("Automatically pull"),
-    to: "/settings/source-control",
-    scope: "project-defaults",
-    searchTerms: [msg("auto pull default branch current checkout fast forward upstream")],
-  },
-  {
     id: "remove-agent-credits-on-merge",
     title: msg("Remove agent credits when merging"),
     to: "/settings/source-control",

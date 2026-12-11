@@ -108,7 +108,6 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
   const mixedPermissions = useScopedSettingsMixed(["defaultRuntimeMode"]);
   const PermissionIcon = runtimeModeConfig[settings.defaultRuntimeMode].icon;
   const mixedWorkspace = useScopedSettingsMixed(["defaultThreadEnvMode"]);
-  const mixedAutoPull = useScopedSettingsMixed(["defaultAutoPull"]);
   const mixedAgentCredits = useScopedSettingsMixed(["removeAgentCreditsOnMerge"]);
   const mixedMergeMethod = useScopedSettingsMixed(["pullRequestMergeMethod"]);
   const modelSource = useScopedSettingSource(["defaultModelSelection"]);
@@ -439,35 +438,6 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
         </>
       ) : (
         <>
-          <SettingsRow
-            serverScoped
-            settingKeys={["defaultAutoPull"]}
-            mixed={mixedAutoPull}
-            id="automatic-pull"
-            title={gt`Automatically pull`}
-            description={
-              isProjectScope
-                ? gt`Keeps this project's default branch current when the checkout has no local changes or commits.`
-                : gt`Keeps the default branch current when the checkout has no local changes or commits. Projects can override it.`
-            }
-            resetAction={
-              settings.defaultAutoPull ? (
-                <SettingResetButton
-                  ariaLabel={gt`Reset default automatic pull to default`}
-                  tooltip={gt`Reset automatic pull to off`}
-                  onClick={() => updateSettings({ defaultAutoPull: false })}
-                />
-              ) : null
-            }
-            control={
-              <Switch
-                aria-label={gt`Default automatic pull`}
-                mixed={mixedAutoPull}
-                checked={mixedAutoPull ? false : settings.defaultAutoPull}
-                onCheckedChange={(enabled) => updateSettings({ defaultAutoPull: enabled })}
-              />
-            }
-          />
           <SettingsRow
             serverScoped
             settingKeys={["removeAgentCreditsOnMerge"]}

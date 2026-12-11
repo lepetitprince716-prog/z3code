@@ -2,6 +2,7 @@ import { assert, it } from "@effect/vitest";
 import { EventId, ProjectId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as Option from "effect/Option";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -48,9 +49,14 @@ it.layer(ProjectStore.layer.pipe(Layer.provideMerge(SqlitePersistence.layerMemor
           sequence: 3,
           eventId: EventId.make("event-organized-renamed"),
           type: "project.meta-updated",
-          payload: { projectId, title: "Renamed", updatedAt: at },
+          payload: { projectId, title: "Renamed", autoPull: true, updatedAt: at },
         });
         const project = Option.getOrNull(yield* projects.get(projectId));
+        const sql = yield* SqlClient.SqlClient;
+        const rows = yield* sql<{
+          auto_pull: number;
+        }>`SELECT auto_pull FROM projection_projects WHERE project_id = ${projectId}`;
+        assert.strictEqual(rows[0]?.auto_pull, 0);
         assert.strictEqual(project?.pinnedAt, at);
         assert.strictEqual(project?.archivedAt, at);
         assert.deepStrictEqual(project?.trackedFolders, trackedFolders);

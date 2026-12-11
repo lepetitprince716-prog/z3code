@@ -83,7 +83,6 @@ function makeHarness(
               defaultModelSelection: modelSelection,
               defaultThreadEnvMode: null,
               hasCustomTitle: false,
-              autoPull: false,
               faviconPath: null,
               projectIcon: null,
               scripts: [],

@@ -314,7 +314,6 @@ function makeHarness(options: HarnessOptions = {}) {
               defaultModelSelection: project.defaultModelSelection,
               defaultThreadEnvMode: null,
               hasCustomTitle: false,
-              autoPull: false,
               faviconPath: null,
               projectIcon: null,
               scripts: project.scripts,

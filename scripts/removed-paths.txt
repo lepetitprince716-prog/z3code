@@ -118,6 +118,7 @@ apps/server/src/orchestration-v2/ThreadIssueService.ts
 apps/server/src/persistence/IssueTrackerBindings.ts
 apps/server/src/preview/
 apps/server/src/project/threadWorkspaceRoot.ts
+apps/server/src/serverRuntimeStartup.autoPull.test.ts
 apps/server/src/speech/
 apps/server/src/textGeneration/TranscriptionPostProcessing.ts
 apps/server/src/triage/

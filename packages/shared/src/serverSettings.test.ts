@@ -416,18 +416,22 @@ describe("serverSettings helpers", () => {
     const current = decodeServerSettings({
       projectSettingsFolded: true,
       projectSettingsOverrides: {
-        [projectId]: { defaultAutoPull: true, addedByNewerServer: 3 },
+        [projectId]: { sidebarAutoSettleKeepPullRequests: true, addedByNewerServer: 3 },
       },
     });
     const patch = decodeServerSettingsPatch({
       projectSettingsOverrides: {
-        [projectId]: { defaultAutoPull: false, addedByNewerServer: 4, addedByNewerClient: "x" },
+        [projectId]: {
+          sidebarAutoSettleKeepPullRequests: false,
+          addedByNewerServer: 4,
+          addedByNewerClient: "x",
+        },
       },
     });
 
     const updated = applyServerSettingsPatch(current, patch);
     expect(updated.projectSettingsOverrides[projectId]).toEqual({
-      defaultAutoPull: false,
+      sidebarAutoSettleKeepPullRequests: false,
       addedByNewerServer: 3,
     });
     const reset = applyServerSettingsPatch(updated, {

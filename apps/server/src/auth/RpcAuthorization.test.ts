@@ -496,9 +496,9 @@ describe("settings mutation authorization", () => {
       // Settings that carry no script stay with the settings grant alone.
       yield* settingsOnly.client[WS_METHODS.serverUpdateSettings]({
         patch: {
-          defaultAutoPull: true,
+          sidebarAutoSettleKeepPullRequests: true,
           projectScriptOverrides: { [projectId]: null },
-          projectSettingsOverrides: { [projectId]: { defaultAutoPull: true } },
+          projectSettingsOverrides: { [projectId]: { sidebarAutoSettleKeepPullRequests: true } },
         },
       });
       expect(settingsOnly.handled()).toBe(1);
