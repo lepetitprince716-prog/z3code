@@ -315,6 +315,37 @@ it("opens Edit on the first destination prompt and only offers a conversation re
 });
 
 describe("MessagesTimeline work rows", () => {
+  it("shows local glyphs for recorded remote icons and keeps inline logos", async () => {
+    const remoteUrl = "https://example.invalid/icon.png";
+    const inlineLogo = "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'/%3E";
+    const entries = [
+      work("website", {
+        label: "Fetched page",
+        tone: "tool",
+        toolIcon: { _tag: "website", pageUrl: remoteUrl, faviconUrl: remoteUrl },
+      }),
+      work("remote-logo", {
+        label: "Remote logo",
+        tone: "tool",
+        toolIcon: { _tag: "themed-logo", logoUrl: remoteUrl },
+      }),
+      work("inline-logo", {
+        label: "Inline logo",
+        tone: "tool",
+        toolIcon: { _tag: "themed-logo", logoUrl: inlineLogo },
+      }),
+    ];
+    await using screen = await renderTimeline(entries);
+    await screen.getByRole("button", { name: "Used 3 tools" }).click();
+    for (const entry of ["Fetched page", "Remote logo", "Inline logo"]) {
+      await expect.element(screen.getByText(entry, { exact: true })).toBeVisible();
+    }
+    const imageSources = [...screen.container.querySelectorAll("img")].map((img) =>
+      img.getAttribute("src"),
+    );
+    expect(new Set(imageSources)).toEqual(new Set([inlineLogo]));
+  });
+
   it.each([
     { targetEnvironment: ENVIRONMENT_ID, href: `/${ENVIRONMENT_ID}/older-thread`, refresh: true },
     {

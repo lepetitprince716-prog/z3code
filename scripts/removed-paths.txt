@@ -440,6 +440,9 @@ packages/issue-tracker-linear/
 packages/provider-core/src/server/mcpSession.test.ts
 packages/shared/src/desktopAppControl.test.ts
 packages/shared/src/desktopAppControl.ts
+packages/shared/src/favicon.test.ts
+packages/shared/src/favicon.ts
+packages/shared/src/hostClassification.test.ts
 packages/shared/src/htmlRender.test.ts
 packages/shared/src/mcpApp.test.ts
 packages/shared/src/mcpApp.ts
