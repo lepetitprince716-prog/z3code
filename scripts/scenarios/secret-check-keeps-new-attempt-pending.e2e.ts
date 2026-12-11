@@ -47,13 +47,17 @@ test(
                 config: { account: "scenario" },
               },
             },
-            providerInstances: {
-              [ProviderInstanceId.make("scenario-opencode")]: {
-                driver: ProviderDriverKind.make("opencode"),
-                displayName: "Scenario OpenCode",
-                config: {
-                  serverPassword: { provider: PROVIDER, reference: REFERENCE_A },
-                },
+          },
+          // A `providerInstances` patch would replace the instances every later scenario relies on.
+          providerInstanceMutation: {
+            operation: "upsert",
+            instanceId: ProviderInstanceId.make("scenario-opencode"),
+            instance: {
+              driver: ProviderDriverKind.make("opencode"),
+              displayName: "Scenario OpenCode",
+              enabled: false,
+              config: {
+                serverPassword: { provider: PROVIDER, reference: REFERENCE_A },
               },
             },
           },
