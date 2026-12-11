@@ -233,8 +233,6 @@ export type OrchestratorFixtureInputStep =
       readonly type: "interrupt";
       readonly targetRunIndex: number;
       readonly waitForTurnItemType?: OrchestrationV2TurnItem["type"];
-      /** With waitForTurnItemType: wait until that item has this status. */
-      /** With waitForTurnItemType: wait for it in one of the run's subagent threads. */
     }
   | {
       readonly type: "stop_background_work";
