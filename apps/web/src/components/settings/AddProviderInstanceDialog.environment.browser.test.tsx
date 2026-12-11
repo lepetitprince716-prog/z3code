@@ -1,4 +1,4 @@
-import { EnvironmentId, ProviderDriverKind, type AcpRegistrySearchAgent } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts";
 import { userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -14,20 +14,6 @@ const settingsHooks = vi.hoisted(() => ({
   mutate: vi.fn(),
   useMutation: vi.fn(),
 }));
-const preparedAgent = vi.hoisted((): AcpRegistrySearchAgent => ({
-  id: "kilo",
-  name: "Kilo Code",
-  version: "4.2.0",
-  description: "Kilo ACP agent",
-  authors: ["Kilo"],
-  license: "Apache-2.0",
-  website: null,
-  repository: null,
-  icon: "https://cdn.agentclientprotocol.com/registry/v1/latest/kilo.svg",
-  distribution: "binary",
-  integrity: "sha256",
-}));
-
 vi.mock(import("@t3tools/client-runtime/state/runtime"), async (original) => ({
   ...(await original()),
   squashAtomCommandFailure: () => new Error("The settings update failed."),
@@ -50,26 +36,6 @@ vi.mock(import("../ui/toast"), async (original) => {
   const actual = await original();
   return { ...actual, toastManager: { ...actual.toastManager, add: actions.toast } };
 });
-vi.mock(import("./AcpRegistrySearchStep"), async (original) => ({
-  ...(await original()),
-  AcpRegistrySearchStep: ((props: {
-    onPrepared: (agent: AcpRegistrySearchAgent) => void;
-    onManualConfiguration: () => void;
-    onLocalConfiguration: () => void;
-  }) => (
-    <div>
-      <button type="button" onClick={() => props.onPrepared(preparedAgent)}>
-        Use Kilo Code
-      </button>
-      <button type="button" onClick={props.onManualConfiguration}>
-        Enter registry agent
-      </button>
-      <button type="button" onClick={props.onLocalConfiguration}>
-        Use local command
-      </button>
-    </div>
-  )) as never,
-}));
 vi.mock(import("./ProviderWizardAuthenticationStep"), async (original) => ({
   ...(await original()),
   ProviderWizardAuthenticationStep: (props: {
@@ -89,14 +55,6 @@ vi.mock(import("./ProviderWizardAuthenticationStep"), async (original) => ({
 import { AddProviderInstanceDialog } from "./AddProviderInstanceDialog";
 
 const remoteEnvironmentId = EnvironmentId.make("remote-device");
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
 
 const dialog = () => (
   <AddProviderInstanceDialog
@@ -156,45 +114,11 @@ describe("AddProviderInstanceDialog environment routing", () => {
     });
   });
 
-  it("awaits an atomic create before closing and retains prepared ACP metadata", async () => {
-    setup();
-    const mutation = deferred<{ readonly _tag: "Success"; readonly value: unknown }>();
-    settingsHooks.mutate.mockReturnValueOnce(mutation.promise);
-    await using _screen = await render(dialog());
-    await click("Show more");
-    await click("Use Kilo Code");
-
-    expect(document.body.textContent).toContain("v4.2.0 · binary");
-    await click("Continue to sign-in");
-    expect(settingsHooks.mutate).toHaveBeenCalledWith({
-      operation: "create",
-      instanceId: "acpRegistry_kilo_code",
-      instance: {
-        driver: ProviderDriverKind.make("acpRegistry"),
-        enabled: true,
-        displayName: "Kilo Code",
-        config: {
-          agentId: "kilo",
-          distribution: "auto",
-          registryIconUrl: "https://cdn.agentclientprotocol.com/registry/v1/latest/kilo.svg",
-        },
-      },
-    });
-    expect(signInStep()).toBeNull();
-
-    await act(async () => mutation.resolve({ _tag: "Success", value: {} }));
-    expect(actions.onOpenChange).not.toHaveBeenCalled();
-    expect(signInStep()?.textContent).toContain("remote-device/acpRegistry_kilo_code");
-    expect(settingsHooks.mutate).toHaveBeenCalledTimes(1);
-    await click("Finish sign-in");
-    expect(actions.onOpenChange).toHaveBeenCalledWith(false);
-  });
-
   it("creates a local command in the selected environment without a sign-in step", async () => {
     setup();
     await using _screen = await render(dialog());
     await click("Show more");
-    await click("Use local command");
+    await click("Local ACP command");
     await click("Next");
     expect(document.body.textContent).toContain("Executable is required.");
     expect(settingsHooks.mutate).not.toHaveBeenCalled();

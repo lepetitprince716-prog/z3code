@@ -1,7 +1,5 @@
 import {
-  officialAcpRegistryIconUrlForAgentId,
   ProviderDriverKind,
-  resolveOfficialAcpRegistryIconUrl,
   type AcpRegistryOperationError,
   type AcpRegistryProbeModel,
   type CustomModelSetting,
@@ -54,18 +52,12 @@ import {
   type AcpRegistryLiveConfiguration,
   type AcpRegistryModelDiscovery,
   deleteAcpRegistrySession,
-  disableAcpRegistryProvider,
   listAcpRegistrySessions,
-  listAcpRegistryProviders,
-  logoutAcpRegistry,
   probeAcpRegistryConfiguration,
-  setAcpRegistryProvider,
 } from "./probe.ts";
 import { makeAcpRegistrySessionPages } from "./sessionPages.ts";
 import * as AcpRegistrySupport from "./AcpRegistrySupport.ts";
 import * as AcpRegistryRuntimeCoordinator from "./AcpRegistryRuntimeCoordinator.ts";
-import * as AcpRegistryAuth from "./auth.ts";
-import * as AcpRegistryAuthenticationState from "./authenticationState.ts";
 import {
   acpRegistryCurrentModelOptions,
   acpRegistryModelsToDiscover,
@@ -78,7 +70,6 @@ const decodeSettings = Schema.decodeSync(AcpRegistrySettings);
 // Cache only successful authenticated probes so sign-in changes remain visible.
 const PROBE_SUCCESS_TTL_MS = 15 * 60 * 1_000;
 const PROBE_PROVISIONAL_TTL_MS = 30 * 1_000;
-const REGISTRY_REFRESH_FAILURE_BACKOFF_MS = 60 * 1_000;
 
 function acpRegistryProbeTtlMs(provider: ServerProvider): number {
   const discoveredModels = provider.models.filter((model) => !model.isCustom);
@@ -213,45 +204,20 @@ function acpRegistrySnapshotReadiness(
 ): Pick<ServerProvider, "installed" | "version" | "status" | "message"> {
   switch (inspection.status) {
     case "ready":
-      return { installed: true, version: inspection.version, status: "ready" };
+      return { installed: true, version: null, status: "ready" };
     case "unconfigured":
       return {
         installed: false,
         version: null,
         status: "warning",
-        message:
-          "Select an ACP Registry agent or configure a local ACP executable before starting a thread.",
-      };
-    case "not_found":
-      return {
-        installed: false,
-        version: null,
-        status: "error",
-        message: `ACP Registry does not contain agent '${inspection.agentId}'.`,
-      };
-    case "unsupported":
-      return {
-        installed: false,
-        version: inspection.version,
-        status: "error",
-        message: `ACP Registry agent '${inspection.agentId}' has no compatible distribution for this environment.`,
+        message: "Configure a local ACP executable before starting a thread.",
       };
     case "missing_runner":
       return {
         installed: false,
-        version: inspection.version,
+        version: null,
         status: "error",
-        message:
-          inspection.distribution === "local"
-            ? "Local ACP executable is not available on this environment's PATH."
-            : `ACP executable '${inspection.runner}' is not available on this environment's PATH.`,
-      };
-    case "unprepared":
-      return {
-        installed: false,
-        version: inspection.version,
-        status: "warning",
-        message: `ACP Registry agent '${inspection.agentId}' has not been prepared on this environment.`,
+        message: "Local ACP executable is not available on this environment's PATH.",
       };
     case "failed":
       return {
@@ -284,34 +250,22 @@ function baseSnapshot(
     readonly probeError?: AcpRegistryOperationError;
   },
 ): ServerProvider {
-  const iconUrl =
-    input.settings.source === "local"
-      ? null
-      : (resolveOfficialAcpRegistryIconUrl(input.probe?.probe.icon) ??
-        officialAcpRegistryIconUrlForAgentId(input.settings.agentId));
   return {
     instanceId: input.instanceId,
     driver: DRIVER_KIND,
     ...(input.displayName ? { displayName: input.displayName } : {}),
     ...(input.accentColor ? { accentColor: input.accentColor } : {}),
-    ...(iconUrl ? { iconUrl } : {}),
     continuation: { groupKey: input.continuationKey },
     enabled: input.settings.enabled,
     installed: input.installed,
     version: input.version,
     status: input.settings.enabled ? input.status : "disabled",
-    auth: { ...input.auth, canLogout: input.auth.canLogout ?? false },
+    auth: input.auth,
     checkedAt: input.checkedAt,
     setup: {
       canInstall: false,
       ...(input.documentationUrl ? { documentationUrl: input.documentationUrl } : {}),
-      canAuthenticate:
-        input.installed &&
-        (input.probe
-          ? input.probe.probe.authMethods.length > 0
-          : input.settings.source === "local"
-            ? (input.probeError?.authMethods?.length ?? 0) > 0
-            : input.settings.agentId.length > 0),
+      canAuthenticate: false,
     },
     ...(input.message ? { message: input.message } : {}),
     models: modelsFromDiscovery(input.probe?.probe, input.settings.customModels),
@@ -324,7 +278,6 @@ function baseSnapshot(
             canResume: input.probe.probe.sessionManagement.canResume,
             canDelete: input.probe.probe.sessionManagement.canDelete,
           },
-          configurableProviders: input.probe.probe.sessionManagement.canConfigureProviders,
         }),
     slashCommands: input.probe?.slashCommands ?? [],
     skills: input.probe?.skills ?? [],
@@ -409,20 +362,6 @@ function withAcpRegistryDefaultModel(
   return changed ? next : models;
 }
 
-function applyAcpRegistryUrlAuthAction(
-  provider: ServerProvider,
-  action: Option.Option<NonNullable<ServerProvider["auth"]["action"]>>,
-): ServerProvider {
-  const { action: _previousAction, ...auth } = provider.auth;
-  return {
-    ...provider,
-    auth: Option.match(action, {
-      onNone: () => auth,
-      onSome: (nextAction) => ({ ...auth, action: nextAction }),
-    }),
-  };
-}
-
 const buildInitialAcpRegistrySnapshot = Effect.fn("AcpRegistryDriver.buildInitialSnapshot")(
   function* (input: SnapshotIdentity & { readonly settings: AcpRegistrySettings }) {
     const checkedAt = DateTime.formatIso(yield* DateTime.now);
@@ -453,25 +392,8 @@ export function buildCheckedAcpRegistrySnapshot(
 ): ServerProvider {
   const readiness = acpRegistrySnapshotReadiness(input.inspection);
   const probeFailed = input.probeError !== undefined;
-  const advertisedAuthMethod =
-    input.probeError?.reason === "authentication_failed"
-      ? (input.probeError.authMethods?.find(
-          (method) => method.id === input.settings.authMethodId,
-        ) ?? input.probeError.authMethods?.[0])
-      : undefined;
-  const authenticationMessage = advertisedAuthMethod
-    ? advertisedAuthMethod.type === "terminal" && advertisedAuthMethod.command
-      ? `Sign in in provider settings using "${advertisedAuthMethod.name}". The login terminal runs on this environment.`
-      : advertisedAuthMethod.type === "env_var" &&
-          (advertisedAuthMethod.envVarNames?.length ?? 0) > 0
-        ? `Set ${advertisedAuthMethod.envVarNames!.join(", ")} under this instance's environment variables in provider settings. T3 Code will detect it on the next provider refresh.`
-        : `Sign in in provider settings using "${advertisedAuthMethod.name}".`
-    : undefined;
   return baseSnapshot({
     ...input,
-    ...(input.inspection.status === "ready" && input.inspection.documentationUrl
-      ? { documentationUrl: input.inspection.documentationUrl }
-      : {}),
     installed: readiness.installed,
     version:
       input.settings.source === "local"
@@ -479,25 +401,11 @@ export function buildCheckedAcpRegistrySnapshot(
         : readiness.version,
     // Failed discovery is a warning: an installed agent may still run real turns.
     status: probeFailed ? "warning" : readiness.status,
-    auth: input.probe
-      ? {
-          // Discovery sessions and an empty auth-method list do not prove sign-in.
-          status: "unknown",
-          canLogout: input.probe.probe.sessionManagement.canLogout,
-        }
-      : input.probeError?.reason === "authentication_failed"
-        ? {
-            status: "unauthenticated",
-            ...(advertisedAuthMethod
-              ? { type: advertisedAuthMethod.type, label: advertisedAuthMethod.name }
-              : {}),
-            ...(input.probeError.authAction === undefined
-              ? {}
-              : { action: input.probeError.authAction }),
-          }
-        : { status: "unknown" },
+    auth: {
+      status: input.probeError?.reason === "authentication_failed" ? "unauthenticated" : "unknown",
+    },
     ...(input.probeError
-      ? { message: authenticationMessage ?? input.probeError.message }
+      ? { message: input.probeError.message }
       : readiness.message
         ? { message: readiness.message }
         : {}),
@@ -688,14 +596,6 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
       settings: effectiveConfig,
       environment: processEnvironment,
     };
-    const confirmedAuthentication =
-      yield* AcpRegistryAuthenticationState.makeAcpRegistryAuthenticationState({
-        cacheDir: host.paths.providerStatusCacheDir,
-        instanceId,
-        settings: effectiveConfig,
-        environment,
-        processEnvironment,
-      });
     // Refreshes rebuild the snapshot from the probe, so per-model options
     // reported by sessions and probe discovery are kept here and on disk.
     const learnedModelOptions = yield* makeAcpRegistryLearnedModelOptionsStore({
@@ -731,17 +631,10 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
       input: ServerProvider,
     ) {
       if (input.auth.status === "unauthenticated") {
-        yield* confirmedAuthentication.set(false);
         yield* Ref.set(lastAcceptedCatalog, null);
       }
       if (input.installed) yield* learnedModelOptions.setVersion(input.version);
-      const provider =
-        input.enabled &&
-        input.installed &&
-        input.auth.status === "unknown" &&
-        (yield* confirmedAuthentication.get)
-          ? { ...input, auth: { ...input.auth, status: "authenticated" as const } }
-          : input;
+      const provider = input;
       const withAcceptedFallback = Effect.fnUntraced(function* (candidate: ServerProvider) {
         const learned = yield* learnedModelOptions.get;
         const accepted = yield* Ref.get(lastAcceptedCatalog);
@@ -771,13 +664,9 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
       const liveSnapshot = yield* coordinator.getLiveConfigurationWithRevision(instanceId);
       yield* observeLiveRevision(liveSnapshot.revision);
       const base = yield* withAcceptedFallback(withCommands);
-      const withConfiguration = Option.isSome(liveSnapshot.configuration)
+      return Option.isSome(liveSnapshot.configuration)
         ? yield* applyLiveConfiguration(base, liveSnapshot.configuration.value)
         : base;
-      return applyAcpRegistryUrlAuthAction(
-        withConfiguration,
-        yield* coordinator.getUrlAuthAction(instanceId),
-      );
     });
     // A local executable's version comes only from probing it, so readiness checks reuse the last report.
     const reportedLocalVersion = yield* Ref.make<string | null>(null);
@@ -853,10 +742,6 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
       );
       return { provider, modelsFromModelSelect: yield* Ref.get(modelsFromSelectRef) };
     });
-    const hasRegistryAgent =
-      effectiveConfig.enabled &&
-      effectiveConfig.source !== "local" &&
-      effectiveConfig.agentId.trim().length > 0;
     const clearLiveState = (
       Option.isSome(runtimeCoordinator)
         ? runtimeCoordinator.value
@@ -884,25 +769,8 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
         readonly runtimeChanged: boolean;
       }) => Effect.Effect<void>,
     ) {
-      if (hasRegistryAgent) {
-        yield* catalog
-          .refreshIndex({
-            maxAgeMs: PROBE_SUCCESS_TTL_MS,
-            failureBackoffMs: REGISTRY_REFRESH_FAILURE_BACKOFF_MS,
-          })
-          .pipe(Effect.ignore);
-      }
-      const currentInspection = hasRegistryAgent
-        ? yield* catalog.inspect(effectiveConfig, processEnvironment).pipe(Effect.option)
-        : Option.none();
-      const inspectedVersion =
-        Option.isSome(currentInspection) && currentInspection.value.status === "ready"
-          ? currentInspection.value.version
-          : baseSnapshot.version;
-      const inspectedLaunchIdentity =
-        Option.isSome(currentInspection) && currentInspection.value.status === "ready"
-          ? currentInspection.value.launchIdentity
-          : undefined;
+      const inspectedVersion = baseSnapshot.version;
+      const inspectedLaunchIdentity = undefined;
       const now = yield* Clock.currentTimeMillis;
       const cacheState = yield* Ref.get(enrichmentCache);
       const cached = cacheState.entry;
@@ -993,7 +861,6 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
       getSettings: snapshotSettings.getSettings,
       streamSettings: snapshotSettings.streamSettings,
       haveSettingsChanged: haveProviderSnapshotSettingsChanged,
-      // Inspection may fetch the registry when its disk cache is missing; creation must not wait on that.
       initialSnapshot: () => buildInitialAcpRegistrySnapshot(readinessInput),
       checkProvider,
       enrichSnapshot: Effect.fn("enrichSnapshot")(function* ({
@@ -1001,28 +868,8 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
         getSnapshot,
         publishSnapshot,
       }) {
-        let targetSnapshot = snapshot;
-        if (!targetSnapshot.installed) {
-          if (!hasRegistryAgent) return;
-          const refresh = catalog
-            .refreshIndex({
-              maxAgeMs: PROBE_SUCCESS_TTL_MS,
-              failureBackoffMs: REGISTRY_REFRESH_FAILURE_BACKOFF_MS,
-            })
-            .pipe(Effect.orElseSucceed(() => false));
-          const refreshed = yield* Option.isSome(runtimeCoordinator)
-            ? runtimeCoordinator.value.runBackgroundProbe(effectiveConfig.agentId, refresh)
-            : refresh.pipe(Effect.asSome);
-          if (Option.isNone(refreshed)) return;
-          targetSnapshot = yield* checkProvider;
-          if (!targetSnapshot.installed) {
-            if (refreshed.value) {
-              yield* liveSnapshotSemaphore.withPermit(publishSnapshot(targetSnapshot));
-            }
-            return;
-          }
-          yield* liveSnapshotSemaphore.withPermit(publishSnapshot(targetSnapshot));
-        }
+        const targetSnapshot = snapshot;
+        if (!targetSnapshot.installed) return;
         const publishEnriched = ({
           provider,
           generation,
@@ -1140,26 +987,10 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
             ),
           ),
         );
-        const publishUrlAuthAction = runtimeCoordinator.value.watchUrlAuthAction(
-          instanceId,
-          (action) =>
-            liveSnapshotSemaphore.withPermit(
-              getSnapshot.pipe(
-                Effect.flatMap((current) =>
-                  publishSnapshot(
-                    applyAcpRegistryUrlAuthAction(current, Option.fromNullishOr(action)),
-                  ),
-                ),
-              ),
-            ),
-        );
-        yield* Effect.all(
-          [publishEnrichment, publishLiveCommands, publishLiveConfiguration, publishUrlAuthAction],
-          {
-            concurrency: "unbounded",
-            discard: true,
-          },
-        );
+        yield* Effect.all([publishEnrichment, publishLiveCommands, publishLiveConfiguration], {
+          concurrency: "unbounded",
+          discard: true,
+        });
       }),
     }).pipe(
       Effect.mapError(
@@ -1200,36 +1031,6 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
         : provided;
     };
 
-    const controller = yield* AcpRegistryAuth.makeAcpRegistryAuth({
-      instanceId,
-      settings: effectiveConfig,
-      cwd: host.paths.cwd,
-      environment: processEnvironment,
-      onChanged: (authenticated) =>
-        confirmedAuthentication
-          .set(authenticated)
-          .pipe(
-            Effect.andThen(authenticated ? Effect.void : clearLiveState),
-            Effect.andThen(liveSnapshotSemaphore.withPermit(invalidateEnrichmentCache)),
-            Effect.andThen(snapshot.refresh),
-            Effect.asVoid,
-          ),
-    }).pipe(
-      Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, catalog),
-      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-      Effect.provideService(SecureRandom.SecureRandom, random),
-    );
-    const auth = {
-      ...controller,
-      invalidate: (controller.invalidate ?? Effect.void).pipe(
-        Effect.andThen(confirmedAuthentication.set(false)),
-        Effect.andThen(clearLiveState),
-        Effect.andThen(liveSnapshotSemaphore.withPermit(invalidateEnrichmentCache)),
-        Effect.andThen(snapshot.refresh),
-        Effect.asVoid,
-      ),
-    };
-
     return {
       instanceId,
       driverKind: DRIVER_KIND,
@@ -1237,23 +1038,17 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
       displayName,
       accentColor,
       enabled,
-      auth,
-      snapshot: {
-        ...snapshot,
-        refresh: snapshot.refresh.pipe(Effect.tap(() => controller.refreshMethods ?? Effect.void)),
-      },
-      invalidateCaches: liveSnapshotSemaphore
-        .withPermit(
-          (Option.isSome(runtimeCoordinator)
-            ? runtimeCoordinator.value.clearLiveConfiguration(instanceId)
-            : Effect.void
-          ).pipe(
-            Effect.andThen(clearLearnedModels),
-            Effect.andThen(Ref.set(lastAcceptedCatalog, null)),
-            Effect.andThen(invalidateEnrichmentCache),
-          ),
-        )
-        .pipe(Effect.andThen(hasRegistryAgent ? catalog.invalidateIndex() : Effect.void)),
+      snapshot,
+      invalidateCaches: liveSnapshotSemaphore.withPermit(
+        (Option.isSome(runtimeCoordinator)
+          ? runtimeCoordinator.value.clearLiveConfiguration(instanceId)
+          : Effect.void
+        ).pipe(
+          Effect.andThen(clearLearnedModels),
+          Effect.andThen(Ref.set(lastAcceptedCatalog, null)),
+          Effect.andThen(invalidateEnrichmentCache),
+        ),
+      ),
       orchestrationAdapter,
       textGeneration: yield* makeAcpRegistryTextGeneration({
         instanceId,
@@ -1283,102 +1078,6 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
               sessionId,
             }),
           ).pipe(Effect.tap(() => sessionPages.forgetSession(sessionId))),
-        listProviders: (cwd) =>
-          provideAcpManagementServices(
-            listAcpRegistryProviders({
-              instanceId,
-              settings: effectiveConfig,
-              cwd,
-              environment: processEnvironment,
-            }),
-          ),
-        setProvider: ({ cwd, providerId, apiType, baseUrl, headers }) =>
-          provideAcpManagementServices(
-            setAcpRegistryProvider({
-              instanceId,
-              settings: effectiveConfig,
-              cwd,
-              environment: processEnvironment,
-              providerId,
-              apiType,
-              baseUrl,
-              ...(headers === undefined ? {} : { headers }),
-            }),
-          ).pipe(
-            Effect.tap(() =>
-              liveSnapshotSemaphore.withPermit(
-                (Option.isSome(runtimeCoordinator)
-                  ? runtimeCoordinator.value.clearLiveConfiguration(instanceId)
-                  : Effect.void
-                ).pipe(
-                  Effect.andThen(Ref.set(lastAcceptedCatalog, null)),
-                  Effect.andThen(invalidateEnrichmentCache),
-                ),
-              ),
-            ),
-          ),
-        disableProvider: ({ cwd, providerId }) =>
-          provideAcpManagementServices(
-            disableAcpRegistryProvider({
-              instanceId,
-              settings: effectiveConfig,
-              cwd,
-              environment: processEnvironment,
-              providerId,
-            }),
-          ).pipe(
-            Effect.tap(() =>
-              liveSnapshotSemaphore.withPermit(
-                (Option.isSome(runtimeCoordinator)
-                  ? runtimeCoordinator.value.clearLiveConfiguration(instanceId)
-                  : Effect.void
-                ).pipe(
-                  Effect.andThen(Ref.set(lastAcceptedCatalog, null)),
-                  Effect.andThen(invalidateEnrichmentCache),
-                ),
-              ),
-            ),
-          ),
-        logout: (cwd) => {
-          const logout = logoutAcpRegistry({
-            instanceId,
-            settings: effectiveConfig,
-            cwd,
-            environment: processEnvironment,
-          }).pipe(
-            Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, catalog),
-            Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-            Effect.provideService(SecureRandom.SecureRandom, random),
-            Effect.tap(() => confirmedAuthentication.set(false)),
-            Effect.tap(() =>
-              liveSnapshotSemaphore.withPermit(
-                invalidateEnrichmentCache.pipe(
-                  Effect.andThen(Ref.set(lastAcceptedCatalog, null)),
-                  Effect.andThen(clearLearnedModels),
-                  Effect.andThen(
-                    Option.isSome(runtimeCoordinator)
-                      ? Effect.all(
-                          [
-                            runtimeCoordinator.value.clearAvailableCommands(instanceId),
-                            runtimeCoordinator.value.clearLiveConfiguration(instanceId),
-                          ],
-                          { concurrency: "unbounded", discard: true },
-                        )
-                      : Effect.void,
-                  ),
-                ),
-              ),
-            ),
-          );
-          return Option.isSome(runtimeCoordinator)
-            ? logout.pipe(
-                Effect.provideService(
-                  AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator,
-                  runtimeCoordinator.value,
-                ),
-              )
-            : logout;
-        },
       },
     } satisfies ProviderInstance;
   }),

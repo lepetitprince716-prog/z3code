@@ -21,7 +21,6 @@ import {
 import {
   defaultInstanceIdForDriver,
   type EnvironmentId,
-  type AcpRegistryUrlAuthAction,
   PROVIDER_DISPLAY_NAMES,
   ProviderDriverKind,
   type ProjectId,
@@ -167,12 +166,6 @@ function modelListChanges(current: ReadonlyArray<string>, next: ReadonlyArray<st
   return [...new Set([...currentSet, ...nextSet])]
     .filter((model) => currentSet.has(model) !== nextSet.has(model))
     .map((model) => ({ model, selected: nextSet.has(model) }));
-}
-
-function providerConfigString(config: unknown, key: string): string | null {
-  if (config === null || typeof config !== "object") return null;
-  const value = (config as Record<string, unknown>)[key];
-  return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
 }
 
 const PROVIDER_SETTINGS = providerClients.definitions.map((definition) => ({
@@ -602,13 +595,6 @@ export function EnvironmentProviderSettings({
   const updateProvider = useAtomCommand(serverEnvironment.updateProvider, {
     reportFailure: false,
   });
-  const uninstallAcpRegistryManagedBinary = useAtomCommand(
-    serverEnvironment.uninstallAcpRegistryManagedBinary,
-    { reportFailure: false },
-  );
-  const acceptAcpRegistryUrlAuth = useAtomCommand(serverEnvironment.acceptAcpRegistryUrlAuth, {
-    reportFailure: false,
-  });
   const [isRefreshingProviders, setIsRefreshingProviders] = useState(false);
   const [isAddInstanceDialogOpen, setIsAddInstanceDialogOpen] = useState(false);
   const [selectedInstanceId, setSelectedInstanceId] = useState<ProviderInstanceId | null>(
@@ -619,35 +605,6 @@ export function EnvironmentProviderSettings({
   >(() => new Set());
   const refreshingRef = useRef(false);
   const updatingInstanceIdsRef = useRef<Set<ProviderInstanceId>>(new Set());
-
-  const acceptUrlAuthentication = useStableCallback(
-    (instanceId: ProviderInstanceId, action: AcpRegistryUrlAuthAction) => {
-      void acceptAcpRegistryUrlAuth({
-        environmentId,
-        input: { instanceId, elicitationId: action.elicitationId },
-      }).then((result) => {
-        if (result._tag === "Success" && !result.value.accepted) {
-          toastManager.add({
-            type: "warning",
-            title: gt`Authentication request expired`,
-            description: gt`Refresh the provider and start the authentication flow again.`,
-          });
-          return;
-        }
-        if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-          const error = squashAtomCommandFailure(result);
-          toastManager.add({
-            type: "error",
-            title: gt`Could not continue authentication`,
-            description:
-              error instanceof Error
-                ? (thrownErrorMessage(error, resolveNow) ?? error.message)
-                : gt`The authentication request expired.`,
-          });
-        }
-      });
-    },
-  );
 
   const resolvedBackgroundActivity = resolveServerBackgroundActivitySettings(settings);
   const providerHealthPreset = getBackgroundActivityPresetSettings(
@@ -906,28 +863,6 @@ export function EnvironmentProviderSettings({
         });
         return;
       }
-
-      if (instance.driver !== ProviderDriverKind.make("acpRegistry")) return;
-      if (providerConfigString(instance.config, "source") === "local") return;
-      const agentId = providerConfigString(instance.config, "agentId");
-      if (agentId === null) return;
-
-      // Concurrent removals race client snapshots; let the server decide whether the agent remains in use.
-      const uninstallResult = await uninstallAcpRegistryManagedBinary({
-        environmentId,
-        input: { agentId },
-      });
-      if (uninstallResult._tag === "Failure" && !isAtomCommandInterrupted(uninstallResult)) {
-        const error = squashAtomCommandFailure(uninstallResult);
-        toastManager.add({
-          type: "warning",
-          title: gt`Provider deleted, but managed files remain`,
-          description:
-            error instanceof Error
-              ? (thrownErrorMessage(error, resolveNow) ?? error.message)
-              : gt`Managed binary cleanup failed.`,
-        });
-      }
     },
   );
 
@@ -972,7 +907,6 @@ export function EnvironmentProviderSettings({
   const stableUpdateModelPreferences = useStableCallback(updateModelPreferences);
   const stableToggleModelFavorite = useStableCallback(toggleModelFavorite);
   const actions: ProviderInstanceRowActions = {
-    acceptUrlAuthentication,
     runProviderUpdate,
     updateInstance,
     enableInstance,
@@ -1254,10 +1188,6 @@ export function EnvironmentProviderSettings({
 }
 
 interface ProviderInstanceRowActions {
-  readonly acceptUrlAuthentication: (
-    instanceId: ProviderInstanceId,
-    action: AcpRegistryUrlAuthAction,
-  ) => void;
   readonly runProviderUpdate: (
     candidate: Pick<ProviderSettingsUpdateCandidate, "driver" | "instanceId">,
     targetVersion?: string,
@@ -1377,9 +1307,6 @@ function ProviderInstanceRow({
       secretSources={secretSources}
       acpProjects={acpProjects}
       projectOverride={projectOverride}
-      onAcceptUrlAuth={
-        readOnly ? undefined : (action) => actions.acceptUrlAuthentication(instanceId, action)
-      }
       instanceId={instanceId}
       instance={instance}
       driverOption={driverOption}

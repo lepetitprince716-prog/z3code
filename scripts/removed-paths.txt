@@ -360,6 +360,9 @@ apps/web/src/components/preview/usePreviewBridge.test.ts
 apps/web/src/components/preview/usePreviewBridge.ts
 apps/web/src/components/preview/usePreviewSession.test.ts
 apps/web/src/components/preview/usePreviewSession.ts
+apps/web/src/components/settings/AcpRegistryIcon.test.ts
+apps/web/src/components/settings/AcpRegistryIcon.tsx
+apps/web/src/components/settings/AcpRegistrySearchStep.tsx
 apps/web/src/components/settings/BrowserImportWizard.tsx
 apps/web/src/components/settings/CaptureShortcutConfig.browser.test.tsx
 apps/web/src/components/settings/CaptureShortcutConfig.tsx
@@ -535,6 +538,7 @@ packages/client-runtime/src/state/previewTunnel.ts
 packages/client-runtime/src/voice-input/
 packages/client-runtime/src/workflows.test.ts
 packages/client-runtime/src/workflows.ts
+packages/contracts/src/acpRegistry.test.ts
 packages/contracts/src/browserImport.ts
 packages/contracts/src/browserProfile.ts
 packages/contracts/src/device.test.ts
@@ -550,6 +554,10 @@ packages/contracts/src/speech.ts
 packages/contracts/src/workflow.ts
 packages/issue-tracker-jira/
 packages/issue-tracker-linear/
+packages/provider-acp-registry/src/server/auth.test.ts
+packages/provider-acp-registry/src/server/auth.ts
+packages/provider-acp-registry/src/server/authenticationState.test.ts
+packages/provider-acp-registry/src/server/authenticationState.ts
 packages/provider-core/src/server/mcpSession.test.ts
 packages/provider-cursor/
 packages/provider-fx/

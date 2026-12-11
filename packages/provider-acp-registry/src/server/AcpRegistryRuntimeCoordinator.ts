@@ -1,12 +1,5 @@
-import {
-  type AcpRegistryAcceptUrlAuthInput,
-  type AcpRegistryUrlAuthAction,
-  type ProviderInstanceId,
-} from "@t3tools/contracts";
+import { type ProviderInstanceId } from "@t3tools/contracts";
 import * as Context from "effect/Context";
-import * as Deferred from "effect/Deferred";
-import * as DateTime from "effect/DateTime";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -41,19 +34,6 @@ interface LiveConfigurationState {
 export interface AcpRegistryLiveConfigurationSnapshot {
   readonly configuration: Option.Option<AcpRegistryLiveConfiguration>;
   readonly revision: number;
-}
-
-interface UrlAuthActionUpdate {
-  readonly instanceId: ProviderInstanceId;
-  readonly action: AcpRegistryUrlAuthAction | null;
-}
-
-const URL_AUTH_ACTION_TTL = Duration.minutes(10);
-
-interface PendingUrlAuthAction {
-  readonly action: AcpRegistryUrlAuthAction;
-  readonly consent: Deferred.Deferred<boolean>;
-  readonly expiresAt: DateTime.Utc;
 }
 
 export class AcpRegistryRuntimeCoordinator extends Context.Service<
@@ -105,20 +85,6 @@ export class AcpRegistryRuntimeCoordinator extends Context.Service<
       ) => Effect.Effect<void>,
       options?: { readonly afterRevision?: number },
     ) => Effect.Effect<void>;
-    readonly requestUrlAuthentication: (
-      instanceId: ProviderInstanceId,
-      action: AcpRegistryUrlAuthAction,
-    ) => Effect.Effect<boolean>;
-    readonly acceptUrlAuthentication: (
-      input: AcpRegistryAcceptUrlAuthInput,
-    ) => Effect.Effect<boolean>;
-    readonly getUrlAuthAction: (
-      instanceId: ProviderInstanceId,
-    ) => Effect.Effect<Option.Option<AcpRegistryUrlAuthAction>>;
-    readonly watchUrlAuthAction: (
-      instanceId: ProviderInstanceId,
-      onUpdate: (action: AcpRegistryUrlAuthAction | null) => Effect.Effect<void>,
-    ) => Effect.Effect<void>;
   }
 >()("@t3tools/provider-acp-registry/server/AcpRegistryRuntimeCoordinator") {}
 
@@ -134,11 +100,6 @@ const make = Effect.gen(function* () {
     nextRevision: 0,
     entries: new Map(),
   });
-  const urlAuthActionUpdates = yield* PubSub.unbounded<UrlAuthActionUpdate>();
-  const pendingUrlAuthActions = yield* Ref.make(
-    new Map<ProviderInstanceId, PendingUrlAuthAction>(),
-  );
-  const urlAuthActionPermit = yield* Semaphore.make(1);
   const sessionMutationPermit = yield* Semaphore.make(1);
 
   const withForegroundStartup: AcpRegistryRuntimeCoordinator["Service"]["withForegroundStartup"] = (
@@ -311,94 +272,6 @@ const make = Effect.gen(function* () {
         }),
       );
 
-  const publishUrlAuthAction = (
-    instanceId: ProviderInstanceId,
-    action: AcpRegistryUrlAuthAction | null,
-  ) => PubSub.publish(urlAuthActionUpdates, { instanceId, action }).pipe(Effect.asVoid);
-
-  const requestUrlAuthentication: AcpRegistryRuntimeCoordinator["Service"]["requestUrlAuthentication"] =
-    Effect.fn("AcpRegistryRuntimeCoordinator.requestUrlAuthentication")(
-      function* (instanceId, action) {
-        const consent = yield* Deferred.make<boolean>();
-        const createdAt = yield* DateTime.now;
-        const expiresAt = DateTime.addDuration(createdAt, URL_AUTH_ACTION_TTL);
-        const publishedAction = {
-          ...action,
-          createdAt: DateTime.formatIso(createdAt),
-          expiresAt: DateTime.formatIso(expiresAt),
-        } satisfies AcpRegistryUrlAuthAction;
-        const cleanup = Ref.modify(pendingUrlAuthActions, (current) => {
-          if (current.get(instanceId)?.consent !== consent) {
-            return [false, current] as const;
-          }
-          const next = new Map(current);
-          next.delete(instanceId);
-          return [true, next] as const;
-        }).pipe(
-          Effect.flatMap((removed) =>
-            removed ? publishUrlAuthAction(instanceId, null) : Effect.void,
-          ),
-        );
-        return yield* Effect.gen(function* () {
-          yield* urlAuthActionPermit.withPermits(1)(
-            Effect.gen(function* () {
-              const previous = yield* Ref.modify(pendingUrlAuthActions, (current) => {
-                const next = new Map(current);
-                const existing = next.get(instanceId);
-                next.set(instanceId, { action: publishedAction, consent, expiresAt });
-                return [existing, next] as const;
-              });
-              if (previous !== undefined) {
-                yield* Deferred.succeed(previous.consent, false).pipe(Effect.ignore);
-              }
-              yield* publishUrlAuthAction(instanceId, publishedAction);
-            }),
-          );
-          return yield* Deferred.await(consent).pipe(
-            Effect.timeoutOrElse({
-              duration: URL_AUTH_ACTION_TTL,
-              orElse: () => Effect.succeed(false),
-            }),
-          );
-        }).pipe(Effect.ensuring(cleanup));
-      },
-    );
-
-  const acceptUrlAuthentication: AcpRegistryRuntimeCoordinator["Service"]["acceptUrlAuthentication"] =
-    Effect.fn("AcpRegistryRuntimeCoordinator.acceptUrlAuthentication")(function* (input) {
-      const pending = (yield* Ref.get(pendingUrlAuthActions)).get(input.instanceId);
-      if (pending?.action.elicitationId !== input.elicitationId) return false;
-      if (DateTime.isGreaterThanOrEqualTo(yield* DateTime.now, pending.expiresAt)) {
-        yield* Deferred.succeed(pending.consent, false).pipe(Effect.ignore);
-        return false;
-      }
-      return yield* Deferred.succeed(pending.consent, true);
-    });
-
-  const getUrlAuthAction: AcpRegistryRuntimeCoordinator["Service"]["getUrlAuthAction"] = Effect.fn(
-    "AcpRegistryRuntimeCoordinator.getUrlAuthAction",
-  )(function* (instanceId) {
-    return Option.fromNullishOr((yield* Ref.get(pendingUrlAuthActions)).get(instanceId)?.action);
-  });
-
-  const watchUrlAuthAction: AcpRegistryRuntimeCoordinator["Service"]["watchUrlAuthAction"] = (
-    instanceId,
-    onUpdate,
-  ) =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const subscription = yield* PubSub.subscribe(urlAuthActionUpdates);
-        const current = yield* getUrlAuthAction(instanceId);
-        if (Option.isSome(current)) {
-          yield* onUpdate(current.value);
-        }
-        yield* Stream.fromSubscription(subscription).pipe(
-          Stream.filter((update) => update.instanceId === instanceId),
-          Stream.runForEach((update) => onUpdate(update.action)),
-        );
-      }),
-    );
-
   return AcpRegistryRuntimeCoordinator.of({
     withForegroundStartup,
     runBackgroundProbe,
@@ -413,10 +286,6 @@ const make = Effect.gen(function* () {
     getLiveConfiguration,
     getLiveConfigurationWithRevision,
     watchLiveConfiguration,
-    requestUrlAuthentication,
-    acceptUrlAuthentication,
-    getUrlAuthAction,
-    watchUrlAuthAction,
   });
 });
 

@@ -18,7 +18,6 @@ import {
   acpRegistryProbeFailure,
   acpRegistryProbeResult,
   listAcpRegistrySessions,
-  logoutAcpRegistry,
   makeAcpRegistryTextGeneration,
   normalizeAcpRegistryAuthMethods,
   normalizeAcpRegistryCommands,
@@ -128,9 +127,7 @@ describe("ACP Registry probe", () => {
         canList: true,
         canLoad: true,
         canResume: true,
-        canLogout: true,
         canDelete: false,
-        canConfigureProviders: false,
       },
     });
   });
@@ -276,12 +273,7 @@ describe("ACP Registry probe", () => {
   const pathCase = it.effect.each(["project", "project "]);
   pathCase("preserves edge whitespace in native session directory paths (%j)", (name) => {
     const catalog = AcpRegistrySupport.AcpRegistryCatalog.of({
-      search: () => Effect.die("unused search"),
-      prepare: () => Effect.die("unused prepare"),
-      refreshIndex: () => Effect.succeed(false),
-      invalidateIndex: () => Effect.void,
       inspect: () => Effect.die("unused inspect"),
-      uninstallManagedBinary: () => Effect.die("unused uninstall"),
       resolve: () =>
         Effect.succeed({
           agent: {
@@ -291,7 +283,6 @@ describe("ACP Registry probe", () => {
             description: "ACP session management test agent",
             distribution: { npx: { package: "mock-agent@1.0.0" } },
           },
-          distribution: "npx" as const,
           spawn: {
             command: "node",
             args: [mockAgentPath],
@@ -329,7 +320,6 @@ describe("ACP Registry probe", () => {
           },
         ],
       });
-      yield* logoutAcpRegistry(input);
     }).pipe(
       Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, catalog),
       Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
@@ -344,12 +334,7 @@ describe("ACP Registry probe", () => {
         const directory = yield* fs.makeTempDirectoryScoped({ prefix: "acp-probe-delete-" });
         const requestLogPath = NodePath.join(directory, "requests.ndjson");
         const catalog = AcpRegistrySupport.AcpRegistryCatalog.of({
-          search: () => Effect.die("unused search"),
-          prepare: () => Effect.die("unused prepare"),
-          refreshIndex: () => Effect.succeed(false),
-          invalidateIndex: () => Effect.void,
           inspect: () => Effect.die("unused inspect"),
-          uninstallManagedBinary: () => Effect.die("unused uninstall"),
           resolve: () =>
             Effect.succeed({
               agent: {
@@ -359,7 +344,6 @@ describe("ACP Registry probe", () => {
                 description: "ACP probe cleanup test agent",
                 distribution: { npx: { package: "mock-agent@1.0.0" } },
               },
-              distribution: "npx" as const,
               spawn: {
                 command: "node",
                 args: [mockAgentPath],
@@ -404,12 +388,7 @@ describe("ACP Registry probe", () => {
         const requestLogPath = NodePath.join(directory, "requests.ndjson");
         let failResolution = false;
         const catalog = AcpRegistrySupport.AcpRegistryCatalog.of({
-          search: () => Effect.die("unused search"),
-          prepare: () => Effect.die("unused prepare"),
-          refreshIndex: () => Effect.succeed(false),
-          invalidateIndex: () => Effect.void,
           inspect: () => Effect.die("unused inspect"),
-          uninstallManagedBinary: () => Effect.die("unused uninstall"),
           resolve: () =>
             failResolution
               ? Effect.fail(
@@ -419,7 +398,6 @@ describe("ACP Registry probe", () => {
                   }),
                 )
               : Effect.succeed({
-                  distribution: "local" as const,
                   spawn: {
                     command: "node",
                     args: [mockAgentPath],
@@ -479,15 +457,9 @@ describe("ACP Registry probe", () => {
     Effect.gen(function* () {
       const catalogFor = (env: Record<string, string>) =>
         AcpRegistrySupport.AcpRegistryCatalog.of({
-          search: () => Effect.die("unused search"),
-          prepare: () => Effect.die("unused prepare"),
-          refreshIndex: () => Effect.succeed(false),
-          invalidateIndex: () => Effect.void,
           inspect: () => Effect.die("unused inspect"),
-          uninstallManagedBinary: () => Effect.die("unused uninstall"),
           resolve: () =>
             Effect.succeed({
-              distribution: "local" as const,
               spawn: {
                 command: "node",
                 args: [mockAgentPath],

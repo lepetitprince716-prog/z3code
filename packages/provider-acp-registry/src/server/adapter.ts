@@ -45,7 +45,6 @@ import {
   acpRegistryLiveCatalogKey,
   normalizeAcpRegistryCommands,
   normalizeAcpRegistryLiveConfiguration,
-  normalizeAcpRegistryWebUrl,
 } from "./probe.ts";
 import * as AcpRegistrySupport from "./AcpRegistrySupport.ts";
 import * as AcpRegistryRuntimeCoordinator from "./AcpRegistryRuntimeCoordinator.ts";
@@ -172,7 +171,7 @@ function makeAcpRegistryRuntime(
                   ...resolved.spawn,
                   env: { ...resolved.spawn.env, ...processEnvironment },
                 },
-          ...(options.settings.authMethodId ? { authMethodId: options.settings.authMethodId } : {}),
+          authenticateOnAuthRequired: false,
           customModels: readCustomModelEntries(options.settings.customModels).map(
             (entry) => entry.slug,
           ),
@@ -414,17 +413,6 @@ export const makeAcpRegistryAdapterV2 = Effect.fn("makeAcpRegistryAdapterV2")(fu
             return runtimeCoordinator
               .publishLiveConfiguration(options.instanceId, published)
               .pipe(Effect.as(catalogKey.length > 0 ? catalogKey : null));
-          },
-          onUrlElicitation: ({ elicitationId, url, message }) => {
-            const normalizedUrl = normalizeAcpRegistryWebUrl(url);
-            if (normalizedUrl === undefined || elicitationId.trim().length === 0) {
-              return Effect.succeed(false);
-            }
-            return runtimeCoordinator.requestUrlAuthentication(options.instanceId, {
-              elicitationId: elicitationId.trim().slice(0, 256),
-              url: normalizedUrl,
-              message: message.trim().slice(0, 1_024),
-            });
           },
           withRuntimeStartup: <A, E, R>(effect: Effect.Effect<A, E, R>) =>
             runtimeCoordinator.withForegroundStartup(startupKey, effect),

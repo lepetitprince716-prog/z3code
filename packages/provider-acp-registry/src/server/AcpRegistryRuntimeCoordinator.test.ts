@@ -84,46 +84,4 @@ describe("AcpRegistryRuntimeCoordinator", () => {
       expect(Option.isNone(yield* coordinator.getAvailableCommands(codex))).toBe(true);
     }).pipe(Effect.provide(AcpRegistryRuntimeCoordinator.layer)),
   );
-
-  it.effect("requires matching user consent before accepting URL authentication", () =>
-    Effect.gen(function* () {
-      const coordinator = yield* AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator;
-      const instanceId = ProviderInstanceId.make("acpRegistry_antigravity");
-      const action = {
-        elicitationId: "login-1",
-        url: "https://accounts.example.com/login",
-        message: "Continue in your browser",
-      };
-      const actionSeen = yield* Deferred.make<void>();
-      const consumer = yield* coordinator
-        .watchUrlAuthAction(instanceId, (current) =>
-          current === null
-            ? Effect.void
-            : Deferred.succeed(actionSeen, undefined).pipe(Effect.asVoid),
-        )
-        .pipe(Effect.forkChild);
-      const request = yield* coordinator
-        .requestUrlAuthentication(instanceId, action)
-        .pipe(Effect.forkChild);
-      yield* Deferred.await(actionSeen);
-
-      expect(yield* coordinator.getUrlAuthAction(instanceId)).toEqual(
-        Option.some({
-          ...action,
-          createdAt: "1970-01-01T00:00:00.000Z",
-          expiresAt: "1970-01-01T00:10:00.000Z",
-        }),
-      );
-
-      expect(
-        yield* coordinator.acceptUrlAuthentication({ instanceId, elicitationId: "stale" }),
-      ).toBe(false);
-      expect(
-        yield* coordinator.acceptUrlAuthentication({ instanceId, elicitationId: "login-1" }),
-      ).toBe(true);
-      expect(yield* Fiber.join(request)).toBe(true);
-      expect(Option.isNone(yield* coordinator.getUrlAuthAction(instanceId))).toBe(true);
-      yield* Fiber.interrupt(consumer);
-    }).pipe(Effect.provide(AcpRegistryRuntimeCoordinator.layer)),
-  );
 });
