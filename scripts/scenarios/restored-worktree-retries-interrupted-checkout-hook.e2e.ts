@@ -131,6 +131,7 @@ test(
       await t3.open(thread);
       const composer = screen.getByRole("textbox");
       await composer.fill("Continue here");
+      await expect(screen.getByRole("button", "Submit message")).toBeEnabled();
       await composer.press("Enter");
       await connected.promise;
       const stop = screen.getByRole("button", "Stop generation");
