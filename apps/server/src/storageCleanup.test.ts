@@ -2734,6 +2734,43 @@ describe("storage cleanup reports and local file policies", () => {
       }),
     ),
   );
+  it.effect("keeps a finished subagent's worktree when the project has no remote", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(NOW_MS);
+        const { service, fs, worktree, setThreads } = yield* cleanupFixture({
+          ...DEFAULT_SERVER_SETTINGS.storageCleanup,
+          worktreeOnMerge: true,
+          worktreeUnchanged: false,
+        });
+        const parent = shell({
+          branch: "parent-branch",
+          status: "completed",
+          settledAt: at(-DAY_MS),
+        });
+        const thread = shell({
+          id: ThreadId.make("finished-subagent"),
+          branch: "feature",
+          worktreePath: worktree,
+          status: "completed",
+          settledAt: at(-DAY_MS),
+          lineage: {
+            parentThreadId: parent.id,
+            rootThreadId: parent.id,
+            relationshipToParent: "subagent" as const,
+          },
+        });
+        setThreads([thread, parent]);
+
+        const report = yield* service.runNow;
+        expect(report.entries.find((entry) => entry.threadId === thread.id)).toMatchObject({
+          outcome: "kept",
+          reason: "No remote is configured for merged-worktree cleanup",
+        });
+        expect(yield* fs.exists(worktree)).toBe(true);
+      }),
+    ),
+  );
   it.effect.each(["thread", "subagent"] as const)(
     "removes a settled %s worktree whose commits landed on the default branch by cherry-pick",
     (kind) =>

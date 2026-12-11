@@ -1885,11 +1885,7 @@ const make = Effect.gen(function* () {
           let defaultRef: string;
           if (remote === null) {
             if (!unchangedApplies)
-              return keep(
-                settings.worktreeUnchanged
-                  ? notDueReason
-                  : "no remote is configured for merged-worktree cleanup",
-              );
+              return keep("no remote is configured for merged-worktree cleanup");
             const projectHead = yield* git.execute({
               operation: "StorageCleanup.resolveProjectBranch",
               cwd: repositoryCwd,

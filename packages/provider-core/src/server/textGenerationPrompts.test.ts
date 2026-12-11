@@ -8,10 +8,10 @@ describe("normalizeCliError", () => {
       "codex",
       "generateBranchName",
       new Error("request failed with access_token=secret-token"),
-      "Failed to generate a commit message",
+      "Failed to generate a branch name",
     );
 
-    expect(result.detail).toBe("Failed to generate a commit message");
+    expect(result.detail).toBe("Failed to generate a branch name");
     expect(result.message).not.toContain("secret-token");
   });
 });
