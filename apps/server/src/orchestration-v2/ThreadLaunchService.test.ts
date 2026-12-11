@@ -83,7 +83,7 @@ const otherProjectId = ProjectId.make("project:launch-other");
 const encodeThreadProjection = Schema.encodeEffect(OrchestrationV2ThreadProjectionJson);
 const dispatchIntakeCommand = (
   command: Parameters<typeof ThreadMessageIntake.dispatchCommand>[0],
-) => ThreadMessageIntake.dispatchCommand(command, { managesProviders: true });
+) => ThreadMessageIntake.dispatchCommand(command);
 const modelSelection = {
   instanceId: ProviderInstanceId.make("codex"),
   model: "gpt-5.1-codex",
@@ -760,24 +760,6 @@ it.effect("keeps native maintenance commands out of steering and restart message
           first: "Fix the parser",
           next: "/compact",
           mode: "restart_active",
-        },
-        {
-          name: "logout-steer",
-          first: "Fix the parser",
-          next: "/logout",
-          mode: "steer_active",
-        },
-        {
-          name: "logout-restart",
-          first: "Fix the parser",
-          next: "/logout",
-          mode: "restart_active",
-        },
-        {
-          name: "steer-logout",
-          first: "/logout",
-          next: "Continue with the parser",
-          mode: "steer_active",
         },
         {
           name: "steer-compaction",
