@@ -23,7 +23,7 @@ The promises are ranked. When two of them pull apart, the higher one wins.
 - A workstation is a machine the user runs agents on. Each one runs one Node server process, `z3code`, which serves the web UI and a WebSocket API on `127.0.0.1`, or on another address when it is started with `--host` or `--lan`.
 - One page in the browser can connect to several workstations at once. The user pairs each one by hand; there is no relay and no server that stands in for the others.
 - The UI runs in a browser the user already has. It can be installed as an app window. There is no Electron shell and no mobile client in this repository.
-- Agents are the command-line tools the user has installed and signed in to: Claude Code, Codex, OpenCode, Pi and Antigravity, plus any ACP agent defined by a local command.
+- Agents are the command-line tools the user has installed and signed in to: Claude Code, Codex, Cursor, OpenCode, Pi and Antigravity, plus any ACP agent defined by a local command.
 - Each workstation keeps its state in its own `~/.z3code`.
 
 ## Identity
@@ -108,7 +108,7 @@ Three things stay on purpose where upstream had more:
 
 - Orchestration: threads, turns, approvals, checkpoints, recovery after restart, delegation between providers and between workstations, context handoff when a thread changes provider.
 - Workstations: one page connected to several servers the user paired, and links the user creates so that an agent on one workstation can dispatch work to another and get the result back.
-- Providers: Claude Code, Codex, OpenCode, Pi, Antigravity. ACP support stays, with agents defined by a local command instead of a network registry.
+- Providers: Claude Code, Codex, OpenCode, Pi and Antigravity. Cursor runs as a local ACP command. Other ACP agents are defined by a local command instead of a network registry.
 - The built-in MCP server, slimmed.
 - Terminal, projects, workspaces, worktrees.
 - Authentication: one-time pairing links, sessions, proof-of-possession for direct remote clients.

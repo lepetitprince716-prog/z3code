@@ -49,7 +49,6 @@ import {
   ADD_PROVIDER_WIZARD_STEPS,
   LOCAL_ACP_WIZARD_STEPS,
   resolveWizardNavigation,
-  updateProviderIdentityDraft,
   type ProviderIdentityDraft,
   type WizardNavigation,
 } from "./AddProviderInstanceDialog.logic";
@@ -62,8 +61,9 @@ const INSTANCE_ID_PATTERN = /^[a-zA-Z][a-zA-Z0-9_-]*$/;
 const DEFAULT_DRIVER_KIND = ProviderDriverKind.make("codex");
 const ACP_REGISTRY_DRIVER_KIND = ProviderDriverKind.make("acpRegistry");
 const DEFAULT_DRIVER_OPTION = providerClients.definitions[0]!;
-const DRIVER_OPTIONS = providerClients.definitions.filter(
-  (option) => option.driverKind !== ACP_REGISTRY_DRIVER_KIND,
+const CURSOR = "Cursor";
+const DRIVER_OPTIONS = providerClients.definitions.map((option) =>
+  option.driverKind === ACP_REGISTRY_DRIVER_KIND ? { ...option, label: CURSOR } : option,
 );
 const EMPTY_CONFIG_DRAFT: Record<string, unknown> = {};
 function validateInstanceId(
@@ -90,7 +90,7 @@ function ProviderOptionGrid({
   ...labelProps
 }: {
   readonly options: ReadonlyArray<ProviderClientDefinition>;
-  readonly value: ProviderDriverKind;
+  readonly value: ProviderDriverKind | null;
   readonly disabled: boolean;
   readonly onValueChange: (value: string) => void;
   readonly "aria-label"?: string;
@@ -167,17 +167,23 @@ export function AddProviderInstanceDialog({
     isManagedDriverAllowed(managedPolicy, option.driverKind),
   );
   const acpRegistryAllowed = isManagedDriverAllowed(managedPolicy, ACP_REGISTRY_DRIVER_KIND);
-  const [driver, setDriver] = useState<ProviderDriverKind>(
+  const [selection, setSelection] = useState<ProviderDriverKind | "customAcp">(
     () => availableDriverOptions[0]?.driverKind ?? DEFAULT_DRIVER_KIND,
   );
+  const driver = selection === "customAcp" ? ACP_REGISTRY_DRIVER_KIND : selection;
+  const isCursor = selection === ACP_REGISTRY_DRIVER_KIND;
   const [identityByDriver, setIdentityByDriver] = useState<Record<string, ProviderIdentityDraft>>(
     {},
   );
-  const [localEnvironment, setLocalEnvironment] = useState<
-    ReadonlyArray<ProviderInstanceEnvironmentVariable>
-  >([]);
+  const [environments, setEnvironments] = useState<
+    Record<string, ReadonlyArray<ProviderInstanceEnvironmentVariable>>
+  >({});
+  const localEnvironment = environments[selection] ?? [];
   const [showMoreProviders, setShowMoreProviders] = useState(initialShowMoreProviders);
-  const [configByDriver, setConfigByDriver] = useState<Record<string, Record<string, unknown>>>({});
+  const [configByDriver, setConfigByDriver] = useState<Record<string, Record<string, unknown>>>({
+    [ACP_REGISTRY_DRIVER_KIND]: { commandPath: "cursor-agent", commandArgs: ["acp"] },
+    customAcp: { commandArgs: [] },
+  });
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -191,12 +197,13 @@ export function AddProviderInstanceDialog({
 
   const driverOption = providerClients.get(driver) ?? DEFAULT_DRIVER_OPTION;
   const isAcpRegistry = driver === ACP_REGISTRY_DRIVER_KIND;
+  const providerLabel = isCursor ? CURSOR : driverOption.label;
   const defaultIdentity: ProviderIdentityDraft = {
-    label: driverOption.label,
+    label: selection === "customAcp" ? gt`Local ACP` : providerLabel,
     accentColor: "",
     instanceIdOverride: null,
   };
-  const { label, accentColor, instanceIdOverride } = identityByDriver[driver] ?? defaultIdentity;
+  const { label, accentColor, instanceIdOverride } = identityByDriver[selection] ?? defaultIdentity;
   const instanceId =
     instanceIdOverride ??
     deriveAvailableInstanceId(
@@ -212,14 +219,14 @@ export function AddProviderInstanceDialog({
   const instanceIdError = validateInstanceId(instanceId, existingIds, m);
   const showInstanceIdError = hasAttemptedSubmit && instanceIdError !== null;
   const identityStep = 1;
-  const previewLabel = label.trim() || gt`${{ provider: driverOption.label }} Workspace`;
+  const previewLabel = label.trim() || gt`${{ provider: providerLabel }} Workspace`;
 
-  const configDraft = configByDriver[driver] ?? EMPTY_CONFIG_DRAFT;
+  const configDraft = configByDriver[selection] ?? EMPTY_CONFIG_DRAFT;
   const localCommandPath =
     typeof configDraft.commandPath === "string" ? configDraft.commandPath.trim() : "";
   const acpSelectionError = localCommandPath.length > 0 ? null : gt`Executable is required.`;
   const wizardStepSummaries = [
-    isAcpRegistry ? gt`Local ACP command` : driverOption.label,
+    selection === "customAcp" ? gt`Local ACP command` : providerLabel,
     previewLabel,
     null,
   ] as const;
@@ -227,21 +234,22 @@ export function AddProviderInstanceDialog({
     setConfigByDriver((existing) => {
       const next = { ...existing };
       if (config === undefined || Object.keys(config).length === 0) {
-        delete next[driver];
+        delete next[selection];
       } else {
-        next[driver] = config;
+        next[selection] = config;
       }
       return next;
     });
   };
   const selectDriver = (value: string) => {
-    setDriver(ProviderDriverKind.make(value));
+    setSelection(ProviderDriverKind.make(value));
+    if (value === ACP_REGISTRY_DRIVER_KIND) setShowMoreProviders(true);
     setHasAttemptedSubmit(false);
   };
   const setIdentityDraft = (update: Partial<ProviderIdentityDraft>) => {
     setIdentityByDriver((existing) => ({
       ...existing,
-      [driver]: { ...(existing[driver] ?? defaultIdentity), ...update },
+      [selection]: { ...(existing[selection] ?? defaultIdentity), ...update },
     }));
   };
 
@@ -267,18 +275,7 @@ export function AddProviderInstanceDialog({
   };
 
   const handleLocalAcpConfiguration = () => {
-    setDriver(ACP_REGISTRY_DRIVER_KIND);
-    setConfigByDriver((existing) => ({
-      ...existing,
-      [ACP_REGISTRY_DRIVER_KIND]: { commandArgs: [] },
-    }));
-    setIdentityByDriver((existing) =>
-      updateProviderIdentityDraft(existing, ACP_REGISTRY_DRIVER_KIND, {
-        label: gt`Local ACP`,
-        instanceIdOverride: null,
-      }),
-    );
-    setLocalEnvironment([]);
+    setSelection("customAcp");
     setHasAttemptedSubmit(false);
   };
 
@@ -290,8 +287,7 @@ export function AddProviderInstanceDialog({
     setHasAttemptedSubmit(true);
     if (instanceIdError !== null || (isAcpRegistry && acpSelectionError !== null)) return;
 
-    const config = configByDriver[driver] ?? {};
-    const hasConfig = Object.keys(config).length > 0;
+    const hasConfig = Object.keys(configDraft).length > 0;
     const normalizedAccentColor = normalizeProviderAccentColor(accentColor);
 
     const nextInstance: ProviderInstanceConfig = {
@@ -299,7 +295,7 @@ export function AddProviderInstanceDialog({
       enabled: true,
       ...(label.trim().length > 0 ? { displayName: label.trim() } : {}),
       ...(normalizedAccentColor ? { accentColor: normalizedAccentColor } : {}),
-      ...(hasConfig ? { config } : {}),
+      ...(hasConfig ? { config: configDraft } : {}),
       ...(isAcpRegistry && localEnvironment.length > 0 ? { environment: localEnvironment } : {}),
     };
     const brandedId = ProviderInstanceId.make(instanceId);
@@ -326,7 +322,7 @@ export function AddProviderInstanceDialog({
     toastManager.add({
       type: "success",
       title: gt`Provider instance added`,
-      description: gt`${{ provider: driverOption.label }} instance '${{ instanceId }}' was added.`,
+      description: gt`${{ provider: providerLabel }} instance '${{ instanceId }}' was added.`,
     });
     onOpenChange(false);
   };
@@ -379,7 +375,7 @@ export function AddProviderInstanceDialog({
               </div>
               <ProviderOptionGrid
                 options={availableDriverOptions}
-                value={driver}
+                value={selection === "customAcp" ? null : selection}
                 disabled={isSaving}
                 onValueChange={selectDriver}
                 aria-labelledby="add-instance-driver-label"
@@ -406,12 +402,21 @@ export function AddProviderInstanceDialog({
                         <div className="flex items-start justify-between gap-3">
                           <div>
                             <h3 className="text-sm font-medium text-foreground">
-                              {gt`Local ACP command`}
+                              {isCursor ? CURSOR : gt`Local ACP command`}
                             </h3>
                             <p className="mt-0.5 text-xs text-muted-foreground">
                               {gt`Run an installed ACP executable on ${{ environment: environmentLabel }}.`}
                             </p>
                           </div>
+                          {isCursor ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={handleLocalAcpConfiguration}
+                            >
+                              <T>Local ACP command</T>
+                            </Button>
+                          ) : null}
                         </div>
                         <SettingsGroup variant="plain">
                           <ProviderSettingsForm
@@ -424,7 +429,12 @@ export function AddProviderInstanceDialog({
                           />
                           <ProviderEnvironmentSection
                             environment={localEnvironment}
-                            onChange={setLocalEnvironment}
+                            onChange={(variables) =>
+                              setEnvironments((existing) => ({
+                                ...existing,
+                                [selection]: variables,
+                              }))
+                            }
                             secretSources={secretSources}
                             environmentId={environmentId}
                           />
@@ -515,7 +525,7 @@ export function AddProviderInstanceDialog({
                 description={gt`Optional marker shown in the picker.`}
                 control={
                   <ProviderAccentColorPicker
-                    displayName={label || driverOption.label}
+                    displayName={label || providerLabel}
                     value={accentColor || undefined}
                     onCommit={(value) => setIdentityDraft({ accentColor: value })}
                     layout="inline"
