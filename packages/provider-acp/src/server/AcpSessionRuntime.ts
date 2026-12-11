@@ -139,7 +139,6 @@ export interface AcpSessionRuntimeOptions {
   };
   readonly authMethodId?: string;
   /** Authenticate before opening: Antigravity selects its credential source from the method. */
-  readonly authenticateEagerly?: boolean;
   readonly mcpServers?: ReadonlyArray<EffectAcpSchema.McpServer>;
   /** Sent on every session/new, load, resume and fork; omitting them clears an agent's stored roots. */
   readonly additionalDirectories?: ReadonlyArray<string>;
@@ -157,9 +156,6 @@ export interface AcpSessionRuntimeOptions {
   readonly onStderr?: (text: string) => Effect.Effect<void, EffectAcpErrors.AcpError>;
   /** Disable only for non-interactive discovery that must surface auth-required immediately. */
   readonly authenticateOnAuthRequired?: boolean;
-  readonly onInitialized?: (
-    result: EffectAcpSchema.InitializeResponse,
-  ) => Effect.Effect<void, never>;
   readonly acpMcpServers?: ReadonlyArray<EffectAcpSchema.McpServer>;
   readonly httpMcpServers?: ReadonlyArray<EffectAcpSchema.McpServer>;
   /** Only for dedicated first-party flavors whose agent takes HTTP MCP servers without advertising them. */
@@ -2351,13 +2347,11 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
       ...(options.initializeMeta === undefined ? {} : { _meta: options.initializeMeta }),
     } satisfies EffectAcpSchema.InitializeRequest;
 
-    const initializeResult = yield* runLoggedRequest(
+    return yield* runLoggedRequest(
       "initialize",
       initializePayload,
       withStartupTimeout("initialize", acp.agent.initialize(initializePayload)),
     );
-    yield* options.onInitialized?.(initializeResult) ?? Effect.void;
-    return initializeResult;
   });
 
   const initialize = Effect.gen(function* () {
@@ -2532,18 +2526,6 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
       return { sessionId, sessionSetupResult };
     });
 
-    if (options.authenticateEagerly === true) {
-      // The configured method is authoritative here: Antigravity accepts
-      // methods (API key, Vertex) it does not list in `initialize`.
-      const authenticatePayload = {
-        methodId: options.authMethodId ?? "",
-      } satisfies EffectAcpSchema.AuthenticateRequest;
-      yield* runLoggedRequest(
-        "authenticate",
-        authenticatePayload,
-        acp.agent.authenticate(authenticatePayload),
-      );
-    }
     const { sessionId, sessionSetupResult } = yield* setupSession.pipe(
       Effect.catchIf(
         (error) =>

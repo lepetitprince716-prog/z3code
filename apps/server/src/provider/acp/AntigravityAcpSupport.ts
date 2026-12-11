@@ -1,6 +1,5 @@
 import {
   ANTIGRAVITY_DEFAULT_MODEL,
-  type AntigravityAuthMethod,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   type ProviderSendTurnInput,
@@ -42,7 +41,6 @@ import { normalizeAntigravitySessionUpdate } from "./AntigravityProtocol.ts";
 export interface AntigravityAcpRuntimeInput extends Omit<
   AcpSessionRuntime.AcpSessionRuntimeOptions,
   | "authMethodId"
-  | "authenticateEagerly"
   | "cancelBehavior"
   | "clientCapabilities"
   | "clientInfo"
@@ -55,7 +53,6 @@ export interface AntigravityAcpRuntimeInput extends Omit<
   /** Serve `fs/read_text_file` from T3 instead of the agent's native reader. */
   readonly clientFileReads?: boolean;
   readonly clientCapabilities?: AcpSessionRuntime.AcpSessionRuntimeOptions["clientCapabilities"];
-  readonly authMethod?: AntigravityAuthMethod;
   /** Servers the profile's own config already loads; agy keeps a session copy as `<name>_<hash>`. */
   readonly profileMcpNames?: ReadonlyArray<string>;
 }

@@ -233,17 +233,6 @@ export interface GitRangeContext {
   diffPatch: string;
 }
 
-export interface GitRenameBranchInput {
-  exactName?: boolean;
-  cwd: string;
-  oldBranch: string;
-  newBranch: string;
-}
-
-export interface GitRenameBranchResult {
-  branch: string;
-}
-
 export interface GitFetchRefInput {
   cwd: string;
   /** A ref on the primary remote, or on `remoteName`, such as a host's change request head ref. */
@@ -593,9 +582,6 @@ export class GitVcsDriver extends Context.Service<
     readonly deleteLocalBranch: (
       input: GitDeleteLocalBranchInput,
     ) => Effect.Effect<void, GitCommandError>;
-    readonly renameBranch: (
-      input: GitRenameBranchInput,
-    ) => Effect.Effect<GitRenameBranchResult, GitCommandError>;
     readonly createRef: (
       input: VcsCreateRefInput & { readonly startPoint?: string },
     ) => Effect.Effect<VcsCreateRefResult, GitCommandError>;

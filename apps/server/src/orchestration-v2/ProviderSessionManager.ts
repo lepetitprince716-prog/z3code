@@ -286,9 +286,6 @@ export interface ProviderSessionManagerV2Shape {
   readonly close: (
     providerSessionId: ProviderSessionId,
   ) => Effect.Effect<void, ProviderSessionManagerV2Error>;
-  readonly closeInstance: (
-    instanceId: ProviderInstanceId,
-  ) => Effect.Effect<void, ProviderSessionManagerV2Error>;
   readonly release: (input: {
     readonly providerSessionId: ProviderSessionId;
     readonly reason: ProviderSessionReleaseReason;
@@ -3866,39 +3863,6 @@ export const layerWithOptions = (
                 }),
             ),
           ),
-        closeInstance: Effect.fn("ProviderSessionManager.closeInstance")(
-          function* (instanceId) {
-            const active = [...(yield* Ref.get(sessions)).values()].filter(
-              (entry) => entry.runtime.instanceId === instanceId,
-            );
-            const outcomes = yield* Effect.forEach(
-              active,
-              (entry) =>
-                releaseEntry({
-                  providerSessionId: entry.runtime.providerSessionId,
-                  reason: "manual_shutdown",
-                  detail: `Provider instance ${instanceId} logged out.`,
-                }).pipe(Effect.exit),
-              { concurrency: "unbounded" },
-            );
-            const failure = outcomes.find(Exit.isFailure);
-            if (failure !== undefined && Exit.isFailure(failure)) {
-              return yield* Effect.failCause(failure.cause);
-            }
-          },
-          (effect, instanceId) =>
-            effect.pipe(
-              Effect.mapError(
-                (cause) =>
-                  new ProviderSessionCloseError({
-                    providerSessionId: ProviderSessionId.make(
-                      `provider-session:provider-instance:${instanceId}`,
-                    ),
-                    cause,
-                  }),
-              ),
-            ),
-        ),
         release: releaseEntry,
         releaseUnlessBusy: Effect.fn("ProviderSessionManager.releaseUnlessBusy")(function* (input) {
           const key = sessionKey(input.providerSessionId);

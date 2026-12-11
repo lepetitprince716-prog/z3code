@@ -606,13 +606,13 @@ describe("AcpSessionRuntime", () => {
 
   it.effect("can surface auth-required without authenticating during discovery", () => {
     const requestEvents: Array<AcpSessionRuntime.AcpSessionRequestLogEvent> = [];
-    let advertisedAuthMethodName: string | undefined;
     return Effect.gen(function* () {
       const runtime = yield* AcpSessionRuntime.AcpSessionRuntime;
       const result = yield* Effect.result(runtime.start());
 
       expect(Result.isFailure(result)).toBe(true);
-      expect(advertisedAuthMethodName).toBe("Mock agent authentication");
+      const initialized = yield* runtime.initialize();
+      expect(initialized.authMethods?.[0]?.name).toBe("Mock agent authentication");
       expect(
         requestEvents.filter((event) => event.status === "started").map((event) => event.method),
       ).toEqual(["initialize", "session/new"]);
@@ -631,10 +631,6 @@ describe("AcpSessionRuntime", () => {
           },
           cwd: process.cwd(),
           clientInfo: { name: "t3-test", version: "0.0.0" },
-          onInitialized: (initializeResult) =>
-            Effect.sync(() => {
-              advertisedAuthMethodName = initializeResult.authMethods?.[0]?.name;
-            }),
           requestLogger: (event) =>
             Effect.sync(() => {
               requestEvents.push(event);

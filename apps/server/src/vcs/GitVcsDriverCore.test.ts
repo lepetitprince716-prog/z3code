@@ -6450,77 +6450,6 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         }),
     );
 
-    it.effect("preserves exact custom names and refuses collisions without a suffix", () =>
-      Effect.gen(function* () {
-        const cwd = yield* makeTmpDir();
-        const { initialBranch } = yield* initRepoWithCommit(cwd);
-        const driver = yield* GitVcsDriver.GitVcsDriver;
-        yield* driver.createRef({ cwd, refName: "Julius/ABC-123" });
-        const failed = yield* driver
-          .renameBranch({
-            cwd,
-            oldBranch: initialBranch,
-            newBranch: "Julius/ABC-123",
-            exactName: true,
-          })
-          .pipe(Effect.exit);
-        assert.equal(failed._tag, "Failure");
-        assert.equal(yield* git(cwd, ["branch", "--show-current"]), initialBranch);
-        const renamed = yield* driver.renameBranch({
-          cwd,
-          oldBranch: initialBranch,
-          newBranch: "Julius/ABC-124.v2",
-          exactName: true,
-        });
-        assert.equal(renamed.branch, "Julius/ABC-124.v2");
-      }),
-    );
-
-    it.effect("still names the branch after 101 earlier runs left the same name behind", () =>
-      Effect.gen(function* () {
-        const cwd = yield* makeTmpDir();
-        yield* initRepoWithCommit(cwd);
-        const driver = yield* GitVcsDriver.GitVcsDriver;
-        // A recurring scheduled task generates the same name on every run; each run's worktree is
-        // removed but its renamed branch, with no worktree and no commits of its own, stays behind.
-        yield* git(cwd, ["branch", "t3/run-nightly-sync"]);
-        for (let suffix = 1; suffix <= 100; suffix += 1) {
-          yield* git(cwd, ["branch", `t3/run-nightly-sync-${suffix}`]);
-        }
-        yield* git(cwd, ["checkout", "-b", "t3/5d81e54a"]);
-
-        const renamed = yield* driver.renameBranch({
-          cwd,
-          oldBranch: "t3/5d81e54a",
-          newBranch: "t3/run-nightly-sync",
-        });
-
-        assert.match(renamed.branch, /^t3\/run-nightly-sync/);
-        assert.equal(yield* git(cwd, ["branch", "--show-current"]), renamed.branch);
-      }),
-    );
-
-    it.effect.each(["t3"])("flattens a generated name when parent %s blocks it", (parent) =>
-      Effect.gen(function* () {
-        const cwd = yield* makeTmpDir();
-        yield* initRepoWithCommit(cwd);
-        const driver = yield* GitVcsDriver.GitVcsDriver;
-        // A local `t3` branch is why launches start on the flat `t3-<hex>` temporary branch.
-        yield* git(cwd, ["branch", parent]);
-        yield* git(cwd, ["checkout", "-b", "t3-abcd1234"]);
-        yield* git(cwd, ["branch", "t3-fix-login"]);
-
-        const renamed = yield* driver.renameBranch({
-          cwd,
-          oldBranch: "t3-abcd1234",
-          newBranch: "t3/fix-login",
-        });
-
-        assert.equal(renamed.branch, "t3-fix-login-1");
-        assert.equal(yield* git(cwd, ["branch", "--show-current"]), "t3-fix-login-1");
-      }),
-    );
-
     it.effect.each(["untracked", "other-remote"] as const)(
       "refuses a remote switch that collides with a local branch (%s)",
       (tracking) =>
@@ -6992,8 +6921,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
             const args = ChildProcess.isStandardCommand(command) ? command.args.map(String) : [];
             const writesConfig =
               (args.includes("worktree") && args.includes("add") && args.includes("-b")) ||
-              (args[0] === "branch" &&
-                (args[1] === "-m" || args[1]?.startsWith("--set-upstream-to"))) ||
+              (args[0] === "branch" && args[1]?.startsWith("--set-upstream-to")) ||
               (args[0] === "config" && !args[1]?.startsWith("-"));
             if (!writesConfig) return yield* delegate.spawn(command);
             configWriters += 1;
@@ -7025,66 +6953,14 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
             }),
           { concurrency: "unbounded" },
         );
-        // Launches rename their temporary branch from inside the new worktree.
-        yield* Effect.forEach(
-          branches,
-          (branch) =>
-            driver.renameBranch({
-              cwd: path.join(worktrees, branch.replace("/", "-")),
-              oldBranch: branch,
-              newBranch: `${branch}-renamed`,
-              exactName: true,
-            }),
-          { concurrency: "unbounded" },
-        );
-
         assert.equal(peakConfigWriters, 1);
         for (const branch of branches) {
-          const renamed = `${branch}-renamed`;
-          assert.equal(yield* git(cwd, ["config", `branch.${renamed}.remote`]), "origin");
+          assert.equal(yield* git(cwd, ["config", `branch.${branch}.remote`]), "origin");
           assert.equal(
-            yield* git(cwd, ["config", `branch.${renamed}.t3-merge-base-ref`]),
+            yield* git(cwd, ["config", `branch.${branch}.t3-merge-base-ref`]),
             `refs/remotes/origin/${initialBranch}`,
           );
         }
-      }),
-    );
-
-    it.effect("gives parallel renames to one generated name distinct branches", () =>
-      Effect.gen(function* () {
-        const cwd = yield* makeTmpDir();
-        const { initialBranch } = yield* initRepoWithCommit(cwd);
-        const path = yield* Path.Path;
-        const worktrees = yield* makeTmpDir("git-worktrees-");
-        const driver = yield* GitVcsDriver.GitVcsDriver;
-        // A multi-model send launches one worktree per model with the same message, so their
-        // generated names often match and the renames can land together.
-        const temporaryBranches = ["t3/aaaa1111", "t3/bbbb2222", "t3/cccc3333"];
-        yield* Effect.forEach(temporaryBranches, (branch) =>
-          driver.createWorktree({
-            cwd,
-            path: path.join(worktrees, branch.replace("/", "-")),
-            refName: initialBranch,
-            newRefName: branch,
-          }),
-        );
-
-        const renamed = yield* Effect.forEach(
-          temporaryBranches,
-          (branch) =>
-            driver.renameBranch({
-              cwd: path.join(worktrees, branch.replace("/", "-")),
-              oldBranch: branch,
-              newBranch: "feat/add-search",
-            }),
-          { concurrency: "unbounded" },
-        );
-
-        assert.deepStrictEqual(renamed.map((result) => result.branch).toSorted(), [
-          "feat/add-search",
-          "feat/add-search-1",
-          "feat/add-search-2",
-        ]);
       }),
     );
 

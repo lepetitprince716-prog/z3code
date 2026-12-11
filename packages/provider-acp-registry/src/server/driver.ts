@@ -1,6 +1,5 @@
 import {
   ProviderDriverKind,
-  type AcpRegistryOperationError,
   type AcpRegistryProbeModel,
   type CustomModelSetting,
   type ServerProvider,
@@ -170,7 +169,6 @@ function baseSnapshot(
     readonly auth: ServerProvider["auth"];
     readonly message?: string;
     readonly probe?: AcpRegistryConfigurationReport;
-    readonly probeError?: AcpRegistryOperationError;
   },
 ): ServerProvider {
   return {
@@ -306,25 +304,16 @@ export function buildCheckedAcpRegistrySnapshot(
       | AcpRegistrySupport.AcpRegistryInspection
       | { readonly status: "failed"; readonly message: string };
     readonly probe?: AcpRegistryConfigurationReport;
-    readonly probeError?: AcpRegistryOperationError;
   },
 ): ServerProvider {
   const readiness = acpRegistrySnapshotReadiness(input.inspection);
-  const probeFailed = input.probeError !== undefined;
   return baseSnapshot({
     ...input,
     installed: readiness.installed,
     version: input.probe?.probe.agentVersion ?? readiness.version,
-    // Failed discovery is a warning: an installed agent may still run real turns.
-    status: probeFailed ? "warning" : readiness.status,
-    auth: {
-      status: input.probeError?.reason === "authentication_failed" ? "unauthenticated" : "unknown",
-    },
-    ...(input.probeError
-      ? { message: input.probeError.message }
-      : readiness.message
-        ? { message: readiness.message }
-        : {}),
+    status: readiness.status,
+    auth: { status: "unknown" },
+    ...(readiness.message ? { message: readiness.message } : {}),
   });
 }
 

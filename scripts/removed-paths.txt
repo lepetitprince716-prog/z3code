@@ -849,3 +849,6 @@ packages/contracts/src/usageLimitSourceId.ts
 apps/web/src/components/chat/ChatGptSharingControl.tsx
 apps/web/src/components/chat/ThreadDetailsUsage.logic.test.ts
 apps/web/test/fixtures/usage-limits-hub/
+apps/web/src/state/waitForQuerySettled.ts
+apps/web/src/state/waitForQuerySettled.test.ts
+apps/web/src/components/settings/ProviderInstanceCard.test.ts

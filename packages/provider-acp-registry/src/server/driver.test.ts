@@ -1,11 +1,7 @@
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  AcpRegistryOperationError,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
@@ -367,26 +363,6 @@ describe("acpRegistrySnapshotReadiness", () => {
 
     expect(snapshot.models.map((model) => model.slug)).toEqual(["default"]);
     expect(snapshot.models[0]?.isDefault).toBe(true);
-  });
-
-  it("reports failed authentication after successful local inspection", () => {
-    const snapshot = buildCheckedAcpRegistrySnapshot({
-      ...identity,
-      settings: decodeSettings({ commandPath: "test-agent" }),
-      checkedAt: "2026-08-13T10:00:00.000Z",
-      inspection: { status: "ready" },
-      probeError: new AcpRegistryOperationError({
-        reason: "authentication_failed",
-        message: "Login required.",
-      }),
-    });
-
-    expect(snapshot).toMatchObject({
-      installed: true,
-      status: "warning",
-      auth: { status: "unauthenticated" },
-      message: "Login required.",
-    });
   });
 
   it("keeps a richer probed catalog when a live session reports one provisional model", () => {

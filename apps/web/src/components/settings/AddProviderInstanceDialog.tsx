@@ -65,8 +65,6 @@ const DEFAULT_DRIVER_OPTION = providerClients.definitions[0]!;
 const DRIVER_OPTIONS = providerClients.definitions.filter(
   (option) => option.driverKind !== ACP_REGISTRY_DRIVER_KIND,
 );
-const FEATURED_DRIVER_OPTIONS = DRIVER_OPTIONS.filter((option) => option.featured !== false);
-const MORE_DRIVER_OPTIONS = DRIVER_OPTIONS.filter((option) => option.featured === false);
 const EMPTY_CONFIG_DRAFT: Record<string, unknown> = {};
 function validateInstanceId(
   id: string,
@@ -165,15 +163,12 @@ export function AddProviderInstanceDialog({
   const [wizardStep, setWizardStep] = useState(0);
   // Drivers the administrator's policy leaves out are not offered at all.
   const managedPolicy = useManagedPolicy(environmentId);
-  const featuredDriverOptions = FEATURED_DRIVER_OPTIONS.filter((option) =>
-    isManagedDriverAllowed(managedPolicy, option.driverKind),
-  );
-  const moreDriverOptions = MORE_DRIVER_OPTIONS.filter((option) =>
+  const availableDriverOptions = DRIVER_OPTIONS.filter((option) =>
     isManagedDriverAllowed(managedPolicy, option.driverKind),
   );
   const acpRegistryAllowed = isManagedDriverAllowed(managedPolicy, ACP_REGISTRY_DRIVER_KIND);
   const [driver, setDriver] = useState<ProviderDriverKind>(
-    () => (featuredDriverOptions[0] ?? moreDriverOptions[0])?.driverKind ?? DEFAULT_DRIVER_KIND,
+    () => availableDriverOptions[0]?.driverKind ?? DEFAULT_DRIVER_KIND,
   );
   const [identityByDriver, setIdentityByDriver] = useState<Record<string, ProviderIdentityDraft>>(
     {},
@@ -220,12 +215,11 @@ export function AddProviderInstanceDialog({
   const previewLabel = label.trim() || gt`${{ provider: driverOption.label }} Workspace`;
 
   const configDraft = configByDriver[driver] ?? EMPTY_CONFIG_DRAFT;
-  const isLocalAcp = isAcpRegistry && configDraft.source === "local";
   const localCommandPath =
     typeof configDraft.commandPath === "string" ? configDraft.commandPath.trim() : "";
   const acpSelectionError = localCommandPath.length > 0 ? null : gt`Executable is required.`;
   const wizardStepSummaries = [
-    isLocalAcp ? gt`Local ACP command` : driverOption.label,
+    isAcpRegistry ? gt`Local ACP command` : driverOption.label,
     previewLabel,
     null,
   ] as const;
@@ -288,7 +282,6 @@ export function AddProviderInstanceDialog({
     setHasAttemptedSubmit(false);
   };
 
-  // A policy that owns this driver's launch settings also rules out ChatGPT's own runtime.
   const driverLocks = managedInstanceLocks(managedPolicy, driver, m);
 
   const handleSave = async () => {
@@ -307,7 +300,7 @@ export function AddProviderInstanceDialog({
       ...(label.trim().length > 0 ? { displayName: label.trim() } : {}),
       ...(normalizedAccentColor ? { accentColor: normalizedAccentColor } : {}),
       ...(hasConfig ? { config } : {}),
-      ...(isLocalAcp && localEnvironment.length > 0 ? { environment: localEnvironment } : {}),
+      ...(isAcpRegistry && localEnvironment.length > 0 ? { environment: localEnvironment } : {}),
     };
     const brandedId = ProviderInstanceId.make(instanceId);
     setIsSaving(true);
@@ -385,7 +378,7 @@ export function AddProviderInstanceDialog({
                 {gt({ context: "wizard step" })`Provider`}
               </div>
               <ProviderOptionGrid
-                options={featuredDriverOptions}
+                options={availableDriverOptions}
                 value={driver}
                 disabled={isSaving}
                 onValueChange={selectDriver}
@@ -394,7 +387,7 @@ export function AddProviderInstanceDialog({
               <MultipleAccountsNote environmentId={environmentId} driver={driver} />
             </div>
 
-            {wizardStep === 0 && (moreDriverOptions.length > 0 || acpRegistryAllowed) ? (
+            {wizardStep === 0 && acpRegistryAllowed ? (
               <Collapsible open={showMoreProviders} onOpenChange={setShowMoreProviders}>
                 <div className="flex pt-2">
                   <CollapsibleTrigger render={<Button variant="ghost-muted" size="xs" />}>
@@ -408,14 +401,7 @@ export function AddProviderInstanceDialog({
                 {/* WizardPanel already animates its height, so the fold opens without its own. */}
                 <CollapsiblePanel animate={false}>
                   <div className="space-y-4 pt-4">
-                    <ProviderOptionGrid
-                      options={moreDriverOptions}
-                      value={driver}
-                      disabled={isSaving}
-                      onValueChange={selectDriver}
-                      aria-label={gt`More providers`}
-                    />
-                    {acpRegistryAllowed && isLocalAcp ? (
+                    {isAcpRegistry ? (
                       <div className="grid gap-4">
                         <div className="flex items-start justify-between gap-3">
                           <div>
@@ -436,24 +422,22 @@ export function AddProviderInstanceDialog({
                             onChange={setConfigDraft}
                             environmentId={environmentId}
                           />
-                          {isLocalAcp ? (
-                            <ProviderEnvironmentSection
-                              environment={localEnvironment}
-                              onChange={setLocalEnvironment}
-                              secretSources={secretSources}
-                              environmentId={environmentId}
-                            />
-                          ) : null}
+                          <ProviderEnvironmentSection
+                            environment={localEnvironment}
+                            onChange={setLocalEnvironment}
+                            secretSources={secretSources}
+                            environmentId={environmentId}
+                          />
                         </SettingsGroup>
-                        {isAcpRegistry && hasAttemptedSubmit && acpSelectionError ? (
+                        {hasAttemptedSubmit && acpSelectionError ? (
                           <p className="text-2xs text-destructive">{acpSelectionError}</p>
                         ) : null}
                       </div>
-                    ) : acpRegistryAllowed ? (
+                    ) : (
                       <Button variant="outline" size="sm" onClick={handleLocalAcpConfiguration}>
                         <T>Local ACP command</T>
                       </Button>
-                    ) : null}
+                    )}
                   </div>
                 </CollapsiblePanel>
               </Collapsible>

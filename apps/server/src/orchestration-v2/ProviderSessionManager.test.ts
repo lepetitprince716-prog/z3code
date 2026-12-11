@@ -1233,67 +1233,6 @@ it.effect("ProviderSessionManagerV2 opens independent sessions concurrently", ()
   }),
 );
 
-it.effect("ProviderSessionManagerV2 closes every live session for a provider instance", () =>
-  Effect.gen(function* () {
-    const state = yield* Ref.make(emptyState);
-    const eventStreamsEnded = yield* Queue.unbounded<ProviderSessionId>();
-    const effect = Effect.gen(function* () {
-      const eventSink = yield* EventSink.EventSinkV2;
-      const idAllocator = yield* IdAllocator.IdAllocatorV2;
-      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
-      const now = yield* DateTime.now;
-      const firstThreadId = ThreadId.make("thread-provider-session-manager-logout-a");
-      const secondThreadId = ThreadId.make("thread-provider-session-manager-logout-b");
-      const firstProviderSessionId = yield* idAllocator.allocate.providerSession({
-        providerInstanceId: modelSelection.instanceId,
-        threadId: firstThreadId,
-      });
-      const secondProviderSessionId = yield* idAllocator.allocate.providerSession({
-        providerInstanceId: modelSelection.instanceId,
-        threadId: secondThreadId,
-      });
-
-      yield* eventSink.write({
-        events: [
-          yield* makeThreadCreatedEvent({ idAllocator, threadId: firstThreadId, now }),
-          yield* makeThreadCreatedEvent({ idAllocator, threadId: secondThreadId, now }),
-        ],
-      });
-      yield* manager.open({
-        threadId: firstThreadId,
-        providerSessionId: firstProviderSessionId,
-        modelSelection,
-        runtimePolicy,
-      });
-      yield* manager.open({
-        threadId: secondThreadId,
-        providerSessionId: secondProviderSessionId,
-        modelSelection,
-        runtimePolicy,
-      });
-
-      yield* manager.closeInstance(modelSelection.instanceId);
-
-      assert.isTrue(Option.isNone(yield* manager.get(firstProviderSessionId)));
-      assert.isTrue(Option.isNone(yield* manager.get(secondProviderSessionId)));
-      assert.equal((yield* Ref.get(state)).closeCount, 2);
-      // Like Codex and Claude, the fake adapter never ends its event queue; release must still stop the pump.
-      const ended = [yield* Queue.take(eventStreamsEnded), yield* Queue.take(eventStreamsEnded)];
-      assert.sameMembers(ended, [firstProviderSessionId, secondProviderSessionId]);
-    });
-
-    yield* effect.pipe(
-      Effect.provide(
-        layerTest({
-          state,
-          idleTimeoutMs: 60_000,
-          eventStreamsEnded,
-        }),
-      ),
-    );
-  }),
-);
-
 it.effect("ProviderSessionManagerV2 releases sessions when their provider instance retires", () =>
   Effect.gen(function* () {
     const state = yield* Ref.make(emptyState);
