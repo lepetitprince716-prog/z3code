@@ -937,7 +937,6 @@ function AgentMcpServerRows({
               <div className="min-w-0">
                 <McpServerTitle
                   name={server.name}
-                  icon={server.icon}
                   command={server.transport?.type === "stdio"}
                   dimmed={quiet}
                 />
@@ -1016,7 +1015,7 @@ function AgentMcpServerRows({
   );
 }
 
-/** A server's name with its icon: the one it advertises or its site's, else what kind it is. */
+/** A server's name and transport glyph, with an icon when supplied. */
 function McpServerTitle({
   name,
   icon,
@@ -1024,7 +1023,7 @@ function McpServerTitle({
   dimmed = false,
 }: {
   readonly name: string;
-  readonly icon: string | undefined;
+  readonly icon?: string | undefined;
   readonly command: boolean;
   readonly dimmed?: boolean;
 }) {

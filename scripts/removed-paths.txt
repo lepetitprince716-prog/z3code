@@ -95,6 +95,8 @@ apps/server/src/device/
 apps/server/src/htmlRender/
 apps/server/src/issue/
 apps/server/src/mcp/McpDeviceToolkit.test.ts
+apps/server/src/mcp/McpServerIcons.test.ts
+apps/server/src/mcp/McpServerIcons.ts
 apps/server/src/mcp/McpWebhookTransport.test.ts
 apps/server/src/mcp/McpWebhookTransport.ts
 apps/server/src/mcp/PreviewAutomationBroker.test.ts
@@ -188,6 +190,7 @@ apps/web/src/components/chat/HtmlRenderDialog.tsx
 apps/web/src/components/chat/HtmlRenderFrame.tsx
 apps/web/src/components/chat/McpAppFrame.browser.test.tsx
 apps/web/src/components/chat/McpAppFrame.tsx
+apps/web/src/components/chat/McpServerIconsContext.tsx
 apps/web/src/components/chat/ReadAloudBar.tsx
 apps/web/src/components/chat/ReadAloudButton.tsx
 apps/web/src/components/chat/ThreadDetailsIssueRows.tsx

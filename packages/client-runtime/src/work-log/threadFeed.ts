@@ -217,7 +217,6 @@ type ThreadFeedEntryContent =
       readonly toolSurface?: WorkLogPresentationEntry["toolSurface"];
       readonly toolIcon?: WorkLogPresentationEntry["toolIcon"];
       /** The group's tool source, so a client can show an icon the provider didn't send. */
-      readonly toolSourceKey?: string;
       readonly summaryToolIcon?: "t3-code" | "pull-request";
       readonly hasFailure: boolean;
       readonly live: boolean;
@@ -2737,7 +2736,6 @@ function appendToolGroupRows(
     ),
     ...(groupToolSurface ? { toolSurface: groupToolSurface } : {}),
     ...(groupToolIcon ? { toolIcon: groupToolIcon } : {}),
-    ...(primarySourceKey ? { toolSourceKey: primarySourceKey } : {}),
     ...(summaryToolIcon ? { summaryToolIcon } : {}),
     ...(thought ? { thought } : {}),
     hasFailure: (() => {

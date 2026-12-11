@@ -123,11 +123,6 @@ export const McpGatewayServers = Schema.Struct({
 export type McpGatewayServers = typeof McpGatewayServers.Type;
 
 /** Each configured server's icon by name, for its tools in a transcript. */
-export const McpServerIcons = Schema.Struct({
-  icons: Schema.Record(McpServerName, Schema.String),
-});
-export type McpServerIcons = typeof McpServerIcons.Type;
-
 export const McpGatewayServerInput = Schema.Struct({ server: McpServerName });
 export type McpGatewayServerInput = typeof McpGatewayServerInput.Type;
 
