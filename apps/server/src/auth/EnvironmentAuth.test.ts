@@ -4,6 +4,7 @@ import { AuthStandardClientScopes } from "@t3tools/contracts";
 import { expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import { HttpServerRequest } from "effect/http";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -313,15 +314,39 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
       Effect.gen(function* () {
         const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
         const day = 24 * 60 * 60 * 1000;
+        const key = makeDpopKey();
         const issue = (peerLink: boolean) =>
-          serverAuth.issueMcpClientSession({
-            label: peerLink ? "T3 Code · A" : "ChatGPT",
-            access: "auto",
-            peerLink,
-            client: requestMetadata,
-          });
-        const use = (session: { readonly token: string }) =>
-          serverAuth.authenticateMcpClient(makeBearerRequest(session.token)).pipe(
+          serverAuth
+            .issueMcpClientSession({
+              label: peerLink ? "T3 Code · A" : "ChatGPT",
+              access: "auto",
+              peerLink,
+              ...(peerLink ? { proofKeyThumbprint: key.thumbprint } : {}),
+              client: requestMetadata,
+            })
+            .pipe(Effect.map((session) => ({ ...session, peerLink })));
+        const use = ({ token, peerLink }: { readonly token: string; readonly peerLink: boolean }) =>
+          DateTime.now.pipe(
+            Effect.flatMap((now) => {
+              const url = "https://server.example.test/mcp";
+              const method = "POST";
+              const headers = {
+                host: "server.example.test",
+                "x-forwarded-proto": "https",
+                authorization: `DPoP ${token}`,
+                dpop: key.sign({
+                  method,
+                  url,
+                  token,
+                  iat: Math.floor(now.epochMilliseconds / 1000),
+                }),
+              };
+              return serverAuth.authenticateMcpClient(
+                peerLink
+                  ? HttpServerRequest.fromWeb(new Request(url, { method, headers }))
+                  : makeBearerRequest(token),
+              );
+            }),
             Effect.map((client) => client.linkExpiresAt?.epochMilliseconds ?? null),
             Effect.catchTags({
               ServerAuthInvalidCredentialError: () => Effect.succeed("refused" as const),

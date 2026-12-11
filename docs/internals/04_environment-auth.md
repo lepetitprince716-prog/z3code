@@ -48,6 +48,11 @@ The environment issues its own sessions and enforces their capabilities. See [SE
   `mcp-client` sessions. Every MCP tool must statically declare its access level in
   [`McpToolAccess.ts`](../../apps/server/src/mcp/McpToolAccess.ts), and thread-only tools must still
   refuse outside callers in handlers—hiding from tool listings is only discovery.
+- **Workstation links prove possession on each request.** A link binds its MCP session to a
+  fresh P-256 key during code exchange. The sending workstation keeps that key with the token
+  in its secret store and signs each handshake, tool call and revocation for the selected address.
+  A link saved without a key requires pairing again. Plain HTTP does not protect the pairing
+  code or the contents of a conversation from someone on the network.
 - **A project's worktree layout commands run only as a person approved them.** The commands come
   from the project folder's `t3.json` and run as the server's OS user, so each runs only after a
   client session holding `terminal:operate` approved its exact text for that project.

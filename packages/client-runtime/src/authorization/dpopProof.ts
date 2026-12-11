@@ -2,7 +2,7 @@
 // non-extractable WebCrypto key in IndexedDB.
 import { msg } from "gt-i18n";
 import { MarkedText, translatableMessage } from "../errors/translatable.ts";
-import { normalizeDpopHtu, type DpopPublicJwk } from "@t3tools/shared/dpopCommon";
+import { dpopSigningInput, normalizeDpopHtu, type DpopPublicJwk } from "@t3tools/shared/dpopCommon";
 import * as Cache from "effect/Cache";
 import * as Clock from "effect/Clock";
 import * as Digest from "effect/crypto/Digest";
@@ -33,7 +33,6 @@ export interface DpopProofKey {
 }
 
 const utf8 = (value: string) => new TextEncoder().encode(value);
-const encodeSegment = (value: unknown) => Base64Url.encode(utf8(JSON.stringify(value)));
 
 const sha256Base64Url = (data: Uint8Array) =>
   Effect.flatMap(Digest.Digest, (digest) => digest.digest(Digest.sha256, data)).pipe(
@@ -54,16 +53,15 @@ export const createProof = Effect.fn("DpopProof.createProof")(function* (input: 
   if (htu === null)
     return yield* new DpopProofError(translatableMessage(msg("DPoP URL is invalid.")));
   const random = yield* SecureRandom.SecureRandom;
-  const header = encodeSegment({ typ: "dpop+jwt", alg: "ES256", jwk: input.key.publicJwk });
-  const payload = encodeSegment({
+  const signingInput = dpopSigningInput(input.key.publicJwk, {
     htm: input.method.toUpperCase(),
     htu,
     jti: yield* random.uuidV4(),
     iat: Math.floor((yield* Clock.currentTimeMillis) / 1_000),
     ...(input.accessToken ? { ath: yield* sha256Base64Url(utf8(input.accessToken)) } : {}),
   });
-  const signature = yield* input.key.sign(utf8(`${header}.${payload}`));
-  return `${header}.${payload}.${Base64Url.encode(signature)}`;
+  const signature = yield* input.key.sign(utf8(signingInput));
+  return `${signingInput}.${Base64Url.encode(signature)}`;
 });
 
 /** A DPoP signer that loads its key once and keeps it; a failed load is retried. */

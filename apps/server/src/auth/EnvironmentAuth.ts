@@ -500,6 +500,7 @@ export class EnvironmentAuth extends Context.Service<
     /** Ends the MCP client session `token` belongs to. False when it is no live MCP client token. */
     readonly revokeMcpClientToken: (
       token: string,
+      request: HttpServerRequest.HttpServerRequest,
     ) => Effect.Effect<boolean, ServerAuthInternalError>;
     /** How many times "revoke all others" has run since this server started. */
     readonly otherSessionRevocationCount: Effect.Effect<number>;
@@ -507,6 +508,7 @@ export class EnvironmentAuth extends Context.Service<
       readonly label: string;
       readonly access: AuthMcpClientAccess;
       readonly peerLink: boolean;
+      readonly proofKeyThumbprint?: string;
       readonly client: AuthClientMetadata;
       /**
        * `otherSessionRevocationCount` read before the sign-in was approved. The session is
@@ -624,7 +626,7 @@ export function parseBearerToken(request: HttpServerRequest.HttpServerRequest): 
   return token.length > 0 ? token : null;
 }
 
-function parseDpopToken(request: HttpServerRequest.HttpServerRequest): string | null {
+export function parseDpopToken(request: HttpServerRequest.HttpServerRequest): string | null {
   const header = request.headers["authorization"];
   if (typeof header !== "string" || !/^DPoP /i.test(header)) {
     return null;
@@ -1442,18 +1444,46 @@ export const make = Effect.gen(function* () {
     return current.value;
   });
 
+  const verifyPeerProof = (
+    request: HttpServerRequest.HttpServerRequest,
+    session: SessionStore.VerifiedSession,
+  ) => {
+    if (session.method !== "dpop-access-token" || !session.proofKeyThumbprint) {
+      return Effect.fail(
+        new ServerAuthInvalidCredentialError({
+          diagnostic: "Pair this workstation again to bind the link to a key.",
+        }),
+      );
+    }
+    return verifyRequestDpopProof({
+      request,
+      expectedThumbprint: session.proofKeyThumbprint,
+      expectedAccessToken: session.token,
+    }).pipe(
+      Effect.provideService(ServerSecretStore.ServerSecretStore, secretStore),
+      Effect.provideService(Digest.Digest, digest),
+    );
+  };
+
   const authenticateMcpClient: EnvironmentAuth["Service"]["authenticateMcpClient"] = (request) => {
-    const token = parseBearerToken(request);
+    const dpop = parseDpopToken(request);
+    const token = dpop ?? parseBearerToken(request);
     if (token === null) return Effect.fail(new ServerAuthMissingCredentialError({}));
     return sessions.verify(token).pipe(
       mapSessionVerificationErrors,
       Effect.flatMap(
         Effect.fnUntraced(function* (session) {
-          if (session.subject !== MCP_CLIENT_SUBJECT || session.method !== "bearer-access-token") {
+          if (
+            session.subject !== MCP_CLIENT_SUBJECT ||
+            (session.peerLink
+              ? dpop === null
+              : dpop !== null || session.method !== "bearer-access-token")
+          ) {
             return yield* new ServerAuthInvalidCredentialError({
               diagnostic: "Only MCP client sessions are accepted here.",
             });
           }
+          if (session.peerLink) yield* verifyPeerProof(request, session);
           const client = {
             sessionId: session.sessionId,
             label: session.client.label ?? "MCP client",
@@ -1475,7 +1505,7 @@ export const make = Effect.gen(function* () {
 
   const revokeMcpClientToken: EnvironmentAuth["Service"]["revokeMcpClientToken"] = Effect.fn(
     "EnvironmentAuth.revokeMcpClientToken",
-  )(function* (token) {
+  )(function* (token, request) {
     const session = yield* sessions.verify(token).pipe(
       Effect.asSome,
       Effect.catchIf(SessionStore.isSessionCredentialInvalidError, () => Effect.succeedNone),
@@ -1484,18 +1514,33 @@ export const make = Effect.gen(function* () {
     if (
       Option.isNone(session) ||
       session.value.subject !== MCP_CLIENT_SUBJECT ||
-      session.value.method !== "bearer-access-token"
+      (!session.value.peerLink && session.value.method !== "bearer-access-token")
     ) {
       return false;
+    }
+    if (session.value.peerLink) {
+      const valid = yield* verifyPeerProof(request, session.value).pipe(
+        Effect.as(true),
+        Effect.catchTags({ ServerAuthInvalidCredentialError: () => Effect.succeed(false) }),
+      );
+      if (!valid) return false;
     }
     return yield* revokeSession(session.value.sessionId);
   });
 
   const issueMcpClientSession: EnvironmentAuth["Service"]["issueMcpClientSession"] = (input) => {
+    if (input.peerLink !== Boolean(input.proofKeyThumbprint)) {
+      return Effect.fail(
+        new ServerAuthInvalidCredentialError({
+          diagnostic: "Only workstation links require a proof key.",
+        }),
+      );
+    }
     const issue = sessions
       .issue({
         subject: MCP_CLIENT_SUBJECT,
-        method: "bearer-access-token",
+        method: input.peerLink ? "dpop-access-token" : "bearer-access-token",
+        ...(input.proofKeyThumbprint ? { proofKeyThumbprint: input.proofKeyThumbprint } : {}),
         scopes: mcpClientScopes(input.access),
         ttl: MCP_CLIENT_SESSION_TTL,
         ...(input.access === "read-only" ? {} : { runtimeModeCeiling: input.access }),

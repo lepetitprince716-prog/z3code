@@ -37,11 +37,12 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
-import { isLocalLoopbackHost, isTailnetHost } from "@t3tools/shared/hostClassification";
+import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as LinkCredentials from "./linkCredentials.ts";
 
 const PeerHttpApi = HttpApi.make(EnvironmentHttpApi.identifier)
   .add(EnvironmentHttpApi.groups.metadata)
@@ -76,12 +77,12 @@ const certificateErrorCode = (error: unknown) => {
   return undefined;
 };
 
-/** A usable link: where to reach the peer and the token to send there. */
+/** A resolved address and fresh proof for each request, including retries. */
 export interface ResolvedPeerLink {
   readonly link: PeerLink;
   /** The first address that answered as this peer. */
   readonly url: string;
-  readonly token: string;
+  readonly authorization: Effect.Effect<{ readonly authorization: string; readonly dpop: string }>;
   /** What the peer said it can do when it answered. */
   readonly capabilities: ExecutionEnvironmentCapabilities;
 }
@@ -96,7 +97,7 @@ export const LINKED_ENVIRONMENTS_OFF =
  * Links from this environment to others. Linking signs this environment in to
  * the peer's `/mcp` as an outside agent with a pairing code from the peer, the
  * same MCP OAuth flow an outside agent uses, without a browser. The peer's
- * session token is kept in the server secret store; the table keeps the rest.
+ * session token and key stay in the server secret store.
  */
 export class PeerLinks extends Context.Service<
   PeerLinks,
@@ -171,11 +172,6 @@ const failStorage = (cause: unknown) =>
     ),
   );
 
-/**
- * The base URL a peer is reached at, normalised to its origin. The pairing
- * code and then the link's token travel to it, so plain http is accepted only
- * where the network already encrypts: this machine, or a Tailscale address.
- */
 const peerOrigin = (url: string) => {
   const parsed = URL.parse(url);
   if (parsed === null || (parsed.protocol !== "https:" && parsed.protocol !== "http:")) {
@@ -184,18 +180,6 @@ const peerOrigin = (url: string) => {
         reason: "unreachable",
         // Never the address as given: it may hold a username, password or query.
         message: "That address is not an http or https address.",
-      }),
-    );
-  }
-  if (
-    parsed.protocol === "http:" &&
-    !isLocalLoopbackHost(parsed.hostname) &&
-    !isTailnetHost(parsed.hostname)
-  ) {
-    return Effect.fail(
-      new PeerLinkError({
-        reason: "unreachable",
-        message: `${parsed.origin} is plain http, which would send the link's credentials unencrypted. Use its https address, or its Tailscale address.`,
       }),
     );
   }
@@ -410,8 +394,10 @@ const make = Effect.gen(function* () {
             "The peer did not approve the link. Check the pairing code and try again.",
         });
       }
-      return yield* client.mcpOAuth
+      const credentials = yield* LinkCredentials.create;
+      const issued = yield* client.mcpOAuth
         .token({
+          headers: { dpop: yield* credentials.proof(`${origin}/oauth/mcp/token`) },
           payload: {
             grant_type: "authorization_code",
             code: Redacted.make(code),
@@ -431,6 +417,13 @@ const make = Effect.gen(function* () {
             ),
           ),
         );
+      if (issued.token_type !== "DPoP") {
+        return yield* new PeerLinkError({
+          reason: "incompatible",
+          message: "This workstation does not support key-bound links.",
+        });
+      }
+      return { secret: credentials.encode(issued.access_token), expiresIn: issued.expires_in };
     },
     (effect, origin) =>
       effect.pipe(
@@ -577,16 +570,14 @@ const make = Effect.gen(function* () {
       urls: origins,
       access: input.access,
       linkedAt: now,
-      expiresAt: DateTime.add(now, { seconds: issued.expires_in }),
+      expiresAt: DateTime.add(now, { seconds: issued.expiresIn }),
       lastReachedAt: now,
       lastError: null,
     };
     // The token goes under a name of its own before the row points at it,
     // so the row and its token are replaced together.
     const secretName = yield* newSecretName;
-    yield* secrets
-      .set(secretName, new TextEncoder().encode(issued.access_token))
-      .pipe(Effect.catch(failStorage));
+    yield* secrets.set(secretName, issued.secret).pipe(Effect.catch(failStorage));
     // A token no row names could never be removed.
     const previous = yield* Effect.gen(function* () {
       const urlsJson = yield* encodeUrls(origins).pipe(Effect.catch(failStorage));
@@ -689,7 +680,9 @@ const make = Effect.gen(function* () {
 
   /** Best effort: a peer that is gone or too old to revoke lets its session expire instead. */
   const revokeAtPeer = Effect.fn("PeerLinks.revokeAtPeer")(
-    function* (environmentId: EnvironmentId, urlsJson: string, token: string) {
+    function* (environmentId: EnvironmentId, urlsJson: string, secret: Uint8Array) {
+      const credentials = LinkCredentials.read(secret);
+      if (!credentials) return false;
       const urls = yield* decodeUrls(urlsJson);
       // A race over no addresses never settles.
       if (urls.length === 0) return false;
@@ -700,9 +693,15 @@ const make = Effect.gen(function* () {
             Effect.flatMap(Effect.fromOption),
             Effect.andThen(clientFor(url)),
             Effect.flatMap((client) =>
-              client.mcpOAuth
-                .revoke({ payload: { token: Redacted.make(token) } })
-                .pipe(Effect.timeout(probeTimeout(url))),
+              credentials.proof(`${url}/oauth/mcp/revoke`).pipe(
+                Effect.flatMap((dpop) =>
+                  client.mcpOAuth.revoke({
+                    headers: { dpop },
+                    payload: { token: Redacted.make(credentials.token) },
+                  }),
+                ),
+                Effect.timeout(probeTimeout(url)),
+              ),
             ),
           ),
         ),
@@ -736,11 +735,7 @@ const make = Effect.gen(function* () {
           );
         yield* secrets.remove(row.secret_name).pipe(Effect.catch(failStorage));
         if (Option.isSome(token)) {
-          endedThere = yield* revokeAtPeer(
-            environmentId,
-            row.urls_json,
-            new TextDecoder().decode(token.value),
-          );
+          endedThere = yield* revokeAtPeer(environmentId, row.urls_json, token.value);
         }
       }
       return { removed: deleted.length > 0, endedThere };
@@ -804,10 +799,19 @@ const make = Effect.gen(function* () {
           message: `${link.label} runs a T3 Code version that cannot keep a linked agent's limits. Update it, then link again.`,
         });
       }
+      const credentials = LinkCredentials.read(stored.value);
+      if (!credentials) {
+        return yield* new PeerLinkError({
+          reason: "expired",
+          message: `Pair ${link.label} again to bind its link to a key.`,
+        });
+      }
       return {
         link: yield* withLabel(link, peer.label),
         url,
-        token: new TextDecoder().decode(stored.value),
+        authorization: credentials
+          .proof(`${url}/mcp`)
+          .pipe(Effect.map((dpop) => ({ authorization: `DPoP ${credentials.token}`, dpop }))),
         capabilities: peer.capabilities,
       };
     },

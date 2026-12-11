@@ -156,6 +156,24 @@ it.effect("links with a pairing code, and the peer holds its agents to the limit
       ).toEqual({ caller: "T3 Code · Laptop", modes: "approval-required/plan" });
       expect(yield* probe(a)).toEqual({ caller: "T3 Code · Laptop", modes: "auto/default" });
 
+      const [authorization] = yield* Ref.get(b.bearers);
+      const proofs = yield* Ref.get(b.proofs);
+      expect(authorization).toMatch(/^DPoP /);
+      expect(proofs.length).toBeGreaterThanOrEqual(4);
+      expect(new Set(proofs).size).toBe(proofs.length);
+      const token = authorization!.slice("DPoP ".length);
+      const request = (headers: Record<string, string>) =>
+        HttpServerRequest.fromWeb(new Request(`${b.url}/mcp`, { method: "POST", headers }));
+      for (const headers of [
+        { authorization: `Bearer ${token}` },
+        { authorization: authorization! },
+        { authorization: authorization!, dpop: proofs[0]! },
+      ]) {
+        const refused = yield* b.auth.authenticateMcpClient(request(headers)).pipe(Effect.flip);
+        expect(refused._tag).toBe("ServerAuthInvalidCredentialError");
+      }
+      expect(yield* b.auth.revokeMcpClientToken(token, request({}))).toBe(false);
+
       // A refusal keeps the peer's reason.
       const notFound = yield* probe(a, undefined, "refuse").pipe(Effect.flip);
       expect(notFound).toMatchObject({ code: "thread_not_found", message: "No such thread." });
@@ -457,7 +475,7 @@ it.effect("tells the agent to link again once the peer revokes the link or it ex
 );
 
 it.effect(
-  "refuses to link itself, plain http off this machine and the tailnet, or a peer that cannot hold a linked agent to its limits",
+  "accepts an HTTP route but refuses itself or a peer that cannot hold an agent to its limits",
   () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -477,25 +495,6 @@ it.effect(
           .pipe(Effect.flip);
         expect(unfenced.reason).toBe("incompatible");
 
-        // Plain http to a LAN address would carry the code and token in clear.
-        const lan = yield* a.links
-          .link({
-            url: "http://192.168.1.20:3773",
-            pairingCode: pairing.credential,
-            access: "auto",
-          })
-          .pipe(Effect.flip);
-        expect(lan.message).toContain("plain http");
-        const lanAlternate = yield* a.links
-          .link({
-            url: b.url,
-            alternateUrls: ["http://192.168.1.20:3773"],
-            pairingCode: pairing.credential,
-            access: "auto",
-          })
-          .pipe(Effect.flip);
-        expect(lanAlternate.message).toContain("plain http");
-
         yield* Ref.set(b.descriptor, laptop);
         const self = yield* a.links
           .link({ url: b.url, pairingCode: pairing.credential, access: "auto" })
@@ -503,6 +502,15 @@ it.effect(
         expect(self.reason).toBe("self");
         // Neither attempt spent the pairing code on a session.
         expect(yield* linkedSessions(b)).toEqual([]);
+        yield* Ref.set(b.descriptor, box);
+        const lan = "http://workstation.example.test";
+        const linked = yield* a.links.link({
+          url: b.url,
+          alternateUrls: [lan],
+          pairingCode: pairing.credential,
+          access: "auto",
+        });
+        expect(linked.urls).toEqual([b.url, lan]);
       }),
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

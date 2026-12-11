@@ -85,6 +85,7 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
   Effect.gen(function* () {
     const descriptor = yield* Ref.make(initial);
     const bearers = yield* Ref.make<ReadonlyArray<string>>([]);
+    const proofs = yield* Ref.make<ReadonlyArray<string>>([]);
     const probes = yield* Ref.make(0);
     const asleep = yield* Ref.make(false);
     const unanswered = yield* Queue.unbounded<void>();
@@ -109,6 +110,10 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
           const authorization = request.headers.authorization;
           if (authorization !== undefined) {
             yield* Ref.update(bearers, (seen) => [...seen, authorization]);
+            if (request.headers.dpop) {
+              const proof = request.headers.dpop;
+              yield* Ref.update(proofs, (seen) => [...seen, proof]);
+            }
           }
           return yield* httpEffect;
         }),
@@ -154,6 +159,7 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
       settings: Context.get(authContext, ServerSettings.ServerSettingsService),
       descriptor,
       bearers,
+      proofs,
       /** How often its descriptor was asked for, as a probe of whether it answers. */
       probes,
       /** While set, its descriptor never answers, as a machine that is asleep. */

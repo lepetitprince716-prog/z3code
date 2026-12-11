@@ -37,6 +37,7 @@ import type * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as PayloadSigner from "./PayloadSigner.ts";
 import * as EnvironmentAuth from "./EnvironmentAuth.ts";
 import * as ServerSecretStore from "./ServerSecretStore.ts";
+import { verifyRequestDpopProof } from "./dpop.ts";
 import {
   base64UrlDecodeUtf8,
   base64UrlEncode,
@@ -558,11 +559,21 @@ const make = Effect.gen(function* () {
       ) {
         return yield* fail("invalid_grant", "The authorization code is invalid or expired.");
       }
+      const proofKeyThumbprint = pending.peerLink
+        ? yield* verifyRequestDpopProof({ request }).pipe(
+            Effect.provideService(ServerSecretStore.ServerSecretStore, secretStore),
+            Effect.provideService(Digest.Digest, digester),
+            Effect.mapError(() =>
+              fail("invalid_grant", "Workstation links require a valid DPoP proof."),
+            ),
+          )
+        : undefined;
       const issued = yield* environmentAuth
         .issueMcpClientSession({
           label: pending.clientName,
           access: pending.access,
           peerLink: pending.peerLink,
+          ...(proofKeyThumbprint ? { proofKeyThumbprint } : {}),
           client: deriveAuthClientMetadata({ request }),
           approvedAtRevocationCount: pending.approvedAtRevocationCount,
         })
@@ -579,7 +590,7 @@ const make = Effect.gen(function* () {
         );
       return {
         access_token: issued.token,
-        token_type: "Bearer",
+        token_type: proofKeyThumbprint ? "DPoP" : "Bearer",
         expires_in: Math.max(0, Math.floor((issued.expiresAt.epochMilliseconds - now) / 1000)),
         scope: encodeOAuthScope(mcpClientScopes(pending.access)),
       };

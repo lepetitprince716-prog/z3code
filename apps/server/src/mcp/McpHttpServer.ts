@@ -24,7 +24,7 @@ import {
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as PendingUploadOwners from "../assets/PendingUploadOwners.ts";
-import { parseBearerToken } from "../auth/EnvironmentAuth.ts";
+import { parseBearerToken, parseDpopToken } from "../auth/EnvironmentAuth.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecutor.ts";
@@ -323,9 +323,10 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     request: HttpServerRequest.HttpServerRequest,
   ) {
     const authorization = request.headers.authorization;
-    const token = parseBearerToken(request) ?? "";
+    const bearer = parseBearerToken(request);
+    const token = bearer ?? parseDpopToken(request) ?? "";
     const invocation =
-      (yield* registry.resolve(token)) ??
+      (bearer ? yield* registry.resolve(bearer) : undefined) ??
       (Option.isSome(clients) && token.length > 0
         ? yield* clients.value.authenticate(request)
         : undefined);
@@ -334,10 +335,12 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
         reason:
           authorization === undefined
             ? "missing_authorization_header"
-            : authorization.split(" ", 1)[0]?.toLowerCase() !== "bearer"
+            : !/^(Bearer|DPoP)( |$)/i.test(authorization)
               ? "unsupported_scheme"
               : token.length === 0
-                ? "missing_bearer_token"
+                ? /^DPoP/i.test(authorization)
+                  ? "missing_dpop_token"
+                  : "missing_bearer_token"
                 : "unknown_or_expired_token",
       });
       return unauthorized({

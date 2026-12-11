@@ -531,6 +531,7 @@ class EnvironmentMcpOAuthHttpApi extends HttpApiGroup.make("mcpOAuth")
   )
   .add(
     HttpApiEndpoint.post("token", "/oauth/mcp/token", {
+      headers: OptionalDpopProofHeaders,
       payload: AuthMcpTokenRequest,
       success: AuthMcpTokenResult,
       error: AuthMcpTokenError,
@@ -538,6 +539,7 @@ class EnvironmentMcpOAuthHttpApi extends HttpApiGroup.make("mcpOAuth")
   )
   .add(
     HttpApiEndpoint.post("revoke", "/oauth/mcp/revoke", {
+      headers: OptionalDpopProofHeaders,
       payload: AuthMcpRevokeRequest,
       success: HttpApiSchema.Empty(200),
     }),
