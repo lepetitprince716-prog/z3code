@@ -2176,7 +2176,7 @@ export const layerWsRpc = (
           { concurrency: "unbounded" },
         );
         const providers = options.usageLimitsCommand
-          ? withUsageLimitsCommands(currentProviders, [])
+          ? withUsageLimitsCommands(currentProviders)
           : currentProviders;
         const settings = ServerSettings.redactServerSettingsForClient(
           currentSettings,
@@ -2912,7 +2912,7 @@ export const layerWsRpc = (
               providers: input.omitProviders
                 ? []
                 : input.usageLimitsCommand
-                  ? withUsageLimitsCommands(providers, [])
+                  ? withUsageLimitsCommands(providers)
                   : providers,
             };
           }),
@@ -3765,7 +3765,7 @@ export const layerWsRpc = (
               );
               const providerStatuses = providerRegistry.streamChanges.pipe(
                 Stream.map((providers) =>
-                  usageLimitsCommand ? withUsageLimitsCommands(providers, []) : providers,
+                  usageLimitsCommand ? withUsageLimitsCommands(providers) : providers,
                 ),
                 // Compare the first update with the snapshot; blindly dropping them loses changes between snapshot and subscription.
                 (updates) => Stream.concat(rpcInitialItems([config.providers]), updates),

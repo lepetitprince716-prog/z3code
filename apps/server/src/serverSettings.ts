@@ -210,7 +210,6 @@ export function redactServerSettingsForClient(
     ...shaped,
     observability: mapObservabilityUrls(shaped.observability, redactConfiguredUrl),
     secretProviders: withoutUnknownSecretProviderConfigs(shaped),
-    usageLimitSources: {},
   });
 }
 

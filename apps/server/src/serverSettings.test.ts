@@ -13,7 +13,6 @@ import {
   SecretProviderId,
   ServerSettings,
   ServerSettingsPatch,
-  UsageLimitSourceId,
   type SettingsSecretValue,
 } from "@t3tools/contracts";
 import { createModelSelection } from "@t3tools/shared/model";
@@ -752,7 +751,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
   );
 
-  it.effect("reads stored usage limit sources without exposing them to clients", () =>
+  it.effect("ignores removed usage limit sources while loading saved settings", () =>
     Effect.gen(function* () {
       const config = yield* ServerConfig.ServerConfig;
       const fs = yield* FileSystem.FileSystem;
@@ -768,13 +767,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       );
       const service = yield* ServerSettingsModule.ServerSettingsService;
       const settings = yield* service.getSettings;
-      assert.deepEqual(settings.usageLimitSources, { [UsageLimitSourceId.make("hub")]: saved });
-      assert.deepEqual(
-        ServerSettingsModule.redactServerSettingsForClient(settings, {
-          secretReferences: true,
-        }).usageLimitSources,
-        {},
-      );
+      assert.notProperty(settings, "usageLimitSources");
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
@@ -1170,10 +1163,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
   it.effect("knows every strictly decoded field that can hold a secret reference", () =>
     Effect.sync(() => {
       // Shipped clients decode these as strings. Each must be covered by the older-client case above.
-      assert.deepEqual(strictSecretReferencePaths(ServerSettings.ast), [
-        "usageLimitSources.*.managementKey",
-        "textGenerators.*.apiKey",
-      ]);
+      assert.deepEqual(strictSecretReferencePaths(ServerSettings.ast), ["textGenerators.*.apiKey"]);
     }),
   );
 

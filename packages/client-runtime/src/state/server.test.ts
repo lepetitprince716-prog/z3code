@@ -1951,10 +1951,9 @@ describe("derived server query triggers", () => {
         expect(toolsCalls).toBe(1);
         expect(gatewayCalls).toBe(1);
 
-        // Unrelated updates (usage limit polls, checkedAt/slashCommands, unrelated settings) must not refetch either query.
+        // Unrelated updates (checkedAt/slashCommands, unrelated settings) must not refetch either query.
         registry.set(configAtom, {
           ...baseConfig,
-          usageLimitSources: [{ id: "usage-1" }],
           providers: [
             {
               ...baseConfig.providers[0]!,

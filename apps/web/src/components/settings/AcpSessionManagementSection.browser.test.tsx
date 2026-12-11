@@ -64,7 +64,7 @@ const provider = {
   installed: true,
   version: "1.0.0",
   status: "ready",
-  auth: { status: "authenticated", canLogout: true },
+  auth: { status: "authenticated" },
   nativeSessions: { canList: true, canLoad: true, canResume: true, canDelete: true },
   checkedAt: "2026-08-23T00:00:00.000Z",
   models: [],

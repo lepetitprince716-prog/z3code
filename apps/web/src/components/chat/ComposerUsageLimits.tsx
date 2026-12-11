@@ -1,11 +1,10 @@
 import type { UsageLimitsReport } from "@t3tools/contracts";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
-import { msg, T, useGT, useMessages, plural, part } from "gt-react";
+import { msg, useGT, useMessages, plural, part } from "gt-react";
 import { GaugeIcon } from "lucide-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
-import { ensureLocalApi } from "../../localApi";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { Button } from "../ui/button";
 import { providerClients } from "../settings/providerDriverMeta";
@@ -136,7 +135,6 @@ function UsageLimitsBannerBody({ report }: { readonly report: UsageLimitsReport 
       <ComposerBanner.Body className="flex flex-col gap-2 pt-1 pb-1.5 pe-2">
         {report.accounts.map((account) => {
           const notice = limitsNotice(account.limits, messages);
-          const externalUsage = account.limits.externalUsage;
           return (
             <div key={account.id} className="flex min-w-0 flex-col gap-1">
               {report.accounts.length > 1 ? (
@@ -155,43 +153,10 @@ function UsageLimitsBannerBody({ report }: { readonly report: UsageLimitsReport 
                   now={now}
                 />
               )}
-              {externalUsage ? (
-                <Button
-                  size="sm"
-                  variant="link"
-                  className="self-start"
-                  onClick={() => void ensureLocalApi().shell.openExternal(externalUsage.url)}
-                >
-                  <T>Manage usage</T>
-                </Button>
-              ) : null}
-              {account.limits.resetCredits && account.limits.resetCredits.availableCount > 0 ? (
-                <ResetCreditCount count={account.limits.resetCredits.availableCount} />
-              ) : null}
             </div>
           );
         })}
-        {report.notices.map((notice) => (
-          <span key={notice} className="text-xs text-muted-foreground">
-            {notice}
-          </span>
-        ))}
       </ComposerBanner.Body>
     </ComposerBanner.Scroll>
-  );
-}
-
-function ResetCreditCount({ count }: { readonly count: number }) {
-  const gt = useGT();
-  return (
-    <span className="text-xs tabular-nums text-muted-foreground">
-      {gt`${plural(
-        { count },
-        {
-          one: part`${{ count }} reset credit banked`,
-          other: part`${{ count }} reset credits banked`,
-        },
-      )}`}
-    </span>
   );
 }

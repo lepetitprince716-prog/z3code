@@ -286,7 +286,6 @@ const CLIENT_SERVER_CONFIG_OPT_INS = {
   sparseSettings: true,
   settingsDefaultsDigest: SERVER_SETTINGS_DEFAULTS_DIGEST,
   environmentThemes: true,
-  usageLimitSources: false,
   hostPressure: true,
   usageLimitsCommand: true,
   providerStatusDeltas: true,

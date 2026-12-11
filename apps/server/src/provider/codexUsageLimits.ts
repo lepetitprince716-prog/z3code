@@ -1,13 +1,8 @@
-import type {
-  ProviderUsageLimitsUpdate,
-  ServerProviderResetCredits,
-  ServerProviderUsageLimits,
-  ServerProviderUsageWindow,
-} from "@t3tools/contracts";
+import type { ProviderUsageLimitsUpdate, ServerProviderUsageWindow } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 
-import { clampPercent, makeUsageLimits } from "@t3tools/provider-core/server/usageLimits";
+import { clampPercent } from "@t3tools/provider-core/server/usageLimits";
 
 interface CodexRateLimitWindow {
   readonly usedPercent: number;
@@ -25,14 +20,6 @@ export interface CodexRateLimitSnapshot {
     readonly remainingPercent: number;
     readonly resetsAt: number;
   } | null;
-}
-
-export interface CodexResetCreditsSummary {
-  readonly availableCount: number;
-  readonly credits?: ReadonlyArray<{
-    readonly status: string;
-    readonly expiresAt?: number | null;
-  }> | null;
 }
 
 const SESSION_MINS = 5 * 60;
@@ -94,42 +81,6 @@ function codexRateLimitsToWindows(
     });
   }
   return windows;
-}
-
-function codexResetCreditsToContract(
-  summary: CodexResetCreditsSummary | null | undefined,
-): ServerProviderResetCredits | undefined {
-  if (!summary) return undefined;
-  const expiries = (summary.credits ?? [])
-    .filter((credit) => credit.status === "available")
-    .map((credit) => credit.expiresAt)
-    .filter((value): value is number => typeof value === "number");
-  const nextExpiresAt =
-    expiries.length > 0 ? isoFromEpochSeconds(Math.min(...expiries)) : undefined;
-  return {
-    availableCount: Math.max(0, summary.availableCount),
-    ...(nextExpiresAt ? { nextExpiresAt } : {}),
-  };
-}
-
-export function codexRateLimitsToLimits(input: {
-  readonly snapshot: CodexRateLimitSnapshot;
-  readonly rateLimitsByLimitId?:
-    | Readonly<Record<string, CodexRateLimitSnapshot>>
-    | null
-    | undefined;
-  readonly resetCredits?: CodexResetCreditsSummary | null | undefined;
-  readonly checkedAt: string;
-}): ServerProviderUsageLimits {
-  const resetCredits = codexResetCreditsToContract(input.resetCredits);
-  const windows = codexRateLimitsToWindows(input.rateLimitsByLimitId?.codex ?? input.snapshot);
-  return {
-    ...makeUsageLimits({
-      checkedAt: input.checkedAt,
-      windows,
-    }),
-    ...(resetCredits ? { resetCredits } : {}),
-  };
 }
 
 export function codexRateLimitsToUpdate(

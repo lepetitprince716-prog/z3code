@@ -4195,17 +4195,9 @@
   "897828fd7229e34a": "Grok, Composer, and Auto use this allowance.",
   "d434264a12bbb47c": "Other Models",
   "8fd193dc021bfb86": "Usage allowance for third-party models such as Claude, GPT, and Gemini.",
-  "0f3a7823d6ec8641": [["provider"], " on ", ["environment"]],
   "8d4299c18369f2e4": "This account has no subscription limits.",
   "b44af9ec1c794684": "Could not read limits.",
   "7f885e0e9626b3d2": "No limits reported.",
-  "0c6e1cc420310b66": [
-    ["source"],
-    ": No Codex, Claude, or Grok accounts. Skipped ",
-    ["providers"],
-    "."
-  ],
-  "ae26cde57e70ff51": [["source"], ": No accounts reported."],
   "b8b564f4038a8c82": [["days"], "d ", ["hours"], "h"],
   "83f1507db48c66df": "resets now",
   "f7824e97228dad3e": "Resets momentarily",
@@ -7447,8 +7439,6 @@
       "v": "v"
     }
   ],
-  "bb5a5ea74c0d66a4": "Fast and Ultrafast are unavailable with this ChatGPT connection. Use an existing Codex CLI login for speed options your account supports.",
-  "5c0eb4217bb673bd": "Using ChatGPT plan",
   "5ccdfad88d67abce": "Thread breadcrumb",
   "e250dd3ecc9f364a": ["Open parent thread: ", ["title"]],
   "8db02b98d4297404": ["Thread actions for ", ["title"]],
@@ -7725,17 +7715,6 @@
   "5050d02bde9c371f": "Toggle account label visibility",
   "5c40f1cc9782862d": "Click to reveal account",
   "e8077c880effb48e": "Click to hide account",
-  "6b8d559d76312da4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " reset credit banked"],
-        "other": [["count"], " reset credits banked"]
-      }
-    ]
-  ],
-  "6df4c22a9ae17336": "Manage usage",
   "4c363d865e9f082e": "Choose a project",
   "348af08b0abfeedd": "Add a project",
   "3054a3b9fe618eeb": ["In group ", ["name"]],
@@ -8600,10 +8579,6 @@
   "faee49a94a7f52f7": ["Resets in ", ["duration"], " · ", ["time"]],
   "97e259062514b692": [["left"], "% left"],
   "b2623d5adf5b4887": [["label"], ": ", ["left"], "% left"],
-  "8e3bdf76bd97ef90": "Signed-in accounts",
-  "f6729ad1815600e9": ["+", ["percent"], "% in ", ["duration"], " · ", ["time"]],
-  "cc79e9adf707d227": ["From ", ["sources"]],
-  "bdcef6cf8a531442": [["label"], ": ", ["left"], "% left across ", ["accounts"], " accounts"],
   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
   "3484ce88f43275a5": "Clipboard API is unavailable while copying admin request.",
   "2009fe299751c846": "Failed to copy admin request to the clipboard.",
@@ -13044,6 +13019,7 @@
   "d6f4fc131b68cf58": "Reset branch prefix to default",
   "74676ac4a7cd9524": "Branch prefix",
   "b61b6fd318d4cd4c": "No prefix",
+  "6df4c22a9ae17336": "Manage usage",
   "e2965944edd98775": "Could not install t3",
   "53d25c6a8148e181": "Could not remove t3",
   "c5e4d388ae5d901d": "Could not add t3 to PATH",
@@ -17496,12 +17472,10 @@
   "d842db45f35ec58e": "Resets",
   "e686e0ac1986b577": "Even pace",
   "9915572f1f5d2fac": [["timeLeft"], "% left by now"],
-  "1c882890d60a10ff": "Restores",
+  "b20e84d0f27c9be6": "Restores",
   "978ddc74c8ebe025": ["+", ["percent"], "% of pool"],
   "06ec0d8964fa64d8": [["name"], ": ", ["remaining"], "% left"],
   "a8a79aa2f38c0d46": "Segment",
-  "6bbf019322d4310a": "$0 cap",
-  "809a44f7d19a7a67": "Manage usage",
   "a00e74aaa421c524": "left",
   "79dc57b3b1a40f91": [
     {
@@ -17524,7 +17498,6 @@
     }
   ],
   "8bd6f07136317c8f": "No provider on the selected environments reports subscription limits.",
-  "87f5d0c61b335f38": "View usage in ChatGPT with your connected account.",
   "d57eef71f53204b9": "Cost",
   "794c799ae95f95cd": "Unpriced",
   "f22f04439026c7a9": "Tokens",
@@ -17646,7 +17619,6 @@
     },
     " unpriced records."
   ],
-  "6753deea17e91bf5": "ChatGPT shared usage",
   "b3481abb98960bd9": "Totals",
   "8a86175b5560c0b4": "Breakdown",
   "8257030da7a4ad4e": "Model",

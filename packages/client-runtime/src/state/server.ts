@@ -655,7 +655,6 @@ export interface ServerConfigSubscriptionOptions {
   readonly keybindingsOverridesOnly?: boolean;
   readonly sparseSettings?: boolean;
   readonly environmentThemes?: boolean | ((target: ConnectionTarget) => boolean);
-  readonly usageLimitSources?: boolean;
   readonly hostPressure?: boolean;
   readonly usageLimitsCommand?: boolean;
   readonly providerStatusDeltas?: boolean;
@@ -742,7 +741,6 @@ export const makeEnvironmentServerConfigState = Effect.fn("EnvironmentServerConf
       // Pressure is live-only.
       const {
         environmentThemes: _themes,
-        usageLimitSources: _sources,
         lastEventLoopStall: _stall,
         hostPressure: _pressure,
         serverTime: _serverTime,
@@ -833,7 +831,6 @@ export const makeEnvironmentServerConfigState = Effect.fn("EnvironmentServerConf
           }
         : {}),
       ...(environmentThemes ? { environmentThemes: true } : {}),
-      ...(subscription.usageLimitSources === true ? { usageLimitSources: true } : {}),
       ...(subscription.hostPressure === true ? { hostPressure: true } : {}),
       ...(subscription.usageLimitsCommand === true ? { usageLimitsCommand: true } : {}),
       ...(subscription.providerStatusDeltas === true ? { providerStatusDeltas: true } : {}),
@@ -1102,7 +1099,6 @@ export function createServerEnvironmentAtoms<R, E>(
     readonly keybindingsOverridesOnly?: boolean;
     readonly sparseSettings?: boolean;
     readonly environmentThemes?: ServerConfigSubscriptionOptions["environmentThemes"];
-    readonly usageLimitSources?: boolean;
     readonly hostPressure?: boolean;
     readonly usageLimitsCommand?: boolean;
     readonly providerStatusDeltas?: boolean;
@@ -1129,7 +1125,6 @@ export function createServerEnvironmentAtoms<R, E>(
           ...(options.environmentThemes !== undefined
             ? { environmentThemes: options.environmentThemes }
             : {}),
-          ...(options.usageLimitSources === true ? { usageLimitSources: true } : {}),
           ...(options.hostPressure === true ? { hostPressure: true } : {}),
           ...(options.usageLimitsCommand === true ? { usageLimitsCommand: true } : {}),
           ...(options.providerStatusDeltas === true ? { providerStatusDeltas: true } : {}),
