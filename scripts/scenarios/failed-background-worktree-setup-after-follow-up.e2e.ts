@@ -27,6 +27,16 @@ test(
       process.exitCode = 1;
     }).resume();`,
     });
+    // The script is a server-wide default, and the next scenarios in the run share this server.
+    await using _defaultScripts = {
+      [Symbol.asyncDispose]: () =>
+        runPromise(
+          Effect.gen(function* () {
+            const client = yield* rpcClient(T3_HOME, app.baseUrl);
+            yield* client["server.updateSettings"]({ patch: { defaultProjectScripts: [] } });
+          }).pipe(Effect.scoped),
+        ),
+    };
     await runPromise(
       Effect.gen(function* () {
         const client = yield* rpcClient(T3_HOME, app.baseUrl);

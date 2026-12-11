@@ -9,6 +9,7 @@ import * as Schema from "effect/Schema";
 import { APP_DIR, T3_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
 import { runPromise, test, WEB } from "./t3.ts";
+import { terminalKeys } from "./terminal-keys.ts";
 
 const decodeRuntime = Schema.decodeUnknownEffect(
   Schema.fromJsonString(Schema.Struct({ pid: Schema.Int })),
@@ -61,6 +62,7 @@ test(
 
     const toggle = screen.getByRole("button", "Toggle terminal drawer");
     const terminal = screen.getByLabel("Terminal input");
+    const keys = await runPromise(terminalKeys);
     // The canvas has no DOM text: select all and read what the terminal's copy hands over.
     const terminalText = async () => {
       await browser.evaluate(() => {
@@ -75,8 +77,8 @@ test(
         return null;
       });
       await terminal.focus();
-      await browser.keyboard.press("Control+Shift+A");
-      await browser.keyboard.press("Control+Shift+C");
+      await browser.keyboard.press(keys.selectAll);
+      await browser.keyboard.press(keys.copy);
       return browser.evaluate(() => document.body.dataset.terminalCopy ?? "");
     };
 
