@@ -78,6 +78,7 @@ import {
 } from "./chat/preparingComposerImages";
 import { useUsageLimitsPanel } from "./chat/useUsageLimitsPanel";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
+import { useLiveDraftBranch } from "./chat/useLiveDraftBranch";
 import { useChatShortcuts } from "./chat/useChatShortcuts";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
 import { canMoveThreadWorkspaceAtom } from "../state/threadWorkspace";
@@ -1996,6 +1997,12 @@ export default function ChatView(props: ChatViewProps) {
   }, [environmentId, gitStatusCwd, liveIsGitRepo]);
   const knownIsGitRepo = liveIsGitRepo ?? recallCheckoutIsRepo(environmentId, gitStatusCwd);
   const isGitRepo = knownIsGitRepo ?? true;
+  useLiveDraftBranch({
+    target: baseComposerDraftTarget,
+    // A thread without a project folder offers no Git, whatever its scratch directory sits in.
+    draft: isServerThread || activeProjectIsScratch ? null : (draftThread ?? null),
+    gitStatus: gitStatusQuery.data ?? null,
+  });
 
   // Provider-native subagents cannot take messages; approvals and questions go to the top-level parent.
   const showProviderSubagentBar = isProviderSubagent;
