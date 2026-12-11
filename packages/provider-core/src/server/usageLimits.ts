@@ -32,21 +32,6 @@ export function makeUsageLimits(input: {
   return { checkedAt: input.checkedAt, windows: sortWindows(input.windows) };
 }
 
-export function makeUnavailableUsageLimits(input: {
-  readonly checkedAt: string;
-  readonly reason: "unsupported" | "probeFailed";
-  readonly message?: string;
-}): ServerProviderUsageLimits {
-  return {
-    checkedAt: input.checkedAt,
-    windows: [],
-    unavailable: {
-      reason: input.reason,
-      ...(input.message ? { message: input.message } : {}),
-    },
-  };
-}
-
 export function applyUsageLimitsUpdate(input: {
   readonly previous: ServerProviderUsageLimits | undefined;
   readonly update: ProviderUsageLimitsUpdate;
@@ -130,5 +115,3 @@ export function resolveUsageLimitsAfterProbe(input: {
   }
   return probed;
 }
-
-/** What a provider reports when its limits need the user's usage access first. */
