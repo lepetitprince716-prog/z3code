@@ -82,7 +82,7 @@ Open **Settings → Providers** (web or desktop), select the environment, and en
 | --------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------- |
 | **Codex**       | Install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`.        | [Codex](./providers-codex.md)             |
 | **Claude**      | Install [Claude Code](https://claude.com/product/claude-code) and run `claude auth login`. | [Claude](./providers-claude.md)           |
-| **Antigravity** | Install `agy` and run `agy acp --login` for the instance's profile.                        | [Antigravity](./providers-antigravity.md) |
+| **Antigravity** | Install `agy`, then use the instance’s sign-in command in **Settings → Providers**.        | [Antigravity](./providers-antigravity.md) |
 | **OpenCode**    | Install [OpenCode](https://opencode.ai) and run `opencode auth login`.                     | [OpenCode](./providers-opencode.md)       |
 | **Pi**          | Install [Pi](./providers-pi.md) (Node.js 22.19+) and run `pi` → `/login`.                  | [Pi](./providers-pi.md)                   |
 | **ACP**         | Install the agent yourself and add it as a **Local ACP command**.                          | [ACP](./providers-acp.md)                 |

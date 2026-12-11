@@ -27,8 +27,7 @@ import {
 export const ANTIGRAVITY_AUTH_STDOUT_PREFIX =
   "Open the following link to authenticate the ACP server: ";
 const ANTIGRAVITY_AUTH_BROWSER_MARKER = "__T3_ANTIGRAVITY_AUTH_URL__";
-export const ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE =
-  "Run agy acp --login in a terminal before using Antigravity.";
+export const ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE = "Antigravity requires sign-in.";
 
 const maxAuthorizationUrlLength = 16_384;
 const maxBrowserHelperLineLength =
@@ -134,8 +133,7 @@ export function antigravityAuthConfigIssue(auth: AntigravityAuthConfig): string 
 }
 
 /**
- * `auth.type` names the selected method so a native logout clears only that method's credentials
- * instead of every stored token. Never holds a credential.
+ * The CLI uses `auth.type` to choose the sign-in method.
  */
 function antigravityProfileSettings(auth: AntigravityAuthConfig): string {
   const gcp = {
@@ -188,7 +186,8 @@ function quoteBrowserArgument(value: string): string {
 }
 
 function antigravityEnvironment(
-  profile: AntigravityProfile,
+  profile: Pick<AntigravityProfile, "geminiHome" | "caBundlePath"> &
+    Partial<Pick<AntigravityProfile, "browserCommand">>,
   baseEnv: NodeJS.ProcessEnv,
   auth: AntigravityAuthConfig,
 ) {
@@ -414,7 +413,6 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
   readonly userHome?: string;
 }) {
   const auth = input.auth ?? ANTIGRAVITY_PERSONAL_AUTH;
-  const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const platform = input.platform ?? (yield* HostProcess.Platform);
@@ -503,31 +501,7 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
     ),
   );
 
-  for (const directory of [geminiHome, acpDirectory]) {
-    yield* fs
-      .makeDirectory(directory, { recursive: true, mode: 0o700 })
-      .pipe(
-        Effect.mapError(() =>
-          authSupportError("The Antigravity profile directory could not be created."),
-        ),
-      );
-    if (platform !== "win32") {
-      yield* fs
-        .chmod(directory, 0o700)
-        .pipe(
-          Effect.mapError(() =>
-            authSupportError("The Antigravity profile directory permissions could not be set."),
-          ),
-        );
-    }
-  }
-  yield* fs
-    .writeFileString(path.join(acpDirectory, "settings.json"), antigravityProfileSettings(auth))
-    .pipe(
-      Effect.mapError(() =>
-        authSupportError("The Antigravity profile settings could not be written."),
-      ),
-    );
+  yield* writeAntigravityProfileSettings(geminiHome, auth, platform);
   yield* linkAntigravityUserConfig({ profileDirectory: geminiHome, userHome, platform });
   if (platform === "win32") {
     yield* copyAntigravityUserConfigFiles({ profileDirectory: geminiHome, userHome });
@@ -535,9 +509,42 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
   return profile;
 });
 
+export const writeAntigravityProfileSettings = Effect.fn("writeAntigravityProfileSettings")(
+  function* (geminiHome: string, auth: AntigravityAuthConfig, platform: NodeJS.Platform) {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const acpDirectory = path.join(geminiHome, "antigravity-acp");
+    for (const directory of [geminiHome, acpDirectory]) {
+      yield* fs
+        .makeDirectory(directory, { recursive: true, mode: 0o700 })
+        .pipe(
+          Effect.mapError(() =>
+            authSupportError("The Antigravity profile directory could not be created."),
+          ),
+        );
+      if (platform !== "win32") {
+        yield* fs
+          .chmod(directory, 0o700)
+          .pipe(
+            Effect.mapError(() =>
+              authSupportError("The Antigravity profile directory permissions could not be set."),
+            ),
+          );
+      }
+    }
+    yield* fs
+      .writeFileString(path.join(acpDirectory, "settings.json"), antigravityProfileSettings(auth))
+      .pipe(
+        Effect.mapError(() =>
+          authSupportError("The Antigravity profile settings could not be written."),
+        ),
+      );
+  },
+);
+
 export function buildAntigravityAcpSpawnInput(input: {
   readonly installation: { readonly executablePath: string };
-  readonly profile: AntigravityProfile;
+  readonly profile: Parameters<typeof antigravityEnvironment>[0];
   readonly cwd: string;
   readonly baseEnv?: NodeJS.ProcessEnv;
   readonly auth?: AntigravityAuthConfig;
@@ -563,6 +570,33 @@ export function buildAntigravityAcpSpawnInput(input: {
     extendEnv: false,
   };
 }
+
+export function antigravityLoginCommand(
+  spawn: AcpSessionRuntime.AcpSpawnInput,
+  platform: NodeJS.Platform,
+): string {
+  const windows = platform === "win32";
+  const quote = windows
+    ? (value: string) => `'${value.replaceAll("'", "''")}'`
+    : quoteBrowserArgument;
+  const storageKeys = ["GEMINI_HOME", "AGY_ACP_FORCE_FILE_STORAGE", "SSH_CONNECTION"];
+  const assignments = storageKeys.flatMap((key) => {
+    const value = spawn.env?.[key];
+    if (value === undefined) return [];
+    return [windows ? `$env:${key} = ${quote(value)};` : `${key}=${quote(value)}`];
+  });
+  const args = spawn.args.filter(
+    (arg, index) => arg !== "--log-file" && spawn.args[index - 1] !== "--log-file",
+  );
+  return [
+    ...assignments,
+    ...(windows ? ["&"] : []),
+    ...[spawn.command, ...args, "--login"].map(quote),
+  ].join(" ");
+}
+
+export const antigravitySignInMessage = (command: string) =>
+  `Run this command in a terminal on this workstation to sign in:\n${command}`;
 
 export function makeAntigravityStdoutTransform() {
   const handleLine = Effect.fn("antigravityAuthSupport.handleStdoutLine")(function* (

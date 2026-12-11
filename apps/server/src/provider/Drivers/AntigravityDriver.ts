@@ -40,6 +40,10 @@ import {
   antigravityAuthConfigIssue,
   antigravityAuthLabel,
   buildAntigravityAcpSpawnInput,
+  ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE,
+  antigravityLoginCommand,
+  antigravitySignInMessage,
+  writeAntigravityProfileSettings,
   isAntigravitySignInRequiredError,
   prepareAntigravityProfile,
   resolveAntigravityInstanceDirectories,
@@ -141,6 +145,8 @@ export const AntigravityDriver: ProviderDriver<
       gcpLocation: settings.gcpLocation,
     };
     const authConfigIssue = antigravityAuthConfigIssue(auth);
+    const usesBrowser =
+      auth.authMethod === "oauth-personal" || auth.authMethod === "oauth-business";
     const processEnvironment = yield* mergeProviderInstanceEnvironment(environment);
     const hostPlatform = yield* HostProcess.Platform;
     const userHome = resolveAntigravityUserHome(
@@ -165,6 +171,19 @@ export const AntigravityDriver: ProviderDriver<
       ),
     );
     const profileDirectory = directories.profile;
+    if (enabled && usesBrowser && authConfigIssue === null) {
+      yield* writeAntigravityProfileSettings(profileDirectory, auth, hostPlatform).pipe(
+        Effect.mapError(
+          (cause) =>
+            new ProviderDriverError({
+              driver: DRIVER,
+              instanceId,
+              detail: "Could not prepare the Antigravity sign-in settings.",
+              cause,
+            }),
+        ),
+      );
+    }
     // Only a session reports whether agy offers Auto, so keep the last answer across restarts.
     const runtimeModesPath = path.join(profileDirectory, "t3-runtime-modes.json");
     const rememberedRuntimeModes = yield* fileSystem.readFileString(runtimeModesPath).pipe(
@@ -410,9 +429,27 @@ export const AntigravityDriver: ProviderDriver<
           ),
         start: () =>
           startCompatible().pipe(
-            Effect.tapError((cause): Effect.Effect<void> =>
-              isAntigravitySignInRequiredError(cause) ? provider.onAuthRequired : Effect.void,
-            ),
+            Effect.catchIf(isAntigravitySignInRequiredError, (cause) => {
+              const message = usesBrowser
+                ? antigravitySignInMessage(antigravityLoginCommand(spawn, hostPlatform))
+                : undefined;
+              return provider.onAuthRequired(message).pipe(
+                Effect.andThen(
+                  Effect.fail(
+                    message
+                      ? new AcpErrors.AcpTransportError({
+                          detail: ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE,
+                          cause: new ProviderSetupError({
+                            instanceId,
+                            operation: "start",
+                            detail: message,
+                          }),
+                        })
+                      : cause,
+                  ),
+                ),
+              );
+            }),
           ),
       };
     });
@@ -479,6 +516,22 @@ export const AntigravityDriver: ProviderDriver<
       );
       return {
         protocolVersion: 1,
+        ...(usesBrowser
+          ? {
+              loginMessage: antigravitySignInMessage(
+                antigravityLoginCommand(
+                  buildAntigravityAcpSpawnInput({
+                    installation: executable,
+                    profile: { geminiHome: profileDirectory },
+                    cwd: host.paths.cwd,
+                    baseEnv: processEnvironment,
+                    auth,
+                  }),
+                  hostPlatform,
+                ),
+              ),
+            }
+          : {}),
         ...(invalidatedVersion === undefined ? {} : { invalidatedVersion }),
         agentCapabilities: {
           loadSession: true,

@@ -543,11 +543,18 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
   it.effect.skipIf(windowsHost)("clears session metadata when Google sign-in is required", () =>
     Effect.gen(function* () {
       const h = yield* makeHarness();
+      const unchecked = yield* h.instance.snapshot.refresh;
+      expect(unchecked.auth.status).toBe("unknown");
+      expect(unchecked.message).toContain(`${shellQuote(h.first.executablePath)} 'acp'`);
+      expect(unchecked.message).toContain(`GEMINI_HOME='${h.profileDirectory}'`);
+      expect(unchecked.message).toContain("'--login'");
       yield* h.open();
       h.controls.selected = h.signedOut;
-      yield* h.open().pipe(Effect.flip);
+      const error = yield* h.open().pipe(Effect.flip);
+      expect(knownProviderFailureMessage(error)).toContain("'--login'");
       const snapshot = yield* h.instance.snapshot.getSnapshot;
       expect(snapshot.auth.status).toBe("unauthenticated");
+      expect(snapshot.message).toContain(`${shellQuote(h.signedOut.executablePath)} 'acp'`);
       expect(snapshot.models).toEqual([]);
       expect(snapshot.slashCommands).toEqual([]);
       expect(snapshot.supportsTextGeneration).toBe(false);

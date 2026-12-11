@@ -930,13 +930,20 @@ export function ProviderInstanceCard({
     compatibility.status !== "supported" &&
     compatibility.status !== "unknown";
   const statusDiagnostic = hasCompatibilityWarning && needsAttention ? summary.detail : null;
+  const loginCommand =
+    instance.driver === "antigravity" &&
+    summary.detail?.startsWith("Run this command in a terminal on this workstation to sign in:\n")
+      ? summary.detail.slice(summary.detail.indexOf("\n") + 1)
+      : null;
   const inlineStatusDetail = hasCompatibilityWarning
     ? compatibility?.status === "broken"
       ? gt`Incompatible`
       : compatibility?.status === "unsupported"
         ? gt`Unsupported`
         : gt`Limited support`
-    : summary.detail;
+    : loginCommand
+      ? null
+      : summary.detail;
   const editorStatusNode =
     isAuthenticated && authEmail ? (
       <>
@@ -1087,6 +1094,16 @@ export function ProviderInstanceCard({
           {editorStatusNode}
         </div>
       </ProviderStatusDiagnostic>
+      {loginCommand ? (
+        <SettingsRow
+          title={gt`Sign in`}
+          description={gt`Run this command in a terminal on this workstation.`}
+        >
+          <code className="block min-w-0 select-text whitespace-pre-wrap text-xs [overflow-wrap:anywhere]">
+            {loginCommand}
+          </code>
+        </SettingsRow>
+      ) : null}
     </>
   );
 

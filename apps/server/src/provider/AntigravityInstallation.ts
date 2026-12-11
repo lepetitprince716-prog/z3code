@@ -1,5 +1,6 @@
 import { collectUint8StreamText } from "@t3tools/provider-core/server/collectStreamText";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
+import { providerProbeEnvironment } from "@t3tools/provider-core/server/snapshotProbe";
 import * as ModelManifest from "./ModelManifest.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveCommandPath, resolveSpawnCommand } from "@t3tools/shared/shell";
@@ -159,7 +160,7 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
         collectStdout: boolean,
       ) {
         const spawnEnv: Record<string, string> = {};
-        for (const [key, value] of Object.entries(processEnvironment)) {
+        for (const [key, value] of Object.entries(providerProbeEnvironment(processEnvironment))) {
           if (value !== undefined) spawnEnv[key] = value;
         }
         spawnEnv.AGY_CLI_DISABLE_AUTO_UPDATE = "true";

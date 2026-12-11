@@ -15,6 +15,7 @@ import {
   ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE,
   type AntigravityAuthConfig,
   type AntigravityProfile,
+  antigravityLoginCommand,
   buildAntigravityAcpSpawnInput,
   isAntigravitySignInRequiredError,
   makeAntigravityStderrHandler,
@@ -40,6 +41,37 @@ describe("Antigravity process environment", () => {
     tokenPath: "/t3/userdata/providers/antigravity/profile/antigravity-acp/acp_token.json",
     browserCommand: "managed-browser-helper",
   };
+
+  it("uses the POSIX session's executable, profile and storage environment for login", () => {
+    const spawn = buildAntigravityAcpSpawnInput({
+      installation: { executablePath: "/opt/Agent Tools/agy" },
+      profile: { ...profile, geminiHome: "/profiles/team's agent" },
+      baseEnv: { SSH_CONNECTION: "192.0.2.1 1234 192.0.2.2 22" },
+      cwd: "/project",
+      logFile: "/logs/acp.log",
+    });
+    expect(antigravityLoginCommand(spawn, "linux")).toBe(
+      `GEMINI_HOME='/profiles/team'"'"'s agent' AGY_ACP_FORCE_FILE_STORAGE='${spawn.env?.AGY_ACP_FORCE_FILE_STORAGE}' SSH_CONNECTION='${spawn.env?.SSH_CONNECTION}' '${spawn.command}' 'acp' '--gemini-dir' '/profiles/team'"'"'s agent' '--app-data-dir' 'antigravity-acp' '--login'`,
+    );
+  });
+
+  it("uses the PowerShell session's executable, profile and storage environment for login", () => {
+    const spawn = buildAntigravityAcpSpawnInput({
+      installation: { executablePath: "C:/Agent Tools/agy.exe" },
+      profile: { ...profile, geminiHome: "C:/Profiles/team's agent" },
+      baseEnv: {},
+      auth: {
+        authMethod: "oauth-business",
+        apiKey: "",
+        gcpProject: "example",
+        gcpLocation: "global",
+      },
+      cwd: "C:/project",
+    });
+    expect(antigravityLoginCommand(spawn, "win32")).toBe(
+      `$env:GEMINI_HOME = 'C:/Profiles/team''s agent'; $env:AGY_ACP_FORCE_FILE_STORAGE = '${spawn.env?.AGY_ACP_FORCE_FILE_STORAGE}'; & '${spawn.command}' 'acp' '--gemini-dir' 'C:/Profiles/team''s agent' '--app-data-dir' 'antigravity-acp' '--login'`,
+    );
+  });
 
   it("runs `agy acp` with an isolated profile without changing the base environment", () => {
     const baseEnv = {

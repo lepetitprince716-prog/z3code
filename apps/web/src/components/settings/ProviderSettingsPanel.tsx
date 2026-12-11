@@ -1212,11 +1212,6 @@ function ProviderInstanceRow({
             title={gt`Sign in`}
             description={gt`Run codex login in a terminal on this workstation.`}
           />
-        ) : mode === "editor" && driver === "antigravity" ? (
-          <SettingsRow
-            title={gt`Sign in`}
-            description={gt`Run agy acp --login in a terminal on this workstation.`}
-          />
         ) : null
       }
       onUpdate={(next) => actions.updateInstance(instanceId, instance, next)}

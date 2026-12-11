@@ -6,7 +6,13 @@ T3 Code runs Google's Antigravity ACP agent from an `agy` executable installed o
 
 Install the [Antigravity CLI](https://antigravity.google/docs/getting-started) on the workstation. Enable **Antigravity** in **Settings → Providers**. The app looks for a compatible `agy` on `PATH`; set **Binary path** to pin a specific executable. Install CLI updates outside the app.
 
-For Google sign-in, run `agy acp --login` in a terminal with `GEMINI_HOME` set to the instance's profile and `AGY_ACP_FORCE_FILE_STORAGE=1`. The instance profile is under `providers/antigravity/` in the server state directory, in the folder named by the SHA-256 hash of the instance ID. A login written to the default CLI profile may not be visible to the instance.
+For a Google account or Gemini Enterprise, copy the sign-in command shown for the instance in **Settings → Providers** and run it in a terminal on that workstation. It uses the instance's executable and isolated profile. Signing in to the CLI's default profile does not sign in to an instance.
+
+For example, a Google account on macOS or Linux uses a command like this:
+
+```sh
+GEMINI_HOME='/path/to/instance-profile' AGY_ACP_FORCE_FILE_STORAGE='1' SSH_CONNECTION='127.0.0.1 0 127.0.0.1 0' agy acp --gemini-dir '/path/to/instance-profile' --app-data-dir antigravity-acp --login
+```
 
 ### Sign-in methods
 

@@ -36,11 +36,11 @@ import {
 import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapshot";
 
 import { antigravityThinkingConfig } from "./acp/AntigravityAcpSupport.ts";
+import { ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE } from "./antigravityAuthSupport.ts";
 
 const EMPTY_MODEL_CAPABILITIES = createModelCapabilities({ optionDescriptors: [] });
 const MAX_WORKSPACE_SNAPSHOTS = 32;
 const HEALTH_CHECK_TIMEOUT_MS = 90_000;
-const SIGN_IN_MESSAGE = "Sign in with Google to use Antigravity.";
 // Set while a finished quota read republishes, so that health check does not read again.
 // Each read launches agy, which unpacks about 1 GB, so minute-long health checks read less often.
 
@@ -211,7 +211,10 @@ interface AntigravityProviderOptions {
   readonly environment?: NodeJS.ProcessEnv;
   readonly stampIdentity: (snapshot: ServerProviderDraft) => Effect.Effect<ServerProvider>;
   readonly probe: Effect.Effect<
-    EffectAcpSchema.InitializeResponse & { readonly invalidatedVersion?: string },
+    EffectAcpSchema.InitializeResponse & {
+      readonly invalidatedVersion?: string;
+      readonly loginMessage?: string;
+    },
     EffectAcpErrors.AcpError | ProviderSetupError | AntigravityProbeIncompatibility
   >;
   readonly supportsTextGeneration: Effect.Effect<boolean>;
@@ -248,7 +251,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     options.auth?.type === "gemini-api-key" || options.auth?.type === "agent-platform";
   const signInMessage = usesCredentials
     ? `Connect with ${options.auth.label} to use Antigravity and load models.`
-    : SIGN_IN_MESSAGE;
+    : ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE;
   const checkedAt = DateTime.formatIso(yield* DateTime.now);
   const initialDraft = {
     ...buildServerProvider({
@@ -350,9 +353,8 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
         errorMessage ??
         (authenticated
           ? undefined
-          : draft.auth.status === "unauthenticated"
-            ? signInMessage
-            : undefined);
+          : (initialized?.loginMessage ??
+            (draft.auth.status === "unauthenticated" ? signInMessage : undefined)));
       return {
         ...state,
         draft: {
@@ -527,7 +529,9 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     });
   });
 
-  const clearAccountMetadata = Effect.fn("AntigravityProvider.clearAccountMetadata")(function* () {
+  const clearAccountMetadata = Effect.fn("AntigravityProvider.clearAccountMetadata")(function* (
+    message = signInMessage,
+  ) {
     if (!settings.enabled) return;
     const updatedAt = DateTime.formatIso(yield* DateTime.now);
     const previousModes = yield* SubscriptionRef.modify(metadata, (state) => [
@@ -541,7 +545,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
             ...(usesCredentials ? options.auth : {}),
           },
           status: "warning",
-          message: signInMessage,
+          message,
           checkedAt: updatedAt,
           models: [],
           slashCommands: [],
@@ -565,7 +569,6 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     onSessionStarted,
     onConfigOptionsUpdated,
     onAvailableCommands,
-    onSignedOut: clearAccountMetadata(),
-    onAuthRequired: clearAccountMetadata(),
+    onAuthRequired: clearAccountMetadata,
   };
 });

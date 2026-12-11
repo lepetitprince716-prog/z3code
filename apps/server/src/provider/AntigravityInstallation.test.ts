@@ -153,7 +153,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
           const writeFakeAgy = (target: string, version: string) =>
             fs.writeFileString(
               target,
-              `#!/bin/sh\nprintf '%s|%s\\n' "$*" "$AGY_CLI_DISABLE_AUTO_UPDATE" >> '${probeLog}'\ncase "$1" in\n--version) printf '%s\\n' '${version}';;\nacp) exit 0;;\n*) exit 1;;\nesac\n`,
+              `#!/bin/sh\nprintf '%s|%s|%s\\n' "$*" "$AGY_CLI_DISABLE_AUTO_UPDATE" "$MISE_OFFLINE" >> '${probeLog}'\ncase "$1" in\n--version) printf '%s\\n' '${version}';;\nacp) exit 0;;\n*) exit 1;;\nesac\n`,
               { mode: 0o755 },
             );
           yield* writeFakeAgy(externalExecutable, "1.5.18");
@@ -176,7 +176,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
             },
           );
           expect((yield* fs.readFileString(probeLog)).trim().split("\n")).toEqual([
-            "--version|true",
+            "--version|true|1",
           ]);
           expect(yield* installation.resolve(externalExecutable)).toMatchObject({
             executablePath: externalExecutable,
