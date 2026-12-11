@@ -5,7 +5,6 @@ import {
   ModelSelection,
   ProjectId,
   ProjectScript,
-  PROVIDER_DISPLAY_NAMES,
   keepUnknownOverrideKeys,
   ProjectSettingsOverrides,
   type ProviderInstanceConfig,
@@ -149,25 +148,6 @@ const normalizeProviderInstances = (settings: ServerSettings): ServerSettings =>
     providerInstances: providerInstances as ServerSettings["providerInstances"],
   };
 };
-
-// Older builds named these providers "Cursor" and "Grok". The flag is saved with the next write,
-// so the rename happens once and users can pick those names again.
-function migrateProviderDisplayNames(settings: ServerSettings): ServerSettings {
-  if (settings.providerDisplayNamesMigrated) return settings;
-  const providerInstances = Object.fromEntries(
-    Object.entries(settings.providerInstances).map(([instanceId, instance]) => [
-      instanceId,
-      (instance.driver === "cursor" && instance.displayName === "Cursor") ||
-      (instance.driver === "grok" && instance.displayName === "Grok")
-        ? {
-            ...instance,
-            displayName: PROVIDER_DISPLAY_NAMES[instance.driver] ?? instance.displayName,
-          }
-        : instance,
-    ]),
-  );
-  return { ...settings, providerInstances, providerDisplayNamesMigrated: true };
-}
 
 const normalizeServerSettings = (
   settings: ServerSettings,
@@ -1124,13 +1104,13 @@ const make = Effect.gen(function* () {
         provider_name AS "providerName",
         provider_instance_id AS "providerInstanceId"
       FROM projection_thread_sessions
-      WHERE provider_name IN ('cursor', 'opencode')
+      WHERE provider_name = 'opencode'
       UNION
       SELECT DISTINCT
         provider_name AS "providerName",
         provider_instance_id AS "providerInstanceId"
       FROM provider_session_runtime
-      WHERE provider_name IN ('cursor', 'opencode')
+      WHERE provider_name = 'opencode'
     `.pipe(
       NodeSqliteClient.readOnly,
       Effect.mapError(
@@ -1167,12 +1147,10 @@ const make = Effect.gen(function* () {
             ),
           );
 
-    const loaded = migrateProviderDisplayNames(
-      normalizeProviderInstances(
-        legacyProviders === undefined
-          ? settings
-          : migrateLegacyProviderSettings(settings, legacyProviders, yield* readProviderHistory),
-      ),
+    const loaded = normalizeProviderInstances(
+      legacyProviders === undefined
+        ? settings
+        : migrateLegacyProviderSettings(settings, legacyProviders, yield* readProviderHistory),
     );
     const folded = settingsFileTrusted
       ? foldLegacyProjectSettings(loaded, legacyProjectRows)
