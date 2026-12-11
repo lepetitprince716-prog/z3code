@@ -7,23 +7,14 @@ import {
 } from "@t3tools/client-runtime/connection";
 import { provideAtomRuntime } from "@t3tools/client-runtime/state/runtime";
 import { ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts";
-import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { AsyncResult, AtomRegistry } from "effect/reactivity";
+import { AtomRegistry } from "effect/reactivity";
 import { vi } from "vite-plus/test";
 
 import { connectPairing } from "./onboarding";
 import { connectionAtomRuntime } from "./runtime";
-
-function visit(path: string): Disposable {
-  const previous = `${window.location.pathname}${window.location.search}`;
-  window.history.replaceState(window.history.state, "", path);
-  return {
-    [Symbol.dispose]: () => window.history.replaceState(window.history.state, "", previous),
-  };
-}
 
 describe("connectionAtomRuntime", () => {
   it.effect("pairs directly with a key-bound session when the server supports renewal", () =>
@@ -78,18 +69,4 @@ describe("connectionAtomRuntime", () => {
       expect(pairingProof).toMatch(/^[\w-]+\.[\w-]+\.[\w-]+$/);
     }),
   );
-
-  it("connects to no environment on the guest page", async () => {
-    using _page = visit("/guest?share=share-1");
-    using socket = vi.spyOn(window, "WebSocket");
-    const registry = AtomRegistry.make();
-    using _mounted = { [Symbol.dispose]: registry.mount(connectionAtomRuntime) };
-    await vi.waitFor(() => {
-      const result = registry.get(connectionAtomRuntime);
-      expect(AsyncResult.isFailure(result) && String(Cause.squash(result.cause))).toContain(
-        "The guest page has no environment connection.",
-      );
-    });
-    expect(socket).not.toHaveBeenCalled();
-  });
 });

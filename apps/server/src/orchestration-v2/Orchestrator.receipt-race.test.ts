@@ -41,7 +41,7 @@ const layerTest = Layer.mergeAll(
   ProviderReplayHarness.layerWithRegistry(
     { name: "receipt-race" },
     ProviderAdapterRegistry.layerFromAdapters([adapter]),
-    { databaseLayer: layerDatabase, runEffectWorker: false },
+    { databaseLayer: layerDatabase, runEffectWorker: false, threadGroupsEnabled: true },
   ),
 );
 
@@ -113,25 +113,26 @@ it.effect("a command id reused concurrently for two threads succeeds for only on
 
     const noOpArrived = yield* Ref.make(0);
     const bothNoOpsArrived = yield* Deferred.make<void>();
-    const getThreadRecords = projections.getThreadRecords;
-    using _records = vi.spyOn(projections, "getThreadRecords").mockImplementation((...args) =>
+    const getThread = projections.getThread;
+    using _thread = vi.spyOn(projections, "getThread").mockImplementation((...args) =>
       Effect.gen(function* () {
         if ((yield* Ref.updateAndGet(noOpArrived, (count) => count + 1)) === 2) {
           yield* Deferred.succeed(bothNoOpsArrived, undefined);
         }
         yield* Deferred.await(bothNoOpsArrived);
-        return yield* getThreadRecords(...args);
+        return yield* getThread(...args);
       }),
     );
-    const closeShare = (threadId: ThreadId) =>
+    const clearGroup = (threadId: ThreadId) =>
       orchestrator.dispatch({
-        type: "thread.guest-share.close",
+        type: "thread.group.set",
+        group: null,
         commandId: CommandId.make("command:shared-noop"),
         threadId,
       });
     const noOpExits = yield* Effect.forEach(
       threadIds,
-      (threadId) => Effect.exit(closeShare(threadId)),
+      (threadId) => Effect.exit(clearGroup(threadId)),
       {
         concurrency: "unbounded",
       },
@@ -148,7 +149,7 @@ it.effect("a command id reused concurrently for two threads succeeds for only on
         assert.equal(error.value._tag, "OrchestratorCommandIdConflictError");
       }
     }
-    const noOpReplay = yield* closeShare(threadIds[noOpWinner]!);
+    const noOpReplay = yield* clearGroup(threadIds[noOpWinner]!);
     const noOpSuccess = noOpExits[noOpWinner]!;
     if (Exit.isSuccess(noOpSuccess)) {
       assert.equal(noOpReplay.sequence, noOpSuccess.value.sequence);

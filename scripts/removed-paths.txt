@@ -92,6 +92,7 @@ apps/server/src/cli/triage.ts
 apps/server/src/cli/workflow.test.ts
 apps/server/src/cli/workflow.ts
 apps/server/src/device/
+apps/server/src/guest/
 apps/server/src/htmlRender/
 apps/server/src/issue/
 apps/server/src/mcp/McpDeviceToolkit.test.ts
@@ -112,6 +113,8 @@ apps/server/src/mcpApps/McpAppRequests.test.ts
 apps/server/src/mcpApps/McpAppRequests.ts
 apps/server/src/mcpApps/McpAppSnapshot.ts
 apps/server/src/milestones/
+apps/server/src/orchestration-v2/GuestShare.test.ts
+apps/server/src/orchestration-v2/GuestShareDecider.ts
 apps/server/src/orchestration-v2/ThreadIssueService.ts
 apps/server/src/persistence/IssueTrackerBindings.ts
 apps/server/src/preview/
@@ -185,6 +188,8 @@ apps/web/src/components/GitHubStarPrompt.tsx
 apps/web/src/components/T3Wordmark.tsx
 apps/web/src/components/chat/ComposerSpeechButton.tsx
 apps/web/src/components/chat/GlobalVoiceInputIndicator.tsx
+apps/web/src/components/chat/GuestMessageAttachments.tsx
+apps/web/src/components/chat/GuestShareControls.tsx
 apps/web/src/components/chat/HtmlRenderDialog.tsx
 apps/web/src/components/chat/HtmlRenderFrame.tsx
 apps/web/src/components/chat/McpAppFrame.browser.test.tsx
@@ -198,12 +203,15 @@ apps/web/src/components/chat/VoiceInputErrorPill.tsx
 apps/web/src/components/chat/VoiceInputPill.tsx
 apps/web/src/components/chat/VoiceInputSetup.browser.test.tsx
 apps/web/src/components/chat/VoiceInputSetup.tsx
+apps/web/src/components/chat/guestShareAvailability.ts
+apps/web/src/components/chat/guestShareDialogState.ts
 apps/web/src/components/chat/mcpAppDocumentLink.ts
 apps/web/src/components/chat/useComposerImageGroups.ts
 apps/web/src/components/desktop/SnapShotCoordinator.browser.test.ts
 apps/web/src/components/desktop/SnapShotCoordinator.tsx
 apps/web/src/components/desktop/SnapShotShortcutKeys.tsx
 apps/web/src/components/device/
+apps/web/src/components/guest/
 apps/web/src/components/guest/GuestHtmlRender.tsx
 apps/web/src/components/issue/
 apps/web/src/components/permissions/PermissionChecklist.tsx
@@ -300,6 +308,7 @@ apps/web/src/components/settings/useSnapShotShortcutRecorder.tsx
 apps/web/src/components/ui/discovery-list.tsx
 apps/web/src/components/workflows/
 apps/web/src/desktopFrontend.test.ts
+apps/web/src/guestPage.ts
 apps/web/src/hooks/useHtmlRenderTheme.ts
 apps/web/src/hooks/useStartTriage.ts
 apps/web/src/i18n/translations/de.json
@@ -331,6 +340,7 @@ apps/web/src/routes/_chat.settings.integrations.tsx
 apps/web/src/routes/_chat.settings.snap-shot.tsx
 apps/web/src/routes/_chat.settings.voice.tsx
 apps/web/src/routes/_chat.workflows.tsx
+apps/web/src/routes/guest.tsx
 apps/web/src/speech/
 apps/web/src/state/desktopSnapShot.ts
 apps/web/src/state/device.browser.test.tsx
@@ -358,6 +368,7 @@ docs/user/browser.md
 docs/user/custom-frontends.md
 docs/user/default-browser.md
 docs/user/devices.md
+docs/user/guest-links.md
 docs/user/html-renders.md
 docs/user/mobile-notifications.md
 docs/user/snap-shot.md
@@ -415,6 +426,8 @@ packages/client-runtime/src/relay/dpopProof.test.ts
 packages/client-runtime/src/relay/dpopProof.ts
 packages/client-runtime/src/state/device.ts
 packages/client-runtime/src/state/deviceHubAccess.ts
+packages/client-runtime/src/state/guestShare.test.ts
+packages/client-runtime/src/state/guestShare.ts
 packages/client-runtime/src/state/issueTrackers.test.ts
 packages/client-runtime/src/state/issueTrackers.ts
 packages/client-runtime/src/state/issues.test.ts
@@ -429,6 +442,8 @@ packages/contracts/src/browserImport.ts
 packages/contracts/src/browserProfile.ts
 packages/contracts/src/device.test.ts
 packages/contracts/src/device.ts
+packages/contracts/src/guestShare.test.ts
+packages/contracts/src/guestStream.ts
 packages/contracts/src/mcpApps.ts
 packages/contracts/src/milestones.ts
 packages/contracts/src/preview.ts
