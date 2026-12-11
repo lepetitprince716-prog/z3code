@@ -30,7 +30,7 @@ import struct
 import subprocess
 import sys
 import zlib
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
@@ -72,6 +72,10 @@ CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 PNG_TEXT_CHUNKS = (b"tEXt", b"zTXt", b"iTXt")
 PNG_PIXEL_CHUNKS = (b"IDAT", b"fdAT")
+ICO_SIGNATURES = (b"\0\0\1\0", b"\0\0\2\0")  # icon, cursor
+WEBP_PIXEL_CHUNKS = (b"VP8 ", b"VP8L", b"ALPH")
+ANMF_HEADER = 16  # frame position, size, duration and flags, before the frame's own chunks
+CUT = b"\n"  # stands in for a pixel payload cut from a raw read, so its neighbours are not joined
 GENERATION_KEYS = frozenset({"prompt", "workflow", "parameters", "comment", "description"})
 MAX_INFLATED = 64 * 1024 * 1024
 
@@ -306,7 +310,10 @@ def inflate(raw: bytes) -> bytes:
 
 
 def decode_text_chunk(kind: bytes, payload: bytes) -> list[str]:
-    """Return ``[keyword, text, ...]`` of a tEXt, zTXt or iTXt chunk; ValueError if malformed."""
+    """Return ``[keyword, text, ...]`` of a tEXt, zTXt or iTXt chunk.
+
+    Raises ValueError when the chunk is malformed, zlib.error when its compressed text is corrupt.
+    """
     key, sep, rest = payload.partition(b"\0")
     if not sep:
         raise ValueError("text chunk has no keyword separator")
@@ -350,6 +357,31 @@ def looks_generated(text: str) -> bool:
     return has_class_type(text) or a1111 or "parameters" in text
 
 
+def png_chunks(data: bytes) -> Iterator[tuple[bytes, int, int]]:
+    """Yield the type, payload start and payload end of each PNG chunk, up to and including IEND.
+
+    Each payload is followed by its 4-byte CRC. Raises ValueError or struct.error when a chunk
+    runs past the data or there is no IEND chunk.
+    """
+    pos, ended = len(PNG_SIGNATURE), False
+    while pos < len(data) and not ended:
+        length, kind = struct.unpack_from(">I4s", data, pos)
+        start = pos + 8
+        end = start + length + 4  # payload plus CRC
+        if end > len(data):
+            raise ValueError("truncated chunk")
+        yield kind, start, start + length
+        pos, ended = end, kind == b"IEND"
+    if not ended:
+        raise ValueError("no IEND chunk")
+
+
+def read_png_text(kind: bytes, payload: bytes) -> tuple[list[str], bool]:
+    """Decode a PNG text chunk; also whether its keyword or a field marks generation metadata."""
+    fields = decode_text_chunk(kind, payload)
+    return fields, fields[0].lower() in GENERATION_KEYS or any(map(has_class_type, fields))
+
+
 def read_png(data: bytes) -> tuple[list[str], bool]:
     """Walk a PNG: decode text chunks, read other chunks (not pixels) raw.
 
@@ -359,37 +391,176 @@ def read_png(data: bytes) -> tuple[list[str], bool]:
     values: list[str] = []
     generated = False
     leftover = bytearray()
-    pos, ended = len(PNG_SIGNATURE), False
-    while pos < len(data) and not ended:
-        length, kind = struct.unpack_from(">I4s", data, pos)
-        start = pos + 8
-        end = start + length + 4  # payload plus CRC
-        if end > len(data):
-            raise ValueError("truncated chunk")
+    for kind, start, stop in png_chunks(data):
         if kind in PNG_TEXT_CHUNKS:
-            fields = decode_text_chunk(kind, data[start : start + length])
+            fields, seen = read_png_text(kind, data[start:stop])
             values += fields
-            generated |= fields[0].lower() in GENERATION_KEYS or any(map(has_class_type, fields))
+            generated |= seen
         elif kind not in PNG_PIXEL_CHUNKS:
-            leftover += data[start : start + length]
-        pos, ended = end, kind == b"IEND"
-    if not ended:
-        raise ValueError("no IEND chunk")
-    leftover += data[pos:]
+            leftover += data[start:stop]
+        after = stop + 4
+    leftover += data[after:]
     views = raw_views(bytes(leftover))
     return values + views, generated or any(map(has_class_type, views))
 
 
+def bitmap_end(image: bytes) -> int:
+    """End of an icon bitmap entry's colour table and bitmaps, from its header; 0 if it is not one.
+
+    The entry must open with an uncompressed BITMAPINFOHEADER whose height counts both bitmaps
+    (the colour bitmap, then the 1-bit mask), and the bitmaps must fit inside the entry.
+    """
+    if len(image) < 40:
+        return 0
+    header = struct.unpack_from("<IiiHHIIiiII", image)
+    size, width, height, _, bits, compression, _, _, _, used, _ = header
+    if size != 40 or compression != 0 or width <= 0 or height <= 0 or height % 2:
+        return 0
+    if bits in (1, 4, 8) and used <= 2**bits:
+        table = (used or 2**bits) * 4
+    elif bits in (16, 24, 32) and used == 0:
+        table = 0
+    else:
+        return 0
+    row = (width * bits + 31) // 32 * 4 + (width + 31) // 32 * 4
+    end = 40 + table + height // 2 * row
+    return end if end <= len(image) else 0
+
+
+def read_ico(data: bytes) -> tuple[list[str], bool]:
+    """Walk an ICO or CUR: read the whole file raw, in file order, except its pixel payloads.
+
+    An embedded PNG skips only the payloads of its IDAT and fdAT chunks; its signature, chunk
+    lengths, types and CRCs, other payloads and any bytes after IEND are read raw, and its text
+    chunks are also decoded. A bitmap entry skips only its colour table and bitmaps, at the range
+    its header gives; its header and any bytes after the bitmaps are read raw, and an entry that
+    does not lay out as a bitmap is read raw whole. Each skipped part (one IDAT or fdAT payload, or
+    a bitmap entry's colour table and bitmaps together) is read as one newline, so the bytes on
+    either side of it do not run together. The directory and any bytes no image covers (gaps,
+    trailing data) are read raw. Raises ValueError, struct.error or zlib.error when an entry
+    points outside the file, images overlap or an embedded PNG cannot be parsed.
+    """
+    (count,) = struct.unpack_from("<H", data, 4)
+    pos = 6 + 16 * count
+    images = []
+    for number in range(count):
+        size, offset = struct.unpack_from("<II", data, 14 + 16 * number)
+        images.append((offset, size))
+    values: list[str] = []
+    generated = False
+    leftover = bytearray(data[:pos])
+    for offset, size in sorted(images):
+        if offset < pos or offset + size > len(data):
+            raise ValueError("image data overlaps or lies outside the file")
+        leftover += data[pos:offset]
+        image = data[offset : offset + size]
+        if image.startswith(PNG_SIGNATURE):
+            kept = 0
+            for kind, start, stop in png_chunks(image):
+                if kind in PNG_TEXT_CHUNKS:
+                    fields, seen = read_png_text(kind, image[start:stop])
+                    values += fields
+                    generated |= seen
+                elif kind in PNG_PIXEL_CHUNKS:
+                    leftover += image[kept:start] + CUT
+                    kept = stop
+            leftover += image[kept:]
+        else:
+            end = bitmap_end(image)
+            leftover += image[:40] + CUT + image[end:] if end else image
+        pos = offset + size
+    leftover += data[pos:]
+    views = raw_views(bytes(leftover))
+    return values + views, generated or any(map(looks_generated, views))
+
+
+def read_riff_chunks(data: bytes, pos: int, end: int, leftover: bytearray, frames: bool) -> None:
+    """Add every byte of the chunks in ``data[pos:end]`` to ``leftover``, except WebP pixels.
+
+    Each VP8, VP8L or ALPH payload is added as one newline, so the bytes on either side of it do
+    not run together. With ``frames`` (the top level), an ANMF chunk is an animation frame: its
+    header is added and its own chunks are walked without ``frames``. Otherwise ANMF is added
+    whole like any unknown chunk, so frames are walked one level deep at most.
+    """
+    while pos < end:
+        kind, length = struct.unpack_from("<4sI", data, pos)
+        start = pos + 8
+        stop = start + length
+        if stop + length % 2 > end:
+            raise ValueError("chunk runs past its container")
+        leftover += data[pos:start]
+        if kind == b"ANMF" and frames:
+            if length < ANMF_HEADER:
+                raise ValueError("short ANMF chunk")
+            leftover += data[start : start + ANMF_HEADER]
+            read_riff_chunks(data, start + ANMF_HEADER, stop, leftover, frames=False)
+        elif kind in WEBP_PIXEL_CHUNKS:
+            leftover += CUT
+        else:
+            leftover += data[start:stop]
+        pos = stop + length % 2
+        leftover += data[stop:pos]
+
+
+def read_webp(data: bytes) -> tuple[list[str], bool]:
+    """Walk a WebP: skip VP8, VP8L and ALPH payloads, read every other byte raw, in file order.
+
+    Pixel payloads are skipped at the top level and inside a top-level ANMF frame, each read as
+    one newline so the bytes on either side of it do not run together. Chunk and frame headers,
+    metadata and unknown chunks, an ANMF chunk inside a frame (whole), and bytes after the RIFF
+    length are read raw. Raises ValueError or struct.error when the RIFF length cannot hold the
+    WEBP form type or a length runs past its container.
+    """
+    (size,) = struct.unpack_from("<I", data, 4)
+    end = 8 + size
+    if size < 4 or end > len(data):
+        raise ValueError("RIFF length is too short for WEBP or runs past the file")
+    leftover = bytearray(data[:12])
+    read_riff_chunks(data, 12, end, leftover, frames=True)
+    leftover += data[end:]
+    views = raw_views(bytes(leftover))
+    return views, any(map(looks_generated, views))
+
+
+def read_container(data: bytes) -> tuple[list[str], bool]:
+    """Read an ICO, CUR or WebP by structure; anything else, or a file that will not parse, raw."""
+    reader = None
+    if data[:4] in ICO_SIGNATURES:
+        reader = read_ico
+    elif data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        reader = read_webp
+    if reader:
+        try:
+            return reader(data)
+        except (ValueError, struct.error, zlib.error):
+            pass
+    views = raw_views(data)
+    return views, any(map(looks_generated, views))
+
+
 def scan_image(data: bytes, rules: RuleSet, suffix: str) -> list[Hit]:
-    """Scan an image with an allowed suffix; PNG text is decoded, other formats are read raw."""
+    """Scan an image with an allowed suffix, choosing the reader by signature, not by suffix.
+
+    ICO, CUR and WebP files are read whole as raw bytes, in file order, except their pixel
+    payloads, each read as one newline so the bytes on either side of it do not run together, and
+    the text chunks of a PNG inside an icon are decoded as well; a container that does not parse
+    is read whole. A PNG file has its text chunks decoded, and the payloads of its other chunks
+    (pixel payloads aside) and any bytes after IEND read as raw bytes; its signature and each
+    chunk's length, type and CRC are not read. JPEG, GIF and every other format are read whole as
+    raw bytes.
+
+    Pixel payloads are the PNG IDAT and fdAT chunks and the WebP VP8, VP8L and ALPH chunks (at
+    the top level or in a top-level frame), known by chunk type alone (their compressed image data
+    is not inspected), and in an icon's bitmap entry its colour table and two bitmaps as one
+    payload, at the range its header gives.
+    """
     if data.startswith(PNG_SIGNATURE):
         try:
             values, generated = read_png(data)
         except (ValueError, struct.error, zlib.error):
             return [Hit(1, "undecodable", WHY_BAD_IMAGE)]
     else:
-        values = raw_views(data)
-        generated = any(map(looks_generated, values))
+        values, generated = read_container(data)
     hits = scan_values(values, rules, suffix)
     if generated:
         hits.append(Hit(1, "generation_metadata", WHY_GENERATION))

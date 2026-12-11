@@ -11,14 +11,17 @@ Run: python3 -B -m unittest discover -s tools/privacy/tests
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import secrets
 import shutil
 import string
+import struct
 import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -39,6 +42,55 @@ def random_text(length: int) -> str:
 def registry_token() -> str:
     """A token shape Betterleaks knows and the privacy rules do not."""
     return "np" + "m_" + random_text(36)
+
+
+LEAK = f"host {LAN}".encode()  # odd length, so RIFF chunks holding it carry a pad byte
+
+
+def png_chunk(kind: bytes, payload: bytes) -> bytes:
+    return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", zlib.crc32(kind + payload))
+
+
+def png(*chunks: bytes) -> bytes:
+    header = png_chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0))
+    return b"\x89PNG\r\n\x1a\n" + header + b"".join(chunks) + png_chunk(b"IEND", b"")
+
+
+def dib(
+    width: int = 16,
+    height: int = 16,
+    bits: int = 32,
+    *,
+    table: bytes = b"",
+    colour: bytes = b"",
+    mask: bytes = b"",
+    after: bytes = b"",
+) -> bytes:
+    """An icon bitmap entry; each section is zero-filled after the bytes given for it."""
+    table_size = 2**bits * 4 if bits <= 8 else 0
+    colour_size = (width * bits + 31) // 32 * 4 * height
+    mask_size = (width + 31) // 32 * 4 * height
+    header = struct.pack("<IiiHHIIiiII", 40, width, 2 * height, 1, bits, 0, colour_size + mask_size, 0, 0, 0, 0)
+    sections = (table.ljust(table_size, b"\0"), colour.ljust(colour_size, b"\0"), mask.ljust(mask_size, b"\0"))
+    return header + b"".join(sections) + after
+
+
+def ico(*images: bytes, gap: bytes = b"", tail: bytes = b"") -> bytes:
+    offset = 6 + 16 * len(images) + len(gap)
+    entries = b""
+    for image in images:
+        entries += struct.pack("<BBBBHHII", 1, 1, 0, 0, 1, 32, len(image), offset)
+        offset += len(image)
+    return struct.pack("<HHH", 0, 1, len(images)) + entries + gap + b"".join(images) + tail
+
+
+def riff_chunk(kind: bytes, payload: bytes) -> bytes:
+    return kind + struct.pack("<I", len(payload)) + payload + b"\0" * (len(payload) % 2)
+
+
+def webp(*chunks: bytes) -> bytes:
+    body = b"WEBP" + b"".join(chunks)
+    return b"RIFF" + struct.pack("<I", len(body)) + body
 
 
 class Repo:
@@ -359,6 +411,172 @@ class PackageVersionTest(GuardTest):
                 13: {"email"},
             },
         )
+
+
+class ImageTest(GuardTest):
+    """Icons and WebP images: pixel payloads are skipped, every other byte is scanned."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.repo.fork(self.base)
+
+    def rules_in(self, suffix: str, data: bytes) -> set[str]:
+        name = f"image{suffix}"
+        (self.repo.top / name).write_bytes(data)
+        self.repo.git("add", name)
+        result = self.repo.scan("--staged")
+        self.repo.git("reset", "-q")
+        rules = {line.split(" -- ")[0].rsplit(" ", 1)[1] for line in result.stdout.splitlines()}
+        self.assertEqual(result.returncode, 1 if rules else 0, result.stderr + result.stdout)
+        return rules
+
+    def test_icon_bitmap_pixels_are_not_scanned(self) -> None:
+        self.assertEqual(self.rules_in(".ico", ico(dib(colour=LEAK))), set())
+
+    def test_icon_bitmap_mask_is_not_scanned(self) -> None:
+        self.assertEqual(self.rules_in(".ico", ico(dib(mask=LEAK))), set())
+
+    def test_icon_bitmap_colour_table_is_not_scanned(self) -> None:
+        table = LEAK.rjust(256 * 4, b"\0")  # last bytes, so a table read too short leaves it scanned
+        self.assertEqual(self.rules_in(".ico", ico(dib(bits=8, table=table))), set())
+
+    def test_icon_bytes_after_a_bitmap_within_its_entry_are_scanned(self) -> None:
+        self.assertEqual(self.rules_in(".ico", ico(dib(after=LEAK))), {"lan_ip"})
+
+    def test_icon_entry_of_plain_text_is_scanned(self) -> None:
+        self.assertEqual(self.rules_in(".ico", ico(LEAK)), {"lan_ip"})
+
+    def test_icon_compressed_bitmap_is_scanned(self) -> None:
+        entry = bytearray(dib(colour=LEAK))
+        struct.pack_into("<I", entry, 16, 3)  # biCompression: BI_BITFIELDS
+        self.assertEqual(self.rules_in(".ico", ico(bytes(entry))), {"lan_ip"})
+
+    def test_icon_bitmap_taller_than_its_entry_is_scanned(self) -> None:
+        entry = bytearray(dib(colour=LEAK))
+        struct.pack_into("<i", entry, 8, 2 * 16 + 2)  # one more row than the entry holds
+        self.assertEqual(self.rules_in(".ico", ico(bytes(entry))), {"lan_ip"})
+
+    def test_icon_bitmap_of_odd_height_is_scanned(self) -> None:
+        entry = bytearray(dib(colour=LEAK))
+        struct.pack_into("<i", entry, 8, 2 * 16 - 1)  # cannot count a colour bitmap and a mask
+        self.assertEqual(self.rules_in(".ico", ico(bytes(entry))), {"lan_ip"})
+
+    def test_icon_colour_table_longer_than_its_bit_depth_allows_is_scanned(self) -> None:
+        entry = bytearray(dib(bits=8, table=LEAK, after=bytes(4)))
+        struct.pack_into("<I", entry, 32, 257)  # biClrUsed; the entry still holds 257 entries
+        self.assertEqual(self.rules_in(".ico", ico(bytes(entry))), {"lan_ip"})
+
+    def test_icon_png_text_is_scanned(self) -> None:
+        image = ico(png(png_chunk(b"tEXt", b"Source\0" + LEAK)))
+        self.assertEqual(self.rules_in(".ico", image), {"lan_ip"})
+
+    def test_icon_png_generation_metadata_is_found(self) -> None:
+        image = ico(dib(), png(png_chunk(b"tEXt", b"parameters\0Steps: 20")))
+        self.assertEqual(self.rules_in(".ico", image), {"generation_metadata"})
+
+    def test_icon_png_chunk_type_is_scanned_with_its_payload(self) -> None:
+        address = f" {LAN} ".encode()
+        image = ico(png(png_chunk(address[:4], address[4:])))
+        self.assertEqual(self.rules_in(".ico", image), {"lan_ip"})
+
+    def test_icon_png_chunk_crc_is_scanned_with_its_payload(self) -> None:
+        address = f" {LAN} ".encode()
+        payload, crc = address[:-4], address[-4:]
+        chunk = struct.pack(">I", len(payload)) + b"teXx" + payload + crc
+        self.assertEqual(self.rules_in(".ico", ico(png(chunk))), {"lan_ip"})
+
+    def test_icon_png_utf16_text_is_scanned(self) -> None:
+        value = f"{LEAK.decode()} ".encode("utf-16-le")
+        image = ico(png(png_chunk(b"tEXt", b"Title\0" + value)))
+        self.assertEqual(self.rules_in(".ico", image), {"lan_ip"})
+
+    def test_icon_png_bytes_after_iend_run_on_into_the_next_bytes(self) -> None:
+        image = ico(png() + LEAK[:9], tail=LEAK[9:])
+        self.assertEqual(self.rules_in(".ico", image), {"lan_ip"})
+
+    def test_icon_png_pixel_payloads_are_not_scanned(self) -> None:
+        for kind in (b"IDAT", b"fdAT"):
+            with self.subTest(kind=kind):
+                image = ico(png(png_chunk(kind, LEAK)))
+                self.assertEqual(self.rules_in(".ico", image), set())
+
+    def test_icon_png_compressed_text_is_decoded(self) -> None:
+        image = ico(png(png_chunk(b"zTXt", b"Source\0\0" + zlib.compress(LEAK))))
+        self.assertEqual(self.rules_in(".ico", image), {"lan_ip"})
+
+    def test_icon_bytes_after_the_images_are_scanned(self) -> None:
+        self.assertEqual(self.rules_in(".ico", ico(dib(), tail=LEAK)), {"lan_ip"})
+
+    def test_icon_bytes_between_directory_and_image_are_scanned(self) -> None:
+        self.assertEqual(self.rules_in(".ico", ico(dib(), gap=LEAK)), {"lan_ip"})
+
+    def test_icon_entry_pointing_outside_the_file_is_read_whole(self) -> None:
+        image = bytearray(ico(dib(colour=LEAK)))
+        image[18:22] = struct.pack("<I", len(image))
+        self.assertEqual(self.rules_in(".ico", bytes(image)), {"lan_ip"})
+
+    def test_webp_pixel_payloads_are_not_scanned(self) -> None:
+        image = webp(riff_chunk(b"VP8X", bytes(10)), riff_chunk(b"ALPH", LEAK), riff_chunk(b"VP8 ", LEAK))
+        self.assertEqual(self.rules_in(".webp", image), set())
+
+    def test_webp_metadata_chunks_are_scanned(self) -> None:
+        for kind in (b"EXIF", b"XMP "):
+            with self.subTest(kind=kind):
+                image = webp(riff_chunk(b"VP8X", bytes(10)), riff_chunk(b"VP8 ", b"frame"), riff_chunk(kind, LEAK))
+                self.assertEqual(self.rules_in(".webp", image), {"lan_ip"})
+
+    def test_webp_unknown_chunk_is_scanned(self) -> None:
+        image = webp(riff_chunk(b"VP8 ", b"frame"), riff_chunk(b"XTRA", LEAK))
+        self.assertEqual(self.rules_in(".webp", image), {"lan_ip"})
+
+    def test_webp_animation_frames_skip_only_their_pixels(self) -> None:
+        header = riff_chunk(b"VP8X", bytes(10)) + riff_chunk(b"ANIM", bytes(6))
+        pixels = webp(header, riff_chunk(b"ANMF", bytes(16) + riff_chunk(b"VP8L", LEAK)))
+        self.assertEqual(self.rules_in(".webp", pixels), set())
+        frame = bytes(16) + riff_chunk(b"VP8L", b"frame") + riff_chunk(b"XTRA", LEAK)
+        self.assertEqual(self.rules_in(".webp", webp(header, riff_chunk(b"ANMF", frame))), {"lan_ip"})
+
+    def test_webp_frame_inside_a_frame_is_scanned(self) -> None:
+        inner = riff_chunk(b"ANMF", bytes(16) + riff_chunk(b"VP8L", LEAK))
+        image = webp(riff_chunk(b"VP8X", bytes(10)), riff_chunk(b"ANMF", bytes(16) + inner))
+        self.assertEqual(self.rules_in(".webp", image), {"lan_ip"})
+
+    def test_webp_deeply_nested_frames_are_scanned(self) -> None:
+        nested = riff_chunk(b"VP8L", bytes(4))
+        for _ in range(2000):
+            nested = riff_chunk(b"ANMF", bytes(16) + nested)
+        image = webp(nested, riff_chunk(b"EXIF", LEAK))
+        self.assertEqual(self.rules_in(".webp", image), {"lan_ip"})
+
+    def test_webp_chunk_past_the_end_is_read_whole(self) -> None:
+        image = bytearray(webp(riff_chunk(b"VP8 ", LEAK)))
+        image[16:20] = struct.pack("<I", len(image))
+        self.assertEqual(self.rules_in(".webp", bytes(image)), {"lan_ip"})
+
+    def test_icon_bitmap_header_does_not_run_on_into_the_bytes_after_the_bitmaps(self) -> None:
+        entry = bytearray(dib(after=LAN.encode()))
+        entry[39:40] = b"9"  # last byte of biClrImportant
+        self.assertEqual(self.rules_in(".ico", ico(bytes(entry))), {"lan_ip"})
+
+    def test_icon_png_chunk_type_does_not_run_on_into_the_crc_after_a_pixel_payload(self) -> None:
+        crc = b"fd" + b"12"
+        idat = struct.pack(">I", 4) + b"IDAT" + bytes(4) + crc
+        after = png_chunk(b"teXx", bytes(0x3A3A))  # its length field reads "\0\0::"
+        self.assertEqual(self.rules_in(".ico", ico(png(idat + after))), {"lan_ip"})
+
+    def test_webp_chunk_length_does_not_run_on_into_the_bytes_after_a_pixel_payload(self) -> None:
+        image = webp(riff_chunk(b"VP8L", bytes(57)))  # length 57: its first byte reads "9"
+        self.assertEqual(self.rules_in(".webp", image + LAN.encode("utf-16-le")), {"lan_ip"})
+
+    def test_webp_riff_length_too_short_for_webp_is_read_whole(self) -> None:
+        spec = importlib.util.spec_from_file_location("privacy_scan", SCANNER)
+        scanner = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = scanner  # dataclasses look up their module here
+        self.addCleanup(sys.modules.pop, spec.name)
+        spec.loader.exec_module(scanner)
+        image = b"RIFF" + struct.pack("<I", 0) + b"WEBP" + riff_chunk(b"VP8 ", b"frame")
+        views, _ = scanner.read_container(image)
+        self.assertEqual(views[0], image.decode("latin-1"))
 
 
 class SecretScanTest(GuardTest):
