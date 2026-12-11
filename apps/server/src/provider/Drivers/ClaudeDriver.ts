@@ -1,10 +1,14 @@
-import { ClaudeSettings, ProviderDriverKind } from "@t3tools/contracts";
-import * as Cache from "effect/Cache";
-import * as Duration from "effect/Duration";
+import {
+  ClaudeSettings,
+  ProviderDriverKind,
+  type ServerProviderWorkspaceSnapshot,
+} from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import { ChildProcessSpawner } from "effect/process";
 
@@ -24,7 +28,7 @@ import { makeClaudeScopedLimitNames } from "../claudeUsageLimits.ts";
 import {
   checkClaudeProviderStatus,
   makePendingClaudeProvider,
-  probeClaudeCapabilities,
+  type ClaudeSessionCapabilities,
 } from "../ClaudeProvider.ts";
 import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
 import * as ModelCatalog from "@t3tools/provider-core/server/ModelCatalog";
@@ -45,11 +49,11 @@ import {
   type ProviderSnapshotSettings,
 } from "@t3tools/provider-core/server/snapshotSettings";
 import {
-  makeClaudeCapabilitiesCacheKey,
   makeClaudeContinuationGroupKey,
   mergeClaudeProcessEnvironment,
   resolveClaudeHomePath,
 } from "./ClaudeHome.ts";
+import { discoverClaudeSkills } from "./ClaudeSkills.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 const decodeClaudeSettings = Schema.decodeSync(ClaudeSettings);
 
@@ -126,19 +130,18 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     const customHome =
       effectiveConfig.homePath.trim().length > 0 ||
       processEnv.CLAUDE_CONFIG_DIR !== (yield* HostProcess.Environment).CLAUDE_CONFIG_DIR;
-    // Only a successful probe records routes, so a failed one never sends turns back to slugs
-    // the backend rejects.
-    const modelRoutes = yield* makeClaudeCodeModelRoutes(
-      (cwd) =>
-        resolveClaudeModelSettingsKey(
-          customHome ? ["project", "local"] : ["user", "project", "local"],
-          cwd,
-        ).pipe(
-          Effect.provideService(FileSystem.FileSystem, fileSystem),
-          Effect.provideService(Path.Path, path),
-        ),
-      stateDir,
+    // Only a session can report the aliases that its backend accepts.
+    const modelRoutes = yield* makeClaudeCodeModelRoutes((cwd) =>
+      resolveClaudeModelSettingsKey(
+        customHome ? ["project", "local"] : ["user", "project", "local"],
+        cwd,
+      ).pipe(
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, path),
+      ),
     );
+    const sessionCapabilities = yield* Ref.make<ClaudeSessionCapabilities | undefined>(undefined);
+    const workspaceSnapshots = yield* Ref.make<ReadonlyArray<ServerProviderWorkspaceSnapshot>>([]);
     const orchestrationAdapter = yield* createClaudeAdapterV2(
       {
         instanceId,
@@ -151,6 +154,24 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       {
         scopedLimitNames,
         onUsageLimits: (update) => snapshot.applyUsageLimits(update),
+        onSessionInit: Effect.fn("ClaudeDriver.onSessionInit")(function* (cwd, capabilities) {
+          if (capabilities === undefined) return;
+          yield* modelRoutes.record(cwd, capabilities.models ?? []);
+          yield* Ref.set(sessionCapabilities, capabilities);
+          const skills = yield* discoverClaudeSkills(effectiveConfig, cwd, processEnv).pipe(
+            Effect.provideService(FileSystem.FileSystem, fileSystem),
+            Effect.provideService(Path.Path, path),
+            Effect.provideService(HostProcess.HomeDirectory, homeDirectory),
+          );
+          const checkedAt = DateTime.formatIso(yield* DateTime.now);
+          yield* Ref.update(workspaceSnapshots, (previous) =>
+            [
+              ...previous.filter((entry) => entry.cwd !== cwd),
+              { cwd, checkedAt, slashCommands: capabilities.slashCommands, skills },
+            ].slice(-16),
+          );
+          yield* snapshot.refresh;
+        }),
         modelCatalog,
         routeModelCatalog: modelRoutes.route,
       },
@@ -172,42 +193,17 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       modelRoutes.route,
     );
 
-    const capabilitiesProbeCache = yield* Cache.makeWith(
-      () =>
-        probeClaudeCapabilities(effectiveConfig, processEnv, stateDir).pipe(
-          Effect.tap((capabilities) => modelRoutes.record(capabilities.models ?? [])),
-          Effect.ensuring(modelRoutes.settle),
-          Effect.provideService(FileSystem.FileSystem, fileSystem),
-          Effect.provideService(Path.Path, path),
-        ),
-      {
-        capacity: 1,
-        timeToLive: () => Duration.zero,
-      },
-    );
-    const capabilitiesCacheKey = yield* makeClaudeCapabilitiesCacheKey(
-      effectiveConfig,
-      stateDir,
-      processEnv,
-    );
-
-    const checkProvider = modelCatalog.pipe(
-      Effect.flatMap((catalog) =>
-        checkClaudeProviderStatus(
-          effectiveConfig,
-          () => Cache.get(capabilitiesProbeCache, capabilitiesCacheKey),
-          processEnv,
-          stateDir,
-          catalog,
-        ),
-      ),
-      Effect.tap((provider) =>
-        provider.auth.status === "unauthenticated"
-          ? Cache.invalidateAll(capabilitiesProbeCache)
-          : Effect.void,
-      ),
-      Effect.map(stampIdentity),
-      // Disabled, failed version checks and interruption never reach the probe.
+    const checkProvider = Effect.gen(function* () {
+      const catalog = yield* modelCatalog;
+      const provider = yield* checkClaudeProviderStatus(
+        effectiveConfig,
+        yield* Ref.get(sessionCapabilities),
+        processEnv,
+        stateDir,
+        catalog,
+      );
+      return stampIdentity({ ...provider, workspaceSnapshots: yield* Ref.get(workspaceSnapshots) });
+    }).pipe(
       Effect.ensuring(modelRoutes.settle),
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       Effect.provideService(FileSystem.FileSystem, fileSystem),
@@ -248,7 +244,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       accentColor,
       enabled,
       snapshot,
-      invalidateCaches: Cache.invalidateAll(capabilitiesProbeCache),
       // Unreadable settings report no limit; the thread's own notice covers a refused mode.
       runtimeModeLimitsForCwd: (cwd: string) =>
         resolveClaudeModeAvailability({

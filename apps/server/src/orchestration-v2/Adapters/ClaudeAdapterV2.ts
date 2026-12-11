@@ -63,12 +63,18 @@ import {
   type SpawnOptions as ClaudeSpawnOptions,
   type SpawnedProcess as ClaudeSpawnedProcess,
   type SDKAssistantMessage,
+  type SDKControlInitializeResponse,
   type SDKAPIRetryMessage,
   type SDKMessage,
   type SDKRateLimitInfo,
   type SDKResultMessage,
   type SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
+import {
+  readClaudeSessionCapabilities,
+  type ClaudeSessionCapabilities,
+  type ClaudeSettingsQuery,
+} from "../../provider/ClaudeProvider.ts";
 import type {
   AskUserQuestionInput,
   WebSearchOutput,
@@ -848,6 +854,7 @@ export interface ClaudeAgentSdkQueryOpenInput {
 }
 
 export interface ClaudeAgentSdkQuerySession {
+  readonly capabilities?: Effect.Effect<ClaudeSessionCapabilities | undefined>;
   readonly messages: Stream.Stream<SDKMessage, ClaudeAgentSdkQueryRunnerError>;
   readonly offer: (
     message: SDKUserMessage,
@@ -1821,6 +1828,7 @@ export const layerQueryRunner: Layer.Layer<
         });
         return child;
       };
+      let initialized: SDKControlInitializeResponse | undefined;
       const queryRuntime = yield* Effect.uninterruptibleMask((restore) =>
         Effect.try({
           try: () =>
@@ -1850,7 +1858,7 @@ export const layerQueryRunner: Layer.Layer<
                     );
                   // The SDK leaves query() boot unbounded, and it takes about a minute on a host
                   // with CPUs 12x oversubscribed, so it gets its own, longer deadline.
-                  yield* Effect.promise(() =>
+                  initialized = yield* Effect.promise(() =>
                     queryRuntime.initializationResult().catch(() => undefined),
                   ).pipe(
                     Effect.timeoutOrElse({
@@ -1920,6 +1928,21 @@ export const layerQueryRunner: Layer.Layer<
       );
 
       return {
+        capabilities: Effect.gen(function* () {
+          const init =
+            mcpServers !== undefined
+              ? initialized
+              : yield* Effect.promise(() =>
+                  queryRuntime.initializationResult().catch(() => undefined),
+                );
+          if (init === undefined) return undefined;
+          const settings = yield* Effect.promise(
+            () =>
+              (queryRuntime as ClaudeSettingsQuery).getSettings?.().catch(() => undefined) ??
+              Promise.resolve(undefined),
+          ).pipe(Effect.timeoutOption("10 seconds"), Effect.map(Option.getOrUndefined));
+          return readClaudeSessionCapabilities(init, settings);
+        }),
         messages: Stream.fromAsyncIterable(
           claudeQueryMessages(queryRuntime),
           (cause) => cause,
@@ -6214,7 +6237,10 @@ export interface ClaudeAdapterV2Options {
    * Called with the requested cwd on a process's first init message, after its synchronous
    * SessionStart hooks have run, so cwd-keyed workspace scans can be refreshed.
    */
-  readonly onSessionInit?: (cwd: string) => Effect.Effect<void>;
+  readonly onSessionInit?: (
+    cwd: string,
+    capabilities: ClaudeSessionCapabilities | undefined,
+  ) => Effect.Effect<void>;
   /**
    * Applies Claude Code's reported model ids for a turn's cwd, so turns send ids its backend
    * accepts. Defaults to the catalog unchanged.
@@ -14941,7 +14967,10 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                     if (live) {
                       yield* markOpenedNativeThread(context.nativeThreadId);
                       if (reportedCwd !== null && adapterOptions.onSessionInit) {
-                        yield* adapterOptions.onSessionInit(reportedCwd);
+                        yield* adapterOptions.onSessionInit(
+                          reportedCwd,
+                          yield* querySession.capabilities ?? Effect.undefined,
+                        );
                       }
                     }
                   }

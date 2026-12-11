@@ -183,16 +183,15 @@ type TestClaudeCapabilities = {
 };
 
 function claudeCapabilities(overrides: Partial<TestClaudeCapabilities> = {}) {
-  return () =>
-    Effect.succeed({
-      email: undefined,
-      subscriptionType: undefined,
-      tokenSource: undefined,
-      apiKeySource: undefined,
-      apiProvider: undefined,
-      slashCommands: [],
-      ...overrides,
-    });
+  return {
+    email: undefined,
+    subscriptionType: undefined,
+    tokenSource: undefined,
+    apiKeySource: undefined,
+    apiProvider: undefined,
+    slashCommands: [],
+    ...overrides,
+  };
 }
 
 function mockHandle(result: { stdout: string; stderr: string; code: number }) {
@@ -2507,6 +2506,24 @@ it.layer(
   });
 
   describe("checkClaudeProviderStatus", () => {
+    it.effect("checks Claude with only --version and offers bundled models", () => {
+      const calls: string[][] = [];
+      return Effect.gen(function* () {
+        const snapshot = yield* checkClaudeProviderStatus(defaultClaudeSettings);
+        assert.deepEqual(calls, [["--version"]]);
+        assert.strictEqual(snapshot.status, "ready");
+        assert.deepEqual(snapshot.auth, { status: "unknown" });
+        assert.isNotEmpty(snapshot.models);
+      }).pipe(
+        Effect.provide(
+          layerMockSpawner((args) => {
+            calls.push([...args]);
+            return { stdout: "2.1.219\n", stderr: "", code: 0 };
+          }),
+        ),
+      );
+    });
+
     it.effect("adds models Claude Code reports that the catalog does not know", () =>
       Effect.gen(function* () {
         const status = yield* checkClaudeProviderStatus(

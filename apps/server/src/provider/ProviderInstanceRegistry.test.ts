@@ -14,6 +14,8 @@ import {
   ProviderInstanceId,
   SecretProviderId,
   SettingsSecretValue,
+  ThreadId,
+  ProviderSessionId,
   type SecretReference,
 } from "@t3tools/contracts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
@@ -29,6 +31,10 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
+import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import { makeTurnInput } from "../orchestration-v2/Adapters/AcpAdapterV2.testkit.ts";
 import { HttpClient, HttpClientResponse } from "effect/http";
 
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
@@ -402,41 +408,88 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
-  it.live("keeps uncapped efforts when the CLI rejects get_settings", () =>
-    Effect.gen(function* () {
-      if (yield* HostProcess.isWindows) return;
+  it.live(
+    "reports Claude session commands and keeps bundled efforts if get_settings is unsupported",
+    () =>
+      Effect.gen(function* () {
+        if (yield* HostProcess.isWindows) return;
 
-      const fixtures = yield* makeTildeProviderFixtures();
-      const claudeId = ProviderInstanceId.make("claude_settings_unsupported");
-      const { registry } = yield* makeProviderInstanceRegistry<ClaudeDriverEnv>({
-        drivers: [ClaudeDriver],
-        configMap: {
-          [claudeId]: {
-            driver: ProviderDriverKind.make("claudeAgent"),
-            enabled: true,
-            environment: [{ name: "T3_CLAUDE_SETTINGS_UNSUPPORTED", value: "1", sensitive: false }],
-            config: makeClaudeConfig({
+        const fixtures = yield* makeTildeProviderFixtures();
+        const claudeId = ProviderInstanceId.make("claude_settings_unsupported");
+        const { registry } = yield* makeProviderInstanceRegistry<ClaudeDriverEnv>({
+          drivers: [ClaudeDriver],
+          configMap: {
+            [claudeId]: {
+              driver: ProviderDriverKind.make("claudeAgent"),
               enabled: true,
-              binaryPath: fixtures.claudeBinaryPath,
-              homePath: fixtures.claudeHomePath,
-            }),
+              environment: [
+                { name: "T3_CLAUDE_SETTINGS_UNSUPPORTED", value: "1", sensitive: false },
+              ],
+              config: makeClaudeConfig({
+                enabled: true,
+                binaryPath: fixtures.claudeBinaryPath,
+                homePath: fixtures.claudeHomePath,
+              }),
+            },
           },
-        },
-      });
-      const claude = yield* registry.getInstance(claudeId);
+        });
+        const claude = yield* registry.getInstance(claudeId);
 
-      const snapshot = yield* claude!.snapshot.refresh;
-      const effortLabels = snapshot.models.flatMap((model) =>
-        (model.capabilities?.optionDescriptors ?? []).flatMap((descriptor) =>
-          descriptor.id === "effort" && descriptor.type === "select"
-            ? descriptor.options.map((option) => option.label)
-            : [],
-        ),
-      );
-      expect(effortLabels).toContain("Max");
-      expect(effortLabels.some((label) => label.includes("capped"))).toBe(false);
-      expect(snapshot.auth).toMatchObject({ status: "authenticated", email: "test@example.com" });
-    }).pipe(Effect.provide(layerTest)),
+        const snapshot = yield* claude!.snapshot.refresh;
+        const effortLabels = snapshot.models.flatMap((model) =>
+          (model.capabilities?.optionDescriptors ?? []).flatMap((descriptor) =>
+            descriptor.id === "effort" && descriptor.type === "select"
+              ? descriptor.options.map((option) => option.label)
+              : [],
+          ),
+        );
+        expect(effortLabels).toContain("Max");
+        expect(effortLabels.some((label) => label.includes("capped"))).toBe(false);
+        expect(snapshot.auth).toMatchObject({ status: "unknown" });
+        const cwd = fixtures.claudeHomePath;
+        const threadId = ThreadId.make("claude-catalog");
+        const modelSelection = { instanceId: claudeId, model: snapshot.models[0]!.slug };
+        const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+          cwd,
+          runtimeMode: "approval-required",
+          interactionMode: "default",
+        });
+        const adapter = yield* claude!.orchestrationAdapter.openSession({
+          threadId,
+          providerSessionId: ProviderSessionId.make("claude-catalog-session"),
+          modelSelection,
+          runtimePolicy,
+        });
+        const providerThread = yield* adapter.ensureThread({
+          threadId,
+          modelSelection,
+          runtimePolicy,
+        });
+        const reported = yield* claude!.snapshot.streamChanges.pipe(
+          Stream.filter((entry) => entry.slashCommands.some(({ name }) => name === "review")),
+          Stream.runHead,
+          Effect.forkChild({ startImmediately: true }),
+        );
+        yield* adapter.startTurn(
+          makeTurnInput({
+            threadId,
+            providerThread,
+            instanceId: claudeId,
+            runtimePolicy,
+            modelSelection,
+            now: yield* DateTime.now,
+          }),
+        );
+        const after = Option.getOrThrow(yield* Fiber.join(reported));
+        expect(after?.auth).toMatchObject({ status: "authenticated", email: "test@example.com" });
+        expect(
+          after?.workspaceSnapshots?.find((entry) => entry.cwd === cwd)?.slashCommands,
+        ).toEqual([
+          expect.objectContaining({ name: "compact" }),
+          { name: "review", description: "Review code" },
+        ]);
+        expect((yield* claude!.snapshot.refresh).slashCommands).toEqual(after?.slashCommands);
+      }).pipe(Effect.provide(layerTest)),
   );
 
   it.effect(
