@@ -24,9 +24,8 @@ import { ScenarioError } from "./shell.ts";
 const BASE_WEB_PORT = 5733;
 // The replay agent `vp run dev` registers: free, recorded turns through the real adapter.
 const REPLAY = { instanceId: "devReplay", model: "showcase" };
-// Generated text (titles) cannot go to the replay agent: the server swaps an ACP agent for the
-// first enabled real provider, else its default, Codex. So every provider it could fall back to
-// is off and Codex is a command that only fails: no run reaches a paid model.
+// Replay does not generate text such as titles. Real providers are disabled, and the default
+// Codex binary points to a failing command instead of an installed CLI.
 // Mirror of TEXT_GENERATION_FALLBACK_DRIVERS in shared/serverSettings.
 const REAL_PROVIDERS = ["codex", "claudeAgent", "cursor", "muse", "pi", "opencode", "antigravity"];
 
