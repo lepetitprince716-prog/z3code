@@ -675,6 +675,8 @@ packages/shared/src/png.ts
 packages/shared/src/preview.test.ts
 packages/shared/src/preview.ts
 packages/shared/src/previewViewport.ts
+packages/shared/src/pullRequestAnchor.test.ts
+packages/shared/src/pullRequestAnchor.ts
 packages/shared/src/pullRequestComposerTrigger.test.ts
 packages/shared/src/pullRequestComposerTrigger.ts
 packages/shared/src/readAloud.test.ts

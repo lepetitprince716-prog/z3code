@@ -15,10 +15,6 @@
       "types": "./src/markdownFileIcon.ts",
       "import": "./src/markdownFileIcon.ts"
     },
-    "./pullRequestAnchor": {
-      "types": "./src/pullRequestAnchor.ts",
-      "import": "./src/pullRequestAnchor.ts"
-    },
     "./authScopeOptions": {
       "types": "./src/authScopeOptions.ts",
       "import": "./src/authScopeOptions.ts"

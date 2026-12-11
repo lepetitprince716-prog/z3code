@@ -1,4 +1,4 @@
-import { sha1 } from "@noble/hashes/legacy";
+import { sha1 } from "@noble/hashes/legacy.js";
 import { parseUrl } from "@t3tools/shared/url";
 import type JSZip from "jszip";
 import {
