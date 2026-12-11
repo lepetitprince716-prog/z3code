@@ -174,6 +174,8 @@ apps/server/src/mcp/McpWebhookTransport.test.ts
 apps/server/src/mcp/McpWebhookTransport.ts
 apps/server/src/mcp/PreviewAutomationBroker.test.ts
 apps/server/src/mcp/PreviewAutomationBroker.ts
+apps/server/src/mcp/ToolFailures.test.ts
+apps/server/src/mcp/ToolFailures.ts
 apps/server/src/mcp/mcpGatewayPolicy.test.ts
 apps/server/src/mcp/mcpGatewayPolicy.ts
 apps/server/src/mcp/mcpUpstreamDestination.ts
@@ -383,6 +385,16 @@ apps/server/src/resourceTelemetry/DesktopTelemetryReceiver.test.ts
 apps/server/src/resourceTelemetry/DesktopTelemetryReceiver.ts
 apps/server/src/scheduledTasks/RelayDeliveryProof.ts
 apps/server/src/speech/
+apps/server/src/telemetry/AnalyticsService.test.ts
+apps/server/src/telemetry/AnalyticsService.ts
+apps/server/src/telemetry/DelegatedTaskAnalytics.ts
+apps/server/src/telemetry/FeatureUsage.ts
+apps/server/src/telemetry/Identify.test.ts
+apps/server/src/telemetry/Identify.ts
+apps/server/src/telemetry/ProviderDimensions.test.ts
+apps/server/src/telemetry/ProviderDimensions.ts
+apps/server/src/telemetry/ProviderUsageAnalytics.test.ts
+apps/server/src/telemetry/ProviderUsageAnalytics.ts
 apps/server/src/textGeneration/TranscriptionPostProcessing.ts
 apps/server/src/triage/
 apps/server/src/usage/UsageLimitSources.test.ts
@@ -694,6 +706,7 @@ apps/web/src/i18n/translations/pl.json
 apps/web/src/i18n/translations/pt-BR.json
 apps/web/src/i18n/translations/ru.json
 apps/web/src/i18n/translations/sv.json
+apps/web/src/legalLinks.ts
 apps/web/src/lib/desktopSnapShot.ts
 apps/web/src/lib/openIssueLink.test.ts
 apps/web/src/lib/openIssueLink.ts
@@ -751,6 +764,7 @@ apps/web/test/fixtures/usage-limits-hub/
 apps/web/vercel.ts
 apps/web/vite/desktopFrontend.ts
 assets/
+docs/internals/08_product-analytics.md
 docs/internals/11_mobile-layout.md
 docs/internals/12_mobile-navigation.md
 docs/internals/13_mobile-development.md
@@ -776,6 +790,7 @@ docs/user/providers-kiro.md
 docs/user/providers-muse.md
 docs/user/snap-shot.md
 docs/user/t3-connect-troubleshooting.md
+docs/user/telemetry.md
 docs/user/triage.md
 docs/user/voice-input.md
 docs/user/workflows.md
@@ -965,6 +980,8 @@ packages/shared/src/speech.test.ts
 packages/shared/src/speech.ts
 packages/shared/src/speechCopy.ts
 packages/shared/src/speechRecommendationPolicy.json
+packages/shared/src/telemetryId.test.ts
+packages/shared/src/telemetryId.ts
 packages/shared/src/triagePrompt.test.ts
 packages/shared/src/triagePrompt.ts
 packages/shared/src/vendorCliInstall.ts

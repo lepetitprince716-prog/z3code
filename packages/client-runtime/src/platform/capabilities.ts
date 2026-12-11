@@ -5,12 +5,6 @@ import type * as Option from "effect/Option";
 
 import type { ConnectionAttemptError } from "../connection/model.ts";
 
-export class AnalyticsDevice extends Context.Reference<{
-  readonly id: Effect.Effect<Option.Option<string>>;
-}>("@t3tools/client-runtime/platform/capabilities/AnalyticsDevice", {
-  defaultValue: () => ({ id: Effect.succeedNone }),
-}) {}
-
 export class ClientPresentation extends Context.Service<
   ClientPresentation,
   {

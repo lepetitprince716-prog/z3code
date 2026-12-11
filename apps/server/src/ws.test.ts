@@ -107,7 +107,6 @@ import * as WorkspacePreviewRevisions from "./assets/WorkspacePreviewRevisions.t
 import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
 import * as AgentSessionImporter from "./project/AgentSessionImporter.ts";
 import * as AgentSessionScanner from "./project/AgentSessionScanner.ts";
-import * as AnalyticsService from "./telemetry/AnalyticsService.ts";
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
 import * as NativeChildWorkQuery from "./orchestration-v2/NativeChildWorkQuery.ts";
@@ -1566,7 +1565,6 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(AcpRegistrySessions.AcpRegistrySessions)({}),
   Layer.mock(AgentSessionImporter.AgentSessionImporter)({}),
   Layer.mock(AgentSessionScanner.AgentSessionScanner)({}),
-  Layer.mock(AnalyticsService.AnalyticsService)({}),
   Layer.mock(BackgroundPolicy.BackgroundPolicy)({}),
   Layer.mock(CheckpointDiffQuery.CheckpointDiffQuery)({}),
   Layer.mock(NativeChildWorkQuery.NativeChildWorkQuery)({}),
@@ -1666,7 +1664,6 @@ it.live.each([{ subject: "one-time-token", extensions: "permessage-deflate", fra
           markDisconnected: () => Effect.void,
           awaitInvalidation: () => Effect.never,
         }),
-        Layer.mock(AnalyticsService.AnalyticsService)({ recordOwners: () => Effect.void }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           namedProjectsRoot: process.cwd(),
         }),
@@ -1848,7 +1845,6 @@ it.effect.each([
               method: "browser-session-cookie",
               scopes: [],
             },
-            {},
             { secretReferences: true },
           ).pipe(Layer.provide(configRpcServices)),
         ),
@@ -2014,7 +2010,6 @@ it.effect(
               method: "browser-session-cookie",
               scopes: [],
             },
-            {},
             { secretReferences: true },
           ).pipe(Layer.provide(configRpcServices)),
         ),
@@ -2130,7 +2125,6 @@ it.effect("a scratch folder whose Git check recovers after the snapshot reaches 
             method: "browser-session-cookie",
             scopes: [],
           },
-          {},
           { secretReferences: true },
         ).pipe(Layer.provide(configRpcServices)),
       ),
@@ -2193,7 +2187,6 @@ it.effect("access changes made while the snapshot loads reach the client after i
             method: "browser-session-cookie",
             scopes: [],
           },
-          {},
           { secretReferences: true },
         ).pipe(
           Layer.merge(RpcAuthorization.layer([AuthAccessReadScope])),
@@ -2371,7 +2364,6 @@ it.effect("streams full workspace catalogs and compacts unchanged provider field
             method: "browser-session-cookie",
             scopes: [],
           },
-          {},
           { secretReferences: true },
         ).pipe(Layer.provide(configRpcServices)),
       ),
@@ -2648,7 +2640,6 @@ it.effect(
               method: "browser-session-cookie",
               scopes: [],
             },
-            {},
             { secretReferences: true },
           ).pipe(Layer.provide(configRpcServices)),
         ),
@@ -2774,7 +2765,6 @@ it.effect(
                 method: "browser-session-cookie",
                 scopes: [...scopes],
               },
-              {},
               { secretReferences: true },
             ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
           ),
@@ -2853,7 +2843,6 @@ it.effect(
                 method: "browser-session-cookie",
                 scopes: [...scopes],
               },
-              {},
               { secretReferences: true },
             ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
           ),
@@ -2927,7 +2916,6 @@ it.effect("a git action that fails partway still refreshes the repository status
             method: "browser-session-cookie",
             scopes: [AuthSourceControlWriteScope],
           },
-          {},
           { secretReferences: true },
         ).pipe(
           Layer.provide(services),
@@ -4158,7 +4146,6 @@ it.effect("ACP session RPCs list a thread missing its history and repair it on i
             method: "browser-session-cookie",
             scopes: [],
           },
-          {},
           { secretReferences: true },
         ).pipe(
           Layer.provide(services),
@@ -4396,7 +4383,6 @@ const makeOmittableShellWireCaller = Effect.fn("test.makeOmittableShellWireCalle
           method: "browser-session-cookie",
           scopes,
         },
-        {},
         { secretReferences: true },
       ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
     ),
@@ -4829,7 +4815,6 @@ it.effect(
               method: "browser-session-cookie",
               scopes,
             },
-            {},
             { secretReferences: true },
           ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
         ),
@@ -5187,7 +5172,6 @@ it.effect(
               method: "browser-session-cookie",
               scopes,
             },
-            {},
             { secretReferences: true },
           ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
         ),
@@ -5683,7 +5667,6 @@ it.effect(
               method: "browser-session-cookie",
               scopes: [AuthOrchestrationReadScope],
             },
-            {},
             { secretReferences: true },
           ).pipe(
             Layer.provide(services),
@@ -6009,7 +5992,6 @@ it.effect(
               method: "browser-session-cookie",
               scopes: [AuthOrchestrationReadScope],
             },
-            {},
             { secretReferences: true },
           ).pipe(
             Layer.provide(services),
@@ -6126,7 +6108,6 @@ it.effect("vcs.refreshStatus omits the full status payload when omitResult is tr
             method: "browser-session-cookie",
             scopes,
           },
-          {},
           { secretReferences: true },
         ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
       ),
