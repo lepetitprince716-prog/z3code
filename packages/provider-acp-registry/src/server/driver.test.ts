@@ -60,7 +60,7 @@ function providerWithModels(
 ): ReturnType<typeof buildCheckedAcpRegistrySnapshot> {
   return buildCheckedAcpRegistrySnapshot({
     ...identity,
-    settings: decodeSettings({ source: "local", commandPath: "test-agent" }),
+    settings: decodeSettings({ commandPath: "test-agent" }),
     checkedAt: "2026-08-13T10:00:00.000Z",
     inspection: {
       status: "ready",
@@ -86,7 +86,7 @@ describe("acpRegistrySnapshotReadiness", () => {
   it("keeps authentication unknown when an agent permits a discovery session before sign-in", () => {
     const snapshot = buildCheckedAcpRegistrySnapshot({
       ...identity,
-      settings: decodeSettings({ source: "local", commandPath: "test-agent" }),
+      settings: decodeSettings({ commandPath: "test-agent" }),
       checkedAt: "2026-08-13T10:00:00.000Z",
       inspection: {
         status: "ready",
@@ -119,7 +119,7 @@ describe("acpRegistrySnapshotReadiness", () => {
   it("overlays live configuration without dropping probe-owned session capabilities", () => {
     const provider = buildCheckedAcpRegistrySnapshot({
       ...identity,
-      settings: decodeSettings({ source: "local", commandPath: "test-agent" }),
+      settings: decodeSettings({ commandPath: "test-agent" }),
       checkedAt: "2026-08-13T10:00:00.000Z",
       inspection: {
         status: "ready",
@@ -288,7 +288,6 @@ describe("acpRegistrySnapshotReadiness", () => {
     const snapshot = buildCheckedAcpRegistrySnapshot({
       ...identity,
       settings: decodeSettings({
-        agentId: "test-agent",
         customModels: [" custom-model ", "gpt-discovered"],
       }),
       checkedAt: "2026-08-13T10:00:00.000Z",
@@ -345,7 +344,7 @@ describe("acpRegistrySnapshotReadiness", () => {
   it("keeps a default model only when the agent advertises none", () => {
     const snapshot = buildCheckedAcpRegistrySnapshot({
       ...identity,
-      settings: decodeSettings({ source: "local", commandPath: "test-agent" }),
+      settings: decodeSettings({ commandPath: "test-agent" }),
       checkedAt: "2026-08-13T10:00:00.000Z",
       inspection: {
         status: "ready",
@@ -373,7 +372,7 @@ describe("acpRegistrySnapshotReadiness", () => {
   it("reports failed authentication after successful local inspection", () => {
     const snapshot = buildCheckedAcpRegistrySnapshot({
       ...identity,
-      settings: decodeSettings({ source: "local", commandPath: "test-agent" }),
+      settings: decodeSettings({ commandPath: "test-agent" }),
       checkedAt: "2026-08-13T10:00:00.000Z",
       inspection: { status: "ready" },
       probeError: new AcpRegistryOperationError({
@@ -488,7 +487,7 @@ it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) =
         displayName: identity.displayName,
         enabled: true,
         environment: [],
-        config: decodeSettings({ source: "local", commandPath: "test-agent" }),
+        config: decodeSettings({ commandPath: "test-agent" }),
       }).pipe(
         Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, {
           ...catalogWithInspection({ status: "unconfigured" }),
@@ -510,7 +509,7 @@ it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) =
         displayName: identity.displayName,
         enabled: true,
         environment: [],
-        config: decodeSettings({ source: "local", commandPath: "test-agent" }),
+        config: decodeSettings({ commandPath: "test-agent" }),
       }).pipe(
         Effect.provideService(
           AcpRegistrySupport.AcpRegistryCatalog,
@@ -551,7 +550,7 @@ it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) =
         displayName: identity.displayName,
         enabled: true,
         environment: [],
-        config: decodeSettings({ source: "local", commandPath: "test-agent" }),
+        config: decodeSettings({ commandPath: "test-agent" }),
       }).pipe(
         Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, {
           ...catalogWithInspection({
@@ -601,7 +600,7 @@ it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) =
         displayName: identity.displayName,
         enabled: true,
         environment: [],
-        config: decodeSettings({ source: "local", commandPath: "test-agent" }),
+        config: decodeSettings({ commandPath: "test-agent" }),
       }).pipe(
         Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, {
           ...catalogWithInspection({

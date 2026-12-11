@@ -526,36 +526,18 @@ describe("AcpSessionRuntime", () => {
     },
   );
 
-  it.effect("supports v2 session deletion and secret-safe provider management", () => {
+  it.effect("supports v2 session deletion", () => {
     const requestEvents: Array<AcpSessionRuntime.AcpSessionRequestLogEvent> = [];
     return Effect.gen(function* () {
       const runtime = yield* AcpSessionRuntime.AcpSessionRuntime;
       yield* runtime.start();
 
       yield* runtime.deleteSession("native-session-1");
-      expect((yield* runtime.listProviders).providers[0]).toMatchObject({
-        providerId: "mock-provider",
-        current: null,
-      });
-      yield* runtime.setProvider({
-        providerId: "mock-provider",
-        apiType: "openai",
-        baseUrl: "https://api.example.test/v1",
-        headers: { Authorization: "Bearer top-secret" },
-      });
-      expect((yield* runtime.listProviders).providers[0]?.current).toEqual({
-        apiType: "openai",
-        baseUrl: "https://api.example.test/v1",
-      });
-      yield* runtime.disableProvider("mock-provider");
-      expect((yield* runtime.listProviders).providers[0]?.current).toBeNull();
-
-      const setRequest = requestEvents.find(
-        (event) => event.method === "providers/set" && event.status === "started",
-      );
-      expect(setRequest?.payload).toMatchObject({
-        headers: { Authorization: "[redacted]" },
-      });
+      expect(
+        requestEvents.some(
+          (event) => event.method === "session/delete" && event.status === "started",
+        ),
+      ).toBe(true);
     }).pipe(
       Effect.provide(
         AcpSessionRuntime.layer({
@@ -921,7 +903,6 @@ describe("AcpSessionRuntime", () => {
         resume: {},
         close: {},
       });
-      expect(started.initializeResult.agentCapabilities?.auth).toMatchObject({ logout: {} });
 
       const listed = yield* runtime.listSessions();
       expect(listed.sessions.map((session) => session.sessionId)).toEqual(["mock-session-1"]);
@@ -933,7 +914,6 @@ describe("AcpSessionRuntime", () => {
       const resumed = yield* runtime.resumeSession(started.sessionId);
       expect(resumed.sessionId).toBe("mock-session-1");
       yield* runtime.closeSession();
-      yield* runtime.logout;
 
       expect(
         requestEvents.find(
@@ -943,13 +923,7 @@ describe("AcpSessionRuntime", () => {
       expect(
         requestEvents.filter((event) => event.status === "started").map((event) => event.method),
       ).toEqual(
-        expect.arrayContaining([
-          "session/list",
-          "session/fork",
-          "session/resume",
-          "session/close",
-          "logout",
-        ]),
+        expect.arrayContaining(["session/list", "session/fork", "session/resume", "session/close"]),
       );
       // Omitted roots clear an agent's stored ones, so every activation resends them.
       for (const method of ["session/new", "session/fork", "session/resume"]) {

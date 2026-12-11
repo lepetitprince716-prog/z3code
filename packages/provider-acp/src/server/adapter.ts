@@ -504,7 +504,6 @@ export interface AcpAdapterV2Flavor {
   readonly extractElicitationForm?: (
     request: EffectAcpSchema.CreateElicitationRequest,
   ) => ElicitationQuestionForm | undefined;
-  readonly withRuntimeStartup?: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
   readonly makeRuntime: (
     input: AcpAdapterV2RuntimeInput,
   ) => Effect.Effect<
@@ -9612,9 +9611,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             yield* wireAcpRuntimeHandlers(runtime, yield* Ref.get(runtimeCallbackGeneration));
             return yield* runtime.start();
           });
-          return yield* (flavor.withRuntimeStartup?.(startup) ?? startup).pipe(
-            Effect.onError(() => Ref.set(loadingSessionId, null)),
-          );
+          return yield* startup.pipe(Effect.onError(() => Ref.set(loadingSessionId, null)));
         });
 
         const restartAcpRuntime = Effect.fnUntraced(function* (threadId: ThreadId | null) {
@@ -9692,7 +9689,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             return { replacementRuntime, started };
           });
           const replacementExit = yield* Effect.exit(
-            (flavor.withRuntimeStartup?.(startup) ?? startup).pipe(
+            startup.pipe(
               Effect.onInterrupt(() =>
                 Scope.close(replacementScope, Exit.void).pipe(Effect.ignore),
               ),

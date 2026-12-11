@@ -314,10 +314,7 @@ export function buildCheckedAcpRegistrySnapshot(
   return baseSnapshot({
     ...input,
     installed: readiness.installed,
-    version:
-      input.settings.source === "local"
-        ? (input.probe?.probe.agentVersion ?? readiness.version)
-        : readiness.version,
+    version: input.probe?.probe.agentVersion ?? readiness.version,
     // Failed discovery is a warning: an installed agent may still run real turns.
     status: probeFailed ? "warning" : readiness.status,
     auth: {
@@ -468,7 +465,7 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
     });
     // Tracks the latest live revision already applied so restarting enrichSnapshot skips replaying it.
     const lastObservedLiveRevision = yield* Ref.make(0);
-    // Retains the last settled catalog so readiness retains the last session catalog.
+    // Keeps the last catalog reported by a session.
     const lastAcceptedCatalog = yield* Ref.make<ReadonlyArray<ServerProviderModel> | null>(null);
     const observeLiveRevision = (revision: number) =>
       Ref.update(lastObservedLiveRevision, (current) => Math.max(current, revision));

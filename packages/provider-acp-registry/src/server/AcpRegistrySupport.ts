@@ -80,7 +80,6 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
 
   const inspect: AcpRegistryCatalog["Service"]["inspect"] = Effect.fn("AcpRegistryCatalog.inspect")(
     function* (settings, environment) {
-      if (settings.source !== "local") return { status: "missing_runner" } as const;
       const command = settings.commandPath.trim();
       if (!command) return { status: "unconfigured" } as const;
       const executable = yield* resolveExecutable(command, environment ?? hostEnvironment);
@@ -92,15 +91,15 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
 
   const resolve: AcpRegistryCatalog["Service"]["resolve"] = Effect.fn("AcpRegistryCatalog.resolve")(
     function* (settings, cwd, environment) {
-      const executable = settings.source === "local" ? settings.commandPath.trim() : "";
-      if (settings.source === "local" && !executable) {
+      const executable = settings.commandPath.trim();
+      if (!executable) {
         return yield* new AcpRegistryError({
           reason: "agent_not_configured",
           detail: "Local ACP provider requires an executable.",
         });
       }
       const env = environment ?? hostEnvironment;
-      const command = executable ? yield* resolveExecutable(executable, env) : undefined;
+      const command = yield* resolveExecutable(executable, env);
       if (command === undefined) {
         return yield* new AcpRegistryError({
           reason: "runner_unavailable",

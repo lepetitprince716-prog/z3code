@@ -59,10 +59,6 @@ interface AntigravityInstallationService {
   readonly compatibility: (
     version: string,
   ) => Effect.Effect<ServerProviderCompatibilityAdvisory | undefined>;
-  /** The `agy` on PATH when this release can run it, else null. */
-  readonly resolveCompatiblePath: (
-    environment?: NodeJS.ProcessEnv,
-  ) => Effect.Effect<AntigravityExecutable | null, AntigravityInstallationError>;
 }
 export class AntigravityInstallation extends Context.Service<
   AntigravityInstallation,
@@ -175,7 +171,7 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
             stdin: "ignore",
             stdout: "pipe",
             stderr: "ignore",
-            // Escalate past SIGTERM so a hung PATH binary cannot stall scoped cleanup .
+            // Escalate past SIGTERM so a hung PATH binary cannot stall scoped cleanup.
             forceKillAfter: "1 second",
           }),
         );
@@ -396,20 +392,10 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
       ),
     );
 
-    const resolveCompatiblePath: AntigravityInstallationService["resolveCompatiblePath"] =
-      Effect.fn("AntigravityInstallation.resolveCompatiblePath")(
-        function* (processEnvironment = environment) {
-          const fromPath = yield* resolvePath(processEnvironment);
-          return fromPath?._tag === "compatible" ? fromPath.executable : null;
-        },
-        Effect.mapError(wrapFailure("resolve", "Could not check the Antigravity CLI on PATH.")),
-      );
-
     return AntigravityInstallation.of({
       resolve,
       acquire: resolve,
       compatibility,
-      resolveCompatiblePath,
     });
   },
 );

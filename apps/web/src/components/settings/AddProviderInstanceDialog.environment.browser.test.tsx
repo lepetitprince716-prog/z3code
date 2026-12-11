@@ -133,7 +133,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
         driver: "acpRegistry",
         enabled: true,
         displayName: "Deepseek Harness",
-        config: { source: "local", commandPath: "dsh", commandArgs },
+        config: { commandPath: "dsh", commandArgs },
         environment: [
           expect.objectContaining({ name: "DSH_PROFILE", value: "work", sensitive: false }),
         ],

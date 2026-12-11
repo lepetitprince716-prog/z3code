@@ -96,19 +96,16 @@ import {
   registerMistralVibeAcpExtensions,
 } from "@t3tools/provider-acp-registry/testing";
 
-const DROID_SETTINGS = Schema.decodeSync(AcpRegistrySettings)({ agentId: "factory-droid" });
-const DEVIN_SETTINGS = Schema.decodeSync(AcpRegistrySettings)({ agentId: "devin" });
+const DROID_SETTINGS = Schema.decodeSync(AcpRegistrySettings)({ commandPath: "droid" });
+const DEVIN_SETTINGS = Schema.decodeSync(AcpRegistrySettings)({ commandPath: "devin" });
 const OMP_SETTINGS = Schema.decodeSync(AcpRegistrySettings)({
-  source: "local",
   commandPath: "/usr/local/bin/omp",
   commandArgs: ["acp"],
 });
 const DROID_LOCAL_SETTINGS = Schema.decodeSync(AcpRegistrySettings)({
-  source: "local",
   commandPath: "/opt/droid/bin/droid",
 });
 const OPENCODE_SETTINGS = Schema.decodeSync(AcpRegistrySettings)({
-  source: "local",
   commandPath: "/usr/local/bin/opencode",
   commandArgs: ["acp"],
 });

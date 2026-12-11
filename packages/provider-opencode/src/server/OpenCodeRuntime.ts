@@ -321,9 +321,6 @@ export class OpenCodeRuntime extends Context.Service<
     readonly loadOpenCodeInventory: (
       client: OpencodeClient,
     ) => Effect.Effect<OpenCodeInventory, OpenCodeRuntimeError>;
-    readonly loadOpenCodeSkills: (
-      client: OpencodeClient,
-    ) => Effect.Effect<ReadonlyArray<OpenCodeSkill>, OpenCodeRuntimeError>;
   }
 >()("@t3tools/provider-opencode/server/OpenCodeRuntime") {}
 
@@ -790,7 +787,7 @@ const makeOpenCodeRuntime = Effect.gen(function* () {
       );
     });
 
-  const loadOpenCodeSkills: OpenCodeRuntime["Service"]["loadOpenCodeSkills"] = (client) =>
+  const loadOpenCodeSkills = (client: OpencodeClient) =>
     runOpenCodeSdk("app.skills", (signal) => client.app.skills(undefined, { signal })).pipe(
       Effect.map((result) =>
         (result.data ?? []).map((skill) => ({
@@ -828,7 +825,6 @@ const makeOpenCodeRuntime = Effect.gen(function* () {
     runOpenCodeCommand,
     createOpenCodeSdkClient,
     loadOpenCodeInventory,
-    loadOpenCodeSkills,
   } satisfies OpenCodeRuntime["Service"];
 });
 

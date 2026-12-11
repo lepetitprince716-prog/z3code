@@ -9,34 +9,6 @@ import type { AcpRegistryAvailableCommands } from "./probe.ts";
 import * as AcpRegistryRuntimeCoordinator from "./AcpRegistryRuntimeCoordinator.ts";
 
 describe("AcpRegistryRuntimeCoordinator", () => {
-  it.effect("interrupts an active background probe when foreground startup begins", () =>
-    Effect.gen(function* () {
-      const coordinator = yield* AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator;
-      const probeStarted = yield* Deferred.make<void>();
-      const probeFinalized = yield* Deferred.make<void>();
-      const releaseForeground = yield* Deferred.make<void>();
-      const probe = yield* coordinator
-        .runBackgroundProbe(
-          "kilo",
-          Deferred.succeed(probeStarted, undefined).pipe(
-            Effect.andThen(Effect.never),
-            Effect.ensuring(Deferred.succeed(probeFinalized, undefined).pipe(Effect.ignore)),
-          ),
-        )
-        .pipe(Effect.forkChild);
-      yield* Deferred.await(probeStarted);
-
-      const foreground = yield* coordinator
-        .withForegroundStartup("kilo", Deferred.await(releaseForeground))
-        .pipe(Effect.forkChild);
-      expect(Option.isNone(yield* Fiber.join(probe))).toBe(true);
-      yield* Deferred.await(probeFinalized);
-
-      yield* Deferred.succeed(releaseForeground, undefined);
-      yield* Fiber.join(foreground);
-    }).pipe(Effect.provide(AcpRegistryRuntimeCoordinator.layer)),
-  );
-
   it.effect("replays and replaces late command advertisements per provider instance", () =>
     Effect.gen(function* () {
       const coordinator = yield* AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator;

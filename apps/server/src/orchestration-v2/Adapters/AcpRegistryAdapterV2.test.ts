@@ -266,7 +266,19 @@ const openClaudeReplaySession = Effect.fn("openClaudeReplaySession")(function* (
     selfInvocation: yield* resolveSelfInvocation(),
     instanceId,
     settings: yield* decodeAcpRegistryAdapterSettings(
-      typeof agentId === "string" ? { agentId } : agentId,
+      typeof agentId === "string"
+        ? {
+            commandPath:
+              (
+                {
+                  "claude-acp": "claude-agent-acp",
+                  "github-copilot-cli": "copilot",
+                  "kimi-code": "kimi",
+                  "factory-droid": "droid",
+                } as Record<string, string>
+              )[agentId] ?? agentId,
+          }
+        : agentId,
     ),
     environment: {},
     ...(continuationEnabled ? { continuationRequests } : {}),
@@ -511,7 +523,7 @@ describe("AcpRegistryAdapterV2", () => {
         ],
         gate,
         true,
-        { source: "local", commandPath, commandArgs: ["acp"] },
+        { commandPath, commandArgs: ["acp"] },
       );
       yield* session.runtime.startTurn(session.turnInput(1));
       assert.equal((yield* session.terminal).status, "completed");
@@ -608,7 +620,7 @@ describe("AcpRegistryAdapterV2", () => {
           ],
           gate,
           true,
-          { source: "local", commandPath: "/root/.local/bin/agy", commandArgs: ["acp"] },
+          { commandPath: "/root/.local/bin/agy", commandArgs: ["acp"] },
           undefined,
           runtimeMode,
         );
@@ -671,7 +683,7 @@ describe("AcpRegistryAdapterV2", () => {
     const openWithStoredPicks = Effect.fn("openWithStoredPicks")(function* (input: {
       readonly setup: unknown;
       readonly pickFrames: ReadonlyArray<Frame>;
-      readonly agentId?: string;
+      readonly commandPath?: string;
       readonly customModels?: ReadonlyArray<string>;
       readonly storedModel?: string;
       readonly storedModePick?: string;
@@ -726,7 +738,7 @@ describe("AcpRegistryAdapterV2", () => {
         selfInvocation: yield* resolveSelfInvocation(),
         instanceId,
         settings: yield* decodeAcpRegistryAdapterSettings({
-          agentId: input.agentId ?? "fixture-agent",
+          commandPath: input.commandPath ?? "fixture-agent",
           authMethodId: "test",
           customModels: input.customModels ?? [],
         }),
@@ -746,7 +758,6 @@ describe("AcpRegistryAdapterV2", () => {
           Layer.mergeAll(
             layerInjectedRuntimeCatalog,
             Layer.mock(AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator)({
-              withForegroundStartup: (_startupKey, effect) => effect,
               getLiveConfiguration: () =>
                 Effect.sync(() => Option.fromUndefinedOr(published ?? input.liveConfiguration)),
               publishLiveConfiguration: (_instanceId, configuration) =>
@@ -1074,7 +1085,7 @@ describe("AcpRegistryAdapterV2", () => {
           options: ["medium", "xhigh"].map((value) => ({ value, name: value })),
         });
         return openWithStoredPicks({
-          agentId: "github-copilot-cli",
+          commandPath: "copilot",
           setup: { configOptions: [copilotModel("claude-sonnet-5.5"), effort("medium")] },
           storedModel: "claude-sonnet-5.5",
           liveConfiguration: {
@@ -1288,19 +1299,19 @@ describe("AcpRegistryAdapterV2", () => {
         return launched?.CLAUDE_AGENT_ACP_EXPERIMENTAL_V2;
       });
 
-      assert.equal(yield* launchSwitch({ agentId: "claude-acp" }), "1");
+      assert.equal(yield* launchSwitch({ commandPath: "claude-agent-acp" }), "1");
       assert.equal(
-        yield* launchSwitch(
-          { source: "local", commandPath: "/opt/bin/claude-agent-acp" },
-          { PATH: "/opt/bin" },
-        ),
+        yield* launchSwitch({ commandPath: "/opt/bin/claude-agent-acp" }, { PATH: "/opt/bin" }),
         "1",
       );
       assert.equal(
-        yield* launchSwitch({ agentId: "claude-acp" }, { CLAUDE_AGENT_ACP_EXPERIMENTAL_V2: "0" }),
+        yield* launchSwitch(
+          { commandPath: "claude-agent-acp" },
+          { CLAUDE_AGENT_ACP_EXPERIMENTAL_V2: "0" },
+        ),
         "0",
       );
-      assert.isUndefined(yield* launchSwitch({ agentId: "gemini" }));
+      assert.isUndefined(yield* launchSwitch({ commandPath: "gemini" }));
       const fallback = yield* openClaudeReplaySession(
         [
           ...claudeFrames.open,
@@ -1363,12 +1374,9 @@ describe("AcpRegistryAdapterV2", () => {
         supportsSteeringByInterruptRestart: false,
       };
 
-      assert.deepEqual(yield* steering({ agentId: "github-copilot-cli" }), copilot);
-      assert.deepEqual(
-        yield* steering({ source: "local", commandPath: "C:\\tools\\copilot.cmd" }),
-        copilot,
-      );
-      assert.deepEqual(yield* steering({ agentId: "gemini" }), {
+      assert.deepEqual(yield* steering({ commandPath: "copilot" }), copilot);
+      assert.deepEqual(yield* steering({ commandPath: "C:\\tools\\copilot.cmd" }), copilot);
+      assert.deepEqual(yield* steering({ commandPath: "gemini" }), {
         ...copilot,
         supportsSteeringByInterruptRestart: true,
       });
@@ -1492,25 +1500,28 @@ describe("AcpRegistryAdapterV2", () => {
       ];
 
       assert.deepEqual(
-        yield* sessionMcpServers({ agentId: "github-copilot-cli" }, { T3_ACP_MCP_HTTP: "1" }),
+        yield* sessionMcpServers({ commandPath: "copilot" }, { T3_ACP_MCP_HTTP: "1" }),
         { new: http("Bearer opened-token"), load: http("Bearer rotated-token") },
       );
       const acp = [{ type: "acp", name: "t3-code", serverId: "t3-code" }];
       assert.deepEqual(
         yield* sessionMcpServers(
-          { agentId: "github-copilot-cli" },
+          { commandPath: "copilot" },
           { T3_ACP_MCP_HTTP: "1", T3_ACP_MCP_ACP: "1" },
         ),
         { new: acp, load: acp },
       );
-      assert.deepEqual(yield* sessionMcpServers({ agentId: "github-copilot-cli" }), {
+      assert.deepEqual(yield* sessionMcpServers({ commandPath: "copilot" }), {
         new: stdio("Bearer opened-token"),
         load: stdio("Bearer rotated-token"),
       });
-      assert.deepEqual(yield* sessionMcpServers({ agentId: "gemini" }, { T3_ACP_MCP_HTTP: "1" }), {
-        new: stdio("Bearer opened-token"),
-        load: stdio("Bearer rotated-token"),
-      });
+      assert.deepEqual(
+        yield* sessionMcpServers({ commandPath: "gemini" }, { T3_ACP_MCP_HTTP: "1" }),
+        {
+          new: stdio("Bearer opened-token"),
+          load: stdio("Bearer rotated-token"),
+        },
+      );
       // Local agy / antigravity commands defer optional tools through tool_call, as the Antigravity provider does.
       const agyStdio = stdio("Bearer opened-token");
       const expectedAgyStdio = [
@@ -1520,13 +1531,11 @@ describe("AcpRegistryAdapterV2", () => {
         },
       ];
       assert.deepEqual(
-        (yield* sessionMcpServers({ source: "local", commandPath: "agy", commandArgs: ["acp"] }))
-          .new,
+        (yield* sessionMcpServers({ commandPath: "agy", commandArgs: ["acp"] })).new,
         expectedAgyStdio,
       );
       assert.deepEqual(
         (yield* sessionMcpServers({
-          source: "local",
           commandPath: "antigravity",
           commandArgs: ["acp"],
         })).new,
@@ -1535,7 +1544,6 @@ describe("AcpRegistryAdapterV2", () => {
       // Command Code cannot start the stdio bridge on Windows: it spawns MCP commands through
       // cmd.exe, which splits the unquoted T3 executable path at the space.
       const commandCode = {
-        source: "local",
         commandPath: "C:\\tools\\cmdc.exe",
         commandArgs: ["acp"],
       };
@@ -1551,7 +1559,7 @@ describe("AcpRegistryAdapterV2", () => {
       // Any other local agent keeps the stdio bridge.
       assert.deepEqual(
         yield* sessionMcpServers(
-          { source: "local", commandPath: "C:\\tools\\node.exe", commandArgs: ["agent.mjs"] },
+          { commandPath: "C:\\tools\\node.exe", commandArgs: ["agent.mjs"] },
           { T3_ACP_MCP_HTTP: "1" },
         ),
         { new: stdio("Bearer opened-token"), load: stdio("Bearer rotated-token") },
@@ -1594,7 +1602,7 @@ describe("AcpRegistryAdapterV2", () => {
         makeAcpRegistryAdapterV2({
           selfInvocation,
           instanceId,
-          settings: yield* decodeAcpRegistryAdapterSettings({ agentId: "claude-acp" }),
+          settings: yield* decodeAcpRegistryAdapterSettings({ commandPath: "claude-agent-acp" }),
           environment: {},
         }).pipe(
           Effect.provide(
@@ -2308,7 +2316,7 @@ describe("AcpRegistryAdapterV2", () => {
           ],
           gate,
           true,
-          { source: "local", commandPath: launch.commandPath, commandArgs: launch.commandArgs },
+          { commandPath: launch.commandPath, commandArgs: launch.commandArgs },
         );
         yield* session.runtime.startTurn(session.turnInput(1));
         const foreground = yield* session.until((event) => event.type === "turn.terminal");
@@ -3388,7 +3396,7 @@ describe("AcpRegistryAdapterV2", () => {
       const adapter = yield* makeAcpRegistryAdapterV2({
         selfInvocation: yield* resolveSelfInvocation(),
         instanceId,
-        settings: yield* decodeAcpRegistryAdapterSettings({ agentId: "github-copilot-cli" }),
+        settings: yield* decodeAcpRegistryAdapterSettings({ commandPath: "copilot" }),
         environment: {},
         makeRuntime: (runtimeInput) =>
           Effect.gen(function* () {

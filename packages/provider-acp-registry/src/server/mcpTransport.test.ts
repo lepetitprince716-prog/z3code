@@ -7,7 +7,7 @@ import { prefersHttpMcpTransport } from "./mcpTransport.ts";
 const decodeSettings = Schema.decodeSync(AcpRegistrySettings);
 
 const local = (commandPath: string, commandArgs: string[] = []) =>
-  decodeSettings({ source: "local", commandPath, commandArgs });
+  decodeSettings({ commandPath, commandArgs });
 
 describe("prefersHttpMcpTransport", () => {
   it("uses HTTP for the vendored Command Code launcher", () => {

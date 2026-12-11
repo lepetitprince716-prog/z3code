@@ -1191,17 +1191,6 @@ export class AcpSessionRuntime extends Context.Service<
     readonly deleteSession: (
       sessionId: string,
     ) => Effect.Effect<EffectAcpSchema.DeleteSessionResponse, EffectAcpErrors.AcpError>;
-    readonly listProviders: Effect.Effect<
-      EffectAcpSchema.ListProvidersResponse,
-      EffectAcpErrors.AcpError
-    >;
-    readonly setProvider: (
-      provider: EffectAcpSchema.SetProviderRequest,
-    ) => Effect.Effect<EffectAcpSchema.SetProviderResponse, EffectAcpErrors.AcpError>;
-    readonly disableProvider: (
-      providerId: string,
-    ) => Effect.Effect<EffectAcpSchema.DisableProviderResponse, EffectAcpErrors.AcpError>;
-    readonly logout: Effect.Effect<EffectAcpSchema.LogoutResponse, EffectAcpErrors.AcpError>;
     /**
      * options.dispatched settles when cancel can target this prompt. options.released lets the
      * next prompt go out while this one's response is still held; it still resolves this call.
@@ -2863,71 +2852,6 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
           runLoggedRequest("session/delete", { sessionId }, acp.agent.deleteSession({ sessionId })),
         ),
       ),
-    listProviders: initialize.pipe(
-      Effect.filterOrFail(
-        (initialized) => initialized.agentCapabilities?.providers != null,
-        () =>
-          new EffectAcpErrors.AcpRequestError({
-            code: -32601,
-            errorMessage: "ACP agent does not advertise provider configuration support",
-          }),
-      ),
-      Effect.andThen(runLoggedRequest("providers/list", {}, acp.agent.listProviders({}))),
-    ),
-    setProvider: (provider) =>
-      initialize.pipe(
-        Effect.filterOrFail(
-          (initialized) => initialized.agentCapabilities?.providers != null,
-          () =>
-            new EffectAcpErrors.AcpRequestError({
-              code: -32601,
-              errorMessage: "ACP agent does not advertise provider configuration support",
-            }),
-        ),
-        Effect.andThen(
-          runLoggedRequest(
-            "providers/set",
-            {
-              ...provider,
-              ...(provider.headers === undefined
-                ? {}
-                : {
-                    headers: Object.fromEntries(
-                      Object.keys(provider.headers).map((name) => [name, "[redacted]"]),
-                    ),
-                  }),
-            },
-            acp.agent.setProvider(provider),
-          ),
-        ),
-      ),
-    disableProvider: (providerId) => {
-      const request = { providerId } satisfies EffectAcpSchema.DisableProviderRequest;
-      return initialize.pipe(
-        Effect.filterOrFail(
-          (initialized) => initialized.agentCapabilities?.providers != null,
-          () =>
-            new EffectAcpErrors.AcpRequestError({
-              code: -32601,
-              errorMessage: "ACP agent does not advertise provider configuration support",
-            }),
-        ),
-        Effect.andThen(
-          runLoggedRequest("providers/disable", request, acp.agent.disableProvider(request)),
-        ),
-      );
-    },
-    logout: initialize.pipe(
-      Effect.filterOrFail(
-        (initialized) => initialized.agentCapabilities?.auth?.logout != null,
-        () =>
-          new EffectAcpErrors.AcpRequestError({
-            code: -32601,
-            errorMessage: "ACP agent does not advertise logout support",
-          }),
-      ),
-      Effect.andThen(runLoggedRequest("logout", {}, acp.agent.logout({}))),
-    ),
     prompt: (payload, promptOptions?) =>
       promptSerializationSemaphore
         .withPermit(

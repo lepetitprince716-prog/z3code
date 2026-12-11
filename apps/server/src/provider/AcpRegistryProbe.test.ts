@@ -301,7 +301,7 @@ describe("ACP Registry probe", () => {
       yield* fs.makeDirectory(cwd);
       const input = {
         instanceId,
-        settings: decodeSettings({ agentId: "mock-agent" }),
+        settings: decodeSettings({ commandPath: "mock-agent" }),
         cwd,
         environment: process.env,
       };
@@ -363,7 +363,7 @@ describe("ACP Registry probe", () => {
         });
         const textGeneration = yield* makeAcpRegistryTextGeneration({
           instanceId,
-          settings: decodeSettings({ agentId: "mock-agent", customModels }),
+          settings: decodeSettings({ commandPath: "mock-agent", customModels }),
           environment: process.env,
         }).pipe(Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, catalog));
 

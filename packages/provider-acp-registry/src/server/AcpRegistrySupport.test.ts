@@ -7,7 +7,7 @@ import * as Schema from "effect/Schema";
 import { AcpRegistrySettings } from "../settings.ts";
 import * as AcpRegistrySupport from "./AcpRegistrySupport.ts";
 
-const decodeAcpRegistrySettings = Schema.decodeSync(AcpRegistrySettings);
+const decodeAcpRegistrySettings = Schema.decodeUnknownSync(AcpRegistrySettings);
 
 describe("Local ACP command resolution", () => {
   it.effect("resolves a local command on the selected environment without the registry", () => {
@@ -23,7 +23,6 @@ describe("Local ACP command resolution", () => {
         Effect.provideService(HostProcess.Environment, hostEnvironment),
       );
       const localSettings = decodeAcpRegistrySettings({
-        source: "local",
         commandPath: "dsh",
         commandArgs: ["--profile", "acp", "", " spaced ", "$(touch injected); $VALUE"],
       });
@@ -54,7 +53,7 @@ describe("Local ACP command resolution", () => {
       });
       const resolver = yield* AcpRegistrySupport.makeAcpRegistryCatalog();
       const environment = { PATH: cacheDir };
-      const unconfigured = decodeAcpRegistrySettings({ source: "local" });
+      const unconfigured = decodeAcpRegistrySettings({});
       expect(yield* resolver.inspect(unconfigured, environment)).toEqual({
         status: "unconfigured",
       });
@@ -66,7 +65,7 @@ describe("Local ACP command resolution", () => {
       yield* fileSystem.writeFileString(nonExecutable, "#!/bin/sh\n");
       yield* fileSystem.chmod(nonExecutable, 0o644);
       for (const commandPath of ["dsh", `${cacheDir}/missing`, cacheDir, nonExecutable]) {
-        const localSettings = decodeAcpRegistrySettings({ source: "local", commandPath });
+        const localSettings = decodeAcpRegistrySettings({ commandPath });
         expect(yield* resolver.inspect(localSettings, environment)).toEqual({
           status: "missing_runner",
         });
@@ -80,19 +79,20 @@ describe("Local ACP command resolution", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("reads a saved registry instance without launching its old executable override", () =>
+  it.effect("uses the local command from a saved configuration with registry fields", () =>
     Effect.gen(function* () {
       const catalog = yield* AcpRegistrySupport.makeAcpRegistryCatalog();
       const settings = decodeAcpRegistrySettings({
+        source: "registry",
         agentId: "example-agent",
         commandPath: "node",
         distribution: "npx",
       });
-      expect(settings.source).toBe("registry");
-      expect(yield* catalog.inspect(settings)).toEqual({ status: "missing_runner" });
-      expect(yield* catalog.resolve(settings, "/workspace").pipe(Effect.flip)).toMatchObject({
-        reason: "runner_unavailable",
-      });
+      expect(settings).not.toHaveProperty("source");
+      expect(yield* catalog.inspect(settings)).toEqual({ status: "ready" });
+      expect((yield* catalog.resolve(settings, "/workspace")).spawn.command).toMatch(
+        /node(?:\.exe)?$/i,
+      );
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

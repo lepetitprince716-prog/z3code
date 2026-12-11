@@ -39,14 +39,6 @@ export interface AcpRegistryLiveConfigurationSnapshot {
 export class AcpRegistryRuntimeCoordinator extends Context.Service<
   AcpRegistryRuntimeCoordinator,
   {
-    readonly withForegroundStartup: <A, E, R>(
-      agentId: string,
-      effect: Effect.Effect<A, E, R>,
-    ) => Effect.Effect<A, E, R>;
-    readonly runBackgroundProbe: <A, E, R>(
-      agentId: string,
-      effect: Effect.Effect<A, E, R>,
-    ) => Effect.Effect<Option.Option<A>, E, R>;
     readonly withSessionMutation: <A, E, R>(
       effect: Effect.Effect<A, E, R>,
     ) => Effect.Effect<A, E, R>;
@@ -63,10 +55,6 @@ export class AcpRegistryRuntimeCoordinator extends Context.Service<
       onUpdate: (commands: AcpRegistryAvailableCommands) => Effect.Effect<void>,
     ) => Effect.Effect<void>;
     readonly clearLiveConfiguration: (instanceId: ProviderInstanceId) => Effect.Effect<void>;
-    readonly clearLiveConfigurationIfRevision: (
-      instanceId: ProviderInstanceId,
-      revision: number,
-    ) => Effect.Effect<boolean>;
     readonly publishLiveConfiguration: (
       instanceId: ProviderInstanceId,
       configuration: AcpRegistryLiveConfiguration,
@@ -89,8 +77,6 @@ export class AcpRegistryRuntimeCoordinator extends Context.Service<
 >()("@t3tools/provider-acp-registry/server/AcpRegistryRuntimeCoordinator") {}
 
 const make = Effect.gen(function* () {
-  const foregroundStarts = yield* PubSub.unbounded<string>();
-  const activeForegroundCounts = yield* Ref.make(new Map<string, number>());
   const availableCommandsUpdates = yield* PubSub.unbounded<AvailableCommandsUpdate>();
   const availableCommandsByInstance = yield* Ref.make(
     new Map<ProviderInstanceId, AcpRegistryAvailableCommands>(),
@@ -101,47 +87,6 @@ const make = Effect.gen(function* () {
     entries: new Map(),
   });
   const sessionMutationPermit = yield* Semaphore.make(1);
-
-  const withForegroundStartup: AcpRegistryRuntimeCoordinator["Service"]["withForegroundStartup"] = (
-    agentId,
-    effect,
-  ) =>
-    Effect.acquireUseRelease(
-      Ref.update(activeForegroundCounts, (current) => {
-        const next = new Map(current);
-        next.set(agentId, (next.get(agentId) ?? 0) + 1);
-        return next;
-      }).pipe(Effect.andThen(PubSub.publish(foregroundStarts, agentId))),
-      () => effect,
-      () =>
-        Ref.update(activeForegroundCounts, (current) => {
-          const next = new Map(current);
-          const remaining = (next.get(agentId) ?? 1) - 1;
-          if (remaining <= 0) next.delete(agentId);
-          else next.set(agentId, remaining);
-          return next;
-        }),
-    );
-
-  const runBackgroundProbe: AcpRegistryRuntimeCoordinator["Service"]["runBackgroundProbe"] = (
-    agentId,
-    effect,
-  ) =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        // Subscribe first so foreground starts cannot slip between the state check and probe.
-        const subscription = yield* PubSub.subscribe(foregroundStarts);
-        if ((yield* Ref.get(activeForegroundCounts)).has(agentId)) {
-          return Option.none();
-        }
-        const foregroundStarted = Stream.fromSubscription(subscription).pipe(
-          Stream.filter((candidate) => candidate === agentId),
-          Stream.runHead,
-          Effect.as(Option.none()),
-        );
-        return yield* Effect.raceFirst(effect.pipe(Effect.asSome), foregroundStarted);
-      }),
-    );
 
   const withSessionMutation: AcpRegistryRuntimeCoordinator["Service"]["withSessionMutation"] = (
     effect,
@@ -202,20 +147,6 @@ const make = Effect.gen(function* () {
         return { ...current, entries };
       });
 
-  const clearLiveConfigurationIfRevision: AcpRegistryRuntimeCoordinator["Service"]["clearLiveConfigurationIfRevision"] =
-    Effect.fn("AcpRegistryRuntimeCoordinator.clearLiveConfigurationIfRevision")(
-      function* (instanceId, revision) {
-        return yield* Ref.modify(liveConfigurations, (current) => {
-          const entry = current.entries.get(instanceId);
-          if (entry === undefined) return [true, current] as const;
-          if (entry.revision !== revision) return [false, current] as const;
-          const entries = new Map(current.entries);
-          entries.delete(instanceId);
-          return [true, { ...current, entries }] as const;
-        });
-      },
-    );
-
   const publishLiveConfiguration: AcpRegistryRuntimeCoordinator["Service"]["publishLiveConfiguration"] =
     (instanceId, configuration) =>
       Ref.modify(liveConfigurations, (current) => {
@@ -273,15 +204,12 @@ const make = Effect.gen(function* () {
       );
 
   return AcpRegistryRuntimeCoordinator.of({
-    withForegroundStartup,
-    runBackgroundProbe,
     withSessionMutation,
     clearAvailableCommands,
     publishAvailableCommands,
     getAvailableCommands,
     watchAvailableCommands,
     clearLiveConfiguration,
-    clearLiveConfigurationIfRevision,
     publishLiveConfiguration,
     getLiveConfiguration,
     getLiveConfigurationWithRevision,

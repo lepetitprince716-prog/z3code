@@ -4454,7 +4454,6 @@ describe("OpenCodeAdapterV2", () => {
         runOpenCodeCommand: unused("runOpenCodeCommand"),
         createOpenCodeSdkClient: () => fakeClient,
         loadOpenCodeInventory: unused("loadOpenCodeInventory"),
-        loadOpenCodeSkills: unused("loadOpenCodeSkills"),
       };
       const instanceId = ProviderInstanceId.make("opencode");
       const threadId = ThreadId.make("thread-opencode-adopt");
