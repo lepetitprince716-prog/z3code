@@ -2245,7 +2245,7 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
           event("session.execution.succeeded", { sessionID: SESSION }),
         ],
         {
-          onPrompt: (input) => prompts.push(input),
+          onPrompt: (_input, requestBody) => prompts.push(requestBody),
           onSessionCreate: (input) => creates.push(input),
         },
       );

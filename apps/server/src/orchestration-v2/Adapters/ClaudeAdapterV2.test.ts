@@ -1218,7 +1218,7 @@ describe("ClaudeAdapterV2 startup phases", () => {
   it.effect("opens the Claude process on turn start and reports launch phases", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
-      const log: Array<string> = [];
+      let opened = false;
       const instanceId = ClaudeAdapterV2.CLAUDE_DEFAULT_INSTANCE_ID;
       const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
         instanceId,
@@ -1233,7 +1233,7 @@ describe("ClaudeAdapterV2 startup phases", () => {
           allocateSessionId: Effect.succeed("native-thread-claude-gate"),
           open: (input) =>
             Effect.gen(function* () {
-              log.push("open query");
+              opened = true;
               if (input.onStartupPhase !== undefined) yield* input.onStartupPhase("mcp");
               return {
                 messages: Stream.never,
@@ -1275,7 +1275,7 @@ describe("ClaudeAdapterV2 startup phases", () => {
         modelSelection: CLAUDE_TEST_MODEL_SELECTION,
         runtimePolicy,
       });
-      assert.deepStrictEqual(log, []);
+      assert.isFalse(opened);
       // No CLI runs until a turn launches one, and turn start publishes this record.
       assert.equal(runtime.providerSession.startupPhase, "launch");
 
@@ -1300,6 +1300,7 @@ describe("ClaudeAdapterV2 startup phases", () => {
         Stream.take(4),
         Stream.runCollect,
       );
+      assert.isTrue(opened);
       assert.deepStrictEqual(
         Array.from(startup, (event) =>
           event.type === "provider_session.updated"

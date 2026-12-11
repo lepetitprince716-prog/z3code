@@ -3,10 +3,14 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as TestClock from "effect/testing/TestClock";
 import { describe } from "vite-plus/test";
 
 import * as OpenCodeRuntime from "../OpenCodeRuntime.ts";
@@ -35,6 +39,67 @@ server.listen(0, "127.0.0.1", () => {
 `;
 
 describe("OpenCode2Server spawned server", () => {
+  it.effect("reports local server failures without exposing the address or port", () =>
+    Effect.gen(function* () {
+      const url = "http://127.0.0.1:4096";
+      const detail = (body: string, status: number, contentType: string) =>
+        Effect.gen(function* () {
+          const http = HttpClient.make((request) =>
+            status === 0
+              ? Effect.never
+              : Effect.succeed(
+                  HttpClientResponse.fromWeb(
+                    request,
+                    new Response(body, {
+                      status,
+                      headers: { "content-type": contentType },
+                    }),
+                  ),
+                ),
+          );
+          const api = yield* OpenCode2Client.make.pipe(
+            Effect.provideService(HttpClient.HttpClient, http),
+          );
+          const runtime = Layer.mock(OpenCodeRuntime.OpenCodeRuntime)({
+            createOpenCodeSdkClient: () => {
+              throw new Error("Unexpected OpenCode 1 SDK client");
+            },
+            startOpenCodeServerProcess: ({ verify }) =>
+              verify!(url).pipe(
+                Effect.flatMap(() => Effect.die("Unexpected verification success")),
+              ),
+          });
+          const server = yield* OpenCode2Server.make({
+            binaryPath: "opencode",
+            directory: "/project",
+            environment: {},
+          }).pipe(
+            Effect.provide(runtime),
+            Effect.provideService(OpenCode2Client.OpenCode2Client, api),
+          );
+          return (yield* server.withConnection(() => Effect.void).pipe(Effect.flip)).detail;
+        });
+      const pending = yield* detail("", 0, "").pipe(Effect.forkChild({ startImmediately: true }));
+      yield* TestClock.adjust("10 seconds");
+      const details = [
+        yield* detail("", 401, "text/plain"),
+        yield* detail("http://127.0.0.1:4096", 502, "text/plain"),
+        yield* detail("<!doctype html>", 200, "text/html"),
+        yield* Fiber.join(pending),
+      ];
+      assert.deepStrictEqual(details, [
+        "The OpenCode server rejected the server password.",
+        "The OpenCode server returned HTTP 502.",
+        "The server is not an OpenCode 2 server.",
+        "Timed out waiting for the OpenCode server.",
+      ]);
+      for (const message of details) {
+        assert.notInclude(message, "127.0.0.1");
+        assert.notInclude(message, "4096");
+      }
+    }).pipe(Effect.provide(NodeCrypto.layer)),
+  );
+
   it.live("is ready once /api/info accepts the generated password", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

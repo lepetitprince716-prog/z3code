@@ -154,7 +154,7 @@ const operationOf = (
 const replayHttpClient = (
   controller: OpenCodeReplayController,
   replayGate: ProviderReplayGate | undefined,
-  onPrompt: ((input: unknown) => void) | undefined,
+  onPrompt: ((input: unknown, requestBody: unknown) => void) | undefined,
   onSessionCreate: ((input: unknown) => void) | undefined,
   beforeResponse: ((path: string) => Effect.Effect<void>) | undefined,
 ) =>
@@ -169,15 +169,11 @@ const replayHttpClient = (
             ? new TextDecoder().decode(request.body.body)
             : undefined;
         const query = UrlParams.toRecord(UrlParams.fromInput(url.searchParams));
-        const operation = operationOf(
-          request.method,
-          url.pathname,
-          query,
-          raw === undefined ? undefined : decodeJson(raw),
-        );
+        const requestBody = raw === undefined ? undefined : decodeJson(raw);
+        const operation = operationOf(request.method, url.pathname, query, requestBody);
         // HTTP streams and requests use separate connections; deliver prior recorded inbound data before matching requests.
         if (operation.type !== "event.subscribe") await controller.untilInboundDelivered();
-        if (operation.type === "session.prompt") onPrompt?.(operation.input);
+        if (operation.type === "session.prompt") onPrompt?.(operation.input, requestBody);
         if (operation.type === "session.create") onSessionCreate?.(operation.input);
         await controller.expectOutbound(operation);
         if (operation.type === "event.subscribe") {
@@ -227,7 +223,7 @@ export const replayServer = (
   options?: {
     readonly processExit?: Effect.Effect<void>;
     readonly beforeResponse?: (path: string) => Effect.Effect<void>;
-    readonly onPrompt?: (input: unknown) => void;
+    readonly onPrompt?: (input: unknown, requestBody: unknown) => void;
     readonly onSessionCreate?: (input: unknown) => void;
     readonly replayGate?: ProviderReplayGate;
     readonly borrowers?: { current: number };
@@ -282,7 +278,7 @@ const makeReplayAdapter = (
   options?: {
     readonly processExit?: Effect.Effect<void>;
     readonly beforeResponse?: (path: string) => Effect.Effect<void>;
-    readonly onPrompt?: (input: unknown) => void;
+    readonly onPrompt?: (input: unknown, requestBody: unknown) => void;
     readonly onSessionCreate?: (input: unknown) => void;
     readonly replayGate?: ProviderReplayGate;
     readonly borrowers?: { current: number };
@@ -338,7 +334,7 @@ export const openCode2ReplayRuntime = (
     readonly processExit?: Effect.Effect<void>;
     readonly beforeResponse?: (path: string) => Effect.Effect<void>;
     readonly version?: string;
-    readonly onPrompt?: (input: unknown) => void;
+    readonly onPrompt?: (input: unknown, requestBody: unknown) => void;
     readonly onSessionCreate?: (input: unknown) => void;
     readonly borrowers?: { current: number };
     readonly replayGate?: ProviderReplayGate;
