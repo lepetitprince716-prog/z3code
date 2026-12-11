@@ -630,6 +630,18 @@ function readInstanceBinaryPaths(file: unknown): unknown {
   return { ...file, providerInstances };
 }
 
+function skipLegacyTextGenerators(file: unknown): unknown {
+  if (!Predicate.isObject(file) || !Predicate.isObject(file.textGenerators)) return file;
+  return {
+    ...file,
+    textGenerators: Object.fromEntries(
+      Object.entries(file.textGenerators).filter(
+        ([, entry]) => !(Predicate.isObject(entry) && entry.kind === "anthropic"),
+      ),
+    ),
+  };
+}
+
 /**
  * A settings file as the server reads it: its settings, or the defaults when the file or its
  * legacy fields are rejected, with the cause. Pure, so the CLI reads files as the server does.
@@ -642,7 +654,9 @@ function decodeSettingsFile(
   const decoded = Exit.isFailure(parsed)
     ? parsed
     : decodePersistedServerSettingsExit(
-        managed.withDefaults(readInstanceBinaryPaths(readMcpServerSnippets(parsed.value))),
+        skipLegacyTextGenerators(
+          managed.withDefaults(readInstanceBinaryPaths(readMcpServerSnippets(parsed.value))),
+        ),
       );
   const legacy = decodeLegacyProviderSettingsJsonExit(raw);
   const failure = Exit.isFailure(decoded)

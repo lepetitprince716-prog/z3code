@@ -813,6 +813,28 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       }).pipe(Effect.provide(layerServerSettings())),
   );
 
+  it.effect("loads settings containing a legacy Anthropic text generator", () =>
+    Effect.gen(function* () {
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const current = ProviderInstanceId.make("custom");
+      const baseUrl = "https://example.com/compatible/v1";
+      yield* fs.writeFileString(
+        config.settingsPath,
+        JSON.stringify({
+          textGenerators: {
+            legacy: { kind: "anthropic", baseUrl: "https://example.com/legacy/v1" },
+            [current]: { kind: "openaiCompatible", baseUrl },
+          },
+        }),
+      );
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const settings = yield* service.getSettings;
+      assert.strictEqual(settings.textGenerators[current]?.baseUrl, baseUrl);
+      assert.notProperty(settings.textGenerators, "legacy");
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
   it.effect("moves saved provider credentials to the secret store when settings load", () =>
     Effect.gen(function* () {
       const service = yield* ServerSettingsModule.ServerSettingsService;

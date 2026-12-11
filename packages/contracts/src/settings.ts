@@ -781,7 +781,7 @@ export const UsageLimitSourceConfig = Schema.Struct({
 });
 export type UsageLimitSourceConfig = typeof UsageLimitSourceConfig.Type;
 
-export const TextGeneratorKind = Schema.Literals(["openaiCompatible", "anthropic"]);
+export const TextGeneratorKind = Schema.Literal("openaiCompatible");
 export type TextGeneratorKind = typeof TextGeneratorKind.Type;
 
 const TextGeneratorBaseUrl = TrimmedNonEmptyString.check(

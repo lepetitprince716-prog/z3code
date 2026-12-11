@@ -4376,7 +4376,6 @@
   "e3da1d6d6694b748": "Group by repository",
   "36831bc0db6942ef": "Group by repository path",
   "8d8e2265dc1a2795": "Keep separate",
-  "9540ac14fc2ed0ee": "Custom (OpenAI-compatible)",
   "ad2f325760285323": [
     "The color for \"",
     ["role"],
@@ -16270,10 +16269,9 @@
   "6cd8b646b9e46f4f": "Off · ",
   "9f06f839d33cb550": ["More actions for ", ["name"]],
   "1d487dc5b3bc2704": ["Enable ", ["name"]],
+  "d8fd23684b5eb65e": "OpenAI-compatible endpoint",
   "0faf99576edf98ea": "Add a text generator",
   "cb48e98d00817f82": "Writes thread titles, commit messages, and other short text without starting a coding agent. Your API key is stored on this environment.",
-  "cb36fd455e309749": "Service",
-  "88f5cba93a760f4f": "API key (optional)",
   "ffbf921b3789f430": "e.g. My local model",
   "bae6d4da2ef6cb25": [
     [
@@ -16314,15 +16312,6 @@
   ],
   "6ea933f0a2f54eea": "Add generator",
   "c38a2b82dbc18e94": "Show models",
-  "c9ce3a4f828ff265": [
-    "Remove",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "?"
-  ],
   "8848060105e09176": [
     "This deletes the API key stored on ",
     {
@@ -16331,8 +16320,8 @@
     },
     ". Anything set to use this generator falls back to the text generation model."
   ],
-  "2e487089c231536b": "Service",
   "c732b08a5fa8c3d7": "Base URL",
+  "a5d2e8fbe9bac047": "API key (optional)",
   "3953d1cccd71ab7e": "Name (optional)",
   "9d9bb2b3999c408b": [
     {
