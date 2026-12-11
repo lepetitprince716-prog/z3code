@@ -170,7 +170,7 @@ The development runner turns T-01 off unless `T3CODE_TELEMETRY_ENABLED` is alrea
 | W-01 | `www.google.com/s2/favicons` | See first section | Rendering external links | Hostname | On | removed (WP2) |
 | W-02 | Site favicons, `github.githubassets.com` and provider-supplied remote favicons or tool logos | See first section | Rendering tool-activity rows | Origin or supplied URL | On | removed (WP2) |
 | W-03 | Remote images, audio and video in message markdown, including the direct fallback for host media | See first section | Rendering messages | Media URL | On | removed (WP2); remote media is shown as a link |
-| W-04 | `open-vsx.org` (theme search, manifests, `.vsix` downloads), directly from the browser | `apps/web/src/openVsxThemes.ts:16`, `:258-296`, `:719-754` | User types in the theme search | Search text | Off | removed (WP2) |
+| W-04 | `open-vsx.org` (theme search, manifests and `.vsix` downloads), directly from the browser | `apps/web/src/openVsxThemes.ts:16,258-296,719-754`; `apps/web/src/components/settings/ThemeImportDialog.tsx:454-460` | Theme search or installation | Search text | Off | removed (WP2) |
 | W-05 | Media URLs in pull request bodies (type probe by `fetch`) | `apps/web/src/components/pullRequest/PullRequestMarkdown.tsx:42` | Viewing a pull request | Media URL | With S-01 | removed (WP3) |
 | W-06 | External links opened in the system browser | `apps/desktop/src/electron/ElectronShell.ts:88-105` | User click | URL | User action | not applicable (component removed) |
 | W-07 | Device hub endpoints (`target.access.httpBase`) | `apps/web/src/components/device/deviceHubApi.ts:41-58`, `:165` | Devices panel open | Device commands | Off | removed (WP4) |

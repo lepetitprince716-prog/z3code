@@ -280,6 +280,8 @@ apps/web/src/components/settings/SnapShotSetupDialog.tsx
 apps/web/src/components/settings/SpeechLanguageSelect.tsx
 apps/web/src/components/settings/SpeechModelComparison.tsx
 apps/web/src/components/settings/SpeechProviderIcon.tsx
+apps/web/src/components/settings/ThemeSearchSection.test.ts
+apps/web/src/components/settings/ThemeSearchSection.tsx
 apps/web/src/components/settings/VoiceSettingsPanel.browser.test.tsx
 apps/web/src/components/settings/VoiceSettingsPanel.tsx
 apps/web/src/components/settings/browserImportWizard.logic.test.ts
@@ -320,6 +322,9 @@ apps/web/src/lib/snapShotShortcut.ts
 apps/web/src/lib/snapShotSound.ts
 apps/web/src/lib/triageTarget.test.ts
 apps/web/src/lib/triageTarget.ts
+apps/web/src/openVsxThemes.browser.test.ts
+apps/web/src/openVsxThemes.test.ts
+apps/web/src/openVsxThemes.ts
 apps/web/src/previewMiniPlayerStore.ts
 apps/web/src/previewStateStore.test.ts
 apps/web/src/previewStateStore.ts
