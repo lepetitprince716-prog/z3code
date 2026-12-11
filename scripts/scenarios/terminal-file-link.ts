@@ -6,7 +6,7 @@ const fileEscape = (value: string, keepSlashes: boolean) =>
       : "%" + byte.toString(16).padStart(2, "0");
   }).join("");
 
-/** Prints the OSC 8 bytes from GNU ls --hyperlink=always --quoting-style=literal. */
+/** A printf command that prints the OSC 8 bytes from GNU ls --hyperlink=always --quoting-style=literal. */
 export const gnuLsFileLink = (absolutePath: string, name: string, hostname = "") => {
   const uri = "file://" + fileEscape(hostname, false) + fileEscape(absolutePath, true);
   const label = name.replaceAll("'", "'\\''");

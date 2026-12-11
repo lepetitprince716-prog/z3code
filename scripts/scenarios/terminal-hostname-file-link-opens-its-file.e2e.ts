@@ -1,11 +1,11 @@
 /// <reference lib="dom" />
 // The DOM lib types the function this scenario runs in the page.
+import * as NodeOS from "node:os";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
 import { T3_HOME } from "../e2e.config.ts";
-import { run } from "./shell.ts";
 import { runPromise, test, WEB } from "./t3.ts";
 import { gnuLsFileLink } from "./terminal-file-link.ts";
 
@@ -32,9 +32,8 @@ test(
     await runPromise(
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
-        const { stdout } = yield* run("hostname", []);
         const absolutePath = yield* fs.realPath(`${project}/one.txt`);
-        const print = gnuLsFileLink(absolutePath, "one.txt", stdout.replace(/\n$/, ""));
+        const print = gnuLsFileLink(absolutePath, "one.txt", NodeOS.hostname());
         yield* fs.writeFileString(
           `${project}/print-link.sh`,
           `for i in $(seq 1 100); do ${print}; done; touch ls.done\n`,

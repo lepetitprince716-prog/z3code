@@ -11,16 +11,22 @@ import { rpcClient, runPromise } from "./t3.ts";
  * `packages/shared/src/shell.ts`), so a wrapper written after its last lookup is skipped until then.
  */
 export const waitForServerGit = (baseUrl: string, cwd: string, used: string) =>
-  expect
-    .poll(
-      () =>
-        runPromise(
-          Effect.gen(function* () {
-            const client = yield* rpcClient(T3_HOME, baseUrl);
-            yield* client["vcs.refreshStatus"]({ cwd });
-            return yield* (yield* FileSystem.FileSystem).exists(used);
-          }).pipe(Effect.scoped),
-        ),
-      { timeout: 45_000, interval: 1_000 },
-    )
-    .toBe(true);
+  runPromise(
+    Effect.gen(function* () {
+      const client = yield* rpcClient(T3_HOME, baseUrl);
+      const fs = yield* FileSystem.FileSystem;
+      const ran = Effect.gen(function* () {
+        yield* client["vcs.refreshStatus"]({ cwd });
+        return yield* fs.exists(used);
+      });
+      yield* Effect.promise(() =>
+        expect
+          .poll(() => runPromise(ran), {
+            timeout: 45_000,
+            interval: 1_000,
+            message: "The server runs the git wrapper the scenario installed",
+          })
+          .toBe(true),
+      );
+    }).pipe(Effect.scoped),
+  );
