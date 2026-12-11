@@ -6,7 +6,6 @@ import {
   type AuthMcpClientAccess,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
-  AuthRelayConfigureScope,
   AuthStandardClientScopes,
   AuthTerminalOperateScope,
   type ExecutionEnvironmentDescriptor,
@@ -114,7 +113,6 @@ it.effect(
           AuthOrchestrationReadScope,
           AuthOrchestrationOperateScope,
           AuthAccessWriteScope,
-          AuthRelayConfigureScope,
         ];
         const phone = yield* a.client(held);
 

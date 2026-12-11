@@ -70,7 +70,6 @@ import {
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import { KEYBINDINGS_DEFAULTS_DIGEST } from "@t3tools/shared/keybindings";
 import * as PtyAdapter from "@t3tools/shared/PtyAdapter";
-import * as RelayClient from "@t3tools/shared/relayClient";
 import { SpawnExecutableResolution } from "@t3tools/shared/shell";
 import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
@@ -984,7 +983,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
 ) {
   const remote = mode === "remote";
   const acceptEncoding = remote ? "zstd, gzip" : "identity";
-  const sessionSubject = remote ? "cloud-connect" : "desktop-bootstrap";
+  const sessionSubject = remote ? "one-time-token" : "administrative-bootstrap";
 
   return yield* Effect.scoped(
     Effect.gen(function* () {
@@ -1349,7 +1348,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(PullRequestReviewGuideService.PullRequestReviewGuideService)({}),
         Layer.mock(AgentMcpServers.AgentMcpServers)({}),
         Layer.mock(PullRequestSyncReactor.PullRequestSyncReactor)({}),
-        Layer.mock(RelayClient.RelayClient)({}),
         Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({}),
         Layer.mock(ReviewService.ReviewService)({
           getDiffPreview: () => Effect.succeed(reviewDiffFixture),

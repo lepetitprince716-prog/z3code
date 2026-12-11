@@ -16,20 +16,6 @@ import {
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
 import { ExecutionEnvironmentDescriptor } from "./environment.ts";
-import {
-  RelayApproveHostRequestPayload,
-  RelayHostRequest,
-  RelayHostRequestConflictError,
-  RelayHostRequestHostView,
-  RelayHostRequestInvalidError,
-  RelayHostRequestNotFoundError,
-  RelayHostRequestParams,
-  RelayHostRequestProofRequest,
-  RelayHostRequestRateLimitedError,
-  RelayListHostRequestsResponse,
-} from "./relayHostRequests.ts";
-
-export * from "./relayHostRequests.ts";
 
 export const RelayAgentAwarenessPlatform = Schema.Literals(["ios", "android"]);
 export type RelayAgentAwarenessPlatform = typeof RelayAgentAwarenessPlatform.Type;
@@ -662,10 +648,6 @@ export const RelayProtectedError = Schema.Union([
   RelayAgentActivityPublishProofExpiredError,
   RelayAgentActivityPublishProofInvalidError,
   RelayAgentActivityPublishRateLimitedError,
-  RelayHostRequestInvalidError,
-  RelayHostRequestNotFoundError,
-  RelayHostRequestConflictError,
-  RelayHostRequestRateLimitedError,
   RelayInternalError,
 ]);
 export type RelayProtectedError = typeof RelayProtectedError.Type;
@@ -679,15 +661,6 @@ const RelayEnvironmentLinkErrors = [
   RelayEnvironmentLinkUnavailableError,
   RelayEnvironmentLinkLimitExceededError,
   RelayEnvironmentLinkFailedError,
-  RelayInternalError,
-] as const;
-
-const RelayHostRequestErrors = [
-  RelayAuthInvalidError,
-  RelayHostRequestInvalidError,
-  RelayHostRequestNotFoundError,
-  RelayHostRequestConflictError,
-  RelayHostRequestRateLimitedError,
   RelayInternalError,
 ] as const;
 
@@ -707,7 +680,7 @@ const RelayAgentActivityPublishErrors = [
   RelayInternalError,
 ] as const;
 
-export class RelayClientPrincipal extends Context.Service<
+class RelayClientPrincipal extends Context.Service<
   RelayClientPrincipal,
   {
     readonly userId: string;
@@ -717,7 +690,7 @@ export class RelayClientPrincipal extends Context.Service<
   }
 >()("@t3tools/contracts/relay/RelayClientPrincipal") {}
 
-export class RelayEnvironmentPrincipal extends Context.Service<
+class RelayEnvironmentPrincipal extends Context.Service<
   RelayEnvironmentPrincipal,
   {
     readonly environmentId: string;
@@ -732,7 +705,7 @@ const RelayClientBearerAuthorization = HttpApiSecurity.http({ scheme: "bearer" }
   ),
 );
 
-export class RelayClientAuth extends HttpApiMiddleware.Service<
+class RelayClientAuth extends HttpApiMiddleware.Service<
   RelayClientAuth,
   { provides: RelayClientPrincipal }
 >()("RelayClientAuth", {
@@ -747,7 +720,7 @@ const RelayEnvironmentBearerAuthorization = HttpApiSecurity.http({ scheme: "bear
   ),
 );
 
-export class RelayEnvironmentAuth extends HttpApiMiddleware.Service<
+class RelayEnvironmentAuth extends HttpApiMiddleware.Service<
   RelayEnvironmentAuth,
   { provides: RelayEnvironmentPrincipal }
 >()("RelayEnvironmentAuth", {
@@ -762,7 +735,7 @@ const RelayDpopAuthorization = HttpApiSecurity.http({ scheme: "DPoP" }).pipe(
   ),
 );
 
-export class RelayDpopClientAuth extends HttpApiMiddleware.Service<
+class RelayDpopClientAuth extends HttpApiMiddleware.Service<
   RelayDpopClientAuth,
   { provides: RelayClientPrincipal }
 >()("RelayDpopClientAuth", {
@@ -802,9 +775,9 @@ export const RelayEnvironmentConnectRequest = Schema.Struct({
 }).annotate({ description: "Requests a short-lived credential for connecting to an environment." });
 export type RelayEnvironmentConnectRequest = typeof RelayEnvironmentConnectRequest.Type;
 
-export const RelayEnvironmentConnectScope = "environment:connect" as const;
-export const RelayEnvironmentStatusScope = "environment:status" as const;
-export const RelayMobileRegistrationScope = "mobile:registration" as const;
+const RelayEnvironmentConnectScope = "environment:connect" as const;
+const RelayEnvironmentStatusScope = "environment:status" as const;
+const RelayMobileRegistrationScope = "mobile:registration" as const;
 export const RelayDpopAccessTokenScope = Schema.Literals([
   RelayEnvironmentConnectScope,
   RelayEnvironmentStatusScope,
@@ -812,14 +785,11 @@ export const RelayDpopAccessTokenScope = Schema.Literals([
 ]);
 export type RelayDpopAccessTokenScope = typeof RelayDpopAccessTokenScope.Type;
 
-export const RelayDpopTokenExchangeGrantType =
-  "urn:ietf:params:oauth:grant-type:token-exchange" as const;
-export const RelayJwtSubjectTokenType = "urn:ietf:params:oauth:token-type:jwt" as const;
-export const RelayAccessTokenType = "urn:ietf:params:oauth:token-type:access_token" as const;
+const RelayDpopTokenExchangeGrantType = "urn:ietf:params:oauth:grant-type:token-exchange" as const;
+const RelayJwtSubjectTokenType = "urn:ietf:params:oauth:token-type:jwt" as const;
+const RelayAccessTokenType = "urn:ietf:params:oauth:token-type:access_token" as const;
 export const RelayPublicClientId = Schema.Literals(["t3-mobile", "t3-web"]);
 export type RelayPublicClientId = typeof RelayPublicClientId.Type;
-export const RelayMobileClientId = "t3-mobile" as const;
-export const RelayWebClientId = "t3-web" as const;
 
 export const RelayDpopAccessTokenRequest = Schema.Struct({
   grant_type: Schema.Literal(RelayDpopTokenExchangeGrantType),
@@ -1024,10 +994,7 @@ export type RelayOkResponse = typeof RelayOkResponse.Type;
 export const RelayT3ChatPlan = Schema.Literals(["free", "pro", "premier"]);
 export type RelayT3ChatPlan = typeof RelayT3ChatPlan.Type;
 
-export const DEFAULT_MANAGED_TUNNEL_LIMIT = 3;
-
 // A linked paid T3 Chat plan raises the default managed tunnel cap.
-export const T3CHAT_PLAN_TUNNEL_LIMITS = { pro: 10, premier: 100 } as const;
 
 export const RelayT3ChatLink = Schema.Struct({
   email: Schema.String,
@@ -1081,18 +1048,14 @@ const RelayMetadataGroup = HttpApiGroup.make("metadata")
   )
   .annotate(OpenApi.Description, "OAuth and DPoP discovery metadata.");
 
-export const RelayRegisterDeviceEndpoint = HttpApiEndpoint.post(
-  "registerDevice",
-  "/v1/mobile/devices",
-  {
-    headers: RelayDpopRequestHeaders,
-    payload: RelayDeviceRegistrationRequest,
-    success: RelayOkResponse,
-    error: RelayAuthAndInternalErrors,
-  },
-).annotate(OpenApi.Summary, "Register or update a mobile device");
+const RelayRegisterDeviceEndpoint = HttpApiEndpoint.post("registerDevice", "/v1/mobile/devices", {
+  headers: RelayDpopRequestHeaders,
+  payload: RelayDeviceRegistrationRequest,
+  success: RelayOkResponse,
+  error: RelayAuthAndInternalErrors,
+}).annotate(OpenApi.Summary, "Register or update a mobile device");
 
-export const RelayRegisterLiveActivityEndpoint = HttpApiEndpoint.post(
+const RelayRegisterLiveActivityEndpoint = HttpApiEndpoint.post(
   "registerLiveActivity",
   "/v1/mobile/live-activities",
   {
@@ -1108,7 +1071,7 @@ export const RelayAgentActivitySnapshotResponse = Schema.Struct({
 });
 export type RelayAgentActivitySnapshotResponse = typeof RelayAgentActivitySnapshotResponse.Type;
 
-export const RelayAgentActivitySnapshotEndpoint = HttpApiEndpoint.get(
+const RelayAgentActivitySnapshotEndpoint = HttpApiEndpoint.get(
   "getAgentActivitySnapshot",
   "/v1/mobile/agent-activity",
   {
@@ -1118,7 +1081,7 @@ export const RelayAgentActivitySnapshotEndpoint = HttpApiEndpoint.get(
   },
 ).annotate(OpenApi.Summary, "Read the current Live Activity aggregate");
 
-export const RelayUnregisterDeviceEndpoint = HttpApiEndpoint.delete(
+const RelayUnregisterDeviceEndpoint = HttpApiEndpoint.delete(
   "unregisterDevice",
   "/v1/mobile/devices/:deviceId",
   {
@@ -1193,27 +1156,6 @@ const RelayClientGroup = HttpApiGroup.make("client")
         OpenApi.Description,
         "Deletes the provisioned Cloudflare tunnel while keeping the environment link and its hostname reservation, so a later link re-provisions the tunnel under the same URL. Environments call this when they shut down; Cloudflare bills per provisioned tunnel, so idle tunnels should not outlive their environment.",
       ),
-    HttpApiEndpoint.get("listHostRequests", "/v1/client/host-requests", {
-      headers: RelayBearerRequestHeaders,
-      success: RelayListHostRequestsResponse,
-      error: RelayHostRequestErrors,
-    }).annotate(
-      OpenApi.Summary,
-      "List live pending and approved machines asking to join this account",
-    ),
-    HttpApiEndpoint.post("approveHostRequest", "/v1/client/host-requests/:requestId/approve", {
-      headers: RelayBearerRequestHeaders,
-      params: RelayHostRequestParams,
-      payload: RelayApproveHostRequestPayload,
-      success: RelayHostRequest,
-      error: RelayHostRequestErrors,
-    }).annotate(OpenApi.Summary, "Approve a host request for this exact host key"),
-    HttpApiEndpoint.post("rejectHostRequest", "/v1/client/host-requests/:requestId/reject", {
-      headers: RelayBearerRequestHeaders,
-      params: RelayHostRequestParams,
-      success: RelayHostRequest,
-      error: RelayHostRequestErrors,
-    }).annotate(OpenApi.Summary, "Reject a host request"),
     HttpApiEndpoint.get("getT3ChatLink", "/v1/client/t3chat-link", {
       headers: RelayBearerRequestHeaders,
       success: RelayT3ChatLinkResponse,
@@ -1233,7 +1175,7 @@ const RelayClientGroup = HttpApiGroup.make("client")
   .annotate(OpenApi.Description, "Cloud-user environment links and registered devices.")
   .middleware(RelayClientAuth);
 
-export const RelayExchangeDpopAccessTokenEndpoint = HttpApiEndpoint.post(
+const RelayExchangeDpopAccessTokenEndpoint = HttpApiEndpoint.post(
   "exchangeDpopAccessToken",
   "/v1/client/dpop-token",
   {
@@ -1253,7 +1195,7 @@ const RelayTokenGroup = HttpApiGroup.make("token")
   .add(RelayExchangeDpopAccessTokenEndpoint)
   .annotate(OpenApi.Description, "OAuth token exchange for DPoP-bound client access.");
 
-export const RelayConnectEnvironmentEndpoint = HttpApiEndpoint.post(
+const RelayConnectEnvironmentEndpoint = HttpApiEndpoint.post(
   "connectEnvironment",
   "/v1/environments/:environmentId/connect",
   {
@@ -1267,7 +1209,7 @@ export const RelayConnectEnvironmentEndpoint = HttpApiEndpoint.post(
   },
 ).annotate(OpenApi.Summary, "Connect to an environment");
 
-export const RelayGetEnvironmentStatusEndpoint = HttpApiEndpoint.post(
+const RelayGetEnvironmentStatusEndpoint = HttpApiEndpoint.post(
   "getEnvironmentStatus",
   "/v1/environments/:environmentId/status",
   {
@@ -1366,42 +1308,6 @@ const RelayServerGroup = HttpApiGroup.make("server")
   .annotate(OpenApi.Description, "Environment-authenticated activity publication.")
   .middleware(RelayEnvironmentAuth);
 
-/** Capabilities come from the approved request, so the host cannot widen them here. */
-export const RelayHostRequestLinkRequest = Schema.Struct({ proof: RelayEnvironmentLinkProof });
-export type RelayHostRequestLinkRequest = typeof RelayHostRequestLinkRequest.Type;
-
-// No account credential: each call is authenticated by a proof signed with the host's own key.
-const RelayHostEnrollmentGroup = HttpApiGroup.make("hostEnrollment")
-  .add(
-    HttpApiEndpoint.post("createHostRequest", "/v1/host-requests", {
-      payload: RelayHostRequestProofRequest,
-      success: RelayHostRequestHostView,
-      error: RelayHostRequestErrors,
-    }).annotate(OpenApi.Summary, "Ask to add this machine to an account"),
-    HttpApiEndpoint.post("pollHostRequest", "/v1/host-requests/:requestId/poll", {
-      params: RelayHostRequestParams,
-      payload: RelayHostRequestProofRequest,
-      success: RelayHostRequestHostView,
-      error: RelayHostRequestErrors,
-    }).annotate(OpenApi.Summary, "Check a host request"),
-    HttpApiEndpoint.post("cancelHostRequest", "/v1/host-requests/:requestId/cancel", {
-      params: RelayHostRequestParams,
-      payload: RelayHostRequestProofRequest,
-      success: RelayHostRequestHostView,
-      error: RelayHostRequestErrors,
-    }).annotate(OpenApi.Summary, "Cancel a host request"),
-    HttpApiEndpoint.post("linkHostRequest", "/v1/host-requests/:requestId/link", {
-      params: RelayHostRequestParams,
-      payload: RelayHostRequestLinkRequest,
-      success: RelayEnvironmentLinkResponse,
-      error: [...RelayEnvironmentLinkErrors, ...RelayHostRequestErrors],
-    }).annotate(
-      OpenApi.Summary,
-      "Claim an approval once and link the machine to the approving account",
-    ),
-  )
-  .annotate(OpenApi.Description, "Host enrollment without an account credential on the host.");
-
 // Path token authenticates; forward raw bytes for signature verification.
 // endpointKey is the managed endpoint hash, not the account-linkable environment id.
 const RelayHookParams = Schema.Struct({
@@ -1441,6 +1347,7 @@ const RelayAccountWebhooksGroup = HttpApiGroup.make("accountWebhooks")
   .add(HttpApiEndpoint.post("clerk", "/v1/webhooks/clerk"))
   .annotate(OpenApi.Description, "Receive Clerk account lifecycle events.");
 
+/** Public wire contract for relay implementations. @public */
 export const RelayApi = HttpApi.make("RelayApi")
   .add(
     RelayHealthGroup,
@@ -1450,7 +1357,6 @@ export const RelayApi = HttpApi.make("RelayApi")
     RelayTokenGroup,
     RelayDpopClientGroup,
     RelayServerGroup,
-    RelayHostEnrollmentGroup,
     RelayHooksGroup,
     RelayMobileTelemetryGroup,
     RelayAccountWebhooksGroup,

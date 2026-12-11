@@ -239,6 +239,7 @@ describe("ServerSettings.sourceControlWritingStyle", () => {
 
 it("loads settings saved with keys of removed features and drops them", () => {
   const settings = decodeServerSettings({
+    requireConnectDeviceApproval: true,
     enableDeviceSupport: true,
     deviceHosts: [{ id: "mini", label: "Mac mini", target: "user@mini", port: 2222 }],
     htmlPreviewWidth: "wide",
@@ -248,6 +249,7 @@ it("loads settings saved with keys of removed features and drops them", () => {
   expect(settings).not.toHaveProperty("deviceHosts");
   expect(settings).not.toHaveProperty("enableDeviceSupport");
   expect(settings).not.toHaveProperty("htmlPreviewWidth");
+  expect(settings).not.toHaveProperty("requireConnectDeviceApproval");
 });
 
 describe("ServerSettings project overrides across versions", () => {

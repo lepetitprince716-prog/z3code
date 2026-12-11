@@ -752,7 +752,6 @@ export const ServerObservability = Schema.Struct({
     }),
   ),
   /** Relay tracing policy for browsers opened from this server. */
-  relayTracingAllowed: Schema.optionalKey(Schema.Boolean),
 });
 export type ServerObservability = typeof ServerObservability.Type;
 

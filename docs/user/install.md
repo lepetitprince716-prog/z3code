@@ -26,7 +26,7 @@ Set `T3CODE_CHANNEL=nightly` for nightly builds or `T3CODE_VERSION=<ver>` to pin
 | ----------------------------- | ----------------------------------------------------------------------- |
 | Start server and open web app | `t3` (or `t3 ./my-project`)                                             |
 | Start server without browser  | `t3 serve`                                                              |
-| Set up remote access          | `t3 up` ([Remote access](./remote-access.md))                           |
+| Set up remote access          | `t3 serve --lan` ([Remote access](./remote-access.md))                  |
 | Run in the background         | `t3 service install` ([Background service](./background-service.md))    |
 | Update                        | `t3 update`                                                             |
 | Reclaim database space        | `t3 doctor` ([Details](./background-service.md#reclaim-database-space)) |

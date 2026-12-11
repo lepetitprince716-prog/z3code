@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import type { Command } from "effect/cli";
 
-import { makeCli } from "../binCli.ts";
+import { cli } from "../binCli.ts";
 import { resolveFeedbackSubject } from "./FeedbackReport.ts";
 
 const listedPaths = (command: Command.Command.Any, prefix: string): ReadonlyArray<string> => {
@@ -18,7 +18,7 @@ const listedPaths = (command: Command.Command.Any, prefix: string): ReadonlyArra
 
 describe("resolveFeedbackSubject", () => {
   it("keeps every listed t3 command as the subject", () => {
-    const paths = listedPaths(makeCli({ cloudEnabled: true }), "");
+    const paths = listedPaths(cli, "");
     expect(paths).toContain("t3 thread send");
     expect(paths.filter((path) => resolveFeedbackSubject(path, []) !== path)).toEqual([]);
   });

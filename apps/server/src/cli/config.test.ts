@@ -15,6 +15,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { Command } from "effect/cli";
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import * as NetService from "@t3tools/shared/Net";
@@ -554,18 +555,29 @@ it.live("listens only on loopback when the server starts without arguments", () 
             T3CODE_PORT: "4888",
             T3CODE_NO_BROWSER: "true",
             T3CODE_TELEMETRY_ENABLED: "false",
+            T3CODE_LOG_LEVEL: "Debug",
           },
           extendEnv: false,
           stderr: "inherit",
         },
       ),
     );
-    const address = yield* child.stdout.pipe(
+    const startup = yield* child.stdout.pipe(
       Stream.decodeText(),
       Stream.splitLines,
-      Stream.filter((line) => line.startsWith("bound:")),
-      Stream.runHead,
+      Stream.takeUntil((line) => line.includes("startup phase: complete")),
+      Stream.filter(
+        (line) => line.startsWith("bound:") || line.includes("startup phase: complete"),
+      ),
+      Stream.runCollect,
     );
-    expect(address).toEqual(Option.some("bound:127.0.0.1"));
-  }).pipe(Effect.provide(NodeServices.layer)),
+    expect(startup).toEqual([
+      "bound:127.0.0.1",
+      expect.stringContaining("startup phase: complete"),
+    ]);
+    const response = yield* HttpClient.execute(
+      HttpClientRequest.post("http://127.0.0.1:4888/api/connect/relay-config"),
+    );
+    expect(response.status).toBe(404);
+  }).pipe(Effect.provide([NodeServices.layer, FetchHttpClient.layer])),
 );

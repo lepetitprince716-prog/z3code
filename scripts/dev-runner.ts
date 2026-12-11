@@ -23,7 +23,7 @@ import { ChildProcess } from "effect/process";
 import { defaultDevMemoryLimitBytes, enforceDevMemoryLimit } from "./lib/dev-memory-limit.ts";
 import { acquireDevRunnerLock } from "./lib/dev-runner-lock.ts";
 import { type DevShareError, shareDevServer, unshareDevServer } from "./lib/dev-share.ts";
-import { loadRepoEnv } from "./lib/public-config.ts";
+import { loadRepoEnv } from "./lib/repo-env.ts";
 
 Object.assign(process.env, loadRepoEnv());
 
