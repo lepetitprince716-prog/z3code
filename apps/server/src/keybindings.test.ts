@@ -185,23 +185,18 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
         },
         {
           kind: "keybindings.invalid-entry",
-          index: 2,
+          index: 3,
           message: configState.issues[1]?.message ?? "",
         },
         {
           kind: "keybindings.invalid-entry",
-          index: 3,
+          index: 4,
           message: configState.issues[2]?.message ?? "",
         },
         {
           kind: "keybindings.invalid-entry",
-          index: 4,
-          message: configState.issues[3]?.message ?? "",
-        },
-        {
-          kind: "keybindings.invalid-entry",
           index: 5,
-          message: configState.issues[4]?.message ?? "",
+          message: configState.issues[3]?.message ?? "",
         },
       ]);
       assert.deepEqual(
@@ -255,6 +250,28 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
           ["threadPanel.toggle", "script.custom-panel.run", "script.custom-composer.run"],
         );
       }).pipe(Effect.provide(layerKeybindings())),
+  );
+
+  it.effect("keeps bindings for unknown commands on startup without reporting them", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
+      const original = [
+        { key: "mod+shift+p", command: "preview.reload" },
+        { key: "mod+shift+y", command: "terminal.toggle" },
+        { key: "mod+alt+d", command: "composer.dictation", when: "composerFocus" },
+      ];
+      yield* fs.writeFileString(keybindingsConfigPath, JSON.stringify(original));
+
+      const keybindings = yield* Keybindings.Keybindings;
+      yield* keybindings.syncDefaultKeybindingsOnStartup;
+
+      const configState = yield* keybindings.loadConfigState;
+      assert.deepEqual(configState.issues, []);
+      const persisted = JSON.parse(yield* fs.readFileString(keybindingsConfigPath));
+      assert.isTrue(persisted.some((entry: KeybindingRule) => entry.command === "chat.new"));
+      assert.deepEqual(persisted.slice(-original.length), original);
+    }).pipe(Effect.provide(layerKeybindings())),
   );
 
   it.effect("skips conflicting default keybindings on startup and logs a detailed warning", () => {
@@ -488,7 +505,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
         key: "mod+shift+r",
         command: "script.run-tests.run",
       });
-      assert.equal(saved.issues.length, 2);
+      assert.equal(saved.issues.length, 1);
       assert.deepEqual(yield* persisted, [
         { key: "mod+r", command: "script.run-tests.run" },
         futureCommand,
@@ -509,7 +526,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       assert.deepEqual(removed.issues, issues);
       assert.deepEqual(
         issues.map((issue) => issue.kind === "keybindings.invalid-entry" && issue.index),
-        [0, 1],
+        [1],
       );
     }).pipe(Effect.provide(layerKeybindings())),
   );

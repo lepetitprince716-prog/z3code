@@ -392,7 +392,7 @@ it.effect("resolves a link at its answering address without waiting out a sleepi
       });
 
       yield* Ref.set(b.asleep, true);
-      // With the test clock stationary, resolving serially would wait on the sleeping address.
+      // The clock never moves: a resolve that waits out the sleeping address never returns.
       expect((yield* a.links.resolve(box.environmentId)).url).toBe(elsewhere);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),

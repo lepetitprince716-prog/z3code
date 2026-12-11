@@ -24,9 +24,8 @@ import { ScenarioError } from "./shell.ts";
 const BASE_WEB_PORT = 5733;
 // The replay agent `vp run dev` registers: free, recorded turns through the real adapter.
 const REPLAY = { instanceId: "devReplay", model: "showcase" };
-// Generated text (titles) cannot go to the replay agent: the server swaps an ACP agent for the
-// first enabled real provider, else its default, Codex. So every provider it could fall back to
-// is off and Codex is a command that only fails: no run reaches a paid model.
+// Replay does not generate text such as titles. Real providers are disabled, and the default
+// Codex binary points to a failing command instead of an installed CLI.
 // Mirror of TEXT_GENERATION_FALLBACK_DRIVERS in shared/serverSettings.
 const REAL_PROVIDERS = ["codex", "claudeAgent", "cursor", "muse", "pi", "opencode", "antigravity"];
 
@@ -119,12 +118,24 @@ const startApp = Effect.fn("startApp")(function* (input: {
   const node = yield* HostProcess.ExecutablePath;
   const checkout = yield* HostProcess.WorkingDirectory;
   const hostEnvironment = yield* HostProcess.Environment;
+  const platform = yield* HostProcess.Platform;
   yield* prepareHome(input.home);
+  const zshProfile = path.join(input.home, "zsh");
+  if (platform === "darwin") {
+    // The server takes PATH from the user's login shell, zsh unless changed, and macOS runs
+    // path_helper before .zprofile; put the fixture's commands back ahead of system tools.
+    yield* fs.makeDirectory(zshProfile);
+    yield* fs.writeFileString(
+      path.join(zshProfile, ".zprofile"),
+      'export PATH="${ZDOTDIR:h}/bin:$PATH"\n',
+    );
+  }
   const env = {
     ...hostEnvironment,
     PATH: [path.join(input.home, "bin"), hostEnvironment.PATH ?? ""].join(
-      (yield* HostProcess.Platform) === "win32" ? ";" : ":",
+      platform === "win32" ? ";" : ":",
     ),
+    ...(platform === "darwin" ? { ZDOTDIR: zshProfile } : {}),
     T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "0",
     ...SCENARIO_MACHINE_ENV,
   };

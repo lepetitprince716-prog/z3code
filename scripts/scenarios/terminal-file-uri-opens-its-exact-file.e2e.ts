@@ -6,6 +6,7 @@ import * as FileSystem from "effect/FileSystem";
 
 import { T3_HOME } from "../e2e.config.ts";
 import { runPromise, test, WEB } from "./t3.ts";
+import { gnuLsFileLink } from "./terminal-file-link.ts";
 
 const EDITOR_ARGS = `${T3_HOME}/editor-args.txt`;
 
@@ -25,10 +26,9 @@ const removeEditorArgs = () =>
   );
 
 // GNU ls, made hostless, for filenames that end like a position.
-const listed = (name: string) =>
-  `command ls -d --hyperlink=always --color=never -1 --quoting-style=literal -- '${name}' | sed -E 's@file://[^/]+/@file:///@'`;
+const listed = (name: string) => (project: string) => gnuLsFileLink(`${project}/${name}`, name);
 // An opaque label, so only the URI can name the file.
-const hashed = (uriPath: string) =>
+const hashed = (uriPath: string) => () =>
   `printf '\\033]8;;file://%s\\033\\\\CLICKME\\033]8;;\\033\\\\\\n' "$PWD/${uriPath}"`;
 
 const LINKS = [
@@ -40,7 +40,7 @@ const LINKS = [
 ];
 
 test(
-  "Ctrl+click on a terminal file URI opens the exact file it names, even one ending like a position",
+  "Cmd/Ctrl+click on a terminal file URI opens the exact file it names, even one ending like a position",
   WEB,
   async ({ t3, app, browser, screen }) => {
     await removeEditorArgs();
@@ -51,12 +51,20 @@ test(
     for (const name of ["report.txt:12-64", "zero.txt:0", "numeric.txt:12", "position.txt"]) {
       files[name] = `${name}\n`;
     }
-    // Enough rows to scroll, so every row is the link. Scripts keep the typed commands short.
-    for (const [index, link] of LINKS.entries()) {
-      files[`print-${index}.sh`] =
-        `for i in $(seq 1 100); do ${link.print}; done; touch printed-${index}\n`;
-    }
     const project = await t3.project("demo", files);
+    // Enough rows to scroll, so every row is the link. Scripts keep the typed commands short.
+    await runPromise(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const absolutePath = yield* fs.realPath(project);
+        for (const [index, link] of LINKS.entries()) {
+          yield* fs.writeFileString(
+            `${project}/print-${index}.sh`,
+            `for i in $(seq 1 100); do ${link.print(absolutePath)}; done; touch printed-${index}\n`,
+          );
+        }
+      }),
+    );
     const thread = await t3.thread({ project, title: "List", messages: ["List it"] });
     await t3.open(thread);
 
@@ -85,10 +93,10 @@ test(
       if (!canvas) throw new Error("The terminal canvas is not on the page.");
       // Alternate rows, or a quick second click on the same spot counts as a double-click.
       await browser.mouse.move(canvas.x + 16, canvas.y + canvas.height / 2 - (index % 2) * 40);
-      await browser.keyboard.down("Control");
+      await browser.keyboard.down("ControlOrMeta");
       await browser.mouse.down();
       await browser.mouse.up();
-      await browser.keyboard.up("Control");
+      await browser.keyboard.up("ControlOrMeta");
 
       await expect
         .poll(() => readLines(EDITOR_ARGS), { timeout: 15_000 })

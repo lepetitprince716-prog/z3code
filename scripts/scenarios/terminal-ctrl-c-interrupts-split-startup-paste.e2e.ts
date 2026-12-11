@@ -6,6 +6,7 @@ import * as FileSystem from "effect/FileSystem";
 
 import { T3_HOME } from "../e2e.config.ts";
 import { rpcClient, runPromise, test, WEB } from "./t3.ts";
+import { terminalKeys } from "./terminal-keys.ts";
 
 const PROBE = String.raw`import { writeFileSync } from "node:fs";
 process.stdin.on("data", (chunk) => {
@@ -100,6 +101,7 @@ test(
       .waitFor({ state: "attached" });
     await browser.keyboard.press("Control+c");
 
+    const keys = await runPromise(terminalKeys);
     // The canvas has no DOM text: select all and read what the terminal's copy hands over.
     const terminalText = async () => {
       await browser.evaluate(() => {
@@ -114,8 +116,8 @@ test(
         return null;
       });
       await terminal.focus();
-      await browser.keyboard.press("Control+Shift+A");
-      await browser.keyboard.press("Control+Shift+C");
+      await browser.keyboard.press(keys.selectAll);
+      await browser.keyboard.press(keys.copy);
       return browser.evaluate(() => document.body.dataset.terminalCopy ?? "");
     };
 

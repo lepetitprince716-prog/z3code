@@ -13,7 +13,7 @@ test(
     await t3.project("documentation", { "release.md": markdown });
     await t3.open();
     await screen.getByTestId("composer-editor").waitFor();
-    await browser.keyboard.press("Control+p");
+    await browser.keyboard.press("ControlOrMeta+p");
     const readme = screen.getByRole("option", /^README\.md/);
     await readme.waitFor();
     await screen.getByPlaceholder("Search files…").fill("release.md");

@@ -28,7 +28,7 @@ test(
     await t3.project("demo", { "installer.dmg": await diskImage() });
     await t3.open();
     await screen.getByRole("button", "New thread in demo", { exact: true }).tap();
-    await browser.keyboard.press("Control+p");
+    await browser.keyboard.press("ControlOrMeta+p");
     await screen.getByPlaceholder("Search files…").fill("installer.dmg");
     await screen.getByRole("option", "installer.dmg", { exact: false }).tap();
     const result = screen.getByText(/^(Demo\.app|This disk image is damaged\.)$/);

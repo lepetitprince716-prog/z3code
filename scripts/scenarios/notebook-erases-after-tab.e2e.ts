@@ -30,7 +30,7 @@ test(
     await t3.project("demo", { "results.ipynb": JSON.stringify(notebook) });
     await t3.open();
     await screen.getByTestId("composer-editor").waitFor();
-    await browser.keyboard.press("Control+p");
+    await browser.keyboard.press("ControlOrMeta+p");
     await screen.getByPlaceholder("Search files…").fill("results.ipynb");
     await screen.getByRole("option", "results.ipynb", { exact: false }).tap();
 

@@ -1,4 +1,5 @@
 import {
+  KeybindingCommand,
   KeybindingRule,
   KeybindingsConfigError,
   KeybindingShortcut,
@@ -184,6 +185,15 @@ const decodeResolvedKeybindingFromConfigExit = Schema.decodeExit(ResolvedKeybind
 const decodeRawKeybindingsEntriesExit = Schema.decodeUnknownExit(RawKeybindingsEntries);
 const encodeRawKeybindingsEntriesPrettyJson = Schema.encodeEffect(RawKeybindingsEntriesPrettyJson);
 const isSameResolvedKeybindingRule = Schema.toEquivalence(ResolvedKeybindingRule);
+const isKeybindingCommand = Schema.is(KeybindingCommand);
+
+function isUnknownCommandEntry(entry: unknown): boolean {
+  return (
+    Predicate.hasProperty(entry, "command") &&
+    Predicate.isString(entry.command) &&
+    !isKeybindingCommand(entry.command)
+  );
+}
 
 export interface KeybindingsConfigState {
   readonly keybindings: ResolvedKeybindingsConfig;
@@ -338,12 +348,13 @@ const make = Effect.gen(function* () {
   const loadRuntimeCustomKeybindingsConfig = Effect.fn(function* (): Effect.fn.Return<
     {
       readonly keybindings: readonly KeybindingRule[];
+      readonly entries: readonly unknown[];
       readonly issues: readonly ServerConfigIssue[];
     },
     KeybindingsConfigError
   > {
     if (!(yield* readConfigExists)) {
-      return { keybindings: [], issues: [] };
+      return { keybindings: [], entries: [], issues: [] };
     }
 
     const rawConfig = yield* readRawConfig;
@@ -352,13 +363,19 @@ const make = Effect.gen(function* () {
       const detail = `expected JSON array (${Cause.pretty(decodedEntries.cause)})`;
       return {
         keybindings: [],
+        entries: [],
         issues: [malformedConfigIssue(detail)],
       };
     }
 
     const keybindings: KeybindingRule[] = [];
+    const entries: unknown[] = [];
     const issues: ServerConfigIssue[] = [];
     for (const [index, entry] of decodedEntries.value.entries()) {
+      if (isUnknownCommandEntry(entry)) {
+        entries.push(entry);
+        continue;
+      }
       const decodedRule = decodeKeybindingRuleExit(entry);
       if (decodedRule._tag === "Failure") {
         const detail = Cause.pretty(decodedRule.cause);
@@ -385,9 +402,10 @@ const make = Effect.gen(function* () {
         continue;
       }
       keybindings.push(decodedRule.value);
+      entries.push(decodedRule.value);
     }
 
-    return { keybindings, issues };
+    return { keybindings, entries, issues };
   });
 
   const appliedMigrationsPath = path.join(
@@ -573,7 +591,7 @@ const make = Effect.gen(function* () {
       }
 
       // Put defaults before persisted rules so custom shortcuts win overlapping conditions.
-      const availableSlots = Math.max(0, MAX_KEYBINDINGS_COUNT - customConfig.length);
+      const availableSlots = Math.max(0, MAX_KEYBINDINGS_COUNT - runtimeConfig.entries.length);
       const defaultsToAppend = missingDefaults.slice(0, availableSlots);
       const skippedDefaults = missingDefaults.slice(availableSlots);
       if (skippedDefaults.length > 0) {
@@ -584,7 +602,7 @@ const make = Effect.gen(function* () {
         });
       }
       if (defaultsToAppend.length > 0) {
-        yield* writeConfigAtomically([...defaultsToAppend, ...customConfig]);
+        yield* writeConfigAtomically([...defaultsToAppend, ...runtimeConfig.entries]);
       }
       const settledLateDefaults = pendingLateDefaults.filter(
         (late) => !skippedDefaults.includes(late.rule),

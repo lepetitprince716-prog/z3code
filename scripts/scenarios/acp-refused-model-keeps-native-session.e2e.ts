@@ -81,7 +81,7 @@ test(
     };
     try {
       await NodeFSP.writeFile(settingsPath, JSON.stringify(settings));
-      // The settings watcher registers the agent asynchronously; start once the server lists it.
+      // The initial provider snapshot has only a placeholder; wait for the advertised model.
       await runPromise(
         Effect.gen(function* () {
           const client = yield* rpcClient(T3_HOME, app.baseUrl ?? "");
@@ -92,7 +92,11 @@ test(
                 : event.type === "providerStatuses"
                   ? event.payload.providers
                   : []
-              ).some((provider) => provider.instanceId === "refusing-agent"),
+              ).some(
+                (provider) =>
+                  provider.instanceId === "refusing-agent" &&
+                  provider.models.some((model) => model.slug === "model-a"),
+              ),
             ),
             Stream.runHead,
           );
