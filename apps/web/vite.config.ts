@@ -216,7 +216,7 @@ function resolveDevProxyTarget(
 
 const devProxyTarget = resolveDevProxyTarget(
   process.env.T3CODE_PORT,
-  process.env.T3CODE_HOST,
+  process.env.T3CODE_DEV_BACKEND_HOST,
   configuredWsUrl,
 );
 

@@ -147,26 +147,27 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
       }),
     );
 
-    it.effect("drops an inherited T3CODE_HOST and T3CODE_LAN from a parent T3 server", () =>
-      Effect.gen(function* () {
-        const env = yield* createDevRunnerEnv({
-          mode: "dev",
-          baseEnv: { T3CODE_PORT: "3773", T3CODE_HOST: "0.0.0.0", T3CODE_LAN: "true" },
-          serverOffset: 0,
-          webOffset: 0,
-          t3Home: undefined,
-          browser: undefined,
-          autoBootstrapProjectFromCwd: undefined,
-          logWebSocketEvents: undefined,
-          host: undefined,
-          port: undefined,
-          devUrl: undefined,
-        });
+    it.effect.each([{ host: undefined }, { host: "::" }])(
+      "passes only the dev runner's explicit host ($host) to the backend",
+      ({ host }) =>
+        Effect.gen(function* () {
+          const env = yield* createDevRunnerEnv({
+            mode: "dev",
+            baseEnv: { T3CODE_PORT: "3773", T3CODE_DEV_BACKEND_HOST: "127.0.0.1" },
+            serverOffset: 0,
+            webOffset: 0,
+            t3Home: undefined,
+            browser: undefined,
+            autoBootstrapProjectFromCwd: undefined,
+            logWebSocketEvents: undefined,
+            host,
+            port: undefined,
+            devUrl: undefined,
+          });
 
-        assert.equal(env.T3CODE_PORT, "13773");
-        assert.equal(env.T3CODE_HOST, undefined);
-        assert.equal(env.T3CODE_LAN, undefined);
-      }),
+          assert.equal(env.T3CODE_PORT, "13773");
+          assert.equal(env.T3CODE_DEV_BACKEND_HOST, host);
+        }),
     );
   });
 

@@ -101,7 +101,7 @@ const BUILT_DEV_ARGS = [
 ] as const;
 
 type DevMode = keyof typeof MODE_ARGS;
-// Only backend ports honor --host/T3CODE_HOST; web ports stay loopback.
+// Only the backend honors --host (via T3CODE_DEV_BACKEND_HOST); web ports stay loopback.
 type PortAvailabilityCheck<R = never> = (
   port: number,
   role?: "server" | "web",
@@ -373,12 +373,10 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
     delete output.T3CODE_SINGLE_ORIGIN_DEV;
   }
 
-  // Agent shells inherit the parent T3 server's bind settings; only --host widens the dev server.
-  delete output.T3CODE_LAN;
   if (host !== undefined) {
-    output.T3CODE_HOST = host;
+    output.T3CODE_DEV_BACKEND_HOST = host;
   } else {
-    delete output.T3CODE_HOST;
+    delete output.T3CODE_DEV_BACKEND_HOST;
   }
 
   output.T3CODE_NO_BROWSER = browser === true ? "0" : "1";
@@ -998,7 +996,7 @@ const devRunnerCli = Command.make("dev-runner", {
   ),
   host: Flag.String("host").pipe(
     Flag.withDescription(
-      "Server host/interface override (forwards to T3CODE_HOST). Ambient T3CODE_HOST is ignored: agent shells inherit it from the T3 server that spawned them.",
+      "Server host/interface override (forwards to the backend dev script through T3CODE_DEV_BACKEND_HOST).",
     ),
     Flag.optional,
     Flag.map(Option.getOrUndefined),

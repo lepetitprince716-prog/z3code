@@ -14,6 +14,9 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import { Command } from "effect/cli";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import {
   DesktopBackendBootstrap,
@@ -25,17 +28,11 @@ import * as OtelEnvironment from "@t3tools/shared/otelEnvironment";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import packageJson from "../../package.json" with { type: "json" };
-import { ServiceLauncherHostProcess } from "../cloud/serviceLauncherClient.ts";
-import {
-  SERVICE_LAUNCHER_CONTEXT_ENV,
-  SERVICE_LAUNCHER_PROTOCOL,
-} from "../cloud/serviceProtocol.ts";
 import { deriveServerPaths } from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { acquireServerOwnership } from "../serverOwnership.ts";
 import { resolveLocalOrigin } from "../startupAccess.ts";
-import { resolveServerConfig } from "./config.ts";
+import { resolveServerConfig, sharedServerCommandFlags } from "./config.ts";
 
 const deriveExplicitServerPaths = (baseDir: string, devUrl: URL | undefined) =>
   deriveServerPaths(baseDir, devUrl, { baseDirIsExplicit: true });
@@ -405,7 +402,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         cwd: process.cwd(),
         baseDir,
         ...derivedPaths,
-        host: undefined,
+        host: "127.0.0.1",
         staticDir: resolved.staticDir,
         devUrl: undefined,
         noBrowser: true,
@@ -496,7 +493,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         50_123,
       );
       expect(selected).toEqual([
-        [3773, undefined],
+        [3773, "127.0.0.1"],
         [3773, "100.64.0.7"],
       ]);
       expect(yield* resolvePort({ port: Option.some(8788) })).toBe(8788);
@@ -575,60 +572,82 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
       }),
   );
 
-  it.effect("listens on private networks per T3CODE_LAN, else under the service launcher", () =>
+  it.effect("binds loopback unless a host or LAN mode is passed explicitly", () =>
     Effect.gen(function* () {
-      const { join } = yield* Path.Path;
-      const baseDir = join(NodeOS.tmpdir(), "t3-cli-config-service-host");
-      const resolveHost = (input: {
-        readonly connected: boolean;
-        readonly env?: Record<string, string>;
-      }) =>
-        resolveServerConfig(minimalWebFlags(baseDir), Option.none()).pipe(
+      const fs = yield* FileSystem.FileSystem;
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-cli-bind-test-" });
+      const env = { T3CODE_HOST: "0.0.0.0", T3CODE_LAN: "true" };
+      const resolveHost = (
+        flags: Partial<Pick<ReturnType<typeof minimalWebFlags>, "host" | "lan">>,
+      ) =>
+        resolveServerConfig({ ...minimalWebFlags(baseDir), ...flags }, Option.none()).pipe(
           Effect.map(({ host, privateNetworkOnly }) => ({ host, privateNetworkOnly })),
           Effect.provide(
-            Layer.mergeAll(
-              ConfigProvider.layer(ConfigProvider.fromEnv({ env: input.env ?? {} })),
-              NetService.layer,
-            ),
+            Layer.merge(NetService.layer, ConfigProvider.layer(ConfigProvider.fromEnv({ env }))),
           ),
-          Effect.provideService(HostProcess.Environment, {
-            [SERVICE_LAUNCHER_CONTEXT_ENV]: JSON.stringify({
-              protocol: SERVICE_LAUNCHER_PROTOCOL,
-              childVersion: packageJson.version,
-            }),
-          }),
-          Effect.provideService(ServiceLauncherHostProcess, {
-            connected: input.connected,
-            send: () => false,
-            on: () => undefined,
-            off: () => undefined,
-          }),
         );
 
-      // A service installed before T3CODE_LAN existed.
-      expect(yield* resolveHost({ connected: true })).toEqual({
+      expect(yield* resolveHost({})).toEqual({ host: "127.0.0.1", privateNetworkOnly: undefined });
+      expect(yield* resolveHost({ lan: Option.some(true) })).toEqual({
         host: "0.0.0.0",
         privateNetworkOnly: true,
       });
-      // `service.env` reaches the server as its environment.
-      expect(yield* resolveHost({ connected: true, env: { T3CODE_HOST: "127.0.0.1" } })).toEqual({
-        host: "127.0.0.1",
-        privateNetworkOnly: undefined,
-      });
-      expect(yield* resolveHost({ connected: true, env: { T3CODE_LAN: "false" } })).toEqual({
-        host: undefined,
-        privateNetworkOnly: undefined,
-      });
-      expect(yield* resolveHost({ connected: false, env: { T3CODE_LAN: "true" } })).toEqual({
-        host: "0.0.0.0",
-        privateNetworkOnly: true,
-      });
-      // Without the launcher's IPC channel the context was inherited, e.g. by
-      // `t3 serve` started from an agent inside the service.
-      expect(yield* resolveHost({ connected: false })).toEqual({
-        host: undefined,
+      expect(yield* resolveHost({ host: Option.some("::"), lan: Option.some(true) })).toEqual({
+        host: "::",
         privateNetworkOnly: undefined,
       });
     }),
   );
+
+  it.effect("rejects an empty host as a usage error", () =>
+    Effect.gen(function* () {
+      const command = Command.make("server", sharedServerCommandFlags, () => Effect.void);
+      const error = yield* Command.runWith(command, { version: "0.0.0" })(["--host", ""]).pipe(
+        Effect.flip,
+      );
+      expect(error).toMatchObject({
+        _tag: "ShowHelp",
+        errors: [{ _tag: "InvalidValue", option: "host", value: "" }],
+      });
+    }),
+  );
 });
+
+it.live("listens only on loopback when the server starts without arguments", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-cli-loopback-test-" });
+    const entry = yield* path.fromFileUrl(new URL("../bin.ts", import.meta.url));
+    const preloader = `
+      import { tracingChannel } from "node:diagnostics_channel";
+      import { Server } from "node:http";
+      tracingChannel("net.server.listen").asyncEnd.subscribe(({ server }) => {
+        if (server instanceof Server) process.stdout.write("bound:" + server.address().address + "\\n");
+      });
+    `;
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const child = yield* spawner.spawn(
+      ChildProcess.make(
+        process.execPath,
+        ["--import", `data:text/javascript,${encodeURIComponent(preloader)}`, entry],
+        {
+          env: {
+            T3CODE_HOME: baseDir,
+            T3CODE_NO_BROWSER: "true",
+            T3CODE_TELEMETRY_ENABLED: "false",
+          },
+          extendEnv: false,
+          stderr: "inherit",
+        },
+      ),
+    );
+    const address = yield* child.stdout.pipe(
+      Stream.decodeText(),
+      Stream.splitLines,
+      Stream.filter((line) => line.startsWith("bound:")),
+      Stream.runHead,
+    );
+    expect(address).toEqual(Option.some("bound:127.0.0.1"));
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
