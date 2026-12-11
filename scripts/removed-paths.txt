@@ -806,6 +806,8 @@ scripts/resolve-nightly-release.ts
 scripts/resolve-previous-release-tag.test.ts
 scripts/resolve-previous-release-tag.ts
 scripts/scenarios/archive-member-size-follows-app-language.e2e.ts
+scripts/scenarios/auto-machine-keeps-new-base.e2e.ts
+scripts/scenarios/auto-machine-uses-destination-workspace.e2e.ts
 scripts/scenarios/browser-dialog-keeps-whole-emoji.e2e.ts
 scripts/scenarios/browser-history-keeps-visits-from-both-tabs.e2e.ts
 scripts/scenarios/browser-paste-keeps-whole-flag.e2e.ts

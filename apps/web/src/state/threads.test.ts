@@ -40,7 +40,7 @@ const LOCAL = EnvironmentId.make("local");
 const WSL = EnvironmentId.make("local-wsl");
 const REMOTE = EnvironmentId.make("remote");
 const ADDITIONAL_REMOTE = EnvironmentId.make("other-remote");
-const SSH = EnvironmentId.make("ssh");
+const DIRECT_TARGET = EnvironmentId.make("direct-target");
 const NOW = DateTime.makeUnsafe("2026-06-20T00:00:00.000Z");
 
 type Status = "running" | "starting" | "preparing" | "queued" | "waiting" | "idle";
@@ -195,8 +195,8 @@ function remoteEntry(
     {
       target: new BearerConnectionTarget({
         environmentId,
-        label: "SSH",
-        connectionId: "ssh-1",
+        label: "Direct target",
+        connectionId: "direct-target-1",
       }),
       profile: Option.none(),
       enabled: true,
@@ -266,7 +266,7 @@ describe("localKeepAliveEnvironmentIds", () => {
       }),
       bearerEntry(REMOTE, "direct-remote", "https://remote.example.com"),
       bearerEntry(ADDITIONAL_REMOTE, "direct-other", "https://other.example.test"),
-      remoteEntry(SSH),
+      remoteEntry(DIRECT_TARGET),
     ]);
 
     expect(localKeepAliveEnvironmentIds(catalog)).toEqual([LOCAL, WSL]);
@@ -290,7 +290,7 @@ describe("localKeepAliveEnvironmentIds", () => {
       catalogState([
         primaryEntry(LOCAL),
         bearerEntry(ADDITIONAL_REMOTE, "direct-other", "https://other.example.test"),
-        remoteEntry(SSH),
+        remoteEntry(DIRECT_TARGET),
       ]),
     );
     expect(registry.get(localIdsAtom)).toBe(first);
@@ -371,7 +371,7 @@ describe("createRunningThreadKeepAliveAtom", () => {
         bearerEntry(WSL, desktopLocalConnectionId("wsl-ubuntu"), "http://127.0.0.1:4100"),
         bearerEntry(REMOTE, "direct-remote", "https://remote.example.com"),
         bearerEntry(ADDITIONAL_REMOTE, "direct-other", "https://other.example.test"),
-        remoteEntry(SSH),
+        remoteEntry(DIRECT_TARGET),
       ]),
     ).pipe(Atom.keepAlive);
     const h = makeHarness(createLocalKeepAliveEnvironmentIdsAtom(catalogAtom));
@@ -394,7 +394,7 @@ describe("createRunningThreadKeepAliveAtom", () => {
       fullShell("other-remote-run", "running"),
       remoteInputShell,
     ]);
-    h.registry.set(h.threads(SSH), [fullShell("ssh-run", "running")]);
+    h.registry.set(h.threads(DIRECT_TARGET), [fullShell("direct-target-run", "running")]);
 
     // Only desktop-local environments mount background detail streams.
     expect(h.openStreams()).toEqual(["local-wsl:wsl-run", "local:local-run"]);

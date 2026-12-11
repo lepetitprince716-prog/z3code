@@ -73,7 +73,7 @@ function primarySocketUrl(
   if (url.pathname === "" || url.pathname === "/") {
     url.pathname = "/ws";
   }
-  appendClientConnectionParams(url, clientMetadata, "direct", owners);
+  appendClientConnectionParams(url, clientMetadata, owners);
   return url.toString();
 }
 
