@@ -103,7 +103,8 @@ const syntheticSdk = (ownership: Ownership | undefined) => `{
     },
     useTaskSpace: async (name) => {
       record("useTaskSpace " + name);
-      if (find(name)?.ownership !== "agent") throw new Error("not the agent's space");
+      if (!find(name)) throw Object.assign(new Error("not found"), { error_code: "EGO_TASK_SPACE_NOT_FOUND" });
+      if (find(name).ownership !== "agent") throw new Error("not the agent's space");
       return taskSpace(name);
     },
     takeOverTaskSpace: async (name) => (record("takeOverTaskSpace " + name), taskSpace(name)),
