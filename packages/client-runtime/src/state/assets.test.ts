@@ -22,7 +22,7 @@ import {
 } from "../connection/model.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
-import { resolveMediaSource } from "../mediaSource.ts";
+import { classifyMarkdownImageSource } from "../markdownImages.ts";
 import type * as RpcSession from "../rpc/session.ts";
 import {
   ASSET_URL_MAX_IN_FLIGHT,
@@ -254,12 +254,18 @@ describe("desktop-local media fallback", () => {
       Atom.make({ environmentId: local, httpBaseUrl: "https://media-local.test" }),
     );
     const load = (source: string) => {
-      const media = resolveMediaSource(source, { threadId, workspaceRoot: "/tmp/repo" });
-      if (media?.access !== "environment") throw new Error(`${source} is not host media`);
+      const file = classifyMarkdownImageSource(source, "/tmp/repo");
+      if (file._tag !== "WorkspaceFile") throw new Error(`${source} is not host media`);
+      const resource = {
+        _tag: "media-file",
+        threadId,
+        path: file.path,
+        ...(file.relative ? { hostOnly: true as const } : {}),
+      } as const;
       calls.length = 0;
       return AtomRegistry.getResult(
         registry,
-        atoms.createUrl({ environmentId: remote, input: { resource: media.resource } }),
+        atoms.createUrl({ environmentId: remote, input: { resource } }),
       ).pipe(
         Effect.result,
         Effect.map((result) => ({ loaded: result._tag === "Success", calls: [...calls] })),

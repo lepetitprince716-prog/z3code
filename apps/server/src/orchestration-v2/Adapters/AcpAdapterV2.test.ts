@@ -3950,9 +3950,8 @@ describe("AcpAdapterV2", () => {
           key: "mcp:weather",
           name: "Weather",
           kind: "integration",
-          icon: { _tag: "themed-logo", logoUrl: "https://example.com/weather.png" },
         });
-        assert.deepEqual(item?.toolIcon, item?.toolSource?.icon);
+        assert.isUndefined(item?.toolIcon);
       }
       assert.isTrue(
         items.some(

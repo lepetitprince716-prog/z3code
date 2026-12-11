@@ -260,8 +260,6 @@ export const AgentMcpServer = Schema.Struct({
   /** Settings T3 keeps no place for, such as a working folder or timeouts. */
   dropped: Schema.Array(Schema.String),
   sources: Schema.Array(AgentMcpServerSource),
-  /** Its icon as a small data URL: the one it advertises, else its site's favicon. */
-  icon: Schema.optionalKey(Schema.String),
 });
 export type AgentMcpServer = typeof AgentMcpServer.Type;
 

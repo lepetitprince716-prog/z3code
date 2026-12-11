@@ -1,22 +1,16 @@
 import { useGT } from "gt-react";
 import { DownloadIcon, ExternalLinkIcon } from "lucide-react";
 
-import { resolveExternalWebLinkHost } from "../chat/externalLinkContextMenu";
 import { Button } from "../ui/button";
-import { resolveProtocolRelativeMediaUrl } from "./mediaContent";
 
 export function OpenMediaLink(props: {
-  readonly originalUrl?: string | undefined;
-  readonly src?: string | null | undefined;
+  readonly src: string | null | undefined;
   readonly fileName?: string | undefined;
   readonly className?: string | undefined;
 }) {
   const gt = useGT();
-  const originalUrl =
-    resolveExternalWebLinkHost(props.originalUrl) !== null ? props.originalUrl : undefined;
-  const source = originalUrl ?? props.src;
-  if (!source) return null;
-  const url = resolveProtocolRelativeMediaUrl(source);
+  const url = props.src;
+  if (!url) return null;
   let isBlob = false;
   try {
     const protocol = new URL(url).protocol;
@@ -40,7 +34,7 @@ export function OpenMediaLink(props: {
       }
     >
       {isBlob ? <DownloadIcon /> : <ExternalLinkIcon />}
-      {originalUrl ? gt`Open original` : isBlob ? gt`Download video` : gt`Open in browser`}
+      {isBlob ? gt`Download video` : gt`Open in browser`}
     </Button>
   );
 }

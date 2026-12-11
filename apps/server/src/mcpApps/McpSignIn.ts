@@ -1,7 +1,6 @@
 import {
   type McpGatewayServerInput,
   type McpGatewayServers,
-  type McpServerIcons as McpServerIconsResult,
   type McpGatewaySignInCompleteInput,
   type McpGatewaySignInStartResult,
   type McpServerConfig,
@@ -9,7 +8,6 @@ import {
   type McpServerName,
   type ServerSettings as ServerSettingsValue,
   mcpServerTransportSummary,
-  mcpServerVariableRecord,
   ProviderMcpSignInError,
   type ResolvedMcpServer,
   type ProviderMcpSignInCompleteInput,
@@ -31,7 +29,6 @@ import * as Schema from "effect/Schema";
 
 import * as McpClientOAuth from "../mcp/McpClientOAuth.ts";
 import * as McpGateway from "../mcp/McpGateway.ts";
-import * as McpServerIcons from "../mcp/McpServerIcons.ts";
 import {
   environmentReferenceNames,
   expandEnvironmentReferences,
@@ -62,8 +59,6 @@ export class McpSignIn extends Context.Service<
     ) => Effect.Effect<ProviderMcpSignInCompleteResult, ProviderMcpSignInError>;
     /** The environment's servers as the gateway sees them, for Settings → Tools. No secrets. */
     readonly gatewayServers: Effect.Effect<McpGatewayServers, ServerSettingsError>;
-    /** Each server's icon, without the status checks `gatewayServers` makes. */
-    readonly serverIcons: Effect.Effect<McpServerIconsResult, ServerSettingsError>;
     /** T3's own sign-in to one of the environment's servers, outside any thread. */
     readonly gatewaySignInStart: (
       input: McpGatewayServerInput,
@@ -104,7 +99,6 @@ const make = Effect.gen(function* () {
 
   const gateway = yield* Effect.serviceOption(McpGateway.McpGateway);
   const oauth = yield* Effect.serviceOption(McpClientOAuth.McpClientOAuth);
-  const icons = yield* Effect.serviceOption(McpServerIcons.McpServerIcons);
 
   const fail = (server: string, detail: string) => new ProviderMcpSignInError({ server, detail });
 
@@ -477,49 +471,6 @@ const make = Effect.gen(function* () {
             ? undefined
             : ("labs-off" as const);
 
-  /**
-   * Signed in, the server is asked for the icon it advertises, as an agent's request would. The
-   * token is fetched outside the icon lookup's time limit, so a refresh isn't cut off.
-   */
-  const iconOf = Effect.fn("McpSignIn.iconOf")(function* (
-    server: ResolvedMcpServer,
-    holds: boolean,
-  ) {
-    if (Option.isNone(icons) || server.transport.type !== "http") return undefined;
-    // A refresh it starts must finish and save, or a rotated token could be lost.
-    const token =
-      holds && Option.isSome(oauth)
-        ? yield* oauth.value.accessToken(server).pipe(Effect.uninterruptible)
-        : undefined;
-    return yield* icons.value.iconFor(
-      server.transport.url,
-      token === undefined
-        ? undefined
-        : {
-            ...mcpServerVariableRecord(server.transport.headers),
-            authorization: `Bearer ${token}`,
-          },
-    );
-  });
-
-  const serverIcons = Effect.gen(function* () {
-    const { servers } = yield* environmentServers;
-    const found = yield* Effect.forEach(
-      servers,
-      (server) =>
-        Effect.gen(function* () {
-          const holds =
-            Option.isSome(oauth) &&
-            server.transport.type === "http" &&
-            (yield* oauth.value.holdsToken(server));
-          const icon = yield* iconOf(server, holds);
-          return icon === undefined ? [] : [[server.name, icon] as const];
-        }),
-      { concurrency: 4 },
-    );
-    return { icons: Object.fromEntries(found.flat()) };
-  }).pipe(Effect.withSpan("McpSignIn.serverIcons"));
-
   const gatewayServers = Effect.gen(function* () {
     const { enabled, servers, switchedOn, summaries } = yield* environmentServers;
     const listed = yield* Effect.forEach(
@@ -545,25 +496,18 @@ const make = Effect.gen(function* () {
                   // Too slow to answer reads the same as no answer.
                   Effect.map(Option.getOrElse(() => "unreachable" as const)),
                 );
-          const icon = yield* iconOf(server, holds);
-          // The icon's token refresh can find the grant revoked and drop it.
-          const stillHolds =
-            holds && Option.isSome(oauth) ? yield* oauth.value.holdsToken(server) : holds;
           return {
             name: server.name,
             summary: summaries.get(server.name) ?? "",
-            ...(icon === undefined ? {} : { icon }),
             ...(unavailable === undefined ? {} : { unavailable }),
             signIn:
-              signIn === "signedIn" && stillHolds
+              signIn === "signedIn"
                 ? ("signed-in" as const)
-                : signIn === "signedIn"
+                : signIn === "signedOut"
                   ? ("signed-out" as const)
-                  : signIn === "signedOut"
-                    ? ("signed-out" as const)
-                    : signIn === "unreachable"
-                      ? ("unreachable" as const)
-                      : ("no-sign-in" as const),
+                  : signIn === "unreachable"
+                    ? ("unreachable" as const)
+                    : ("no-sign-in" as const),
           };
         }),
       { concurrency: 4 },
@@ -828,7 +772,6 @@ const make = Effect.gen(function* () {
     start,
     complete,
     gatewayServers,
-    serverIcons,
     gatewaySignInStart,
     gatewaySignInComplete,
     gatewaySignOut,

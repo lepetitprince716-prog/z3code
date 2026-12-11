@@ -13,8 +13,7 @@ import { useMcpSignInDialog } from "./McpSignInDialog";
 import { WorkLogRow } from "./WorkLog";
 
 /**
- * The sign-in that finishes a server an agent just added for the user: a card with the server's
- * icon and address, settling into a quiet row once T3 holds the sign-in.
+ * A server added by an agent shows a sign-in card until T3 holds the sign-in.
  */
 export function McpSignInCard({
   environmentId,
@@ -35,7 +34,7 @@ export function McpSignInCard({
   const signedInHere = useAtomValue(
     threadEnvironment.mcpSignedInAtom(environmentId, { threadId, server, noticeAt }),
   );
-  // The icon and address Settings → Tools shows; absent for a server only the agent configures.
+  // A server configured only in the agent is absent from the gateway list.
   const gateway = useEnvironmentQuery(
     serverEnvironment.mcpGatewayServers({ environmentId, input: {} }),
     useMessages(),
@@ -61,13 +60,12 @@ export function McpSignInCard({
         : { ok: true, value: result.value };
     },
   });
-  const icon = <McpServerIcon icon={listed?.icon} />;
 
   if (signedIn || !allowed) {
     return (
       <WorkLogRow
         data-v2-item-type="system_notice"
-        icon={icon}
+        icon={<McpServerIcon />}
         label={
           <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
             <span className="truncate">
@@ -93,7 +91,7 @@ export function McpSignInCard({
     >
       <div className="flex min-w-0 items-center gap-3">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-background">
-          <McpServerIcon icon={listed?.icon} className="size-5" />
+          <McpServerIcon className="size-5" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <p className="truncate text-sm font-medium text-foreground">

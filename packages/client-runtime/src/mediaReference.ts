@@ -1,14 +1,10 @@
 import { isWindowsAbsolutePath } from "@t3tools/shared/path";
 
-import { safeDecodeURIComponent } from "@t3tools/shared/markdownLinks";
-
-export type MediaReference =
-  | {
-      readonly kind: "file";
-      readonly path: string;
-      readonly relativePath?: string;
-    }
-  | { readonly kind: "url"; readonly url: string };
+export interface MediaReference {
+  readonly kind: "file";
+  readonly path: string;
+  readonly relativePath?: string;
+}
 
 function absolutePathParts(path: string) {
   const windows = isWindowsAbsolutePath(path) || path.startsWith("//");
@@ -30,10 +26,7 @@ function absolutePathParts(path: string) {
   return { root: windows ? root.toLowerCase() : root, segments, windows };
 }
 
-export function mediaFileReference(
-  path: string,
-  workspaceRoot?: string | null,
-): Extract<MediaReference, { kind: "file" }> {
+export function mediaFileReference(path: string, workspaceRoot?: string | null): MediaReference {
   const target = absolutePathParts(path);
   const workspace = workspaceRoot ? absolutePathParts(workspaceRoot) : undefined;
   if (
@@ -57,34 +50,7 @@ export function mediaFileReference(
   };
 }
 
-/** Pass the authored source, not a generated URL used by the media player. */
-export function mediaUrlReference(
-  url: string,
-): Extract<MediaReference, { kind: "url" }> | undefined {
-  if (!/^(?:https?:\/\/|\/\/)/i.test(url)) return undefined;
-  try {
-    const parsed = new URL(url.startsWith("//") ? `https:${url}` : url);
-    return parsed.protocol === "http:" || parsed.protocol === "https:"
-      ? { kind: "url", url }
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** Local paths are already decoded; URL filename escapes are decoded exactly once. */
 export function mediaReferenceFileName(reference: MediaReference): string | undefined {
-  if (reference.kind === "file") {
-    const windows = isWindowsAbsolutePath(reference.path) || reference.path.startsWith("//");
-    return reference.path.split(windows ? /[\\/]/ : "/").at(-1) || undefined;
-  }
-
-  let basename: string | undefined;
-  try {
-    const url = reference.url;
-    basename = new URL(url.startsWith("//") ? `https:${url}` : url).pathname.split("/").at(-1);
-  } catch {
-    return undefined;
-  }
-  return basename ? safeDecodeURIComponent(basename) : undefined;
+  const windows = isWindowsAbsolutePath(reference.path) || reference.path.startsWith("//");
+  return reference.path.split(windows ? /[\\/]/ : "/").at(-1) || undefined;
 }

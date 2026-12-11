@@ -6,42 +6,11 @@ import { resolveMediaSource } from "./mediaSource.ts";
 const threadId = ThreadId.make("thread-1");
 
 describe("resolveMediaSource", () => {
-  describe("direct URLs", () => {
-    it.each(["https://cdn.example.com/tone.mp3"])(
-      "keeps %s out of the image and video viewer",
-      (href) => {
-        expect(resolveMediaSource(href, { threadId })).toBeNull();
-        expect(resolveMediaSource(href, { threadId, imageEmbed: true })).toBeNull();
-      },
-    );
-
-    it("keeps the authored URL and decodes the display name once", () => {
-      const href = "https://cdn.example.com/clip%20one%2520%2Emp4?signature=a%2fb#t=2";
-      expect(resolveMediaSource(href, { threadId })).toEqual({
-        kind: "video",
-        mimeType: "video/mp4",
-        name: "clip one%20.mp4",
-        reference: { kind: "url", url: href },
-        srcFragment: "#t=2",
-        access: "direct",
-        uri: href,
-      });
-    });
-
-    it("accepts extensionless image embeds only when asked", () => {
-      const href = "https://cdn.example.com/render?id=42";
-      expect(resolveMediaSource(href, { threadId })).toBeNull();
-      expect(resolveMediaSource(href, { threadId, imageEmbed: true })).toMatchObject({
-        kind: "image",
-        mimeType: "image/*",
-        name: "render",
-      });
-    });
-  });
-
   describe("host paths", () => {
     it.each(["tone.wav"])("keeps workspace audio %s out of the image fallback", (path) => {
-      expect(resolveMediaSource(path, { threadId, imageEmbed: true })).toBeNull();
+      expect(
+        resolveMediaSource(path, { threadId, imageEmbed: true, resolvedFilePath: path }),
+      ).toBeNull();
       expect(
         resolveMediaSource("authored.wav", {
           threadId,
@@ -54,7 +23,13 @@ describe("resolveMediaSource", () => {
     it.each([["/tmp/frame%23one.png:12", "/tmp/frame#one.png"]])(
       "resolves %s through the environment",
       (href, path) => {
-        expect(resolveMediaSource(href, { threadId, workspaceRoot: "/repo" })).toEqual({
+        expect(
+          resolveMediaSource(href, {
+            threadId,
+            workspaceRoot: "/repo",
+            resolvedFilePath: `${path}:12`,
+          }),
+        ).toEqual({
           kind: "image",
           mimeType: "image/png",
           name: path.split(/[\\/]/).at(-1),
@@ -66,9 +41,13 @@ describe("resolveMediaSource", () => {
       },
     );
 
-    it("joins relative paths to the workspace and records the relative reference", () => {
+    it("records the workspace-relative reference and fragment for a resolved path", () => {
       expect(
-        resolveMediaSource("screens/logo.svg?v=2#mark", { threadId, workspaceRoot: "/repo" }),
+        resolveMediaSource("screens/logo.svg?v=2#mark", {
+          threadId,
+          workspaceRoot: "/repo",
+          resolvedFilePath: "/repo/screens/logo.svg",
+        }),
       ).toEqual({
         kind: "image",
         mimeType: "image/svg+xml",
@@ -80,7 +59,7 @@ describe("resolveMediaSource", () => {
         },
         srcFragment: "#mark",
         access: "environment",
-        resource: { _tag: "media-file", threadId, path: "/repo/screens/logo.svg", hostOnly: true },
+        resource: { _tag: "media-file", threadId, path: "/repo/screens/logo.svg" },
       });
     });
   });
