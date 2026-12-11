@@ -6236,16 +6236,6 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
   adapterOptions: ClaudeAdapterV2Options,
 ) {
   const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
-  const gatewaySignInRequired = (threadId: ThreadId, server: string) =>
-    mcpSessions
-      .read(threadId)
-      .pipe(
-        Effect.flatMap((session) =>
-          session?.gatewaySignInRequired === undefined
-            ? Effect.succeed(false)
-            : session.gatewaySignInRequired(server),
-        ),
-      );
   // `onElicitation` shows T3 Code's own requests and passes on the person's answer to each.
   yield* mcpSessions.showsApprovalRequests(adapterOptions.instanceId);
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -9751,11 +9741,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             if (status.status === "connected") announcedMcpSignIns.delete(key);
             // Every claude.ai connector the user never connected reports this too.
             if (status.scope === "claudeai") continue;
-            const needsSignIn =
-              status.status === "needs-auth" ||
-              (status.status === "failed" &&
-                (yield* gatewaySignInRequired(context.input.threadId, status.name)));
-            if (!needsSignIn) continue;
+            if (status.status !== "needs-auth") continue;
             if (announcedMcpSignIns.has(key)) continue;
             if (yield* ServerSettings.mcpSignInNoticeDismissed(serverSettings, status.name))
               continue;
@@ -16169,21 +16155,6 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 ),
               );
               return { authorizationUrl };
-            }),
-            reconnect: Effect.fn("ClaudeAdapterV2.mcpSignIn.reconnect")(function* ({
-              providerThread,
-              server,
-            }) {
-              const liveQuery = yield* liveQueryForThread(providerThread);
-              yield* liveQuery.query.reconnectMcpServer(server).pipe(
-                Effect.mapError(
-                  () =>
-                    new ProviderMcpSignInError({
-                      server,
-                      detail: `Signed in, but ${server} didn't reconnect. Restart the agent session to use it.`,
-                    }),
-                ),
-              );
             }),
             complete: Effect.fn("ClaudeAdapterV2.mcpSignIn.complete")(function* ({
               providerThread,
