@@ -5,6 +5,10 @@ import {
   extractInlineCodeSpans,
   extractMarkdownLinkHrefs,
   resolveMarkdownFileLinkTarget,
+  INLINE_CODE_FILE_LINK_REGEX,
+  inlineCodeFilePathCandidate,
+  isMarkdownFileLinkLabel,
+  parseMarkdownFileLink,
 } from "./markdownLinks.ts";
 
 it.each(["https://example.invalid/a.png", "//example.invalid/a.png"])(
@@ -13,13 +17,6 @@ it.each(["https://example.invalid/a.png", "//example.invalid/a.png"])(
     expect(classifyMarkdownImageSource(uri, "/repo")).toEqual({ _tag: "Remote", uri });
   },
 );
-
-import {
-  INLINE_CODE_FILE_LINK_REGEX,
-  inlineCodeFilePathCandidate,
-  isMarkdownFileLinkLabel,
-  parseMarkdownFileLink,
-} from "./markdownLinks.ts";
 
 describe("isMarkdownFileLinkLabel", () => {
   // regression: #15509 descriptive labels are not mistaken for the linked file name

@@ -345,6 +345,10 @@ export type MarkdownImageSource =
   | { readonly _tag: "WorkspaceFile"; readonly path: string; readonly relative?: true }
   | { readonly _tag: "Blocked" };
 
+export function remoteMarkdownImageLabel(uri: string, alt: unknown): string {
+  return (typeof alt === "string" && alt) || uri;
+}
+
 // A POSIX filename may contain a backslash, so only Windows roots treat it as a separator.
 function joinWorkspacePath(workspaceRoot: string, relativePath: string): string {
   if (!isWindowsAbsolutePath(workspaceRoot)) {

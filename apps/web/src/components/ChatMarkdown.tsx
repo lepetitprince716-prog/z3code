@@ -13,6 +13,7 @@ import {
   extractMarkdownLinkHrefs,
   inlineCodeFilePathCandidate,
   parseMarkdownSandboxFileLink,
+  remoteMarkdownImageLabel,
 } from "@t3tools/shared/markdownLinks";
 import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 import { taskListMarkerOffset } from "@t3tools/shared/markdownTaskEdits";
@@ -408,8 +409,7 @@ function safeUrl(value: string): string {
     : "";
 }
 
-function markdownUrlTransform(href: string, key: string, node: HastElement) {
-  if (node.tagName === "img" && key === "src" && /^(?:data:|blob:)/i.test(href)) return href;
+function markdownUrlTransform(href: string) {
   if (parseAssistantCitationHref(href)) return href;
   if (parseComposerContextHref(href)) return href;
   if (parseThreadLinkHref(href)) return href;
@@ -621,7 +621,7 @@ function useChatMarkdownState(
   const canUseShellActions =
     canOperateHost &&
     canUseMarkdownFileShellActions(environmentId, remoteOpen.state.mode, remoteOpen.isResolved);
-  const openMarkdownMedia = (source: string, resolvedFilePath?: string) => {
+  const openMarkdownMedia = (source: string, resolvedFilePath: string) => {
     const requestId = ++mediaRequestId.current;
     void resolveMarkdownMediaPreview({
       source,
@@ -1538,7 +1538,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
     const imageSource = classifyMarkdownImageSource(classifiedSrc, imageBaseDir ?? cwd);
     if (imageSource._tag === "Remote") {
       const { uri } = imageSource;
-      const label = altText || uri;
+      const label = remoteMarkdownImageLabel(uri, alt);
       if (inLink) return label;
       const host = resolveExternalWebLinkHost(uri);
       return (

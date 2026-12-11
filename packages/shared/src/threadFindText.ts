@@ -18,6 +18,7 @@ import {
   extractMarkdownLinkHrefs,
   extractInlineCodeSpans,
   inlineCodeFilePathCandidate,
+  remoteMarkdownImageLabel,
   resolveMarkdownFileLink,
   shouldRenderMarkdownImageAsFileLink,
 } from "./markdownLinks.ts";
@@ -197,8 +198,7 @@ function markdownThreadFindText(
           const { authoredSrc, classifiedSrc } = source;
           const image = classifyMarkdownImageSource(classifiedSrc, cwd);
           if (image._tag === "Remote") {
-            const alt = node.properties?.alt;
-            text += (typeof alt === "string" && alt) || image.uri;
+            text += remoteMarkdownImageLabel(image.uri, node.properties?.alt);
             return;
           }
           if (shouldRenderMarkdownImageAsFileLink(image, mediaKindFromPath(classifiedSrc))) {

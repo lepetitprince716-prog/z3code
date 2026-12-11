@@ -4,14 +4,6 @@ import { m } from "~/i18n/messages";
 
 export type AttachPreviewFile = (readFile: () => Promise<File>) => Promise<void>;
 
-/** Resolves web references without inheriting the desktop renderer's custom app scheme. */
-export function resolveProtocolRelativeMediaUrl(src: string): string {
-  if (!src.startsWith("//")) return src;
-  const protocol =
-    typeof window !== "undefined" && window.location.protocol === "http:" ? "http:" : "https:";
-  return `${protocol}${src}`;
-}
-
 // Data URL escapes are raw bytes, not UTF-8, so `%89` must stay one byte.
 function decodePercentBytes(payload: string) {
   const encoder = new TextEncoder();
@@ -26,7 +18,6 @@ function decodePercentBytes(payload: string) {
   );
 }
 
-/** Decodes inline media locally without fetch. */
 function readDataUrlBlob(src: string): Blob {
   // A fragment is never part of the payload; a literal `#` in data must be escaped as `%23`.
   const url = src.split("#", 1)[0] ?? src;
