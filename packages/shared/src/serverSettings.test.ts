@@ -476,7 +476,6 @@ describe("serverSettings helpers", () => {
       overrides: {},
     });
     expect(next.backgroundActivityProfile).toBe("battery-saver");
-    expect(Duration.toMillis(next.automaticGitFetchInterval)).toBe(0);
     expect(Duration.toMillis(next.providerHealthRefreshInterval)).toBe(
       Duration.toMillis(Duration.minutes(15)),
     );
@@ -484,7 +483,7 @@ describe("serverSettings helpers", () => {
 
   it("turns legacy interval patches into custom background activity overrides", () => {
     const next = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-      automaticGitFetchInterval: Duration.seconds(15),
+      providerHealthRefreshInterval: Duration.seconds(15),
     });
 
     expect(next.backgroundActivity).toEqual({
@@ -492,12 +491,14 @@ describe("serverSettings helpers", () => {
       profile: "custom",
       baseProfile: "balanced",
       overrides: {
-        automaticGitFetchInterval: Duration.seconds(15),
+        providerHealthRefreshInterval: Duration.seconds(15),
       },
     });
     expect(resolveServerBackgroundActivitySettings(next).profile).toBe("balanced");
     expect(
-      Duration.toMillis(resolveServerBackgroundActivitySettings(next).automaticGitFetchInterval),
+      Duration.toMillis(
+        resolveServerBackgroundActivitySettings(next).providerHealthRefreshInterval,
+      ),
     ).toBe(15_000);
   });
 
@@ -505,7 +506,6 @@ describe("serverSettings helpers", () => {
     const current = {
       ...DEFAULT_SERVER_SETTINGS,
       backgroundActivityProfile: "performance" as const,
-      automaticGitFetchInterval: Duration.seconds(7),
       providerHealthRefreshInterval: Duration.minutes(4),
     };
 
@@ -521,12 +521,10 @@ describe("serverSettings helpers", () => {
       profile: "custom",
       baseProfile: "performance",
       overrides: {
-        automaticGitFetchInterval: Duration.seconds(7),
         providerHealthRefreshInterval: Duration.minutes(4),
       },
     });
     expect(next.backgroundActivityProfile).toBe("performance");
-    expect(Duration.toMillis(next.automaticGitFetchInterval)).toBe(7_000);
     expect(Duration.toMillis(next.providerHealthRefreshInterval)).toBe(240_000);
   });
 });

@@ -30,7 +30,7 @@ import type {
   VcsStatusStreamEvent,
   VcsStatusSubscriptionInput,
 } from "@t3tools/contracts";
-import { DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL } from "@t3tools/contracts";
+
 import { mergeGitStatusParts } from "@t3tools/shared/git";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { routineSpan } from "@t3tools/shared/observability";
@@ -38,8 +38,8 @@ import { routineSpan } from "@t3tools/shared/observability";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import type * as GitVcsDriver from "./GitVcsDriver.ts";
-import { VcsAutomaticFetchInterval } from "./VcsAutomaticFetchInterval.ts";
 
+const VCS_STATUS_POLL_INTERVAL = Duration.seconds(30);
 const VCS_STATUS_REFRESH_FAILURE_BASE_DELAY = Duration.seconds(30);
 const VCS_STATUS_REFRESH_FAILURE_MAX_DELAY = Duration.minutes(15);
 // Polls that publish nothing back off up to this; any published change resumes the interval.
@@ -341,7 +341,6 @@ const normalizeCwd = (cwd: string) =>
 
 /** @public */
 export const make = Effect.gen(function* () {
-  const automaticFetchInterval = yield* VcsAutomaticFetchInterval;
   const workflow = yield* GitWorkflowService.GitWorkflowService;
   const backgroundPolicy = yield* BackgroundPolicy.BackgroundPolicy;
   const fs = yield* FileSystem.FileSystem;
@@ -639,8 +638,7 @@ export const make = Effect.gen(function* () {
       cwd,
       Effect.gen(function* () {
         const latest = yield* getCachedStatus(cwd);
-        const refreshUpstream = !Duration.isZero(yield* automaticFetchInterval);
-        const remote = latest?.remote ?? (yield* readRemoteStatus(cwd, { refreshUpstream })).remote;
+        const remote = latest?.remote ?? (yield* readRemoteStatus(cwd)).remote;
         yield* updateCachedRemoteStatus(cwd, remote);
         const parts = yield* getStatusParts(cwd);
         return mergeGitStatusParts(parts.local, parts.remote);
@@ -716,15 +714,12 @@ export const make = Effect.gen(function* () {
     yield* workflow.invalidateRemoteStatus(cwd);
     const previousRemote = (yield* getCachedStatus(cwd))?.remote;
     const { statusDetails, ...remoteOptions } = options ?? {};
-    const poll = readPollInputs
-      ? yield* workflow.readStatusPoll(cwd, branch, remoteOptions.refreshUpstream !== false)
-      : null;
+    const poll = readPollInputs ? yield* workflow.readStatusPoll(cwd, branch) : null;
     const details = poll?.details ?? statusDetails;
     const remote = yield* workflow.remoteStatus(
       { cwd },
       {
         ...remoteOptions,
-        ...(readPollInputs ? { refreshUpstream: false } : {}),
         ...(details?.branch === branch ? { statusDetails: details } : {}),
       },
     );
@@ -734,7 +729,7 @@ export const make = Effect.gen(function* () {
       remote?.hasUpstream && latest?.remote !== previousRemote && latest?.remote?.branch === branch
         ? yield* workflow.upstreamDivergence(cwd)
         : null;
-    // Lets open branch pickers reload once a background fetch has moved refs.
+    // Lets open branch pickers reload when refs move.
     const refsRevision = poll?.refsGeneration ?? previousRemote?.value?.refsRevision;
     const value =
       remote === null
@@ -768,7 +763,6 @@ export const make = Effect.gen(function* () {
   const refreshRemoteStatus = Effect.fn("VcsStatusBroadcaster.refreshRemoteStatus")(function* (
     cwd: string,
     options?: {
-      readonly refreshUpstream?: boolean;
       /** Git inputs seen before this poller's last full local read. */
       readonly inputsAtLocalRead?: Ref.Ref<string | null>;
     },
@@ -781,7 +775,7 @@ export const make = Effect.gen(function* () {
           remote: remoteRead,
           inputStamp,
           refreshedLocal,
-        } = yield* readRemoteStatus(cwd, options, inputsAtLocalRead !== undefined);
+        } = yield* readRemoteStatus(cwd, undefined, inputsAtLocalRead !== undefined);
         // Base refs and merge bases can move without changing divergence counts.
         if (inputsAtLocalRead === undefined) {
           if (!refreshedLocal) yield* refreshLocalStatusCore(cwd);
@@ -800,12 +794,11 @@ export const make = Effect.gen(function* () {
       return yield* withRemoteWriteLock(
         cwd,
         Effect.gen(function* () {
-          const refreshUpstream = !Duration.isZero(yield* automaticFetchInterval);
           // Bump the PR lookup epoch after earlier remote writers have finished.
           yield* workflow.invalidateStatus(cwd);
-          const { remote: remoteRead } = yield* readRemoteStatus(cwd, { refreshUpstream });
+          const { remote: remoteRead } = yield* readRemoteStatus(cwd);
           yield* updateCachedRemoteStatus(cwd, remoteRead, { publish: true });
-          // A fetch, ours or not, can move the base used for local Changes totals.
+          // An external fetch can move the base used for local Changes totals.
           const refs =
             refsBeforeLocalRead === null ? null : yield* workflow.readStatusRefreshRefs(cwd);
           if (refs === null || refs !== refsBeforeLocalRead) {
@@ -876,7 +869,6 @@ export const make = Effect.gen(function* () {
           const statusDetails = upstreamReads.get(cwd);
           upstreamReads.delete(cwd);
           const { remote: remoteRead } = yield* readRemoteStatus(cwd, {
-            refreshUpstream: false,
             refreshMissingPullRequest: true,
             ...(statusDetails ? { statusDetails } : {}),
           });
@@ -898,15 +890,7 @@ export const make = Effect.gen(function* () {
     const idleRef = yield* Ref.make({ streak: 0, ticks: 0, activity: 0 });
     const activity = { changes: 0 };
     const refreshRemoteStatusIfEnabled = Effect.gen(function* () {
-      const configuredInterval = yield* automaticFetchInterval;
-      const activeInterval = Duration.isZero(configuredInterval)
-        ? DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL
-        : configuredInterval;
       const needsInitialRefresh = yield* Ref.get(needsInitialRefreshRef);
-      if (Duration.isZero(configuredInterval) && !needsInitialRefresh) {
-        return activeInterval;
-      }
-
       const idle = yield* Ref.updateAndGet(idleRef, (state) => ({
         ...state,
         ticks: state.ticks + 1,
@@ -914,7 +898,8 @@ export const make = Effect.gen(function* () {
       const maxIdleTicks = Math.max(
         1,
         Math.floor(
-          Duration.toMillis(VCS_STATUS_IDLE_POLL_MAX_DELAY) / Duration.toMillis(activeInterval),
+          Duration.toMillis(VCS_STATUS_IDLE_POLL_MAX_DELAY) /
+            Duration.toMillis(VCS_STATUS_POLL_INTERVAL),
         ),
       );
       if (
@@ -922,7 +907,7 @@ export const make = Effect.gen(function* () {
         activity.changes === idle.activity &&
         idle.ticks < Math.min(2 ** idle.streak, maxIdleTicks)
       ) {
-        return activeInterval;
+        return VCS_STATUS_POLL_INTERVAL;
       }
 
       const demandCwds = yield* Ref.get(demandCwdsRef);
@@ -938,11 +923,10 @@ export const make = Effect.gen(function* () {
           { concurrency: "unbounded" },
         )).some(Boolean);
       if (!shouldRun) {
-        return activeInterval;
+        return VCS_STATUS_POLL_INTERVAL;
       }
 
       const exit = yield* refreshRemoteStatus(cwd, {
-        refreshUpstream: !Duration.isZero(configuredInterval),
         inputsAtLocalRead: inputsAtLocalReadRef,
       }).pipe(Effect.exit);
       const changes = activity.changes;
@@ -954,7 +938,7 @@ export const make = Effect.gen(function* () {
           ticks: 0,
           activity: changes,
         });
-        return activeInterval;
+        return VCS_STATUS_POLL_INTERVAL;
       }
       yield* Ref.set(idleRef, { streak: 0, ticks: 0, activity: changes });
 
@@ -967,7 +951,7 @@ export const make = Effect.gen(function* () {
         consecutiveFailuresRef,
         (count) => count + 1,
       );
-      const nextDelay = remoteRefreshFailureDelay(consecutiveFailures, activeInterval);
+      const nextDelay = remoteRefreshFailureDelay(consecutiveFailures, VCS_STATUS_POLL_INTERVAL);
       yield* Effect.logWarning("VCS remote status refresh failed", {
         cwdLength: cwd.length,
         ...remoteRefreshFailureDiagnostics(exit.cause),
@@ -977,14 +961,7 @@ export const make = Effect.gen(function* () {
       return nextDelay;
     });
 
-    if (!refreshImmediately) {
-      const configuredInterval = yield* automaticFetchInterval;
-      yield* Effect.sleep(
-        Duration.isZero(configuredInterval)
-          ? DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL
-          : configuredInterval,
-      );
-    }
+    if (!refreshImmediately) yield* Effect.sleep(VCS_STATUS_POLL_INTERVAL);
 
     pollerActivity.set(cwd, activity);
     // Each idle poll runs about ten fast Git processes; let the local trace file sample them.
@@ -1197,7 +1174,7 @@ export const make = Effect.gen(function* () {
     function* (cwd: string) {
       if (!detailedSubscribers.has(cwd)) return;
       if ((yield* getCachedStatus(cwd))?.remote) {
-        yield* refreshRemoteStatus(cwd, { refreshUpstream: false });
+        yield* refreshRemoteStatus(cwd);
       } else {
         yield* refreshLocalStatusCore(cwd);
       }

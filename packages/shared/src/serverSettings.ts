@@ -359,7 +359,6 @@ export function applyServerSettingsPatch(
     setModelsHidden,
     setProviderModelOrder,
     providerModelPreferences,
-    automaticGitFetchInterval,
     providerHealthRefreshInterval,
     backgroundActivityProfile,
     backgroundActivity,
@@ -382,20 +381,16 @@ export function applyServerSettingsPatch(
       ? {
           schemaVersion: 1 as const,
           profile:
-            automaticGitFetchInterval !== undefined || providerHealthRefreshInterval !== undefined
+            providerHealthRefreshInterval !== undefined
               ? ("custom" as const)
               : backgroundActivityProfile,
-          ...(automaticGitFetchInterval !== undefined || providerHealthRefreshInterval !== undefined
+          ...(providerHealthRefreshInterval !== undefined
             ? { baseProfile: backgroundActivityProfile }
             : {}),
-          overrides: {
-            ...(automaticGitFetchInterval !== undefined ? { automaticGitFetchInterval } : {}),
-            ...(providerHealthRefreshInterval !== undefined
-              ? { providerHealthRefreshInterval }
-              : {}),
-          },
+          overrides:
+            providerHealthRefreshInterval !== undefined ? { providerHealthRefreshInterval } : {},
         }
-      : automaticGitFetchInterval !== undefined || providerHealthRefreshInterval !== undefined
+      : providerHealthRefreshInterval !== undefined
         ? {
             schemaVersion: 1 as const,
             profile: "custom" as const,
@@ -404,10 +399,7 @@ export function applyServerSettingsPatch(
               ...(currentBackgroundActivity.profile === "custom"
                 ? currentBackgroundActivity.overrides
                 : {}),
-              ...(automaticGitFetchInterval !== undefined ? { automaticGitFetchInterval } : {}),
-              ...(providerHealthRefreshInterval !== undefined
-                ? { providerHealthRefreshInterval }
-                : {}),
+              providerHealthRefreshInterval,
             },
           }
         : undefined;
@@ -605,7 +597,6 @@ export function applyServerSettingsPatch(
     ...(patch.reviewGuideModelSelection !== undefined
       ? { reviewGuideModelSelection: patch.reviewGuideModelSelection }
       : {}),
-    ...(automaticGitFetchInterval !== undefined ? { automaticGitFetchInterval } : {}),
     ...(providerHealthRefreshInterval !== undefined ? { providerHealthRefreshInterval } : {}),
   };
   const normalizedBackgroundActivity = normalizeBackgroundActivitySettings(
@@ -618,7 +609,6 @@ export function applyServerSettingsPatch(
     ...withIdleCompaction(nextWithReplacementsBase, patchedIdleCompaction(current, patch)),
     ...deriveLegacyProjectOverrides(nextWithReplacementsBase),
     backgroundActivity: normalizedBackgroundActivity,
-    automaticGitFetchInterval: resolvedBackgroundActivity.automaticGitFetchInterval,
     providerHealthRefreshInterval: resolvedBackgroundActivity.providerHealthRefreshInterval,
     backgroundActivityProfile: resolvedBackgroundActivity.profile,
   };

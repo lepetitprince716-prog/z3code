@@ -491,7 +491,6 @@ describe("sparse ServerSettings wire encoding", () => {
         profile: "performance" as const,
         overrides: {},
       },
-      automaticGitFetchInterval: Duration.seconds(15),
       providerHealthRefreshInterval: Duration.minutes(1),
       backgroundActivityProfile: "performance" as const,
       projectSettingsOverrides: {
@@ -538,7 +537,6 @@ describe("sparse ServerSettings wire encoding", () => {
 
     const roundTripped = decodeSparseServerSettings(JSON.parse(JSON.stringify(sparseCustom)));
     expect(roundTripped).toEqual(customSettings);
-    expect(Duration.toMillis(roundTripped.automaticGitFetchInterval)).toBe(15_000);
     expect(Duration.toMillis(roundTripped.providerHealthRefreshInterval)).toBe(60_000);
     expect(roundTripped.projectScriptOverrides).toEqual(customSettings.projectScriptOverrides);
 

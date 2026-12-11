@@ -394,7 +394,7 @@ export const make = Effect.gen(function* () {
       });
     }),
     upstreamDivergence: Effect.fn("GitWorkflowService.upstreamDivergence")(function* (cwd) {
-      const details = yield* git.statusDetailsRemote(cwd, { refreshUpstream: false });
+      const details = yield* git.statusDetailsRemote(cwd);
       return details.hasUpstream && details.branch !== null
         ? {
             refName: details.branch,

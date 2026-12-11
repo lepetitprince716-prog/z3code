@@ -345,15 +345,6 @@ export interface GitRemoteStatusOptions {
 }
 
 /**
- * Set by a one-time reader, such as the startup automatic pull, that has no later poll to see a
- * slow status fetch land. Its status read waits for a running fetch instead of using the last
- * fetched references after five seconds. The fetch keeps its own safety limit.
- */
-export const AwaitStatusFetch = Context.Reference<boolean>("t3/vcs/AwaitStatusFetch", {
-  defaultValue: () => false,
-});
-
-/**
  * The hooks Git would run for a push from a checkout, and a digest of what the named files hold.
  * What those files go on to run is not part of it.
  */
@@ -426,7 +417,6 @@ export class GitVcsDriver extends Context.Service<
     readonly readStatusPoll: (
       cwd: string,
       branch: string | null,
-      refreshUpstream: boolean,
     ) => Effect.Effect<{
       readonly inputStamp: string;
       readonly inputStampAfterLookup: Effect.Effect<string | null>;

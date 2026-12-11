@@ -55,7 +55,6 @@ import { gitCommandDuration, gitCommandsTotal, withMetrics } from "../observabil
 import { branchNameFromHeadRef } from "./gitRefs.ts";
 import * as GitVcsDriver from "./GitVcsDriver.ts";
 import { removeEmptyDirectory, type RemoveEmptyDirectoryError } from "./removeEmptyDirectory.ts";
-import { VcsAutomaticFetchInterval } from "./VcsAutomaticFetchInterval.ts";
 import { CHECKPOINT_REFS_PREFIX } from "./VcsDriver.ts";
 import {
   gitConfigEnv,
@@ -165,23 +164,8 @@ const REVIEW_DIFF_ARGS = [
   "--submodule=short",
   ...PATCH_RENDER_PREFIX_ARGS,
 ];
-const STATUS_UPSTREAM_REFRESH_INTERVAL = Duration.seconds(15);
-const STATUS_UPSTREAM_REFRESH_TIMEOUT = Duration.seconds(5);
 const PUSH_HOOKS_START_TIMEOUT = Duration.seconds(10);
-const STATUS_UPSTREAM_FETCH_TIMEOUT = Duration.minutes(5);
-// Asking the remote for its HEAD is one more round trip, so the background poll does it less often.
-const REMOTE_HEAD_REFRESH_INTERVAL = Duration.minutes(5);
-const FETCHED_OBJECTS_REPACK_INTERVAL = Duration.hours(1);
-// As long as Git itself waits after a failed `gc --auto` (`gc.logExpiry`).
-const FETCHED_OBJECTS_REPACK_FAILURE_COOLDOWN = Duration.days(1);
-const FETCHED_OBJECTS_REPACK_TIMEOUT = Duration.minutes(5);
-// Git's defaults for `gc.autoPackLimit` and `gc.auto`.
-const FETCHED_OBJECTS_PACK_LIMIT = 50;
-const FETCHED_OBJECTS_LOOSE_LIMIT = 6_700;
-
-const STATUS_UPSTREAM_REFRESH_FAILURE_BASE_COOLDOWN = Duration.seconds(30);
-const STATUS_UPSTREAM_REFRESH_FAILURE_MAX_COOLDOWN = Duration.minutes(15);
-const STATUS_UPSTREAM_REFRESH_CACHE_CAPACITY = 2_048;
+const STATUS_TOTALS_FAILURE_CACHE_CAPACITY = 2_048;
 const REPOSITORY_PATHS_CACHE_CAPACITY = 2_048;
 const REPOSITORY_PATHS_CACHE_TTL = Duration.minutes(10);
 const REPOSITORY_PATHS_REFRESH_COALESCE_TTL = Duration.seconds(5);
@@ -232,18 +216,6 @@ type TraceTailState = {
   processedChars: number;
   remainder: string;
 };
-
-class StatusRemoteRefreshCacheKey extends Data.Class<{
-  gitCommonDir: string;
-  remoteName: string;
-}> {}
-
-function statusUpstreamRefreshFailureCooldown(consecutiveFailures: number): Duration.Duration {
-  const exponent = Math.max(0, consecutiveFailures - 1);
-  const cooldownMs =
-    Duration.toMillis(STATUS_UPSTREAM_REFRESH_FAILURE_BASE_COOLDOWN) * Math.pow(2, exponent);
-  return Duration.min(Duration.millis(cooldownMs), STATUS_UPSTREAM_REFRESH_FAILURE_MAX_COOLDOWN);
-}
 
 class BaseBranchCacheKey extends Data.Class<{
   cwd: string;
@@ -1271,10 +1243,8 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
   const digest = yield* Digest.Digest;
   const random = yield* SecureRandom.SecureRandom;
   const hostPlatform = yield* HostProcess.Platform;
-  const serviceScope = yield* Effect.scope;
   // Keyed by worktree path: a refresh writes beside the index, so removal stops it first.
   const indexRefreshes = yield* FiberMap.make<string>();
-  const automaticFetchInterval = yield* VcsAutomaticFetchInterval;
   type StatusFetchState = {
     phase: "queued" | "running" | "claimed";
     claimed: Deferred.Deferred<void>;
@@ -1287,10 +1257,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       fiber: Fiber.Fiber<void, GitCommandError>;
     }
   >();
-  const statusFetchProcesses = yield* Semaphore.make(4);
-  const remoteHeadRefreshedAt = new Map<string, number>();
-  const fetchedObjectsRepackNotBefore = new Map<string, number>();
-  const fetchedObjectsRepacks = yield* Semaphore.make(1);
 
   // Git runs these around a push: `pre-push`, and `reference-transaction` as it records the
   // pushed ref. Server-side hooks run in the remote, and automatic maintenance is off here.
@@ -2023,410 +1989,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     } satisfies NodeJS.ProcessEnv;
   };
 
-  // Moves finished packs and loose objects into the repository, as Git's own quarantine does. A
-  // pack's index goes last: Git reads a pack as soon as it sees the index.
-  const adoptPrivateObjects = Effect.fn("GitVcsDriver.adoptPrivateObjects")(function* (
-    privateObjects: string,
-    repositoryObjects: string,
-  ) {
-    for (const directory of yield* fileSystem.readDirectory(privateObjects)) {
-      if (directory !== "pack" && !/^[0-9a-f]{2}$/.test(directory)) continue;
-      const names = (yield* fileSystem.readDirectory(path.join(privateObjects, directory)))
-        .filter((name) => !name.startsWith("tmp_"))
-        .toSorted((a, b) => Number(a.endsWith(".idx")) - Number(b.endsWith(".idx")));
-      if (names.length === 0) continue;
-      yield* fileSystem.makeDirectory(path.join(repositoryObjects, directory), { recursive: true });
-      for (const name of names) {
-        const target = path.join(repositoryObjects, directory, name);
-        if (yield* fileSystem.exists(target)) continue;
-        yield* fileSystem.rename(path.join(privateObjects, directory, name), target);
-      }
-    }
-  });
-
-  const deferFetchedObjectsRepack = Effect.fnUntraced(function* (
-    gitCommonDir: string,
-    delay: Duration.Duration,
-  ) {
-    const now = yield* Clock.currentTimeMillis;
-    fetchedObjectsRepackNotBefore.delete(gitCommonDir);
-    fetchedObjectsRepackNotBefore.set(gitCommonDir, now + Duration.toMillis(delay));
-    if (fetchedObjectsRepackNotBefore.size > STATUS_UPSTREAM_REFRESH_CACHE_CAPACITY) {
-      const oldestKey = fetchedObjectsRepackNotBefore.keys().next().value;
-      if (oldestKey !== undefined) fetchedObjectsRepackNotBefore.delete(oldestKey);
-    }
-  });
-
-  // T3's Git never starts auto maintenance (`SERVER_GIT_CONFIG`), so nothing else packs what
-  // background fetches add. A geometric repack merges loose objects and small packs and leaves
-  // a large pack alone, unlike that maintenance's full rewrite. It corrupted repositories before
-  // Git 2.37 and broke on alternates before 2.41; before 2.53 it fails in a partial clone.
-  const repackFetchedObjects = Effect.fn("GitVcsDriver.repackFetchedObjects")(function* (
-    gitCommonDir: string,
-  ) {
-    const cwd = path.basename(gitCommonDir) === ".git" ? path.dirname(gitCommonDir) : gitCommonDir;
-    const counts = yield* runGitStdout("GitVcsDriver.repackFetchedObjects.count", cwd, [
-      "--git-dir",
-      gitCommonDir,
-      "count-objects",
-      "-v",
-    ]);
-    const packs = Number(/^packs: (\d+)$/m.exec(counts)?.[1] ?? 0);
-    const loose = Number(/^count: (\d+)$/m.exec(counts)?.[1] ?? 0);
-    if (packs <= FETCHED_OBJECTS_PACK_LIMIT && loose <= FETCHED_OBJECTS_LOOSE_LIMIT) return;
-    if (!(yield* gitAtLeast(cwd, 41))) return;
-    yield* runGit(
-      "GitVcsDriver.repackFetchedObjects",
-      cwd,
-      ["--git-dir", gitCommonDir, "repack", "-d", "-l", "-q", "--geometric=2"],
-      { timeoutMs: Duration.toMillis(FETCHED_OBJECTS_REPACK_TIMEOUT) },
-    );
-  });
-
-  // Runs apart from the status that schedules it, which only needs the fetched refs. A repack
-  // that fails would fail again on every poll and can leave its unfinished pack behind each
-  // time, so it waits a day.
-  const scheduleFetchedObjectsRepack = Effect.fn("GitVcsDriver.scheduleFetchedObjectsRepack")(
-    function* (gitCommonDir: string) {
-      const notBefore = fetchedObjectsRepackNotBefore.get(gitCommonDir) ?? 0;
-      if ((yield* Clock.currentTimeMillis) < notBefore) return;
-      yield* deferFetchedObjectsRepack(gitCommonDir, FETCHED_OBJECTS_REPACK_INTERVAL);
-      yield* repackFetchedObjects(gitCommonDir).pipe(
-        fetchedObjectsRepacks.withPermits(1),
-        Effect.catch((error) =>
-          deferFetchedObjectsRepack(gitCommonDir, FETCHED_OBJECTS_REPACK_FAILURE_COOLDOWN).pipe(
-            Effect.andThen(
-              Effect.logWarning("Could not repack a background Git fetch's objects", error),
-            ),
-          ),
-        ),
-        Effect.forkIn(serviceScope, { startImmediately: false, uninterruptible: false }),
-      );
-    },
-  );
-
-  const statusFetchSshEnv = Effect.fn("GitVcsDriver.statusFetchSshEnv")(function* (
-    cwd: string,
-    gitCommonDir: string,
-  ) {
-    const hostEnv = yield* HostProcess.Environment;
-    const envKeys = (name: string) =>
-      hostPlatform === "win32"
-        ? Object.keys(hostEnv)
-            .filter((key) => key.toUpperCase() === name)
-            .sort()
-        : [name];
-    const inherited = (name: string) => hostEnv[envKeys(name)[0] ?? name];
-    const override = (name: string, value: string | undefined) =>
-      Object.fromEntries([...envKeys(name), name].map((key) => [key, value]));
-
-    const operation = "GitVcsDriver.statusFetchSshEnv";
-    const args = [
-      "--git-dir",
-      gitCommonDir,
-      "config",
-      "--includes",
-      "--null",
-      "--show-scope",
-      "--get-regexp",
-      "^(core\\.sshcommand|ssh\\.variant)$",
-    ];
-    const listed = yield* executeGit(operation, cwd, args, {
-      allowNonZeroExit: true,
-      // Only `git config` honors this selector. Fetch reads the normal config stack.
-      env: override("GIT_CONFIG", undefined),
-    });
-    const unreadable = new GitCommandError({
-      ...gitCommandContext({ operation, cwd, args }),
-      detail: "Could not read SSH settings for background Git fetch.",
-      exitCode: listed.exitCode,
-    });
-    const settings = new Map<string, string | null>();
-    // Git exits 1 when neither key matches, even if tracing wrote to stderr.
-    if (listed.exitCode !== 1 || listed.stdout !== "") {
-      if (listed.exitCode !== 0 || listed.stdoutTruncated || !listed.stdout.endsWith("\0")) {
-        return yield* unreadable;
-      }
-      const records = listed.stdout.slice(0, -1).split("\0");
-      if (records.length % 2 !== 0) return yield* unreadable;
-      for (let index = 0; index < records.length; index += 2) {
-        const scope = records[index];
-        if (scope !== "system" && scope !== "global" && scope !== "command") continue;
-        const record = records[index + 1]!;
-        const separator = record.indexOf("\n");
-        if (separator < 0) {
-          settings.set(record, null);
-        } else {
-          settings.set(record.slice(0, separator), record.slice(separator + 1));
-        }
-      }
-    }
-
-    // Pin both values in the environment so later config reads cannot pick up repository settings.
-    // Legacy GIT_SSH is an executable path, while GIT_SSH_COMMAND accepts shell syntax.
-    const command = inherited("GIT_SSH_COMMAND") ?? settings.get("core.sshcommand");
-    const variant = inherited("GIT_SSH_VARIANT") ?? settings.get("ssh.variant");
-    if (command === null || variant === null) return yield* unreadable;
-    const legacy = inherited("GIT_SSH");
-    const executable = (hostPlatform === "win32" ? legacy?.replaceAll("\\", "/") : legacy) ?? "ssh";
-    const fallback = /^[\w./:+-]+$/.test(executable)
-      ? executable
-      : `'${executable.replaceAll("'", "'\\''")}'`;
-    return {
-      ...override("GIT_SSH_COMMAND", command ?? fallback),
-      ...override("GIT_SSH_VARIANT", variant ?? "auto"),
-    };
-  });
-
-  // Fetch never moves an existing `<remote>/HEAD` (before Git 2.48 nothing can make it), so a
-  // remote that changed its default branch kept the old one here. Only the background poll is
-  // throttled; an explicit fetch always asks.
-  const refreshRemoteHead = Effect.fn("GitVcsDriver.refreshRemoteHead")(
-    function* (gitCommonDir: string, remoteName: string, backgroundSshEnv?: NodeJS.ProcessEnv) {
-      const key = `${gitCommonDir}\0${remoteName}`;
-      const now = yield* Clock.currentTimeMillis;
-      const last = remoteHeadRefreshedAt.get(key);
-      if (
-        backgroundSshEnv !== undefined &&
-        last !== undefined &&
-        now - last < Duration.toMillis(REMOTE_HEAD_REFRESH_INTERVAL)
-      ) {
-        return;
-      }
-      remoteHeadRefreshedAt.delete(key);
-      remoteHeadRefreshedAt.set(key, now);
-      if (remoteHeadRefreshedAt.size > STATUS_UPSTREAM_REFRESH_CACHE_CAPACITY) {
-        const oldestKey = remoteHeadRefreshedAt.keys().next().value;
-        if (oldestKey !== undefined) remoteHeadRefreshedAt.delete(oldestKey);
-      }
-      const fetchCwd =
-        path.basename(gitCommonDir) === ".git" ? path.dirname(gitCommonDir) : gitCommonDir;
-      const gitDirArgs = ["--git-dir", gitCommonDir];
-      const before = yield* resolveDefaultBranchName(fetchCwd, remoteName, gitDirArgs);
-      // `set-head --auto` rewrites `<remote>/HEAD` and appends to its reflog even when the
-      // default is unchanged, so every poll would dirty the repository. Ask first.
-      const remoteHead = yield* executeGit(
-        "GitVcsDriver.refreshRemoteHead",
-        fetchCwd,
-        [...gitDirArgs, "ls-remote", "--symref", "--", remoteName, "HEAD"],
-        {
-          allowNonZeroExit: true,
-          env: { ...STATUS_UPSTREAM_REFRESH_ENV, ...backgroundSshEnv },
-          timeoutMs: Duration.toMillis(STATUS_UPSTREAM_REFRESH_TIMEOUT),
-        },
-      );
-      if (remoteHead.exitCode !== 0) return;
-      const remoteDefault = /^ref: refs\/heads\/(.+)\tHEAD$/m.exec(remoteHead.stdout)?.[1];
-      if (remoteDefault === before) return;
-      if (remoteDefault !== undefined) {
-        // Fails without writing when the remote's new default has not been fetched yet.
-        yield* executeGit(
-          "GitVcsDriver.refreshRemoteHead",
-          fetchCwd,
-          [...gitDirArgs, "remote", "set-head", "--", remoteName, remoteDefault],
-          { allowNonZeroExit: true },
-        );
-      } else {
-        // Without a symref, `set-head --auto` guesses the default from object IDs. Skip it
-        // while the current default still points where the remote's HEAD does.
-        const remoteHeadId = /^([0-9a-f]+)\tHEAD$/m.exec(remoteHead.stdout)?.[1];
-        if (remoteHeadId === undefined) return;
-        if (before !== null) {
-          const local = yield* executeGit(
-            "GitVcsDriver.refreshRemoteHead",
-            fetchCwd,
-            [...gitDirArgs, "rev-parse", "--verify", "--quiet", `refs/remotes/${remoteName}/HEAD`],
-            { allowNonZeroExit: true },
-          );
-          if (local.exitCode === 0 && trimAsciiWhitespace(local.stdout) === remoteHeadId) return;
-        }
-        yield* executeGit(
-          "GitVcsDriver.refreshRemoteHead",
-          fetchCwd,
-          [...gitDirArgs, "remote", "set-head", "--auto", "--", remoteName],
-          {
-            allowNonZeroExit: true,
-            env: { ...STATUS_UPSTREAM_REFRESH_ENV, ...backgroundSshEnv },
-            timeoutMs: Duration.toMillis(STATUS_UPSTREAM_REFRESH_TIMEOUT),
-          },
-        );
-      }
-      if ((yield* resolveDefaultBranchName(fetchCwd, remoteName, gitDirArgs)) === before) return;
-      yield* invalidateListRefsSnapshots(gitCommonDir, currentListRefsGeneration(gitCommonDir));
-      yield* Cache.invalidate(defaultBranchCache, gitCommonDir);
-    },
-    (effect) => Effect.ignore(effect),
-  );
-
-  const fetchRemoteForStatus = Effect.fn("GitVcsDriver.fetchRemoteForStatus.wait")(function* (
-    gitCommonDir: string,
-    remoteName: string,
-  ) {
-    const fetchCwd =
-      path.basename(gitCommonDir) === ".git" ? path.dirname(gitCommonDir) : gitCommonDir;
-    const fetchArgs = (mode: "--dry-run" | "--quiet") => [
-      "--git-dir",
-      gitCommonDir,
-      "fetch",
-      mode,
-      "--no-tags",
-      // FETCH_HEAD is written without a lock; overlapping a user's `git pull` makes that pull fail.
-      "--no-write-fetch-head",
-      "--",
-      remoteName,
-    ];
-    const objectsPath = path.join(gitCommonDir, "objects");
-    const fetchOptions = {
-      fallbackErrorDetail: "Background Git fetch exited with a non-zero status.",
-      timeoutMs: Duration.toMillis(STATUS_UPSTREAM_FETCH_TIMEOUT),
-    };
-    // A failed or killed fetch leaves its partial `tmp_pack_*` behind, and nothing tells it apart
-    // from another Git process's. So the download goes to a directory only this fetch writes to,
-    // named like Git's own quarantine so `git gc` prunes one a crash left. A dry run downloads
-    // without moving refs, which must not point at objects the repository does not hold yet.
-    const isolatedFetch = Effect.acquireUseRelease(
-      fileSystem.makeTempDirectory({ directory: objectsPath, prefix: "tmp_objdir-t3code-" }),
-      Effect.fnUntraced(function* (privateObjects) {
-        const sshEnv = yield* statusFetchSshEnv(fetchCwd, gitCommonDir);
-        const objectDirectories = yield* runGitStdout(
-          "GitVcsDriver.fetchRemoteForStatus.alternates",
-          fetchCwd,
-          ["--git-dir", gitCommonDir, "count-objects", "-v"],
-        );
-        const options = (writableObjects: string) => ({
-          ...fetchOptions,
-          env: {
-            ...STATUS_UPSTREAM_REFRESH_ENV,
-            ...sshEnv,
-            ...privateObjectDirectoryEnv(writableObjects, objectsPath, objectDirectories),
-          },
-        });
-        const { stderr } = yield* executeGit(
-          "GitVcsDriver.fetchRemoteForStatus.download",
-          fetchCwd,
-          fetchArgs("--dry-run"),
-          options(privateObjects),
-        );
-        yield* adoptPrivateObjects(privateObjects, objectsPath);
-        // A dry run names each ref it would move on stderr and is silent when none would.
-        if (stderr.trim() === "") return sshEnv;
-        // This fetch may only move refs to objects the repository now holds. If the remote moved
-        // on since the dry run it would download, so it gets an object directory where `pack` is
-        // a file and every transfer is a pack: it then fails, moves nothing, and the next poll
-        // downloads. Git reports the unreadable `pack` on stderr and carries on.
-        const sealedObjects = path.join(privateObjects, "sealed");
-        yield* fileSystem.makeDirectory(sealedObjects);
-        yield* fileSystem.writeFileString(path.join(sealedObjects, "pack"), "");
-        yield* executeGit(
-          "GitVcsDriver.fetchRemoteForStatus",
-          fetchCwd,
-          ["-c", "fetch.unpackLimit=1", ...fetchArgs("--quiet")],
-          options(sealedObjects),
-        ).pipe(
-          // A fetch may have moved some refs before returning an error. A repository nobody has
-          // listed refs for has no snapshot to replace, so it takes no snapshot cache slot.
-          Effect.ensuring(
-            Effect.suspend(() =>
-              listRefsEpochByCommonDir.has(gitCommonDir)
-                ? invalidateListRefsSnapshots(gitCommonDir, currentListRefsGeneration(gitCommonDir))
-                : Effect.sync(() => bumpListRefsGeneration(gitCommonDir)),
-            ),
-          ),
-        );
-        return sshEnv;
-      }),
-      (privateObjects) =>
-        fileSystem
-          .remove(privateObjects, { recursive: true, force: true })
-          .pipe(
-            Effect.catchCause((cause) =>
-              Effect.logWarning(
-                "Could not remove a background Git fetch's object directory",
-                cause,
-              ),
-            ),
-          ),
-    ).pipe(
-      Effect.mapError((error) =>
-        error._tag === "GitCommandError"
-          ? error
-          : new GitCommandError({
-              operation: "GitVcsDriver.fetchRemoteForStatus",
-              command: "git fetch",
-              cwd: fetchCwd,
-              detail: "Background Git fetch could not use its object directory.",
-              cause: error,
-            }),
-      ),
-    );
-    const key = `${gitCommonDir}\0${remoteName}`;
-    const failure = statusRemoteRefreshFailures.get(key);
-    if (failure && (yield* Clock.currentTimeMillis) < failure.retryAt) return;
-    const fiber = yield* Effect.uninterruptible(
-      Effect.gen(function* () {
-        const pending = statusFetches.get(key);
-        if (pending) return pending.fiber;
-        const claimed = yield* Deferred.make<void>();
-        const finished = yield* Deferred.make<boolean>();
-        const state: StatusFetchState = { phase: "queued", claimed, finished };
-        // Frequent poll deadlines and disconnected clients must not interrupt a
-        // healthy writer. A separate safety limit prevents a hung transport from
-        // occupying its worker slot indefinitely.
-        const fetch = isolatedFetch.pipe(
-          Effect.tap(() =>
-            Effect.sync(() => {
-              statusRemoteRefreshFailures.delete(key);
-            }),
-          ),
-          Effect.tap((sshEnv) => refreshRemoteHead(gitCommonDir, remoteName, sshEnv)),
-          Effect.asVoid,
-          Effect.tapError(() => recordStatusRemoteRefreshFailure(key)),
-          Effect.tapCause((cause) => Effect.logWarning("Background Git fetch failed", cause)),
-        );
-        const started = yield* Effect.raceFirst(
-          Effect.uninterruptibleMask((restore) =>
-            Effect.gen(function* () {
-              if (state.phase !== "queued") return false;
-              state.phase = "running";
-              yield* restore(fetch);
-              return true;
-            }),
-          ).pipe(statusFetchProcesses.withPermits(1)),
-          Deferred.await(claimed).pipe(Effect.as(false)),
-        ).pipe(
-          Effect.flatMap((completed) =>
-            completed
-              ? Effect.void
-              : Deferred.await(finished).pipe(
-                  Effect.flatMap((succeeded) =>
-                    succeeded ? Effect.void : fetch.pipe(statusFetchProcesses.withPermits(1)),
-                  ),
-                ),
-          ),
-          Effect.onExit(() =>
-            Effect.sync(() => {
-              if (statusFetches.get(key)?.state === state) statusFetches.delete(key);
-            }),
-          ),
-          Effect.forkIn(serviceScope, { startImmediately: false, uninterruptible: false }),
-        );
-        statusFetches.set(key, { state, fiber: started });
-        return started;
-      }),
-    );
-    yield* Effect.annotateCurrentSpan("statusFetch.joining", true);
-    const result = yield* Fiber.join(fiber).pipe(
-      Effect.timeoutOption(STATUS_UPSTREAM_REFRESH_TIMEOUT),
-    );
-    if (Option.isNone(result)) {
-      yield* Effect.logDebug(
-        "Background Git fetch is still running; using the last fetched references.",
-      );
-      return;
-    }
-    yield* scheduleFetchedObjectsRepack(gitCommonDir);
-  });
-
   const resolveGitCommonDirOutput = Effect.fn("resolveGitCommonDirOutput")(function* (
     cwd: string,
     commonDirOutput: string,
@@ -2665,7 +2227,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     });
   });
 
-  const statusRemoteRefreshFailures = new Map<string, { count: number; retryAt: number }>();
   const untrackedTotalsFailures = new Map<
     string,
     {
@@ -2685,44 +2246,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       readonly detail: string;
     }
   >();
-  const statusRemoteRefreshFailureKey = (cacheKey: StatusRemoteRefreshCacheKey) =>
-    `${cacheKey.gitCommonDir}\0${cacheKey.remoteName}`;
-  const recordStatusRemoteRefreshFailure = Effect.fn(
-    "GitVcsDriver.recordStatusRemoteRefreshFailure",
-  )(function* (key: string) {
-    const nextCount = (statusRemoteRefreshFailures.get(key)?.count ?? 0) + 1;
-    const now = yield* Clock.currentTimeMillis;
-    statusRemoteRefreshFailures.delete(key);
-    statusRemoteRefreshFailures.set(key, {
-      count: nextCount,
-      retryAt: now + Duration.toMillis(statusUpstreamRefreshFailureCooldown(nextCount)),
-    });
-    if (statusRemoteRefreshFailures.size > STATUS_UPSTREAM_REFRESH_CACHE_CAPACITY) {
-      const oldestKey = statusRemoteRefreshFailures.keys().next().value;
-      if (oldestKey !== undefined) {
-        statusRemoteRefreshFailures.delete(oldestKey);
-      }
-    }
-  });
-  const refreshStatusRemoteCacheEntry = Effect.fn("refreshStatusRemoteCacheEntry")(function* (
-    cacheKey: StatusRemoteRefreshCacheKey,
-  ) {
-    return yield* fetchRemoteForStatus(cacheKey.gitCommonDir, cacheKey.remoteName).pipe(
-      Effect.as(true as const),
-    );
-  });
-
-  const statusRemoteRefreshCache = yield* Cache.makeWith(refreshStatusRemoteCacheEntry, {
-    capacity: STATUS_UPSTREAM_REFRESH_CACHE_CAPACITY,
-    // Cache/back off failed fetches while status uses old refs; repeated mounts must not cause subprocess storms.
-    timeToLive: (exit, cacheKey) =>
-      Exit.isSuccess(exit)
-        ? STATUS_UPSTREAM_REFRESH_INTERVAL
-        : statusUpstreamRefreshFailureCooldown(
-            statusRemoteRefreshFailures.get(statusRemoteRefreshFailureKey(cacheKey))?.count ?? 1,
-          ),
-  });
-
   const readBranchPickerRefs = Effect.fn("GitVcsDriver.readBranchPickerRefs")(
     function* (cwd: string) {
       const result = yield* executeGit(
@@ -2787,43 +2310,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     },
     Effect.orElseSucceed(() => null),
   );
-
-  // Returns the upstream remote name it read, or undefined when it did not read one.
-  const refreshStatusUpstreamIfStale = Effect.fn("refreshStatusUpstreamIfStale")(function* (
-    cwd: string,
-    knownHeadRef?: string,
-  ) {
-    if (Duration.isZero(yield* automaticFetchInterval)) return undefined;
-    const headRef =
-      knownHeadRef ??
-      (yield* runGitStdout(
-        "GitVcsDriver.refreshStatusUpstreamIfStale.headRef",
-        cwd,
-        ["symbolic-ref", "--quiet", "HEAD"],
-        true,
-      ).pipe(Effect.map(trimAsciiWhitespace)));
-    if (headRef.length === 0) return undefined;
-    const upstreamRemote = yield* executeGit(
-      "GitVcsDriver.refreshStatusUpstreamIfStale.upstreamRemote",
-      cwd,
-      ["for-each-ref", "--format=%(upstream:remotename)", headRef],
-      { allowNonZeroExit: true },
-    );
-    if (upstreamRemote.exitCode !== 0) return undefined;
-    const remoteName = trimAsciiWhitespace(upstreamRemote.stdout);
-    // Empty means no upstream; `.` means the upstream is a local branch.
-    if (remoteName.length === 0 || remoteName === ".") return remoteName;
-    const gitCommonDir = yield* resolveGitCommonDir(cwd);
-    yield* Cache.get(
-      statusRemoteRefreshCache,
-      new StatusRemoteRefreshCacheKey({ gitCommonDir, remoteName }),
-    ).pipe(Effect.ignore);
-    if (!(yield* GitVcsDriver.AwaitStatusFetch)) return;
-    // The cache returns after five seconds while the fetch keeps running.
-    const pending = statusFetches.get(`${gitCommonDir}\0${remoteName}`);
-    if (pending) yield* Fiber.await(pending.fiber);
-    return remoteName;
-  });
 
   const resolveDefaultBranchName = (
     cwd: string,
@@ -3455,7 +2941,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
 
   const readStatusDetailsRemote = Effect.fn("readStatusDetailsRemote")(function* (
     cwd: string,
-    refreshUpstream: boolean,
     includeAheadOfDefault = true,
     requireDivergence = false,
   ) {
@@ -3506,26 +2991,10 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       branch = branchNameFromHeadRef(branchResult.stdout);
       headRef = trimAsciiWhitespace(branchResult.stdout);
     }
-    let upstreamRemoteName: string | undefined;
-    if (refreshUpstream) {
-      // A detached HEAD prints `HEAD`, which has no upstream to refresh.
-      yield* refreshStatusUpstreamIfStale(cwd, headRef.startsWith("refs/") ? headRef : "").pipe(
-        Effect.map((remoteName) => {
-          upstreamRemoteName = remoteName;
-        }),
-        Effect.catchTags({
-          GitCommandError: (error) =>
-            isMissingGitCwdError(error) ? Effect.void : Effect.fail(error),
-        }),
-        Effect.ignoreCause({ log: true }),
-      );
-    }
     // Name the branch read above, so a checkout that moves meanwhile cannot swap in another
     // branch's upstream or divergence. `<branch>@{upstream}` rejects a full ref.
     const statusBranch = headRef.startsWith("refs/heads/") && branch ? branch : undefined;
-    // `%(upstream:remotename)` is empty exactly when `@{upstream}` does not resolve.
-    const currentUpstreamRef =
-      upstreamRemoteName === "" ? null : yield* readCurrentUpstreamRef(cwd, statusBranch);
+    const currentUpstreamRef = yield* readCurrentUpstreamRef(cwd, statusBranch);
     let upstreamRef = currentUpstreamRef;
     // Trimming a remote that starts with Unicode whitespace can leave a leading slash.
     if (currentUpstreamRef?.startsWith("/")) {
@@ -3892,13 +3361,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
   const readStatusPoll: GitVcsDriver.GitVcsDriver["Service"]["readStatusPoll"] = Effect.fn(
     "GitVcsDriver.readStatusPoll",
   )(
-    function* (cwd, branch, refreshUpstream) {
-      if (refreshUpstream) {
-        yield* refreshStatusUpstreamIfStale(
-          cwd,
-          branch === null ? "" : `refs/heads/${branch}`,
-        ).pipe(Effect.ignoreCause({ log: true }));
-      }
+    function* (cwd, branch) {
       const inputs = yield* readStatusInputs(cwd, branch);
       if (inputs === null) return null;
       const { details, remoteBase } = inputs;
@@ -4367,29 +3830,15 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     return yield* readStatusDetailsLocal(cwd, options);
   });
 
-  const refreshStatusUpstream = (cwd: string) =>
-    refreshStatusUpstreamIfStale(cwd).pipe(
-      Effect.catchTags({
-        GitCommandError: (error) =>
-          isMissingGitCwdError(error) ? Effect.void : Effect.fail(error),
-      }),
-      Effect.ignoreCause({ log: true }),
-    );
-
   const statusDetails: GitVcsDriver.GitVcsDriver["Service"]["statusDetails"] = Effect.fn(
     "statusDetails",
   )(function* (cwd) {
-    yield* refreshStatusUpstream(cwd);
     return yield* readStatusDetailsLocal(cwd);
   });
 
   const statusDetailsRemote: GitVcsDriver.GitVcsDriver["Service"]["statusDetailsRemote"] =
     Effect.fn("statusDetailsRemote")(function* (cwd, options) {
-      return yield* readStatusDetailsRemote(
-        cwd,
-        options?.refreshUpstream !== false,
-        options?.includeAheadOfDefault !== false,
-      );
+      return yield* readStatusDetailsRemote(cwd, options?.includeAheadOfDefault !== false);
     });
 
   const status: GitVcsDriver.GitVcsDriver["Service"]["status"] = (input) =>
@@ -5323,9 +4772,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
   const pushCurrentBranch: GitVcsDriver.GitVcsDriver["Service"]["pushCurrentBranch"] = Effect.fn(
     "pushCurrentBranch",
   )(function* (cwd, fallbackBranch, options) {
-    // Refresh first so the branch, upstream and divergence reads below stay close together.
-    yield* refreshStatusUpstream(cwd);
-    const details = yield* readStatusDetailsRemote(cwd, false, false, true);
+    const details = yield* readStatusDetailsRemote(cwd, false, true);
     if (options?.expectedBranch !== undefined && details.branch !== options.expectedBranch) {
       return yield* new GitCommandError({
         ...gitCommandContext({
@@ -6117,7 +5564,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           Math.min(UNTRACKED_TOTALS_RETRY_MIN_MS * 2 ** (count - 1), UNTRACKED_TOTALS_RETRY_MAX_MS),
         detail: untracked.unavailable,
       });
-      if (untrackedTotalsFailures.size > STATUS_UPSTREAM_REFRESH_CACHE_CAPACITY) {
+      if (untrackedTotalsFailures.size > STATUS_TOTALS_FAILURE_CACHE_CAPACITY) {
         const oldestKey = untrackedTotalsFailures.keys().next().value;
         if (oldestKey !== undefined) untrackedTotalsFailures.delete(oldestKey);
       }
@@ -6158,7 +5605,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
               ),
             detail: error.detail,
           });
-          if (branchTotalsDiffFailures.size > STATUS_UPSTREAM_REFRESH_CACHE_CAPACITY) {
+          if (branchTotalsDiffFailures.size > STATUS_TOTALS_FAILURE_CACHE_CAPACITY) {
             const oldestKey = branchTotalsDiffFailures.keys().next().value;
             if (oldestKey !== undefined) branchTotalsDiffFailures.delete(oldestKey);
           }
@@ -9250,9 +8697,8 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       fallbackErrorDetail: `git fetch ${input.remoteName} failed`,
       timeoutMs: FETCH_REMOTE_TIMEOUT_MS,
     };
-    // Another fetch in the same repository, such as the background status
-    // poll, can win the race for a remote-tracking ref. The loser fails, but
-    // the ref is free again by the time a rerun needs it, so retry once.
+    // Another fetch can win the race for a remote-tracking ref. The ref is free
+    // again by the time a rerun needs it, so retry once.
     const runFetch = (fetchArgs: readonly string[]) => {
       const run = executeGitWithStableDiagnostics(
         "GitVcsDriver.fetchRemote",
@@ -9291,10 +8737,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     );
     if (input.refName === undefined) {
       yield* fetchAll;
-      yield* resolveGitCommonDir(input.cwd).pipe(
-        Effect.flatMap((gitCommonDir) => refreshRemoteHead(gitCommonDir, input.remoteName)),
-        Effect.ignore,
-      );
       return true;
     }
     const branch =

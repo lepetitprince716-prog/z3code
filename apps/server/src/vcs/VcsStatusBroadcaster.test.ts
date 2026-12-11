@@ -29,7 +29,6 @@ import type {
 import { GitCommandError, GitManagerError } from "@t3tools/contracts";
 import { applyGitStatusStreamEvent } from "@t3tools/shared/git";
 
-import * as VcsAutomaticFetchInterval from "./VcsAutomaticFetchInterval.ts";
 import * as VcsStatusBroadcaster from "./VcsStatusBroadcaster.ts";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
@@ -77,7 +76,6 @@ function layerTestFor(state: {
   remoteStatusCalls: number;
   localInvalidationCalls: number;
   remoteInvalidationCalls: number;
-  remoteStatusRefreshUpstreamValues?: Array<boolean | undefined>;
   remoteStatusReusedDetails?: Array<boolean>;
   localStatusBranchChanges?: Array<boolean>;
   refSnapshot?: string | null;
@@ -87,7 +85,6 @@ function layerTestFor(state: {
   digestReads?: Array<string | undefined>;
   remoteStatusError?: GitManagerError;
   backgroundWorkEnabled?: boolean;
-  automaticFetchInterval?: Effect.Effect<Duration.Duration>;
   beforeRemoteStatus?: Effect.Effect<void, GitManagerError>;
   beforeLocalStatus?: Effect.Effect<void>;
   beforeCurrentBranch?: Effect.Effect<void>;
@@ -108,12 +105,6 @@ function layerTestFor(state: {
         : NodeServices.layer,
     ),
     Layer.provide(layerBackgroundPolicy(() => state.backgroundWorkEnabled !== false)),
-    Layer.provide(
-      Layer.succeed(
-        VcsAutomaticFetchInterval.VcsAutomaticFetchInterval,
-        state.automaticFetchInterval ?? Effect.succeed(Duration.seconds(30)),
-      ),
-    ),
     Layer.provide(
       Layer.mock(GitWorkflowService.GitWorkflowService)({
         localStatus: (_input, options) =>
@@ -211,7 +202,6 @@ function layerTestFor(state: {
               Effect.andThen(
                 Effect.sync(() => {
                   state.remoteStatusCalls += 1;
-                  state.remoteStatusRefreshUpstreamValues?.push(options?.refreshUpstream);
                   state.remoteStatusReusedDetails?.push(options?.statusDetails !== undefined);
                   return state.currentRemoteStatus;
                 }),
@@ -424,7 +414,6 @@ describe("VcsStatusBroadcaster", () => {
       localInvalidationCalls: 0,
       remoteInvalidationCalls: 0,
       backgroundWorkEnabled: false,
-      automaticFetchInterval: Effect.succeed(Duration.zero),
     };
 
     return Effect.gen(function* () {
@@ -439,7 +428,6 @@ describe("VcsStatusBroadcaster", () => {
         yield* broadcaster.getStatus({ cwd: `/visited-repo-${index}` });
       }
 
-      // With fetching disabled, nothing would reload a remote dropped from the cache.
       const localCalls = state.localStatusCalls;
       const remoteCalls = state.remoteStatusCalls;
       const snapshot = yield* Stream.runHead(broadcaster.streamStatus({ cwd: "/active-repo" }));
@@ -737,7 +725,6 @@ describe("VcsStatusBroadcaster", () => {
       remoteStatusCalls: 0,
       localInvalidationCalls: 0,
       remoteInvalidationCalls: 0,
-      remoteStatusRefreshUpstreamValues: [],
     };
 
     return Effect.gen(function* () {
@@ -757,7 +744,6 @@ describe("VcsStatusBroadcaster", () => {
       const merged = yield* broadcaster.getStatus({ cwd: "/repo" });
       assert.equal(merged.aheadCount, 7);
       assert.equal(merged.behindCount, 0);
-      assert.equal(state.remoteStatusRefreshUpstreamValues?.at(-1), false);
       assert.equal(state.remoteStatusCalls, 2);
       assert.equal(state.remoteInvalidationCalls, 2);
 
@@ -1235,7 +1221,6 @@ describe("VcsStatusBroadcaster", () => {
         remoteStatusCalls: 0,
         localInvalidationCalls: 0,
         remoteInvalidationCalls: 0,
-        remoteStatusRefreshUpstreamValues: [] as Array<boolean | undefined>,
         headPath,
       };
 
@@ -1269,12 +1254,6 @@ describe("VcsStatusBroadcaster", () => {
         assert.deepStrictEqual(
           clientStates.filter((status) => status.refName === "repro").map((status) => status.pr),
           [null, null],
-        );
-        // A checkout must not trigger a network fetch. Its two HEAD.lock events can arrive apart
-        // and refresh twice.
-        assert.deepStrictEqual(
-          [...new Set(state.remoteStatusRefreshUpstreamValues.slice(1))],
-          [false],
         );
       }).pipe(Effect.provide(layerTestFor(state)), Effect.scoped);
     }).pipe(Effect.provide(NodeServices.layer)),

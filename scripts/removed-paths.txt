@@ -298,6 +298,7 @@ apps/server/src/usage/UsageLimitSources.test.ts
 apps/server/src/usage/UsageLimitSources.ts
 apps/server/src/usage/cliproxyApi.test.ts
 apps/server/src/usage/cliproxyApi.ts
+apps/server/src/vcs/VcsAutomaticFetchInterval.ts
 apps/server/src/workflows/
 apps/server/src/zipArchive.ts
 apps/web/public/.well-known/

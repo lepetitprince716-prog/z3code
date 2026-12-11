@@ -1,5 +1,4 @@
 import { expect } from "e2e";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 
 import { T3_HOME } from "../e2e.config.ts";
@@ -24,7 +23,6 @@ test(
             yield* client["server.updateSettings"]({
               patch: {
                 newWorktreesStartFromOrigin: false,
-                automaticGitFetchInterval: Duration.zero,
               },
             });
           }),
