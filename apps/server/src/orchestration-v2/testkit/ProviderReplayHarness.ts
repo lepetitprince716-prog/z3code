@@ -140,8 +140,6 @@ export function makeReplayServerConfig(
       devAllowedOrigins: [],
       noBrowser: false,
       startupPresentation: "browser",
-      tailscaleServeEnabled: false,
-      tailscaleServePort: 443,
       autoBootstrapProjectFromCwd: false,
       logWebSocketEvents: false,
       stateDir,

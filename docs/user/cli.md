@@ -6,11 +6,11 @@ See [Install T3 Code](./install.md#command-line) for installation (`curl -fsSL h
 
 ## Running and connecting
 
-| Command                  | Description                                                                                                  |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `t3 [path]` / `t3 start` | Start a foreground server and open the web app (optionally in a project directory).                          |
-| `t3 serve`               | Start the server without opening a browser (`--lan`, `--tailscale-serve`, `--host`, `--port`, `--base-dir`). |
-| `t3 pair`                | Generate a one-time pairing URL / QR code (`--tailscale`, `--scope <scope>`).                                |
+| Command                  | Description                                                                             |
+| ------------------------ | --------------------------------------------------------------------------------------- |
+| `t3 [path]` / `t3 start` | Start a foreground server and open the web app (optionally in a project directory).     |
+| `t3 serve`               | Start the server without opening a browser (`--lan`, `--host`, `--port`, `--base-dir`). |
+| `t3 pair`                | Generate a one-time pairing URL / QR code (`--scope <scope>`).                          |
 
 ## Background service and updates
 

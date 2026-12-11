@@ -30,7 +30,6 @@ import {
 import { uninstallCommand } from "./cli/uninstall.ts";
 import { runServiceLauncherCli } from "./cli/serviceLauncher.ts";
 import { claudeHistoryCommand } from "./cli/claudeHistory.ts";
-import { sshHelperCommand } from "./cli/sshHelper.ts";
 import { serviceCommand } from "./cli/service.ts";
 import { servicePreflightCommand } from "./cli/servicePreflight.ts";
 import { themeCommand } from "./cli/theme.ts";
@@ -71,7 +70,6 @@ export const cli = Command.make("t3", { ...sharedServerCommandFlags }).pipe(
       Command.withHandler(() => Effect.sync(() => void runServiceLauncherCli())),
     ),
     claudeHistoryCommand,
-    sshHelperCommand,
 
     servicePreflightCommand,
     themeCommand,

@@ -19,7 +19,7 @@ export type StoredConnectionCredential = typeof StoredConnectionCredential.Type;
 export const ConnectionCatalogDocument = Schema.Struct({
   schemaVersion: Schema.Literal(1),
   targets: ForwardCompatibleArray(PersistedConnectionTarget),
-  profiles: Schema.Array(ConnectionProfile),
+  profiles: ForwardCompatibleArray(ConnectionProfile),
   credentials: Schema.Array(StoredConnectionCredential),
   // Pull request routing grants. The field name predates the rename and stays, so older and
   // newer clients sharing this document keep reading and revoking the same grants.
@@ -64,7 +64,6 @@ function connectionIdOf(target: ConnectionTarget): string | null {
     case "PrimaryConnectionTarget":
       return null;
     case "BearerConnectionTarget":
-    case "SshConnectionTarget":
       return target.connectionId;
   }
 }
@@ -129,7 +128,6 @@ export function registerConnectionInCatalog(
 
   switch (registration._tag) {
     case "BearerConnectionRegistration":
-    case "SshConnectionRegistration":
       return {
         ...next,
         profiles: replaceCatalogValue(

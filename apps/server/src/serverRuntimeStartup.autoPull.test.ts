@@ -91,8 +91,6 @@ it.effect("parks automatic pull until activation without delaying command readin
         staticDir: undefined,
         devAllowedOrigins: [],
         logWebSocketEvents: false,
-        tailscaleServeEnabled: false,
-        tailscaleServePort: 443,
         cwd,
         host: "localhost",
         port: 3773,

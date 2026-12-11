@@ -82,8 +82,6 @@ const makeConfig = (baseDir: string) =>
       startupPresentation: "browser",
       autoBootstrapProjectFromCwd: false,
       logWebSocketEvents: false,
-      tailscaleServeEnabled: false,
-      tailscaleServePort: 443,
     } satisfies ServerConfig.ServerConfig["Service"];
   });
 

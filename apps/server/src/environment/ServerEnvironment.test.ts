@@ -57,8 +57,6 @@ const makeServerConfig = Effect.fn(function* (baseDir: string) {
     baseDir,
     autoBootstrapProjectFromCwd: false,
     logWebSocketEvents: false,
-    tailscaleServeEnabled: false,
-    tailscaleServePort: 443,
     port: 0,
     host: undefined,
     staticDir: undefined,

@@ -937,7 +937,7 @@ export async function waitForServiceLauncherExit(
 
 // Mirror acquireServerOwnership: the lock, then a live pre-lock server-runtime.json owner;
 // leave other failures for server startup to report.
-export async function stateDirOwned(baseDir: string): Promise<boolean> {
+async function stateDirOwned(baseDir: string): Promise<boolean> {
   const stateDir = NodePath.join(baseDir, "userdata");
   const lock = await tryAcquireSqliteLock(NodePath.join(stateDir, "server-owner.sqlite")).catch(
     () => null,

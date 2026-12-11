@@ -4,8 +4,8 @@ import {
   connectionRouteLabelText,
   connectionRoutes,
 } from "@t3tools/client-runtime/connection";
-import type { DesktopSshEnvironmentTarget, EnvironmentMachineKind } from "@t3tools/contracts";
-import * as Option from "effect/Option";
+import type { EnvironmentMachineKind } from "@t3tools/contracts";
+
 import { msg, useMessages } from "gt-react";
 import type { ReactNode } from "react";
 
@@ -15,13 +15,6 @@ import { usePreparedConnection } from "~/state/session";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { m, type MessageResolver } from "../../i18n/messages";
-
-export function formatDesktopSshTarget(target: DesktopSshEnvironmentTarget): string {
-  const host =
-    target.port && target.hostname.includes(":") ? `[${target.hostname}]` : target.hostname;
-  const authority = target.username ? `${target.username}@${host}` : host;
-  return target.port ? `${authority}:${target.port}` : authority;
-}
 
 export function environmentTransportLabel(
   environment: EnvironmentPresentation,
@@ -43,13 +36,6 @@ export function environmentTransportLabel(
       : resolve(msg`via ${{ route: connectionRouteLabelText(active, resolve) }}`);
   }
   if (isDesktopLocalConnectionTarget(entry.target)) return "WSL";
-  if (
-    entry.target._tag === "SshConnectionTarget" &&
-    Option.isSome(entry.profile) &&
-    entry.profile.value._tag === "SshConnectionProfile"
-  ) {
-    return `SSH ${formatDesktopSshTarget(entry.profile.value.target)}`;
-  }
   return environment.displayUrl ?? resolve(msg("Remote link"));
 }
 

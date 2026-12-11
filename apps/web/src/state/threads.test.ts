@@ -2,7 +2,6 @@ import {
   BearerConnectionProfile,
   BearerConnectionTarget,
   PrimaryConnectionTarget,
-  SshConnectionTarget,
   type ConnectionCatalogEntry,
 } from "@t3tools/client-runtime/connection";
 import type { EnvironmentCatalogState } from "@t3tools/client-runtime/state/connections";
@@ -192,7 +191,7 @@ function sshEntry(environmentId: EnvironmentId): readonly [EnvironmentId, Connec
   return [
     environmentId,
     {
-      target: new SshConnectionTarget({
+      target: new BearerConnectionTarget({
         environmentId,
         label: "SSH",
         connectionId: "ssh-1",

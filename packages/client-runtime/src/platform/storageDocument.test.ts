@@ -8,13 +8,8 @@ import {
   BearerConnectionCredential,
   BearerConnectionProfile,
   BearerConnectionRegistration,
-  SshConnectionProfile,
 } from "../connection/catalog.ts";
-import {
-  BearerConnectionTarget,
-  PrimaryConnectionTarget,
-  SshConnectionTarget,
-} from "../connection/model.ts";
+import { BearerConnectionTarget, PrimaryConnectionTarget } from "../connection/model.ts";
 import { makePullRequestRoutingPermissions } from "../connection/pullRequestRoutingPermissions.ts";
 import {
   ConnectionCatalogDocument,
@@ -121,7 +116,7 @@ describe("ConnectionCatalogDocument", () => {
     }),
   );
 
-  it.effect("requires explicit trust for primary, direct, and SSH connections independently", () =>
+  it.effect("requires explicit trust for primary and direct connections independently", () =>
     Effect.gen(function* () {
       const permissions = yield* makePullRequestRoutingPermissions({
         read: Effect.succeed([]),
@@ -139,22 +134,6 @@ describe("ConnectionCatalogDocument", () => {
           enabled: true,
         },
         { target: BEARER_TARGET, profile: Option.some(BEARER_PROFILE), enabled: true },
-        {
-          enabled: true,
-          target: new SshConnectionTarget({
-            environmentId: ENVIRONMENT_ID,
-            label: "SSH",
-            connectionId: "ssh-1",
-          }),
-          profile: Option.some(
-            new SshConnectionProfile({
-              environmentId: ENVIRONMENT_ID,
-              label: "SSH",
-              connectionId: "ssh-1",
-              target: { alias: "work", hostname: "work.example.test", username: "maria", port: 22 },
-            }),
-          ),
-        },
       ];
       for (const entry of entries) {
         expect(yield* permissions.get(entry)).toBe("off");
@@ -189,6 +168,24 @@ describe("ConnectionCatalogDocument", () => {
 
     expect(decoded.disabledEnvironmentIds).toEqual([]);
     expect(decoded.pinnedEnvironmentIds).toEqual([]);
+  });
+
+  it("keeps a direct route when a saved catalog also contains an SSH route", () => {
+    const ssh = { connectionId: "ssh-1", environmentId: ENVIRONMENT_ID, label: "Remote" };
+    const decoded = decodeCatalogDocument({
+      ...EMPTY_CONNECTION_CATALOG_DOCUMENT,
+      targets: [{ _tag: "SshConnectionTarget", ...ssh }, BEARER_TARGET],
+      profiles: [
+        {
+          _tag: "SshConnectionProfile",
+          ...ssh,
+          target: { alias: "remote", hostname: "remote.example.test", username: null, port: 22 },
+        },
+        BEARER_PROFILE,
+      ],
+    });
+    expect(decoded.targets).toEqual([BEARER_TARGET]);
+    expect(decoded.profiles).toEqual([BEARER_PROFILE]);
   });
 
   it("pins saved and platform environments without touching records, and clears pin on removal", () => {

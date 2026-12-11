@@ -91,8 +91,6 @@ it.effect.each([
         staticDir: undefined,
         devAllowedOrigins: [],
         logWebSocketEvents: false,
-        tailscaleServeEnabled: false,
-        tailscaleServePort: 443,
         cwd: "/bootstrap-project",
         host: "localhost",
         port: 3773,

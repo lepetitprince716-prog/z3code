@@ -14,23 +14,22 @@ import {
   BearerConnectionTarget,
   ConnectionBlockedError,
   ConnectionTransientError,
-  SshConnectionTarget,
   type PreparedConnection,
 } from "./model.ts";
 import * as ConnectionResolver from "./resolver.ts";
 
-const sshTarget = (connectionId: string) =>
-  new SshConnectionTarget({
+const directTarget = (connectionId: string) =>
+  new BearerConnectionTarget({
     environmentId: EnvironmentId.make("environment-1"),
     label: "Test environment",
     connectionId,
   });
 
 const ENTRY: ConnectionCatalogEntry = {
-  target: sshTarget("ssh-first"),
+  target: directTarget("direct-first"),
   profile: Option.none(),
   enabled: true,
-  alternateRoutes: [{ target: sshTarget("ssh-second"), profile: Option.none() }],
+  alternateRoutes: [{ target: directTarget("direct-second"), profile: Option.none() }],
 };
 
 describe("ConnectionDriver", () => {

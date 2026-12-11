@@ -202,8 +202,6 @@ function routeKindLabel(kind: ConnectionRouteKind, gt: GT): string {
       return "Tailscale";
     case "vpn":
       return "VPN";
-    case "ssh":
-      return "SSH";
     case "public":
       return gt({ context: "kind of network route: a public internet address" })`Public`;
   }
