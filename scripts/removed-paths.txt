@@ -844,3 +844,4 @@ apps/server/src/provider/ClaudeCapabilitiesProbe.test.ts
 packages/provider-opencode/src/server/probeResponses.fixture.ts
 packages/provider-opencode/src/server/openCode2Catalog.ts
 packages/provider-opencode/src/server/openCode2Catalog.test.ts
+apps/web/src/components/usage/UsageAccessReads.tsx

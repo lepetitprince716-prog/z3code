@@ -750,9 +750,7 @@ function FindProjectsSection({
           />
         </RowIcon>
         <span className="text-muted-foreground">
-          <T>
-            Also show my usage stats from these agents, which can read their sign-in to check limits
-          </T>
+          <T>Also show my usage stats from these agents’ local conversation records</T>
         </span>
       </label>
     </WelcomeSection>

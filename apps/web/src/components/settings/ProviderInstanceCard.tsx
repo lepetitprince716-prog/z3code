@@ -57,7 +57,6 @@ import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { PROVIDER_PRESENTATION } from "../usage/usageProviders";
-import { UsageAccessReads } from "../usage/UsageAccessReads";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import { AcpSessionManagementSection } from "./AcpSessionManagementSection";
 import {
@@ -1156,7 +1155,7 @@ export function ProviderInstanceCard({
         {readsUsage ? (
           <SettingsRow
             title={gt`Usage access`}
-            description={<UsageAccessReads driver={instance.driver} />}
+            description={gt`Reads local conversation records for the Usage dashboard.`}
             control={
               <Switch
                 checked={instance.usageAccess === "allowed"}
