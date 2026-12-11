@@ -24,6 +24,7 @@ import {
   deriveThreadActivityRun,
   deriveThreadRuntime,
   isBackgroundWorkStopPending,
+  presentPendingBackgroundWork,
   presentRunStop,
   threadRuntimeHasInterruptibleRun,
 } from "./threadExecution.ts";
@@ -439,6 +440,18 @@ describe("isBackgroundWorkStopPending", () => {
     expect(isBackgroundWorkStopPending(accepted, "env:thread", [], false)).toBe(false);
     expect(isBackgroundWorkStopPending(accepted, "env:thread", [{ taskId: "next" }], false)).toBe(
       false,
+    );
+  });
+});
+
+describe("presentPendingBackgroundWork", () => {
+  it("leaves out a pull request watch a stored thread still carries", () => {
+    const watch = { taskId: "pull-request-watch:github.com/acme/app#1", kind: "monitor" } as const;
+    const server = { taskId: "dev-server", kind: "command", description: "vp run dev" } as const;
+
+    expect(presentPendingBackgroundWork([watch])).toBeNull();
+    expect(presentPendingBackgroundWork([watch, server])?.items.map((item) => item.taskId)).toEqual(
+      ["dev-server"],
     );
   });
 });

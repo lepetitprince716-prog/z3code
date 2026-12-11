@@ -48,7 +48,7 @@ describe("Forgejo remotes", () => {
     }
     expect(
       definition.recognizeRemote(
-        parseGitRemoteHost("ssh://forgejo.example.test:2222/team/repo.git")!,
+        parseGitRemoteHost("ssh://noreply@forgejo.example.test:2222/team/repo.git")!,
       )?.baseUrl,
     ).toBe("https://forgejo.example.test");
     expect(
