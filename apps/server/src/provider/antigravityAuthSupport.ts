@@ -595,9 +595,6 @@ export function antigravityLoginCommand(
   ].join(" ");
 }
 
-export const antigravitySignInMessage = (command: string) =>
-  `Run this command in a terminal on this workstation to sign in:\n${command}`;
-
 export function makeAntigravityStdoutTransform() {
   const handleLine = Effect.fn("antigravityAuthSupport.handleStdoutLine")(function* (
     line: Uint8Array,

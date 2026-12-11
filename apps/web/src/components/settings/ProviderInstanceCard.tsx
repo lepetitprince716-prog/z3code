@@ -41,7 +41,11 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Switch } from "../ui/switch";
 import { ManagedControl, ManagedNotice } from "../ManagedPolicy";
 import { managedInstanceLocks, useManagedPolicy } from "../../state/managedPolicy";
-import { disallowedProviderMessage, isManagedDriverAllowed } from "@t3tools/contracts";
+import {
+  disallowedProviderMessage,
+  isManagedDriverAllowed,
+  signInCommandOf,
+} from "@t3tools/contracts";
 import type { ProviderClientDefinition } from "@t3tools/provider-core/client";
 import {
   deriveProviderSettingsFields,
@@ -771,11 +775,7 @@ export function ProviderInstanceCard({
     compatibility.status !== "supported" &&
     compatibility.status !== "unknown";
   const statusDiagnostic = hasCompatibilityWarning && needsAttention ? summary.detail : null;
-  const loginCommand =
-    instance.driver === "antigravity" &&
-    summary.detail?.startsWith("Run this command in a terminal on this workstation to sign in:\n")
-      ? summary.detail.slice(summary.detail.indexOf("\n") + 1)
-      : null;
+  const loginCommand = instance.driver === "antigravity" ? signInCommandOf(summary.detail) : null;
   const inlineStatusDetail = hasCompatibilityWarning
     ? compatibility?.status === "broken"
       ? gt`Incompatible`

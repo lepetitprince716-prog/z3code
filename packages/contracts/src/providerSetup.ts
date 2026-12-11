@@ -23,3 +23,10 @@ export class ProviderSetupError extends Schema.TaggedError<ProviderSetupError>()
     return this.detail;
   }
 }
+
+const SIGN_IN_COMMAND_LEAD = "Run this command in a terminal on this workstation to sign in:\n";
+
+export const signInCommandMessage = (command: string) => `${SIGN_IN_COMMAND_LEAD}${command}`;
+
+export const signInCommandOf = (message: string | null | undefined) =>
+  message?.startsWith(SIGN_IN_COMMAND_LEAD) ? message.slice(SIGN_IN_COMMAND_LEAD.length) : null;

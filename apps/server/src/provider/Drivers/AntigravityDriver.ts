@@ -7,6 +7,7 @@ import {
   ProviderSetupError,
   RuntimeMode,
   settingsSecretLiteral,
+  signInCommandMessage,
 } from "@t3tools/contracts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -42,7 +43,6 @@ import {
   buildAntigravityAcpSpawnInput,
   ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE,
   antigravityLoginCommand,
-  antigravitySignInMessage,
   writeAntigravityProfileSettings,
   isAntigravitySignInRequiredError,
   prepareAntigravityProfile,
@@ -430,7 +430,7 @@ export const AntigravityDriver: ProviderDriver<
           startCompatible().pipe(
             Effect.catchIf(isAntigravitySignInRequiredError, (cause) => {
               const message = usesBrowser
-                ? antigravitySignInMessage(antigravityLoginCommand(spawn, hostPlatform))
+                ? signInCommandMessage(antigravityLoginCommand(spawn, hostPlatform))
                 : undefined;
               return provider.onAuthRequired(message).pipe(
                 Effect.andThen(
@@ -517,7 +517,7 @@ export const AntigravityDriver: ProviderDriver<
         protocolVersion: 1,
         ...(usesBrowser
           ? {
-              loginMessage: antigravitySignInMessage(
+              loginMessage: signInCommandMessage(
                 antigravityLoginCommand(
                   buildAntigravityAcpSpawnInput({
                     installation: executable,
