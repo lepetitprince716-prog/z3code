@@ -477,6 +477,7 @@ export interface OpenCodeAdapterV2Options {
   readonly settings: OpenCodeSettings;
   readonly environment: NodeJS.ProcessEnv;
   readonly onSessionInventory?: (
+    cwd: string,
     inventory: OpenCodeRuntime.OpenCodeInventory,
   ) => Effect.Effect<void>;
   readonly nativeEventLogger?: ProviderEventLoggers.EventNdjsonLogger;
@@ -1150,15 +1151,14 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
             : {}),
         });
 
-        if (options.onSessionInventory !== undefined) {
-          yield* runtime
-            .loadOpenCodeInventory(client)
-            .pipe(
-              Effect.tap(options.onSessionInventory),
-              Effect.timeout("5 seconds"),
-              Effect.ignore({ log: true }),
-              Effect.forkIn(scope),
-            );
+        const reportInventory = options.onSessionInventory;
+        if (reportInventory !== undefined) {
+          yield* runtime.loadOpenCodeInventory(client).pipe(
+            Effect.tap((inventory) => reportInventory(cwd, inventory)),
+            Effect.timeout("5 seconds"),
+            Effect.ignore({ log: true }),
+            Effect.forkIn(scope),
+          );
         }
         const mcpSession = yield* mcpSessions.read(input.threadId);
         const hasT3Mcp = mcpSession !== undefined;

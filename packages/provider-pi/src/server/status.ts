@@ -327,16 +327,8 @@ export const piSessionInventory = (
   models: Result.getOrElse(parseDiscoveredModels(modelsData, stateData), () => []),
 });
 
-export const withPiSessionInventory = (
-  snapshot: ServerProviderDraft,
-  settings: PiSettings,
-  inventory: PiSessionInventory | undefined,
-): ServerProviderDraft =>
-  inventory === undefined
-    ? snapshot
-    : {
-        ...snapshot,
-        models: piModelsFromSettings(settings.customModels, inventory.models),
-        slashCommands: withPiBuiltinSlashCommands(inventory.slashCommands),
-        skills: inventory.skills,
-      };
+export const piInventoryCatalog = (settings: PiSettings, inventory: PiSessionInventory) => ({
+  models: piModelsFromSettings(settings.customModels, inventory.models),
+  slashCommands: withPiBuiltinSlashCommands(inventory.slashCommands),
+  skills: inventory.skills,
+});

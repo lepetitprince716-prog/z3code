@@ -507,9 +507,13 @@ export const modelCatalogSwitchedByOptions = (
   );
 };
 
-/** A provider that lists no models accepts any slug. */
+/** A provider with no complete list lets its CLI validate the requested model. */
 export const requireAdvertisedModel = (provider: ServerProvider, model: string) => {
-  if (provider.models.length === 0 || advertisedModel(provider, model) !== undefined) {
+  if (
+    provider.modelsIncomplete === true ||
+    provider.models.length === 0 ||
+    advertisedModel(provider, model) !== undefined
+  ) {
     return Effect.void;
   }
   const updateRequired = provider.updateRequiredModels?.find(

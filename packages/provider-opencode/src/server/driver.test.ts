@@ -11,6 +11,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
@@ -87,7 +88,7 @@ it.layer(layer)("OpenCodeDriver runtime selection", (it) => {
       }),
   );
 
-  it.effect("adds the model from an OpenCode session to its snapshot", () =>
+  it.effect("records the OpenCode 1 workspace catalog after a session starts", () =>
     Effect.gen(function* () {
       const threadId = ThreadId.make("opencode-inventory");
       const instance = yield* create({}, noHttp).pipe(
@@ -121,8 +122,15 @@ it.layer(layer)("OpenCodeDriver runtime selection", (it) => {
                 default: {},
               },
               agents: [],
-              commands: [],
-              skills: [],
+              commands: [{ name: "review", description: "Review changes", hints: [] }],
+              skills: [
+                {
+                  name: "lint",
+                  description: "Lint the project",
+                  location: "/project/.agents/skills/lint/SKILL.md",
+                  content: "",
+                },
+              ],
             } as unknown as OpenCodeRuntime.OpenCodeInventory),
         }),
       );
@@ -131,7 +139,7 @@ it.layer(layer)("OpenCodeDriver runtime selection", (it) => {
         threadId,
         providerSessionId: ProviderSessionId.make("opencode-inventory"),
         modelSelection: { instanceId: instance.instanceId, model: "default" },
-        runtimePolicy: { cwd: null, runtimeMode: "full-access", interactionMode: "default" },
+        runtimePolicy: { cwd: "/project", runtimeMode: "full-access", interactionMode: "default" },
       });
       const learned = yield* instance.snapshot.streamChanges.pipe(
         Stream.dropWhile((snapshot) => snapshot.models.length < 2),
@@ -139,10 +147,116 @@ it.layer(layer)("OpenCodeDriver runtime selection", (it) => {
       );
       assert.equal(learned._tag, "Some");
       yield* instance.snapshot.refresh;
+      const snapshot = yield* instance.snapshot.getSnapshot;
       assert.deepEqual(
-        (yield* instance.snapshot.getSnapshot).models.map((model) => model.slug),
+        snapshot.models.map((model) => model.slug),
         ["default", "example/local"],
       );
+      assert.deepEqual(
+        snapshot.slashCommands.map((command) => command.name),
+        ["compact", "review"],
+      );
+      assert.deepEqual(
+        snapshot.skills.map((skill) => skill.name),
+        ["lint"],
+      );
+      const scoped = snapshot.workspaceSnapshots?.find((entry) => entry.cwd === "/project");
+      assert.deepEqual(scoped?.models, snapshot.models);
+      assert.deepEqual(scoped?.slashCommands, snapshot.slashCommands);
+      assert.deepEqual(scoped?.skills, snapshot.skills);
+      assert.notProperty(snapshot, "modelsIncomplete");
+    }),
+  );
+
+  it.effect("records the OpenCode 2 workspace catalog after a session starts", () =>
+    Effect.gen(function* () {
+      const cwd = "/project";
+      const location = { directory: cwd };
+      const url = "http://127.0.0.1:4096";
+      const model = {
+        id: "local",
+        modelID: "local",
+        providerID: "example",
+        family: "example",
+        name: "Local",
+        compatibility: { reasoningField: "reasoning_content" },
+        package: "@opencode/ai/providers/openai-compatible",
+        settings: { apiKey: "example", baseURL: "https://example.com/api", provider: "example" },
+        capabilities: { tools: true, input: ["text"], output: ["text"] },
+        variants: [],
+        time: { released: 1760659200000 },
+        cost: [{ input: 0, output: 0, cache: { read: 0, write: 0 } }],
+        status: "active",
+        enabled: true,
+        limit: { context: 200000, input: 160000, output: 32000 },
+      };
+      const jsonReplies: Record<string, unknown> = {
+        "/api/info": { version: "2.2.5", pid: 1, urls: [], paths: { tmp: "/tmp" } },
+        "/api/model": { location, data: [model] },
+        "/api/command": { location, data: [{ name: "review" }] },
+        "/api/skill": {
+          location,
+          data: [
+            {
+              id: "lint",
+              name: "lint",
+              path: "/project/.agents/skills/lint/SKILL.md",
+              content: "",
+            },
+          ],
+        },
+        "/api/provider": { location, data: [] },
+      };
+      const http = HttpClient.make((request, address) =>
+        Effect.sync(() =>
+          HttpClientResponse.fromWeb(
+            request,
+            address.pathname === "/api/event"
+              ? new Response(new ReadableStream(), {
+                  headers: { "content-type": "text/event-stream" },
+                })
+              : Response.json(jsonReplies[address.pathname]),
+          ),
+        ),
+      );
+      const instance = yield* create({}, http).pipe(
+        Effect.provideService(OpenCodeRuntime.OpenCodeRuntime, {
+          ...openCode2Runtime,
+          runOpenCodeCommand: () =>
+            Effect.succeed({ stdout: "opencode v2.2.5", stderr: "", code: 0 }),
+          startOpenCodeServerProcess: ({ verify }) =>
+            Effect.gen(function* () {
+              const version = yield* verify!(url);
+              return { url, version, isRunning: Effect.succeed(true), exitCode: Effect.never };
+            }),
+        }),
+      );
+      const initial = yield* instance.snapshot.refresh;
+      assert.isTrue(initial.modelsIncomplete);
+      yield* instance.orchestrationAdapter.openSession({
+        threadId: ThreadId.make("opencode2-inventory"),
+        providerSessionId: ProviderSessionId.make("opencode2-inventory"),
+        modelSelection: { instanceId: instance.instanceId, model: "default" },
+        runtimePolicy: { cwd, runtimeMode: "full-access", interactionMode: "default" },
+      });
+      const snapshot = yield* instance.snapshot.getSnapshot;
+      assert.deepEqual(
+        snapshot.models.map((entry) => entry.slug),
+        ["default", "example/local"],
+      );
+      assert.deepEqual(
+        snapshot.slashCommands.map((command) => command.name),
+        ["compact", "review"],
+      );
+      assert.deepEqual(
+        snapshot.skills.map((skill) => skill.name),
+        ["lint"],
+      );
+      const scoped = snapshot.workspaceSnapshots?.find((entry) => entry.cwd === cwd);
+      assert.deepEqual(scoped?.models, snapshot.models);
+      assert.deepEqual(scoped?.slashCommands, snapshot.slashCommands);
+      assert.deepEqual(scoped?.skills, snapshot.skills);
+      assert.notProperty(snapshot, "modelsIncomplete");
     }),
   );
 

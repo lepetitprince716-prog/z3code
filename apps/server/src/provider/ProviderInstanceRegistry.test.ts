@@ -480,6 +480,14 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
         expect(effortLabels.some((label) => label.includes("capped"))).toBe(false);
         expect(snapshot.auth).toMatchObject({ status: "unknown" });
         const cwd = fixtures.claudeHomePath;
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const skillDir = path.join(cwd, ".claude", "skills", "project-review");
+        yield* fs.makeDirectory(skillDir, { recursive: true });
+        yield* fs.writeFileString(
+          path.join(skillDir, "SKILL.md"),
+          "---\nname: project-review\ndescription: Review this project\n---\nReview code changes.\n",
+        );
         const threadId = ThreadId.make("claude-catalog");
         const modelSelection = { instanceId: claudeId, model: snapshot.models[0]!.slug };
         const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
@@ -522,6 +530,14 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
           { name: "review", description: "Review code" },
         ]);
         expect((yield* claude!.snapshot.refresh).slashCommands).toEqual(after?.slashCommands);
+        expect(after?.workspaceSnapshots?.find((entry) => entry.cwd === cwd)?.skills).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              name: "project-review",
+              path: path.join(skillDir, "SKILL.md"),
+            }),
+          ]),
+        );
       }).pipe(Effect.provide(layerTest)),
   );
 

@@ -276,6 +276,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     }),
     supportsConversationRollback: true,
     supportsTextGeneration: false,
+    modelsIncomplete: true,
     workspaceSnapshots: [],
   } satisfies ServerProviderDraft;
   const metadata = yield* SubscriptionRef.make<AntigravityProviderState>({
@@ -455,6 +456,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
             defaultModel: defaultModelSlug,
             authoritative,
           }),
+          modelsIncomplete: !authoritative && draft.modelsIncomplete === true,
           supportedRuntimeModes,
           supportsTextGeneration,
           ...(cwd
@@ -548,6 +550,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
           message,
           checkedAt: updatedAt,
           models: [],
+          modelsIncomplete: true,
           slashCommands: [],
           skills: [],
           workspaceSnapshots: [],

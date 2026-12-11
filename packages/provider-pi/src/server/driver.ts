@@ -1,7 +1,12 @@
 // User-wide ~/.pi/agent state makes continuation identity use default instance grouping.
-import { ProviderDriverKind, type ServerProvider } from "@t3tools/contracts";
+import {
+  ProviderDriverKind,
+  type ServerProvider,
+  type ServerProviderWorkspaceSnapshot,
+} from "@t3tools/contracts";
 import { PiSettings } from "../settings.ts";
 import * as Effect from "effect/Effect";
+import * as DateTime from "effect/DateTime";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
@@ -16,7 +21,7 @@ import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
 import {
   buildInitialPiProviderSnapshot,
   checkPiProviderStatus,
-  withPiSessionInventory,
+  piInventoryCatalog,
   type PiSessionInventory,
 } from "./status.ts";
 import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
@@ -91,6 +96,7 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, Path.Path> = {
     });
     const effectiveConfig = { ...config, enabled } satisfies PiSettings;
     const sessionInventory = yield* Ref.make<PiSessionInventory | undefined>(undefined);
+    const workspaceSnapshots = yield* Ref.make<ReadonlyArray<ServerProviderWorkspaceSnapshot>>([]);
     const orchestrationAdapter = yield* PiAdapterV2Driver.create({
       instanceId,
       displayName,
@@ -98,8 +104,17 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, Path.Path> = {
       environment,
       enabled,
       config,
-      onSessionInventory: (inventory) =>
-        Ref.set(sessionInventory, inventory).pipe(Effect.andThen(snapshot.refresh)),
+      onSessionInventory: Effect.fn("PiDriver.reportInventory")(function* (cwd, inventory) {
+        yield* Ref.set(sessionInventory, inventory);
+        const checkedAt = DateTime.formatIso(yield* DateTime.now);
+        const catalog = piInventoryCatalog(effectiveConfig, inventory);
+        yield* Ref.update(workspaceSnapshots, (snapshots) =>
+          [...snapshots.filter((entry) => entry.cwd !== cwd), { cwd, checkedAt, ...catalog }].slice(
+            -16,
+          ),
+        );
+        yield* snapshot.refresh;
+      }),
     }).pipe(
       Effect.mapError(
         (cause) =>
@@ -123,9 +138,16 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, Path.Path> = {
       host.compatibility,
     ).pipe(
       Effect.flatMap((provider) =>
-        Ref.get(sessionInventory).pipe(
-          Effect.map((inventory) => withPiSessionInventory(provider, effectiveConfig, inventory)),
-        ),
+        Effect.gen(function* () {
+          const inventory = yield* Ref.get(sessionInventory);
+          return inventory === undefined
+            ? { ...provider, modelsIncomplete: true }
+            : {
+                ...provider,
+                ...piInventoryCatalog(effectiveConfig, inventory),
+                workspaceSnapshots: yield* Ref.get(workspaceSnapshots),
+              };
+        }),
       ),
       Effect.map(stampIdentity),
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),

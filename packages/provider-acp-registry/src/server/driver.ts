@@ -187,6 +187,7 @@ function baseSnapshot(
     checkedAt: input.checkedAt,
     ...(input.message ? { message: input.message } : {}),
     models: modelsFromDiscovery(input.probe?.probe, input.settings.customModels),
+    ...(input.probe === undefined ? { modelsIncomplete: true } : {}),
     ...(input.probe === undefined
       ? {}
       : {

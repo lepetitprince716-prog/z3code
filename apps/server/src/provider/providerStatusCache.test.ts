@@ -9,6 +9,7 @@ import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import { mergeProviderSnapshot } from "./ProviderRegistry.ts";
 
 import {
   hydrateCachedProvider,
@@ -38,6 +39,39 @@ const makeProvider = (
 });
 
 it.layer(NodeServices.layer)("providerStatusCache", (it) => {
+  it.effect("restores workspace catalogs and retains cached models until the first session", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const dir = yield* fs.makeTempDirectoryScoped();
+      const filePath = path.join(dir, "opencode.json");
+      const driver = ProviderDriverKind.make("opencode");
+      const local = { slug: "example/local", name: "Local", isCustom: false, capabilities: null };
+      const fallback = makeProvider(driver, {
+        modelsIncomplete: true,
+        models: [{ slug: "default", name: "Default", isCustom: false, capabilities: null }],
+      });
+      const workspace = {
+        cwd: "/project",
+        checkedAt: fallback.checkedAt,
+        slashCommands: [{ name: "review" }],
+        skills: [],
+        models: [local],
+      };
+      const provider = makeProvider(driver, { models: [local], workspaceSnapshots: [workspace] });
+      yield* writeProviderStatusCache({ filePath, provider });
+      const cached = yield* readProviderStatusCache(filePath);
+      assert.isDefined(cached);
+      const reloaded = hydrateCachedProvider({
+        cachedProvider: cached!,
+        fallbackProvider: fallback,
+      });
+      const checked = mergeProviderSnapshot(reloaded, fallback);
+      assert.deepEqual(checked.models, [...fallback.models, local]);
+      assert.deepEqual(checked.workspaceSnapshots, [workspace]);
+    }),
+  );
+
   it.effect("writes the status without the account identity", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

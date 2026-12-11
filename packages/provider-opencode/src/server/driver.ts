@@ -1,7 +1,8 @@
-import { ProviderDriverKind } from "@t3tools/contracts";
+import { ProviderDriverKind, type ServerProviderWorkspaceSnapshot } from "@t3tools/contracts";
 import { OpenCodeSettings } from "../settings.ts";
 import type * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as FileSystem from "effect/FileSystem";
@@ -206,8 +207,20 @@ export const OpenCodeDriver: ProviderDriver<
       ),
     );
     const sessionInventory = yield* Ref.make<OpenCodeSessionInventory | undefined>(undefined);
-    const reportInventory = (inventory: OpenCodeSessionInventory) =>
-      Ref.set(sessionInventory, inventory).pipe(Effect.andThen(snapshot.refresh));
+    const workspaceSnapshots = yield* Ref.make<ReadonlyArray<ServerProviderWorkspaceSnapshot>>([]);
+    const reportInventory = Effect.fn("OpenCodeDriver.reportInventory")(function* (
+      cwd: string,
+      inventory: OpenCodeSessionInventory,
+    ) {
+      yield* Ref.set(sessionInventory, inventory);
+      const checkedAt = DateTime.formatIso(yield* DateTime.now);
+      yield* Ref.update(workspaceSnapshots, (snapshots) =>
+        [...snapshots.filter((entry) => entry.cwd !== cwd), { cwd, checkedAt, ...inventory }].slice(
+          -16,
+        ),
+      );
+      yield* snapshot.refresh;
+    });
     const openCodeV1Adapter = yield* OpenCodeAdapterV2.OpenCodeAdapterV2Driver.create({
       instanceId,
       displayName,
@@ -215,8 +228,8 @@ export const OpenCodeDriver: ProviderDriver<
       environment,
       enabled,
       config: effectiveConfig,
-      onSessionInventory: (inventory) =>
-        reportInventory({
+      onSessionInventory: (cwd, inventory) =>
+        reportInventory(cwd, {
           models: openCodeProviderModels(effectiveConfig, inventory),
           skills: openCodeSkillsToServerProviderSkills(inventory.skills),
           slashCommands: openCodeCommandsToServerProviderSlashCommands(inventory.commands),
@@ -276,7 +289,12 @@ export const OpenCodeDriver: ProviderDriver<
       Effect.annotateLogs({ providerInstanceId: instanceId }),
       Effect.annotateSpans({ providerInstanceId: instanceId }),
       Effect.flatMap((provider) =>
-        Ref.get(sessionInventory).pipe(Effect.map((inventory) => ({ ...provider, ...inventory }))),
+        Effect.gen(function* () {
+          const inventory = yield* Ref.get(sessionInventory);
+          return inventory === undefined
+            ? { ...provider, modelsIncomplete: true }
+            : { ...provider, ...inventory, workspaceSnapshots: yield* Ref.get(workspaceSnapshots) };
+        }),
       ),
       Effect.map(stampIdentity),
     );

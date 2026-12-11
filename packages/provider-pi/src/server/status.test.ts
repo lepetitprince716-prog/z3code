@@ -8,12 +8,7 @@ import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import {
-  buildInitialPiProviderSnapshot,
-  checkPiProviderStatus,
-  piSessionInventory,
-  withPiSessionInventory,
-} from "./status.ts";
+import { checkPiProviderStatus, piSessionInventory, piInventoryCatalog } from "./status.ts";
 
 const encoder = new TextEncoder();
 function processHandle(input: {
@@ -136,9 +131,7 @@ describe("PiProvider", () => {
 
   it.effect("advertises a model's service tiers beside its thinking levels", () =>
     Effect.gen(function* () {
-      const base = yield* buildInitialPiProviderSnapshot(settings);
-      const snapshot = withPiSessionInventory(
-        base,
+      const snapshot = piInventoryCatalog(
         settings,
         piSessionInventory(
           {

@@ -86,6 +86,9 @@ export const hydrateCachedProvider = (input: {
     checkedAt: input.cachedProvider.checkedAt,
     slashCommands: input.cachedProvider.slashCommands,
     skills: input.cachedProvider.skills,
+    ...(input.cachedProvider.workspaceSnapshots === undefined
+      ? {}
+      : { workspaceSnapshots: input.cachedProvider.workspaceSnapshots }),
   };
 
   return input.cachedProvider.message

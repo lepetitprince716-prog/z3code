@@ -205,7 +205,7 @@ export interface PiAdapterV2Options {
   readonly instanceId: ProviderInstanceId;
   readonly settings: PiSettings;
   readonly environment: NodeJS.ProcessEnv;
-  readonly onSessionInventory?: (inventory: PiSessionInventory) => Effect.Effect<void>;
+  readonly onSessionInventory?: (cwd: string, inventory: PiSessionInventory) => Effect.Effect<void>;
   readonly continuationRequests?: {
     readonly offer: (
       request: ProviderContinuationRequests.ProviderContinuationRequest,
@@ -3014,6 +3014,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
               Effect.orElseSucceed(() => undefined),
             );
             yield* options.onSessionInventory(
+              cwd,
               piSessionInventory(modelsData, commandsData, stateData),
             );
           }

@@ -127,7 +127,7 @@ const create = (config: Partial<PiSettings> = {}, enabled = true) =>
 
 it.layer(layerTest)("PiDriver session inventory", (it) => {
   it.effect.each([true])(
-    "limits discovered thinking defaults to the known active model, known=%s",
+    "records Pi's workspace catalog and limits thinking defaults to the active model, known=%s",
     (known) =>
       Effect.gen(function* () {
         const { spawner, launches } = makePiSpawner({
@@ -168,6 +168,12 @@ it.layer(layerTest)("PiDriver session inventory", (it) => {
         });
         yield* session.ensureThread({ threadId, modelSelection, runtimePolicy });
         const snapshot = yield* instance.snapshot.getSnapshot;
+        assert.isTrue(checked.modelsIncomplete);
+        assert.notProperty(snapshot, "modelsIncomplete");
+        const scoped = snapshot.workspaceSnapshots?.find((entry) => entry.cwd === "/project");
+        assert.deepEqual(scoped?.models, snapshot.models);
+        assert.deepEqual(scoped?.slashCommands, snapshot.slashCommands);
+        assert.deepEqual(scoped?.skills, snapshot.skills);
         assert.include(
           snapshot.slashCommands.map((command) => command.name),
           "prompt-project",

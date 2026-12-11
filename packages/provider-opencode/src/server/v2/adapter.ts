@@ -864,7 +864,7 @@ const turnTokenUsage = (turn: ActiveTurn, status: OrchestrationV2ProviderTurn["s
 export const make = Effect.fn("OpenCode2Adapter.make")(function* (
   instanceId: ProviderInstanceId,
   customModels: OpenCodeSettings["customModels"] = [],
-  onSessionInventory?: (inventory: OpenCodeSessionInventory) => Effect.Effect<void>,
+  onSessionInventory?: (cwd: string, inventory: OpenCodeSessionInventory) => Effect.Effect<void>,
 ) {
   const server = yield* OpenCode2Server.OpenCode2Server;
   const idAllocator = yield* IdAllocator.IdAllocatorV2;
@@ -4154,7 +4154,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (
               const providerNames = new Map(
                 providers.map((provider) => [provider.id, provider.name]),
               );
-              yield* onSessionInventory({
+              yield* onSessionInventory(directory, {
                 models: openCode2ProviderModels(
                   { customModels },
                   models.data.map((model) => {

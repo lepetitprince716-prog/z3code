@@ -118,7 +118,7 @@ describe("OpenCode provider status", () => {
     );
   });
 
-  it("includes OpenCode skills in the provider snapshot", () => {
+  it("maps OpenCode skills to provider skills", () => {
     const inventory = {
       providerList: {
         connected: ["openai"],
