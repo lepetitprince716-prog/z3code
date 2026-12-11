@@ -63,8 +63,6 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 
 ### Workspace tools & media
 
-- [Prompt links](./prompt-links.md) — Shareable prefilled draft links and thread links.
-
 ### Projects, automation & customization
 
 - [Settings and project overrides](./project-settings.md) — Scope inheritance, pinning/archiving projects, worktree cleanup, scheduled tasks, and webhooks.

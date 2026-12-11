@@ -19,7 +19,14 @@ import * as Logger from "effect/Logger";
 import * as Schema from "effect/Schema";
 import * as Tracer from "effect/Tracer";
 import { McpSchema, McpServer, Tool, Toolkit } from "effect/ai";
-import { HttpBody, HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http";
+import {
+  HttpBody,
+  HttpClient,
+  HttpClientRequest,
+  HttpRouter,
+  HttpServer,
+  HttpServerRequest,
+} from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 
 import * as ProjectService from "../project/ProjectService.ts";
@@ -764,6 +771,18 @@ it.effect("accepts case-insensitive MCP bearer schemes and diagnoses rejected cr
         peerLink: false,
         client: { deviceType: "bot" },
       });
+      const scope = yield* McpHttpServer.McpClientAuthenticator.use((authenticator) =>
+        authenticator.authenticate(
+          HttpServerRequest.fromWeb(
+            new Request("https://workstation.example.test/mcp", {
+              headers: { host: "workstation.example.test", authorization: `Bearer ${oauth.token}` },
+            }),
+          ),
+        ),
+      ).pipe(Effect.provide(McpOAuth.layerMcpClientAuthenticator));
+      expect(scope && McpInvocationContext.threadLinkFor(scope, threadId)).toMatch(
+        /^https:\/\/workstation\.example\.test\/threads\//,
+      );
       yield* HttpRouter.serve(
         McpHttpServer.layerMcpTransport(Layer.empty).pipe(
           Layer.provide(McpOAuth.layerMcpClientAuthenticator),

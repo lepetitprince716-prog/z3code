@@ -180,12 +180,18 @@ apps/web/src/browserFaviconStore.ts
 apps/web/src/browserHistoryStore.browser.test.ts
 apps/web/src/browserHistoryStore.test.ts
 apps/web/src/browserHistoryStore.ts
+apps/web/src/cloud/connectCliAuth.test.ts
+apps/web/src/cloud/connectCliAuth.ts
 apps/web/src/cloud/dpop.ts
 apps/web/src/components/ChatView.previewAttach.browser.test.tsx
 apps/web/src/components/CommandPalettePortForwardItems.tsx
 apps/web/src/components/GitHubStarPrompt.test.ts
 apps/web/src/components/GitHubStarPrompt.tsx
+apps/web/src/components/HostedEmptyState.tsx
+apps/web/src/components/InstallT3Commands.tsx
 apps/web/src/components/T3Wordmark.tsx
+apps/web/src/components/auth/ApproveAgentSurface.tsx
+apps/web/src/components/auth/PairingRouteSurface.browser.test.tsx
 apps/web/src/components/chat/ComposerSpeechButton.tsx
 apps/web/src/components/chat/GlobalVoiceInputIndicator.tsx
 apps/web/src/components/chat/GuestMessageAttachments.tsx
@@ -207,6 +213,7 @@ apps/web/src/components/chat/guestShareAvailability.ts
 apps/web/src/components/chat/guestShareDialogState.ts
 apps/web/src/components/chat/mcpAppDocumentLink.ts
 apps/web/src/components/chat/useComposerImageGroups.ts
+apps/web/src/components/cloud/ConnectCliAuthSurface.tsx
 apps/web/src/components/desktop/SnapShotCoordinator.browser.test.ts
 apps/web/src/components/desktop/SnapShotCoordinator.tsx
 apps/web/src/components/desktop/SnapShotShortcutKeys.tsx
@@ -214,6 +221,7 @@ apps/web/src/components/device/
 apps/web/src/components/guest/
 apps/web/src/components/guest/GuestHtmlRender.tsx
 apps/web/src/components/issue/
+apps/web/src/components/mcp/
 apps/web/src/components/permissions/PermissionChecklist.tsx
 apps/web/src/components/preview/AgentBrowserCursor.tsx
 apps/web/src/components/preview/BrowserMockup.tsx
@@ -261,6 +269,7 @@ apps/web/src/components/preview/usePreviewBridge.test.ts
 apps/web/src/components/preview/usePreviewBridge.ts
 apps/web/src/components/preview/usePreviewSession.test.ts
 apps/web/src/components/preview/usePreviewSession.ts
+apps/web/src/components/promptLinks/
 apps/web/src/components/settings/BrowserImportWizard.tsx
 apps/web/src/components/settings/CaptureShortcutConfig.browser.test.tsx
 apps/web/src/components/settings/CaptureShortcutConfig.tsx
@@ -311,6 +320,8 @@ apps/web/src/desktopFrontend.test.ts
 apps/web/src/guestPage.ts
 apps/web/src/hooks/useHtmlRenderTheme.ts
 apps/web/src/hooks/useStartTriage.ts
+apps/web/src/hostedPairing.test.ts
+apps/web/src/hostedPairing.ts
 apps/web/src/i18n/translations/de.json
 apps/web/src/i18n/translations/es.json
 apps/web/src/i18n/translations/fr.json
@@ -334,12 +345,15 @@ apps/web/src/previewMiniPlayerStore.ts
 apps/web/src/previewStateStore.test.ts
 apps/web/src/previewStateStore.ts
 apps/web/src/routes/_chat.issues.tsx
+apps/web/src/routes/_chat.new.tsx
 apps/web/src/routes/_chat.settings.browser.tsx
 apps/web/src/routes/_chat.settings.devices.tsx
 apps/web/src/routes/_chat.settings.integrations.tsx
 apps/web/src/routes/_chat.settings.snap-shot.tsx
 apps/web/src/routes/_chat.settings.voice.tsx
 apps/web/src/routes/_chat.workflows.tsx
+apps/web/src/routes/approve-agent.tsx
+apps/web/src/routes/connect.tsx
 apps/web/src/routes/guest.tsx
 apps/web/src/speech/
 apps/web/src/state/desktopSnapShot.ts
@@ -371,6 +385,7 @@ docs/user/devices.md
 docs/user/guest-links.md
 docs/user/html-renders.md
 docs/user/mobile-notifications.md
+docs/user/prompt-links.md
 docs/user/snap-shot.md
 docs/user/triage.md
 docs/user/voice-input.md
@@ -418,6 +433,8 @@ packages/client-runtime/src/issueSelection.ts
 packages/client-runtime/src/mcpApps/host.test.ts
 packages/client-runtime/src/mcpApps/host.ts
 packages/client-runtime/src/preview/
+packages/client-runtime/src/promptLinks.test.ts
+packages/client-runtime/src/promptLinks.ts
 packages/client-runtime/src/readAloud.test.ts
 packages/client-runtime/src/readAloud.ts
 packages/client-runtime/src/readAloudEmoji.test.ts
@@ -465,6 +482,9 @@ packages/shared/src/png.ts
 packages/shared/src/preview.test.ts
 packages/shared/src/preview.ts
 packages/shared/src/previewViewport.ts
+packages/shared/src/promptLinks.test.ts
+packages/shared/src/promptLinks.ts
+packages/shared/src/promptLinksCopy.ts
 packages/shared/src/readAloud.test.ts
 packages/shared/src/readAloud.ts
 packages/shared/src/speech.test.ts

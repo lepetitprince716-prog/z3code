@@ -14,7 +14,7 @@ New to T3 Code? Start with the **[User Guide & Index](./user/README.md)** for ho
 ### Workspace tools & automation
 
 - [Terminal](./user/terminal.md)
-- [Text generation models](./user/text-generation.md) · [Prompt links](./user/prompt-links.md) · [MCP servers and skills](./user/tools.md)
+- [Text generation models](./user/text-generation.md) · [MCP servers and skills](./user/tools.md)
 - [Activity log](./user/activity-log.md) · [Appearance and themes](./user/appearance.md) · [Keybindings](./user/keybindings.md) · [Keyboard focus](./user/keyboard-focus.md)
 
 ### Remote, security & operations
