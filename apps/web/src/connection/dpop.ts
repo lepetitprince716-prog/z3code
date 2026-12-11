@@ -57,7 +57,7 @@ function openDpopDatabase(): Effect.Effect<IDBDatabase, BrowserDpopError> {
 
 function readStoredBrowserDpopKey(): Effect.Effect<BrowserDpopKey | null, BrowserDpopError> {
   if (typeof indexedDB === "undefined") {
-    return Effect.succeed(null);
+    return Effect.fail(dpopError(m(msg("Could not open DPoP key storage."))));
   }
   return Effect.acquireUseRelease(
     openDpopDatabase(),
@@ -81,9 +81,6 @@ function readStoredBrowserDpopKey(): Effect.Effect<BrowserDpopKey | null, Browse
 }
 
 function writeStoredBrowserDpopKey(key: BrowserDpopKey): Effect.Effect<void, BrowserDpopError> {
-  if (typeof indexedDB === "undefined") {
-    return Effect.void;
-  }
   return Effect.acquireUseRelease(
     openDpopDatabase(),
     (database) =>
@@ -106,15 +103,11 @@ function writeStoredBrowserDpopKey(key: BrowserDpopKey): Effect.Effect<void, Bro
 const generateBrowserDpopKey = Effect.gen(function* () {
   const generated = yield* Effect.tryPromise({
     try: () =>
-      crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+      crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, [
         "sign",
         "verify",
       ]) as Promise<CryptoKeyPair>,
     catch: (cause) => dpopError(m(msg("Could not generate DPoP proof key.")), cause),
-  });
-  const privateJwk = yield* Effect.tryPromise({
-    try: () => crypto.subtle.exportKey("jwk", generated.privateKey),
-    catch: (cause) => dpopError(m(msg("Could not export DPoP private key.")), cause),
   });
   const publicJwk = yield* Effect.tryPromise({
     try: () => crypto.subtle.exportKey("jwk", generated.publicKey),
@@ -127,15 +120,8 @@ const generateBrowserDpopKey = Effect.gen(function* () {
         : dpopError(m(msg("Generated DPoP public key is invalid.")), cause),
     ),
   );
-  const privateKey = yield* Effect.tryPromise({
-    try: () =>
-      crypto.subtle.importKey("jwk", privateJwk, { name: "ECDSA", namedCurve: "P-256" }, false, [
-        "sign",
-      ]),
-    catch: (cause) => dpopError(m(msg("Could not import DPoP private key.")), cause),
-  });
   return {
-    privateKey,
+    privateKey: generated.privateKey,
     publicJwk,
     thumbprint: computeDpopJwkThumbprint(publicJwk),
   };

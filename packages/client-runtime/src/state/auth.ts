@@ -110,6 +110,17 @@ export function createAuthEnvironmentAtoms<R, E>(
           request: ({ client, headers }) => client.revokePairingLink({ headers, payload: input }),
         }),
     }),
+    endSession: createEnvironmentCommand(runtime, {
+      label: "environment-data:server:auth-end-session",
+      execute: (_input: null) =>
+        executeConnectedEnvironmentHttpRequest({
+          group: "auth",
+          method: "POST",
+          url: (urls) => urls.endSession(),
+          timeoutMs: ACCESS_REQUEST_TIMEOUT_MS,
+          request: ({ client, headers }) => client.endSession({ headers }),
+        }),
+    }),
     revokeClient: createEnvironmentCommand(runtime, {
       label: "environment-data:server:auth-revoke-client",
       execute: (input: AuthRevokeClientSessionInput) =>

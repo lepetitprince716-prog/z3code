@@ -106,7 +106,7 @@ describe("EnvironmentsMap", () => {
       />,
     );
 
-    await page.getByRole("button", { name: "Add environment" }).click();
+    await page.getByRole("button", { name: "Add workstation" }).click();
 
     // The pairing code goes only to an address that still answers as this machine.
     expect(onAddEnvironment).toHaveBeenCalledWith({

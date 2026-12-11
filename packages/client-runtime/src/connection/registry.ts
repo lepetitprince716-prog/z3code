@@ -54,6 +54,7 @@ import {
   mergeLearnedRoutes,
   routesAfterRemoving,
   routesWithLabel,
+  routesWithLocalName,
   upsertRoute,
   type ReportedEndpoint,
 } from "./routes.ts";
@@ -163,6 +164,10 @@ export class EnvironmentRegistry extends Context.Service<
       Option.Option<ConnectionCatalogEntry>,
       Persistence.ConnectionPersistenceError
     >;
+    readonly setLocalName: (
+      environmentId: EnvironmentId,
+      name: string,
+    ) => Effect.Effect<void, Persistence.ConnectionPersistenceError>;
     readonly retryNow: (environmentId: EnvironmentId) => Effect.Effect<void>;
     readonly setEnabled: (
       environmentId: EnvironmentId,
@@ -604,7 +609,20 @@ export const make = Effect.gen(function* () {
               existing !== sameAddress ||
               connectionRouteId(existing.target) === connectionRouteId(incoming.target),
           );
-          const next = withRoutes(previous, upsertRoute(routes, incoming));
+          const name =
+            registered.target._tag === "BearerConnectionTarget"
+              ? registered.target.localName
+              : undefined;
+          const localName =
+            name ??
+            (previous.target._tag === "BearerConnectionTarget"
+              ? previous.target.localName
+              : undefined);
+          const updated = upsertRoute(routes, incoming);
+          const next = withRoutes(
+            previous,
+            localName ? routesWithLocalName(updated, localName) : updated,
+          );
           if (next.addressesChanged) {
             yield* forgetRoutingTrust(environmentId, "register-connection");
           }
@@ -1046,16 +1064,20 @@ export const make = Effect.gen(function* () {
     );
   });
 
-  const followServerLabel = Effect.fn("EnvironmentRegistry.followServerLabel")(function* (
+  const updateName = Effect.fn("EnvironmentRegistry.updateName")(function* (
     environmentId: EnvironmentId,
-    reported: string,
+    name: string,
+    source: "local" | "server",
   ) {
     return yield* withLeaseLock(
       environmentId,
       Effect.gen(function* () {
         const entry = (yield* SubscriptionRef.get(entries)).get(environmentId);
         if (entry === undefined) return Option.none<ConnectionCatalogEntry>();
-        const routes = routesWithLabel(connectionRoutes(entry), reported);
+        const routes =
+          source === "local"
+            ? routesWithLocalName(connectionRoutes(entry), name.trim())
+            : routesWithLabel(connectionRoutes(entry), name);
         if (routes === null) return Option.none<ConnectionCatalogEntry>();
         const next = entryWithRoutes(entry, routes);
         if (!(yield* Ref.get(platformEnvironmentIds)).has(environmentId)) {
@@ -1075,6 +1097,11 @@ export const make = Effect.gen(function* () {
       }).pipe(Effect.uninterruptible),
     );
   });
+
+  const followServerLabel = (environmentId: EnvironmentId, label: string) =>
+    updateName(environmentId, label, "server");
+  const setLocalName = (environmentId: EnvironmentId, name: string) =>
+    updateName(environmentId, name, "local").pipe(Effect.asVoid);
 
   const retryNow = (environmentId: EnvironmentId) =>
     acquireSupervisor(environmentId).pipe(
@@ -1255,6 +1282,7 @@ export const make = Effect.gen(function* () {
     removeRoute,
     reorderRoutes,
     followServerLabel,
+    setLocalName,
     retryNow,
     setEnabled,
     setPinned,

@@ -51,8 +51,6 @@ const RETRY_BASE_DELAY_MS = 1_000;
 const LEARNED_ROUTE_SAVE_RETRY_DELAY_MS = 1_000;
 const RETRY_MAX_DELAY_MS = 300_000;
 const SESSION_LOSS_RETRY_DELAY_MS = 250;
-// Someone is approving this device on the host; check back soon rather than climbing the ladder.
-// A request lives 10 minutes; past that nobody is approving, so a forgotten device backs off.
 // A cold server with a large database can take longer than 15 seconds to
 // answer, and that is not a reason to drop a working connection.
 const CONNECTION_ESTABLISHMENT_TIMEOUT = "15 seconds";
@@ -217,8 +215,8 @@ export interface EnvironmentSupervisorOptions {
 }
 
 function retryDelayMs(failureCount: number, random: number): number {
-  const ceiling = Math.min(RETRY_MAX_DELAY_MS, RETRY_BASE_DELAY_MS * 2 ** (failureCount + 1));
-  return Math.round(ceiling / 2 + (ceiling / 2) * random);
+  const delay = RETRY_BASE_DELAY_MS * 2 ** failureCount;
+  return Math.min(RETRY_MAX_DELAY_MS, Math.round(delay * (1 + random)));
 }
 
 interface SilentRoute {

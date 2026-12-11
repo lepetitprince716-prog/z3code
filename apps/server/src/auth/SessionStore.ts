@@ -53,6 +53,7 @@ export interface IssuedSession {
 }
 
 export interface VerifiedSession {
+  readonly pageOrigin?: string;
   readonly sessionId: AuthSessionId;
   readonly token: string;
   readonly method: ServerAuthSessionMethod;
@@ -409,6 +410,7 @@ export class SessionStore extends Context.Service<
       readonly scopes?: ReadonlyArray<AuthEnvironmentScope>;
       readonly client?: AuthClientMetadata;
       readonly proofKeyThumbprint?: string;
+      readonly pageOrigin?: string;
       readonly runtimeModeCeiling?: RuntimeMode;
       readonly peerLink?: boolean;
       readonly replaceSessionId?: AuthSessionId;
@@ -420,6 +422,7 @@ export class SessionStore extends Context.Service<
       token: string,
       input: {
         readonly proofKeyThumbprint: string;
+        readonly pageOrigin?: string;
         readonly ttl: Duration.Duration;
         readonly renewalWindow: Duration.Duration;
         readonly consumeProof: Effect.Effect<
@@ -447,6 +450,7 @@ export class SessionStore extends Context.Service<
         readonly ttl?: Duration.Duration;
         readonly audience?: AuthWebSocketTicketUse;
         readonly proofKeyThumbprint?: string;
+        readonly pageOrigin?: string;
       },
     ) => Effect.Effect<
       {
@@ -498,6 +502,7 @@ const SessionClaims = Schema.Struct({
   scopes: AuthEnvironmentScopes,
   method: Schema.Literals(["browser-session-cookie", "bearer-access-token", "dpop-access-token"]),
   jkt: Schema.optionalKey(Schema.String),
+  origin: Schema.optionalKey(Schema.String),
   rtc: Schema.optionalKey(RuntimeMode),
   /** Signed, so a client cannot shed its peer link's limits. */
   plk: Schema.optionalKey(Schema.Literal(1)),
@@ -514,6 +519,7 @@ const WebSocketClaims = Schema.Struct({
   sid: AuthSessionId,
   aud: Schema.optionalKey(AuthWebSocketTicketUse),
   jkt: Schema.optionalKey(Schema.String),
+  origin: Schema.optionalKey(Schema.String),
   iat: Schema.Number,
   exp: Schema.Number,
 });
@@ -743,6 +749,7 @@ const make = Effect.gen(function* () {
         scopes: input?.scopes ?? AuthStandardClientScopes,
         method: input?.method ?? "browser-session-cookie",
         ...(input?.proofKeyThumbprint ? { jkt: input.proofKeyThumbprint } : {}),
+        ...(input?.pageOrigin ? { origin: input.pageOrigin } : {}),
         ...(input?.runtimeModeCeiling ? { rtc: input.runtimeModeCeiling } : {}),
         ...(input?.peerLink === true ? { plk: 1 as const } : {}),
         ...(input?.renewalWindow ? { rnw: 1 as const } : {}),
@@ -921,6 +928,7 @@ const make = Effect.gen(function* () {
         subject: claims.sub,
         scopes: row.value.scopes,
         ...(claims.jkt ? { proofKeyThumbprint: claims.jkt } : {}),
+        ...(claims.origin ? { pageOrigin: claims.origin } : {}),
         ...(claims.rtc ? { runtimeModeCeiling: claims.rtc } : {}),
         ...(claims.plk === 1 ? { peerLink: true as const } : {}),
       } satisfies VerifiedSession;
@@ -970,7 +978,11 @@ const make = Effect.gen(function* () {
         Effect.mapError((cause) => new InvalidSessionTokenPayloadError({ cause })),
       );
       // The token's own expiry is ignored here: the session row's expiry is the renewal window.
-      if (claims.rnw !== 1 || claims.jkt !== input.proofKeyThumbprint) {
+      if (
+        claims.rnw !== 1 ||
+        claims.jkt !== input.proofKeyThumbprint ||
+        (claims.origin !== undefined && claims.origin !== input.pageOrigin)
+      ) {
         return yield* new SessionTokenNotRenewableError({ sessionId: claims.sid });
       }
       const row = yield* authSessions
@@ -1051,6 +1063,7 @@ const make = Effect.gen(function* () {
       sid: sessionId,
       ...(input?.audience ? { aud: input.audience } : {}),
       ...(input?.proofKeyThumbprint ? { jkt: input.proofKeyThumbprint } : {}),
+      ...(input?.pageOrigin ? { origin: input.pageOrigin } : {}),
       iat: issuedAt.epochMilliseconds,
       exp: expiresAt.epochMilliseconds,
     };
@@ -1144,6 +1157,7 @@ const make = Effect.gen(function* () {
       scopes: row.value.scopes,
       ...(claims.aud ? { audience: claims.aud } : {}),
       ...(claims.jkt ? { proofKeyThumbprint: claims.jkt } : {}),
+      ...(claims.origin ? { pageOrigin: claims.origin } : {}),
     } satisfies VerifiedWebSocketTicket;
   });
 

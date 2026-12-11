@@ -105,7 +105,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/tools": msg("Tools"),
   "/settings/source-control": msg("Source control & issues"),
   "/settings/worktrees": msg("Worktrees"),
-  "/settings/connections": msg("Environments"),
+  "/settings/connections": msg("Workstations"),
   "/settings/access": msg("Sharing & access"),
   "/settings/secrets": msg("Secrets"),
   "/settings/maintenance": msg("Maintenance"),
@@ -1197,9 +1197,9 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "remote-environments",
-    title: msg("Environments"),
+    title: msg("Workstations"),
     to: "/settings/connections",
-    searchTerms: [msg("add pair backend host code agent saved")],
+    searchTerms: [msg("z3connect add pair workstation host code device sessions environments")],
   },
   {
     id: "pull-request-routing",

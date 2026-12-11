@@ -82,8 +82,9 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
 - Plain HTTP on a LAN or tailnet is the user's choice. `t3 serve` warns when
   advertising a non-loopback HTTP address. The iOS app allows arbitrary loads so
   it can reach these addresses.
-- `access-control-allow-origin: *` on the environment API. Auth is a bearer
-  header, so the wildcard grants nothing a caller without a token lacks.
+- The public descriptor and pairing exchange accept cross-origin requests.
+  A browser pairing binds the session to a non-exportable key and the page's
+  origin. Requests, socket upgrades and renewals must use the same origin.
 - Rendered Markdown loads remote images and media from the host its author
   names, so that host learns the reader's network address and when the content
   was shown. A page in a preview tab can likewise start a download, as it can

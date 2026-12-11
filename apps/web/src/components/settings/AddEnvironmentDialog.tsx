@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import { ENVIRONMENT_NAME_MAX_LENGTH, type EnvironmentId } from "@t3tools/contracts";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
 
@@ -56,8 +56,11 @@ export function AddEnvironmentDialog({
   readonly onErrorChange: (error: string | null) => void;
 }) {
   const gt = useGT();
+  const canPair =
+    window.isSecureContext && !!window.crypto.subtle && typeof indexedDB !== "undefined";
   const connectPairing = useAtomCommand(connectPairingAtom, { reportFailure: false });
   const [savedBackendHost, setSavedBackendHost] = useState(prefill?.host ?? "");
+  const [localName, setLocalName] = useState("");
   const [savedBackendPairingCode, setSavedBackendPairingCode] = useState("");
   const [isAddingSavedBackend, setIsAddingSavedBackend] = useState(false);
   const savedBackendSessionRef = useRef(0);
@@ -65,6 +68,7 @@ export function AddEnvironmentDialog({
     if (!nextOpen) {
       savedBackendSessionRef.current += 1;
       setSavedBackendHost(prefill?.host ?? "");
+      setLocalName("");
       setSavedBackendPairingCode("");
     }
     onOpenChange(nextOpen);
@@ -99,6 +103,7 @@ export function AddEnvironmentDialog({
     const expected = routeTarget ?? prefill;
     const result = await connectPairing({
       ...remotePairingInput,
+      ...(!routeTarget && localName.trim() ? { localName: localName.trim() } : {}),
       ...(expected ? { expectedEnvironmentId: expected.environmentId } : {}),
     });
     if (result._tag === "Failure") {
@@ -135,8 +140,8 @@ export function AddEnvironmentDialog({
           }
         : {
             type: "success",
-            title: gt`Backend added`,
-            description: gt`The environment is saved and will reconnect on app startup.`,
+            title: gt`Workstation added`,
+            description: gt`z3connect will reconnect automatically.`,
           },
     );
     setIsAddingSavedBackend(false);
@@ -156,12 +161,12 @@ export function AddEnvironmentDialog({
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
         <label className="block">
           <span className="mb-1.5 block text-xs font-medium text-foreground">
-            <T>Host</T>
+            <T>Pairing link or host</T>
           </span>
           <Input
             value={savedBackendHost}
             onChange={(event) => handleSavedBackendHostChange(event.target.value)}
-            placeholder="backend.example.com"
+            placeholder="https://workstation.example.com"
             disabled={isAddingSavedBackend}
             spellCheck={false}
           />
@@ -179,25 +184,49 @@ export function AddEnvironmentDialog({
           />
         </label>
       </div>
-      <div>
-        <span className="mt-1 block text-2xs text-muted-foreground">
-          <T>Paste a full pairing URL here to fill both fields automatically.</T>
-        </span>
-      </div>
+      {!routeTarget ? (
+        <label className="block">
+          <span className="mb-1.5 block text-xs font-medium text-foreground">
+            <T>Name on this device</T>
+          </span>
+          <Input
+            value={localName}
+            onChange={(event) => setLocalName(event.target.value)}
+            placeholder={prefill?.label ?? gt`Use the workstation’s name`}
+            maxLength={ENVIRONMENT_NAME_MAX_LENGTH}
+            disabled={isAddingSavedBackend}
+          />
+        </label>
+      ) : null}
     </div>
   );
   const renderRemoteModeBody = () => (
     <div className="space-y-4">
       {renderRemoteFields()}
+      {!canPair ? (
+        <p className="text-sm text-muted-foreground">
+          <T>
+            Pairing needs a browser that can save a private key. Open this page over HTTPS or on
+            localhost.
+          </T>
+        </p>
+      ) : savedBackendHost.trim().toLowerCase().startsWith("http://") ? (
+        <p className="text-sm text-muted-foreground">
+          <T>
+            This HTTP connection is not encrypted. Anyone on the network could read or change the
+            conversation.
+          </T>
+        </p>
+      ) : null}
       {error ? <p className="text-xs text-destructive">{error}</p> : null}
       <Button
         variant="outline"
         className="w-full"
-        disabled={isAddingSavedBackend}
+        disabled={!canPair || isAddingSavedBackend}
         onClick={() => void handleAddSavedBackend()}
       >
         <PlusIcon className="size-3.5" />
-        {isAddingSavedBackend ? gt`Adding…` : routeTarget ? gt`Add route` : gt`Add environment`}
+        {isAddingSavedBackend ? gt`Adding…` : routeTarget ? gt`Add route` : gt`Add workstation`}
       </Button>
     </div>
   );
@@ -207,10 +236,10 @@ export function AddEnvironmentDialog({
         render={
           <DialogTrigger
             render={
-              <Button size="xs" variant="ghost-muted" aria-label={gt`Add environment`}>
+              <Button size="xs" variant="ghost-muted" aria-label={gt`Add workstation`}>
                 <PlusIcon className="size-3" />
                 <span>
-                  <T>Add environment</T>
+                  <T>Add workstation</T>
                 </span>
               </Button>
             }
@@ -218,7 +247,7 @@ export function AddEnvironmentDialog({
         }
         label={
           <>
-            <T>Add environment</T>
+            <T>Add workstation</T>
           </>
         }
       />
@@ -229,14 +258,14 @@ export function AddEnvironmentDialog({
               ? gt`Add a route to ${{ environment: routeTarget.label }}`
               : prefill
                 ? gt`Connect to ${{ environment: prefill.label }}`
-                : gt`Add Environment`}
+                : gt`Add workstation`}
           </DialogTitle>
           <DialogDescription>
             {routeTarget
               ? gt`Pair this machine again over another address, such as its LAN address. It joins the existing routes instead of adding a second machine.`
               : prefill
                 ? gt`Create a pairing code on ${{ environment: prefill.label }}, in its Settings → Sharing & access or with \`t3 auth pairing create\`, and enter it here.`
-                : gt`Pair another environment to this client.`}
+                : gt`Paste a pairing link from the other workstation, or enter its address and pairing code. z3connect connects directly without a relay.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>{renderRemoteModeBody()}</DialogPanel>

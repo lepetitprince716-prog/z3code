@@ -12,10 +12,7 @@ import * as Schema from "effect/Schema";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as HttpClient from "effect/http/HttpClient";
 
-import {
-  bootstrapRemoteBearerSession,
-  exchangeRemoteDpopAccessToken,
-} from "../authorization/remote.ts";
+import { exchangeRemoteDpopAccessToken } from "../authorization/remote.ts";
 import {
   deriveWsBaseUrl,
   environmentEndpointUrl,
@@ -25,7 +22,6 @@ import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
 import * as ClientCapabilities from "../platform/capabilities.ts";
 import { ManagedRelayDpopSigner } from "../authorization/dpopSigner.ts";
 import {
-  BearerConnectionCredential,
   BearerConnectionProfile,
   BearerConnectionRegistration,
   type ConnectionCatalogEntry,
@@ -46,6 +42,7 @@ import { orchestrationProtocolCompatibilityError } from "./compatibility.ts";
 import { connectionRoutes, routeEntry } from "./routes.ts";
 
 export interface PairingConnectionInput {
+  readonly localName?: string;
   readonly pairingUrl?: string;
   readonly host?: string;
   readonly pairingCode?: string;
@@ -125,6 +122,7 @@ export const preparePairingRegistration = Effect.fn(
     target: new BearerConnectionTarget({
       environmentId: descriptor.environmentId,
       label: descriptor.label,
+      ...(input.localName?.trim() ? { localName: input.localName.trim() } : {}),
       connectionId,
     }),
     profile: new BearerConnectionProfile({
@@ -145,50 +143,49 @@ export const preparePairingRegistration = Effect.fn(
   if (compatibilityError !== null && compatibilityError.serverUpdateRequired !== true) {
     return yield* compatibilityError;
   }
-  // A key-bound session renews itself, but only on a host that can renew it. The proof is made
-  // before the one-time code is sent, so a device that cannot sign keeps the code for bearer.
-  const signer = yield* Effect.serviceOption(ManagedRelayDpopSigner);
-  const dpopProof =
-    descriptor.capabilities.accessTokenRenewal === true && Option.isSome(signer)
-      ? yield* signer.value
-          .createProof({
-            method: "POST",
-            url: environmentEndpointUrl(target.httpBaseUrl, "/oauth/token"),
-          })
-          .pipe(Effect.option)
-      : Option.none<string>();
-  if (Option.isSome(dpopProof)) {
-    const access = yield* exchangeRemoteDpopAccessToken({
-      httpBaseUrl: target.httpBaseUrl,
-      credential: target.credential,
-      clientMetadata: presentation.metadata,
-      dpopProof: dpopProof.value,
-    }).pipe(
-      // A rejected pairing code carries no DPoP reason; only a reported DPoP failure gets its hint.
-      Effect.mapError((error) =>
-        error._tag === "EnvironmentAuthInvalidError" && error.dpopFailureReason !== undefined
-          ? mapRemoteDpopEnvironmentError(error)
-          : mapRemoteEnvironmentError(error),
-      ),
-    );
-    return new BearerConnectionRegistration({
-      ...route,
-      credential: new DpopConnectionCredential({
-        accessToken: access.access_token,
-        expiresAtEpochMs: (yield* Clock.currentTimeMillis) + access.expires_in * 1_000,
-      }),
+  // Make the proof before sending the one-time code, so a failed signer leaves it usable.
+  const unsupportedHost = () =>
+    new ConnectionBlockedError({
+      reason: "unsupported",
+      ...translatableDetail(msg("This workstation does not support key-bound sessions.")),
     });
-  }
-  const access = yield* bootstrapRemoteBearerSession({
+  if (descriptor.capabilities.accessTokenRenewal !== true) return yield* unsupportedHost();
+  const signer = yield* Effect.serviceOption(ManagedRelayDpopSigner);
+  const unavailableKey = () =>
+    new ConnectionBlockedError({
+      reason: "unsupported",
+      ...translatableDetail(
+        msg(
+          "Could not sign the pairing request. Open this page over HTTPS or on localhost and allow site storage.",
+        ),
+      ),
+    });
+  if (Option.isNone(signer)) return yield* unavailableKey();
+  const dpopProof = yield* signer.value
+    .createProof({
+      method: "POST",
+      url: environmentEndpointUrl(target.httpBaseUrl, "/oauth/token"),
+    })
+    .pipe(Effect.mapError(unavailableKey));
+  const access = yield* exchangeRemoteDpopAccessToken({
     httpBaseUrl: target.httpBaseUrl,
     credential: target.credential,
     clientMetadata: presentation.metadata,
-  }).pipe(Effect.mapError(mapRemoteEnvironmentError));
+    dpopProof,
+  }).pipe(
+    Effect.mapError((error) =>
+      error._tag === "EnvironmentAuthInvalidError" && error.dpopFailureReason !== undefined
+        ? mapRemoteDpopEnvironmentError(error)
+        : mapRemoteEnvironmentError(error),
+    ),
+  );
+  if (access.token_type !== "DPoP") return yield* unsupportedHost();
 
   return new BearerConnectionRegistration({
     ...route,
-    credential: new BearerConnectionCredential({
-      token: access.access_token,
+    credential: new DpopConnectionCredential({
+      accessToken: access.access_token,
+      expiresAtEpochMs: (yield* Clock.currentTimeMillis) + access.expires_in * 1_000,
     }),
   });
 });

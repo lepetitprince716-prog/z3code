@@ -4,7 +4,7 @@ import {
   type ServerConfig,
   type ServerConfigStreamEvent,
 } from "@t3tools/contracts";
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, expect, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -19,6 +19,7 @@ import * as Ref from "effect/Ref";
 import * as References from "effect/References";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
+import * as Clock from "effect/Clock";
 import * as TestClock from "effect/testing/TestClock";
 
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
@@ -184,6 +185,7 @@ function recordLogs(logs: Array<unknown>, annotations?: Array<unknown>) {
 
 const makeHarness = Effect.fn("TestConnectionHarness.make")(function* (options?: {
   readonly networkStatus?: NetworkStatus;
+  readonly random?: number;
   readonly prepare?: (
     attempt: number,
     target: ConnectionTarget,
@@ -293,7 +295,7 @@ const makeHarness = Effect.fn("TestConnectionHarness.make")(function* (options?:
 
   const layerDependencies = Layer.mergeAll(
     Layer.succeed(Random.Random, {
-      nextDoubleUnsafe: () => 1 - Number.EPSILON,
+      nextDoubleUnsafe: () => options?.random ?? 1 - Number.EPSILON,
       nextIntUnsafe: () => 0,
     }),
     Layer.succeed(Connectivity.Connectivity, connectivity),
@@ -514,6 +516,26 @@ describe("EnvironmentSupervisor", () => {
       yield* TestClock.adjust("3 seconds");
       yield* awaitState(supervisor.state, (state) => state.phase === "connected");
       expect(yield* Ref.get(harness.prepareCount)).toBe(2);
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect("retries a persistently unavailable workstation only once every five minutes", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({ prepare: () => Effect.fail(transient()), random: 0 });
+      const supervisor = yield* EnvironmentSupervisor.make(WAN_ENTRY, {
+        initiallyDesired: true,
+      }).pipe(Effect.provide(harness.dependencies));
+      for (let attempt = 1; attempt <= 11; attempt++) {
+        const state = yield* awaitState(
+          supervisor.state,
+          (s) => s.phase === "backoff" && s.attempt === attempt,
+        );
+        assert(state.retryAt !== null);
+        const delay = state.retryAt - (yield* Clock.currentTimeMillis);
+        if (attempt >= 10) expect(delay).toBe(300_000);
+        yield* TestClock.adjust(delay);
+      }
+      expect(yield* Ref.get(harness.prepareCount)).toBe(12);
     }).pipe(Effect.provide(TestClock.layer())),
   );
 

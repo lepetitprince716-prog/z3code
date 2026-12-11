@@ -162,7 +162,8 @@ export const fetchRemoteSessionState = Effect.fn(
   "clientRuntime.authorization.fetchRemoteSessionState",
 )(function* (input: {
   readonly httpBaseUrl: string;
-  readonly bearerToken: string;
+  readonly accessToken: string;
+  readonly dpopProof: string;
   readonly timeoutMs?: number;
 }) {
   const client = yield* makeEnvironmentHttpApiGroupClient(input.httpBaseUrl, "auth");
@@ -171,7 +172,8 @@ export const fetchRemoteSessionState = Effect.fn(
     input.timeoutMs ?? DEFAULT_REMOTE_REQUEST_TIMEOUT_MS,
     client.session({
       headers: {
-        authorization: `Bearer ${input.bearerToken}`,
+        authorization: `DPoP ${input.accessToken}`,
+        dpop: input.dpopProof,
       },
     }),
   );

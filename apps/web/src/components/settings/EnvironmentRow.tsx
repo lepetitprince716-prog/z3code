@@ -3,6 +3,7 @@ import {
   connectionRouteId,
   connectionRouteLabelText,
   connectionRoutes,
+  routeHttpBaseUrl,
 } from "@t3tools/client-runtime/connection";
 import type { EnvironmentMachineKind } from "@t3tools/contracts";
 
@@ -24,19 +25,21 @@ export function environmentTransportLabel(
   const { entry } = environment;
   if (entry.target._tag === "PrimaryConnectionTarget") return resolve(msg("This machine"));
   const routes = connectionRoutes(entry);
-  if (routes.length > 1) {
-    const active =
-      activeTarget === null
-        ? undefined
-        : routes.find(
-            (route) => connectionRouteId(route.target) === connectionRouteId(activeTarget),
-          );
-    return active === undefined
-      ? connectionRouteLabelText(routes[0]!, resolve)
-      : resolve(msg`via ${{ route: connectionRouteLabelText(active, resolve) }}`);
-  }
   if (isDesktopLocalConnectionTarget(entry.target)) return "WSL";
-  return environment.displayUrl ?? resolve(msg("Remote link"));
+  const active =
+    activeTarget === null
+      ? undefined
+      : routes.find((route) => connectionRouteId(route.target) === connectionRouteId(activeTarget));
+  const route = active ?? routes[0]!;
+  const label =
+    routes.length === 1
+      ? (environment.displayUrl ?? resolve(msg("Remote link")))
+      : active === undefined
+        ? connectionRouteLabelText(route, resolve)
+        : resolve(msg`via ${{ route: connectionRouteLabelText(route, resolve) }}`);
+  return routeHttpBaseUrl(route)?.startsWith("http:")
+    ? resolve(msg`${{ label }} · Unencrypted HTTP`)
+    : label;
 }
 
 export function useEnvironmentTransportLabel(environment: EnvironmentPresentation): string {

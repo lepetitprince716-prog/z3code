@@ -91,6 +91,7 @@ import {
   useEnvironment,
   useEnvironments,
   usePrimaryEnvironment,
+  usePrimaryEnvironmentId,
 } from "~/state/environments";
 import { requestConfirmDialog } from "~/confirmDialog";
 import { useSetEnvironmentPinned } from "~/hooks/useEnvironmentPin";
@@ -137,10 +138,15 @@ function LocalVersionStatusLabel() {
 
 /** Environments lists the machines this app connects to; access covers who may reach one of them. */
 export function ConnectionsSettings({ view }: { readonly view: "environments" | "access" }) {
+  const primaryId = usePrimaryEnvironmentId();
   return view === "access" ? (
     <AccessSettings />
   ) : (
-    <ConnectionsSettingsContent view="environments" accessEnvironmentId={null} />
+    <ConnectionsSettingsContent
+      key={primaryId}
+      view="environments"
+      accessEnvironmentId={primaryId}
+    />
   );
 }
 
@@ -235,6 +241,7 @@ function ConnectionsSettingsContent({
   const primaryEnvironment = usePrimaryEnvironment();
   const peerLinkHosts = usePeerLinkHosts();
   const removeEnvironment = useAtomCommand(environmentCatalog.remove, { reportFailure: false });
+  const endSession = useAtomCommand(authEnvironment.endSession, { reportFailure: false });
   const setEnvironmentEnabled = useAtomCommand(environmentCatalog.setEnabled, {
     reportFailure: false,
   });
@@ -342,10 +349,9 @@ function ConnectionsSettingsContent({
     setSavedBackendError(null);
     setAddPrefill(target);
   };
-  // The map is the page's main view where there is room; the list is its equivalent everywhere.
   const roomForMap = useMediaQuery("md");
   const [pickedEnvironmentsView, setPickedEnvironmentsView] = useState<"map" | "list" | null>(null);
-  const environmentsView = roomForMap ? (pickedEnvironmentsView ?? "map") : "list";
+  const environmentsView = roomForMap ? (pickedEnvironmentsView ?? "list") : "list";
   const [removingSavedEnvironmentId, setRemovingSavedEnvironmentId] =
     useState<EnvironmentId | null>(null);
   const [isUpdatingWslBackend, setIsUpdatingWslBackend] = useState(false);
@@ -368,7 +374,7 @@ function ConnectionsSettingsContent({
   const canManageLocalBackend = isPrimaryAccess && !isLocalEnvironmentDisabled() && canMaintain;
   const showsAccess = view === "access";
   const authAccessChanges = useEnvironmentQuery(
-    showsAccess && canReadAccess && accessEnvironmentId !== null
+    canReadAccess && accessEnvironmentId !== null
       ? authEnvironment.accessChanges({
           environmentId: accessEnvironmentId,
           input: null,
@@ -555,12 +561,26 @@ function ConnectionsSettingsContent({
   };
 
   const handleRemoveSavedBackend = async (environment: EnvironmentPresentation) => {
+    const connected = environment.connection.phase === "connected";
     const confirmed = await requestConfirmDialog(
-      gt`Remove ${{ environment: environment.label }} from this device?
-This forgets its pairing, credentials, and cached threads here. Switch it off instead to keep it saved.`,
+      connected
+        ? gt`Remove ${{ environment: environment.label }}? This ends the pairing and clears cached threads on this device. Switch it off instead to keep it saved.`
+        : gt`Forget ${{ environment: environment.label }} and its cached threads on this device? It is offline, so you’ll need to revoke this session on that workstation.`,
       { variant: "destructive" },
     );
-    if (confirmed === true) await removeSavedBackend(environment);
+    if (!confirmed) return;
+    if (connected) {
+      const ended = await endSession({ environmentId: environment.environmentId, input: null });
+      if (ended._tag === "Failure") {
+        if (isAtomCommandInterrupted(ended)) return;
+        const forget = await requestConfirmDialog(
+          gt`Could not confirm that the session ended on ${{ environment: environment.label }}. Forget it here anyway? You can revoke it on that workstation.`,
+          { variant: "destructive" },
+        );
+        if (!forget) return;
+      }
+    }
+    await removeSavedBackend(environment);
   };
 
   const applyWslSettingChange = async (apply: () => Promise<DesktopWslState>) => {
@@ -899,6 +919,53 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
       }}
     />
   ) : null;
+  const clientsSection =
+    accessEnvironmentId !== null && (canReadAccess || canWriteAccess) ? (
+      <FoldedSettingsSection
+        id="authorized-clients"
+        title={showsAccess ? gt`Authorized clients` : gt`Pair with this workstation`}
+        collapsedContent={
+          canReadAccess && newestPairingLink
+            ? renderPairingClientsList([newestPairingLink], [])
+            : undefined
+        }
+        summary={summarizeAuthorizedClients(desktopClientSessions, desktopPairingLinks, m)}
+        control={
+          canWriteAccess ? (
+            <AuthorizedClientsHeaderAction
+              environmentId={accessEnvironmentId}
+              delegatableScopes={currentSessionScopes ?? []}
+              onPairingLinkCreated={handlePairingLinkCreated}
+              clientSessions={
+                canReadAccess &&
+                authAccessChanges.error === null &&
+                authAccessChanges.data?.type === "snapshot"
+                  ? desktopClientSessions
+                  : null
+              }
+              isRevokingOtherClients={isRevokingOtherDesktopClients}
+              onRevokeOtherClients={handleRevokeOtherDesktopClients}
+            />
+          ) : undefined
+        }
+      >
+        <ScrollArea
+          scrollFade
+          chainVerticalScroll
+          className="max-h-[22.5rem]"
+          data-testid="authorized-clients-scroll-area"
+        >
+          {canReadAccess ? (
+            renderAuthorizedClients()
+          ) : (
+            <p className="px-4 py-3 text-xs text-muted-foreground">
+              <T>This connection can create access links but cannot view authorized clients.</T>
+            </p>
+          )}
+        </ScrollArea>
+      </FoldedSettingsSection>
+    ) : null;
+
   const primarySettings = (
     <>
       {accessEnvironmentPicker}
@@ -1035,53 +1102,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
             ) : null}
           </SettingsSection>
 
-          {canReadAccess || canWriteAccess ? (
-            <FoldedSettingsSection
-              id="authorized-clients"
-              title={gt`Authorized clients`}
-              collapsedContent={
-                canReadAccess && newestPairingLink
-                  ? renderPairingClientsList([newestPairingLink], [])
-                  : undefined
-              }
-              summary={summarizeAuthorizedClients(desktopClientSessions, desktopPairingLinks, m)}
-              control={
-                canWriteAccess ? (
-                  <AuthorizedClientsHeaderAction
-                    environmentId={accessEnvironmentId}
-                    delegatableScopes={currentSessionScopes ?? []}
-                    onPairingLinkCreated={handlePairingLinkCreated}
-                    clientSessions={
-                      canReadAccess &&
-                      authAccessChanges.error === null &&
-                      authAccessChanges.data?.type === "snapshot"
-                        ? desktopClientSessions
-                        : null
-                    }
-                    isRevokingOtherClients={isRevokingOtherDesktopClients}
-                    onRevokeOtherClients={handleRevokeOtherDesktopClients}
-                  />
-                ) : undefined
-              }
-            >
-              <ScrollArea
-                scrollFade
-                chainVerticalScroll
-                className="max-h-[22.5rem]"
-                data-testid="authorized-clients-scroll-area"
-              >
-                {canReadAccess ? (
-                  renderAuthorizedClients()
-                ) : (
-                  <p className="px-4 py-3 text-xs text-muted-foreground">
-                    <T>
-                      This connection can create access links but cannot view authorized clients.
-                    </T>
-                  </p>
-                )}
-              </ScrollArea>
-            </FoldedSettingsSection>
-          ) : null}
+          {clientsSection}
           <AlertDialog
             open={isWslConfirmDialogOpen && canManageLocalBackend}
             onOpenChange={(open) => {
@@ -1213,11 +1234,11 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
       ) : null}
       <SettingsSection
         {...searchableSetting("remote-environments")}
-        title={gt`Environments`}
+        title="z3connect"
         titleAction={
           roomForMap ? (
             <ToggleGroup
-              aria-label={gt`Show environments as`}
+              aria-label={gt`Show workstations as`}
               value={[environmentsView]}
               onValueChange={(next) => {
                 const value = next[0];
@@ -1288,7 +1309,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                   ) : null}
                   {showOtherHeading ? (
                     <div className="bg-muted/20 px-3 py-1.5 text-xs font-medium text-muted-foreground sm:px-4">
-                      <T context="section heading for unpinned environments">Other environments</T>
+                      <T context="section heading for unpinned environments">Other workstations</T>
                     </div>
                   ) : null}
                   <SavedBackendListRow
@@ -1306,6 +1327,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
           </>
         )}
       </SettingsSection>
+      {clientsSection}
       {environmentsView === "list"
         ? peerLinkHosts.map((environment, index) => (
             <LinkedEnvironmentsSettings

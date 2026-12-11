@@ -15,7 +15,10 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as RpcHttp from "../rpc/http.ts";
 
 import * as ClientCapabilities from "../platform/capabilities.ts";
-import { ManagedRelayDpopSigner } from "../authorization/dpopSigner.ts";
+import {
+  ManagedRelayDpopProofCreationError,
+  ManagedRelayDpopSigner,
+} from "../authorization/dpopSigner.ts";
 import * as Persistence from "../platform/persistence.ts";
 import { fetchRemoteSessionState } from "../authorization/remote.ts";
 import {
@@ -62,6 +65,8 @@ function layerPairingHttp(
     readonly grantScopes?: ReadonlyArray<AuthEnvironmentScope>;
     readonly exchangeGate?: { readonly reached: () => void; readonly release: Promise<void> };
     readonly accessTokenRenewal?: boolean;
+    readonly proof?: "missing" | "failed";
+    readonly returnsBearer?: boolean;
   },
 ) {
   const grantScopes = options?.grantScopes ?? AuthStandardClientScopes;
@@ -89,7 +94,7 @@ function layerPairingHttp(
           capabilities: {
             repositoryIdentity: true,
             ...(options?.selfUpdate === true ? { serverSelfUpdate: "boot-service" } : {}),
-            ...(options?.accessTokenRenewal === true ? { accessTokenRenewal: true } : {}),
+            ...(options?.accessTokenRenewal !== false ? { accessTokenRenewal: true } : {}),
           },
         }),
       );
@@ -129,7 +134,7 @@ function layerPairingHttp(
           ),
         );
       }
-      const dpop = new Headers(init.headers).has("dpop");
+      const dpop = new Headers(init.headers).has("dpop") && !options?.returnsBearer;
       const granted = Response.json({
         access_token: dpop ? "dpop-token" : "bearer-token",
         issued_token_type: "urn:ietf:params:oauth:token-type:access_token",
@@ -144,17 +149,19 @@ function layerPairingHttp(
     }
 
     if (url.endsWith("/api/auth/session")) {
+      expect(new Headers(init.headers).get("authorization")).toBe("DPoP dpop-token");
+      expect(new Headers(init.headers).get("dpop")).toBe("session-proof");
       return Promise.resolve(
         Response.json({
           authenticated: true,
           auth: {
             policy: "remote-reachable",
             bootstrapMethods: ["one-time-token"],
-            sessionMethods: ["bearer-access-token"],
+            sessionMethods: ["dpop-access-token"],
             sessionCookieName: "t3_session",
           },
           scopes: sessionScopes,
-          sessionMethod: "bearer-access-token",
+          sessionMethod: "dpop-access-token",
         }),
       );
     }
@@ -173,6 +180,20 @@ function layerPairingOnboarding(
   const dependencies = Layer.mergeAll(
     layerClientPresentation,
     layerPairingHttp(calls, options),
+    options?.proof === "missing"
+      ? Layer.empty
+      : Layer.succeed(
+          ManagedRelayDpopSigner,
+          ManagedRelayDpopSigner.of({
+            thumbprint: Effect.succeed("device-key"),
+            createProof: ({ method, url }) =>
+              options?.proof === "failed"
+                ? Effect.fail(
+                    new ManagedRelayDpopProofCreationError({ method, url, cause: "no key" }),
+                  )
+                : Effect.succeed(`proof:${url}`),
+          }),
+        ),
     Layer.mock(Persistence.ConnectionTargetStore)({
       list: Effect.succeed([]),
       listDisabled: Effect.succeed([]),
@@ -243,7 +264,7 @@ const registerSwitchedOffEnvironment = Effect.gen(function* () {
 });
 
 describe("connection onboarding", () => {
-  it.effect("prepares a persisted bearer registration from pairing details", () =>
+  it.effect("prepares a key-bound registration from pairing details", () =>
     Effect.gen(function* () {
       const calls: Array<{ readonly url: string; readonly init: RequestInit }> = [];
       const registration = yield* preparePairingRegistration({
@@ -266,7 +287,8 @@ describe("connection onboarding", () => {
           wsBaseUrl: "wss://remote.example.test/",
         },
         credential: {
-          token: "bearer-token",
+          _tag: "DpopConnectionCredential",
+          accessToken: "dpop-token",
         },
       });
       expect(calls.map((call) => call.url)).toEqual([
@@ -275,6 +297,9 @@ describe("connection onboarding", () => {
       ]);
 
       const tokenRequest = calls.find((call) => call.url.endsWith("/oauth/token"));
+      expect(new Headers(tokenRequest?.init.headers).get("dpop")).toBe(
+        "proof:https://remote.example.test/oauth/token",
+      );
       const tokenBody =
         tokenRequest?.init.body instanceof Uint8Array
           ? new TextDecoder().decode(tokenRequest.init.body)
@@ -473,10 +498,11 @@ describe("connection onboarding", () => {
           pairingCode: "pairing-token",
         });
 
-        assert(registration.credential._tag === "BearerConnectionCredential");
+        assert(registration.credential._tag === "DpopConnectionCredential");
         const session = yield* fetchRemoteSessionState({
           httpBaseUrl: registration.profile.httpBaseUrl,
-          bearerToken: registration.credential.token,
+          accessToken: registration.credential.accessToken,
+          dpopProof: "session-proof",
         });
 
         expect(session.authenticated).toBe(true);
@@ -485,36 +511,26 @@ describe("connection onboarding", () => {
   );
 
   it.effect.each([
-    { name: "a host that renews, with a device key", renews: true, signer: true, dpop: true },
-    { name: "a host that renews, without a device key", renews: true, signer: false, dpop: false },
-    { name: "an older host, with a device key", renews: false, signer: true, dpop: false },
-  ])("pairs with $name as DPoP: $dpop", ({ renews, signer, dpop }) =>
+    { name: "no signer", options: { proof: "missing" } },
+    { name: "a signing failure", options: { proof: "failed" } },
+    { name: "a host without key-bound renewal", options: { accessTokenRenewal: false } },
+  ] as const)("keeps the pairing code unspent with $name", ({ options }) =>
     Effect.gen(function* () {
-      const registration = yield* preparePairingRegistration({
-        host: "remote.example.test",
-        pairingCode: "pairing-token",
-      });
-      expect(registration.credential).toMatchObject(
-        dpop
-          ? { _tag: "DpopConnectionCredential", accessToken: "dpop-token" }
-          : { _tag: "BearerConnectionCredential", token: "bearer-token" },
+      const calls: Array<{ readonly url: string; readonly init: RequestInit }> = [];
+      const error = yield* preparePairingRegistration(PAIRING_INPUT).pipe(
+        Effect.provide(layerPairingOnboarding(options, calls)),
+        Effect.flip,
       );
-    }).pipe(
-      Effect.provide(
-        Layer.merge(
-          layerPairingOnboarding({ accessTokenRenewal: renews }),
-          signer
-            ? Layer.succeed(
-                ManagedRelayDpopSigner,
-                ManagedRelayDpopSigner.of({
-                  thumbprint: Effect.succeed("device-key"),
-                  createProof: (proof) => Effect.succeed(`proof:${proof.url}`),
-                }),
-              )
-            : Layer.empty,
-        ),
-      ),
-    ),
+      expect(error).toMatchObject({ _tag: "ConnectionBlockedError", reason: "unsupported" });
+      expect(calls.some(({ url }) => url.endsWith("/oauth/token"))).toBe(false);
+    }),
+  );
+
+  it.effect("refuses an unbound session returned for a key-bound request", () =>
+    Effect.gen(function* () {
+      const error = yield* preparePairingRegistration(PAIRING_INPUT).pipe(Effect.flip);
+      expect(error).toMatchObject({ _tag: "ConnectionBlockedError", reason: "unsupported" });
+    }).pipe(Effect.provide(layerPairingOnboarding({ returnsBearer: true }))),
   );
 
   it.effect("refuses to add a route that reaches a different machine, keeping the code", () =>

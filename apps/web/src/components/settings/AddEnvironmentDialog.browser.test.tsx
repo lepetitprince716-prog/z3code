@@ -53,10 +53,30 @@ describe("AddEnvironmentDialog", () => {
 
     await userEvent.fill(page.getByPlaceholder("PAIRCODE"), "PAIRCODE");
     await userEvent.click(
-      page.getByRole("dialog").getByRole("button", { name: "Add environment" }),
+      page.getByRole("dialog").getByRole("button", { name: "Add workstation" }),
     );
 
     await vi.waitFor(() => expect(mocks.connectPairing).toHaveBeenCalledOnce());
     expect(mocks.connectPairing.mock.calls[0]![0]).toMatchObject({ expectedEnvironmentId: vm });
+  });
+
+  it("keeps the workstation's HTTP address and saves its name only on this device", async () => {
+    mocks.connectPairing.mockClear();
+    await using _screen = await render(<Owner />);
+    await userEvent.click(page.getByRole("button", { name: "Add workstation" }));
+    const dialog = page.getByRole("dialog");
+    await userEvent.fill(
+      dialog.getByLabelText("Pairing link or host"),
+      "http://office.test:3737/pair#token=abc",
+    );
+    await userEvent.fill(dialog.getByLabelText("Name on this device"), "  Workbench  ");
+    await expect.element(dialog.getByText(/HTTP connection is not encrypted/)).toBeVisible();
+    await userEvent.click(dialog.getByRole("button", { name: "Add workstation" }));
+    await vi.waitFor(() => expect(mocks.connectPairing).toHaveBeenCalledOnce());
+    expect(mocks.connectPairing.mock.calls[0]![0]).toMatchObject({
+      host: "http://office.test:3737",
+      pairingCode: "abc",
+      localName: "Workbench",
+    });
   });
 });

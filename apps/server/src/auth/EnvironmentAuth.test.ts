@@ -751,6 +751,67 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         }).pipe(Effect.provide(layerEnvironmentAuth({ host: "server.example.test" }))),
     );
 
+    it.effect("keeps the pairing page's origin on renewal, HTTP and socket tickets", () =>
+      Effect.gen(function* () {
+        const auth = yield* EnvironmentAuth.EnvironmentAuth;
+        const key = makeDpopKey();
+        const pageOrigin = "https://console.example.test";
+        const otherOrigin = "https://other.example.test";
+        const pairing = yield* auth.issuePairingCredential({ scopes: ["orchestration:read"] });
+        const paired = yield* auth.exchangeBootstrapCredentialForAccessToken(
+          pairing.credential,
+          undefined,
+          requestMetadata,
+          { proofKeyThumbprint: key.thumbprint, pageOrigin },
+        );
+        const renew = (origin?: string) =>
+          auth.renewAccessToken(paired.access_token, key.thumbprint, Effect.void, origin);
+        for (const origin of [otherOrigin, undefined]) {
+          expect((yield* Effect.flip(renew(origin)))._tag).toBe("ServerAuthInvalidCredentialError");
+        }
+        const { access_token: token } = yield* renew(pageOrigin);
+        const host = "workstation.example.test";
+        const iat = Math.floor((yield* DateTime.now).epochMilliseconds / 1_000);
+        const request = (origin: string) =>
+          auth.authenticateHttpRequest({
+            method: "GET",
+            url: "/api/auth/session",
+            cookies: {},
+            headers: {
+              host,
+              origin,
+              authorization: `DPoP ${token}`,
+              dpop: key.sign({ method: "GET", url: `http://${host}/api/auth/session`, token, iat }),
+            },
+          } as never);
+        expect((yield* Effect.flip(request(otherOrigin)))._tag).toBe(
+          "ServerAuthInvalidCredentialError",
+        );
+        const session = yield* request(pageOrigin);
+        const ticket = Redacted.value(
+          (yield* auth.issueWebSocketTicket(session, { use: "rpc" })).ticket,
+        );
+        const upgrade = (origin: string) =>
+          auth.authenticateWebSocketUpgrade(
+            {
+              method: "GET",
+              url: `/ws?wsTicket=${ticket}`,
+              cookies: {},
+              headers: {
+                host,
+                origin,
+                dpop: key.sign({ method: "GET", url: `http://${host}/ws`, token: ticket, iat }),
+              },
+            } as never,
+            "rpc",
+          );
+        expect((yield* Effect.flip(upgrade(otherOrigin)))._tag).toBe(
+          "ServerAuthInvalidCredentialError",
+        );
+        expect((yield* upgrade(pageOrigin)).sessionId).toBe(session.sessionId);
+      }).pipe(Effect.provide(layerEnvironmentAuth())),
+    );
+
     it.effect("binds a DPoP session's RPC socket ticket to its proof key", () =>
       Effect.gen(function* () {
         const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;

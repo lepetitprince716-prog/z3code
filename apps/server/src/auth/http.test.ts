@@ -4,6 +4,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   AuthTokenExchangeGrantType,
   AuthEnvironmentBootstrapTokenType,
+  AuthAccessTokenResult,
   AuthAccessTokenType,
   EnvironmentHttpApi,
 } from "@t3tools/contracts";
@@ -34,6 +35,7 @@ import * as AuthHttp from "./http.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 
 const DEV_TOKEN = "reusable-dev-auth-token-that-is-long-enough";
+const decodeAccessToken = Schema.decodeUnknownSync(AuthAccessTokenResult);
 class AuthTestApi extends HttpApi.make("environment").add(EnvironmentHttpApi.groups.auth) {}
 
 const layerConfig = Layer.effect(
@@ -208,7 +210,7 @@ it.live("checks token-endpoint DPoP proofs without writing replay state", () =>
     const tokenRequest = (subjectToken: string, proof: string) =>
       new Request(url, {
         method: "POST",
-        headers: { host: "127.0.0.1", dpop: proof },
+        headers: { host: "127.0.0.1", dpop: proof, origin: "https://console.example.test" },
         body: new URLSearchParams({
           grant_type: AuthTokenExchangeGrantType,
           subject_token: subjectToken,
@@ -232,7 +234,22 @@ it.live("checks token-endpoint DPoP proofs without writing replay state", () =>
             requestContext,
           );
           expect(accepted.status).toBe(200);
-          expect(await accepted.json()).toMatchObject({ token_type: "DPoP" });
+          const access = decodeAccessToken(await accepted.json());
+          expect(access.token_type).toBe("DPoP");
+          const ticketUrl = "http://127.0.0.1/api/auth/websocket-ticket/rpc";
+          const wrongOrigin = await environment.handler(
+            new Request(ticketUrl, {
+              method: "POST",
+              headers: {
+                host: "127.0.0.1",
+                origin: "https://other.example.test",
+                authorization: `DPoP ${access.access_token}`,
+                dpop: key.sign({ method: "POST", url: ticketUrl, token: access.access_token, iat }),
+              },
+            }),
+            requestContext,
+          );
+          expect(wrongOrigin.status).toBe(401);
 
           const badProof = await environment.handler(
             tokenRequest(DEV_TOKEN, "not-a-proof"),
@@ -260,8 +277,14 @@ it.effect("reports expired and revoked sessions on 401 without revealing unverif
     const client = Context.get(services, HttpClient.HttpClient);
 
     const expired = yield* serverAuth.issueSession();
-    const revoked = yield* serverAuth.issueSession();
-    yield* serverAuth.revokeSession(revoked.sessionId);
+    const revoked = yield* serverAuth.issueSession({ scopes: ["orchestration:read"] });
+    const end = yield* client.execute(
+      HttpClientRequest.post("/api/auth/session/end").pipe(
+        HttpClientRequest.setHeader("authorization", `Bearer ${revoked.token}`),
+      ),
+    );
+    expect(end.status).toBe(200);
+    expect(yield* end.json).toEqual({ revoked: true });
 
     const ticket = (authorization: string) =>
       client

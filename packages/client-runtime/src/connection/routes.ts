@@ -63,6 +63,20 @@ function targetWithLabel(target: ConnectionTarget, label: string): ConnectionTar
   }
 }
 
+export function routesWithLocalName(
+  routes: ReadonlyArray<ConnectionRoute>,
+  name: string,
+): ReadonlyArray<ConnectionRoute> {
+  return routes.map((route) => {
+    if (route.target._tag !== "BearerConnectionTarget") return route;
+    const { localName: _, ...target } = route.target;
+    return {
+      ...route,
+      target: new BearerConnectionTarget({ ...target, ...(name ? { localName: name } : {}) }),
+    };
+  });
+}
+
 /** Every route of an environment shows the name its server reports; null when all already do. */
 export function routesWithLabel(
   routes: ReadonlyArray<ConnectionRoute>,

@@ -8,6 +8,8 @@ import { useRef, useState } from "react";
 import { T, useGT } from "gt-react";
 
 import { useUpdateEnvironmentSettings } from "~/hooks/useSettings";
+import { environmentCatalog } from "~/connection/catalog";
+import { useAtomCommand } from "~/state/use-atom-command";
 import { useEnvironmentScope } from "~/state/session";
 import { Button } from "../ui/button";
 import {
@@ -24,8 +26,8 @@ import { Label } from "../ui/label";
 
 interface RenameEnvironmentTarget {
   readonly environmentId: EnvironmentId;
-  /** The name the server reports, which every device shows. */
   readonly label: string;
+  readonly localOnly?: boolean;
   /** Null while this device is not connected to the environment. */
   readonly serverConfig: Pick<ServerConfig, "environment"> | null;
 }
@@ -40,9 +42,11 @@ function RenameEnvironmentForm({
 }) {
   const gt = useGT();
   const { environmentId, serverConfig } = target;
+  const setLocalName = useAtomCommand(environmentCatalog.setLocalName);
   const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
-  const blocked =
-    serverConfig === null
+  const blocked = target.localOnly
+    ? null
+    : serverConfig === null
       ? gt`Connect to this environment to rename it.`
       : serverConfig.environment.capabilities.environmentName !== true
         ? gt`Update T3 Code on this environment to rename it.`
@@ -65,6 +69,12 @@ function RenameEnvironmentForm({
     if (!canSave) return;
     const onDone = onSaveStart();
     setSaving(true);
+    if (target.localOnly) {
+      const saved = await setLocalName({ environmentId, name: trimmed });
+      setSaving(false);
+      if (saved._tag === "Success") onDone();
+      return;
+    }
     // An empty name gives the environment its machine's name. A failure shows its own toast.
     const saved = await new Promise<boolean>((resolve) =>
       updateSettings(
@@ -86,13 +96,13 @@ function RenameEnvironmentForm({
     >
       <DialogHeader>
         <DialogTitle>
-          <T>Rename environment</T>
+          {target.localOnly ? gt`Rename workstation` : gt`Rename environment`}
         </DialogTitle>
       </DialogHeader>
       <DialogPanel>
         <div className="grid gap-1.5">
           <Label htmlFor="environment-label">
-            <T>Name</T>
+            {target.localOnly ? gt`Name on this device` : gt`Name`}
           </Label>
           <Input
             id="environment-label"
@@ -120,7 +130,6 @@ function RenameEnvironmentForm({
   );
 }
 
-/** Renames an environment on its server, so every device shows the new name. */
 export function RenameEnvironmentDialog({
   open,
   onOpenChange,

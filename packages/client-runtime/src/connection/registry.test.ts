@@ -1500,6 +1500,21 @@ describe("EnvironmentRegistry routes", () => {
             (target) => target.label,
           ),
         ).toEqual(["Big Box", "Big Box"]);
+        yield* registry.setLocalName(environmentId, "Workbench");
+        yield* registry.followServerLabel(environmentId, "New server name");
+        const targets = routesOf(yield* Ref.get(harness.storedTargets), environmentId);
+        expect(targets.map((target) => target.label)).toEqual([
+          "New server name",
+          "New server name",
+        ]);
+        expect(targets).toMatchObject([{ localName: "Workbench" }, { localName: "Workbench" }]);
+        yield* registry.setLocalName(environmentId, "");
+        const cleared = routesOf(yield* Ref.get(harness.storedTargets), environmentId);
+        expect(cleared.map((target) => target.label)).toEqual([
+          "New server name",
+          "New server name",
+        ]);
+        for (const target of cleared) expect(target).not.toHaveProperty("localName");
         expect(yield* Ref.get(harness.sessions)).toHaveLength(1);
       }).pipe(Effect.provide(harness.layer), Effect.scoped);
     }),

@@ -21,6 +21,7 @@ describe("connectionAtomRuntime", () => {
     Effect.gen(function* () {
       const host = "https://workstation.example.test";
       let pairingProof: string | null = null;
+      using exports = vi.spyOn(crypto.subtle, "exportKey");
       using _fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
         switch (String(input)) {
           case `${host}/.well-known/t3/environment`:
@@ -67,6 +68,7 @@ describe("connectionAtomRuntime", () => {
         accessToken: "paired-access-token",
       });
       expect(pairingProof).toMatch(/^[\w-]+\.[\w-]+\.[\w-]+$/);
+      expect(exports.mock.calls.some(([, key]) => key.type === "private")).toBe(false);
     }),
   );
 });

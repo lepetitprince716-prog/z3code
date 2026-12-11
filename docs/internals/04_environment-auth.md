@@ -17,6 +17,9 @@ The environment issues its own sessions and enforces their capabilities. See [SE
 - **No recoverable secrets in read models.** Only the creation response returns a raw pairing
   credential; access listings expose metadata only.
 - **DPoP binding.** Browser cookies, bearer tokens, and DPoP tokens share the scoped session model.
+  A workstation paired from a browser records that page's origin in the signed session and socket
+  ticket. HTTP requests, upgrades and renewals must come from that origin. A command-line pairing
+  has no page origin.
   DPoP binds tokens to a client proof key; an invalid proof must fail rather than fall back to
   bearer auth. Plain paired DPoP sessions renew in place so live sockets and Sharing & access rows
   stay stable.

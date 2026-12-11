@@ -483,7 +483,11 @@ export function SavedBackendListRow({
         onOpenChange={setRenameOpen}
         target={{
           environmentId,
-          label: environment.label,
+          localOnly: true,
+          label:
+            environment.entry.target._tag === "BearerConnectionTarget"
+              ? (environment.entry.target.localName ?? "")
+              : "",
           serverConfig: isConnected ? environment.serverConfig : null,
         }}
       />
@@ -524,10 +528,13 @@ export function EmptyRemoteEnvironments() {
       </EmptyMedia>
       <EmptyHeader>
         <EmptyTitle>
-          <T>No saved remote environments</T>
+          <T>No other workstations</T>
         </EmptyTitle>
         <EmptyDescription>
-          <T>Click “Add environment” to pair another environment.</T>
+          <T>
+            On the other workstation, open Settings → Workstations and create a pairing link. Paste
+            it here to connect.
+          </T>
         </EmptyDescription>
       </EmptyHeader>
     </Empty>

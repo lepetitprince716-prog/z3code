@@ -22,6 +22,7 @@ export class BearerConnectionTarget extends Schema.TaggedClass<BearerConnectionT
   {
     ...ConnectionTargetBase,
     connectionId: Schema.String,
+    localName: Schema.optionalKey(Schema.String),
   },
 ) {}
 

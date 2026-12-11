@@ -7,6 +7,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import type { ConnectionCatalogEntry } from "../connection/catalog.ts";
 import { AVAILABLE_CONNECTION_STATE } from "../connection/model.ts";
+import { entryWithLabel } from "../connection/routes.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import {
   PullRequestRoutingPermissions,
@@ -72,7 +73,17 @@ export function createEnvironmentCatalogAtoms<R, E>(
           SubscriptionRef.changes(registry.entries).pipe(
             Stream.map((entries) => ({
               isReady: true,
-              entries,
+              entries: new Map(
+                [...entries].map(([id, entry]) => {
+                  const { target } = entry;
+                  return [
+                    id,
+                    target._tag === "BearerConnectionTarget" && target.localName
+                      ? entryWithLabel(entry, target.localName)
+                      : entry,
+                  ] as const;
+                }),
+              ),
             })),
           ),
         ),
@@ -163,6 +174,15 @@ export function createEnvironmentCatalogAtoms<R, E>(
         Effect.flatMap((registry) => registry.remove(environmentId)),
       ),
   });
+  const setLocalName = createRuntimeCommand(runtime, {
+    label: "environment-catalog:set-local-name",
+    scheduler: commandScheduler,
+    concurrency: serial,
+    execute: (input: { readonly environmentId: EnvironmentIdType; readonly name: string }) =>
+      EnvironmentRegistry.EnvironmentRegistry.pipe(
+        Effect.flatMap((registry) => registry.setLocalName(input.environmentId, input.name)),
+      ),
+  });
   const setEnabled = createRuntimeCommand(runtime, {
     label: "environment-catalog:set-enabled",
     scheduler: commandScheduler,
@@ -228,6 +248,7 @@ export function createEnvironmentCatalogAtoms<R, E>(
     reorderRoutes,
     retryNow,
     checkHttpOrigin,
+    setLocalName,
     setEnabled,
     setPinned,
   };
