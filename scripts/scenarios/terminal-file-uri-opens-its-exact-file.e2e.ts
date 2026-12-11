@@ -40,7 +40,7 @@ const LINKS = [
 ];
 
 test(
-  "Ctrl+click on a terminal file URI opens the exact file it names, even one ending like a position",
+  "Cmd/Ctrl+click on a terminal file URI opens the exact file it names, even one ending like a position",
   WEB,
   async ({ t3, app, browser, screen }) => {
     await removeEditorArgs();
@@ -85,10 +85,10 @@ test(
       if (!canvas) throw new Error("The terminal canvas is not on the page.");
       // Alternate rows, or a quick second click on the same spot counts as a double-click.
       await browser.mouse.move(canvas.x + 16, canvas.y + canvas.height / 2 - (index % 2) * 40);
-      await browser.keyboard.down("Control");
+      await browser.keyboard.down("ControlOrMeta");
       await browser.mouse.down();
       await browser.mouse.up();
-      await browser.keyboard.up("Control");
+      await browser.keyboard.up("ControlOrMeta");
 
       await expect
         .poll(() => readLines(EDITOR_ARGS), { timeout: 15_000 })
