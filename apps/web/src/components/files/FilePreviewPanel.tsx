@@ -106,6 +106,7 @@ import {
   FileSurfaceFailure,
   FileSurfaceLoading,
 } from "./fileSurfaceChrome";
+import { installFileEditorDismissal } from "./fileEditorDismissal";
 import SourceFilePreview from "./ReadOnlySourcePreview";
 import LargeFilePreview from "./LargeFilePreview";
 import { FULL_TEXT_MAX_BYTES } from "./largeTextProtocol";
@@ -929,11 +930,24 @@ function EditableFileSurface({
   }
   const { ready: editable, onPostRender: onEditablePostRender } =
     useEditableAfterHighlight(externalFile);
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<FileEditor | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- installs selection dismissal listeners on the editor surface DOM node
+  useEffect(() => {
+    const root = surfaceRef.current;
+    if (!root) return;
+    return installFileEditorDismissal({
+      root,
+      editor: { setSelections: (selections) => editorRef.current?.setSelections(selections) },
+    });
+  }, []);
   const editorOptions: EditorOptions<"file", undefined, undefined> = {
     onAttach: (editor) => {
+      editorRef.current = editor;
       onEditorChange(editor);
     },
     onComplete: () => {
+      editorRef.current = null;
       onEditorChange(null);
     },
   };
@@ -962,7 +976,7 @@ function EditableFileSurface({
 
   return (
     <EditProvider createEditor={createFileEditor}>
-      <div className="flex min-h-0 flex-1">
+      <div ref={surfaceRef} className="flex min-h-0 flex-1">
         <Virtualizer
           className="file-preview-virtualizer min-h-0 flex-1 overflow-auto"
           config={{

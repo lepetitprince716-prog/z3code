@@ -753,7 +753,7 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
           style={{ width }}
         >
           {/* Rows hover like the sidebar's, but a click only selects one: caught here before
-              any row control (Settle, Snooze, a pull request link) can act on a sample thread. */}
+              any row control (Settle, Snooze) can act on a sample thread. */}
           <ul
             role="presentation"
             className="flex flex-col p-1"

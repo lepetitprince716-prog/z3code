@@ -82,9 +82,7 @@ describe("rightPanelStore", () => {
     choose();
     const chosen = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
 
-    expect(store.openProactive(refA, { kind: "subagents", key: "new-agent" }, revision)).toBe(
-      false,
-    );
+    expect(store.openProactive(refA, "new-agent", revision)).toBe(false);
     const { isOpen, activeSurfaceId, surfaces } = selectThreadRightPanelState(
       useRightPanelStore.getState().byThreadKey,
       refA,
@@ -102,7 +100,7 @@ describe("rightPanelStore", () => {
     const revision = store.getUserActionRevision(refA);
     store.reconcileFileSurfaces(refA, false);
 
-    expect(store.openProactive(refA, { kind: "subagents", key: "new-agent" }, revision)).toBe(true);
+    expect(store.openProactive(refA, "new-agent", revision)).toBe(true);
     expect(selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, refA)).toBe(
       "subagents",
     );
@@ -115,22 +113,22 @@ describe("rightPanelStore", () => {
     const rev = () => store.getUserActionRevision(refA);
     const initialRevision = rev();
 
-    expect(store.openProactive(refA, { kind: "subagents", key: "c1" }, initialRevision)).toBe(true);
+    expect(store.openProactive(refA, "c1", initialRevision)).toBe(true);
     expect(activePanel()).toBe("subagents");
     store.closeSurface(refA, "subagents");
     await reloadRightPanelStore();
-    expect(store.openProactive(refA, { kind: "subagents", key: "c1" }, rev())).toBe(false);
+    expect(store.openProactive(refA, "c1", rev())).toBe(false);
     expect(activePanel()).toBeNull();
-    expect(store.openProactive(refA, { kind: "subagents", key: "c1,c2" }, rev())).toBe(true);
+    expect(store.openProactive(refA, "c1,c2", rev())).toBe(true);
     expect(activePanel()).toBe("subagents");
 
     store.close(refA);
-    expect(store.openProactive(refA, { kind: "subagents", key: "c1,c2" }, rev())).toBe(false);
-    expect(store.openProactive(refA, { kind: "subagents", key: "c1,c2,c3" }, rev())).toBe(true);
+    expect(store.openProactive(refA, "c1,c2", rev())).toBe(false);
+    expect(store.openProactive(refA, "c1,c2,c3", rev())).toBe(true);
     expect(activePanel()).toBe("subagents");
 
     store.closeSurface(refA, "subagents");
-    expect(store.openProactive(refA, { kind: "subagents", key: "c1,c2" }, rev())).toBe(false);
+    expect(store.openProactive(refA, "c1,c2", rev())).toBe(false);
     expect(activePanel()).toBeNull();
   });
 

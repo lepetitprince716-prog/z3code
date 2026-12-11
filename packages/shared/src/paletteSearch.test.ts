@@ -329,6 +329,11 @@ describe("scoreThreadSearch beyond Latin text and titles", () => {
     );
   });
 
+  it("does not assemble a quoted phrase from different fields", () => {
+    const scattered = thread("Model list", { branch: "model/fix", environmentLabel: "CI box" });
+    expect(scoreThreadSearch('"fix ci"', scattered, NOW)).toBeNull();
+  });
+
   it("matches a query in double quotes only as whole words together, as typed", () => {
     const threads = [
       thread("Fix sidebar lag"),
@@ -365,6 +370,13 @@ describe("scoreThreadSearch beyond Latin text and titles", () => {
     expect(
       scoreThreadSearch(foldSearchQuery('"t3/cleanup-payloads"'), subject, NOW),
     ).not.toBeNull();
+    expect(
+      scoreThreadSearch(
+        foldSearchQuery('"payloads cleanup"'),
+        thread("Clean up: cleanup payloads"),
+        NOW,
+      ),
+    ).toBeNull();
     expect(scoreSearchTerms(foldSearchQuery('"open files"'), ["Open files"])).not.toBeNull();
     expect(scoreSearchTerms(foldSearchQuery('"open file"'), ["Open files"])).toBeNull();
   });
@@ -479,7 +491,7 @@ describe("scoreThreadSearch with heavy use and loose input", () => {
       expect(scoreThreadSearch(foldSearchQuery(query), subject, NOW), query).not.toBeNull();
     }
     expect(scoreThreadSearch("github.com", subject, NOW)).toBeNull();
-    expect(scoreThreadSearch("497", subject, NOW)).toBeNull();
+    expect(scoreThreadSearch("5fe6f59c-497", subject, NOW)).toBeNull();
   });
 });
 

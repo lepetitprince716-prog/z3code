@@ -68,7 +68,7 @@ export const AUTH_SCOPE_OPTIONS: ReadonlyArray<{
   {
     scope: AuthSourceControlWriteScope,
     title: msg("Change source control"),
-    description: msg("Commit, push, manage branches and repositories, and change pull requests."),
+    description: msg("Commit, push, and manage branches and repositories."),
   },
   {
     scope: AuthFilesystemReadScope,

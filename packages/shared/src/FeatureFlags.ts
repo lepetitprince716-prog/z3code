@@ -14,7 +14,6 @@ const VARIABLE = "T3CODE_FEATURE_FLAGS";
 
 const config = Config.all({
   secretProviders: Config.Boolean("secret_providers").pipe(Config.withDefault(false)),
-  /** The public client ID of the T3 Code for GitHub app; unset turns its sign-in off. */
 });
 
 export type FeatureFlagValues = Config.Success<typeof config>;

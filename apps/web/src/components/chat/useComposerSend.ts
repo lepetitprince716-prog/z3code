@@ -306,7 +306,6 @@ interface ComposerSendInput {
     runtimeMode: RuntimeMode;
     interactionMode: ProviderInteractionMode;
   }) => Promise<AtomCommandResult<void, unknown>>;
-  /** Links a checked-out pull request to its thread; best effort, failures only logged. */
 }
 
 /**

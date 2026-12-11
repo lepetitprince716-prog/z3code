@@ -1,5 +1,10 @@
 /// <reference lib="dom" />
-import { ProviderInstanceId, SecretProviderId, SecretProviderKind } from "@t3tools/contracts";
+import {
+  ProviderDriverKind,
+  ProviderInstanceId,
+  SecretProviderId,
+  SecretProviderKind,
+} from "@t3tools/contracts";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -8,8 +13,8 @@ import { T3_HOME } from "../e2e.config.ts";
 import { environmentId, rpcClient, runPromise, test, WEB } from "./t3.ts";
 
 const PROVIDER = SecretProviderId.make("scenario");
-const REFERENCE_A = "op://Scenario/GitHub/first";
-const REFERENCE_B = "op://Scenario/GitHub/second";
+const REFERENCE_A = "op://Scenario/OpenCode/first";
+const REFERENCE_B = "op://Scenario/OpenCode/second";
 
 declare global {
   interface Window {
@@ -42,13 +47,13 @@ test(
                 config: { account: "scenario" },
               },
             },
-            textGenerators: {
-              [ProviderInstanceId.make("scenario-generator")]: {
-                kind: "openaiCompatible",
-                label: "Scenario generator",
-                baseUrl: "https://example.test/v1",
-                enabled: true,
-                apiKey: { provider: PROVIDER, reference: REFERENCE_A },
+            providerInstances: {
+              [ProviderInstanceId.make("scenario-opencode")]: {
+                driver: ProviderDriverKind.make("opencode"),
+                displayName: "Scenario OpenCode",
+                config: {
+                  serverPassword: { provider: PROVIDER, reference: REFERENCE_A },
+                },
               },
             },
           },
@@ -101,9 +106,9 @@ test(
     });
 
     await t3.open(`/settings/providers?machine=${encodeURIComponent(environment)}`);
-    await screen.getByRole("button", "Edit Scenario generator", { exact: true }).tap();
-    const input = screen.getByRole("textbox", "API key reference", { exact: true });
-    const check = screen.getByRole("button", "Check API key", { exact: true });
+    await screen.getByRole("button", "Select Scenario OpenCode", { exact: true }).tap();
+    const input = screen.getByRole("textbox", "Server password reference", { exact: true });
+    const check = screen.getByRole("button", "Check Server password", { exact: true });
     const startCheck = async (count: number) => {
       await check.tap();
       await browser.evaluate(async (count) => {
@@ -128,7 +133,7 @@ test(
         await new Promise<number>((resolve) => requestAnimationFrame(resolve));
       }
       return (
-        document.querySelector<HTMLButtonElement>('button[aria-label="Check API key"]')
+        document.querySelector<HTMLButtonElement>('button[aria-label="Check Server password"]')
           ?.disabled === true
       );
     });

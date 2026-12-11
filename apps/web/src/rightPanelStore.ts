@@ -113,7 +113,7 @@ interface RightPanelStoreState {
   /** Refused if the user chose a panel after expectedUserActionRevision was read. */
   openProactive: (
     ref: ScopedThreadRef,
-    request: { kind: "subagents"; key: string },
+    key: string,
     expectedUserActionRevision: number,
     activateExisting?: boolean,
   ) => boolean;
@@ -688,12 +688,12 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
         }));
         return revision;
       },
-      openProactive: (ref, request, expectedUserActionRevision, activateExisting = false) => {
+      openProactive: (ref, key, expectedUserActionRevision, activateExisting = false) => {
         let opened = false;
         set((state) => {
           const threadKey = scopedThreadKey(ref);
           const current = selectThreadRightPanelState(state.byThreadKey, ref);
-          if (subagentsKeyAlreadySeen(current.proactiveSubagentsKey, request.key)) return state;
+          if (subagentsKeyAlreadySeen(current.proactiveSubagentsKey, key)) return state;
           const alreadyInSurfaces =
             !activateExisting &&
             current.isOpen &&
@@ -704,7 +704,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
           // Record the union of offered ids even when refused, so an omitted child shrinking the key does not reopen.
           return automaticUpdate(state, threadKey, (thread) => ({
             ...(opened ? upsertSurface(thread, singletonSurface("subagents")) : thread),
-            proactiveSubagentsKey: mergeSubagentsKeys(thread.proactiveSubagentsKey, request.key),
+            proactiveSubagentsKey: mergeSubagentsKeys(thread.proactiveSubagentsKey, key),
           }));
         });
         return opened;

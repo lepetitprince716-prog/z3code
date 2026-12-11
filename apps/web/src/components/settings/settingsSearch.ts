@@ -319,6 +319,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("transparent transparency solid menus dialogs composer")],
   },
   {
+    id: "change-count-colors",
+    title: msg("Change count colors"),
+    to: "/settings/appearance",
+    searchTerms: [msg("red green blue orange additions deletions line counts palette colorblind")],
+  },
+  {
     id: "chat-width",
     title: msg("Chat width"),
     to: "/settings/appearance",
@@ -426,7 +432,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "navigation-entries",
     title: msg("Navigation entries"),
     to: "/settings/general",
-    searchTerms: [msg("hide show sidebar tabs pull requests usage")],
+    searchTerms: [msg("hide show sidebar tabs usage")],
   },
   {
     id: "project-order",
@@ -763,7 +769,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Text generation model"),
     to: "/settings/threads",
     scope: "project-defaults",
-    searchTerms: [msg("generated thread titles source control content default provider")],
+    searchTerms: [msg("generated thread titles text default provider")],
   },
   {
     id: "thread-title-instructions",

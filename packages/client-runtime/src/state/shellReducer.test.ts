@@ -347,7 +347,7 @@ describe("applyShellStreamEvents", () => {
   });
 });
 
-describe("decodeShellSnapshotDeferringPullRequests with compact wire", () => {
+describe("compact shell snapshot decoding", () => {
   const encodeHttp = Schema.encodeSync(Schema.toCodecJson(OrchestrationV2ShellHttpSnapshot));
   const decodeHttp = Schema.decodeUnknownSync(Schema.toCodecJson(OrchestrationV2ShellHttpSnapshot));
   const link: ThreadPullRequestLink = {

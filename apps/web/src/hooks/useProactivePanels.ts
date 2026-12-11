@@ -25,7 +25,7 @@ export function useProactivePanels(input: {
 }) {
   const {
     threadRef,
-    enabled: proactivePanelsEnabledSetting,
+    enabled: proactivePanelsEnabled,
     settingsHydrated: clientSettingsHydrated,
     threadDetailLoading,
     runningTurnId: activeRunningTurnId,
@@ -54,7 +54,6 @@ export function useProactivePanels(input: {
     const openSurface = selectActiveRightPanelSurface(panels.byThreadKey, threadRef);
     if (!clientSettingsHydrated) return;
 
-    const proactivePanelsEnabled = proactivePanelsEnabledSetting;
     const eligibleSubagents =
       proactivePanelsEnabled &&
       shouldOpenProactiveSubagents(previousSubagentsKey, proactiveSubagentsKey);
@@ -74,16 +73,12 @@ export function useProactivePanels(input: {
         observedUserActionRevision: userActionRevision,
         currentUserActionRevision: panels.getUserActionRevision(threadRef),
       });
-      panels.openProactive(
-        threadRef,
-        { kind: "subagents", key: proactiveSubagentsKey },
-        subagentsOfferRevision,
-      );
+      panels.openProactive(threadRef, proactiveSubagentsKey, subagentsOfferRevision);
     }
   }, [
     activeRunningTurnId,
     clientSettingsHydrated,
-    proactivePanelsEnabledSetting,
+    proactivePanelsEnabled,
     proactiveActiveSubagentsKey,
     proactiveSubagentsKey,
     threadDetailLoading,

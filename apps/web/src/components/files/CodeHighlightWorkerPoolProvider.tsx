@@ -113,7 +113,7 @@ function CodeHighlightWorkerReady({ children }: { children?: ReactNode }) {
   );
 }
 
-export function useCodeHighlightWorkerPoolReady(workerPool: WorkerPoolManager | undefined) {
+function useCodeHighlightWorkerPoolReady(workerPool: WorkerPoolManager | undefined) {
   const [readyPool, setReadyPool] = useState<WorkerPoolManager>();
   const ready = workerPool
     ? readyPool === workerPool || workerPool.isInitialized() || !workerPool.isWorkingPool()
@@ -154,7 +154,7 @@ function subscribeSharedWorkerPool(onStoreChange: () => void) {
   };
 }
 
-export function useCodeHighlightWorkerPool() {
+function useCodeHighlightWorkerPool() {
   return useSyncExternalStore(
     subscribeSharedWorkerPool,
     () => sharedWorkerPool?.pool,

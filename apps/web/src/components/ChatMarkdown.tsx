@@ -235,9 +235,6 @@ interface ChatMarkdownProps {
   /** Keep one object per configuration (a module constant): it keys the shared parse cache. */
   extensions?: MarkdownExtensions | undefined;
   renderContextReference?: ((reference: ChatMarkdownContextReference) => ReactNode) | undefined;
-  /** Loads media a source control host keeps behind a credential through the server, which holds
-      `cwd`'s; without it a private repository's uploads load unauthenticated and 404. */
-  /** The change request's repository, when it can differ from the checkout at `cwd`. */
   headingLevelOffset?: number | undefined;
 }
 
@@ -819,8 +816,7 @@ function useChatMarkdownState(
   };
   const openFileInPanel = (fileLinkMeta: MarkdownFileLinkMeta, panelPath: string) => {
     if (!threadRef) return;
-    // The panel reads relative paths from the thread's folder. A pull request body's `cwd` is the
-    // checkout of its repository, which can be another folder.
+    // The panel reads relative paths from the thread's folder.
     const shell = readThreadShell(threadRef);
     const panelRoot =
       shell?.worktreePath ??

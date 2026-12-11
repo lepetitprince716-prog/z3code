@@ -109,8 +109,6 @@ const CATALOG_FAILURE = {
     msg`Could not load the local connection catalog: ${{ cause }}`,
   save: ({ cause }: { cause: string }) =>
     msg`Could not save the local connection catalog: ${{ cause }}`,
-  "save pull request routing permissions in": ({ cause }: { cause: string }) =>
-    msg`Could not save pull request routing permissions in the local connection catalog: ${{ cause }}`,
 };
 
 function catalogError(operation: keyof typeof CATALOG_FAILURE, cause: unknown) {
@@ -645,8 +643,6 @@ export const makeCatalogStore = Effect.fn("web.connectionStorage.makeCatalogStor
   return { read, readStored, update } satisfies CatalogStore;
 });
 
-// The stored names predate the rename and stay, so a tab still on an older version and an
-// updated one read and revoke the same grants.
 const yieldToBrowserTask = Effect.callback<void>((resume) => {
   const { port1, port2 } = new MessageChannel();
   port1.addEventListener(

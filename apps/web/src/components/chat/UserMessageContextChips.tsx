@@ -455,9 +455,6 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
             </a>
           );
         }
-        if (record.sectionId.startsWith("pull-request:") && record.diff.trim().length === 0) {
-          return <ChatMarkdown text={record.text} cwd={undefined} parseRawHtml={false} />;
-        }
         const label = reviewCommentContextLabel(record, context.m);
         const kindLabel = context.m(msg("Review comment"));
         return (

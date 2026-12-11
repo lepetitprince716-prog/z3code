@@ -35,8 +35,9 @@ import * as SqlitePersistence from "./persistence/Sqlite.ts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { redactConfiguredUrl } from "@t3tools/shared/httpObservability";
 import * as ServerSettingsModule from "./serverSettings.ts";
-import { SECRET_REDACTED } from "./settingsSecrets.ts";
+import { invalidateSettingsSecrets, SECRET_REDACTED } from "./settingsSecrets.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
+import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 
 const encodeServerSettings = Schema.encodeSync(ServerSettings);
 // Clients from before HTTP sources decode only "cliproxy" and reject the whole settings payload.
@@ -50,6 +51,63 @@ const decodePreHttpUsageLimitSources = Schema.decodeUnknownSync(
 const decodeServerSettings = Schema.decodeUnknownEffect(ServerSettings);
 const decodeServerSettingsJson = Schema.decodeUnknownEffect(Schema.fromJsonString(ServerSettings));
 const decodeServerSettingsPatch = Schema.decodeUnknownEffect(ServerSettingsPatch);
+
+it.effect(
+  "rereads configured secret references and clears the cache when settings cannot be read",
+  () =>
+    Effect.gen(function* () {
+      const provider = SecretProviderId.make("example");
+      const quota = { provider, reference: "op://Example/Quota/key" };
+      const generator = { provider, reference: "op://Example/Generator/key" };
+      const other = { provider, reference: "op://Example/Other/key" };
+      const references = [quota, generator, other];
+      const cache = new Map<string, string>();
+      let current = "before";
+      const resolver = SecretResolver.SecretResolver.of({
+        label: (id) => Effect.succeed(id),
+        read: (sources) =>
+          Effect.sync(() =>
+            sources.map(({ reference }) => {
+              const value = cache.get(reference) ?? current;
+              cache.set(reference, value);
+              return value;
+            }),
+          ),
+        invalidate: (sources) =>
+          Effect.sync(() => {
+            if (sources === undefined) cache.clear();
+            else for (const { reference } of sources) cache.delete(reference);
+          }),
+      });
+      assert.deepEqual(yield* resolver.read(references), ["before", "before", "before"]);
+      current = "rotated";
+      yield* invalidateSettingsSecrets(
+        resolver,
+        Effect.succeed({
+          usageLimitSources: {
+            [UsageLimitSourceId.make("quota")]: {
+              kind: "cliproxy",
+              url: "https://quota.example.test",
+              managementKey: quota,
+              enabled: true,
+            },
+          },
+          textGenerators: {
+            [ProviderInstanceId.make("writer")]: {
+              kind: "openaiCompatible",
+              baseUrl: "https://writer.example.test/v1",
+              apiKey: generator,
+              enabled: true,
+            },
+          },
+        }),
+      );
+      assert.deepEqual(yield* resolver.read(references), ["rotated", "rotated", "before"]);
+      current = "after failed read";
+      yield* invalidateSettingsSecrets(resolver, Effect.fail("settings unreadable"));
+      assert.deepEqual(yield* resolver.read(references), [current, current, current]);
+    }),
+);
 
 const layerServerSettings = (policy?: ManagedPolicyDocument) =>
   ServerSettingsModule.layer.pipe(
