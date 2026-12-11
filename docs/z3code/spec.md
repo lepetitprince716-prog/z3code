@@ -199,8 +199,8 @@ Whether a CLI version, model or account is eligible is the CLI's decision. z3cod
 Agents get one set of browser tools, and the browser behind them is [ego lite](https://github.com/citrolabs/ego-lite), driven through its public command-line interface. z3code embeds no browser and downloads none.
 
 - Two tools: `browser` runs a script against the thread's task space and returns text plus any screenshots as images; `browser_guide` returns the relevant part of ego lite's usage guide on request. Neither is loaded up front.
-- Each thread owns one task space, named after the thread. z3code stores it together with the browser instance it belongs to, because space ids are reused after a browser restart.
-- A long-lived runtime inside ego lite answers over a unix socket with owner-only permissions and a fixed set of operations. When it is gone, z3code starts it again; when that fails, it falls back to one process per call.
+- Each thread owns one task space, named after the thread. The name is derived from the thread's id, so z3code stores nothing for it and finds the space again by name after a restart, when ego lite reassigns space ids.
+- Each call runs the agent's script in its own `ego-browser nodejs` process. The task space, its pages and their labels carry over between calls; the script's variables do not. ego lite offers no socket to connect to, and its long-lived `--session` runtime holds back a script's printed output until a later call.
 - When the agent hands a page to the user, the thread shows that it is waiting in ego lite, with a button to continue. This is not an error and is not retried.
 - For a thread that runs on another workstation, the user takes over in the browser on that workstation; seen from another machine, the thread shows only that it is waiting there.
 - When a thread hibernates or is archived, z3code ends the task space, closes the pages the agent opened and keeps the ones the user adopted. It deletes the screenshots it created.
