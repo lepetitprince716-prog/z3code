@@ -1105,7 +1105,6 @@ export function createServerEnvironmentAtoms<R, E>(
 ) {
   const configScheduler = createAtomCommandScheduler();
   const updateScheduler = createAtomCommandScheduler();
-  const forcedFreshUsageEnvironments = new Set<EnvironmentId>();
   const configConcurrency = {
     mode: "serial" as const,
     key: ({ environmentId }: { readonly environmentId: string }) => environmentId,
@@ -1853,7 +1852,7 @@ export function createServerEnvironmentAtoms<R, E>(
     }),
     // A cold transcript scan is measured in seconds, so persist settled daily summaries
     // locally and keep results warm across window switches and revisits. Automatic reads
-    // allow the server to reuse a recent superset scan; explicit Refresh forces a fresh scan.
+    // allow the server to reuse a recent superset scan.
     usageSummary: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:usage-summary",
       tag: WS_METHODS.serverGetUsageSummary,
@@ -1866,23 +1865,15 @@ export function createServerEnvironmentAtoms<R, E>(
         emit: (value: UsageSummary) => Effect.Effect<void>,
         previous: Option.Option<UsageSummary>,
       ) {
-        const { target } = yield* EnvironmentSupervisor.EnvironmentSupervisor;
-        const forced = forcedFreshUsageEnvironments.delete(target.environmentId);
-        const { maxStaleMs: requestedMaxStaleMs, ...baseInput } = input;
-        const readBaseInput: UsageSummaryInput = forced
-          ? baseInput
-          : { ...baseInput, maxStaleMs: requestedMaxStaleMs ?? USAGE_MAX_STALE_MS };
-        const followUpBaseInput: UsageSummaryInput = forced
-          ? { ...baseInput, awaitRefresh: true }
-          : {
-              ...baseInput,
-              awaitRefresh: true,
-              maxStaleMs: requestedMaxStaleMs ?? USAGE_MAX_STALE_MS,
-            };
+        const readBaseInput: UsageSummaryInput = {
+          ...input,
+          maxStaleMs: input.maxStaleMs ?? USAGE_MAX_STALE_MS,
+        };
+        const followUpBaseInput: UsageSummaryInput = { ...readBaseInput, awaitRefresh: true };
         const settled = (summary: UsageSummary) =>
           !summary.sources.some((source) => source.refreshing === true);
         let base: UsageSummary | null = Option.getOrNull(previous);
-        if (base === null && !forced) {
+        if (base === null) {
           const provisional = yield* request(WS_METHODS.serverGetUsageSummary, {
             ...input,
             provisional: true,
@@ -2123,17 +2114,6 @@ export function createServerEnvironmentAtoms<R, E>(
         mode: "singleFlight",
         key: ({ environmentId, input }) =>
           JSON.stringify([environmentId, input.threadId, input.turnItemId]),
-      },
-    }),
-    refreshUsageRates: createEnvironmentRpcCommand(runtime, {
-      label: "environment-data:server:refresh-usage-rates",
-      tag: WS_METHODS.serverRefreshUsageRates,
-      onStart: ({ environmentId }) => {
-        forcedFreshUsageEnvironments.add(environmentId);
-      },
-      concurrency: {
-        mode: "singleFlight",
-        key: ({ environmentId }) => environmentId,
       },
     }),
     checkOtlpEndpoint: createEnvironmentRpcCommand(runtime, {

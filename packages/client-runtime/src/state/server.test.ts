@@ -3,6 +3,7 @@ import {
   ServerSelfUpdateError,
   ProviderInstanceId,
   UsageDay,
+  USAGE_CONTRACT_VERSION,
   type ServerConfig,
   type ServerConfigStreamEvent,
   type ServerLifecycleLegacyThreadMigrationPayload,
@@ -1606,24 +1607,18 @@ describe("usage summary revision deduplication", () => {
             message: null,
           };
           const baseSummary: UsageSummary = {
-            contractVersion: 6,
+            contractVersion: USAGE_CONTRACT_VERSION,
             readAt: "2026-08-01T10:00:00.000Z",
             timeZone: "UTC",
             sinceDay: UsageDay.make("2026-08-01"),
             untilDay: UsageDay.make("2026-08-01"),
             buckets: [bucket],
             sources: [{ ...baseSource, refreshing: true }],
-            pricing: {
-              status: "fresh",
-              source: "litellm",
-              fetchedAt: "2026-08-01T09:00:00.000Z",
-              knownModels: 1,
-            },
+
             scanDurationMs: 12,
             revision: "rev-1",
           };
           const client = {
-            [WS_METHODS.serverRefreshUsageRates]: () => Effect.succeed(baseSummary.pricing),
             [WS_METHODS.serverGetUsageSummary]: (input: UsageSummaryInput) =>
               Effect.sync((): UsageSummary => {
                 requests.push(input);
@@ -1743,24 +1738,6 @@ describe("usage summary revision deduplication", () => {
           expect(refreshed.revision).toBe("rev-2");
           expect(refreshed.buckets).toEqual([{ ...bucket, records: 2 }]);
 
-          // Explicit refresh via refreshUsageRates omits maxStaleMs while keeping ifRevision hydration.
-          yield* Effect.promise(() =>
-            runAtomCommand(registry, atoms.refreshUsageRates, {
-              environmentId: TARGET.environmentId,
-              input: {},
-            }),
-          );
-          registry.refresh(query);
-          const forced = yield* AtomRegistry.getResult(registry, query, {
-            suspendOnWaiting: true,
-          });
-          expect(requests[4]).toEqual({
-            ...queryInput,
-            ifRevision: "rev-2",
-          });
-          expect(forced.revision).toBe("rev-2");
-          expect(forced.notModified).toBeUndefined();
-          expect(forced.buckets).toEqual([{ ...bucket, records: 2 }]);
           unmount();
         }),
       ),
@@ -1786,19 +1763,14 @@ describe("usage summary revision deduplication", () => {
       sessions: 1,
     };
     const base: UsageSummary = {
-      contractVersion: 6,
+      contractVersion: USAGE_CONTRACT_VERSION,
       readAt: "2026-08-01T10:00:00.000Z",
       timeZone: "UTC",
       sinceDay: UsageDay.make("2026-08-01"),
       untilDay: UsageDay.make("2026-08-01"),
       buckets: [bucket],
       sources: [],
-      pricing: {
-        status: "fresh",
-        source: "litellm",
-        fetchedAt: "2026-08-01T09:00:00.000Z",
-        knownModels: 1,
-      },
+
       scanDurationMs: 10,
       revision: "rev-2",
     };

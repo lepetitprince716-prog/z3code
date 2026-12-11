@@ -10,14 +10,10 @@ interface UsageProgressEnvironment {
   readonly summary: UsageSummary | null;
 }
 
-export function usageEnvironmentProgress(
-  environment: UsageProgressEnvironment,
-  refreshing = false,
-) {
+export function usageEnvironmentProgress(environment: UsageProgressEnvironment) {
   const { summary } = environment;
   if (!environment.isConnected || environment.error !== null) return { phase: "inactive" } as const;
   if (summary === null) return { phase: "loading" } as const;
-  if (refreshing) return { phase: "stale" } as const;
   if (!environment.isPending) return { phase: "ready" } as const;
   const providers = [
     ...new Set(
@@ -42,17 +38,15 @@ export function updatingProvidersLabel(
 export function usageProgress(
   environments: readonly UsageProgressEnvironment[],
   {
-    refreshing = false,
     providerLabel,
   }: {
-    readonly refreshing?: boolean;
     readonly providerLabel: (provider: UsageProviderKind) => string;
   },
   resolve: M = mFallback,
 ) {
   const progress = environments.map((environment) => ({
     label: environment.label,
-    ...usageEnvironmentProgress(environment, refreshing),
+    ...usageEnvironmentProgress(environment),
   }));
   const waiting = progress.filter(({ phase }) => phase === "loading" || phase === "stale");
   const providers = [
@@ -74,14 +68,11 @@ export function usageProgress(
   };
 }
 
-export function usageLoadingState(
-  environments: readonly UsageProgressEnvironment[],
-  refreshing = false,
-) {
+export function usageLoadingState(environments: readonly UsageProgressEnvironment[]) {
   const providers = new Set<UsageProviderKind>();
   let everyProvider = false;
   for (const environment of environments) {
-    const progress = usageEnvironmentProgress(environment, refreshing);
+    const progress = usageEnvironmentProgress(environment);
     if (progress.phase === "loading" || progress.phase === "stale") everyProvider = true;
     if (progress.phase === "partway")
       for (const provider of progress.providers) providers.add(provider);

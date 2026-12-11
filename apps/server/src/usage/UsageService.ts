@@ -11,7 +11,6 @@ import {
   type ServerSettings as ServerSettingsValue,
   type UsageProviderKind,
   type UsageSource,
-  type UsagePricing,
   UsageSummary,
   type UsageSummaryInput,
   UsageReadError,
@@ -32,7 +31,6 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-import { HttpClient, HttpClientResponse } from "effect/http";
 
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { formatMalformedUsageWarning } from "@t3tools/shared/usageFormat";
@@ -48,6 +46,7 @@ import type {
   UsageRecord,
 } from "@t3tools/provider-core/server/usage";
 import { grokUsageFormat } from "./grokTranscriptUsage.ts";
+import modelRates from "./model-rates.json" with { type: "json" };
 import {
   canonicalModelFilter,
   makeUsageDayFormatter,
@@ -57,12 +56,7 @@ import {
   UsageAggregator,
   type PreAggregatedFileRollup,
 } from "./usageAggregation.ts";
-import {
-  createOverrideRateTable,
-  isUnlistedModel,
-  parseRateTable,
-  type RateTable,
-} from "./usagePricing.ts";
+import { createOverrideRateTable, parseRateTable } from "./usagePricing.ts";
 import { piLaunchSessionDir } from "@t3tools/provider-pi/server/usage";
 import {
   DESKTOP_HOST_SCOPE_ENV,
@@ -81,15 +75,6 @@ import {
   type CachedFile,
   type ScanCache,
 } from "./usageScanCache.ts";
-
-const LITELLM_RATES_URL =
-  "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json";
-const LITELLM_RATES_API_URL =
-  "https://api.github.com/repos/BerriAI/litellm/contents/model_prices_and_context_window.json?ref=main";
-
-const RATES_TTL_MS = 24 * 60 * 60 * 1000;
-
-const RATES_REFRESH_FLOOR_MS = 60 * 1000;
 
 // mtime slack includes writes just before local midnight on the window's first day.
 const MTIME_SLACK_MS = 36 * 60 * 60 * 1000;
@@ -133,20 +118,12 @@ interface TranscriptSource {
   readonly fileName?: string;
 }
 
-const RatesCacheFile = Schema.Struct({
-  fetchedAtMs: Schema.Number,
-  document: Schema.Unknown,
-});
-const decodeRatesCache = Schema.decodeUnknownEffect(Schema.fromJsonString(RatesCacheFile));
-const encodeRatesCache = Schema.encodeEffect(Schema.fromJsonString(RatesCacheFile));
-
 const PersistedSummaryCacheFile = Schema.Struct({
   version: Schema.Literal(1),
   contractVersion: Schema.Number,
   scanCacheSize: Schema.Number,
   scanCacheMtimeMs: Schema.Number,
-  ratesCacheSize: Schema.Number,
-  ratesCacheMtimeMs: Schema.Number,
+  rateTableCommit: Schema.String,
   entries: Schema.Array(
     Schema.Struct({
       key: Schema.String,
@@ -193,10 +170,8 @@ interface FileMeta {
   readonly maxTimestampMs: number;
   readonly uniqueDedupeKeys: readonly string[];
   readonly hasDedupeKey: boolean;
-  readonly allHaveDedupeKey: boolean;
   readonly hasInternalDuplicateKey: boolean;
   readonly hasUnresolvedTier: boolean;
-  readonly models: readonly { readonly model: string; readonly rateModel?: string }[];
   readonly sessionIds: readonly string[];
   isolatedAtCollisionVersion: number;
   isolated: boolean;
@@ -210,12 +185,9 @@ function getFileMeta(entry: CachedFile): FileMeta {
   let minTimestampMs = Number.POSITIVE_INFINITY;
   let maxTimestampMs = Number.NEGATIVE_INFINITY;
   let hasUnresolvedTier = false;
-  let allHaveDedupeKey = true;
   let hasInternalDuplicateKey = false;
   const dedupeKeys = new Set<string>();
   const sessionIds = new Set<string>();
-  const modelSeen = new Set<string>();
-  const models: Array<{ readonly model: string; readonly rateModel?: string }> = [];
   const visit = (records: readonly UsageRecord[]) => {
     for (const record of records) {
       if (record.timestampMs < minTimestampMs) minTimestampMs = record.timestampMs;
@@ -223,21 +195,9 @@ function getFileMeta(entry: CachedFile): FileMeta {
       if (record.dedupeKey !== null) {
         if (dedupeKeys.has(record.dedupeKey)) hasInternalDuplicateKey = true;
         else dedupeKeys.add(record.dedupeKey);
-      } else {
-        allHaveDedupeKey = false;
       }
       if (record.unresolvedServiceTierTurnId !== undefined) hasUnresolvedTier = true;
       if (record.sessionId.length > 0) sessionIds.add(record.sessionId);
-      const modelKey =
-        record.rateModel === undefined ? record.model : `${record.model}\0${record.rateModel}`;
-      if (!modelSeen.has(modelKey)) {
-        modelSeen.add(modelKey);
-        models.push(
-          record.rateModel === undefined
-            ? { model: record.model }
-            : { model: record.model, rateModel: record.rateModel },
-        );
-      }
     }
   };
   visit(entry.records);
@@ -248,10 +208,8 @@ function getFileMeta(entry: CachedFile): FileMeta {
     maxTimestampMs,
     uniqueDedupeKeys,
     hasDedupeKey: uniqueDedupeKeys.length > 0,
-    allHaveDedupeKey,
     hasInternalDuplicateKey,
     hasUnresolvedTier,
-    models,
     sessionIds: [...sessionIds],
     isolatedAtCollisionVersion: -1,
     isolated: false,
@@ -302,17 +260,21 @@ export class UsageService extends Context.Service<
   UsageService,
   {
     readonly readSummary: (input: UsageSummaryInput) => Effect.Effect<UsageSummary, UsageReadError>;
-    readonly refreshRates: Effect.Effect<UsagePricing>;
   }
 >()("t3/usage/UsageService") {}
 
+export const UsageRateDocument = Context.Reference<unknown>("t3/usage/UsageRateDocument", {
+  defaultValue: () => modelRates.models,
+});
+
 export const make = Effect.gen(function* () {
   const serviceScope = yield* Effect.scope;
+  const rateDocument = yield* UsageRateDocument;
+  const loadRates = yield* Effect.cached(Effect.sync(() => parseRateTable(rateDocument)));
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const config = yield* ServerConfig.ServerConfig;
   const settingsService = yield* ServerSettings.ServerSettingsService;
-  const httpClient = yield* HttpClient.HttpClient;
   const hostEnvironment = yield* HostProcess.Environment;
   const hostPlatform = yield* HostProcess.Platform;
   const hostScope = hostEnvironment[DESKTOP_HOST_SCOPE_ENV]?.trim();
@@ -459,7 +421,6 @@ export const make = Effect.gen(function* () {
     return relative !== ".." && !relative.startsWith(".." + path.sep) && !path.isAbsolute(relative);
   };
 
-  const ratesCachePath = path.join(config.stateDir, "usage-model-rates.json");
   const scanCachePath = path.join(config.stateDir, SCAN_CACHE_FILE_NAME);
   const summaryCachePath = path.join(config.stateDir, SUMMARY_DISK_CACHE_FILE_NAME);
   const statFingerprint = (filePath: string) =>
@@ -506,167 +467,6 @@ export const make = Effect.gen(function* () {
       Effect.map((value) => value.trim() || hostname),
       Effect.orElseSucceed(() => hostname),
     ));
-  let rates: RateTable = new Map();
-  let ratesVersion = 0;
-  let persistedRatesVersion = 0;
-  let ratesFileUpdatedSinceBoot = false;
-  let ratesFetchedAtMs: number | null = null;
-  let ratesLastFailedAtMs: number | null = null;
-  let ratesStatus: UsagePricing["status"] = "unavailable";
-  let backgroundRatesRefreshRunning = false;
-  const ratesLock = yield* Semaphore.make(1);
-
-  const pricing = (): UsagePricing => ({
-    status: ratesStatus,
-    source: LITELLM_RATES_URL,
-    fetchedAt:
-      ratesFetchedAtMs === null ? null : DateTime.formatIso(DateTime.makeUnsafe(ratesFetchedAtMs)),
-    knownModels: rates.size,
-  });
-
-  const fetchRates = (url: string, accept = "application/json") =>
-    httpClient.get(url, { headers: { accept } }).pipe(
-      Effect.flatMap(HttpClientResponse.filterStatusOk),
-      Effect.flatMap((response) => response.json),
-      Effect.map((document) => {
-        const parsed = parseRateTable(document);
-        return parsed.size > 0 ? { document, parsed } : null;
-      }),
-      Effect.timeout(10_000),
-      Effect.catchCause(() => Effect.succeed(null)),
-    );
-
-  // Outside ratesLock, which a slow fetch holds: a provisional answer prices with these.
-  const loadSavedRates = yield* Effect.cached(
-    fileSystem.readFileString(ratesCachePath).pipe(
-      Effect.flatMap((raw) => decodeRatesCache(raw)),
-      Effect.map((saved) => {
-        const parsed = parseRateTable(saved.document);
-        if (parsed.size === 0) return;
-        rates = parsed;
-        ratesVersion += 1;
-        persistedRatesVersion = ratesVersion;
-        ratesFetchedAtMs = saved.fetchedAtMs;
-        ratesStatus = "cached";
-      }),
-      Effect.ignoreCause,
-    ),
-  );
-
-  const fetchAndSaveRates = Effect.fn("UsageService.fetchAndSaveRates")(function* () {
-    const now = yield* Clock.currentTimeMillis;
-    let fetched = yield* fetchRates(LITELLM_RATES_URL);
-    if (fetched === null) {
-      fetched = yield* fetchRates(LITELLM_RATES_API_URL, "application/vnd.github.raw+json");
-    }
-    if (fetched === null) {
-      ratesLastFailedAtMs = yield* Clock.currentTimeMillis;
-      if (rates.size > 0) ratesStatus = "cached";
-      return;
-    }
-
-    rates = fetched.parsed;
-    ratesVersion += 1;
-    ratesFileUpdatedSinceBoot = true;
-    ratesFetchedAtMs = now;
-    ratesLastFailedAtMs = null;
-    ratesStatus = "fresh";
-
-    const savedRatesVersion = ratesVersion;
-    yield* encodeRatesCache({ fetchedAtMs: now, document: fetched.document }).pipe(
-      Effect.flatMap((contents) => writeCacheFile(ratesCachePath, contents)),
-      Effect.tap(() =>
-        Effect.sync(() => {
-          persistedRatesVersion = savedRatesVersion;
-        }),
-      ),
-      Effect.ignoreCause,
-    );
-  });
-
-  const ensureRates = Effect.fn("UsageService.ensureRates")(function* (force: boolean) {
-    yield* loadSavedRates;
-    const now = yield* Clock.currentTimeMillis;
-    const maxAgeMs = force ? RATES_REFRESH_FLOOR_MS : RATES_TTL_MS;
-    if (ratesFetchedAtMs !== null && now - ratesFetchedAtMs < maxAgeMs) return;
-    if (ratesLastFailedAtMs !== null && now - ratesLastFailedAtMs < RATES_REFRESH_FLOOR_MS) return;
-
-    // When cached rates are already available, refresh stale tables in the background so a slow
-    // GitHub fetch never stalls Usage tab loads; forced refreshes and cold starts still await.
-    if (!force && rates.size > 0) {
-      ratesStatus = "cached";
-      yield* Effect.uninterruptible(
-        Effect.suspend(() => {
-          if (backgroundRatesRefreshRunning) return Effect.void;
-          backgroundRatesRefreshRunning = true;
-          return ratesLock
-            .withPermit(
-              Effect.gen(function* () {
-                const insideNow = yield* Clock.currentTimeMillis;
-                if (ratesFetchedAtMs !== null && insideNow - ratesFetchedAtMs < RATES_TTL_MS) {
-                  return;
-                }
-                if (
-                  ratesLastFailedAtMs !== null &&
-                  insideNow - ratesLastFailedAtMs < RATES_REFRESH_FLOOR_MS
-                ) {
-                  return;
-                }
-                yield* fetchAndSaveRates();
-              }),
-            )
-            .pipe(
-              Effect.ensuring(
-                Effect.sync(() => {
-                  backgroundRatesRefreshRunning = false;
-                }),
-              ),
-              Effect.forkDetach,
-              Effect.asVoid,
-            );
-        }),
-      );
-      return;
-    }
-
-    yield* ratesLock.withPermit(
-      Effect.gen(function* () {
-        const insideNow = yield* Clock.currentTimeMillis;
-        if (ratesFetchedAtMs !== null && insideNow - ratesFetchedAtMs < maxAgeMs) return;
-        if (
-          ratesLastFailedAtMs !== null &&
-          insideNow - ratesLastFailedAtMs < RATES_REFRESH_FLOOR_MS
-        ) {
-          return;
-        }
-        yield* fetchAndSaveRates();
-      }),
-    );
-  });
-
-  // Rates are kept for RATES_TTL_MS, so a model released after the table was fetched would stay unpriced
-  // that long. A scan that meets a model the table does not list refetches early: once per model against
-  // a fresh table, with loadRates keeping RATES_REFRESH_FLOOR_MS between attempts.
-  const checkedUnlistedModels = new Set<string>();
-  const refreshForUnlistedModels = Effect.fn("UsageService.refreshForUnlistedModels")(function* (
-    models: ReadonlySet<string>,
-  ) {
-    const unlisted = [...models].filter(
-      (model) => !checkedUnlistedModels.has(model) && isUnlistedModel(rates, model),
-    );
-    if (unlisted.length === 0) return;
-    yield* ensureRates(true);
-    const now = yield* Clock.currentTimeMillis;
-    // A failed fetch leaves the models unchecked, so a later scan tries again.
-    if (ratesFetchedAtMs === null || now - ratesFetchedAtMs >= RATES_REFRESH_FLOOR_MS) return;
-    for (const model of unlisted) checkedUnlistedModels.add(model);
-  });
-
-  const refreshRates = ensureRates(true).pipe(
-    Effect.map(pricing),
-    Effect.withSpan("UsageService.refreshRates"),
-  );
-
   const readSettings = settingsService.getSettings.pipe(
     Effect.catchCause(
       (cause) =>
@@ -889,7 +689,6 @@ export const make = Effect.gen(function* () {
 
   interface PersistedSummaryEntry {
     readonly summary: UsageSummary;
-    readonly ratesVersion: number;
     readonly fileCacheVersion: number;
     readonly fromDisk?: boolean;
   }
@@ -900,8 +699,6 @@ export const make = Effect.gen(function* () {
   let persistedSummaryMeta: {
     readonly scanCacheSize: number;
     readonly scanCacheMtimeMs: number;
-    readonly ratesCacheSize: number;
-    readonly ratesCacheMtimeMs: number;
   } | null = null;
 
   const SAFE_USAGE_ENV_KEYS = new Set([
@@ -979,13 +776,11 @@ export const make = Effect.gen(function* () {
   const rememberPersistedSummary = (
     key: string,
     summary: UsageSummary,
-    entryRatesVersion: number,
     entryFileCacheVersion: number,
   ) => {
     if (persistedSummaries.has(key)) persistedSummaries.delete(key);
     persistedSummaries.set(key, {
       summary,
-      ratesVersion: entryRatesVersion,
       fileCacheVersion: entryFileCacheVersion,
     });
     if (persistedSummaries.size > PERSISTED_SUMMARY_LIMIT) {
@@ -999,32 +794,28 @@ export const make = Effect.gen(function* () {
     Effect.gen(function* () {
       const raw = yield* fileSystem.readFileString(summaryCachePath);
       const saved = yield* decodePersistedSummaryCache(raw);
-      if (saved.contractVersion !== USAGE_CONTRACT_VERSION) return;
-      const [scanStat, ratesStat] = yield* Effect.all([
-        statFingerprint(scanCachePath),
-        statFingerprint(ratesCachePath),
-      ]);
+      if (
+        saved.contractVersion !== USAGE_CONTRACT_VERSION ||
+        saved.rateTableCommit !== modelRates.commit
+      )
+        return;
+      const scanStat = yield* statFingerprint(scanCachePath);
       // Drop stale disk snapshots on load so a later flush can never re-stamp them as valid.
       if (
         scanStat.size === 0 ||
         scanStat.size !== saved.scanCacheSize ||
-        scanStat.mtimeMs !== saved.scanCacheMtimeMs ||
-        ratesStat.size !== saved.ratesCacheSize ||
-        ratesStat.mtimeMs !== saved.ratesCacheMtimeMs
+        scanStat.mtimeMs !== saved.scanCacheMtimeMs
       ) {
         return;
       }
       persistedSummaryMeta = {
         scanCacheSize: saved.scanCacheSize,
         scanCacheMtimeMs: saved.scanCacheMtimeMs,
-        ratesCacheSize: saved.ratesCacheSize,
-        ratesCacheMtimeMs: saved.ratesCacheMtimeMs,
       };
       for (const entry of saved.entries) {
         if (!persistedSummaries.has(entry.key)) {
           persistedSummaries.set(entry.key, {
             summary: entry.summary,
-            ratesVersion: -1,
             fileCacheVersion: -1,
             fromDisk: true,
           });
@@ -1098,27 +889,18 @@ export const make = Effect.gen(function* () {
       summaryCacheDirty &&
       persistedSummaries.size > 0 &&
       !cacheDirty &&
-      persistedFileCacheVersion === fileCacheVersion &&
-      persistedRatesVersion === ratesVersion
+      persistedFileCacheVersion === fileCacheVersion
     ) {
-      const [scanStat, ratesStat] = yield* Effect.all([
-        statFingerprint(scanCachePath),
-        statFingerprint(ratesCachePath),
-      ]);
+      const scanStat = yield* statFingerprint(scanCachePath);
       // Keep summaryCacheDirty set if the scan cache snapshot is not on disk yet or drifted from
       // in-memory state, so the next flush writes both together.
-      if (
-        !cacheDirty &&
-        persistedFileCacheVersion === fileCacheVersion &&
-        persistedRatesVersion === ratesVersion &&
-        scanStat.size > 0
-      ) {
+      if (!cacheDirty && persistedFileCacheVersion === fileCacheVersion && scanStat.size > 0) {
         summaryCacheDirty = false;
         const matchingEntries: Array<{ readonly key: string; readonly summary: UsageSummary }> = [];
         for (const [key, entry] of persistedSummaries) {
           const matches = entry.fromDisk
-            ? !ratesFileUpdatedSinceBoot && !scanCacheChangedSinceBoot
-            : entry.ratesVersion === ratesVersion && entry.fileCacheVersion === fileCacheVersion;
+            ? !scanCacheChangedSinceBoot
+            : entry.fileCacheVersion === fileCacheVersion;
           if (matches) {
             matchingEntries.push({ key, summary: entry.summary });
           } else {
@@ -1131,8 +913,7 @@ export const make = Effect.gen(function* () {
             contractVersion: USAGE_CONTRACT_VERSION,
             scanCacheSize: scanStat.size,
             scanCacheMtimeMs: scanStat.mtimeMs,
-            ratesCacheSize: ratesStat.size,
-            ratesCacheMtimeMs: ratesStat.mtimeMs,
+            rateTableCommit: modelRates.commit,
             entries: matchingEntries,
           };
           yield* encodePersistedSummaryCache(payload).pipe(
@@ -1560,7 +1341,6 @@ export const make = Effect.gen(function* () {
   const summaryCacheKey = (
     input: UsageSummaryInput,
     settings: ServerSettingsValue,
-    ratesVer: number,
     cacheVer: number,
   ) =>
     JSON.stringify([
@@ -1572,7 +1352,6 @@ export const make = Effect.gen(function* () {
       input.untilTime ?? null,
       input.modelFilter ?? null,
       settings,
-      ratesVer,
       cacheVer,
     ]);
 
@@ -1632,22 +1411,17 @@ export const make = Effect.gen(function* () {
     }
 
     // On a restarted server before the large scan cache is parsed, answer a provisional daily
-    // read straight from the persisted summary snapshot (validated against scan/rates cache stat)
-    // and warm the raw caches in the background for the follow-up exact scan.
+    // read straight from the persisted summary snapshot (validated against the scan cache)
+    // and warm the scan cache in the background for the follow-up exact scan.
     if (provisional && input.resolution !== "hour" && !scanCacheLoaded) {
       yield* ensurePersistedSummariesLoaded;
       const saved = persistedSummaries.get(persistedSummaryKey(input, settings))?.summary;
       if (saved !== undefined && persistedSummaryMeta !== null) {
-        const [scanStat, ratesStat] = yield* Effect.all([
-          statFingerprint(scanCachePath),
-          statFingerprint(ratesCachePath),
-        ]);
+        const scanStat = yield* statFingerprint(scanCachePath);
         if (
           scanStat.size > 0 &&
           scanStat.size === persistedSummaryMeta.scanCacheSize &&
-          scanStat.mtimeMs === persistedSummaryMeta.scanCacheMtimeMs &&
-          ratesStat.size === persistedSummaryMeta.ratesCacheSize &&
-          ratesStat.mtimeMs === persistedSummaryMeta.ratesCacheMtimeMs
+          scanStat.mtimeMs === persistedSummaryMeta.scanCacheMtimeMs
         ) {
           const countedSources = new Set<string>();
           for (const bucket of saved.buckets) {
@@ -1666,9 +1440,7 @@ export const make = Effect.gen(function* () {
             return source;
           });
           if (markedRefreshing) {
-            yield* Effect.all([ensureScanCacheLoaded, loadSavedRates], { concurrency: 2 }).pipe(
-              Effect.forkIn(serviceScope),
-            );
+            yield* ensureScanCacheLoaded.pipe(Effect.forkIn(serviceScope));
             const finishedAtMs = yield* Clock.currentTimeMillis;
             // readAt stays the scan time: clients let the newest read win when two servers share a directory.
             return {
@@ -1688,10 +1460,7 @@ export const make = Effect.gen(function* () {
     yield* ensureScanCacheLoaded;
     const maxStaleMs = provisional ? undefined : input.maxStaleMs;
     if (maxStaleMs !== undefined && maxStaleMs > 0) {
-      yield* loadSavedRates;
-      const cachedSummary = summaryCache.get(
-        summaryCacheKey(input, settings, ratesVersion, fileCacheVersion),
-      );
+      const cachedSummary = summaryCache.get(summaryCacheKey(input, settings, fileCacheVersion));
       if (cachedSummary !== undefined && startedAtMs - cachedSummary.scannedAtMs <= maxStaleMs) {
         return {
           summary: { ...cachedSummary.summary, scanDurationMs: 0 },
@@ -1712,14 +1481,6 @@ export const make = Effect.gen(function* () {
     const windowEndMs =
       hourlyWindow?.untilTimeMs ??
       Date.parse(`${input.untilDay}T00:00:00Z`) + 86400000 + MTIME_SLACK_MS;
-    const strictTzMarginMs = 15 * 60 * 60 * 1000;
-    const strictWindowMinMs =
-      hourlyWindow?.sinceTimeMs ?? Date.parse(`${input.sinceDay}T00:00:00Z`) + strictTzMarginMs;
-    const strictWindowMaxMs =
-      hourlyWindow !== null
-        ? hourlyWindow.untilTimeMs - 1
-        : Date.parse(`${input.untilDay}T00:00:00Z`) + 86400000 - strictTzMarginMs;
-
     const awaitRefresh = input.awaitRefresh === true;
     const collect = Effect.gen(function* () {
       const resolved = yield* resolveTranscriptDirs(settings, retentionCutoffMs, awaitRefresh).pipe(
@@ -1734,22 +1495,16 @@ export const make = Effect.gen(function* () {
         resolved.dirs.every(
           (source) => (coveredSince.get(coverageKey(source)) ?? Infinity) <= windowStartMs,
         );
-      const [, collected] = yield* Effect.all(
-        [
-          fromMemory ? loadSavedRates : provisional ? ensureRates(false) : Effect.void,
-          collectDirs(
-            resolved,
-            windowStartMs,
-            settings,
-            retentionCutoffMs,
-            awaitRefresh,
-            fromMemory,
-            provisional,
-            startedAtMs,
-            maxStaleMs,
-          ),
-        ],
-        { concurrency: 2 },
+      const collected = yield* collectDirs(
+        resolved,
+        windowStartMs,
+        settings,
+        retentionCutoffMs,
+        awaitRefresh,
+        fromMemory,
+        provisional,
+        startedAtMs,
+        maxStaleMs,
       );
       return {
         scannedDirs: collected.scanned,
@@ -1757,10 +1512,7 @@ export const make = Effect.gen(function* () {
         fromMemory,
       };
     });
-    const [{ scannedDirs, effectiveScannedAtMs, fromMemory }] = yield* Effect.all(
-      [collect, provisional ? Effect.void : ensureRates(false)],
-      { concurrency: 2 },
-    );
+    const { scannedDirs, effectiveScannedAtMs, fromMemory } = yield* collect;
 
     const priceOverrides = createOverrideRateTable(settings.usagePriceOverrides);
     const modelAliases = resolveModelAliases(settings.usageModelAliases);
@@ -1876,49 +1628,9 @@ export const make = Effect.gen(function* () {
       cacheDirty = true;
     }
 
-    // The models priced below, as UsageAggregator resolves them: an alias replaces rateModel.
-    const rateModels = new Set<string>();
-    const addRateModel = (rawModel: string, rateModel: string | undefined) => {
-      const alias = modelAliases.get(rawModel);
-      const model = alias ?? rawModel;
-      if (priceOverrides.has(model.trim())) return;
-      rateModels.add(alias === undefined ? (rateModel ?? model) : model);
-    };
-    for (const files of filesByDir) {
-      for (const file of files) {
-        if (
-          file.cached !== undefined &&
-          !file.preFiltered &&
-          !getFileMeta(file.cached).hasUnresolvedTier
-        ) {
-          const meta = getFileMeta(file.cached);
-          if (
-            meta.allHaveDedupeKey ||
-            (meta.minTimestampMs >= strictWindowMinMs && meta.maxTimestampMs <= strictWindowMaxMs)
-          ) {
-            for (const item of meta.models) addRateModel(item.model, item.rateModel);
-            continue;
-          }
-          for (const record of file.records) {
-            if (record.dedupeKey !== null || inWindow(record.timestampMs)) {
-              addRateModel(record.model, record.rateModel);
-            }
-          }
-          continue;
-        }
-        for (const record of file.records) addRateModel(record.model, record.rateModel);
-      }
-    }
-    // Capture fileCacheVersion before refreshForUnlistedModels or resolveServiceTiers can yield
-    // to concurrent scans that replace collected file snapshots.
+    // Capture the cache version before resolving service tiers can yield to another scan.
     let scanFileCacheVersion = fileCacheVersion;
-    // A saved answer prices with saved rates and the full scan after it refetches.
-    if (!fromMemory) yield* refreshForUnlistedModels(rateModels);
-
-    // Snapshot rates and pricing metadata together before resolveServiceTiers can yield to a concurrent refresh.
-    const scanRates = rates;
-    const scanRatesVersion = ratesVersion;
-    const summaryPricing = pricing();
+    const scanRates = yield* loadRates;
     const rateModelResolver = (provider: UsageProviderKind, model: string) =>
       providerRateModels.get(provider)?.(model);
 
@@ -2029,7 +1741,6 @@ export const make = Effect.gen(function* () {
     const rollupContextKey = isDaily
       ? encodeUsageRecordKey([
           input.timeZone,
-          scanRatesVersion,
           settings.usagePriceOverrides,
           settings.usageModelAliases,
           input.modelFilter ?? null,
@@ -2263,7 +1974,6 @@ export const make = Effect.gen(function* () {
       untilDay: input.untilDay,
       buckets: aggregated.buckets,
       sources,
-      pricing: summaryPricing,
       scanDurationMs: Math.max(0, finishedAtMs - startedAtMs),
       ...(input.modelFilter === undefined ? {} : { modelFilter: input.modelFilter }),
       accessRequests: pendingAccessRequests,
@@ -2281,7 +1991,7 @@ export const make = Effect.gen(function* () {
       );
     if (isSettledSummary) {
       rememberSummary(
-        summaryCacheKey(input, settings, scanRatesVersion, scanFileCacheVersion),
+        summaryCacheKey(input, settings, scanFileCacheVersion),
         summary,
         effectiveScannedAtMs,
       );
@@ -2289,7 +1999,6 @@ export const make = Effect.gen(function* () {
         rememberPersistedSummary(
           persistedSummaryKey(input, settings),
           summary,
-          scanRatesVersion,
           scanFileCacheVersion,
         );
       }
@@ -2373,7 +2082,7 @@ export const make = Effect.gen(function* () {
     return summary;
   });
 
-  return { readSummary, refreshRates, awaitPersisted } as const;
+  return { readSummary, awaitPersisted } as const;
 });
 
 const encodeRevisionPayload = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));

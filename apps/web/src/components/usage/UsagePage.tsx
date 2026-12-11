@@ -1,6 +1,5 @@
 import { ChatGptUsageButton } from "../settings/ChatGptUsageButton";
 import { usesChatGptSharing } from "@t3tools/shared/usageLimits";
-import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { useAtomValue } from "@effect/atom-react";
 import type { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Atom } from "effect/reactivity";
@@ -55,7 +54,7 @@ import {
   makeWindow,
 } from "@t3tools/shared/usageFormat";
 import { formatUsageContractMismatch, usageSourceMessages } from "@t3tools/shared/usageFormatCopy";
-import { Button, InlineButton } from "../ui/button";
+import { InlineButton } from "../ui/button";
 import { ProjectPinButton } from "../ProjectPinButton";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import {
@@ -124,13 +123,12 @@ const providerLabel = (provider: UsageProviderKind) => PROVIDER_PRESENTATION[pro
 function usageLoading(
   showingKept: boolean,
   selectedEnvironments: Parameters<typeof usageLoadingState>[0],
-  refreshingUsage: boolean,
   hiddenProviders: ReadonlySet<UsageProviderKind>,
 ) {
   if (showingKept) {
     return { partial: true, everyProvider: true, providers: new Set<UsageProviderKind>() };
   }
-  const state = usageLoadingState(selectedEnvironments, refreshingUsage);
+  const state = usageLoadingState(selectedEnvironments);
   const providers = new Set([...state.providers].filter((p) => !hiddenProviders.has(p)));
   return {
     partial: state.everyProvider || providers.size > 0,
@@ -203,28 +201,23 @@ export function UsagePage() {
   }));
   const metric = preferences.metric;
   const showingLimits = metric === "limits";
-  const [isRefreshing, setIsRefreshing] = useState(false);
   const [limitsNow, setLimitsNow] = useState(() => Date.now());
-  const refreshingRef = useRef(false);
   const modalActionsRef = useRef<DialogPrimitive.Root.Actions | null>(null);
   const [priceDialog, setPriceDialog] = useState<{ readonly model?: string } | null>(null);
   const [selectedEnvironmentIds, setSelectedEnvironmentIds] =
     useState<ReadonlySet<EnvironmentId> | null>(null);
   const hiddenProviders = new Set(preferences.hiddenProviders);
   const { days: windowDays, window } = windowSelection;
-  const isPast24Hours = windowDays === 1;
   const {
     merged: answeredUsage,
     environments,
     selectedEnvironments,
     shown,
     isPartial,
-    refresh,
   } = useUsage(window, selectedEnvironmentIds, hiddenProviders);
   const merged = shown?.merged ?? answeredUsage;
   const shownWindow = shown?.window ?? window;
   const shownHourly = shownWindow.resolution === "hour";
-  const refreshingUsage = isRefreshing && !showingLimits;
   const showingKept = shown !== null && shown.window !== window;
   const presentationsWithProviders = useAtomValue(
     environmentPresentations.presentationsWithProvidersAtom,
@@ -293,26 +286,6 @@ export function UsagePage() {
     return () => globalThis.window.removeEventListener("keydown", onUsageKeyDown, true);
   }, []);
 
-  const refreshWindow = () => {
-    if (refreshingRef.current) return;
-
-    const nextWindow = makeWindow(windowDays, undefined, isPast24Hours ? "hour" : "day");
-    if (
-      nextWindow.sinceDay !== window.sinceDay ||
-      nextWindow.untilDay !== window.untilDay ||
-      nextWindow.sinceTime !== window.sinceTime ||
-      nextWindow.untilTime !== window.untilTime
-    ) {
-      setWindowSelection({ days: windowDays, window: nextWindow });
-    }
-    refreshingRef.current = true;
-    setIsRefreshing(true);
-    void refresh(nextWindow).finally(() => {
-      refreshingRef.current = false;
-      setIsRefreshing(false);
-    });
-  };
-
   const days = enumerateDays(shownWindow.sinceDay, shownWindow.untilDay);
   const hours =
     shownWindow.sinceTime === undefined || shownWindow.untilTime === undefined
@@ -348,7 +321,6 @@ export function UsagePage() {
             selectedEnvironmentIds={selectedEnvironmentIds}
             onSelectionChange={setSelectedEnvironmentIds}
             showUsageStatus={!showingLimits}
-            refreshing={refreshingUsage}
             isPartial={isPartial}
             duplicateSources={merged.duplicateSources}
             contractMismatches={merged.contractMismatches}
@@ -403,18 +375,6 @@ export function UsagePage() {
             </Toggle>
           ))}
         </ToggleGroup>
-        {!showingLimits && (
-          <Button
-            onClick={refreshWindow}
-            aria-label={gt`Refresh usage`}
-            aria-busy={isRefreshing}
-            disabled={isRefreshing || !canReadDiagnostics}
-            size="icon-sm"
-            variant="ghost"
-          >
-            <RefreshIcon size="sm" refreshing={isRefreshing} />
-          </Button>
-        )}
       </div>
       <div className="ms-auto flex shrink-0 items-center justify-end gap-1 @4xl/usage-header:hidden">
         {showingLimits ? null : (
@@ -462,18 +422,6 @@ export function UsagePage() {
             ))}
           </SelectPopup>
         </Select>
-        {!showingLimits && (
-          <Button
-            onClick={refreshWindow}
-            aria-label={gt`Refresh usage`}
-            aria-busy={isRefreshing}
-            disabled={isRefreshing || !canReadDiagnostics}
-            size="icon-sm"
-            variant="ghost"
-          >
-            <RefreshIcon size="sm" refreshing={isRefreshing} />
-          </Button>
-        )}
       </div>
     </div>
   );
@@ -529,7 +477,6 @@ export function UsagePage() {
                 metric={metric === "tokens" ? "tokens" : "cost"}
                 selectedEnvironments={selectedEnvironments}
                 hiddenProviders={hiddenProviders}
-                refreshingUsage={refreshingUsage}
                 showChatGptSharing={showChatGptSharing}
                 onSelectModel={selectUsageModel}
               />
@@ -577,7 +524,6 @@ function UsageOverview({
   metric,
   selectedEnvironments,
   hiddenProviders,
-  refreshingUsage,
   showChatGptSharing,
   onSelectModel,
 }: {
@@ -590,7 +536,6 @@ function UsageOverview({
   readonly metric: "tokens" | "cost";
   readonly selectedEnvironments: readonly EnvironmentUsageStatus[];
   readonly hiddenProviders: ReadonlySet<UsageProviderKind>;
-  readonly refreshingUsage: boolean;
   readonly showChatGptSharing: boolean;
   readonly onSelectModel: (key: string) => void;
 }) {
@@ -599,7 +544,7 @@ function UsageOverview({
   const m = useMessages();
   const [breakdown, setBreakdown] = useState<"model" | "time">("model");
   const shownHourly = shownWindow.resolution === "hour";
-  const loading = usageLoading(showingKept, selectedEnvironments, refreshingUsage, hiddenProviders);
+  const loading = usageLoading(showingKept, selectedEnvironments, hiddenProviders);
   // Copy the primitive; JSX reads of loading.partial would merge all derivations into one compiler cache
   // scope.
   const loadingPartial = loading.partial === true;
@@ -1155,7 +1100,6 @@ function UsageEnvironmentFilter({
   selectedEnvironmentIds,
   onSelectionChange,
   showUsageStatus,
-  refreshing,
   isPartial,
   duplicateSources,
   contractMismatches,
@@ -1166,7 +1110,6 @@ function UsageEnvironmentFilter({
   readonly selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null;
   readonly onSelectionChange: (ids: ReadonlySet<EnvironmentId> | null) => void;
   readonly showUsageStatus: boolean;
-  readonly refreshing: boolean;
   readonly isPartial: boolean;
   readonly duplicateSources: readonly string[];
   readonly contractMismatches: MergedUsage["contractMismatches"];
@@ -1241,7 +1184,7 @@ function UsageEnvironmentFilter({
           const checked =
             selectedEnvironmentIds === null ||
             selectedEnvironmentIds.has(environment.environmentId);
-          const progress = usageEnvironmentProgress(environment, refreshing);
+          const progress = usageEnvironmentProgress(environment);
           const status =
             environment.error !== null
               ? gt`Unavailable`
