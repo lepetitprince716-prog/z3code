@@ -9,6 +9,7 @@ import * as Stream from "effect/Stream";
 
 import { T3_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
+import { waitForServerGit } from "./server-git.ts";
 import { makeState, rpcClient, runPromise, test, WEB } from "./t3.ts";
 
 const decodeThread = Schema.decodeUnknownSync(
@@ -107,13 +108,15 @@ test(
     if (address === null || typeof address === "string") throw new Error("Missing Git gate port");
     const pause = `${project}/../pause-submodule`;
     await runPromise(fs.writeFileString(pause, ""));
+    const used = `${project}/../git-wrapper-used`;
     const wrapper = writeFakeCli({
       directory: `${T3_HOME}/bin`,
       name: "git",
       source: `
         import { spawnSync } from "node:child_process";
-        import { existsSync } from "node:fs";
+        import { existsSync, writeFileSync } from "node:fs";
         import { connect } from "node:net";
+        writeFileSync(${JSON.stringify(used)}, "");
         const args = process.argv.slice(2);
         const update = process.cwd() === ${JSON.stringify(worktreePath)} &&
           args.some((arg, index) => arg === "submodule" && args[index + 1] === "update");
@@ -126,9 +129,11 @@ test(
       `,
     });
     try {
+      await waitForServerGit(app.baseUrl, project, used);
       await t3.open(thread);
       const composer = screen.getByRole("textbox");
       await composer.fill("Continue here");
+      await expect(screen.getByRole("button", "Submit message")).toBeEnabled();
       await composer.press("Enter");
       await connected.promise;
       const stop = screen.getByRole("button", "Stop generation");
