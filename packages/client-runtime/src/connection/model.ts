@@ -26,13 +26,6 @@ export class BearerConnectionTarget extends Schema.TaggedClass<BearerConnectionT
   },
 ) {}
 
-export class RelayConnectionTarget extends Schema.TaggedClass<RelayConnectionTarget>()(
-  "RelayConnectionTarget",
-  {
-    ...ConnectionTargetBase,
-  },
-) {}
-
 export class SshConnectionTarget extends Schema.TaggedClass<SshConnectionTarget>()(
   "SshConnectionTarget",
   {
@@ -44,14 +37,12 @@ export class SshConnectionTarget extends Schema.TaggedClass<SshConnectionTarget>
 export const ConnectionTarget = Schema.Union([
   PrimaryConnectionTarget,
   BearerConnectionTarget,
-  RelayConnectionTarget,
   SshConnectionTarget,
 ]);
 export type ConnectionTarget = typeof ConnectionTarget.Type;
 
 export const PersistedConnectionTarget = Schema.Union([
   BearerConnectionTarget,
-  RelayConnectionTarget,
   SshConnectionTarget,
 ]);
 export type PersistedConnectionTarget = typeof PersistedConnectionTarget.Type;
@@ -158,7 +149,7 @@ export type PreparedHttpAuthorization =
       readonly accessToken: string;
       readonly expiresAtEpochMs: number;
       /** Set when the token renews directly with the host instead of through T3 Connect. */
-      readonly directConnection?: DirectDpopConnection;
+      readonly directConnection: DirectDpopConnection;
     };
 
 export interface DirectDpopConnection {

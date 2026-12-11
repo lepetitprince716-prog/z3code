@@ -27,7 +27,6 @@ import { ENVIRONMENT_RECONNECT_WARNING_GRACE_MS } from "../ChatView.logic";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { ServerUpdateAction, serverUpdateStageLabel } from "../ServerUpdateAction";
-import { useAutoBalanceUpdateBanner } from "./useAutoBalanceUpdateBanner";
 import { ComposerServerUpdateIcon } from "./ComposerServerUpdateStatus";
 import {
   dismissServerUpdateFailure,
@@ -49,8 +48,6 @@ interface SystemComposerBannersInput {
   readonly activeThreadEnvironmentId: EnvironmentId | null;
   readonly serverConfig: EnvironmentPresentation["serverConfig"] | null;
   readonly hasMultipleRegisteredEnvironments: boolean;
-  readonly automaticEnvironment: boolean;
-  readonly autoUpdateEnvironments: ReadonlyArray<EnvironmentPresentation>;
 }
 
 /**
@@ -65,8 +62,6 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
     activeThreadEnvironmentId,
     serverConfig,
     hasMultipleRegisteredEnvironments,
-    automaticEnvironment,
-    autoUpdateEnvironments,
   } = input;
   const gt = useGT();
   const messages = useMessages();
@@ -142,7 +137,6 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
   const handleDisconnectActiveEnvironmentStable = useStableCallback(
     handleDisconnectActiveEnvironment,
   );
-  const autoBalanceUpdateBanner = useAutoBalanceUpdateBanner(autoUpdateEnvironments);
   const versionMismatch = resolveServerConfigVersionMismatch(serverConfig, messages);
   const versionMismatchServerName =
     hasMultipleRegisteredEnvironments && activeThreadEnvironmentId !== null
@@ -237,7 +231,6 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
     // An available update is offered by the sidebar's update pill; the composer only shows one
     // that is running or failed, since either explains what this thread's server is doing.
     if (
-      !automaticEnvironment &&
       serverUpdateEnvironmentId &&
       serverUpdateState.status !== "idle" &&
       !serverUpdateFailureDismissed
@@ -284,7 +277,6 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
           : {}),
       });
     }
-    if (autoBalanceUpdateBanner) items.push(autoBalanceUpdateBanner);
     return items;
   })() as ComposerBannerStackItem[];
 }

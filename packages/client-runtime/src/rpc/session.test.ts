@@ -42,8 +42,8 @@ import {
   AVAILABLE_CONNECTION_STATE,
   ConnectionBlockedError,
   ConnectionTransientError,
+  BearerConnectionTarget,
   PrimaryConnectionTarget,
-  RelayConnectionTarget,
   type PreparedConnection,
 } from "../connection/model.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
@@ -1726,7 +1726,8 @@ describe("RpcSessionFactory", () => {
       });
       yield* Fiber.join(primaryReady);
 
-      const remoteTarget = new RelayConnectionTarget({
+      const remoteTarget = new BearerConnectionTarget({
+        connectionId: "bearer:remote",
         environmentId: EnvironmentId.make("environment-remote"),
         label: "Remote host",
       });

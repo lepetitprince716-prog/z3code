@@ -80,8 +80,6 @@ interface ThreadDetailsPanelProps extends Pick<
   offersWorkspaceModes: boolean;
   envLocked: boolean;
   availableEnvironments: readonly EnvironmentOption[];
-  autoEnvironmentLabel?: string | undefined;
-  onAutoEnvironment?: (() => void) | undefined;
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
   onEnvModeChange: (mode: EnvMode) => void;
   envMode: EnvMode;
@@ -212,8 +210,6 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               {...(props.onEnvironmentChange
                 ? { onEnvironmentChange: props.onEnvironmentChange }
                 : {})}
-              autoEnvironmentLabel={props.autoEnvironmentLabel}
-              onAutoEnvironment={props.onAutoEnvironment}
               {...branchToolbarProps}
               // Workspace modes follow the composer's rule, not this folder's own status.
               showGitControls={props.offersWorkspaceModes}

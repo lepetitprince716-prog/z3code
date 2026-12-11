@@ -19,7 +19,6 @@ const emptyCatalog = {
   targets: [],
   profiles: [],
   credentials: [],
-  remoteDpopTokens: [],
   disabledEnvironmentIds: [],
   pinnedEnvironmentIds: [],
 } as const;
@@ -49,6 +48,27 @@ describe("ConnectionStorage.makeCatalogStore", () => {
     }),
   );
 
+  it.effect("loads an older catalog containing relay tokens without retaining them", () =>
+    Effect.gen(function* () {
+      const environmentId = EnvironmentId.make("saved-workstation");
+      const store = yield* ConnectionStorage.makeCatalogStore({
+        read: Effect.succeed(
+          JSON.stringify({
+            ...emptyCatalog,
+            disabledEnvironmentIds: [environmentId],
+            remoteDpopTokens: { legacy: { accessToken: "old-token" } },
+          }),
+        ),
+        write: () => Effect.void,
+      });
+
+      expect(yield* store.read).toEqual({
+        ...emptyCatalog,
+        disabledEnvironmentIds: [environmentId],
+      });
+    }),
+  );
+
   it.effect("does not hide catalog read failures", () =>
     Effect.gen(function* () {
       const failure = new ConnectionTransientError({
@@ -74,17 +94,19 @@ describe("ConnectionStorage.makeCatalogStore", () => {
       const first = yield* ConnectionStorage.makeCatalogStore(backend);
       const second = yield* ConnectionStorage.makeCatalogStore(backend);
       yield* second.read;
-      const removed = EnvironmentId.make("removed");
+      const environmentId = EnvironmentId.make("environment");
 
-      yield* first.update((document) => ({ ...document, removedEnvironmentIds: [removed] }));
-      yield* second.update((document) => ({ ...document, disabledEnvironmentIds: [removed] }));
+      yield* first.update((document) => ({ ...document, pinnedEnvironmentIds: [environmentId] }));
+      yield* second.update((document) => ({
+        ...document,
+        disabledEnvironmentIds: [environmentId],
+      }));
 
       expect(decodeCatalog(stored)).toMatchObject({
-        disabledEnvironmentIds: [removed],
-        removedEnvironmentIds: [removed],
+        disabledEnvironmentIds: [environmentId],
+        pinnedEnvironmentIds: [environmentId],
       });
       expect((yield* first.read).disabledEnvironmentIds).toEqual([]);
-      expect((yield* first.readStored).disabledEnvironmentIds).toEqual([removed]);
     }),
   );
 });
