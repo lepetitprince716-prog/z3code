@@ -67,6 +67,48 @@ function resetSearches() {
 }
 
 describe("useProjectFilePickerQuery", () => {
+  it("opens a clicked file but not a highlighted file while a newer search loads", async () => {
+    const registry = resetSearches();
+    const initial = searchAtom("");
+    const searchStarted = Promise.withResolvers<void>();
+    searches.atoms.set(
+      "d",
+      Atom.make(() => {
+        searchStarted.resolve();
+        return AsyncResult.initial<ProjectSearchEntriesResult, Error>(true);
+      }),
+    );
+    const setOpen = vi.fn();
+    registry.set(initial, fileResults("src/alpha.ts", "src/beta.ts"));
+
+    // Isolated picker test; no router navigation is exercised.
+    await using screen = await render(
+      <RegistryContext.Provider value={registry}>
+        <ProjectFilePicker setOpen={setOpen} />
+      </RegistryContext.Provider>,
+      { router: false },
+    );
+    using openFile = vi
+      .spyOn(useRightPanelStore.getState(), "openFile")
+      .mockImplementation(() => {});
+
+    const search = screen.getByPlaceholder("Search files…");
+    await userEvent.type(search, "d");
+    await searchStarted.promise;
+    await userEvent.keyboard("{ArrowDown}");
+    await expect
+      .element(screen.getByRole("option", { name: /beta\.ts/ }))
+      .toHaveAttribute("data-highlighted");
+
+    await userEvent.keyboard("{Enter}");
+    expect(openFile).not.toHaveBeenCalled();
+    expect(setOpen).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("option", { name: /alpha\.ts/ }));
+    expect(openFile).toHaveBeenCalledExactlyOnceWith(activeThreadRef, "src/alpha.ts");
+    expect(setOpen).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
   it("opens the highlighted file on Enter after navigating while a narrower search loads", async () => {
     const registry = resetSearches();
     const initial = searchAtom("");
