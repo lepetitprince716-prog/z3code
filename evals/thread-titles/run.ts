@@ -44,7 +44,6 @@ const Results = Schema.fromJsonString(
       id: Schema.String,
       title: Schema.String,
       latencyMs: Schema.Number,
-      linkedContextDigest: Schema.String,
     }),
   ),
 );
@@ -60,7 +59,6 @@ await Effect.runPromise(
     const generation = yield* CodexTextGeneration.makeCodexTextGeneration(
       yield* decodeSettings({}),
     );
-    const linkedContextDigest = NodeCrypto.createHash("sha256").digest("hex");
     const baseline = values.baseline
       ? yield* fs.readFileString(values.baseline).pipe(Effect.flatMap(decodeResults))
       : [];
@@ -78,11 +76,6 @@ await Effect.runPromise(
       const context = formatThreadTitleContext(fixture.messages);
       const message = values.initial ? firstMessage.text : context.message;
       const attachments = values.initial ? firstMessage.attachments : context.attachments;
-      if (previous && previous.linkedContextDigest !== linkedContextDigest) {
-        throw new Error(
-          `Linked context changed for ${fixture.id}. Record a new baseline before comparing titles.`,
-        );
-      }
       const [elapsed, generated] = yield* generation
         .generateThreadTitle({
           cwd,
@@ -101,7 +94,6 @@ await Effect.runPromise(
         title: generated.title,
         latencyMs: Duration.toMillis(elapsed),
         needsRefinement: generated.needsRefinement ?? false,
-        linkedContextDigest,
       });
       review.push({
         id: fixture.id,

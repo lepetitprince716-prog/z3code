@@ -44,17 +44,15 @@ function makeHarness(options?: {
         prepareClone: (input) =>
           Effect.succeed({
             destinationPath: input.destinationPath,
-            remoteUrl: input.remoteUrl ?? "",
-            cloneUrl: input.remoteUrl ?? "",
-            repository: null,
+            remoteUrl: input.remoteUrl,
+            cloneUrl: input.remoteUrl,
           }),
         cloneRepository:
           options?.clone ??
           ((input) =>
             Effect.succeed({
               cwd: input.destinationPath,
-              remoteUrl: input.remoteUrl ?? "",
-              repository: null,
+              remoteUrl: input.remoteUrl,
             })),
         discardClone: (destination) => Effect.sync(() => void discarded.push(destination)),
       }),
@@ -74,7 +72,7 @@ describe("ProjectCloneTracker", () => {
             Effect.void
           );
           yield* Deferred.await(release);
-          return { cwd: input.destinationPath, remoteUrl: input.remoteUrl ?? "", repository: null };
+          return { cwd: input.destinationPath, remoteUrl: input.remoteUrl };
         }),
     });
     return Effect.gen(function* () {
@@ -121,8 +119,7 @@ describe("ProjectCloneTracker", () => {
               )
             : Effect.succeed({
                 cwd: input.destinationPath,
-                remoteUrl: input.remoteUrl ?? "",
-                repository: null,
+                remoteUrl: input.remoteUrl,
               });
         }),
     });
@@ -161,8 +158,8 @@ describe("ProjectCloneTracker", () => {
     const harness = makeHarness({
       clone: (input) =>
         Effect.sync(() => {
-          cloneUrls.push(input.remoteUrl ?? "");
-          return { cwd: input.destinationPath, remoteUrl: "", repository: null };
+          cloneUrls.push(input.remoteUrl);
+          return { cwd: input.destinationPath, remoteUrl: "" };
         }),
     });
     const layer = ProjectCloneTracker.layer.pipe(
@@ -173,12 +170,11 @@ describe("ProjectCloneTracker", () => {
               destinationPath: input.destinationPath,
               remoteUrl: "https://github.com/octocat/t3code.git",
               cloneUrl: "https://user:s3cret@github.com/octocat/t3code.git",
-              repository: null,
             }),
           cloneRepository: (input) =>
             Effect.sync(() => {
-              cloneUrls.push(input.remoteUrl ?? "");
-              return { cwd: input.destinationPath, remoteUrl: "", repository: null };
+              cloneUrls.push(input.remoteUrl);
+              return { cwd: input.destinationPath, remoteUrl: "" };
             }),
           discardClone: () => Effect.void,
         }),
@@ -220,8 +216,7 @@ describe("ProjectCloneTracker", () => {
               )
             : Effect.succeed({
                 cwd: input.destinationPath,
-                remoteUrl: input.remoteUrl ?? "",
-                repository: null,
+                remoteUrl: input.remoteUrl,
               }),
         ),
     });

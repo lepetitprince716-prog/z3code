@@ -26,14 +26,6 @@ export const PullRequestMergeability = Schema.Literals(["mergeable", "conflictin
 export type PullRequestMergeability = typeof PullRequestMergeability.Type;
 
 /** `fast-forward` refuses unless the head contains the base, where `rebase` rewrites the branch onto it. */
-export const PullRequestMergeMethod = Schema.Literals([
-  "merge",
-  "squash",
-  "rebase",
-  "fast-forward",
-]);
-export type PullRequestMergeMethod = typeof PullRequestMergeMethod.Type;
-
 export const PullRequestActor = Schema.Struct({
   isBot: Schema.optional(Schema.Boolean),
   login: TrimmedNonEmptyString,

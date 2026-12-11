@@ -1,5 +1,5 @@
-import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -53,12 +53,8 @@ export interface SourceControlPreparedClone {
 
 export interface SourceControlCloneOptions {
   readonly onProgress?: (line: GitCloneProgressLine) => Effect.Effect<void>;
-  /** Overrides the default clone budget; `null` disables the deadline. */
-  readonly timeoutMs?: number | null;
 }
 
-// Older/mobile synchronous RPCs need deadlines; tracked clones use progress and Cancel instead.
-const CLONE_TIMEOUT_MS = 120_000;
 const CLONE_ENV = {
   // Force piped progress immediately; refuse credential prompts that would hang without a tty.
   GIT_PROGRESS_DELAY: "0",
@@ -245,19 +241,10 @@ export const make = Effect.gen(function* () {
     input: SourceControlCloneRepositoryInput,
   ) {
     const preparedDestination = yield* prepareDestination(input.destinationPath);
-    const remoteUrl = input.remoteUrl?.trim();
-    if (!remoteUrl) {
-      return yield* new SourceControlRepositoryError({
-        operation: "cloneRepository",
-        provider: SourceControlProviderKind.make("unknown"),
-        detail: "Enter a Git URL before cloning.",
-      });
-    }
-
     return {
       destinationPath: preparedDestination.destinationPath,
-      remoteUrl: redactRemoteUrl(remoteUrl),
-      cloneUrl: remoteUrl,
+      remoteUrl: redactRemoteUrl(input.remoteUrl),
+      cloneUrl: input.remoteUrl,
     } satisfies SourceControlPreparedClone;
   });
 
@@ -292,7 +279,6 @@ export const make = Effect.gen(function* () {
   };
 
   const runClone = Effect.fn("SourceControlRepositoryService.runClone")(function* (
-    input: SourceControlCloneRepositoryInput,
     destinationPath: string,
     cloneUrl: string,
     options?: SourceControlCloneOptions,
@@ -316,14 +302,12 @@ export const make = Effect.gen(function* () {
     };
     // Git misreads @ in a pathless URL's query as userinfo and echoes its suffix as the host.
     const normalizedCloneUrl = cloneUrl.replace(/^([a-z][a-z0-9+.-]*:\/\/[^/?#]+)\?/i, "$1/?");
-    const provider = input.provider ?? SourceControlProviderKind.make("unknown");
-    const timeoutMs = options?.timeoutMs === undefined ? CLONE_TIMEOUT_MS : options.timeoutMs;
+    const provider = SourceControlProviderKind.make("unknown");
     const clone = git
       .execute({
         operation: "SourceControlRepositoryService.cloneRepository",
         cwd: path.dirname(destinationPath),
         args: ["clone", "--progress", "--", normalizedCloneUrl, path.basename(destinationPath)],
-        // The deadline is applied below so a timeout is reported as one, not as git's last line.
         timeoutMs: null,
         // Buffered output is unused and progress can be huge; cap it while retaining line callbacks.
         maxOutputBytes: 256 * 1024,
@@ -355,21 +339,7 @@ export const make = Effect.gen(function* () {
           ),
         )
       : clone;
-    if (timeoutMs === null) return yield* watchedClone;
-    // Interrupting the clone closes the scope that owns git, which kills it.
-    return yield* watchedClone.pipe(
-      Effect.timeoutOrElse({
-        duration: timeoutMs,
-        orElse: () =>
-          Effect.fail(
-            new SourceControlRepositoryError({
-              operation: "cloneRepository",
-              provider,
-              detail: `The clone timed out after ${Duration.format(Duration.millis(timeoutMs))}.`,
-            }),
-          ),
-      }),
-    );
+    return yield* watchedClone;
   });
 
   const cloneRepository = Effect.fn("SourceControlRepositoryService.cloneRepository")(function* (
@@ -378,7 +348,7 @@ export const make = Effect.gen(function* () {
   ) {
     const prepared = yield* prepareClone(input);
     const fallback = fallbackClone(input, prepared);
-    const primary = runClone(input, prepared.destinationPath, prepared.cloneUrl, options).pipe(
+    const primary = runClone(prepared.destinationPath, prepared.cloneUrl, options).pipe(
       Effect.as(prepared.remoteUrl),
     );
     const remoteUrl = yield* fallback === null
@@ -388,7 +358,6 @@ export const make = Effect.gen(function* () {
             (error) => isRetryableFallbackError(fallback, error),
             (primaryError) =>
               runClone(
-                input,
                 prepared.destinationPath,
                 fallback.url,
                 options,
@@ -413,7 +382,6 @@ export const make = Effect.gen(function* () {
     return {
       cwd: prepared.destinationPath,
       remoteUrl,
-      repository: null,
     };
   });
 
@@ -465,18 +433,12 @@ export const make = Effect.gen(function* () {
   return SourceControlRepositoryService.of({
     prepareClone: Effect.fnUntraced(function* (input) {
       return yield* prepareClone(input).pipe(
-        mapRepositoryError(
-          "cloneRepository",
-          input.provider ?? SourceControlProviderKind.make("unknown"),
-        ),
+        mapRepositoryError("cloneRepository", SourceControlProviderKind.make("unknown")),
       );
     }),
     cloneRepository: Effect.fnUntraced(function* (input, options) {
       return yield* cloneRepository(input, options).pipe(
-        mapRepositoryError(
-          "cloneRepository",
-          input.provider ?? SourceControlProviderKind.make("unknown"),
-        ),
+        mapRepositoryError("cloneRepository", SourceControlProviderKind.make("unknown")),
       );
     }),
     discardClone: Effect.fnUntraced(function* (destinationPath) {

@@ -98,8 +98,6 @@ function shouldPublishAgentAwarenessEvent(
     case "thread.unarchived":
     case "thread.deleted":
     case "thread.metadata-updated":
-    case "thread.pull-request-link-updated":
-    case "thread.pull-request-synced":
     case "thread.issue-synced":
     case "thread.settled":
     case "thread.model-selection-updated":
@@ -111,6 +109,8 @@ function shouldPublishAgentAwarenessEvent(
     case "provider-thread.updated":
       return true;
     // Unsettling must not re-alert a dismissed result.
+    case "thread.pull-request-link-updated":
+    case "thread.pull-request-synced":
     case "thread.unsettled":
     case "thread.guest-share-updated":
     case "thread.snoozed":

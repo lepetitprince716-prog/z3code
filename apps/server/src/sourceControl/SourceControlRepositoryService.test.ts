@@ -93,7 +93,6 @@ it.effect("clones a Git URL after creating missing parent directories", () =>
       assert.deepStrictEqual(result, {
         cwd: destinationPath,
         remoteUrl: CLONE_URLS.url,
-        repository: null,
       });
       assert.deepStrictEqual(cloneCalls, [
         {

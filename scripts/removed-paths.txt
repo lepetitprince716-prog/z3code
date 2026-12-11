@@ -170,6 +170,7 @@ apps/server/src/sourceControl/SourceControlProviderRegistry.ts
 apps/server/src/sourceControl/SourceControlSignIn.ts
 apps/server/src/sourceControl/builtInDrivers.test.ts
 apps/server/src/sourceControl/builtInDrivers.ts
+apps/server/src/sourceControl/sourceControlDefinitions.test.ts
 apps/server/src/sourceControl/sourceControlHostSecrets.test.ts
 apps/server/src/sourceControl/sourceControlHostSecrets.ts
 apps/server/src/speech/
@@ -315,7 +316,6 @@ apps/web/src/components/diffs/useHideTestFiles.ts
 apps/web/src/components/diffs/useReviewFilePatches.browser.test.tsx
 apps/web/src/components/diffs/useReviewFilePatches.ts
 apps/web/src/components/files/fileCommentAnnotations.ts
-apps/web/src/components/files/fileEditorDismissal.ts
 apps/web/src/components/guest/GuestHtmlRender.tsx
 apps/web/src/components/issue/
 apps/web/src/components/permissions/PermissionChecklist.tsx
@@ -617,6 +617,8 @@ packages/client-runtime/src/state/checkpointDiff.ts
 packages/client-runtime/src/state/device.ts
 packages/client-runtime/src/state/deviceHubAccess.ts
 packages/client-runtime/src/state/git.ts
+packages/client-runtime/src/state/gitActions.test.ts
+packages/client-runtime/src/state/gitActions.ts
 packages/client-runtime/src/state/issueTrackers.test.ts
 packages/client-runtime/src/state/issueTrackers.ts
 packages/client-runtime/src/state/issues.test.ts
@@ -643,6 +645,7 @@ packages/client-runtime/src/workflows.test.ts
 packages/client-runtime/src/workflows.ts
 packages/contracts/src/browserImport.ts
 packages/contracts/src/browserProfile.ts
+packages/contracts/src/checkpointDiff.ts
 packages/contracts/src/device.test.ts
 packages/contracts/src/device.ts
 packages/contracts/src/mcpApps.ts
@@ -685,6 +688,7 @@ packages/shared/src/speech.test.ts
 packages/shared/src/speech.ts
 packages/shared/src/speechCopy.ts
 packages/shared/src/speechRecommendationPolicy.json
+packages/shared/src/threadPullRequests.ts
 packages/shared/src/triagePrompt.test.ts
 packages/shared/src/triagePrompt.ts
 packages/source-control-azure-devops/src/server/AzureDevOpsCli.test.ts

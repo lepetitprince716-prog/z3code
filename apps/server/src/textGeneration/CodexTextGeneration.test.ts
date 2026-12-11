@@ -608,7 +608,6 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
       .generateThreadTitle({
         cwd: "/tmp",
         message: "hello",
-        linkedContext: "",
         modelSelection:
           primaryState === "disabled, thread default model cannot generate text"
             ? threadDefault

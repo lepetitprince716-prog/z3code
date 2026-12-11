@@ -6,7 +6,6 @@ import type {
   ProjectCloneStartResult,
   ProjectId,
   SourceControlCloneProtocol,
-  SourceControlRepositoryInfo,
 } from "@t3tools/contracts";
 import {
   OrchestrationDispatchCommandError,
@@ -90,7 +89,6 @@ interface TrackedClone {
     /** What git is given; may carry credentials and never leaves the server. */
     readonly cloneUrl: string;
     readonly destinationPath: string;
-    readonly repository: SourceControlRepositoryInfo | null;
     readonly protocol: SourceControlCloneProtocol;
   };
 }
@@ -231,7 +229,6 @@ export const make = Effect.gen(function* () {
       {
         onProgress: (update) =>
           Queue.offer(pulses, undefined).pipe(Effect.andThen(progress(projectId, update))),
-        timeoutMs: null,
       },
     );
   }, Effect.scoped);
@@ -289,7 +286,6 @@ export const make = Effect.gen(function* () {
         projectId: input.projectId,
         remoteUrl: prepared.remoteUrl,
         destinationPath: prepared.destinationPath,
-        repository: null,
         phase: "running",
         stage: "connecting",
         percent: null,
@@ -320,7 +316,6 @@ export const make = Effect.gen(function* () {
           input: {
             cloneUrl: prepared.cloneUrl,
             destinationPath: prepared.destinationPath,
-            repository: null,
             protocol: input.protocol ?? "auto",
           },
         });
@@ -328,7 +323,7 @@ export const make = Effect.gen(function* () {
       });
       const alreadyInProgress = new SourceControlRepositoryError({
         operation: "cloneRepository",
-        provider: input.provider ?? SourceControlProviderKind.make("unknown"),
+        provider: SourceControlProviderKind.make("unknown"),
         detail: "A clone into this destination is already in progress.",
       });
       if (claim === null) return yield* alreadyInProgress;
@@ -368,7 +363,6 @@ export const make = Effect.gen(function* () {
         projectId,
         cwd: prepared.destinationPath,
         remoteUrl: prepared.remoteUrl,
-        repository: null,
       };
     },
   );

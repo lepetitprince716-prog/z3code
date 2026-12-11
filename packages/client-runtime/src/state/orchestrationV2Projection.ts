@@ -22,11 +22,6 @@ import {
   createOrchestrationV2TurnItemVisibility,
   isOrchestrationV2TurnItemVisible,
 } from "@t3tools/shared/orchestrationV2Timeline";
-import { makeThreadPullRequests } from "@t3tools/source-control-core/shared/threadPullRequests";
-
-import { sourceControlClients } from "../sourceControlClients.ts";
-
-const { applyThreadPullRequestLinkUpdate } = makeThreadPullRequests(sourceControlClients);
 
 export type ApplyOrchestrationV2ProjectionEventOptions = {
   readonly partialTimeline?: boolean;
@@ -331,10 +326,7 @@ export function applyOrchestrationV2ProjectionEvent(
   const base = { ...projection, updatedAt: event.occurredAt };
   switch (event.type) {
     case "thread.pull-request-link-updated":
-      return {
-        ...projection,
-        thread: applyThreadPullRequestLinkUpdate(projection.thread, event.payload),
-      };
+      return projection;
     case "thread.created":
     case "thread.archived":
     case "thread.unarchived":

@@ -2475,13 +2475,11 @@ function OpenCommandPaletteDialog(props: {
   const createShortcutLabel = hasHighlightedNewProjectItem
     ? `${submitModifierLabel} Enter`
     : "Enter";
-  const remoteProjectButtonLabel = addProjectCloneFlow ? gt`Continue` : null;
-  const isRemoteProjectPending = isRemoteProjectCloning;
   const canSubmitRemoteProjectFlow =
     addProjectCloneFlow?.step === "repository" &&
     query.trim().length > 0 &&
     canCreateProjectInEnvironment(browseEnvironment?.connection.phase) &&
-    !isRemoteProjectPending;
+    !isRemoteProjectCloning;
   const fileManagerName = getLocalFileManagerName(navigator.platform, messages);
   // The native WSL picker can strip the distro name when it converts a UNC path.
   const workspaceCanUseFileManager =
@@ -2911,10 +2909,10 @@ function OpenCommandPaletteDialog(props: {
     ) : addProjectCloneFlow?.step === "repository" ? (
       <CommandPaletteSubmitButton
         id={submitButtonId}
-        label={isRemoteProjectPending ? gt`Working` : remoteProjectButtonLabel}
+        label={isRemoteProjectCloning ? gt`Working` : gt`Continue`}
         shortcutLabel="Enter"
-        ariaLabel={gt`${{ action: remoteProjectButtonLabel ?? gt`Continue` }} (Enter)`}
-        tooltip={gt`${{ action: remoteProjectButtonLabel ?? gt`Continue` }} (Enter)`}
+        ariaLabel={gt`${{ action: gt`Continue` }} (Enter)`}
+        tooltip={gt`${{ action: gt`Continue` }} (Enter)`}
         disabled={!canSubmitRemoteProjectFlow}
         onSubmit={() => {
           void submitAddProjectCloneFlow();
@@ -2926,7 +2924,7 @@ function OpenCommandPaletteDialog(props: {
         label={
           workspaceFolderPending
             ? gt`Saving…`
-            : isCloneDestinationStep && isRemoteProjectPending
+            : isCloneDestinationStep && isRemoteProjectCloning
               ? gt`Cloning`
               : submitActionLabel
         }
@@ -2937,7 +2935,7 @@ function OpenCommandPaletteDialog(props: {
           !canCreateProject ||
           !canCreateProjectInEnvironment(browseEnvironment?.connection.phase) ||
           relativePathNeedsActiveProject ||
-          (isCloneDestinationStep && (!canCloneProject || isRemoteProjectPending)) ||
+          (isCloneDestinationStep && (!canCloneProject || isRemoteProjectCloning)) ||
           (workspaceFolder !== null && !canSubmitBrowsePath)
         }
         onSubmit={() => {
@@ -2959,7 +2957,7 @@ function OpenCommandPaletteDialog(props: {
         ? gt`Create`
         : gt`Select`
       : addProjectCloneFlow?.step === "repository"
-        ? (remoteProjectButtonLabel ?? gt`Continue`)
+        ? gt`Continue`
         : !canSubmitBrowsePath || hasHighlightedBrowseItem
           ? gt`Select`
           : undefined;

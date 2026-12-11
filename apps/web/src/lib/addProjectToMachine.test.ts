@@ -56,7 +56,6 @@ describe("addProjectToMachine", () => {
       projectId: reusedId,
       remoteUrl: "https://github.com/acme/repo.git",
       destinationPath: "/work/repo",
-      repository: null,
       phase,
       stage: "connecting",
       percent: null,
