@@ -839,3 +839,4 @@ apps/server/src/provider/antigravityUsageLimits.ts
 apps/server/src/provider/antigravityUsageLimits.test.ts
 packages/provider-opencode/src/server/usageLimits.ts
 packages/provider-opencode/src/server/v2/usageLimits.ts
+apps/web/src/components/chat/useProviderWorkspaceSnapshotRefresh.ts

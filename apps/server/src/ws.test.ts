@@ -2397,7 +2397,7 @@ it.effect("access changes made while the snapshot loads reach the client after i
   }).pipe(Effect.provide(Layer.mergeAll(Layer.fresh(layerConfigSources)))),
 );
 
-it.effect("on-demand clients get provider config without workspace snapshots", () =>
+it.effect("streams full workspace catalogs and compacts unchanged provider fields", () =>
   Effect.gen(function* () {
     const instanceId = ProviderInstanceId.make("claudeAgent");
     const snapshotFor = (cwd: string, checkedAt: string) => ({
@@ -2430,7 +2430,7 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
         snapshotFor("/b", "2026-10-25T00:00:00.000Z"),
       ],
     };
-    let scansCwd = true;
+
     let registryProviders: ReadonlyArray<ServerProvider> = [provider];
     const providerChanges = yield* Queue.unbounded<ReadonlyArray<ServerProvider>>();
     const pulled = yield* Queue.unbounded<void>();
@@ -2449,24 +2449,9 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
           Stream.tap(() => Queue.offer(pulled, undefined)),
         ),
         refresh: () => Effect.sync(() => registryProviders),
-        refreshWorkspaceSnapshot: () => Effect.sync(() => registryProviders),
       }),
       Layer.mock(ProjectService.ProjectService)({
         workspaceScanDirectory: (cwd) => Effect.succeed(cwd),
-      }),
-      Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
-        listInstances: Effect.sync(() => [
-          (scansCwd
-            ? { instanceId, snapshotForCwd: () => Effect.die("unused") }
-            : { instanceId }) as never,
-        ]),
-        getInstance: () =>
-          Effect.sync(
-            () =>
-              (scansCwd
-                ? { instanceId, snapshotForCwd: () => Effect.die("unused") }
-                : { instanceId }) as never,
-          ),
       }),
       Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
         resolveTargets: () => Effect.succeed([]),
@@ -2532,26 +2517,17 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
       _tag: "Request",
       id: configRequest,
       tag: WS_METHODS.subscribeServerConfig,
-      payload: { workspaceSnapshotsOnDemand: true, providerCatalogsOnDemand: true },
+      payload: {},
       headers: Headers.empty,
     });
     const snapshot = (yield* Queue.take(responses)) as ServerConfigStreamEvent;
     if (snapshot.type !== "snapshot") return yield* Effect.die("Missing initial snapshot");
-    assert.isUndefined(snapshot.config.providers[0]?.workspaceSnapshots);
-    // The cwd snapshot the client fetches carries the catalog, so only command names are sent.
-    assert.deepEqual(snapshot.config.providers[0]?.slashCommands, [{ name: "machine-command" }]);
-    assert.deepEqual(snapshot.config.providers[0]?.skills, [
-      { name: "machine-skill", path: "/skills/machine-skill", enabled: true },
-    ]);
+    assert.deepEqual(snapshot.config.providers[0]?.workspaceSnapshots, provider.workspaceSnapshots);
+    assert.deepEqual(snapshot.config.providers[0]?.slashCommands, provider.slashCommands);
+    assert.deepEqual(snapshot.config.providers[0]?.skills, provider.skills);
     yield* server.write(0, { _tag: "Ack", requestId: configRequest });
 
-    // A rescan that only touches a snapshot sends nothing; the next real change does.
-    yield* Queue.offer(providerChanges, [
-      { ...provider, workspaceSnapshots: [snapshotFor("/a", "2026-10-25T00:05:00.000Z")] },
-    ]);
-    yield* Queue.take(pulled);
-    yield* TestClock.adjust("1 second");
-    // Late /usage-limits discovery still reaches the client, so it refetches its cwd snapshot.
+    // A session can publish additional slash commands and update its workspace snapshot.
     yield* Queue.offer(providerChanges, [
       {
         ...provider,
@@ -2564,65 +2540,15 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
     const update = (yield* Queue.take(responses)) as ServerConfigStreamEvent;
     if (update.type !== "providerStatuses") return yield* Effect.die("Expected provider update");
     assert.equal(update.payload.providers[0]?.status, "warning");
-    assert.isUndefined(update.payload.providers[0]?.workspaceSnapshots);
+    assert.deepEqual(update.payload.providers[0]?.workspaceSnapshots, provider.workspaceSnapshots);
     assert.deepEqual(update.payload.providers[0]?.slashCommands, [
-      { name: "machine-command" },
-      { name: USAGE_LIMITS_COMMAND.name },
+      ...provider.slashCommands,
+      USAGE_LIMITS_COMMAND,
     ]);
     yield* server.write(0, { _tag: "Ack", requestId: configRequest });
-    // A replacement that cannot scan a cwd sends its full machine catalog.
-    scansCwd = false;
-    yield* Queue.offer(providerChanges, [{ ...provider, status: "warning" }]);
-    yield* Queue.take(pulled);
-    yield* TestClock.adjust("1 second");
-    const replaced = (yield* Queue.take(responses)) as ServerConfigStreamEvent;
-    if (replaced.type !== "providerStatuses") return yield* Effect.die("Expected provider update");
-    assert.deepEqual(replaced.payload.providers[0]?.slashCommands, provider.slashCommands);
-    assert.deepEqual(replaced.payload.providers[0]?.skills, provider.skills);
-
-    yield* server.write(0, {
-      _tag: "Request",
-      id: RpcMessage.RequestId("refresh"),
-      tag: WS_METHODS.serverRefreshProviders,
-      payload: { instanceId, cwd: "/b", workspaceSnapshotsOnDemand: true },
-      headers: Headers.empty,
-    });
-    const refreshed = (yield* Queue.take(responses)) as {
-      readonly providers: ReadonlyArray<ServerProvider>;
-    };
-    assert.deepEqual(
-      refreshed.providers.map((entry) => [entry.workspaceSnapshots, entry.slashCommands]),
-      [[[snapshotFor("/b", "2026-10-25T00:00:00.000Z")], []]],
-    );
-    // A failed scan still gives a client without the machine catalog its commands.
-    scansCwd = true;
-    yield* server.write(0, {
-      _tag: "Request",
-      id: RpcMessage.RequestId("refresh-failed-scan"),
-      tag: WS_METHODS.serverRefreshProviders,
-      payload: {
-        instanceId,
-        cwd: "/c",
-        workspaceSnapshotsOnDemand: true,
-        providerCatalogsOnDemand: true,
-      },
-      headers: Headers.empty,
-    });
-    const fallback = (yield* Queue.take(responses)) as {
-      readonly providers: ReadonlyArray<ServerProvider>;
-    };
-    assert.deepEqual(fallback.providers[0]?.workspaceSnapshots, [
-      {
-        cwd: "/c",
-        checkedAt: provider.checkedAt,
-        slashCommands: provider.slashCommands,
-        slashCommandsPending: true,
-        skills: provider.skills,
-      },
-    ]);
     yield* server.write(0, { _tag: "Interrupt", requestId: configRequest, interruptors: [] });
 
-    // A client that takes digests and deltas, against a catalog of over 200 KB.
+    // Provider deltas skip unchanged fields even for a large catalog.
     const heavy: ServerProvider = {
       ...provider,
       slashCommands: [
@@ -2646,23 +2572,12 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
       id: lightRequest,
       tag: WS_METHODS.subscribeServerConfig,
       payload: {
-        workspaceSnapshotsOnDemand: true,
-        providerCatalogsOnDemand: true,
-        providerCatalogDigests: true,
         providerStatusDeltas: true,
       },
       headers: Headers.empty,
     });
     const light = (yield* Queue.take(responses)) as ServerConfigStreamEvent;
     if (light.type !== "snapshot") return yield* Effect.die("Missing light snapshot");
-    const digest = light.config.providers[0]?.catalogDigest;
-    assert.isString(digest);
-    assert.deepEqual(
-      [light.config.providers[0]?.slashCommands, light.config.providers[0]?.skills],
-      [[{ name: "compact" }], []],
-    );
-    // Budget for the first config a phone decodes: the catalog stays out of it.
-    assert.isBelow(JSON.stringify(light.config.providers).length, 1024);
     yield* server.write(0, { _tag: "Ack", requestId: lightRequest });
 
     // A probe that only restamps checkedAt sends nothing: the next push is the 00:10 one below.
@@ -2679,12 +2594,11 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
     assert.deepEqual(
       delta.payload.providers.map((entry) => [
         entry.checkedAt,
-        entry.catalogDigest,
         entry.models,
         entry.slashCommands,
         entry.skills,
       ]),
-      [["2026-10-25T00:10:00.000Z", digest, undefined, undefined, undefined]],
+      [["2026-10-25T00:10:00.000Z", undefined, undefined, undefined]],
     );
     yield* server.write(0, { _tag: "Ack", requestId: lightRequest });
 
@@ -2698,63 +2612,17 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
     }
     assert.equal(backward.payload.providers[0]?.checkedAt, "2026-10-25T00:09:00.000Z");
     yield* server.write(0, { _tag: "Ack", requestId: lightRequest });
-
-    // A changed description changes the digest, so the client loads the lists again.
-    yield* Queue.offer(providerChanges, [
-      {
-        ...heavy,
-        checkedAt: "2026-10-25T00:20:00.000Z",
-        skills: heavy.skills.map((skill, index) =>
-          index === 0 ? { ...skill, description: "changed" } : skill,
-        ),
-      },
-    ]);
-    yield* Queue.take(pulled);
-    yield* TestClock.adjust("1 second");
-    const redescribed = (yield* Queue.take(responses)) as ServerConfigStreamEvent;
-    if (redescribed.type !== "providerStatusDeltas") {
-      return yield* Effect.die("Expected provider deltas");
-    }
-    assert.notEqual(redescribed.payload.providers[0]?.catalogDigest, digest);
-    yield* server.write(0, { _tag: "Ack", requestId: lightRequest });
+    yield* server.write(0, { _tag: "Interrupt", requestId: lightRequest, interruptors: [] });
 
     // A caller that only waits for a machine refresh gets no provider list back.
     yield* server.write(0, {
       _tag: "Request",
       id: RpcMessage.RequestId("refresh-omitted"),
       tag: WS_METHODS.serverRefreshProviders,
-      payload: { workspaceSnapshotsOnDemand: true, omitProviders: true },
+      payload: { omitProviders: true },
       headers: Headers.empty,
     });
     assert.deepEqual(yield* Queue.take(responses), { providers: [] });
-
-    // The cwd snapshot brings the lists the digest stands for, under the same digest.
-    yield* server.write(0, {
-      _tag: "Request",
-      id: RpcMessage.RequestId("refresh-machine-catalog"),
-      tag: WS_METHODS.serverRefreshProviders,
-      payload: {
-        instanceId,
-        cwd: "/b",
-        workspaceSnapshotsOnDemand: true,
-        providerCatalogsOnDemand: true,
-        omitProviders: true,
-        machineCatalog: true,
-      },
-      headers: Headers.empty,
-    });
-    const loaded = (yield* Queue.take(responses)) as {
-      readonly providers: ReadonlyArray<ServerProvider>;
-    };
-    assert.equal(loaded.providers[0]?.catalogDigest, digest);
-    assert.deepEqual(loaded.providers[0]?.slashCommands[0], { name: "command-0" });
-    assert.deepEqual(loaded.providers[0]?.skills[0], {
-      name: "skill-0",
-      path: "/home/user/.claude/skills/skill-0/SKILL.md",
-      enabled: true,
-    });
-    assert.lengthOf(loaded.providers[0]?.workspaceSnapshots ?? [], 1);
-    yield* server.write(0, { _tag: "Interrupt", requestId: lightRequest, interruptors: [] });
 
     // A client that never reads keybindings and takes capability profiles gets neither the
     // keybindings nor the repeated option descriptors; an older client's snapshot is unchanged.
@@ -2791,9 +2659,8 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
         yield* server.write(0, { _tag: "Interrupt", requestId, interruptors: [] });
         return event;
       });
-    const legacy = yield* snapshotWith("legacy-config", { workspaceSnapshotsOnDemand: true });
+    const legacy = yield* snapshotWith("legacy-config", {});
     const slim = yield* snapshotWith("slim-config", {
-      workspaceSnapshotsOnDemand: true,
       omitKeybindings: true,
       modelCapabilityProfiles: true,
     });
@@ -2865,14 +2732,6 @@ it.effect(
             Stream.tap(() => Queue.offer(providerPulled, undefined)),
           ),
         }),
-        Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
-          listInstances: Effect.succeed([
-            {
-              instanceId,
-              snapshotForCwd: () => Effect.undefined,
-            } as unknown as ProviderInstance,
-          ]),
-        }),
         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
           resolveTargets: () => Effect.succeed([]),
           resolveSettledTargets: () => Effect.succeed([]),
@@ -2939,9 +2798,6 @@ it.effect(
         id: requestId,
         tag: WS_METHODS.subscribeServerConfig,
         payload: {
-          workspaceSnapshotsOnDemand: true,
-          providerCatalogsOnDemand: true,
-          providerCatalogDigests: true,
           providerStatusDeltas: true,
           discoveryDeltas: true,
           checkStampDeltas: true,

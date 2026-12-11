@@ -102,7 +102,7 @@ const withLivePresentation = (
     }
     return next;
   };
-  const { snapshot, snapshotForCwd } = instance;
+  const { snapshot } = instance;
   const wrapped: ProviderInstance = {
     ...instance,
     get displayName() {
@@ -117,9 +117,6 @@ const withLivePresentation = (
       refresh: Effect.suspend(() => snapshot.refresh).pipe(Effect.map(restamp)),
       streamChanges: Stream.suspend(() => snapshot.streamChanges).pipe(Stream.map(restamp)),
     },
-    ...(snapshotForCwd
-      ? { snapshotForCwd: (cwd: string) => snapshotForCwd(cwd).pipe(Effect.map(restamp)) }
-      : {}),
   };
   const setPresentation = (entry: ProviderInstanceConfig) => {
     current = entry;

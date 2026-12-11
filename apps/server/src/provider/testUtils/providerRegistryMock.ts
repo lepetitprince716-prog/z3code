@@ -13,7 +13,6 @@ const makeProviderRegistryMock = (
   reloadSecretsAndRefresh: () => Effect.succeed(providers),
   rebuildMissingAndRefresh: Effect.succeed(providers),
   applySecretAndRefresh: () => Effect.succeed(providers),
-  refreshWorkspaceSnapshot: () => Effect.succeed(providers),
   runtimeModeLimits: () => Effect.succeed([]),
   invalidateModelCaches: () => Effect.void,
   streamChanges: Stream.empty,

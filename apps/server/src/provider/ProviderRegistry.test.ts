@@ -14,7 +14,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
-import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
@@ -46,7 +45,7 @@ import {
   type CodexAppServerProviderSnapshot,
 } from "./CodexProvider.ts";
 import { BUNDLED_CLAUDE_MODEL_CATALOG } from "./ClaudeModelCatalog.ts";
-import { checkClaudeProviderStatus, probeClaudeWorkspaceSnapshot } from "./ClaudeProvider.ts";
+import { checkClaudeProviderStatus } from "./ClaudeProvider.ts";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as AntigravityInstallation from "./AntigravityInstallation.ts";
 import * as ModelManifest from "./ModelManifest.ts";
@@ -147,132 +146,6 @@ const layerBackgroundPolicyAlwaysRun = Layer.mock(BackgroundPolicy.BackgroundPol
   }),
   shouldRunScopeWork: () => Effect.succeed(true),
   shouldRunOpportunisticWork: Effect.succeed(true),
-});
-
-const makeWorkspaceRescanHarness = Effect.gen(function* () {
-  const instanceId = ProviderInstanceId.make("claude");
-  const driver = ProviderDriverKind.make("claudeCode");
-  const provider = {
-    instanceId,
-    driver,
-    status: "ready",
-    enabled: true,
-    installed: true,
-    auth: { status: "authenticated" },
-    checkedAt: "1970-01-01T00:00:00.000Z",
-    version: "1.0.0",
-    models: [],
-    slashCommands: [],
-    skills: [],
-  } as const satisfies ServerProvider;
-  const scans = yield* Queue.unbounded<{
-    readonly cwd: string;
-    readonly result: Deferred.Deferred<ProviderWorkspaceSnapshot>;
-  }>();
-  const makeInstance = Effect.gen(function* () {
-    const rescans = yield* Queue.unbounded<string>();
-    const reports = yield* Queue.unbounded<string>();
-    const instance: ProviderInstance = {
-      instanceId,
-      driverKind: driver,
-      continuationIdentity: { driverKind: driver, continuationKey: "claude:rescan-test" },
-      displayName: undefined,
-      enabled: true,
-      snapshot: {
-        getSnapshot: Effect.succeed(provider),
-        refresh: Effect.succeed(provider),
-        streamChanges: Stream.empty,
-        applyUsageLimits: () => Effect.void,
-      },
-      // A pull-based stream pulls the next report only after the registry queued the last.
-      workspaceRescans: Stream.fromQueue(rescans).pipe(
-        Stream.tap((cwd) => Queue.offer(reports, cwd)),
-      ),
-      snapshotForCwd: (cwd) =>
-        Effect.gen(function* () {
-          const result = yield* Deferred.make<ProviderWorkspaceSnapshot>();
-          yield* Queue.offer(scans, { cwd, result });
-          return yield* Deferred.await(result);
-        }),
-      orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
-      textGeneration: {} as ProviderInstance["textGeneration"],
-    };
-    return { instance, rescans, reports };
-  });
-  const first = yield* makeInstance;
-  const instances = yield* Ref.make([first.instance]);
-  const changes = yield* PubSub.unbounded<void>();
-  const scope = yield* Scope.make();
-  yield* Effect.addFinalizer(() => Scope.close(scope, Exit.void));
-  const services = yield* Layer.build(
-    ProviderRegistry.layer.pipe(
-      Layer.provide(layerUnusedMutator),
-      Layer.provideMerge(
-        Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
-          getInstance: (id) =>
-            Ref.get(instances).pipe(Effect.map((all) => all.find((i) => i.instanceId === id))),
-          listInstances: Ref.get(instances),
-          listUnavailable: Effect.succeed([]),
-          streamChanges: Stream.fromPubSub(changes),
-          subscribeChanges: PubSub.subscribe(changes),
-        }),
-      ),
-      Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-workspace-rescan-" })),
-      Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-    ),
-  ).pipe(Scope.provide(scope));
-  const registry = yield* ProviderRegistry.ProviderRegistry.pipe(Effect.provide(services));
-  const snapshot = (name: string): ProviderWorkspaceSnapshot => ({
-    ...provider,
-    skills: [{ name, path: `/workspace/${name}/SKILL.md`, enabled: true }],
-  });
-  const nextScan = Effect.fnUntraced(function* (cwd: string) {
-    const scan = yield* Queue.take(scans);
-    assert.equal(scan.cwd, cwd);
-    return (name: string, workspaceModels?: ProviderWorkspaceSnapshot["workspaceModels"]) =>
-      Deferred.succeed(scan.result, {
-        ...snapshot(name),
-        ...(workspaceModels ? { workspaceModels } : {}),
-      });
-  });
-  const refresh = (cwd: string, fresh = false) =>
-    registry.refreshWorkspaceSnapshot({ instanceId, cwd, fresh });
-  const seed = Effect.fnUntraced(function* (cwd: string) {
-    const pending = yield* refresh(cwd).pipe(Effect.forkChild);
-    const complete = yield* nextScan(cwd);
-    yield* complete("initial");
-    yield* Fiber.join(pending);
-  });
-  // A later requested cwd reaching the serial consumer proves the previous rescan settled,
-  // including when that rescan correctly publishes no change. Seed "/barrier" first; it rescans
-  // to the skills it was seeded with, so it never stamps workspaceRescannedAt.
-  const drainRescans = Effect.gen(function* () {
-    yield* Queue.offer(first.rescans, "/barrier");
-    const complete = yield* nextScan("/barrier");
-    yield* complete("initial");
-  });
-  const skillsOf = (cwd: string) =>
-    Effect.map(registry.getProviders, (providers) =>
-      providers[0]?.workspaceSnapshots?.find((s) => s.cwd === cwd)?.skills?.map((s) => s.name),
-    );
-  const rescannedAtOf = Effect.map(
-    registry.getProviders,
-    (providers) => providers[0]?.workspaceRescannedAt,
-  );
-  return {
-    first,
-    makeInstance,
-    instances,
-    changes,
-    registry,
-    scans,
-    nextScan,
-    refresh,
-    seed,
-    drainRescans,
-    skillsOf,
-    rescannedAtOf,
-  };
 });
 
 function selectDescriptor(
@@ -627,7 +500,7 @@ it.layer(
         assert.strictEqual(status.status, "error");
         assert.deepStrictEqual(
           status.slashCommands.map((command) => command.name),
-          ["compact", "goal", "feedback"],
+          ["compact", "goal"],
         );
       }),
     );
@@ -638,7 +511,7 @@ it.layer(
 
         assert.deepStrictEqual(
           status.slashCommands.map((command) => command.name),
-          ["compact", "goal", "feedback"],
+          ["compact", "goal"],
         );
       }),
     );
@@ -1948,92 +1821,6 @@ it.layer(
       }),
     );
 
-    it.effect(
-      "a second request for a cwd being scanned gets its result, even if the first leaves",
-      () =>
-        Effect.gen(function* () {
-          const driver = ProviderDriverKind.make("codex");
-          const instanceId = ProviderInstanceId.make("codex");
-          const provider = {
-            instanceId,
-            driver,
-            status: "ready",
-            enabled: true,
-            installed: true,
-            auth: { status: "authenticated" },
-            checkedAt: "2026-06-10T00:00:00.000Z",
-            version: "1.0.0",
-            models: [],
-            slashCommands: [],
-            skills: [],
-          } as const satisfies ServerProvider;
-          const scanStarted = yield* Deferred.make<void>();
-          const releaseScan = yield* Deferred.make<void>();
-          const scans = yield* Ref.make(0);
-          const instance: ProviderInstance = {
-            instanceId,
-            driverKind: driver,
-            continuationIdentity: { driverKind: driver, continuationKey: "codex:instance:codex" },
-            displayName: undefined,
-            enabled: true,
-            snapshot: {
-              getSnapshot: Effect.succeed(provider),
-              refresh: Effect.succeed(provider),
-              streamChanges: Stream.empty,
-              applyUsageLimits: () => Effect.void,
-            },
-            snapshotForCwd: () =>
-              Ref.update(scans, (count) => count + 1).pipe(
-                Effect.andThen(Deferred.succeed(scanStarted, undefined)),
-                Effect.andThen(Deferred.await(releaseScan)),
-                Effect.as(provider),
-              ),
-            orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
-            textGeneration: {} as ProviderInstance["textGeneration"],
-          };
-          const layerInstanceRegistry = Layer.succeed(
-            ProviderInstanceRegistry.ProviderInstanceRegistry,
-            {
-              getInstance: (requestedId) =>
-                Effect.succeed(requestedId === instanceId ? instance : undefined),
-              listInstances: Effect.succeed([instance]),
-              listUnavailable: Effect.succeed([]),
-              streamChanges: Stream.empty,
-              subscribeChanges: Effect.flatMap(PubSub.unbounded<void>(), PubSub.subscribe),
-            },
-          );
-          const scope = yield* Scope.make();
-          yield* Effect.addFinalizer(() => Scope.close(scope, Exit.void));
-          const runtimeServices = yield* Layer.build(
-            ProviderRegistry.layer.pipe(
-              Layer.provide(layerUnusedMutator),
-              Layer.provideMerge(layerInstanceRegistry),
-              Layer.provideMerge(
-                ServerConfig.layerTest(process.cwd(), {
-                  prefix: "t3-provider-registry-shared-workspace-scan-",
-                }),
-              ),
-              Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-            ),
-          ).pipe(Scope.provide(scope));
-
-          yield* Effect.gen(function* () {
-            const registry = yield* ProviderRegistry.ProviderRegistry;
-            const refresh = registry.refreshWorkspaceSnapshot({ instanceId, cwd: "/workspace" });
-            const first = yield* Effect.forkChild(refresh);
-            yield* Deferred.await(scanStarted);
-            const second = yield* Effect.forkChild(refresh, { startImmediately: true });
-            yield* Fiber.interrupt(first);
-            yield* Deferred.succeed(releaseScan, undefined);
-            assert.deepStrictEqual(
-              (yield* Fiber.join(second))[0]?.workspaceSnapshots?.map((snapshot) => snapshot.cwd),
-              ["/workspace"],
-            );
-            assert.strictEqual(yield* Ref.get(scans), 1);
-          }).pipe(Effect.provide(runtimeServices));
-        }),
-    );
-
     // A login shell stand-in that prints the capture with one more PATH entry, as a profile edited
     // after launch would.
     const withLateLoginShell = <A, E, R>(effect: (shell: string) => Effect.Effect<A, E, R>) =>
@@ -2139,110 +1926,6 @@ it.layer(
             Effect.succeed({ PATH: "C:\\Windows;C:\\Tools" }),
           ),
         );
-      }),
-    );
-
-    it.effect("rescans a requested cwd whose snapshot is still current", () =>
-      Effect.gen(function* () {
-        const h = yield* makeWorkspaceRescanHarness;
-        yield* h.seed("/barrier");
-        yield* h.seed("/workspace");
-        assert.deepEqual(yield* h.skillsOf("/workspace"), ["initial"]);
-        yield* Queue.offer(h.first.rescans, "/workspace");
-        const complete = yield* h.nextScan("/workspace");
-        yield* complete("hook");
-        yield* h.drainRescans;
-        assert.deepEqual(yield* h.skillsOf("/workspace"), ["hook"]);
-        // Clients that fetched the old skills are told to fetch again.
-        const scannedAt = (yield* h.registry.getProviders)[0]?.workspaceSnapshots?.find(
-          (snapshot) => snapshot.cwd === "/workspace",
-        )?.checkedAt;
-        assert.isString(scannedAt);
-        assert.equal(yield* h.rescannedAtOf, scannedAt);
-      }),
-    );
-
-    it.effect("scans scanCwd and keys the workspace snapshot by cwd", () =>
-      Effect.gen(function* () {
-        const driver = ProviderDriverKind.make("codex");
-        const instanceId = ProviderInstanceId.make("codex");
-        const provider = {
-          instanceId,
-          driver,
-          status: "ready",
-          enabled: true,
-          installed: true,
-          auth: { status: "authenticated" },
-          checkedAt: "2026-06-10T00:00:00.000Z",
-          version: "1.0.0",
-          models: [],
-          slashCommands: [],
-          skills: [],
-        } as const satisfies ServerProvider;
-        const scannedDirectories = yield* Ref.make<ReadonlyArray<string>>([]);
-        const instance: ProviderInstance = {
-          instanceId,
-          driverKind: driver,
-          continuationIdentity: { driverKind: driver, continuationKey: "codex:instance:codex" },
-          displayName: undefined,
-          enabled: true,
-          snapshot: {
-            getSnapshot: Effect.succeed(provider),
-            refresh: Effect.succeed(provider),
-            streamChanges: Stream.empty,
-            applyUsageLimits: () => Effect.void,
-          },
-          snapshotForCwd: (directory) =>
-            Ref.update(scannedDirectories, (directories) => [...directories, directory]).pipe(
-              Effect.as({
-                ...provider,
-                skills: [{ name: "finalize", path: `${directory}/finalize`, enabled: true }],
-              }),
-            ),
-          orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
-          textGeneration: {} as ProviderInstance["textGeneration"],
-        };
-        const layerInstanceRegistry = Layer.succeed(
-          ProviderInstanceRegistry.ProviderInstanceRegistry,
-          {
-            getInstance: (requestedId) =>
-              Effect.succeed(requestedId === instanceId ? instance : undefined),
-            listInstances: Effect.succeed([instance]),
-            listUnavailable: Effect.succeed([]),
-            streamChanges: Stream.empty,
-            subscribeChanges: Effect.flatMap(PubSub.unbounded<void>(), PubSub.subscribe),
-          },
-        );
-        const scope = yield* Scope.make();
-        yield* Effect.addFinalizer(() => Scope.close(scope, Exit.void));
-        const runtimeServices = yield* Layer.build(
-          ProviderRegistry.layer.pipe(
-            Layer.provide(layerUnusedMutator),
-            Layer.provideMerge(layerInstanceRegistry),
-            Layer.provideMerge(
-              ServerConfig.layerTest(process.cwd(), {
-                prefix: "t3-provider-registry-scan-cwd-",
-              }),
-            ),
-            Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-          ),
-        ).pipe(Scope.provide(scope));
-
-        yield* Effect.gen(function* () {
-          const registry = yield* ProviderRegistry.ProviderRegistry;
-          const providers = yield* registry.refreshWorkspaceSnapshot({
-            instanceId,
-            cwd: "/worktree",
-            scanCwd: "/project",
-          });
-          assert.deepStrictEqual(yield* Ref.get(scannedDirectories), ["/project"]);
-          assert.deepStrictEqual(
-            providers[0]?.workspaceSnapshots
-              ?.find((snapshot) => snapshot.cwd === "/worktree")
-              ?.skills?.map((skill) => skill.path),
-            ["/project/finalize"],
-          );
-        }).pipe(Effect.provide(runtimeServices));
       }),
     );
 
@@ -2891,7 +2574,7 @@ it.layer(
       ),
     );
 
-    it.effect("leaves skills unscanned until a project's composer asks for them", () =>
+    it.effect("leaves skills unscanned during the health check", () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
@@ -2907,17 +2590,6 @@ it.layer(
           ANTHROPIC_BASE_URL: "",
         });
         assert.deepStrictEqual(status.skills, []);
-
-        const workspace = yield* probeClaudeWorkspaceSnapshot(
-          settings,
-          status as ServerProvider,
-          path.join(homePath, "missing-project"),
-          { ANTHROPIC_BASE_URL: "" },
-        );
-        assert.deepStrictEqual(
-          workspace.skills.map((skill) => skill.name),
-          ["review"],
-        );
       }).pipe(
         Effect.provide(
           layerMockSpawner((args) => {

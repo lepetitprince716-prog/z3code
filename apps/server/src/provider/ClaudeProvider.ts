@@ -47,12 +47,7 @@ import {
   hasClaudeManagedMcpConfig,
   makeClaudeEnvironment,
 } from "./Drivers/ClaudeHome.ts";
-import {
-  customClaudeApiEndpointHost,
-  discoverClaudeSkills,
-  readClaudeSettingsEnv,
-} from "./Drivers/ClaudeSkills.ts";
-import type { ProviderWorkspaceSnapshot } from "@t3tools/provider-core/server/driver";
+import { customClaudeApiEndpointHost, readClaudeSettingsEnv } from "./Drivers/ClaudeSkills.ts";
 import {
   BUNDLED_CLAUDE_MODEL_CATALOG,
   CLAUDE_EFFORT_LEVELS,
@@ -591,39 +586,6 @@ const runClaudeCommand = Effect.fn("runClaudeCommand")(function* (
   return yield* spawnAndCollect(claudeSettings.binaryPath, command);
 });
 
-export const probeClaudeWorkspaceSnapshot = Effect.fn("probeClaudeWorkspaceSnapshot")(function* (
-  claudeSettings: ClaudeSettings,
-  machineSnapshot: ServerProvider,
-  cwd: string,
-  environment?: NodeJS.ProcessEnv,
-): Effect.fn.Return<
-  ProviderWorkspaceSnapshot,
-  never,
-  ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path
-> {
-  if (!claudeSettings.enabled) return machineSnapshot;
-  const skills = yield* discoverClaudeSkills(claudeSettings, cwd, environment);
-  const fileSystem = yield* FileSystem.FileSystem;
-  // A deleted worktree can never answer the probe. Pending would make clients rescan it forever.
-  const cwdExists = yield* fileSystem.exists(cwd).pipe(Effect.orElseSucceed(() => true));
-  const probeResult = cwdExists
-    ? yield* probeClaudeCapabilities(claudeSettings, environment, cwd, false).pipe(Effect.result)
-    : undefined;
-  const capabilities =
-    probeResult && Result.isSuccess(probeResult) ? probeResult.success : undefined;
-  return {
-    ...machineSnapshot,
-    skills,
-    // With no answer from the workspace (a failed probe or a deleted worktree), the machine
-    // probe's commands are the best known list.
-    slashCommands: dedupeSlashCommands([
-      COMPACT_SLASH_COMMAND,
-      ...(capabilities?.slashCommands ?? machineSnapshot.slashCommands),
-    ]),
-    slashCommandsPending: cwdExists && !capabilities,
-  };
-});
-
 export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(function* (
   claudeSettings: ClaudeSettings,
   resolveCapabilities?: (
@@ -757,7 +719,6 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
     ),
     capabilities?.effortCapSources ?? [],
   );
-  // Skills are scanned per project when a composer asks (probeClaudeWorkspaceSnapshot), not at startup.
   const skills: ServerProvider["skills"] = [];
   const slashCommands = [COMPACT_SLASH_COMMAND, ...(capabilities?.slashCommands ?? [])];
   const dedupedSlashCommands = dedupeSlashCommands(slashCommands);

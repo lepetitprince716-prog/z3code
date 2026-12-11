@@ -28,8 +28,6 @@ export const WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS = {
   environmentThemes: shouldSubscribeEnvironmentThemes,
   hostPressure: true,
   usageLimitsCommand: true,
-  providerCatalogsOnDemand: true,
-  providerCatalogDigests: true,
   providerStatusDeltas: true,
   modelCapabilityProfiles: true,
 } satisfies ServerConfigSubscriptionOptions;

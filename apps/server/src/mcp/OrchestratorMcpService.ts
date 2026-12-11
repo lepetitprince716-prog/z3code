@@ -1767,15 +1767,6 @@ const make = Effect.gen(function* () {
           Effect.orElseSucceed(() => undefined),
         );
 
-  const scanWorkspace = (instanceId: ServerProvider["instanceId"], cwd: string) =>
-    projects
-      .workspaceScanDirectory(cwd)
-      .pipe(
-        Effect.flatMap((scanCwd) =>
-          providerRegistry.refreshWorkspaceSnapshot({ instanceId, cwd, scanCwd }),
-        ),
-      );
-
   const loadOrchestrationCapableInstanceIds = () =>
     providerAdapters.list().pipe(Effect.map((instanceIds) => new Set(instanceIds)));
 
@@ -1810,16 +1801,13 @@ const make = Effect.gen(function* () {
       Effect.catchIf(
         (error) => error.code === "provider_unavailable" || error.code === "model_unavailable",
         () =>
-          (input.cwd === undefined
-            ? providerRegistry.refreshInstance(instanceId)
-            : providerRegistry
-                .refreshInstance(instanceId)
-                .pipe(Effect.andThen(scanWorkspace(instanceId, input.cwd)))
-          ).pipe(
-            Effect.flatMap((providers) =>
-              resolveTarget({ ...input, providers: withWorkspaceModels(providers, input.cwd) }),
+          providerRegistry
+            .refreshInstance(instanceId)
+            .pipe(
+              Effect.flatMap((providers) =>
+                resolveTarget({ ...input, providers: withWorkspaceModels(providers, input.cwd) }),
+              ),
             ),
-          ),
       ),
     );
   };
@@ -3010,24 +2998,7 @@ const make = Effect.gen(function* () {
         { concurrency: "unbounded", discard: true },
       );
       const machineProviders = unhealthy.length > 0 ? yield* loadProviders : cachedProviders;
-      const unscanned =
-        cwd === undefined
-          ? []
-          : machineProviders.filter(
-              (provider) =>
-                provider.enabled &&
-                !provider.workspaceSnapshots?.some((snapshot) => snapshot.cwd === cwd),
-            );
-      if (cwd !== undefined && unscanned.length > 0) {
-        yield* Effect.forEach(unscanned, (provider) => scanWorkspace(provider.instanceId, cwd), {
-          concurrency: "unbounded",
-          discard: true,
-        });
-      }
-      const providers = withWorkspaceModels(
-        unscanned.length > 0 ? yield* loadProviders : machineProviders,
-        cwd,
-      );
+      const providers = withWorkspaceModels(machineProviders, cwd);
       const inherited = parent?.thread.modelSelection;
       const searchTerms =
         input.search?.normalize("NFD").toLowerCase().split(/\s+/).filter(Boolean) ?? [];

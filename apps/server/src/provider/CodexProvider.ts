@@ -858,25 +858,6 @@ export const makeCodexAppServerHelper = Effect.fn("makeCodexAppServerHelper")(fu
 });
 
 /** Reuses one app-server per launch identity; each read passes its cwd and rescans from disk. */
-export const makeCodexSkillsProbe = Effect.fn("makeCodexSkillsProbe")(function* (
-  existingHelper?: Effect.Success<ReturnType<typeof makeCodexAppServerHelper>>,
-) {
-  const helper = existingHelper ?? (yield* makeCodexAppServerHelper());
-  return Effect.fn("CodexSkillsProbe.probe")(function* (input: {
-    readonly binaryPath: string;
-    readonly homePath?: string;
-    readonly launchArgs?: string;
-    readonly cwd: string;
-    readonly environment?: NodeJS.ProcessEnv;
-  }) {
-    const { cwd, ...rest } = input;
-    const skillsResponse = yield* helper.withClient(rest, (client) =>
-      client.request("skills/list", { cwds: [cwd], forceReload: true }),
-    );
-    return parseCodexSkillsListResponse(skillsResponse, cwd);
-  });
-});
-
 const emptyCodexModelsFromSettings = (codexSettings: CodexSettings): ServerProvider["models"] =>
   appendCustomCodexModels([], codexSettings.customModels);
 

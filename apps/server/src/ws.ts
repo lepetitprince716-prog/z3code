@@ -3,8 +3,6 @@ import {
   GitCommandError,
   OrchestrationDispatchCommandError,
 } from "@t3tools/contracts";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest inside the pure provider mapping.
-import * as NodeCrypto from "node:crypto";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as HttpObservability from "@t3tools/shared/httpObservability";
@@ -542,83 +540,6 @@ const resolveOpenDiscoveryForConfig = <T, D, E1, R1, E2, R2, E3, R3, E4, R4>(dis
     },
     { concurrency: "unbounded" },
   ).pipe(Effect.map(({ editorConfig, ...endpoints }) => ({ ...editorConfig, ...endpoints })));
-// A failed scan leaves no cwd snapshot, so a client without the machine catalog gets it
-// as a pending snapshot, which it shows while it retries the scan.
-function workspaceSnapshotOrCatalog(
-  provider: ServerProvider,
-  cwd: string,
-  catalogOnDemand: boolean,
-) {
-  const snapshots = (provider.workspaceSnapshots ?? []).filter((snapshot) => snapshot.cwd === cwd);
-  if (snapshots.length > 0 || !catalogOnDemand) return snapshots;
-  return [
-    {
-      cwd,
-      checkedAt: provider.checkedAt,
-      slashCommands: provider.slashCommands,
-      slashCommandsPending: true,
-      skills: provider.skills,
-    },
-  ];
-}
-
-// What an on-demand catalog client keeps of the machine catalog: full entries come from the
-// cwd snapshot it fetches, and skill names and labels keep skill links working without one.
-function machineCatalogNames(provider: Pick<ServerProvider, "slashCommands" | "skills">) {
-  return {
-    slashCommands: provider.slashCommands.map(({ name }) => ({ name })),
-    skills: provider.skills.map(({ description: _d, shortDescription: _s, ...skill }) => skill),
-  };
-}
-
-// Stable across restarts, so a client's cached lists stay current until the catalog changes.
-// It covers the full entries: a changed description or input hint must reach the client too.
-const machineCatalogDigests = new WeakMap<
-  ServerProvider["slashCommands"],
-  WeakMap<ServerProvider["skills"], string>
->();
-function machineCatalogDigest({
-  slashCommands,
-  skills,
-}: Pick<ServerProvider, "slashCommands" | "skills">) {
-  let bySkills = machineCatalogDigests.get(slashCommands);
-  if (bySkills === undefined) {
-    bySkills = new WeakMap();
-    machineCatalogDigests.set(slashCommands, bySkills);
-  }
-  const cached = bySkills.get(skills);
-  if (cached !== undefined) return cached;
-  const digest = NodeCrypto.createHash("sha256")
-    .update(JSON.stringify([slashCommands, skills]))
-    .digest("hex")
-    .slice(0, 16);
-  bySkills.set(skills, digest);
-  return digest;
-}
-
-// Names, or the digest that stands for them, still change the config when the machine catalog
-// does, so the client refetches its cwd snapshot.
-function withoutWorkspaceSnapshots(
-  providers: ReadonlyArray<ServerProvider>,
-  catalogsPerCwd: ReadonlySet<string> = new Set(),
-  catalogDigests = false,
-): ServerProvider[] {
-  return providers.map(({ workspaceSnapshots: _workspaceSnapshots, ...provider }) => {
-    if (!catalogsPerCwd.has(provider.instanceId)) return provider;
-    return catalogDigests
-      ? {
-          ...provider,
-          // Kept so clients can offer compaction before they load the catalog.
-          slashCommands: provider.slashCommands
-            .filter(({ name }) => name === "compact")
-            .map(({ name }) => ({ name })),
-          skills: [],
-          catalogDigest: machineCatalogDigest(provider),
-        }
-      : { ...provider, ...machineCatalogNames(provider) };
-  });
-}
-
 // A probe that finds nothing new still restamps `checkedAt`. Clients that opt into deltas without
 // `checkStampDeltas` get that stamp only once the one they hold is this old, so a quiet provider
 // costs a push per interval instead of one per probe.
@@ -2231,11 +2152,8 @@ export const layerWsRpc = (
 
       const loadServerConfig = Effect.fn("ws.loadServerConfig")(function* (options: {
         readonly usageLimitsCommand: boolean;
-        readonly workspaceSnapshotsOnDemand: boolean;
         readonly deferOpenDiscovery: boolean;
         readonly omitKeybindings?: boolean;
-        readonly catalogsPerCwd?: ReadonlySet<string>;
-        readonly catalogDigests?: boolean;
         readonly directEndpoints?: Effect.Effect<ReadonlyArray<ServerDirectEndpoint>>;
       }) {
         const {
@@ -2260,16 +2178,9 @@ export const layerWsRpc = (
           },
           { concurrency: "unbounded" },
         );
-        const commandProviders = options.usageLimitsCommand
+        const providers = options.usageLimitsCommand
           ? withUsageLimitsCommands(currentProviders, [])
           : currentProviders;
-        const providers = options.workspaceSnapshotsOnDemand
-          ? withoutWorkspaceSnapshots(
-              commandProviders,
-              options.catalogsPerCwd,
-              options.catalogDigests,
-            )
-          : commandProviders;
         const settings = ServerSettings.redactServerSettingsForClient(
           currentSettings,
           settingsClient,
@@ -2970,7 +2881,6 @@ export const layerWsRpc = (
         [WS_METHODS.serverGetConfig]: (_input) =>
           loadServerConfig({
             usageLimitsCommand: false,
-            workspaceSnapshotsOnDemand: false,
             deferOpenDiscovery: false,
           }),
         [WS_METHODS.serverListAcpRegistrySessions]: (input) =>
@@ -3001,18 +2911,11 @@ export const layerWsRpc = (
             if (input.reloadSecrets === true && input.instanceId === undefined) {
               yield* invalidateSettingsSecrets(secretResolver, serverSettings.getSettings);
             }
-            let providers = yield* input.cwd !== undefined && input.instanceId !== undefined
-              ? providerRegistry.refreshWorkspaceSnapshot({
-                  instanceId: input.instanceId,
-                  cwd: input.cwd,
-                  scanCwd: yield* projectService.workspaceScanDirectory(input.cwd),
-                  fresh: input.fresh === true,
-                })
-              : input.reloadSecrets === true
-                ? providerRegistry.reloadSecretsAndRefresh(input.instanceId)
-                : input.instanceId !== undefined
-                  ? providerRegistry.refreshInstance(input.instanceId)
-                  : providerRegistry.refresh();
+            let providers = yield* input.reloadSecrets === true
+              ? providerRegistry.reloadSecretsAndRefresh(input.instanceId)
+              : input.instanceId !== undefined
+                ? providerRegistry.refreshInstance(input.instanceId)
+                : providerRegistry.refresh();
             if (input.refreshModels) {
               const instances = yield* providerInstances.listInstances;
               for (const instance of instances) {
@@ -3040,41 +2943,12 @@ export const layerWsRpc = (
                 providers = yield* providerRegistry.refreshInstance(instance.instanceId);
               }
             }
-            const { instanceId, cwd } = input;
-            if (input.omitProviders === true && (instanceId === undefined || cwd === undefined)) {
-              return { providers: [] };
-            }
-            if (input.workspaceSnapshotsOnDemand !== true) return { providers };
-            const commandProviders =
-              input.usageLimitsCommand === true
-                ? withUsageLimitsCommands(providers, [])
-                : providers;
-            if (instanceId === undefined || cwd === undefined) {
-              return { providers: withoutWorkspaceSnapshots(commandProviders) };
-            }
-            const catalogOnDemand =
-              input.providerCatalogsOnDemand === true &&
-              (yield* providerInstances.getInstance(instanceId))?.snapshotForCwd !== undefined;
             return {
-              providers: commandProviders
-                .filter((provider) => provider.instanceId === instanceId)
-                .map((provider) => {
-                  const catalog =
-                    catalogOnDemand && input.machineCatalog === true
-                      ? machineCatalogNames(provider)
-                      : undefined;
-                  return {
-                    ...provider,
-                    // Callers read only the cwd snapshot; the config stream carries the rest.
-                    models: [],
-                    slashCommands: catalog?.slashCommands ?? [],
-                    skills: catalog?.skills ?? [],
-                    ...(catalog === undefined
-                      ? {}
-                      : { catalogDigest: machineCatalogDigest(provider) }),
-                    workspaceSnapshots: workspaceSnapshotOrCatalog(provider, cwd, catalogOnDemand),
-                  };
-                }),
+              providers: input.omitProviders
+                ? []
+                : input.usageLimitsCommand
+                  ? withUsageLimitsCommands(providers, [])
+                  : providers,
             };
           }),
         [WS_METHODS.serverGetProviderRuntimeModeLimits]: Effect.fnUntraced(function* (input) {
@@ -3163,19 +3037,6 @@ export const layerWsRpc = (
                     (project) => project.workspaceRoot,
                   ),
                 ));
-          if (cwd !== undefined) {
-            const scanCwd = yield* projectService.workspaceScanDirectory(cwd);
-            yield* Effect.forEach(
-              (yield* providerRegistry.getProviders).filter((provider) => provider.enabled),
-              (provider) =>
-                providerRegistry.refreshWorkspaceSnapshot({
-                  instanceId: provider.instanceId,
-                  cwd,
-                  scanCwd,
-                }),
-              { concurrency: "unbounded", discard: true },
-            );
-          }
           return listAgentTools({
             settings: yield* serverSettings.getSettings,
             projectId,
@@ -3907,23 +3768,6 @@ export const layerWsRpc = (
                 input.sparseSettings === true &&
                 input.settingsDefaultsDigest === SERVER_SETTINGS_DEFAULTS_DIGEST;
               const usageLimitsCommand = input.usageLimitsCommand === true;
-              const workspaceSnapshotsOnDemand = input.workspaceSnapshotsOnDemand === true;
-              // Only providers that can scan a cwd answer the client's on-demand catalog fetch.
-              // Read per update, since a replaced instance can change that.
-              const currentCatalogsPerCwd =
-                workspaceSnapshotsOnDemand && input.providerCatalogsOnDemand === true
-                  ? providerInstances.listInstances.pipe(
-                      Effect.map(
-                        (instances) =>
-                          new Set(
-                            instances
-                              .filter((instance) => instance.snapshotForCwd !== undefined)
-                              .map((instance) => instance.instanceId),
-                          ),
-                      ),
-                    )
-                  : Effect.succeed(new Set<string>());
-              const catalogDigests = input.providerCatalogDigests === true;
               // Buffer changes through discovery and the initial snapshot's send.
               const keybindingsChanges = omitKeybindings
                 ? Stream.empty
@@ -3941,11 +3785,8 @@ export const layerWsRpc = (
               );
               const config = yield* loadServerConfig({
                 usageLimitsCommand,
-                workspaceSnapshotsOnDemand,
                 deferOpenDiscovery: true,
                 omitKeybindings,
-                catalogsPerCwd: yield* currentCatalogsPerCwd,
-                catalogDigests,
                 directEndpoints: directDiscovery.initial,
               });
               const keybindingsUpdates = keybindingsChanges.pipe(
@@ -3961,20 +3802,6 @@ export const layerWsRpc = (
               const providerStatuses = providerRegistry.streamChanges.pipe(
                 Stream.map((providers) =>
                   usageLimitsCommand ? withUsageLimitsCommands(providers, []) : providers,
-                ),
-                // Stripped before the de-dupe below, so snapshot-only changes send nothing.
-                Stream.mapEffect((commandProviders) =>
-                  workspaceSnapshotsOnDemand
-                    ? currentCatalogsPerCwd.pipe(
-                        Effect.map((catalogsPerCwd) =>
-                          withoutWorkspaceSnapshots(
-                            commandProviders,
-                            catalogsPerCwd,
-                            catalogDigests,
-                          ),
-                        ),
-                      )
-                    : Effect.succeed(commandProviders),
                 ),
                 // Compare the first update with the snapshot; blindly dropping them loses changes between snapshot and subscription.
                 (updates) => Stream.concat(rpcInitialItems([config.providers]), updates),

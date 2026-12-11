@@ -186,8 +186,6 @@ export interface RpcSessionOptions {
   readonly usageLimitSources?: boolean;
   readonly hostPressure?: boolean;
   readonly usageLimitsCommand?: boolean;
-  readonly providerCatalogsOnDemand?: boolean;
-  readonly providerCatalogDigests?: boolean;
   readonly providerStatusDeltas?: boolean;
   readonly modelCapabilityProfiles?: boolean;
   readonly pingInterval?: Duration.Input;
@@ -324,13 +322,11 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
       ...(options.usageLimitSources === true ? { usageLimitSources: true } : {}),
       ...(options.hostPressure === true ? { hostPressure: true } : {}),
       ...(options.usageLimitsCommand === true ? { usageLimitsCommand: true } : {}),
-      ...(options.providerCatalogsOnDemand === true ? { providerCatalogsOnDemand: true } : {}),
-      ...(options.providerCatalogDigests === true ? { providerCatalogDigests: true } : {}),
       ...(options.providerStatusDeltas === true ? { providerStatusDeltas: true } : {}),
       ...(options.modelCapabilityProfiles === true ? { modelCapabilityProfiles: true } : {}),
     };
   };
-  // Config state merges fetched snapshots, discovery deltas, and check-stamp deltas back in,
+  // Config state merges discovery and check-stamp deltas back in,
   // so no subscriber needs them broadcast. An explicit `false` opts a subscriber out.
   const withSessionConfigDefaults = (
     input: ServerConfigSubscriptionInput,
@@ -341,7 +337,6 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
   });
   const withWireSubscriptionDefaults = (input: ServerConfigSubscriptionInput) => ({
     ...input,
-    workspaceSnapshotsOnDemand: true,
     ...(input.omitKeybindings !== true &&
     input.keybindingsOverridesOnly === true &&
     input.keybindingsDefaultsDigest === undefined

@@ -125,69 +125,6 @@ const create = (config: Partial<PiSettings> = {}, enabled = true) =>
   });
 
 it.layer(layerTest)("PiDriver workspace discovery", (it) => {
-  it.effect("keeps each workspace's skills and commands separate from the machine catalog", () =>
-    Effect.gen(function* () {
-      const { spawner, launches } = yield* makePiSpawner();
-      const instance = yield* create({ launchArgs: '--approve --skill "extra skill"' }).pipe(
-        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-      );
-      yield* instance.snapshot.refresh;
-      assert.isDefined(instance.snapshotForCwd);
-      const [first, second] = yield* Effect.all(
-        [instance.snapshotForCwd!("/first"), instance.snapshotForCwd!("/second")],
-        { concurrency: "unbounded" },
-      );
-      assert.deepEqual(
-        first.skills.map((skill) => skill.name),
-        ["personal", "first"],
-      );
-      assert.deepEqual(
-        second.skills.map((skill) => skill.name),
-        ["personal", "second"],
-      );
-      assert.deepEqual(
-        first.slashCommands.map((command) => command.name),
-        ["compact", "prompt-first"],
-      );
-      const machine = yield* instance.snapshot.getSnapshot;
-      assert.deepEqual(
-        machine.skills.map((skill) => skill.name),
-        ["personal"],
-      );
-      assert.deepEqual(
-        machine.slashCommands.map((command) => command.name),
-        ["compact"],
-      );
-      assert.equal(first.instanceId, instance.instanceId);
-      assert.equal(first.displayName, "My Pi");
-      assert.equal(first.accentColor, "#abcdef");
-      assert.deepEqual(first.models, machine.models);
-      const workspaceLaunch = launches.find((launch) => launch.options.cwd === "/first");
-      assert.isDefined(workspaceLaunch);
-      assert.equal(workspaceLaunch!.command, "custom-pi");
-      assert.includeMembers(
-        [...workspaceLaunch!.args],
-        ["--approve", "--skill", "extra skill", "--no-session"],
-      );
-      assert.equal(workspaceLaunch!.options.env?.PI_CODING_AGENT_DIR, "/isolated-pi");
-      // Discovery processes are stopped as soon as they answer, so neither may start Pi's
-      // network refresh at launch.
-      assert.isFalse(launches.some((launch) => launch.options.cwd === "/machine"));
-      for (const isLaunch of [
-        (cwd: string | undefined) => cwd?.endsWith("/pi-status-probe") === true,
-        (cwd: string | undefined) => cwd === "/first",
-      ]) {
-        const discovery = launches.find(
-          (launch) => isLaunch(launch.options.cwd) && launch.args.includes("--mode"),
-        );
-        assert.deepEqual(
-          discovery?.args.filter((arg) => arg === "--offline"),
-          ["--offline"],
-        );
-      }
-    }),
-  );
-
   it.effect.each([true])(
     "limits discovered thinking defaults to the known active model, known=%s",
     (known) =>

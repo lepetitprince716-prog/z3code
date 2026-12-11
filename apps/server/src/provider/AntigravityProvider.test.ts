@@ -396,9 +396,9 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
       });
       expect(snapshot.models).toEqual(buildAntigravityModelsFromSession(sessionSetupResult));
       expect(snapshot.slashCommands).toEqual(expectedCommands);
-      expect((yield* harness.provider.snapshotForCwd("/workspace")).slashCommands).toEqual(
-        expectedCommands,
-      );
+      expect(
+        snapshot.workspaceSnapshots?.find(({ cwd }) => cwd === "/workspace")?.slashCommands,
+      ).toEqual(expectedCommands);
       expect(yield* Ref.get(harness.probeCalls)).toBe(1);
     }),
   );
@@ -425,7 +425,7 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
         });
         yield* harness.provider.onAvailableCommands(commands, "/workspace");
         yield* harness.provider.onConfigOptionsUpdated([modelConfig]);
-        expect((yield* harness.provider.snapshotForCwd("/workspace")).slashCommands).toEqual([]);
+        expect((yield* harness.provider.snapshot.getSnapshot).workspaceSnapshots).toEqual([]);
         expect((yield* harness.provider.snapshot.getSnapshot).models).toEqual([]);
       }
       const refreshed = yield* harness.provider.snapshot.refresh;
@@ -724,7 +724,7 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
     }),
   );
 
-  it.effect("keeps discovered workspace skills through session and command updates", () =>
+  it.effect("keeps workspace skills reported at session start through command updates", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness();
       yield* harness.initialize;
@@ -736,22 +736,18 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
           enabled: true,
         },
       ];
-      const discovered = yield* harness.provider.snapshotForCwd("/workspace", skills);
-      expect(discovered.skills).toEqual(skills);
-      yield* harness.provider.onSessionStarted(started, "/workspace");
+      yield* harness.provider.onSessionStarted(started, "/workspace", { skills });
       yield* harness.provider.onAvailableCommands(commands, "/workspace");
       const after = yield* harness.provider.snapshot.getSnapshot;
       expect(after.workspaceSnapshots?.find((entry) => entry.cwd === "/workspace")?.skills).toEqual(
         skills,
       );
-      expect((yield* harness.provider.snapshotForCwd("/workspace")).skills).toEqual(skills);
 
       const rescanned = [
         ...skills,
         { name: "review", path: "/workspace/.agent/skills/review", enabled: true },
       ];
-      yield* harness.provider.snapshotForCwd("/workspace", rescanned);
-      yield* harness.provider.onSessionStarted(started, "/workspace");
+      yield* harness.provider.onSessionStarted(started, "/workspace", { skills: rescanned });
       expect(
         (yield* harness.provider.snapshot.getSnapshot).workspaceSnapshots?.find(
           (entry) => entry.cwd === "/workspace",

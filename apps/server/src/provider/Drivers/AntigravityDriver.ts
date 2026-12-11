@@ -1,3 +1,4 @@
+import { discoverAntigravitySkills, resolveAntigravityUserHome } from "./AntigravitySkills.ts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import {
   ANTIGRAVITY_DEFAULT_MODEL,
@@ -83,7 +84,6 @@ import {
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import { withInstanceIdentity } from "@t3tools/provider-core/server/instanceIdentity";
 import { readProviderStatusCache, resolveProviderStatusCachePath } from "../providerStatusCache.ts";
-import { discoverAntigravitySkills, resolveAntigravityUserHome } from "./AntigravitySkills.ts";
 
 const DRIVER = ProviderDriverKind.make("antigravity");
 const decodeSettings = Schema.decodeSync(AntigravitySettings);
@@ -642,7 +642,19 @@ export const AntigravityDriver: ProviderDriver<
         ),
       ),
       profileDirectory,
-      onSessionStarted: provider.onSessionStarted,
+      onSessionStarted: Effect.fn("AntigravityDriver.onSessionStarted")(
+        function* (started, cwd, session) {
+          const skills = yield* discoverAntigravitySkills({ cwd, userHome, profileDirectory }).pipe(
+            Effect.provideService(FileSystem.FileSystem, fileSystem),
+            Effect.provideService(Path.Path, path),
+            Effect.option,
+          );
+          yield* provider.onSessionStarted(started, cwd, {
+            ...session,
+            ...(Option.isSome(skills) ? { skills: skills.value } : {}),
+          });
+        },
+      ),
       onSessionEvent: (event, cwd) => {
         if (event._tag === "ConfigOptionsUpdated") {
           return provider.onConfigOptionsUpdated(event.configOptions);
@@ -726,23 +738,6 @@ export const AntigravityDriver: ProviderDriver<
       accentColor,
       enabled,
       snapshot: provider.snapshot,
-      snapshotForCwd: (cwd) =>
-        !enabled
-          ? provider.snapshot.getSnapshot
-          : discoverAntigravitySkills({ cwd, userHome, profileDirectory }).pipe(
-              Effect.provideService(FileSystem.FileSystem, fileSystem),
-              Effect.provideService(Path.Path, path),
-              Effect.flatMap((skills) => provider.snapshotForCwd(cwd, skills)),
-              Effect.mapError(
-                (cause) =>
-                  new ProviderDriverError({
-                    driver: DRIVER,
-                    instanceId,
-                    detail: "Could not read Antigravity workspace skills.",
-                    cause,
-                  }),
-              ),
-            ),
       orchestrationAdapter,
       textGeneration,
       refreshModels,

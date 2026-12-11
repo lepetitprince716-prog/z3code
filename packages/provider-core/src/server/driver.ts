@@ -12,7 +12,6 @@ import type {
 import type * as Effect from "effect/Effect";
 import type * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
-import type * as Stream from "effect/Stream";
 
 import type * as ProviderAdapter from "./ProviderAdapter.ts";
 import type { ProviderDriverError } from "./errors.ts";
@@ -45,9 +44,6 @@ export interface ProviderInstance {
   readonly accentColor?: string | undefined;
   readonly enabled: boolean;
   readonly snapshot: ManagedServerProvider;
-  readonly snapshotForCwd?: (
-    cwd: string,
-  ) => Effect.Effect<ProviderWorkspaceSnapshot, ProviderDriverError>;
   /**
    * Modes this instance offers that cannot run in `cwd`. Must stay cheap: clients ask whenever a
    * mode picker opens, so read configuration and never start the provider.
@@ -55,11 +51,6 @@ export interface ProviderInstance {
   readonly runtimeModeLimitsForCwd?: (
     cwd: string,
   ) => Effect.Effect<ReadonlyArray<ProviderRuntimeModeLimit>>;
-  /**
-   * Cwds whose workspace skills or models may have changed. The registry rescans only cwds already
-   * requested. The stream must end when the instance is torn down.
-   */
-  readonly workspaceRescans?: Stream.Stream<string>;
   readonly refreshModels?: () => Effect.Effect<void, ProviderDriverError>;
   readonly invalidateCaches?: Effect.Effect<void>;
   readonly orchestrationAdapter: ProviderAdapter.ProviderAdapterV2["Service"];

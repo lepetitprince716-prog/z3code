@@ -258,7 +258,6 @@ export const make = Effect.gen(function* () {
       threadForceStop: true,
       hostPressure: true,
       environmentThemes: true,
-      providerWorkspaceSnapshotsOnDemand: true,
       usagePriceOverrides: true,
       usageModelAliases: true,
       threadPinning: true,

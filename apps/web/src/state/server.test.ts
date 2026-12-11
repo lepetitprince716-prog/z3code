@@ -315,8 +315,6 @@ describe("web server config subscription options", () => {
       usageLimitSources: true,
       hostPressure: true,
       usageLimitsCommand: true,
-      providerCatalogsOnDemand: true,
-      providerCatalogDigests: true,
       providerStatusDeltas: true,
     });
   });

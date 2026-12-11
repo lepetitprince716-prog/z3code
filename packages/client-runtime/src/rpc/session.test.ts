@@ -1364,7 +1364,6 @@ describe("RpcSessionFactory", () => {
             modelCapabilityProfiles: true,
             sparseSettings: true,
             settingsDefaultsDigest: SERVER_SETTINGS_DEFAULTS_DIGEST,
-            workspaceSnapshotsOnDemand: true,
           },
         });
         const { settings: _omitted, ...baseServerConfig } = SERVER_CONFIG;
@@ -1471,7 +1470,6 @@ describe("RpcSessionFactory", () => {
           modelCapabilityProfiles: true,
           sparseSettings: true,
           settingsDefaultsDigest: SERVER_SETTINGS_DEFAULTS_DIGEST,
-          workspaceSnapshotsOnDemand: true,
         },
       );
       yield* Fiber.join(readyFiber);
@@ -1516,7 +1514,6 @@ describe("RpcSessionFactory", () => {
             modelCapabilityProfiles: true,
             sparseSettings: true,
             settingsDefaultsDigest: SERVER_SETTINGS_DEFAULTS_DIGEST,
-            workspaceSnapshotsOnDemand: true,
           },
         );
         yield* Fiber.join(readyFiber);
@@ -1553,7 +1550,6 @@ describe("RpcSessionFactory", () => {
             sparseSettings: true,
             settingsDefaultsDigest: SERVER_SETTINGS_DEFAULTS_DIGEST,
             providerStatusDeltas: true,
-            workspaceSnapshotsOnDemand: true,
           },
         });
         const { settings: _omitted, ...baseServerConfig } = SERVER_CONFIG;
@@ -1619,7 +1615,6 @@ describe("RpcSessionFactory", () => {
             modelCapabilityProfiles: true,
             sparseSettings: true,
             settingsDefaultsDigest: SERVER_SETTINGS_DEFAULTS_DIGEST,
-            workspaceSnapshotsOnDemand: true,
           },
         });
         expect(
@@ -1660,7 +1655,6 @@ describe("RpcSessionFactory", () => {
       const socket = yield* awaitSocket(sockets);
       socket.open();
       yield* completeInitialConfig(socket, ENCODED_SERVER_CONFIG, {
-        workspaceSnapshotsOnDemand: true,
         discoveryDeltas: true,
         checkStampDeltas: true,
       });
@@ -1720,7 +1714,6 @@ describe("RpcSessionFactory", () => {
       primarySocket.open();
       yield* completeInitialConfig(primarySocket, ENCODED_SERVER_CONFIG, {
         environmentThemes: true,
-        workspaceSnapshotsOnDemand: true,
         discoveryDeltas: true,
         checkStampDeltas: true,
       });
@@ -1745,7 +1738,6 @@ describe("RpcSessionFactory", () => {
         _tag: "Request",
         tag: WS_METHODS.subscribeServerConfig,
         payload: {
-          workspaceSnapshotsOnDemand: true,
           discoveryDeltas: true,
           checkStampDeltas: true,
         },
@@ -1840,7 +1832,6 @@ describe("RpcSessionFactory", () => {
         yield* completeInitialConfig(socket, initialConfig, {
           usageLimitSources: true,
           providerStatusDeltas: true,
-          workspaceSnapshotsOnDemand: true,
           discoveryDeltas: true,
           checkStampDeltas: true,
         });
@@ -1963,7 +1954,6 @@ describe("RpcSessionFactory", () => {
           encodeServerConfig({ ...SOURCE_SERVER_CONFIG, providers: [PROVIDER] }),
           {
             usageLimitSources: true,
-            workspaceSnapshotsOnDemand: true,
             discoveryDeltas: true,
             checkStampDeltas: true,
           },
@@ -1974,7 +1964,6 @@ describe("RpcSessionFactory", () => {
           {
             input: { discoveryDeltas: false },
             expected: {
-              workspaceSnapshotsOnDemand: true,
               discoveryDeltas: false,
               checkStampDeltas: true,
             },
@@ -1982,7 +1971,6 @@ describe("RpcSessionFactory", () => {
           {
             input: { checkStampDeltas: false },
             expected: {
-              workspaceSnapshotsOnDemand: true,
               discoveryDeltas: true,
               checkStampDeltas: false,
             },
@@ -1990,7 +1978,6 @@ describe("RpcSessionFactory", () => {
           {
             input: { discoveryDeltas: false, checkStampDeltas: false },
             expected: {
-              workspaceSnapshotsOnDemand: true,
               discoveryDeltas: false,
               checkStampDeltas: false,
             },

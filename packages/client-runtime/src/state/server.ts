@@ -9,7 +9,6 @@ import {
 import {
   type DesktopUpdateChannel,
   type EnvironmentId,
-  type ProviderInstanceId,
   SERVER_SETTINGS_DEFAULTS_DIGEST,
   type ServerConfig,
   type ServerConfigStreamEvent,
@@ -18,7 +17,6 @@ import {
   type ServerLifecycleReadyPayload,
   type ServerLifecycleWelcomePayload,
   type ServerLifecycleStreamReadyEvent,
-  type ServerProviderWorkspaceSnapshot,
   ServerSelfUpdateError,
   type ServerSelfUpdateOutcome,
   type ServerSelfUpdateProgressEvent,
@@ -83,7 +81,6 @@ import type { RpcSession } from "../rpc/session.ts";
 import { followStreamInEnvironment } from "./runtime.ts";
 import {
   applyServerConfigProjection,
-  reuseUnchanged,
   type ServerConfigProjection,
   withoutEnvironmentThemes,
 } from "./serverConfigProjection.ts";
@@ -661,47 +658,8 @@ export interface ServerConfigSubscriptionOptions {
   readonly usageLimitSources?: boolean;
   readonly hostPressure?: boolean;
   readonly usageLimitsCommand?: boolean;
-  readonly providerCatalogsOnDemand?: boolean;
-  readonly providerCatalogDigests?: boolean;
   readonly providerStatusDeltas?: boolean;
   readonly modelCapabilityProfiles?: boolean;
-}
-
-type ServerProviderEntry = ServerConfig["providers"][number];
-
-/** Machine slash commands and skills a cwd snapshot reply carried, with the digest they belong to. */
-export interface FetchedMachineCatalog {
-  readonly instanceId: ProviderInstanceId;
-  readonly digest: string;
-  readonly slashCommands: ServerProviderEntry["slashCommands"];
-  readonly skills: ServerProviderEntry["skills"];
-}
-
-function withFetchedMachineCatalogs(
-  projection: ServerConfigProjection,
-  catalogs: ReadonlyArray<FetchedMachineCatalog>,
-): ServerConfigProjection {
-  let changed = false;
-  const providers = projection.config.providers.map((provider) => {
-    const catalog = catalogs.find((entry) => entry.instanceId === provider.instanceId);
-    // Only the lists of the live catalog apply. A reply for an older one is dropped, and a
-    // reply that lands before the config names its digest applies when the config does.
-    if (
-      catalog === undefined ||
-      catalog.digest !== provider.catalogDigest ||
-      provider.loadedCatalogDigest === catalog.digest
-    ) {
-      return provider;
-    }
-    changed = true;
-    return {
-      ...provider,
-      slashCommands: catalog.slashCommands,
-      skills: catalog.skills,
-      loadedCatalogDigest: catalog.digest,
-    };
-  });
-  return changed ? { ...projection, config: { ...projection.config, providers } } : projection;
 }
 
 // Configs are JSON-shaped. Missing and undefined object fields persist identically.
@@ -749,11 +707,7 @@ function sameCacheValue(previous: unknown, next: unknown, ignoreCheckStamps = fa
 const CHECK_STAMP_SAVE_INTERVAL_MS = 5 * 60_000;
 
 export const makeEnvironmentServerConfigState = Effect.fn("EnvironmentServerConfigState.make")(
-  function* (
-    subscription: ServerConfigSubscriptionOptions,
-    // Merged into the state, so the cache keeps the lists for the next launch and for offline.
-    machineCatalogs: Stream.Stream<ReadonlyArray<FetchedMachineCatalog>> = Stream.empty,
-  ) {
+  function* (subscription: ServerConfigSubscriptionOptions) {
     const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
     const cache = yield* Persistence.EnvironmentCacheStore;
     const environmentId = supervisor.target.environmentId;
@@ -850,11 +804,6 @@ export const makeEnvironmentServerConfigState = Effect.fn("EnvironmentServerConf
 
     yield* runCachePersistence(persistence, persistPending).pipe(Effect.forkScoped);
 
-    type Update = (
-      current: Option.Option<ServerConfigProjection>,
-    ) => Option.Option<ServerConfigProjection>;
-    // Written and read inside the one update loop below.
-    let fetchedCatalogs: ReadonlyArray<FetchedMachineCatalog> = [];
     const keybindingsOverridesOnly =
       subscription.omitKeybindings !== true && subscription.keybindingsOverridesOnly === true;
     const environmentThemes =
@@ -879,35 +828,14 @@ export const makeEnvironmentServerConfigState = Effect.fn("EnvironmentServerConf
       ...(subscription.usageLimitSources === true ? { usageLimitSources: true } : {}),
       ...(subscription.hostPressure === true ? { hostPressure: true } : {}),
       ...(subscription.usageLimitsCommand === true ? { usageLimitsCommand: true } : {}),
-      ...(subscription.providerCatalogsOnDemand === true ? { providerCatalogsOnDemand: true } : {}),
-      ...(subscription.providerCatalogDigests === true ? { providerCatalogDigests: true } : {}),
       ...(subscription.providerStatusDeltas === true ? { providerStatusDeltas: true } : {}),
       ...(subscription.modelCapabilityProfiles === true ? { modelCapabilityProfiles: true } : {}),
-    }).pipe(
-      Stream.map((event): Update => (current) => {
-        const next = applyServerConfigProjection(current, event);
-        return fetchedCatalogs.length === 0
-          ? next
-          : Option.map(next, (projection) =>
-              withFetchedMachineCatalogs(projection, fetchedCatalogs),
-            );
-      }),
-    );
-    const catalogUpdates = machineCatalogs.pipe(
-      Stream.map((catalogs): Update => (current) => {
-        fetchedCatalogs = catalogs;
-        return Option.map(current, (projection) =>
-          withFetchedMachineCatalogs(projection, catalogs),
-        );
-      }),
-    );
-
-    // One loop for both sources, so a fetched catalog never overwrites a newer config event.
-    yield* Stream.merge(configUpdates, catalogUpdates).pipe(
-      Stream.runForEach((update) =>
+    });
+    yield* configUpdates.pipe(
+      Stream.runForEach((event) =>
         Effect.gen(function* () {
           const current = yield* SubscriptionRef.get(state);
-          const next = update(current);
+          const next = applyServerConfigProjection(current, event);
           if (Option.isNone(next) || next.value === Option.getOrUndefined(current)) {
             return;
           }
@@ -926,12 +854,11 @@ export const makeEnvironmentServerConfigState = Effect.fn("EnvironmentServerConf
 function serverConfigStateChanges(
   environmentId: EnvironmentId,
   subscription: ServerConfigSubscriptionOptions,
-  machineCatalogs: Stream.Stream<ReadonlyArray<FetchedMachineCatalog>>,
 ) {
   return followStreamInEnvironment(
     environmentId,
     Stream.unwrap(
-      makeEnvironmentServerConfigState(subscription, machineCatalogs).pipe(
+      makeEnvironmentServerConfigState(subscription).pipe(
         Effect.map((state) =>
           SubscriptionRef.changes(state).pipe(
             Stream.filterMap((projection) =>
@@ -1125,97 +1052,6 @@ export function resolveServerConfigValue(
   return initialConfig ?? projection?.config ?? null;
 }
 
-/**
- * The provider-wide fields a workspace snapshot builds on. A live session, a sign-out, a
- * /usage-limits change, or a server rescan that changed the skills shows up here, so a snapshot
- * fetched before it no longer applies.
- */
-const snapshotBasis = (provider: ServerProviderEntry | undefined) =>
-  provider && {
-    enabled: provider.enabled,
-    models: provider.models,
-    // The digest stands for the lists, which load with a snapshot and must not unseat it.
-    ...(provider.catalogDigest === undefined
-      ? { slashCommands: provider.slashCommands, skills: provider.skills }
-      : { catalogDigest: provider.catalogDigest }),
-    ...(provider.workspaceRescannedAt === undefined
-      ? {}
-      : { workspaceRescannedAt: provider.workspaceRescannedAt }),
-  };
-
-interface FetchedWorkspaceSnapshot {
-  readonly instanceId: ProviderInstanceId;
-  readonly snapshot: ServerProviderWorkspaceSnapshot;
-  readonly basis: ReturnType<typeof snapshotBasis>;
-}
-
-const MAX_FETCHED_WORKSPACE_SNAPSHOTS = 32;
-
-/**
- * Servers with `providerWorkspaceSnapshotsOnDemand` leave per-cwd snapshots out of the config,
- * so the ones this client fetched are merged back in. Older servers send every snapshot and
- * their drops, so their config is used as is.
- */
-export function withFetchedWorkspaceSnapshots(
-  config: ServerConfig,
-  fetched: ReadonlyArray<FetchedWorkspaceSnapshot>,
-): ServerConfig {
-  if (
-    fetched.length === 0 ||
-    config.environment.capabilities.providerWorkspaceSnapshotsOnDemand !== true
-  ) {
-    return config;
-  }
-  return {
-    ...config,
-    providers: config.providers.map((provider) => {
-      // A dropped snapshot reads as lost, and the composer fetches it again.
-      const own = fetched.filter(
-        (entry) =>
-          entry.instanceId === provider.instanceId &&
-          Equal.equals(entry.basis, snapshotBasis(provider)),
-      );
-      return own.length === 0
-        ? provider
-        : { ...provider, workspaceSnapshots: own.map((entry) => entry.snapshot) };
-    }),
-  };
-}
-
-export function recordFetchedWorkspaceSnapshot(
-  current: ReadonlyArray<FetchedWorkspaceSnapshot>,
-  input: { readonly instanceId: ProviderInstanceId; readonly cwd: string; readonly fresh: boolean },
-  providers: ServerConfig["providers"],
-  configProvider: ServerProviderEntry | undefined,
-): ReadonlyArray<FetchedWorkspaceSnapshot> {
-  const basis = snapshotBasis(configProvider);
-  const snapshot = providers
-    .find((provider) => provider.instanceId === input.instanceId)
-    ?.workspaceSnapshots?.find((candidate) => candidate.cwd === input.cwd);
-  const stored = current.find(
-    (entry) => entry.instanceId === input.instanceId && entry.snapshot.cwd === input.cwd,
-  );
-  // A cached answer from the server would otherwise re-render every config reader.
-  if (
-    !input.fresh &&
-    snapshot &&
-    stored &&
-    Equal.equals(stored.snapshot, snapshot) &&
-    Equal.equals(stored.basis, basis)
-  ) {
-    return current;
-  }
-  // A fresh scan drops the cwd's snapshots for every provider, as the server does.
-  const kept = current.filter(
-    (entry) =>
-      entry.snapshot.cwd !== input.cwd || (!input.fresh && entry.instanceId !== input.instanceId),
-  );
-  if (!snapshot) return kept.length === current.length ? current : kept;
-  return [...kept, { instanceId: input.instanceId, snapshot, basis }].slice(
-    -MAX_FETCHED_WORKSPACE_SNAPSHOTS,
-  );
-}
-
 const USAGE_STALE_TIME_MS = 2 * 60_000;
 const USAGE_IDLE_TTL_MS = 30 * 60_000;
 const USAGE_MAX_STALE_MS = 60_000;
@@ -1261,8 +1097,6 @@ export function createServerEnvironmentAtoms<R, E>(
     readonly usageLimitSources?: boolean;
     readonly hostPressure?: boolean;
     readonly usageLimitsCommand?: boolean;
-    readonly providerCatalogsOnDemand?: boolean;
-    readonly providerCatalogDigests?: boolean;
     readonly providerStatusDeltas?: boolean;
     readonly modelCapabilityProfiles?: boolean;
     /** Machine refresh replies carry no providers; the config stream already delivers them. */
@@ -1278,37 +1112,22 @@ export function createServerEnvironmentAtoms<R, E>(
   };
   const requestKeybindingsOverridesOnly =
     options.omitKeybindings !== true && options.keybindingsOverridesOnly === true;
-  const fetchedMachineCatalogsAtom = Atom.family((environmentId: EnvironmentId) =>
-    Atom.make<ReadonlyArray<FetchedMachineCatalog>>([]).pipe(
-      Atom.keepAlive,
-      Atom.withLabel(`environment-data:server:fetched-machine-catalogs:${environmentId}`),
-    ),
-  );
   const configProjectionFamily = Atom.family((environmentId: EnvironmentId) =>
     runtime
-      .atom((get) =>
-        serverConfigStateChanges(
-          environmentId,
-          {
-            ...(options.omitKeybindings === true ? { omitKeybindings: true } : {}),
-            ...(requestKeybindingsOverridesOnly ? { keybindingsOverridesOnly: true } : {}),
-            ...(options.sparseSettings === true ? { sparseSettings: true } : {}),
-            ...(options.environmentThemes !== undefined
-              ? { environmentThemes: options.environmentThemes }
-              : {}),
-            ...(options.usageLimitSources === true ? { usageLimitSources: true } : {}),
-            ...(options.hostPressure === true ? { hostPressure: true } : {}),
-            ...(options.usageLimitsCommand === true ? { usageLimitsCommand: true } : {}),
-            ...(options.providerCatalogsOnDemand === true
-              ? { providerCatalogsOnDemand: true }
-              : {}),
-            ...(options.providerCatalogDigests === true ? { providerCatalogDigests: true } : {}),
-            ...(options.providerStatusDeltas === true ? { providerStatusDeltas: true } : {}),
-            ...(options.modelCapabilityProfiles === true ? { modelCapabilityProfiles: true } : {}),
-          },
-          // Scoped to the stream, which restarts with every new session.
-          AtomRegistry.toStream(get.registry, fetchedMachineCatalogsAtom(environmentId)),
-        ),
+      .atom(() =>
+        serverConfigStateChanges(environmentId, {
+          ...(options.omitKeybindings === true ? { omitKeybindings: true } : {}),
+          ...(requestKeybindingsOverridesOnly ? { keybindingsOverridesOnly: true } : {}),
+          ...(options.sparseSettings === true ? { sparseSettings: true } : {}),
+          ...(options.environmentThemes !== undefined
+            ? { environmentThemes: options.environmentThemes }
+            : {}),
+          ...(options.usageLimitSources === true ? { usageLimitSources: true } : {}),
+          ...(options.hostPressure === true ? { hostPressure: true } : {}),
+          ...(options.usageLimitsCommand === true ? { usageLimitsCommand: true } : {}),
+          ...(options.providerStatusDeltas === true ? { providerStatusDeltas: true } : {}),
+          ...(options.modelCapabilityProfiles === true ? { modelCapabilityProfiles: true } : {}),
+        }),
       )
       .pipe(
         Atom.setIdleTTL(5 * 60_000),
@@ -1319,12 +1138,6 @@ export function createServerEnvironmentAtoms<R, E>(
     readonly environmentId: EnvironmentId;
     readonly input: EnvironmentRpcInput<typeof WS_METHODS.subscribeServerConfig>;
   }) => configProjectionFamily(target.environmentId);
-  const fetchedWorkspaceSnapshotsAtom = Atom.family((environmentId: EnvironmentId) =>
-    Atom.make<ReadonlyArray<FetchedWorkspaceSnapshot>>([]).pipe(
-      Atom.keepAlive,
-      Atom.withLabel(`environment-data:server:fetched-workspace-snapshots:${environmentId}`),
-    ),
-  );
   const emptyConfigAtom = Atom.make<ServerConfig | null>(null).pipe(
     Atom.withLabel("environment-data:server:config:empty"),
   );
@@ -1332,25 +1145,15 @@ export function createServerEnvironmentAtoms<R, E>(
     if (environmentId === null) {
       return emptyConfigAtom;
     }
-    let previousProviders: ServerConfig["providers"] | undefined;
     return Atom.make((get): ServerConfig | null => {
       const projection = AsyncResult.getOrElse(
         get(configProjection({ environmentId, input: {} })),
         () => null,
       );
-      const config = resolveServerConfigValue(
+      return resolveServerConfigValue(
         projection,
         get(options.initialConfigValueAtom(environmentId)),
       );
-      if (config === null) return null;
-      const merged = withFetchedWorkspaceSnapshots(
-        config,
-        get(fetchedWorkspaceSnapshotsAtom(environmentId)),
-      );
-      if (merged === config) return config;
-      // Keep provider identities stable across config events; the projection already reuses the rest.
-      previousProviders = reuseUnchanged(previousProviders, merged.providers);
-      return { ...merged, providers: previousProviders };
     }).pipe(Atom.withLabel(`environment-data:server:config:${environmentId}`));
   });
   const updateStateValueAtom = Atom.family((environmentId: EnvironmentId) =>
@@ -2151,57 +1954,11 @@ export function createServerEnvironmentAtoms<R, E>(
     refreshProviders: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:refresh-providers",
       tag: WS_METHODS.serverRefreshProviders,
-      // A rescan during the request must leave the stored basis behind the new stamp.
-      onStart: ({ environmentId, input }, registry) =>
-        registry
-          .get(configValueAtom(environmentId))
-          ?.providers.find((provider) => provider.instanceId === input.instanceId),
-      execute: (input, registry, environmentId) => {
-        const { instanceId, cwd } = input;
-        const provider =
-          instanceId === undefined || cwd === undefined
-            ? undefined
-            : registry
-                .get(configValueAtom(environmentId))
-                ?.providers.find((candidate) => candidate.instanceId === instanceId);
-        return requestGuarded(WS_METHODS.serverRefreshProviders, {
+      execute: (input) =>
+        requestGuarded(WS_METHODS.serverRefreshProviders, {
           ...input,
-          workspaceSnapshotsOnDemand: true,
           ...(options.usageLimitsCommand === true ? { usageLimitsCommand: true } : {}),
-          ...(options.providerCatalogsOnDemand === true ? { providerCatalogsOnDemand: true } : {}),
           ...(options.omitRefreshedProviders === true ? { omitProviders: true } : {}),
-          // The held lists are stale or missing, so the cwd snapshot brings the current ones.
-          ...(provider?.catalogDigest !== undefined &&
-          provider.loadedCatalogDigest !== provider.catalogDigest
-            ? { machineCatalog: true }
-            : {}),
-        });
-      },
-      onSuccess: ({ environmentId, input }, registry, result, startedProvider) =>
-        Effect.sync(() => {
-          const { instanceId, cwd } = input;
-          if (instanceId === undefined || cwd === undefined) return;
-          const refreshed = result.providers.find((provider) => provider.instanceId === instanceId);
-          if (refreshed?.catalogDigest !== undefined) {
-            const catalog = {
-              instanceId,
-              digest: refreshed.catalogDigest,
-              slashCommands: refreshed.slashCommands,
-              skills: refreshed.skills,
-            };
-            registry.update(fetchedMachineCatalogsAtom(environmentId), (current) => [
-              ...current.filter((entry) => entry.instanceId !== instanceId),
-              catalog,
-            ]);
-          }
-          registry.update(fetchedWorkspaceSnapshotsAtom(environmentId), (current) =>
-            recordFetchedWorkspaceSnapshot(
-              current,
-              { instanceId, cwd, fresh: input.fresh === true },
-              result.providers,
-              startedProvider,
-            ),
-          );
         }),
       concurrency: {
         mode: "singleFlight",
