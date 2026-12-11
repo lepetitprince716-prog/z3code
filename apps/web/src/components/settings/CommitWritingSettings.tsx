@@ -45,15 +45,15 @@ const MODE_OPTIONS: Record<SourceControlWritingStyleMode, { label: string; descr
   {
     repo_conventions: {
       label: msg("Repository conventions"),
-      description: msg("Commit messages follow each project's conventions."),
+      description: msg("Tells agents to follow each project's commit conventions."),
     },
     conventional_commits: {
       label: msg("Conventional Commits"),
-      description: msg("Commit subjects start with a Conventional Commits prefix."),
+      description: msg("Tells agents to start commit subjects with a Conventional Commits prefix."),
     },
     custom: {
       label: msg("Custom instructions"),
-      description: msg("Your instructions shape commit messages."),
+      description: msg("Tells agents to follow your instructions for commit messages."),
     },
   };
 
@@ -147,7 +147,10 @@ export function CommitWritingSettingsSection() {
     (entry) => entry.instanceId === activeSelection.instanceId,
   );
   return (
-    <SettingsSection id="source-control-text-generation" title={gt`Commit messages`}>
+    <SettingsSection
+      id="source-control-text-generation"
+      title={gt`Commit messages and branch naming`}
+    >
       <SettingsRow
         serverScoped
         settingKeys={["sourceControlWritingStyle"]}
@@ -270,11 +273,11 @@ export function CommitWritingSettingsSection() {
           serverScoped
           settingKeys={["sourceControlWriterModelSelection"]}
           {...setting("source-control-writer-model")}
-          description={gt`Model for commit messages and branch or bookmark names. When disabled, use the text generation model configured for this environment.`}
+          description={gt`Model for generated branch names. When disabled, use the text generation model configured for this environment.`}
           control={
             !hasServerTargets ? (
               <span className="text-sm text-muted-foreground">
-                <T>Connect an environment to choose its commit writer model.</T>
+                <T>Connect an environment to choose its branch naming model.</T>
               </span>
             ) : (
               <div className="flex flex-wrap items-center justify-end gap-2">
@@ -292,7 +295,7 @@ export function CommitWritingSettingsSection() {
                     instanceEntries={writerEntries}
                     modelOptionsByInstance={modelOptionsByInstance}
                     triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
-                    triggerAriaLabel={gt`Commit writer model`}
+                    triggerAriaLabel={gt`Branch naming model`}
                     {...(mixedWriterModel ? { triggerLabel: gt`Mixed` } : {})}
                     {...(environmentId
                       ? {
@@ -310,7 +313,7 @@ export function CommitWritingSettingsSection() {
                       if (reason) {
                         toastManager.add({
                           type: "error",
-                          title: gt`Commit writer model not saved`,
+                          title: gt`Branch naming model not saved`,
                           description: reason,
                         });
                         return;
@@ -360,7 +363,7 @@ export function CommitWritingSettingsSection() {
                       if (reason) {
                         toastManager.add({
                           type: "error",
-                          title: gt`Writer model not saved`,
+                          title: gt`Branch naming model not saved`,
                           description: reason,
                         });
                         return;
@@ -376,7 +379,7 @@ export function CommitWritingSettingsSection() {
                         : null,
                     });
                   }}
-                  aria-label={gt`Use a separate commit writer model`}
+                  aria-label={gt`Use a separate branch naming model`}
                 />
               </div>
             )

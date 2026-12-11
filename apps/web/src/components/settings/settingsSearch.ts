@@ -883,7 +883,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/providers",
     searchTerms: [
       msg(
-        "model api api key openai openrouter anthropic ollama lm studio custom endpoint base url thread titles commit messages",
+        "model api api key openai openrouter anthropic ollama lm studio custom endpoint base url thread titles branch names",
       ),
     ],
     providerSettingsOnly: true,
@@ -948,9 +948,9 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "source-control-writer-model",
-    title: msg("Commit writer model"),
+    title: msg("Branch naming model"),
     to: "/settings/worktrees",
-    searchTerms: [msg("override generated commit messages branch bookmark")],
+    searchTerms: [msg("override generated branch names model")],
     environmentOnly: true,
     scope: "project-defaults",
   },

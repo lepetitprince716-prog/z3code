@@ -25,17 +25,15 @@ Configure whether `Enter` sends or requires `mod+Enter` in **Settings → Chat �
 
 In the model picker, use `Left`/`Shift+Tab` to move to the provider list, `Right` to return to search or move into effort levels, and `Up`/`Down`/`Enter` to select.
 
-## Copy pull request and thread references
+## Copy a thread reference
 
-- `mod+shift+c`: Copies the open PR's URL (or copies a thread chip link when no PR is open).
-- `mod+shift+k`: Copies the open PR's `#number`.
+- `mod+shift+c`: Copies a link to the current thread. Paste it into a composer to reference that thread.
 
-Remap under **Copy Link or Thread** and **Copy Number** in **Settings → Keybindings**.
+Remap **Thread: Copy Reference** in **Settings → Keybindings**.
 
 ## Find
 
 - **Current thread** (`chat.find`, default `mod+f` outside terminals/previews): Searches all messages and plans in the thread (requires an up-to-date server). Use `Enter` / `Shift+Enter` to step through matches and `Esc` to close.
-- **Diffs** (`mod+f` inside a diff or PR Code tab): Searches all loaded files in the diff, unfolding matching files. Not configurable. Very large uncommitted diffs only search files loaded so far.
 - **PDF** (`preview.find`, default `mod+f`): Search the loaded document with the PDF pane focused. Press Esc to close Find.
 
 ## Hardware keyboards on iPad and Android
@@ -89,7 +87,7 @@ The last matching rule in `keybindings.json` wins, even across different command
 ## Reserved and platform shortcuts
 
 - `mod+w` (desktop) closes the focused terminal, the selected range of right-panel tabs, or the active tab if there is no range. On web, browsers intercept `mod+w`. Rebind `rightPanel.close` and `terminal.close` to a shortcut such as `alt+w`.
-- `mod+shift+t`: Reopens the last closed panel tab (files, diffs, PRs) in order. Rebind on web if your browser intercepts it.
+- `mod+shift+t`: Reopens the last closed view, including file tabs. Rebind on web if your browser intercepts it.
 - Keep `!terminalFocus` when remapping shortcuts that shouldn't intercept terminal input. `sidebar.toggle` ignores `Ctrl+B` inside terminals so `tmux` keeps its prefix (`Cmd+B` still works on macOS).
 
 ## Desktop quit shortcut

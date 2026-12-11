@@ -55,9 +55,8 @@ const QUERY_MAX_ROWS = 256;
 const QUERY_MAX_BYTES = 32 * 1024 * 1024;
 const QUERY_MAX_PAYLOAD_BYTES = 4 * 1024 * 1024;
 const QUERY_MAX_AGE_MS = 30 * 24 * 60 * 60_000;
-// A stats answer saves one row per listed PR, so the bounds index is walked once per batch of
-// saves. Each walk trims a batch below the caps, so the caps hold between walks. The batch count
-// lives in the database, so tabs sharing it share one count.
+// Batch query cache pruning to avoid walking the bounds index on every write. The batch count
+// lives in the database so tabs sharing it share one count.
 const QUERY_PRUNE_BATCH_ROWS = 32;
 const QUERY_PRUNE_BATCH_BYTES = 1024 * 1024;
 const CATALOG_KEY = "document";

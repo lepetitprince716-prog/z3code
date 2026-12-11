@@ -1882,7 +1882,7 @@ export function ThreadsSettingsPanel() {
           serverScoped
           settingKeys={["textGenerationModelSelection"]}
           {...setting("text-generation-model")}
-          description={gt`For thread titles and other generated text. Commit message writing is configured in Worktrees. Text generators from Providers also appear here.`}
+          description={gt`For thread titles and other generated text. A separate branch naming model can be configured in Worktrees. Text generators from Providers also appear here.`}
           resetAction={
             hasServerTargets && isTextGenerationModelDirty ? (
               <SettingResetButton

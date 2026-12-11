@@ -1642,7 +1642,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
       organization: "Example Corp",
       settings: {
         defaultRuntimeMode: { value: "approval-required", locked: false },
-        newWorktreesStartFromOrigin: { value: false, locked: true },
+        defaultAutoPull: { value: false, locked: true },
       },
     };
 
@@ -1674,47 +1674,47 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         yield* fs.writeFileString(
           config.settingsPath,
           JSON.stringify({
-            newWorktreesStartFromOrigin: true,
-            projectSettingsOverrides: { [projectId]: { newWorktreesStartFromOrigin: true } },
+            defaultAutoPull: true,
+            projectSettingsOverrides: { [projectId]: { defaultAutoPull: true } },
           }),
         );
 
         const settings = yield* service.getSettings;
-        assert.isFalse(settings.newWorktreesStartFromOrigin);
-        assert.isFalse(settings.projectSettingsOverrides[projectId]?.newWorktreesStartFromOrigin);
+        assert.isFalse(settings.defaultAutoPull);
+        assert.isFalse(settings.projectSettingsOverrides[projectId]?.defaultAutoPull);
         assert.deepEqual(service.managedPolicy, {
           organization: "Example Corp",
-          lockedSettings: ["newWorktreesStartFromOrigin"],
+          lockedSettings: ["defaultAutoPull"],
         });
 
         const rejected = yield* service
-          .updateSettings({ newWorktreesStartFromOrigin: true, defaultAutoPull: true })
+          .updateSettings({ defaultAutoPull: true, fastWorktreeCheckout: true })
           .pipe(Effect.flip);
         assert.equal(rejected.operation, "write-managed-setting");
-        assert.equal(rejected.managedSetting, "newWorktreesStartFromOrigin");
+        assert.equal(rejected.managedSetting, "defaultAutoPull");
         assert.equal(
           rejected.message,
-          "newWorktreesStartFromOrigin is managed by Example Corp and cannot be changed.",
+          "defaultAutoPull is managed by Example Corp and cannot be changed.",
         );
-        assert.isFalse((yield* service.getSettings).defaultAutoPull);
+        assert.isFalse((yield* service.getSettings).fastWorktreeCheckout);
 
         const projectRejected = yield* service
           .updateSettings({
-            projectSettingsOverrides: { [projectId]: { newWorktreesStartFromOrigin: true } },
+            projectSettingsOverrides: { [projectId]: { defaultAutoPull: true } },
           })
           .pipe(Effect.flip);
-        assert.equal(projectRejected.managedSetting, "newWorktreesStartFromOrigin");
+        assert.equal(projectRejected.managedSetting, "defaultAutoPull");
 
         // Unrelated writes, and writes that keep the locked value, go through.
         yield* service.updateSettings({
-          newWorktreesStartFromOrigin: false,
-          defaultAutoPull: true,
+          defaultAutoPull: false,
+          fastWorktreeCheckout: true,
         });
-        assert.isTrue((yield* service.getSettings).defaultAutoPull);
+        assert.isTrue((yield* service.getSettings).fastWorktreeCheckout);
 
         // The user's own value stays on disk, ready for when the policy is removed.
         const stored = JSON.parse(yield* fs.readFileString(config.settingsPath));
-        assert.isTrue(stored.newWorktreesStartFromOrigin);
+        assert.isTrue(stored.defaultAutoPull);
       }).pipe(Effect.provide(layerServerSettings(policy))),
     );
 

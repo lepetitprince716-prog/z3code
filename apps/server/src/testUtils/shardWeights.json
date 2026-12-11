@@ -143,7 +143,6 @@
   "src/textGeneration/AntigravityTextGeneration.test.ts": 0.5,
   "src/textGeneration/CodexTextGeneration.test.ts": 0.5,
   "src/textGeneration/OpenCode2TextGeneration.test.ts": 1.4,
-  "src/textGeneration/ThreadTitleLinks.test.ts": 0.5,
   "src/usage/UsageLimitSources.test.ts": 0.6,
   "src/usage/UsageService.test.ts": 0.9,
   "src/usage/cliproxyApi.test.ts": 0.5,

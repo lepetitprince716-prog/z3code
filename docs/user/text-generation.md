@@ -1,6 +1,6 @@
 # Text generation models
 
-T3 Code uses an LLM for lightweight background text tasks: thread titles, branch names, and commit messages. Configure the default in **Settings → Threads → Text generation model**. To choose a separate model for commit messages and branch names, use **Settings → Worktrees**.
+T3 Code uses an LLM for lightweight background text tasks: thread titles and branch names. Configure the default in **Settings → Threads → Text generation model**. To choose a separate model for branch names, use **Settings → Worktrees**.
 
 By default, a coding agent handles these tasks by starting a session per request. Adding a dedicated **text generator** API is usually much faster and cheaper.
 

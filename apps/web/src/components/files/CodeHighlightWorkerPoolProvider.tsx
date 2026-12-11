@@ -18,7 +18,7 @@ export class CodeHighlightWorkerError extends Schema.TaggedError<CodeHighlightWo
   },
 ) {
   override get message(): string {
-    return `Diff worker operation ${this.operation} failed for theme ${this.themeName}.`;
+    return `Code highlighting worker operation ${this.operation} failed for theme ${this.themeName}.`;
   }
 }
 
