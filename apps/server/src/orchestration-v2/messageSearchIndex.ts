@@ -28,18 +28,17 @@ const excludedThreadSql = (alias: string) => `
       OR json_extract(${alias}.payload_json, '$.lineage.sideChat') IS 1
       OR json_extract(${alias}.payload_json, '$.lineage.workflowStep') IS 1
       OR json_type(${alias}.payload_json, '$.delegatedFrom') IS 'object'
-      OR json_extract(${alias}.payload_json, '$.handoff.state') IS 'departed'
     )
   )
 `;
 
-/** Threads eligible for thread search (not archived, deleted, delegated, subagent, side chat, workflow step, or departed). */
+/** Threads eligible for thread search (not archived, deleted, delegated, subagent, side chat, workflow step). */
 export const searchableThreadCondition = (sql: SqlClient.SqlClient, alias = "threads") =>
   sql.literal(`NOT (${excludedThreadSql(alias)})`);
 
 /**
  * Exclude attachment placeholders, generated notices, and non-searchable threads
- * (subagents, remote delegates, side chats, workflow steps, departed moves, archived, deleted).
+ * (subagents, remote delegates, side chats, workflow steps, archived, deleted).
  * Migration triggers, backfill, rebuild and scans share this predicate; `row` may be `new`.
  */
 export const indexedMessageCondition = (sql: SqlClient.SqlClient, row = "messages") =>

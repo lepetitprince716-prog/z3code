@@ -82,7 +82,6 @@ import {
 import { useUsageLimitsPanel } from "./chat/useUsageLimitsPanel";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
 import { useChatShortcuts } from "./chat/useChatShortcuts";
-import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
 import { canMoveThreadWorkspaceAtom } from "../state/threadWorkspace";
 import { MissingWorkspaceWarning } from "./chat/ThreadWorkspaceDialog";
 import { ChatBannerLane } from "./chat/ChatBannerLane";
@@ -1316,8 +1315,7 @@ export default function ChatView(props: ChatViewProps) {
             canMoveWorkspace &&
             canOperateThread &&
             activeThreadShell?.archivedAt === null &&
-            activeThreadShell.lineage.relationshipToParent !== "subagent" &&
-            threadCanStartHandoff(activeThreadShell.handoff),
+            activeThreadShell.lineage.relationshipToParent !== "subagent",
         }
       : null;
   const activeProjectSettings = resolveProjectSettings(

@@ -183,7 +183,6 @@ import {
   useEnvironmentScope,
   useEnvironmentsWithScope,
 } from "../state/session";
-import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
 import { openThreadWorkspaceDialog, readCanMoveThreadWorkspace } from "../state/threadWorkspace";
 import {
   buildThreadRouteParams,
@@ -3172,7 +3171,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               hasCompletedRun: canMarkLatestRunUnread(thread.latestRun),
               canMoveWorkspace:
                 thread.lineage.relationshipToParent !== "subagent" &&
-                threadCanStartHandoff(thread.handoff) &&
                 readCanMoveThreadWorkspace(threadRef.environmentId),
               canTurnIntoProject: canTurnThreadIntoProject(threadRef),
               canRename: !fromSearch,

@@ -1,9 +1,4 @@
-import {
-  type EnvironmentId,
-  type OrchestrationV2ThreadShell,
-  type PeerLinkSummary,
-  WS_METHODS,
-} from "@t3tools/contracts";
+import { type EnvironmentId, type PeerLinkSummary, WS_METHODS } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -92,8 +87,3 @@ export function peerLinkHealth(link: PeerLinkSummary, now: DateTime.Utc): PeerLi
   const days = Math.ceil(Duration.toDays(DateTime.distance(now, link.expiresAt)));
   return { kind: "reachable", expiresInDays: days <= EXPIRY_WARNING_DAYS ? days : null };
 }
-
-type ThreadHandoff = NonNullable<OrchestrationV2ThreadShell["handoff"]>;
-
-export const threadCanStartHandoff = (handoff: ThreadHandoff | null | undefined): boolean =>
-  handoff == null || handoff.state === "failed";

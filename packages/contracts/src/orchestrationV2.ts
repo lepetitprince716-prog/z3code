@@ -2621,7 +2621,6 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   linkOrigin: Schema.optional(OrchestrationV2LinkOrigin),
   delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
   workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
-  handoff: Schema.optional(OrchestrationV2ThreadHandoff),
   latestRunId: Schema.NullOr(RunId),
   latestRunRequestedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   latestRunStartedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
@@ -2716,7 +2715,6 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   linkOrigin: OrchestrationV2ThreadShell.fields.linkOrigin,
   delegatedFrom: OrchestrationV2ThreadShell.fields.delegatedFrom,
   workflowRun: OrchestrationV2ThreadShell.fields.workflowRun,
-  handoff: OrchestrationV2ThreadShell.fields.handoff,
   latestRunId: Schema.optionalKey(OrchestrationV2ThreadShell.fields.latestRunId),
   latestRunRequestedAt: OrchestrationV2ThreadShell.fields.latestRunRequestedAt,
   latestRunStartedAt: OrchestrationV2ThreadShell.fields.latestRunStartedAt,
@@ -4271,29 +4269,6 @@ const OrchestrationV2InternalCommand = Schema.Union([
         sections: Schema.optional(Schema.Array(PullRequestWakeSection)),
       }),
     ),
-  }),
-  /**
-   * Lifts the fence from a thread that was moved here over a link below full access. Internal:
-   * only a user of this environment may, and no MCP caller can send it.
-   */
-  Schema.Struct({
-    type: Schema.Literal("thread.link-origin.adopt"),
-    commandId: CommandId,
-    threadId: ThreadId,
-  }),
-  /**
-   * Sets where a thread is in a move to a linked environment, or clears it
-   * (`handoff: null`). Moving to `pending` or `departing` requires none in
-   * progress, and `departing` requires no live or queued run, so a turn and
-   * a move never overlap. `expected` is the state this transition is from.
-   */
-  Schema.Struct({
-    type: Schema.Literal("thread.handoff.update"),
-    commandId: CommandId,
-    threadId: ThreadId,
-    expected: Schema.NullOr(Schema.Literals(["pending", "departing", "departed", "failed"])),
-    handoff: Schema.NullOr(OrchestrationV2ThreadHandoff),
-    acceptRequestId: Schema.optional(TurnItemId),
   }),
   /**
    * Records a delegated task that runs in a linked environment: the task, its
