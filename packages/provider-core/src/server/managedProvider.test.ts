@@ -122,7 +122,6 @@ function layerProviderHost(input: {
       shouldRunBackgroundWork: () => Effect.succeed(input.runBackgroundWork),
       ...(input.awaitServerReady ? { awaitServerReady: input.awaitServerReady } : {}),
       resolveAttachmentPath: () => null,
-      credentials: () => Effect.die("unused"),
     }),
   );
 }
