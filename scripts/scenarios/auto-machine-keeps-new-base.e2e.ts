@@ -108,15 +108,18 @@ test(
       await screen.getByRole("combobox", "Workspace").getByText("New worktree").waitFor();
       await screen.getByRole("textbox").fill("Plan the next change");
       await screen.getByRole("button", "Submit message").tap();
-      await screen.getByRole("button", /^Changes vs /).waitFor();
-      await app.screenshot("worktree-after-automatic-routing");
-      const { stdout } = await git("worktree", "list", "--porcelain", "-z");
-      const worktree = stdout
-        .split("\0")
-        .filter((line) => line.startsWith("worktree "))
-        .map((line) => line.slice("worktree ".length))
-        .find((path) => path !== destination);
+      const findWorktree = async () => {
+        const { stdout } = await git("worktree", "list", "--porcelain", "-z");
+        return stdout
+          .split("\0")
+          .filter((line) => line.startsWith("worktree "))
+          .map((line) => line.slice("worktree ".length))
+          .find((path) => path !== destination);
+      };
+      await expect.poll(findWorktree).toBeDefined();
+      const worktree = await findWorktree();
       if (!worktree) throw new Error("The destination did not create a worktree.");
+      await app.screenshot("worktree-after-automatic-routing");
       const head = await git("-C", worktree, "log", "-1", "--format=%s");
       expect(head.stdout.trim()).toBe("Initial commit");
     } finally {

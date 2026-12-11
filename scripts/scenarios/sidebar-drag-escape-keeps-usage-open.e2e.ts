@@ -4,7 +4,7 @@ import { expect } from "e2e";
 import { test, WEB } from "./t3.ts";
 
 test(
-  "Escape cancels a sidebar thread drag without leaving Pull Requests",
+  "Escape cancels a sidebar thread drag without leaving Usage",
   WEB,
   async ({ t3, app, browser, screen }) => {
     const project = await t3.project("demo");
@@ -13,7 +13,7 @@ test(
     await screen.getByRole("option", /Multi turn/).waitFor();
     await browser.keyboard.press("Escape");
     const thread = await t3.thread({ project, title: "Release checklist", messages: ["Start"] });
-    await t3.open("/pull-requests");
+    await t3.open("/usage");
     const row = `[data-sidebar-row$=":${thread.threadId}"]`;
     await browser.locator(row).waitFor();
     const start = await browser.evaluate((selector) => {
@@ -29,8 +29,8 @@ test(
       await ghost.waitFor();
       await browser.keyboard.press("Escape");
       await ghost.waitFor({ state: "hidden" });
-      await app.screenshot("pull-requests-after-cancelling-drag");
-      expect(await browser.evaluate(() => location.pathname === "/pull-requests")).toBe(true);
+      await app.screenshot("usage-after-cancelling-drag");
+      expect(await browser.evaluate(() => location.pathname === "/usage")).toBe(true);
     } finally {
       await browser.mouse.up();
     }

@@ -3,7 +3,7 @@ import { expect } from "e2e";
 import { test, WEB } from "./t3.ts";
 
 test(
-  "Going back from Pull Requests reveals the reopened thread in the sidebar",
+  "Going back from Usage reveals the reopened thread in the sidebar",
   WEB,
   async ({ t3, app, browser, screen }) => {
     const project = await t3.project("first-project");
@@ -17,7 +17,7 @@ test(
 
     const threadRow = browser.locator(`[data-sidebar-row$=":${thread.threadId}"]`);
     await threadRow.waitFor({ timeout: 120_000 });
-    await screen.getByRole("button", "Pull requests", { exact: true }).click();
+    await screen.getByRole("button", "Usage", { exact: true }).click();
     await screen.getByRole("button", "Back", { exact: true }).waitFor();
 
     await screen.getByRole("combobox", "Projects", { exact: true }).click();
@@ -27,7 +27,7 @@ test(
 
     await browser.back();
     await screen.getByText("Resume earlier work", { exact: true }).waitFor();
-    await app.screenshot("thread-reopened-from-pull-requests");
+    await app.screenshot("thread-reopened-from-usage");
     await expect(threadRow).toBeVisible();
   },
 );

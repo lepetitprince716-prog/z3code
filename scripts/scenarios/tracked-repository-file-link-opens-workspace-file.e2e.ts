@@ -10,9 +10,9 @@ import { run } from "./shell.ts";
 import { makeState, runPromise, test, WEB } from "./t3.ts";
 
 test(
-  "A file inside the workspace opens in the right panel from a tracked repository diff",
+  "A file inside the workspace opens in the right panel from a tracked repository file link",
   WEB,
-  async ({ t3, app, browser, screen }) => {
+  async ({ t3, app, screen }) => {
     const project = await t3.project("demo", { ".gitignore": "/api/\n" });
     const repository = `${project}/api`;
     const file = "api-notes.txt";
@@ -28,7 +28,7 @@ test(
           "-c",
           "user.name=Scenario",
           "-c",
-          "user.email=scenario@example.invalid",
+          "user.email=scenario@example.com",
           "commit",
           "-m",
           "API baseline",
@@ -62,16 +62,14 @@ test(
         });
       }).pipe(Effect.provide(FetchHttpClient.layer)),
     );
-    const thread = await t3.thread({ project, title: "Inspect API changes", messages: ["first"] });
+    const thread = await t3.thread({
+      project,
+      title: "Inspect API changes",
+      messages: [`See :codex-file-citation{path="api/${file}"}`],
+    });
     await t3.open(thread);
-
-    await screen.getByRole("button", "Toggle right panel", { exact: true }).tap();
-    await screen.getByText("Diff", { exact: true }).tap();
-    await screen.getByRole("button", /^Diff scope:/).tap();
-    await screen.getByRole("menuitemradio", "Uncommitted", { exact: true }).tap();
-    await screen.getByRole("button", /^Repository:/).tap();
-    await screen.getByRole("menuitemradio", "api", { exact: true }).tap();
-    await browser.locator("[data-title]").filter({ hasText: file }).click();
+    await screen.getByRole("button", /^Agent See/).tap();
+    await screen.getByRole("link", file, { exact: true }).tap();
 
     await app.screenshot("right-panel-after-opening-tracked-file");
     await expect(screen.getByRole("button", `Close ${file}`, { exact: true })).toBeVisible();
