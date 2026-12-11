@@ -883,6 +883,42 @@
       }
     ]
   ],
+  "5a9474b2f7645ae6": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["已使用浏览器 ", ["count"], " 次"]
+      }
+    ]
+  ],
+  "f3690a499decb08a": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["尝试使用浏览器 ", ["count"], " 次"]
+      }
+    ]
+  ],
+  "df0f9b6677bfbb61": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["已阅读浏览器指南 ", ["count"], " 次"]
+      }
+    ]
+  ],
+  "421419ef68638893": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["尝试阅读浏览器指南 ", ["count"], " 次"]
+      }
+    ]
+  ],
   "2fdb19ea67ff5c1b": [
     [
       "count",
@@ -3624,6 +3660,34 @@
       }
     ]
   ],
+  "b23fd78db8de757f": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "已使用浏览器",
+        "declined": "已拒绝使用浏览器",
+        "failed": "使用浏览器失败",
+        "inProgress": "正在使用浏览器",
+        "other": "正在使用浏览器",
+        "stopped": "已停止使用浏览器"
+      }
+    ]
+  ],
+  "a8b4c775cf563ec2": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "已阅读浏览器指南",
+        "declined": "已拒绝阅读浏览器指南",
+        "failed": "阅读浏览器指南失败",
+        "inProgress": "正在阅读浏览器指南",
+        "other": "正在阅读浏览器指南",
+        "stopped": "已停止阅读浏览器指南"
+      }
+    ]
+  ],
   "946012c2d263ccd3": "正在思考",
   "e9425ec49c42b470": "已思考",
   "547f96861c267f10": "已读取文件",
@@ -3814,6 +3878,8 @@
   "3b27f87b265de32a": "丢弃待发送附件",
   "465f0a0a3fb6f95c": "发送附件",
   "badd5d18a9ce67c5": "发送消息",
+  "5d0554f100485e79": "使用浏览器",
+  "4d704b6f3ee28d0b": "阅读浏览器指南",
   "0a88f7770070aeed": ["终端 ", ["number"]],
   "c6fd2848c9e031cd": ["许可证条目 ", ["number"], " 不是对象。"],
   "2b05c9878fcc5d2a": ["许可证条目 ", ["number"], " 的结构无效。"],
@@ -12484,6 +12550,25 @@
   "70f2226cebb3a0b0": "重置分支命名说明为默认值",
   "fbda18083a6279a9": "各不相同。输入指令后将应用到所有所选目标。",
   "dbbca9164c6ebe4b": "使用 julius/，后接 issue ID 和简短说明。",
+  "cadbcbb764619c0a": "正在检查 ego lite…",
+  "26de28405beeaf5c": [
+    "未安装 ego lite，智能体无法使用浏览器工具。",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "获取 ego lite"
+    }
+  ],
+  "aa12834a80447de0": "智能体可以使用浏览器工具，由 ego lite 驱动。",
+  "a7907fefb3e0e511": [
+    "智能体可以使用浏览器工具，由 ego lite ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " 驱动。"
+  ],
   "cfbbe439fd61d6dd": "要连接的 ChatGPT 账户",
   "b0f535667fb1e651": "重新连接 ChatGPT",
   "0060cf3253f851c6": "请在 OpenAI 页面使用此处选择的账户登录。",
@@ -16353,6 +16438,8 @@
   "f1c5283ef348ebb4": "会话 超时 活动 侧边栏",
   "06fc34ffaa476b64": "通知 声音 提醒 完成 输入 批准 桌面",
   "e53926e46882fb86": "通知 提示 弹窗 完成 输入 批准 失败",
+  "4aade0e144617518": "浏览器",
+  "4988a9c2827d002b": "浏览器 ego lite 智能体 网页 截图 浏览器工具",
   "5ac8ffe5a0115823": "语言 区域 翻译 english deutsch german español spanish français french português portuguese brasil brazilian chinese 中文 简体中文 japanese 日本語 korean 한국어 russian русский 瑞典语 swedish svenska sprache idioma langue 语言 言語 언어 язык",
   "c07429ef849c64c3": "时间格式 时钟 区域 系统 浏览器 操作系统 12 小时 24 小时",
   "91e5a5c66217e7d0": "输出 token 段落 缓冲 等待 轮次 旧版",

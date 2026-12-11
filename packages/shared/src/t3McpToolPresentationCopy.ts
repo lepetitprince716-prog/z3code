@@ -68,6 +68,8 @@ const DISPLAY_NAMES: ReadonlyMap<string, string> = new Map([
   ["Discard a pending attachment", msg("Discard a pending attachment")],
   ["Send attachments", msg("Send attachments")],
   ["Send a message", msg("Send a message")],
+  ["Use the browser", msg("Use the browser")],
+  ["Read the browser guide", msg("Read the browser guide")],
 ]);
 
 /** @public */

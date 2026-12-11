@@ -1035,6 +1035,13 @@ export const ServerDirectEndpoint = Schema.Struct({
 });
 export type ServerDirectEndpoint = typeof ServerDirectEndpoint.Type;
 
+/** Whether ego lite, the browser agents drive, is installed on the host. `version` is read on macOS only. */
+export const BrowserAvailability = Schema.Struct({
+  available: Schema.Boolean,
+  version: Schema.optionalKey(TrimmedNonEmptyString),
+});
+export type BrowserAvailability = typeof BrowserAvailability.Type;
+
 /**
  * A stretch where the server's event loop could not run, so it answered
  * nothing and clients may have dropped the connection.

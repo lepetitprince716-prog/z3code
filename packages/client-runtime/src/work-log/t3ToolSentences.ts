@@ -1084,4 +1084,38 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
         )}`,
     },
   ],
+  [
+    "Use\nUsing\nUsed\nthe browser",
+    {
+      detail: ({ status }: { status: string }) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Using the browser",
+            completed: "Used the browser",
+            failed: "Failed to use the browser",
+            declined: "Declined to use the browser",
+            stopped: "Stopped using the browser",
+            other: "Using the browser",
+          },
+        )}`,
+    },
+  ],
+  [
+    "Read\nReading\nRead\nthe browser guide",
+    {
+      detail: ({ status }: { status: string }) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Reading the browser guide",
+            completed: "Read the browser guide",
+            failed: "Failed to read the browser guide",
+            declined: "Declined to read the browser guide",
+            stopped: "Stopped reading the browser guide",
+            other: "Reading the browser guide",
+          },
+        )}`,
+    },
+  ],
 ]);

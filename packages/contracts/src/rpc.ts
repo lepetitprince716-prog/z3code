@@ -321,6 +321,7 @@ import {
   PreviewStopLocalServerInput,
 } from "./localServer.ts";
 import {
+  BrowserAvailability,
   ServerConfigStreamEvent,
   DesktopUpdateCommitInput,
   OtlpEndpointCheckInput,
@@ -508,6 +509,7 @@ export const WS_METHODS = {
   toolsList: "tools.list",
   toolsAgentMcpServers: "tools.agentMcpServers",
   serverGetProviderRuntimeModeLimits: "server.getProviderRuntimeModeLimits",
+  serverReadBrowserAvailability: "server.readBrowserAvailability",
   serverUpdateProvider: "server.updateProvider",
   serverUpdateServer: "server.updateServer",
   serverUpdateServerWithProgress: "server.updateServerWithProgress",
@@ -716,6 +718,13 @@ const WsServerGetProviderRuntimeModeLimitsRpc = Rpc.make(
     error: EnvironmentAuthorizationError,
   },
 );
+
+/** Reads again whether ego lite is installed; the host reads it once at start and on this call. */
+const WsServerReadBrowserAvailabilityRpc = Rpc.make(WS_METHODS.serverReadBrowserAvailability, {
+  payload: Schema.Struct({}),
+  success: BrowserAvailability,
+  error: EnvironmentAuthorizationError,
+});
 
 const WsServerUpdateProviderRpc = Rpc.make(WS_METHODS.serverUpdateProvider, {
   payload: ServerProviderUpdateInput,
@@ -2269,6 +2278,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerDeleteAcpRegistrySessionRpc,
   WsServerListAcpRegistryProvidersRpc,
   WsServerGetProviderRuntimeModeLimitsRpc,
+  WsServerReadBrowserAvailabilityRpc,
   WsServerSetAcpRegistryProviderRpc,
   WsServerDisableAcpRegistryProviderRpc,
   WsServerLogoutAcpRegistryRpc,

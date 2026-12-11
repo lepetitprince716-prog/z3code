@@ -101,6 +101,7 @@ const layerCleanup = Layer.effect(
     return {
       cleanupScheduledTasks: () => Effect.void,
       cleanupTerminals: () => Effect.void,
+      cleanupBrowser: () => Effect.void,
       cleanupAttachments: (attachmentIds) =>
         Effect.forEach(
           attachmentIds,

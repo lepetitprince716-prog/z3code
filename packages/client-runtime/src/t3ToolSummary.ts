@@ -781,6 +781,52 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "browser-run": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Used the browser ${{ count }} time`,
+                other: part`Used the browser ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to use the browser ${{ count }} time`,
+                other: part`Tried to use the browser ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "browser-guide": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Read the browser guide ${{ count }} time`,
+                other: part`Read the browser guide ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to read the browser guide ${{ count }} time`,
+                other: part`Tried to read the browser guide ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
     case "send-to-user": {
       const count = selected.length;
       label = done

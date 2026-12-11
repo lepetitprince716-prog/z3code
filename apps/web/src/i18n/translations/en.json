@@ -996,6 +996,46 @@
       }
     ]
   ],
+  "5a9474b2f7645ae6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Used the browser ", ["count"], " time"],
+        "other": ["Used the browser ", ["count"], " times"]
+      }
+    ]
+  ],
+  "f3690a499decb08a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to use the browser ", ["count"], " time"],
+        "other": ["Tried to use the browser ", ["count"], " times"]
+      }
+    ]
+  ],
+  "df0f9b6677bfbb61": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read the browser guide ", ["count"], " time"],
+        "other": ["Read the browser guide ", ["count"], " times"]
+      }
+    ]
+  ],
+  "421419ef68638893": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read the browser guide ", ["count"], " time"],
+        "other": ["Tried to read the browser guide ", ["count"], " times"]
+      }
+    ]
+  ],
   "2fdb19ea67ff5c1b": [
     [
       "count",
@@ -3997,6 +4037,34 @@
       }
     ]
   ],
+  "b23fd78db8de757f": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Used the browser",
+        "declined": "Declined to use the browser",
+        "failed": "Failed to use the browser",
+        "inProgress": "Using the browser",
+        "other": "Using the browser",
+        "stopped": "Stopped using the browser"
+      }
+    ]
+  ],
+  "a8b4c775cf563ec2": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Read the browser guide",
+        "declined": "Declined to read the browser guide",
+        "failed": "Failed to read the browser guide",
+        "inProgress": "Reading the browser guide",
+        "other": "Reading the browser guide",
+        "stopped": "Stopped reading the browser guide"
+      }
+    ]
+  ],
   "946012c2d263ccd3": "Thinking",
   "e9425ec49c42b470": "Thought",
   "547f96861c267f10": "Read file",
@@ -4192,6 +4260,8 @@
   "3b27f87b265de32a": "Discard a pending attachment",
   "465f0a0a3fb6f95c": "Send attachments",
   "badd5d18a9ce67c5": "Send a message",
+  "5d0554f100485e79": "Use the browser",
+  "4d704b6f3ee28d0b": "Read the browser guide",
   "0a88f7770070aeed": ["Terminal ", ["number"]],
   "c6fd2848c9e031cd": ["License entry ", ["number"], " is not an object."],
   "2b05c9878fcc5d2a": ["License entry ", ["number"], " has an invalid shape."],
@@ -13364,6 +13434,25 @@
   "70f2226cebb3a0b0": "Reset branch naming instructions to default",
   "fbda18083a6279a9": "Mixed. Enter instructions to apply to all selected targets.",
   "dbbca9164c6ebe4b": "Use julius/ followed by the issue ID and a short description.",
+  "cadbcbb764619c0a": "Checking for ego lite…",
+  "26de28405beeaf5c": [
+    "ego lite is not installed, so agents get no browser tools.",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Get ego lite"
+    }
+  ],
+  "aa12834a80447de0": "Agents can use the browser tools, driving ego lite.",
+  "a7907fefb3e0e511": [
+    "Agents can use the browser tools, driving ego lite ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
   "cfbbe439fd61d6dd": "ChatGPT account to connect",
   "b0f535667fb1e651": "Reconnect ChatGPT",
   "0060cf3253f851c6": "On OpenAI, sign in with the account you choose here.",
@@ -17367,6 +17456,8 @@
   "f1c5283ef348ebb4": "thread timeout activity sidebar",
   "06fc34ffaa476b64": "notification sound alert completion input approval desktop",
   "e53926e46882fb86": "notification toast popup completion input approval failure",
+  "4aade0e144617518": "Browser",
+  "4988a9c2827d002b": "ego lite agents web pages screenshots browser tools",
   "5ac8ffe5a0115823": "locale translation english deutsch german español spanish français french português portuguese brasil brazilian chinese 中文 japanese 日本語 korean 한국어 russian русский swedish svenska sprache idioma langue 语言 言語 언어 язык",
   "c07429ef849c64c3": "timestamp clock locale system browser os 12 hour 24 hour",
   "91e5a5c66217e7d0": "output token paragraph buffered wait turn legacy",

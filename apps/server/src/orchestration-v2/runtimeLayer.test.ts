@@ -100,6 +100,7 @@ import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
 import * as ResourceCleanupService from "./ResourceCleanupService.ts";
+import * as BrowserBackend from "../browser/BrowserBackend.ts";
 import * as ThreadLaunchService from "./ThreadLaunchService.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as DelegatedTaskQuestionReactor from "./DelegatedTaskQuestionReactor.ts";
@@ -411,6 +412,7 @@ const layerScheduledTasksTest = ScheduledTaskService.layer.pipe(
 const layerResourceCleanupTest = ResourceCleanupService.layer.pipe(
   Layer.provideMerge(layerScheduledTasksTest),
   Layer.provide(Layer.mock(TerminalManager.TerminalManager)({ close: () => Effect.void })),
+  Layer.provide(Layer.mock(BrowserBackend.BrowserBackend)({ endTaskSpace: () => Effect.void })),
 );
 
 const layerProjectDeletionTest = Layer.mergeAll(

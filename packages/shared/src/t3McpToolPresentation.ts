@@ -63,12 +63,14 @@ export type T3McpToolSummaryAction =
   | "attachment-prepare"
   | "attachment-discard"
   | "attachment-send"
-  | "send-to-user";
+  | "send-to-user"
+  | "browser-run"
+  | "browser-guide";
 
 export interface T3McpToolDefinition {
   readonly displayName: string;
   readonly labels: readonly [action: string, running: string, completed: string, detail: string];
-  readonly icon: "t3-code";
+  readonly icon: "t3-code" | "browser";
   readonly summaryAction: T3McpToolSummaryAction;
 }
 
@@ -240,6 +242,8 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
   ),
   t3_thread_send_attachments: tool(["Send", "Sending", "Sent", "attachments"], "attachment-send"),
   send_to_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
+  browser: tool(["Use", "Using", "Used", "the browser"], "browser-run", "browser"),
+  browser_guide: tool(["Read", "Reading", "Read", "the browser guide"], "browser-guide", "browser"),
 };
 
 export const T3_MCP_TOOL_NAMES: ReadonlySet<string> = new Set(Object.keys(T3_MCP_TOOLS));
