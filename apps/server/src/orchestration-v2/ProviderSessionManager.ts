@@ -3683,7 +3683,7 @@ export const layerWithOptions = (
                 }
               });
               const sessionScope = yield* Scope.fork(sessionScopes);
-              // Keep port discovery scanning while any provider session is open, including ACP/Muse.
+              // Keep port discovery scanning while a provider session is open.
               if (Option.isSome(portDiscovery)) {
                 const releaseAgent = portDiscovery.value.trackAgent();
                 yield* Scope.addFinalizer(sessionScope, Effect.sync(releaseAgent));

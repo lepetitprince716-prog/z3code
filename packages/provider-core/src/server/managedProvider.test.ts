@@ -8,6 +8,7 @@ import {
 } from "@t3tools/contracts";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import * as Deferred from "effect/Deferred";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
@@ -85,9 +86,16 @@ const refreshedSnapshotSecond: ServerProvider = {
 
 function layerProviderHost(input: {
   readonly runBackgroundWork: boolean;
+  readonly providerHealthRefreshInterval?: Duration.Duration;
   readonly settings?: Pick<ProviderHost.ProviderHost["Service"], "settings">["settings"];
   readonly awaitServerReady?: Effect.Effect<void>;
 }) {
+  const settings = {
+    ...DEFAULT_SERVER_SETTINGS,
+    ...(input.providerHealthRefreshInterval === undefined
+      ? {}
+      : { providerHealthRefreshInterval: input.providerHealthRefreshInterval }),
+  };
   return Layer.succeed(
     ProviderHost.ProviderHost,
     ProviderHost.ProviderHost.of({
@@ -100,8 +108,8 @@ function layerProviderHost(input: {
         attachmentsDir: "/t3/userdata/attachments",
       },
       settings: input.settings ?? {
-        get: Effect.succeed(DEFAULT_SERVER_SETTINGS),
-        withSnapshot: (use) => use(DEFAULT_SERVER_SETTINGS),
+        get: Effect.succeed(settings),
+        withSnapshot: (use) => use(settings),
         changes: Stream.empty,
         subscribe: Effect.succeed(Stream.empty),
       },
@@ -144,7 +152,6 @@ describe("makeManagedServerProvider", () => {
               Effect.flatMap(() => Deferred.await(releaseCheck)),
               Effect.as(refreshedSnapshot),
             ),
-            refreshInterval: "1 hour",
           });
 
           const initial = yield* provider.getSnapshot;
@@ -187,7 +194,6 @@ describe("makeManagedServerProvider", () => {
               Effect.andThen(Deferred.succeed(checkStarted, undefined)),
               Effect.as(refreshedSnapshot),
             ),
-            refreshInterval: "1 hour",
           });
 
           yield* TestClock.adjust("10 seconds");
@@ -231,7 +237,6 @@ describe("makeManagedServerProvider", () => {
             ),
             Effect.as(refreshedSnapshot),
           ),
-          refreshInterval: "1 second",
         });
 
         yield* Deferred.await(initialCheckDone);
@@ -242,7 +247,13 @@ describe("makeManagedServerProvider", () => {
       }),
     ).pipe(
       Effect.provide(
-        Layer.mergeAll(layerProviderHost({ runBackgroundWork: false }), TestClock.layer()),
+        Layer.mergeAll(
+          layerProviderHost({
+            runBackgroundWork: false,
+            providerHealthRefreshInterval: Duration.seconds(1),
+          }),
+          TestClock.layer(),
+        ),
       ),
     ),
   );
@@ -264,7 +275,6 @@ describe("makeManagedServerProvider", () => {
               Effect.flatMap((span) => Queue.offer(checkTraceIds, span.traceId)),
               Effect.as(refreshedSnapshot),
             ),
-            refreshInterval: "1 second",
           }).pipe(Effect.withParentSpan(owner));
           yield* provider.streamChanges.pipe(Stream.take(1), Stream.runDrain);
           yield* Queue.take(checkTraceIds);
@@ -278,7 +288,17 @@ describe("makeManagedServerProvider", () => {
           assert.notStrictEqual(second, owner.traceId);
           assert.notStrictEqual(first, second);
         }),
-      ).pipe(Effect.provide(Layer.mergeAll(layerAlwaysRunTest, TestClock.layer()))),
+      ).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            layerProviderHost({
+              runBackgroundWork: true,
+              providerHealthRefreshInterval: Duration.seconds(1),
+            }),
+            TestClock.layer(),
+          ),
+        ),
+      ),
   );
 
   it.effect("rechecks a ready provider after one failed periodic check before publishing it", () =>
@@ -305,7 +325,6 @@ describe("makeManagedServerProvider", () => {
             ),
             Effect.map((count) => (count === 2 ? failedSnapshot : refreshedSnapshot)),
           ),
-          refreshInterval: "5 minutes",
         });
         yield* Deferred.await(initialCheckDone);
         const published = yield* Ref.make<ReadonlyArray<ServerProvider>>([]);
@@ -347,7 +366,6 @@ describe("makeManagedServerProvider", () => {
                 : Deferred.await(releaseSettingsCheck).pipe(Effect.as(refreshedSnapshotSecond)),
             ),
           ),
-          refreshInterval: "1 hour",
         });
 
         const updatesFiber = yield* Stream.take(provider.streamChanges, 2).pipe(
@@ -401,7 +419,6 @@ describe("makeManagedServerProvider", () => {
                     ),
             ),
           ),
-          refreshInterval: "1 hour",
         });
 
         const updatesFiber = yield* Stream.take(provider.streamChanges, 2).pipe(
@@ -446,7 +463,6 @@ describe("makeManagedServerProvider", () => {
             Deferred.await(releaseEnrichment).pipe(
               Effect.flatMap(() => publishSnapshot(enrichedSnapshot)),
             ),
-          refreshInterval: "1 hour",
         });
 
         const updatesFiber = yield* Stream.take(provider.streamChanges, 2).pipe(
@@ -497,7 +513,6 @@ describe("makeManagedServerProvider", () => {
                 yield* Deferred.succeed(secondCallbackReady, undefined).pipe(Effect.ignore);
               }
             }),
-          refreshInterval: "1 hour",
         });
 
         const updatesFiber = yield* Stream.take(provider.streamChanges, 3).pipe(
@@ -552,7 +567,6 @@ describe("makeManagedServerProvider", () => {
               ],
             },
           } satisfies ServerProvider),
-          refreshInterval: "1 hour",
         });
         yield* Stream.take(provider.streamChanges, 1).pipe(Stream.runDrain);
 

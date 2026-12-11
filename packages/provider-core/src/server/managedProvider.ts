@@ -61,7 +61,6 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
     readonly getSnapshot: Effect.Effect<ServerProvider>;
     readonly publishSnapshot: (snapshot: ServerProvider) => Effect.Effect<void>;
   }) => Effect.Effect<void>;
-  readonly refreshInterval?: Duration.Input;
   readonly checkProviderOnSettingsChange?: (previous: Settings, next: Settings) => boolean;
 }): Effect.fn.Return<
   ManagedServerProvider,
@@ -286,30 +285,24 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
     return genericDemand || instanceDemand;
   });
 
-  const getRefreshInterval =
-    input.refreshInterval !== undefined
-      ? Effect.succeed(input.refreshInterval)
-      : host.settings.get.pipe(
-          Effect.map(
-            (settings) =>
-              resolveServerBackgroundActivitySettings(settings).providerHealthRefreshInterval,
-          ),
-          Effect.orElseSucceed(() => DEFAULT_PROVIDER_HEALTH_REFRESH_INTERVAL),
-        );
+  const getRefreshInterval = host.settings.get.pipe(
+    Effect.map(
+      (settings) => resolveServerBackgroundActivitySettings(settings).providerHealthRefreshInterval,
+    ),
+    Effect.orElseSucceed(() => DEFAULT_PROVIDER_HEALTH_REFRESH_INTERVAL),
+  );
 
-  if (input.refreshInterval === undefined) {
-    const serverSettingsChanges = yield* host.settings.subscribe;
-    yield* serverSettingsChanges.pipe(
-      Stream.map((settings) =>
-        Duration.toMillis(
-          resolveServerBackgroundActivitySettings(settings).providerHealthRefreshInterval,
-        ),
+  const serverSettingsChanges = yield* host.settings.subscribe;
+  yield* serverSettingsChanges.pipe(
+    Stream.map((settings) =>
+      Duration.toMillis(
+        resolveServerBackgroundActivitySettings(settings).providerHealthRefreshInterval,
       ),
-      Stream.changes,
-      Stream.runForEach(() => Queue.offer(refreshIntervalChanges, undefined).pipe(Effect.asVoid)),
-      Effect.forkScoped,
-    );
-  }
+    ),
+    Stream.changes,
+    Stream.runForEach(() => Queue.offer(refreshIntervalChanges, undefined).pipe(Effect.asVoid)),
+    Effect.forkScoped,
+  );
 
   // A failed check must not end this subscription: the next settings change
   // retries, like the periodic and initial checks below.

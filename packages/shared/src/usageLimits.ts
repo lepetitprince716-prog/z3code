@@ -36,25 +36,6 @@ export function exhaustedUsageWindow(
   );
   if (model === undefined) return exhausted[0];
   switch (provider?.driver) {
-    case "cursor": {
-      const api = exhausted.find((window) => window.id === "apiPercentUsed");
-      const auto = exhausted.find((window) => window.id === "autoPercentUsed");
-      return /^(auto|default|grok|composer)/.test(model) ? auto && api : api;
-    }
-    case "antigravity": {
-      // `agy usage` meters Gemini and Claude/GPT ("3p-") models in separate buckets.
-      // A saved default is an alias of the model the instance advertises as its default.
-      const slug = provider.models.find((entry) => entry.aliases?.includes(model))?.slug ?? model;
-      const family = slug.match(/^(gemini|claude|gpt)-/)?.[1];
-      return exhausted.find((window) => {
-        const pool = window.id.match(/^(gemini|3p)-/)?.[1];
-        return (
-          pool === undefined ||
-          family === undefined ||
-          (pool === "gemini") === (family === "gemini")
-        );
-      });
-    }
     case "codex": {
       // Seat-based plans spend credits only past their plan windows, so the credit cap blocks only plans without them.
       const hasPlanWindows = windows.some(
@@ -62,10 +43,6 @@ export function exhaustedUsageWindow(
       );
       return exhausted.find((window) => window.id !== "individual" || !hasPlanWindows);
     }
-    case "opencode":
-      return exhausted.find(
-        (window) => !window.id.startsWith("go_") || model.startsWith("opencode-go/"),
-      );
     default:
       return exhausted[0];
   }
@@ -118,37 +95,6 @@ export const CHATGPT_WORKSPACE_USAGE_LIMIT_CODE =
 /** OpenAI's partner guidelines fix this wording; the user sends it to their admin themselves. */
 export const CHATGPT_WORKSPACE_ADMIN_REQUEST =
   "I've reached the limit for using my ChatGPT plan in T3 Code. Could you increase our workspace's usage limits so I can continue?\n\nGo to admin.openai.com → Workspace → Usage limits. Thank you!";
-
-const CURSOR_USAGE_WINDOWS = [
-  {
-    id: "totalPercentUsed",
-    label: "Overall",
-    description: "All usage on your plan this billing cycle.",
-  },
-  {
-    id: "autoPercentUsed",
-    label: "Cursor Models",
-    description: "Grok, Composer, and Auto use this allowance.",
-  },
-  {
-    id: "apiPercentUsed",
-    label: "Other Models",
-    description: "Usage allowance for third-party models such as Claude, GPT, and Gemini.",
-  },
-] as const;
-
-export function cursorUsageWindowDetails(id: string, pool: LimitPool) {
-  const details = CURSOR_USAGE_WINDOWS.find((window) => window.id === id);
-  return details &&
-    ((pool.windows.length === 1 && id === "totalPercentUsed") || hasDuplicateCursorTotal(pool))
-    ? { ...details, label: null, description: undefined }
-    : details;
-}
-
-function cursorUsageWindowRank(id: string): number {
-  const rank = CURSOR_USAGE_WINDOWS.findIndex((window) => window.id === id);
-  return rank < 0 ? CURSOR_USAGE_WINDOWS.length : rank;
-}
 
 export function providersWithLimits(
   providers: readonly ServerProvider[],
@@ -318,36 +264,6 @@ export interface LimitPool {
   readonly windows: readonly LimitPoolWindow[];
 }
 
-function hasDuplicateCursorTotal(pool: LimitPool): boolean {
-  if (pool.windows.length !== 2) return false;
-  const total = pool.windows.find((window) => window.id === "totalPercentUsed");
-  const auto = pool.windows.find((window) => window.id === "autoPercentUsed");
-  return (
-    total !== undefined &&
-    auto !== undefined &&
-    total.members.length === auto.members.length &&
-    total.members.every(({ account, window }) =>
-      account.limits.windows.some(
-        (candidate) =>
-          candidate.id === auto.id &&
-          candidate.kind === auto.kind &&
-          candidate.usedPercent === window.usedPercent &&
-          candidate.resetsAt === window.resetsAt,
-      ),
-    )
-  );
-}
-
-export function displayLimitWindows(pool: LimitPool) {
-  if (pool.driver !== "cursor") return pool.windows;
-  const hasAuto = pool.windows.some((window) => window.id === "autoPercentUsed");
-  const hasApi = pool.windows.some((window) => window.id === "apiPercentUsed");
-  const hideTotal = (hasAuto && hasApi) || hasDuplicateCursorTotal(pool);
-  return pool.windows
-    .filter((window) => !hideTotal || window.id !== "totalPercentUsed")
-    .sort((left, right) => cursorUsageWindowRank(left.id) - cursorUsageWindowRank(right.id));
-}
-
 const WINDOW_KIND_ORDER: Record<ServerProviderUsageWindow["kind"], number> = {
   session: 0,
   weekly: 1,
@@ -355,64 +271,11 @@ const WINDOW_KIND_ORDER: Record<ServerProviderUsageWindow["kind"], number> = {
   other: 3,
 };
 
-function antigravityWindowGroup(window: Pick<ServerProviderUsageWindow, "id" | "label">): {
-  readonly rank: number;
-  readonly key: string;
-} {
-  const separator = window.label.indexOf(" · ");
-  const labelGroup = separator > 0 ? window.label.slice(0, separator).trim().toLowerCase() : null;
-  const idPrefix = window.id.match(/^(.+)-[^-]+$/)?.[1]?.toLowerCase() ?? null;
-  const key =
-    (labelGroup !== "antigravity" ? labelGroup : null) ?? idPrefix ?? window.id.toLowerCase();
-  if (
-    idPrefix === "gemini" ||
-    idPrefix?.startsWith("gemini-") ||
-    labelGroup?.startsWith("gemini")
-  ) {
-    return { rank: 0, key };
-  }
-  if (
-    idPrefix === "3p" ||
-    idPrefix?.startsWith("3p-") ||
-    labelGroup?.includes("claude") ||
-    labelGroup?.includes("gpt")
-  ) {
-    return { rank: 1, key };
-  }
-  return { rank: 2, key };
-}
-
 function compareUsageWindows(
-  driver: ServerProvider["driver"] | undefined,
-  left: Pick<ServerProviderUsageWindow, "id" | "kind" | "label">,
-  right: Pick<ServerProviderUsageWindow, "id" | "kind" | "label">,
+  left: Pick<ServerProviderUsageWindow, "kind">,
+  right: Pick<ServerProviderUsageWindow, "kind">,
 ): number {
-  if (driver === "antigravity") {
-    const leftGroup = antigravityWindowGroup(left);
-    const rightGroup = antigravityWindowGroup(right);
-    return (
-      leftGroup.rank - rightGroup.rank ||
-      leftGroup.key.localeCompare(rightGroup.key) ||
-      WINDOW_KIND_ORDER[left.kind] - WINDOW_KIND_ORDER[right.kind] ||
-      left.id.localeCompare(right.id)
-    );
-  }
   return WINDOW_KIND_ORDER[left.kind] - WINDOW_KIND_ORDER[right.kind];
-}
-
-export function sortUsageWindows<
-  T extends Pick<ServerProviderUsageWindow, "id" | "kind" | "label">,
->(driver: ServerProvider["driver"] | undefined, windows: readonly T[]): readonly T[] {
-  if (driver !== "antigravity" || windows.length < 2) return windows;
-  return [...windows].sort((left, right) => compareUsageWindows(driver, left, right));
-}
-
-function withOrderedWindows(
-  driver: ServerProvider["driver"],
-  limits: ServerProviderUsageLimits,
-): ServerProviderUsageLimits {
-  const windows = sortUsageWindows(driver, limits.windows);
-  return windows === limits.windows ? limits : { ...limits, windows };
 }
 
 export function collectLimitPools(
@@ -428,7 +291,7 @@ export function collectLimitPools(
   return [...byDriver].map(([driver, members]) => {
     const orderWindow = members
       .flatMap((account) => account.limits.windows)
-      .sort((left, right) => compareUsageWindows(driver, left, right))[0];
+      .sort(compareUsageWindows)[0];
     const orderReset = (account: LimitAccount) => {
       const window = account.limits.windows.find(
         (window) => orderWindow && poolKey(driver, window) === poolKey(driver, orderWindow),
@@ -607,8 +470,7 @@ function poolWindows(accounts: readonly LimitAccount[], now: number): readonly L
       resets,
     };
   });
-  const driver = accounts[0]?.driver;
-  return pools.sort((left, right) => compareUsageWindows(driver, left, right));
+  return pools.sort(compareUsageWindows);
 }
 
 function limitsNotice(limits: ServerProviderUsageLimits): string | null {
@@ -758,7 +620,7 @@ export function collectProviderUsageLimits(
       ...(provider.displayName ? { displayName: provider.displayName } : {}),
       ...(provider.accentColor ? { accentColor: provider.accentColor } : {}),
       ...(provider.auth.email ? { email: provider.auth.email } : {}),
-      limits: withOrderedWindows(provider.driver, limits),
+      limits,
     })),
   };
 }
