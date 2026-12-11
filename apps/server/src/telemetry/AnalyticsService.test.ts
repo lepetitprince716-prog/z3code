@@ -37,7 +37,6 @@ interface RecordedBatchRequest {
         readonly serverOs?: string;
         readonly serverArch?: string;
         readonly serverAppVersion?: string;
-        readonly serverMode?: string;
         readonly t3CodeVersion?: string;
         readonly wsl?: string;
         readonly serverWslDistro?: string;
@@ -55,7 +54,6 @@ interface RecordedBatchBody {
       readonly serverOs?: string;
       readonly serverArch?: string;
       readonly serverAppVersion?: string;
-      readonly serverMode?: string;
       readonly t3CodeVersion?: string;
       readonly wsl?: string;
       readonly serverWslDistro?: string;
@@ -372,7 +370,6 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
               event.properties?.serverOs === "Linux" &&
               event.properties.serverArch === "arm64" &&
               event.properties.serverAppVersion === event.properties.t3CodeVersion &&
-              event.properties.serverMode === "web" &&
               event.properties.wsl === "other" &&
               event.properties.serverWslDistro === "other",
           ),

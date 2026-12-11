@@ -529,7 +529,10 @@ it.live("listens only on loopback when the server starts without arguments", () 
       import { tracingChannel } from "node:diagnostics_channel";
       import { Server } from "node:http";
       tracingChannel("net.server.listen").asyncEnd.subscribe(({ server }) => {
-        if (server instanceof Server) process.stdout.write("bound:" + server.address().address + "\\n");
+        if (server instanceof Server) {
+          const { address, port } = server.address();
+          process.stdout.write("bound:" + address + ":" + port + "\\n");
+        }
       });
     `;
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -540,7 +543,6 @@ it.live("listens only on loopback when the server starts without arguments", () 
         {
           env: {
             T3CODE_HOME: baseDir,
-            T3CODE_PORT: "4888",
             T3CODE_NO_BROWSER: "true",
             T3CODE_TELEMETRY_ENABLED: "false",
             T3CODE_LOG_LEVEL: "Debug",
@@ -560,11 +562,13 @@ it.live("listens only on loopback when the server starts without arguments", () 
       Stream.runCollect,
     );
     expect(startup).toEqual([
-      "bound:127.0.0.1",
+      expect.stringMatching(/^bound:127\.0\.0\.1:\d+$/),
       expect.stringContaining("startup phase: complete"),
     ]);
     const response = yield* HttpClient.execute(
-      HttpClientRequest.post("http://127.0.0.1:4888/api/connect/relay-config"),
+      HttpClientRequest.post(
+        `http://${startup[0]!.slice("bound:".length)}/api/connect/relay-config`,
+      ),
     );
     expect(response.status).toBe(404);
   }).pipe(Effect.provide([NodeServices.layer, FetchHttpClient.layer])),

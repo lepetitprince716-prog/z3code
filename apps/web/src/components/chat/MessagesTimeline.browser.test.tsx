@@ -316,15 +316,14 @@ it("opens Edit on the first destination prompt and only offers a conversation re
 
 describe("MessagesTimeline work rows", () => {
   it.each([
-    { targetEnvironment: ENVIRONMENT_ID, href: `/${ENVIRONMENT_ID}/older-thread`, refresh: true },
+    { targetEnvironment: ENVIRONMENT_ID, href: `/${ENVIRONMENT_ID}/older-thread` },
     {
-      targetEnvironment: "linked-machine",
-      href: `/linked/${ENVIRONMENT_ID}/linked-machine/older-thread`,
-      refresh: false,
+      targetEnvironment: "paired-machine",
+      href: "/paired-machine/older-thread",
     },
   ])(
     "links a thread read using its recorded title and environment",
-    async ({ targetEnvironment, href, refresh }) => {
+    async ({ targetEnvironment, href }) => {
       setup();
       const titles = Atom.make<AsyncResult.AsyncResult<Record<ThreadId, string>, never>>(
         AsyncResult.initial(),
@@ -363,20 +362,16 @@ describe("MessagesTimeline work rows", () => {
       await expect
         .element(screen.getByRole("link", { name: "Recorded title" }))
         .toHaveAttribute("href", href);
-      if (refresh) {
-        expect(new Set(environmentQuery.titleEnvironments)).toEqual(new Set([targetEnvironment]));
-        await act(() =>
-          registry.set(
-            titles,
-            AsyncResult.success({ [ThreadId.make("older-thread")]: "Current title" }),
-          ),
-        );
-        await expect
-          .element(screen.getByRole("link", { name: "Current title" }))
-          .toHaveAttribute("href", href);
-      } else {
-        expect(environmentQuery.titleEnvironments).toEqual([]);
-      }
+      expect(new Set(environmentQuery.titleEnvironments)).toEqual(new Set([targetEnvironment]));
+      await act(() =>
+        registry.set(
+          titles,
+          AsyncResult.success({ [ThreadId.make("older-thread")]: "Current title" }),
+        ),
+      );
+      await expect
+        .element(screen.getByRole("link", { name: "Current title" }))
+        .toHaveAttribute("href", href);
     },
   );
 
