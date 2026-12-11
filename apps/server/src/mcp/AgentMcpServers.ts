@@ -19,8 +19,6 @@ import * as Schema from "effect/Schema";
 import { parse as parseJsonc } from "jsonc-parser";
 import { parse as parseToml } from "smol-toml";
 
-import * as McpServerIcons from "./McpServerIcons.ts";
-
 /** One server as one config file states it. */
 export interface FoundMcpServer {
   readonly name: string;
@@ -286,19 +284,15 @@ export class AgentMcpServers extends Context.Service<
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const icons = yield* Effect.serviceOption(McpServerIcons.McpServerIcons);
   const list = Effect.fn("AgentMcpServers.list")(function* () {
-    return yield* listFrom(fs, icons).pipe(Effect.provideService(Path.Path, path));
+    return yield* listFrom(fs).pipe(Effect.provideService(Path.Path, path));
   });
   return AgentMcpServers.of({ list: list() });
 });
 
 export const layer = Layer.effect(AgentMcpServers, make);
 
-const listFrom = Effect.fn("AgentMcpServers.listFrom")(function* (
-  fs: FileSystem.FileSystem,
-  icons: Option.Option<McpServerIcons.McpServerIcons["Service"]>,
-) {
+const listFrom = Effect.fn("AgentMcpServers.listFrom")(function* (fs: FileSystem.FileSystem) {
   const home = yield* HostProcess.HomeDirectory;
   const tilde = (file: string) =>
     file === home || file.startsWith(`${home}/`) ? `~${file.slice(home.length)}` : file;
@@ -341,18 +335,5 @@ const listFrom = Effect.fn("AgentMcpServers.listFrom")(function* (
       }
     }
   }
-  const servers = [...merged.values()].map(({ server }) => server);
-  if (Option.isNone(icons)) return { servers };
-  return {
-    servers: yield* Effect.forEach(
-      servers,
-      (server) =>
-        server.transport?.type !== "http"
-          ? Effect.succeed(server)
-          : icons.value
-              .iconFor(server.transport.url)
-              .pipe(Effect.map((icon) => (icon === undefined ? server : { ...server, icon }))),
-      { concurrency: 4 },
-    ),
-  };
+  return { servers: [...merged.values()].map(({ server }) => server) };
 });

@@ -104,6 +104,8 @@ apps/server/src/htmlRender/
 apps/server/src/issue/
 apps/server/src/mcp/McpClientInput.ts
 apps/server/src/mcp/McpDeviceToolkit.test.ts
+apps/server/src/mcp/McpServerIcons.test.ts
+apps/server/src/mcp/McpServerIcons.ts
 apps/server/src/mcp/McpWebhookTransport.test.ts
 apps/server/src/mcp/McpWebhookTransport.ts
 apps/server/src/mcp/PreviewAutomationBroker.test.ts
@@ -270,6 +272,7 @@ apps/web/src/components/chat/HtmlRenderDialog.tsx
 apps/web/src/components/chat/HtmlRenderFrame.tsx
 apps/web/src/components/chat/McpAppFrame.browser.test.tsx
 apps/web/src/components/chat/McpAppFrame.tsx
+apps/web/src/components/chat/McpServerIconsContext.tsx
 apps/web/src/components/chat/PushHooksApprovalDetails.tsx
 apps/web/src/components/chat/ReadAloudBar.tsx
 apps/web/src/components/chat/ReadAloudButton.tsx
@@ -405,6 +408,8 @@ apps/web/src/components/settings/SourceControlWritingSettings.tsx
 apps/web/src/components/settings/SpeechLanguageSelect.tsx
 apps/web/src/components/settings/SpeechModelComparison.tsx
 apps/web/src/components/settings/SpeechProviderIcon.tsx
+apps/web/src/components/settings/ThemeSearchSection.test.ts
+apps/web/src/components/settings/ThemeSearchSection.tsx
 apps/web/src/components/settings/VoiceSettingsPanel.browser.test.tsx
 apps/web/src/components/settings/VoiceSettingsPanel.tsx
 apps/web/src/components/settings/browserImportWizard.logic.test.ts
@@ -466,6 +471,9 @@ apps/web/src/lib/triageTarget.test.ts
 apps/web/src/lib/triageTarget.ts
 apps/web/src/lib/turnDiffTree.test.ts
 apps/web/src/lib/turnDiffTree.ts
+apps/web/src/openVsxThemes.browser.test.ts
+apps/web/src/openVsxThemes.test.ts
+apps/web/src/openVsxThemes.ts
 apps/web/src/previewMiniPlayerStore.ts
 apps/web/src/previewStateStore.test.ts
 apps/web/src/previewStateStore.ts
@@ -672,6 +680,9 @@ packages/shared/src/composerPullRequestMatches.ts
 packages/shared/src/desktopAppControl.test.ts
 packages/shared/src/desktopAppControl.ts
 packages/shared/src/diffCutLines.ts
+packages/shared/src/favicon.test.ts
+packages/shared/src/favicon.ts
+packages/shared/src/hostClassification.test.ts
 packages/shared/src/htmlRender.test.ts
 packages/shared/src/mcpApp.test.ts
 packages/shared/src/mcpApp.ts

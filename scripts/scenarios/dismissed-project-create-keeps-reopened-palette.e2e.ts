@@ -38,14 +38,15 @@ test(
           (event: Event) => {
             const { data } = event as MessageEvent;
             const wire = typeof data === "string" ? [JSON.parse(data)].flat() : [];
-            if (
-              wire.some(
-                (message) =>
-                  message?._tag === "Exit" &&
-                  message.exit?._tag === "Success" &&
-                  String(message.requestId) === starts.get(this),
-              )
-            ) {
+            const created = wire.find(
+              (message) =>
+                message?._tag === "Exit" &&
+                message.exit?._tag === "Success" &&
+                String(message.requestId) === starts.get(this),
+            );
+            if (created) {
+              document.documentElement.dataset.scenarioCreateProjectId =
+                created.exit.value.projectId;
               document.documentElement.dataset.scenarioCreateReply = "ready";
               document.addEventListener(
                 "release-palette-create-project",
@@ -71,7 +72,9 @@ test(
     await palette.getByText("New project", { exact: true }).tap();
     await palette.getByRole("combobox").fill("new-scenario-project");
     await palette.getByRole("button", /^Create \(/).tap();
-    await browser.locator("html[data-scenario-create-reply=ready]").waitFor();
+    const reply = browser.locator("html[data-scenario-create-reply=ready]");
+    await reply.waitFor();
+    t3.trackProject((await reply.getAttribute("data-scenario-create-project-id"))!);
     await browser.keyboard.press("Escape");
     await palette.waitFor({ state: "hidden" });
     await browser.keyboard.press("ControlOrMeta+k");

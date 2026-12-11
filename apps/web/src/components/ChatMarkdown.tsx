@@ -13,6 +13,7 @@ import {
   extractMarkdownLinkHrefs,
   inlineCodeFilePathCandidate,
   parseMarkdownSandboxFileLink,
+  remoteMarkdownImageLabel,
 } from "@t3tools/shared/markdownLinks";
 import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 import { taskListMarkerOffset } from "@t3tools/shared/markdownTaskEdits";
@@ -60,7 +61,6 @@ import {
   classifyMarkdownImageSource,
   markdownImageSourceFragment,
 } from "@t3tools/client-runtime/markdown-images";
-import { mediaUrlReference } from "@t3tools/client-runtime/media-reference";
 import { mediaKindFromPath, mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
 import { InlineAudioPreview } from "./files/InlineAudioPreview";
 import { HostImageUrlContext } from "./chat/hostImageUrl";
@@ -99,7 +99,6 @@ import { ExpandedImageDialog } from "./chat/ExpandedImageDialog";
 import { markdownImageGallery } from "./chat/markdownImageGallery";
 import { type MediaActionSource } from "./media/MediaActions";
 import { useFileDownload } from "./files/useFileDownload";
-import { resolveProtocolRelativeMediaUrl } from "./media/mediaContent";
 import {
   revealInFileExplorerLabelForKind,
   revealInFileExplorerLabelForOs,
@@ -605,11 +604,7 @@ function useChatMarkdownState(
   const canUseShellActions =
     canOperateHost &&
     canUseMarkdownFileShellActions(environmentId, remoteOpen.state.mode, remoteOpen.isResolved);
-  const openMarkdownMedia = (
-    source: string,
-    resolvedFilePath?: string,
-    clickedImage?: HTMLImageElement | null,
-  ) => {
+  const openMarkdownMedia = (source: string, resolvedFilePath: string) => {
     const requestId = ++mediaRequestId.current;
     void resolveMarkdownMediaPreview({
       source,
@@ -630,7 +625,7 @@ function useChatMarkdownState(
           const selected = preview.images[preview.index];
           expandMedia(
             selected && selected.type !== "video" && markdownRef.current
-              ? markdownImageGallery(clickedImage ?? markdownRef.current, selected)
+              ? markdownImageGallery(markdownRef.current, selected)
               : preview,
           );
         }
@@ -976,7 +971,6 @@ function useChatMarkdownState(
     onUseArtifactTemplate,
     onRunShellCommand,
     openExternalLink,
-    openMarkdownMedia,
     projects,
     resolvedTheme,
     skills,
@@ -1179,7 +1173,6 @@ const CHAT_MARKDOWN_COMPONENTS = {
       imageBaseDir,
       markdownFileLinkMetaByHref,
       threadRef,
-      openMarkdownMedia,
       openExternalLink,
       fileLinkChip,
       renderContextReference,
@@ -1241,28 +1234,6 @@ const CHAT_MARKDOWN_COMPONENTS = {
             onClick?.(event);
             if (isSameDocumentLink && href) {
               handleMarkdownFragmentClick(event, href);
-              return;
-            }
-            if (
-              href &&
-              faviconHost !== null &&
-              mediaKindFromPath(href) !== null &&
-              mediaKindFromPath(href) !== "audio" &&
-              !event.defaultPrevented &&
-              !event.metaKey &&
-              !event.ctrlKey &&
-              !event.shiftKey &&
-              !event.altKey
-            ) {
-              event.preventDefault();
-              event.stopPropagation();
-              openMarkdownMedia(
-                href,
-                undefined,
-                event.target instanceof HTMLImageElement
-                  ? event.target
-                  : event.currentTarget.querySelector("img"),
-              );
               return;
             }
             if (!href) return;
@@ -1369,7 +1340,8 @@ const CHAT_MARKDOWN_COMPONENTS = {
       fileLinkChip,
       resolvedTheme,
     } = use(ChatMarkdownRendererContext);
-    const imageExpand = use(MarkdownLinkContext) ? undefined : expandMedia;
+    const inLink = use(MarkdownLinkContext);
+    const imageExpand = inLink ? undefined : expandMedia;
     const contextReference = typeof src === "string" ? parseComposerContextHref(src) : null;
     if (contextReference) {
       const label = alt || contextReference.contextId;
@@ -1389,6 +1361,23 @@ const CHAT_MARKDOWN_COMPONENTS = {
     const { className, style: _style, width, height, ...imageProps } = props;
     const authoredSizeStyle = authoredImageSizeStyle(width, height);
     const imageSource = classifyMarkdownImageSource(classifiedSrc, imageBaseDir ?? cwd);
+    if (imageSource._tag === "Remote") {
+      const { uri } = imageSource;
+      const label = remoteMarkdownImageLabel(uri, alt);
+      if (inLink) return label;
+      const host = resolveExternalWebLinkHost(uri);
+      return (
+        <a href={uri} target="_blank" rel="noopener noreferrer" data-markdown-copy={copyMarkdown}>
+          {host ? (
+            <MarkdownExternalLinkContent host={host} plainText={label}>
+              {label}
+            </MarkdownExternalLinkContent>
+          ) : (
+            label
+          )}
+        </a>
+      );
+    }
     const mediaKind = mediaKindFromPath(classifiedSrc);
     if (mediaKind === "audio") {
       const filePath = imageSource._tag === "WorkspaceFile" ? imageSource.path : null;
@@ -1415,7 +1404,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
                 onOpen: () => useRightPanelStore.getState().openFile(threadRef, filePath),
               }
             : imageSource._tag === "Direct"
-              ? { src: resolveProtocolRelativeMediaUrl(imageSource.uri) }
+              ? { src: imageSource.uri }
               : {})}
         />
       );
@@ -1426,15 +1415,11 @@ const CHAT_MARKDOWN_COMPONENTS = {
     }
     const kind = mediaKind ?? "image";
     if (imageSource._tag === "Direct") {
-      const mediaSrc = resolveProtocolRelativeMediaUrl(imageSource.uri);
-      const originalUrl =
-        resolveExternalWebLinkHost(imageSource.uri) !== null ? imageSource.uri : undefined;
-      const reference = mediaUrlReference(imageSource.uri);
+      const mediaSrc = imageSource.uri;
       const actionsSource: MediaActionSource = {
         kind,
         name: altText || kind,
         src: mediaSrc,
-        ...(reference ? { reference } : {}),
       };
       if (kind === "video") {
         return (
@@ -1442,7 +1427,6 @@ const CHAT_MARKDOWN_COMPONENTS = {
             src={mediaSrc}
             alt={altText}
             copyMarkdown={copyMarkdown}
-            originalUrl={originalUrl}
             style={authoredSizeStyle}
             actionsSource={actionsSource}
           />
@@ -1459,7 +1443,6 @@ const CHAT_MARKDOWN_COMPONENTS = {
           style={authoredSizeStyle}
           imageProps={imageProps}
           actionsSource={actionsSource}
-          originalUrl={originalUrl}
           onImageExpand={imageExpand}
         />
       );

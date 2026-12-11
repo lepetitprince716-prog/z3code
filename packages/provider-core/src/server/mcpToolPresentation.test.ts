@@ -2,12 +2,11 @@ import { describe, expect, it } from "@effect/vitest";
 import { mcpToolPresentation } from "./mcpToolPresentation.ts";
 
 describe("mcpToolPresentation", () => {
-  it.each(["javascript:alert(1)"])("ignores an invalid logo %s", (iconUrl) => {
+  it("uses the tool name when the supplied title is too long", () => {
     expect(
       mcpToolPresentation({
         serverName: "weather",
         toolName: "get_weather",
-        iconUrl,
         title: "x".repeat(161),
       }),
     ).toEqual({

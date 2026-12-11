@@ -16,7 +16,6 @@ interface MediaVideoPlayerProps {
   readonly label: string;
   readonly sourceFailed?: boolean | undefined;
   readonly unavailableDetail?: string | undefined;
-  readonly originalUrl?: string | undefined;
   readonly revision?: string | null | undefined;
   readonly preload?: "visible" | "metadata" | undefined;
   readonly autoPlay?: boolean | undefined;
@@ -35,7 +34,6 @@ export function MediaVideoPlayer({
   label,
   sourceFailed = false,
   unavailableDetail,
-  originalUrl,
   revision = null,
   preload = "visible",
   autoPlay = false,
@@ -156,7 +154,7 @@ export function MediaVideoPlayer({
                 {retrying ? gt`Retrying…` : gt`Retry video`}
               </Button>
             ) : null}
-            <OpenMediaLink originalUrl={originalUrl} src={latestSrc ?? src} fileName={label} />
+            <OpenMediaLink src={latestSrc ?? src} fileName={label} />
           </span>
         </span>
       ) : src !== null && !failed ? (

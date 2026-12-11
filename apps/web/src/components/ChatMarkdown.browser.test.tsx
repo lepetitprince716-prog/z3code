@@ -180,6 +180,31 @@ function buttonsLabelled(container: HTMLElement, label: string) {
 
 const USER_MESSAGE = { userMessage: true };
 
+it("renders remote image, audio, and video embeds as links", async () => {
+  setup();
+  const remoteMedia = [
+    ["Photo", "https://example.invalid/a.png"],
+    ["Audio", "http://example.invalid/a.mp3"],
+    ["Video", "//example.invalid/a.mp4"],
+  ] as const;
+  await using screen = await renderText(
+    [
+      ...remoteMedia.map(([label, url]) => `![${label}](${url})`),
+      "[![Linked photo](https://example.invalid/thumb.png)](https://example.invalid/full.png)",
+    ].join("\n\n"),
+  );
+  for (const [label, href] of remoteMedia) {
+    await expect.element(screen.getByRole("link", { name: label })).toHaveAttribute("href", href);
+  }
+  await expect
+    .element(screen.getByRole("link", { name: "Linked photo" }))
+    .toHaveAttribute("href", "https://example.invalid/full.png");
+  expect(screen.container.querySelectorAll("a")).toHaveLength(4);
+  expect(
+    screen.container.querySelectorAll("audio, video, img[src*='example.invalid']"),
+  ).toHaveLength(0);
+});
+
 it("loads a host image through the page's own route when there is no environment", async () => {
   setup();
   const pixel =
@@ -259,20 +284,19 @@ describe("Markdown fence previews", () => {
 });
 
 describe("ChatMarkdown favicon privacy", () => {
-  it("suppresses private link images while preserving public links across updates", async () => {
+  it("uses local icons for both public and private links", async () => {
     setup();
     const markdown = (url: string) => <ChatMarkdown cwd="/tmp/project" text={`[Link](${url})`} />;
     await using screen = await render(markdown("https://example.com"));
     const { container, rerender } = screen;
-    expect([...container.querySelectorAll("img")].map((image) => image.src)).toEqual([
-      "https://www.google.com/s2/favicons?domain=example.com&sz=32",
-    ]);
+    expect(container.querySelectorAll("img")).toHaveLength(0);
+    expect(container.querySelector("a svg")).not.toBeNull();
     for (const url of ["http://192.168.1.10:8080", "http://localhost:3000", "http://home.arpa"]) {
       await rerender(markdown(url));
       expect(container.querySelectorAll("img")).toHaveLength(0);
     }
     await rerender(markdown("https://example.com"));
-    expect(container.querySelectorAll("img")).toHaveLength(1);
+    expect(container.querySelectorAll("img")).toHaveLength(0);
     await rerender(markdown("https://github.com/pingdotgg/t3code/pull/1"));
     expect(container.querySelectorAll("img")).toHaveLength(0);
     expect(container.querySelector("a svg")).not.toBeNull();

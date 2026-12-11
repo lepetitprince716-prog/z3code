@@ -1403,15 +1403,14 @@ describe("live host resources", () => {
   );
 });
 
-describe("MCP gateway and icon query inputs", () => {
+describe("MCP gateway query inputs", () => {
   it.effect(
-    "preserves mcpGatewayServers and mcpServerIcons triggers alongside the shared lifecycle stream",
+    "refreshes the MCP gateway listing on configuration and sign-in changes using one lifecycle subscription",
     () =>
       Effect.scoped(
         Effect.gen(function* () {
           let lifecycleCalls = 0;
           let gatewayCalls = 0;
-          let iconCalls = 0;
           const client = {
             [WS_METHODS.subscribeServerConfig]: () => Stream.never,
             [WS_METHODS.subscribeServerLifecycle]: () => {
@@ -1422,11 +1421,6 @@ describe("MCP gateway and icon query inputs", () => {
               Effect.sync(() => {
                 gatewayCalls += 1;
                 return { enabled: true, servers: [] };
-              }),
-            [WS_METHODS.mcpServerIcons]: () =>
-              Effect.sync(() => {
-                iconCalls += 1;
-                return { icons: {} };
               }),
             [WS_METHODS.mcpGatewaySignInComplete]: () => Effect.succeed({ signedIn: true }),
           } as unknown as WsRpcProtocolClient;
@@ -1490,10 +1484,6 @@ describe("MCP gateway and icon query inputs", () => {
             environmentId: TARGET.environmentId,
             input: {},
           });
-          const iconsAtom = atoms.mcpServerIcons({
-            environmentId: TARGET.environmentId,
-            input: {},
-          });
           const unmounts = [
             registry.mount(atoms.welcome({ environmentId: TARGET.environmentId, input: {} })),
             registry.mount(atoms.updateOutcome({ environmentId: TARGET.environmentId, input: {} })),
@@ -1501,17 +1491,14 @@ describe("MCP gateway and icon query inputs", () => {
               atoms.legacyThreadMigration({ environmentId: TARGET.environmentId, input: {} }),
             ),
             registry.mount(gatewayAtom),
-            registry.mount(iconsAtom),
           ];
           yield* Effect.addFinalizer(() => Effect.sync(() => unmounts.forEach((u) => u())));
 
           yield* AtomRegistry.getResult(registry, gatewayAtom, { suspendOnWaiting: true });
-          yield* AtomRegistry.getResult(registry, iconsAtom, { suspendOnWaiting: true });
           expect(lifecycleCalls).toBe(1);
           expect(gatewayCalls).toBe(1);
-          expect(iconCalls).toBe(1);
 
-          // Changing an MCP HTTP server URL refreshes both gateway servers and server icons.
+          // Changing an MCP HTTP server URL refreshes gateway servers.
           registry.set(configAtom, {
             ...baseConfig,
             settings: {
@@ -1525,11 +1512,9 @@ describe("MCP gateway and icon query inputs", () => {
             },
           } as unknown as ServerConfig);
           yield* AtomRegistry.getResult(registry, gatewayAtom, { suspendOnWaiting: true });
-          yield* AtomRegistry.getResult(registry, iconsAtom, { suspendOnWaiting: true });
           expect(gatewayCalls).toBe(2);
-          expect(iconCalls).toBe(2);
 
-          // Unrelated settings changes leave mcpGatewayServers and mcpServerIcons untouched.
+          // Unrelated settings changes leave mcpGatewayServers untouched.
           registry.set(configAtom, {
             ...baseConfig,
             settings: {
@@ -1545,14 +1530,11 @@ describe("MCP gateway and icon query inputs", () => {
           } as unknown as ServerConfig);
           yield* AtomRegistry.getResult(registry, gatewayAtom, { suspendOnWaiting: true });
           expect(gatewayCalls).toBe(2);
-          expect(iconCalls).toBe(2);
 
-          // Bumping mcpGatewayRevision (as sign-in completion / sign-out does) refreshes both queries.
+          // Bumping mcpGatewayRevision (as sign-in completion / sign-out does) refreshes the query.
           bumpMcpGatewayRevision(registry, TARGET.environmentId);
           yield* AtomRegistry.getResult(registry, gatewayAtom, { suspendOnWaiting: true });
-          yield* AtomRegistry.getResult(registry, iconsAtom, { suspendOnWaiting: true });
           expect(gatewayCalls).toBe(3);
-          expect(iconCalls).toBe(3);
           expect(lifecycleCalls).toBe(1);
         }),
       ),
