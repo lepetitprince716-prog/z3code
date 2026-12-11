@@ -234,13 +234,6 @@ export class TaskFolders extends Context.Service<
       readonly force: boolean;
       readonly projectCommands: ProjectCommandsNow;
     }) => Effect.Effect<boolean, TaskFolderError>;
-    /** Renames the branch in every checkout to one name free in all of them. */
-    readonly renameBranch: (input: {
-      readonly root: string;
-      readonly oldBranch: string;
-      readonly newBranch: string;
-      readonly exactName?: boolean;
-    }) => Effect.Effect<{ readonly branch: string }, TaskFolderError>;
     /**
      * Puts back whatever is missing; `recreate` checks a branch out again at a path. When the
      * project's layout command may not run, every missing checkout comes back plain.
@@ -1730,52 +1723,6 @@ const make = Effect.gen(function* () {
     return true;
   });
 
-  const renameBranch: TaskFolders["Service"]["renameBranch"] = Effect.fn(
-    "TaskFolders.renameBranch",
-  )(function* (input) {
-    const taskFolder = yield* requireTaskFolder("create", input.root);
-    const cwds = [
-      ...(taskFolder.projectIsWorktree ? [taskFolder.projectPath] : []),
-      ...taskFolder.repositories.map((repository) => repository.worktreePath),
-    ];
-    if (cwds.length === 0 || input.oldBranch === input.newBranch)
-      return { branch: input.oldBranch };
-    const renameFailed = fail("create", "Could not rename the branch");
-    const branch =
-      input.exactName === true
-        ? input.newBranch
-        : yield* freeBranchName(
-            "create",
-            input.newBranch,
-            (yield* branchNames(cwds).pipe(Effect.mapError(renameFailed))).map((list) =>
-              list.filter((existing) => existing !== input.oldBranch),
-            ),
-          );
-    const renamed: string[] = [];
-    yield* Effect.forEach(
-      cwds,
-      (cwd) =>
-        git
-          .renameBranch({ cwd, oldBranch: input.oldBranch, newBranch: branch, exactName: true })
-          .pipe(Effect.tap(() => Effect.sync(() => renamed.push(cwd)))),
-      { discard: true },
-    ).pipe(
-      // One name everywhere or the old one everywhere.
-      Effect.onError(() =>
-        Effect.forEach(
-          renamed,
-          (cwd) =>
-            git
-              .renameBranch({ cwd, oldBranch: branch, newBranch: input.oldBranch, exactName: true })
-              .pipe(Effect.ignoreCause({ log: true })),
-          { discard: true },
-        ),
-      ),
-      Effect.mapError(renameFailed),
-    );
-    return { branch };
-  });
-
   const restore: TaskFolders["Service"]["restore"] = Effect.fn("TaskFolders.restore")(function* ({
     taskFolder,
     branch,
@@ -1909,7 +1856,6 @@ const make = Effect.gen(function* () {
     find: store.findContaining,
     remove,
     removeIfTaskFolder,
-    renameBranch,
     restore,
     layoutCommands,
   });

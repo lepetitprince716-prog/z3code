@@ -22,8 +22,6 @@ import * as TextGenerators from "./TextGenerators.ts";
 import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
 
 export type {
-  BranchNameGenerationInput,
-  BranchNameGenerationResult,
   CommitMessageGenerationInput,
   CommitMessageGenerationResult,
   PrContentGenerationInput,
@@ -41,7 +39,6 @@ export class TextGeneration extends Context.Service<TextGeneration, ProviderText
 type TextGenerationOp =
   | "generateCommitMessage"
   | "generatePrContent"
-  | "generateBranchName"
   | "generateThreadTitle"
   | "generateReviewGuide";
 
@@ -180,14 +177,6 @@ export const make = Effect.gen(function* () {
         input.modelSelection,
         input.projectId,
         (service, modelSelection) => service.generatePrContent({ ...input, modelSelection }),
-      );
-    }),
-    generateBranchName: Effect.fn("TextGeneration.generateBranchName")(function (input) {
-      return generate(
-        "generateBranchName",
-        input.modelSelection,
-        input.projectId,
-        (service, modelSelection) => service.generateBranchName({ ...input, modelSelection }),
       );
     }),
     generateReviewGuide: Effect.fn("TextGeneration.generateReviewGuide")(function (input) {

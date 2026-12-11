@@ -361,13 +361,13 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
   it.effect("does not generate when Codex cannot list its MCP servers", () =>
     withFakeCodexEnv(
       {
-        output: JSON.stringify({ branch: "remove-default-shapes" }),
+        output: JSON.stringify({ title: "Remove default shapes" }),
         mcpServers: 2,
       },
       (textGeneration) =>
         Effect.gen(function* () {
           const error = yield* textGeneration
-            .generateBranchName({
+            .generateThreadTitle({
               cwd: process.cwd(),
               message: "Remove default shapes from characters",
               modelSelection: DEFAULT_TEST_MODEL_SELECTION,
@@ -420,11 +420,11 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
     ),
   );
 
-  it.effect("generates branch names even when the ambient scope is already closed", () =>
+  it.effect("generates thread titles even when the ambient scope is already closed", () =>
     withFakeCodexEnv(
       {
         output: JSON.stringify({
-          branch: "feat/background-generation",
+          title: "Update session handling",
         }),
       },
       (textGeneration) =>
@@ -434,14 +434,14 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
           yield* Scope.close(closedScope, Exit.void);
 
           const generated = yield* textGeneration
-            .generateBranchName({
+            .generateThreadTitle({
               cwd: process.cwd(),
               message: "Please update session handling.",
               modelSelection: DEFAULT_TEST_MODEL_SELECTION,
             })
             .pipe(Effect.provideService(Scope.Scope, closedScope));
 
-          expect(generated.branch).toBe("feat/background-generation");
+          expect(generated.title).toBe("Update session handling");
         }),
     ),
   );
@@ -559,7 +559,6 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
         textGeneration: TextGeneration.TextGeneration.of({
           generateCommitMessage: () => Effect.die("unused"),
           generatePrContent: () => Effect.die("unused"),
-          generateBranchName: () => Effect.die("unused"),
           generateReviewGuide: () => Effect.die("unused"),
           generateThreadTitle: (input) =>
             Effect.sync(() => {
@@ -668,7 +667,6 @@ it.effect(
         textGeneration: TextGeneration.TextGeneration.of({
           generateCommitMessage: () => Effect.die("unused"),
           generatePrContent: () => Effect.die("unused"),
-          generateBranchName: () => Effect.die("unused"),
           generateThreadTitle: () => Effect.die("unused"),
           generateReviewGuide: (input) =>
             Effect.sync(() => {

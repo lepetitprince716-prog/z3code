@@ -1047,9 +1047,9 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "worktree-branch-naming",
-    title: msg("Worktree branch naming"),
+    title: msg("Worktree branch prefix"),
     to: "/settings/worktrees",
-    searchTerms: [msg("static semantic prefix custom prompt instructions feat fix refactor chore")],
+    searchTerms: [msg("worktree branch prefix random hexadecimal")],
     environmentOnly: true,
     scope: "project-defaults",
   },
@@ -1080,9 +1080,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "source-control-writer-model",
     title: msg("Source control writer model"),
     to: "/settings/source-control",
-    searchTerms: [
-      msg("override generated commit change request pr titles descriptions branch bookmark"),
-    ],
+    searchTerms: [msg("override generated commit change request pr titles descriptions")],
     environmentOnly: true,
     scope: "project-defaults",
   },

@@ -1,14 +1,11 @@
-import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { type ChatAttachment, type ModelSelection, TextGenerationError } from "@t3tools/contracts";
-import { formatGeneratedBranchName, sanitizeFeatureBranchName } from "@t3tools/shared/git";
 import { extractJsonObject } from "@t3tools/shared/schemaJson";
 
 import type { ProviderTextGeneration } from "./textGeneration.ts";
 import {
-  buildBranchNamePrompt,
   buildCommitMessagePrompt,
   buildPrContentPrompt,
   buildReviewGuidePrompt,
@@ -29,8 +26,6 @@ export interface Request<S extends Schema.Top> {
   readonly outputSchema: S;
   readonly modelSelection: ModelSelection;
   readonly attachments?: ReadonlyArray<ChatAttachment> | undefined;
-  /** Bounds the model's answer; a runner that times it itself excludes its provider's startup. */
-  readonly responseTimeout?: `${number} ${Duration.Unit}` | undefined;
   /** Investigate cwd with read-only tools across turns; fail if the runner cannot guarantee read-only access. */
   readonly investigate?:
     | {
@@ -59,26 +54,6 @@ export const withoutInvestigation =
     request.investigate
       ? Effect.fail(investigationUnsupported(request.operation, provider))
       : run(request);
-
-export const timeoutResponse =
-  (request: Pick<Request<Schema.Top>, "operation" | "responseTimeout">) =>
-  <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E | TextGenerationError, R> => {
-    const duration = request.responseTimeout;
-    return duration === undefined
-      ? effect
-      : effect.pipe(
-          Effect.timeoutOrElse({
-            duration,
-            orElse: () =>
-              Effect.fail(
-                new TextGenerationError({
-                  operation: request.operation,
-                  detail: `Timed out after ${duration}.`,
-                }),
-              ),
-          }),
-        );
-  };
 
 export const decodeJsonReply = <S extends Schema.Top>(
   request: Pick<Request<S>, "operation" | "outputSchema">,
@@ -111,15 +86,7 @@ export const generatedThreadTitle = (raw: string) => {
     : Effect.succeed(title);
 };
 
-export function fromRunner(
-  name: string,
-  runner: Runner,
-  options?: { readonly timesResponse?: boolean },
-): ProviderTextGeneration {
-  const run: Runner = options?.timesResponse
-    ? runner
-    : (request) => runner(request).pipe(timeoutResponse(request));
-
+export function fromRunner(name: string, run: Runner): ProviderTextGeneration {
   const generateCommitMessage: ProviderTextGeneration["generateCommitMessage"] = Effect.fn(
     `${name}.generateCommitMessage`,
   )(function* (input) {
@@ -131,16 +98,12 @@ export function fromRunner(
         branch: input.branch,
         stagedSummary: input.stagedSummary,
         stagedPatch: input.stagedPatch,
-        includeBranch: input.includeBranch === true,
         policy: input.policy,
       }),
     });
     return {
       subject: sanitizeCommitSubject(generated.subject),
       body: generated.body.trim(),
-      ...("branch" in generated && typeof generated.branch === "string"
-        ? { branch: sanitizeFeatureBranchName(generated.branch) }
-        : {}),
     };
   });
 
@@ -164,24 +127,6 @@ export function fromRunner(
       }),
     });
     return { title: sanitizePrTitle(generated.title), body: generated.body.trim() };
-  });
-
-  const generateBranchName: ProviderTextGeneration["generateBranchName"] = Effect.fn(
-    `${name}.generateBranchName`,
-  )(function* (input) {
-    const generated = yield* run({
-      operation: "generateBranchName",
-      cwd: input.cwd,
-      modelSelection: input.modelSelection,
-      attachments: input.attachments,
-      responseTimeout: input.responseTimeout,
-      ...buildBranchNamePrompt({
-        message: input.message,
-        attachments: input.attachments,
-        naming: input.naming,
-      }),
-    });
-    return { branch: formatGeneratedBranchName(generated.branch, input.naming) };
   });
 
   const generateThreadTitle: ProviderTextGeneration["generateThreadTitle"] = Effect.fn(
@@ -223,7 +168,6 @@ export function fromRunner(
   return {
     generateCommitMessage,
     generatePrContent,
-    generateBranchName,
     generateThreadTitle,
     generateReviewGuide,
   } satisfies ProviderTextGeneration;

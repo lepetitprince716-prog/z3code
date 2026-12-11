@@ -835,6 +835,19 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
+  it.effect("loads a branch prefix from settings saved with semantic branch naming", () =>
+    Effect.gen(function* () {
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      yield* fs.writeFileString(
+        config.settingsPath,
+        JSON.stringify({ branchNamingMode: "semantic", branchNamePrefix: "work" }),
+      );
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      assert.strictEqual((yield* service.getSettings).branchNamePrefix, "work");
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
   it.effect("moves saved provider credentials to the secret store when settings load", () =>
     Effect.gen(function* () {
       const service = yield* ServerSettingsModule.ServerSettingsService;

@@ -123,11 +123,6 @@ function selectOpenCodeRuntimeTextGeneration(
         v1: v1.generatePrContent(input),
         v2: v2.generatePrContent(input),
       }),
-    generateBranchName: (input) =>
-      byOpenCodeRuntime(resolve, {
-        v1: v1.generateBranchName(input),
-        v2: v2.generateBranchName(input),
-      }),
     generateThreadTitle: (input) =>
       byOpenCodeRuntime(resolve, {
         v1: v1.generateThreadTitle(input),
