@@ -8,8 +8,16 @@
       "import": "./src/shared/definition.ts"
     }
   },
+  "scripts": {
+    "typecheck": "effect-tsgo tsrs --noEmit",
+    "test": "vp test run --config ../../vite.config.ts --dir ."
+  },
   "dependencies": {
     "@t3tools/contracts": "workspace:*",
     "@t3tools/source-control-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "vite-plus": "catalog:"
   }
 }

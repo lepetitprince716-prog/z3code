@@ -22,7 +22,6 @@ catalog:
   "@clerk/react": 6.20.1
   "@clerk/shared": 4.53.0
   "@effect/atom-react": 4.2.0
-  "@effect/graphql-generator": 4.2.0
   "@effect/openapi-generator": 4.2.0
   "@effect/platform-node": 4.2.0
   "@effect/platform-node-shared": 4.2.0
@@ -219,7 +218,6 @@ minimumReleaseAgeExclude:
   - "@cursor/sdk-win32-x64@1.5.5"
   - "@cursor/sdk@1.5.5"
   - "@effect/atom-react@4.2.0"
-  - "@effect/graphql-generator@4.2.0"
   - "@effect/openapi-generator@4.2.0"
   - "@effect/platform-node-shared@4.2.0"
   - "@effect/platform-node@4.2.0"
