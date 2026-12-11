@@ -42,7 +42,7 @@ import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
 import {
   checkCodexProviderStatus,
   makePendingCodexProvider,
-  type CodexAppServerProviderSnapshot,
+  type CodexSessionCatalog,
 } from "./CodexProvider.ts";
 import { BUNDLED_CLAUDE_MODEL_CATALOG } from "./ClaudeModelCatalog.ts";
 import { checkClaudeProviderStatus } from "./ClaudeProvider.ts";
@@ -251,11 +251,8 @@ const codexModelCapabilities = createModelCapabilities({
   ],
 }) satisfies NonNullable<ServerProvider["models"][number]["capabilities"]>;
 
-function makeCodexProbeSnapshot(
-  input: Partial<CodexAppServerProviderSnapshot> = {},
-): CodexAppServerProviderSnapshot {
+function makeCodexSessionCatalog(input: Partial<CodexSessionCatalog> = {}): CodexSessionCatalog {
   return {
-    version: "1.0.0",
     account: {
       account: {
         type: "chatgpt",
@@ -359,23 +356,16 @@ it.layer(
   Layer.mergeAll(layerTestNodeServices, ServerSettingsModule.layerTest(), layerTestHttpClient),
 )("ProviderRegistry", (it) => {
   describe("checkCodexProviderStatus", () => {
-    it.effect("uses the app-server account and model list for provider status", () =>
-      Effect.gen(function* () {
-        const status = yield* checkCodexProviderStatus(defaultCodexSettings, () =>
-          Effect.succeed(
-            makeCodexProbeSnapshot({
-              skills: [
-                {
-                  name: "github:gh-fix-ci",
-                  path: "/Users/test/.codex/skills/gh-fix-ci/SKILL.md",
-                  enabled: true,
-                  displayName: "CI Debug",
-                  shortDescription: "Debug failing GitHub Actions checks",
-                },
-              ],
-            }),
-          ),
+    it.effect("uses session account and models with a version-only check", () => {
+      const calls: string[][] = [];
+      return Effect.gen(function* () {
+        const status = yield* checkCodexProviderStatus(
+          defaultCodexSettings,
+          undefined,
+          undefined,
+          makeCodexSessionCatalog({}),
         );
+        assert.deepEqual(calls, [["--version"]]);
         assert.strictEqual(status.status, "ready");
         assert.strictEqual(status.installed, true);
         assert.strictEqual(status.version, "1.0.0");
@@ -391,15 +381,6 @@ it.layer(
             capabilities: codexModelCapabilities,
           },
         ]);
-        assert.deepStrictEqual(status.skills, [
-          {
-            name: "github:gh-fix-ci",
-            path: "/Users/test/.codex/skills/gh-fix-ci/SKILL.md",
-            enabled: true,
-            displayName: "CI Debug",
-            shortDescription: "Debug failing GitHub Actions checks",
-          },
-        ]);
         assert.deepStrictEqual(status.slashCommands.slice(1), [
           {
             name: "goal",
@@ -407,47 +388,39 @@ it.layer(
             input: { hint: "Objective, or pause, resume, clear" },
           },
         ]);
-      }),
-    );
+      }).pipe(
+        Effect.provide(
+          layerMockSpawner((args) => {
+            calls.push([...args]);
+            return { stdout: "codex-cli 1.0.0\n", stderr: "", code: 0 };
+          }),
+        ),
+      );
+    });
 
-    it.effect("returns unauthenticated when app-server requires OpenAI auth", () =>
-      Effect.gen(function* () {
-        const status = yield* checkCodexProviderStatus(defaultCodexSettings, () =>
-          Effect.succeed(
-            makeCodexProbeSnapshot({
-              account: {
-                account: null,
-                requiresOpenaiAuth: true,
-              },
-            }),
+    it.effect.each([true, false])(
+      "uses the session's account auth requirement: %s",
+      (requiresOpenaiAuth) =>
+        Effect.gen(function* () {
+          const status = yield* checkCodexProviderStatus(
+            defaultCodexSettings,
+            undefined,
+            undefined,
+            makeCodexSessionCatalog({ account: { account: null, requiresOpenaiAuth } }),
+          );
+          assert.strictEqual(status.status, requiresOpenaiAuth ? "error" : "ready");
+          assert.strictEqual(
+            status.auth.status,
+            requiresOpenaiAuth ? "unauthenticated" : "unknown",
+          );
+          if (requiresOpenaiAuth) {
+            assert.strictEqual(status.message, "Codex CLI is not signed in. Run `codex login`.");
+          }
+        }).pipe(
+          Effect.provide(
+            layerMockSpawner(() => ({ stdout: "codex-cli 1.0.0\n", stderr: "", code: 0 })),
           ),
-        );
-
-        assert.strictEqual(status.status, "error");
-        assert.strictEqual(status.auth.status, "unauthenticated");
-        assert.strictEqual(
-          status.message,
-          "Codex CLI is not signed in. Sign in from Codex's provider settings, or run `codex login`.",
-        );
-      }),
-    );
-
-    it.effect("returns ready with unknown auth when app-server does not require OpenAI auth", () =>
-      Effect.gen(function* () {
-        const status = yield* checkCodexProviderStatus(defaultCodexSettings, () =>
-          Effect.succeed(
-            makeCodexProbeSnapshot({
-              account: {
-                account: null,
-                requiresOpenaiAuth: false,
-              },
-            }),
-          ),
-        );
-
-        assert.strictEqual(status.status, "ready");
-        assert.strictEqual(status.auth.status, "unknown");
-      }),
+        ),
     );
 
     it.effect("reads the version of a Codex CLI too old to run app-server (#20351)", () =>
@@ -468,15 +441,14 @@ it.layer(
         );
         const settings = decodeCodexSettings({ binaryPath, homePath: codexHome });
 
-        const status = yield* checkCodexProviderStatus(settings, undefined, {
+        const status = yield* checkCodexProviderStatus(settings, {
           ...process.env,
           FAKE_CODEX_ENV: "kept",
         });
 
-        assert.strictEqual(status.status, "error");
+        assert.strictEqual(status.status, "ready");
         assert.strictEqual(status.installed, true);
         assert.strictEqual(status.version, "0.1.4161006");
-        assert.match(status.message ?? "", /^Codex app-server provider probe failed: /);
         const classified = withBundledCompatibility({
           ...status,
           instanceId: ProviderInstanceId.make("codex"),
@@ -486,12 +458,10 @@ it.layer(
       }),
     );
 
-    it.effect("keeps Codex's built-in slash commands when the app-server probe fails", () =>
+    it.effect("keeps Codex's built-in slash commands when the version check fails", () =>
       Effect.gen(function* () {
         if ((yield* HostProcess.Platform) === "win32") return;
-        const { binaryPath } = yield* writeFakeCodexCli(
-          [`if [ "$1" = "--version" ]; then echo 0.174.0; exit 0; fi`, `exit 1`].join("\n"),
-        );
+        const { binaryPath } = yield* writeFakeCodexCli("exit 1");
         const settings = decodeCodexSettings({ binaryPath });
 
         const status = yield* checkCodexProviderStatus(settings);

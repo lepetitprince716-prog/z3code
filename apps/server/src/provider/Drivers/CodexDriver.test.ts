@@ -191,7 +191,7 @@ it.layer(layerTest)("CodexDriver", (it) => {
       const codexHome = yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-auth-watch-" });
       const watchedPath = yield* Deferred.make<string>();
       const homeEvents = yield* Queue.unbounded<FileSystem.WatchEvent>();
-      const probes = yield* Queue.unbounded<void>();
+      const probes = yield* Queue.unbounded<ReadonlyArray<string>>();
       yield* CodexDriver.create({
         instanceId: ProviderInstanceId.make("codex-auth-watch"),
         displayName: "Codex auth watch",
@@ -210,8 +210,8 @@ it.layer(layerTest)("CodexDriver", (it) => {
         Effect.provideService(
           ChildProcessSpawner.ChildProcessSpawner,
           ChildProcessSpawner.make((command) =>
-            (ChildProcess.isStandardCommand(command) && command.args.includes("app-server")
-              ? Queue.offer(probes, undefined)
+            (ChildProcess.isStandardCommand(command)
+              ? Queue.offer(probes, command.args)
               : Effect.void
             ).pipe(
               Effect.andThen(
@@ -226,12 +226,12 @@ it.layer(layerTest)("CodexDriver", (it) => {
         ),
       );
       expect(yield* Deferred.await(watchedPath)).toBe(codexHome);
-      yield* Queue.take(probes);
+      expect(yield* Queue.take(probes)).toEqual(["--version"]);
 
       yield* fromTimer(Queue.offer(homeEvents, { _tag: "Update", path: "auth.json" }));
       yield* TestClock.adjust("251 millis");
 
-      yield* Queue.take(probes);
+      expect(yield* Queue.take(probes)).toEqual(["--version"]);
     }),
   );
 
@@ -266,7 +266,7 @@ it.layer(layerTest)("CodexDriver", (it) => {
         Effect.provideService(
           ChildProcessSpawner.ChildProcessSpawner,
           ChildProcessSpawner.make((command) =>
-            (ChildProcess.isStandardCommand(command) && command.args.includes("app-server")
+            (ChildProcess.isStandardCommand(command) && command.args.includes("--version")
               ? Queue.offer(probes, undefined)
               : Effect.void
             ).pipe(
@@ -289,7 +289,7 @@ it.layer(layerTest)("CodexDriver", (it) => {
       yield* fromTimer(Effect.sync(() => parentWatches.get(parent)?.("change", "home")));
       yield* TestClock.adjust("2 seconds");
 
-      // A rewatch rechecks sign-in status, which starts another Codex app-server.
+      // An ordinary file change must not recreate the home watch.
       expect(homeWatches).toBe(1);
     }),
   );
@@ -352,7 +352,7 @@ it.layer(layerTest)("CodexDriver", (it) => {
         Effect.provideService(
           ChildProcessSpawner.ChildProcessSpawner,
           ChildProcessSpawner.make((command) =>
-            (ChildProcess.isStandardCommand(command) && command.args.includes("app-server")
+            (ChildProcess.isStandardCommand(command) && command.args.includes("--version")
               ? Queue.offer(probes, registered)
               : Effect.void
             ).pipe(

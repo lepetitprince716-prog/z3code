@@ -61,7 +61,7 @@ rl.on("line", (line) => {
     write({
       id,
       result: {
-        userAgent: "t3-collab-mock/0.0.0",
+        userAgent: script.userAgent ?? "t3-collab-mock/0.0.0",
         codexHome: "/tmp",
         platformFamily: "unix",
         platformOs: "linux",
@@ -78,6 +78,10 @@ rl.on("line", (line) => {
   }
   if (method === "account/rateLimits/read" && script.failRateLimitsRead) {
     write({ id, error: { code: -32000, message: "usage unavailable" } });
+    return;
+  }
+  if (method === "model/list" && script.models) {
+    write({ id, result: { data: script.models, nextCursor: null } });
     return;
   }
   if (method === "skills/list" || method === "model/list") {

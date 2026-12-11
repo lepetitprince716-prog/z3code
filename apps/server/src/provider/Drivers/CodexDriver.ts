@@ -1,7 +1,13 @@
-import { CodexSettings, ProviderDriverKind } from "@t3tools/contracts";
+import {
+  CodexSettings,
+  ProviderDriverKind,
+  type ServerProviderWorkspaceSnapshot,
+} from "@t3tools/contracts";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import type * as Signature from "effect/crypto/Signature";
+import * as DateTime from "effect/DateTime";
+import * as Ref from "effect/Ref";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -27,7 +33,7 @@ import {
 import { ProviderDriverError } from "../Errors.ts";
 import {
   checkCodexProviderStatus,
-  makeCodexAppServerHelper,
+  type CodexSessionCatalog,
   makePendingCodexProvider,
 } from "../CodexProvider.ts";
 import {
@@ -140,6 +146,8 @@ export const CodexDriver: ProviderDriver<
       homePath: homeLayout.effectiveHomePath ?? "",
       launchArgs: codexHomeLaunchArgs(pathService, homeLayout, config.launchArgs),
     } satisfies CodexSettings;
+    const sessionCatalog = yield* Ref.make<CodexSessionCatalog | undefined>(undefined);
+    const workspaceSnapshots = yield* Ref.make<ReadonlyArray<ServerProviderWorkspaceSnapshot>>([]);
     const orchestrationAdapter = yield* createCodexAdapterV2(
       {
         instanceId,
@@ -151,6 +159,18 @@ export const CodexDriver: ProviderDriver<
       },
       {
         onUsageLimits: (update) => snapshot.applyUsageLimits(update),
+        onSessionCatalog: Effect.fn("CodexDriver.onSessionCatalog")(function* (cwd, reported) {
+          yield* Ref.set(sessionCatalog, reported);
+          const checkedAt = DateTime.formatIso(yield* DateTime.now);
+          const { slashCommands } = yield* snapshot.getSnapshot;
+          yield* Ref.update(workspaceSnapshots, (previous) =>
+            [
+              ...previous.filter((entry) => entry.cwd !== cwd),
+              { cwd, checkedAt, slashCommands, skills: reported.skills },
+            ].slice(-16),
+          );
+          yield* snapshot.refresh;
+        }),
         models: Effect.suspend(() => snapshot.getSnapshot).pipe(
           Effect.map((value) => value.models),
         ),
@@ -168,18 +188,24 @@ export const CodexDriver: ProviderDriver<
       ),
     );
 
-    const checkProvider = Effect.zipWith(
-      checkCodexProviderStatus(effectiveConfig, undefined, processEnv),
-      currentCatalog,
-      (draft, catalog) => stampIdentity(applyCodexModelCatalog(draft, catalog)),
-      { concurrent: true },
-    ).pipe(
+    const checkProvider = Effect.gen(function* () {
+      const catalog = yield* currentCatalog;
+      const draft = yield* checkCodexProviderStatus(
+        effectiveConfig,
+        processEnv,
+        catalog,
+        yield* Ref.get(sessionCatalog),
+      );
+      return stampIdentity(
+        applyCodexModelCatalog(
+          { ...draft, workspaceSnapshots: yield* Ref.get(workspaceSnapshots) },
+          catalog,
+        ),
+      );
+    }).pipe(
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, pathService),
-    );
-    const codexHelper = yield* makeCodexAppServerHelper().pipe(
-      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
     );
     const snapshotSettings = yield* makeProviderSnapshotSettingsSource(effectiveConfig);
     const snapshot = yield* makeManagedServerProvider<ProviderSnapshotSettings<CodexSettings>>({
@@ -187,10 +213,9 @@ export const CodexDriver: ProviderDriver<
       streamSettings: snapshotSettings.streamSettings,
       haveSettingsChanged: haveProviderSnapshotSettingsChanged,
       initialSnapshot: (settings) =>
-        Effect.zipWith(
-          makePendingCodexProvider(settings.provider),
-          currentCatalog,
-          (draft, catalog) => stampIdentity(applyCodexModelCatalog(draft, catalog)),
+        currentCatalog.pipe(
+          Effect.flatMap((catalog) => makePendingCodexProvider(settings.provider, catalog)),
+          Effect.map(stampIdentity),
         ),
       checkProvider,
     }).pipe(
@@ -246,10 +271,10 @@ export const CodexDriver: ProviderDriver<
       yield* homeChanges.pipe(
         Stream.debounce(Duration.millis(250)),
         Stream.runForEach(() =>
-          codexHelper.invalidateAll.pipe(
-            Effect.andThen(snapshot.refresh),
-            Effect.ignoreCause({ log: true }),
-          ),
+          Ref.update(
+            sessionCatalog,
+            (current) => current && { ...current, account: undefined },
+          ).pipe(Effect.andThen(snapshot.refresh), Effect.ignoreCause({ log: true })),
         ),
         Effect.ignoreCause({ log: true }),
         Effect.forkScoped,

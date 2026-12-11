@@ -144,7 +144,23 @@ const makeTildeProviderFixtures = Effect.fn(
   );
   yield* fileSystem.writeFileString(
     codexScriptPath,
-    JSON.stringify({ rootThreadId: "probe-thread", notifications: [] }),
+    JSON.stringify({
+      rootThreadId: "probe-thread",
+      userAgent: "t3-collab-mock/0.174.0",
+      notifications: [],
+      models: [
+        {
+          id: "gpt-session-model",
+          model: "gpt-session-model",
+          displayName: "Session model",
+          description: "Reported by the session",
+          hidden: false,
+          isDefault: true,
+          supportedReasoningEfforts: [],
+          defaultReasoningEffort: "medium",
+        },
+      ],
+    }),
   );
   yield* fileSystem.chmod(codexPath, 0o755);
 
@@ -399,7 +415,24 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
         [codex!.snapshot.refresh, claude!.snapshot.refresh],
         { concurrency: "unbounded" },
       );
-      expect(codexSnapshot).toMatchObject({ status: "ready", installed: true, version: "0.0.0" });
+      expect(codexSnapshot).toMatchObject({ status: "ready", installed: true, version: "0.174.0" });
+      expect(codexSnapshot.auth.status).toBe("unknown");
+      expect(codexSnapshot.models.length).toBeGreaterThan(0);
+      const threadId = ThreadId.make("codex-catalog");
+      const modelSelection = { instanceId: codexId, model: codexSnapshot.models[0]!.slug };
+      yield* codex!.orchestrationAdapter.openSession({
+        threadId,
+        providerSessionId: ProviderSessionId.make("codex-catalog-session"),
+        modelSelection,
+        runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+          cwd: fixtures.claudeHomePath,
+          runtimeMode: "approval-required",
+          interactionMode: "default",
+        }),
+      });
+      const reported = yield* codex!.snapshot.refresh;
+      expect(reported.models.map(({ slug }) => slug)).toContain("gpt-session-model");
+
       expect(claudeSnapshot).toMatchObject({
         status: "ready",
         installed: true,

@@ -27,6 +27,8 @@ import {
   codexAppServerEnvironment,
   codexDefaultReasoningEffortOverride,
   resolveCodexAppServerArgs,
+  readCodexSessionCatalog,
+  type CodexSessionCatalog,
 } from "../../provider/CodexProvider.ts";
 import {
   codexRateLimitsToUpdate,
@@ -2134,7 +2136,10 @@ export type CodexAdapterV2DriverEnv =
 
 export const createCodexAdapterV2 = Effect.fn("CodexAdapterV2.createCodexAdapterV2")(function* (
   { instanceId, environment, enabled, config }: ProviderAdapterDriverCreateInput<CodexSettings>,
-  hooks: Pick<CodexAdapterV2Options, "onUsageLimits" | "compatibility" | "models"> = {},
+  hooks: Pick<
+    CodexAdapterV2Options,
+    "onUsageLimits" | "onSessionCatalog" | "compatibility" | "models"
+  > = {},
 ) {
   const clientFactory = yield* CodexAppServerClientFactory;
   const continuationRequests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
@@ -2188,6 +2193,7 @@ export interface CodexAdapterV2Options {
   readonly environment: NodeJS.ProcessEnv;
   readonly clientFactory: CodexAppServerClientFactoryShape;
   readonly onUsageLimits?: ManagedServerProvider["applyUsageLimits"];
+  readonly onSessionCatalog?: (cwd: string, catalog: CodexSessionCatalog) => Effect.Effect<void>;
   /** The provider's published models, read per turn for catalog defaults. */
   readonly models?: Effect.Effect<ReadonlyArray<ServerProviderModel>>;
   readonly compatibility?: (
@@ -2367,6 +2373,15 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             if (refused) return yield* refused;
             yield* client.notify("initialized", undefined);
             yield* Ref.set(initialized, true);
+            if (adapterOptions.onSessionCatalog) {
+              const cwd = input.runtimePolicy.cwd ?? process.cwd();
+              const catalog = yield* readCodexSessionCatalog(client, cwd).pipe(
+                Effect.timeoutOption("10 seconds"),
+                Effect.orElseSucceed(() => Option.none()),
+              );
+              if (Option.isSome(catalog))
+                yield* adapterOptions.onSessionCatalog(cwd, catalog.value);
+            }
           }),
         );
         // A failed open is discarded, so the next turn spawns the updated binary.
