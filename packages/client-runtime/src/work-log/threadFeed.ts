@@ -216,7 +216,6 @@ type ThreadFeedEntryContent =
       readonly summaryKind: ToolGroupSummaryKind;
       readonly toolSurface?: WorkLogPresentationEntry["toolSurface"];
       readonly toolIcon?: WorkLogPresentationEntry["toolIcon"];
-      /** The group's tool source, so a client can show an icon the provider didn't send. */
       readonly summaryToolIcon?: "t3-code" | "pull-request";
       readonly hasFailure: boolean;
       readonly live: boolean;

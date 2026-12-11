@@ -617,7 +617,6 @@ type MessagesTimelineRowContent =
       summaryKind: ToolGroupSummaryKind;
       toolSurface?: WorkLogEntry["toolSurface"];
       toolIcon?: WorkLogEntry["toolIcon"];
-      /** The group's tool source, so a client can show an icon the provider didn't send. */
       hasFailure: boolean;
     }
   | {

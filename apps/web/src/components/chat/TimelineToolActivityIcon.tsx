@@ -82,16 +82,17 @@ export function ToolActivityIconView(props: {
   muted: boolean;
 }) {
   const fallbackClassName = cn(props.className, props.muted && "opacity-70 light:brightness-60");
-  if (!props.icon || props.icon._tag === "website") {
+  if (!props.icon) {
     return <WorkEntryIcon name={props.fallbackName} className={fallbackClassName} />;
   }
-  if (props.icon._tag === "themed-logo") {
+  if (props.icon._tag === "website" || props.icon._tag === "themed-logo") {
     const { resolvedTheme } = use(TimelineRowCtx);
-    const src =
-      resolvedTheme === "dark"
-        ? (props.icon.logoUrlDark ?? props.icon.logoUrl)
-        : props.icon.logoUrl;
-    if (!src.startsWith("data:")) {
+    const [light, dark] =
+      props.icon._tag === "website"
+        ? [props.icon.faviconUrl, props.icon.faviconUrlDark]
+        : [props.icon.logoUrl, props.icon.logoUrlDark];
+    const src = resolvedTheme === "dark" ? (dark ?? light) : light;
+    if (!src?.startsWith("data:")) {
       return <WorkEntryIcon name={props.fallbackName} className={fallbackClassName} />;
     }
     return (

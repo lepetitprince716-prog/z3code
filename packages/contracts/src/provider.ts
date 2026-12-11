@@ -105,8 +105,6 @@ export const McpGatewayServer = Schema.Struct({
   summary: Schema.String,
   /** Absent when agents reach it through the gateway once T3 signs it in. */
   unavailable: Schema.optionalKey(McpGatewayUnavailableReason),
-  /** Its icon as a small data URL: the one it advertises, else its site's favicon. */
-  icon: Schema.optionalKey(Schema.String),
   /**
    * T3's own sign-in: `no-sign-in` when the server answers but offers no OAuth sign-in (or runs as
    * a command), `unreachable` when nothing answered to tell.
@@ -122,7 +120,6 @@ export const McpGatewayServers = Schema.Struct({
 });
 export type McpGatewayServers = typeof McpGatewayServers.Type;
 
-/** Each configured server's icon by name, for its tools in a transcript. */
 export const McpGatewayServerInput = Schema.Struct({ server: McpServerName });
 export type McpGatewayServerInput = typeof McpGatewayServerInput.Type;
 
