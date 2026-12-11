@@ -143,6 +143,7 @@ The development runner turns T-01 off unless `T3CODE_TELEMETRY_ENABLED` is alrea
 | S-18 | Same hosts: pull request discovery and linked pull request refresh | See first section | Server start, then every minute | Repository, branch and pull request identifiers | On for threads on a branch, when a host is reachable through its CLI or token | removed (WP3) |
 | S-19 | User's git remotes: base-branch fetch and submodule clone for a new worktree | See first section | Creating a thread in a new worktree | Git traffic | On | removed (WP2); a new worktree starts from a local branch, and fetching and submodules are left to the user and the agent |
 | S-20 | User's git remotes (status fetch, then `git pull` of the default branch) | `apps/server/src/serverRuntimeStartup.ts:195-244`, `:584-606`; `apps/server/src/vcs/VcsStatusBroadcaster.ts:236-259,797-851` (`VcsAutoPullPolicy` and `maybeAutoPull`); `packages/contracts/src/settings.ts:1230` | Server start, then on the automatic fetch interval (30 s), and during status refreshes for enabled projects | Git traffic | Off (`defaultAutoPull` defaults to false) | removed (WP2) |
+| S-21 | User’s git remotes (project clone) | `SourceControlRepositoryService.ts`, `ProjectCloneTracker.ts`, the add-project command palette and `t3_project_clone` | Adding a project from a remote | Git traffic and repository URL | On request | removed (WP2) |
 
 ### Speech
 
@@ -372,7 +373,7 @@ What runs upstream with nobody at the keyboard, once the server is started, and 
 ## Out of scope by design
 
 - Traffic from the agent CLIs themselves. Claude Code, Codex, OpenCode, Pi and the Antigravity CLI contact their vendors, run their own update checks and may send their own telemetry. z3code starts them as child processes and does not proxy or filter their traffic. Their behavior is governed by each CLI's own settings.
-- Git operations the user or an agent starts: clone, fetch, pull, push. These go to the user's remotes with the user's git credentials.
+- Git operations the user runs in a terminal or an agent runs in its session: clone, fetch, pull, push. These go to the user's remotes with the user's git credentials.
 - Destinations the user configures in z3code: an OTLP collector, a text endpoint, the workstations the web UI is pointed at, and the workstations a server is linked to. MCP servers, and the connectors that come with the account a CLI is signed in to, are configured in the agent CLIs and contacted by them.
 - The user's browser opening external links the user clicks.
 

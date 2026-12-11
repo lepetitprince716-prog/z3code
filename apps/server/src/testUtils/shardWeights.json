@@ -108,7 +108,6 @@
   "src/persistence/reconcileV2PreviewMigration.test.ts": 0.5,
   "src/project/AgentSessionImporter.test.ts": 0.7,
   "src/project/ManagedProjectFolders.test.ts": 0.8,
-  "src/project/ProjectCloneTracker.test.ts": 0.5,
   "src/project/ProjectService.deletion.test.ts": 0.5,
   "src/project/ProjectService.test.ts": 0.7,
   "src/project/WorktreeSetupTracker.test.ts": 0.6,

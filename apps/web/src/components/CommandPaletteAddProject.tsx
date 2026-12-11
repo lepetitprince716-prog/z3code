@@ -1,12 +1,9 @@
-import {
-  type AddProjectRemoteSource,
-  type NewProjectPublishTarget,
-} from "@t3tools/client-runtime/operations/projects";
+import { type NewProjectPublishTarget } from "@t3tools/client-runtime/operations/projects";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import type { SourceControlProviderKind } from "@t3tools/contracts";
-import { FolderGit2Icon, LinkIcon } from "lucide-react";
+import { FolderGit2Icon } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { T, useGT } from "gt-react";
+import { useGT } from "gt-react";
 
 import { sourceControlIcon } from "~/sourceControlPresentation";
 import { ITEM_ICON_CLASS } from "./CommandPalette.logic";
@@ -16,15 +13,6 @@ import { PickerRowContent } from "./ui/picker-row-content";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "./ui/select";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
-export function remoteProjectSourceIcon(
-  source: AddProjectRemoteSource,
-  className: string,
-): ReactNode {
-  if (source === "url") return <LinkIcon className={className} />;
-  const Icon = sourceControlIcon(sourceControlClients.get(source));
-  return <Icon className={className} />;
-}
-
 export function sourceControlHostIcon(
   definition: NewProjectPublishTarget["definition"],
   className: string,
@@ -33,7 +21,7 @@ export function sourceControlHostIcon(
   return <Icon className={className} />;
 }
 
-/** The input's trailing submit button for the add-project, clone, and new-project flows. */
+/** The input's trailing submit button for the add-project and new-project flows. */
 export function CommandPaletteSubmitButton(props: {
   readonly id: string;
   readonly label: ReactNode;
@@ -149,30 +137,6 @@ export function NewProjectSummary(props: {
                   ? gt`Goes in ${{ root: String(props.projectsRoot) }}`
                   : gt`Goes in ${{ root: String(props.projectsRoot) }} on ${{ environment }}`}
             </span>
-          }
-        />
-      </div>
-    </div>
-  );
-}
-
-export function RemoteRepositorySummary(props: {
-  readonly source: AddProjectRemoteSource;
-  readonly title: string;
-  readonly description: string;
-}) {
-  return (
-    <div className="shrink-0 p-2 pb-0">
-      <div className="px-2 py-1.5 font-medium text-muted-foreground text-xs">
-        <T>Repository</T>
-      </div>
-      <div className="flex min-h-8 items-center rounded-sm px-2 py-1.5">
-        <PickerRowContent
-          variant="palette"
-          icon={remoteProjectSourceIcon(props.source, ITEM_ICON_CLASS)}
-          title={<span className="truncate">{props.title}</span>}
-          description={
-            <span className="truncate text-muted-foreground/85 text-xs">{props.description}</span>
           }
         />
       </div>

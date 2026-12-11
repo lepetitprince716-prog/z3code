@@ -824,13 +824,6 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("base directory folder browser path home")],
   },
   {
-    id: "ghq-clone-layout",
-    title: msg("Clone into host folders"),
-    to: "/settings/threads",
-    scope: "environment-defaults",
-    searchTerms: [msg("ghq clone destination host owner repository root layout")],
-  },
-  {
     id: "unpin-confirmation",
     title: msg("Unpin confirmation"),
     to: "/settings/general",

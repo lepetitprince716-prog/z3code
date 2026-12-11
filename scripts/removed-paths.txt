@@ -117,6 +117,9 @@ apps/server/src/milestones/
 apps/server/src/orchestration-v2/ThreadIssueService.ts
 apps/server/src/persistence/IssueTrackerBindings.ts
 apps/server/src/preview/
+apps/server/src/project/ProjectCloneTracker.test.ts
+apps/server/src/project/ProjectCloneTracker.ts
+apps/server/src/project/gitCloneProgress.ts
 apps/server/src/project/threadWorkspaceRoot.ts
 apps/server/src/serverRuntimeStartup.autoPull.test.ts
 apps/server/src/speech/
@@ -180,10 +183,13 @@ apps/web/src/browserFaviconStore.ts
 apps/web/src/browserHistoryStore.browser.test.ts
 apps/web/src/browserHistoryStore.test.ts
 apps/web/src/browserHistoryStore.ts
+apps/web/src/components/AddProjectToMachineDialog.browser.test.tsx
+apps/web/src/components/AddProjectToMachineDialog.tsx
 apps/web/src/components/ChatView.previewAttach.browser.test.tsx
 apps/web/src/components/CommandPalettePortForwardItems.tsx
 apps/web/src/components/GitHubStarPrompt.test.ts
 apps/web/src/components/GitHubStarPrompt.tsx
+apps/web/src/components/ProjectCloneToastCoordinator.tsx
 apps/web/src/components/T3Wordmark.tsx
 apps/web/src/components/chat/ComposerSpeechButton.tsx
 apps/web/src/components/chat/GlobalVoiceInputIndicator.tsx
@@ -203,6 +209,7 @@ apps/web/src/components/chat/VoiceInputSetup.browser.test.tsx
 apps/web/src/components/chat/VoiceInputSetup.tsx
 apps/web/src/components/chat/mcpAppDocumentLink.ts
 apps/web/src/components/chat/useComposerImageGroups.ts
+apps/web/src/components/chat/useProjectCloneBanner.tsx
 apps/web/src/components/desktop/SnapShotCoordinator.browser.test.ts
 apps/web/src/components/desktop/SnapShotCoordinator.tsx
 apps/web/src/components/desktop/SnapShotShortcutKeys.tsx
@@ -305,7 +312,9 @@ apps/web/src/components/settings/useSnapShotShortcutRecorder.tsx
 apps/web/src/components/ui/discovery-list.tsx
 apps/web/src/components/workflows/
 apps/web/src/desktopFrontend.test.ts
+apps/web/src/hooks/useAddProjectTargets.ts
 apps/web/src/hooks/useHtmlRenderTheme.ts
+apps/web/src/hooks/useRemoveClonedProject.ts
 apps/web/src/hooks/useStartTriage.ts
 apps/web/src/i18n/translations/de.json
 apps/web/src/i18n/translations/es.json
@@ -316,6 +325,8 @@ apps/web/src/i18n/translations/pl.json
 apps/web/src/i18n/translations/pt-BR.json
 apps/web/src/i18n/translations/ru.json
 apps/web/src/i18n/translations/sv.json
+apps/web/src/lib/addProjectToMachine.test.ts
+apps/web/src/lib/addProjectToMachine.ts
 apps/web/src/lib/desktopSnapShot.ts
 apps/web/src/lib/openIssueLink.test.ts
 apps/web/src/lib/openIssueLink.ts
@@ -351,6 +362,7 @@ apps/web/src/state/portForwards.ts
 apps/web/src/state/preview.ts
 apps/web/src/state/previewStream.ts
 apps/web/src/state/previewTunnel.ts
+apps/web/src/state/projectClones.ts
 apps/web/vercel.ts
 apps/web/vite/desktopFrontend.ts
 assets/
@@ -440,6 +452,7 @@ packages/contracts/src/milestones.ts
 packages/contracts/src/preview.ts
 packages/contracts/src/previewAutomation.ts
 packages/contracts/src/previewCapture.ts
+packages/contracts/src/projectClone.ts
 packages/contracts/src/readAloud.ts
 packages/contracts/src/speech.test.ts
 packages/contracts/src/speech.ts
@@ -562,6 +575,7 @@ scripts/resolve-nightly-release.ts
 scripts/resolve-previous-release-tag.test.ts
 scripts/resolve-previous-release-tag.ts
 scripts/scenarios/archive-member-size-follows-app-language.e2e.ts
+scripts/scenarios/back-keeps-repository-lookup-dismissed.e2e.ts
 scripts/scenarios/browser-dialog-keeps-whole-emoji.e2e.ts
 scripts/scenarios/browser-history-keeps-visits-from-both-tabs.e2e.ts
 scripts/scenarios/browser-paste-keeps-whole-flag.e2e.ts
@@ -569,9 +583,13 @@ scripts/scenarios/browser-search-engine-read-only-in-project.e2e.ts
 scripts/scenarios/browser-tab-follows-page-title.e2e.ts
 scripts/scenarios/cancelled-thread-drop-stays-cancelled.e2e.ts
 scripts/scenarios/chat-link-modifiers.e2e.ts
+scripts/scenarios/clone-failure-after-dismissing-progress.e2e.ts
+scripts/scenarios/clone-suggests-ssh-repository-leaf.e2e.ts
 scripts/scenarios/closed-workflow-tab-reopens.e2e.ts
 scripts/scenarios/closing-untouched-browser-panel-floats-nothing.e2e.ts
 scripts/scenarios/device-host-test-keeps-pending-status.e2e.ts
+scripts/scenarios/dismissed-machine-clone-keeps-new-dialog.e2e.ts
+scripts/scenarios/dismissed-palette-clone-keeps-reopened-palette.e2e.ts
 scripts/scenarios/edit-from-here-dialog-buttons-fit-in-portuguese.e2e.ts
 scripts/scenarios/git-menu-branch-keeps-whole-characters.e2e.ts
 scripts/scenarios/issue-and-pull-request-panel-shortcuts-respect-tab-menus.e2e.ts
@@ -597,6 +615,7 @@ scripts/scenarios/mobile-opens-a-seeded-thread.e2e.ts
 scripts/scenarios/mobile-usage-cost-follows-app-language.e2e.ts
 scripts/scenarios/new-task-draft-title-keeps-whole-characters.e2e.ts
 scripts/scenarios/reopening-browser-keeps-the-newer-thread.e2e.ts
+scripts/scenarios/repository-lookup-keeps-corrected-name.e2e.ts
 scripts/scenarios/server-preview-app-link-stops-loading.e2e.ts
 scripts/scenarios/t3-mobile.ts
 scripts/scenarios/terminal-font-size-follows-app-language.e2e.ts
