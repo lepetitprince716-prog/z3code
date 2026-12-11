@@ -17,9 +17,7 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
-import { resolveExternalWebLinkHost } from "./externalLinkContextMenu";
 import type { MediaActionSource } from "../media/MediaActions";
-import { resolveProtocolRelativeMediaUrl } from "../media/mediaContent";
 import { isHeicImageFile } from "../../lib/imageCompression";
 import type { EditedImage, ImageAnnotationTarget } from "./ImageAnnotationOverlay";
 
@@ -69,7 +67,7 @@ export async function resolveMarkdownMediaPreview(input: {
   let src: string;
   let asset: MediaActionSource["asset"];
   if (media.access === "direct") {
-    src = resolveProtocolRelativeMediaUrl(media.uri);
+    src = media.uri;
   } else {
     if (media.access === "unavailable" || !input.threadRef || !input.httpBaseUrl) {
       throw new Error(m(msg("Reconnect to this environment and open the media again.")));
@@ -92,9 +90,6 @@ export async function resolveMarkdownMediaPreview(input: {
         src,
         name,
         ...(kind === "video" ? { type: "video", autoPlay: false } : {}),
-        ...(media.access === "direct" && resolveExternalWebLinkHost(media.uri) !== null
-          ? { originalUrl: media.uri }
-          : {}),
         ...(media.srcFragment ? { srcFragment: media.srcFragment } : {}),
         actionsSource: {
           kind,

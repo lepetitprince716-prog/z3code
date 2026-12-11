@@ -180,6 +180,39 @@ function buttonsLabelled(container: HTMLElement, label: string) {
 
 const USER_MESSAGE = { userMessage: true };
 
+it("renders remote image, audio, and video embeds as links and loads inline images", async () => {
+  setup();
+  const remoteMedia = [
+    ["Photo", "https://example.invalid/a.png"],
+    ["Audio", "http://example.invalid/a.mp3"],
+    ["Video", "//example.invalid/a.mp4"],
+  ] as const;
+  const pixel =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+  const blob = URL.createObjectURL(await (await fetch(pixel)).blob());
+  using _blob = { [Symbol.dispose]: () => URL.revokeObjectURL(blob) };
+  await using screen = await renderText(
+    [
+      ...remoteMedia.map(([label, url]) => `![${label}](${url})`),
+      "[![Linked photo](https://example.invalid/thumb.png)](https://example.invalid/full.png)",
+      `![Inline image](${pixel})`,
+      `![Object URL image](${blob})`,
+    ].join("\n\n"),
+  );
+  for (const [label, href] of remoteMedia) {
+    await expect.element(screen.getByRole("link", { name: label })).toHaveAttribute("href", href);
+  }
+  await expect
+    .element(screen.getByRole("link", { name: "Linked photo" }))
+    .toHaveAttribute("href", "https://example.invalid/full.png");
+  await expect.element(screen.getByAltText("Inline image")).toHaveAttribute("src", pixel);
+  await expect.element(screen.getByAltText("Object URL image")).toHaveAttribute("src", blob);
+  expect(screen.container.querySelectorAll("a")).toHaveLength(4);
+  expect(
+    screen.container.querySelectorAll("audio, video, img[src*='example.invalid']"),
+  ).toHaveLength(0);
+});
+
 it("loads a host image through the page's own route when there is no environment", async () => {
   setup();
   const pixel =

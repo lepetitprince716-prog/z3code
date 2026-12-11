@@ -16,7 +16,6 @@ import { splitMarkdownLinkSearchAndHash } from "@t3tools/shared/markdownLinks";
 import {
   mediaFileReference,
   mediaReferenceFileName,
-  mediaUrlReference,
   type MediaReference,
 } from "./mediaReference.ts";
 
@@ -61,7 +60,7 @@ export function resolveMediaSource(
   input: ResolveMediaSourceInput,
 ): ResolvedMediaSource | null {
   const classified = classify(source, input);
-  if (classified._tag === "Blocked") return null;
+  if (classified._tag === "Blocked" || classified._tag === "Remote") return null;
 
   const path =
     classified._tag === "Direct"
@@ -83,9 +82,7 @@ export function resolveMediaSource(
   const kind = mimeType.startsWith("video/") ? "video" : "image";
 
   const reference =
-    classified._tag === "Direct"
-      ? mediaUrlReference(classified.uri)
-      : mediaFileReference(path, input.workspaceRoot);
+    classified._tag === "Direct" ? undefined : mediaFileReference(path, input.workspaceRoot);
   const name = (reference && mediaReferenceFileName(reference)) || basename || kind;
   const common = {
     kind,

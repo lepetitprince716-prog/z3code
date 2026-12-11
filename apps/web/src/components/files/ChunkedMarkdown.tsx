@@ -137,6 +137,15 @@ export function renderedMarkdownText(
     if (node.type !== "element" && node.type !== "root") return;
     const tag = node.type === "element" ? node.tagName : "";
     if (tag === "svg") return;
+    if (node.type === "element" && tag === "img") {
+      const source = chatMarkdownImageSource(node.properties);
+      const image = classifyMarkdownImageSource(source?.classifiedSrc, base.dir);
+      if (image._tag === "Remote") {
+        const alt = node.properties.alt;
+        text += (typeof alt === "string" && alt) || image.uri;
+        return;
+      }
+    }
     const meta = chips.get(node);
     if (meta) {
       const chip = chipLabel(meta);

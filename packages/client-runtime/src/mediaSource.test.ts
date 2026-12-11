@@ -6,36 +6,24 @@ import { resolveMediaSource } from "./mediaSource.ts";
 const threadId = ThreadId.make("thread-1");
 
 describe("resolveMediaSource", () => {
-  describe("direct URLs", () => {
-    it.each(["https://cdn.example.com/tone.mp3"])(
-      "keeps %s out of the image and video viewer",
-      (href) => {
-        expect(resolveMediaSource(href, { threadId })).toBeNull();
-        expect(resolveMediaSource(href, { threadId, imageEmbed: true })).toBeNull();
-      },
-    );
+  it.each([
+    "https://example.invalid/tone.mp3",
+    "https://example.invalid/clip%20one%2520%2Emp4?signature=a%2fb#t=2",
+    "//example.invalid/render?id=42",
+  ])("keeps remote URL %s out of the media viewer", (href) => {
+    expect(resolveMediaSource(href, { threadId })).toBeNull();
+    expect(resolveMediaSource(href, { threadId, imageEmbed: true })).toBeNull();
+  });
 
-    it("keeps the authored URL and decodes the display name once", () => {
-      const href = "https://cdn.example.com/clip%20one%2520%2Emp4?signature=a%2fb#t=2";
-      expect(resolveMediaSource(href, { threadId })).toEqual({
-        kind: "video",
-        mimeType: "video/mp4",
-        name: "clip one%20.mp4",
-        reference: { kind: "url", url: href },
-        srcFragment: "#t=2",
-        access: "direct",
-        uri: href,
-      });
-    });
-
-    it("accepts extensionless image embeds only when asked", () => {
-      const href = "https://cdn.example.com/render?id=42";
-      expect(resolveMediaSource(href, { threadId })).toBeNull();
-      expect(resolveMediaSource(href, { threadId, imageEmbed: true })).toMatchObject({
-        kind: "image",
-        mimeType: "image/*",
-        name: "render",
-      });
+  it("keeps inline video and its playback fragment", () => {
+    const uri = "data:video/mp4;base64,AA==#t=2";
+    expect(resolveMediaSource(uri, { threadId })).toEqual({
+      kind: "video",
+      mimeType: "video/mp4",
+      name: "video",
+      srcFragment: "#t=2",
+      access: "direct",
+      uri,
     });
   });
 

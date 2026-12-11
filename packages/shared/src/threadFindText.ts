@@ -101,6 +101,7 @@ interface TextTree {
   readonly tagName?: string;
   readonly value?: string;
   readonly properties?: ChatMarkdownImageProperties & {
+    readonly alt?: unknown;
     readonly id?: unknown;
     readonly href?: unknown;
     readonly dataInlineCode?: unknown;
@@ -194,12 +195,13 @@ function markdownThreadFindText(
         const source = chatMarkdownImageSource(node.properties, theme);
         if (source) {
           const { authoredSrc, classifiedSrc } = source;
-          if (
-            shouldRenderMarkdownImageAsFileLink(
-              classifyMarkdownImageSource(classifiedSrc, cwd),
-              mediaKindFromPath(classifiedSrc),
-            )
-          ) {
+          const image = classifyMarkdownImageSource(classifiedSrc, cwd);
+          if (image._tag === "Remote") {
+            const alt = node.properties?.alt;
+            text += (typeof alt === "string" && alt) || image.uri;
+            return;
+          }
+          if (shouldRenderMarkdownImageAsFileLink(image, mediaKindFromPath(classifiedSrc))) {
             candidate = authoredSrc;
           }
         }

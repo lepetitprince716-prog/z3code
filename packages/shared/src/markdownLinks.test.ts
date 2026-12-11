@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vite-plus/test";
 import { serializeComposerFileLink } from "./composerTrigger.ts";
 import {
+  classifyMarkdownImageSource,
   extractInlineCodeSpans,
   extractMarkdownLinkHrefs,
   resolveMarkdownFileLinkTarget,
 } from "./markdownLinks.ts";
+
+it.each(["https://example.invalid/a.png", "//example.invalid/a.png"])(
+  "classifies %s as a link rather than a renderable source",
+  (uri) => {
+    expect(classifyMarkdownImageSource(uri, "/repo")).toEqual({ _tag: "Remote", uri });
+  },
+);
 
 import {
   INLINE_CODE_FILE_LINK_REGEX,

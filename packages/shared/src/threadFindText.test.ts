@@ -32,6 +32,12 @@ it("excludes structured context chips without joining text across them", () => {
 const assistantSegments = (text: string, cwd?: string) =>
   searchableMessageSegments({ role: "assistant", text, streaming: false }, cwd);
 
+it("searches the visible labels of remote media links", () => {
+  expect(
+    assistantSegments("![A photo](https://example.invalid/a.png)\n\n![](//example.invalid/b.png)"),
+  ).toEqual(["A photo", "//example.invalid/b.png"]);
+});
+
 it("searches displayed prose and file-chip labels without hidden paths", () => {
   expect(
     assistantSegments("[important description](/tmp/actual.ts). `/tmp/inline-example.ts:42`"),
