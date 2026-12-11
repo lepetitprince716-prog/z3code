@@ -2,6 +2,7 @@ import {
   EnvironmentId,
   ServerSelfUpdateError,
   ProviderInstanceId,
+  ProviderDriverKind,
   UsageDay,
   USAGE_CONTRACT_VERSION,
   type ServerConfig,
@@ -644,7 +645,30 @@ describe("server state projection", () => {
             expect(Option.getOrThrow(yield* SubscriptionRef.get(state)).config).toBe(CONFIG);
 
             const live = changed
-              ? { ...CONFIG, keybindingsConfigPath: "/live/keybindings.json" }
+              ? {
+                  ...CONFIG,
+                  keybindingsConfigPath: "/live/keybindings.json",
+                  providers: [
+                    {
+                      instanceId: ProviderInstanceId.make("codex"),
+                      driver: ProviderDriverKind.make("codex"),
+                      enabled: true,
+                      installed: true,
+                      version: "1.0.0",
+                      status: "ready" as const,
+                      auth: {
+                        status: "authenticated" as const,
+                        type: "chatgpt",
+                        email: "reader@example.com",
+                        label: "Pro",
+                      },
+                      checkedAt: "2026-04-11T00:00:00.000Z",
+                      models: [],
+                      slashCommands: [],
+                      skills: [],
+                    },
+                  ],
+                }
               : CONFIG;
             yield* Queue.offer(events, snapshotEvent(live));
             const projected = yield* SubscriptionRef.changes(state).pipe(
@@ -663,6 +687,7 @@ describe("server state projection", () => {
         const saved = yield* Queue.poll(savedConfigs);
         if (changed) {
           expect(Option.getOrThrow(saved).keybindingsConfigPath).toBe("/live/keybindings.json");
+          expect(Option.getOrThrow(saved).providers[0]?.auth).toEqual({ status: "authenticated" });
         } else {
           expect(Option.isNone(saved)).toBe(true);
         }

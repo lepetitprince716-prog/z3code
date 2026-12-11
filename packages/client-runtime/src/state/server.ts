@@ -746,8 +746,16 @@ export const makeEnvironmentServerConfigState = Effect.fn("EnvironmentServerConf
         lastEventLoopStall: _stall,
         hostPressure: _pressure,
         serverTime: _serverTime,
-        ...cacheable
+        providers,
+        ...rest
       } = config;
+      const cacheable = {
+        ...rest,
+        providers: providers.map((provider) => ({
+          ...provider,
+          auth: { status: provider.auth.status },
+        })),
+      };
       if (lastPersisted !== undefined && sameCacheValue(lastPersisted, cacheable)) {
         return true;
       }

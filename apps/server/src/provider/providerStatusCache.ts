@@ -125,7 +125,8 @@ export const readProviderStatusCache = Effect.fn("providerStatusCache.readProvid
             path: filePath,
             errorTag: causeErrorTag(cause),
           }).pipe(Effect.as(undefined)),
-        onSuccess: Effect.succeed,
+        onSuccess: (provider) =>
+          Effect.succeed({ ...provider, auth: { status: provider.auth.status } }),
       }),
     );
   },
@@ -135,7 +136,7 @@ export const writeProviderStatusCache = (input: {
   readonly filePath: string;
   readonly provider: ServerProvider;
 }) => {
-  const { email: _email, workspaceId: _workspaceId, ...auth } = input.provider.auth;
+  const auth = { status: input.provider.auth.status };
   return writeFileStringAtomically({
     filePath: input.filePath,
     contents: `${JSON.stringify({ ...input.provider, auth }, null, 2)}\n`,

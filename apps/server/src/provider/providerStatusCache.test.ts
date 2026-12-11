@@ -46,20 +46,27 @@ it.layer(NodeServices.layer)("providerStatusCache", (it) => {
       const filePath = path.join(dir, "status.json");
       const auth = {
         status: "authenticated" as const,
+        type: "chatgpt",
         label: "Pro",
         email: "reader@example.com",
         workspaceId: "example-workspace",
+        endpoint: "https://example.com",
       };
-      const provider = makeProvider(CODEX_DRIVER, { auth });
+      const provider = makeProvider(CODEX_DRIVER, {
+        auth,
+        usageLimits: { checkedAt: "2026-04-11T00:00:00.000Z", windows: [] },
+      });
       yield* writeProviderStatusCache({ filePath, provider });
       const raw = yield* fs.readFileString(filePath);
-      assert.notInclude(raw, auth.email);
-      assert.notInclude(raw, auth.workspaceId);
+      assert.deepEqual(JSON.parse(raw).auth, { status: "authenticated" });
+      assert.deepEqual(JSON.parse(raw).usageLimits, provider.usageLimits);
+      assert.deepEqual(provider.auth, auth);
+
+      // Read a file from before account details were excluded from the cache.
+      yield* fs.writeFileString(filePath, JSON.stringify(provider));
       assert.deepEqual((yield* readProviderStatusCache(filePath))?.auth, {
         status: "authenticated",
-        label: "Pro",
       });
-      assert.deepEqual(provider.auth, auth);
     }),
   );
 

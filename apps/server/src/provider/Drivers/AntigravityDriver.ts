@@ -187,9 +187,7 @@ export const AntigravityDriver: ProviderDriver<
       Effect.provideService(Path.Path, path),
     );
     const rememberedMetadata =
-      cachedStatus?.instanceId === instanceId &&
-      cachedStatus.driver === DRIVER &&
-      cachedStatus.auth.type === auth.authMethod
+      cachedStatus?.instanceId === instanceId && cachedStatus.driver === DRIVER
         ? { version: cachedStatus.version, slashCommands: cachedStatus.slashCommands }
         : undefined;
     for (const directory of [
