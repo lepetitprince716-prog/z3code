@@ -15,7 +15,6 @@ import {
   AuthOrchestrationReadScope,
   MCP_PEER_LINK_SOFTWARE_ID,
   mcpClientScopes,
-  parseMcpApprovalCode,
   type RuntimeMode,
 } from "@t3tools/contracts";
 import { encodeOAuthScope } from "@t3tools/shared/oauthScope";
@@ -212,7 +211,7 @@ export class McpOAuth extends Context.Service<
       readonly urls: McpOAuthUrls;
       readonly request: AuthMcpAuthorizationRequest;
     }) => Effect.Effect<AuthorizationRequest, McpOAuthPageError | McpOAuthRedirectError>;
-    /** A browser cookie session, or a T3 Connect session from the hosted app, that may approve. */
+    /** An authorized browser session that may approve. */
     readonly approvingSession: (
       request: HttpServerRequest.HttpServerRequest,
       authorization: AuthorizationRequest,
@@ -429,7 +428,7 @@ const make = Effect.gen(function* () {
         // Approving manages access, and a session may only hand out scopes it holds.
         session.scopes.includes(AuthAccessWriteScope) &&
         session.scopes.includes(AuthOrchestrationReadScope)
-          ? // The hosted app may get a fresh credential per call, all bound to one browser key.
+          ? // Proof-bound credentials for the same browser share its proof key.
             csrfToken(
               session.proofKeyThumbprint === undefined
                 ? session.sessionId
@@ -473,12 +472,6 @@ const make = Effect.gen(function* () {
     const approvedAtRevocationCount = yield* environmentAuth.otherSessionRevocationCount;
     let access = decision.access;
     if (decision._tag === "pairing-code") {
-      // An approval code is for one app's sign-in, never for linking another environment.
-      if (input.authorization.client.peerLink && parseMcpApprovalCode(decision.code)) {
-        return yield* new McpOAuthPageError({
-          description: "Linking needs a plain pairing code, not an app approval code.",
-        });
-      }
       access = yield* environmentAuth
         .consumeMcpApprovalCode(decision.code, decision.access, input.authorization.client.peerLink)
         .pipe(

@@ -3,7 +3,6 @@ import {
   type AuthMcpApprovalDetails,
   type AuthMcpClientAccess,
   isRuntimeModeAbove,
-  parseMcpApprovalCode,
 } from "@t3tools/contracts";
 import { isLoopbackHost } from "@t3tools/shared/loopbackHost";
 
@@ -26,7 +25,7 @@ export function resolveMcpAccess(
 
 /**
  * What Approve sends. A typed code is always checked as a code, even when the browser's
- * session could approve, and a level-bound code sends its own level. Null: nothing to send.
+ * session could approve. Null: nothing to send.
  */
 export function resolveApprovalDecision(input: {
   readonly code: string;
@@ -37,7 +36,7 @@ export function resolveApprovalDecision(input: {
   if (code.length > 0) {
     return {
       _tag: "pairing-code",
-      access: parseMcpApprovalCode(code)?.access ?? input.access,
+      access: input.access,
       code,
     };
   }

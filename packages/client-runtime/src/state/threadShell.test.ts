@@ -905,8 +905,6 @@ describe("v2 thread shell lists", () => {
   });
 });
 
-describe("filterVisibleThreadListThreads", () => {});
-
 describe("runningSubagentCount", () => {
   it("propagates live count changes while streaming and falls back for older servers", () => {
     const { registry, snapshotAtom, threads } = makeHarness();

@@ -1,9 +1,6 @@
 # Environment authentication
 
-The environment issues its own sessions and enforces their capabilities. Cloud identity and relay
-credentials belong to a separate trust boundary, described in [T3 Connect](./06_t3-connect.md). A relay
-token is never an environment login. See [SECURITY.md](../../SECURITY.md) for the overall threat
-model.
+The environment issues its own sessions and enforces their capabilities. See [SECURITY.md](../../SECURITY.md) for the overall threat model.
 
 ## Scoped sessions and delegation
 
@@ -12,19 +9,17 @@ model.
 - **`access:write` hands out what the session holds and revokes anything.** Every route that
   returns a credential to the caller requires `access:write` and every scope that credential
   carries: a pairing link, an MCP sign-in approval, or a link code from a linked environment.
-  Revoking is not capped by the caller's scopes. Admitting a
-  T3 Connect device is not delegation; see [T3 Connect](./06_t3-connect.md).
+  Revoking is not capped by the caller's scopes.
 - **Why the default grant includes management scopes.** `terminal:operate` and
   `orchestration:operate` already grant OS-user execution (which can invoke `t3 auth session issue`),
-  so withholding access or relay management from the default grant would not be a real boundary.
+  so withholding access management from the default grant would not be a real boundary.
   Narrower clients receive explicit scopes.
 - **No recoverable secrets in read models.** Only the creation response returns a raw pairing
   credential; access listings expose metadata only.
 - **DPoP binding.** Browser cookies, bearer tokens, and DPoP tokens share the scoped session model.
   DPoP binds tokens to a client proof key; an invalid proof must fail rather than fall back to
   bearer auth. Plain paired DPoP sessions renew in place so live sockets and Sharing & access rows
-  stay stable; T3 Connect, CLI, and desktop sessions never self-renew so revoking/unlinking cuts
-  them off.
+  stay stable.
 - **WebSocket tickets and per-RPC authorization.** Bearer and DPoP clients mint short-lived tickets
   over authenticated HTTP so long-lived tokens never appear in socket URLs. DPoP RPC tickets stay
   proof-key bound at upgrade. A successful handshake grants no extra authority: every RPC declares
@@ -47,8 +42,7 @@ model.
   PKCE OAuth ([McpOAuth](../../apps/server/src/auth/McpOAuth.ts)), with stateless client
   registration so unauthenticated callers cannot grow server state. Users grant read-only access or
   a runtime-mode ceiling rather than raw scopes. Every non-`/mcp` HTTP and WebSocket route rejects
-  `mcp-client` sessions (except the read-only thread relay and client-pairing routes restricted to
-  [peer links](./05_remote.md#peer-links)). Every MCP tool must statically declare its access level in
+  `mcp-client` sessions. Every MCP tool must statically declare its access level in
   [`McpToolAccess.ts`](../../apps/server/src/mcp/McpToolAccess.ts), and thread-only tools must still
   refuse outside callers in handlers—hiding from tool listings is only discovery.
 - **A project's worktree layout commands run only as a person approved them.** The commands come
@@ -64,11 +58,6 @@ model.
   read. A command that waited for another one's turn is checked again, who asked, file and
   approval, before it starts; one refused then ran nothing, so the project's `remove` does not run
   for it either.
-- **Peer-link client pairing.** Only a full-access peer link may mint a one-time client pairing on
-  the linked environment (since full-access agents can already run `t3 auth pairing create`). The
-  linked side enforces this itself, and the operation stays a human-triggered RPC/HTTP route rather
-  than an MCP tool. The same route mints a code that links another environment at a chosen access
-  level, and the linking side's RPC requires the caller to hold that level's scopes.
 
 ### Reusable dev credential
 

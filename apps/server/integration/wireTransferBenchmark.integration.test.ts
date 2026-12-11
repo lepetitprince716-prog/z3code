@@ -98,7 +98,6 @@ import * as PairingGrantStore from "../src/auth/PairingGrantStore.ts";
 import * as ServerSecretStore from "../src/auth/ServerSecretStore.ts";
 import * as SessionStore from "../src/auth/SessionStore.ts";
 import * as BackgroundPolicy from "../src/background/BackgroundPolicy.ts";
-import * as HostPowerMonitor from "../src/background/HostPowerMonitor.ts";
 import * as CheckpointDiffQuery from "../src/checkpointing/CheckpointDiffQuery.ts";
 import * as NpmRelease from "../src/cloud/npmRelease.ts";
 import * as ServerSelfUpdate from "../src/cloud/selfUpdate.ts";
@@ -993,7 +992,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
 
       const lateEditorsGate = yield* Deferred.make<void>();
       const lateRemoteTargetsGate = yield* Deferred.make<void>();
-      const lateDirectEndpointsGate = yield* Deferred.make<void>();
       const providerChanges = yield* Queue.unbounded<ReadonlyArray<ServerProvider>>();
       const initialProviders = makeBenchmarkProviders(FIXED_ISO);
       let currentVcsLocalStatus = makeVcsLocalStatus(40, 0);
@@ -1045,7 +1043,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         ServerSettings.layer.pipe(
           Layer.provide(Layer.merge(ServerSecretStore.layer, ManagedPolicy.layerTest())),
         ),
-        HostPowerMonitor.layer,
       ).pipe(Layer.provideMerge(layerCoreServices));
 
       const layerConfigAndAuth = Layer.mergeAll(
@@ -1439,15 +1436,8 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
             ),
         }),
         Layer.mock(DirectEndpoints.DirectEndpoints)({
-          resolveAvailable: () =>
-            Effect.succeed([{ kind: "lan" as const, httpBaseUrl: "http://127.0.0.1:3773/" }]),
           resolve: () =>
-            Deferred.await(lateDirectEndpointsGate).pipe(
-              Effect.as([
-                { kind: "lan" as const, httpBaseUrl: "http://127.0.0.1:3773/" },
-                { kind: "tailnet" as const, httpBaseUrl: "https://bench.ts.net/" },
-              ]),
-            ),
+            Effect.succeed([{ kind: "lan" as const, httpBaseUrl: "http://127.0.0.1:3773/" }]),
         }),
         Layer.succeed(ServerEnvironment.ServerEnvironmentIdentity, {
           getEnvironmentId: Effect.succeed(BENCH_ENV_ID),
@@ -1721,13 +1711,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         (event) =>
           (isCompactSnapshotEvent(event) && (event.config.remoteOpenTargets?.length ?? 0) > 0) ||
           (event.type === "discoveryUpdated" && (event.payload.remoteOpenTargets?.length ?? 0) > 0),
-      );
-      yield* Deferred.succeed(lateDirectEndpointsGate, undefined);
-      yield* collectUntil(
-        configQueue,
-        (event) =>
-          (isCompactSnapshotEvent(event) && (event.config.directEndpoints?.length ?? 0) >= 2) ||
-          (event.type === "discoveryUpdated" && (event.payload.directEndpoints?.length ?? 0) >= 2),
       );
       yield* wsConfig.recorder.awaitFlushed;
       const afterLateDiscovery = wsConfig.recorder.totals();

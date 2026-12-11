@@ -307,7 +307,7 @@ describe("applyServerConfigProjection discoveryUpdated", () => {
         settings,
         availableEditors: [],
         remoteOpenTargets: [],
-        directEndpoints: [{ kind: "lan", httpBaseUrl: "http://192.168.1.10:3773/" }],
+        directEndpoints: [{ kind: "lan", httpBaseUrl: "http://192.0.2.10:3773/" }],
       } as unknown as ServerConfig,
       latestEvent: {} as ServerConfigStreamEvent,
       source: "live" as const,
@@ -333,23 +333,22 @@ describe("applyServerConfigProjection discoveryUpdated", () => {
       version: 1,
       type: "discoveryUpdated",
       payload: {
-        remoteOpenTargets: [{ kind: "mdns", host: "box.local" }],
-        directEndpoints: [{ kind: "tailnet", httpBaseUrl: "https://box.ts.net/" }],
+        remoteOpenTargets: [{ kind: "mdns", host: "workstation.example.test" }],
       },
     });
     const afterEndpoints = Option.getOrThrow(withEndpoints).config;
     expect(afterEndpoints.availableEditors).toBe(afterEditors.availableEditors);
     expect(afterEndpoints.shellRevealInFileManagerKind).toBe("file-explorer");
-    expect(afterEndpoints.remoteOpenTargets).toEqual([{ kind: "mdns", host: "box.local" }]);
-    expect(afterEndpoints.directEndpoints).toEqual([
-      { kind: "tailnet", httpBaseUrl: "https://box.ts.net/" },
+    expect(afterEndpoints.remoteOpenTargets).toEqual([
+      { kind: "mdns", host: "workstation.example.test" },
     ]);
+    expect(afterEndpoints.directEndpoints).toBe(afterEditors.directEndpoints);
 
     const repeated = applyServerConfigProjection(withEndpoints, {
       version: 1,
       type: "discoveryUpdated",
       payload: {
-        directEndpoints: [{ kind: "tailnet", httpBaseUrl: "https://box.ts.net/" }],
+        remoteOpenTargets: [{ kind: "mdns", host: "workstation.example.test" }],
       },
     });
     expect(Option.getOrThrow(repeated).config).toBe(afterEndpoints);

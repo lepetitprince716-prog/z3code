@@ -83,7 +83,7 @@ export class ServerConfig extends Context.Service<
     readonly otelEnvironment: OtelEnvironment.OtelEnvironment;
     readonly port: number;
     readonly host: string | undefined;
-    /** Set when the host was defaulted to a private-network listener for the service. */
+    /** Set when the LAN listener is requested. */
     readonly privateNetworkOnly?: boolean | undefined;
     readonly cwd: string;
     readonly baseDir: string;

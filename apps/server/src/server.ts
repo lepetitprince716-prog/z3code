@@ -26,7 +26,6 @@ import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
-import * as HostPowerMonitor from "./background/HostPowerMonitor.ts";
 import * as KeepAwake from "./background/KeepAwake.ts";
 import * as ServerConfig from "./config.ts";
 import packageJson from "../package.json" with { type: "json" };
@@ -242,12 +241,8 @@ const layerExternalLauncher = ExternalLauncher.layer;
 const layerResourceTelemetry = ResourceTelemetry.layer.pipe(
   Layer.provideMerge(layerNativeTelemetry),
 );
-const layerHostPowerMonitor = HostPowerMonitor.layer;
 
-const layerBackground = BackgroundPolicy.layer.pipe(
-  Layer.provide(layerHostPowerMonitor),
-  Layer.provideMerge(layerServerSettings),
-);
+const layerBackground = BackgroundPolicy.layer.pipe(Layer.provideMerge(layerServerSettings));
 
 const layerUsage = UsageService.layer.pipe(
   Layer.provide(

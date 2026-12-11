@@ -128,7 +128,7 @@ export interface RightPanelTabsProps {
   onKeepFile?: (relativePath: string) => void;
   onCloseSurface: (surface: RightPanelSurface) => void;
   onCloseSelectedSurfaces: (surfaces: readonly RightPanelSurface[]) => void;
-  /** Moves a subagent, side chat or linked thread tab to the main screen. */
+  /** Moves a subagent or side chat tab to the main screen. */
   onOpenInMainView?: (surface: Extract<RightPanelSurface, { kind: "thread" }>) => void;
   onCloseOtherSurfaces: (surface: RightPanelSurface) => void;
   onCloseSurfacesToRight: (surface: RightPanelSurface) => void;

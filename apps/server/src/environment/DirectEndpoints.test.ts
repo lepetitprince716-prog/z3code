@@ -259,8 +259,8 @@ describe("Direct endpoint discovery", () => {
           { kind: "lan", httpBaseUrl: "http://192.168.1.30:3773/" },
         ];
 
-        // Older resolveAvailable captures lanOnly, then blocks in async Linux bridge checks.
-        const olderAvailable = yield* Effect.forkScoped(service.resolveAvailable());
+        // Older resolve captures lanOnly, then blocks in async Linux bridge checks.
+        const olderAvailable = yield* Effect.forkScoped(service.resolve());
         yield* Deferred.await(olderBridgeCheckStarted);
 
         // Newer resolve() captures lanPlusSecond and finishes first.
@@ -272,13 +272,13 @@ describe("Direct endpoint discovery", () => {
         yield* Deferred.succeed(finishOlderBridgeCheck, undefined);
         expect(yield* Fiber.join(olderAvailable)).toEqual(expectedSecond);
 
-        // Reverse direction: older resolve() blocks in bridge checks while a newer resolveAvailable()
+        // Reverse direction: older scan blocks in bridge checks while a newer scan
         // captures lanPlusThird (dropping en2) and completes first.
         const olderResolve = yield* Effect.forkScoped(service.resolve());
         yield* Deferred.await(olderResolveBridgeStarted);
 
         currentInterfaces = lanPlusThird;
-        expect(yield* service.resolveAvailable()).toEqual(expectedThird);
+        expect(yield* service.resolve()).toEqual(expectedThird);
 
         yield* Deferred.succeed(finishOlderResolveBridge, undefined);
         expect(yield* Fiber.join(olderResolve)).toEqual(expectedThird);

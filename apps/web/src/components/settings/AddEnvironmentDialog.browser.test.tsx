@@ -23,7 +23,7 @@ vi.mock(import("~/connection/onboarding"), async (original) => ({
 }));
 
 import { EnvironmentId } from "@t3tools/contracts";
-import type { AddEnvironmentPrefill } from "~/state/linkedThreadView";
+import type { AddEnvironmentPrefill } from "./AddEnvironmentDialog";
 import { AddEnvironmentDialog } from "./AddEnvironmentDialog";
 
 function Owner({ prefill = null }: { readonly prefill?: AddEnvironmentPrefill | null }) {

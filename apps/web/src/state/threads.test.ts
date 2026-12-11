@@ -187,7 +187,9 @@ function bearerEntry(
   ];
 }
 
-function sshEntry(environmentId: EnvironmentId): readonly [EnvironmentId, ConnectionCatalogEntry] {
+function remoteEntry(
+  environmentId: EnvironmentId,
+): readonly [EnvironmentId, ConnectionCatalogEntry] {
   return [
     environmentId,
     {
@@ -252,7 +254,7 @@ function makeHarness(environmentIdsAtom?: Atom.Atom<ReadonlyArray<EnvironmentId>
 }
 
 describe("localKeepAliveEnvironmentIds", () => {
-  it("selects only enabled desktop-local environments and excludes remote and ssh targets", () => {
+  it("selects only enabled desktop-local environments and excludes remote targets", () => {
     const disabledLocal = EnvironmentId.make("disabled-local");
     const unsupportedLocal = EnvironmentId.make("unsupported-local");
     const catalog = catalogState([
@@ -264,7 +266,7 @@ describe("localKeepAliveEnvironmentIds", () => {
       }),
       bearerEntry(REMOTE, "direct-remote", "https://remote.example.com"),
       bearerEntry(ADDITIONAL_REMOTE, "direct-other", "https://other.example.test"),
-      sshEntry(SSH),
+      remoteEntry(SSH),
     ]);
 
     expect(localKeepAliveEnvironmentIds(catalog)).toEqual([LOCAL, WSL]);
@@ -288,7 +290,7 @@ describe("localKeepAliveEnvironmentIds", () => {
       catalogState([
         primaryEntry(LOCAL),
         bearerEntry(ADDITIONAL_REMOTE, "direct-other", "https://other.example.test"),
-        sshEntry(SSH),
+        remoteEntry(SSH),
       ]),
     );
     expect(registry.get(localIdsAtom)).toBe(first);
@@ -369,7 +371,7 @@ describe("createRunningThreadKeepAliveAtom", () => {
         bearerEntry(WSL, desktopLocalConnectionId("wsl-ubuntu"), "http://127.0.0.1:4100"),
         bearerEntry(REMOTE, "direct-remote", "https://remote.example.com"),
         bearerEntry(ADDITIONAL_REMOTE, "direct-other", "https://other.example.test"),
-        sshEntry(SSH),
+        remoteEntry(SSH),
       ]),
     ).pipe(Atom.keepAlive);
     const h = makeHarness(createLocalKeepAliveEnvironmentIdsAtom(catalogAtom));

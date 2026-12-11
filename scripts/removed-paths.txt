@@ -83,6 +83,8 @@ apps/server/scripts/fetch-expo-schema.ts
 apps/server/scripts/speech-catalog.test.ts
 apps/server/scripts/speech-catalog.ts
 apps/server/scripts/sync-speech-catalog.ts
+apps/server/src/background/HostPowerMonitor.test.ts
+apps/server/src/background/HostPowerMonitor.ts
 apps/server/src/bootstrap.test.ts
 apps/server/src/bootstrap.ts
 apps/server/src/cli/app.test.ts
@@ -523,6 +525,7 @@ docs/internals/images/mobile-workspace-split.png
 docs/operations/01_devcontainer.md
 docs/operations/02_connect-setup.md
 docs/operations/03_release.md
+docs/operations/05_relay-observability.md
 docs/user/browser-import.md
 docs/user/browser.md
 docs/user/custom-frontends.md
@@ -620,6 +623,8 @@ packages/client-runtime/src/state/peerLinks.test.ts
 packages/client-runtime/src/state/preview.ts
 packages/client-runtime/src/state/previewTunnel.ts
 packages/client-runtime/src/state/relayDiscovery.ts
+packages/client-runtime/src/state/threadStream.test.ts
+packages/client-runtime/src/state/threadStream.ts
 packages/client-runtime/src/voice-input/
 packages/client-runtime/src/workflows.test.ts
 packages/client-runtime/src/workflows.ts
@@ -645,6 +650,7 @@ packages/issue-tracker-jira/
 packages/issue-tracker-linear/
 packages/provider-core/src/server/mcpSession.test.ts
 packages/shared/src/advertisedEndpoint.test.ts
+packages/shared/src/agentAwareness.test.ts
 packages/shared/src/connectAuth.test.ts
 packages/shared/src/connectAuth.ts
 packages/shared/src/desktopAppControl.test.ts

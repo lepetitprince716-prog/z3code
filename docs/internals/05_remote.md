@@ -1,8 +1,6 @@
 # Remote architecture
 
-Each connection joins a client to one environment over HTTP and WebSocket. Direct access, Tailscale,
-SSH, and T3 Connect change how the client reaches the server; they do not introduce a different
-execution model.
+Each client connects directly to its environment over HTTP and WebSocket.
 
 ## Identity is independent of the route
 
@@ -66,9 +64,7 @@ through `/api/preview/tunnel` on the environment's own origin:
 
 ## Access and process ownership are separate
 
-- Tailscale supplies an endpoint for normal pairing; auth remains the environment's responsibility.
-- [SSH cleanup](../../packages/ssh/src/tunnel.ts) stops a remote server only if the launcher started
-  it; a server discovered already running must survive client disconnect.
+- A private-network address is an endpoint for normal pairing; auth remains the environment's responsibility.
 - Remote servers outlive client releases. Clients negotiate features via advertised capabilities
   rather than assuming version parity. Process replacement uses the
   [update protocol](./07_server-updates.md).

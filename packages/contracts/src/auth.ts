@@ -93,6 +93,8 @@ const legacyScopes = new Set<AuthEnvironmentScope>([
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
   AuthReviewWriteScope,
+  AuthRelayReadScope,
+  AuthRelayWriteScope,
   AuthAccessReadScope,
   AuthAccessWriteScope,
 ]);
@@ -287,43 +289,13 @@ export const mcpClientScopes = (access: AuthMcpClientAccess): ReadonlyArray<Auth
 export const PAIRING_CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 export const PAIRING_CODE_LENGTH = 12;
 
-const MCP_APPROVAL_CODE_PREFIXES = {
-  "read-only": "READ",
-  "approval-required": "SUPERVISED",
-  "auto-accept-edits": "EDITS",
-  auto: "AUTO",
-  "full-access": "FULL",
-} as const satisfies Record<AuthMcpClientAccess, string>;
-
-const MCP_APPROVAL_CODE_PATTERN = new RegExp(
-  `^(${Object.values(MCP_APPROVAL_CODE_PREFIXES).join("|")})-([${PAIRING_CODE_ALPHABET}]{${PAIRING_CODE_LENGTH}})$`,
-  "i",
-);
-
-/** A pairing code that approves one agent sign-in at `access`, such as `AUTO-Q8RZ3NWD5KTC`. */
-export const mcpApprovalCode = (access: AuthMcpClientAccess, token: string): string =>
-  `${MCP_APPROVAL_CODE_PREFIXES[access]}-${token}`;
-
-/** The level a code approves and the code as issued, or undefined for any other code. */
-export function parseMcpApprovalCode(
-  code: string,
-): { readonly access: AuthMcpClientAccess; readonly code: string } | undefined {
-  const match = MCP_APPROVAL_CODE_PATTERN.exec(code.trim());
-  if (match === null) return undefined;
-  const prefix = match[1]!.toUpperCase();
-  const access = AuthMcpClientAccess.literals.find(
-    (level) => MCP_APPROVAL_CODE_PREFIXES[level] === prefix,
-  );
-  return access && { access, code: mcpApprovalCode(access, match[2]!.toUpperCase()) };
-}
-
 export const AuthPairingCredentialResult = Schema.Struct({
   id: TrimmedNonEmptyString,
   credential: TrimmedNonEmptyString,
   label: Schema.optionalKey(TrimmedNonEmptyString),
   expiresAt: Schema.DateTimeUtc,
   purpose: Schema.optionalKey(Schema.Literal("peer-link")),
-  /** Set when the code approves one agent sign-in at this level. Older servers omit it. */
+  /** Access level of a workstation link code. */
   access: Schema.optionalKey(AuthMcpClientAccess),
 });
 export type AuthPairingCredentialResult = typeof AuthPairingCredentialResult.Type;
@@ -365,7 +337,6 @@ export type AuthClientSession = typeof AuthClientSession.Type;
 export const AuthAccessSnapshot = Schema.Struct({
   pairingLinks: Schema.Array(AuthPairingLink),
   clientSessions: Schema.Array(AuthClientSession),
-  /** Older servers omit it; they have no device approval. */
 });
 export type AuthAccessSnapshot = typeof AuthAccessSnapshot.Type;
 
@@ -458,7 +429,6 @@ const pairingCredentialFields = {
 export const AuthCreatePairingCredentialInput = Schema.Union([
   Schema.Struct({
     ...pairingCredentialFields,
-    access: Schema.optionalKey(AuthMcpClientAccess),
     purpose: Schema.optionalKey(Schema.Undefined),
     /**
      * Only a proof from the requesting session's own DPoP key can redeem the code, so a code

@@ -58,22 +58,13 @@ const BACKGROUND_ACTIVITY_PROFILE_DESCRIPTIONS: Record<BackgroundActivityProfile
   performance: msg(
     "Allows scoped background probes while any subscribed client remains connected.",
   ),
-  "battery-saver": msg("Also pauses background probes when the host or client is on battery."),
+  "battery-saver": msg("Pauses background probes when a client reports low power mode."),
 };
 
 const BACKGROUND_ACTIVITY_BOOLEAN_OVERRIDES: ReadonlyArray<{
-  readonly key:
-    | "pauseWhenHostLocked"
-    | "pauseWhenHostLowPower"
-    | "pauseWhenClientLowPower"
-    | "pauseWhenOnBattery";
+  readonly key: "pauseWhenClientLowPower";
   readonly label: string;
-}> = [
-  { key: "pauseWhenHostLocked", label: msg("Pause when host is locked") },
-  { key: "pauseWhenHostLowPower", label: msg("Pause on host low power") },
-  { key: "pauseWhenClientLowPower", label: msg("Pause on client low power") },
-  { key: "pauseWhenOnBattery", label: msg("Pause on battery") },
-];
+}> = [{ key: "pauseWhenClientLowPower", label: msg("Pause on client low power") }];
 
 function resetBackgroundActivitySettings() {
   return {
@@ -114,13 +105,6 @@ function BackgroundActivityAdvancedDialog({
   const providerHealthRefreshIntervalSeconds = durationToSeconds(
     resolvedBackgroundActivity.providerHealthRefreshInterval,
   );
-  const hostPowerMonitorActiveIntervalSeconds = durationToSeconds(
-    resolvedBackgroundActivity.hostPowerMonitorActiveInterval,
-  );
-  const hostPowerMonitorIdleIntervalSeconds = durationToSeconds(
-    resolvedBackgroundActivity.hostPowerMonitorIdleInterval,
-  );
-
   return (
     <Dialog open={open && canWriteSettings} onOpenChange={onOpenChange}>
       <DialogPopup className="max-w-xl" finalFocus={finalFocus}>
@@ -129,7 +113,7 @@ function BackgroundActivityAdvancedDialog({
             <T>Background Activity</T>
           </DialogTitle>
           <DialogDescription>
-            <T>Tune the shared power policy and the background intervals that feed it.</T>
+            <T>Tune background intervals and client low power behavior.</T>
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -245,78 +229,6 @@ function BackgroundActivityAdvancedDialog({
                         settings.backgroundActivity,
                         resolvedBackgroundActivity,
                         { providerHealthRefreshInterval: Duration.seconds(seconds) },
-                      ),
-                      options,
-                    )
-                  }
-                />
-                <span className="text-xs text-muted-foreground">
-                  <T>seconds</T>
-                </span>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-3 border-t px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0 space-y-1">
-                <div className="text-sm font-medium">
-                  <T>Host power monitor</T>
-                </div>
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  <T>Poll host power state while clients are active.</T>
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <IntervalSecondsField
-                  labels={{
-                    decrease: gt`Decrease active host power interval`,
-                    input: gt`Active host power interval in seconds`,
-                    increase: gt`Increase active host power interval`,
-                  }}
-                  value={hostPowerMonitorActiveIntervalSeconds}
-                  min={5}
-                  step={5}
-                  onCommit={(seconds, options) =>
-                    updateSettings(
-                      backgroundActivityOverrideSettings(
-                        settings.backgroundActivity,
-                        resolvedBackgroundActivity,
-                        { hostPowerMonitorActiveInterval: Duration.seconds(seconds) },
-                      ),
-                      options,
-                    )
-                  }
-                />
-                <span className="text-xs text-muted-foreground">
-                  <T>seconds</T>
-                </span>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-3 border-t px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0 space-y-1">
-                <div className="text-sm font-medium">
-                  <T>Idle host monitor</T>
-                </div>
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  <T>Poll host power state when no foreground client is active.</T>
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <IntervalSecondsField
-                  labels={{
-                    decrease: gt`Decrease idle host power interval`,
-                    input: gt`Idle host power interval in seconds`,
-                    increase: gt`Increase idle host power interval`,
-                  }}
-                  value={hostPowerMonitorIdleIntervalSeconds}
-                  min={5}
-                  step={30}
-                  onCommit={(seconds, options) =>
-                    updateSettings(
-                      backgroundActivityOverrideSettings(
-                        settings.backgroundActivity,
-                        resolvedBackgroundActivity,
-                        { hostPowerMonitorIdleInterval: Duration.seconds(seconds) },
                       ),
                       options,
                     )

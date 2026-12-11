@@ -751,7 +751,6 @@ export const ServerObservability = Schema.Struct({
       sampleRoutineSpans: Schema.Boolean,
     }),
   ),
-  /** Relay tracing policy for browsers opened from this server. */
 });
 export type ServerObservability = typeof ServerObservability.Type;
 
@@ -1335,7 +1334,6 @@ export const ServerConfigDiscoveryUpdatedPayload = Schema.Struct({
   shellRevealInFileManager: Schema.optionalKey(Schema.Boolean),
   shellRevealInFileManagerKind: Schema.optionalKey(FileManagerRevealKind),
   remoteOpenTargets: Schema.optionalKey(ForwardCompatibleArray(RemoteOpenTarget)),
-  directEndpoints: Schema.optionalKey(ForwardCompatibleArray(ServerDirectEndpoint)),
 });
 export type ServerConfigDiscoveryUpdatedPayload = typeof ServerConfigDiscoveryUpdatedPayload.Type;
 

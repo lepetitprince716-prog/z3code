@@ -33,11 +33,6 @@ it("checks a typed code even in a signed-in browser, and approves without one at
       details,
     }),
   ).toEqual({ _tag: "pairing-code", access: "auto", code: "7K2P9QXR4MZT" });
-  expect(resolveApprovalDecision({ code: "auto-q8rz3nwd5ktc", access, details })).toEqual({
-    _tag: "pairing-code",
-    access: "auto",
-    code: "auto-q8rz3nwd5ktc",
-  });
   expect(resolveApprovalDecision({ code: "", access, details })).toEqual({
     _tag: "browser-session",
     access: "read-only",

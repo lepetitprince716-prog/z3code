@@ -1,12 +1,9 @@
 import {
   AuthStandardClientScopes,
   type AuthEnvironmentScope,
-  type AuthMcpClientAccess,
   type AuthPairingLink,
-  mcpApprovalCode,
   PAIRING_CODE_ALPHABET,
   PAIRING_CODE_LENGTH,
-  parseMcpApprovalCode,
   type ServerAuthBootstrapMethod,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
@@ -225,9 +222,7 @@ export class PairingGrantStore extends Context.Service<
       readonly proofKeyThumbprint?: string;
       readonly purpose?: "startup";
       /** Issues a hidden `<LEVEL>-` code that only an agent sign-in at this level can spend. */
-      readonly mcpApproval?: AuthMcpClientAccess;
     }) => Effect.Effect<IssuedBootstrapCredential, BootstrapCredentialInternalError>;
-    /** A device's open or denied request, reused so retries keep one request and one code. */
     readonly revokeUnspentLinks: (
       input: Omit<AuthPairingLinks.RevokeUnspentByProofKeyInput, "revokedAt">,
     ) => Effect.Effect<void, BootstrapCredentialInternalError>;
@@ -316,7 +311,6 @@ const make = Effect.gen(function* () {
     function* () {
       const now = yield* DateTime.now;
       const rows = yield* pairingLinks.listActive({ now });
-      // An approved request only waits for its device to come back and spend it.
       return rows.map(toPairingLink);
     },
     Effect.mapError((cause) => new ActivePairingLinksLoadError({ cause })),
@@ -349,9 +343,7 @@ const make = Effect.gen(function* () {
             new PairingCredentialRandomGenerationError({ operation: "generate-id", cause }),
         ),
       );
-    const token = yield* generatePairingToken;
-    const mcpApproval = input?.mcpApproval;
-    const credential = mcpApproval ? mcpApprovalCode(mcpApproval, token) : token;
+    const credential = yield* generatePairingToken;
     const isDevStartupToken = config.devUrl !== undefined && input?.purpose === "startup";
     const ttl =
       input?.ttl ??
@@ -365,9 +357,7 @@ const make = Effect.gen(function* () {
       ...(input?.proofKeyThumbprint ? { proofKeyThumbprint: input.proofKeyThumbprint } : {}),
       expiresAt,
     };
-    const subject = mcpApproval
-      ? `${AuthPairingLinks.MCP_APPROVAL_SUBJECT_PREFIX}${mcpApproval}`
-      : (input?.subject ?? "one-time-token");
+    const subject = input?.subject ?? "one-time-token";
     yield* pairingLinks
       .create({
         id,
@@ -413,7 +403,7 @@ const make = Effect.gen(function* () {
       const compactCredential = credential.replace(/[\s-]/g, "");
       const pairingCredential = PAIRING_TOKEN_PATTERN.test(compactCredential)
         ? compactCredential.toUpperCase()
-        : (parseMcpApprovalCode(credential)?.code ?? credential);
+        : credential;
 
       // Check scopes in the UPDATE so rejected requests cannot spend one-time links.
       const consumed = yield* pairingLinks

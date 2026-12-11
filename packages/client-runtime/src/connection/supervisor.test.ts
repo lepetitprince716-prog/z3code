@@ -19,7 +19,6 @@ import * as Ref from "effect/Ref";
 import * as References from "effect/References";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import * as Clock from "effect/Clock";
 import * as TestClock from "effect/testing/TestClock";
 
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
@@ -480,37 +479,6 @@ describe("EnvironmentSupervisor", () => {
       });
       expect(yield* Ref.get(harness.prepareCount)).toBe(1);
     }),
-  );
-
-  it.effect("checks back on a pending approval every few seconds instead of backing off", () =>
-    Effect.gen(function* () {
-      const pending = new ConnectionTransientError({
-        reason: "approval-pending",
-        detail: "Approve this device on Mac mini. It shows code K7QM-2XFD.",
-      });
-      const harness = yield* makeHarness({
-        prepare: (attempt) =>
-          Effect.fail(attempt <= 8 ? pending : transient("Relay connection timed out.")),
-      });
-      const supervisor = yield* EnvironmentSupervisor.make(TARGET_ENTRY, {
-        initiallyDesired: true,
-      }).pipe(Effect.provide(harness.dependencies));
-
-      for (let attempt = 1; attempt <= 8; attempt++) {
-        const waiting = yield* awaitState(
-          supervisor.state,
-          (state) => state.phase === "backoff" && state.attempt === attempt,
-        );
-        expect((waiting.retryAt ?? 0) - (yield* Clock.currentTimeMillis)).toBe(4_000);
-        yield* TestClock.adjust("4 seconds");
-      }
-      // The waits do not count toward backoff, so an outage right after starts at the bottom.
-      const failed = yield* awaitState(
-        supervisor.state,
-        (state) => state.phase === "backoff" && state.attempt === 9,
-      );
-      expect((failed.retryAt ?? 0) - (yield* Clock.currentTimeMillis)).toBeLessThanOrEqual(2_000);
-    }).pipe(Effect.provide(TestClock.layer())),
   );
 
   it.effect("converts unexpected driver defects into retryable failures", () =>
@@ -1300,9 +1268,11 @@ describe("EnvironmentSupervisor routes", () => {
         yield* Deferred.await(checkingLan);
         yield* TestClock.adjust("500 millis");
         yield* awaitState(supervisor.state, (state) => state.phase === "connected");
-        expect(Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target._tag).toBe(
-          "BearerConnectionTarget",
-        );
+        expect(
+          connectionRouteId(
+            Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target,
+          ),
+        ).toBe(WAN_TARGET.connectionId);
         expect(yield* Ref.get(harness.prepareCount)).toBe(1);
       }).pipe(Effect.provide(TestClock.layer())),
   );
@@ -1327,9 +1297,11 @@ describe("EnvironmentSupervisor routes", () => {
       yield* Deferred.await(checkingLan);
       yield* TestClock.adjust("100 millis");
       yield* awaitState(supervisor.state, (state) => state.phase === "connected");
-      expect(Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target._tag).toBe(
-        "BearerConnectionTarget",
-      );
+      expect(
+        connectionRouteId(
+          Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target,
+        ),
+      ).toBe(LAN_TARGET.connectionId);
       expect(yield* Ref.get(harness.prepareCount)).toBe(1);
     }).pipe(Effect.provide(TestClock.layer())),
   );
@@ -1376,7 +1348,6 @@ describe("EnvironmentSupervisor routes", () => {
           ),
         // The dead LAN address never answers the connection itself either.
         prepare: (_attempt, target) =>
-          connectionRouteId(target) === LAN_TARGET.connectionId &&
           connectionRouteId(target) === LAN_TARGET.connectionId
             ? Effect.never
             : Effect.succeed(preparedFor(target)),
@@ -1480,9 +1451,11 @@ describe("EnvironmentSupervisor routes", () => {
         generation: connected.generation,
         refusedRouteIds: [LAN_TARGET.connectionId],
       });
-      expect(Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target._tag).toBe(
-        "BearerConnectionTarget",
-      );
+      expect(
+        connectionRouteId(
+          Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target,
+        ),
+      ).toBe(WAN_TARGET.connectionId);
 
       yield* Ref.set(lanRefuses, false);
       yield* harness.wake("network-changed");
@@ -1511,7 +1484,7 @@ describe("EnvironmentSupervisor routes", () => {
 
       yield* awaitState(supervisor.state, (state) => state.phase === "connected");
       const prepared = Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared));
-      expect(prepared.target._tag).toBe("BearerConnectionTarget");
+      expect(connectionRouteId(prepared.target)).toBe(LAN_TARGET.connectionId);
     }),
   );
 
@@ -1553,9 +1526,11 @@ describe("EnvironmentSupervisor routes", () => {
         supervisor.state,
         (state) => state.phase === "connected" && state.generation === 1,
       );
-      expect(Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target._tag).toBe(
-        "BearerConnectionTarget",
-      );
+      expect(
+        connectionRouteId(
+          Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target,
+        ),
+      ).toBe(WAN_TARGET.connectionId);
 
       yield* Ref.set(lanReachable, true);
       yield* harness.setNetworkStatus("unknown");
@@ -1565,9 +1540,11 @@ describe("EnvironmentSupervisor routes", () => {
         supervisor.state,
         (state) => state.phase === "connected" && state.generation === 2,
       );
-      expect(Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target._tag).toBe(
-        "BearerConnectionTarget",
-      );
+      expect(
+        connectionRouteId(
+          Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target,
+        ),
+      ).toBe(LAN_TARGET.connectionId);
       expect(yield* Ref.get(harness.releaseCount)).toBe(1);
     }),
   );
@@ -1608,9 +1585,11 @@ describe("EnvironmentSupervisor routes", () => {
         supervisor.state,
         (state) => state.phase === "connected" && state.generation === 2,
       );
-      expect(Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target._tag).toBe(
-        "BearerConnectionTarget",
-      );
+      expect(
+        connectionRouteId(
+          Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target,
+        ),
+      ).toBe(LAN_TARGET.connectionId);
     }),
   );
 
@@ -1638,9 +1617,11 @@ describe("EnvironmentSupervisor routes", () => {
         supervisor.state,
         (state) => state.phase === "connected" && state.generation === 1,
       );
-      expect(Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target._tag).toBe(
-        "BearerConnectionTarget",
-      );
+      expect(
+        connectionRouteId(
+          Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target,
+        ),
+      ).toBe(LAN_TARGET.connectionId);
 
       yield* Ref.set(lanReachable, false);
       yield* harness.wake("network-changed");
@@ -1650,9 +1631,11 @@ describe("EnvironmentSupervisor routes", () => {
         supervisor.state,
         (state) => state.phase === "connected" && state.generation === 2,
       );
-      expect(Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target._tag).toBe(
-        "BearerConnectionTarget",
-      );
+      expect(
+        connectionRouteId(
+          Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target,
+        ),
+      ).toBe(WAN_TARGET.connectionId);
     }),
   );
 

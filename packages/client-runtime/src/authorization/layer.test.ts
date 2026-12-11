@@ -430,7 +430,6 @@ describe("RemoteEnvironmentAuthorization", () => {
             httpBaseUrl,
             wsBaseUrl: httpBaseUrl.replace(/^http/, "ws"),
             bearerToken: "bearer-token",
-            connectionMethod: "direct",
           });
         const authorize = authorizeAt(ENDPOINT.httpBaseUrl);
         const remember = (value: Option.Option<ExecutionEnvironmentDescriptor>) =>
@@ -515,29 +514,25 @@ describe("RemoteEnvironmentAuthorization", () => {
   it.effect("gives up on a silent loopback or LAN address sooner than on a remote one", () =>
     Effect.gen(function* () {
       const silent = () => new Promise<Response>(() => {});
-      const harness = yield* makeHarness({ responses: [silent, silent, silent] });
+      const harness = yield* makeHarness({ responses: [silent, silent] });
 
       yield* Effect.gen(function* () {
         const remote = yield* RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization;
-        const authorizeAt = (httpBaseUrl: string, connectionMethod: "direct" | "ssh" = "direct") =>
+        const authorizeAt = (httpBaseUrl: string) =>
           remote
             .authorizeBearer({
               expectedEnvironmentId: ENVIRONMENT_ID,
               httpBaseUrl,
               wsBaseUrl: httpBaseUrl.replace(/^http/, "ws"),
               bearerToken: "bearer-token",
-              connectionMethod,
             })
             .pipe(Effect.flip, Effect.forkChild);
         const lan = yield* authorizeAt("http://192.168.1.2:3773");
         const tailnet = yield* authorizeAt("http://100.101.102.103:3773");
-        // An SSH forward listens on loopback but reaches a remote host.
-        const forwarded = yield* authorizeAt("http://127.0.0.1:4010", "ssh");
 
         yield* TestClock.adjust("3 seconds");
         expect(lan.pollUnsafe()).toBeDefined();
         expect(tailnet.pollUnsafe()).toBeUndefined();
-        expect(forwarded.pollUnsafe()).toBeUndefined();
         expect(yield* Fiber.join(lan)).toMatchObject({
           _tag: "ConnectionTransientError",
           reason: "timeout",
@@ -545,8 +540,50 @@ describe("RemoteEnvironmentAuthorization", () => {
 
         yield* TestClock.adjust("7 seconds");
         expect(tailnet.pollUnsafe()).toBeDefined();
-        expect(forwarded.pollUnsafe()).toBeDefined();
       }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("renews a direct socket one minute before each token expires", () =>
+    Effect.gen(function* () {
+      const connection = { connectionId: "direct-1", httpBaseUrl: ENDPOINT.httpBaseUrl };
+      const harness = yield* makeHarness({
+        responses: [
+          () => Promise.reject(new TypeError("network down")),
+          () => accessToken("renewed-1"),
+          () => accessToken("renewed-2"),
+        ],
+        credentials: [
+          [
+            "direct-1",
+            new DpopConnectionCredential({
+              accessToken: "direct-token",
+              expiresAtEpochMs: 3_600_000,
+            }),
+          ],
+        ],
+      });
+      yield* Effect.gen(function* () {
+        const remote = yield* RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization;
+        yield* remote
+          .renewDpopBeforeExpiry({
+            directConnection: connection,
+            expiresAtEpochMs: 3_600_000,
+          })
+          .pipe(Effect.forkScoped);
+        yield* TestClock.adjust(3_539_999);
+        expect(harness.fetch.calls).toHaveLength(0);
+        yield* TestClock.adjust(1);
+        expect(harness.fetch.calls).toHaveLength(1);
+        yield* TestClock.adjust(5_000);
+        expect((yield* remote.authorizeDirectDpopHttp(connection)).accessToken).toBe("renewed-1");
+
+        yield* TestClock.adjust(3_539_999);
+        expect(harness.fetch.calls).toHaveLength(2);
+        yield* TestClock.adjust(1);
+        expect((yield* remote.authorizeDirectDpopHttp(connection)).accessToken).toBe("renewed-2");
+        expect(harness.fetch.calls).toHaveLength(3);
+      }).pipe(Effect.scoped, Effect.provide(Layer.merge(harness.layer, TestClock.layer())));
     }),
   );
 

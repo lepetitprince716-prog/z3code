@@ -195,8 +195,7 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   /** `t3_thread_wait` with `untilDelegatedWorkSettled` names the waited run's own answer as
       `resultRun`, never a run another send started or its restart. */
   runScopedThreadWait: Schema.optionalKey(Schema.Boolean),
-  /** Mints pairing codes that approve one agent sign-in at a set level (`AUTO-…`). */
-  mcpApprovalCodes: Schema.optionalKey(Schema.Boolean),
+  /** Mints pairing codes for a workstation link at a selected access level. */
   peerLinkPairingCodes: Schema.optionalKey(Schema.Boolean),
   /** Server accepts `{ type: "once" }` scheduled tasks; older servers reject them on save. */
   oneTimeSchedules: Schema.optionalKey(Schema.Boolean),
@@ -206,7 +205,7 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   scheduledTaskThreadModes: Schema.optionalKey(Schema.Boolean),
   /**
    * The server config's flags of the same names. A server that names them here lets a client
-   * load the shell snapshot before the socket opens, and answers its `resumeFrom`.
+   * subscribe to the shell while the socket reads its initial config.
    */
   shellThreadFamilies: Schema.optionalKey(Schema.Boolean),
   shellOlderSettled: Schema.optionalKey(Schema.Boolean),
@@ -227,12 +226,6 @@ export const ExecutionEnvironmentDescriptor = Schema.Struct({
   orchestrationProtocolVersion: Schema.optionalKey(Schema.Int),
   /** Highest migration this server's database holds; absent on older servers. */
   databaseMigration: Schema.optionalKey(Schema.Int),
-  /**
-   * Whether this machine stays online all day, measured by the server from its own uptime.
-   * False marks a machine that is often offline, such as a laptop, so clients do not wait
-   * for it or report it as failing. Absent on older servers and until two days are measured.
-   */
-  alwaysOn: Schema.optionalKey(Schema.Boolean),
   capabilities: ExecutionEnvironmentCapabilities,
 });
 export type ExecutionEnvironmentDescriptor = typeof ExecutionEnvironmentDescriptor.Type;

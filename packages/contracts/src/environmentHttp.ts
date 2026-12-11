@@ -192,25 +192,6 @@ export class EnvironmentScopeRequiredError extends Schema.TaggedError<Environmen
   }
 }
 
-export class EnvironmentConnectApprovalPendingError extends Schema.TaggedError<EnvironmentConnectApprovalPendingError>()(
-  "EnvironmentConnectApprovalPendingError",
-  {
-    code: Schema.Literal("connect_approval_pending"),
-    traceId: TrimmedNonEmptyString,
-  },
-  { httpApiStatus: 403 },
-) {
-  [HttpServerRespondable.symbol]() {
-    return HttpServerResponse.schemaJson(EnvironmentConnectApprovalPendingError)(this, {
-      status: 403,
-    });
-  }
-
-  override get message(): string {
-    return "This device is waiting for approval on the host.";
-  }
-}
-
 export class EnvironmentOperationForbiddenError extends Schema.TaggedError<EnvironmentOperationForbiddenError>()(
   "EnvironmentOperationForbiddenError",
   {

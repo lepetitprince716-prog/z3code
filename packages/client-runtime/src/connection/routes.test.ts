@@ -148,13 +148,13 @@ describe("learned routes", () => {
     expect(
       mergeLearnedRoutes({
         entry,
-        activeRoute: PUBLIC,
+        activeRoute: LAN,
         reported: [{ httpBaseUrl: "http://192.168.1.10:3773" }],
         allowInsecure: true,
       }),
     ).toBeNull();
     expect(
-      mergeLearnedRoutes({ entry, activeRoute: PUBLIC, reported: [], allowInsecure: true }),
+      mergeLearnedRoutes({ entry, activeRoute: LAN, reported: [], allowInsecure: true }),
     ).toBeNull();
   });
 
@@ -226,16 +226,24 @@ describe("learned routes", () => {
     ]);
   });
 
-  it("skips plain HTTP from an HTTPS page and never learns loopback", () => {
+  it("skips new plain HTTP addresses from an HTTPS page", () => {
     expect(
       mergeLearnedRoutes({
         entry: lanOnly,
-        activeRoute: PUBLIC,
-        reported: [
-          { httpBaseUrl: "http://192.168.1.10:3773/" },
-          { httpBaseUrl: "http://127.0.0.1:3773/" },
-        ],
+        activeRoute: LAN,
+        reported: [{ httpBaseUrl: "http://192.0.2.11:3773/" }],
         allowInsecure: false,
+      }),
+    ).toBeNull();
+  });
+
+  it("never learns loopback even when plain HTTP is allowed", () => {
+    expect(
+      mergeLearnedRoutes({
+        entry: lanOnly,
+        activeRoute: LAN,
+        reported: [{ httpBaseUrl: "http://127.0.0.1:3773/" }],
+        allowInsecure: true,
       }),
     ).toBeNull();
   });

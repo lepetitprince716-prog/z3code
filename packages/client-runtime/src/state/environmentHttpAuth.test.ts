@@ -485,7 +485,6 @@ describe("authenticated environment HTTP requests", () => {
                     reason: "authentication",
                     detail: "The environment credential is invalid.",
                     hop: "server",
-                    via: "direct",
                   });
                 }
                 return {
@@ -771,7 +770,6 @@ describe("authenticated environment HTTP requests", () => {
               reason: "authentication",
               detail: "The environment credential is invalid.",
               hop: "server",
-              via: "direct",
             }),
           ),
         );
@@ -783,7 +781,6 @@ describe("authenticated environment HTTP requests", () => {
               reason: "network",
               detail: "Could not resolve host.",
               hop: "server",
-              via: "direct",
             }),
           ),
         );

@@ -83,8 +83,3 @@ export function openSideThread(input: {
   }
   return target;
 }
-
-/**
- * Opens the read-only view of a linked environment's thread where the click asked: as a tab in
- * `panelRef`'s right panel, or on the main screen, which is also where it goes without a panel.
- */

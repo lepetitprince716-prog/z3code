@@ -16,18 +16,17 @@ describe("mapRemoteEnvironmentError / mapRemoteDpopEnvironmentError", () => {
       credentialFailureReason: "session_expired",
       traceId: "trace-expired",
     });
-    const mappedDirect = mapRemoteEnvironmentError(expired, "direct");
+    const mappedDirect = mapRemoteEnvironmentError(expired);
     expect(mappedDirect).toMatchObject({
       _tag: "ConnectionBlockedError",
       reason: "authentication",
       failureCause: "session_expired",
       detail: "The environment session has expired.",
       hop: "server",
-      via: "direct",
     });
     expect(isHostCredentialRefusal(mappedDirect)).toBe(true);
 
-    const mappedDpop = mapRemoteDpopEnvironmentError(expired, "direct");
+    const mappedDpop = mapRemoteDpopEnvironmentError(expired);
     expect(mappedDpop).toMatchObject({
       _tag: "ConnectionBlockedError",
       reason: "authentication",
@@ -43,7 +42,6 @@ describe("mapRemoteEnvironmentError / mapRemoteDpopEnvironmentError", () => {
         credentialFailureReason: "session_revoked",
         traceId: "trace-revoked",
       }),
-      "direct",
     );
     expect(revoked).toMatchObject({
       _tag: "ConnectionBlockedError",
@@ -62,7 +60,6 @@ describe("mapRemoteEnvironmentError / mapRemoteDpopEnvironmentError", () => {
           reason: "missing_credential",
           traceId: "trace-missing",
         }),
-        "direct",
       ),
     ).toMatchObject({
       _tag: "ConnectionBlockedError",
@@ -79,7 +76,6 @@ describe("mapRemoteEnvironmentError / mapRemoteDpopEnvironmentError", () => {
           dpopFailureReason: "request_mismatch",
           traceId: "trace-dpop",
         }),
-        "direct",
       ),
     ).toMatchObject({
       _tag: "ConnectionBlockedError",

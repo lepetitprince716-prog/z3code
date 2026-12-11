@@ -76,4 +76,59 @@ describe("ProcessDiagnostics", () => {
       });
     }),
   );
+
+  it.effect("rejects external processes as signal targets", () =>
+    Effect.gen(function* () {
+      const snapshot = makeNativeSnapshot([
+        {
+          pid: CHILD_PID,
+          ppid: 1,
+          startTimeMs: 2_000,
+          runTimeMs: 4_000,
+          name: "external",
+          command: "external",
+          status: "Running",
+          cpuPercent: 1.5,
+          cpuTimeMs: 60,
+          residentBytes: 2_048,
+          virtualBytes: 4_096,
+          ioReadBytes: 300,
+          ioWriteBytes: 400,
+          ioSemantics: "storage",
+        },
+      ]);
+      const layerTelemetry = layerTelemetryFor({
+        ...snapshot,
+        externalProcesses: [{ pid: CHILD_PID, startTimeMs: 2_000 }],
+      });
+      const layer = ProcessDiagnostics.layer.pipe(Layer.provide(layerTelemetry));
+
+      const result = yield* Effect.service(ProcessDiagnostics.ProcessDiagnostics).pipe(
+        Effect.flatMap((processDiagnostics) =>
+          processDiagnostics.signal({
+            pid: CHILD_PID,
+            startTimeMs: 2_000,
+            signal: "SIGKILL",
+          }),
+        ),
+        Effect.provide(layer),
+      );
+
+      expect(result).toEqual({
+        pid: CHILD_PID,
+        signal: "SIGKILL",
+        signaled: false,
+        message: Option.some(`Process ${CHILD_PID} is not a signalable T3 backend descendant.`),
+      });
+
+      const diagnostics = yield* Effect.service(ProcessDiagnostics.ProcessDiagnostics).pipe(
+        Effect.flatMap((processDiagnostics) => processDiagnostics.read),
+        Effect.provide(layer),
+      );
+      expect(diagnostics.processes).toEqual([]);
+      expect(diagnostics.processCount).toBe(0);
+      expect(diagnostics.totalCpuPercent).toBe(0);
+      expect(diagnostics.totalRssBytes).toBe(0);
+    }),
+  );
 });

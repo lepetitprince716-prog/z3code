@@ -77,7 +77,6 @@ export type RightPanelSurface =
    * the thread's own lineage, so the surface only names it.
    */
   | ThreadSurface;
-/** A linked environment's thread, read through `viaEnvironmentId`; it has no thread here. */
 
 export type ThreadSurface = { id: `thread:${string}`; kind: "thread"; threadId: ThreadId };
 
@@ -153,7 +152,6 @@ interface RightPanelStoreState {
   ) => void;
   /** Opens a side chat or subagent of `ref`'s environment as a tab; `ref` itself has no tab. */
   openThread: (ref: ScopedThreadRef, threadId: ThreadId) => void;
-  /** Records the title the linked environment gave, so the tab and a reopened one show it. */
   openFile: (
     ref: ScopedThreadRef,
     relativePath: string,

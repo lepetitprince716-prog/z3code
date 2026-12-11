@@ -4,12 +4,6 @@
  *
  * @module managedLimits
  */
-/**
- * managedLimits - what `limits.clients` and `limits.connect` in the managed policy allow, and the
- * one error every refusal uses so each transport can show the administrator's organization.
- *
- * @module managedLimits
- */
 import type {
   ManagedPolicyClient,
   ManagedPolicyDocument,

@@ -277,7 +277,6 @@ function mapSessionRpcError(
         reason: "permission",
         detail: error.message,
         hop: "server",
-        via: "direct",
       });
     case "KeybindingsConfigParseError":
     case "ServerSettingsError":
@@ -285,7 +284,6 @@ function mapSessionRpcError(
         reason: "remote-unavailable",
         detail: error.message,
         hop: "server",
-        via: "direct",
       });
     case "RpcClientError":
       return isSocketErrorReason(error.reason)
@@ -294,7 +292,6 @@ function mapSessionRpcError(
             reason: "transport",
             detail: error.message,
             hop: "server",
-            via: "direct",
           });
   }
 }
@@ -386,7 +383,6 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
               )
             : translatableDetail(msg`${{ host: connection.label }} disconnected.`)),
         hop: "server",
-        via: "direct",
       });
     const mapRpcError = (error: Parameters<typeof mapSessionRpcError>[0]) =>
       mapSessionRpcError(error, socketFailure);
@@ -757,7 +753,6 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
                           msg`${{ host: connection.label }} sent a server configuration update this client could not read.`,
                         ),
                         hop: "server",
-                        via: "direct",
                       })
                     : new ConnectionBlockedError({
                         reason: "unsupported",
@@ -766,7 +761,6 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
                           msg("Update the client and server to compatible versions."),
                         ),
                         hop: "server",
-                        via: "direct",
                       }),
                 ),
               ),

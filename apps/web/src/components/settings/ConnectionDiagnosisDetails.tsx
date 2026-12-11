@@ -39,7 +39,6 @@ export function useConnectionDiagnosis(environment: EnvironmentPresentation) {
           {
             hostLabel: environment.label,
             state,
-            via: "direct",
             clientVersion: APP_VERSION,
             serverVersion: environment.serverConfig?.environment.serverVersion,
           },

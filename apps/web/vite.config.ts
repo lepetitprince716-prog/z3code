@@ -359,7 +359,7 @@ function bootstrapTitlePlugin(): Plugin {
   };
 }
 
-// Allow Tailnet hosts for sharing; Tailscale-controlled DNS prevents attacker rebinding.
+// Accept additional dev hosts only when explicitly configured.
 const configuredAllowedHosts = (process.env.T3CODE_DEV_ALLOWED_HOSTS ?? "")
   .split(",")
   .map((entry) => entry.trim())

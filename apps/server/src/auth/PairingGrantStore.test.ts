@@ -9,7 +9,7 @@ import * as Stream from "effect/Stream";
 import * as Queue from "effect/Queue";
 
 import * as ServerConfig from "../config.ts";
-import { MCP_APPROVAL_SUBJECT_PREFIX } from "../persistence/AuthPairingLinks.ts";
+import { PEER_LINK_PAIRING_SUBJECT_PREFIX } from "../persistence/AuthPairingLinks.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as PairingGrantStore from "./PairingGrantStore.ts";
 
@@ -128,10 +128,12 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PairingGrantStor
         Stream.runForEach((change) => Queue.offer(changes, change)),
         Effect.forkScoped({ startImmediately: true }),
       );
-      // An app approval code sends no update, issued or spent; the next belongs to a plain code.
-      const approval = yield* grants.issueOneTimeToken({ mcpApproval: "auto" });
+      // A workstation link code sends no update, issued or spent; the next belongs to a plain code.
+      const approval = yield* grants.issueOneTimeToken({
+        subject: `${PEER_LINK_PAIRING_SUBJECT_PREFIX}auto`,
+      });
       yield* grants.consume(approval.credential, {
-        allowedSubject: `${MCP_APPROVAL_SUBJECT_PREFIX}auto`,
+        allowedSubject: `${PEER_LINK_PAIRING_SUBJECT_PREFIX}auto`,
       });
       for (const input of [{}, { label: "Synthetic phone" }]) {
         const issued = yield* grants.issueOneTimeToken(input);

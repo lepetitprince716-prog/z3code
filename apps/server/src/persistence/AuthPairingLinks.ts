@@ -194,7 +194,6 @@ export const make = Effect.gen(function* () {
         UPDATE auth_pairing_links
         SET consumed_at = ${consumedAt}
         WHERE credential = ${credential}
-          AND subject <> 'cloud-connect'
           AND revoked_at IS NULL
           AND consumed_at IS NULL
           AND expires_at > ${now}

@@ -14,9 +14,6 @@ export function webhookAddress(
   httpBaseUrl: string | null,
   resolve: M = mFallback,
 ): WebhookAddress {
-  if (endpoint.url !== null) {
-    return { address: endpoint.url, copyable: true, note: null };
-  }
   if (httpBaseUrl === null) {
     return {
       address: endpoint.path,

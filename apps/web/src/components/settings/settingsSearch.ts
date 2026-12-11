@@ -1193,13 +1193,13 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Linked environments"),
     to: "/settings/connections",
     targetId: "linked-environments",
-    searchTerms: [msg("link peer another machine vps agents work there handoff pairing code")],
+    searchTerms: [msg("link peer another machine vps agents work there pairing code")],
   },
   {
     id: "remote-environments",
     title: msg("Environments"),
     to: "/settings/connections",
-    searchTerms: [msg("add pair backend host code ssh config agent tunnel saved")],
+    searchTerms: [msg("add pair backend host code agent saved")],
   },
   {
     id: "pull-request-routing",

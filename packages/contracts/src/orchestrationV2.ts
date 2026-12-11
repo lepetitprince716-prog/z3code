@@ -4568,7 +4568,7 @@ export const OrchestrationV2ThreadLaunchInput = Schema.Struct({
     Schema.Struct({
       messageId: Schema.optional(MessageId),
       text: Schema.String,
-      context: Schema.optional(OrchestrationMessageContext),
+      context: Schema.optional(MessageCommandContext),
       attachments: Schema.Array(ChatAttachment),
     }),
   ),

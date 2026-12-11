@@ -2,7 +2,6 @@ import type { ServerDirectEndpoint } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 
@@ -30,7 +29,6 @@ type NetworkInterfacesMap = ReturnType<typeof NodeOS.networkInterfaces>;
 export class DirectEndpoints extends Context.Service<
   DirectEndpoints,
   {
-    readonly resolveAvailable: () => Effect.Effect<ReadonlyArray<ServerDirectEndpoint>>;
     readonly resolve: () => Effect.Effect<ReadonlyArray<ServerDirectEndpoint>>;
   }
 >()("t3/environment/DirectEndpoints") {}
@@ -138,7 +136,7 @@ export const make = Effect.gen(function* () {
     readonly seq: number;
     readonly endpoints: ReadonlyArray<ServerDirectEndpoint>;
   } | null = null;
-  const resolveAvailable = Effect.fn("DirectEndpoints.resolveAvailable")(function* () {
+  const resolve = Effect.fn("DirectEndpoints.resolve")(function* () {
     const captureSeq = ++boundCaptureSeq;
     const interfaces = NodeOS.networkInterfaces();
     const isolatedBridges =
@@ -160,32 +158,7 @@ export const make = Effect.gen(function* () {
       : (latestBoundCapture = { seq: captureSeq, endpoints: bound }).endpoints;
   });
 
-  return DirectEndpoints.of({
-    resolveAvailable,
-    resolve: resolveAvailable,
-  });
+  return DirectEndpoints.of({ resolve });
 });
 
 export const layer = Layer.effect(DirectEndpoints, make);
-
-/**
- * Starts one full discovery in the caller's scope for a config subscription.
- * `initial` feeds the first snapshot: the settled result, else whichever of it
- * and a fresh bound scan ends first. `settled` delivers the full result later.
- */
-export const startDiscovery = Effect.fn("DirectEndpoints.startDiscovery")(function* (
-  service: DirectEndpoints["Service"],
-) {
-  const discovery = yield* Effect.forkScoped(
-    service.resolve().pipe(Effect.catchCause(() => service.resolveAvailable())),
-    { startImmediately: true },
-  );
-  return {
-    initial: Effect.suspend(() => {
-      const settled = discovery.pollUnsafe();
-      if (settled?._tag === "Success") return Effect.succeed(settled.value);
-      return Effect.race(Fiber.join(discovery), service.resolveAvailable());
-    }),
-    settled: Fiber.join(discovery),
-  };
-});

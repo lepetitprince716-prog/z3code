@@ -19,8 +19,8 @@ const backoff = (lastFailure: ConnectionAttemptError): SupervisorConnectionState
   retryAt: Date.UTC(2026, 9, 19, 12, 0, 30),
 });
 
-const diagnose = (state: SupervisorConnectionState, via: "relay" | "direct" = "relay") =>
-  presentConnectionDiagnosis({ hostLabel: "Mac mini", state, via });
+const diagnose = (state: SupervisorConnectionState) =>
+  presentConnectionDiagnosis({ hostLabel: "Mac mini", state });
 
 describe("presentConnectionDiagnosis", () => {
   it("explains expired, revoked, missing, proof-rejected, and forbidden access instead of generic refusal", () => {
@@ -33,10 +33,8 @@ describe("presentConnectionDiagnosis", () => {
             credentialFailureReason: "session_expired",
             traceId: "trace-expired",
           }),
-          "direct",
         ),
       ),
-      "direct",
     );
     expect(expired?.headline).toBe("This device's session on Mac mini expired");
     expect(expired?.steps.join(" ")).toContain("session on Mac mini expired");
@@ -51,10 +49,8 @@ describe("presentConnectionDiagnosis", () => {
             credentialFailureReason: "session_revoked",
             traceId: "trace-revoked",
           }),
-          "direct",
         ),
       ),
-      "direct",
     );
     expect(revoked?.headline).toBe("This device's access to Mac mini was revoked");
     expect(revoked?.steps.join(" ")).toContain("access to Mac mini was revoked");
@@ -68,10 +64,8 @@ describe("presentConnectionDiagnosis", () => {
             reason: "missing_credential",
             traceId: "trace-missing",
           }),
-          "direct",
         ),
       ),
-      "direct",
     );
     expect(missing?.headline).toBe("T3 Code on Mac mini did not receive this device's sign-in");
     expect(missing?.steps.join(" ")).toContain("Authorization header");
@@ -86,10 +80,8 @@ describe("presentConnectionDiagnosis", () => {
             dpopFailureReason: "request_mismatch",
             traceId: "trace-proof",
           }),
-          "direct",
         ),
       ),
-      "direct",
     );
     expect(proofRejected?.headline).toBe(
       "T3 Code on Mac mini rejected this device's sign-in proof",
@@ -105,10 +97,8 @@ describe("presentConnectionDiagnosis", () => {
             requiredScope: "orchestration:read",
             traceId: "trace-scope",
           }),
-          "direct",
         ),
       ),
-      "direct",
     );
     expect(forbidden?.headline).toBe("This device does not have permission to access Mac mini");
     expect(forbidden?.steps.join(" ")).not.toContain("Make sure T3 Code is running");
@@ -122,10 +112,8 @@ describe("presentConnectionDiagnosis", () => {
             reason: "invalid_credential",
             traceId: "trace-legacy",
           }),
-          "direct",
         ),
       ),
-      "direct",
     );
     expect(legacy?.headline).toBe("T3 Code on Mac mini did not accept this device");
     expect(legacy?.steps.join(" ")).toContain("expired or was revoked");

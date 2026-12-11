@@ -277,7 +277,6 @@ function ReasoningTraceEntry({
           revision: turnItemDetailRevision(projected.item),
         }
       : null,
-    ctx.turnItemSource?.detail,
   );
   const fetchedItem = detail.data?.item;
   const fetchedReasoning = fetchedItem?.type === "reasoning" ? fetchedItem : null;
@@ -859,7 +858,6 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               workspaceRoot={workspaceRoot}
               onOpenToolDiff={ctx.onOpenToolDiff}
               onImageExpand={expandImage}
-              source={ctx.turnItemSource}
             />
           ) : showsPlainToolOutput && workEntry.projectedItem ? (
             <FetchedToolOutput
@@ -870,7 +868,6 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               workspaceRoot={workspaceRoot}
               fallbackBody={plainBody}
               onImageExpand={expandImage}
-              source={ctx.turnItemSource}
               showsViewedImage={Boolean(viewedImage)}
             />
           ) : (

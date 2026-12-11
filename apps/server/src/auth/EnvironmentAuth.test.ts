@@ -151,7 +151,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
       }).pipe(Effect.provide(layerEnvironmentAuth({ host: "server.example.test" }))),
     );
 
-    it.effect("reads an old Connect pairing link without letting it issue a session", () =>
+    it.effect("reads an old Connect pairing link", () =>
       Effect.gen(function* () {
         const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
         const sql = yield* SqlClient.SqlClient;
@@ -163,11 +163,6 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         expect(yield* serverAuth.listPairingLinks()).toEqual([
           expect.objectContaining({ id: link.id, label: "Old pairing link" }),
         ]);
-        expect(
-          (yield* serverAuth
-            .exchangeBootstrapCredentialForAccessToken(link.credential, undefined, requestMetadata)
-            .pipe(Effect.flip))._tag,
-        ).toBe("ServerAuthInvalidCredentialError");
       }).pipe(Effect.provide(layerEnvironmentAuth())),
     );
 
@@ -566,6 +561,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           const unspentCode = yield* serverAuth.issuePairingCredential({ label: "unspent" });
           const unspentApproval = yield* serverAuth.issuePairingCredential({
             access: "read-only",
+            purpose: "peer-link",
           });
           const revokedCount = yield* serverAuth.revokeOtherClientSessions(
             administrativeSession.sessionId,
@@ -580,7 +576,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           ).toBe("Failure");
           expect(
             (yield* serverAuth
-              .consumeMcpApprovalCode(unspentApproval.credential, "read-only")
+              .consumeMcpApprovalCode(unspentApproval.credential, "read-only", true)
               .pipe(Effect.exit))._tag,
           ).toBe("Failure");
 

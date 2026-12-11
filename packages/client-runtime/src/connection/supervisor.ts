@@ -52,9 +52,7 @@ const LEARNED_ROUTE_SAVE_RETRY_DELAY_MS = 1_000;
 const RETRY_MAX_DELAY_MS = 300_000;
 const SESSION_LOSS_RETRY_DELAY_MS = 250;
 // Someone is approving this device on the host; check back soon rather than climbing the ladder.
-const APPROVAL_PENDING_RETRY_DELAY_MS = 4_000;
 // A request lives 10 minutes; past that nobody is approving, so a forgotten device backs off.
-const APPROVAL_PENDING_FAST_RETRIES = 150;
 // A cold server with a large database can take longer than 15 seconds to
 // answer, and that is not a reason to drop a working connection.
 const CONNECTION_ESTABLISHMENT_TIMEOUT = "15 seconds";
@@ -512,13 +510,8 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     }, lock.withPermits(1));
 
     const subscribe = lease.session.subscribeServerConfig().pipe(
-      Stream.map((event) =>
-        event.type === "snapshot"
-          ? event.config.directEndpoints
-          : event.type === "discoveryUpdated"
-            ? event.payload.directEndpoints
-            : undefined,
-      ),
+      Stream.filter((event) => event.type === "snapshot"),
+      Stream.map((event) => event.config.directEndpoints),
       Stream.filter((reported) => reported !== undefined),
       Stream.runForEach((reported) =>
         applyReport(reported, { requestUpgrade: true, requestHttpOriginCheck: false }),
@@ -996,7 +989,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           return undefined;
         }
         // Only loopback and LAN answer within 3 seconds reliably. A tailnet
-        // over DERP, a VPN, or the relay can spike past it on a live socket;
+        // over DERP or a VPN can take longer on a live socket;
         // a dead one is still caught early by the silent socket check.
         return answersQuickly(routeKind)
           ? QUICK_CONNECTION_PROBE_TIMEOUT
@@ -1507,14 +1500,10 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   const run = Effect.fnUntraced(function* () {
     let failureCount = 0;
     // Approval waits count as attempts but not toward backoff, so a later outage starts low.
-    let backoffFailures = 0;
-    let approvalWaits = 0;
     let latestFailure: ConnectionAttemptError | null = null;
 
     const resetRetryLadder = () => {
       failureCount = 0;
-      backoffFailures = 0;
-      approvalWaits = 0;
     };
     let replacing = false;
 
@@ -1522,8 +1511,6 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       const retryRequested = yield* Ref.getAndSet(resetRetryState, false);
       if (retryRequested) {
         failureCount = 0;
-        backoffFailures = 0;
-        approvalWaits = 0;
         latestFailure = null;
       }
       const currentIntent = yield* Ref.get(intent);
@@ -1626,20 +1613,9 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       // still counts it, so a host that keeps dropping sessions backs off.
       const firstLoss = outcome.established && failureCount === 0;
       failureCount += 1;
-      if (error.reason === "approval-pending") approvalWaits += 1;
-      const awaitingApproval =
-        error.reason === "approval-pending" && approvalWaits <= APPROVAL_PENDING_FAST_RETRIES;
-      if (!awaitingApproval) backoffFailures += 1;
-      const delayMs = awaitingApproval
-        ? APPROVAL_PENDING_RETRY_DELAY_MS
-        : firstLoss
-          ? Math.round(SESSION_LOSS_RETRY_DELAY_MS * (0.5 + (yield* Random.next) / 2))
-          : error.reason === "approval-pending"
-            ? Math.max(
-                APPROVAL_PENDING_RETRY_DELAY_MS,
-                retryDelayMs(backoffFailures - 1, yield* Random.next),
-              )
-            : retryDelayMs(backoffFailures - 1, yield* Random.next);
+      const delayMs = firstLoss
+        ? Math.round(SESSION_LOSS_RETRY_DELAY_MS * (0.5 + (yield* Random.next) / 2))
+        : retryDelayMs(failureCount - 1, yield* Random.next);
       const failedIntent = yield* Ref.get(intent);
       yield* setState({
         desired: failedIntent.desired,

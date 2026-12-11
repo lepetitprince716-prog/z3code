@@ -430,7 +430,6 @@ export class EnvironmentAuth extends Context.Service<
       readonly subject?: string;
       readonly proofKeyThumbprint?: string;
       readonly purpose?: "startup";
-      readonly mcpApproval?: AuthMcpClientAccess;
     }) => Effect.Effect<
       IssuedPairingLink,
       ServerAuthInternalError | ManagedLimits.ManagedPolicyRefusedError
@@ -1076,7 +1075,6 @@ export const make = Effect.gen(function* () {
         ...(input?.label ? { label: input.label } : {}),
         ...(input?.proofKeyThumbprint ? { proofKeyThumbprint: input.proofKeyThumbprint } : {}),
         ...(input?.purpose ? { purpose: input.purpose } : {}),
-        ...(input?.mcpApproval ? { mcpApproval: input.mcpApproval } : {}),
       });
       return {
         id: issued.id,
@@ -1185,20 +1183,19 @@ export const make = Effect.gen(function* () {
   ) =>
     createPairingLink({
       ...(proofKeyThumbprint ? { proofKeyThumbprint } : {}),
-      scopes: input?.access
-        ? mcpClientScopes(input.access)
-        : (input?.scopes ?? AuthStandardClientScopes),
+      scopes:
+        input?.purpose === "peer-link"
+          ? mcpClientScopes(input.access)
+          : (input?.scopes ?? AuthStandardClientScopes),
       subject:
-        input?.purpose === "peer-link" && input.access
+        input?.purpose === "peer-link"
           ? `${PEER_LINK_PAIRING_SUBJECT_PREFIX}${input.access}`
           : "one-time-token",
       ...(input?.label ? { label: input.label } : {}),
-      ...(input?.access && input.purpose !== "peer-link" ? { mcpApproval: input.access } : {}),
     }).pipe(
       Effect.map((issued) => ({
         ...toPairingCredential(issued),
-        ...(input?.access ? { access: input.access } : {}),
-        ...(input?.access && input.purpose === "peer-link" ? { purpose: input.purpose } : {}),
+        ...(input?.purpose === "peer-link" ? { access: input.access, purpose: input.purpose } : {}),
       })),
       Effect.withSpan("EnvironmentAuth.issuePairingCredential"),
     );
@@ -1508,7 +1505,7 @@ export const make = Effect.gen(function* () {
   ) =>
     resolveBootstrapGrant(code.trim(), {
       requiredScopes: mcpClientScopes(access),
-      allowedSubject: `${peerLink ? PEER_LINK_PAIRING_SUBJECT_PREFIX : MCP_APPROVAL_SUBJECT_PREFIX}${access}`,
+      ...(peerLink ? { allowedSubject: `${PEER_LINK_PAIRING_SUBJECT_PREFIX}${access}` } : {}),
     }).pipe(
       Effect.catchTags({
         ServerAuthInvalidCredentialError: () =>
@@ -1519,7 +1516,7 @@ export const make = Effect.gen(function* () {
       Effect.flatMap((grant) =>
         grant.method !== "one-time-token" && grant.method !== "reusable-dev-token"
           ? Effect.fail(new ServerAuthMcpApprovalCodeError({ reason: "not_a_pairing_code" }))
-          : Effect.succeed(mcpApprovalLevel(grant.subject) ?? access),
+          : Effect.succeed(access),
       ),
       Effect.withSpan("EnvironmentAuth.consumeMcpApprovalCode"),
     );
@@ -1560,16 +1557,6 @@ export const make = Effect.gen(function* () {
     consumeMcpApprovalCode,
   });
 });
-
-const isMcpClientAccess = Schema.is(AuthMcpClientAccess);
-
-/** The level an approval code's subject names, or undefined for any other code. */
-const mcpApprovalLevel = (subject: string): AuthMcpClientAccess | undefined => {
-  const level = subject.startsWith(MCP_APPROVAL_SUBJECT_PREFIX)
-    ? subject.slice(MCP_APPROVAL_SUBJECT_PREFIX.length)
-    : undefined;
-  return isMcpClientAccess(level) ? level : undefined;
-};
 
 /**
  * Revokes sessions and unused links from pairing the policy no longer allows, so a policy rolled

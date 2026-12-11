@@ -4,7 +4,7 @@ import { m as resolveMessage } from "~/i18n/messages";
 import { SessionPermissions } from "./SessionPermissions";
 import { useSearch } from "@tanstack/react-router";
 import { ChevronRightIcon, EllipsisIcon, PencilIcon, PinIcon, PinOffIcon } from "lucide-react";
-import { useAtom, useAtomValue } from "@effect/atom-react";
+import { useAtomValue } from "@effect/atom-react";
 import { Fragment, type ReactNode, useState } from "react";
 import { T, useGT, useMessages, Var, plural, part } from "gt-react";
 import {
@@ -44,7 +44,7 @@ import { RenameEnvironmentDialog } from "./RenameEnvironmentDialog";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { EnvironmentsMap } from "./EnvironmentsMap";
 import { LinkedEnvironmentsSettings } from "./LinkedEnvironmentsSettings";
-import { type AddEnvironmentPrefill, addEnvironmentPrefillAtom } from "~/state/linkedThreadView";
+import type { AddEnvironmentPrefill } from "./AddEnvironmentDialog";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { usePeerLinkHosts } from "~/state/peerLinks";
@@ -321,8 +321,7 @@ function ConnectionsSettingsContent({
   const [addBackendDialogOpen, setAddBackendDialogOpen] = useState(false);
   const [routeTarget, setRouteTarget] = useState<EnvironmentPresentation | null>(null);
   const [savedBackendError, setSavedBackendError] = useState<string | null>(null);
-  // Set by a read-only linked thread whose machine this client is about to pair with.
-  const [addPrefill, setAddPrefill] = useAtom(addEnvironmentPrefillAtom);
+  const [addPrefill, setAddPrefill] = useState<AddEnvironmentPrefill | null>(null);
   const handleAddBackendDialogOpenChange = (open: boolean) => {
     setAddBackendDialogOpen(open);
     if (open) {
@@ -842,10 +841,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
       {renderPairingClientsList(desktopPairingLinks, desktopClientSessions)}
     </>
   );
-  const isLocalBackendNetworkAccessible = isServerNetworkAccessible({
-    authPolicy: currentAuthPolicy,
-    directEndpoints: accessEnvironment?.serverConfig?.directEndpoints,
-  });
+  const isLocalBackendNetworkAccessible = isServerNetworkAccessible(currentAuthPolicy);
 
   const renderDisabledNetworkAccessRow = () => (
     <SettingsRow

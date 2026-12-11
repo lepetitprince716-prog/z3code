@@ -21,7 +21,6 @@ import {
   type DesktopWslState,
   type EnvironmentId,
   type ServerAuthPolicy,
-  type ServerDirectEndpoint,
 } from "@t3tools/contracts";
 import {
   getDesktopUpdateDownloadedVersion,
@@ -235,13 +234,8 @@ export function toDesktopClientSessionRecord(
   };
 }
 
-/** A loopback server advertises a direct endpoint only once its Tailscale Serve URL answers. */
-export function isServerNetworkAccessible(input: {
-  readonly authPolicy: ServerAuthPolicy | null;
-  readonly directEndpoints: ReadonlyArray<ServerDirectEndpoint> | undefined;
-}): boolean {
-  if (input.authPolicy === "remote-reachable") return true;
-  return input.authPolicy === "loopback-browser" && (input.directEndpoints?.length ?? 0) > 0;
+export function isServerNetworkAccessible(authPolicy: ServerAuthPolicy | null): boolean {
+  return authPolicy === "remote-reachable";
 }
 
 export function resolveCurrentOriginPairingUrl(

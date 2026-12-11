@@ -5,7 +5,6 @@ import {
   AuthMcpClientAccess,
   AuthMcpAuthorizationRequest,
   isRuntimeModeAbove,
-  parseMcpApprovalCode,
 } from "@t3tools/contracts";
 import { managedRuntimeModeCeilingMessage } from "@t3tools/client-runtime/contract-labels";
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
@@ -260,10 +259,6 @@ function McpConsent({
     pending === null &&
     access !== null &&
     resolveApprovalDecision({ code: pairingCode, access, details }) !== null;
-  // A code from "Use T3 Code in another app" names its level, so the page does not ask again.
-  const codeAccess = parseMcpApprovalCode(pairingCode)?.access;
-  const approveLevel = codeAccess ?? access;
-
   return (
     <StandalonePage>
       <ConnectAgentHeading
@@ -351,47 +346,38 @@ function McpConsent({
             />
             <p className="text-xs text-muted-foreground">
               <T>
-                Get one from Use T3 Code in another app (MCP), Settings → Sharing & access, or{" "}
-                <code>t3 auth pairing create</code> on this machine.
+                Get one from Settings → Sharing & access, or <code>t3 auth pairing create</code> on
+                this machine.
               </T>
             </p>
           </div>
         ) : null}
 
-        {codeAccess ? (
-          <p className="text-sm">
-            <span className="text-muted-foreground">
-              <T context="access level">Access</T>
-            </span>{" "}
-            <span className="font-medium">{messages(accessConfig[codeAccess].label)}</span>
+        <div className="space-y-2">
+          <span id="connect-agent-access-label" className="text-sm font-medium">
+            <T>What it may do</T>
+          </span>
+          <RadioGroup
+            aria-labelledby="connect-agent-access-label"
+            value={access}
+            onValueChange={(value) => setAccess(value as AuthMcpClientAccess)}
+          >
+            {AuthMcpClientAccess.literals.map((option) => (
+              <AccessOption
+                key={option}
+                access={option}
+                selected={option === access}
+                disabledReason={ceilingReason(details, option, messages)}
+              />
+            ))}
+          </RadioGroup>
+          <p className="text-xs text-muted-foreground">
+            <T>
+              Beyond read only, it can start, message and stop threads, and none of them can run
+              with more than the mode you pick.
+            </T>
           </p>
-        ) : (
-          <div className="space-y-2">
-            <span id="connect-agent-access-label" className="text-sm font-medium">
-              <T>What it may do</T>
-            </span>
-            <RadioGroup
-              aria-labelledby="connect-agent-access-label"
-              value={access}
-              onValueChange={(value) => setAccess(value as AuthMcpClientAccess)}
-            >
-              {AuthMcpClientAccess.literals.map((option) => (
-                <AccessOption
-                  key={option}
-                  access={option}
-                  selected={option === access}
-                  disabledReason={ceilingReason(details, option, messages)}
-                />
-              ))}
-            </RadioGroup>
-            <p className="text-xs text-muted-foreground">
-              <T>
-                Beyond read only, it can start, message and stop threads, and none of them can run
-                with more than the mode you pick.
-              </T>
-            </p>
-          </div>
-        )}
+        </div>
 
         {errorMessage ? (
           <Alert variant="error">
@@ -403,9 +389,9 @@ function McpConsent({
           <Button disabled={!canApprove} type="submit">
             {pending === "approve"
               ? gt`Approving…`
-              : approveLevel === null
+              : access === null
                 ? gt`Choose what it may do`
-                : gt`Approve ${{ level: messages(accessConfig[approveLevel].label) }}`}
+                : gt`Approve ${{ level: messages(accessConfig[access].label) }}`}
           </Button>
           <Button
             disabled={pending !== null}

@@ -387,7 +387,6 @@ function webhookEndpoint(
   if (row.webhook_token === null) return undefined;
   return {
     path: webhookPath(row.task_id, row.webhook_token),
-    url: null,
     hasSecret: row.webhook_secret !== null,
   };
 }
@@ -2328,7 +2327,6 @@ export const layer = Layer.effect(
       if (schedule.type !== "webhook") return yield* notFound;
 
       const now = yield* localNow;
-      const observe = (outcome: WebhookDeliveryOutcome) => observeDelivery(outcome);
       const uuid = yield* random
         .uuidV4()
         .pipe(Effect.mapError((cause) => taskError("Could not generate delivery id.", { cause })));
@@ -2368,12 +2366,12 @@ export const layer = Layer.effect(
           );
           if (rejectionSlot !== "allowed") {
             if (rejectionSlot === "first_rejected") yield* log("rate_limited");
-            yield* observe("rate_limited");
+            yield* observeDelivery("rate_limited");
             return { _tag: "rate_limited", outcome: "rate_limited" } as const;
           }
           if (!task.enabled) {
             yield* log("disabled");
-            yield* observe("disabled");
+            yield* observeDelivery("disabled");
             return { _tag: "disabled" as const };
           }
           const signature = schedule.signature;
@@ -2388,7 +2386,7 @@ export const layer = Layer.effect(
               }).pipe(Effect.provideService(Mac.Mac, mac)));
             if (!verified) {
               yield* log("rejected_signature");
-              yield* observe("rejected_signature");
+              yield* observeDelivery("rejected_signature");
               return { _tag: "rejected_signature" as const };
             }
           }
@@ -2410,7 +2408,7 @@ export const layer = Layer.effect(
               });
             }
             yield* refundRejectionSlot;
-            yield* observe("filtered");
+            yield* observeDelivery("filtered");
             return {
               _tag: "accepted" as const,
               deliveryId,
@@ -2426,7 +2424,7 @@ export const layer = Layer.effect(
           ) {
             if ((yield* takeRateSlot(task.id, DateTime.toEpochMillis(now))) === "first_rejected")
               yield* log("rate_limited");
-            yield* observe("rate_limited");
+            yield* observeDelivery("rate_limited");
             return { _tag: "rate_limited", outcome: "rate_limited" } as const;
           }
           const reserve = takeRateSlot(task.id, DateTime.toEpochMillis(now)).pipe(
@@ -2490,7 +2488,7 @@ export const layer = Layer.effect(
           if (typeof deduped !== "string") {
             yield* refundRejectionSlot;
             if (deduped.log) yield* log("rate_limited");
-            yield* observe(deduped.outcome);
+            yield* observeDelivery(deduped.outcome);
             return { _tag: "rate_limited", outcome: deduped.outcome } as const;
           }
           if (deduped !== "run") {
@@ -2502,8 +2500,7 @@ export const layer = Layer.effect(
                 : deduped === "coalesced_unlogged"
                   ? "coalesced"
                   : deduped;
-            yield* observe(outcome);
-            if (deduped === "duplicate") return { _tag: "accepted", deliveryId, outcome } as const;
+            yield* observeDelivery(outcome);
             return { _tag: "accepted", deliveryId, outcome } as const;
           }
           const frameId = yield* random.randomBytes(6).pipe(
@@ -2521,7 +2518,7 @@ export const layer = Layer.effect(
               error: PROMPT_TOO_LONG,
             });
             yield* releaseReplay(deliveryId);
-            yield* observe("prompt_too_long");
+            yield* observeDelivery("prompt_too_long");
             return {
               _tag: "accepted" as const,
               deliveryId,
@@ -2576,7 +2573,7 @@ export const layer = Layer.effect(
           if (typeof admitted !== "string") {
             yield* release;
             if (admitted.log) yield* log("rate_limited");
-            yield* observe(admitted.outcome);
+            yield* observeDelivery(admitted.outcome);
             return {
               _tag: "rate_limited",
               outcome: admitted.outcome,
@@ -2584,14 +2581,14 @@ export const layer = Layer.effect(
           }
           if (admitted === "duplicate") {
             yield* release;
-            yield* observe("duplicate");
+            yield* observeDelivery("duplicate");
             return {
               _tag: "accepted",
               deliveryId,
               outcome: "duplicate",
             } as const;
           }
-          yield* observe("accepted");
+          yield* observeDelivery("accepted");
           const permit = yield* webhookPermit(task.id);
           yield* runWebhookDelivery(task, deliveryId, rendered.prompt).pipe(
             permit.withPermits(1),

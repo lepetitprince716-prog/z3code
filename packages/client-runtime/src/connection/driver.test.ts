@@ -219,7 +219,6 @@ describe("ConnectionDriver", () => {
       reason: "transport",
       detail: "Mac mini could not establish a WebSocket connection.",
       hop: "server",
-      via: "direct",
     });
 
     const makeDriverLayer = (input: {
@@ -304,7 +303,6 @@ describe("ConnectionDriver", () => {
             reason: "authentication",
             failureCause: expectedCause,
             hop: "server",
-            via: "direct",
             traceId: `trace-${credentialFailureReason}`,
           });
           expect(fetchCalls).toEqual(["https://host.example.test/api/auth/websocket-ticket/rpc"]);

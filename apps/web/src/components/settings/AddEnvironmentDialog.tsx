@@ -1,3 +1,4 @@
+import type { EnvironmentId } from "@t3tools/contracts";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
 
@@ -28,7 +29,11 @@ import { Button } from "../ui/button";
 import { connectPairing as connectPairingAtom } from "~/connection/onboarding";
 
 import type { EnvironmentPresentation } from "~/state/environments";
-import type { AddEnvironmentPrefill } from "~/state/linkedThreadView";
+export interface AddEnvironmentPrefill {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+  readonly host: string | null;
+}
 import { useAtomCommand } from "../../state/use-atom-command";
 
 import { parsePairingUrlFields, parseRemotePairingFields } from "./ConnectionsSettings.logic";

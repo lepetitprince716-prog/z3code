@@ -24,7 +24,7 @@ export class ManagedRelayDpopKeyLoadError extends Schema.TaggedError<ManagedRela
   }
 
   get i18nMessage(): MarkedText {
-    return [msg("Could not load relay DPoP proof key.")];
+    return [msg("Could not load the DPoP proof key.")];
   }
 }
 
@@ -37,7 +37,7 @@ export class ManagedRelayDpopProofCreationError extends Schema.TaggedError<Manag
   },
 ) {
   override get message(): string {
-    return `Could not create the relay DPoP proof for ${this.method} ${this.url}.`;
+    return `Could not create the DPoP proof for ${this.method} ${this.url}.`;
   }
 }
 

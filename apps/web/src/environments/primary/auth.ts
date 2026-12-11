@@ -306,8 +306,7 @@ async function bootstrapServerAuth(urlCredential: string | null): Promise<Server
     return { status: "authenticated" };
   }
 
-  const bootstrapCredential = urlCredential;
-  if (!bootstrapCredential) {
+  if (!urlCredential) {
     return {
       status: "requires-auth",
       auth: currentSession.auth,
@@ -315,7 +314,7 @@ async function bootstrapServerAuth(urlCredential: string | null): Promise<Server
   }
 
   try {
-    await exchangeBootstrapCredential(bootstrapCredential);
+    await exchangeBootstrapCredential(urlCredential);
     await waitForAuthenticatedSessionAfterBootstrap();
     return { status: "authenticated" };
   } catch (error) {

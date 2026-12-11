@@ -252,6 +252,7 @@ const PERSISTENT_RESOURCE_V2_ITEM_TYPES = new Set<OrchestrationV2TurnItem["type"
   // Still answerable after a steer supersedes the attempt that asked.
   "secret_request",
   "feedback_request",
+  // Historical requests stay visible even after the asking attempt is replaced.
   "handoff_request",
   "link_request",
 ]);

@@ -96,7 +96,6 @@ export const ClientActivityLease = Schema.Struct({
 export type ClientActivityLease = typeof ClientActivityLease.Type;
 
 export const BackgroundPolicySnapshot = Schema.Struct({
-  hostPower: HostPowerSnapshot,
   leases: Schema.Array(ClientActivityLease),
   activeForegroundLeaseCount: Schema.Number,
   activeScopeKeys: Schema.Array(Schema.String),

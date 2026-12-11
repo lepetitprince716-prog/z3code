@@ -33,9 +33,8 @@ export function MarkdownThreadLink(props: {
   const saved = useEnvironmentIdentities().some(
     (environment) => environment.environmentId === writtenRef.environmentId,
   );
-  const reachable = saved;
   const lookup = useEnvironmentQuery(
-    written === null && reachable
+    written === null && saved
       ? orchestrationEnvironment.threadLinkMetadata({
           environmentId: writtenRef.environmentId,
           input: { threadIds: candidates.map((ref) => ref.threadId) },
@@ -50,7 +49,7 @@ export function MarkdownThreadLink(props: {
           const metadata = lookup.data?.[ref.threadId];
           return metadata ? [{ ref, metadata }] : [];
         })[0] ?? null);
-  const missing = target === null && (settled || !reachable);
+  const missing = target === null && (settled || !saved);
   const guess = missing && props.link.environmentId === null;
   const refs = useThreadRefs(guess);
   const remoteRef = guess

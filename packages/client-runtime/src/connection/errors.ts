@@ -1,13 +1,8 @@
-import type {
-  ClientConnectionMethod,
-  EnvironmentAuthInvalidError,
-  EnvironmentId,
-} from "@t3tools/contracts";
+import type { EnvironmentAuthInvalidError, EnvironmentId } from "@t3tools/contracts";
 import { msg } from "gt-i18n";
 import { dpopFailureText } from "./dpopFailureText.ts";
 import type { RemoteEnvironmentAuthError } from "../authorization/remote.ts";
-import { NETWORK_BLOCKING_HINT } from "../errors/network.ts";
-import { detailFromError, errorI18nMessage, translatableDetail } from "../errors/translatable.ts";
+import { detailFromError, translatableDetail } from "../errors/translatable.ts";
 import {
   ConnectionBlockedError,
   type ConnectionAttemptError,
@@ -62,7 +57,6 @@ function mapEnvironmentAuthInvalidError(
       ...translatableDetail(msg("The environment did not receive credentials for this request.")),
       traceId: error.traceId,
       hop: "server",
-      via: "direct",
       failureCause: "missing_credential",
     });
   }
@@ -72,7 +66,6 @@ function mapEnvironmentAuthInvalidError(
       ...translatableDetail(msg("The environment session has expired.")),
       traceId: error.traceId,
       hop: "server",
-      via: "direct",
       failureCause: "session_expired",
     });
   }
@@ -82,7 +75,6 @@ function mapEnvironmentAuthInvalidError(
       ...translatableDetail(msg("The environment session was revoked.")),
       traceId: error.traceId,
       hop: "server",
-      via: "direct",
       failureCause: "session_revoked",
     });
   }
@@ -101,26 +93,13 @@ function mapEnvironmentAuthInvalidError(
     ),
     traceId: error.traceId,
     hop: "server",
-    via: "direct",
     ...(failureCause === undefined ? {} : { failureCause }),
   });
 }
 
 export function mapRemoteEnvironmentError(
   error: RemoteEnvironmentAuthError,
-  connectionMethod: ClientConnectionMethod = "direct",
 ): ConnectionAttemptError {
-  const withNetworkHint = (cause: { readonly message: string }) => {
-    if (connectionMethod !== "relay") return detailFromError(cause);
-    const text = errorI18nMessage(cause);
-    return text === undefined
-      ? { detail: `${cause.message} ${NETWORK_BLOCKING_HINT}` }
-      : translatableDetail(...text, NETWORK_BLOCKING_HINT);
-  };
-  // Over T3 Connect the relay already reached the host, so a request that never
-  // arrives was blocked between this device and the tunnel.
-  const unreachableHop = connectionMethod === "relay" ? "tunnel" : "server";
-
   switch (error._tag) {
     case "EnvironmentAuthInvalidError":
       return mapEnvironmentAuthInvalidError(error, false);
@@ -133,7 +112,6 @@ export function mapRemoteEnvironmentError(
         ),
         traceId: error.traceId,
         hop: "server",
-        via: "direct",
       });
     case "EnvironmentRequestInvalidError":
       return new ConnectionBlockedError({
@@ -141,7 +119,6 @@ export function mapRemoteEnvironmentError(
         ...translatableDetail(msg("The environment rejected the authentication request.")),
         traceId: error.traceId,
         hop: "server",
-        via: "direct",
       });
     case "EnvironmentResourceNotFoundError":
       return new ConnectionBlockedError({
@@ -149,21 +126,18 @@ export function mapRemoteEnvironmentError(
         ...translatableDetail(msg("The environment endpoint could not be found.")),
         traceId: error.traceId,
         hop: "server",
-        via: "direct",
       });
     case "RemoteEnvironmentAuthTimeoutError":
       return new ConnectionTransientError({
         reason: "timeout",
-        ...withNetworkHint(error),
-        hop: unreachableHop,
-        via: "direct",
+        ...detailFromError(error),
+        hop: "server",
       });
     case "RemoteEnvironmentAuthFetchError":
       return new ConnectionTransientError({
         reason: "network",
-        ...withNetworkHint(error),
-        hop: unreachableHop,
-        via: "direct",
+        ...detailFromError(error),
+        hop: "server",
       });
     case "EnvironmentInternalError":
       return new ConnectionTransientError({
@@ -171,7 +145,6 @@ export function mapRemoteEnvironmentError(
         ...translatableDetail(msg("The environment could not authorize the connection.")),
         traceId: error.traceId,
         hop: "server",
-        via: "direct",
       });
     case "RemoteEnvironmentAuthInvalidJsonError":
     case "RemoteEnvironmentAuthUndeclaredStatusError":
@@ -179,7 +152,6 @@ export function mapRemoteEnvironmentError(
         reason: "remote-unavailable",
         ...detailFromError(error),
         hop: "server",
-        via: "direct",
       });
   }
 }
@@ -191,10 +163,9 @@ export function mapRemoteEnvironmentError(
  */
 export function mapRemoteDpopEnvironmentError(
   error: RemoteEnvironmentAuthError,
-  connectionMethod: ClientConnectionMethod = "direct",
 ): ConnectionAttemptError {
   if (error._tag === "EnvironmentAuthInvalidError") {
     return mapEnvironmentAuthInvalidError(error, true);
   }
-  return mapRemoteEnvironmentError(error, connectionMethod);
+  return mapRemoteEnvironmentError(error);
 }
