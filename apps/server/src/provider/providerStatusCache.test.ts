@@ -6,8 +6,15 @@ import {
 } from "@t3tools/contracts";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import { assert, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 
-import { hydrateCachedProvider } from "./providerStatusCache.ts";
+import {
+  hydrateCachedProvider,
+  readProviderStatusCache,
+  writeProviderStatusCache,
+} from "./providerStatusCache.ts";
 
 const emptyCapabilities = createModelCapabilities({ optionDescriptors: [] });
 const CODEX_DRIVER = ProviderDriverKind.make("codex");
@@ -31,6 +38,31 @@ const makeProvider = (
 });
 
 it.layer(NodeServices.layer)("providerStatusCache", (it) => {
+  it.effect("writes the status without the account identity", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const dir = yield* fs.makeTempDirectoryScoped();
+      const filePath = path.join(dir, "status.json");
+      const auth = {
+        status: "authenticated" as const,
+        label: "Pro",
+        email: "reader@example.com",
+        workspaceId: "example-workspace",
+      };
+      const provider = makeProvider(CODEX_DRIVER, { auth });
+      yield* writeProviderStatusCache({ filePath, provider });
+      const raw = yield* fs.readFileString(filePath);
+      assert.notInclude(raw, auth.email);
+      assert.notInclude(raw, auth.workspaceId);
+      assert.deepEqual((yield* readProviderStatusCache(filePath))?.auth, {
+        status: "authenticated",
+        label: "Pro",
+      });
+      assert.deepEqual(provider.auth, auth);
+    }),
+  );
+
   it("hydrates cached provider status while preserving current settings-derived models", () => {
     const cachedCodex = makeProvider(CODEX_DRIVER, {
       checkedAt: "2026-04-10T12:00:00.000Z",

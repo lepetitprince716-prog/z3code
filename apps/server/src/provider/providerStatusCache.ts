@@ -135,8 +135,9 @@ export const writeProviderStatusCache = (input: {
   readonly filePath: string;
   readonly provider: ServerProvider;
 }) => {
+  const { email: _email, workspaceId: _workspaceId, ...auth } = input.provider.auth;
   return writeFileStringAtomically({
     filePath: input.filePath,
-    contents: `${JSON.stringify(input.provider, null, 2)}\n`,
+    contents: `${JSON.stringify({ ...input.provider, auth }, null, 2)}\n`,
   });
 };
