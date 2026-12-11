@@ -2032,7 +2032,7 @@ export const layerWsRpc = (
       ) {
         const project = yield* acpRegistrySessions.project(input.projectId);
         const { instance, manager } = yield* acpRegistrySessions.sessionManager(input.instanceId);
-        // Only a probed agent advertises listing, so a read never installs or first-starts one.
+        // Only agents that advertised listing in a session can be launched for this request.
         const snapshot = yield* instance.snapshot.getSnapshot;
         if (snapshot.nativeSessions?.canList !== true) {
           return yield* new AcpRegistryOperationError({
