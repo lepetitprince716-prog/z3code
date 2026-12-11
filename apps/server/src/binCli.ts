@@ -17,7 +17,6 @@ import { pairCommand } from "./cli/pair.ts";
 import { extendConnectionAttemptTimeout, keepOutboundFetchOnHttp1 } from "./outboundHttp.ts";
 import { sharedServerCommandFlags } from "./cli/config.ts";
 import { projectCommand } from "./cli/project.ts";
-import { feedbackCommand } from "./cli/feedback.ts";
 import { threadCommand } from "./cli/thread.ts";
 import { runDefaultServerCommand, serveCommand, startCommand } from "./cli/server.ts";
 import { updateCommand } from "./cli/update.ts";
@@ -58,7 +57,6 @@ export const cli = Command.make("t3", { ...sharedServerCommandFlags }).pipe(
     environmentCommand,
     projectCommand,
     threadCommand,
-    feedbackCommand,
     serviceCommand,
     updateCommand,
     installCommand,

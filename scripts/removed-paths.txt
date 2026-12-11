@@ -99,6 +99,7 @@ apps/server/src/cli/browser.ts
 apps/server/src/cli/connect.test.ts
 apps/server/src/cli/connect.ts
 apps/server/src/cli/connectRequest.ts
+apps/server/src/cli/feedback.ts
 apps/server/src/cli/managedChatGptToken.ts
 apps/server/src/cli/speechWorker.ts
 apps/server/src/cli/sshHelper.test.ts
@@ -148,6 +149,15 @@ apps/server/src/cloud/updateHandoff.ts
 apps/server/src/desktopUpdate/DesktopAppUpdate.test.ts
 apps/server/src/desktopUpdate/DesktopAppUpdate.ts
 apps/server/src/device/
+apps/server/src/feedback/FeedbackList.ts
+apps/server/src/feedback/FeedbackReport.test.ts
+apps/server/src/feedback/FeedbackReport.ts
+apps/server/src/feedback/FeedbackService.test.ts
+apps/server/src/feedback/FeedbackService.ts
+apps/server/src/feedback/FeedbackStore.ts
+apps/server/src/feedback/FeedbackTrace.ts
+apps/server/src/feedback/scrubFeedback.test.ts
+apps/server/src/feedback/scrubFeedback.ts
 apps/server/src/guest/
 apps/server/src/htmlRender/
 apps/server/src/issue/
@@ -168,6 +178,8 @@ apps/server/src/mcp/mcpGatewayPolicy.test.ts
 apps/server/src/mcp/mcpGatewayPolicy.ts
 apps/server/src/mcp/mcpUpstreamDestination.ts
 apps/server/src/mcp/toolkits/device/
+apps/server/src/mcp/toolkits/feedback/handlers.ts
+apps/server/src/mcp/toolkits/feedback/tools.ts
 apps/server/src/mcp/toolkits/html/
 apps/server/src/mcp/toolkits/issues/
 apps/server/src/mcp/toolkits/preview/
@@ -473,6 +485,7 @@ apps/web/src/components/auth/PairingRouteSurface.browser.test.tsx
 apps/web/src/components/chat/ChatGptSharingControl.tsx
 apps/web/src/components/chat/ComposerFeedback.tsx
 apps/web/src/components/chat/ComposerSpeechButton.tsx
+apps/web/src/components/chat/FeedbackRequestCard.tsx
 apps/web/src/components/chat/GlobalVoiceInputIndicator.tsx
 apps/web/src/components/chat/GuestMessageAttachments.tsx
 apps/web/src/components/chat/GuestShareControls.tsx
@@ -767,6 +780,7 @@ docs/user/triage.md
 docs/user/voice-input.md
 docs/user/workflows.md
 evals/mcp-tool-use/agent-device-help.txt
+evals/mcp-tool-use/cases/agent-feedback.ndjson
 evals/mcp-tool-use/cases/browser-routing.ndjson
 evals/mcp-tool-use/cases/device-manager.ndjson
 evals/mcp-tool-use/cases/issues.ndjson
@@ -802,6 +816,7 @@ packages/client-runtime/src/connectDeviceNotices.ts
 packages/client-runtime/src/connection/onboarding.ssh.test.ts
 packages/client-runtime/src/device/
 packages/client-runtime/src/errors/errorTrace.ts
+packages/client-runtime/src/feedbackRequest.ts
 packages/client-runtime/src/handoffRequest.ts
 packages/client-runtime/src/issueLinks.test.ts
 packages/client-runtime/src/issueLinks.ts

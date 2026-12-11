@@ -20,7 +20,6 @@ import { McpSchema, McpServer, Tool, Toolkit } from "effect/ai";
 import { advertisedJsonSchema } from "./advertisedJsonSchema.ts";
 import { AttachmentToolkit } from "./toolkits/attachment/tools.ts";
 import { EnvironmentToolkit } from "./toolkits/environment/tools.ts";
-import { FeedbackToolkit } from "./toolkits/feedback/tools.ts";
 import { MessageToolkit } from "./toolkits/message/tools.ts";
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
@@ -176,7 +175,6 @@ it("only dispatch and its companion tools take workstation targets", () => {
   const tools = {
     ...AttachmentToolkit.tools,
     ...EnvironmentToolkit.tools,
-    ...FeedbackToolkit.tools,
     ...MessageToolkit.tools,
     ...OrchestratorToolkit.tools,
     ...ProjectToolkit.tools,
