@@ -96,9 +96,30 @@ describe("AddProviderInstanceDialog environment routing", () => {
     });
   });
 
+  it("adds Cursor as a local ACP command without replacing a saved Cursor instance", async () => {
+    setup();
+    settingsHooks.read.mockReturnValue({
+      providerInstances: { cursor: { driver: "cursor", enabled: false } },
+    });
+    await using screen = await render(dialog());
+    await userEvent.click(screen.getByRole("radio", { name: "Cursor" }));
+    await click("Next");
+    await click("Add instance");
+    expect(settingsHooks.mutate).toHaveBeenCalledWith({
+      operation: "create",
+      instanceId: "acpRegistry_cursor",
+      instance: {
+        driver: "acpRegistry",
+        enabled: true,
+        displayName: "Cursor",
+        config: { commandPath: "cursor-agent", commandArgs: ["acp"] },
+      },
+    });
+  });
+
   it("creates a local command in the selected environment without a sign-in step", async () => {
     setup();
-    await using _screen = await render(dialog());
+    await using screen = await render(dialog());
     await click("Show more");
     await click("Local ACP command");
     await click("Next");
@@ -121,6 +142,10 @@ describe("AddProviderInstanceDialog environment routing", () => {
         .click(),
     );
     await type('input[aria-label="Environment variable value 1"]', "work");
+    await userEvent.click(screen.getByRole("radio", { name: "Cursor" }));
+    expect(input("#add-provider-acpRegistry-manual-commandPath").value).toBe("cursor-agent");
+    expect(document.querySelector('input[aria-label="Environment variable name 1"]')).toBeNull();
+    await click("Local ACP command");
     await click("Next");
     await type("#add-provider-label", "Deepseek Harness");
     await click("Add instance");

@@ -6,6 +6,8 @@ T3 Code negotiates ACP v2 preview when supported and falls back to ACP v1 automa
 
 ## Add an agent
 
+For Cursor, choose **Settings → Providers → Add provider → Cursor**. The preset runs `cursor-agent acp`. If your Cursor CLI uses a different executable name, enter its path and keep `acp` as the first argument. Cursor handles sign-in in the terminal.
+
 In **Settings → Providers → Add provider → Show more → Local ACP command**, enter the executable path or name, its arguments, and a display name. Arguments are passed literally without shell expansion. For example, use `dsh` with `--profile` and `acp` on separate rows.
 
 Install the agent and sign in using its CLI in a terminal on the workstation before starting a thread.
