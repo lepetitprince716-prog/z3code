@@ -15,7 +15,12 @@ test(
     const bytes = (() => {
       try {
         NodeFS.writeFileSync(NodePath.join(temp, "notes.txt"), "Backup notes\n");
-        return NodeChildProcess.execFileSync("tar", ["-czf", "-", "notes.txt"], { cwd: temp });
+        NodeChildProcess.execFileSync("tar", ["-czf", "backup.gz", "notes.txt"], {
+          cwd: temp,
+          // Otherwise macOS tar adds an AppleDouble `._notes.txt` entry for extended attributes.
+          env: { ...process.env, COPYFILE_DISABLE: "1" },
+        });
+        return NodeFS.readFileSync(NodePath.join(temp, "backup.gz"));
       } finally {
         NodeFS.rmSync(temp, { recursive: true, force: true });
       }
@@ -24,7 +29,7 @@ test(
     await t3.open();
     await screen.getByRole("button", "New thread in demo", { exact: true }).tap();
 
-    await browser.keyboard.press("Control+p");
+    await browser.keyboard.press("ControlOrMeta+p");
     await screen.getByPlaceholder("Search files…").fill("backup.gz");
     await screen.getByRole("option", "backup.gz", { exact: false }).tap();
     const listing = screen.getByRole("table", "Archive entries");

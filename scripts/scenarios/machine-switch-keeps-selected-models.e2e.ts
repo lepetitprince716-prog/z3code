@@ -61,7 +61,7 @@ test(
       });
       await app.open("/");
       // Shift adds a model to the draft instead of replacing it.
-      await screen.getByRole("button", "Showcase", { exact: false }).first().tap();
+      await screen.getByRole("button", "Showcase", { exact: true }).first().tap();
       await browser.keyboard.type("Plan and reads");
       await browser.keyboard.press("Shift+Enter");
       await browser.keyboard.press("Escape");

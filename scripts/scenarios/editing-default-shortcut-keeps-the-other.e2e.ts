@@ -1,3 +1,4 @@
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -9,6 +10,9 @@ test(
   "Editing one inherited shortcut keeps the other shortcut for the same command",
   WEB,
   async ({ t3, app, screen }) => {
+    const isMac = (await runPromise(HostProcess.Platform)) === "darwin";
+    const newChat = isMac ? "⌘N" : "Ctrl+N";
+    const otherShortcut = isMac ? "⇧⌘O" : "Ctrl+Shift+O";
     await t3.project("inherited-shortcuts");
     const keybindingsPath = `${T3_HOME}/userdata/keybindings.json`;
     const original = await runPromise(
@@ -32,11 +36,11 @@ test(
         .waitFor();
 
       await search.fill("Chat: New");
-      const unchanged = screen.getByRole("button", "Edit shortcut for Chat: New: Ctrl+N", {
+      const unchanged = screen.getByRole("button", `Edit shortcut for Chat: New: ${newChat}`, {
         exact: true,
       });
       await unchanged.waitFor();
-      await screen.getByRole("button", "Edit shortcut for Chat: New: Ctrl+Shift+O").tap();
+      await screen.getByRole("button", `Edit shortcut for Chat: New: ${otherShortcut}`).tap();
       await screen.getByRole("textbox", "Keybinding for Chat: New", { exact: true }).press("F8");
       await screen.getByRole("button", "Save", { exact: true }).tap();
       await screen

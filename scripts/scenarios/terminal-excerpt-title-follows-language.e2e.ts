@@ -1,6 +1,7 @@
 import { expect } from "e2e";
 
-import { test, WEB } from "./t3.ts";
+import { runPromise, test, WEB } from "./t3.ts";
+import { terminalKeys } from "./terminal-keys.ts";
 
 test(
   "A thread started with only a terminal excerpt gets a title in the app's language",
@@ -19,7 +20,7 @@ test(
     await input.waitFor();
     await input.focus();
     await browser.keyboard.type("printf 'first\\nsecond\\n'\n");
-    await browser.keyboard.press("Control+Shift+A");
+    await browser.keyboard.press((await runPromise(terminalKeys)).selectAll);
     await browser.locator("canvas.cursor-text").secondaryTap();
     await screen.getByText("添加到对话", { exact: true }).tap();
 
