@@ -263,6 +263,19 @@ const fillCompactionRecents = HttpClient.transformResponse(
   }),
 );
 
+const omitDefaultSessionModel = (request: HttpClientRequest.HttpClientRequest) => {
+  if (
+    request.method !== "POST" ||
+    !request.url.endsWith("/api/session") ||
+    request.body._tag !== "Uint8Array" ||
+    request.body.text === undefined
+  )
+    return request;
+  // The SDK writes null for an omitted model; send no model field so OpenCode chooses its default.
+  const { model, ...payload } = JSON.parse(request.body.text) as Record<string, unknown>;
+  return model === null ? HttpClientRequest.bodyJsonUnsafe(request, payload) : request;
+};
+
 /** @public */
 export const make = Effect.gen(function* () {
   const httpClient = yield* HttpClient.HttpClient;
@@ -273,7 +286,10 @@ export const make = Effect.gen(function* () {
         HttpClientRequest.setHeader("Authorization", basicAuthorization(password)),
       );
       return OpenCode.make({ baseUrl }).pipe(
-        Effect.provideService(HttpClient.HttpClient, fillCompactionRecents(authenticated)),
+        Effect.provideService(
+          HttpClient.HttpClient,
+          fillCompactionRecents(HttpClient.mapRequest(authenticated, omitDefaultSessionModel)),
+        ),
         Effect.map((client) => ({
           client,
           shellJobs: Effect.fn("OpenCode2Client.shellJobs")(function (sessionID: string) {

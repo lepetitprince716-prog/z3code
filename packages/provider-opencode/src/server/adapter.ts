@@ -476,6 +476,9 @@ export interface OpenCodeAdapterV2Options {
   readonly instanceId: ProviderInstanceId;
   readonly settings: OpenCodeSettings;
   readonly environment: NodeJS.ProcessEnv;
+  readonly onSessionInventory?: (
+    inventory: OpenCodeRuntime.OpenCodeInventory,
+  ) => Effect.Effect<void>;
   readonly nativeEventLogger?: ProviderEventLoggers.EventNdjsonLogger;
 }
 
@@ -1147,6 +1150,16 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
             : {}),
         });
 
+        if (options.onSessionInventory !== undefined) {
+          yield* runtime
+            .loadOpenCodeInventory(client)
+            .pipe(
+              Effect.tap(options.onSessionInventory),
+              Effect.timeout("5 seconds"),
+              Effect.ignore({ log: true }),
+              Effect.forkIn(scope),
+            );
+        }
         const mcpSession = yield* mcpSessions.read(input.threadId);
         const hasT3Mcp = mcpSession !== undefined;
         const orchestrationSystemPrompt = t3OrchestrationSystemPrompt(hasT3Mcp);
@@ -3854,7 +3867,7 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
               const parsedModel = OpenCodeRuntime.parseOpenCodeModelSlug(
                 turnInput.modelSelection.model,
               );
-              if (parsedModel === null) {
+              if (parsedModel === null && turnInput.modelSelection.model !== "default") {
                 return yield* protocolError(
                   `OpenCode model '${turnInput.modelSelection.model}' must use provider/model format`,
                 );
@@ -4030,12 +4043,23 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
                 }
               }
               if (isCompaction) {
+                const compactModel =
+                  parsedModel ??
+                  (yield* sdkCall("session.messages", { sessionID: sessionId }, (signal) =>
+                    client.session.messages({ sessionID: sessionId }, { signal }),
+                  )).data?.findLast((message) => message.info.role === "assistant")?.info;
+                if (compactModel === undefined || !("modelID" in compactModel)) {
+                  return yield* protocolError(
+                    "Start a conversation before compacting with the default model.",
+                  );
+                }
+                const { modelID, providerID } = compactModel;
                 yield* sdkCall(
                   "session.summarize",
-                  { sessionID: sessionId, ...parsedModel, auto: false },
+                  { sessionID: sessionId, providerID, modelID, auto: false },
                   (signal) =>
                     client.session.summarize(
-                      { sessionID: sessionId, ...parsedModel, auto: false },
+                      { sessionID: sessionId, providerID, modelID, auto: false },
                       { signal: AbortSignal.any([signal, admissionAbortController!.signal]) },
                     ),
                 ).pipe(
@@ -4065,7 +4089,7 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
                 {
                   sessionID: sessionId,
                   messageID: turn.admissionMessageId!,
-                  model: parsedModel,
+                  ...(parsedModel === null ? {} : { model: parsedModel }),
                   ...turnPromptOptions(turn),
                   parts,
                 },
@@ -4142,7 +4166,7 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
                 );
               }
               const parsedModel = OpenCodeRuntime.parseOpenCodeModelSlug(turn.modelSelection.model);
-              if (parsedModel === null) {
+              if (parsedModel === null && turn.modelSelection.model !== "default") {
                 return yield* protocolError(
                   `OpenCode model '${turn.modelSelection.model}' must use provider/model format`,
                 );
@@ -4214,7 +4238,7 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
                 {
                   sessionID: sessionId,
                   messageID: turn.admissionMessageId,
-                  model: parsedModel,
+                  ...(parsedModel === null ? {} : { model: parsedModel }),
                   ...turnPromptOptions(turn),
                   parts,
                 },
@@ -4612,21 +4636,24 @@ export type OpenCodeAdapterV2DriverEnv =
   | ProviderEventLoggers.ProviderEventLoggers
   | ProviderHost.ProviderHost;
 
-export const OpenCodeAdapterV2Driver: ProviderAdapterDriver<
-  OpenCodeSettings,
-  OpenCodeAdapterV2DriverEnv
-> = {
+export const OpenCodeAdapterV2Driver = {
   driverKind: OPENCODE_PROVIDER,
   configSchema: OpenCodeSettings,
   defaultConfig: (): OpenCodeSettings => DEFAULT_OPENCODE_SETTINGS,
   create: Effect.fn("OpenCodeAdapterV2Driver.create")(
-    function* (input: ProviderAdapterDriverCreateInput<OpenCodeSettings>) {
+    function* (
+      input: ProviderAdapterDriverCreateInput<OpenCodeSettings> &
+        Pick<OpenCodeAdapterV2Options, "onSessionInventory">,
+    ) {
       const hostEnvironment = yield* HostProcess.Environment;
       const providerEventLoggers = yield* ProviderEventLoggers.ProviderEventLoggers;
       return yield* makeOpenCodeAdapterV2({
         instanceId: input.instanceId,
         settings: { ...input.config, enabled: input.enabled },
         environment: yield* mergeProviderInstanceEnvironment(input.environment, hostEnvironment),
+        ...(input.onSessionInventory === undefined
+          ? {}
+          : { onSessionInventory: input.onSessionInventory }),
         ...(providerEventLoggers.native === undefined
           ? {}
           : { nativeEventLogger: providerEventLoggers.native }),
@@ -4645,4 +4672,4 @@ export const OpenCodeAdapterV2Driver: ProviderAdapterDriver<
         ),
       ),
   ),
-};
+} satisfies ProviderAdapterDriver<OpenCodeSettings, OpenCodeAdapterV2DriverEnv>;

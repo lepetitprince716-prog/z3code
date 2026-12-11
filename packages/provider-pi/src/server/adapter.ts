@@ -1,3 +1,4 @@
+import { piSessionInventory, type PiSessionInventory } from "./status.ts";
 import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeUtil from "node:util";
@@ -204,6 +205,7 @@ export interface PiAdapterV2Options {
   readonly instanceId: ProviderInstanceId;
   readonly settings: PiSettings;
   readonly environment: NodeJS.ProcessEnv;
+  readonly onSessionInventory?: (inventory: PiSessionInventory) => Effect.Effect<void>;
   readonly continuationRequests?: {
     readonly offer: (
       request: ProviderContinuationRequests.ProviderContinuationRequest,
@@ -2999,7 +3001,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
         Effect.forkIn(scope),
       );
 
-      const discoverModels = Effect.fnUntraced(function* () {
+      const discoverModels = Effect.fnUntraced(function* (stateData: unknown = undefined) {
         const modelsData = yield* request({ type: "get_available_models" }).pipe(
           Effect.orElseSucceed(() => undefined),
         );
@@ -3007,6 +3009,14 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
         if (Array.isArray(models)) {
           for (const model of models) rememberModelContextWindow(model);
           discoveredModels = models;
+          if (options.onSessionInventory !== undefined) {
+            const commandsData = yield* request({ type: "get_commands" }).pipe(
+              Effect.orElseSucceed(() => undefined),
+            );
+            yield* options.onSessionInventory(
+              piSessionInventory(modelsData, commandsData, stateData),
+            );
+          }
         }
       });
 
@@ -3250,7 +3260,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
             stateData = undefined;
           }
           stateData ??= yield* request({ type: "get_state" });
-          if (discoveredModels === null) yield* discoverModels();
+          if (discoveredModels === null) yield* discoverModels(stateData);
           contextWindow = rememberModelContextWindow(recordField(stateData, "model"));
           // Capture each baseline before applying selections so our own choices cannot become Pi defaults.
           if (baselineModel === null && appliedModel === null) {
@@ -4988,12 +4998,15 @@ export type PiAdapterV2DriverEnv =
   | McpProviderSessions.McpProviderSessions
   | ProviderHost.ProviderHost;
 
-export const PiAdapterV2Driver: ProviderAdapterDriver<PiSettings, PiAdapterV2DriverEnv> = {
+export const PiAdapterV2Driver = {
   driverKind: PI_DRIVER_KIND,
   configSchema: PiSettings,
   defaultConfig: (): PiSettings => DEFAULT_PI_SETTINGS,
   create: Effect.fn("PiAdapterV2Driver.create")(
-    function* (input: ProviderAdapterDriverCreateInput<PiSettings>) {
+    function* (
+      input: ProviderAdapterDriverCreateInput<PiSettings> &
+        Pick<PiAdapterV2Options, "onSessionInventory">,
+    ) {
       const hostEnvironment = yield* HostProcess.Environment;
       const continuationRequests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
       return yield* makePiAdapterV2({
@@ -5001,6 +5014,9 @@ export const PiAdapterV2Driver: ProviderAdapterDriver<PiSettings, PiAdapterV2Dri
         settings: { ...input.config, enabled: input.enabled },
         environment: yield* mergeProviderInstanceEnvironment(input.environment, hostEnvironment),
         continuationRequests,
+        ...(input.onSessionInventory === undefined
+          ? {}
+          : { onSessionInventory: input.onSessionInventory }),
       });
     },
     (effect, input) =>
@@ -5016,4 +5032,4 @@ export const PiAdapterV2Driver: ProviderAdapterDriver<PiSettings, PiAdapterV2Dri
         ),
       ),
   ),
-};
+} satisfies ProviderAdapterDriver<PiSettings, PiAdapterV2DriverEnv>;

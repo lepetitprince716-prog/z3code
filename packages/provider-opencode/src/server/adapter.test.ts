@@ -1,3 +1,5 @@
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 // @effect-diagnostics-next-line nodeBuiltinImport:off - Exercise HTTP authentication with the real SDK.
 import * as NodeHttp from "node:http";
 import * as ChildProcess from "effect/process/ChildProcess";
@@ -843,6 +845,31 @@ describe("OpenCodeAdapterV2", () => {
       assert.equal(permissionAction(nativePermissions.get(child)!, "bash"), "ask");
       assert.equal(permissionAction(nativePermissions.get(child)!, "task"), "deny");
       assert.equal(skillAction(nativePermissions.get(child)!, "grill-me"), "deny");
+    }).pipe(Effect.provide(Layer.merge(IdAllocator.layer, McpProviderSessions.layer))),
+  );
+
+  it.effect("omits the model in a prompt using the OpenCode default", () =>
+    Effect.gen(function* () {
+      const prompts: ReadonlyArray<unknown>[] = [];
+      const harness = yield* makeOpenCodeRuntimeHarness(
+        "configured-model",
+        "root",
+        {
+          event: { subscribe: async () => ({ stream: asyncEventStream().stream }) },
+          session: {
+            create: async () => ({ data: { id: "root", time: { created: 1, updated: 1 } } }),
+            promptAsync: async (...args: ReadonlyArray<unknown>) => {
+              prompts.push(args);
+              return { data: true };
+            },
+          },
+        },
+        {},
+        { model: "default" },
+      );
+      yield* harness.startTurn();
+      assert.lengthOf(prompts, 1);
+      assert.notProperty(prompts[0]?.[0], "model");
     }).pipe(Effect.provide(Layer.merge(IdAllocator.layer, McpProviderSessions.layer))),
   );
 
@@ -4784,7 +4811,9 @@ it.effect.each([false, true])(
 
 it.live("opens an authenticated local OpenCode session", () =>
   Effect.gen(function* () {
-    const password = crypto.randomUUID();
+    const password = Buffer.from(
+      yield* (yield* SecureRandom.SecureRandom).randomBytes(16),
+    ).toString("hex");
     const requests: string[] = [];
     let eventConnected!: () => void;
     const eventRequest = new Promise<void>((resolve) => {
@@ -4892,6 +4921,7 @@ it.live("opens an authenticated local OpenCode session", () =>
     Effect.scoped,
     Effect.provide([
       NodeServices.layer,
+      NodeCrypto.layer,
       TestProviderHost.layer().pipe(Layer.provide(NodeServices.layer)),
       IdAllocator.layer,
       McpProviderSessions.layer,

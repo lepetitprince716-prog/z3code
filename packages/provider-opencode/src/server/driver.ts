@@ -7,7 +7,7 @@ import * as Option from "effect/Option";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
+import * as Ref from "effect/Ref";
 import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
@@ -23,13 +23,13 @@ import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAda
 import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
 import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
 import { openCodeUsageReader, type OpenCodeUsageReaderEnv } from "./usage.ts";
-import { loadOpenCode2Catalog, loadOpenCode2DirectoryCatalog } from "./openCode2Catalog.ts";
 import {
   checkOpenCodeProviderStatus,
-  makeOpenCode2CatalogWatch,
-  makeOpenCode2ModelLoader,
+  openCodeProviderModels,
+  openCodeSkillsToServerProviderSkills,
+  openCodeCommandsToServerProviderSlashCommands,
   makePendingOpenCodeProvider,
-  withOpenCode2Catalog,
+  type OpenCodeSessionInventory,
 } from "./status.ts";
 import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
 import * as OpenCodeRuntime from "./OpenCodeRuntime.ts";
@@ -210,6 +210,9 @@ export const OpenCodeDriver: ProviderDriver<
         }),
       ),
     );
+    const sessionInventory = yield* Ref.make<OpenCodeSessionInventory | undefined>(undefined);
+    const reportInventory = (inventory: OpenCodeSessionInventory) =>
+      Ref.set(sessionInventory, inventory).pipe(Effect.andThen(snapshot.refresh));
     const openCodeV1Adapter = yield* OpenCodeAdapterV2.OpenCodeAdapterV2Driver.create({
       instanceId,
       displayName,
@@ -217,6 +220,12 @@ export const OpenCodeDriver: ProviderDriver<
       environment,
       enabled,
       config: effectiveConfig,
+      onSessionInventory: (inventory) =>
+        reportInventory({
+          models: openCodeProviderModels(effectiveConfig, inventory),
+          skills: openCodeSkillsToServerProviderSkills(inventory.skills),
+          slashCommands: openCodeCommandsToServerProviderSlashCommands(inventory.commands),
+        }),
     }).pipe(
       Effect.mapError(
         (cause) =>
@@ -243,25 +252,12 @@ export const OpenCodeDriver: ProviderDriver<
       probe: runtimeProbe,
       resolve: resolveRuntime,
       v1: openCodeV1Adapter,
-      v2: yield* OpenCode2AdapterV2.make(instanceId).pipe(
-        Effect.provideService(OpenCode2Server.OpenCode2Server, openCode2Server),
-      ),
+      v2: yield* OpenCode2AdapterV2.make(
+        instanceId,
+        effectiveConfig.customModels,
+        reportInventory,
+      ).pipe(Effect.provideService(OpenCode2Server.OpenCode2Server, openCode2Server)),
     });
-    const catalogWatch = yield* makeOpenCode2CatalogWatch(processEnv);
-    const followMachineCatalog = (connection: OpenCode2Server.OpenCode2Connection) =>
-      catalogWatch.follow(
-        connection.url,
-        connection.events,
-        loadOpenCode2DirectoryCatalog(connection.client, host.paths.cwd),
-      );
-    const loadOpenCode2Models = yield* makeOpenCode2ModelLoader(
-      openCode2Server.withConnection((connection) =>
-        followMachineCatalog(connection).pipe(
-          Effect.andThen(loadOpenCode2Catalog(connection.client, host.paths.cwd)),
-        ),
-      ),
-      processEnv,
-    );
     const serverOwner = yield* OpenCodeServerOwner.make({
       binaryPath: effectiveConfig.binaryPath,
       directory: host.paths.cwd,
@@ -279,16 +275,15 @@ export const OpenCodeDriver: ProviderDriver<
 
     const checkProvider = checkOpenCodeProviderStatus(
       effectiveConfig,
-      host.paths.cwd,
       runtimeProbe.refresh,
-      loadOpenCode2Models,
       host.compatibility,
     ).pipe(
       Effect.annotateLogs({ providerInstanceId: instanceId }),
       Effect.annotateSpans({ providerInstanceId: instanceId }),
+      Effect.flatMap((provider) =>
+        Ref.get(sessionInventory).pipe(Effect.map((inventory) => ({ ...provider, ...inventory }))),
+      ),
       Effect.map(stampIdentity),
-      Effect.provideService(OpenCodeServerOwner.OpenCodeServerOwner, serverOwner),
-      Effect.provideService(OpenCodeRuntime.OpenCodeRuntime, openCodeRuntime),
     );
     const snapshotSettings = yield* makeProviderSnapshotSettingsSource(effectiveConfig);
     const snapshot = yield* makeManagedServerProvider<ProviderSnapshotSettings<OpenCodeSettings>>({
@@ -296,25 +291,9 @@ export const OpenCodeDriver: ProviderDriver<
       streamSettings: snapshotSettings.streamSettings,
       haveSettingsChanged: haveProviderSnapshotSettingsChanged,
       checkProviderOnSettingsChange: () => false,
-      // A failed or still-loading catalog must recover without a manual
-      // refresh. Healthy instances need no recurring server starts.
-      refreshOnInterval: (snapshot) =>
-        snapshot.enabled &&
-        snapshot.installed &&
-        snapshot.status !== "ready" &&
-        snapshot.auth.status === "unknown",
       initialSnapshot: (settings) =>
         makePendingOpenCodeProvider(settings.provider).pipe(Effect.map(stampIdentity)),
       checkProvider,
-      enrichSnapshot: ({ snapshot, publishSnapshot, signalEnriched }) =>
-        Stream.runForEach(catalogWatch.changes, (catalog) =>
-          catalog === undefined
-            ? signalEnriched
-            : publishSnapshot(withOpenCode2Catalog(snapshot, effectiveConfig, catalog)).pipe(
-                Effect.andThen(signalEnriched),
-              ),
-        ),
-      awaitEnrichmentOnRefresh: true,
     }).pipe(
       Effect.mapError(
         (cause) =>
@@ -334,10 +313,7 @@ export const OpenCodeDriver: ProviderDriver<
       displayName,
       accentColor,
       enabled,
-      snapshot: {
-        ...snapshot,
-        refresh: runtimeProbe.refresh.pipe(Effect.ignore, Effect.andThen(snapshot.refresh)),
-      },
+      snapshot,
       orchestrationAdapter,
       textGeneration,
     } satisfies ProviderInstance;

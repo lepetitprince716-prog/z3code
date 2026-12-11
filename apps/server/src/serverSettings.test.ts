@@ -1,3 +1,4 @@
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
@@ -782,7 +783,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         const fs = yield* FileSystem.FileSystem;
         const config = yield* ServerConfig.ServerConfig;
         const instanceId = ProviderInstanceId.make("opencode");
-        const retiredCredential = crypto.randomUUID();
+        const retiredCredential = Buffer.from(
+          yield* (yield* SecureRandom.SecureRandom).randomBytes(16),
+        ).toString("hex");
         yield* fs.writeFileString(
           config.settingsPath,
           JSON.stringify({

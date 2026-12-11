@@ -4,6 +4,7 @@ import { PiSettings } from "../settings.ts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
@@ -12,7 +13,12 @@ import { piUsageReader } from "./usage.ts";
 import { makePiTextGeneration } from "./textGeneration.ts";
 import { PiAdapterV2Driver, type PiAdapterV2DriverEnv } from "./adapter.ts";
 import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
-import { buildInitialPiProviderSnapshot, checkPiProviderStatus } from "./status.ts";
+import {
+  buildInitialPiProviderSnapshot,
+  checkPiProviderStatus,
+  withPiSessionInventory,
+  type PiSessionInventory,
+} from "./status.ts";
 import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
 import {
   defaultProviderContinuationIdentity,
@@ -71,11 +77,7 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, Path.Path> = {
     config,
   }) {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const fileSystem = yield* FileSystem.FileSystem;
-    const pathService = yield* Path.Path;
     const host = yield* ProviderHost.ProviderHost;
-    // Pi runs extensions' session_start in its cwd; the server's cwd is $HOME on packaged desktop.
-    const probeCwd = pathService.join(host.paths.providerStatusCacheDir, "pi-status-probe");
     const processEnv = yield* mergeProviderInstanceEnvironment(environment);
     const continuationIdentity = defaultProviderContinuationIdentity({
       driverKind: DRIVER_KIND,
@@ -88,6 +90,7 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, Path.Path> = {
       continuationGroupKey: continuationIdentity.continuationKey,
     });
     const effectiveConfig = { ...config, enabled } satisfies PiSettings;
+    const sessionInventory = yield* Ref.make<PiSessionInventory | undefined>(undefined);
     const orchestrationAdapter = yield* PiAdapterV2Driver.create({
       instanceId,
       displayName,
@@ -95,6 +98,8 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, Path.Path> = {
       environment,
       enabled,
       config,
+      onSessionInventory: (inventory) =>
+        Ref.set(sessionInventory, inventory).pipe(Effect.andThen(snapshot.refresh)),
     }).pipe(
       Effect.mapError(
         (cause) =>
@@ -112,16 +117,19 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, Path.Path> = {
       host.compatibility,
     );
 
-    const checkProvider = fileSystem
-      .makeDirectory(probeCwd, { recursive: true })
-      .pipe(
-        Effect.ignore,
-        Effect.andThen(
-          checkPiProviderStatus(effectiveConfig, processEnv, probeCwd, host.compatibility),
+    const checkProvider = checkPiProviderStatus(
+      effectiveConfig,
+      processEnv,
+      host.compatibility,
+    ).pipe(
+      Effect.flatMap((provider) =>
+        Ref.get(sessionInventory).pipe(
+          Effect.map((inventory) => withPiSessionInventory(provider, effectiveConfig, inventory)),
         ),
-        Effect.map(stampIdentity),
-        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-      );
+      ),
+      Effect.map(stampIdentity),
+      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+    );
 
     const snapshotSettings = yield* makeProviderSnapshotSettingsSource(effectiveConfig);
     const snapshot = yield* makeManagedServerProvider<ProviderSnapshotSettings<PiSettings>>({

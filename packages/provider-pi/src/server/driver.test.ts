@@ -1,7 +1,11 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { DEFAULT_SERVER_SETTINGS, ProviderInstanceId } from "@t3tools/contracts";
-import * as Deferred from "effect/Deferred";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  ProviderInstanceId,
+  ProviderSessionId,
+  ThreadId,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
@@ -13,6 +17,7 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as TestProviderHost from "@t3tools/provider-testing/TestProviderHost";
 import type { PiSettings } from "../settings.ts";
@@ -26,6 +31,7 @@ const layerTest = Layer.mergeAll(
   }),
   IdAllocator.layer,
   McpProviderSessions.layer,
+  ProviderContinuationRequests.layer,
   Layer.succeed(
     HttpClient.HttpClient,
     HttpClient.make(() => Effect.die("Unexpected HTTP")),
@@ -42,10 +48,9 @@ const personalSkill = {
   sourceInfo: { scope: "user", path: "/home/.pi/agent/skills/personal/SKILL.md" },
 };
 
-const makePiSpawner = Effect.fnUntraced(function* (
+const makePiSpawner = (
   discovery: { readonly state?: unknown; readonly models?: ReadonlyArray<unknown> } = {},
-) {
-  const pendingCommand = yield* Deferred.make<void>();
+) => {
   const launches: Array<ChildProcess.StandardCommand> = [];
   const spawner = ChildProcessSpawner.make((command) =>
     Effect.gen(function* () {
@@ -67,10 +72,6 @@ const makePiSpawner = Effect.fnUntraced(function* (
         unref: Effect.succeed(Effect.void),
         stdin: Sink.forEach((chunk: Uint8Array) => {
           const request = decodeRequest(new TextDecoder().decode(chunk).trim());
-          if (cwd === "/pending" && request.type === "get_commands") {
-            return Deferred.succeed(pendingCommand, undefined).pipe(Effect.asVoid);
-          }
-          const failed = cwd === "/failed" && request.type === "get_commands";
           const data =
             request.type === "get_commands"
               ? {
@@ -99,7 +100,7 @@ const makePiSpawner = Effect.fnUntraced(function* (
           return Queue.offer(
             stdout,
             encoder.encode(
-              `${JSON.stringify({ type: "response", id: request.id, success: !failed, data, ...(failed ? { error: "commands unavailable" } : {}) })}\n`,
+              `${JSON.stringify({ type: "response", id: request.id, success: true, data })}\n`,
             ),
           ).pipe(Effect.asVoid);
         }),
@@ -111,8 +112,8 @@ const makePiSpawner = Effect.fnUntraced(function* (
       });
     }),
   );
-  return { spawner, launches, pendingCommand };
-});
+  return { spawner, launches };
+};
 
 const create = (config: Partial<PiSettings> = {}, enabled = true) =>
   PiDriver.create({
@@ -124,13 +125,14 @@ const create = (config: Partial<PiSettings> = {}, enabled = true) =>
     config: { ...PiDriver.defaultConfig(), binaryPath: "custom-pi", ...config },
   });
 
-it.layer(layerTest)("PiDriver workspace discovery", (it) => {
+it.layer(layerTest)("PiDriver session inventory", (it) => {
   it.effect.each([true])(
     "limits discovered thinking defaults to the known active model, known=%s",
     (known) =>
       Effect.gen(function* () {
-        const { spawner } = yield* makePiSpawner({
+        const { spawner, launches } = makePiSpawner({
           state: {
+            sessionFile: "/project/pi-session.jsonl",
             thinkingLevel: "high",
             ...(known ? { model: { provider: "test", id: "model" } } : {}),
           },
@@ -144,7 +146,38 @@ it.layer(layerTest)("PiDriver workspace discovery", (it) => {
           Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
         );
         yield* instance.snapshot.refresh;
+        const checked = yield* instance.snapshot.getSnapshot;
+        assert.isNotEmpty(launches);
+        for (const launch of launches) assert.deepEqual(launch.args, ["--version"]);
+        assert.deepEqual(
+          checked.models.map((model) => model.slug),
+          ["default"],
+        );
+        const threadId = ThreadId.make("pi-inventory");
+        const modelSelection = { instanceId: instance.instanceId, model: "default" };
+        const runtimePolicy = {
+          cwd: "/project",
+          runtimeMode: "full-access",
+          interactionMode: "default",
+        } as const;
+        const session = yield* instance.orchestrationAdapter.openSession({
+          threadId,
+          providerSessionId: ProviderSessionId.make("pi-inventory"),
+          modelSelection,
+          runtimePolicy,
+        });
+        yield* session.ensureThread({ threadId, modelSelection, runtimePolicy });
         const snapshot = yield* instance.snapshot.getSnapshot;
+        assert.include(
+          snapshot.slashCommands.map((command) => command.name),
+          "prompt-project",
+        );
+        assert.include(
+          snapshot.skills.map((skill) => skill.name),
+          "project",
+        );
+        yield* instance.snapshot.refresh;
+        assert.deepEqual((yield* instance.snapshot.getSnapshot).models, snapshot.models);
         assert.deepEqual(
           snapshot.models.map((model) => [
             model.slug,

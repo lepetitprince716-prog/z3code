@@ -1,9 +1,7 @@
-import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
 import {
   ProviderDriverKind,
   type ModelCapabilities,
   type ProviderOptionDescriptor,
-  type ServerProvider,
   type ServerProviderModel,
   type ServerProviderSkill,
   type ServerProviderSlashCommand,
@@ -13,12 +11,6 @@ import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
-import * as Queue from "effect/Queue";
-import * as Schedule from "effect/Schedule";
-import type * as Scope from "effect/Scope";
-import * as Stream from "effect/Stream";
-import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import { createModelCapabilities, DEFAULT_VARIANT_CHOICE_ID } from "@t3tools/shared/model";
 import {
@@ -36,8 +28,6 @@ import {
 import * as OpenCodeRuntime from "./OpenCodeRuntime.ts";
 import type { ProbedOpenCode } from "./versionProbe.ts";
 import type { Agent, ProviderListResponse } from "@opencode-ai/sdk/v2";
-import { ServiceUnavailableError } from "@opencode/protocol/errors";
-import * as OpenCodeServerOwner from "./OpenCodeServerOwner.ts";
 
 const OPENCODE_PRESENTATION = {
   displayName: "OpenCode",
@@ -375,19 +365,11 @@ function flattenOpenCodeModels(
   return markOpenCodeLegacy(entries).toSorted((left, right) => left.name.localeCompare(right.name));
 }
 
-/** Undefined when OpenCode lists no models, so callers can keep the catalog they have. */
 export function openCodeProviderModels(
   settings: Pick<OpenCodeSettings, "customModels">,
   catalog: Pick<OpenCodeRuntime.OpenCodeInventory, "providerList" | "agents">,
-): ReadonlyArray<ServerProviderModel> | undefined {
-  const models = flattenOpenCodeModels(catalog);
-  return models.length === 0
-    ? undefined
-    : providerModelsFromSettings(
-        models,
-        settings.customModels,
-        DEFAULT_OPENCODE_MODEL_CAPABILITIES,
-      );
+): ReadonlyArray<ServerProviderModel> {
+  return openCodeModelsFromSettings(settings.customModels, flattenOpenCodeModels(catalog));
 }
 
 function trimOptional(value: string | null | undefined): string | undefined {
@@ -438,15 +420,29 @@ export function openCodeCommandsToServerProviderSlashCommands(
   return commands;
 }
 
+const OPENCODE_DEFAULT_MODEL: ServerProviderModel = {
+  slug: "default",
+  name: "OpenCode default",
+  isCustom: false,
+  capabilities: createModelCapabilities({ optionDescriptors: [] }),
+  supportsTextGeneration: false,
+};
+
+const openCodeModelsFromSettings = (
+  custom: OpenCodeSettings["customModels"],
+  models: ReadonlyArray<ServerProviderModel> = [],
+) =>
+  providerModelsFromSettings(
+    [OPENCODE_DEFAULT_MODEL, ...models],
+    custom,
+    DEFAULT_OPENCODE_MODEL_CAPABILITIES,
+  );
+
 export const makePendingOpenCodeProvider = Effect.fn(
   "OpencodeProviderStatus.makePendingOpenCodeProvider",
 )(function* (openCodeSettings: OpenCodeSettings): Effect.fn.Return<ServerProviderDraft> {
   const checkedAt = yield* Effect.map(DateTime.now, DateTime.formatIso);
-  const models = providerModelsFromSettings(
-    [],
-    openCodeSettings.customModels,
-    DEFAULT_OPENCODE_MODEL_CAPABILITIES,
-  );
+  const models = openCodeModelsFromSettings(openCodeSettings.customModels);
 
   if (!openCodeSettings.enabled) {
     return buildServerProvider({
@@ -496,271 +492,6 @@ function subProviderLabelFor(input: {
     : label;
 }
 
-const catalogFingerprint = (models: ReadonlyArray<OpenCode2Model>) =>
-  models
-    .map((model) =>
-      JSON.stringify([
-        model.providerID,
-        model.id,
-        model.name,
-        model.providerName,
-        model.variants.map((variant) => variant.id).toSorted(),
-        model.family,
-        model.released,
-        model.deprecated,
-        model.price,
-      ]),
-    )
-    .toSorted()
-    .join("\n");
-
-// A cold OpenCode 2.2.5 503s model reads for about a minute while its location plugins activate.
-const PLUGIN_ACTIVATION_DEADLINE = "2 minutes";
-
-const isServiceUnavailable = Schema.is(ServiceUnavailableError);
-const isActivatingPlugins = (error: unknown): boolean =>
-  OpenCodeRuntime.isOpenCodeRuntimeError(error)
-    ? isActivatingPlugins(error.cause)
-    : isServiceUnavailable(error) && error.service === "plugin";
-
-/** A cold server can list a partial catalog; two agreeing reads reduce that startup race. */
-const settleOpenCode2Catalog = <E>(
-  list: Effect.Effect<ReadonlyArray<OpenCode2Model>, E>,
-  first?: ReadonlyArray<OpenCode2Model>,
-) =>
-  Effect.suspend(() => {
-    let previous = first && first.length > 0 ? catalogFingerprint(first) : undefined;
-    return (first ? Effect.delay(list, "250 millis") : list).pipe(
-      Effect.repeat({
-        until: (models) => {
-          const fingerprint = models.length > 0 ? catalogFingerprint(models) : undefined;
-          const settled = fingerprint !== undefined && fingerprint === previous;
-          previous = fingerprint;
-          return settled;
-        },
-        schedule: Schedule.spaced("250 millis"),
-      }),
-    );
-  });
-
-const OPENCODE_2_CATALOG_SETTLE_TIMEOUT_MS = 5_000;
-
-export const makeOpenCode2ModelLoader = <E>(
-  list: Effect.Effect<ReadonlyArray<OpenCode2Model>, E>,
-  environment?: NodeJS.ProcessEnv,
-) =>
-  Effect.sync(() => {
-    let lastLoaded: ReadonlyArray<OpenCode2Model> = [];
-    return Effect.suspend(() => {
-      let latest: ReadonlyArray<OpenCode2Model> = [];
-      const tracked = list.pipe(
-        Effect.tap((models) =>
-          Effect.sync(() => {
-            if (models.length > 0) latest = models;
-          }),
-        ),
-      );
-      // The first read can include a cold server start, so only settling shares the budget.
-      // Each retry borrows the managed server, so retries well inside its idle TTL keep it alive.
-      return tracked.pipe(
-        Effect.retry({ while: isActivatingPlugins, schedule: Schedule.spaced("1 second") }),
-        Effect.timeoutOption(PLUGIN_ACTIVATION_DEADLINE),
-        Effect.flatMap((first) =>
-          Option.isNone(first)
-            ? Effect.succeedNone
-            : settleOpenCode2Catalog(tracked, first.value).pipe(
-                Effect.timeoutOption(
-                  resolveProviderProbeTimeoutMs(
-                    "opencode",
-                    OPENCODE_2_CATALOG_SETTLE_TIMEOUT_MS,
-                    environment,
-                  ),
-                ),
-              ),
-        ),
-        Effect.catch((error) =>
-          latest.length > 0 ? Effect.succeedSome(latest) : Effect.fail(error),
-        ),
-        Effect.map((loaded) => {
-          // Fresh progress may still be partial, but a warm cache must not freeze slow catalogs.
-          if (loaded._tag === "Some") lastLoaded = loaded.value;
-          else if (latest.length > 0) lastLoaded = latest;
-          return lastLoaded;
-        }),
-      );
-    });
-  });
-
-/** None when the reads fail or never agree, so a partial catalog never passes for a settled one. */
-export const readSettledOpenCode2Catalog = <E>(
-  list: Effect.Effect<ReadonlyArray<OpenCode2Model>, E>,
-  environment?: NodeJS.ProcessEnv,
-) =>
-  settleOpenCode2Catalog(list).pipe(
-    Effect.timeoutOption(
-      resolveProviderProbeTimeoutMs("opencode", OPENCODE_2_CATALOG_SETTLE_TIMEOUT_MS, environment),
-    ),
-    Effect.orElseSucceed(() => Option.none<ReadonlyArray<OpenCode2Model>>()),
-  );
-
-// The registry keeps this many per-directory snapshots; older directories need no watch.
-const WATCHED_DIRECTORIES = 16;
-
-interface WatchedCatalog {
-  readonly read: Effect.Effect<ReadonlyArray<OpenCode2Model>, OpenCodeRuntime.OpenCodeRuntimeError>;
-  previous: string | undefined;
-}
-
-/**
- * OpenCode serves a startup snapshot until discovery ends and only `model.updated` says when, so
- * no wait proves a catalog complete. The watch re-reads after each followed read and each change
- * while the server's event stream lasts, borrowing nothing so a managed server still idles out.
- */
-export const makeOpenCode2CatalogWatch = Effect.fn(
-  "OpencodeProviderStatus.makeOpenCode2CatalogWatch",
-)(function* (environment?: NodeJS.ProcessEnv) {
-  const scope = yield* Effect.scope;
-  const latest = yield* SubscriptionRef.make<ReadonlyArray<OpenCode2Model> | undefined>(undefined);
-  const rescans = yield* Queue.unbounded<string, Cause.Done>();
-  yield* Effect.addFinalizer(() => Queue.end(rescans));
-  const reads = yield* Queue.sliding<void>(1);
-  let following:
-    | {
-        readonly server: string;
-        machine: WatchedCatalog | undefined;
-        readonly directories: Map<string, WatchedCatalog>;
-      }
-    | undefined;
-  const reread = (
-    watched: WatchedCatalog,
-    changed: (catalog: ReadonlyArray<OpenCode2Model>) => Effect.Effect<unknown>,
-    read: Effect.Effect<
-      ReadonlyArray<OpenCode2Model>,
-      OpenCodeRuntime.OpenCodeRuntimeError
-    > = watched.read,
-  ) =>
-    read.pipe(
-      Effect.flatMap((catalog) => {
-        const fingerprint = catalog.length > 0 ? catalogFingerprint(catalog) : undefined;
-        if (fingerprint === undefined || fingerprint === watched.previous) return Effect.void;
-        watched.previous = fingerprint;
-        return changed(catalog);
-      }),
-      // A stopped server fails every read; that must not discard the catalog it had listed.
-      Effect.retry({ times: 3, schedule: Schedule.spaced("1 second") }),
-      // Nothing else bounds this read, and one that hangs would hold every later change.
-      Effect.timeout("30 seconds"),
-      Effect.ignore,
-    );
-  return {
-    /** The newest machine catalog the watch read; undefined when the last check knows better. */
-    changes: SubscriptionRef.changes(latest),
-    /** Directories whose catalog no longer matches the one their scan was given. */
-    rescans: Stream.fromQueue(rescans),
-    /**
-     * Call beside each catalog read. `read` must not borrow the server. A `directory` read
-     * reports the catalog its scan settled on, if any, and is rescanned once that changes.
-     */
-    follow: <E, SE>(
-      server: string,
-      subscribe: Effect.Effect<Stream.Stream<{ readonly type: string }, SE>, E, Scope.Scope>,
-      read: Effect.Effect<ReadonlyArray<OpenCode2Model>, OpenCodeRuntime.OpenCodeRuntimeError>,
-      directory?: { readonly cwd: string; readonly settled?: ReadonlyArray<OpenCode2Model> },
-    ) =>
-      Effect.suspend(() => {
-        const started = following?.server !== server;
-        const watching = started
-          ? { server, machine: undefined, directories: new Map<string, WatchedCatalog>() }
-          : following!;
-        following = watching;
-        if (directory === undefined) {
-          watching.machine = { read, previous: watching.machine?.previous };
-        } else {
-          const { cwd, settled } = directory;
-          const previous = settled?.length
-            ? catalogFingerprint(settled)
-            : watching.directories.get(cwd)?.previous;
-          watching.directories.delete(cwd);
-          watching.directories.set(cwd, { read, previous });
-          for (const oldest of watching.directories.keys()) {
-            if (watching.directories.size <= WATCHED_DIRECTORIES) break;
-            watching.directories.delete(oldest);
-          }
-        }
-        const requested = Queue.offer(reads, undefined).pipe(Effect.asVoid);
-        if (!started) return requested;
-        const rereadAll = Effect.suspend(() =>
-          Effect.forEach(
-            [
-              ...(watching.machine
-                ? [reread(watching.machine, (catalog) => SubscriptionRef.set(latest, catalog))]
-                : []),
-              ...Array.from(watching.directories, ([cwd, watched]) =>
-                reread(watched, () => Queue.offer(rescans, cwd)),
-              ),
-            ],
-            (effect) => effect,
-            { concurrency: 4, discard: true },
-          ),
-        );
-        // A new server lists its startup snapshot first; nothing else reads it unless a check did.
-        const settleMachine = Effect.suspend(() => {
-          const machine = watching.machine;
-          return machine === undefined
-            ? Effect.void
-            : reread(
-                machine,
-                (catalog) => SubscriptionRef.set(latest, catalog),
-                readSettledOpenCode2Catalog(machine.read, environment).pipe(
-                  Effect.map(Option.getOrElse((): ReadonlyArray<OpenCode2Model> => [])),
-                ),
-              );
-        });
-        const watch = subscribe.pipe(
-          Effect.tap(() => settleMachine),
-          Effect.flatMap((events) =>
-            events.pipe(
-              Stream.filter((event) => event.type === "model.updated"),
-              Stream.merge(Stream.fromQueue(reads), { haltStrategy: "left" }),
-              // OpenCode announces one change as a burst of events.
-              Stream.debounce("250 millis"),
-              Stream.runForEach(() => rereadAll),
-              Effect.ignore,
-            ),
-          ),
-          // Unwatched, a catalog kept from an earlier server would override every later check.
-          Effect.catch(() => SubscriptionRef.set(latest, undefined)),
-          Effect.scoped,
-          Effect.ensuring(
-            Effect.sync(() => {
-              if (following === watching) following = undefined;
-            }),
-          ),
-        );
-        return requested.pipe(Effect.andThen(Effect.forkIn(watch, scope)), Effect.asVoid);
-      }),
-  };
-});
-
-const openCode2ReadyMessage = (version: string, count: number) =>
-  `OpenCode ${version} lists ${count} model${count === 1 ? "" : "s"}.`;
-
-/** A catalog read after the check reports the same health the check would have. */
-export const withOpenCode2Catalog = (
-  snapshot: ServerProvider,
-  settings: Pick<OpenCodeSettings, "customModels">,
-  catalog: ReadonlyArray<OpenCode2Model>,
-): ServerProvider =>
-  snapshot.version === null || snapshot.status === "error" || snapshot.status === "disabled"
-    ? snapshot
-    : {
-        ...snapshot,
-        status: "ready",
-        auth: { ...snapshot.auth, status: "authenticated" },
-        message: openCode2ReadyMessage(snapshot.version, catalog.length),
-        models: openCode2ProviderModels(settings, catalog),
-      };
-
 export interface OpenCode2Workspace {
   readonly skills: ReadonlyArray<{
     readonly id: string;
@@ -773,54 +504,6 @@ export interface OpenCode2Workspace {
     readonly description?: string | undefined;
   }>;
 }
-
-/**
- * Runs `onScanned` for each location whose scan ends, which OpenCode announces once, after loading
- * the location, as `command.updated` plus `skill.updated`.
- */
-export const followOpenCode2Scans = <E>(
-  events: Stream.Stream<
-    { readonly type: string; readonly location?: { readonly directory?: string } | undefined },
-    E
-  >,
-  onScanned: (directory: string) => Effect.Effect<void>,
-) => {
-  const pending = new Map<string, Set<string>>();
-  return events.pipe(
-    Stream.runForEach((event) => {
-      const directory = event.location?.directory;
-      if (directory === undefined) return Effect.void;
-      if (event.type !== "command.updated" && event.type !== "skill.updated") return Effect.void;
-      const seen = pending.get(directory) ?? new Set<string>();
-      pending.set(directory, seen.add(event.type));
-      if (seen.size < 2) return Effect.void;
-      pending.delete(directory);
-      return onScanned(directory);
-    }),
-    Effect.ignore,
-  );
-};
-
-/**
- * Until its scan ends a location lists only built-ins, even once the server lists it as loaded,
- * and nothing but the scan's end tells the two apart. Unless the caller saw that scan end, read to
- * boot the location, wait for its scan (`scanned` must listen before `read`), and read again.
- */
-export const loadOpenCode2Workspace = Effect.fn("OpencodeProviderStatus.loadOpenCode2Workspace")(
-  function* <E>(
-    read: Effect.Effect<OpenCode2Workspace, E>,
-    scanned: Effect.Effect<void>,
-    sawScan: boolean,
-    environment?: NodeJS.ProcessEnv,
-  ) {
-    const first = yield* read;
-    if (sawScan) return first;
-    yield* scanned.pipe(
-      Effect.timeoutOption(resolveProviderProbeTimeoutMs("opencode", 10_000, environment)),
-    );
-    return yield* read;
-  },
-);
 
 export function openCode2SkillsToServerProviderSkills(
   skills: OpenCode2Workspace["skills"],
@@ -874,7 +557,8 @@ export function openCode2ProviderModels(
   settings: Pick<OpenCodeSettings, "customModels">,
   catalog: ReadonlyArray<OpenCode2Model>,
 ): ReadonlyArray<ServerProviderModel> {
-  return providerModelsFromSettings(
+  return openCodeModelsFromSettings(
+    settings.customModels,
     markOpenCodeLegacy(
       catalog.map((model) => {
         const subProvider = subProviderLabelFor(model);
@@ -890,243 +574,68 @@ export function openCode2ProviderModels(
         };
       }),
     ).toSorted((left, right) => left.name.localeCompare(right.name)),
-    settings.customModels,
-    DEFAULT_OPENCODE_MODEL_CAPABILITIES,
   );
 }
 
-const checkOpenCode2 = Effect.fn("checkOpenCode2")(function* (
-  settings: OpenCodeSettings,
-  version: string,
-  checkedAt: string,
-  loadModels: Effect.Effect<ReadonlyArray<OpenCode2Model>, OpenCodeRuntime.OpenCodeRuntimeError>,
-) {
-  const result = yield* Effect.exit(loadModels);
-  const probe = (status: "ready" | "warning" | "error", message: string) => ({
-    installed: true,
-    version,
-    status,
-    auth: { status: status === "ready" ? ("authenticated" as const) : ("unknown" as const) },
-    message,
-  });
-  if (result._tag === "Failure") {
-    yield* logDiscoveryFailure({
-      phase: "models",
-      version,
-      cause: result.cause,
-    });
-    return buildServerProvider({
-      presentation: OPENCODE_2_PRESENTATION,
-      enabled: true,
-      checkedAt,
-      models: providerModelsFromSettings(
-        [],
-        settings.customModels,
-        DEFAULT_OPENCODE_MODEL_CAPABILITIES,
-      ),
-      slashCommands: [COMPACT_SLASH_COMMAND],
-      probe: probe("error", "OpenCode could not load its model list."),
-    });
-  }
-  if (result.value.length === 0) {
-    yield* logDiscoveryFailure({
-      phase: "models",
-      version,
-    });
-  }
-  return buildServerProvider({
-    presentation: OPENCODE_2_PRESENTATION,
-    enabled: true,
-    checkedAt,
-    models: openCode2ProviderModels(settings, result.value),
-    slashCommands: [COMPACT_SLASH_COMMAND],
-    probe:
-      result.value.length > 0
-        ? probe("ready", openCode2ReadyMessage(version, result.value.length))
-        : probe("warning", "OpenCode 2 is running, but it did not list any models yet."),
-  });
-});
-
 export const checkOpenCodeProviderStatus = Effect.fn("checkOpenCodeProviderStatus")(function* (
-  openCodeSettings: OpenCodeSettings,
-  cwd: string,
+  settings: OpenCodeSettings,
   probeRuntime: Effect.Effect<ProbedOpenCode, OpenCodeRuntime.OpenCodeRuntimeError>,
-  loadOpenCode2Models: Effect.Effect<
-    ReadonlyArray<OpenCode2Model>,
-    OpenCodeRuntime.OpenCodeRuntimeError
-  >,
   compatibility: ProviderCompatibilityLookup = noCompatibilityPolicy,
-): Effect.fn.Return<
-  ServerProviderDraft,
-  never,
-  OpenCodeRuntime.OpenCodeRuntime | OpenCodeServerOwner.OpenCodeServerOwner
-> {
-  const openCodeRuntime = yield* OpenCodeRuntime.OpenCodeRuntime;
-  const serverOwner = yield* OpenCodeServerOwner.OpenCodeServerOwner;
+): Effect.fn.Return<ServerProviderDraft> {
+  if (!settings.enabled) return yield* makePendingOpenCodeProvider(settings);
   const checkedAt = DateTime.formatIso(yield* DateTime.now);
-  const customModels = openCodeSettings.customModels;
-
-  const fallback = (
-    cause: unknown,
-    version: string | null = null,
-    phase: "version" | "inventory" = "version",
-  ) => {
+  const models = openCodeModelsFromSettings(settings.customModels);
+  const result = yield* Effect.exit(probeRuntime);
+  if (result._tag === "Failure") {
+    yield* logDiscoveryFailure({ phase: "version", cause: result.cause });
     const failure = formatOpenCodeProbeError({
-      cause,
-      phase,
+      cause: new OpenCodeProbeError({
+        cause: Cause.squash(result.cause),
+        detail: OpenCodeRuntime.openCodeRuntimeErrorDetail(Cause.squash(result.cause)),
+      }),
+      phase: "version",
     });
     return buildServerProvider({
       presentation: OPENCODE_PRESENTATION,
-      enabled: openCodeSettings.enabled,
+      enabled: true,
       checkedAt,
-      models: providerModelsFromSettings([], customModels, DEFAULT_OPENCODE_MODEL_CAPABILITIES),
+      models,
       probe: {
         installed: failure.installed,
-        version,
+        version: null,
         status: "error",
         auth: { status: "unknown" },
         message: failure.message,
       },
     });
-  };
-
-  if (!openCodeSettings.enabled) {
-    return buildServerProvider({
-      presentation: OPENCODE_PRESENTATION,
-      enabled: false,
-      checkedAt,
-      models: providerModelsFromSettings([], customModels, DEFAULT_OPENCODE_MODEL_CAPABILITIES),
-      probe: {
-        installed: false,
-        version: null,
-        status: "warning",
-        auth: { status: "unknown" },
-        message: "OpenCode is disabled in T3 Code settings.",
-      },
-    });
   }
-
-  const probedExit = yield* Effect.exit(
-    probeRuntime.pipe(
-      Effect.mapError(
-        (cause) =>
-          new OpenCodeProbeError({
-            cause,
-            detail: OpenCodeRuntime.openCodeRuntimeErrorDetail(cause),
-          }),
-      ),
-    ),
-  );
-  if (probedExit._tag === "Failure") {
-    yield* logDiscoveryFailure({ phase: "version", cause: probedExit.cause });
-    return fallback(Cause.squash(probedExit.cause));
-  }
-  const probed = probedExit.value;
-  if (probed.generation === "v2") {
-    return yield* checkOpenCode2(openCodeSettings, probed.version, checkedAt, loadOpenCode2Models);
-  }
-  const refuseBroken = Effect.fnUntraced(function* (detected: string) {
-    const broken = brokenVersionDetail({
-      name: "OpenCode",
-      version: detected,
-      advisory: yield* compatibility(ProviderDriverKind.make("opencode"), detected),
-    });
-    return broken === undefined
-      ? undefined
-      : buildServerProvider({
-          presentation: OPENCODE_PRESENTATION,
-          enabled: openCodeSettings.enabled,
-          checkedAt,
-          models: providerModelsFromSettings([], customModels, DEFAULT_OPENCODE_MODEL_CAPABILITIES),
-          probe: {
-            installed: true,
-            version: detected,
-            status: "error",
-            auth: { status: "unknown" },
-            message: broken,
-          },
-        });
+  const { generation, version } = result.value;
+  const broken = brokenVersionDetail({
+    name: "OpenCode",
+    version,
+    advisory: yield* compatibility(ProviderDriverKind.make("opencode"), version),
   });
-  const refused = yield* refuseBroken(probed.version);
-  if (refused !== undefined) return refused;
-
-  const installedVersion = { installedVersion: probed.version };
-  let version = probed.version;
-  const loadInventory = Effect.fnUntraced(function* (server: {
-    readonly url: string;
-    readonly serverPassword?: string;
-    readonly version: string;
-  }) {
-    // Preserve the helper's version even when its inventory request fails.
-    version = server.version;
-    return yield* openCodeRuntime.loadOpenCodeInventory(
-      openCodeRuntime.createOpenCodeSdkClient({
-        baseUrl: server.url,
-        directory: cwd,
-        ...(server.serverPassword !== undefined ? { serverPassword: server.serverPassword } : {}),
-      }),
-    );
-  });
-  const inventoryExit = yield* Effect.exit(
-    serverOwner.withServer(loadInventory).pipe(
-      Effect.mapError(
-        (cause) =>
-          new OpenCodeProbeError({
-            cause,
-            detail: OpenCodeRuntime.openCodeRuntimeErrorDetail(cause),
-          }),
-      ),
-    ),
-  );
-  // The server that answered can differ from the CLI the probe ran.
-  const refusedServer = version === probed.version ? undefined : yield* refuseBroken(version);
-  if (refusedServer !== undefined) return { ...refusedServer, ...installedVersion };
-  if (inventoryExit._tag === "Failure") {
-    yield* logDiscoveryFailure({
-      phase: "inventory",
-      version,
-      cause: inventoryExit.cause,
-    });
-    return {
-      ...fallback(Cause.squash(inventoryExit.cause), version, "inventory"),
-      ...installedVersion,
-    };
-  }
-
-  const catalogModels = openCodeProviderModels(openCodeSettings, inventoryExit.value);
-  const models =
-    catalogModels ??
-    providerModelsFromSettings([], customModels, DEFAULT_OPENCODE_MODEL_CAPABILITIES);
-  const skills = openCodeSkillsToServerProviderSkills(inventoryExit.value.skills);
-  const connectedCount = inventoryExit.value.providerList.connected.length;
-  const catalogReady = connectedCount > 0 && catalogModels !== undefined;
-  if (connectedCount > 0 && catalogModels === undefined) {
-    yield* logDiscoveryFailure({ phase: "inventory", version });
-  }
   return {
     ...buildServerProvider({
-      presentation: OPENCODE_PRESENTATION,
+      presentation: generation === "v2" ? OPENCODE_2_PRESENTATION : OPENCODE_PRESENTATION,
       enabled: true,
       checkedAt,
       models,
-      skills,
-      slashCommands: openCodeCommandsToServerProviderSlashCommands(inventoryExit.value.commands),
+      slashCommands: [COMPACT_SLASH_COMMAND],
       probe: {
         installed: true,
         version,
-        status: catalogReady ? "ready" : "warning",
-        auth: {
-          status: catalogReady ? "authenticated" : "unknown",
-          type: "opencode",
-        },
-        message:
-          connectedCount > 0 && !catalogReady
-            ? "OpenCode upstream providers are connected, but it did not list any models yet."
-            : connectedCount > 0
-              ? `${connectedCount} upstream provider${connectedCount === 1 ? "" : "s"} connected through OpenCode.`
-              : "OpenCode is available, but it did not report any connected upstream providers.",
+        status: broken === undefined ? "ready" : "error",
+        auth: { status: "unknown" },
+        ...(broken === undefined ? {} : { message: broken }),
       },
     }),
-    ...installedVersion,
+    installedVersion: version,
   };
 });
+
+export interface OpenCodeSessionInventory {
+  readonly models: ReadonlyArray<ServerProviderModel>;
+  readonly skills: ReadonlyArray<ServerProviderSkill>;
+  readonly slashCommands: ReadonlyArray<ServerProviderSlashCommand>;
+}

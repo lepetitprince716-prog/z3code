@@ -2221,6 +2221,49 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
       assert.equal((yield* Fiber.join(terminal))?.status, "completed");
     }),
   );
+  it.effect("starts a session and prompts without sending a model when OpenCode chooses it", () =>
+    Effect.gen(function* () {
+      const selection = { ...bigPickle, model: "default" };
+      const prompts: Array<unknown> = [];
+      const creates: Array<unknown> = [];
+      const runtime = yield* openCode2ReplayRuntime(
+        [
+          ...opening,
+          out("session.create", {
+            location: { directory: WORK },
+            permissions: "<any>",
+          }),
+          replyData("session.create", sessionInfo()),
+          out("session.instructions.entry.put", {
+            sessionID: SESSION,
+            key: "t3-code",
+            value: "<any>",
+          }),
+          reply("session.instructions.entry.put", null),
+          out("session.prompt", { sessionID: SESSION, text: "<any>" }),
+          promptAccepted,
+          event("session.execution.succeeded", { sessionID: SESSION }),
+        ],
+        {
+          onPrompt: (input) => prompts.push(input),
+          onSessionCreate: (input) => creates.push(input),
+        },
+      );
+      const thread = yield* runtime.ensureThread({
+        threadId,
+        modelSelection: selection,
+        runtimePolicy: policy(),
+      });
+      const terminal = yield* terminalOf(runtime).pipe(Effect.forkScoped);
+      yield* runtime.startTurn(turnInput(thread, selection));
+      assert.equal((yield* Fiber.join(terminal))?.status, "completed");
+      assert.lengthOf(creates, 1);
+      assert.notProperty(creates[0], "model");
+      assert.lengthOf(prompts, 1);
+      assert.notProperty(prompts[0], "model");
+    }),
+  );
+
   it.effect("allows a thread's other folders, except ones whose path would match siblings", () =>
     Effect.gen(function* () {
       const permissions = [

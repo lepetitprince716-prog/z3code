@@ -1,3 +1,11 @@
+import {
+  openCode2CommandsToServerProviderSlashCommands,
+  openCode2ProviderModels,
+  openCode2SkillsToServerProviderSkills,
+  openCodePrice,
+  type OpenCodeSessionInventory,
+} from "../status.ts";
+import type { OpenCodeSettings } from "../../settings.ts";
 import * as Path from "effect/Path";
 import * as Option from "effect/Option";
 import * as NodeURL from "node:url";
@@ -853,7 +861,11 @@ const turnTokenUsage = (turn: ActiveTurn, status: OrchestrationV2ProviderTurn["s
       };
 };
 
-export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: ProviderInstanceId) {
+export const make = Effect.fn("OpenCode2Adapter.make")(function* (
+  instanceId: ProviderInstanceId,
+  customModels: OpenCodeSettings["customModels"] = [],
+  onSessionInventory?: (inventory: OpenCodeSessionInventory) => Effect.Effect<void>,
+) {
   const server = yield* OpenCode2Server.OpenCode2Server;
   const idAllocator = yield* IdAllocator.IdAllocatorV2;
   const host = yield* ProviderHost.ProviderHost;
@@ -4119,12 +4131,51 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
         return client.model.list({ location: { directory } }).pipe(
           Effect.timeout("5 seconds"),
           Effect.tap((models) =>
-            Effect.sync(() => {
+            Effect.gen(function* () {
               for (const model of models.data) {
                 const slug = `${model.providerID}/${model.id}`;
                 windows.set(slug, model.limit.input ?? model.limit.context);
                 variants.set(slug, new Set(model.variants.map((variant) => variant.id)));
               }
+              if (onSessionInventory === undefined) return;
+              const location = { directory };
+              const { commands, skills, providers } = yield* Effect.all(
+                {
+                  commands: client.command.list({ location }).pipe(Effect.map((list) => list.data)),
+                  skills: client.skill.list({ location }).pipe(Effect.map((list) => list.data)),
+                  providers: client.provider.list({ location }).pipe(
+                    Effect.map((list) => list.data),
+                    Effect.timeout("3 seconds"),
+                    Effect.orElseSucceed(() => []),
+                  ),
+                },
+                { concurrency: "unbounded" },
+              ).pipe(Effect.timeout(INVENTORY_TIMEOUT));
+              const providerNames = new Map(
+                providers.map((provider) => [provider.id, provider.name]),
+              );
+              yield* onSessionInventory({
+                models: openCode2ProviderModels(
+                  { customModels },
+                  models.data.map((model) => {
+                    const baseCost = model.cost.find((cost) => cost.tier === undefined);
+                    const providerName = providerNames.get(model.providerID);
+                    return {
+                      providerID: model.providerID,
+                      ...(providerName ? { providerName } : {}),
+                      id: model.id,
+                      name: model.name,
+                      variants: model.variants,
+                      family: model.family,
+                      released: model.time.released,
+                      deprecated: model.status === "deprecated",
+                      ...(baseCost ? { price: openCodePrice(baseCost) } : {}),
+                    };
+                  }),
+                ),
+                slashCommands: openCode2CommandsToServerProviderSlashCommands(commands),
+                skills: openCode2SkillsToServerProviderSkills(skills),
+              });
             }),
           ),
           Effect.ignore({ log: true }),
@@ -5130,7 +5181,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           }
           yield* readModelsOnce(threadInput.runtimePolicy.cwd);
           const model = listedModelRef(threadInput.modelSelection, threadInput.runtimePolicy.cwd);
-          if (model === undefined) {
+          if (model === undefined && threadInput.modelSelection.model !== "default") {
             return yield* new ProviderAdapter.ProviderAdapterProtocolError({
               driver: OPENCODE_PROVIDER,
               detail: malformedModel(threadInput.modelSelection.model),
@@ -5146,7 +5197,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           // A session created with a title is never titled by OpenCode's own model, so leave it unset.
           const created = yield* client.session.create({
             location: Location.PublicRef.make({ directory: AbsolutePath.make(directory) }),
-            model,
+            ...(model === undefined ? {} : { model }),
             permissions,
           });
           const createdAt = yield* DateTime.now;
@@ -5306,7 +5357,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
                 });
               }
               const model = listedModelRef(turnInput.modelSelection, turnInput.runtimePolicy.cwd);
-              if (model === undefined) {
+              if (model === undefined && turnInput.modelSelection.model !== "default") {
                 yield* begin;
                 return yield* finishTurn(state, {
                   status: "failed",
@@ -5344,7 +5395,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
                   Effect.ignore({ log: true }),
                 );
               }
-              if (!sameModel(model, state.model)) {
+              if (model !== undefined && !sameModel(model, state.model)) {
                 yield* client.session.switchModel({ sessionID: Session.ID.make(sessionId), model });
                 state.model = model;
               }

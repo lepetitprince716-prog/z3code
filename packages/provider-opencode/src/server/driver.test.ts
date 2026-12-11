@@ -9,6 +9,7 @@ import type { OpenCodeSettings } from "../settings.ts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
 import * as HttpClient from "effect/http/HttpClient";
 
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -59,6 +60,92 @@ const create = (config: Partial<OpenCodeSettings>, http: HttpClient.HttpClient, 
 const noHttp = HttpClient.make(() => Effect.die("A local binary must not be probed over HTTP"));
 
 it.layer(layer)("OpenCodeDriver runtime selection", (it) => {
+  it.effect.each(["1.18.32", "opencode v2.2.5"])(
+    "runs only --version before opening an OpenCode session: %s",
+    (stdout) =>
+      Effect.gen(function* () {
+        const commands: Array<ReadonlyArray<string>> = [];
+        const instance = yield* create({}, noHttp).pipe(
+          Effect.provideService(OpenCodeRuntime.OpenCodeRuntime, {
+            ...openCode2Runtime,
+            runOpenCodeCommand: ({ args }) =>
+              Effect.sync(() => {
+                commands.push(args);
+                return { stdout, stderr: "", code: 0 };
+              }),
+            startOpenCodeServerProcess: () => Effect.die("unexpected server start"),
+          }),
+        );
+        yield* instance.snapshot.refresh;
+        assert.isNotEmpty(commands);
+        assert.isTrue(commands.every((args) => args.length === 1 && args[0] === "--version"));
+        const snapshot = yield* instance.snapshot.getSnapshot;
+        assert.deepEqual(
+          snapshot.models.map((model) => model.slug),
+          ["default"],
+        );
+      }),
+  );
+
+  it.effect("adds the model from an OpenCode session to its snapshot", () =>
+    Effect.gen(function* () {
+      const threadId = ThreadId.make("opencode-inventory");
+      const instance = yield* create({}, noHttp).pipe(
+        Effect.provideService(OpenCodeRuntime.OpenCodeRuntime, {
+          ...openCode2Runtime,
+          runOpenCodeCommand: () => Effect.succeed({ stdout: "1.18.32", stderr: "", code: 0 }),
+          startOpenCodeServerProcess: () =>
+            Effect.succeed({
+              url: "http://127.0.0.1:4096",
+              version: "1.18.32",
+              isRunning: Effect.succeed(true),
+              exitCode: Effect.never,
+            }),
+          createOpenCodeSdkClient: () =>
+            ({
+              event: { subscribe: async () => ({ stream: Stream.toAsyncIterable(Stream.never) }) },
+            }) as ReturnType<OpenCodeRuntime.OpenCodeRuntime["Service"]["createOpenCodeSdkClient"]>,
+          loadOpenCodeInventory: () =>
+            Effect.succeed({
+              providerList: {
+                connected: ["example"],
+                all: [
+                  {
+                    id: "example",
+                    name: "Example",
+                    models: {
+                      local: { id: "local", name: "Local", variants: {} },
+                    },
+                  },
+                ],
+                default: {},
+              },
+              agents: [],
+              commands: [],
+              skills: [],
+            } as unknown as OpenCodeRuntime.OpenCodeInventory),
+        }),
+      );
+      yield* instance.snapshot.refresh;
+      yield* instance.orchestrationAdapter.openSession({
+        threadId,
+        providerSessionId: ProviderSessionId.make("opencode-inventory"),
+        modelSelection: { instanceId: instance.instanceId, model: "default" },
+        runtimePolicy: { cwd: null, runtimeMode: "full-access", interactionMode: "default" },
+      });
+      const learned = yield* instance.snapshot.streamChanges.pipe(
+        Stream.dropWhile((snapshot) => snapshot.models.length < 2),
+        Stream.runHead,
+      );
+      assert.equal(learned._tag, "Some");
+      yield* instance.snapshot.refresh;
+      assert.deepEqual(
+        (yield* instance.snapshot.getSnapshot).models.map((model) => model.slug),
+        ["default", "example/local"],
+      );
+    }),
+  );
+
   it.effect("never starts a 1.x server for an OpenCode 2 instance", () =>
     Effect.gen(function* () {
       serverStarts.length = 0;
