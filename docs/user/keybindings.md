@@ -54,7 +54,7 @@ Keybindings are stored on the environment's machine at `~/.t3/userdata/keybindin
 ]
 ```
 
-New default bindings are added on startup without overwriting customized commands. Invalid rules are ignored; an unparseable file falls back to defaults.
+New default bindings are added on startup without overwriting customized commands. Invalid rules are ignored; an unparseable file falls back to defaults. A rule for a command this version does not have stays in the file and has no effect.
 
 ### Rule shape and key syntax
 
