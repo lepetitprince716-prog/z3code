@@ -1,6 +1,5 @@
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { type ToolActivityIcon } from "@t3tools/contracts";
-import { toolActivityFaviconUrl } from "@t3tools/shared/favicon";
 import { getProjectFaviconCacheKey } from "@t3tools/shared/projectFavicon";
 import { use, useState } from "react";
 import { AppMark } from "../AppMark";
@@ -86,28 +85,16 @@ export function ToolActivityIconView(props: {
   if (!props.icon) {
     return <WorkEntryIcon name={props.fallbackName} className={fallbackClassName} />;
   }
-  if (props.icon._tag === "website") {
+  if (props.icon._tag === "website" || props.icon._tag === "themed-logo") {
     const { resolvedTheme } = use(TimelineRowCtx);
-    const src = toolActivityFaviconUrl(props.icon, resolvedTheme, 32);
-    return src ? (
-      <ToolActivityImageIcon
-        key={src}
-        cacheKey={src}
-        src={src}
-        fallbackName={props.fallbackName}
-        className={props.className}
-        muted={props.muted}
-      />
-    ) : (
-      <WorkEntryIcon name={props.fallbackName} className={fallbackClassName} />
-    );
-  }
-  if (props.icon._tag === "themed-logo") {
-    const { resolvedTheme } = use(TimelineRowCtx);
-    const src =
-      resolvedTheme === "dark"
-        ? (props.icon.logoUrlDark ?? props.icon.logoUrl)
-        : props.icon.logoUrl;
+    const [light, dark] =
+      props.icon._tag === "website"
+        ? [props.icon.faviconUrl, props.icon.faviconUrlDark]
+        : [props.icon.logoUrl, props.icon.logoUrlDark];
+    const src = resolvedTheme === "dark" ? (dark ?? light) : light;
+    if (!src?.startsWith("data:")) {
+      return <WorkEntryIcon name={props.fallbackName} className={fallbackClassName} />;
+    }
     return (
       <ToolActivityImageIcon
         key={src}

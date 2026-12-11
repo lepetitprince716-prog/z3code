@@ -18,6 +18,7 @@ import {
   extractMarkdownLinkHrefs,
   extractInlineCodeSpans,
   inlineCodeFilePathCandidate,
+  remoteMarkdownImageLabel,
   resolveMarkdownFileLink,
   shouldRenderMarkdownImageAsFileLink,
 } from "./markdownLinks.ts";
@@ -101,6 +102,7 @@ interface TextTree {
   readonly tagName?: string;
   readonly value?: string;
   readonly properties?: ChatMarkdownImageProperties & {
+    readonly alt?: unknown;
     readonly id?: unknown;
     readonly href?: unknown;
     readonly dataInlineCode?: unknown;
@@ -194,12 +196,12 @@ function markdownThreadFindText(
         const source = chatMarkdownImageSource(node.properties, theme);
         if (source) {
           const { authoredSrc, classifiedSrc } = source;
-          if (
-            shouldRenderMarkdownImageAsFileLink(
-              classifyMarkdownImageSource(classifiedSrc, cwd),
-              mediaKindFromPath(classifiedSrc),
-            )
-          ) {
+          const image = classifyMarkdownImageSource(classifiedSrc, cwd);
+          if (image._tag === "Remote") {
+            text += remoteMarkdownImageLabel(image.uri, node.properties?.alt);
+            return;
+          }
+          if (shouldRenderMarkdownImageAsFileLink(image, mediaKindFromPath(classifiedSrc))) {
             candidate = authoredSrc;
           }
         }

@@ -13,9 +13,7 @@ import {
 import { Button } from "../ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import type { ExpandedImageItem, ExpandedImagePreview } from "./ExpandedImagePreview";
-import { resolveExternalWebLinkHost } from "./externalLinkContextMenu";
 import { useAssetUrlRefresh, useAssetUrlState } from "../../assets/assetUrls";
-import { OpenMediaLink } from "../media/OpenMediaLink";
 import { MediaActions, type MediaActionSource, useMediaActions } from "../media/MediaActions";
 import type { AttachPreviewFile } from "../media/mediaContent";
 import { MediaVideoPlayer } from "../media/MediaVideoPlayer";
@@ -116,7 +114,6 @@ function ExpandedVideo({ item }: { readonly item: ExpandedImageItem }) {
       src={src}
       label={item.name}
       sourceFailed={assetUrl._tag === "Failure"}
-      originalUrl={item.originalUrl}
       preload="metadata"
       autoPlay={item.autoPlay ?? true}
       className="block max-h-[var(--media-height)] max-w-[var(--media-width)] text-center"
@@ -245,10 +242,6 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   if (!item) return null;
   const isVideo = item.type === "video";
   const editTarget = editing && !isVideo ? item.edit : undefined;
-  const openOriginalLink =
-    item.originalUrl && resolveExternalWebLinkHost(item.originalUrl) !== null ? (
-      <OpenMediaLink originalUrl={item.originalUrl} />
-    ) : null;
   const accessibilityDetails = item.source ? snapShotAccessibilityDetails(item.source) : undefined;
   const showingAccessibilityDetails =
     Boolean(accessibilityDetails) && accessibilityDetailsSrc === item.src;
@@ -346,12 +339,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
               ) : null
             ) : item.src === null || failedImageSrc === item.src ? (
               <ExpandedMediaFailure>
-                <p>
-                  {openOriginalLink
-                    ? gt`This image could not be loaded.`
-                    : gt`Image unavailable. The file may have been moved or deleted.`}
-                </p>
-                {openOriginalLink}
+                <p>{gt`Image unavailable. The file may have been moved or deleted.`}</p>
               </ExpandedMediaFailure>
             ) : (
               <ZoomableImage

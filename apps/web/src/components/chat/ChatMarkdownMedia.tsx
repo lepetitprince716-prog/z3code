@@ -1,4 +1,4 @@
-import { mediaFileReference, mediaUrlReference } from "@t3tools/client-runtime/media-reference";
+import { mediaFileReference } from "@t3tools/client-runtime/media-reference";
 import type { AssetResource, EnvironmentId, SOURCE_CONTROL_MEDIA_ASSET } from "@t3tools/contracts";
 import { msg, useGT, useMessages } from "gt-react";
 import { TriangleAlertIcon } from "lucide-react";
@@ -200,7 +200,6 @@ export function ChatMarkdownImage(props: {
     | Omit<ComponentProps<"img">, "src" | "alt" | "className" | "style">
     | undefined;
   readonly actionsSource: MediaActionSource;
-  readonly originalUrl?: string | undefined;
   readonly onImageExpand?: ((preview: ExpandedImagePreview) => void) | undefined;
 }) {
   const gt = useGT();
@@ -218,7 +217,6 @@ export function ChatMarkdownImage(props: {
       src,
       name: props.alt.trim() || "image",
       actionsSource: props.actionsSource,
-      ...(props.originalUrl ? { originalUrl: props.originalUrl } : {}),
     });
   };
   const imageEvents = (loadingSrc: string) => ({
@@ -313,7 +311,6 @@ export function ChatMarkdownVideo(props: {
   readonly src: string | null;
   readonly alt: string;
   readonly copyMarkdown: string | undefined;
-  readonly originalUrl?: string | undefined;
   readonly sourceFailed?: boolean | undefined;
   readonly unavailableDetail?: string | undefined;
   readonly style?: CSSProperties | undefined;
@@ -328,7 +325,6 @@ export function ChatMarkdownVideo(props: {
       sourceFailed={props.sourceFailed}
       unavailableDetail={props.unavailableDetail}
       label={props.alt}
-      originalUrl={props.originalUrl}
       style={props.style}
       copyMarkdown={props.copyMarkdown}
       className={cn(
@@ -366,8 +362,6 @@ export function assetMediaActionsSource(input: {
   readonly name: string;
   readonly src: string | null;
   readonly workspaceRoot?: string | undefined;
-  readonly originalUrl?: string | undefined;
-  readonly downloadable?: boolean | undefined;
   /** The file may not exist yet: keep only actions that do not read it. */
   readonly pending?: boolean | undefined;
 }): MediaActionSource {
@@ -378,19 +372,13 @@ export function assetMediaActionsSource(input: {
       : resource._tag === "workspace-file" && input.workspaceRoot
         ? `${input.workspaceRoot.replace(/[\\/]+$/, "")}/${resource.path}`
         : undefined;
-  const reference = path
-    ? mediaFileReference(path, input.workspaceRoot)
-    : input.originalUrl
-      ? mediaUrlReference(input.originalUrl)
-      : undefined;
+  const reference = path ? mediaFileReference(path, input.workspaceRoot) : undefined;
   const relativePath = reference?.kind === "file" ? reference.relativePath : undefined;
   return {
     kind: input.kind,
     name: input.name,
     src: input.src,
-    ...(input.downloadable === false || input.pending
-      ? {}
-      : { asset: { environmentId, resource } }),
+    ...(input.pending ? {} : { asset: { environmentId, resource } }),
     ...(reference ? { reference } : {}),
     ...(relativePath &&
     !input.pending &&
@@ -421,9 +409,6 @@ export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props
   readonly imageProps?:
     | Omit<ComponentProps<"img">, "src" | "alt" | "className" | "style">
     | undefined;
-  readonly originalUrl?: string | undefined;
-  readonly framed?: boolean | undefined;
-  readonly fallbackSrc?: string | undefined;
   readonly workspaceRoot?: string | undefined;
   readonly workspaceMutationId?: string | null | undefined;
   readonly onImageExpand?: ((preview: ExpandedImagePreview) => void) | undefined;
@@ -444,23 +429,15 @@ export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props
       : undefined,
   );
   const refreshAssetUrl = useAssetUrlRefresh(props.environmentId, resource);
-  const fallbackSrc = assetUrl._tag === "Failure" ? props.fallbackSrc : undefined;
   const missingFileAccess =
-    assetUrl._tag === "Failure" &&
-    assetUrl.reason === "missing-file-access" &&
-    fallbackSrc === undefined;
+    assetUrl._tag === "Failure" && assetUrl.reason === "missing-file-access";
   const unavailableDetail = missingFileAccess
     ? gt`This connection cannot read host files. Pair again with a new link to view it.`
     : undefined;
-  const src =
-    assetUrl._tag === "Success"
-      ? assetUrl.url + (props.srcFragment ?? "")
-      : fallbackSrc === undefined
-        ? null
-        : fallbackSrc + (props.srcFragment ?? "");
+  const src = assetUrl._tag === "Success" ? assetUrl.url + (props.srcFragment ?? "") : null;
   const knownSize = assetUrl._tag === "Success" ? assetUrl.imageDimensions : undefined;
   const maxHeightRem = props.maxHeightRem ?? 30;
-  const unavailable = assetUrl._tag === "Failure" && fallbackSrc === undefined;
+  const unavailable = assetUrl._tag === "Failure";
   const style =
     props.style ??
     (knownSize
@@ -477,8 +454,6 @@ export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props
     name: props.alt || (props.kind ?? "image"),
     src,
     workspaceRoot: props.workspaceRoot,
-    originalUrl: props.originalUrl,
-    downloadable: fallbackSrc === undefined,
     pending: props.pending,
   });
 
@@ -490,7 +465,6 @@ export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props
         unavailableDetail={unavailableDetail}
         alt={props.alt}
         copyMarkdown={props.copyMarkdown}
-        originalUrl={props.originalUrl}
         style={props.style}
         mediaIdentity={JSON.stringify([props.environmentId, props.resource, props.srcFragment])}
         // Re-signing cannot grant the file access this connection lacks.
@@ -509,15 +483,11 @@ export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props
       alt={props.alt}
       copyMarkdown={props.copyMarkdown}
       standalone={props.standalone ?? true}
-      className={cn(
-        props.framed === false ? undefined : CHAT_MARKDOWN_WORKSPACE_IMAGE_CLASS_NAME,
-        props.className,
-      )}
+      className={cn(CHAT_MARKDOWN_WORKSPACE_IMAGE_CLASS_NAME, props.className)}
       style={style}
       frameStyle={frameStyle}
       imageProps={props.imageProps}
       actionsSource={actionsSource}
-      originalUrl={props.originalUrl}
       onImageExpand={props.onImageExpand}
     />
   );

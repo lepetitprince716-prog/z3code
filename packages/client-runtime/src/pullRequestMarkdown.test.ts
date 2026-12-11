@@ -1,16 +1,10 @@
-import { describe, expect, it, vi } from "@effect/vitest";
-import * as Effect from "effect/Effect";
-import { AtomRegistry } from "effect/reactivity";
+import { describe, expect, it } from "@effect/vitest";
 import type { Root, RootContent } from "mdast";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 
-import {
-  makePullRequestMediaKindAtom,
-  splitPullRequestBody,
-  type PullRequestBodySegment,
-} from "./pullRequestMarkdown.ts";
+import { splitPullRequestBody, type PullRequestBodySegment } from "./pullRequestMarkdown.ts";
 import {
   changeRequestReferenceAutolinker,
   resolveChangeRequestMediaUrl,
@@ -235,37 +229,6 @@ describe("pull request body segmentation", () => {
       { id: "markdown:0", kind: "markdown", text: body, sourceOffset: 0 },
     ]);
   });
-});
-
-describe("extensionless pull request media", () => {
-  it.effect.each([
-    [206, "image/png", "image"],
-    [206, "video/mp4", "video"],
-    [200, "text/html", null],
-  ] as const)("classifies HTTP %i with Content-Type %s", ([status, contentType, kind]) =>
-    Effect.gen(function* () {
-      const cancel = vi.fn();
-      const fetchMedia = vi.fn(
-        async () =>
-          new Response(new ReadableStream({ cancel }), {
-            status,
-            headers: { "content-type": contentType },
-          }),
-      );
-      const url = "https://environment.test/api/assets/signed/upload";
-      const registry = AtomRegistry.make();
-      yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()));
-      const atom = makePullRequestMediaKindAtom(fetchMedia)(url);
-      expect(yield* AtomRegistry.getResult(registry, atom)).toBe(kind);
-      expect(fetchMedia).toHaveBeenCalledWith(
-        url,
-        expect.objectContaining({
-          headers: { Range: "bytes=0-0" },
-        }),
-      );
-      expect(cancel).toHaveBeenCalledOnce();
-    }),
-  );
 });
 
 describe("reference links around lifted media", () => {

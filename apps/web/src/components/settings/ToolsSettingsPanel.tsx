@@ -556,7 +556,6 @@ function McpGatewayServerRow({
         <div className="flex min-w-0 items-center gap-2">
           <McpServerTitle
             name={server.name}
-            icon={server.icon}
             command={config?.transport.type === "stdio"}
             dimmed={turnedOff}
           />
@@ -937,7 +936,6 @@ function AgentMcpServerRows({
               <div className="min-w-0">
                 <McpServerTitle
                   name={server.name}
-                  icon={server.icon}
                   command={server.transport?.type === "stdio"}
                   dimmed={quiet}
                 />
@@ -1016,25 +1014,18 @@ function AgentMcpServerRows({
   );
 }
 
-/** A server's name with its icon: the one it advertises or its site's, else what kind it is. */
 function McpServerTitle({
   name,
-  icon,
   command,
   dimmed = false,
 }: {
   readonly name: string;
-  readonly icon: string | undefined;
   readonly command: boolean;
   readonly dimmed?: boolean;
 }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
-      <McpServerIcon
-        icon={icon}
-        command={command}
-        className={cn("size-4", dimmed && "opacity-55")}
-      />
+      <McpServerIcon command={command} className={cn("size-4", dimmed && "opacity-55")} />
       <SharedTooltipTrigger
         render={
           <span

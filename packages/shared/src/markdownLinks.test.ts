@@ -1,17 +1,22 @@
 import { describe, expect, it } from "vite-plus/test";
 import { serializeComposerFileLink } from "./composerTrigger.ts";
 import {
+  classifyMarkdownImageSource,
   extractInlineCodeSpans,
   extractMarkdownLinkHrefs,
   resolveMarkdownFileLinkTarget,
-} from "./markdownLinks.ts";
-
-import {
   INLINE_CODE_FILE_LINK_REGEX,
   inlineCodeFilePathCandidate,
   isMarkdownFileLinkLabel,
   parseMarkdownFileLink,
 } from "./markdownLinks.ts";
+
+it.each(["https://example.invalid/a.png", "//example.invalid/a.png"])(
+  "classifies %s as a link rather than a renderable source",
+  (uri) => {
+    expect(classifyMarkdownImageSource(uri, "/repo")).toEqual({ _tag: "Remote", uri });
+  },
+);
 
 describe("isMarkdownFileLinkLabel", () => {
   // regression: #15509 descriptive labels are not mistaken for the linked file name
