@@ -1,10 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
-import {
-  ANTIGRAVITY_DEFAULT_MODEL,
-  ProviderInstanceId,
-  ProviderSetupError,
-} from "@t3tools/contracts";
+import { ANTIGRAVITY_DEFAULT_MODEL, ProviderInstanceId } from "@t3tools/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -13,7 +9,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
-import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import { type AcpError, AcpRequestError } from "effect-acp/errors";
 import type * as AcpSchema from "effect-acp/compat";
@@ -58,7 +53,6 @@ const makeFixture = Effect.fn("makeAntigravityTextGenerationFixture")(function* 
     readonly outputs?: ReadonlyArray<string>;
     readonly prompt?: (context: PromptContext) => Effect.Effect<AcpSchema.PromptResponse, AcpError>;
     readonly startError?: AcpError;
-    readonly rejectAdmission?: boolean;
     readonly sessionId?: string;
     readonly startupSkills?: boolean;
     readonly initialModel?: string;
@@ -89,7 +83,6 @@ const makeFixture = Effect.fn("makeAntigravityTextGenerationFixture")(function* 
     thinkingUpdates: [] as Array<string>,
     nativeFilesAtClose: [] as Array<boolean>,
     cancellations: 0,
-    stop: undefined as Effect.Effect<void> | undefined,
   };
   const outputs = [...(options.outputs ?? ['{"title":"Repair login"}'])];
   const incoming: Omit<PromptContext, "cwd" | "emit"> = {
@@ -99,29 +92,6 @@ const makeFixture = Effect.fn("makeAntigravityTextGenerationFixture")(function* 
     createTerminal: () => Effect.die("No terminal handler."),
     extension: () => Effect.die("No extension handler."),
   };
-
-  const withProcess: AntigravityTextGenerationOptions["withProcess"] = (stop, task) =>
-    Effect.gen(function* () {
-      if (options.rejectAdmission) {
-        return yield* new ProviderSetupError({
-          instanceId: modelSelection.instanceId,
-          operation: "launch",
-          detail: "Sign in before starting Antigravity.",
-        });
-      }
-      const scope = yield* Scope.Scope;
-      const child = yield* Effect.forkIn(task, scope);
-      state.stop = Fiber.interrupt(child).pipe(Effect.andThen(stop));
-      yield* Effect.addFinalizer(() =>
-        Effect.sync(() => {
-          state.stop = undefined;
-        }),
-      );
-      return yield* Fiber.await(child).pipe(
-        Effect.flatten,
-        Effect.ensuring(Fiber.interrupt(child)),
-      );
-    });
 
   const makeRuntime: AntigravityTextGenerationOptions["makeRuntime"] = (cwd) =>
     Effect.gen(function* () {
@@ -292,7 +262,6 @@ const makeFixture = Effect.fn("makeAntigravityTextGenerationFixture")(function* 
   const textGeneration = yield* makeAntigravityTextGeneration({
     profileDirectory,
     makeRuntime,
-    withProcess,
   });
   const titleInput = { cwd: projectDirectory, message: "Repair Google login", modelSelection };
   const assertCleaned = Effect.gen(function* () {
@@ -528,20 +497,14 @@ it.layer(NodeServices.layer)("AntigravityTextGeneration", (it) => {
     }),
   );
 
-  it.effect.each(["caller"] as const)("closes all helper resources when stopped by %s", (source) =>
+  it.effect("closes all helper resources when stopped by the caller", () =>
     Effect.gen(function* () {
       const fixture = yield* makeFixture({ prompt: () => Effect.never });
       const child = yield* fixture.textGeneration
         .generateThreadTitle(fixture.titleInput)
         .pipe(Effect.forkChild);
       yield* Deferred.await(fixture.enteredPrompt);
-      if (source === "caller") {
-        yield* Fiber.interrupt(child);
-      } else {
-        if (!fixture.state.stop) return yield* Effect.die("No tracked helper to stop.");
-        yield* fixture.state.stop;
-        yield* Fiber.await(child);
-      }
+      yield* Fiber.interrupt(child);
       expect(fixture.state.cancellations).toBe(1);
       yield* fixture.assertCleaned;
     }),

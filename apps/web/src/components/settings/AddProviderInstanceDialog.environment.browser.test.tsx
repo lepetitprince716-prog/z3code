@@ -36,22 +36,6 @@ vi.mock(import("../ui/toast"), async (original) => {
   const actual = await original();
   return { ...actual, toastManager: { ...actual.toastManager, add: actions.toast } };
 });
-vi.mock(import("./ProviderWizardAuthenticationStep"), async (original) => ({
-  ...(await original()),
-  ProviderWizardAuthenticationStep: (props: {
-    environmentId: string;
-    instanceId: string;
-    onFinish: () => void;
-  }) => (
-    <section aria-label="Sign-in step">
-      {props.environmentId}/{props.instanceId}
-      <button type="button" onClick={props.onFinish}>
-        Finish sign-in
-      </button>
-    </section>
-  ),
-}));
-
 import { AddProviderInstanceDialog } from "./AddProviderInstanceDialog";
 
 const remoteEnvironmentId = EnvironmentId.make("remote-device");
@@ -81,7 +65,6 @@ async function type(selector: string, value: string) {
   await userEvent.fill(input(selector), value);
   await act(async () => input(selector).blur());
 }
-const signInStep = () => document.querySelector('[aria-label="Sign-in step"]');
 
 function setup() {
   actions.canManageProviders = true;
@@ -99,7 +82,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
       providerInstances: { codex_2: { driver: "codex", enabled: false } },
     });
     await using _screen = await render(dialog());
-    await click("Configure manually");
+    await click("Next");
     await click("Next");
     await click("Add instance");
     expect(settingsHooks.mutate).toHaveBeenCalledWith({
@@ -158,6 +141,5 @@ describe("AddProviderInstanceDialog environment routing", () => {
       },
     });
     expect(actions.onOpenChange).toHaveBeenCalledWith(false);
-    expect(signInStep()).toBeNull();
   });
 });

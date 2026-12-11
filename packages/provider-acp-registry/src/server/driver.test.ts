@@ -112,7 +112,6 @@ describe("acpRegistrySnapshotReadiness", () => {
       },
     });
     expect(snapshot.auth.status).toBe("unknown");
-    expect(snapshot.setup?.canAuthenticate).toBe(false);
     expect(
       applyAcpRegistryLiveConfiguration(
         snapshot,

@@ -210,7 +210,6 @@ function withFakeCodexEnv<A, E, R>(
     models?: ReadonlyArray<string>;
     defaultModel?: string;
     customModels?: ReadonlyArray<string>;
-    managedRuntime?: boolean;
     cliVersion?: string | null;
   },
   effectFn: (textGeneration: TextGeneration.TextGeneration["Service"]) => Effect.Effect<A, E, R>,
@@ -237,13 +236,6 @@ function withFakeCodexEnv<A, E, R>(
           capabilities: null,
         })),
       }),
-      input.managedRuntime
-        ? Effect.succeed({
-            config,
-            environment: input.environment ?? process.env,
-            revision: "test",
-          })
-        : undefined,
     );
     return yield* effectFn(textGeneration);
   }).pipe(Effect.scoped);

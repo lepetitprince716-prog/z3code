@@ -4,13 +4,10 @@ import {
   ProviderInstanceId,
   ProviderSessionId,
   ThreadId,
-  ProviderSetupError,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
-import * as Stream from "effect/Stream";
-import type { ProviderAuthController } from "../provider/ProviderAuthService.ts";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import * as ModelManifest from "../provider/ModelManifest.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
@@ -19,7 +16,6 @@ import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter"
 
 const driver = ProviderDriverKind.make("codex");
 const personalId = ProviderInstanceId.make("codex_personal");
-const workId = ProviderInstanceId.make("codex_work");
 
 const makeAdapter = (
   instanceId: ProviderInstanceId,
@@ -55,11 +51,6 @@ const makeInstance = (
 });
 
 const personalAdapter = makeAdapter(personalId);
-const workAdapter = makeAdapter(workId);
-const instances = [
-  makeInstance(personalId, personalAdapter),
-  makeInstance(workId, workAdapter),
-] as const;
 const layerRegistry = ProviderAdapterRegistry.layerFromProviderInstanceRegistry.pipe(
   Layer.provide(ModelManifest.layerTest),
 );
@@ -99,55 +90,4 @@ it.effect("refuses a session only when a fresh probe still rates the version bro
     const handshake = { ...opened, checksVersionAtHandshake: true };
     assert.isTrue(Exit.isSuccess(yield* openOn(makeInstance(personalId, handshake, "0.100.0"))));
   }),
-);
-
-it.effect(
-  "blocks a new session while another instance changes their shared provider credentials",
-  () =>
-    Effect.gen(function* () {
-      const unused = () => Effect.die("unused auth operation");
-      const auth: ProviderAuthController = {
-        credentialBinding: { owner: "provider", key: "shared-cli" },
-        isChangingCredentials: Effect.succeed(false),
-        start: unused,
-        complete: unused,
-        cancel: unused,
-        logout: unused,
-        subscribe: () => Stream.empty,
-      };
-      const related = [
-        { ...instances[0], auth },
-        { ...instances[1], auth: { ...auth, isChangingCredentials: Effect.succeed(true) } },
-      ];
-      const registry = yield* Effect.service(
-        ProviderAdapterRegistry.ProviderAdapterRegistryV2,
-      ).pipe(
-        Effect.provide(
-          layerRegistry.pipe(
-            Layer.provide(
-              Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
-                getInstance: (id) =>
-                  Effect.succeed(related.find((instance) => instance.instanceId === id)),
-                listInstances: Effect.succeed(related),
-              }),
-            ),
-          ),
-        ),
-      );
-      const adapter = yield* registry.get(personalId);
-      const error = yield* adapter
-        .openSession({
-          threadId: ThreadId.make("new-thread"),
-          providerSessionId: ProviderSessionId.make("new-session"),
-          modelSelection: { instanceId: personalId, model: "test-model" },
-          runtimePolicy: {
-            runtimeMode: "full-access",
-            interactionMode: "default",
-            cwd: "/workspace",
-          },
-        })
-        .pipe(Effect.flip);
-      assert.instanceOf(error, ProviderAdapter.ProviderAdapterOpenSessionError);
-      assert.instanceOf(error.cause, ProviderSetupError);
-    }),
 );

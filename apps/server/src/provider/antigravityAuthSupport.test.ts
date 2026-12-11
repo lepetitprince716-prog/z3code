@@ -11,7 +11,6 @@ import * as AcpErrors from "effect-acp/errors";
 import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
 
 import {
-  ANTIGRAVITY_AUTH_BROWSER_MARKER,
   ANTIGRAVITY_AUTH_STDOUT_PREFIX,
   ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE,
   type AntigravityAuthConfig,
@@ -20,8 +19,6 @@ import {
   isAntigravitySignInRequiredError,
   makeAntigravityStderrHandler,
   makeAntigravityStdoutTransform,
-  antigravityLoginResponse,
-  parseAntigravityAuthorizationUrl,
   prepareAntigravityProfile,
 } from "./antigravityAuthSupport.ts";
 
@@ -149,81 +146,6 @@ describe("Antigravity process environment", () => {
 });
 
 describe("Antigravity authorization URL", () => {
-  it.effect(
-    "rejects other origins, ambiguous state, and non-loopback redirects without retaining them",
-    () =>
-      Effect.gen(function* () {
-        const invalidUrls = [
-          authorizationUrl.replace("https:", "http:"),
-          authorizationUrl.replace("accounts.google.com", "accounts.google.com.example.invalid"),
-          authorizationUrl.replace("accounts.google.com", "secret@accounts.google.com"),
-          authorizationUrl.replace("/o/oauth2/v2/auth", "/another-path"),
-          `${authorizationUrl}#secret-fragment`,
-          `${authorizationUrl}&state=another-state`,
-          authorizationUrl.replace("test-opaque-state", ""),
-          authorizationUrl.replace("test-opaque-state", "opaque%0astate"),
-          authorizationUrl.replace("127.0.0.1", "localhost"),
-          authorizationUrl.replace("127.0.0.1", "169.254.169.254"),
-          authorizationUrl.replace("46353", "80"),
-          authorizationUrl.replace("46353", "70000"),
-          authorizationUrl.replace("46353%2F", "46353%2Fother"),
-          authorizationUrl.replace("response_type=code", "response_type=token"),
-          "not a URL containing secret-code",
-        ];
-        for (const invalidUrl of invalidUrls) {
-          const result = yield* parseAntigravityAuthorizationUrl(invalidUrl).pipe(Effect.result);
-          expect(Result.isFailure(result)).toBe(true);
-          if (Result.isSuccess(result)) continue;
-          expect(result.failure._tag).toBe("AcpTransportError");
-          expect(encodeUnknownJson(result.failure)).not.toContain("test-opaque-state");
-          expect(encodeUnknownJson(result.failure)).not.toContain("secret-code");
-          expect(encodeUnknownJson(result.failure)).not.toContain(invalidUrl);
-        }
-      }),
-  );
-});
-
-describe("Antigravity code sign-in", () => {
-  const loginUrl =
-    "https://accounts.google.com/o/oauth2/auth?access_type=offline&code_challenge_method=S256&redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback&response_type=code&state=login-state";
-
-  it.effect("accepts the agy CLI's link and only a code or page URL for that sign-in", () =>
-    Effect.gen(function* () {
-      const pending = yield* parseAntigravityAuthorizationUrl(loginUrl, "code");
-      expect(pending.redirectUri).toBe("https://antigravity.google/oauth-callback");
-      for (const other of [
-        loginUrl.replace("antigravity.google", "antigravity.google.example.invalid"),
-        loginUrl.replace("/o/oauth2/auth", "/o/oauth2/v2/auth"),
-      ]) {
-        expect(
-          Result.isFailure(
-            yield* parseAntigravityAuthorizationUrl(other, "code").pipe(Effect.result),
-          ),
-        ).toBe(true);
-      }
-      expect(
-        Result.isFailure(yield* parseAntigravityAuthorizationUrl(loginUrl).pipe(Effect.result)),
-      ).toBe(true);
-
-      const page = "https://antigravity.google/oauth-callback?state=login-state&code=4%2F0Ab-c";
-      expect(antigravityLoginResponse(pending, " 4/0Ab-code_1.x~ ")).toBe("4/0Ab-code_1.x~");
-      expect(antigravityLoginResponse(pending, page)).toBe(page);
-      for (const invalid of [
-        "",
-        "4/0Ab code",
-        "4/0Ab\nsecond line",
-        page.replace("login-state", "other-state"),
-        page.replace("antigravity.google", "evil.example"),
-        page.replace("&code=4%2F0Ab-c", ""),
-        `${page}&code=again`,
-      ]) {
-        expect(antigravityLoginResponse(pending, invalid)).toBeUndefined();
-      }
-    }),
-  );
-});
-
-describe("Antigravity sign-in errors", () => {
   it("recognizes native auth-required errors and the blocked-login transport error", () => {
     expect(isAntigravitySignInRequiredError(AcpErrors.AcpRequestError.authRequired())).toBe(true);
     // The 1.5 CLI's `authenticate` answer when it has no sign-in and no display to open a browser on.
@@ -246,28 +168,6 @@ describe("Antigravity sign-in errors", () => {
 });
 
 describe("Antigravity stdout compatibility", () => {
-  it.effect(
-    "handles fragmented login lines between JSON messages without changing protocol bytes",
-    () =>
-      Effect.gen(function* () {
-        const urls: string[] = [];
-        const jsonBefore = '{"jsonrpc":"2.0","id":1,"result":{}}\r\n';
-        const jsonAfter = '{"jsonrpc":"2.0","id":2,"result":{"text":"café"}}\n';
-        const chunks = [
-          encode(`${jsonBefore}${ANTIGRAVITY_AUTH_STDOUT_PREFIX.slice(0, 7)}`),
-          encode(ANTIGRAVITY_AUTH_STDOUT_PREFIX.slice(7)),
-          encode(authorizationUrl.slice(0, 40)),
-          encode(`${authorizationUrl.slice(40)}\r`),
-          encode(`\n${jsonAfter}`),
-        ];
-        const result = yield* makeAntigravityStdoutTransform({
-          onAuthorizationUrl: (url) => Effect.sync(() => void urls.push(url)),
-        })(Stream.fromIterable(chunks)).pipe(Stream.decodeText(), Stream.mkString);
-        expect(result).toBe(`${jsonBefore}${jsonAfter}`);
-        expect(urls).toEqual([authorizationUrl]);
-      }),
-  );
-
   it.effect("ends normal work with a safe sign-in error instead of waiting for OAuth", () =>
     Effect.gen(function* () {
       const result = yield* makeAntigravityStdoutTransform()(Stream.make(encode(authLine))).pipe(
@@ -294,22 +194,6 @@ describe("Antigravity stderr compatibility", () => {
         `${ANTIGRAVITY_AUTH_STDOUT_PREFIX}${authorizationUrl}\n`,
       ).pipe(Effect.flip);
       expect(isAntigravitySignInRequiredError(error)).toBe(true);
-    }),
-  );
-
-  it.effect("forwards a fragmented browser-helper URL without exposing other stderr", () =>
-    Effect.gen(function* () {
-      const urls: string[] = [];
-      const markerLine = `${ANTIGRAVITY_AUTH_BROWSER_MARKER}${encodeUnknownJson(authorizationUrl)}\n`;
-      const handleStderr = makeAntigravityStderrHandler({
-        onAuthorizationUrl: (url) => Effect.sync(() => void urls.push(url)),
-      });
-
-      yield* handleStderr(`native log\n${markerLine.slice(0, 12)}`);
-      yield* handleStderr(markerLine.slice(12, 70));
-      yield* handleStderr(`${markerLine.slice(70)}another native log\n`);
-
-      expect(urls).toEqual([authorizationUrl]);
     }),
   );
 });

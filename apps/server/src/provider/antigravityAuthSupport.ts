@@ -28,7 +28,7 @@ export const ANTIGRAVITY_AUTH_STDOUT_PREFIX =
   "Open the following link to authenticate the ACP server: ";
 export const ANTIGRAVITY_AUTH_BROWSER_MARKER = "__T3_ANTIGRAVITY_AUTH_URL__";
 export const ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE =
-  "Sign in to Antigravity in Settings before you continue.";
+  "Run agy acp --login in a terminal before using Antigravity.";
 
 const maxAuthorizationUrlLength = 16_384;
 const maxBrowserHelperLineLength =
@@ -37,7 +37,6 @@ const maxBrowserHelperLineLength =
   2;
 const maxStdoutLineBytes = 16 * 1024 * 1024;
 const authPrefixBytes = new TextEncoder().encode(ANTIGRAVITY_AUTH_STDOUT_PREFIX);
-const decodeUrl = Schema.decodeUnknownEffect(Schema.URLFromString);
 const decodeBrowserHelperUrl = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.String));
 const ProfileSettingsFile = Schema.Struct({
   auth: Schema.Struct({ type: Schema.String }),
@@ -104,10 +103,6 @@ const ANTIGRAVITY_PERSONAL_AUTH: AntigravityAuthConfig = {
   gcpLocation: "",
 };
 
-export function antigravityAuthUsesBrowser(authMethod: AntigravityAuthMethod): boolean {
-  return authMethod === "oauth-personal" || authMethod === "oauth-business";
-}
-
 export function antigravityAuthLabel(authMethod: AntigravityAuthMethod): string {
   switch (authMethod) {
     case "oauth-personal":
@@ -151,12 +146,6 @@ function antigravityProfileSettings(auth: AntigravityAuthConfig): string {
     auth: { type: auth.authMethod },
     ...(Object.keys(gcp).length > 0 ? { gcp } : {}),
   })}\n`;
-}
-
-export interface AntigravityAuthorizationUrl {
-  readonly authorizationUrl: string;
-  readonly redirectUri: string;
-  readonly state: string;
 }
 
 function authSupportError(detail: string) {
@@ -601,97 +590,12 @@ export function buildAntigravityAcpSpawnInput(input: {
   };
 }
 
-/** Where `agy acp --login` sends Google; the page shows a code the user pastes back. */
-const ANTIGRAVITY_CODE_REDIRECT_URI = "https://antigravity.google/oauth-callback";
-
-export const parseAntigravityAuthorizationUrl = Effect.fn("parseAntigravityAuthorizationUrl")(
-  function* (
-    authorizationUrl: string,
-    kind: "loopback" | "code" = "loopback",
-  ): Effect.fn.Return<AntigravityAuthorizationUrl, AcpErrors.AcpError> {
-    const invalidUrl = () =>
-      authSupportError("Antigravity returned an invalid Google sign-in URL.");
-    if (authorizationUrl.length > maxAuthorizationUrlLength || /\s/.test(authorizationUrl)) {
-      return yield* invalidUrl();
-    }
-    const url = yield* decodeUrl(authorizationUrl).pipe(Effect.mapError(invalidUrl));
-    const state = url.searchParams.get("state");
-    const redirectUri = url.searchParams.get("redirect_uri");
-    if (
-      url.origin !== "https://accounts.google.com" ||
-      url.pathname !== (kind === "loopback" ? "/o/oauth2/v2/auth" : "/o/oauth2/auth") ||
-      url.username !== "" ||
-      url.password !== "" ||
-      url.hash !== "" ||
-      url.searchParams.getAll("state").length !== 1 ||
-      url.searchParams.getAll("redirect_uri").length !== 1 ||
-      url.searchParams.getAll("response_type").length !== 1 ||
-      url.searchParams.get("response_type") !== "code" ||
-      state === null ||
-      state.length === 0 ||
-      state.length > 512 ||
-      /\s/.test(state) ||
-      redirectUri === null ||
-      (kind === "loopback"
-        ? !/^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}\/$/.test(redirectUri)
-        : redirectUri !== ANTIGRAVITY_CODE_REDIRECT_URI)
-    ) {
-      return yield* invalidUrl();
-    }
-    if (kind === "code") return { authorizationUrl, redirectUri, state };
-    const redirect = yield* decodeUrl(redirectUri).pipe(Effect.mapError(invalidUrl));
-    if (Number(redirect.port) < 1_024) return yield* invalidUrl();
-    return { authorizationUrl, redirectUri, state };
-  },
-);
-
-/**
- * What `agy acp --login` reads after its link: the code the Antigravity page shows, or that page's
- * URL, which must answer this sign-in. Undefined for anything else, including any line break.
- */
-export function antigravityLoginResponse(
-  pending: AntigravityAuthorizationUrl,
-  response: string,
-): string | undefined {
-  const value = response.trim();
-  if (/^[\w./~-]{1,2048}$/.test(value)) return value;
-  if (value.length > maxAuthorizationUrlLength || /\s/.test(value)) return undefined;
-  const url = URL.parse(value);
-  if (
-    url === null ||
-    `${url.origin}${url.pathname}` !== pending.redirectUri ||
-    url.username !== "" ||
-    url.password !== "" ||
-    url.searchParams.getAll("state").length !== 1 ||
-    url.searchParams.get("state") !== pending.state ||
-    url.searchParams.getAll("code").length !== 1 ||
-    !url.searchParams.get("code")
-  ) {
-    return undefined;
-  }
-  return value;
-}
-
-export function makeAntigravityStdoutTransform(
-  input: {
-    readonly onAuthorizationUrl?: (
-      authorizationUrl: string,
-    ) => Effect.Effect<void, AcpErrors.AcpError>;
-  } = {},
-) {
+export function makeAntigravityStdoutTransform() {
   const handleLine = Effect.fn("antigravityAuthSupport.handleStdoutLine")(function* (
     line: Uint8Array,
   ) {
     if (!authPrefixBytes.every((byte, index) => line[index] === byte)) return [line];
-    const message = new TextDecoder().decode(line).replace(/\r?\n$/, "");
-    const request = yield* parseAntigravityAuthorizationUrl(
-      message.slice(ANTIGRAVITY_AUTH_STDOUT_PREFIX.length),
-    );
-    if (!input.onAuthorizationUrl) {
-      return yield* authSupportError(ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE);
-    }
-    yield* input.onAuthorizationUrl(request.authorizationUrl);
-    return [];
+    return yield* authSupportError(ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE);
   });
 
   return (
@@ -738,34 +642,21 @@ export function makeAntigravityStdoutTransform(
     });
 }
 
-export function makeAntigravityStderrHandler(
-  input: {
-    readonly onAuthorizationUrl?: (
-      authorizationUrl: string,
-    ) => Effect.Effect<void, AcpErrors.AcpError>;
-  } = {},
-) {
+export function makeAntigravityStderrHandler() {
   let pending = "";
   // Untraced: this runs for every stderr line.
   const handleLine = Effect.fnUntraced(function* (line: string) {
     const message = line.endsWith("\r") ? line.slice(0, -1) : line;
     if (message.length > maxBrowserHelperLineLength) return;
-    const url = message.startsWith(ANTIGRAVITY_AUTH_STDOUT_PREFIX)
-      ? Effect.succeed(message.slice(ANTIGRAVITY_AUTH_STDOUT_PREFIX.length))
-      : message.startsWith(ANTIGRAVITY_AUTH_BROWSER_MARKER)
-        ? decodeBrowserHelperUrl(message.slice(ANTIGRAVITY_AUTH_BROWSER_MARKER.length))
-        : undefined;
-    if (url === undefined) return;
-    yield* url.pipe(
-      Effect.flatMap(parseAntigravityAuthorizationUrl),
-      Effect.matchEffect({
-        onFailure: () => Effect.void,
-        onSuccess: (request) =>
-          input.onAuthorizationUrl
-            ? input.onAuthorizationUrl(request.authorizationUrl)
-            : Effect.fail(authSupportError(ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE)),
-      }),
-    );
+    if (message.startsWith(ANTIGRAVITY_AUTH_STDOUT_PREFIX)) {
+      return yield* authSupportError(ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE);
+    }
+    if (message.startsWith(ANTIGRAVITY_AUTH_BROWSER_MARKER)) {
+      const url = yield* decodeBrowserHelperUrl(
+        message.slice(ANTIGRAVITY_AUTH_BROWSER_MARKER.length),
+      ).pipe(Effect.option);
+      if (Option.isSome(url)) return yield* authSupportError(ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE);
+    }
   });
 
   return Effect.fn("antigravityAuthSupport.handleStderr")(function* (text: string) {

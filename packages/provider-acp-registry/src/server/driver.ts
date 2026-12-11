@@ -244,7 +244,6 @@ function baseSnapshot(
     readonly version: string | null;
     readonly status: ServerProvider["status"];
     readonly auth: ServerProvider["auth"];
-    readonly documentationUrl?: string;
     readonly message?: string;
     readonly probe?: AcpRegistryConfigurationProbeResult;
     readonly probeError?: AcpRegistryOperationError;
@@ -262,11 +261,6 @@ function baseSnapshot(
     status: input.settings.enabled ? input.status : "disabled",
     auth: input.auth,
     checkedAt: input.checkedAt,
-    setup: {
-      canInstall: false,
-      ...(input.documentationUrl ? { documentationUrl: input.documentationUrl } : {}),
-      canAuthenticate: false,
-    },
     ...(input.message ? { message: input.message } : {}),
     models: modelsFromDiscovery(input.probe?.probe, input.settings.customModels),
     ...(input.probe === undefined
