@@ -1642,7 +1642,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
       organization: "Example Corp",
       settings: {
         defaultRuntimeMode: { value: "approval-required", locked: false },
-        removeAgentCreditsOnMerge: { value: false, locked: true },
+        newWorktreesStartFromOrigin: { value: false, locked: true },
       },
     };
 
@@ -1674,44 +1674,47 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         yield* fs.writeFileString(
           config.settingsPath,
           JSON.stringify({
-            removeAgentCreditsOnMerge: true,
-            projectSettingsOverrides: { [projectId]: { removeAgentCreditsOnMerge: true } },
+            newWorktreesStartFromOrigin: true,
+            projectSettingsOverrides: { [projectId]: { newWorktreesStartFromOrigin: true } },
           }),
         );
 
         const settings = yield* service.getSettings;
-        assert.isFalse(settings.removeAgentCreditsOnMerge);
-        assert.isFalse(settings.projectSettingsOverrides[projectId]?.removeAgentCreditsOnMerge);
+        assert.isFalse(settings.newWorktreesStartFromOrigin);
+        assert.isFalse(settings.projectSettingsOverrides[projectId]?.newWorktreesStartFromOrigin);
         assert.deepEqual(service.managedPolicy, {
           organization: "Example Corp",
-          lockedSettings: ["removeAgentCreditsOnMerge"],
+          lockedSettings: ["newWorktreesStartFromOrigin"],
         });
 
         const rejected = yield* service
-          .updateSettings({ removeAgentCreditsOnMerge: true, defaultAutoPull: true })
+          .updateSettings({ newWorktreesStartFromOrigin: true, defaultAutoPull: true })
           .pipe(Effect.flip);
         assert.equal(rejected.operation, "write-managed-setting");
-        assert.equal(rejected.managedSetting, "removeAgentCreditsOnMerge");
+        assert.equal(rejected.managedSetting, "newWorktreesStartFromOrigin");
         assert.equal(
           rejected.message,
-          "removeAgentCreditsOnMerge is managed by Example Corp and cannot be changed.",
+          "newWorktreesStartFromOrigin is managed by Example Corp and cannot be changed.",
         );
         assert.isFalse((yield* service.getSettings).defaultAutoPull);
 
         const projectRejected = yield* service
           .updateSettings({
-            projectSettingsOverrides: { [projectId]: { removeAgentCreditsOnMerge: true } },
+            projectSettingsOverrides: { [projectId]: { newWorktreesStartFromOrigin: true } },
           })
           .pipe(Effect.flip);
-        assert.equal(projectRejected.managedSetting, "removeAgentCreditsOnMerge");
+        assert.equal(projectRejected.managedSetting, "newWorktreesStartFromOrigin");
 
         // Unrelated writes, and writes that keep the locked value, go through.
-        yield* service.updateSettings({ removeAgentCreditsOnMerge: false, defaultAutoPull: true });
+        yield* service.updateSettings({
+          newWorktreesStartFromOrigin: false,
+          defaultAutoPull: true,
+        });
         assert.isTrue((yield* service.getSettings).defaultAutoPull);
 
         // The user's own value stays on disk, ready for when the policy is removed.
         const stored = JSON.parse(yield* fs.readFileString(config.settingsPath));
-        assert.isTrue(stored.removeAgentCreditsOnMerge);
+        assert.isTrue(stored.newWorktreesStartFromOrigin);
       }).pipe(Effect.provide(layerServerSettings(policy))),
     );
 

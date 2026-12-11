@@ -1597,6 +1597,9 @@ const make = Effect.gen(function* () {
         // A worktree is unchanged before its first commit, so only finished threads qualify.
         const unchangedApplies =
           settings.worktreeUnchanged && (settledThread !== undefined || thread.archivedAt !== null);
+        const mergeApplies =
+          settings.worktreeOnMerge && thread.lineage.relationshipToParent === "subagent";
+        const subagentFinished = mergeApplies && settledThread !== undefined;
         let eligible = deleted || old || settled;
         let removalReason = deleted
           ? "thread was deleted"
@@ -1610,11 +1613,11 @@ const make = Effect.gen(function* () {
               ? settledFor === null
                 ? "not settled"
                 : `settled for ${settledDays} of ${formatDays(settings.worktreeSettledAfterDays)}`
-              : settings.worktreeOnMerge
+              : subagentFinished
                 ? "not merged"
                 : unchangedApplies
                   ? "has commits beyond the default branch"
-                  : settings.worktreeUnchanged
+                  : settings.worktreeUnchanged || mergeApplies
                     ? "not settled"
                     : "no rules apply";
         // The merge and unchanged rules read Git, which a scratch folder does not have.
@@ -1625,7 +1628,7 @@ const make = Effect.gen(function* () {
               : "no rules apply",
           );
         // Only Git-based rules can make a not-yet-due worktree eligible, so skip Git otherwise.
-        if (!eligible && !unchangedApplies && !settings.worktreeOnMerge) return keep(notDueReason);
+        if (!eligible && !unchangedApplies && !subagentFinished) return keep(notDueReason);
         // Re-read this path's threads and sessions so new activity cancels removal; full per-worktree snapshots take seconds.
         const blockedSinceCheck = Effect.fnUntraced(function* () {
           const latestProjects = yield* projectStore.listShells();
@@ -1977,11 +1980,6 @@ const make = Effect.gen(function* () {
               remote === null
                 ? "no commits beyond the project branch"
                 : "no commits beyond the default branch";
-          // A finished subagent's work can reach the default branch through its parent.
-          const subagentFinished =
-            settings.worktreeOnMerge &&
-            thread.lineage.relationshipToParent === "subagent" &&
-            settledThread !== undefined;
           if (!eligible && integrated && remote !== null && subagentFinished) {
             eligible = true;
             removalReason = "work is on the default branch";

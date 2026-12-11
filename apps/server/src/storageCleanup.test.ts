@@ -2430,21 +2430,35 @@ describe("storage cleanup reports and local file policies", () => {
     { days: 8, reason: "Inactive for 1 of 8 days" },
     { days: 1, reason: "Inactive for 1 of 1 day" },
     { days: null, reason: "No rules apply" },
-  ])("keeps an ineligible age/delete-only worktree without Git ($days)", ({ days, reason }) =>
+    { days: null, onMerge: true, reason: "No rules apply" },
+    { days: null, onMerge: true, subagent: true, reason: "Not settled" },
+  ])("keeps an ineligible worktree without Git (%j)", ({ days, onMerge, subagent, reason }) =>
     runCleanupTest(
       Effect.gen(function* () {
         yield* TestClock.setTime(NOW_MS);
         const fixture = yield* cleanupFixture({
           ...DEFAULT_SERVER_SETTINGS.storageCleanup,
           worktreeAfterDays: days,
-          worktreeOnDelete: true,
+          worktreeOnDelete: !onMerge,
+          worktreeOnMerge: onMerge ?? false,
         });
+        const parent = shell({ id: ThreadId.make("parent") });
         fixture.setThreads([
           shell({
             branch: "feature",
             worktreePath: fixture.worktree,
             latestUserMessageAt: at(-DAY_MS),
+            ...(subagent
+              ? {
+                  lineage: {
+                    parentThreadId: parent.id,
+                    rootThreadId: parent.id,
+                    relationshipToParent: "subagent" as const,
+                  },
+                }
+              : {}),
           }),
+          ...(subagent ? [parent] : []),
         ]);
         yield* fixture.fs.writeFileString(`${fixture.worktree}/tracked.txt`, "local edit\n");
         const report = yield* fixture.service.runNow;
@@ -2690,7 +2704,7 @@ describe("storage cleanup reports and local file policies", () => {
     ["unchanged", "removed", "No commits beyond the project branch"],
     ["unmerged", "kept", "Has commits beyond the project branch"],
     ["detached", "kept", "Project branch is unavailable"],
-    ["merged-only", "kept", "No remote is configured for merged-worktree cleanup"],
+    ["merged-only", "kept", "No rules apply"],
   ] as const)("cleans archived local-only worktrees: %s", ([state, outcome, reason]) =>
     runCleanupTest(
       Effect.gen(function* () {

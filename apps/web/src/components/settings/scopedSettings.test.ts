@@ -526,12 +526,12 @@ describe("scoped settings writes", () => {
           planScopedSettingsClear(checkout, current, ["newWorktreesStartFromOrigin"]),
         ),
         save((current) =>
-          planScopedSettingsPatch(checkout, current, { removeAgentCreditsOnMerge: true }),
+          planScopedSettingsPatch(checkout, current, { continueThreadsAfterServerUpdate: true }),
         ),
       ]);
       expect(host.stored().projectSettingsOverrides[projectId]).toEqual({
         defaultAutoPull: true,
-        removeAgentCreditsOnMerge: true,
+        continueThreadsAfterServerUpdate: true,
       });
       // The first save's push arrives late, after the newer saves have finished.
       copy = (await host.persistServer.mock.results[0]!.value).value;
@@ -540,7 +540,7 @@ describe("scoped settings writes", () => {
       );
       expect(host.stored().projectSettingsOverrides[projectId]).toEqual({
         defaultAutoPull: true,
-        removeAgentCreditsOnMerge: true,
+        continueThreadsAfterServerUpdate: true,
         defaultThreadEnvMode: "worktree",
       });
     });
@@ -560,7 +560,7 @@ describe("scoped settings writes", () => {
       };
       await edit({ defaultAutoPull: true });
       const restored = host.stored().projectSettingsOverrides[projectId]!;
-      await edit({ removeAgentCreditsOnMerge: true });
+      await edit({ continueThreadsAfterServerUpdate: true });
       // Another client restores the first save's override, and its push reaches this client.
       await host.persistServer({
         input: { patch: { projectSettingsOverrides: { [projectId]: restored } } },
@@ -593,14 +593,14 @@ describe("scoped settings writes", () => {
       await edit({ defaultAutoPull: true });
       const [first, second] = await responses();
       copy = first!;
-      await edit({ removeAgentCreditsOnMerge: true });
+      await edit({ continueThreadsAfterServerUpdate: true });
       // The same copy is still current for the next edit.
       await edit({ newWorktreesStartFromOrigin: true });
       copy = second!;
       await edit({ defaultThreadEnvMode: "worktree" });
       expect(host.stored().projectSettingsOverrides[projectId]).toEqual({
         defaultAutoPull: true,
-        removeAgentCreditsOnMerge: true,
+        continueThreadsAfterServerUpdate: true,
         newWorktreesStartFromOrigin: true,
         defaultThreadEnvMode: "worktree",
       });
@@ -631,10 +631,10 @@ describe("scoped settings writes", () => {
         },
       });
       copy = host.stored();
-      await edit({ removeAgentCreditsOnMerge: true });
+      await edit({ continueThreadsAfterServerUpdate: true });
       expect(host.stored().projectSettingsOverrides[projectId]).toEqual({
         newWorktreesStartFromOrigin: false,
-        removeAgentCreditsOnMerge: true,
+        continueThreadsAfterServerUpdate: true,
       });
     });
   });

@@ -19,7 +19,7 @@ A managed policy lets an administrator set defaults, lock settings, and restrict
   "supportUrl": "https://it.example.com/t3",
   "settings": {
     "defaultRuntimeMode": { "value": "approval-required", "locked": false },
-    "removeAgentCreditsOnMerge": { "value": true, "locked": true }
+    "newWorktreesStartFromOrigin": { "value": true, "locked": true }
   },
   "limits": {
     "maxRuntimeMode": "auto-accept-edits",
