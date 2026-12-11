@@ -1,4 +1,4 @@
-import type { EnvironmentId, UsageLimitsReport } from "@t3tools/contracts";
+import type { UsageLimitsReport } from "@t3tools/contracts";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
@@ -10,7 +10,7 @@ import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { Button } from "../ui/button";
 import { providerClients } from "../settings/providerDriverMeta";
 import { RedactedSensitiveText } from "../settings/RedactedSensitiveText";
-import { LimitWindows, ResetCredits } from "../usage/UsageLimits";
+import { LimitWindows } from "../usage/UsageLimits";
 import { ComposerBanner } from "./ComposerBanner";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 
@@ -50,7 +50,6 @@ function AccountSummary({ account }: { readonly account: UsageLimitsReport["acco
 export function usageLimitsBannerItem(
   id: string,
   report: UsageLimitsReport,
-  environmentId: EnvironmentId,
   onDismiss: () => void,
   resolve: MessageResolver = m,
 ): ComposerBannerStackItem {
@@ -77,7 +76,7 @@ export function usageLimitsBannerItem(
     description: summary,
     dismissLabel: resolve(msg("Dismiss usage limits")),
     onDismiss,
-    children: <UsageLimitsBannerBody report={report} environmentId={environmentId} />,
+    children: <UsageLimitsBannerBody report={report} />,
   };
 }
 
@@ -129,22 +128,13 @@ export function modelFallbackBannerItem(
   };
 }
 
-function UsageLimitsBannerBody({
-  report,
-  environmentId,
-}: {
-  readonly report: UsageLimitsReport;
-  readonly environmentId: EnvironmentId;
-}) {
+function UsageLimitsBannerBody({ report }: { readonly report: UsageLimitsReport }) {
   const messages = useMessages();
   const now = Date.parse(report.createdAt);
   return (
     <ComposerBanner.Scroll>
       <ComposerBanner.Body className="flex flex-col gap-2 pt-1 pb-1.5 pe-2">
         {report.accounts.map((account) => {
-          const resetCreditInput =
-            account.resetCreditInput ??
-            (account.instanceId ? { instanceId: account.instanceId } : undefined);
           const notice = limitsNotice(account.limits, messages);
           const externalUsage = account.limits.externalUsage;
           return (
@@ -175,13 +165,8 @@ function UsageLimitsBannerBody({
                   <T>Manage usage</T>
                 </Button>
               ) : null}
-              {resetCreditInput && account.limits.resetCredits ? (
-                <ResetCredits
-                  environmentId={environmentId}
-                  input={resetCreditInput}
-                  credits={account.limits.resetCredits}
-                  now={now}
-                />
+              {account.limits.resetCredits && account.limits.resetCredits.availableCount > 0 ? (
+                <ResetCreditCount count={account.limits.resetCredits.availableCount} />
               ) : null}
             </div>
           );
@@ -193,5 +178,20 @@ function UsageLimitsBannerBody({
         ))}
       </ComposerBanner.Body>
     </ComposerBanner.Scroll>
+  );
+}
+
+function ResetCreditCount({ count }: { readonly count: number }) {
+  const gt = useGT();
+  return (
+    <span className="text-xs tabular-nums text-muted-foreground">
+      {gt`${plural(
+        { count },
+        {
+          one: part`${{ count }} reset credit banked`,
+          other: part`${{ count }} reset credits banked`,
+        },
+      )}`}
+    </span>
   );
 }

@@ -2148,15 +2148,6 @@ export function createServerEnvironmentAtoms<R, E>(
     welcome,
     updateOutcome,
     legacyThreadMigration,
-    consumeResetCredit: createEnvironmentRpcCommand(runtime, {
-      label: "environment-data:server:consume-reset-credit",
-      tag: WS_METHODS.providerConsumeResetCredit,
-      concurrency: {
-        mode: "singleFlight",
-        // Both ids are free-form strings; a delimiter could collide.
-        key: ({ environmentId, input }) => JSON.stringify([environmentId, input]),
-      },
-    }),
     refreshProviders: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:refresh-providers",
       tag: WS_METHODS.serverRefreshProviders,

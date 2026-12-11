@@ -7,8 +7,6 @@ import {
   type ServerSettings,
   type SettingsSecretValue,
   TextGeneratorConfig,
-  UsageLimitSourceConfig,
-  type UsageLimitSourceId,
   isSecretReference,
   secretSettingsFields,
 } from "@t3tools/contracts";
@@ -34,7 +32,6 @@ const providerSecretFields = new Map([
       [definition.driverKind, secretSettingsFields(definition.settingsSchema)] as const,
   ),
 ]);
-const usageLimitSecretFields = secretSettingsFields(UsageLimitSourceConfig);
 const textGeneratorSecretFields = secretSettingsFields(TextGeneratorConfig);
 const encode = (value: string) => Buffer.from(value, "utf8").toString("base64url");
 
@@ -181,21 +178,6 @@ function mapSecretFieldGroups(
     ]),
   ) as ServerSettings["sourceControlHosts"];
 
-  const usageLimitSources = Object.fromEntries(
-    Object.entries(settings.usageLimitSources).map(([id, source]) => [
-      id,
-      mapFields(
-        source,
-        usageLimitSecretFields,
-        (field, serverHost) =>
-          `usage-limit-source-${encode(id)}` +
-          (field === "managementKey" && serverHost === null
-            ? ""
-            : `-${encode(field)}${serverHost === null ? "" : `-${encode(serverHost)}`}`),
-      ),
-    ]),
-  ) as ServerSettings["usageLimitSources"];
-
   const textGenerators = Object.fromEntries(
     Object.entries(settings.textGenerators).map(([id, generator]) => [
       id,
@@ -213,7 +195,6 @@ function mapSecretFieldGroups(
     ...settings,
     providerInstances,
     sourceControlHosts,
-    usageLimitSources,
     textGenerators,
   };
 }
@@ -306,17 +287,6 @@ export function withoutRedirectedSecrets(
         ];
       }),
     ) as ServerSettings["providerInstances"],
-    usageLimitSources: Object.fromEntries(
-      Object.entries(next.usageLimitSources).map(([id, source]) => [
-        id,
-        rebound(
-          source,
-          current.usageLimitSources[id as UsageLimitSourceId],
-          "managementKey",
-          "url",
-        ),
-      ]),
-    ) as ServerSettings["usageLimitSources"],
     textGenerators: Object.fromEntries(
       Object.entries(next.textGenerators).map(([id, generator]) => [
         id,

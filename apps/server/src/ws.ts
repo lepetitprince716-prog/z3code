@@ -72,7 +72,6 @@ import {
   ORCHESTRATION_V2_WS_METHODS,
   ORCHESTRATION_PROTOCOL_QUERY_PARAM,
   CLIENT_CAPABILITIES_QUERY_PARAM,
-  HTTP_USAGE_LIMIT_SOURCES_CAPABILITY,
   SETTINGS_SECRET_REFERENCES_CAPABILITY,
   ORCHESTRATION_PROTOCOL_VERSION,
   OrchestrationV2DispatchCommandError,
@@ -112,8 +111,6 @@ import {
   encodeSparseServerSettings,
   serverProviderCheckStamps,
   serverProviderDeltas,
-  type UsageLimitSourceSnapshot,
-  usageLimitSourceCheckStamps,
   type FilesystemBrowseFailure,
   FilesystemBrowseError,
   AssetWorkspaceContextNotFoundError,
@@ -308,13 +305,9 @@ import {
   splitLargeSocketFrames,
 } from "@t3tools/shared/socketFrameParts";
 import { isTelemetryIdHash } from "@t3tools/shared/telemetryId";
-import {
-  sameUsageLimitCommandCoverage,
-  withUsageLimitsCommands,
-} from "@t3tools/shared/usageLimits";
+import { withUsageLimitsCommands } from "@t3tools/shared/usageLimits";
 import * as AgentSessionScanner from "./project/AgentSessionScanner.ts";
 import * as AgentSessionImporter from "./project/AgentSessionImporter.ts";
-import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
 import { requestUrl } from "./requestUrl.ts";
 
 const CONFIG_DISCOVERY_TIMEOUT = Duration.seconds(5);
@@ -659,7 +652,6 @@ const withConfigDeltas = (
   Stream.mapAccum(
     () => ({
       providers: sentProviders,
-      usageLimitSources: undefined as ReadonlyArray<UsageLimitSourceSnapshot> | undefined,
     }),
     (
       state,
@@ -667,7 +659,6 @@ const withConfigDeltas = (
     ): readonly [
       {
         readonly providers: ReadonlyArray<ServerProvider>;
-        readonly usageLimitSources: ReadonlyArray<UsageLimitSourceSnapshot> | undefined;
       },
       ReadonlyArray<ServerConfigStreamEvent>,
     ] => {
@@ -704,29 +695,6 @@ const withConfigDeltas = (
             ];
           }
           return [{ ...state, providers }, [event]];
-        }
-        case "usageLimitSourcesUpdated": {
-          const { sources } = event.payload;
-          if (
-            options.checkStampDeltas &&
-            state.usageLimitSources !== undefined &&
-            sameUsageLimitSourcesIgnoringCheckedAt(state.usageLimitSources, sources)
-          ) {
-            const stamps = usageLimitSourceCheckStamps(state.usageLimitSources, sources);
-            return [
-              { ...state, usageLimitSources: sources },
-              stamps.length === 0
-                ? []
-                : [
-                    {
-                      version: 1,
-                      type: "checkStampsUpdated",
-                      payload: { usageLimitSources: stamps },
-                    },
-                  ],
-            ];
-          }
-          return [{ ...state, usageLimitSources: sources }, [event]];
         }
         default:
           return [state, [event]];
@@ -914,13 +882,6 @@ function sameJsonValue(left: unknown, right: unknown, ignoreCheckedAt = false): 
     }
   }
   return true;
-}
-
-function sameUsageLimitSourcesIgnoringCheckedAt(
-  previous: ReadonlyArray<UsageLimitSourceSnapshot>,
-  next: ReadonlyArray<UsageLimitSourceSnapshot>,
-): boolean {
-  return sameJsonValue(previous, next, true);
 }
 
 // Keep workspaceSnapshots[].checkedAt sensitive so legacy non-on-demand clients still observe rescans.
@@ -1251,7 +1212,6 @@ function readSettingsClient(url: URL) {
   const capabilities = url.searchParams.get(CLIENT_CAPABILITIES_QUERY_PARAM)?.split(",") ?? [];
   return {
     secretReferences: capabilities.includes(SETTINGS_SECRET_REFERENCES_CAPABILITY),
-    httpUsageLimitSources: capabilities.includes(HTTP_USAGE_LIMIT_SOURCES_CAPABILITY),
   };
 }
 
@@ -2049,7 +2009,6 @@ export const layerWsRpc = (
               Effect.orElseSucceed(() => null),
             );
       const usage = yield* UsageService.UsageService;
-      const usageLimitSources = yield* UsageLimitSources.UsageLimitSources;
       const worktreeSetupTracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
       const projectCloneTracker = yield* ProjectCloneTracker.ProjectCloneTracker;
       const repositoryIdentityResolver =
@@ -2302,7 +2261,7 @@ export const layerWsRpc = (
           { concurrency: "unbounded" },
         );
         const commandProviders = options.usageLimitsCommand
-          ? withUsageLimitsCommands(currentProviders, yield* usageLimitSources.current)
+          ? withUsageLimitsCommands(currentProviders, [])
           : currentProviders;
         const providers = options.workspaceSnapshotsOnDemand
           ? withoutWorkspaceSnapshots(
@@ -3033,15 +2992,9 @@ export const layerWsRpc = (
           /* Request instrumentation already owns the span; keep this helper in that context. */
           Effect.fnUntraced(function* (input) {
             if (input.limitsOnly === true) {
-              yield* Effect.all(
-                [
-                  input.instanceId === undefined ? usageLimitSources.refresh : Effect.void,
-                  providerRegistry.refreshUsageLimits(input.instanceId, {
-                    fresh: input.fresh === true,
-                  }),
-                ],
-                { concurrency: "unbounded", discard: true },
-              );
+              yield* providerRegistry.refreshUsageLimits(input.instanceId, {
+                fresh: input.fresh === true,
+              });
               return { providers: [] };
             }
             if (input.refreshModels) {
@@ -3053,10 +3006,6 @@ export const layerWsRpc = (
             }
             if (input.reloadSecrets === true && input.instanceId === undefined) {
               yield* invalidateSettingsSecrets(secretResolver, serverSettings.getSettings);
-            }
-            // Await refresh; RPC scope closure would interrupt a fork before the hub answered.
-            if (input.instanceId === undefined) {
-              yield* usageLimitSources.refresh;
             }
             let providers = yield* input.cwd !== undefined && input.instanceId !== undefined
               ? providerRegistry.refreshWorkspaceSnapshot({
@@ -3104,7 +3053,7 @@ export const layerWsRpc = (
             if (input.workspaceSnapshotsOnDemand !== true) return { providers };
             const commandProviders =
               input.usageLimitsCommand === true
-                ? withUsageLimitsCommands(providers, yield* usageLimitSources.current)
+                ? withUsageLimitsCommands(providers, [])
                 : providers;
             if (instanceId === undefined || cwd === undefined) {
               return { providers: withoutWorkspaceSnapshots(commandProviders) };
@@ -3149,38 +3098,6 @@ export const layerWsRpc = (
         [WS_METHODS.mcpGatewaySignInStart]: (input) => mcpSignIn.gatewaySignInStart(input),
         [WS_METHODS.mcpGatewaySignInComplete]: (input) => mcpSignIn.gatewaySignInComplete(input),
         [WS_METHODS.mcpGatewaySignOut]: (input) => mcpSignIn.gatewaySignOut(input),
-        [WS_METHODS.providerConsumeResetCredit]:
-          /* Request instrumentation already owns the span; keep this helper in that context. */
-          Effect.fnUntraced(function* (input) {
-            if ("sourceId" in input) return yield* usageLimitSources.consumeResetCredit(input);
-            const instance = yield* providerInstances.getInstance(input.instanceId);
-            if (instance === undefined || !instance.enabled) {
-              return yield* new ProviderSetupError({
-                instanceId: input.instanceId,
-                operation: "consume-reset-credit",
-                detail: instance ? "This provider is disabled." : "Provider instance not found.",
-              });
-            }
-            if (instance.consumeResetCredit === undefined) {
-              return yield* new ProviderSetupError({
-                instanceId: input.instanceId,
-                operation: "consume-reset-credit",
-                detail: "This provider does not bank reset credits.",
-              });
-            }
-            const outcome = yield* instance.consumeResetCredit(input.creditId).pipe(
-              Effect.mapError(
-                (error) =>
-                  new ProviderSetupError({
-                    instanceId: input.instanceId,
-                    operation: "consume-reset-credit",
-                    detail: error.detail,
-                    cause: error,
-                  }),
-              ),
-            );
-            return { outcome };
-          }),
         [WS_METHODS.serverUpdateServer]: (input) => serverSelfUpdate.update(input),
         [WS_METHODS.serverGetNpmRelease]: (input) => npmRelease.get(input),
         [WS_METHODS.serverUpdateServerWithProgress]: (input) =>
@@ -4047,20 +3964,10 @@ export const layerWsRpc = (
                   },
                 })),
               );
-              const providerStatuses = Stream.zipLatestWith(
-                // Seed the changes-only stream so early source refreshes pair with current providers.
-                Stream.concat(
-                  Stream.fromEffect(providerRegistry.getProviders),
-                  providerRegistry.streamChanges,
+              const providerStatuses = providerRegistry.streamChanges.pipe(
+                Stream.map((providers) =>
+                  usageLimitsCommand ? withUsageLimitsCommands(providers, []) : providers,
                 ),
-                usageLimitSources.streamChanges.pipe(
-                  Stream.changesWith(
-                    usageLimitsCommand ? sameUsageLimitCommandCoverage : () => true,
-                  ),
-                ),
-                (providers, sources) =>
-                  usageLimitsCommand ? withUsageLimitsCommands(providers, sources) : providers,
-              ).pipe(
                 // Stripped before the de-dupe below, so snapshot-only changes send nothing.
                 Stream.mapEffect((commandProviders) =>
                   workspaceSnapshotsOnDemand
@@ -4075,7 +3982,7 @@ export const layerWsRpc = (
                       )
                     : Effect.succeed(commandProviders),
                 ),
-                // Compare initial paired values with the snapshot; blindly dropping them loses changes between snapshot and subscription.
+                // Compare the first update with the snapshot; blindly dropping them loses changes between snapshot and subscription.
                 (updates) => Stream.concat(rpcInitialItems([config.providers]), updates),
                 Stream.changesWith((previous, next) => sameJsonValue(previous, next)),
                 Stream.drop(1),
@@ -4094,16 +4001,6 @@ export const layerWsRpc = (
                         version: 1 as const,
                         type: "environmentThemesUpdated" as const,
                         payload: { themes },
-                      })),
-                    )
-                  : Stream.empty;
-              const usageLimitSourceUpdates =
-                input.usageLimitSources === true
-                  ? usageLimitSources.streamChanges.pipe(
-                      Stream.map((sources) => ({
-                        version: 1 as const,
-                        type: "usageLimitSourcesUpdated" as const,
-                        payload: { sources },
                       })),
                     )
                   : Stream.empty;
@@ -4134,10 +4031,7 @@ export const layerWsRpc = (
                   providerStatuses,
                   Stream.merge(
                     settingsUpdates,
-                    Stream.merge(
-                      environmentThemeUpdates,
-                      Stream.merge(usageLimitSourceUpdates, hostPressureUpdates),
-                    ),
+                    Stream.merge(environmentThemeUpdates, hostPressureUpdates),
                   ),
                 ),
               );

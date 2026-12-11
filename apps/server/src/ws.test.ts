@@ -66,8 +66,6 @@ import {
   type OrchestrationProjectShell,
   type ProviderOptionDescriptor,
   type ServerProvider,
-  UsageLimitSourceId,
-  type UsageLimitSourceSnapshot,
 } from "@t3tools/contracts";
 import {
   DEFAULT_RESOLVED_KEYBINDINGS,
@@ -174,7 +172,6 @@ import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
 import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
-import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
 import * as UsageService from "./usage/UsageService.ts";
 import * as VcsProvisioningService from "./vcs/VcsProvisioningService.ts";
 import * as VcsStatusBroadcaster from "./vcs/VcsStatusBroadcaster.ts";
@@ -1691,7 +1688,6 @@ it.live.each([
         }),
         Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
         Layer.mock(ProviderRegistry.ProviderRegistry)({}),
-        Layer.mock(UsageLimitSources.UsageLimitSources)({}),
         Layer.mock(ExternalLauncher.ExternalLauncher)({}),
         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
         Layer.mock(DirectEndpoints.DirectEndpoints)({}),
@@ -1816,7 +1812,6 @@ it.effect.each([
           getProviders: Effect.succeed([]),
           streamChanges: Stream.never,
         }),
-        Layer.mock(UsageLimitSources.UsageLimitSources)({ streamChanges: Stream.make([]) }),
         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
           resolveTargets: () =>
             Deferred.succeed(remoteDiscoveryStarted, undefined).pipe(
@@ -2085,7 +2080,6 @@ it.effect(
           getProviders: Effect.succeed([]),
           streamChanges: Stream.never,
         }),
-        Layer.mock(UsageLimitSources.UsageLimitSources)({ streamChanges: Stream.make([]) }),
         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
           resolveTargets: () => Deferred.await(finishRemote).pipe(Effect.as(targets)),
           resolveSettledTargets: () => Deferred.await(finishRemote).pipe(Effect.as(targets)),
@@ -2212,7 +2206,6 @@ it.effect("a scratch folder whose Git check recovers after the snapshot reaches 
         getProviders: Effect.succeed([]),
         streamChanges: Stream.never,
       }),
-      Layer.mock(UsageLimitSources.UsageLimitSources)({ streamChanges: Stream.make([]) }),
       Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
         resolveTargets: () => Effect.succeed([]),
         resolveSettledTargets: () => Effect.succeed([]),
@@ -2335,7 +2328,6 @@ it.effect("access changes made while the snapshot loads reach the client after i
               layerUnusedConfigRpcServices,
               Layer.mock(ExternalLauncher.ExternalLauncher)({}),
               Layer.mock(ProviderRegistry.ProviderRegistry)({}),
-              Layer.mock(UsageLimitSources.UsageLimitSources)({}),
               Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
               Layer.mock(DirectEndpoints.DirectEndpoints)({}),
               Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
@@ -2475,11 +2467,6 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
                 ? { instanceId, snapshotForCwd: () => Effect.die("unused") }
                 : { instanceId }) as never,
           ),
-      }),
-      Layer.mock(UsageLimitSources.UsageLimitSources)({
-        current: Effect.succeed([]),
-        streamChanges: Stream.make([]),
-        refresh: Effect.void,
       }),
       Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
         resolveTargets: () => Effect.succeed([]),
@@ -2831,7 +2818,6 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const instanceId = ProviderInstanceId.make("claudeAgent");
-      const hubId = UsageLimitSourceId.make("hub");
       const initialProvider: ServerProvider = {
         instanceId,
         driver: ProviderDriverKind.make("claudeAgent"),
@@ -2862,42 +2848,8 @@ it.effect(
           windows: [{ id: "session", kind: "session", label: "Session", usedPercent: 10 }],
         },
       };
-      const initialSource: UsageLimitSourceSnapshot = {
-        id: hubId,
-        kind: "cliproxy",
-        label: "Team Hub",
-        origin: "http://hub.test:8317",
-        endpoint: "http://hub.test:8317",
-        checkedAt: "2026-10-25T00:00:00.000Z",
-        accounts: [
-          {
-            id: "acc-1",
-            driver: ProviderDriverKind.make("codex"),
-            email: "first@example.com",
-            plan: "Pro",
-            models: Array.from({ length: 50 }, (_, index) => `gpt-model-${index}`),
-            usageLimits: {
-              checkedAt: "2026-10-25T00:00:00.000Z",
-              windows: [{ id: "weekly", kind: "weekly", label: "Weekly", usedPercent: 35 }],
-            },
-          },
-          {
-            id: "acc-2",
-            driver: ProviderDriverKind.make("claudeAgent"),
-            email: "second@example.com",
-            plan: "Max",
-            models: Array.from({ length: 50 }, (_, index) => `claude-model-${index}`),
-            usageLimits: {
-              checkedAt: "2026-10-25T00:00:00.000Z",
-              windows: [{ id: "weekly", kind: "weekly", label: "Weekly", usedPercent: 50 }],
-            },
-          },
-        ],
-      };
-
       const providerChanges = yield* Queue.unbounded<ReadonlyArray<ServerProvider>>();
       const providerPulled = yield* Queue.unbounded<void>();
-      const sourceChanges = yield* PubSub.unbounded<ReadonlyArray<UsageLimitSourceSnapshot>>();
       const responses = yield* Queue.unbounded<ServerConfigStreamEvent>();
       const configRpcServices = Layer.mergeAll(
         layerUnusedConfigRpcServices,
@@ -2920,16 +2872,6 @@ it.effect(
               snapshotForCwd: () => Effect.undefined,
             } as unknown as ProviderInstance,
           ]),
-        }),
-        Layer.mock(UsageLimitSources.UsageLimitSources)({
-          current: Effect.succeed([initialSource]),
-          get streamChanges() {
-            return Stream.unwrap(
-              Effect.map(PubSub.subscribe(sourceChanges), (subscription) =>
-                Stream.concat(Stream.make([initialSource]), Stream.fromSubscription(subscription)),
-              ),
-            );
-          },
         }),
         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
           resolveTargets: () => Effect.succeed([]),
@@ -3001,7 +2943,6 @@ it.effect(
           providerCatalogsOnDemand: true,
           providerCatalogDigests: true,
           providerStatusDeltas: true,
-          usageLimitSources: true,
           discoveryDeltas: true,
           checkStampDeltas: true,
         },
@@ -3010,10 +2951,6 @@ it.effect(
 
       const snapshot = yield* Queue.take(responses);
       assert.equal(snapshot.type, "snapshot");
-      yield* ack;
-      const initialSourcesEvent = yield* Queue.take(responses);
-      assert.equal(initialSourcesEvent.type, "usageLimitSourcesUpdated");
-      const fullSourceEventBytes = JSON.stringify(initialSourcesEvent).length;
       yield* ack;
 
       // 1. Provider health tick with only checkedAt changes sends a tiny checkStampsUpdated delta.
@@ -3046,41 +2983,7 @@ it.effect(
       assert.isBelow(JSON.stringify(providerStampEvent).length, 256);
       yield* ack;
 
-      // 2. Hub poll where acc-1 succeeded and acc-2 kept its last good reading sends only acc-1's stamp.
-      yield* PubSub.publish(sourceChanges, [
-        {
-          ...initialSource,
-          checkedAt: "2026-10-25T00:05:00.000Z",
-          accounts: [
-            {
-              ...initialSource.accounts[0]!,
-              usageLimits: {
-                ...initialSource.accounts[0]!.usageLimits,
-                checkedAt: "2026-10-25T00:05:00.000Z",
-              },
-            },
-            initialSource.accounts[1]!,
-          ],
-        },
-      ]);
-      const sourceStampEvent = yield* Queue.take(responses);
-      assert.deepEqual(sourceStampEvent, {
-        version: 1,
-        type: "checkStampsUpdated",
-        payload: {
-          usageLimitSources: [
-            {
-              id: hubId,
-              checkedAt: "2026-10-25T00:05:00.000Z",
-              accounts: [{ index: 0, id: "acc-1", checkedAt: "2026-10-25T00:05:00.000Z" }],
-            },
-          ],
-        },
-      });
-      assert.isBelow(JSON.stringify(sourceStampEvent).length, fullSourceEventBytes * 0.2);
-      yield* ack;
-
-      // 3. A real quota change still delivers providerStatusDeltas (still omitting unchanged catalogs).
+      // 2. A real quota change still delivers providerStatusDeltas (still omitting unchanged catalogs).
       yield* Queue.offer(providerChanges, [
         {
           ...initialProvider,
@@ -3105,26 +3008,6 @@ it.effect(
         );
       }
       yield* ack;
-
-      // 4. A real hub balance change still delivers usageLimitSourcesUpdated.
-      yield* PubSub.publish(sourceChanges, [
-        {
-          ...initialSource,
-          checkedAt: "2026-10-25T00:10:00.000Z",
-          accounts: [
-            {
-              ...initialSource.accounts[0]!,
-              usageLimits: {
-                checkedAt: "2026-10-25T00:10:00.000Z",
-                windows: [{ id: "weekly", kind: "weekly", label: "Weekly", usedPercent: 48 }],
-              },
-            },
-            initialSource.accounts[1]!,
-          ],
-        },
-      ]);
-      const realSourceUpdate = yield* Queue.take(responses);
-      assert.equal(realSourceUpdate.type, "usageLimitSourcesUpdated");
 
       yield* server.write(0, { _tag: "Interrupt", requestId, interruptors: [] });
     }).pipe(Effect.provide(Layer.mergeAll(Layer.fresh(layerConfigSources)))),
@@ -3152,7 +3035,6 @@ it.effect(
           }),
           Layer.mock(ExternalLauncher.ExternalLauncher)({}),
           Layer.mock(ProviderRegistry.ProviderRegistry)({}),
-          Layer.mock(UsageLimitSources.UsageLimitSources)({}),
           Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
           Layer.mock(DirectEndpoints.DirectEndpoints)({}),
           Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
@@ -3232,7 +3114,6 @@ it.effect(
           Layer.mock(VcsStatusBroadcaster.VcsStatusBroadcaster)({}),
           Layer.mock(ExternalLauncher.ExternalLauncher)({}),
           Layer.mock(ProviderRegistry.ProviderRegistry)({}),
-          Layer.mock(UsageLimitSources.UsageLimitSources)({}),
           Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
           Layer.mock(DirectEndpoints.DirectEndpoints)({}),
           Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
@@ -3307,7 +3188,6 @@ it.effect("a git action that fails partway still refreshes the repository status
       }),
       Layer.mock(ExternalLauncher.ExternalLauncher)({}),
       Layer.mock(ProviderRegistry.ProviderRegistry)({}),
-      Layer.mock(UsageLimitSources.UsageLimitSources)({}),
       Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
       Layer.mock(DirectEndpoints.DirectEndpoints)({}),
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
@@ -4497,7 +4377,6 @@ it.effect("ACP session RPCs list a thread missing its history and repair it on i
       Layer.fresh(layerConfigSources),
       Layer.mock(ExternalLauncher.ExternalLauncher)({}),
       Layer.mock(ProviderRegistry.ProviderRegistry)({}),
-      Layer.mock(UsageLimitSources.UsageLimitSources)({}),
       Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
       Layer.mock(DirectEndpoints.DirectEndpoints)({}),
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
@@ -4738,7 +4617,6 @@ const makeOmittableShellWireCaller = Effect.fn("test.makeOmittableShellWireCalle
     Layer.fresh(layerConfigSources),
     Layer.mock(ExternalLauncher.ExternalLauncher)({}),
     Layer.mock(ProviderRegistry.ProviderRegistry)({}),
-    Layer.mock(UsageLimitSources.UsageLimitSources)({}),
     Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
     Layer.mock(DirectEndpoints.DirectEndpoints)({}),
     Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
@@ -5180,7 +5058,6 @@ it.effect(
             ),
           ),
         }),
-        Layer.mock(UsageLimitSources.UsageLimitSources)({ streamChanges: Stream.make([]) }),
         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
           resolveTargets: () => Effect.succeed([]),
           resolveSettledTargets: () => Effect.succeed([]),
@@ -5540,7 +5417,6 @@ it.effect(
           getProviders: Effect.succeed(providers),
           streamChanges: Stream.never,
         }),
-        Layer.mock(UsageLimitSources.UsageLimitSources)({ streamChanges: Stream.make([]) }),
         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
           resolveTargets: () => Effect.succeed([]),
           resolveSettledTargets: () => Effect.succeed([]),
@@ -6039,7 +5915,6 @@ it.effect(
         layerUnusedConfigRpcServices,
         Layer.mock(ExternalLauncher.ExternalLauncher)({}),
         Layer.mock(ProviderRegistry.ProviderRegistry)({}),
-        Layer.mock(UsageLimitSources.UsageLimitSources)({}),
         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
         Layer.mock(DirectEndpoints.DirectEndpoints)({}),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
@@ -6311,9 +6186,6 @@ it.effect(
         Layer.mock(ProviderRegistry.ProviderRegistry)({
           getProviders: Effect.succeed(providers),
         }),
-        Layer.mock(UsageLimitSources.UsageLimitSources)({
-          current: Effect.succeed([]),
-        }),
         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
           resolveTargets: () => Effect.succeed([]),
           resolveSettledTargets: () => Effect.succeed([]),
@@ -6512,7 +6384,6 @@ it.effect("vcs.refreshStatus omits the full status payload when omitResult is tr
       }),
       Layer.mock(ExternalLauncher.ExternalLauncher)({}),
       Layer.mock(ProviderRegistry.ProviderRegistry)({}),
-      Layer.mock(UsageLimitSources.UsageLimitSources)({}),
       Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
       Layer.mock(DirectEndpoints.DirectEndpoints)({}),
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),

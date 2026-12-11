@@ -893,15 +893,6 @@ function paceOfShares(usedPercent: number, elapsed: number): LimitPace {
 }
 
 /** One redeemable reset as clients offer it; `input` already names the chosen credit. */
-export interface ResetCreditChoice {
-  readonly key: string;
-  readonly summary: string;
-  readonly actionLabel: string;
-  readonly confirmDescription: string;
-  readonly availableCount: number;
-  readonly input: ProviderConsumeResetCreditInput;
-}
-
 export type ResetCountdown =
   | { readonly kind: "now" }
   | { readonly kind: "momentarily" }

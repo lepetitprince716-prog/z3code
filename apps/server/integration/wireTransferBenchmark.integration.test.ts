@@ -183,7 +183,6 @@ import * as StorageCleanup from "../src/storageCleanup.ts";
 import * as AnalyticsService from "../src/telemetry/AnalyticsService.ts";
 import * as TerminalManager from "../src/terminal/Manager.ts";
 import * as TextGenerators from "../src/textGeneration/TextGenerators.ts";
-import * as UsageLimitSources from "../src/usage/UsageLimitSources.ts";
 import * as UsageService from "../src/usage/UsageService.ts";
 import * as VcsAutomaticFetchInterval from "../src/vcs/VcsAutomaticFetchInterval.ts";
 import * as VcsProcess from "../src/vcs/VcsProcess.ts";
@@ -287,7 +286,7 @@ const CLIENT_SERVER_CONFIG_OPT_INS = {
   sparseSettings: true,
   settingsDefaultsDigest: SERVER_SETTINGS_DEFAULTS_DIGEST,
   environmentThemes: true,
-  usageLimitSources: true,
+  usageLimitSources: false,
   hostPressure: true,
   usageLimitsCommand: true,
   workspaceSnapshotsOnDemand: true,
@@ -1410,10 +1409,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
           getProviders: Effect.succeed(initialProviders),
           streamChanges: Stream.fromQueue(providerChanges),
         }),
-        Layer.mock(UsageLimitSources.UsageLimitSources)({
-          current: Effect.succeed([]),
-          streamChanges: Stream.make([]),
-        }),
         Layer.mock(ExternalLauncher.ExternalLauncher)({
           resolveAvailableEditors: () =>
             Deferred.await(lateEditorsGate).pipe(
@@ -1686,13 +1681,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       ): event is Extract<ServerConfigStreamEvent, { type: "compactSnapshot" }> =>
         event.type === "compactSnapshot";
 
-      let sawConfigSnapshot = false;
-      let sawUsageSources = false;
-      yield* collectUntil(configQueue, (event) => {
-        if (isCompactSnapshotEvent(event)) sawConfigSnapshot = true;
-        if (event.type === "usageLimitSourcesUpdated") sawUsageSources = true;
-        return sawConfigSnapshot && sawUsageSources;
-      });
+      yield* collectUntil(configQueue, isCompactSnapshotEvent);
       yield* wsConfig.recorder.awaitFlushed;
       const afterConfigColdOpen = wsConfig.recorder.totals();
       scenarios.push(

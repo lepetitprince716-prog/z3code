@@ -2913,7 +2913,6 @@
   "45fefda8ed839d5d": "Could not synchronize the thread.",
   "da591440b6b0d949": "Could not load earlier activity.",
   "716d2957c562c136": "Work history changed. Retry loading it.",
-  "97041f24cb34b781": "Could not use the reset credit.",
   "581c0a331106a4b4": "Could not check this connection's access to diagnostics and usage.",
   "89e943b7b71b1bef": "This connection does not have access to diagnostics and usage.",
   "9f57a1daf0a75a15": "Session history and sign-in",
@@ -4212,35 +4211,6 @@
   ],
   "ae26cde57e70ff51": [["source"], ": No accounts reported."],
   "b8b564f4038a8c82": [["days"], "d ", ["hours"], "h"],
-  "f721d8b0131c9d36": [["label"], " · ", ["count"], " left · expires in ", ["expires"]],
-  "14ee7ef93475b6cf": [["label"], " · ", ["count"], " left"],
-  "f9caec72d5132aad": "Use",
-  "ba8e8fdf3b1af88d": [["label"], ": ", ["description"], " This cannot be undone."],
-  "749971a0806cfceb": "No reset credits banked",
-  "aabca63ff16b7016": [["count"], " banked · expires in ", ["expires"]],
-  "3ad4d91af683023d": [["count"], " banked"],
-  "b0c838db2850912e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " reset credit banked · next expires in ", ["expires"]],
-        "other": [["count"], " reset credits banked · next expires in ", ["expires"]]
-      }
-    ]
-  ],
-  "6b8d559d76312da4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " reset credit banked"],
-        "other": [["count"], " reset credits banked"]
-      }
-    ]
-  ],
-  "c654435483563cc5": "Use reset",
-  "6db8626a6ba79629": "This redeems one credit on your account and clears the current rate-limit windows. It cannot be undone.",
   "83f1507db48c66df": "resets now",
   "f7824e97228dad3e": "Resets momentarily",
   "39adbae8d6cc5a6e": ["in ", ["duration"]],
@@ -7761,6 +7731,16 @@
   "5050d02bde9c371f": "Toggle account label visibility",
   "5c40f1cc9782862d": "Click to reveal account",
   "e8077c880effb48e": "Click to hide account",
+  "6b8d559d76312da4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " reset credit banked"],
+        "other": [["count"], " reset credits banked"]
+      }
+    ]
+  ],
   "6df4c22a9ae17336": "Manage usage",
   "4c363d865e9f082e": "Choose a project",
   "348af08b0abfeedd": "Add a project",
@@ -12892,34 +12872,6 @@
   "e628a0c1626b11b1": "Instance ID",
   "dc87902396b8ade4": "Letters, digits, '-', or '_'.",
   "251dfec07b7c3612": "This driver has no required configuration. You can add the instance now.",
-  "bc6f486ec0d07be1": "Bearer token (optional)",
-  "31effb8eda96d61c": "Management key",
-  "3c5d56cf95f2d856": "Defaults to the hub's host name",
-  "0c026221dcd2820b": "Add an HTTP quota source",
-  "e3548407052e9e12": "Add a CLIProxyAPI hub",
-  "cedbce06121a1d2f": [
-    "Read quotas from an endpoint on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "f371e2fcc7fad6bc": [
-    "Show the quota of every Codex, Claude, and Grok account the hub pools, next to the providers on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". The key stays on that server."
-  ],
-  "2324770ba91371ac": "Endpoint URL",
-  "556a695b117565ac": "Hub URL",
-  "e4e5b75bba51396c": "Bearer token (optional)",
-  "e62cedcbcdbafc75": "Management key",
-  "f1b3d0634ec035cb": "Label (optional)",
-  "b35256ca61016104": "Add source",
-  "52814dd6f7d0a15c": "Add hub",
   "27b770d3402abfa2": "Advanced",
   "2f0c483a5aea8b35": "Artwork",
   "e1ade8e1d15f6e0d": "Nightly artwork",
@@ -16777,11 +16729,6 @@
       "v": "v"
     }
   ],
-  "72c93eccca3a0af2": "No usage sources configured.",
-  "2a942f0bc16dcc63": "HTTP quota source",
-  "d0c48c036ea14b08": [["name"], " · Disabled"],
-  "c792e744936dbe1b": "Add HTTP source",
-  "4032a03ee5301037": "The saved connection and its credentials are removed from this environment.",
   "cddc988a3dec56bf": "Uses the latest commit of the base branch’s tracked remote branch, even if its name differs. Otherwise uses the same-named branch on origin. Uses your local branch if that remote branch is missing.",
   "16c4d5f3c37666d0": "Reset new worktrees start from remote to default",
   "d013fecdabd3c75f": "Start new worktrees from remote by default",
@@ -17005,8 +16952,6 @@
   "5201b8c26ff58c79": "keyboard shortcuts hotkeys commands bindings json",
   "a875ca0320fde4a2": "ChatGPT account",
   "7d8c4fc69eb08bd8": "agents cli codex claude cursor grok fx kiro opencode antigravity google sign in sign out install subscription instances authentication api key models configuration binary path config directory codex_home shadow home endpoint arguments environment variables display name accent color custom favorite hidden auto compact native sessions import resume",
-  "c7d523a8080278d1": "Usage providers",
-  "5adabd515ad931c3": "usage sources CLIProxyAPI CLI proxy hub quota subscription limits management key add remove",
   "9064800223f7e641": "Text generators",
   "4789486105d5b4aa": "model api api key openai openrouter anthropic ollama lm studio custom endpoint base url thread titles commit messages",
   "ba742ef27be1950e": "Health check interval",
@@ -17565,10 +17510,6 @@
   "7c9ec5cf59c9dbda": "Ahead of pace: spending faster than the window elapses",
   "5c8b7faca2aff2b3": "On pace with the window",
   "3ea87db0d6b77043": "Under pace: headroom left for the rest of the window",
-  "00820760aab71c06": "Reset applied. Your windows have cleared.",
-  "4a026afae5f2ff86": "Nothing to reset right now.",
-  "31f9b9adac633168": "No reset credit left.",
-  "24b652dda26e8062": "That credit was already redeemed.",
   "db30cb90467b0d08": [["label"], ": ", ["remaining"], "% left, ", ["resetsIn"]],
   "2e9a6585b67178ab": [["label"], ": ", ["remaining"], "% left"],
   "c87fc6747c147890": [
@@ -17592,10 +17533,7 @@
   "b7d2b3e87fd73e81": [["remaining"], "% left"],
   "8916271b7399914a": ["Resets ", ["resetsAt"], " · ", ["resetsIn"]],
   "655e5ff47f47156c": ["Resets ", ["resetsAt"]],
-  "c517732cc9303a51": "Using…",
   "59e6cdf357f52c19": "The line is where even spending would be.",
-  "82f94ffdb2c10992": "Use a reset credit?",
-  "2ddc8e12899a5f25": "Use credit",
   "41f3328940bf1211": ["Account ", ["initials"]],
   "21fbd82ecb2862c7": "Plan",
   "542b6cc324265cb6": "Via",
@@ -17605,7 +17543,6 @@
   "9915572f1f5d2fac": [["timeLeft"], "% left by now"],
   "1c882890d60a10ff": "Restores",
   "978ddc74c8ebe025": ["+", ["percent"], "% of pool"],
-  "1d276746d73a51bd": "Using reset credit…",
   "06ec0d8964fa64d8": [["name"], ": ", ["remaining"], "% left"],
   "a8a79aa2f38c0d46": "Segment",
   "6bbf019322d4310a": "$0 cap",
