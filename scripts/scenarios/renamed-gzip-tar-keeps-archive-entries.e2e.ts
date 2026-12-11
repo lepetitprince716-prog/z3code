@@ -15,7 +15,11 @@ test(
     const bytes = (() => {
       try {
         NodeFS.writeFileSync(NodePath.join(temp, "notes.txt"), "Backup notes\n");
-        NodeChildProcess.execFileSync("tar", ["-czf", "backup.gz", "notes.txt"], { cwd: temp });
+        NodeChildProcess.execFileSync("tar", ["-czf", "backup.gz", "notes.txt"], {
+          cwd: temp,
+          // Otherwise macOS tar adds an AppleDouble `._notes.txt` entry for extended attributes.
+          env: { ...process.env, COPYFILE_DISABLE: "1" },
+        });
         return NodeFS.readFileSync(NodePath.join(temp, "backup.gz"));
       } finally {
         NodeFS.rmSync(temp, { recursive: true, force: true });

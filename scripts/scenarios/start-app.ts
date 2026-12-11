@@ -122,7 +122,8 @@ const startApp = Effect.fn("startApp")(function* (input: {
   yield* prepareHome(input.home);
   const zshProfile = path.join(input.home, "zsh");
   if (platform === "darwin") {
-    // macOS runs path_helper before .zprofile; put the fixture's commands back ahead of system tools.
+    // The server takes PATH from the user's login shell, zsh unless changed, and macOS runs
+    // path_helper before .zprofile; put the fixture's commands back ahead of system tools.
     yield* fs.makeDirectory(zshProfile);
     yield* fs.writeFileString(
       path.join(zshProfile, ".zprofile"),
@@ -134,7 +135,7 @@ const startApp = Effect.fn("startApp")(function* (input: {
     PATH: [path.join(input.home, "bin"), hostEnvironment.PATH ?? ""].join(
       platform === "win32" ? ";" : ":",
     ),
-    ...(platform === "darwin" ? { SHELL: "/bin/zsh", ZDOTDIR: zshProfile } : {}),
+    ...(platform === "darwin" ? { ZDOTDIR: zshProfile } : {}),
     T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "0",
     ...SCENARIO_MACHINE_ENV,
   };
