@@ -196,17 +196,15 @@ const handoffFrom = <A, E>(
       Effect.provide(McpToolAccess.HandlersLayer.layer(WorktreeHandlers.layer)),
     );
     return yield* test({
-      handoff: toolkit
-        .handle("t3_worktree_handoff", { branch: "handed-off", startFromOrigin: false })
-        .pipe(
-          Stream.unwrap,
-          Stream.runCollect,
-          Effect.map(
-            (results) =>
-              results.at(-1)?.result as WorktreeMcpHandoffResult & { readonly message?: string },
-          ),
-          Effect.orDie,
+      handoff: toolkit.handle("t3_worktree_handoff", { branch: "handed-off" }).pipe(
+        Stream.unwrap,
+        Stream.runCollect,
+        Effect.map(
+          (results) =>
+            results.at(-1)?.result as WorktreeMcpHandoffResult & { readonly message?: string },
         ),
+        Effect.orDie,
+      ),
       writeLayout: fileSystem
         .writeFileString(
           path.join(project, "t3.json"),

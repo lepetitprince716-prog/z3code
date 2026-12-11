@@ -27,7 +27,6 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
-import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -77,7 +76,6 @@ export type ThreadLaunchWorkspaceStrategy =
       readonly type: "worktree";
       readonly baseRef: string;
       readonly branch?: string | undefined;
-      readonly startFromOrigin?: boolean | undefined;
       readonly repositories?: ReadonlyArray<{ readonly path: string }> | undefined;
     };
 
@@ -350,7 +348,7 @@ const make = Effect.gen(function* () {
    * Whether the project's own code may run for this preparation. An agent has it run only from a
    * thread in Full access: the thread it asked from, or the one being prepared when it named
    * none, whose modes whoever asked could not set above their own. Asked again before each piece
-   * of the project's code, since fetching and checking out in between can take minutes.
+   * of the project's code, since checking out in between can take minutes.
    */
   const projectCommandsFor = Effect.fn("ThreadLaunchService.projectCommandsFor")(function* (
     input: PreparationInput,
@@ -469,15 +467,6 @@ const make = Effect.gen(function* () {
     const baseResolves =
       hasBaseCommit ||
       (yield* Effect.gen(function* () {
-        if (strategy.startFromOrigin === true) {
-          const remote = yield* git.resolveWorktreeBaseRemote({ cwd, refName: baseRef });
-          // The remote may have deleted the branch; ask it rather than trusting the name.
-          if (
-            remote !== null &&
-            (yield* git.fetchWorktreeBaseCommit({ cwd, refName: baseRef, remote })) !== null
-          )
-            return true;
-        }
         // git worktree add accepts remote-tracking branches; let Git decide when any matching ref exists.
         if (yield* git.hasRefNamed({ cwd, refName: baseRef })) return true;
         return !(yield* git.hasCommit({ cwd, refName: "HEAD" }));
@@ -537,30 +526,9 @@ const make = Effect.gen(function* () {
     if (remoteName !== null) {
       const defaultBranch = yield* git.resolveDefaultBranchName(cwd, remoteName);
       if (defaultBranch !== null) {
-        // Fetch freshens the default branch the way the recorded base would have been.
-        const remoteBase = yield* git
-          .fetchWorktreeBaseCommit({
-            cwd,
-            refName: defaultBranch,
-            remote: { remoteName, branchName: defaultBranch },
-          })
-          .pipe(
-            Effect.map((base) => ({ fetchFailed: false as const, base })),
-            Effect.orElseSucceed(() => ({ fetchFailed: true as const, base: null })),
-          );
-        if (remoteBase.base !== null) {
-          return {
-            startRef: remoteBase.base.commitSha,
-            baseRefName: `refs/remotes/${remoteBase.base.remoteRefName}`,
-          };
-        }
-        // A completed fetch that found no branch means the branch is gone and its
-        // tracking ref is stale; only a failed fetch can fall back to it.
-        if (remoteBase.fetchFailed) {
-          const trackingRef = `refs/remotes/${remoteName}/${defaultBranch}`;
-          if (yield* git.hasCommit({ cwd, refName: trackingRef })) {
-            return { startRef: trackingRef, baseRefName: trackingRef };
-          }
+        const trackingRef = `refs/remotes/${remoteName}/${defaultBranch}`;
+        if (yield* git.hasCommit({ cwd, refName: trackingRef })) {
+          return { startRef: trackingRef, baseRefName: trackingRef };
         }
       }
     }
@@ -618,7 +586,7 @@ const make = Effect.gen(function* () {
         threadId,
         branch: input.workspaceStrategy.branch ?? null,
         baseRef: input.workspaceStrategy.baseRef,
-        stages: ["fetch", "checkout", "submodules", "setup-script", "agent"],
+        stages: ["checkout", "setup-script", "agent"],
         fiber: yield* Effect.fiber,
       });
     } else if (reused !== undefined) {
@@ -657,7 +625,7 @@ const make = Effect.gen(function* () {
         const taskPlan = yield* taskFolders
           .plan({ projectId: project.id, repositories: input.workspaceStrategy.repositories })
           .pipe(Effect.mapError(mapError(input, "provision-worktree", threadId)));
-        // A plain project folder has no branch of its own to fetch or start from.
+        // A plain project folder has no branch of its own to start from.
         const projectIsRepository = taskPlan === null || taskPlan.projectIsRepository;
         if (runId !== null) {
           yield* threads
@@ -673,38 +641,10 @@ const make = Effect.gen(function* () {
         const requestedBaseRef = input.workspaceStrategy.baseRef;
         let startRef = requestedBaseRef;
         let baseRefName = requestedBaseRef;
-        const remote =
-          input.workspaceStrategy.startFromOrigin === true && projectIsRepository
-            ? yield* git
-                .resolveWorktreeBaseRemote({
-                  cwd: project.workspaceRoot,
-                  refName: input.workspaceStrategy.baseRef,
-                })
-                .pipe(Effect.mapError(mapError(input, "provision-worktree", threadId)))
-            : null;
-        const shouldFetch = remote !== null;
-        yield* setupTracker.stageStatus(threadId, "fetch", shouldFetch ? "running" : "skipped");
-        let fetchedBase = false;
-        if (remote !== null) {
-          const remoteBase = yield* git
-            .fetchWorktreeBaseCommit({
-              cwd: project.workspaceRoot,
-              refName: input.workspaceStrategy.baseRef,
-              remote,
-            })
-            .pipe(Effect.mapError(mapError(input, "provision-worktree", threadId)));
-          if (remoteBase !== null) {
-            startRef = remoteBase.commitSha;
-            baseRefName = `refs/remotes/${remoteBase.remoteRefName}`;
-            fetchedBase = true;
-          }
-        }
-        if (shouldFetch) yield* setupTracker.stageStatus(threadId, "fetch", "done");
         // `:/text` bases are commit searches, not refs; `hasCommit` treats the appended
         // `^{commit}` as part of the pattern (same guard as checkWorktreeBase).
         const recordedBaseResolves =
           !projectIsRepository ||
-          fetchedBase ||
           startRef.startsWith(":") ||
           (yield* git
             .hasCommit({
@@ -714,11 +654,9 @@ const make = Effect.gen(function* () {
             })
             .pipe(Effect.mapError(mapError(input, "provision-worktree", threadId))));
         if (!recordedBaseResolves) {
-          const remoteName =
-            remote?.remoteName ??
-            (yield* git
-              .resolvePrimaryRemoteName(project.workspaceRoot)
-              .pipe(Effect.orElseSucceed(() => null)));
+          const remoteName = yield* git
+            .resolvePrimaryRemoteName(project.workspaceRoot)
+            .pipe(Effect.orElseSucceed(() => null));
           const fallback = yield* worktreeFallbackBase(project.workspaceRoot, remoteName).pipe(
             Effect.orElseSucceed(() => null),
           );
@@ -756,7 +694,6 @@ const make = Effect.gen(function* () {
         yield* setupTracker.stageStatus(threadId, "checkout", "running");
         // Set when a repository the project only contains could not get its worktree.
         let leftOutDetail: string | undefined;
-        let submoduleProgressReportedAt = Number.NEGATIVE_INFINITY;
         const progress: GitVcsDriver.CreateWorktreeProgress = {
           onWorktreeClaimed: (path) =>
             Effect.sync(() => {
@@ -766,40 +703,6 @@ const make = Effect.gen(function* () {
             }),
           onCheckoutProgress: (progress) =>
             setupTracker.stage(threadId, "checkout", { percent: progress.percent }),
-          onSubmodulesStarted: () =>
-            setupTracker
-              .stageStatus(threadId, "checkout", "done")
-              .pipe(Effect.andThen(setupTracker.stageStatus(threadId, "submodules", "running"))),
-          onSubmodulesDisabled: ({ source }) =>
-            setupTracker.stageStatus(threadId, "submodules", "skipped", `disabled in ${source}`),
-          onSubmoduleLine: (line) => {
-            // Paths may contain quotes; git closes the path with "': ".
-            const submodulePath = /^\s*Submodule path '(.+)': /.exec(line)?.[1];
-            if (submodulePath !== undefined) {
-              return setupTracker.stage(threadId, "submodules", { detail: submodulePath });
-            }
-            if (
-              !/^(?:remote: (?:Enumerating|Counting|Compressing) objects|Receiving objects|Resolving deltas|Updating files|Checking out files|Filtering content)/.test(
-                line.trimStart(),
-              )
-            )
-              return Effect.void;
-            // Git redraws on every percent; hold the websocket to one update a second.
-            return Effect.flatMap(Clock.currentTimeMillis, (now) => {
-              if (now - submoduleProgressReportedAt < 1000) return Effect.void;
-              submoduleProgressReportedAt = now;
-              return setupTracker.stage(threadId, "submodules", {
-                detail: line.trim().replace(/\s+/g, " "),
-              });
-            });
-          },
-          onSubmodulesFinished: ({ ok, detail }) =>
-            setupTracker.stageStatus(
-              threadId,
-              "submodules",
-              ok ? "done" : "warning",
-              ok ? undefined : (detail ?? "submodule checkout failed"),
-            ),
         };
         const worktree =
           taskPlan === null
@@ -836,7 +739,6 @@ const make = Effect.gen(function* () {
                   branch: branch!,
                   projectStart: { refName: startRef, baseRefName },
                   baseBranch: input.workspaceStrategy.baseRef,
-                  startFromOrigin: input.workspaceStrategy.startFromOrigin === true,
                   projectCommands: projectCommandsNow,
                   projectProgress: progress,
                   onClaimed: (taskFolder, claimedBranch) =>
@@ -870,11 +772,6 @@ const make = Effect.gen(function* () {
           ...snapshot,
           worktreePath,
           branch,
-          stages: snapshot.stages.map((stage) =>
-            stage.id === "submodules" && stage.status === "pending"
-              ? { ...stage, status: "skipped", detail: "none" }
-              : stage,
-          ),
         }));
         yield* leftOutDetail === undefined
           ? setupTracker.stageStatus(threadId, "checkout", "done")

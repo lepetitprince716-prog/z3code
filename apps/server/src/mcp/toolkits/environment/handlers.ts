@@ -22,16 +22,10 @@ import { readCaller, unavailable } from "../../threadAccess.ts";
 import { EnvironmentToolkit } from "./tools.ts";
 
 export function preferences(settings: ServerSettings) {
-  const {
-    defaultThreadEnvMode,
-    newWorktreesStartFromOrigin,
-    backgroundActivity,
-    sourceControlWritingStyle,
-  } = settings;
+  const { defaultThreadEnvMode, backgroundActivity, sourceControlWritingStyle } = settings;
   const characters = Array.from(sourceControlWritingStyle.customInstructions);
   return {
     defaultThreadEnvMode,
-    newWorktreesStartFromOrigin,
     backgroundActivity: { profile: backgroundActivity.profile },
     sourceControlWritingStyle: {
       ...sourceControlWritingStyle,

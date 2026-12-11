@@ -46,7 +46,6 @@ const clientLaunchHarness = (input: {
   readonly runtimeModeCeiling: RuntimeMode;
   readonly linked?: boolean;
   readonly defaultRuntimeMode?: RuntimeMode;
-  readonly newWorktreesStartFromOrigin?: boolean;
   readonly defaultThreadEnvMode?: "local" | "worktree";
   readonly fallbackModel?: ModelSelection;
   readonly providers?: readonly ServerProvider[];
@@ -80,9 +79,6 @@ const clientLaunchHarness = (input: {
       ...(input.defaultRuntimeMode === undefined
         ? {}
         : { defaultRuntimeMode: input.defaultRuntimeMode }),
-      ...(input.newWorktreesStartFromOrigin === undefined
-        ? {}
-        : { newWorktreesStartFromOrigin: input.newWorktreesStartFromOrigin }),
       ...(input.defaultThreadEnvMode === undefined
         ? {}
         : { defaultThreadEnvMode: input.defaultThreadEnvMode }),
@@ -798,7 +794,6 @@ it.effect("a launch into a new worktree creates nothing when its base ref has no
             type: "worktree",
             baseRef,
             ...(branch === undefined ? {} : { branch }),
-            startFromOrigin: false,
           },
         })
         .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies));

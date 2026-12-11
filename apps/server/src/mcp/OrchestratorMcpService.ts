@@ -2495,7 +2495,6 @@ const make = Effect.gen(function* () {
     return {
       type: "worktree" as const,
       baseRef: yield* resolveScheduledTaskBaseRef(workspaceRoot),
-      startFromOrigin: true,
     };
   });
 
@@ -3211,7 +3210,6 @@ const make = Effect.gen(function* () {
         workspaceStrategy = {
           type: "worktree",
           baseRef: branchAtBase ? branch : base.commitSha,
-          startFromOrigin: false,
         };
       }
       const parentNodeId = parentRun.rootNodeId;

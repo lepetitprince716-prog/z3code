@@ -324,7 +324,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       loadBalancedEnvironmentId: target.environmentId,
     });
     if (changesProject(draft, projectRef)) {
-      const current = { envMode: draft.envMode, startFromOrigin: draft.startFromOrigin };
+      const current = { envMode: draft.envMode };
       trackPendingWorkspaceDefault(
         draftId,
         projectRef,

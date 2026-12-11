@@ -248,7 +248,6 @@ const taskFolderThread = Effect.fn(function* (state: State, options: Options) {
       plan: plan!,
       branch,
       projectStart: { refName: "main", baseRefName: "main" },
-      startFromOrigin: false,
       projectCommands: "permitted",
     })
     .pipe(Effect.provide(TestClock.layer()));

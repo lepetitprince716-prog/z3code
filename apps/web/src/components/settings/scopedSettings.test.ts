@@ -279,7 +279,7 @@ describe("scoped settings writes", () => {
   it("writes project overrides into each member's entry on its environment", () => {
     const withExisting = environment("Server", {
       settings: {
-        projectSettingsOverrides: { [projectId]: { newWorktreesStartFromOrigin: false } },
+        projectSettingsOverrides: { [projectId]: { sidebarAutoSettleOnMerge: false } },
       },
     });
     const plan = planScopedSettingsPatch(project, [laptop, withExisting], {
@@ -294,7 +294,7 @@ describe("scoped settings writes", () => {
         patch: {
           projectSettingsOverrides: {
             [projectId]: {
-              newWorktreesStartFromOrigin: false,
+              sidebarAutoSettleOnMerge: false,
               sidebarAutoSettleKeepPullRequests: true,
             },
           },
@@ -443,7 +443,7 @@ describe("scoped settings writes", () => {
         projectSettingsOverrides: {
           [projectId]: {
             sidebarAutoSettleKeepPullRequests: true,
-            newWorktreesStartFromOrigin: false,
+            sidebarAutoSettleOnMerge: false,
           },
         },
       },
@@ -459,7 +459,7 @@ describe("scoped settings writes", () => {
         label: server.label,
         previous: expect.anything(),
         patch: {
-          projectSettingsOverrides: { [projectId]: { newWorktreesStartFromOrigin: false } },
+          projectSettingsOverrides: { [projectId]: { sidebarAutoSettleOnMerge: false } },
         },
       },
     ]);
@@ -467,7 +467,7 @@ describe("scoped settings writes", () => {
       planScopedSettingsClear(
         checkout,
         [laptop, withOverrides],
-        ["sidebarAutoSettleKeepPullRequests", "newWorktreesStartFromOrigin"],
+        ["sidebarAutoSettleKeepPullRequests", "sidebarAutoSettleOnMerge"],
       ).serverWrites[0]?.patch,
     ).toEqual({ projectSettingsOverrides: { [projectId]: null } });
   });
@@ -475,7 +475,7 @@ describe("scoped settings writes", () => {
   it("never substitutes an environment-default write for an invalid scope", () => {
     const scope = resolveSettingsScope({ machine: "removed" }, [group], environments);
     const plan = planScopedSettingsPatch(scope, environments, {
-      newWorktreesStartFromOrigin: false,
+      sidebarAutoSettleOnMerge: false,
     });
     expect(plan.serverWrites).toEqual([]);
     expect(plan.hasClientWrite).toBe(false);
@@ -502,7 +502,7 @@ describe("scoped settings writes", () => {
       .mockRejectedValueOnce(new Error("Disconnected during save"))
       .mockResolvedValueOnce({ _tag: "Success" });
     const result = await persistScopedSettingsPatch(
-      planScopedSettingsPatch(scope, selected, { newWorktreesStartFromOrigin: false }),
+      planScopedSettingsPatch(scope, selected, { sidebarAutoSettleOnMerge: false }),
       persistServer,
       vi.fn(),
     );
@@ -536,7 +536,7 @@ describe("scoped settings writes", () => {
     it("keeps every edit and reset while the client's copy trails its saves", async () => {
       let copy: ServerSettings = {
         ...DEFAULT_SERVER_SETTINGS,
-        projectSettingsOverrides: { [projectId]: { newWorktreesStartFromOrigin: false } },
+        projectSettingsOverrides: { [projectId]: { sidebarAutoSettleOnMerge: false } },
       };
       const host = saving(copy);
       // No config push arrives, so the client's copy stays as it was before the first save.
@@ -547,9 +547,7 @@ describe("scoped settings writes", () => {
         save((current) =>
           planScopedSettingsPatch(checkout, current, { sidebarAutoSettleKeepPullRequests: true }),
         ),
-        save((current) =>
-          planScopedSettingsClear(checkout, current, ["newWorktreesStartFromOrigin"]),
-        ),
+        save((current) => planScopedSettingsClear(checkout, current, ["sidebarAutoSettleOnMerge"])),
         save((current) =>
           planScopedSettingsPatch(checkout, current, { removeAgentCreditsOnMerge: true }),
         ),
@@ -620,13 +618,13 @@ describe("scoped settings writes", () => {
       copy = first!;
       await edit({ removeAgentCreditsOnMerge: true });
       // The same copy is still current for the next edit.
-      await edit({ newWorktreesStartFromOrigin: true });
+      await edit({ sidebarAutoSettleOnMerge: true });
       copy = second!;
       await edit({ defaultThreadEnvMode: "worktree" });
       expect(host.stored().projectSettingsOverrides[projectId]).toEqual({
         sidebarAutoSettleKeepPullRequests: true,
         removeAgentCreditsOnMerge: true,
-        newWorktreesStartFromOrigin: true,
+        sidebarAutoSettleOnMerge: true,
         defaultThreadEnvMode: "worktree",
       });
     });
@@ -653,14 +651,14 @@ describe("scoped settings writes", () => {
       await host.persistServer({
         input: {
           patch: {
-            projectSettingsOverrides: { [projectId]: { newWorktreesStartFromOrigin: false } },
+            projectSettingsOverrides: { [projectId]: { sidebarAutoSettleOnMerge: false } },
           },
         },
       });
       copy = host.stored();
       await edit({ removeAgentCreditsOnMerge: true });
       expect(host.stored().projectSettingsOverrides[projectId]).toEqual({
-        newWorktreesStartFromOrigin: false,
+        sidebarAutoSettleOnMerge: false,
         removeAgentCreditsOnMerge: true,
       });
     });

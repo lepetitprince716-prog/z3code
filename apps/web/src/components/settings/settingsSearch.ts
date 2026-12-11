@@ -767,20 +767,6 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("default workspace mode draft local worktree")],
   },
   {
-    id: "worktree-submodules",
-    title: msg("Submodules"),
-    to: "/settings/worktrees",
-    scope: "project-defaults",
-    searchTerms: [msg("git submodule init recursive top-level none worktree t3.json")],
-  },
-  {
-    id: "start-from-origin",
-    title: msg("Start from remote"),
-    to: "/settings/worktrees",
-    scope: "project-defaults",
-    searchTerms: [msg("new worktrees start remote origin latest fetched branch local")],
-  },
-  {
     id: "add-project-starts-in",
     title: msg("Add project starts in"),
     to: "/settings/threads",

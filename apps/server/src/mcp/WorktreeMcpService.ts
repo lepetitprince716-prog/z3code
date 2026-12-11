@@ -13,7 +13,6 @@ import {
   type VcsListRefsInput,
   type VcsListRefsResult,
 } from "@t3tools/contracts";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -134,15 +133,6 @@ const make = Effect.gen(function* () {
       ),
     );
 
-  const readDefaultStartFromOrigin = (projectId: ProjectId) =>
-    serverSettings.getSettings.pipe(
-      Effect.map(
-        (settings) =>
-          resolveProjectSettings(settings, projectId).settings.newWorktreesStartFromOrigin,
-      ),
-      asOperationFailed("Unable to read server settings"),
-    );
-
   const handoffIds = (scope: McpThreadInvocationScope) =>
     random.uuidV4().pipe(
       Effect.map((uuid) => {
@@ -249,25 +239,8 @@ const make = Effect.gen(function* () {
       baseRef = localStatus.refName;
     }
 
-    const startFromOrigin =
-      input.startFromOrigin ?? (yield* readDefaultStartFromOrigin(project.id));
-
-    let worktreeBaseRef = baseRef;
-    let baseRefName = baseRef;
-    let startedFromOrigin = false;
     // Set when a repository the project only contains could not get its worktree.
     let leftOutDetail: string | undefined;
-    if (startFromOrigin && projectIsRepository) {
-      const resolvedRemoteBase = yield* gitWorkflow
-        .fetchWorktreeBaseCommit({ cwd: projectCwd, refName: baseRef })
-        .pipe(asOperationFailed(`Unable to fetch the remote base of '${baseRef}'`));
-      if (resolvedRemoteBase !== null) {
-        worktreeBaseRef = resolvedRemoteBase.commitSha;
-        baseRefName = `refs/remotes/${resolvedRemoteBase.remoteRefName}`;
-        startedFromOrigin = true;
-      }
-    }
-
     const ids = yield* handoffIds(scope);
 
     // Mask interruption after worktree creation through setup; binding can detach and interrupt the caller.
@@ -287,9 +260,9 @@ const make = Effect.gen(function* () {
                 ? gitWorkflow
                     .createWorktree({
                       cwd: projectCwd,
-                      refName: worktreeBaseRef,
+                      refName: baseRef,
                       newRefName: input.branch,
-                      baseRefName,
+                      baseRefName: baseRef,
                       path: null,
                     })
                     .pipe(Effect.map((created) => ({ ...created.worktree, taskFolder: null })))
@@ -297,17 +270,12 @@ const make = Effect.gen(function* () {
                     .create({
                       plan: taskPlan,
                       branch: input.branch,
-                      projectStart: { refName: worktreeBaseRef, baseRefName },
+                      projectStart: { refName: baseRef, baseRefName: baseRef },
                       baseBranch: input.baseRef,
-                      startFromOrigin,
                       projectCommands: projectCommandsNow,
                     })
                     .pipe(
                       Effect.map((created) => {
-                        // A layout command is handed the branch name, not the fetched commit.
-                        startedFromOrigin =
-                          !created.laidOutByProject &&
-                          (startedFromOrigin || created.repositoriesStartedFromOrigin);
                         leftOutDetail = TaskFolders.leftOutRepositoriesDetail(
                           created.skippedRepositories,
                         );
@@ -462,7 +430,6 @@ const make = Effect.gen(function* () {
           worktreePath,
           branch: worktree.refName,
           baseRef,
-          startedFromOrigin,
           setupScript,
           continuation,
           note: `${
@@ -513,7 +480,6 @@ const make = Effect.gen(function* () {
       const projection = yield* loadThread(scope);
       const project = yield* loadProject(scope, projection.thread.projectId);
 
-      const defaultStartFromOrigin = yield* readDefaultStartFromOrigin(project.id);
       const { worktreePath, branch: recordedBranch } = projection.thread;
       // The record follows HEAD only while a client watches it or at turn end; ask Git instead.
       const checkedOutBranch =
@@ -534,7 +500,6 @@ const make = Effect.gen(function* () {
         worktreePath,
         branch: checkedOutBranch ?? recordedBranch,
         projectWorkspaceRoot: project.workspaceRoot,
-        defaultStartFromOrigin,
       };
       return result;
     },

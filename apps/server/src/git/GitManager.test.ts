@@ -4017,15 +4017,13 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* runGit(repoDir, ["branch", "upstream/release", "fork-release"]);
 
       const driver = yield* GitVcsDriver.GitVcsDriver;
-      const fetched = yield* driver.fetchWorktreeBaseCommit({ cwd: repoDir, refName: "stable" });
-      expect(fetched).not.toBeNull();
       const worktreePath = NodePath.join(yield* makeTempDir("t3code-git-worktrees-"), "feature");
       yield* driver.createWorktree({
         cwd: repoDir,
         path: worktreePath,
-        refName: fetched!.commitSha,
+        refName: "refs/remotes/upstream/release",
         newRefName: "feature/from-upstream",
-        baseRefName: `refs/remotes/${fetched!.remoteRefName}`,
+        baseRefName: "refs/remotes/upstream/release",
       });
       NodeFS.writeFileSync(NodePath.join(worktreePath, "feature.txt"), "feature work\n");
       yield* runGit(worktreePath, ["add", "feature.txt"]);

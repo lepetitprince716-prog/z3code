@@ -64,7 +64,6 @@ export const layerTaskFoldersWithGit = (
             .listLocalBranchNames(cwd)
             .pipe(Effect.tap(() => Effect.suspend(() => state.onBranchListing ?? Effect.void))),
         pruneWorktrees: git.pruneWorktrees,
-        fetchWorktreeBaseCommit: git.fetchWorktreeBaseCommit,
         hasCommit: ({ cwd, refName }) =>
           succeeds(cwd, ["rev-parse", "--verify", "--quiet", `${refName}^{commit}`]).pipe(
             Effect.map((commit) => commit !== null),

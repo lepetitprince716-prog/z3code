@@ -386,7 +386,7 @@ describe("serverSettings helpers", () => {
       ...DEFAULT_SERVER_SETTINGS,
       projectSettingsOverrides: {
         [projectId]: {
-          newWorktreesStartFromOrigin: true,
+          sidebarAutoSettleOnMerge: true,
           providerInstances: { [instanceId]: { enabled: false } },
         },
       },
@@ -394,12 +394,12 @@ describe("serverSettings helpers", () => {
 
     const patched = applyServerSettingsPatch(current, {
       projectSettingsOverrides: {
-        [projectId]: { newWorktreesStartFromOrigin: false },
+        [projectId]: { sidebarAutoSettleOnMerge: false },
       },
     });
 
     expect(patched.projectSettingsOverrides[projectId]).toEqual({
-      newWorktreesStartFromOrigin: false,
+      sidebarAutoSettleOnMerge: false,
       providerInstances: { [instanceId]: { enabled: false } },
     });
   });

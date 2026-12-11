@@ -941,7 +941,6 @@ it.live("removes a task folder's clean worktrees and keeps the one with uncommit
         plan: plan!,
         branch: "task",
         projectStart: { refName: "main", baseRefName: "main" },
-        startFromOrigin: false,
         projectCommands: "permitted",
       });
       const root = taskFolder.root;
@@ -1089,7 +1088,6 @@ it.live.each([
         plan: plan!,
         branch: "task",
         projectStart: { refName: "main", baseRefName: "main" },
-        startFromOrigin: false,
         projectCommands: "permitted",
       });
       const root = taskFolder.root;
@@ -1241,7 +1239,6 @@ if (operation === "create") {
         plan: plan!,
         branch: "task",
         projectStart: { refName: "main", baseRefName: "main" },
-        startFromOrigin: false,
         projectCommands: "permitted",
       });
       const root = taskFolder.root;
