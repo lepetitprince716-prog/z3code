@@ -51,7 +51,6 @@ import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as AntigravityInstallation from "./AntigravityInstallation.ts";
 import * as ModelManifest from "./ModelManifest.ts";
 import { applyProviderCompatibility } from "./providerCompatibility.ts";
-import * as ResetCreditCoordinator from "./resetCreditCoordinator.ts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as OpenCodeRuntime from "@t3tools/provider-opencode/server/OpenCodeRuntime";
 import * as OpenCodeServerLedger from "@t3tools/provider-opencode/server/OpenCodeServerLedger";
@@ -535,11 +534,6 @@ it.layer(
             description: "Set a goal Codex keeps working toward until it is done",
             input: { hint: "Objective, or pause, resume, clear" },
           },
-          {
-            name: "feedback",
-            description: "Send this thread and Codex logs to OpenAI",
-            input: { hint: "Describe the issue (optional)" },
-          },
         ]);
       }),
     );
@@ -563,11 +557,6 @@ it.layer(
           status.message,
           "Codex CLI is not signed in. Sign in from Codex's provider settings, or run `codex login`.",
         );
-        assert.deepStrictEqual(status.usageLimits?.unavailable, {
-          reason: "probeFailed",
-          message:
-            "Codex CLI is not signed in. Sign in from Codex's provider settings, or run `codex login`.",
-        });
       }),
     );
 
@@ -1891,7 +1880,6 @@ it.layer(
             const snapshotRef = yield* Ref.make<ServerProvider>(provider);
             const invalidations = yield* Ref.make(0);
             const probes = yield* Ref.make(0);
-            const usageReads = yield* Ref.make<ReadonlyArray<boolean>>([]);
             const instance = {
               instanceId,
               driverKind: driver,
@@ -1906,15 +1894,6 @@ it.layer(
                 refresh: Ref.update(probes, (count) => count + 1).pipe(
                   Effect.andThen(Ref.get(snapshotRef)),
                 ),
-                refreshUsage: (options) =>
-                  Ref.update(usageReads, (reads) => [...reads, options?.fresh === true]).pipe(
-                    Effect.andThen(
-                      Ref.update(snapshotRef, (current) => ({
-                        ...current,
-                        usageLimits: { checkedAt: "2026-06-10T00:05:00.000Z", windows: [] },
-                      })),
-                    ),
-                  ),
                 streamChanges: Stream.empty,
                 applyUsageLimits: () => Effect.void,
               },
@@ -1922,8 +1901,7 @@ it.layer(
               orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
               textGeneration: {} as ProviderInstance["textGeneration"],
             } satisfies ProviderInstance;
-            const takeUsageReads = Ref.getAndSet(usageReads, []);
-            return { instance, invalidations, probes, takeUsageReads };
+            return { instance, invalidations, probes };
           });
         const first = yield* makeInstance("codex_first");
         const second = yield* makeInstance("codex_second");
@@ -1953,21 +1931,6 @@ it.layer(
           yield* registry.invalidateModelCaches({});
           assert.strictEqual(yield* Ref.get(first.invalidations), 2);
           assert.strictEqual(yield* Ref.get(second.invalidations), 1);
-
-          // A limits refresh updates limits directly and skips full probes.
-          const probesBeforeLimits = yield* Ref.get(first.probes);
-          yield* registry.refreshUsageLimits();
-          assert.strictEqual(yield* Ref.get(first.probes), probesBeforeLimits);
-          const refreshedFirst = (yield* registry.getProviders).find(
-            (entry) => entry.instanceId === first.instance.instanceId,
-          );
-          assert.strictEqual(refreshedFirst?.usageLimits?.checkedAt, "2026-06-10T00:05:00.000Z");
-          // Only a user's refresh lets providers skip their read interval.
-          assert.deepStrictEqual(yield* first.takeUsageReads, [false]);
-          yield* registry.refreshUsageLimits(undefined, { fresh: true });
-          yield* registry.refreshUsageLimits(second.instance.instanceId, { fresh: true });
-          assert.deepStrictEqual(yield* first.takeUsageReads, [true]);
-          assert.deepStrictEqual(yield* second.takeUsageReads, [false, true, true]);
         }).pipe(
           Effect.provide(
             ProviderRegistry.layer.pipe(
@@ -2785,7 +2748,6 @@ it.layer(
           ),
           Layer.provideMerge(McpProviderSessions.layer),
           Layer.provideMerge(ModelManifest.layerModelCatalog),
-          Layer.provideMerge(ResetCreditCoordinator.layerTest),
           Layer.provideMerge(
             OpenCodeRuntime.layer.pipe(Layer.provide(OpenCodeServerLedger.layerTest)),
           ),

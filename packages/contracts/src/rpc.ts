@@ -612,7 +612,6 @@ export const WsServerRefreshProvidersRpc = Rpc.make(WS_METHODS.serverRefreshProv
      * The config stream carries the result. Set `fresh` only for a user's refresh, so providers
      * that read limits at most once per interval, such as Antigravity, read again now.
      */
-    limitsOnly: Schema.optional(Schema.Boolean),
     /** Read secret references again; unlocking a vault can prompt on the host, so only explicit user refreshes ask. */
     reloadSecrets: Schema.optional(Schema.Boolean),
     /**

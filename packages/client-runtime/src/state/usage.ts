@@ -23,39 +23,6 @@ export function environmentIdsKey(environmentIds: Iterable<EnvironmentId>): stri
   return sorted.length === 0 ? "" : JSON.stringify(sorted);
 }
 
-const limitsRefreshAfter = new Map<EnvironmentId, number>();
-const limitsRefreshes = new Map<
-  EnvironmentId,
-  { readonly done: Promise<unknown>; readonly automatic: boolean }
->();
-
-export async function refreshUsageLimits<A>(
-  environmentId: EnvironmentId,
-  refresh: () => Promise<A>,
-  automatic = false,
-): Promise<A | undefined> {
-  const pending = limitsRefreshes.get(environmentId);
-  if (pending !== undefined && (automatic || !pending.automatic)) {
-    return automatic ? undefined : ((await pending.done) as A);
-  }
-  const refreshAfter = limitsRefreshAfter.get(environmentId) ?? 0;
-  // @effect-diagnostics-next-line globalDate:off
-  if (automatic && Date.now() < refreshAfter) return;
-  // A manual refresh asks providers to read again, so it runs after an automatic one, not with it.
-  const entry = {
-    done: (pending?.done.catch(() => undefined) ?? Promise.resolve()).then(refresh),
-    automatic,
-  };
-  limitsRefreshes.set(environmentId, entry);
-  try {
-    return await entry.done;
-  } finally {
-    if (limitsRefreshes.get(environmentId) === entry) limitsRefreshes.delete(environmentId);
-    // @effect-diagnostics-next-line globalDate:off
-    limitsRefreshAfter.set(environmentId, Date.now() + 5 * 60_000);
-  }
-}
-
 export async function refreshUsage({
   registry,
   server,

@@ -173,7 +173,7 @@ function UsageAccessRows({
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="text-sm font-medium">{label}</span>
                     <span className="text-xs text-muted-foreground">
-                      {usageAccessReadsLabel(prompt.driver, m)}
+                      {usageAccessReadsLabel(m)}
                     </span>
                   </div>
                   <Switch

@@ -831,3 +831,11 @@ scripts/update-release-package-versions.test.ts
 scripts/update-release-package-versions.ts
 scripts/verify-windows-desktop-artifact.ts
 skills/t3-workflows/
+apps/server/src/provider/claudeResetCredits.ts
+apps/server/src/provider/claudeResetCredits.test.ts
+apps/server/src/provider/resetCreditCoordinator.ts
+apps/server/src/provider/resetCreditCoordinator.test.ts
+apps/server/src/provider/antigravityUsageLimits.ts
+apps/server/src/provider/antigravityUsageLimits.test.ts
+packages/provider-opencode/src/server/usageLimits.ts
+packages/provider-opencode/src/server/v2/usageLimits.ts

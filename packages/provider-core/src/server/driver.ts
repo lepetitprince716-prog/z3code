@@ -1,6 +1,5 @@
 // Context tags are runtime singletons; drivers need multiple instances.
 import type {
-  ProviderConsumeResetCreditOutcome,
   AcpRegistryListSessionsResult,
   AcpRegistryOperationError,
   ProviderDriverKind,
@@ -63,9 +62,6 @@ export interface ProviderInstance {
   readonly workspaceRescans?: Stream.Stream<string>;
   readonly refreshModels?: () => Effect.Effect<void, ProviderDriverError>;
   readonly invalidateCaches?: Effect.Effect<void>;
-  readonly consumeResetCredit?: (
-    creditId: string | undefined,
-  ) => Effect.Effect<ProviderConsumeResetCreditOutcome, ProviderDriverError>;
   readonly orchestrationAdapter: ProviderAdapter.ProviderAdapterV2["Service"];
   readonly textGeneration: ProviderTextGeneration;
   readonly acpSessionManagement?: {
@@ -105,7 +101,6 @@ export interface ProviderDriverCreateInput<Config> {
    * Whether the user lets T3 read this provider's usage files and sign-in. Absent means not
    * allowed. Read it on each probe: it changes without recreating the instance.
    */
-  readonly usageAccess?: Effect.Effect<boolean>;
   readonly config: Config;
 }
 

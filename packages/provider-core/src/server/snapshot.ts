@@ -1,8 +1,4 @@
-import type {
-  ProviderUsageLimitsUpdate,
-  ServerProvider,
-  ServerSettingsError,
-} from "@t3tools/contracts";
+import type { ProviderUsageLimitsUpdate, ServerProvider } from "@t3tools/contracts";
 import type * as Effect from "effect/Effect";
 import type * as Stream from "effect/Stream";
 
@@ -22,10 +18,6 @@ export interface ManagedServerProvider {
   /** True while getSnapshot still returns the placeholder from before the first completed check. */
   readonly isAwaitingFirstCheck?: Effect.Effect<boolean>;
   readonly refresh: Effect.Effect<ServerProvider>;
-  /** `fresh` marks a user's refresh, which skips a provider's own limit on how often it reads. */
-  readonly refreshUsage?: (options?: {
-    readonly fresh?: boolean;
-  }) => Effect.Effect<void, ServerSettingsError>;
   readonly streamChanges: Stream.Stream<ServerProvider>;
   /**
    * Merge windows by ID and set any authLabel; an update with no window leaves the snapshot

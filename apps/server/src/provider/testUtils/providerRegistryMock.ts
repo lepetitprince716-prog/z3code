@@ -16,7 +16,6 @@ const makeProviderRegistryMock = (
   refreshWorkspaceSnapshot: () => Effect.succeed(providers),
   runtimeModeLimits: () => Effect.succeed([]),
   invalidateModelCaches: () => Effect.void,
-  refreshUsageLimits: () => Effect.void,
   streamChanges: Stream.empty,
 });
 

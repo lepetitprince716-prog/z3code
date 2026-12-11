@@ -6,7 +6,6 @@ import type {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import type * as CodexErrors from "effect-codex-app-server/errors";
 
 import { clampPercent, makeUsageLimits } from "@t3tools/provider-core/server/usageLimits";
 
@@ -150,19 +149,6 @@ export function codexRateLimitsToUpdate(
     );
   });
   return windows.length > 0 ? { windows } : undefined;
-}
-
-export function codexRateLimitsFailureMessage(error: CodexErrors.CodexAppServerError): string {
-  switch (error._tag) {
-    case "CodexAppServerRequestError":
-      return `Codex could not read usage (JSON-RPC ${error.code}).`;
-    case "CodexAppServerSpawnError":
-      return "Codex could not be started to read usage.";
-    case "CodexAppServerProcessExitedError":
-      return "Codex exited before it could report usage.";
-    default:
-      return "Codex did not answer the usage request.";
-  }
 }
 
 /** Rate-limit notifications are partial: omitted fields preserve earlier session values. */

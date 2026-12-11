@@ -2991,12 +2991,6 @@ export const layerWsRpc = (
         [WS_METHODS.serverRefreshProviders]:
           /* Request instrumentation already owns the span; keep this helper in that context. */
           Effect.fnUntraced(function* (input) {
-            if (input.limitsOnly === true) {
-              yield* providerRegistry.refreshUsageLimits(input.instanceId, {
-                fresh: input.fresh === true,
-              });
-              return { providers: [] };
-            }
             if (input.refreshModels) {
               yield* providerRegistry.invalidateModelCaches({
                 instanceId: input.instanceId,
