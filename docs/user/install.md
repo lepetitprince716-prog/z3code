@@ -99,14 +99,13 @@ If a working CLI times out during T3 Code's readiness check, increase its probe 
 T3CODE_CODEX_PROBE_TIMEOUT_MS=60000 T3CODE_CLAUDE_PROBE_TIMEOUT_MS=60000 t3 serve
 ```
 
-| Provider    | Environment variable                   |
-| ----------- | -------------------------------------- |
-| Codex       | `T3CODE_CODEX_PROBE_TIMEOUT_MS`        |
-| Claude      | `T3CODE_CLAUDE_PROBE_TIMEOUT_MS`       |
-| Antigravity | `T3CODE_ANTIGRAVITY_PROBE_TIMEOUT_MS`  |
-| Pi          | `T3CODE_PI_PROBE_TIMEOUT_MS`           |
-| OpenCode    | `T3CODE_OPENCODE_PROBE_TIMEOUT_MS`     |
-| Local ACP   | `T3CODE_ACP_REGISTRY_PROBE_TIMEOUT_MS` |
+| Provider    | Environment variable                  |
+| ----------- | ------------------------------------- |
+| Codex       | `T3CODE_CODEX_PROBE_TIMEOUT_MS`       |
+| Claude      | `T3CODE_CLAUDE_PROBE_TIMEOUT_MS`      |
+| Antigravity | `T3CODE_ANTIGRAVITY_PROBE_TIMEOUT_MS` |
+| Pi          | `T3CODE_PI_PROBE_TIMEOUT_MS`          |
+| OpenCode    | `T3CODE_OPENCODE_PROBE_TIMEOUT_MS`    |
 
 ## Next steps
 

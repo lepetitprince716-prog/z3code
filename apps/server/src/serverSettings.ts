@@ -722,9 +722,9 @@ function migrateLegacySourceControlSettings(
   return { settings: { ...settings, sourceControlHosts }, secretMoves };
 }
 
-const HISTORY_RESTORED_DRIVERS: ReadonlySet<ProviderDriverKind> = new Set(
-  ["cursor", "opencode"].map((driver) => ProviderDriverKind.make(driver)),
-);
+const HISTORY_RESTORED_DRIVERS: ReadonlySet<ProviderDriverKind> = new Set([
+  ProviderDriverKind.make("opencode"),
+]);
 
 function migrateLegacyProviderSettings(
   settings: ServerSettings,

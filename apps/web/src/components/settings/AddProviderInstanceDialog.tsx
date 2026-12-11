@@ -143,9 +143,8 @@ interface AddProviderInstanceDialogProps {
   readonly environmentLabel: string;
   readonly onOpenChange: (open: boolean) => void;
   readonly onCreated?: (instanceId: ProviderInstanceId, driver: ProviderDriverKind) => void;
-  /** Opens with "Show more" expanded, so the ACP Registry search is in view. */
+  /** Opens with "Show more" expanded, so the local ACP command option is in view. */
   readonly showMoreProviders?: boolean;
-  /** False leaves out the link to connect a ChatGPT account, as the Welcome page does. */
 }
 
 export function AddProviderInstanceDialog({

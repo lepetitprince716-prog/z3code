@@ -330,13 +330,10 @@ export function WelcomePage({
 function WelcomeHeadline({
   readyCount,
   label,
-  action,
 }: {
   readonly readyCount: number;
   // Another computer's name; the primary computer needs none.
   readonly label: string | null;
-  // Sits at the end of the headline, such as Set up all.
-  readonly action: ReactNode;
 }) {
   const gt = useGT();
   const [bright, muted] =
@@ -355,14 +352,13 @@ function WelcomeHeadline({
           label === null
             ? gt`Set up your agents.`
             : gt`Set up your agents on ${{ computer: label }}.`,
-          gt`Install, sign in, paste a code.`,
+          gt`Install and sign in to a provider CLI in a terminal.`,
         ];
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-2xl font-semibold tracking-tight text-foreground">
         {bright} <span className="text-muted-foreground">{muted}</span>
       </h1>
-      {action}
     </div>
   );
 }
@@ -442,7 +438,7 @@ const isImportSource = Schema.is(AgentSessionSource);
 
 const ACP_REGISTRY_DRIVER_KIND = ProviderDriverKind.make("acpRegistry");
 
-/** The headline, with Set up all, and the agents: one first-class agent open at a time. */
+/** Keep at most one provider’s details open. */
 function AgentsSection({
   environmentId,
   label,
@@ -555,7 +551,7 @@ function AgentsSection({
 
   return (
     <>
-      <WelcomeHeadline readyCount={readyCount} label={isPrimary ? null : label} action={null} />
+      <WelcomeHeadline readyCount={readyCount} label={isPrimary ? null : label} />
       <div className="mt-10 border-t border-border/60">
         <WelcomeSection title={gt`Agents`}>
           {firstClass.map((provider) => (
@@ -628,7 +624,7 @@ function AgentsSection({
                     disabled={!canManageProviders}
                     onClick={() => setAddingProvider(true)}
                   >
-                    <T>Browse</T>
+                    <T>Add ACP command</T>
                   </Button>
                 </div>
               ) : null}

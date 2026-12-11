@@ -566,7 +566,7 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
         auth: { status: "unauthenticated" },
         message:
           configDir === undefined
-            ? "Claude Code is not signed in. Sign in to Claude Code in this provider's settings, or run `claude auth login`, then try again."
+            ? "Claude Code is not signed in. Run `claude auth login` in a terminal on this workstation, then try again."
             : claudeSignedOutMessage({ configDir, cwd: path.resolve(cwd ?? ".") }),
       },
     });

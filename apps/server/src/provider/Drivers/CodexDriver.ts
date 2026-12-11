@@ -5,7 +5,6 @@ import {
 } from "@t3tools/contracts";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
-import type * as Signature from "effect/crypto/Signature";
 import * as DateTime from "effect/DateTime";
 import * as Ref from "effect/Ref";
 import * as Deferred from "effect/Deferred";
@@ -58,7 +57,6 @@ import {
   resolveCodexHomeLayout,
 } from "./CodexHomeLayout.ts";
 import { codexUsageReader } from "./codexUsage.ts";
-import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 const decodeCodexSettings = Schema.decodeSync(CodexSettings);
@@ -70,13 +68,11 @@ export type CodexDriverEnv =
   | ChildProcessSpawner.ChildProcessSpawner
   | Digest.Digest
   | SecureRandom.SecureRandom
-  | Signature.Signature
   | FileSystem.FileSystem
   | ModelCatalog.ModelCatalog
   | Path.Path
   | ProviderEventLoggers.ProviderEventLoggers
   | ServerConfig.ServerConfig
-  | ServerSecretStore.ServerSecretStore
   | ServerEnvironment.ServerEnvironmentIdentity;
 
 export const CodexDriver: ProviderDriver<

@@ -213,7 +213,7 @@ export const PROVIDER_DISPLAY_NAMES: Partial<Record<ProviderDriverKind, string>>
   [FX_DRIVER_KIND]: "fx",
   [KIRO_DRIVER_KIND]: "Kiro",
   [MUSE_DRIVER_KIND]: "Muse Code",
-  [ACP_REGISTRY_DRIVER_KIND]: "ACP Registry",
+  [ACP_REGISTRY_DRIVER_KIND]: "Local ACP",
   [PI_DRIVER_KIND]: "Pi",
   [OPENCODE_DRIVER_KIND]: "OpenCode",
 };

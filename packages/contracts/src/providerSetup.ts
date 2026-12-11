@@ -3,11 +3,6 @@ import * as Schema from "effect/Schema";
 import { TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
 
-export const ProviderSetupInput = Schema.Struct({
-  instanceId: ProviderInstanceId,
-});
-export type ProviderSetupInput = typeof ProviderSetupInput.Type;
-
 // Environments supply these and clients open them, so a `javascript:` URL would run as the client.
 export const SignInUrl = TrimmedNonEmptyString.check(
   Schema.isMaxLength(16_384),

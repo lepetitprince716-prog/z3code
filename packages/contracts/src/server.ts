@@ -271,13 +271,6 @@ export const ServerProvider = Schema.Struct({
   workspaceRescannedAt: Schema.optionalKey(IsoDateTime),
   usageLimits: Schema.optional(ServerProviderUsageLimits),
   compatibilityAdvisory: Schema.optionalKey(ServerProviderCompatibilityAdvisory),
-  /**
-   * Stands for the machine slash commands and skills, which are then left out. Sent to clients
-   * that ask for catalog digests; they load both lists with their next cwd snapshot.
-   */
-  catalogDigest: Schema.optionalKey(TrimmedNonEmptyString),
-  /** Set by the client, never sent: the `catalogDigest` its slash commands and skills belong to. */
-  loadedCatalogDigest: Schema.optionalKey(TrimmedNonEmptyString),
 });
 export type ServerProvider = typeof ServerProvider.Type;
 

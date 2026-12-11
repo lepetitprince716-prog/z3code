@@ -49,6 +49,6 @@ Antigravity instances use separate profiles. Disabling an instance stops its ses
 
 ## Usage and troubleshooting
 
-- With a Google sign-in, Antigravity 1.5.22+, and [usage access](./usage.md) allowed, **Usage → Limits** shows your Gemini and Claude/GPT allowances, read with `agy usage` from the instance's sign-in. **Usage** shows tokens and cost from Antigravity's local history.
-- Use **Refresh provider status** (web/desktop) or **Refresh models** (mobile) to reload models and access.
+- **Usage** shows tokens and estimated cost from Antigravity’s local conversation history when [usage access](./usage.md) is enabled.
+- Start a session to load the instance’s model list. If the CLI asks you to sign in, run the command shown in the instance settings, then retry.
 - For `SUBSCRIPTION_REQUIRED` or account restriction errors, see [Google's account plans](https://antigravity.google/docs/plans).

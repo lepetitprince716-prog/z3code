@@ -81,34 +81,6 @@ export function reuseUnchanged<T>(previous: unknown, next: T): T {
   return (same ? previous : merged) as T;
 }
 
-type ServerProviders = ServerConfig["providers"];
-
-/**
- * A provider sent with a catalog digest comes without its slash commands and skills. Keep the
- * lists this client holds, stale ones too, until it loads the lists the digest stands for.
- */
-function withHeldProviderCatalogs(
-  previous: ServerProviders | undefined,
-  next: ServerProviders,
-): ServerProviders {
-  if (previous === undefined) return next;
-  return next.map((provider) => {
-    if (provider.catalogDigest === undefined || provider.loadedCatalogDigest !== undefined) {
-      return provider;
-    }
-    const held = previous.find((candidate) => candidate.instanceId === provider.instanceId);
-    if (held === undefined) return provider;
-    return {
-      ...provider,
-      slashCommands: held.slashCommands,
-      skills: held.skills,
-      ...(held.loadedCatalogDigest === undefined
-        ? {}
-        : { loadedCatalogDigest: held.loadedCatalogDigest }),
-    };
-  });
-}
-
 /** Expands compact snapshots, keybinding overrides, capability profiles, and settings patches. */
 export function expandServerConfigStreamEvent(
   event: ServerConfigStreamEvent,
@@ -193,10 +165,6 @@ export function applyServerConfigProjection(
           : undefined;
       const config: ServerConfig = {
         ...event.config,
-        providers: withHeldProviderCatalogs(
-          Option.getOrUndefined(current)?.config.providers,
-          event.config.providers,
-        ),
         ...(carriedThemes === undefined ? {} : { environmentThemes: carriedThemes }),
         ...(carriedSources === undefined ? {} : { usageLimitSources: carriedSources }),
         ...(carriedPressure === undefined ? {} : { hostPressure: carriedPressure }),
@@ -229,7 +197,7 @@ export function applyServerConfigProjection(
         return {
           config: {
             ...projection.config,
-            providers: reuseUnchanged(previous, withHeldProviderCatalogs(previous, providers)),
+            providers: reuseUnchanged(previous, providers),
           },
           latestEvent: event,
           source: "live",

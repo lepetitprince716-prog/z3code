@@ -753,7 +753,6 @@ export const make = Effect.gen(function* () {
             ? grokInstanceEnabled(instance)
             : resolveProviderInstanceEnabled(instance),
           instance.usageAccess ?? null,
-          typeof instanceConfig?.["setupMode"] === "string" ? instanceConfig["setupMode"] : null,
           typeof instanceConfig?.["homePath"] === "string" ? instanceConfig["homePath"] : null,
           typeof instanceConfig?.["binaryPath"] === "string" ? instanceConfig["binaryPath"] : null,
           piSessionDir,
