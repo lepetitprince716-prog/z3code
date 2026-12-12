@@ -67,6 +67,8 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // CI runs four package suites at once. Each would otherwise claim nearly every CPU.
+    ...(process.env.CI && !isRepoRootTestRun ? { maxWorkers: "25%" } : {}),
     // Fixture subprocesses must not inherit the outer task runner’s cache policy.
     env: { VP_REMOTE_CACHE: "off", VP_REMOTE_CACHE_URL: "", T3_CACHED_TEST_INCLUDE: "" },
     ...(cachedInclude ? { include: cachedInclude } : {}),
