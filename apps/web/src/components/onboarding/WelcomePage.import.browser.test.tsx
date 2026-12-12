@@ -353,7 +353,8 @@ it("checks installed agents on request rather than when the page mounts", async 
   await using _screen = await mountWelcome({ findProjects: false });
   expect(state.refreshProviders).not.toHaveBeenCalled();
   expect(pageText()).toContain("Not checked");
-  await click("Check installed agents");
+  expect(button("Check now").getAttribute("aria-label")).toBe("Check installed agents");
+  await click("Check now");
   expect(state.refreshProviders).toHaveBeenCalledExactlyOnceWith({
     environmentId: primaryId,
     input: {},
