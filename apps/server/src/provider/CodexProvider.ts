@@ -693,6 +693,7 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
   environment?: NodeJS.ProcessEnv,
   catalog?: ModelCatalog.ProviderCatalog,
   session?: CodexSessionCatalog,
+  sessionVersion?: string | null,
 ): Effect.fn.Return<
   ServerProviderDraft,
   never,
@@ -701,14 +702,18 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
   if (!codexSettings.enabled) return yield* makePendingCodexProvider(codexSettings, catalog);
   const checkedAt = DateTime.formatIso(yield* DateTime.now);
   const binaryPath = codexSettings.binaryPath;
-  const probe = yield* runCodexVersionCommand({
-    binaryPath,
-    homePath: codexSettings.homePath,
-    cwd: process.cwd(),
-    environment: providerProbeEnvironment(environment ?? process.env),
-  }).pipe(Effect.result);
-  const result = Result.isSuccess(probe) ? Option.getOrUndefined(probe.success) : undefined;
-  const version = result ? parseCodexCliVersion(result.stdout) : null;
+  const probe =
+    sessionVersion === undefined
+      ? yield* runCodexVersionCommand({
+          binaryPath,
+          homePath: codexSettings.homePath,
+          cwd: process.cwd(),
+          environment: providerProbeEnvironment(environment ?? process.env),
+        }).pipe(Effect.result)
+      : undefined;
+  const result =
+    probe && Result.isSuccess(probe) ? Option.getOrUndefined(probe.success) : undefined;
+  const version = result ? parseCodexCliVersion(result.stdout) : (sessionVersion ?? null);
   const models = codexModelsFromCatalog(catalog, version);
   const modelList = session !== undefined && session.models.length > 0 ? session.models : models;
   const baseModels = applyPreferredCodexDefaultModel(
@@ -719,7 +724,8 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
     account === undefined
       ? { status: "ready" as const, auth: { status: "unknown" as const } }
       : accountProbeStatus(account, codexSettings.homePath || undefined);
-  const missing = Result.isFailure(probe) && isCommandMissingCause(probe.failure);
+  const missing =
+    probe !== undefined && Result.isFailure(probe) && isCommandMissingCause(probe.failure);
   return buildServerProvider({
     presentation: CODEX_PRESENTATION,
     enabled: true,
@@ -734,7 +740,7 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
     skills: [],
     slashCommands: CODEX_SLASH_COMMANDS,
     probe:
-      result?.code === 0
+      sessionVersion !== undefined || result?.code === 0
         ? {
             installed: true,
             version,

@@ -7,16 +7,10 @@ import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Ref from "effect/Ref";
-import * as Deferred from "effect/Deferred";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import type * as PlatformError from "effect/PlatformError";
-import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
 import { ChildProcessSpawner } from "effect/process";
 
 import type * as CodexUsageHistory from "../../usage/CodexUsageHistory.ts";
@@ -35,21 +29,12 @@ import {
   type CodexSessionCatalog,
   makePendingCodexProvider,
 } from "../CodexProvider.ts";
-import {
-  watchDirectoryEntry,
-  watchDirectoryReplacements,
-} from "../../watchDirectoryReplacements.ts";
 import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
 import * as ModelCatalog from "@t3tools/provider-core/server/ModelCatalog";
 import { applyCodexModelCatalog } from "../codexModelCatalog.ts";
 import type { ProviderDriver, ProviderInstance } from "@t3tools/provider-core/server/driver";
 import { withInstanceIdentity } from "@t3tools/provider-core/server/instanceIdentity";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
-import {
-  haveProviderSnapshotSettingsChanged,
-  makeProviderSnapshotSettingsSource,
-  type ProviderSnapshotSettings,
-} from "@t3tools/provider-core/server/snapshotSettings";
 import {
   codexContinuationIdentity,
   codexHomeLaunchArgs,
@@ -155,18 +140,20 @@ export const CodexDriver: ProviderDriver<
       },
       {
         onUsageLimits: (update) => snapshot.applyUsageLimits(update),
-        onSessionCatalog: Effect.fn("CodexDriver.onSessionCatalog")(function* (cwd, reported) {
-          yield* Ref.set(sessionCatalog, reported);
-          const checkedAt = DateTime.formatIso(yield* DateTime.now);
-          const { slashCommands } = yield* snapshot.getSnapshot;
-          yield* Ref.update(workspaceSnapshots, (previous) =>
-            [
-              ...previous.filter((entry) => entry.cwd !== cwd),
-              { cwd, checkedAt, slashCommands, skills: reported.skills },
-            ].slice(-16),
-          );
-          yield* snapshot.refresh;
-        }),
+        onSessionCatalog: Effect.fn("CodexDriver.onSessionCatalog")(
+          function* (cwd, reported, version) {
+            yield* Ref.set(sessionCatalog, reported);
+            const checkedAt = DateTime.formatIso(yield* DateTime.now);
+            const { slashCommands } = yield* snapshot.getSnapshot;
+            yield* Ref.update(workspaceSnapshots, (previous) =>
+              [
+                ...previous.filter((entry) => entry.cwd !== cwd),
+                { cwd, checkedAt, slashCommands, skills: reported.skills },
+              ].slice(-16),
+            );
+            yield* snapshot.applySession(readProvider(version));
+          },
+        ),
         models: Effect.suspend(() => snapshot.getSnapshot).pipe(
           Effect.map((value) => value.models),
         ),
@@ -184,98 +171,39 @@ export const CodexDriver: ProviderDriver<
       ),
     );
 
-    const checkProvider = Effect.gen(function* () {
-      const catalog = yield* currentCatalog;
-      const draft = yield* checkCodexProviderStatus(
-        effectiveConfig,
-        processEnv,
-        catalog,
-        yield* Ref.get(sessionCatalog),
-      );
-      return stampIdentity(
-        applyCodexModelCatalog(
-          { ...draft, workspaceSnapshots: yield* Ref.get(workspaceSnapshots) },
+    const readProvider = Effect.fn("CodexDriver.readProvider")(
+      function* (sessionVersion: string | null | undefined) {
+        const catalog = yield* currentCatalog;
+        const draft = yield* checkCodexProviderStatus(
+          effectiveConfig,
+          processEnv,
           catalog,
-        ),
-      );
-    }).pipe(
+          yield* Ref.get(sessionCatalog),
+          sessionVersion,
+        );
+        return stampIdentity(
+          applyCodexModelCatalog(
+            { ...draft, workspaceSnapshots: yield* Ref.get(workspaceSnapshots) },
+            catalog,
+          ),
+        );
+      },
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, pathService),
     );
-    const snapshotSettings = yield* makeProviderSnapshotSettingsSource(effectiveConfig);
-    const snapshot = yield* makeManagedServerProvider<ProviderSnapshotSettings<CodexSettings>>({
-      getSettings: snapshotSettings.getSettings,
-      streamSettings: snapshotSettings.streamSettings,
-      haveSettingsChanged: haveProviderSnapshotSettingsChanged,
-      initialSnapshot: (settings) =>
-        currentCatalog.pipe(
-          Effect.flatMap((catalog) => makePendingCodexProvider(settings.provider, catalog)),
-          Effect.map(stampIdentity),
-        ),
-      checkProvider,
-    }).pipe(
-      Effect.mapError(
-        (cause) =>
-          new ProviderDriverError({
-            driver: DRIVER_KIND,
-            instanceId,
-            detail: `Failed to build Codex snapshot: ${cause.message ?? String(cause)}`,
-            cause,
-          }),
+    const snapshot = yield* makeManagedServerProvider({
+      initialSnapshot: currentCatalog.pipe(
+        Effect.flatMap((catalog) => makePendingCodexProvider(effectiveConfig, catalog)),
+        Effect.map(stampIdentity),
       ),
-    );
+      checkProvider: readProvider(undefined),
+    });
     const textGeneration = yield* makeCodexTextGeneration(
       effectiveConfig,
       processEnv,
       snapshot.getSnapshot,
     );
-    const accountKey = homeLayout.effectiveHomePath ?? homeLayout.sharedHomePath;
-    const authChanges = (
-      recheckWhenReady: boolean,
-    ): Stream.Stream<unknown, PlatformError.PlatformError> =>
-      Stream.unwrap(
-        Effect.gen(function* () {
-          const ready = yield* Deferred.make<void>();
-          const changes = fileSystem
-            .watch(accountKey, { onReady: () => Deferred.doneUnsafe(ready, Exit.void) })
-            .pipe(Stream.filter((event) => pathService.basename(event.path) === "auth.json"));
-          return recheckWhenReady
-            ? Stream.merge(changes, Stream.fromEffect(Deferred.await(ready)))
-            : changes;
-        }),
-      ).pipe(
-        Stream.catchReason("PlatformError", "NotFound", () =>
-          Stream.fromEffect(
-            fileSystem
-              .exists(accountKey)
-              .pipe(Effect.repeat({ until: Boolean, schedule: Schedule.spaced("1 second") })),
-          ).pipe(Stream.drain, Stream.concat(Stream.suspend(() => authChanges(true)))),
-        ),
-      );
-    // A watch follows the folder it opened, so when the home is replaced, watch the new one.
-    let homeWatched = false;
-    const homeChanges = watchDirectoryReplacements(
-      (ready) => watchDirectoryEntry(pathService.resolve(accountKey), ready),
-      Stream.suspend(() => {
-        const replaced = homeWatched;
-        homeWatched = true;
-        return authChanges(replaced).pipe(Stream.as(undefined), Stream.ignoreCause({ log: true }));
-      }),
-    );
-    if (effectiveConfig.enabled) {
-      yield* homeChanges.pipe(
-        Stream.debounce(Duration.millis(250)),
-        Stream.runForEach(() =>
-          Ref.update(
-            sessionCatalog,
-            (current) => current && { ...current, account: undefined },
-          ).pipe(Effect.andThen(snapshot.refresh), Effect.ignoreCause({ log: true })),
-        ),
-        Effect.ignoreCause({ log: true }),
-        Effect.forkScoped,
-      );
-    }
     return {
       instanceId,
       driverKind: DRIVER_KIND,

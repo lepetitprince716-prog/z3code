@@ -8,7 +8,6 @@ import {
   ServerSettings,
   ServerSettingsPatch,
 } from "@t3tools/contracts";
-import * as Duration from "effect/Duration";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 import { resolveServerBackgroundActivitySettings } from "./backgroundActivitySettings.ts";
@@ -378,37 +377,13 @@ describe("serverSettings helpers", () => {
       overrides: {},
     });
     expect(next.backgroundActivityProfile).toBe("battery-saver");
-    expect(Duration.toMillis(next.providerHealthRefreshInterval)).toBe(
-      Duration.toMillis(Duration.minutes(15)),
-    );
-  });
-
-  it("turns legacy interval patches into custom background activity overrides", () => {
-    const next = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-      providerHealthRefreshInterval: Duration.seconds(15),
-    });
-
-    expect(next.backgroundActivity).toEqual({
-      schemaVersion: 1,
-      profile: "custom",
-      baseProfile: "balanced",
-      overrides: {
-        providerHealthRefreshInterval: Duration.seconds(15),
-      },
-    });
-    expect(resolveServerBackgroundActivitySettings(next).profile).toBe("balanced");
-    expect(
-      Duration.toMillis(
-        resolveServerBackgroundActivitySettings(next).providerHealthRefreshInterval,
-      ),
-    ).toBe(15_000);
+    expect(resolveServerBackgroundActivitySettings(next).pauseWhenClientLowPower).toBe(true);
   });
 
   it("preserves legacy background activity settings when applying an unrelated patch", () => {
     const current = {
       ...DEFAULT_SERVER_SETTINGS,
       backgroundActivityProfile: "performance" as const,
-      providerHealthRefreshInterval: Duration.minutes(4),
     };
 
     const next = applyServerSettingsPatch(current, {
@@ -420,14 +395,11 @@ describe("serverSettings helpers", () => {
 
     expect(next.backgroundActivity).toEqual({
       schemaVersion: 1,
-      profile: "custom",
-      baseProfile: "performance",
-      overrides: {
-        providerHealthRefreshInterval: Duration.minutes(4),
-      },
+      profile: "performance",
+      overrides: {},
     });
     expect(next.backgroundActivityProfile).toBe("performance");
-    expect(Duration.toMillis(next.providerHealthRefreshInterval)).toBe(240_000);
+    expect(resolveServerBackgroundActivitySettings(next).pauseWhenClientLowPower).toBe(false);
   });
 });
 

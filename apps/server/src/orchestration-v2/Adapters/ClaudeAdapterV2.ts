@@ -6211,6 +6211,7 @@ export interface ClaudeAdapterV2Options {
   readonly onSessionInit?: (
     cwd: string,
     capabilities: ClaudeSessionCapabilities | undefined,
+    version: string | null,
   ) => Effect.Effect<void>;
   /**
    * Applies Claude Code's reported model ids for a turn's cwd, so turns send ids its backend
@@ -14881,6 +14882,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                         yield* adapterOptions.onSessionInit(
                           reportedCwd,
                           yield* querySession.capabilities ?? Effect.undefined,
+                          context.claudeCodeVersion ?? null,
                         );
                       }
                     }

@@ -10,6 +10,7 @@ import {
   type RuntimeMode,
 } from "@t3tools/contracts";
 import * as Deferred from "effect/Deferred";
+import * as Fiber from "effect/Fiber";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
@@ -141,11 +142,10 @@ const makeHarness = Effect.fn("makeAntigravityProviderHarness")(function* (
   } = {},
 ) {
   const savedRuntimeModes = yield* Ref.make<ReadonlyArray<ReadonlyArray<RuntimeMode>>>([]);
-  const initialProbe = yield* Deferred.make<EffectAcpSchema.InitializeResponse, ProbeError>();
   const probeCalls = yield* Ref.make(0);
   const safetyCalls = yield* Ref.make(0);
   const probe = yield* Ref.make<Effect.Effect<EffectAcpSchema.InitializeResponse, ProbeError>>(
-    Deferred.await(initialProbe),
+    Effect.succeed(initializeResult),
   );
   const safety = yield* Ref.make<Effect.Effect<boolean>>(Effect.succeed(options.safe ?? true));
   const provider = yield* makeAntigravityProvider(
@@ -167,15 +167,7 @@ const makeHarness = Effect.fn("makeAntigravityProviderHarness")(function* (
       ),
     },
   );
-  const initialUpdate = yield* Stream.toPull(
-    provider.snapshot.streamChanges.pipe(
-      Stream.filter((snapshot) => snapshot.installed || snapshot.status === "error"),
-    ),
-  );
-  const initialize = Deferred.succeed(initialProbe, initializeResult).pipe(
-    Effect.andThen(initialUpdate),
-    Effect.asVoid,
-  );
+  const initialize = Effect.asVoid(provider.snapshot.refresh);
   // Subscribe before the trigger; yield the returned pull to await the publish.
   const nextPublish = (predicate: (snapshot: ServerProvider) => boolean) =>
     Stream.toPull(provider.snapshot.streamChanges.pipe(Stream.filter(predicate))).pipe(
@@ -187,8 +179,6 @@ const makeHarness = Effect.fn("makeAntigravityProviderHarness")(function* (
     probeCalls,
     safety,
     safetyCalls,
-    initialProbe,
-    initialUpdate,
     initialize,
     nextPublish,
     savedRuntimeModes,
@@ -294,6 +284,7 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
         { type: "agent-platform", label: "Agent Platform" },
       ]) {
         const harness = yield* makeHarness(auth ? { auth } : {});
+        expect(yield* Ref.get(harness.probeCalls)).toBe(0);
         expect(yield* harness.provider.snapshot.getSnapshot).toMatchObject({
           installed: false,
           status: "warning",
@@ -744,8 +735,8 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
   );
 });
 
-it.layer(makeLayerTest(true))("Antigravity periodic health checks", (it) => {
-  it.effect("rechecks a ready provider after one failed periodic check before publishing it", () =>
+it.layer(makeLayerTest(true))("Antigravity on-demand checks", (it) => {
+  it.effect("stays idle and keeps sign-out authoritative during a failed explicit check", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness();
       yield* harness.initialize;
@@ -762,26 +753,28 @@ it.layer(makeLayerTest(true))("Antigravity periodic health checks", (it) => {
         Effect.fail(EffectAcpErrors.AcpRequestError.internalError("probe failed")),
       );
 
-      yield* TestClock.adjust("5 minutes");
+      yield* TestClock.adjust("1 day");
+      expect(yield* Ref.get(harness.probeCalls)).toBe(1);
 
       expect((yield* harness.provider.snapshot.getSnapshot).status).toBe("ready");
       expect((yield* Ref.get(published)).map((snapshot) => snapshot.status)).not.toContain("error");
 
-      yield* Ref.set(harness.probe, Effect.succeed(initializeResult));
-      yield* TestClock.adjust("30 seconds");
+      const probeStarted = yield* Deferred.make<void>();
       const failProbe = yield* Deferred.make<void>();
       yield* Ref.set(
         harness.probe,
-        Deferred.await(failProbe).pipe(
+        Deferred.succeed(probeStarted, undefined).pipe(
+          Effect.andThen(Deferred.await(failProbe)),
           Effect.andThen(
             Effect.fail(EffectAcpErrors.AcpRequestError.internalError("probe failed")),
           ),
         ),
       );
-      yield* TestClock.adjust("5 minutes");
+      const refresh = yield* harness.provider.snapshot.refresh.pipe(Effect.forkChild);
+      yield* Deferred.await(probeStarted);
       yield* harness.provider.onAuthRequired();
       yield* Deferred.succeed(failProbe, undefined);
-      yield* TestClock.adjust("30 seconds");
+      yield* Fiber.join(refresh);
 
       const auth = (yield* Ref.get(published)).map((snapshot) => snapshot.auth.status);
       expect(auth.slice(auth.indexOf("unauthenticated"))).not.toContain("authenticated");

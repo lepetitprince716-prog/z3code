@@ -920,6 +920,7 @@ apps/web/src/components/settings/DeviceSourcesSettings.tsx
 apps/web/src/components/settings/EasDeviceHostEditor.tsx
 apps/web/src/components/settings/IntegrationsSettings.logic.test.ts
 apps/web/src/components/settings/IntegrationsSettings.tsx
+apps/web/src/components/settings/IntervalSecondsField.tsx
 apps/web/src/components/settings/IssueTrackerSettings.tsx
 apps/web/src/components/settings/LoadBalancingSettings.tsx
 apps/web/src/components/settings/MicrophoneOrderList.tsx
@@ -1357,6 +1358,7 @@ packages/provider-core/src/server/maintenanceResolver.ts
 packages/provider-core/src/server/mcpSession.test.ts
 packages/provider-core/src/server/providerAuthFlow.test.ts
 packages/provider-core/src/server/providerAuthFlow.ts
+packages/provider-core/src/server/snapshotSettings.ts
 packages/provider-core/src/server/textGenerationPolicy.ts
 packages/provider-cursor/
 packages/provider-fx/

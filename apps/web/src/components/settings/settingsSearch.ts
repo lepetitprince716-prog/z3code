@@ -651,9 +651,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/maintenance",
     scope: "environment-defaults",
     searchTerms: [
-      msg(
-        "balanced performance battery saver advanced provider health refresh host power monitor idle policy",
-      ),
+      msg("balanced performance battery saver advanced host power monitor idle policy"),
     ],
   },
   {
@@ -797,15 +795,6 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
     providerSettingsOnly: true,
     textGeneratorsOnly: true,
-  },
-  {
-    id: "provider-health-check-interval",
-    title: msg("Health check interval"),
-    to: "/settings/providers",
-    searchTerms: [
-      msg("refresh availability versions auth state models background probes seconds off"),
-    ],
-    providerSettingsOnly: true,
   },
   {
     id: "scheduled-tasks",

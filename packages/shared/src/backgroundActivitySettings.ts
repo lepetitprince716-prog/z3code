@@ -2,31 +2,29 @@ import {
   type BackgroundActivityProfile,
   type BackgroundActivitySettings,
   DEFAULT_BACKGROUND_ACTIVITY_PROFILE,
-  DEFAULT_PROVIDER_HEALTH_REFRESH_INTERVAL,
   type ServerSettings,
 } from "@t3tools/contracts";
-import * as Duration from "effect/Duration";
 
 export interface ResolvedBackgroundActivitySettings {
   readonly profile: BackgroundActivityProfile;
-  readonly providerHealthRefreshInterval: Duration.Duration;
+
   readonly pauseWhenClientLowPower: boolean;
 }
 
 const PRESET_SETTINGS: Record<BackgroundActivityProfile, ResolvedBackgroundActivitySettings> = {
   performance: {
     profile: "performance",
-    providerHealthRefreshInterval: Duration.minutes(1),
+
     pauseWhenClientLowPower: false,
   },
   balanced: {
     profile: "balanced",
-    providerHealthRefreshInterval: DEFAULT_PROVIDER_HEALTH_REFRESH_INTERVAL,
+
     pauseWhenClientLowPower: true,
   },
   "battery-saver": {
     profile: "battery-saver",
-    providerHealthRefreshInterval: Duration.minutes(15),
+
     pauseWhenClientLowPower: true,
   },
 };
@@ -54,24 +52,8 @@ export function resolveBackgroundActivitySettings(
   const overrides = backgroundActivity.profile === "custom" ? backgroundActivity.overrides : {};
   return {
     profile: baseProfile,
-    providerHealthRefreshInterval:
-      overrides.providerHealthRefreshInterval ?? preset.providerHealthRefreshInterval,
     pauseWhenClientLowPower: overrides.pauseWhenClientLowPower ?? preset.pauseWhenClientLowPower,
   };
-}
-
-function durationsEqual(a: Duration.Duration, b: Duration.Duration): boolean {
-  return Duration.toMillis(a) === Duration.toMillis(b);
-}
-
-function resolvedSettingsEqual(
-  a: ResolvedBackgroundActivitySettings,
-  b: ResolvedBackgroundActivitySettings,
-): boolean {
-  return (
-    durationsEqual(a.providerHealthRefreshInterval, b.providerHealthRefreshInterval) &&
-    a.pauseWhenClientLowPower === b.pauseWhenClientLowPower
-  );
 }
 
 export function normalizeBackgroundActivitySettings(
@@ -86,42 +68,13 @@ export function normalizeBackgroundActivitySettings(
   }
 
   const resolved = resolveBackgroundActivitySettings(backgroundActivity);
-  const profiles: ReadonlyArray<BackgroundActivityProfile> = [
-    getBackgroundActivityBaseProfile(backgroundActivity),
-    "balanced",
-    "performance",
-    "battery-saver",
-  ];
-  for (const profile of profiles) {
-    if (resolvedSettingsEqual(resolved, PRESET_SETTINGS[profile])) {
-      return {
-        schemaVersion: 1,
-        profile,
-        overrides: {},
-      };
-    }
-  }
-
-  const baseProfile = getBackgroundActivityBaseProfile(backgroundActivity);
-  const preset = PRESET_SETTINGS[baseProfile];
-  const overrides: BackgroundActivitySettings["overrides"] = {
-    ...(!durationsEqual(
-      resolved.providerHealthRefreshInterval,
-      preset.providerHealthRefreshInterval,
-    )
-      ? { providerHealthRefreshInterval: resolved.providerHealthRefreshInterval }
-      : {}),
-    ...(resolved.pauseWhenClientLowPower !== preset.pauseWhenClientLowPower
-      ? { pauseWhenClientLowPower: resolved.pauseWhenClientLowPower }
-      : {}),
-  };
-
-  return {
-    schemaVersion: 1,
-    profile: "custom",
-    baseProfile,
-    overrides,
-  };
+  const profile =
+    resolved.pauseWhenClientLowPower === PRESET_SETTINGS[resolved.profile].pauseWhenClientLowPower
+      ? resolved.profile
+      : resolved.pauseWhenClientLowPower
+        ? "balanced"
+        : "performance";
+  return { schemaVersion: 1, profile, overrides: {} };
 }
 
 export function resolveServerBackgroundActivitySettings(
@@ -137,29 +90,8 @@ export function resolveServerBackgroundActivitySettings(
     settings.backgroundActivity.baseProfile === undefined &&
     Object.keys(settings.backgroundActivity.overrides).length === 0;
   const legacyProfile = settings.backgroundActivityProfile;
-  const hasLegacyOverrides =
-    legacyProfile !== DEFAULT_BACKGROUND_ACTIVITY_PROFILE ||
-    Duration.toMillis(settings.providerHealthRefreshInterval) !==
-      Duration.toMillis(DEFAULT_PROVIDER_HEALTH_REFRESH_INTERVAL);
-  if (backgroundActivityIsDefault && hasLegacyOverrides) {
-    return resolveBackgroundActivitySettings({
-      schemaVersion: 1,
-      profile:
-        Duration.toMillis(settings.providerHealthRefreshInterval) ===
-        Duration.toMillis(
-          getBackgroundActivityPresetSettings(legacyProfile).providerHealthRefreshInterval,
-        )
-          ? legacyProfile
-          : "custom",
-      baseProfile: legacyProfile,
-      overrides:
-        Duration.toMillis(settings.providerHealthRefreshInterval) !==
-        Duration.toMillis(
-          getBackgroundActivityPresetSettings(legacyProfile).providerHealthRefreshInterval,
-        )
-          ? { providerHealthRefreshInterval: settings.providerHealthRefreshInterval }
-          : {},
-    });
+  if (backgroundActivityIsDefault && legacyProfile !== DEFAULT_BACKGROUND_ACTIVITY_PROFILE) {
+    return PRESET_SETTINGS[legacyProfile];
   }
   return resolveBackgroundActivitySettings(settings.backgroundActivity);
 }
@@ -173,7 +105,6 @@ export function normalizeServerBackgroundActivitySettings(
     profile: "custom",
     baseProfile: resolved.profile,
     overrides: {
-      providerHealthRefreshInterval: resolved.providerHealthRefreshInterval,
       pauseWhenClientLowPower: resolved.pauseWhenClientLowPower,
     },
   });

@@ -5,6 +5,7 @@ import {
   ProviderSessionId,
   ThreadId,
 } from "@t3tools/contracts";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
@@ -89,5 +90,57 @@ it.effect("refuses a session only when a fresh probe still rates the version bro
     // An adapter that rates the handshake version is not judged on the probe.
     const handshake = { ...opened, checksVersionAtHandshake: true };
     assert.isTrue(Exit.isSuccess(yield* openOn(makeInstance(personalId, handshake, "0.100.0"))));
+  }),
+);
+
+it.effect("refreshes a failing provider without making the user wait for its check", () =>
+  Effect.gen(function* () {
+    const started = yield* Deferred.make<void>();
+    const instance = makeInstance(personalId, {
+      ...personalAdapter,
+      openSession: ({ providerSessionId }) =>
+        new ProviderAdapter.ProviderAdapterOpenSessionError({
+          driver,
+          providerSessionId,
+          cause: "could not start the CLI",
+        }),
+    });
+    yield* Effect.gen(function* () {
+      const registry = yield* ProviderAdapterRegistry.ProviderAdapterRegistryV2;
+      const adapter = yield* registry.get(personalId);
+      const result = yield* adapter
+        .openSession({
+          threadId: ThreadId.make("failed-thread"),
+          providerSessionId: ProviderSessionId.make("failed-session"),
+          modelSelection: { instanceId: personalId, model: "test-model" },
+          runtimePolicy: {
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            cwd: "/workspace",
+          },
+        })
+        .pipe(Effect.exit);
+      assert.isTrue(Exit.isFailure(result));
+      yield* Deferred.await(started);
+    }).pipe(
+      Effect.provide(
+        layerRegistry.pipe(
+          Layer.provide(
+            Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
+              getInstance: () =>
+                Effect.succeed({
+                  ...instance,
+                  snapshot: {
+                    ...instance.snapshot,
+                    refresh: Deferred.succeed(started, undefined).pipe(
+                      Effect.andThen(Effect.never),
+                    ),
+                  },
+                }),
+            }),
+          ),
+        ),
+      ),
+    );
   }),
 );

@@ -2186,7 +2186,11 @@ export interface CodexAdapterV2Options {
   readonly environment: NodeJS.ProcessEnv;
   readonly clientFactory: CodexAppServerClientFactoryShape;
   readonly onUsageLimits?: ManagedServerProvider["applyUsageLimits"];
-  readonly onSessionCatalog?: (cwd: string, catalog: CodexSessionCatalog) => Effect.Effect<void>;
+  readonly onSessionCatalog?: (
+    cwd: string,
+    catalog: CodexSessionCatalog,
+    version: string | null,
+  ) => Effect.Effect<void>;
   /** The provider's published models, read per turn for catalog defaults. */
   readonly models?: Effect.Effect<ReadonlyArray<ServerProviderModel>>;
   readonly compatibility?: (
@@ -2361,7 +2365,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 Effect.orElseSucceed(() => Option.none()),
               );
               if (Option.isSome(catalog))
-                yield* adapterOptions.onSessionCatalog(cwd, catalog.value);
+                yield* adapterOptions.onSessionCatalog(cwd, catalog.value, version || null);
             }
           }),
         );

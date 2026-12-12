@@ -73,6 +73,9 @@ export function getProviderSummary(
     };
   }
   if (!provider.installed) {
+    if (provider.status === "warning" && provider.auth.status === "unknown") {
+      return { headline: resolve(msg("Not checked yet")), detail: null };
+    }
     return {
       headline: resolve(msg({ context: "provider status, CLI is missing" })`Not found`),
       detail: provider.message ?? resolve(msg("CLI not detected on PATH.")),

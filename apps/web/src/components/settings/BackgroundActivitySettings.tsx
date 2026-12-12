@@ -5,7 +5,6 @@ import { useRef, useState } from "react";
 import { type BackgroundActivityProfile } from "@t3tools/contracts";
 import { DEFAULT_UNIFIED_SETTINGS } from "@t3tools/contracts/settings";
 import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
-import * as Duration from "effect/Duration";
 import * as Equal from "effect/Equal";
 import {
   useScopedSettings,
@@ -28,11 +27,8 @@ import { Switch } from "../ui/switch";
 import {
   backgroundActivityOverrideSettings,
   backgroundActivitySharedPolicySettings,
-  durationToSeconds,
-  PROVIDER_HEALTH_INTERVAL_STEP_SECONDS,
   resolveBackgroundActivityProfileOption,
 } from "./SettingsPanels.logic";
-import { IntervalSecondsField } from "./IntervalSecondsField";
 import { PolicyTooltip, SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -60,11 +56,6 @@ const BACKGROUND_ACTIVITY_PROFILE_DESCRIPTIONS: Record<BackgroundActivityProfile
   ),
   "battery-saver": msg("Pauses background probes when a client reports low power mode."),
 };
-
-const BACKGROUND_ACTIVITY_BOOLEAN_OVERRIDES: ReadonlyArray<{
-  readonly key: "pauseWhenClientLowPower";
-  readonly label: string;
-}> = [{ key: "pauseWhenClientLowPower", label: msg("Pause on client low power") }];
 
 function resetBackgroundActivitySettings() {
   return {
@@ -98,9 +89,6 @@ function BackgroundActivityAdvancedDialog({
   const updateSettings = useUpdateScopedSettings();
   const resolvedBackgroundActivity = resolveServerBackgroundActivitySettings(settings);
   const activeProfile = resolvedBackgroundActivity.profile;
-  const providerHealthRefreshIntervalSeconds = durationToSeconds(
-    resolvedBackgroundActivity.providerHealthRefreshInterval,
-  );
   return (
     <Dialog open={open && canWriteSettings} onOpenChange={onOpenChange}>
       <DialogPopup className="max-w-xl" finalFocus={finalFocus}>
@@ -109,7 +97,7 @@ function BackgroundActivityAdvancedDialog({
             <T>Background Activity</T>
           </DialogTitle>
           <DialogDescription>
-            <T>Tune background intervals and client low power behavior.</T>
+            <T>Choose how power saving affects background activity.</T>
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -161,70 +149,20 @@ function BackgroundActivityAdvancedDialog({
               </Select>
             </div>
 
-            <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0 space-y-1">
-                <div className="text-sm font-medium">
-                  <T>Provider health interval</T>
-                </div>
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  <T>
-                    Refresh installed provider versions and availability. Sessions report models and
-                    sign-in status.
-                  </T>
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <IntervalSecondsField
-                  labels={{
-                    decrease: gt`Decrease provider health interval`,
-                    input: gt`Provider health interval in seconds`,
-                    increase: gt`Increase provider health interval`,
-                  }}
-                  value={providerHealthRefreshIntervalSeconds}
-                  min={0}
-                  step={PROVIDER_HEALTH_INTERVAL_STEP_SECONDS}
-                  onCommit={(seconds, options) =>
-                    updateSettings(
-                      backgroundActivityOverrideSettings(
-                        settings.backgroundActivity,
-                        resolvedBackgroundActivity,
-                        { providerHealthRefreshInterval: Duration.seconds(seconds) },
-                      ),
-                      options,
-                    )
-                  }
-                />
-                <span className="text-xs text-muted-foreground">
-                  <T>seconds</T>
-                </span>
-              </div>
-            </div>
-
-            <div className="grid gap-0 border-t sm:grid-cols-2">
-              {BACKGROUND_ACTIVITY_BOOLEAN_OVERRIDES.map(({ key, label }) => (
-                <label
-                  key={key}
-                  className="flex items-center justify-between gap-3 border-b px-4 py-3 last:border-b-0 sm:border-r sm:even:border-r-0"
-                >
-                  <span className="text-sm font-medium">{m(label)}</span>
-                  <Switch
-                    checked={resolvedBackgroundActivity[key]}
-                    onCheckedChange={(checked) =>
-                      updateSettings(
-                        backgroundActivityOverrideSettings(
-                          settings.backgroundActivity,
-                          resolvedBackgroundActivity,
-                          {
-                            [key]: Boolean(checked),
-                          },
-                        ),
-                      )
-                    }
-                    aria-label={m(label)}
-                  />
-                </label>
-              ))}
-            </div>
+            <label className="flex items-center justify-between gap-3 border-t px-4 py-3">
+              <span className="text-sm font-medium">
+                <T>Pause on client low power</T>
+              </span>
+              <Switch
+                checked={resolvedBackgroundActivity.pauseWhenClientLowPower}
+                onCheckedChange={(checked) =>
+                  updateSettings(
+                    backgroundActivityOverrideSettings(settings.backgroundActivity, checked),
+                  )
+                }
+                aria-label={gt`Pause on client low power`}
+              />
+            </label>
           </fieldset>
         </DialogPanel>
         <DialogFooter>
@@ -262,7 +200,7 @@ export function BackgroundActivitySettingsRow() {
   const backgroundActivityProfileOption = resolveBackgroundActivityProfileOption(settings);
   const backgroundActivityDescription =
     backgroundActivityProfileOption === "advanced"
-      ? gt`Uses custom intervals. Shared policy: ${{ profile: m(BACKGROUND_ACTIVITY_PROFILE_LABELS[activeBackgroundActivityProfile]) }}.`
+      ? gt`Custom power policy: ${{ profile: m(BACKGROUND_ACTIVITY_PROFILE_LABELS[activeBackgroundActivityProfile]) }}.`
       : m(BACKGROUND_ACTIVITY_PROFILE_DESCRIPTIONS[resolvedBackgroundActivity.profile]);
   const canResetBackgroundActivity = !Equal.equals(
     settings.backgroundActivity,
@@ -278,7 +216,7 @@ export function BackgroundActivitySettingsRow() {
         <span className="inline-flex items-center gap-1.5">
           {searchableSetting("background-activity").title}
           <PolicyTooltip>
-            {gt`This shared policy gates background work such as Git refreshes and provider health probes after their individual intervals elapse.`}
+            {gt`Choose when to pause background activity across connected devices.`}
           </PolicyTooltip>
         </span>
       }

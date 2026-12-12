@@ -372,14 +372,9 @@ export class ServerSettingsService extends Context.Service<
 const makeTest = Effect.fn("serverSettings.makeTest")(function* (
   overrides: DeepPartial<ServerSettings> = {},
 ) {
-  const { providerHealthRefreshInterval, ...overridesForMerge } = overrides;
-  const merged = deepMerge(DEFAULT_SERVER_SETTINGS, overridesForMerge);
-  const initialSettings = yield* normalizeServerSettings({
-    ...merged,
-    ...(providerHealthRefreshInterval !== undefined
-      ? { providerHealthRefreshInterval: providerHealthRefreshInterval as Duration.Duration }
-      : {}),
-  });
+  const initialSettings = yield* normalizeServerSettings(
+    deepMerge(DEFAULT_SERVER_SETTINGS, overrides),
+  );
   const currentSettingsRef = yield* Ref.make<ServerSettings>(initialSettings);
   const writeSemaphore = yield* Semaphore.make(1);
   const getSettings = Ref.get(currentSettingsRef).pipe(Effect.map(resolveTextGenerationProvider));
@@ -704,7 +699,6 @@ function fallbackTextGenerationProvider(settings: ServerSettings): ServerSetting
 
 const ATOMIC_SETTINGS_KEYS: ReadonlySet<string> = new Set([
   "backgroundActivity",
-  "providerHealthRefreshInterval",
   "textGenerationModelSelection",
   "fallbackModelSelection",
   ...Object.entries(DEFAULT_SERVER_SETTINGS).flatMap(([key, value]) =>

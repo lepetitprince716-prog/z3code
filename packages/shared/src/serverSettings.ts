@@ -25,7 +25,6 @@ import { deepMerge } from "./Struct.ts";
 import { fromLenientJson } from "./schemaJson.ts";
 import { createModelSelection, readCustomModelEntries } from "./model.ts";
 import {
-  getBackgroundActivityBaseProfile,
   normalizeBackgroundActivitySettings,
   normalizeServerBackgroundActivitySettings,
   resolveBackgroundActivitySettings,
@@ -299,7 +298,6 @@ export function applyServerSettingsPatch(
     setModelsHidden,
     setProviderModelOrder,
     providerModelPreferences,
-    providerHealthRefreshInterval,
     backgroundActivityProfile,
     backgroundActivity,
     worktreeCleanup: worktreeCleanupPatch,
@@ -316,32 +314,13 @@ export function applyServerSettingsPatch(
   } = patch;
   const currentBackgroundActivity = normalizeServerBackgroundActivitySettings(current);
   const backgroundActivityPatch =
-    backgroundActivityProfile !== undefined
-      ? {
+    backgroundActivityProfile === undefined
+      ? undefined
+      : {
           schemaVersion: 1 as const,
-          profile:
-            providerHealthRefreshInterval !== undefined
-              ? ("custom" as const)
-              : backgroundActivityProfile,
-          ...(providerHealthRefreshInterval !== undefined
-            ? { baseProfile: backgroundActivityProfile }
-            : {}),
-          overrides:
-            providerHealthRefreshInterval !== undefined ? { providerHealthRefreshInterval } : {},
-        }
-      : providerHealthRefreshInterval !== undefined
-        ? {
-            schemaVersion: 1 as const,
-            profile: "custom" as const,
-            baseProfile: getBackgroundActivityBaseProfile(currentBackgroundActivity),
-            overrides: {
-              ...(currentBackgroundActivity.profile === "custom"
-                ? currentBackgroundActivity.overrides
-                : {}),
-              providerHealthRefreshInterval,
-            },
-          }
-        : undefined;
+          profile: backgroundActivityProfile,
+          overrides: {},
+        };
   const initialFavorites =
     patch.favorites ?? current.favorites ?? migrateModelPreferences?.favorites ?? null;
   const favorites =
@@ -501,7 +480,6 @@ export function applyServerSettingsPatch(
       ? { mcpServers: mergeSettingsEntries(current.mcpServers, mcpServersPatch) }
       : {}),
     ...(patch.disabledSkills !== undefined ? { disabledSkills: patch.disabledSkills } : {}),
-    ...(providerHealthRefreshInterval !== undefined ? { providerHealthRefreshInterval } : {}),
   };
   const normalizedBackgroundActivity = normalizeBackgroundActivitySettings(
     nextWithReplacementsBase.backgroundActivity,
@@ -513,7 +491,6 @@ export function applyServerSettingsPatch(
     ...withIdleCompaction(nextWithReplacementsBase, patchedIdleCompaction(current, patch)),
     ...deriveLegacyProjectOverrides(nextWithReplacementsBase),
     backgroundActivity: normalizedBackgroundActivity,
-    providerHealthRefreshInterval: resolvedBackgroundActivity.providerHealthRefreshInterval,
     backgroundActivityProfile: resolvedBackgroundActivity.profile,
   };
   if (!selectionPatch) {

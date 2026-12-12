@@ -73,6 +73,7 @@ export const layerFromProviderInstanceRegistry: Layer.Layer<
   ProviderAdapterRegistryV2,
   Effect.gen(function* () {
     const instances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
+    const scope = yield* Effect.scope;
     return ProviderAdapterRegistryV2.of({
       get: Effect.fn("ProviderAdapterRegistryV2.get")(function (instanceId) {
         return instances.getInstance(instanceId).pipe(
@@ -99,7 +100,11 @@ export const layerFromProviderInstanceRegistry: Layer.Layer<
                     if (refused) refused = refuseBroken(yield* instance.snapshot.refresh);
                     if (refused) return yield* refused;
                   }
-                  return yield* adapter.openSession(input);
+                  return yield* adapter
+                    .openSession(input)
+                    .pipe(
+                      Effect.tapError(() => instance.snapshot.refresh.pipe(Effect.forkIn(scope))),
+                    );
                 });
                 return open.pipe(
                   Effect.mapError((cause) =>
