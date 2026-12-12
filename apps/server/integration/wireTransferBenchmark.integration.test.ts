@@ -35,7 +35,6 @@ import {
   ProviderInstanceId,
   ProviderThreadId,
   ProviderTurnId,
-  PullRequestDiffResult,
   RunId,
   SERVER_SETTINGS_DEFAULTS_DIGEST,
   SourceControlProviderKind,
@@ -54,10 +53,8 @@ import {
   type OrchestrationV2SubscribeThreadInput,
   type OrchestrationV2ThreadStreamItem,
   type ProjectEntry,
-  type PullRequestDiffInput,
   type ResourceMonitorProcessSample,
   type ResourceMonitorSnapshotEvent,
-  type ReviewDiffPreviewResult,
   type ServerConfigStreamEvent,
   type ServerProvider,
   type TerminalAttachStreamEvent,
@@ -96,7 +93,6 @@ import * as PairingGrantStore from "../src/auth/PairingGrantStore.ts";
 import * as ServerSecretStore from "../src/auth/ServerSecretStore.ts";
 import * as SessionStore from "../src/auth/SessionStore.ts";
 import * as BackgroundPolicy from "../src/background/BackgroundPolicy.ts";
-import * as CheckpointDiffQuery from "../src/checkpointing/CheckpointDiffQuery.ts";
 import * as ServerConfigModule from "../src/config.ts";
 import * as ProcessDiagnostics from "../src/diagnostics/ProcessDiagnostics.ts";
 import * as ProcessResourceMonitor from "../src/diagnostics/ProcessResourceMonitor.ts";
@@ -121,7 +117,6 @@ import * as Orchestrator from "../src/orchestration-v2/Orchestrator.ts";
 import * as ProjectStore from "../src/orchestration-v2/ProjectStore.ts";
 import * as ProjectionStore from "../src/orchestration-v2/ProjectionStore.ts";
 import * as ProviderSessionManager from "../src/orchestration-v2/ProviderSessionManager.ts";
-import * as PullRequestSyncReactor from "../src/orchestration-v2/PullRequestSyncReactor.ts";
 import * as ThreadLaunchService from "../src/orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../src/orchestration-v2/ThreadManagementService.ts";
 import * as ThreadSearch from "../src/orchestration-v2/ThreadSearch.ts";
@@ -147,24 +142,16 @@ import * as AcpRegistrySessions from "../src/provider/AcpRegistrySessions.ts";
 import * as DocumentText from "../src/provider/DocumentText.ts";
 import * as ProviderInstanceRegistry from "../src/provider/ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "../src/provider/ProviderRegistry.ts";
-import * as PullRequestHttp from "../src/pullRequest/http.ts";
-import * as PullRequestReviewGuideService from "../src/pullRequest/PullRequestReviewGuideService.ts";
-import * as PullRequestService from "../src/pullRequest/PullRequestService.ts";
 import * as HostResources from "../src/resourceTelemetry/HostResources.ts";
 import * as NativeTelemetryClient from "../src/resourceTelemetry/NativeTelemetryClient.ts";
 import * as ResourceAttribution from "../src/resourceTelemetry/ResourceAttribution.ts";
 import * as ResourceTelemetry from "../src/resourceTelemetry/ResourceTelemetry.ts";
-import * as ReviewService from "../src/review/ReviewService.ts";
 import * as ScheduledTasks from "../src/scheduledTasks/ScheduledTaskService.ts";
 import * as SecretCheck from "../src/secrets/SecretCheck.ts";
 import * as SecretRequests from "../src/secrets/SecretRequests.ts";
 import * as ServerLifecycleEvents from "../src/serverLifecycleEvents.ts";
 import * as ServerRuntimeStartup from "../src/serverRuntimeStartup.ts";
 import * as ServerSettings from "../src/serverSettings.ts";
-import * as BuiltInDrivers from "../src/sourceControl/builtInDrivers.ts";
-import * as SourceControlDiscovery from "../src/sourceControl/SourceControlDiscovery.ts";
-import * as SourceControlRepositoryService from "../src/sourceControl/SourceControlRepositoryService.ts";
-import * as SourceControlSignIn from "../src/sourceControl/SourceControlSignIn.ts";
 import * as StorageCleanup from "../src/storageCleanup.ts";
 import * as TerminalManager from "../src/terminal/Manager.ts";
 import * as TextGenerators from "../src/textGeneration/TextGenerators.ts";
@@ -184,7 +171,6 @@ import * as Ws from "../src/ws.ts";
 import {
   diffWebSocketTransferTotals,
   measureHttpGet,
-  measureHttpPost,
   openMeasuredWsClient,
   type HttpTransferMeasurement,
   type MeasuredWsClient,
@@ -294,9 +280,6 @@ const decodeShellSnapshot = Schema.decodeUnknownEffect(
 );
 const decodeShellResumable = Schema.decodeUnknownEffect(
   Schema.fromJsonString(Schema.toCodecJson(OrchestrationV2ShellResumable)),
-);
-const decodePullRequestDiff = Schema.decodeUnknownEffect(
-  Schema.fromJsonString(Schema.toCodecJson(PullRequestDiffResult)),
 );
 
 const BENCH_ENV_ID = EnvironmentId.make("wire-benchmark-env");
@@ -697,56 +680,7 @@ function makeRichMultiTurnThreadBatches(input: {
   return batches;
 }
 
-function makeUnifiedPrDiff(fileCount: number, hunksPerFile = 3): string {
-  return Array.from({ length: fileCount }, (_, fileIndex) => {
-    const file = `apps/server/src/subsystem/handler-${String(fileIndex + 1).padStart(2, "0")}.ts`;
-    const hunks = Array.from({ length: hunksPerFile }, (_, hunk) => {
-      const start = 20 + hunk * 35;
-      return [
-        `@@ -${start},5 +${start},6 @@ export function handleRequest${fileIndex}_${hunk}(payload: WirePayload) {`,
-        `   const cursor = payload.cursor ?? null;`,
-        `-  const serialized = encodeLegacyEnvelope(payload, cursor);`,
-        `-  return emitRawResponse(serialized);`,
-        `+  const compacted = compactWireEnvelope(payload, { cursor, omitDefaults: true });`,
-        `+  const encoded = encodeNegotiatedPayload(compacted);`,
-        `+  return emitCompressedResponse(encoded);`,
-        `   // preserve backwards-compatible framing for older clients`,
-        ` }`,
-      ].join("\n");
-    }).join("\n");
-    return `diff --git a/${file} b/${file}\nindex 1111111..2222222 100644\n--- a/${file}\n+++ b/${file}\n${hunks}`;
-  }).join("\n");
-}
-
-function makeReviewDiffPreviewFixture(cwd: string): ReviewDiffPreviewResult {
-  // 12 files x 10 hunks (~64 KiB) exceeds SOCKET_FRAME_PART_BYTES (48 KiB) to exercise splitLargeSocketFrames.
-  const fileCount = 12;
-  const diff = makeUnifiedPrDiff(fileCount, 10);
-  const files = Array.from({ length: fileCount }, (_, fileIndex) => ({
-    path: `apps/server/src/subsystem/handler-${String(fileIndex + 1).padStart(2, "0")}.ts`,
-    previousPath: null,
-    changeType: "change" as const,
-    additions: 30,
-    deletions: 20,
-  }));
-  return {
-    cwd,
-    generatedAt: FIXED_TIME,
-    sources: [
-      {
-        id: "working-tree",
-        kind: "working-tree",
-        title: "Working Tree",
-        baseRef: null,
-        headRef: null,
-        diff,
-        diffHash: "bench-review-diff-hash-v1",
-        truncated: false,
-        files,
-      },
-    ],
-  };
-}
+const LARGE_SOURCE_FIXTURE = "export const sample = true;\n".repeat(2_200);
 
 const WORKSPACE_ENTRIES_FIXTURE: ReadonlyArray<ProjectEntry> = Array.from(
   { length: 80 },
@@ -792,7 +726,6 @@ function makeVcsLocalStatus(fileCount: number, editRevision: number): VcsStatusL
     refName: "feat/wire-transfer-benchmarks",
     hasWorkingTreeChanges: true,
     workingTree: { files, insertions, deletions },
-    branchChanges: { baseRef: "main", insertions, deletions },
   };
 }
 
@@ -800,14 +733,6 @@ const VCS_REMOTE_STATUS: VcsStatusRemoteResult = {
   hasUpstream: true,
   aheadCount: 4,
   behindCount: 0,
-  pr: {
-    number: 48500,
-    title: "perf(wire): benchmark bidirectional RX+TX transfer across real handlers",
-    url: "https://github.com/pingdotgg/t3code/pull/48500",
-    baseRef: "main",
-    headRef: "feat/wire-transfer-benchmarks",
-    state: "open",
-  },
 };
 
 function makeResourceTelemetrySnapshots(
@@ -998,11 +923,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         currentTimeNanos: Effect.succeed(BigInt(telemetryNowMs) * 1_000_000n),
         currentTimeNanosUnsafe: () => BigInt(telemetryNowMs) * 1_000_000n,
       };
-      const prDiffFixture = {
-        patch: makeUnifiedPrDiff(15),
-        truncated: false,
-        nextCursor: null,
-      } satisfies PullRequestDiffResult;
 
       const layerPersistence = EventSink.layer.pipe(
         Layer.provideMerge(EventStore.layerFromOrchestrationEventStore),
@@ -1032,7 +952,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         ThreadViewers.layer,
       ).pipe(Layer.provideMerge(layerSettingsAndPower));
 
-      const reviewDiffFixture = makeReviewDiffPreviewFixture(BENCH_WORKSPACE_ROOT);
       const dispatchRunId = RunId.make("bench-dispatch-run-1");
       const dispatchNodeId = NodeId.make("bench-dispatch-node-1");
       const dispatchUserItemId = TurnItemId.make("bench-dispatch-user-item-1");
@@ -1253,7 +1172,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       );
 
       const layerUnusedServices = Layer.mergeAll(
-        Layer.mock(BuiltInDrivers.SourceControlDrivers)({ kinds: [], loaded: () => [] }),
         Layer.mock(DocumentText.DocumentText)({}),
         Layer.mock(ServerSecretStore.ServerSecretStore)({}),
         Layer.mock(SecretCheck.SecretCheck)({}),
@@ -1266,7 +1184,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(AcpRegistrySessions.AcpRegistrySessions)({}),
         Layer.mock(AgentSessionImporter.AgentSessionImporter)({}),
         Layer.mock(AgentSessionScanner.AgentSessionScanner)({}),
-        Layer.mock(CheckpointDiffQuery.CheckpointDiffQuery)({}),
         Layer.mock(NativeChildWorkQuery.NativeChildWorkQuery)({}),
         Layer.mock(EnvironmentTheme.EnvironmentThemeService)({ streamChanges: Stream.never }),
         Layer.mock(HostResources.HostResources)({ pressure: Stream.never }),
@@ -1285,22 +1202,14 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
           listInstances: Effect.succeed([]),
         }),
         Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({}),
-        Layer.mock(PullRequestReviewGuideService.PullRequestReviewGuideService)({}),
         Layer.mock(AgentMcpServers.AgentMcpServers)({}),
-        Layer.mock(PullRequestSyncReactor.PullRequestSyncReactor)({}),
         Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({}),
-        Layer.mock(ReviewService.ReviewService)({
-          getDiffPreview: () => Effect.succeed(reviewDiffFixture),
-        }),
         Layer.mock(ScheduledTasks.ScheduledTaskService)({}),
         Layer.mock(SecretRequests.SecretRequests)({}),
         Layer.mock(SecretResolver.SecretResolver)({}),
         Layer.mock(ServerRuntimeStartup.ServerRuntimeStartup)({
           enqueueCommand: (effect) => effect,
         }),
-        Layer.mock(SourceControlDiscovery.SourceControlDiscovery)({}),
-        Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({}),
-        Layer.mock(SourceControlSignIn.SourceControlSignIn)({}),
         Layer.mock(StorageCleanup.StorageCleanup)({}),
         Layer.mock(DatabaseStorage.DatabaseStorage)({}),
         Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
@@ -1318,7 +1227,15 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(TaskFolders.TaskFolders)({}),
         Layer.mock(ThreadWorktreeRestore)({}),
         Layer.mock(LayoutCommandApprovalWrites.LayoutCommandApprovalWrites)({}),
-        Layer.mock(WorkspaceFileSystem.WorkspaceFileSystem)({}),
+        Layer.mock(WorkspaceFileSystem.WorkspaceFileSystem)({
+          readFile: ({ relativePath }) =>
+            Effect.succeed({
+              relativePath,
+              contents: LARGE_SOURCE_FIXTURE,
+              byteLength: LARGE_SOURCE_FIXTURE.length,
+              truncated: false,
+            }),
+        }),
         Layer.mock(WorktreeSetupTracker.WorktreeSetupTracker)({}),
         Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
         Layer.mock(VcsProcess.VcsProcess)({
@@ -1345,9 +1262,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         layerEnrichment,
         Layer.succeed(TerminalManager.TerminalManager, terminalManager),
         Layer.mock(Orchestrator.OrchestratorV2)({}),
-        Layer.mock(PullRequestService.PullRequestService)({
-          diff: () => Effect.succeed(prDiffFixture),
-        }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,
           namedProjectsRoot: terminalCwd,
@@ -1395,7 +1309,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
             capabilities: {
               repositoryIdentity: true,
               connectionProbe: true,
-              pullRequests: true,
               commandOutputStreaming: true,
               shellThreadFamilies: true,
               shellOlderSettled: true,
@@ -1428,9 +1341,9 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         }),
       ).pipe(Layer.provideMerge(layerConfigAndAuth));
 
-      class BenchmarkHttpApi extends HttpApi.make("environment")
-        .add(EnvironmentHttpApi.groups.orchestration)
-        .add(EnvironmentHttpApi.groups.pullRequests) {}
+      class BenchmarkHttpApi extends HttpApi.make("environment").add(
+        EnvironmentHttpApi.groups.orchestration,
+      ) {}
 
       const layerHttpAuth = Layer.succeed(EnvironmentAuthenticatedAuth, (effect) =>
         effect.pipe(
@@ -1454,7 +1367,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       const layerRoutes = Layer.mergeAll(
         HttpApiBuilder.layer(BenchmarkHttpApi).pipe(
           Layer.provide(OrchestrationHttp.layer),
-          Layer.provide(PullRequestHttp.layer),
           Layer.provide(layerHttpAuth),
         ),
         layerSseRoute,
@@ -1691,15 +1603,15 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
 
       // Single-field settings edit + subscribed client settingsPatched broadcast.
       const updatedSettings = yield* wsConfig.client[WS_METHODS.serverUpdateSettings]({
-        patch: { sidebarAutoSettleOnMerge: false },
+        patch: { sidebarAutoSettleAfterDays: 14 },
         sparseResult: true,
         settingsDefaultsDigest: SERVER_SETTINGS_DEFAULTS_DIGEST,
       }).pipe(Effect.orDie);
-      assert.isFalse(updatedSettings.sidebarAutoSettleOnMerge);
+      assert.equal(updatedSettings.sidebarAutoSettleAfterDays, 14);
       const settingsEvent = yield* collectUntil(
         configQueue,
         (event) =>
-          event.type === "settingsPatched" && event.payload.set.sidebarAutoSettleOnMerge === false,
+          event.type === "settingsPatched" && event.payload.set.sidebarAutoSettleAfterDays === 14,
       );
       assert.isAbove(settingsEvent.length, 0);
       yield* wsConfig.recorder.awaitFlushed;
@@ -2515,7 +2427,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       yield* wsTerm2.close;
       scenarios.push(
         wsScenarioInput({
-          bucket: "terminal-vcs-diff-sse",
+          bucket: "terminal-vcs-files-sse",
           id: "terminal-burst-and-reattach",
           label: "WS terminal 80 lines and reattach",
           totals: {
@@ -2571,7 +2483,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       yield* wsVcs.recorder.awaitFlushed;
       scenarios.push(
         wsScenarioInput({
-          bucket: "terminal-vcs-diff-sse",
+          bucket: "terminal-vcs-files-sse",
           id: "vcs-status-stream",
           label: "WS subscribeVcsStatus initial and 2 edits",
           totals: wsVcs.recorder.totals(),
@@ -2579,27 +2491,26 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       );
       yield* wsVcs.close;
 
-      // Multi-file review diff preview (exercises splitLargeSocketFrames + joinSocketFrameParts) and workspace entries.
+      // A file larger than SOCKET_FRAME_PART_BYTES exercises frame splitting and reassembly.
       const wsWorkspace = yield* openWs();
-      const beforeReviewDiff = wsWorkspace.recorder.totals();
-      const diffPreview = yield* wsWorkspace.client[WS_METHODS.reviewGetDiffPreview]({
+      const beforeReadFile = wsWorkspace.recorder.totals();
+      const sourceFile = yield* wsWorkspace.client[WS_METHODS.projectsReadFile]({
         cwd: BENCH_WORKSPACE_ROOT,
-        sourceKind: "working-tree",
+        relativePath: "src/sample.ts",
       }).pipe(Effect.orDie);
-      assert.equal(diffPreview.sources.length, 1);
-      assert.equal(diffPreview.sources[0]?.files?.length, 12);
+      assert.equal(sourceFile.contents, LARGE_SOURCE_FIXTURE);
       yield* wsWorkspace.recorder.awaitFlushed;
-      const reviewDiffTotals = diffWebSocketTransferTotals(
+      const readFileTotals = diffWebSocketTransferTotals(
         wsWorkspace.recorder.totals(),
-        beforeReviewDiff,
+        beforeReadFile,
       );
-      assert.isAtLeast(reviewDiffTotals.rxMessages, 2);
+      assert.isAtLeast(readFileTotals.rxMessages, 2);
       scenarios.push(
         wsScenarioInput({
-          bucket: "terminal-vcs-diff-sse",
-          id: "review-diff-preview",
-          label: "WS review diff preview 12 files split-frame",
-          totals: reviewDiffTotals,
+          bucket: "terminal-vcs-files-sse",
+          id: "projects-read-file",
+          label: "WS source file split-frame",
+          totals: readFileTotals,
         }),
       );
 
@@ -2611,40 +2522,13 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       yield* wsWorkspace.recorder.awaitFlushed;
       scenarios.push(
         wsScenarioInput({
-          bucket: "terminal-vcs-diff-sse",
+          bucket: "terminal-vcs-files-sse",
           id: "projects-list-entries",
           label: "WS projects list entries 80 entries",
           totals: diffWebSocketTransferTotals(wsWorkspace.recorder.totals(), beforeEntries),
         }),
       );
       yield* wsWorkspace.close;
-
-      // Real PullRequestHttp.layer POST /api/pull-requests/diff.
-      const prDiffPayload: PullRequestDiffInput = {
-        projectId: BENCH_PROJECT_ID,
-        repository: "pingdotgg/t3code",
-        number: 48500,
-      };
-      const prDiffHttp = yield* measureHttpPost({
-        url: `${base}/api/pull-requests/diff`,
-        body: JSON.stringify(prDiffPayload),
-        acceptEncoding,
-        headers: { [ORCHESTRATION_PROTOCOL_HEADER]: String(ORCHESTRATION_PROTOCOL_VERSION) },
-      }).pipe(Effect.orDie);
-      assert.equal(prDiffHttp.status, 200);
-      const decodedPrDiff = yield* decodePullRequestDiff(
-        Buffer.from(prDiffHttp.decodedBody).toString(),
-      );
-      assert.include(decodedPrDiff.patch, "compactWireEnvelope");
-      scenarios.push(
-        httpScenarioInput({
-          bucket: "terminal-vcs-diff-sse",
-          id: "pr-diff-http",
-          label: "HTTP POST pull-requests diff 15 files",
-          transport: "http-post",
-          measurement: prDiffHttp,
-        }),
-      );
 
       // Real eventStreamResponse SSE route (peer & guest SSE compression visibility).
       const sseHttp = yield* httpGet("/api/benchmark/sse");
@@ -2653,7 +2537,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       assert.include(sseBody, "Peer relay status update 25");
       scenarios.push(
         httpScenarioInput({
-          bucket: "terminal-vcs-diff-sse",
+          bucket: "terminal-vcs-files-sse",
           id: "sse-event-stream",
           label: "HTTP SSE eventStreamResponse helper 25 events",
           transport: "http-sse",

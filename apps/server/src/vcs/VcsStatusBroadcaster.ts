@@ -208,12 +208,8 @@ interface CachedRemoteStatus extends CachedValue<VcsStatusRemoteResult | null> {
   readonly branch: string | null;
 }
 
-interface CachedLocalStatus extends CachedValue<VcsStatusLocalResult> {
-  readonly includesBranchChanges: boolean;
-}
-
 interface CachedVcsStatus {
-  readonly local: CachedLocalStatus | null;
+  readonly local: CachedValue<VcsStatusLocalResult> | null;
   readonly remote: CachedRemoteStatus | null;
 }
 
@@ -272,9 +268,6 @@ export class VcsStatusBroadcaster extends Context.Service<
       cwd: string,
       options?: { readonly localOnly?: boolean },
     ) => Effect.Effect<VcsRefreshStatusResult, GitManagerServiceError>;
-    readonly refreshPullRequestStatus: (
-      cwd: string,
-    ) => Effect.Effect<VcsStatusRemoteResult | null, GitManagerServiceError>;
     readonly streamStatus: (
       input: VcsStatusSubscriptionInput,
     ) => Stream.Stream<VcsStatusStreamEvent, GitManagerServiceError>;
@@ -433,7 +426,6 @@ export const make = Effect.gen(function* () {
     {
       readonly startedAt: number;
       readonly local: VcsStatusLocalResult;
-      readonly includesBranchChanges: boolean;
     }
   >();
 
@@ -476,50 +468,16 @@ export const make = Effect.gen(function* () {
     });
   });
 
-  // Only full subscribers and direct reads show Changes totals. Command palette rows subscribe
-  // without remote status and skip them, which halves the git processes a burst of rows spawns.
-  const branchChangesDemand = new Map<string, number>();
-  const wantsBranchChanges = (cwd: string) => branchChangesDemand.has(cwd);
-  const acquireBranchChangesDemand = (cwd: string) =>
-    Effect.acquireRelease(
-      Effect.sync(() => {
-        branchChangesDemand.set(cwd, (branchChangesDemand.get(cwd) ?? 0) + 1);
-      }),
-      () =>
-        Effect.sync(() => {
-          const count = (branchChangesDemand.get(cwd) ?? 1) - 1;
-          if (count > 0) branchChangesDemand.set(cwd, count);
-          else branchChangesDemand.delete(cwd);
-        }),
-    );
-
-  const readLocalStatus = Effect.fn("VcsStatusBroadcaster.readLocalStatus")(function* (
-    cwd: string,
-  ) {
-    const includeBranchChanges = wantsBranchChanges(cwd);
-    const local = yield* workflow.localStatus({ cwd }, { includeBranchChanges });
-    // A subscriber that shows totals arrived during the read and must not receive it without them.
-    if (!includeBranchChanges && wantsBranchChanges(cwd)) {
-      return {
-        local: yield* workflow.localStatus({ cwd }, { includeBranchChanges: true }),
-        includesBranchChanges: true,
-      };
-    }
-    return { local, includesBranchChanges: includeBranchChanges };
-  });
-
   const updateCachedLocalStatus = Effect.fn("VcsStatusBroadcaster.updateCachedLocalStatus")(
     function* (
       cwd: string,
-      read: { readonly local: VcsStatusLocalResult; readonly includesBranchChanges: boolean },
+      local: VcsStatusLocalResult,
       observation: number,
       options?: { publish?: boolean },
     ) {
-      const { local, includesBranchChanges } = read;
       const nextLocal = {
         fingerprint: fingerprintStatusPart(local),
         value: local,
-        includesBranchChanges,
       };
       const [localChanged, remoteCleared] = yield* Ref.modify(cacheRef, (cache) => {
         const previous = cache.get(cwd) ?? { local: null, remote: null };
@@ -563,7 +521,12 @@ export const make = Effect.gen(function* () {
     options?: { publish?: boolean },
   ) {
     const observation = ++branchObservation;
-    return yield* updateCachedLocalStatus(cwd, yield* readLocalStatus(cwd), observation, options);
+    return yield* updateCachedLocalStatus(
+      cwd,
+      yield* workflow.localStatus({ cwd }),
+      observation,
+      options,
+    );
   });
 
   // A branch read while a HEAD watch was ready stays current for that watch's lifetime: any
@@ -595,17 +558,15 @@ export const make = Effect.gen(function* () {
       };
       const cached = yield* getCachedStatus(cwd);
       if (cached?.local && !options?.reload) {
-        if (cached.local.includesBranchChanges || !wantsBranchChanges(cwd)) {
-          if (watch !== undefined && branchConfirmedUnder.get(cwd) === watch) {
-            return cached.local.value;
-          }
-          const branch = yield* workflow.currentBranch(cwd);
-          if (branch === cached.local.value.refName) return confirm(cached.local.value);
+        if (watch !== undefined && branchConfirmedUnder.get(cwd) === watch) {
+          return cached.local.value;
         }
+        const branch = yield* workflow.currentBranch(cwd);
+        if (branch === cached.local.value.refName) return confirm(cached.local.value);
         yield* workflow.invalidateLocalStatus(cwd);
         return confirm(yield* loadLocalStatus(cwd, { publish: true }));
       }
-      // GitManager can still hold totals read before this caller asked for fresh ones.
+      // GitManager can still hold status read before this caller asked for fresh data.
       if (options?.reload) yield* workflow.invalidateLocalStatus(cwd);
       return confirm(yield* loadLocalStatus(cwd));
     },
@@ -628,7 +589,6 @@ export const make = Effect.gen(function* () {
     "VcsStatusBroadcaster.getStatus",
   )(function* (input) {
     const cwd = yield* withFileSystem(normalizeCwd(input.cwd));
-    yield* acquireBranchChangesDemand(cwd);
     yield* getOrLoadLocalStatus(cwd);
     const cached = yield* getCachedStatus(cwd);
     if (cached?.local && cached.remote) {
@@ -654,19 +614,15 @@ export const make = Effect.gen(function* () {
         cwd,
         Effect.gen(function* () {
           const shared = localRefreshResults.get(cwd);
-          if (
-            shared !== undefined &&
-            shared.startedAt >= requestedAt &&
-            (shared.includesBranchChanges || !wantsBranchChanges(cwd))
-          ) {
+          if (shared !== undefined && shared.startedAt >= requestedAt) {
             return shared.local;
           }
           const startedAt = localRefreshRequests.get(cwd) ?? requestedAt;
           yield* workflow.invalidateLocalStatus(cwd);
           const observation = ++branchObservation;
-          const read = yield* readLocalStatus(cwd);
-          localRefreshResults.set(cwd, { startedAt, ...read });
-          return yield* updateCachedLocalStatus(cwd, read, observation, { publish: true });
+          const local = yield* workflow.localStatus({ cwd });
+          localRefreshResults.set(cwd, { startedAt, local });
+          return yield* updateCachedLocalStatus(cwd, local, observation, { publish: true });
         }),
       );
     },
@@ -815,7 +771,6 @@ export const make = Effect.gen(function* () {
     "VcsStatusBroadcaster.refreshStatus",
   )(function* (rawCwd, options) {
     const cwd = yield* withFileSystem(normalizeCwd(rawCwd));
-    yield* acquireBranchChangesDemand(cwd);
     // Lets the client keep its cached branch list when refs and worktree paths match its last refresh.
     const withRefsDigest = (status: VcsStatusResult, refs: string | null) =>
       refs === null
@@ -856,26 +811,6 @@ export const make = Effect.gen(function* () {
     );
     yield* Deferred.await(localDone);
   });
-
-  const refreshPullRequestStatus: VcsStatusBroadcaster["Service"]["refreshPullRequestStatus"] =
-    Effect.fn("VcsStatusBroadcaster.refreshPullRequestStatus")(function* (rawCwd) {
-      const cwd = yield* withFileSystem(normalizeCwd(rawCwd));
-      return yield* withRemoteWriteLock(
-        cwd,
-        Effect.gen(function* () {
-          const cached = yield* getCachedStatus(cwd);
-          if (!cached || cached.remote?.value === null) return null;
-          // Turn completion must update divergence even when background polling is paused.
-          const statusDetails = upstreamReads.get(cwd);
-          upstreamReads.delete(cwd);
-          const { remote: remoteRead } = yield* readRemoteStatus(cwd, {
-            refreshMissingPullRequest: true,
-            ...(statusDetails ? { statusDetails } : {}),
-          });
-          return yield* updateCachedRemoteStatus(cwd, remoteRead, { publish: true });
-        }),
-      );
-    });
 
   // A subscription owns this loop; keep each poll's spans out of a never-ending parent span.
   const makeRemoteRefreshLoop = Effect.fnUntraced(function* (
@@ -1425,11 +1360,10 @@ export const make = Effect.gen(function* () {
               else detailedSubscribers.set(cwd, remaining);
             }).pipe(Effect.andThen(trimCachedStatuses)),
         );
-        if (input.includeRemote !== false) yield* acquireBranchChangesDemand(cwd);
         const subscription = yield* PubSub.subscribe(changesPubSub);
         // Watch before reading so a checkout in between still publishes.
         yield* Effect.acquireRelease(retainHeadWatcher(cwd), () => releaseHeadWatcher(cwd));
-        // Nothing reconciled index or worktree edits while no subscriber was open, so totals
+        // Nothing reconciled index or worktree edits while no subscriber was open, so status
         // cached here or in GitManager may predate them.
         const loadedLocal = yield* getOrLoadLocalStatus(cwd, { reload: firstSubscriber });
         // Read the snapshot and the last published revision together: every earlier change is
@@ -1547,7 +1481,6 @@ export const make = Effect.gen(function* () {
     refreshLocalStatus,
     refreshAfterCheckout,
     refreshStatus: shareQueuedRefreshStatus,
-    refreshPullRequestStatus,
     streamStatus,
   });
 });

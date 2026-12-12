@@ -157,7 +157,7 @@ function CodeFontRow({
       {...searchableSetting("code-font")}
       {...(title !== undefined ? { title } : {})}
       resetLabel={resetLabel ?? gt`Reset code font to default`}
-      description={description ?? gt`Code blocks, diffs, and file previews.`}
+      description={description ?? gt`Code blocks and file previews.`}
       defaultFamily={defaults.code}
       defaultValue={DEFAULT_UNIFIED_SETTINGS.fontFamilyCode}
       value={settings.fontFamilyCode}
@@ -192,7 +192,7 @@ function TerminalFontRow() {
     <FontFamilySettingsRow
       {...searchableSetting("terminal-font")}
       resetLabel={gt`Reset terminal font to default`}
-      description={gt`Terminal output, independent from code blocks and diffs.`}
+      description={gt`Terminal output, independent from code blocks and file previews.`}
       defaultFamily={defaults.code}
       defaultValue={DEFAULT_UNIFIED_SETTINGS.fontFamilyTerminal}
       value={settings.fontFamilyTerminal}
@@ -265,7 +265,7 @@ function WordWrapRow() {
   return (
     <SettingsRow
       {...searchableSetting("word-wrap")}
-      description={gt`Wrap long lines in code blocks, diffs, and file previews by default.`}
+      description={gt`Wrap long lines in code blocks and file previews by default.`}
       resetAction={
         settings.wordWrap !== DEFAULT_UNIFIED_SETTINGS.wordWrap ? (
           <SettingResetButton
@@ -278,7 +278,7 @@ function WordWrapRow() {
         <Switch
           checked={settings.wordWrap}
           onCheckedChange={(checked) => updateSettings({ wordWrap: Boolean(checked) })}
-          aria-label={gt`Wrap code, diffs, and file previews by default`}
+          aria-label={gt`Wrap code and file previews by default`}
         />
       }
     />
@@ -329,7 +329,7 @@ function SimpleFontRows() {
       <CodeFontRow
         title={gt`Monospace font`}
         resetLabel={gt`Reset monospace font to default`}
-        description={gt`Code blocks, diffs, file previews, and the terminal.`}
+        description={gt`Code blocks, file previews, and the terminal.`}
         preview={
           <>
             <CodeFontPreview />

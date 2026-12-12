@@ -16,7 +16,6 @@ import {
   filterSearchableThreads,
   threadSearchSubject,
 } from "@t3tools/client-runtime/state/thread-search";
-import type { CommandPaletteLinkedThreads } from "../commandPaletteBus";
 import type { DraftId } from "../composerDraftStore";
 import {
   type ScopedThreadRef,
@@ -36,27 +35,6 @@ import { type Project, type SidebarThreadSummary, type Thread } from "../types";
 export const RECENT_THREAD_LIMIT = 12;
 export const ITEM_ICON_CLASS = "size-4 text-icon-muted";
 export const ADDON_ICON_CLASS = "size-4";
-
-export function buildLinkedThreadActionItems(
-  input: CommandPaletteLinkedThreads & {
-    query: string;
-    icon: ReactNode;
-    runThread: (thread: Pick<SidebarThreadSummary, "environmentId" | "id">) => Promise<void>;
-  },
-  resolve: MessageResolver = m,
-): CommandPaletteActionItem[] {
-  return input.threads.map((thread) => ({
-    kind: "action",
-    value: `thread:${input.environmentId}:${thread.id}`,
-    threadRef: { environmentId: input.environmentId, threadId: thread.id },
-    title: thread.title || resolve(msg("Untitled thread")),
-    description:
-      thread.archivedAt === null ? resolve(msg("Linked thread")) : resolve(msg("Archived thread")),
-    searchTerms: [input.query, thread.title],
-    icon: input.icon,
-    run: () => input.runThread({ environmentId: input.environmentId, id: thread.id }),
-  }));
-}
 
 export function browseInputEndPaddingClass(input: {
   readonly willCreateProjectPath: boolean;
@@ -89,7 +67,6 @@ export type CommandPaletteOpenIntent =
   | {
       readonly kind: "search";
       readonly query: string;
-      readonly linkedThreads?: CommandPaletteLinkedThreads;
     };
 
 export interface CommandPaletteUiState {
@@ -109,7 +86,6 @@ export type CommandPaletteUiAction =
   | {
       readonly _tag: "OpenSearch";
       readonly query: string;
-      readonly linkedThreads?: CommandPaletteLinkedThreads;
     }
   | { readonly _tag: "OpenAddProject"; readonly draftId?: DraftId }
   | { readonly _tag: "OpenNewThreadIn" }
@@ -169,7 +145,6 @@ export function reduceCommandPaletteUiState(
       return openWithIntent({
         kind: "search",
         query: action.query,
-        ...(action.linkedThreads ? { linkedThreads: action.linkedThreads } : {}),
       });
     case "OpenAddProject":
       return openWithIntent({
@@ -268,7 +243,6 @@ export interface CommandPaletteView {
 // Child search unmounts the palette; retain search data without its view closures.
 export interface CommandPaletteReturnContext {
   readonly query: string;
-  readonly linkedThreadSearch: Extract<CommandPaletteOpenIntent, { kind: "search" }> | null;
 }
 
 export interface CommandPaletteSearchState {
@@ -449,9 +423,6 @@ export type BuildThreadActionItemsThread = Pick<
   Partial<
     Pick<
       SidebarThreadSummary,
-      | "pullRequests"
-      | "linkedPullRequest"
-      | "branchPullRequest"
       | "opens"
       | "latestUserMessageAt"
       | "latestUserAuthoredMessageAt"

@@ -1649,6 +1649,31 @@ describe("MessagesTimeline attachments", () => {
     );
   });
 
+  it("shows changed paths and line counts beneath the reply without links or buttons", async () => {
+    const runId = RunId.make("run-changes");
+    await using _screen = await renderTimeline(
+      [message("Done", { role: "assistant", runId }, "changes-answer")],
+      {
+        turnDiffSummaries: [
+          {
+            runId,
+            completedAt: CREATED_AT,
+            assistantMessageId: MessageId.make("changes-answer"),
+            checkpointTurnCount: 1,
+            checkpointRef: "checkpoint-1" as never,
+            status: "ready",
+            files: [{ path: "src/index.ts", kind: "modified", additions: 3, deletions: 1 }],
+          },
+        ],
+      },
+    );
+    const row = page.getByRole("listitem").filter({ hasText: "src/index.ts" });
+    await expect.element(row).toBeVisible();
+    expect(row.element().textContent).toContain("+3");
+    expect(row.element().textContent).toContain("−1");
+    expect(row.element().querySelector("a, button")).toBeNull();
+  });
+
   it("shows the quoted lines of a file comment on a .diff file", async () => {
     const comment = {
       version: 1 as const,
@@ -1676,6 +1701,42 @@ describe("MessagesTimeline attachments", () => {
     await vi.waitFor(() =>
       expect(dialog.element().textContent).toContain("-const retries = 1;\n+const retries = 3;"),
     );
+  });
+
+  it("renders an older pull request attachment as a plain external link", async () => {
+    const url = "https://github.com/example/repo/pull/42";
+    const record = {
+      version: 1 as const,
+      kind: "review-comment" as const,
+      contextId: ComposerContextId.make("review-comment_link"),
+      label: "#42",
+      sectionId: "pull-request:42",
+      sectionTitle: "Pull request",
+      filePath: "PR #42",
+      startIndex: 0,
+      endIndex: 0,
+      rangeLabel: "",
+      text: "Tidy shell output",
+      diff: "",
+      pullRequest: {
+        number: 42,
+        title: "Tidy shell output",
+        url,
+        headBranch: "feature/tidy-shell",
+        baseBranch: "main",
+        state: "merged" as const,
+        isDraft: false,
+      },
+    };
+    await using _screen = await renderTimeline([
+      message(formatComposerContextReference(record), {
+        context: { version: 1, records: [record] },
+      }),
+    ]);
+    const link = page.getByRole("link", { name: "Tidy shell output" });
+    await expect.element(link).toHaveAttribute("href", url);
+    expect(link.element().tagName).toBe("A");
+    expect(link.element().textContent).toBe("Tidy shell output");
   });
 });
 
@@ -1993,91 +2054,6 @@ it("shows an approval's characters that a screen would not draw, and the beginni
     .element(page.elementLocator(cut!).getByText("Scroll each part to read all of it."))
     .toBeVisible();
   expect(cut!.textContent).not.toContain("Scroll to read");
-});
-
-it("shows T3 Code's push hooks approval as its own question and another server's as before", async () => {
-  setup();
-  const fixture = makeStreamingTimelineFixture();
-  const sentence =
-    'Push feature/greeting and run this repository\'s hook file .husky/pre-push and its configured hook checks ("pnpm run checks") (contents 7b6cd23a)?';
-  const options = [
-    { decision: "cancel" as const, label: "Cancel" },
-    { decision: "decline" as const, label: "Decline" },
-    { decision: "acceptForSession" as const, label: "Always allow this session" },
-    { decision: "accept" as const, label: "Approve" },
-  ];
-  const ownRequest = RuntimeRequestId.make("own-approval");
-  const otherRequest = RuntimeRequestId.make("other-approval");
-  const approvals: PendingApproval[] = [
-    {
-      requestId: ownRequest,
-      requestKind: "mcp-elicitation",
-      createdAt: fixture.time(6),
-      detail: sentence,
-      pushHooks: {
-        branch: "feature/greeting",
-        files: [".husky/pre-push"],
-        commands: [{ name: "checks", command: "pnpm run checks" }],
-      },
-      options,
-      responseCapability: "live",
-    },
-    {
-      requestId: otherRequest,
-      requestKind: "mcp-elicitation",
-      createdAt: fixture.time(6),
-      detail: "Deploy web to production?",
-      appName: "t3-code",
-      options,
-      responseCapability: "live",
-    },
-  ];
-  const onRespondToApproval = vi.fn(async () => {});
-  await using screen = await renderElement(
-    <MessagesTimeline
-      {...baseProps()}
-      timelineEntries={[]}
-      pendingApprovals={approvals}
-      canOperateThread
-      onRespondToApproval={onRespondToApproval}
-    />,
-  );
-
-  const own = screen.getByRole("group", { name: "Push hooks approval" });
-  await expect.element(own).toBeVisible();
-  await expect
-    .element(own.getByText("Run this repository's push hooks?", { exact: true }))
-    .toBeVisible();
-  // The sentence another client would show, the digest and a server name are not on the card.
-  expect(own.element().textContent).not.toMatch(/contents|7b6cd23a|t3-code|Push feature/);
-  const details = own.element().querySelector('[data-approval-detail="push-hooks"]')!;
-  expect(
-    [...details.querySelectorAll("dt")].map((term, index) => [
-      term.textContent,
-      details.querySelectorAll("dd")[index]!.textContent,
-    ]),
-  ).toEqual([
-    ["Branch", "feature/greeting"],
-    ["Hook file", ".husky/pre-push"],
-    ["Configured hook", "checkspnpm run checks"],
-  ]);
-  expect([...details.querySelectorAll("code")].map((code) => code.textContent)).toEqual([
-    "feature/greeting",
-    ".husky/pre-push",
-    "pnpm run checks",
-  ]);
-  await own.getByRole("button", { name: "Approve", exact: true }).click();
-  expect(onRespondToApproval).toHaveBeenLastCalledWith(ownRequest, "accept");
-
-  // Any other server keeps the whole message in code style and its name beneath.
-  const other = screen.getByRole("group", { name: "App access approval" });
-  await expect
-    .element(other.getByLabelText("App access request", { exact: true }))
-    .toHaveTextContent("Deploy web to production?");
-  await expect.element(other.getByText("t3-code", { exact: true })).toBeVisible();
-  expect(other.element().querySelector('[data-approval-detail="push-hooks"]')).toBeNull();
-  await other.getByRole("button", { name: "Decline", exact: true }).click();
-  expect(onRespondToApproval).toHaveBeenLastCalledWith(otherRequest, "decline");
 });
 
 it("keeps concurrent approvals actionable outside collapsed work and restores settled rows", async () => {

@@ -32,7 +32,6 @@ interface PreviewPanelShellProps {
   restoreFocusOnUnmount?: (origin: HTMLElement | null) => HTMLElement | null;
   /** Use a distinct key per surface to keep remembered widths independent. */
   widthStorageKey?: string;
-  defaultWidth?: number;
   onMouseDown?: MouseEventHandler<HTMLDivElement>;
   onMouseUp?: MouseEventHandler<HTMLDivElement>;
   children: ReactNode;
@@ -50,7 +49,6 @@ function ResizablePreviewPanelShell(props: PreviewPanelShellProps) {
   const inlineSize = usePreviewPanelInlineSize({
     enabled: props.mode === "inline" && !props.maximized,
     widthStorageKey: props.widthStorageKey,
-    defaultWidth: props.defaultWidth,
   });
   return <PreviewPanelShellFrame {...props} inlineSize={inlineSize} />;
 }

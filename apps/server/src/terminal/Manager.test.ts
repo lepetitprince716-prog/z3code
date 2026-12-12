@@ -647,20 +647,19 @@ it.layer(
                   repository: { rootPath: cwd },
                 } as VcsDriverRegistry.VcsDriverHandle),
             }),
-            Layer.mock(GitVcsDriver.GitVcsDriver)({}),
-            // Stands in for commit message generation and `git push`.
-            Layer.mock(GitManager.GitManager)({
-              runStackedAction: () =>
+            Layer.mock(GitManager.GitManager)({}),
+            Layer.mock(GitVcsDriver.GitVcsDriver)({
+              createRef: () =>
                 Deferred.succeed(started, undefined).pipe(
                   Effect.andThen(Deferred.await(release)),
-                  Effect.as({} as never),
+                  Effect.as({ refName: "feature" }),
                 ),
             }),
           ),
         ),
       );
       const action = yield* workflow
-        .runStackedAction({ actionId: "action-1", cwd, action: "commit_push" })
+        .createRef({ cwd, refName: "feature", switchRef: true })
         .pipe(Effect.forkChild);
       yield* Deferred.await(started);
 

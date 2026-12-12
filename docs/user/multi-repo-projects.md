@@ -21,12 +21,11 @@ T3 Code automatically discovers every Git repository inside the project folder�
 }
 ```
 
-- **Submodules**: To initialize submodules, run `git submodule update --init` in the thread folder. Modified submodules appear as their own repository for diffs and Git actions, while the parent shows the updated pin.
+- **Submodules**: To initialize submodules, run `git submodule update --init` in the thread folder.
 
-## Review, commit, and open pull requests
+## Changed files
 
-- **Turn diffs**: Each turn groups changed files by repository. In the Diff pane (web/desktop), **Uncommitted**, **Changes**, and **Commits** read one repository at a time via the repository picker. See [Review turn changes](./source-control.md#review-turn-changes).
-- **Git actions**: Commit, push, and PR actions run per repository—expand a repository in the thread details panel (web/desktop) or open **Git controls** (mobile). Use **Other repositories…** to include untouched repos. PRs link under their own repository.
+Each turn’s summary lists the files edited in the turn and the number of lines added or removed.
 
 ## Worktree threads
 
@@ -87,4 +86,4 @@ T3 Code prompts you to approve the exact `create` and `remove` command strings o
 ## Rewind and limits
 
 - **Rewind**: Restores every repository with an earlier snapshot. Plain-folder files outside repositories and repositories with no earlier snapshot keep their current contents (the rewind reports any skipped repos).
-- **Limits**: Git actions run one repository at a time; only the project folder's `t3.json` is read; the Diff pane repository picker and plain-folder base branch field are web/desktop only.
+- **Limits**: Only the project folder's `t3.json` is read. The plain-folder base branch field is web/desktop only.

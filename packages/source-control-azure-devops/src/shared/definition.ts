@@ -1,10 +1,7 @@
 import { SourceControlProviderKind } from "@t3tools/contracts";
-import { canonicalRepositoryPath } from "@t3tools/shared/git";
 import {
-  buildCommitUrl,
   changeRequestUrlBelow,
   defineSourceControl,
-  isChangeRequestAuthorityOfProject,
   parseChangeRequestPath,
   parseIssuePath,
   parseCommitPath,
@@ -19,9 +16,6 @@ const COMMIT_PATH = /^\/((?:[^/]+\/)*_git\/[^/]+)\/commit\/([0-9a-f]+)\/?$/iu;
 const WORK_ITEM_PATH = /^\/([^/]+\/[^/]+)\/_workitems\/edit\/(\d+)(?:\/|$)/u;
 // A legacy organization is its hostname: https://{organization}.visualstudio.com/{project}/...
 const LEGACY_WORK_ITEM_PATH = /^\/([^/]+)\/_workitems\/edit\/(\d+)(?:\/|$)/u;
-const CHECKOUT_COMMAND = /^az\s+repos\s+pr\s+checkout\s+(.+)$/i;
-const CHANGE_REQUEST_REFERENCE =
-  /^https:\/\/(?:dev\.azure\.com\/[^/\s]+(?:\/[^/\s]+)?|[^/\s]+\.visualstudio\.com(?:\/DefaultCollection)?(?:\/[^/\s]+)?)\/_git\/[^/\s]+\/pullrequest\/(\d+)(?:[/?#].*)?$/i;
 
 // `ssh.dev.azure.com` is the default SSH clone host (git@ssh.dev.azure.com:v3/org/project/repo),
 // so any `*.dev.azure.com` subdomain is Azure. Legacy hosts stay under `.visualstudio.com`,
@@ -77,46 +71,21 @@ function decodeUrlPathSegment(segment: string): string {
   }
 }
 
-function checkoutCommandId(args: string): string | null {
-  const parts = args.trim().split(/\s+/).filter(Boolean);
-  for (const [index, part] of parts.entries()) {
-    if (part === "--id" || part === "-i") return parts[index + 1] ?? null;
-    if (part.startsWith("--id=")) return part.slice("--id=".length) || null;
-  }
-  return parts.find((part) => !part.startsWith("-")) ?? null;
-}
-
 const KIND = SourceControlProviderKind.make("azure-devops");
 
 export const definition = defineSourceControl({
   kind: KIND,
   label: "Azure DevOps",
-  pickerLabel: "Azure DevOps",
   icon,
-  changeRequest: {
-    shortLabel: "PR",
-    shortLabelWithArticle: "a PR",
-    singular: "pull request",
-    plural: "pull requests",
-  },
-  repositoryPathHint: "project/repository",
   // `az repos` reads need the checkout's organization and project, so a bare hostname names no
   // repository this client can act on.
   publicHost: null,
-  publishDescription: "dev.azure.com",
-  publishHost: () => "dev.azure.com",
-  newRepositoryOwner: () => null,
   defaultCloneTransport: "ssh",
   changeRequestUrl: ({ host, repository, number, remoteUrl, webUrl }) => {
     if (webUrl) return changeRequestUrlBelow(webUrl, `pullrequest/${number}`);
     const key = `${host}/${repository}`.toLowerCase();
     const [canonicalHost = host, ...path] = (canonicalRepositoryKey(key) ?? key).split("/");
     return `${remoteWebOrigin(canonicalHost, remoteUrl)}/${path.join("/")}/pullrequest/${number}`;
-  },
-  commitUrl: (input) => {
-    const key = `${input.host}/${input.repository}`.toLowerCase();
-    const [host = input.host, ...path] = (canonicalRepositoryKey(key) ?? key).split("/");
-    return buildCommitUrl({ ...input, host, repository: path.join("/") }, "commit");
   },
   parseCommitUrl: (url) => parseCommitPath(url, COMMIT_PATH),
   // Servers on different ports are different servers, so a port stays in the link.
@@ -139,80 +108,10 @@ export const definition = defineSourceControl({
       (scope.includes("/") ? undefined : `defaultcollection/${scope}`);
     return { ...link, scope, ...(scopeAlias === undefined ? {} : { scopeAlias }) };
   },
-  changeRequestUrlFromReferenceAutolink: () => null,
-  changeRequestActions: new Set([
-    "merge",
-    "ready",
-    "draft",
-    "close",
-    "reopen",
-    "enable-auto-merge",
-    "disable-auto-merge",
-  ] as const),
-  checkoutCommand: ({ number }) => `az repos pr checkout --id ${number}`,
-  // Completing or abandoning is a status change, the same `update` this package runs.
-  changeRequestCloseCommand:
-    /\baz\s+repos\s+pr\s+update\b[^;&|]*--status[\s=]+["']?(?:completed|abandoned)\b/u,
-  authorProfileUrl: () => null,
-  hardLineBreaks: true,
-  reviewSummaryRequired: () => false,
-  checkoutCommandArgument: (input) => {
-    const args = CHECKOUT_COMMAND.exec(input)?.[1];
-    return args ? checkoutCommandId(args) : null;
-  },
-  // A project or repository named with spaces is pasted as written; its URL encodes them.
-  isChangeRequestReference: (url) => {
-    try {
-      return CHANGE_REQUEST_REFERENCE.test(new URL(url).href);
-    } catch {
-      return false;
-    }
-  },
-  checkoutChangeRequestHost: () => null,
   recognizeRemote: ({ host, hostname }) =>
     isAzureHostname(hostname)
       ? { kind: KIND, name: "Azure DevOps", baseUrl: `https://${host}` }
       : null,
-  /**
-   * `az repos pr list --repository` takes a name; organisation and project come from checkout.
-   * Decode the remote URL's name segment: `az` treats escapes literally and returns 404.
-   */
-  repositorySelector: (identity) => {
-    const segments = (identity.displayName ?? "").split("/").filter((part) => part !== "_git");
-    const name = identity.name || segments.at(-1);
-    return name ? decodeUrlPathSegment(name) : null;
-  },
-  // Work items belong to the project: `organization/project` out of the remote's
-  // `organization/project/_git/repository`. A shorter path depends on the host: `acme/_git/web`
-  // is a project named after its repository on dev.azure.com and a bare project on a legacy host.
-  issueScope: (identity) => {
-    const segments = (identity.displayName ?? "")
-      .split("/")
-      .filter((part) => part !== "")
-      .map(decodeUrlPathSegment);
-    const at = segments.indexOf("_git");
-    if (at === 2) return segments.slice(0, at).join("/");
-    const repository = segments[at + 1];
-    if ((at !== 0 && at !== 1) || repository === undefined) return null;
-    const host = identity.canonicalKey?.split("/", 1)[0]?.toLowerCase() ?? "";
-    const legacy = host.endsWith(".visualstudio.com");
-    const [first = ""] = segments;
-    if (at === 0) return legacy ? repository : null;
-    if (host === "dev.azure.com") return `${first}/${repository}`;
-    if (!legacy) return null;
-    // Work item URLs on a legacy host leave the collection out.
-    return first.toLowerCase() === "defaultcollection" ? repository : first;
-  },
   repositoryKeyFromRemote,
   canonicalRepositoryKey,
-  isChangeRequestInRepository: (identity, link) => {
-    if (!isChangeRequestAuthorityOfProject(identity, link)) return false;
-    const projectKey = canonicalRepositoryPath(identity.canonicalKey);
-    const linkKey = canonicalRepositoryPath(`${link.host}/${link.repository}`);
-    return (
-      (canonicalRepositoryKey(projectKey) ?? projectKey) ===
-      (canonicalRepositoryKey(linkKey) ?? linkKey)
-    );
-  },
-  canReadChangeRequestOnHost: () => false,
 });

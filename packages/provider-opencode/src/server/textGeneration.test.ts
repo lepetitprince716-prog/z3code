@@ -139,8 +139,7 @@ const OpenCodeRuntimeTestDouble: OpenCodeRuntime.OpenCodeRuntime["Service"] = {
                   {
                     type: "text",
                     text: JSON.stringify({
-                      subject: "Improve OpenCode reuse",
-                      body: "Reuse one server for the full action.",
+                      title: "improve-opencode-reuse",
                     }),
                   },
                 ],
@@ -166,11 +165,9 @@ const DEFAULT_TEST_MODEL_SELECTION = {
   instanceId: ProviderInstanceId.make("opencode"),
   model: "openai/gpt-5",
 };
-const DEFAULT_COMMIT_MESSAGE_INPUT = {
+const DEFAULT_THREAD_TITLE_INPUT = {
   cwd: process.cwd(),
-  branch: "feature/opencode-reuse",
-  stagedSummary: "M README.md",
-  stagedPatch: "diff --git a/README.md b/README.md",
+  message: "Update project files",
   modelSelection: DEFAULT_TEST_MODEL_SELECTION,
 };
 
@@ -209,11 +206,11 @@ beforeEach(() => {
 });
 
 it.layer(layerOpenCodeTextGenerationTest)("OpenCodeTextGeneration", (it) => {
-  it.effect("omits stale reasoning variants when generating commit messages", () =>
+  it.effect("omits stale reasoning variants when generating thread titles", () =>
     withOpenCodeTextGeneration(DEFAULT_OPENCODE_SETTINGS, (textGeneration) =>
       Effect.gen(function* () {
-        yield* textGeneration.generateCommitMessage({
-          ...DEFAULT_COMMIT_MESSAGE_INPUT,
+        yield* textGeneration.generateThreadTitle({
+          ...DEFAULT_THREAD_TITLE_INPUT,
           modelSelection: {
             ...DEFAULT_TEST_MODEL_SELECTION,
             options: [
@@ -243,7 +240,7 @@ it.layer(layerOpenCodeTextGenerationTest)("OpenCodeTextGeneration", (it) => {
           return new Promise<never>(() => {});
         };
         const fiber = yield* textGeneration
-          .generateCommitMessage(DEFAULT_COMMIT_MESSAGE_INPUT)
+          .generateThreadTitle(DEFAULT_THREAD_TITLE_INPUT)
           .pipe(Effect.forkChild);
         const signal = yield* Deferred.await(started);
 
@@ -255,7 +252,7 @@ it.layer(layerOpenCodeTextGenerationTest)("OpenCodeTextGeneration", (it) => {
           return otherReply.promise;
         };
         const otherFiber = yield* textGeneration
-          .generateCommitMessage(DEFAULT_COMMIT_MESSAGE_INPUT)
+          .generateThreadTitle(DEFAULT_THREAD_TITLE_INPUT)
           .pipe(Effect.forkChild);
         const otherSignal = yield* Deferred.await(otherStarted);
         yield* Fiber.interrupt(fiber);
@@ -272,10 +269,10 @@ it.layer(layerOpenCodeTextGenerationTest)("OpenCodeTextGeneration", (it) => {
 
         otherReply.resolve({
           data: {
-            parts: [{ type: "text", text: '{"subject":"Other generation completed","body":""}' }],
+            parts: [{ type: "text", text: '{"title":"other-generation-completed"}' }],
           },
         });
-        expect((yield* Fiber.join(otherFiber)).subject).toBe("Other generation completed");
+        expect((yield* Fiber.join(otherFiber)).title).toBe("other-generation-completed");
         expect(runtimeMock.state.startCalls).toEqual(["fake-opencode"]);
         expect(runtimeMock.state.promptUrls).toEqual([
           "http://127.0.0.1:4301",
@@ -305,7 +302,7 @@ it.layer(layerOpenCodeTextGenerationTest)("OpenCodeTextGeneration", (it) => {
           return Promise.reject(new Error("abort observed"));
         };
         const fiber = yield* textGeneration
-          .generateCommitMessage(DEFAULT_COMMIT_MESSAGE_INPUT)
+          .generateThreadTitle(DEFAULT_THREAD_TITLE_INPUT)
           .pipe(Effect.forkChild);
         const signal = yield* Deferred.await(started);
         yield* TestClock.adjust(Duration.minutes(3));
@@ -327,23 +324,20 @@ it.layer(layerOpenCodeTextGenerationTest)("OpenCodeTextGeneration", (it) => {
             parts: [
               {
                 type: "text",
-                text: 'Here is the result:\n{"subject":"Tighten OpenCode parsing","body":"Handle JSON text output locally."}',
+                text: 'Here is the result:\n{"title":"tighten-opencode-parsing"}',
               },
             ],
           },
         };
 
-        const result = yield* textGeneration.generateCommitMessage({
+        const result = yield* textGeneration.generateThreadTitle({
           cwd: process.cwd(),
-          branch: "feature/opencode-reuse",
-          stagedSummary: "M README.md",
-          stagedPatch: "diff --git a/README.md b/README.md",
+          message: "Update project files",
           modelSelection: DEFAULT_TEST_MODEL_SELECTION,
         });
 
         expect(result).toEqual({
-          subject: "Tighten OpenCode parsing",
-          body: "Handle JSON text output locally.",
+          title: "tighten-opencode-parsing",
         });
       }),
     ),

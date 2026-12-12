@@ -6,15 +6,10 @@ import {
   defaultInstanceIdForDriver,
   globalIdleCompaction,
   type IdleCompactionMode,
-  isProviderAvailable,
   isUnconfiguredDefaultInstanceEnabled,
-  resolveProjectProviderInstanceEnabled,
   resolveProviderInstanceEnabled,
-  resolveTextGenerationSelectionEnabled,
   textGeneratorForSelection,
-  isProviderTextGenerationCapable,
   type ModelSelection,
-  type ProjectId,
   type ProjectScopedServerSettingKey,
   ProjectSettingsOverrides,
   ProviderDriverKind,
@@ -25,7 +20,6 @@ import {
   withIdleCompaction,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
-import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { deepMerge } from "./Struct.ts";
 import { fromLenientJson } from "./schemaJson.ts";
@@ -115,51 +109,6 @@ function defaultTextGenerationModel(driver: ProviderDriverKind): string {
   );
 }
 
-/** A text generator, or a provider whose snapshot can generate text; no snapshots trusts settings. */
-function isTextGenerationTargetUsable(
-  settings: ServerSettings,
-  providers: ReadonlyArray<ServerProvider> | undefined,
-  instanceId: ProviderInstanceId,
-): boolean {
-  if (providers === undefined || textGeneratorForSelection(settings, instanceId) !== undefined) {
-    return true;
-  }
-  const provider = providers.find((candidate) => candidate.instanceId === instanceId);
-  return (
-    provider?.enabled === true &&
-    isProviderAvailable(provider) &&
-    isProviderTextGenerationCapable(provider)
-  );
-}
-
-export function resolveSourceControlWriterModelSelection(
-  settings: ServerSettings,
-  providers: ReadonlyArray<ServerProvider> | undefined,
-  projectId: ProjectId | null,
-): ModelSelection {
-  const selection = settings.sourceControlWriterModelSelection;
-  return selection &&
-    resolveTextGenerationSelectionEnabled(settings, projectId, selection.instanceId) &&
-    isTextGenerationTargetUsable(settings, providers, selection.instanceId)
-    ? selection
-    : settings.textGenerationModelSelection;
-}
-
-export function resolveReviewGuideModelSelection(
-  settings: ServerSettings,
-  providers: ReadonlyArray<ServerProvider> | undefined,
-  projectId: ProjectId | null,
-): ModelSelection {
-  const selection = settings.reviewGuideModelSelection;
-  // Text generators cannot investigate a checkout, so they never write review guides.
-  return selection &&
-    textGeneratorForSelection(settings, selection.instanceId) === undefined &&
-    resolveProjectProviderInstanceEnabled(settings, projectId, selection.instanceId) &&
-    isTextGenerationTargetUsable(settings, providers, selection.instanceId)
-    ? selection
-    : resolveSourceControlWriterModelSelection(settings, providers, projectId);
-}
-
 export interface PersistedServerObservabilitySettings {
   readonly otlpTracesUrl: string | undefined;
   readonly otlpMetricsUrl: string | undefined;
@@ -235,15 +184,6 @@ function mergeSettingsEntries<Value>(
   }
   return Object.fromEntries(next);
 }
-
-// Secret persistence keys tokens by trimmed, lowercased host, so merge on the same key.
-const byHost = (tokens: unknown) =>
-  Object.fromEntries(
-    Object.entries(Predicate.isObject(tokens) ? tokens : {}).map(([host, token]) => [
-      host.trim().toLowerCase(),
-      token,
-    ]),
-  );
 
 const knownProjectOverrideKeys = new Set(Object.keys(ProjectSettingsOverrides.fields));
 
@@ -366,7 +306,6 @@ export function applyServerSettingsPatch(
     // Merged per entry below; its `null` removals must not reach deepMerge.
     textGenerators: textGeneratorsPatch,
     secretProviders: secretProvidersPatch,
-    sourceControlHosts: sourceControlHostsPatch,
     usagePriceOverrides: usagePriceOverridesPatch,
     usageModelAliases: usageModelAliasesPatch,
     mcpServers: mcpServersPatch,
@@ -513,35 +452,6 @@ export function applyServerSettingsPatch(
         }
       : {}),
     // Per host, a patched field replaces the saved one: deepMerge would keep a cleared account pin.
-    ...(sourceControlHostsPatch !== undefined
-      ? {
-          sourceControlHosts: {
-            ...current.sourceControlHosts,
-            ...Object.fromEntries(
-              Object.entries(sourceControlHostsPatch).map(([kind, fields]) => {
-                const saved = current.sourceControlHosts[kind];
-                return [
-                  kind,
-                  {
-                    ...saved,
-                    ...fields,
-                    // Older clients send the whole token map; a host missing from it keeps its saved
-                    // token. An empty map still clears them all.
-                    ...(Predicate.isObject(fields.tokens) && Object.keys(fields.tokens).length > 0
-                      ? {
-                          tokens: {
-                            ...byHost(saved?.tokens),
-                            ...byHost(fields.tokens),
-                          },
-                        }
-                      : {}),
-                  },
-                ];
-              }),
-            ),
-          },
-        }
-      : {}),
     ...(projectSettingsOverridesPatch !== undefined
       ? {
           projectSettingsOverrides: Object.fromEntries(
@@ -591,12 +501,6 @@ export function applyServerSettingsPatch(
       ? { mcpServers: mergeSettingsEntries(current.mcpServers, mcpServersPatch) }
       : {}),
     ...(patch.disabledSkills !== undefined ? { disabledSkills: patch.disabledSkills } : {}),
-    ...(patch.sourceControlWriterModelSelection !== undefined
-      ? { sourceControlWriterModelSelection: patch.sourceControlWriterModelSelection }
-      : {}),
-    ...(patch.reviewGuideModelSelection !== undefined
-      ? { reviewGuideModelSelection: patch.reviewGuideModelSelection }
-      : {}),
     ...(providerHealthRefreshInterval !== undefined ? { providerHealthRefreshInterval } : {}),
   };
   const normalizedBackgroundActivity = normalizeBackgroundActivitySettings(

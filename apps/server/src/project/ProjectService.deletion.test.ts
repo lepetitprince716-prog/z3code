@@ -478,7 +478,7 @@ it.effect.each([
           projectSettingsOverrides: {
             [projectId]: {
               providerInstances: { [instanceId]: { enabled: true } },
-              sidebarAutoSettleKeepPullRequests: true,
+              continueThreadsAfterServerUpdate: false,
               ...(worktreeCleanup === undefined ? {} : { worktreeCleanup }),
             },
           },
@@ -504,16 +504,16 @@ it.effect.each([
           projectSettingsOverrides: {
             [projectId]: {
               providerInstances: { [instanceId]: { enabled: true } },
-              sidebarAutoSettleKeepPullRequests: true,
+              continueThreadsAfterServerUpdate: false,
               ...(worktreeCleanup === undefined ? {} : { worktreeCleanup }),
             },
-            [liveProjectId]: { sidebarAutoSettleKeepPullRequests: true },
+            [liveProjectId]: { continueThreadsAfterServerUpdate: false },
             [missingProjectId]: { worktreeCleanup: { mode: "off" } },
           },
         });
         yield* ProjectSettingsOverrideSweep.sweep;
         assert.deepStrictEqual((yield* serverSettings.getSettings).projectSettingsOverrides, {
-          [liveProjectId]: { sidebarAutoSettleKeepPullRequests: true },
+          [liveProjectId]: { continueThreadsAfterServerUpdate: false },
           ...(worktreeCleanup === undefined
             ? {}
             : { [projectId]: { worktreeCleanup, providerInstances: {} } }),

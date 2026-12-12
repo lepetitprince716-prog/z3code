@@ -1,8 +1,4 @@
-import ChatMarkdown from "./ChatMarkdown";
-import type { MarkdownExtensions } from "~/markdown/wordsHast";
 import { isSvgAttachment } from "@t3tools/shared/image";
-import { isUserAuthoredReviewComment } from "@t3tools/shared/reviewCommentFormat";
-import { ReadOnlySourcePreview } from "./files/AttachmentFilePreview";
 import type {
   ChatAttachment,
   ComposerContextId,
@@ -14,7 +10,7 @@ import type { PreviewAnnotationPayload } from "../lib/previewAnnotationPayload";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { videoMimeType } from "@t3tools/shared/video";
-import { MessageCircleIcon, MousePointerClickIcon } from "lucide-react";
+import { MousePointerClickIcon } from "lucide-react";
 import { createContext, type ReactElement, type ReactNode, use } from "react";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
@@ -28,24 +24,15 @@ import {
   type AttachmentUploadState,
 } from "~/lib/attachmentUploadState";
 import { useAttachmentUploadProgress } from "~/hooks/useAttachmentUploadProgress";
-import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import {
   fileContextReference,
   imageContextReference,
-  isPullRequestSummaryContext,
   previewAnnotationContextId,
   previewAnnotationContextLabel,
-  pullRequestContextDisplayState,
-  pullRequestContextKindLabel,
-  reviewCommentContextId,
-  reviewCommentContextLabel,
-  reviewCommentRangeText,
-  reviewCommentSectionText,
   terminalContextReference,
   uploadedAttachmentContextRecord,
 } from "~/lib/composerContextRecords";
 import type { TerminalContextDraft } from "~/lib/terminalContext";
-import type { ReviewCommentContext } from "~/reviewCommentContext";
 import { isQueuedFileAttachment, isQueuedImageAttachment } from "./chat/queuedMessageEdit";
 import { ComposerPendingTerminalContextChip } from "./chat/ComposerPendingTerminalContexts";
 import { EnvironmentContextChip } from "./EnvironmentContextChip";
@@ -61,8 +48,6 @@ import {
   ContextChipShell,
   FileChip,
   ImageChipButton,
-  PULL_REQUEST_CHIP_KINDS,
-  PullRequestChip,
   UnresolvedChip,
 } from "./contextChipParts";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
@@ -74,7 +59,6 @@ export interface ComposerImageContextAttachment extends Omit<ComposerImageAttach
 
 export type ComposerDraftContextRecord =
   | { kind: "terminal"; record: TerminalContextDraft }
-  | { kind: "review-comment"; record: ReviewCommentContext }
   | {
       kind: "preview-annotation";
       record: PreviewAnnotationPayload;
@@ -115,7 +99,6 @@ export const ComposerContextRecordsContext = createContext<ComposerDraftContextR
 
 export function composerContextRecordsFromDraft(input: {
   terminalContexts: ReadonlyArray<TerminalContextDraft>;
-  reviewComments?: ReadonlyArray<ReviewCommentContext>;
   previewAnnotations?: ReadonlyArray<PreviewAnnotationPayload>;
   threadContexts?: ReadonlyArray<ThreadContextRecord>;
   environmentContexts?: ReadonlyArray<EnvironmentContextRecord>;
@@ -175,9 +158,6 @@ export function composerContextRecordsFromDraft(input: {
   }
   for (const record of input.terminalContexts) {
     records.set(terminalContextReference(record).contextId, { kind: "terminal", record });
-  }
-  for (const record of input.reviewComments ?? []) {
-    records.set(reviewCommentContextId(record.id), { kind: "review-comment", record });
   }
   const imagesById = new Map((input.images ?? []).map((image) => [image.id, image]));
   for (const record of input.previewAnnotations ?? []) {
@@ -327,47 +307,6 @@ function FileContextChip(props: {
   );
 }
 
-function PullRequestContextChip(props: { record: ReviewCommentContext; kind: ContextChipKind }) {
-  const actions = use(ComposerContextActionsContext);
-  const messages = useMessages();
-  const metadata = props.record.pullRequest;
-  if (metadata === undefined) return null;
-  return (
-    <PullRequestChip
-      metadata={metadata}
-      environmentId={actions.environmentId}
-      projectId={actions.projectId}
-      label={reviewCommentContextLabel(props.record, messages)}
-      kindLabel={pullRequestContextKindLabel(props.record, messages)}
-      kind={props.kind}
-      onOpen={actions.openPullRequest}
-    />
-  );
-}
-
-function ReviewCommentContextChip(props: {
-  record: ReviewCommentContext;
-  isPullRequest: boolean;
-  detailsMode: ContextPresentationCapability["details"];
-  kind: ContextChipKind;
-}) {
-  const messages = useMessages();
-  return (
-    <ContextChip
-      icon={props.isPullRequest ? <PullRequestGlyph.pullRequest /> : <MessageCircleIcon />}
-      label={reviewCommentContextLabel(props.record, messages)}
-      kindLabel={
-        props.isPullRequest
-          ? pullRequestContextKindLabel(props.record, messages)
-          : msg("Review comment")
-      }
-      details={<ComposerReviewCommentDetails comment={props.record} />}
-      detailsMode={props.detailsMode}
-      kind={props.kind}
-    />
-  );
-}
-
 function previewAnnotationTooltip(
   annotation: PreviewAnnotationPayload,
   resolve: MessageResolver,
@@ -430,40 +369,6 @@ function previewAnnotationTooltip(
   }
   if (targets.length > 0) lines.push("", targets.join(", "));
   return lines.join("\n");
-}
-
-const USER_MESSAGE_MARKDOWN: MarkdownExtensions = { userMessage: true, leadingWhitespace: true };
-
-function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentContext }) {
-  const messages = useMessages();
-  return (
-    <div className="space-y-2 overflow-hidden rounded-lg border border-border/70 bg-background/70 p-3">
-      <div className="space-y-1">
-        <div className="truncate text-xs font-medium text-foreground">{comment.filePath}</div>
-        <div className="text-secondary-label text-2xs">
-          {reviewCommentSectionText(comment.sectionTitle, messages)} ·{" "}
-          {reviewCommentRangeText(comment.rangeLabel, messages)}
-        </div>
-      </div>
-      {comment.text.trim() ? (
-        <ChatMarkdown
-          text={comment.text.trim()}
-          cwd={undefined}
-          parseRawHtml={false}
-          lineBreaks
-          extensions={isUserAuthoredReviewComment(comment) ? USER_MESSAGE_MARKDOWN : undefined}
-        />
-      ) : null}
-      {comment.diff.trim() ? (
-        <div className="flex h-64 min-h-0 flex-col overflow-hidden rounded-md border border-border">
-          <ReadOnlySourcePreview
-            name={`review.${comment.fenceLanguage ?? "diff"}`}
-            text={comment.diff}
-          />
-        </div>
-      ) : null}
-    </div>
-  );
 }
 
 function PreviewAnnotationContextChip(props: {
@@ -554,15 +459,7 @@ const composerContextPresentationRegistry = createContextPresentationRegistry<
   ComposerContextRenderContext,
   ReactElement
 >({
-  requiredKinds: [
-    "image",
-    "file",
-    "terminal",
-    "review-comment",
-    "preview-annotation",
-    "thread",
-    "environment",
-  ],
+  requiredKinds: ["image", "file", "terminal", "preview-annotation", "thread", "environment"],
   handlers: [
     {
       kind: "terminal",
@@ -596,33 +493,6 @@ const composerContextPresentationRegistry = createContextPresentationRegistry<
         ) : (
           <UnresolvedContextChip label={context.label} />
         ),
-    },
-    {
-      kind: "review-comment",
-      canRender: (entry) => entry.kind === "review-comment",
-      render: (entry, context, definition) => {
-        if (entry.kind !== "review-comment") {
-          return <UnresolvedContextChip label={context.label} />;
-        }
-        const isPullRequest = isPullRequestSummaryContext(entry.record);
-        const pullRequestState = pullRequestContextDisplayState(entry.record) ?? "unknown";
-        if (isPullRequest && entry.record.pullRequest !== undefined) {
-          return (
-            <PullRequestContextChip
-              record={entry.record}
-              kind={PULL_REQUEST_CHIP_KINDS[pullRequestState]}
-            />
-          );
-        }
-        return (
-          <ReviewCommentContextChip
-            record={entry.record}
-            isPullRequest={isPullRequest}
-            detailsMode={definition.capabilities.details}
-            kind={isPullRequest ? PULL_REQUEST_CHIP_KINDS[pullRequestState] : "review-comment"}
-          />
-        );
-      },
     },
     {
       kind: "preview-annotation",

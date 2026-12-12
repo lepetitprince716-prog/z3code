@@ -83,7 +83,6 @@ export function WorktreeBaseBranchPicker({
       itemValue,
       normalizedQuery,
       createBranchItemValue: null,
-      checkoutPullRequestItemValue: null,
     }),
   );
   const hasNextPage = branches.data?.nextCursor != null;

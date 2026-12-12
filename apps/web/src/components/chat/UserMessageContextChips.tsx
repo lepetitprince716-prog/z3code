@@ -1,17 +1,16 @@
 import { msg, T, useGT, useMessages } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 import { useNativeFileDrag } from "../../useNativeFileDrag";
+import { parseUrl } from "@t3tools/shared/url";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 import { documentChipKindForFileName } from "~/pierre-icons";
 import { isSvgAttachment } from "@t3tools/shared/image";
-import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { ReadOnlySourcePreview } from "../files/AttachmentFilePreview";
 import { useRightPanelStore } from "~/rightPanelStore";
-import { readThreadShell } from "~/state/entities";
 import { COMPOSER_CONTEXT_KINDS } from "@t3tools/contracts";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
-import { lazy, Suspense, use, type ReactNode } from "react";
+import { use, type ReactNode } from "react";
 import {
   type ChatFileAttachment,
   type ChatImageAttachment,
@@ -30,40 +29,24 @@ import {
   ContextChipPopover as UserMessageContextPopover,
   FileChip,
   ImageChipButton,
-  PULL_REQUEST_CHIP_KINDS,
-  PullRequestChip,
   UnresolvedChip,
 } from "../contextChipParts";
 import {
-  isPullRequestSummaryContext,
   previewAnnotationTargetText,
-  pullRequestContextDisplayState,
-  pullRequestContextKindLabel,
   reviewCommentContextLabel,
 } from "~/lib/composerContextRecords";
 import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
-import { ContextChip, ContextChipLabel, type ContextChipKind } from "../ContextChip";
+import { ContextChip, ContextChipLabel } from "../ContextChip";
 import { createContextPresentationRegistry } from "../contextPresentationRegistry";
-import type { ChatMarkdownContextReference } from "../ChatMarkdown";
+import ChatMarkdown, { type ChatMarkdownContextReference } from "../ChatMarkdown";
 import {
   SkillChipPopover,
   skillInstructionsOpener,
   skillPopoverDescription,
 } from "./SkillInlineText";
-import { preloadChunk, trackRequiredChunkLoad } from "../../lib/chunkReloadGuard";
 import { TimelineRowCtx } from "./timelineRowContext";
 import { userMessageFileLabel } from "./TimelineUserMessageRow.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-
-const loadUserMessageReviewCommentCard = () => import("./UserMessageReviewCommentCard");
-
-const LazyUserMessageReviewCommentCard = lazy(() =>
-  trackRequiredChunkLoad(loadUserMessageReviewCommentCard),
-);
-
-function preloadUserMessageReviewCommentCard(): void {
-  preloadChunk(loadUserMessageReviewCommentCard);
-}
 
 function UserMessageMentionChip(props: {
   record: Extract<KnownComposerContextRecord, { kind: "mention" }>;
@@ -123,29 +106,6 @@ function UserMessageSkillChip(props: {
       description={skill ? skillPopoverDescription(skill) : null}
       copyMarkdown={props.copyMarkdown}
       onViewInstructions={skillInstructionsOpener(threadRef, skill)}
-    />
-  );
-}
-
-function UserMessagePullRequestContextChip(props: {
-  record: Extract<KnownComposerContextRecord, { kind: "review-comment" }>;
-  copyMarkdown: string;
-  kind: ContextChipKind;
-}) {
-  const { activeThreadEnvironmentId, openPullRequest, threadRef } = use(TimelineRowCtx);
-  const messages = useMessages();
-  const metadata = props.record.pullRequest;
-  if (metadata === undefined) return null;
-  return (
-    <PullRequestChip
-      metadata={metadata}
-      environmentId={activeThreadEnvironmentId}
-      projectId={threadRef ? readThreadShell(threadRef)?.projectId : undefined}
-      label={reviewCommentContextLabel(props.record, messages)}
-      kindLabel={pullRequestContextKindLabel(props.record, messages)}
-      kind={props.kind}
-      copyMarkdown={props.copyMarkdown}
-      onOpen={openPullRequest}
     />
   );
 }
@@ -478,55 +438,41 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
         if (record.kind !== "review-comment") {
           return <UnavailableUserMessageContextChip {...context} />;
         }
-        const isPullRequest = isPullRequestSummaryContext(record);
-        const label = reviewCommentContextLabel(record, context.m);
-        const kindLabel = isPullRequest
-          ? pullRequestContextKindLabel(record, context.m)
-          : context.m(msg("Review comment"));
-        const pullRequestState = pullRequestContextDisplayState(record) ?? "unknown";
-        if (isPullRequest && record.pullRequest !== undefined) {
+        if (record.pullRequest !== undefined) {
+          const url = parseUrl(record.pullRequest.url);
+          if (url?.protocol !== "https:" && url?.protocol !== "http:") {
+            return <span>{record.pullRequest.title}</span>;
+          }
           return (
-            <UserMessagePullRequestContextChip
-              record={record}
-              copyMarkdown={context.copyMarkdown}
-              kind={PULL_REQUEST_CHIP_KINDS[pullRequestState]}
-            />
+            <a
+              href={url.href}
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-2"
+              data-markdown-copy={context.copyMarkdown}
+            >
+              {record.pullRequest.title}
+            </a>
           );
         }
+        const label = reviewCommentContextLabel(record, context.m);
+        const kindLabel = context.m(msg("Review comment"));
         return (
           <UserMessageContextPopover
             copyMarkdown={context.copyMarkdown}
-            accessibleLabel={
-              record.pullRequest
-                ? context.m(
-                    msg`${{ kind: kindLabel }}, ${{ label }}, ${{ title: record.pullRequest.title }}`,
-                  )
-                : context.m(msg`${{ kind: kindLabel }}, ${{ label }}`)
-            }
-            kind={isPullRequest ? PULL_REQUEST_CHIP_KINDS[pullRequestState] : "review-comment"}
-            icon={isPullRequest ? <PullRequestGlyph.pullRequest /> : <MessageCircleIcon />}
+            accessibleLabel={context.m(msg`${{ kind: kindLabel }}, ${{ label }}`)}
+            kind="review-comment"
+            icon={<MessageCircleIcon />}
             label={label}
-            onPreload={preloadUserMessageReviewCommentCard}
           >
-            <Suspense fallback={null}>
-              <LazyUserMessageReviewCommentCard
-                comment={{
-                  id: record.contextId,
-                  sectionId: record.sectionId,
-                  sectionTitle: record.sectionTitle,
-                  filePath: record.filePath,
-                  startIndex: record.startIndex,
-                  endIndex: record.endIndex,
-                  rangeLabel: record.rangeLabel,
-                  text: record.text,
-                  diff: record.diff,
-                  ...(record.fenceLanguage !== undefined
-                    ? { fenceLanguage: record.fenceLanguage }
-                    : {}),
-                  ...(record.pullRequest !== undefined ? { pullRequest: record.pullRequest } : {}),
-                }}
-              />
-            </Suspense>
+            <div className="space-y-2">
+              <ChatMarkdown text={record.text} cwd={undefined} parseRawHtml={false} lineBreaks />
+              {record.diff.trim().length > 0 ? (
+                <pre className="overflow-x-auto rounded-md bg-muted/40 p-2 text-xs">
+                  {record.diff}
+                </pre>
+              ) : null}
+            </div>
           </UserMessageContextPopover>
         );
       },

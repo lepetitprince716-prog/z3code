@@ -1,18 +1,13 @@
-import type {
-  ComposerContextClipboardFragment,
-  ScopedThreadRef,
-  ThreadPullRequestLink,
-} from "@t3tools/contracts";
+import type { ComposerContextClipboardFragment, ScopedThreadRef } from "@t3tools/contracts";
 import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
 import { threadPageLink } from "@t3tools/shared/threadLinks";
 
-import { resolveThreadCurrentPullRequestLink } from "./threadPullRequests.ts";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export interface ThreadReferenceCopyTarget {
-  readonly kind: "pull-request" | "thread";
-  /** The plain text: a PR URL, or a link that opens the thread on this client. */
+  readonly kind: "thread";
+  /** The link opens the thread on this client. */
   readonly value: string;
   /** What a toast or palette row shows for the copy. */
   readonly description: string;
@@ -48,33 +43,4 @@ export function threadChipCopyTarget(
     successTitle: resolve(msg("Thread copied")),
     failureTitle: resolve(msg("Failed to copy thread")),
   };
-}
-
-export function resolveThreadReferenceCopyTarget(
-  input: {
-    readonly threadRef: ScopedThreadRef;
-    readonly title: string;
-    /** Undefined means no PR panel; null means its URL is not available yet. */
-    readonly openPanelPullRequestUrl?: string | null | undefined;
-    readonly pullRequests?: ReadonlyArray<ThreadPullRequestLink> | undefined;
-    readonly linkedPullRequestUrl?: string | null;
-    readonly origin: string;
-  },
-  resolve: M = mFallback,
-): ThreadReferenceCopyTarget | null {
-  if (input.openPanelPullRequestUrl === null) return null;
-  const pullRequestUrl =
-    input.openPanelPullRequestUrl ??
-    resolveThreadCurrentPullRequestLink(input.pullRequests ?? [])?.url ??
-    input.linkedPullRequestUrl;
-  return pullRequestUrl
-    ? {
-        kind: "pull-request",
-        value: pullRequestUrl,
-        description: pullRequestUrl,
-        clipboardTarget: "pull request link",
-        successTitle: resolve(msg("PR link copied")),
-        failureTitle: resolve(msg("Failed to copy PR link")),
-      }
-    : threadChipCopyTarget(input.threadRef, input.title, input.origin, resolve);
 }

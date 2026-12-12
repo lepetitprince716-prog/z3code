@@ -18,7 +18,6 @@ function makeUiState(overrides: Partial<UiState> = {}): UiState {
     projectOrder: [],
     sidebarProjectScopeKeys: [],
     threadLastVisitedAtById: {},
-    pullRequestMergeMethod: "merge",
     ...overrides,
   };
 }
@@ -84,7 +83,6 @@ describe("parsePersistedState", () => {
         "environment:thread-1": "2026-02-25T12:35:00.000Z",
       },
       sidebarProjectScopeKeys: [],
-      pullRequestMergeMethod: "merge",
     });
   });
 });
@@ -148,7 +146,6 @@ describe("uiStateStore persistence", () => {
       },
       sidebarProjectScopeKeys: [],
       sidebarProjectScopeKey: null,
-      pullRequestMergeMethod: "merge",
     });
     expect(parsePersistedState(persisted)).toEqual({
       ...state,

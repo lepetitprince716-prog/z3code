@@ -1290,10 +1290,14 @@ it.effect.each(["stable", "upstream/release"])(
           (yield* command(worktreePath, ["rev-parse", "HEAD"])).stdout.trim(),
           baseRef === "stable" ? localHead : remoteHead,
         );
-        const preview = yield* git.getReviewDiffPreview({ cwd: worktreePath });
-        const comparisonBase = preview.sources.find(
-          (source) => source.kind === "branch-range",
-        )!.baseRef;
+        const baseBranch = yield* git.readConfigValue(worktreePath, "branch.feature.t3-merge-base");
+        const trackingRef = yield* git.readConfigValue(
+          worktreePath,
+          "branch.feature.t3-merge-base-ref",
+        );
+        assert.equal(baseBranch, baseRef === "stable" ? "stable" : "release");
+        assert.equal(trackingRef, baseRef === "stable" ? null : "refs/remotes/upstream/release");
+        const comparisonBase = baseRef === "stable" ? `${baseBranch}@{upstream}` : trackingRef;
         assert.equal(
           (yield* command(worktreePath, ["rev-parse", `${comparisonBase}^{commit}`])).stdout.trim(),
           remoteHead,

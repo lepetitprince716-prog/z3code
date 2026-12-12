@@ -93,18 +93,7 @@ test(
       "Publish work from the thread",
     );
     const publishedTip = await git(worktreePath, "rev-parse", "HEAD");
-    await runPromise(
-      Effect.gen(function* () {
-        const client = yield* rpcClient(T3_HOME, app.baseUrl);
-        yield* client["git.runStackedAction"]({
-          actionId: "publish-thread",
-          action: "push",
-          cwd: worktreePath,
-          expectedBranch: branch,
-          threadId: thread.threadId,
-        }).pipe(Stream.runDrain);
-      }).pipe(Effect.scoped),
-    );
+    await git(worktreePath, "push", "-u", "publish", branch);
     if ((await git(project, "rev-parse", `refs/remotes/publish/${branch}`)) !== publishedTip) {
       throw new Error("The thread tip was not published to the configured push remote");
     }

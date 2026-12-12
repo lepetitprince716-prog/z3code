@@ -1,4 +1,4 @@
-import { recognizeRemoteWith } from "@t3tools/source-control-core/shared/definition";
+import { parseGitRemoteHost } from "@t3tools/source-control-core/shared/definition";
 import { describe, expect, it } from "vite-plus/test";
 
 import { definition } from "./definition.ts";
@@ -54,32 +54,10 @@ describe("GitHub change request URLs", () => {
       }),
     ).toBe("https://github.com/pull/1/pull/43");
   });
-
-  it("turns GitHub's shared issue route into a pull request candidate", () => {
-    const candidate = (url: string) =>
-      definition.changeRequestUrlFromReferenceAutolink(new URL(url));
-    expect(candidate("https://github.com/pingdotgg/t3code/issues/8600#issuecomment-1")).toBe(
-      "https://github.com/pingdotgg/t3code/pull/8600#issuecomment-1",
-    );
-    expect(candidate("https://code.github.example.com/acme/web/issues/42")).toBe(
-      "https://code.github.example.com/acme/web/pull/42",
-    );
-    expect(candidate("https://github.com/pingdotgg/t3code/issues/not-a-number")).toBeNull();
-    expect(candidate("https://code.example.test/acme/web/issues/42")).toBeNull();
-  });
-});
-
-describe("GitHub CLI commands", () => {
-  it("recognizes shell pull request creates, including gh's `new` alias", () => {
-    for (const command of ["gh pr create --fill", "gh pr new --fill"]) {
-      expect(definition.changeRequestCreateCommand.test(command), command).toBe(true);
-    }
-    expect(definition.changeRequestCreateCommand.test("gh pr view 7")).toBe(false);
-  });
 });
 
 describe("GitHub remotes", () => {
-  const recognize = (url: string) => recognizeRemoteWith(definition, url);
+  const recognize = (url: string) => definition.recognizeRemote(parseGitRemoteHost(url)!);
 
   it("recognises github.com, ghe.com subdomains and hosts with a github label", () => {
     expect(recognize("deploy@github.com:owner/repo.git")).toEqual({
@@ -96,44 +74,5 @@ describe("GitHub remotes", () => {
     expect(recognize("https://github.example.com:8443/owner/repo.git")?.baseUrl).toBe(
       "https://github.example.com:8443",
     );
-  });
-});
-
-describe("GitHub media URLs", () => {
-  const media = (url: string) => definition.mediaUrl(new URL(url));
-
-  it("fetches every spelling of an upload or committed file from one canonical URL", () => {
-    expect(
-      media("https://github.com/user-attachments/assets/1a1842fb-6383-492f-873c-57aa0033fa6c"),
-    ).toEqual({
-      fetchUrl: "https://github.com/user-attachments/assets/1a1842fb-6383-492f-873c-57aa0033fa6c",
-      fileName: "1a1842fb-6383-492f-873c-57aa0033fa6c",
-      kind: "unknown",
-      immutable: true,
-    });
-    expect(media("https://github.com/owner/repo/blob/main/docs/shot.png")).toEqual({
-      fetchUrl: "https://raw.githubusercontent.com/owner/repo/main/docs/shot.png",
-      fileName: "shot.png",
-    });
-    expect(media("https://github.com/owner/repo/assets/45952064/1a1842fb")?.fetchUrl).toBe(
-      "https://github.com/owner/repo/assets/45952064/1a1842fb",
-    );
-    expect(media("https://media.githubusercontent.com/media/owner/repo/main/a.mp4")).toEqual({
-      fetchUrl: "https://media.githubusercontent.com/media/owner/repo/main/a.mp4",
-      fileName: "a.mp4",
-    });
-    expect(media("https://raw.githubusercontent.com/o/r/main/100%.png")?.fileName).toBe("100%.png");
-  });
-
-  it("claims nothing a request without a credential loads just as well", () => {
-    for (const url of [
-      "https://example.com/shot.png",
-      "http://github.com/user-attachments/assets/1a1842fb",
-      "https://github.com/owner/repo/pull/1",
-      "https://github.com/owner/repo/blob/main/",
-      "https://objects.githubusercontent.com/github-production-user-asset/shot.png",
-    ]) {
-      expect(media(url), url).toBeNull();
-    }
   });
 });

@@ -1,3 +1,4 @@
+import { CommitWritingSettingsSection } from "./CommitWritingSettings";
 import { useGT } from "gt-react";
 
 import { BranchNamingSettings } from "./BranchNamingSettings";
@@ -22,6 +23,7 @@ export function WorktreesSettingsPanel() {
       )}
       <SettingsSection id="worktree-branches" title={gt`Branches`}>
         <BranchNamingSettings />
+        <CommitWritingSettingsSection />
       </SettingsSection>
       <WorktreeCleanupSection />
     </SettingsPageContainer>

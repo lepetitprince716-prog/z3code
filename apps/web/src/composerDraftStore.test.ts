@@ -61,7 +61,6 @@ import {
   COMPOSER_DRAFT_STORAGE_KEY,
   subscribeComposerDraftModelReconciliation,
   deriveEffectiveComposerModelState,
-  checkoutPullRequestUrlToLink,
   clearComposerDraftsEnvironment,
   beginBackgroundDraftSubmissionByRef,
   clearBackgroundDraftSubmissionByRef,
@@ -665,7 +664,6 @@ describe("composerDraftStore environment contexts", () => {
     expect(
       buildMessageContext({
         terminalContexts: [],
-        reviewComments: [],
         previewAnnotations: [],
         environmentContexts: restored?.environmentContexts ?? [],
       })?.records,
@@ -1691,38 +1689,6 @@ describe("createDeferredStorage", () => {
   });
 });
 
-describe("composerDraftStore inline context references", () => {
-  const threadId = ThreadId.make("thread-inline-context");
-  const threadRef = scopeThreadRef(TEST_ENVIRONMENT_ID, threadId);
-  const reviewComment = {
-    id: "rc-1",
-    sectionId: "file:a/b.ts",
-    sectionTitle: "File comment",
-    filePath: "a/b.ts",
-    startIndex: 3,
-    endIndex: 3,
-    rangeLabel: "L4",
-    text: "Why?",
-    diff: "const x = 1;",
-  };
-  const reviewLink = "[b.ts L4](t3-context://v1/review-comment/review-comment_rc-1)";
-
-  beforeEach(() => {
-    resetComposerDraftStore();
-  });
-
-  it("appends a link when a review comment is added and strips it on removal", () => {
-    const store = useComposerDraftStore.getState();
-    store.setPrompt(threadRef, "look");
-    store.addReviewComment(threadRef, reviewComment);
-    expect(draftFor(threadId, TEST_ENVIRONMENT_ID)?.prompt).toBe(`look ${reviewLink} `);
-    store.addReviewComment(threadRef, { ...reviewComment, text: "edited" });
-    expect(draftFor(threadId, TEST_ENVIRONMENT_ID)?.prompt).toBe(`look ${reviewLink} `);
-    store.removeReviewComment(threadRef, "rc-1");
-    expect(draftFor(threadId, TEST_ENVIRONMENT_ID)?.prompt).toBe("look");
-  });
-});
-
 describe("composerDraftStore attachment references", () => {
   const threadId = ThreadId.make("thread-attachment-refs");
   const threadRef = scopeThreadRef(TEST_ENVIRONMENT_ID, threadId);
@@ -1755,61 +1721,5 @@ describe("composerDraftStore attachment references", () => {
     expect(draftFor(threadId, TEST_ENVIRONMENT_ID)?.prompt).toBe(`see and ${fileLink} ok`);
     store.removeFile(threadRef, "file-1");
     expect(draftFor(threadId, TEST_ENVIRONMENT_ID)?.prompt).toBe("see and ok");
-  });
-});
-
-describe("composerDraftStore checkout pull request", () => {
-  const projectId = ProjectId.make("project-checkout");
-  const projectRef = scopeProjectRef(TEST_ENVIRONMENT_ID, projectId);
-  const threadId = ThreadId.make("thread-checkout");
-  const draftId = DraftId.make("draft-checkout");
-  const url = "https://github.com/acme/widgets/pull/42";
-  const checkout = { url, branch: "feature/pr-42" };
-
-  beforeEach(() => {
-    resetComposerDraftStore();
-  });
-
-  const store = () => useComposerDraftStore.getState();
-  const toLink = () => checkoutPullRequestUrlToLink(store().getDraftSession(draftId));
-
-  function draftOnMain() {
-    store().setProjectDraftThreadId(projectRef, draftId, { threadId, branch: "main" });
-  }
-
-  // GitActionsControl's live branch sync writes the git status branch onto the draft. The status
-  // refresh after a checkout is forked server-side, so the prepare response lands first and the
-  // sync replays the stale pre-checkout branch before the fresh status corrects it.
-  function liveBranchSync(branch: string) {
-    store().setDraftThreadContext(draftId, {
-      branch,
-      worktreePath: null,
-      environmentSelection: "manual",
-    });
-  }
-
-  it("still links after a local checkout the live branch sync briefly reverts", () => {
-    draftOnMain();
-    store().setDraftThreadContext(draftId, {
-      branch: checkout.branch,
-      worktreePath: null,
-      envMode: "local",
-      checkoutPullRequest: checkout,
-    });
-    liveBranchSync("main");
-    liveBranchSync(checkout.branch);
-
-    expect(toLink()).toBe(url);
-  });
-
-  it("does not link once the draft has moved to another branch", () => {
-    draftOnMain();
-    store().setDraftThreadContext(draftId, {
-      branch: checkout.branch,
-      checkoutPullRequest: checkout,
-    });
-    liveBranchSync("main");
-
-    expect(toLink()).toBeNull();
   });
 });

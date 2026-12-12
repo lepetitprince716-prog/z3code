@@ -5,16 +5,12 @@ import {
   TextGeneratorConfig,
 } from "@t3tools/contracts";
 import { getProviderClient } from "@t3tools/client-runtime/provider-clients";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 
 import { deriveProviderSettingsFields, type SettingsFormDefinition } from "./ProviderSettingsForm";
 
-type SecretUseSettings = Pick<
-  ServerSettings,
-  "providerInstances" | "sourceControlHosts" | "textGenerators"
->;
+type SecretUseSettings = Pick<ServerSettings, "providerInstances" | "textGenerators">;
 
 interface SecretProviderUse {
   readonly id: string;
@@ -69,16 +65,6 @@ export function secretProviderUses(
         ),
       ];
     }),
-    ...sourceControlClients.definitions.flatMap((definition) =>
-      definition.settings
-        ? uses(
-            { settingsSchema: definition.settings },
-            `source-control:${definition.kind}`,
-            definition.label,
-            settings.sourceControlHosts[definition.kind],
-          )
-        : [],
-    ),
     ...Object.entries(settings.textGenerators).flatMap(([id, generator]) =>
       uses(
         { settingsSchema: TextGeneratorConfig },

@@ -240,13 +240,12 @@ describe("scoreThreadSearch", () => {
     ).toBe("T3 Code vs Gemini Token Volume");
   });
 
-  it("matches pull request numbers, branches, and projects with every token somewhere", () => {
+  it("matches branches and projects with every token somewhere", () => {
     const subject = thread("Trim model lists", {
       branch: "t3/trim-mcp-models",
       projectTitle: "t3code",
-      pullRequests: [{ number: 22889, title: "Smaller MCP payloads" }],
     });
-    for (const query of ["#22889", "22889", "trim mcp", "payloads t3code", "models trim"]) {
+    for (const query of ["trim mcp", "models t3code", "models trim"]) {
       expect(scoreThreadSearch(foldSearchQuery(query), subject, NOW), query).not.toBeNull();
     }
     expect(scoreThreadSearch("trim lakebed", subject, NOW)).toBeNull();
@@ -259,9 +258,7 @@ describe("scoreThreadSearch", () => {
     expect(
       rankTitles("drga", [thread("Restore drag handles"), thread("Organize indicators")]),
     ).toEqual(["Restore drag handles"]);
-    expect(rankTitles("22889", [thread("Stats", { pullRequests: [{ number: 22189 }] })])).toEqual(
-      [],
-    );
+    expect(rankTitles("22889", [thread("Stats 22189")])).toEqual([]);
     // Words with digits still forgive one.
     expect(rankTitles("t3coed", [thread("t3code perf audit"), thread("Other")])).toEqual([
       "t3code perf audit",
@@ -306,25 +303,18 @@ describe("scoreThreadSearch", () => {
 });
 
 describe("scoreThreadSearch beyond Latin text and titles", () => {
-  it("leaves out a row whose words only meet across unrelated fields", () => {
-    const scattered = thread("eMudhra certificate update request", {
-      pullRequests: [
-        { number: 22645, title: "fix model picker" },
-        { number: 22649, title: "CI speedups" },
-      ],
-    });
-    expect(scoreThreadSearch("fix ci", scattered, NOW)).toBeNull();
+  it("explains matches in branches, projects, and environments", () => {
     // The project explains its own words; one field explains the rest.
     const lakebed = thread("Weekly notes", {
       projectTitle: "lakebed",
       environmentLabel: "BeeBox",
-      pullRequests: [{ number: 243, title: "perf: faster cold starts" }],
+      branch: "perf/faster-cold-starts",
     });
     expect(scoreThreadSearch("lakebed perf", lakebed, NOW)?.explain?.()).toEqual({
-      field: "pull-request",
-      label: "PR",
-      text: "#243 perf: faster cold starts",
-      ranges: [{ start: 5, end: 9 }],
+      field: "branch",
+      label: "Branch",
+      text: "perf/faster-cold-starts",
+      ranges: [{ start: 0, end: 4 }],
     });
     for (const query of ["lakebed beebox", "beebox lakebed", "lakebed on beebox"]) {
       expect(scoreThreadSearch(query, lakebed, NOW)?.explain?.(), query).toEqual({
@@ -335,8 +325,13 @@ describe("scoreThreadSearch beyond Latin text and titles", () => {
       });
     }
     expect(scoreThreadSearch("lakebed beebox perf", lakebed, NOW)?.explain?.()?.field).toBe(
-      "pull-request",
+      "branch",
     );
+  });
+
+  it("does not assemble a quoted phrase from different fields", () => {
+    const scattered = thread("Model list", { branch: "model/fix", environmentLabel: "CI box" });
+    expect(scoreThreadSearch('"fix ci"', scattered, NOW)).toBeNull();
   });
 
   it("matches a query in double quotes only as whole words together, as typed", () => {
@@ -371,24 +366,19 @@ describe("scoreThreadSearch beyond Latin text and titles", () => {
     expect(scoreThreadSearch('" lag"', thread("Fix sidebar lag"), NOW)).not.toBeNull();
     const subject = thread("Trim model lists", {
       branch: "t3/cleanup-payloads",
-      pullRequests: [{ number: 22889, title: "Smaller MCP payloads" }],
     });
     expect(
-      scoreThreadSearch(foldSearchQuery('"mcp payloads"'), subject, NOW)?.explain?.(),
-    ).toMatchObject({
-      label: "PR",
-      text: "#22889 Smaller MCP payloads",
-      ranges: [{ start: 15, end: 27 }],
-    });
-    expect(scoreThreadSearch(foldSearchQuery('"payloads mcp"'), subject, NOW)).toBeNull();
-    // A branch or pull request pasted in quotes still finds its thread.
-    for (const query of ['"t3/cleanup-payloads"', '"#22889"', '"pr 22889"']) {
-      expect(scoreThreadSearch(foldSearchQuery(query), subject, NOW), query).not.toBeNull();
-    }
-    expect(scoreSearchTerms(foldSearchQuery('"pull requests"'), ["Open pull requests"])).not.toBe(
-      null,
-    );
-    expect(scoreSearchTerms(foldSearchQuery('"pull request"'), ["Open pull requests"])).toBeNull();
+      scoreThreadSearch(foldSearchQuery('"t3/cleanup-payloads"'), subject, NOW),
+    ).not.toBeNull();
+    expect(
+      scoreThreadSearch(
+        foldSearchQuery('"payloads cleanup"'),
+        thread("Clean up: cleanup payloads"),
+        NOW,
+      ),
+    ).toBeNull();
+    expect(scoreSearchTerms(foldSearchQuery('"open files"'), ["Open files"])).not.toBeNull();
+    expect(scoreSearchTerms(foldSearchQuery('"open file"'), ["Open files"])).toBeNull();
   });
 
   it("treats each Chinese or Japanese character as a word start", () => {
@@ -492,31 +482,16 @@ describe("scoreThreadSearch with heavy use and loose input", () => {
     }
   });
 
-  it("matches pieces of references that hold a number, and environment names", () => {
+  it("matches pieces of thread IDs that hold a number, and environment names", () => {
     const subject = thread("Trim model lists", {
       id: "thread-5fe6f59c-4976",
       environmentLabel: "BeeBox",
-      pullRequests: [
-        {
-          number: 22889,
-          references: ["pingdotgg/t3code#22889", "https://github.com/pingdotgg/t3code/pull/22889"],
-        },
-      ],
     });
-    for (const query of [
-      "t3code#22889",
-      "github.com/pingdotgg/t3code/pull/22889",
-      "https://github.com/pingdotgg/t3code/pull/22889/files",
-      "5fe6f59c",
-      "beebox",
-    ]) {
+    for (const query of ["5fe6f59c", "beebox"]) {
       expect(scoreThreadSearch(foldSearchQuery(query), subject, NOW), query).not.toBeNull();
     }
     expect(scoreThreadSearch("github.com", subject, NOW)).toBeNull();
-    // A number is never cut short.
-    for (const query of ["github.com/pingdotgg/t3code/pull/2288", "t3code#2288"]) {
-      expect(scoreThreadSearch(foldSearchQuery(query), subject, NOW), query).toBeNull();
-    }
+    expect(scoreThreadSearch("5fe6f59c-497", subject, NOW)).toBeNull();
   });
 });
 

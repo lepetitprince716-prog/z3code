@@ -1,6 +1,5 @@
 import {
   EnvironmentId,
-  type GitActionProgressEvent,
   type ServerConfig,
   type ServerLifecycleStreamEvent,
   WS_METHODS,
@@ -29,7 +28,7 @@ import {
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as RpcSession from "../rpc/session.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
-import { RpcPermissionGuard, runStreamGuarded, subscribe, refreshVcsBranch } from "./client.ts";
+import { subscribe, refreshVcsBranch } from "./client.ts";
 
 const TARGET = new PrimaryConnectionTarget({
   environmentId: EnvironmentId.make("environment-1"),
@@ -38,18 +37,6 @@ const TARGET = new PrimaryConnectionTarget({
   wsBaseUrl: "wss://environment.example.test",
 });
 
-const action = { actionId: "local", action: "commit", cwd: "/repo" } as const;
-const ACTION_STARTED: GitActionProgressEvent = {
-  ...action,
-  kind: "action_started",
-  phases: ["commit"],
-};
-const PHASE_STARTED: GitActionProgressEvent = {
-  ...action,
-  kind: "phase_started",
-  phase: "commit",
-  label: "Commit",
-};
 const decodeNumber = Schema.decodeUnknownEffect(Schema.Number);
 
 function session(client: WsRpcProtocolClient): RpcSession.RpcSession {
@@ -89,44 +76,6 @@ const makeHarness = Effect.fn("TestEnvironmentRpc.makeHarness")(function* () {
 });
 
 describe("environment RPC", () => {
-  it.effect("binds finite streaming commands to one active session", () =>
-    Effect.gen(function* () {
-      const firstEvents = yield* Queue.unbounded<GitActionProgressEvent>();
-      const secondEvents = yield* Queue.unbounded<GitActionProgressEvent>();
-      const firstClient = {
-        [WS_METHODS.gitRunStackedAction]: () => Stream.fromQueue(firstEvents),
-      } as unknown as WsRpcProtocolClient;
-      const secondClient = {
-        [WS_METHODS.gitRunStackedAction]: () => Stream.fromQueue(secondEvents),
-      } as unknown as WsRpcProtocolClient;
-      const { activeSession, supervisor } = yield* makeHarness();
-
-      yield* SubscriptionRef.set(activeSession, Option.some(session(firstClient)));
-      const resultFiber = yield* runStreamGuarded(WS_METHODS.gitRunStackedAction, action).pipe(
-        Stream.take(2),
-        Stream.runCollect,
-        Effect.provideService(RpcPermissionGuard, {
-          authorize: (environmentId, method, input) =>
-            Effect.sync(() => {
-              expect(environmentId).toBe(TARGET.environmentId);
-              expect(method).toBe(WS_METHODS.gitRunStackedAction);
-              expect(input).toEqual(action);
-            }),
-        }),
-        Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
-        Effect.forkChild,
-      );
-      yield* Effect.yieldNow;
-
-      yield* Queue.offer(firstEvents, ACTION_STARTED);
-      yield* SubscriptionRef.set(activeSession, Option.some(session(secondClient)));
-      yield* Queue.offer(secondEvents, PHASE_STARTED);
-      yield* Queue.offer(firstEvents, PHASE_STARTED);
-
-      expect(yield* Fiber.join(resultFiber)).toEqual([ACTION_STARTED, PHASE_STARTED]);
-    }),
-  );
-
   it.effect("switches durable subscriptions when the supervisor replaces the session", () =>
     Effect.gen(function* () {
       const subscriptions: string[] = [];

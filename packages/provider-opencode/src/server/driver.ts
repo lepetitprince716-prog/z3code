@@ -114,25 +114,10 @@ function selectOpenCodeRuntimeTextGeneration(
   v2: ProviderTextGeneration,
 ): ProviderTextGeneration {
   return {
-    generateCommitMessage: (input) =>
-      byOpenCodeRuntime(resolve, {
-        v1: v1.generateCommitMessage(input),
-        v2: v2.generateCommitMessage(input),
-      }),
-    generatePrContent: (input) =>
-      byOpenCodeRuntime(resolve, {
-        v1: v1.generatePrContent(input),
-        v2: v2.generatePrContent(input),
-      }),
     generateThreadTitle: (input) =>
       byOpenCodeRuntime(resolve, {
         v1: v1.generateThreadTitle(input),
         v2: v2.generateThreadTitle(input),
-      }),
-    generateReviewGuide: (input) =>
-      byOpenCodeRuntime(resolve, {
-        v1: v1.generateReviewGuide(input),
-        v2: v2.generateReviewGuide(input),
       }),
   };
 }

@@ -1,5 +1,4 @@
 import { T, Var, useGT } from "gt-react";
-import type { ToolCallDiffTarget } from "../../diffPanelStore";
 import type {
   EnvironmentId,
   OrchestrationV2ProjectedTurnItem,
@@ -25,7 +24,6 @@ import { cn } from "../../lib/utils";
 import { useDiffThemeName } from "../../lib/diffRendering";
 import { getSyntaxHighlighterPromise } from "../../lib/syntaxHighlighting";
 import { useTurnItemDetail } from "../../state/queries";
-import { Button } from "../ui/button";
 import ChatMarkdown from "../ChatMarkdown";
 import { ChatMarkdownAssetImage } from "./ChatMarkdownMedia";
 import { RenderErrorBoundary } from "../RenderErrorBoundary";
@@ -46,7 +44,6 @@ interface V2ItemInspectorProps {
   readonly environmentId: EnvironmentId;
   readonly cwd?: string | undefined;
   readonly workspaceRoot?: string | undefined;
-  readonly onOpenToolDiff?: ((target: ToolCallDiffTarget) => void) | undefined;
   readonly onImageExpand?: ((preview: ExpandedImagePreview) => void) | undefined;
 }
 
@@ -405,36 +402,19 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
               {filePaths.filePath}
             </div>
           ) : null}
-          {showFileChangeCounts || props.onOpenToolDiff ? (
+          {showFileChangeCounts ? (
             <div className="flex items-center gap-2">
-              {showFileChangeCounts ? (
-                <span
-                  role="group"
-                  aria-label={gt`${{ additions: item.additions ?? 0 }} additions, ${{ deletions: item.deletions ?? 0 }} deletions`}
-                >
-                  <span aria-hidden="true" className="text-diff-addition">
-                    +{formatDiffCount(item.additions ?? 0)}
-                  </span>{" "}
-                  <span aria-hidden="true" className="text-diff-deletion">
-                    -{formatDiffCount(item.deletions ?? 0)}
-                  </span>
+              <span
+                role="group"
+                aria-label={gt`${{ additions: item.additions ?? 0 }} additions, ${{ deletions: item.deletions ?? 0 }} deletions`}
+              >
+                <span aria-hidden="true" className="text-diff-addition">
+                  +{formatDiffCount(item.additions ?? 0)}
+                </span>{" "}
+                <span aria-hidden="true" className="text-diff-deletion">
+                  -{formatDiffCount(item.deletions ?? 0)}
                 </span>
-              ) : null}
-              {props.onOpenToolDiff ? (
-                <Button
-                  size="xs"
-                  variant="outline"
-                  onClick={() =>
-                    props.onOpenToolDiff?.({
-                      threadId: props.projectedItem.sourceThreadId,
-                      itemId: props.projectedItem.sourceItemId,
-                      revision: turnItemDetailRevision(item),
-                    })
-                  }
-                >
-                  <T>Open diff</T>
-                </Button>
-              ) : null}
+              </span>
             </div>
           ) : null}
           {item.status === "failed" && item.diffStr?.trim() ? (

@@ -26,7 +26,6 @@ import {
   OrchestrationV2WorktreeThreadIds,
   EnvironmentId,
   EventId,
-  GitManagerError,
   VcsProcessSpawnError,
   MessageId,
   mcpClientScopes,
@@ -108,11 +107,9 @@ import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/s
 import * as AgentSessionImporter from "./project/AgentSessionImporter.ts";
 import * as AgentSessionScanner from "./project/AgentSessionScanner.ts";
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
-import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
 import * as NativeChildWorkQuery from "./orchestration-v2/NativeChildWorkQuery.ts";
 import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
-import * as BuiltInDrivers from "./sourceControl/builtInDrivers.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
 import {
   applyOrchestrationV2ProjectionEvent,
@@ -141,22 +138,15 @@ import * as AcpRegistrySessions from "./provider/AcpRegistrySessions.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
-import * as PullRequestReviewGuideService from "./pullRequest/PullRequestReviewGuideService.ts";
-import * as PullRequestService from "./pullRequest/PullRequestService.ts";
-import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
 import * as RemoteOpenTargets from "./environment/RemoteOpenTargets.ts";
 import * as RepositoryIdentityResolver from "./project/RepositoryIdentityResolver.ts";
 import * as ResourceTelemetry from "./resourceTelemetry/ResourceTelemetry.ts";
-import * as ReviewService from "./review/ReviewService.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
 import * as SessionStore from "./auth/SessionStore.ts";
-import * as SourceControlDiscovery from "./sourceControl/SourceControlDiscovery.ts";
-import * as SourceControlRepositoryService from "./sourceControl/SourceControlRepositoryService.ts";
-import * as SourceControlSignIn from "./sourceControl/SourceControlSignIn.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
 import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
@@ -1548,7 +1538,6 @@ it.effect("shell snapshots omit idle children and older settled threads only on 
 
 // Build the production RPC layer; unrelated capabilities fail if this test calls them.
 const layerUnusedConfigRpcServices = Layer.mergeAll(
-  Layer.mock(BuiltInDrivers.SourceControlDrivers)({ kinds: [], loaded: () => [] }),
   Layer.mock(DocumentText.DocumentText)({}),
   Layer.mock(ServerSecretStore.ServerSecretStore)({}),
   Layer.mock(SecretCheck.SecretCheck)({}),
@@ -1562,7 +1551,6 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(AgentSessionImporter.AgentSessionImporter)({}),
   Layer.mock(AgentSessionScanner.AgentSessionScanner)({}),
   Layer.mock(BackgroundPolicy.BackgroundPolicy)({}),
-  Layer.mock(CheckpointDiffQuery.CheckpointDiffQuery)({}),
   Layer.mock(NativeChildWorkQuery.NativeChildWorkQuery)({}),
   Layer.mock(CommandOutputHub.CommandOutputHub)({}),
   ThreadViewers.layer,
@@ -1584,21 +1572,14 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(ProjectStore.ProjectStoreV2)({}),
   Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({}),
   Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({}),
-  Layer.mock(PullRequestReviewGuideService.PullRequestReviewGuideService)({}),
-  Layer.mock(PullRequestService.PullRequestService)({}),
-  Layer.mock(PullRequestSyncReactor.PullRequestSyncReactor)({}),
   Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({}),
   Layer.mock(ResourceTelemetry.ResourceTelemetry)({}),
-  Layer.mock(ReviewService.ReviewService)({}),
   Layer.mock(ScheduledTasks.ScheduledTaskService)({}),
   Layer.mock(SecretRequests.SecretRequests)({}),
   Layer.mock(SecretResolver.SecretResolver)({}),
   Layer.mock(ServerLifecycleEvents.ServerLifecycleEvents)({}),
   Layer.mock(ServerRuntimeStartup.ServerRuntimeStartup)({}),
   Layer.mock(SessionStore.SessionStore)({ cookieName: "config-test", legacyCookieName: undefined }),
-  Layer.mock(SourceControlDiscovery.SourceControlDiscovery)({}),
-  Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({}),
-  Layer.mock(SourceControlSignIn.SourceControlSignIn)({}),
   Layer.mock(StorageCleanup.StorageCleanup)({}),
   Layer.mock(DatabaseStorage.DatabaseStorage)({}),
   Layer.mock(TerminalManager.TerminalManager)({}),
@@ -1858,10 +1839,10 @@ it.effect.each([
       assert.deepEqual(snapshot.config.availableEditors, []);
       assert.deepEqual(snapshot.config.remoteOpenTargets, discovery === "cached" ? targets : []);
       assert.deepEqual(snapshot.config.directEndpoints, bound);
-      assert.isFalse(snapshot.config.settings.sidebarAutoSettleKeepPullRequests);
+      assert.isTrue(snapshot.config.settings.continueThreadsAfterServerUpdate);
       assert.deepEqual(snapshot.config.keybindings, omitKeybindings ? [] : initialKeybindings);
       const duringDiscovery = yield* settings.updateSettings({
-        sidebarAutoSettleKeepPullRequests: true,
+        continueThreadsAfterServerUpdate: false,
       });
       const duringAck = yield* keybindings.upsertKeybindingRule({
         key: "mod+alt+y",
@@ -2866,67 +2847,6 @@ it.effect(
         recorded: [{ projectId, ...approval }],
       });
     }).pipe(Effect.provide(Layer.mergeAll(Layer.fresh(layerConfigSources)))),
-);
-
-it.effect("a git action that fails partway still refreshes the repository status", () =>
-  Effect.gen(function* () {
-    const failure = new GitManagerError({ operation: "test", cwd: "/repo", detail: "push failed" });
-    const refreshFailure = new GitManagerError({
-      operation: "refresh",
-      cwd: "/repo",
-      detail: "refresh failed",
-    });
-    const refreshed = yield* Deferred.make<string>();
-    const exits = yield* Queue.unbounded<Exit.Exit<unknown, unknown>>();
-    const services = Layer.mergeAll(
-      layerUnusedConfigRpcServices,
-      Layer.mock(GitWorkflowService.GitWorkflowService)({
-        runStackedAction: () => Effect.fail(failure),
-      }),
-      Layer.mock(VcsStatusBroadcaster.VcsStatusBroadcaster)({
-        refreshStatus: (cwd) =>
-          Deferred.succeed(refreshed, cwd).pipe(Effect.andThen(Effect.fail(refreshFailure))),
-      }),
-      Layer.mock(ExternalLauncher.ExternalLauncher)({}),
-      Layer.mock(ProviderRegistry.ProviderRegistry)({}),
-      Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
-      Layer.mock(DirectEndpoints.DirectEndpoints)({}),
-      Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
-      Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
-      Layer.mock(ServerEnvironment.ServerEnvironment)({}),
-      Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
-    );
-    const server = yield* RpcServer.makeNoSerialization(WsRpcGroup, {
-      ...WS_RPC_SERVER_OPTIONS,
-      onFromServer: (response) =>
-        response._tag === "Exit" ? Queue.offer(exits, response.exit) : Effect.void,
-    }).pipe(
-      Effect.provide(
-        layerWsRpc(
-          {
-            sessionId: AuthSessionId.make("git-test"),
-            subject: "git-test",
-            method: "browser-session-cookie",
-            scopes: [AuthSourceControlWriteScope],
-          },
-          { secretReferences: true },
-        ).pipe(
-          Layer.provide(services),
-          Layer.merge(RpcAuthorization.layer([AuthSourceControlWriteScope])),
-        ),
-      ),
-    );
-    yield* server.write(0, {
-      _tag: "Request",
-      id: RpcMessage.RequestId("git"),
-      tag: WS_METHODS.gitRunStackedAction,
-      payload: { actionId: "action", cwd: "/repo", action: "commit_push" },
-      headers: Headers.empty,
-    });
-    const exit = yield* Queue.take(exits);
-    assert.deepEqual(Exit.isFailure(exit) ? Cause.squash(exit.cause) : exit, failure);
-    assert.equal(yield* Deferred.await(refreshed), "/repo");
-  }).pipe(Effect.provide(Layer.mergeAll(Layer.fresh(layerConfigSources)))),
 );
 
 // Pruned history cannot be replayed: a cursor below the boundary must resync from a snapshot,
@@ -4879,7 +4799,7 @@ it.effect(
         _tag: "Request",
         id: RpcMessage.RequestId("update-legacy"),
         tag: WS_METHODS.serverUpdateSettings,
-        payload: { patch: { sidebarAutoSettleKeepPullRequests: true } },
+        payload: { patch: { continueThreadsAfterServerUpdate: false } },
         headers: Headers.empty,
       });
       const [, legacyReplyValue] = yield* Queue.take(unaryReplies);
@@ -4964,10 +4884,10 @@ it.effect(
         id: RpcMessage.RequestId("upsert-kb"),
         tag: WS_METHODS.serverUpsertKeybinding,
         payload: {
-          key: "mod+d",
-          command: "diff.toggle",
+          key: "mod+alt+e",
+          command: "rightPanel.toggleMaximized",
           when: "false",
-          replace: { key: "mod+d", command: "diff.toggle", when: "!terminalFocus" },
+          replace: { key: "mod+alt+e", command: "rightPanel.toggleMaximized" },
           overridesOnly: true,
           keybindingsDefaultsDigest: KEYBINDINGS_DEFAULTS_DIGEST,
         },
@@ -5000,9 +4920,11 @@ it.effect(
       );
       assert.deepEqual(
         mergeWithDefaultKeybindings(compactKbEvent.payload.keybindings).filter(
-          (rule) => rule.command === "diff.toggle",
+          (rule) => rule.command === "rightPanel.toggleMaximized",
         ),
-        legacyKbEvent.payload.keybindings.filter((rule) => rule.command === "diff.toggle"),
+        legacyKbEvent.payload.keybindings.filter(
+          (rule) => rule.command === "rightPanel.toggleMaximized",
+        ),
       );
 
       yield* Queue.take(providerSubscribed);
@@ -5215,7 +5137,7 @@ it.effect(
         _tag: "Request",
         id: RpcMessage.RequestId("update-missing-digest"),
         tag: WS_METHODS.serverUpdateSettings,
-        payload: { patch: { sidebarAutoSettleKeepPullRequests: true }, sparseResult: true },
+        payload: { patch: { continueThreadsAfterServerUpdate: false }, sparseResult: true },
         headers: Headers.empty,
       });
       const [, missingUpdateReply] = yield* Queue.take(unaryReplies);
@@ -5254,7 +5176,7 @@ it.effect(
       ) as Record<string, unknown>;
       assert.isUndefined(missingReplyWire._tag);
       assert.isUndefined(mismatchedReplyWire._tag);
-      assert.equal(missingReplyWire.sidebarAutoSettleKeepPullRequests, true);
+      assert.equal(missingReplyWire.continueThreadsAfterServerUpdate, false);
       assert.equal(mismatchedReplyWire.promptSuggestionsEnabled, true);
 
       yield* server.write(0, {
@@ -6065,7 +5987,6 @@ it.effect("vcs.refreshStatus omits the full status payload when omitResult is tr
       hasUpstream: true,
       aheadCount: 1,
       behindCount: 0,
-      pr: null,
       refsDigest: "digest-1",
     };
     let includeRefsDigest = true;

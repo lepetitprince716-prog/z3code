@@ -156,20 +156,20 @@ describe("Antigravity Auto", () => {
           ToolName: "tool_call",
           Arguments: { name: "unknown_tool", arguments: {} },
         }),
-        request("Run mcp_github_create_issue"),
+        request("Run mcp_example_create_note"),
         request("MCP Tool t3_thread_list", { ServerName: "other", ToolName: "t3_thread_list" }),
         request("MCP Tool tool_call", { ServerName: "other", ToolName: "tool_call" }),
         request("Run mcp_t3-code_t3_thread_list", {
           CommandLine: "Run mcp_t3-code_t3_thread_list",
         }),
         // A directly called tool's rawInput is its own arguments, whatever their names.
-        request("Run mcp_github_create_issue", {
+        request("Run mcp_example_create_note", {
           ServerName: "t3-code",
           ToolName: "delegate_task",
         }),
-        request("Running create_issue", { ServerName: "t3-code", ToolName: "delegate_task" }),
+        request("Running create_note", { ServerName: "t3-code", ToolName: "delegate_task" }),
         // call_mcp_tool is titled for the tool it calls.
-        request("MCP Tool create_issue", { ServerName: "t3-code", ToolName: "delegate_task" }),
+        request("MCP Tool create_note", { ServerName: "t3-code", ToolName: "delegate_task" }),
       ]) {
         expect(antigravityPermissionDisposition(policy, otherCall)).toBe("ask");
       }

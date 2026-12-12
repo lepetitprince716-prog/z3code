@@ -73,7 +73,6 @@ const EMPTY_COMPOSER_PARTS = {
   files: [],
   terminalContexts: [],
   previewAnnotations: [],
-  reviewComments: [],
 } as const;
 
 const EMPTY_ENVIRONMENT_IDS: ReadonlyArray<EnvironmentId> = [];
@@ -165,8 +164,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
     Math.max(composer.images.length, composer.persistedAttachments.length) +
     composer.files.length +
     composer.terminalContexts.length +
-    composer.previewAnnotations.length +
-    composer.reviewComments.length;
+    composer.previewAnnotations.length;
   const preview =
     promptPreview.length > 0
       ? promptPreview

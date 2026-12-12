@@ -1,10 +1,13 @@
-import { EnvironmentHttpCommonError, OrchestrationV2ShellResumable } from "@t3tools/contracts";
+import {
+  EnvironmentHttpCommonError,
+  OrchestrationV2ShellHttpSnapshot,
+  OrchestrationV2ShellResumable,
+} from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { HttpClient, HttpClientError, type HttpClientResponse } from "effect/http";
 
@@ -15,10 +18,6 @@ import {
   executeAuthenticatedEnvironmentHttpRequest,
   withOrchestrationProtocolHeader,
 } from "./environmentHttpAuth.ts";
-import {
-  decodeShellSnapshotDeferringPullRequests,
-  type DeferredShellSnapshot,
-} from "./shellPullRequests.ts";
 
 export interface ShellSnapshotOptions {
   readonly omitIdleSubagents?: boolean;
@@ -30,9 +29,7 @@ export interface ShellSnapshotOptions {
 }
 
 /** `projectIdentities` names the repository identities the snapshot carried. */
-export interface ShellHttpSnapshot extends DeferredShellSnapshot {
-  readonly projectIdentities?: string;
-}
+export type ShellHttpSnapshot = OrchestrationV2ShellHttpSnapshot;
 
 export type ShellHttpAnswer = ShellHttpSnapshot | OrchestrationV2ShellResumable;
 
@@ -83,7 +80,11 @@ const decodeEnvironmentHttpCommonError = Schema.decodeUnknownEffect(
   Schema.toCodecJson(EnvironmentHttpCommonError),
 );
 
-const isShellResumable = Schema.is(OrchestrationV2ShellResumable);
+const decodeShellAnswer = Schema.decodeUnknownEffect(
+  Schema.toCodecJson(
+    Schema.Union([OrchestrationV2ShellResumable, OrchestrationV2ShellHttpSnapshot]),
+  ),
+);
 
 const decodeShellSnapshotResponse = (
   response: HttpClientResponse.HttpClientResponse,
@@ -92,20 +93,7 @@ const decodeShellSnapshotResponse = (
   HttpClientError.HttpClientError | Schema.SchemaError | EnvironmentHttpCommonError
 > => {
   if (response.status === 200) {
-    return response.json.pipe(
-      Effect.flatMap((json): Effect.Effect<ShellHttpAnswer, Schema.SchemaError> => {
-        if (isShellResumable(json)) return Effect.succeed(json);
-        const projectIdentities =
-          Predicate.isObject(json) && typeof json.projectIdentities === "string"
-            ? json.projectIdentities
-            : undefined;
-        return decodeShellSnapshotDeferringPullRequests(json).pipe(
-          Effect.map((snapshot) =>
-            projectIdentities === undefined ? snapshot : { ...snapshot, projectIdentities },
-          ),
-        );
-      }),
-    );
+    return response.json.pipe(Effect.flatMap(decodeShellAnswer));
   }
   const statusError = new HttpClientError.HttpClientError({
     reason: new HttpClientError.StatusCodeError({ request: response.request, response }),

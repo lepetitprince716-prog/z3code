@@ -53,24 +53,24 @@ describe("searchSettings", () => {
     const spanish = (message: string | Msg) =>
       message === "Word wrap" ? "Ajuste de línea" : mFallback(message);
     expect(searchSettings("ajuste", ITEMS, spanish).map((item) => item.id)).toEqual(["word-wrap"]);
-    const sourceControlItems: ReadonlyArray<SettingsSearchItem> = [
-      { id: "commit-style", title: "Commit style", to: "/settings/source-control" },
+    const accessItems: ReadonlyArray<SettingsSearchItem> = [
+      { id: "network-access", title: "Network access", to: "/settings/access" },
     ];
     for (const [section, nav] of [
-      ["Versionshantering och ärenden", "Versioner och ärenden"],
+      ["Delning och åtkomst", "Åtkomst"],
       ["Page title", "Navigation: localized suffix"],
     ] as const) {
       const translate = (message: string | Msg) =>
-        message === SETTINGS_NAV_LABELS["/settings/source-control"]
+        message === SETTINGS_NAV_LABELS["/settings/access"]
           ? nav
-          : message === SETTINGS_SECTION_LABELS["/settings/source-control"]
+          : message === SETTINGS_SECTION_LABELS["/settings/access"]
             ? section
             : mFallback(message);
       for (const query of [section, nav]) {
         expect(
-          searchSettings(query, sourceControlItems, translate).map((item) => item.id),
+          searchSettings(query, accessItems, translate).map((item) => item.id),
           query,
-        ).toEqual(["commit-style"]);
+        ).toEqual(["network-access"]);
       }
     }
     for (const query of ["fallback", "fallback agent", "fallback model"]) {
@@ -127,7 +127,6 @@ describe("searchSettings", () => {
       "follow-change-request-templates",
       "network-access",
       "provider-health-check-interval",
-      "source-control-writer-model",
       "review-guide-model",
       "review-guide-instructions",
       "source-control-writing-style",
@@ -144,7 +143,7 @@ describe("searchSettings", () => {
     expect(searchSettings("toggle sidebar")[0]?.id).toBe("keybinding-sidebar.toggle");
     expect(searchSettings("sidebar.toggle")[0]?.id).toBe("keybinding-sidebar.toggle");
     expect(searchSettings("mod+b")[0]?.id).toBe("keybinding-sidebar.toggle");
-    expect(searchSettings("copy link")[0]).toMatchObject({
+    expect(searchSettings("copy reference")[0]).toMatchObject({
       id: "keybinding-thread.copyReference",
       to: "/settings/keybindings",
     });
@@ -174,11 +173,9 @@ describe("searchSettings", () => {
     expect(blockedInAllScope).toEqual(["worktree-fast-checkout"]);
   });
 
-  it("opens commit and pull request writing targets from project and checkout scopes", () => {
-    for (const id of ["source-control-writing-style", "follow-change-request-templates"]) {
-      const scope = getSettingsSearchTargetScope(id)!.scope;
-      expect(isSettingsSearchScopeAvailable(scope, "project")).toBe(true);
-      expect(isSettingsSearchScopeAvailable(scope, "checkout")).toBe(true);
-    }
+  it("opens commit writing targets from project and checkout scopes", () => {
+    const scope = getSettingsSearchTargetScope("source-control-writing-style")!.scope;
+    expect(isSettingsSearchScopeAvailable(scope, "project")).toBe(true);
+    expect(isSettingsSearchScopeAvailable(scope, "checkout")).toBe(true);
   });
 });

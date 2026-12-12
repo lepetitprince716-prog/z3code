@@ -102,12 +102,6 @@ function initRepoWithCommit(
   });
 }
 
-function buildLargeText(lineCount = 5_000): string {
-  return Array.from({ length: lineCount }, (_, index) => `line ${String(index).padStart(5, "0")}`)
-    .join("\n")
-    .concat("\n");
-}
-
 it.layer(layerTest)("CheckpointStore.layer", (it) => {
   it.effect("detects a nested workspace without its own .git entry", () =>
     Effect.gen(function* () {
@@ -120,173 +114,6 @@ it.layer(layerTest)("CheckpointStore.layer", (it) => {
       expect(yield* checkpointStore.isGitRepository(nested)).toBe(true);
     }),
   );
-  describe("diffCheckpoints", () => {
-    it.effect("returns full oversized checkpoint diffs without truncation", () =>
-      Effect.gen(function* () {
-        const tmp = yield* makeTmpDir();
-        yield* initRepoWithCommit(tmp);
-        const checkpointStore = yield* CheckpointStore.CheckpointStore;
-        const threadId = ThreadId.make("thread-checkpoint-store");
-        const fromCheckpointRef = checkpointRefForThreadTurn(threadId, 0);
-        const toCheckpointRef = checkpointRefForThreadTurn(threadId, 1);
-
-        yield* checkpointStore.captureCheckpoint({
-          cwd: tmp,
-          checkpointRef: fromCheckpointRef,
-        });
-        yield* writeTextFile(NodePath.join(tmp, "README.md"), buildLargeText());
-        yield* checkpointStore.captureCheckpoint({
-          cwd: tmp,
-          checkpointRef: toCheckpointRef,
-        });
-
-        const diff = yield* checkpointStore.diffCheckpoints({
-          cwd: tmp,
-          fromCheckpointRef,
-          toCheckpointRef,
-          ignoreWhitespace: true,
-        });
-
-        expect(diff).toContain("diff --git");
-        expect(diff).not.toContain("[truncated]");
-        expect(diff).toContain("+line 04999");
-      }),
-    );
-
-    it.effect("keeps the patch format clients parse when the repository changes it", () =>
-      Effect.gen(function* () {
-        const tmp = yield* makeTmpDir();
-        yield* initRepoWithCommit(tmp);
-        yield* git(tmp, ["config", "diff.noprefix", "true"]);
-        yield* git(tmp, ["config", "diff.suppressBlankEmpty", "true"]);
-        yield* git(tmp, ["config", "diff.submodule", "log"]);
-        const sub = NodePath.join(tmp, "sub");
-        yield* git(tmp, ["init", "sub"]);
-        yield* initRepoWithCommit(sub);
-        const checkpointStore = yield* CheckpointStore.CheckpointStore;
-        const threadId = ThreadId.make("thread-checkpoint-store-noprefix");
-        const fromCheckpointRef = checkpointRefForThreadTurn(threadId, 0);
-        const toCheckpointRef = checkpointRefForThreadTurn(threadId, 1);
-
-        yield* writeTextFile(NodePath.join(tmp, "README.md"), "# test\n\nbefore\n");
-        yield* checkpointStore.captureCheckpoint({
-          cwd: tmp,
-          checkpointRef: fromCheckpointRef,
-        });
-        yield* writeTextFile(NodePath.join(tmp, "README.md"), "# test\n\nafter\n");
-        yield* git(sub, ["commit", "--allow-empty", "-m", "moved"]);
-        yield* checkpointStore.captureCheckpoint({
-          cwd: tmp,
-          checkpointRef: toCheckpointRef,
-        });
-
-        const diff = yield* checkpointStore.diffCheckpoints({
-          cwd: tmp,
-          fromCheckpointRef,
-          toCheckpointRef,
-          ignoreWhitespace: false,
-        });
-
-        expect(diff).toContain("diff --git a/README.md b/README.md");
-        expect(diff).toContain(" # test\n \n-before\n+after\n");
-        expect(diff).toContain("diff --git a/sub b/sub");
-        expect(diff).toContain("+Subproject commit ");
-      }),
-    );
-
-    it.effect("can hide indentation churn when changes wrap existing lines", () =>
-      Effect.gen(function* () {
-        const tmp = yield* makeTmpDir();
-        yield* initRepoWithCommit(tmp);
-        const checkpointStore = yield* CheckpointStore.CheckpointStore;
-        const threadId = ThreadId.make("thread-checkpoint-store-whitespace");
-        const fromCheckpointRef = checkpointRefForThreadTurn(threadId, 0);
-        const toCheckpointRef = checkpointRefForThreadTurn(threadId, 1);
-
-        const componentPath = NodePath.join(tmp, "Component.tsx");
-        yield* writeTextFile(
-          componentPath,
-          [
-            "export function View() {",
-            "  return (",
-            "    <section>",
-            "      <h1>Title</h1>",
-            "      <p>Body</p>",
-            "    </section>",
-            "  );",
-            "}",
-            "",
-          ].join("\n"),
-        );
-        yield* checkpointStore.captureCheckpoint({
-          cwd: tmp,
-          checkpointRef: fromCheckpointRef,
-        });
-        yield* writeTextFile(
-          componentPath,
-          [
-            "export function View() {",
-            "  return (",
-            "    <section>",
-            "      {isReady ? (",
-            "        <div>",
-            "          <h1>Title</h1>",
-            "          <p>Body</p>",
-            "        </div>",
-            "      ) : null}",
-            "    </section>",
-            "  );",
-            "}",
-            "",
-          ].join("\n"),
-        );
-        yield* checkpointStore.captureCheckpoint({
-          cwd: tmp,
-          checkpointRef: toCheckpointRef,
-        });
-
-        const normalDiff = yield* checkpointStore.diffCheckpoints({
-          cwd: tmp,
-          fromCheckpointRef,
-          toCheckpointRef,
-          ignoreWhitespace: false,
-        });
-        const whitespaceIgnoredDiff = yield* checkpointStore.diffCheckpoints({
-          cwd: tmp,
-          fromCheckpointRef,
-          toCheckpointRef,
-          ignoreWhitespace: true,
-        });
-
-        expect(normalDiff).toContain("diff --git");
-        expect(normalDiff).toContain("-      <h1>Title</h1>");
-        expect(normalDiff).toContain("+          <h1>Title</h1>");
-        expect(whitespaceIgnoredDiff).toContain("diff --git");
-        expect(whitespaceIgnoredDiff).toContain("+      {isReady ? (");
-        expect(whitespaceIgnoredDiff).toContain("+        <div>");
-        expect(whitespaceIgnoredDiff).not.toContain("-      <h1>Title</h1>");
-        expect(whitespaceIgnoredDiff).not.toContain("+          <h1>Title</h1>");
-
-        for (const ignoreWhitespace of [false, true]) {
-          const numstat = yield* checkpointStore.diffCheckpoints({
-            cwd: tmp,
-            fromCheckpointRef,
-            toCheckpointRef,
-            ignoreWhitespace,
-            format: "numstat",
-          });
-          expect(parseTurnDiffFilesFromNumstat(numstat)).toEqual([
-            {
-              path: "Component.tsx",
-              additions: ignoreWhitespace ? 4 : 6,
-              deletions: ignoreWhitespace ? 0 : 2,
-            },
-          ]);
-        }
-      }),
-    );
-  });
-
   describe("checkpoint file summaries", () => {
     it.effect("preserves file paths and turn ranges without changing the user index", () =>
       Effect.gen(function* () {
@@ -336,8 +163,6 @@ it.layer(layerTest)("CheckpointStore.layer", (it) => {
           cwd: tmp,
           fromCheckpointRef: baseline,
           toCheckpointRef: firstTurn,
-          ignoreWhitespace: false,
-          format: "numstat" as const,
         };
         const firstSummary = parseTurnDiffFilesFromNumstat(
           yield* checkpointStore.diffCheckpoints(input),
@@ -385,7 +210,7 @@ it.layer(layerTest)("CheckpointStore.layer", (it) => {
       }),
     );
 
-    it.effect("uses HEAD for a missing baseline only when requested", () =>
+    it.effect("rejects an unavailable checkpoint baseline", () =>
       Effect.gen(function* () {
         const tmp = yield* makeTmpDir();
         yield* initRepoWithCommit(tmp);
@@ -399,19 +224,10 @@ it.layer(layerTest)("CheckpointStore.layer", (it) => {
           cwd: tmp,
           fromCheckpointRef,
           toCheckpointRef,
-          ignoreWhitespace: false,
-          format: "numstat" as const,
         };
 
         const error = yield* Effect.flip(checkpointStore.diffCheckpoints(input));
         expect(error._tag).toBe("VcsProcessExitError");
-        const numstat = yield* checkpointStore.diffCheckpoints({
-          ...input,
-          fallbackFromToHead: true,
-        });
-        expect(parseTurnDiffFilesFromNumstat(numstat)).toEqual([
-          { path: "README.md", additions: 1, deletions: 1 },
-        ]);
       }),
     );
   });
@@ -456,8 +272,6 @@ it.layer(layerTest)("CheckpointStore.layer", (it) => {
 
         const numstat = yield* checkpointStore.diffCheckpoints({
           ...refs,
-          ignoreWhitespace: false,
-          format: "numstat",
         });
         expect(parseTurnDiffFilesFromNumstat(numstat).map((file) => file.path)).toEqual([
           "README.md",
@@ -485,7 +299,7 @@ it.layer(layerTest)("CheckpointStore.layer", (it) => {
             Effect.gen(function* () {
               const refs = { cwd: tmp, fromCheckpointRef, toCheckpointRef };
               return {
-                patch: yield* checkpointStore.diffCheckpoints({ ...refs, ignoreWhitespace: false }),
+                files: parseTurnDiffFilesFromNumstat(yield* checkpointStore.diffCheckpoints(refs)),
                 authored: yield* checkpointStore.listAuthoredPaths(refs),
               };
             });
@@ -510,9 +324,12 @@ it.layer(layerTest)("CheckpointStore.layer", (it) => {
           });
 
           const switched = yield* changedSince(first, second);
-          expect(switched.patch).not.toContain("a.txt");
-          expect(switched.patch).toContain("-# test\n+# on b\n");
-          expect(switched.patch).toContain("b/b.txt");
+          expect(
+            switched.files.toSorted((left, right) => left.path.localeCompare(right.path)),
+          ).toEqual([
+            { path: "b.txt", additions: 1, deletions: 0 },
+            { path: "README.md", additions: 1, deletions: 1 },
+          ]);
           expect(switched.authored).toBeNull();
 
           // A reset also moves HEAD off a commit, and what it removed is the turn's doing.
@@ -531,7 +348,7 @@ it.layer(layerTest)("CheckpointStore.layer", (it) => {
           });
 
           const reset = yield* changedSince(second, third);
-          expect(reset.patch).toContain("--- a/b.txt\n+++ /dev/null");
+          expect(reset.files).toContainEqual({ path: "b.txt", additions: 0, deletions: 1 });
           expect(reset.authored).toEqual(new Set(["README.md", "b.txt"]));
         }),
     );
@@ -573,7 +390,7 @@ it.layer(layerTest)("CheckpointStore.layer", (it) => {
         expect(yield* git(tmp, ["ls-tree", "-r", "--name-only", refs.toCheckpointRef])).toBe(
           ".gitignore\nREADME.md",
         );
-        const diff = { cwd: tmp, ...refs, ignoreWhitespace: false, format: "numstat" as const };
+        const diff = { cwd: tmp, ...refs };
         expect(
           parseTurnDiffFilesFromNumstat(
             yield* checkpointStore.diffCheckpoints({ ...diff, excludePaths }),

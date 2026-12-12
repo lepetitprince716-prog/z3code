@@ -440,7 +440,7 @@ describe("SERVER_SETTINGS_DEFAULTS_DIGEST", () => {
         ...digestInput,
         defaults: {
           ...encodedDefaults,
-          sidebarAutoSettleKeepPullRequests: true,
+          continueThreadsAfterServerUpdate: false,
         },
       }),
     ).not.toBe(SERVER_SETTINGS_DEFAULTS_DIGEST);
@@ -464,7 +464,7 @@ describe("sparse ServerSettings wire encoding", () => {
     const projectId = ProjectId.make("project-1");
     const customSettings = {
       ...serverNormalizedDefault,
-      sidebarAutoSettleKeepPullRequests: true,
+      continueThreadsAfterServerUpdate: false,
       defaultThreadEnvMode: "worktree" as const,
       idleCompaction: "beforeCacheExpires" as const,
       compactIdleThreads: true,
@@ -490,7 +490,7 @@ describe("sparse ServerSettings wire encoding", () => {
       backgroundActivityProfile: "performance" as const,
       projectSettingsOverrides: {
         [projectId]: {
-          sidebarAutoSettleKeepPullRequests: true,
+          continueThreadsAfterServerUpdate: false,
           defaultProjectScripts: [
             {
               id: "build",
@@ -553,21 +553,21 @@ describe("sparse ServerSettings wire encoding", () => {
         logsAfterDays: 7,
       },
     };
-    const edited = { ...initial, sidebarAutoSettleKeepPullRequests: true };
+    const edited = { ...initial, continueThreadsAfterServerUpdate: false };
     const editPatch = diffServerSettingsWire(initial, edited);
-    expect(editPatch).toEqual({ set: { sidebarAutoSettleKeepPullRequests: true } });
+    expect(editPatch).toEqual({ set: { continueThreadsAfterServerUpdate: false } });
     expect(applyServerSettingsWirePatch(initial, editPatch)).toEqual(edited);
 
     const resetBack = {
       ...edited,
-      sidebarAutoSettleKeepPullRequests: false,
+      continueThreadsAfterServerUpdate: true,
       worktreesDirectory: "",
       storageCleanup: { ...DEFAULT_SERVER_SETTINGS.storageCleanup },
     };
     const resetPatch = diffServerSettingsWire(edited, resetBack);
     expect(resetPatch.set).toEqual({});
     expect(new Set(resetPatch.reset)).toEqual(
-      new Set(["sidebarAutoSettleKeepPullRequests", "worktreesDirectory", "storageCleanup"]),
+      new Set(["continueThreadsAfterServerUpdate", "worktreesDirectory", "storageCleanup"]),
     );
     expect(applyServerSettingsWirePatch(edited, resetPatch)).toEqual(resetBack);
   });
@@ -576,7 +576,7 @@ describe("sparse ServerSettings wire encoding", () => {
     const updated = {
       ...DEFAULT_SERVER_SETTINGS,
       idleCompaction: "onReturn" as const,
-      sidebarAutoSettleKeepPullRequests: true,
+      continueThreadsAfterServerUpdate: false,
     };
     const legacyWire = JSON.parse(JSON.stringify(encodeServerSettingsUpdateResult(updated)));
     expect(legacyWire).not.toHaveProperty("_tag");
@@ -587,7 +587,7 @@ describe("sparse ServerSettings wire encoding", () => {
     );
     expect(sparseWire).toEqual({
       _tag: "SparseServerSettings",
-      settings: { idleCompaction: "onReturn", sidebarAutoSettleKeepPullRequests: true },
+      settings: { idleCompaction: "onReturn", continueThreadsAfterServerUpdate: false },
     });
     const decodedSparse = decodeServerSettingsUpdateResult(sparseWire);
     expect(decodedSparse).not.toHaveProperty("sparseWire");
@@ -626,9 +626,9 @@ describe("sparse ServerSettings wire encoding", () => {
         otlpMetricsEnabled: false,
         otlpLogsEnabled: false,
       },
-      sparseSettings: { sidebarAutoSettleKeepPullRequests: true },
+      sparseSettings: { continueThreadsAfterServerUpdate: false },
     });
-    expect(compact.settings.sidebarAutoSettleKeepPullRequests).toBe(true);
+    expect(compact.settings.continueThreadsAfterServerUpdate).toBe(false);
     expect(compact).not.toHaveProperty("sparseSettings");
   });
 
@@ -693,15 +693,15 @@ describe("sparse ServerSettings wire encoding", () => {
         ...baseCompactConfig,
         settings: encodeServerSettingsJson({
           ...DEFAULT_SERVER_SETTINGS,
-          sidebarAutoSettleKeepPullRequests: true,
+          continueThreadsAfterServerUpdate: false,
         }),
       },
     });
     expect(fullSettings.type).toBe("compactSnapshot");
     if (fullSettings.type === "compactSnapshot") {
       expect(
-        expandCompactServerConfig(fullSettings.config).settings.sidebarAutoSettleKeepPullRequests,
-      ).toBe(true);
+        expandCompactServerConfig(fullSettings.config).settings.continueThreadsAfterServerUpdate,
+      ).toBe(false);
     }
   });
 });

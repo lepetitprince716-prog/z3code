@@ -1301,7 +1301,7 @@ describe("RpcSessionFactory", () => {
         expect(initial.providers).toEqual(fullProviders);
         expect(initial.settings).toEqual(initialSettings);
 
-        const nextSettings = { ...initialSettings, sidebarAutoSettleKeepPullRequests: true };
+        const nextSettings = { ...initialSettings, continueThreadsAfterServerUpdate: false };
         const overrideRule = compileResolvedKeybindingsConfig([
           { key: "mod+alt+k", command: "terminal.toggle" },
         ]);
@@ -1395,7 +1395,7 @@ describe("RpcSessionFactory", () => {
         ]);
         const serverSettings = {
           ...DEFAULT_SERVER_SETTINGS,
-          sidebarAutoSettleKeepPullRequests: true,
+          continueThreadsAfterServerUpdate: false,
         };
         const { factory, sockets } = yield* makeFactory({
           keybindingsOverridesOnly: true,

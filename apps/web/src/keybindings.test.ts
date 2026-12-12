@@ -127,7 +127,7 @@ const DEFAULT_BINDINGS = compile([
   },
   {
     shortcut: modShortcut("d"),
-    command: "diff.toggle",
+    command: "rightPanel.toggleMaximized",
     whenAst: whenNot(whenIdentifier("terminalFocus")),
   },
   {
@@ -421,7 +421,7 @@ describe("resolveChatShortcutCommand", () => {
 describe("resolveShortcutCommand", () => {
   it("matches punctuation shortcuts by physical key across keyboard layouts", () => {
     const keybindings = compile([
-      { shortcut: modShortcut("'", { shiftKey: true }), command: "diff.toggle" },
+      { shortcut: modShortcut("'", { shiftKey: true }), command: "rightPanel.toggleMaximized" },
     ]);
 
     assert.strictEqual(
@@ -430,7 +430,7 @@ describe("resolveShortcutCommand", () => {
         keybindings,
         { platform: "MacIntel" },
       ),
-      "diff.toggle",
+      "rightPanel.toggleMaximized",
     );
     assert.isNull(
       resolveShortcutCommand(
@@ -453,18 +453,22 @@ describe("resolveShortcutCommand", () => {
   });
 
   it("matches non-Latin layout letters using the physical key code", () => {
-    const keybindings = compile([{ shortcut: modShortcut("d"), command: "diff.toggle" }]);
+    const keybindings = compile([
+      { shortcut: modShortcut("d"), command: "rightPanel.toggleMaximized" },
+    ]);
 
     assert.strictEqual(
       resolveShortcutCommand(event({ key: "в", code: "KeyD", metaKey: true }), keybindings, {
         platform: "MacIntel",
       }),
-      "diff.toggle",
+      "rightPanel.toggleMaximized",
     );
   });
 
   it("ignores the physical key code when the layout types a different Latin letter", () => {
-    const keybindings = compile([{ shortcut: modShortcut("d"), command: "diff.toggle" }]);
+    const keybindings = compile([
+      { shortcut: modShortcut("d"), command: "rightPanel.toggleMaximized" },
+    ]);
 
     assert.isNull(
       resolveShortcutCommand(event({ key: "a", code: "KeyD", metaKey: true }), keybindings, {
@@ -475,7 +479,7 @@ describe("resolveShortcutCommand", () => {
       resolveShortcutCommand(event({ key: "d", code: "KeyL", metaKey: true }), keybindings, {
         platform: "MacIntel",
       }),
-      "diff.toggle",
+      "rightPanel.toggleMaximized",
     );
   });
 });

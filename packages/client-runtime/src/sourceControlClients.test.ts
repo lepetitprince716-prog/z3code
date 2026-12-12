@@ -1,7 +1,6 @@
-import { SourceControlProviderKind } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { appSignInTargetForRemote, sourceControlClients } from "./sourceControlClients.ts";
+import { sourceControlClients } from "./sourceControlClients.ts";
 
 const parse = (url: string) => {
   const parsed = sourceControlClients.parseChangeRequestUrl(url);
@@ -65,11 +64,6 @@ describe("sourceControlClients.parseChangeRequestUrl", () => {
       number: 42,
     });
     expect(kindOf("https://scm.example.test/acme/web/pull/42")).toBe("github");
-    expect(
-      sourceControlClients.changeRequestUrlFromReferenceAutolink(
-        "https://code.github.example.com/acme/web/issues/42",
-      ),
-    ).toBe("https://code.github.example.com/acme/web/pull/42");
   });
 
   it("reads a GitLab merge request on any host, nested groups and all", () => {
@@ -90,11 +84,6 @@ describe("sourceControlClients.parseChangeRequestUrl", () => {
       number: 7,
     });
     expect(kindOf(nested)).toBe("gitlab");
-    expect(
-      sourceControlClients.changeRequestUrlFromReferenceAutolink(
-        "https://gitlab.com/team/apps/web/-/merge_requests/42",
-      ),
-    ).toBe("https://gitlab.com/team/apps/web/-/merge_requests/42");
   });
 
   it("reads Bitbucket and both Azure DevOps URL forms", () => {
@@ -153,19 +142,6 @@ describe("sourceControlClients.parseChangeRequestUrl", () => {
   });
 });
 
-describe("sourceControlClients.isSameChangeRequest", () => {
-  const linked = "https://github.com/pingdotgg/t3code/pull/42";
-
-  it("matches the same pull request whatever its case or trailing path", () => {
-    expect(
-      sourceControlClients.isSameChangeRequest(
-        linked,
-        "https://github.com/PingDotGG/T3Code/pull/42/files",
-      ),
-    ).toBe(true);
-  });
-});
-
 describe("sourceControlClients.recognizeRemote", () => {
   it("reads a remote no host claims as an unknown host, and a local path as no host", () => {
     expect(
@@ -197,41 +173,5 @@ describe("sourceControlClients repository keys", () => {
     ],
   ])("keys %s as %s", (remote, key) => {
     expect(sourceControlClients.repositoryKeyFromRemote(remote)).toBe(key);
-  });
-});
-
-describe("sourceControlClients project hosts", () => {
-  it.each([
-    ["https://github.com/acme/web.git", "https://github.com/me/web.git", true],
-    ["https://github.com/acme/web.git", "https://gitlab.com/me/web.git", false],
-  ] as const)(
-    "reads a fork's issues beside upstream %s's only when origin %s is on its server",
-    (remoteUrl, originUrl, both) => {
-      const identity = {
-        canonicalKey: "github.com/acme/web",
-        locator: { source: "git-remote" as const, remoteName: "upstream", remoteUrl },
-        provider: SourceControlProviderKind.make("github"),
-        displayName: "acme/web",
-        origin: { canonicalKey: `${new URL(originUrl).hostname}/me/web`, remoteUrl: originUrl },
-      };
-      expect(sourceControlClients.issueBindings(identity).map((binding) => binding.scope)).toEqual(
-        both ? ["acme/web", "me/web"] : ["acme/web"],
-      );
-    },
-  );
-});
-
-describe("appSignInTargetForRemote", () => {
-  it("names the repository a GitHub remote points at, in the remote's casing", () => {
-    for (const remote of [
-      "https://github.com/octocat/Hello-World.git",
-      "git@github.com:octocat/Hello-World.git",
-    ]) {
-      expect(appSignInTargetForRemote(remote)?.input).toEqual({
-        provider: "github",
-        host: "github.com",
-        repository: "octocat/Hello-World",
-      });
-    }
   });
 });

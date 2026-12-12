@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { definition, parsePullRequestUrl } from "./definition.ts";
+import { definition } from "./definition.ts";
 
 describe("TanStack Source definition", () => {
   it("reads pull requests and commits only on its own host", () => {
@@ -16,7 +16,7 @@ describe("TanStack Source definition", () => {
       "https://source.tanstack.com.evil.test/@TanStack/router/pull/1",
       "https://source.tanstack.com/@TanStack/router/pull/0",
     ])
-      expect(parsePullRequestUrl(url), url).toBeNull();
+      expect(definition.parseChangeRequestUrl(new URL(url)), url).toBeNull();
     // Some clients send the owner's `@` percent-encoded.
     expect(
       definition.parseIssueUrl?.(new URL("https://source.tanstack.com/%40TanStack/ai/issues/12")),
@@ -25,7 +25,9 @@ describe("TanStack Source definition", () => {
 
   it("files a private pull request's companion link under the public repository", () => {
     expect(
-      parsePullRequestUrl("https://source.tanstack.com/@acme/web.private/pull/42"),
+      definition.parseChangeRequestUrl(
+        new URL("https://source.tanstack.com/@acme/web.private/pull/42"),
+      ),
     ).toMatchObject({
       host: "source.tanstack.com",
       repository: "acme/web",
@@ -51,31 +53,4 @@ describe("TanStack Source definition", () => {
       expect(definition.canonicalRepositoryKey?.(`github.com/${repository}`)).toBeNull();
     },
   );
-
-  it("claims repository assets on its own host, so private ones load through the server", () => {
-    const media = (url: string) => definition.mediaUrl?.(new URL(url)) ?? null;
-    const expected = {
-      fetchUrl: "https://source.tanstack.com/acme/app.private/assets/shots/home.png",
-      fileName: "home.png",
-    };
-    expect(media("https://source.tanstack.com/@acme/app.private/assets/shots/home.png")).toEqual(
-      expected,
-    );
-    expect(media("https://SOURCE.tanstack.com/%40acme/app.private/assets/shots/home.png")).toEqual(
-      expected,
-    );
-    expect(media("https://source.tanstack.com/acme/app/assets/hero.png?v=3&x=1")).toEqual({
-      fetchUrl: "https://source.tanstack.com/acme/app/assets/hero.png?v=3",
-      fileName: "hero.png",
-    });
-    for (const url of [
-      "http://source.tanstack.com/acme/app/assets/hero.png",
-      "https://source.tanstack.com:8443/acme/app/assets/hero.png",
-      "https://source.tanstack.com.evil.test/acme/app/assets/hero.png",
-      "https://github.com/acme/app/assets/hero.png",
-      "https://source.tanstack.com/acme/app/blob/main/hero.png",
-      "https://source.tanstack.com/acme/app/assets/",
-    ])
-      expect(media(url), url).toBeNull();
-  });
 });

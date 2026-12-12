@@ -1,16 +1,8 @@
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { AsyncResult, type Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 
-import { act, render, stubGlobal } from "../../../test/render";
+import { render, stubGlobal } from "../../../test/render";
 
 const state = vi.hoisted(() => ({
-  projects: [] as EnvironmentProject[],
-  routeParams: {} as Record<string, string>,
-  preview: vi.fn(),
-  openLink: vi.fn(async () => undefined),
   navigate: vi.fn(async (): Promise<void> => undefined),
   openExternal: vi.fn(async (_url: string) => undefined),
   confirm: vi.fn(async (_message: string) => true),
@@ -18,20 +10,14 @@ const state = vi.hoisted(() => ({
   localEnvironmentDisabled: false,
 }));
 
-// One connected primary environment that can read pull requests. Its project list and
-// discovery flag start empty so a test can deliver links before they arrive.
 vi.mock(import("@tanstack/react-router"), async (original) => ({
   ...(await original()),
-  useNavigate: (() => state.navigate) as never,
   useRouter: (() => ({
     navigate: state.navigate,
-    subscribe: () => () => undefined,
-    state: { matches: [{ params: state.routeParams }] },
   })) as never,
 }));
 vi.mock(import("../../state/environments"), async (original) => ({
   ...(await original()),
-  usePrimaryEnvironmentId: () => "local" as EnvironmentId,
   usePrimaryEnvironment: (() =>
     state.localEnvironmentDisabled
       ? null
@@ -44,35 +30,6 @@ vi.mock(import("../../state/environments"), async (original) => ({
 vi.mock(import("../../localEnvironment"), () => ({
   isLocalEnvironmentDisabled: () => state.localEnvironmentDisabled,
 }));
-vi.mock(import("../../state/server"), async (original) => {
-  const { Atom } = await import("effect/reactivity");
-  const capabilities = { pullRequests: true, threadPullRequests: true };
-  return {
-    ...(await original()),
-    environmentServerConfigsAtom: Atom.make(
-      new Map([["local", { environment: { capabilities } }]]),
-    ) as never,
-  };
-});
-vi.mock(import("../../state/shell"), async (original) => {
-  const { Atom } = await import("effect/reactivity");
-  return {
-    ...(await original()),
-    allReachableShellsLiveAtom: Atom.make(false).pipe(Atom.keepAlive),
-  };
-});
-vi.mock(import("../../state/entities"), async (original) => ({
-  ...(await original()),
-  readProjects: () => state.projects,
-  readThreadShell: (ref: { threadId: string }) =>
-    ref.threadId === "thread" ? ({ projectId: "effect", worktreePath: null } as never) : null,
-  readProject: () => state.projects[0] ?? null,
-}));
-
-vi.mock("../../state/use-atom-query-runner", () => ({
-  useAtomQueryRunner: () => state.preview,
-}));
-vi.mock("../../browser/useOpenLink", () => ({ useOpenLink: () => state.openLink }));
 vi.mock(import("../../localApi"), async (original) => ({
   ...(await original()),
   readLocalApi: (() => ({ shell: { openExternal: state.openExternal } })) as never,
@@ -96,43 +53,10 @@ vi.mock(import("../../state/use-atom-command"), async (original) => {
   };
 });
 
-import { AppAtomRegistryProvider, appAtomRegistry } from "../../rpc/atomRegistry";
-import { allReachableShellsLiveAtom } from "../../state/shell";
-import { selectThreadDiffPanelSelection, useDiffPanelStore } from "../../diffPanelStore";
-import { selectActiveRightPanel, useRightPanelStore } from "../../rightPanelStore";
+import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
 import { DesktopWebLinkCoordinator } from "./DesktopWebLinkCoordinator";
 
-const discoverySettled = allReachableShellsLiveAtom as Atom.Writable<boolean>;
-const environmentId = EnvironmentId.make("local");
-const projectId = ProjectId.make("effect");
-const project = {
-  id: projectId,
-  workspaceRoot: "/workspace/effect",
-  environmentId,
-  repositoryIdentity: {
-    provider: "github",
-    displayName: "Effect-TS/effect",
-    canonicalKey: "github.com/effect-ts/effect",
-    locator: {
-      source: "git-remote",
-      remoteName: "origin",
-      remoteUrl: "https://github.com/Effect-TS/effect.git",
-    },
-  },
-} as EnvironmentProject;
 const pullRequestUrl = "https://github.com/Effect-TS/effect/pull/9339";
-const pullRequestView = {
-  to: "/pull-requests",
-  search: {
-    involvement: "all",
-    state: "all",
-    repository: "effect-ts/effect",
-    number: 9339,
-    selectedHost: "github.com",
-    selectedProjectId: projectId,
-    selectedEnvironmentId: environmentId,
-  },
-};
 
 const pairingUrl = "https://vps.example.com/pair#token=ABC123";
 const pairLink = `t3code://pair?pairingUrl=${encodeURIComponent(pairingUrl)}`;
@@ -141,14 +65,6 @@ function setup() {
   vi.clearAllMocks();
   state.confirm.mockResolvedValue(true);
   state.localEnvironmentDisabled = false;
-  state.projects = [];
-  state.routeParams = {};
-  state.preview
-    .mockReset()
-    .mockResolvedValue(AsyncResult.success({ sources: [{ kind: "commit", headRef: sha }] }));
-  useDiffPanelStore.setState({ byThreadKey: {}, branchBaseRefByThreadKey: {} });
-  useRightPanelStore.setState({ byThreadKey: {}, userActionRevisionByThreadKey: {} });
-  appAtomRegistry.set(discoverySettled, false);
 }
 
 /** Mounts the coordinator behind a desktop bridge that hands over `urls` once the renderer is ready. */
@@ -179,65 +95,14 @@ async function mount(...urls: string[]) {
   return stack.move();
 }
 
-it("holds a launch PR link until project discovery settles, then opens the PR view", async () => {
+it("opens a launch pull request link in the external browser", async () => {
   setup();
   await using _coordinator = await mount(pullRequestUrl);
+  await vi.waitFor(() =>
+    expect(state.openExternal).toHaveBeenCalledExactlyOnceWith(pullRequestUrl),
+  );
   expect(state.navigate).not.toHaveBeenCalled();
-  expect(state.openExternal).not.toHaveBeenCalled();
-
-  state.projects = [project];
-  const navigated = new Promise<void>((resolve) => {
-    state.navigate.mockImplementationOnce(async () => resolve());
-  });
-  await act(async () => {
-    appAtomRegistry.set(discoverySettled, true);
-    await navigated;
-  });
-  expect(state.navigate).toHaveBeenCalledExactlyOnceWith(pullRequestView);
-  expect(state.openExternal).not.toHaveBeenCalled();
 });
-
-const sha = "a".repeat(40);
-const threadRef = scopeThreadRef(environmentId, ThreadId.make("thread"));
-
-it.each([["github.com", "pull/9339/commits"]])(
-  "opens a %s/%s commit in the active thread's Diff pane after discovery",
-  async (host, path) => {
-    setup();
-    state.routeParams = { environmentId: "local", threadId: "thread" };
-    await using _coordinator = await mount(`https://${host}/Effect-TS/effect/${path}/${sha}`);
-    expect(state.preview).not.toHaveBeenCalled();
-
-    state.projects = [
-      {
-        ...project,
-        repositoryIdentity: {
-          ...project.repositoryIdentity,
-          canonicalKey: `${host}/effect-ts/effect`,
-          locator: {
-            ...project.repositoryIdentity?.locator,
-            remoteUrl: `https://${host}/Effect-TS/effect.git`,
-          },
-        },
-      } as EnvironmentProject,
-    ];
-    await act(async () => appAtomRegistry.set(discoverySettled, true));
-    await vi.waitFor(() => {
-      expect(selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, threadRef)).toBe(
-        "diff",
-      );
-    });
-    expect(
-      selectThreadDiffPanelSelection(useDiffPanelStore.getState().byThreadKey, threadRef),
-    ).toMatchObject({ kind: "commit", sha });
-    expect(state.preview).toHaveBeenCalledExactlyOnceWith({
-      environmentId,
-      input: expect.objectContaining({ cwd: "/workspace/effect", commitSha: sha }),
-    });
-    expect(state.navigate).not.toHaveBeenCalled();
-    expect(state.openLink).not.toHaveBeenCalled();
-  },
-);
 
 it("adds the backend from a pairing link after the user confirms its host", async () => {
   setup();

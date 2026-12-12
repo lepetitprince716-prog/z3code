@@ -42,13 +42,6 @@ export interface DiffCheckpointsInput {
   readonly cwd: string;
   readonly fromCheckpointRef: CheckpointRef;
   readonly toCheckpointRef: CheckpointRef;
-  readonly fallbackFromToHead?: boolean;
-  readonly ignoreWhitespace: boolean;
-  readonly format?: "patch" | "numstat";
-  /** Maximum bytes collected from the diff command. */
-  readonly maxOutputBytes?: number;
-  /** Limits the diff to these exact paths. An empty list yields an empty diff. */
-  readonly filePaths?: ReadonlyArray<string>;
   /** Folders below `cwd` left out of the diff, as in a capture. */
   readonly excludePaths?: ReadonlyArray<string>;
   /** The refs' range as their capture returned it; the refs are then not read. */

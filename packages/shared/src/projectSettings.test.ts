@@ -36,22 +36,22 @@ describe("resolveSendEnvMode", () => {
 describe("resolveProjectSettings", () => {
   it("applies overrides per key and reports their source", () => {
     const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-      sidebarAutoSettleKeepPullRequests: true,
+      continueThreadsAfterServerUpdate: false,
       sidebarAutoSettleAfterDays: 3,
       projectSettingsOverrides: {
-        [projectId]: { sidebarAutoSettleKeepPullRequests: false, sidebarAutoSettleAfterDays: null },
+        [projectId]: { continueThreadsAfterServerUpdate: true, sidebarAutoSettleAfterDays: null },
       },
     });
     const resolved = resolveProjectSettings(settings, projectId);
-    expect(resolved.settings.sidebarAutoSettleKeepPullRequests).toBe(false);
+    expect(resolved.settings.continueThreadsAfterServerUpdate).toBe(true);
     expect(resolved.settings.sidebarAutoSettleAfterDays).toBeNull();
     expect(resolved.settings.defaultThreadEnvMode).toBe(settings.defaultThreadEnvMode);
-    expect(resolved.sources.sidebarAutoSettleKeepPullRequests).toBe("project");
+    expect(resolved.sources.continueThreadsAfterServerUpdate).toBe("project");
     expect(resolved.sources.sidebarAutoSettleAfterDays).toBe("project");
     expect(resolved.sources.defaultThreadEnvMode).toBe("environment");
     expect(
-      resolveProjectSettings(settings, otherProjectId).settings.sidebarAutoSettleKeepPullRequests,
-    ).toBe(true);
+      resolveProjectSettings(settings, otherProjectId).settings.continueThreadsAfterServerUpdate,
+    ).toBe(false);
   });
 
   it("honours the aggregate's own fields only until the server has folded them", () => {
@@ -240,10 +240,10 @@ describe("projectSettingsOverrides patches", () => {
     const first = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
       projectSettingsOverrides: {
         [projectId]: {
-          sidebarAutoSettleKeepPullRequests: true,
+          continueThreadsAfterServerUpdate: false,
           defaultRuntimeMode: "approval-required",
         },
-        [otherProjectId]: { sidebarAutoSettleKeepPullRequests: false },
+        [otherProjectId]: { continueThreadsAfterServerUpdate: true },
       },
     });
     expect(hasProjectSettingsOverrides(first)).toBe(true);
@@ -254,7 +254,7 @@ describe("projectSettingsOverrides patches", () => {
       defaultRuntimeMode: "approval-required",
     });
     expect(replaced.projectSettingsOverrides[otherProjectId]).toEqual({
-      sidebarAutoSettleKeepPullRequests: false,
+      continueThreadsAfterServerUpdate: true,
     });
     const emptied = applyServerSettingsPatch(replaced, {
       projectSettingsOverrides: { [projectId]: {} },
@@ -264,7 +264,7 @@ describe("projectSettingsOverrides patches", () => {
       projectSettingsOverrides: { [projectId]: null },
     });
     expect(removed.projectSettingsOverrides).toEqual({
-      [otherProjectId]: { sidebarAutoSettleKeepPullRequests: false },
+      [otherProjectId]: { continueThreadsAfterServerUpdate: true },
     });
     expect(hasProjectSettingsOverrides(DEFAULT_SERVER_SETTINGS)).toBe(false);
   });
@@ -273,7 +273,7 @@ describe("projectSettingsOverrides patches", () => {
     const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
       projectSettingsOverrides: {
         [projectId]: {
-          sidebarAutoSettleKeepPullRequests: true,
+          continueThreadsAfterServerUpdate: false,
           defaultRuntimeMode: "approval-required",
         },
         [otherProjectId]: { defaultProjectScripts: [] },

@@ -747,13 +747,13 @@ export function WorktreeCleanupSection() {
               }
             />
             <SettingsRow
-              title={gt`Delete merged worktrees`}
+              title={gt`Delete merged subagent worktrees`}
               status={ruleStatus("worktreeOnMerge")}
-              description={gt`Remove worktrees whose pull request is merged and whose commits are included in the default branch.`}
+              description={gt`Remove finished subagent worktrees when their commits are included in the default branch.`}
               serverScoped={!isProjectScope}
               control={
                 <Switch
-                  aria-label={gt`Delete merged worktrees`}
+                  aria-label={gt`Delete merged subagent worktrees`}
                   checked={settings.worktreeOnMerge}
                   onCheckedChange={(worktreeOnMerge) => updateWorktree({ worktreeOnMerge })}
                 />
