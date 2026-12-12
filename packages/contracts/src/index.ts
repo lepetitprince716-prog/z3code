@@ -51,6 +51,7 @@ export * from "./filesystem.ts";
 export * from "./agentSessions.ts";
 export * from "./assets.ts";
 export * from "./usage.ts";
+export * from "./meters.ts";
 export * from "./scheduledTask.ts";
 export * from "./tasks/beadsTasks.ts";
 export * from "./worktreeMcp.ts";

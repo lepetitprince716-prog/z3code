@@ -42,6 +42,7 @@ import * as AntigravityUsage from "../provider/Drivers/AntigravityUsage.ts";
 import * as ProviderHostLive from "../provider/ProviderHostLive.ts";
 import { totalTokens } from "@t3tools/provider-core/server/usage";
 import * as UsageService from "./UsageService.ts";
+import modelRates from "./model-rates.json" with { type: "json" };
 import { SCAN_CACHE_FILE_NAME } from "./usageScanCache.ts";
 
 vi.mock("node:fs/promises", { spy: true });
@@ -1380,6 +1381,8 @@ describe("UsageService", () => {
         ]);
         assert.strictEqual(unfiltered.sources[0]?.distinctSessions, 2);
         assert.strictEqual(unfiltered.modelFilter, undefined);
+        // Costs are priced from the bundled table, so the answer names that table's date.
+        assert.strictEqual(unfiltered.priceTableDate, modelRates.date);
         assert.strictEqual(noOp, unfiltered);
         assert.deepStrictEqual(keepNothing.buckets, []);
         assert.strictEqual(keepNothing.sources[0]?.distinctSessions, 0);

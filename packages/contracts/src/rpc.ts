@@ -220,6 +220,13 @@ import {
 } from "./resourceTelemetry.ts";
 import { UsageReadError, UsageSummary, UsageSummaryInput } from "./usage.ts";
 import {
+  DailyTurnMeters,
+  DailyTurnMetersInput,
+  ThreadMeters,
+  ThreadMetersInput,
+  TurnMetersReadError,
+} from "./meters.ts";
+import {
   StorageCleanupReport,
   DatabaseReclaimError,
   DatabaseStorageStatus,
@@ -353,6 +360,9 @@ export const WS_METHODS = {
   serverSignalProcess: "server.signalProcess",
   serverReportClientActivity: "server.reportClientActivity",
   serverGetUsageSummary: "server.getUsageSummary",
+
+  metersThread: "meters.thread",
+  metersDaily: "meters.daily",
 
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
   scheduledTasksUpsert: "scheduledTasks.upsert",
@@ -634,6 +644,20 @@ const WsServerGetUsageSummaryRpc = Rpc.make(WS_METHODS.serverGetUsageSummary, {
   payload: UsageSummaryInput,
   success: UsageSummary,
   error: Schema.Union([EnvironmentAuthorizationError, UsageReadError]),
+});
+
+const MetersRpcError = Schema.Union([TurnMetersReadError, EnvironmentAuthorizationError]);
+
+const WsMetersThreadRpc = Rpc.make(WS_METHODS.metersThread, {
+  payload: ThreadMetersInput,
+  success: ThreadMeters,
+  error: MetersRpcError,
+});
+
+const WsMetersDailyRpc = Rpc.make(WS_METHODS.metersDaily, {
+  payload: DailyTurnMetersInput,
+  success: DailyTurnMeters,
+  error: MetersRpcError,
 });
 
 const WsServerSignalProcessRpc = Rpc.make(WS_METHODS.serverSignalProcess, {
@@ -1335,6 +1359,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerCheckOtlpEndpointRpc,
   WsServerListTextGeneratorModelsRpc,
   WsServerGetUsageSummaryRpc,
+  WsMetersThreadRpc,
+  WsMetersDailyRpc,
   WsServerSignalProcessRpc,
   WsScheduledTasksSubscribeRpc,
   WsScheduledTasksUpsertRpc,
