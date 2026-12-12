@@ -38,7 +38,8 @@ import { primaryServerKeybindingsAtom } from "../../state/server";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { isModelPickerOpen } from "../../modelPickerVisibility";
 import { shortcutLabelForCommand } from "../../keybindings";
-import { useUsage, type EnvironmentUsageStatus } from "../../state/usage";
+import { priceTableDates, useUsage, type EnvironmentUsageStatus } from "../../state/usage";
+import { UsageTurnMeters } from "../meters/UsageTurnMeters";
 import {
   enumerateDays,
   enumerateHourStarts,
@@ -83,6 +84,7 @@ import { SpeedPremium, UsageModelDialog } from "./UsageModelDialog";
 import { UsageShareBar } from "./UsageShareBar";
 import {
   breakdownHourLabel,
+  cacheHitRate,
   costTypeSegments,
   modelShare,
   sortModelsByTokens,
@@ -465,6 +467,14 @@ export function UsagePage() {
                 onSelectModel={selectUsageModel}
               />
             )}
+            {!showingLimits && selectedEnvironments.length > 0 ? (
+              <UsageTurnMeters
+                input={window}
+                environmentIds={selectedEnvironments
+                  .filter((environment) => environment.isConnected)
+                  .map((environment) => environment.environmentId)}
+              />
+            ) : null}
           </WorkspacePageContainer>
         </ScrollArea>
       </div>
@@ -531,6 +541,8 @@ function UsageOverview({
   // scope.
   const loadingPartial = loading.partial === true;
   const unpricedShare = formatPercent(merged.costQuality.unpricedShare, undefined, locale);
+  const priceDates = priceTableDates(selectedEnvironments);
+  const hitRate = cacheHitRate({ tokens: merged });
   const loadingProviders = new Set(
     PROVIDER_ORDER.filter((provider) => loading.everyProvider || loading.providers.has(provider)),
   );
@@ -597,6 +609,9 @@ function UsageOverview({
                   )}`}
                 </span>
                 {metric === "cost" && ` · ${gt`API estimate`}`}
+                {metric === "cost" && priceDates !== ""
+                  ? ` · ${gt`Prices as of ${{ date: priceDates }}`}`
+                  : null}
               </span>
               {metric === "cost" && merged.costQuality.unpricedShare > 0 && (
                 <Popover>
@@ -718,7 +733,7 @@ function UsageOverview({
         <h2 className="text-sm font-medium text-foreground">
           <T>Totals</T>
         </h2>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 py-1 md:grid-cols-5">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 py-1 md:grid-cols-4 xl:grid-cols-7">
           <Metric
             loading={loadingPartial}
             label={gt`Processed tokens`}
@@ -728,6 +743,16 @@ function UsageOverview({
             loading={loadingPartial}
             label={gt`Cached input`}
             value={formatTokens(merged.cachedInputTokens, locale)}
+          />
+          <Metric
+            loading={loadingPartial}
+            label={gt`Cache write`}
+            value={formatTokens(merged.cacheCreationTokens, locale)}
+          />
+          <Metric
+            loading={loadingPartial}
+            label={gt`Cache hit`}
+            value={hitRate === null ? "-" : formatPercent(hitRate, undefined, locale)}
           />
           <Metric
             loading={loadingPartial}
@@ -1355,6 +1380,8 @@ function UsageSkeleton() {
           labels={[
             gt`Processed tokens`,
             gt`Cached input`,
+            gt`Cache write`,
+            gt`Cache hit`,
             gt`Uncached input`,
             gt({ context: "output tokens" })`Output`,
             gt`Cache savings`,
@@ -1385,7 +1412,7 @@ function UsageSkeleton() {
 
 function MetricSkeletons({ labels }: { readonly labels: readonly string[] }) {
   return (
-    <div className="grid grid-cols-2 gap-x-6 gap-y-4 py-1 md:grid-cols-5">
+    <div className="grid grid-cols-2 gap-x-6 gap-y-4 py-1 md:grid-cols-4 xl:grid-cols-7">
       {labels.map((label) => (
         <div key={label} className="flex flex-col gap-0.5">
           <span className="text-xs text-muted-foreground">{label}</span>

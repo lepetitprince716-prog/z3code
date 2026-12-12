@@ -113,6 +113,15 @@ export interface UsageView {
   readonly isPartial: boolean;
 }
 
+/** Dates of the price tables the answering servers priced with; empty when none said. */
+export function priceTableDates(environments: readonly EnvironmentUsageStatus[]): string {
+  return [
+    ...new Set(environments.flatMap((environment) => environment.summary?.priceTableDate ?? [])),
+  ]
+    .toSorted()
+    .join(", ");
+}
+
 export function mergeAnsweredUsage(
   environments: readonly EnvironmentUsageStatus[],
   keepBucket?: (bucket: UsageBucket) => boolean,
