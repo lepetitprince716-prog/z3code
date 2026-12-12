@@ -654,6 +654,13 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("default workspace mode draft local worktree")],
   },
   {
+    id: "thin-mode",
+    title: msg("Thin mode"),
+    to: "/settings/threads",
+    scope: "project-defaults",
+    searchTerms: [msg("large workspace tracked files checkpoint untracked local")],
+  },
+  {
     id: "add-project-starts-in",
     title: msg("Add project starts in"),
     to: "/settings/threads",

@@ -55,6 +55,7 @@ import {
   parseRemoteRefWithRemoteNames,
 } from "../git/remoteRefs.ts";
 import * as ServerConfig from "../config.ts";
+import { isThinWorkspace } from "../workspace/ThinWorkspace.ts";
 
 const CHECKPOINT_REFS_PREFIX_SLASH = `${CHECKPOINT_REFS_PREFIX}/`;
 
@@ -765,6 +766,7 @@ const windowsLongPathConfigEnv = (
   platform === "win32" ? gitConfigEnv(env, "core.longpaths", "true", platform) : {};
 
 export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* () {
+  const isThin = yield* isThinWorkspace;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const commandSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -2523,19 +2525,25 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     options?: GitVcsDriver.GitLocalStatusOptions,
   ) {
     const includeDivergence = options?.includeDivergence !== false;
-    // Hidden untracked files could not be committed; `all` stays as configured.
-    const untrackedFilesHidden = untrackedFilesHiddenByConfig(
-      yield* readConfigValue(cwd, "status.showUntrackedFiles").pipe(
-        Effect.orElseSucceed(() => null),
-      ),
-    );
+    const trackedOnly = yield* isThin(cwd);
+    const untrackedFilesHidden =
+      !trackedOnly &&
+      untrackedFilesHiddenByConfig(
+        yield* readConfigValue(cwd, "status.showUntrackedFiles").pipe(
+          Effect.orElseSucceed(() => null),
+        ),
+      );
     const statusArgs = [
       ...WORKSPACE_GIT_HARDENED_CONFIG_ARGS,
       "status",
       "--porcelain=2",
       "--branch",
       "-z",
-      ...(untrackedFilesHidden ? ["--untracked-files=normal"] : []),
+      ...(trackedOnly
+        ? ["--untracked-files=no", "--ignore-submodules=untracked"]
+        : untrackedFilesHidden
+          ? ["--untracked-files=normal"]
+          : []),
       ...(includeDivergence ? [] : ["--no-ahead-behind"]),
     ];
     const readPaths = (...args: string[]) =>

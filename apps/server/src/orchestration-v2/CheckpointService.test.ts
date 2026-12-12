@@ -101,6 +101,10 @@ it.effect(
               ? { baseline: "Success", turn: "missing", files: [] }
               : { baseline: "Failure", turn: "error", files: [] },
           );
+          assert.strictEqual(
+            checkpoint.timedOut,
+            captureError._tag === "VcsProcessTimeoutError" ? true : undefined,
+          );
           if (baseline._tag === "Failure") {
             assert.strictEqual(baseline.failure.cause, captureError);
           } else {

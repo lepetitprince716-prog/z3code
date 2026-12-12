@@ -31,6 +31,7 @@ import { normalizeSearchQuery, PATH_QUERY_PREFIX_PATTERN } from "@t3tools/shared
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as WorkspacePaths from "./WorkspacePaths.ts";
+import { isThinWorkspace } from "./ThinWorkspace.ts";
 import * as WorkspaceSearchIndex from "./WorkspaceSearchIndex.ts";
 
 export class WorkspaceEntriesWindowsPathUnsupportedError extends Schema.TaggedError<WorkspaceEntriesWindowsPathUnsupportedError>()(
@@ -165,6 +166,7 @@ const MAX_PENDING_SYMLINK_TARGET_STATS = 2;
 export const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const workspacePaths = yield* WorkspacePaths.WorkspacePaths;
+  const isThin = yield* isThinWorkspace;
   const workspaceSearchIndexes = yield* WorkspaceSearchIndex.WorkspaceSearchIndexMap;
   let pendingSymlinkTargetStats = 0;
   const statSymlinkTarget = (candidate: { readonly name: string; readonly fullPath: string }) => {
@@ -206,6 +208,7 @@ export const make = Effect.gen(function* () {
       const normalizedCwd = yield* normalizeWorkspaceRoot(cwd).pipe(
         Effect.orElseSucceed(() => cwd),
       );
+      if (yield* isThin(normalizedCwd)) return;
       for (const variant of WorkspaceSearchIndex.WORKSPACE_SEARCH_INDEX_VARIANTS) {
         const indexKey = WorkspaceSearchIndex.workspaceSearchIndexKey(normalizedCwd, variant);
         if (!(yield* RcMap.has(workspaceSearchIndexes.rcMap, indexKey))) {
@@ -321,6 +324,36 @@ export const make = Effect.gen(function* () {
       const normalizedQuery = normalizeSearchQuery(input.query, {
         trimLeadingPattern: PATH_QUERY_PREFIX_PATTERN,
       });
+      if (yield* isThin(normalizedCwd)) {
+        const result = yield* vcsProcess
+          .run({
+            operation: "WorkspaceEntries.listTrackedFiles",
+            command: "git",
+            args: [...VcsProcess.WORKSPACE_GIT_HARDENED_CONFIG_ARGS, "ls-files", "--cached", "-z"],
+            cwd: normalizedCwd,
+            maxOutputBytes: 16 * 1024 * 1024,
+            outputMode: "error",
+          })
+          .pipe(
+            Effect.mapError(
+              (cause) =>
+                new WorkspaceSearchIndex.WorkspaceSearchIndexSearchFailed({
+                  cwd: normalizedCwd,
+                  queryLength: normalizedQuery.length,
+                  pageSize: input.limit,
+                  reason: "Could not list the Git index.",
+                  cause,
+                }),
+            ),
+          );
+        return WorkspaceSearchIndex.searchTrackedPaths(
+          result.stdout,
+          normalizedQuery,
+          input.limit,
+          input.kind,
+          input.imageOnly,
+        );
+      }
       const indexKey = WorkspaceSearchIndex.workspaceSearchIndexKey(normalizedCwd, "paths");
       markSearched(indexKey, yield* Clock.currentTimeMillis);
       const result = yield* Effect.gen(function* () {

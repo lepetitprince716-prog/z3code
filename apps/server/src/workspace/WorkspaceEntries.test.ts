@@ -14,6 +14,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as WorkspaceEntries from "./WorkspaceEntries.ts";
 import * as WorkspacePaths from "./WorkspacePaths.ts";
+import { isThinWorkspace } from "./ThinWorkspace.ts";
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
@@ -88,6 +89,36 @@ const appendSeparator = (input: string) =>
       ? input
       : `${input}${platform === "win32" ? "\\" : "/"}`,
   );
+
+it.effect("thin mode searches only indexed paths without opening a tree watcher", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const cwd = yield* makeTempDir({ git: true });
+    yield* fs.makeDirectory(path.join(cwd, "src"));
+    yield* fs.writeFileString(path.join(cwd, "src", "main.ts"), "tracked");
+    yield* fs.writeFileString(path.join(cwd, "src", "local.ts"), "untracked");
+    yield* git(cwd, ["add", "src/main.ts"]);
+    const watcher = vi.spyOn(FileFinder, "create");
+    try {
+      const files = yield* searchWorkspaceEntries({ cwd, query: "*.ts", limit: 8, kind: "file" });
+      expect(files.entries).toEqual([{ path: "src/main.ts", kind: "file" }]);
+      const folders = yield* searchWorkspaceEntries({
+        cwd,
+        query: "sr",
+        limit: 4,
+        kind: "directory",
+      });
+      expect(folders.entries).toEqual([{ path: "src", kind: "directory" }]);
+      expect(watcher).not.toHaveBeenCalled();
+    } finally {
+      watcher.mockRestore();
+    }
+  }).pipe(
+    Effect.provide(layerTest),
+    Effect.provideService(isThinWorkspace, () => Effect.succeed(true)),
+  ),
+);
 
 it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
   afterEach(() => {

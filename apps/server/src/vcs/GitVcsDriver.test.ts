@@ -24,6 +24,7 @@ import * as ServerConfig from "../config.ts";
 import { gitCommandDuration, gitCommandsTotal } from "../observability/Metrics.ts";
 import * as ProcessLauncher from "../process/ProcessLauncher.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import { isThinWorkspace } from "../workspace/ThinWorkspace.ts";
 import * as GitVcsDriver from "./GitVcsDriver.ts";
 import * as VcsProcess from "./VcsProcess.ts";
 import { runVcsDriverContractSuite } from "./testing/VcsDriverContractHarness.ts";
@@ -187,6 +188,77 @@ const makeCheckpointFixture = Effect.fn("makeCheckpointFixture")(function* (
   yield* fileSystem.writeFileString(path.join(cwd, "file.txt"), "unstaged\n");
   return { git, checkpointRef };
 });
+
+it.effect("thin mode snapshots tracked edits without scanning or adding new files", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "thin-workspace-" });
+    const process = yield* VcsProcess.VcsProcess;
+    const calls: string[][] = [];
+    let thin = false;
+    const driver = yield* GitVcsDriver.makeVcsDriverShape().pipe(
+      Effect.provideService(isThinWorkspace, () => Effect.succeed(thin)),
+      Effect.provideService(VcsProcess.VcsProcess, {
+        run: (input) => {
+          calls.push([...input.args]);
+          return process.run(input);
+        },
+      }),
+    );
+    const { git, checkpointRef } = yield* makeCheckpointFixture(driver, cwd);
+    const removed = path.join(cwd, "old.csv");
+    yield* fs.writeFileString(removed, "tracked\n");
+    yield* git(["add", "old.csv"]);
+    yield* git(["commit", "-m", "track old data", "--", "old.csv"]);
+    const previousRef = CheckpointRef.make(`${checkpointRef}-previous`);
+    yield* driver.checkpoints.captureCheckpoint({ cwd, checkpointRef: previousRef });
+    thin = true;
+    yield* git(["update-index", "--force-remove", "--", "old.csv"]);
+    yield* fs.writeFileString(removed, "no longer tracked\n");
+    const removedBlob = (yield* git(["hash-object", "old.csv"])).stdout.trim();
+    yield* fs.writeFileString(path.join(cwd, "new.txt"), "added\n");
+    yield* git(["add", "new.txt"]);
+    const data = path.join(cwd, "dataset.bin");
+    yield* fs.writeFileString(data, "unique untracked contents\n");
+    const blob = (yield* git(["hash-object", "dataset.bin"])).stdout.trim();
+    calls.length = 0;
+    const files = yield* driver.listWorkspaceFiles(cwd);
+    yield* driver.checkpoints.resolveCleanHead(cwd);
+    assert.isFalse(
+      yield* driver.checkpoints.copyCheckpointRefIfUnchanged({
+        cwd,
+        fromCheckpointRef: previousRef,
+        toCheckpointRef: checkpointRef,
+      }),
+    );
+    yield* driver.checkpoints.captureCheckpoint({ cwd, checkpointRef });
+    yield* fs.writeFileString(path.join(cwd, "file.txt"), "after snapshot\n");
+    yield* driver.checkpoints.restoreCheckpoint({ cwd, checkpointRef, fallbackToHead: false });
+    const unexpected = calls.filter(
+      (args) =>
+        args.includes("clean") ||
+        args.includes("--others") ||
+        (args.includes("status") && !args.includes("--untracked-files=no")) ||
+        (args.includes("add") && !args.includes("-u") && !args.includes("-h")),
+    );
+    assert.deepStrictEqual(unexpected, []);
+    assert.deepStrictEqual(files.paths, ["file.txt", "new.txt"]);
+    assert.strictEqual(yield* fs.readFileString(data), "unique untracked contents\n");
+    assert.strictEqual(yield* fs.readFileString(path.join(cwd, "file.txt")), "unstaged\n");
+    assert.strictEqual((yield* git(["show", `${checkpointRef}:new.txt`])).stdout.trim(), "added");
+    for (const oid of [blob, removedBlob]) {
+      const exists = yield* driver.execute({
+        operation: "checkpoint-test",
+        cwd,
+        args: ["cat-file", "-e", oid],
+        allowNonZeroExit: true,
+      });
+      assert.strictEqual(Number(exists.exitCode), 1);
+    }
+    assert.strictEqual(yield* fs.readFileString(removed), "no longer tracked\n");
+  }).pipe(Effect.scoped, Effect.provide(layerGitContract)),
+);
 
 it.effect.each(["interrupt", "timeout", "success"] as const)(
   "checkpoint bulk staging cleans operation-owned packs after $0 and can retry",
