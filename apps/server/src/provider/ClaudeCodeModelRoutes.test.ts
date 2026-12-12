@@ -23,6 +23,18 @@ describe("Claude Code model routes", () => {
     }),
   );
 
+  it.effect("a turn with its own model settings never waits for unrelated routes", () =>
+    Effect.gen(function* () {
+      const routes = yield* makeClaudeCodeModelRoutes(() => Effect.succeed("same settings"));
+      yield* routes.beginProbe;
+      const custom = yield* routes
+        .route(BUNDLED_CLAUDE_MODEL_CATALOG, "/project", { availableModels: ["haiku"] })
+        .pipe(Effect.timeoutOption("1 second"), Effect.forkChild({ startImmediately: true }));
+      yield* TestClock.adjust("1 second");
+      assert.deepStrictEqual(yield* Fiber.join(custom), Option.some(BUNDLED_CLAUDE_MODEL_CATALOG));
+    }),
+  );
+
   it.effect(
     "a turn started while the first version check is running waits for its model routes",
     () =>
