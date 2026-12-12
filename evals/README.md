@@ -4,11 +4,10 @@ An eval runs a real model against T3 Code's real text or code and scores what th
 
 Write or run an eval when a change affects what a model sees or does: agent instructions, MCP tool descriptions and schemas, tool results, generated titles, or the guidance an agent gets for a feature.
 
-| Eval                            | Measures                                                                               |
-| ------------------------------- | -------------------------------------------------------------------------------------- |
-| [mcp-tool-use](mcp-tool-use/)   | Whether agents use T3's MCP tools correctly in fake threads.                           |
-| [thread-titles](thread-titles/) | Whether generated thread titles name the right subject.                                |
-| [pr-content](pr-content/)       | Whether PR generation describes the diff when project instructions try to redirect it. |
+| Eval                            | Measures                                                     |
+| ------------------------------- | ------------------------------------------------------------ |
+| [mcp-tool-use](mcp-tool-use/)   | Whether agents use T3's MCP tools correctly in fake threads. |
+| [thread-titles](thread-titles/) | Whether generated thread titles name the right subject.      |
 
 ## Run an eval
 

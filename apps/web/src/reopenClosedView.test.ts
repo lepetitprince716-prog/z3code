@@ -21,26 +21,18 @@ beforeEach(() => {
 });
 
 describe("reopenClosedView", () => {
-  it.each([{ relativePath: "src/app.ts", line: 18, folderTrail: undefined }])(
-    "restores the captured file or folder tab at '$relativePath'",
-    ({ relativePath, line, folderTrail }) => {
+  it.each([{ relativePath: "src/app.ts", line: 18 }])(
+    "restores the captured file tab at '$relativePath'",
+    ({ relativePath, line }) => {
       const panels = useRightPanelStore.getState();
-      if (folderTrail === undefined) panels.openFile(threadRef, relativePath, line ?? undefined);
-      else {
-        panels.openFile(threadRef, folderTrail);
-        panels.navigateFolder(threadRef, `file:${folderTrail}`, relativePath, folderTrail);
-      }
-      const expected =
-        relativePath === ""
-          ? { kind: "files", id: "files", folderTrail }
-          : {
-              kind: "file",
-              id: `file:${relativePath}`,
-              relativePath,
-              revealLine: line,
-              revealRequestId: expect.any(Number),
-              ...(folderTrail === undefined ? {} : { folderTrail }),
-            };
+      panels.openFile(threadRef, relativePath, line ?? undefined);
+      const expected = {
+        kind: "file",
+        id: `file:${relativePath}`,
+        relativePath,
+        revealLine: line,
+        revealRequestId: expect.any(Number),
+      };
       const before = selectThreadRightPanelState(
         useRightPanelStore.getState().byThreadKey,
         threadRef,
@@ -69,8 +61,19 @@ describe("reopenClosedView", () => {
 
 describe("planNextReopen", () => {
   const entries: ClosedViewEntry[] = [
-    { id: "a", kind: "panel-tab", threadRef, surface: { kind: "diff", id: "diff" } },
-    { id: "b", kind: "panel-tab", threadRef, surface: { kind: "files", id: "files" } },
+    { id: "a", kind: "panel-tab", threadRef, surface: { kind: "subagents", id: "subagents" } },
+    {
+      id: "b",
+      kind: "panel-tab",
+      threadRef,
+      surface: {
+        kind: "file",
+        id: "file:notes.md",
+        relativePath: "notes.md",
+        revealLine: null,
+        revealRequestId: 1,
+      },
+    },
   ];
   const known: ReopenOwnerState = {
     environmentKnown: true,
@@ -82,8 +85,8 @@ describe("planNextReopen", () => {
   };
   const openDiff: ThreadRightPanelState = {
     isOpen: true,
-    activeSurfaceId: "diff",
-    surfaces: [{ kind: "diff", id: "diff" }],
+    activeSurfaceId: "subagents",
+    surfaces: [{ kind: "subagents", id: "subagents" }],
   };
 
   it.each([

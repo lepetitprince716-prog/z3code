@@ -9,9 +9,9 @@ import {
   type ConnectionCatalogEntry,
   type ConnectionRoute,
 } from "./catalog.ts";
-import { pullRequestRoutingConnectionKey } from "./pullRequestRoutingPermissions.ts";
 import { BearerConnectionTarget } from "./model.ts";
 import {
+  savedConnectionAddressKey,
   connectionRouteId,
   connectionRouteKind,
   connectionRouteLabelText,
@@ -273,7 +273,7 @@ describe("learned routes", () => {
     expect(ids(routesAfterRemoving(overLan, "fallback"))).toHaveLength(2);
   });
 
-  it("keeps pull request routing trust when a route is learned", () => {
+  it("keeps the saved address key when a route is learned", () => {
     const learned = mergeLearnedRoutes({
       entry: lanOnly,
       activeRoute: LAN,
@@ -286,8 +286,6 @@ describe("learned routes", () => {
       profile: learned[0]!.profile,
       alternateRoutes: learned.slice(1),
     };
-    expect(pullRequestRoutingConnectionKey(withLearned)).toBe(
-      pullRequestRoutingConnectionKey(lanOnly),
-    );
+    expect(savedConnectionAddressKey(withLearned)).toBe(savedConnectionAddressKey(lanOnly));
   });
 });

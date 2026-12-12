@@ -18,7 +18,6 @@ import {
   EnvironmentId,
   resolveEnvironmentMachineKind,
 } from "@t3tools/contracts";
-import { orderPinnedEnvironmentsFirst } from "@t3tools/client-runtime/state/presentation";
 import {
   isAtomCommandInterrupted,
   settlePromise,
@@ -43,8 +42,6 @@ import type { AddEnvironmentPrefill } from "./AddEnvironmentDialog";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { linkPairedWorkstation, usePeerLinkHosts } from "~/state/peerLinks";
-import { PullRequestRoutingSettings } from "./PullRequestRoutingSettings";
-
 import { ScrollArea } from "../ui/scroll-area";
 import {
   AlertDialog,
@@ -242,13 +239,6 @@ function ConnectionsSettingsContent({
     (environment) => !isDesktopLocalConnectionTarget(environment.entry.target),
   );
   const hasPinnedListedEnvironments = listedEnvironments.some((environment) => environment.pinned);
-  const routingEnvironments = orderPinnedEnvironmentsFirst(
-    [
-      ...(primaryEnvironment ? [primaryEnvironment] : []),
-      ...savedEnvironments.filter((environment) => environment.entry.enabled),
-    ].filter((environment) => environment.connection.phase !== "unsupported"),
-    (environment) => environment.pinned,
-  );
   const [desktopAccessManagementMutationError, setDesktopAccessManagementMutationError] = useState<
     string | null
   >(null);
@@ -1246,7 +1236,6 @@ function ConnectionsSettingsContent({
             />
           ))
         : null}
-      <PullRequestRoutingSettings environments={routingEnvironments} />
     </SettingsPageContainer>
   );
 }

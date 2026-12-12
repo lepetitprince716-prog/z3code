@@ -1124,11 +1124,11 @@ describe("buildThreadFeed", () => {
     expect(presentedIds(subagent)).toEqual(["message-user", "run-fold:run-1", "message-final"]);
   });
 
-  it("keeps a substantive reply visible before a trailing watch_pull_request wrap-up", () => {
+  it("keeps a substantive reply visible before a trailing wait tool wrap-up", () => {
     const watchTool: OrchestrationV2TurnItem = {
       ...base("item-watch", "2026-06-20T00:00:03.000Z", 3),
       type: "dynamic_tool",
-      toolName: "mcp__t3-code__watch_pull_request",
+      toolName: "mcp__t3-code__t3_background_wait",
       input: { number: 25632 },
       output: { watching: true },
     };

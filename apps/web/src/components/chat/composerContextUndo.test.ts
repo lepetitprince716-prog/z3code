@@ -67,7 +67,6 @@ describe("reconcileAttachmentContextReferences", () => {
     expect(
       buildMessageContext({
         terminalContexts: [],
-        reviewComments: [],
         previewAnnotations: restored.annotationsToRestore.map((entry) => entry.annotation),
         attachments: [
           {

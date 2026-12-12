@@ -125,26 +125,21 @@ describe("scoped settings targets", () => {
   it("resolves each member's effective settings and source at project scope", () => {
     const overridden = environment("Server", {
       settings: {
-        sidebarAutoSettleKeepPullRequests: false,
-        projectSettingsOverrides: { [projectId]: { sidebarAutoSettleKeepPullRequests: true } },
+        threadTitleInstructions: "initial",
+        projectSettingsOverrides: { [projectId]: { threadTitleInstructions: "custom" } },
       },
     });
     const targets = resolveScopedSettingsTargets(project, [laptop, overridden]);
     expect(
-      targets.map((target) => [
-        target.projectId,
-        target.settings.sidebarAutoSettleKeepPullRequests,
-      ]),
+      targets.map((target) => [target.projectId, target.settings.threadTitleInstructions]),
     ).toEqual([
-      [projectId, true],
-      [laptopProjectId, false],
+      [projectId, "custom"],
+      [laptopProjectId, ""],
     ]);
-    expect(scopedSettingsSource(targets, ["sidebarAutoSettleKeepPullRequests"])).toBe("mixed");
-    expect(scopedSettingsSource([targets[0]!], ["sidebarAutoSettleKeepPullRequests"])).toBe(
-      "project",
-    );
+    expect(scopedSettingsSource(targets, ["threadTitleInstructions"])).toBe("mixed");
+    expect(scopedSettingsSource([targets[0]!], ["threadTitleInstructions"])).toBe("project");
     expect(scopedSettingsSource(targets, ["promptSuggestionsEnabled"])).toBe("environment");
-    expect(scopedSettingsAreMixed(targets, ["sidebarAutoSettleKeepPullRequests"])).toBe(true);
+    expect(scopedSettingsAreMixed(targets, ["threadTitleInstructions"])).toBe(true);
   });
 });
 
@@ -242,8 +237,8 @@ describe("scoped settings writes", () => {
     it("reports a dropped toggle", async () => {
       expect(
         await outcome(
-          planScopedSettingsPatch(all, environments, { reviewGuidesEnabled: true }),
-          upgradedLaptop({ reviewGuidesEnabled: true }),
+          planScopedSettingsPatch(all, environments, { snoozeLimitedThreads: true }),
+          upgradedLaptop({ snoozeLimitedThreads: true }),
         ),
       ).toEqual({ saved: [laptop.label], failed: unsupported });
     });
@@ -251,7 +246,7 @@ describe("scoped settings writes", () => {
     it("accepts a write that matches what the environment already had", async () => {
       expect(
         await outcome(
-          planScopedSettingsPatch(all, environments, { reviewGuidesEnabled: false }),
+          planScopedSettingsPatch(all, environments, { snoozeLimitedThreads: false }),
           upgradedLaptop({}),
         ),
       ).toEqual({ saved: [laptop.label, server.label], failed: [] });
@@ -263,13 +258,13 @@ describe("scoped settings writes", () => {
     const persistClient = vi.fn();
     await persistScopedSettingsPatch(
       planScopedSettingsPatch(named, environments, {
-        diffIgnoreWhitespace: false,
+        wordWrap: false,
         promptSuggestionsEnabled: true,
       }),
       persistServer,
       persistClient,
     );
-    expect(persistClient).toHaveBeenCalledExactlyOnceWith({ diffIgnoreWhitespace: false });
+    expect(persistClient).toHaveBeenCalledExactlyOnceWith({ wordWrap: false });
     expect(persistServer).toHaveBeenCalledExactlyOnceWith({
       environmentId: server.environmentId,
       input: { patch: { promptSuggestionsEnabled: true } },
@@ -279,11 +274,11 @@ describe("scoped settings writes", () => {
   it("writes project overrides into each member's entry on its environment", () => {
     const withExisting = environment("Server", {
       settings: {
-        projectSettingsOverrides: { [projectId]: { sidebarAutoSettleOnMerge: false } },
+        projectSettingsOverrides: { [projectId]: { branchNamePrefix: "initial" } },
       },
     });
     const plan = planScopedSettingsPatch(project, [laptop, withExisting], {
-      sidebarAutoSettleKeepPullRequests: true,
+      threadTitleInstructions: "custom",
     });
     expect(plan.unavailableReason).toBeNull();
     expect(plan.serverWrites).toEqual([
@@ -293,10 +288,7 @@ describe("scoped settings writes", () => {
         previous: expect.anything(),
         patch: {
           projectSettingsOverrides: {
-            [projectId]: {
-              sidebarAutoSettleOnMerge: false,
-              sidebarAutoSettleKeepPullRequests: true,
-            },
+            [projectId]: { branchNamePrefix: "initial", threadTitleInstructions: "custom" },
           },
         },
       },
@@ -305,16 +297,12 @@ describe("scoped settings writes", () => {
         label: laptop.label,
         previous: expect.anything(),
         patch: {
-          projectSettingsOverrides: {
-            [laptopProjectId]: { sidebarAutoSettleKeepPullRequests: true },
-          },
+          projectSettingsOverrides: { [laptopProjectId]: { threadTitleInstructions: "custom" } },
         },
       },
     ]);
     expect(
-      planScopedSettingsPatch(checkout, [laptop, server], {
-        sidebarAutoSettleKeepPullRequests: true,
-      }),
+      planScopedSettingsPatch(checkout, [laptop, server], { threadTitleInstructions: "custom" }),
     ).toMatchObject({
       serverWrites: [{ environmentId: server.environmentId }],
     });
@@ -330,7 +318,7 @@ describe("scoped settings writes", () => {
       settings: {
         projectSettingsOverrides: {
           [projectId]: {
-            sidebarAutoSettleKeepPullRequests: true,
+            threadTitleInstructions: "custom",
             worktreeCleanup: {
               mode: "custom",
               rules: {
@@ -361,7 +349,7 @@ describe("scoped settings writes", () => {
     expect(plan.serverWrites.map((write) => write.patch.projectSettingsOverrides)).toEqual([
       {
         [projectId]: {
-          sidebarAutoSettleKeepPullRequests: true,
+          threadTitleInstructions: "custom",
           worktreeCleanup: {
             mode: "custom",
             rules: {
@@ -394,7 +382,7 @@ describe("scoped settings writes", () => {
     expect(
       planScopedSettingsClear(checkout, [customized], ["worktreeCleanup"]).serverWrites[0]?.patch,
     ).toEqual({
-      projectSettingsOverrides: { [projectId]: { sidebarAutoSettleKeepPullRequests: true } },
+      projectSettingsOverrides: { [projectId]: { threadTitleInstructions: "custom" } },
     });
     expect(
       planScopedSettingsPatch(project, [machine, customized], {
@@ -417,7 +405,7 @@ describe("scoped settings writes", () => {
     for (const scope of [project, checkout]) {
       expect(
         planScopedSettingsPatch(scope, environments, {
-          pullRequestLinksOpenInApp: false,
+          fontSizeInterface: 15,
         }),
       ).toMatchObject({
         clientPatch: {},
@@ -441,17 +429,14 @@ describe("scoped settings writes", () => {
     const withOverrides = environment("Server", {
       settings: {
         projectSettingsOverrides: {
-          [projectId]: {
-            sidebarAutoSettleKeepPullRequests: true,
-            sidebarAutoSettleOnMerge: false,
-          },
+          [projectId]: { threadTitleInstructions: "custom", branchNamePrefix: "initial" },
         },
       },
     });
     const plan = planScopedSettingsClear(
       checkout,
       [laptop, withOverrides],
-      ["sidebarAutoSettleKeepPullRequests"],
+      ["threadTitleInstructions"],
     );
     expect(plan.serverWrites).toEqual([
       {
@@ -459,7 +444,7 @@ describe("scoped settings writes", () => {
         label: server.label,
         previous: expect.anything(),
         patch: {
-          projectSettingsOverrides: { [projectId]: { sidebarAutoSettleOnMerge: false } },
+          projectSettingsOverrides: { [projectId]: { branchNamePrefix: "initial" } },
         },
       },
     ]);
@@ -467,7 +452,7 @@ describe("scoped settings writes", () => {
       planScopedSettingsClear(
         checkout,
         [laptop, withOverrides],
-        ["sidebarAutoSettleKeepPullRequests", "sidebarAutoSettleOnMerge"],
+        ["threadTitleInstructions", "branchNamePrefix"],
       ).serverWrites[0]?.patch,
     ).toEqual({ projectSettingsOverrides: { [projectId]: null } });
   });
@@ -475,7 +460,7 @@ describe("scoped settings writes", () => {
   it("never substitutes an environment-default write for an invalid scope", () => {
     const scope = resolveSettingsScope({ machine: "removed" }, [group], environments);
     const plan = planScopedSettingsPatch(scope, environments, {
-      sidebarAutoSettleOnMerge: false,
+      branchNamePrefix: "initial",
     });
     expect(plan.serverWrites).toEqual([]);
     expect(plan.hasClientWrite).toBe(false);
@@ -502,7 +487,7 @@ describe("scoped settings writes", () => {
       .mockRejectedValueOnce(new Error("Disconnected during save"))
       .mockResolvedValueOnce({ _tag: "Success" });
     const result = await persistScopedSettingsPatch(
-      planScopedSettingsPatch(scope, selected, { sidebarAutoSettleOnMerge: false }),
+      planScopedSettingsPatch(scope, selected, { branchNamePrefix: "initial" }),
       persistServer,
       vi.fn(),
     );
@@ -536,7 +521,7 @@ describe("scoped settings writes", () => {
     it("keeps every edit and reset while the client's copy trails its saves", async () => {
       let copy: ServerSettings = {
         ...DEFAULT_SERVER_SETTINGS,
-        projectSettingsOverrides: { [projectId]: { sidebarAutoSettleOnMerge: false } },
+        projectSettingsOverrides: { [projectId]: { branchNamePrefix: "initial" } },
       };
       const host = saving(copy);
       // No config push arrives, so the client's copy stays as it was before the first save.
@@ -545,16 +530,16 @@ describe("scoped settings writes", () => {
         write([environment("Server", { settings: copy })], plan, host.persistServer, vi.fn());
       await Promise.all([
         save((current) =>
-          planScopedSettingsPatch(checkout, current, { sidebarAutoSettleKeepPullRequests: true }),
+          planScopedSettingsPatch(checkout, current, { threadTitleInstructions: "custom" }),
         ),
-        save((current) => planScopedSettingsClear(checkout, current, ["sidebarAutoSettleOnMerge"])),
+        save((current) => planScopedSettingsClear(checkout, current, ["branchNamePrefix"])),
         save((current) =>
-          planScopedSettingsPatch(checkout, current, { removeAgentCreditsOnMerge: true }),
+          planScopedSettingsPatch(checkout, current, { continueThreadsAfterServerUpdate: true }),
         ),
       ]);
       expect(host.stored().projectSettingsOverrides[projectId]).toEqual({
-        sidebarAutoSettleKeepPullRequests: true,
-        removeAgentCreditsOnMerge: true,
+        threadTitleInstructions: "custom",
+        continueThreadsAfterServerUpdate: true,
       });
       // The first save's push arrives late, after the newer saves have finished.
       copy = (await host.persistServer.mock.results[0]!.value).value;
@@ -562,8 +547,8 @@ describe("scoped settings writes", () => {
         planScopedSettingsPatch(checkout, current, { defaultThreadEnvMode: "worktree" }),
       );
       expect(host.stored().projectSettingsOverrides[projectId]).toEqual({
-        sidebarAutoSettleKeepPullRequests: true,
-        removeAgentCreditsOnMerge: true,
+        threadTitleInstructions: "custom",
+        continueThreadsAfterServerUpdate: true,
         defaultThreadEnvMode: "worktree",
       });
     });
@@ -581,9 +566,9 @@ describe("scoped settings writes", () => {
         );
         copy = host.stored();
       };
-      await edit({ sidebarAutoSettleKeepPullRequests: true });
+      await edit({ threadTitleInstructions: "custom" });
       const restored = host.stored().projectSettingsOverrides[projectId]!;
-      await edit({ removeAgentCreditsOnMerge: true });
+      await edit({ continueThreadsAfterServerUpdate: true });
       // Another client restores the first save's override, and its push reaches this client.
       await host.persistServer({
         input: { patch: { projectSettingsOverrides: { [projectId]: restored } } },
@@ -591,7 +576,7 @@ describe("scoped settings writes", () => {
       copy = host.stored();
       await edit({ defaultThreadEnvMode: "worktree" });
       expect(host.stored().projectSettingsOverrides[projectId]).toEqual({
-        sidebarAutoSettleKeepPullRequests: true,
+        threadTitleInstructions: "custom",
         defaultThreadEnvMode: "worktree",
       });
     });
@@ -611,20 +596,20 @@ describe("scoped settings writes", () => {
         Promise.all(
           host.persistServer.mock.results.map(async (result) => (await result.value).value),
         );
-      await edit({ sidebarAutoSettleKeepPullRequests: true });
-      await edit({ sidebarAutoSettleKeepPullRequests: false });
-      await edit({ sidebarAutoSettleKeepPullRequests: true });
+      await edit({ threadTitleInstructions: "custom" });
+      await edit({ threadTitleInstructions: "initial" });
+      await edit({ threadTitleInstructions: "custom" });
       const [first, second] = await responses();
       copy = first!;
-      await edit({ removeAgentCreditsOnMerge: true });
+      await edit({ continueThreadsAfterServerUpdate: true });
       // The same copy is still current for the next edit.
-      await edit({ sidebarAutoSettleOnMerge: true });
+      await edit({ branchNamePrefix: "custom" });
       copy = second!;
       await edit({ defaultThreadEnvMode: "worktree" });
       expect(host.stored().projectSettingsOverrides[projectId]).toEqual({
-        sidebarAutoSettleKeepPullRequests: true,
-        removeAgentCreditsOnMerge: true,
-        sidebarAutoSettleOnMerge: true,
+        threadTitleInstructions: "custom",
+        continueThreadsAfterServerUpdate: true,
+        branchNamePrefix: "custom",
         defaultThreadEnvMode: "worktree",
       });
     });
@@ -641,25 +626,23 @@ describe("scoped settings writes", () => {
           vi.fn(),
         );
       host.persistServer.mockRejectedValueOnce(new Error("Disconnected"));
-      expect(
-        (await edit({ sidebarAutoSettleKeepPullRequests: true })).failedEnvironments,
-      ).toMatchObject([{ message: "Disconnected" }]);
-      expect((await edit({ sidebarAutoSettleKeepPullRequests: true })).savedEnvironmentCount).toBe(
-        1,
-      );
+      expect((await edit({ threadTitleInstructions: "custom" })).failedEnvironments).toMatchObject([
+        { message: "Disconnected" },
+      ]);
+      expect((await edit({ threadTitleInstructions: "custom" })).savedEnvironmentCount).toBe(1);
       // Another client replaces the override, and its push reaches this client.
       await host.persistServer({
         input: {
           patch: {
-            projectSettingsOverrides: { [projectId]: { sidebarAutoSettleOnMerge: false } },
+            projectSettingsOverrides: { [projectId]: { branchNamePrefix: "initial" } },
           },
         },
       });
       copy = host.stored();
-      await edit({ removeAgentCreditsOnMerge: true });
+      await edit({ continueThreadsAfterServerUpdate: true });
       expect(host.stored().projectSettingsOverrides[projectId]).toEqual({
-        sidebarAutoSettleOnMerge: false,
-        removeAgentCreditsOnMerge: true,
+        branchNamePrefix: "initial",
+        continueThreadsAfterServerUpdate: true,
       });
     });
   });
@@ -688,7 +671,6 @@ describe("partial object patches at project scope", () => {
           sourceControlWritingStyle: {
             mode: "custom" as const,
             customInstructions: "Keep it short.",
-            followChangeRequestTemplates: false,
           },
         },
       },
@@ -720,7 +702,6 @@ describe("partial object patches at project scope", () => {
           sourceControlWritingStyle: {
             mode: "custom",
             customInstructions: "Be terse.",
-            followChangeRequestTemplates: false,
           },
         },
       },
@@ -741,8 +722,6 @@ describe("model selection patches at project scope", () => {
       projectSettingsOverrides: {
         [projectId]: {
           defaultModelSelection: saved,
-          sourceControlWriterModelSelection: saved,
-          reviewGuideModelSelection: saved,
           textGenerationModelSelection: saved,
         },
       },
@@ -753,14 +732,10 @@ describe("model selection patches at project scope", () => {
   it("replaces old options when changing model selections", () => {
     const plan = planScopedSettingsPatch(checkout, [customized], {
       defaultModelSelection: { instanceId: claude, model: "claude-opus-4-8" },
-      sourceControlWriterModelSelection: { instanceId: codex, model: "gpt-5.6-mini" },
-      reviewGuideModelSelection: { instanceId: codex, model: "gpt-5.6-mini" },
       textGenerationModelSelection: { instanceId: claude, model: "claude-sonnet-4-6" },
     });
     expect(plan.serverWrites[0]?.patch.projectSettingsOverrides?.[projectId]).toEqual({
       defaultModelSelection: { instanceId: claude, model: "claude-opus-4-8" },
-      sourceControlWriterModelSelection: { instanceId: codex, model: "gpt-5.6-mini" },
-      reviewGuideModelSelection: { instanceId: codex, model: "gpt-5.6-mini" },
       textGenerationModelSelection: { instanceId: claude, model: "claude-sonnet-4-6" },
     });
   });

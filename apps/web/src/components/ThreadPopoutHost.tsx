@@ -10,7 +10,6 @@ import { ComposerHandleContext } from "../composerHandleContext";
 import { useStableCallback } from "../hooks/useStableCallback";
 import type { SideChatParentPanel } from "../lib/sideChatPane";
 import { useRightPanelStore } from "../rightPanelStore";
-import { useDiffPanelStore } from "../diffPanelStore";
 import { OwnerWindowContext } from "../lib/ownerWindow";
 import { useQuietThreadShell } from "../state/entities";
 import { useEnvironmentShellStatus } from "../state/shell";
@@ -70,7 +69,7 @@ function ThreadPopoutWindow({ popout }: { readonly popout: ThreadPopout }) {
     void window.desktopBridge?.revealWindow();
     void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(threadRef) });
   });
-  // A file, pull request, preview or diff opened from the pop-out lands in this thread's right
+  // A file opened from the pop-out lands in this thread's right
   // panel, which only the main window draws.
   const panelOpen = useRightPanelStore((state) => state.byThreadKey[popout.key]?.isOpen === true);
   const panelActions = useRightPanelStore(
@@ -85,10 +84,6 @@ function ThreadPopoutWindow({ popout }: { readonly popout: ThreadPopout }) {
   if (gone) return null;
   const panel: SideChatParentPanel = {
     hostRef: threadRef,
-    openToolDiff: (target) => {
-      useDiffPanelStore.getState().selectToolCall(threadRef, target);
-      useRightPanelStore.getState().open(threadRef, "diff");
-    },
     runShellCommand: returnToMainWindow,
   };
   return createPortal(

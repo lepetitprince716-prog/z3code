@@ -1,3 +1,8 @@
+import {
+  repositoryFilePath,
+  turnChanges,
+  turnHasChanges,
+} from "@t3tools/client-runtime/state/thread-repositories";
 import { T, useGT, useMessages, Var } from "gt-react";
 import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import type { ThreadRunSummary } from "@t3tools/client-runtime/state/models";
@@ -14,7 +19,6 @@ import {
 } from "@t3tools/client-runtime/state/threads";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
-import type { ToolCallDiffTarget } from "../../diffPanelStore";
 import { AudioPreviewUnmountContext } from "../files/AudioPreview";
 import { ThreadFindTimelineContext } from "./ThreadFindProvider";
 import { MarkdownFindContext } from "./markdownFindContext";
@@ -109,7 +113,6 @@ import { type ThreadFindMatch } from "./threadFind";
 import { useThreadFindNavigation } from "./useThreadFindNavigation";
 import { TooltipProvider, TooltipScrollDismissArea } from "../ui/tooltip";
 import { WorktreeSetupCard } from "./WorktreeSetupCard";
-import { useOpenPrLink } from "~/lib/openPullRequestLink";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { cn } from "~/lib/utils";
 import { type TimestampFormat } from "@t3tools/contracts/settings";
@@ -292,7 +295,6 @@ interface MessagesTimelineProps {
   displayThreadKey?: string;
   /** Off where another region already speaks the thread's status, like a subagent's bar. */
   announceTurnStatus?: boolean;
-  onOpenToolDiff?: (target: ToolCallDiffTarget) => void;
   onOpenThread: (
     threadId: OrchestrationV2TurnItem["threadId"],
     environmentId?: EnvironmentId,
@@ -414,7 +416,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
   routeThreadKey,
   displayThreadKey,
   announceTurnStatus = true,
-  onOpenToolDiff,
   onOpenThread,
   parentThreadLink = null,
   workflowOpening = null,
@@ -512,7 +513,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
     setExpandedAttemptIds(paintedExpandedAttemptIds);
   }
   const citationThreadRef = parseScopedThreadKey(routeThreadKey);
-  const openPullRequest = useOpenPrLink(citationThreadRef ?? undefined);
   const [minimapStripMap] = useState(() => new Map<string, HTMLSpanElement>());
   const normalizedFindQuery = findQuery.trim();
   const findActive = findExpanded;
@@ -1266,8 +1266,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
     onFileOpen,
     onUseArtifactTemplate,
     onFileDownload,
-    openPullRequest,
-    onOpenToolDiff,
     onOpenThread,
     workflowOpening,
     onForkFromRun,
@@ -1922,7 +1920,12 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       {row.kind === "context-compaction" ? <ContextCompactionTimelineRow row={row} /> : null}
       {row.kind === "message" && row.message.role === "user" ? <UserMessageRow row={row} /> : null}
       {row.kind === "message" && row.message.role === "assistant" ? (
-        <AssistantTimelineRow row={row} />
+        <>
+          <AssistantTimelineRow row={row} />
+          {row.changedFiles && turnHasChanges(row.changedFiles) ? (
+            <TurnChangedFiles summary={row.changedFiles} />
+          ) : null}
+        </>
       ) : null}
       {row.kind === "assistant-meta" ? <AssistantMetaTimelineRow row={row} /> : null}
       {row.kind === "proposed-plan" ? <ProposedPlanTimelineRow row={row} /> : null}
@@ -2151,6 +2154,35 @@ function AttemptFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "at
         </span>
       </button>
       {loading ? <WorkHistorySkeleton /> : null}
+    </div>
+  );
+}
+
+function TurnChangedFiles({ summary }: { summary: TurnDiffSummary }) {
+  const { rootFiles, repositories, totals } = turnChanges(summary);
+  const files = [
+    ...rootFiles,
+    ...repositories.flatMap((repository) =>
+      repository.files.map((file) => ({
+        ...file,
+        path: repositoryFilePath(repository.relativePath ?? "", file.path),
+      })),
+    ),
+  ];
+  return (
+    <div className="mt-2 text-xs text-muted-foreground">
+      <p>
+        <T>Changed files</T> · {totals.count}
+      </p>
+      <ul className="mt-1 space-y-1">
+        {files.map(({ path, additions, deletions }) => (
+          <li key={path} className="flex gap-2">
+            <span className="min-w-0 wrap-anywhere font-mono">{path}</span>
+            <span className="shrink-0 tabular-nums text-diff-addition">+{additions}</span>
+            <span className="shrink-0 tabular-nums text-diff-deletion">−{deletions}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

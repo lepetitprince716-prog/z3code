@@ -296,49 +296,23 @@ const makeFixture = Effect.fn("makeAntigravityTextGenerationFixture")(function* 
 
 it.layer(NodeServices.layer)("AntigravityTextGeneration", (it) => {
   it.effect.each([true])(
-    "generates all helper types and cleans up with startupSkills=%s",
+    "generates a thread title and cleans up with startupSkills=%s",
     (startupSkills) =>
       Effect.gen(function* () {
         const fixture = yield* makeFixture({
           startupSkills,
-          outputs: [
-            '{"subject":"  Repair Google login.\\nExtra line","body":"  Keep the remote callback.  "}',
-            '```json\n{"title":" Repair Google login\\nExtra line","body":"  ## Summary\\nSupport remote callbacks.  "}\n```',
-            '{"title":"  \\"Repair Google login\\"  "}',
-          ],
+          outputs: ['{"title":"  \\"Repair Google login\\"  "}'],
         });
-        const common = { cwd: fixture.projectDirectory, modelSelection };
-        expect(
-          yield* fixture.textGeneration.generateCommitMessage({
-            ...common,
-            branch: "feature/login",
-            stagedSummary: "M login.ts",
-            stagedPatch: "+handleRemoteCallback()",
-          }),
-        ).toEqual({
-          subject: "Repair Google login",
-          body: "Keep the remote callback.",
-        });
-        expect(
-          yield* fixture.textGeneration.generatePrContent({
-            ...common,
-            baseBranch: "main",
-            headBranch: "feature/login",
-            commitSummary: "Repair login",
-            diffSummary: "M login.ts",
-            diffPatch: "+handleRemoteCallback()",
-          }),
-        ).toEqual({ title: "Repair Google login", body: "## Summary\nSupport remote callbacks." });
         expect(yield* fixture.textGeneration.generateThreadTitle(fixture.titleInput)).toEqual({
           title: "Repair Google login",
         });
-        expect(new Set(fixture.state.workspaces).size).toBe(3);
+        expect(new Set(fixture.state.workspaces).size).toBe(1);
         expect(fixture.state.workspaces).not.toContain(fixture.projectDirectory);
-        expect(fixture.state.nativeFilesAtClose).toEqual([true, true, true]);
-        expect(fixture.state.selectedModes).toEqual(["default", "default", "default"]);
-        expect(fixture.state.selectedModels).toEqual(Array(3).fill(modelSelection.model));
+        expect(fixture.state.nativeFilesAtClose).toEqual([true]);
+        expect(fixture.state.selectedModes).toEqual(["default"]);
+        expect(fixture.state.selectedModels).toEqual(Array(1).fill(modelSelection.model));
         expect(fixture.state.prompts[0]?.prompt).toEqual([
-          { type: "text", text: expect.stringContaining("+handleRemoteCallback()") },
+          { type: "text", text: expect.stringContaining("Repair Google login") },
         ]);
         yield* fixture.assertCleaned;
       }),

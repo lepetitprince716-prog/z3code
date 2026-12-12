@@ -12,12 +12,6 @@ import { EnvironmentThemeId } from "./server.ts";
 
 const ASSET_PATH_MAX_LENGTH = 1024;
 
-/**
- * The wire tag of a source control host's credentialed media. It names GitHub because GitHub had
- * it first, and servers and clients of different releases must keep understanding each other.
- */
-export const SOURCE_CONTROL_MEDIA_ASSET = "github-media" as const;
-
 export const NativeAppIconReference = Schema.Union([
   ToolActivityNativeAppReference,
   Schema.TaggedStruct("app-path", {
@@ -69,11 +63,6 @@ export const AssetResource = Schema.Union([
   // names the change request's repository, which can differ from the checkout at `cwd`.
   Schema.TaggedStruct("environment-theme-background", {
     themeId: EnvironmentThemeId,
-  }),
-  Schema.TaggedStruct(SOURCE_CONTROL_MEDIA_ASSET, {
-    cwd: TrimmedNonEmptyString.check(Schema.isMaxLength(ASSET_PATH_MAX_LENGTH)),
-    url: TrimmedNonEmptyString.check(Schema.isMaxLength(2048)),
-    repository: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(512))),
   }),
 ]);
 export type AssetResource = typeof AssetResource.Type;
@@ -319,16 +308,6 @@ export class AssetSigningKeyLoadError extends Schema.TaggedError<AssetSigningKey
   }
 }
 
-// The tag predates the rename and stays: clients on either side of an update decode it.
-export class AssetSourceControlMediaUrlValidationError extends Schema.TaggedError<AssetSourceControlMediaUrlValidationError>()(
-  "AssetGitHubMediaUrlValidationError",
-  {},
-) {
-  override get message(): string {
-    return "Only media a source control host keeps behind a credential can be fetched with one.";
-  }
-}
-
 export const AssetAccessError = Schema.Union([
   AssetWorkspaceContextNotFoundError,
   AssetWorkspaceContextResolutionError,
@@ -342,7 +321,6 @@ export const AssetAccessError = Schema.Union([
   AssetProjectFaviconResolutionError,
   AssetProjectFaviconInspectionError,
   AssetProjectFaviconNotFoundError,
-  AssetSourceControlMediaUrlValidationError,
   AssetSigningKeyLoadError,
 ]);
 export type AssetAccessError = typeof AssetAccessError.Type;

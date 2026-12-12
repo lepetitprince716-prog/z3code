@@ -9,8 +9,6 @@ import type {
   SideThreadOpenTarget,
 } from "@t3tools/contracts";
 
-import type { ToolCallDiffTarget } from "../diffPanelStore";
-
 import { getClientSettings } from "../hooks/useSettings";
 import { isElementOfAnyWindow } from "./ownerWindow";
 import { rightPanelHostRef, useRightPanelStore } from "../rightPanelStore";
@@ -20,15 +18,10 @@ export function isInSideChatPane(target: EventTarget | null): boolean {
   return isElementOfAnyWindow(target) && target.closest("[data-side-chat-pane]") !== null;
 }
 
-/**
- * Opens an embedded side thread's tool diffs in its parent's diff panel and runs its shell commands
- * in the parent's terminal drawer, since the embedded view hides its own. Other panel actions reach
- * the parent through `hostRightPanel`; diff selection and the drawer are not panel state.
- */
+/** Shell commands from an embedded side thread run in its parent’s terminal drawer. */
 export interface SideChatParentPanel {
   /** The thread whose panel shows the embedded one. */
   readonly hostRef: ScopedThreadRef;
-  readonly openToolDiff: (target: ToolCallDiffTarget) => void;
   readonly runShellCommand: (command: string) => void;
 }
 

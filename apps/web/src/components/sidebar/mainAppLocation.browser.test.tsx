@@ -3,26 +3,16 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
-import {
-  startMainAppLocationTracking,
-  useCloseAppModal,
-  useNavigateToMainApp,
-} from "./mainAppLocation";
+import { startMainAppLocationTracking, useCloseAppModal } from "./mainAppLocation";
 
 const THREAD_PATH = "/environment-one/thread-one";
 
 function ReturnControls() {
   const closeAppModal = useCloseAppModal();
-  const navigateToMainApp = useNavigateToMainApp();
   return (
-    <>
-      <button type="button" onClick={() => void closeAppModal()}>
-        Close modal
-      </button>
-      <button type="button" onClick={() => void navigateToMainApp()}>
-        Back to app
-      </button>
-    </>
+    <button type="button" onClick={() => void closeAppModal()}>
+      Close modal
+    </button>
   );
 }
 

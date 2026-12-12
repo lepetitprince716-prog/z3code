@@ -859,7 +859,7 @@ describe("sidebar thread card layout", () => {
       threadId === ThreadId.make("thread-linked") ? RUNNING_TERMINALS : [],
     );
     stack.defer(() => vi.mocked(useThreadRunningTerminalIds).mockRestore());
-    // A server config is what lets rows show linked pull requests and issues.
+    // Keep the older link fields in the fixture to check that rows ignore them.
     const serverConfig = {
       environment: { capabilities: {} },
     } as unknown as EnvironmentServerConfig;
@@ -894,9 +894,7 @@ describe("sidebar thread card layout", () => {
     for (const state of states) {
       await expect.element(screen.getByText(thread(state).title).first()).toBeVisible();
     }
-    if (!("hidden" in layout && layout.hidden.includes("pullRequest"))) {
-      await expect.element(screen.getByRole("link", { name: /PR #4242/ })).toBeInTheDocument();
-    }
+    await expect.element(screen.getByRole("link", { name: /PR #4242/ })).not.toBeInTheDocument();
     for (const [index, state] of states.entries()) {
       const item = screen.container.querySelector<HTMLElement>(
         `[data-thread-item$="thread-${state}"]`,

@@ -16,7 +16,6 @@ import {
 } from "../../lib/windowControlsOverlay";
 
 import { cn } from "~/lib/utils";
-import { AttachmentImage } from "../media/AttachmentImage";
 
 const MAX_ZOOM = 8;
 
@@ -257,9 +256,7 @@ export function ZoomableImage({
           setDragging(false);
         }}
       >
-        <AttachmentImage
-          name={name}
-          mimeType={mimeType}
+        <img
           src={src}
           alt={name}
           draggable={false}

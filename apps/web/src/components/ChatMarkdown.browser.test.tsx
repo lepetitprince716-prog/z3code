@@ -1,6 +1,5 @@
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
-import { type ReactElement } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
@@ -9,7 +8,6 @@ import "../index.css";
 
 import { filesystemEnvironment } from "../state/filesystem";
 import { useRightPanelStore } from "../rightPanelStore";
-import { setMarkdownTaskChecked } from "@t3tools/shared/markdownTaskEdits";
 import { HostImageUrlContext } from "./chat/hostImageUrl";
 import { markdownTree } from "../markdown/wordsHast";
 
@@ -372,36 +370,6 @@ describe("ChatMarkdown streaming", () => {
       await rerender(message(text));
       expect(runButtons()).toHaveLength(0);
     }
-  });
-
-  it("edits the current task text and marker after reusing a renderer", async () => {
-    setup();
-    let editedText: string | undefined;
-    let rerender: (next: ReactElement) => Promise<void> = async () => {};
-    const message = (text: string): ReactElement => (
-      <ChatMarkdown
-        cwd="/tmp/project"
-        text={text}
-        onTaskListChange={({ markerOffset, checked }) => {
-          editedText = setMarkdownTaskChecked(text, markerOffset, checked);
-          void rerender(message(editedText));
-        }}
-      />
-    );
-    await using rendered = await render(message("- [ ] First\n- [ ] Second"));
-    rerender = rendered.rerender;
-    const { container } = rendered;
-    const checkboxes = () => container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
-    const original = checkboxes()[1]!;
-    await rerender(message("- [ ] A longer first task\n- [ ] Second"));
-    expect(checkboxes()[1]).toBe(original);
-
-    await act(async () => original.click());
-    expect(editedText).toBe("- [ ] A longer first task\n- [x] Second");
-    await vi.waitFor(() => expect(checkboxes()[1]!.checked).toBe(true));
-    await rerender(message("- [ ] A longer first task\n- [ ] Second"));
-    expect(checkboxes()[1]).toBe(original);
-    expect(checkboxes()[1]!.checked).toBe(false);
   });
 });
 

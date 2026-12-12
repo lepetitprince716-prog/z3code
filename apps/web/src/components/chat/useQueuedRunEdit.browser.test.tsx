@@ -250,7 +250,6 @@ const savedContent = (prompt: string) => ({
   images: [],
   files: [],
   terminalContexts: [],
-  reviewComments: [],
   previewAnnotations: [],
   threadContexts: [],
   environmentContexts: [],

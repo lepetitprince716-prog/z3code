@@ -447,14 +447,11 @@ export function RenderedMarkdownFind(props: {
         capture: true,
         context: () => ({ previewFocus: true }),
         // Focus anywhere in the panel or dialog that shows this preview, such as the header
-        // after a mode change. The file tree beside the preview has its own search.
+        // after a mode change.
         when: () => {
           const focused = document.activeElement;
           const host = surface.closest('[role="dialog"], [data-preview-panel-mode]');
-          return (
-            host?.contains(focused) === true &&
-            focused?.closest("[data-file-browser-panel]") == null
-          );
+          return host?.contains(focused) === true;
         },
       },
     );

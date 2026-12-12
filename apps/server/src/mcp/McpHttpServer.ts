@@ -6,7 +6,6 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
-import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import type * as Types from "effect/Types";
@@ -26,7 +25,6 @@ import * as SessionStore from "../auth/SessionStore.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecutor.ts";
 import { advertisedJsonSchema } from "./advertisedJsonSchema.ts";
-import * as McpClientInput from "./McpClientInput.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as McpToolAccess from "./McpToolAccess.ts";
 import * as McpToolExposure from "./McpToolExposure.ts";
@@ -516,38 +514,6 @@ const withToolSpans = Effect.fn("McpHttpServer.withToolSpans")(function* <A, E, 
   return yield* registration.pipe(Effect.provideService(McpServer.McpServer, tracingServer));
 });
 
-/**
- * A toolkit handler returns its tool's result type, so it cannot answer with a request for the
- * client's input. It leaves one in `McpClientInput` and ends, and that request is the answer.
- */
-const withClientInput = Effect.fn("McpHttpServer.withClientInput")(function* <A, E, R>(
-  registration: Effect.Effect<A, E, R>,
-) {
-  const server = yield* McpServer.McpServer;
-  const sessions = Option.getOrUndefined(
-    yield* Effect.serviceOption(McpProviderSessions.McpProviderSessions),
-  );
-  const askingServer = McpServer.McpServer.of({
-    ...server,
-    addTool: Effect.fn("McpServer.addTool", { attributes: routineSpan })(function (options) {
-      return server.addTool({
-        ...options,
-        handle: Effect.fnUntraced(function* (payload) {
-          const request = yield* Ref.make<McpSchema.InputRequired | undefined>(undefined);
-          const exit = yield* options
-            .handle(payload)
-            .pipe(
-              Effect.provideService(McpClientInput.McpClientInput, { request, sessions }),
-              Effect.exit,
-            );
-          return (yield* Ref.get(request)) ?? (yield* exit);
-        }),
-      });
-    }),
-  });
-  return yield* registration.pipe(Effect.provideService(McpServer.McpServer, askingServer));
-});
-
 /** `McpServer.registerToolkit` advertises the full codec schema; agents get the compact one. */
 const withAdvertisedSchemas = Effect.fn("McpHttpServer.withAdvertisedSchemas")(function* <
   Tools extends Record<string, Tool.Any>,
@@ -601,9 +567,7 @@ export const toolkitRegistration = <Tools extends Record<string, Tool.Any>, EX, 
   Layer.effectDiscard(
     withToolResultCapture(
       withToolSpans(
-        withClientInput(
-          withAdvertisedSchemas(toolkit, McpServer.registerToolkit(decodeAsAdvertised(toolkit))),
-        ),
+        withAdvertisedSchemas(toolkit, McpServer.registerToolkit(decodeAsAdvertised(toolkit))),
       ),
     ),
   ).pipe(

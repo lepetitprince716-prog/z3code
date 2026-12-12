@@ -64,73 +64,11 @@ const flowParser = unified().use(remarkParse).use(remarkGfm).freeze();
 const HTML_FLOW_MAX_CHARS = 8 * 1024;
 // Parsing is far slower than the line scan, so a whole document shares one budget.
 const HTML_PARSE_BUDGET_CHARS = 16 * 1024;
-// Charge for parser startup even when a block is only a few characters long.
-const MIN_FLOW_PARSE_COST = 512;
 const SETEXT_EQUALS = /^ {0,3}=+[ \t]*\r?$/;
 // A plain line in this position cannot be a table, link definition, or block opener.
 const PLAIN_PROSE = /^ {0,3}[\p{L}\p{N}][^|\r]*\r?$/u;
 // "inline-code" is a paragraph line that starts inside a code span opened on an earlier line.
 type FlowLineKind = "indented-code" | "paragraph" | "inline-code";
-
-/** Classifies candidate lines in ascending, 1-based order, with one parse budget per document. */
-export function markdownFlowLineLookup(source: string) {
-  const knownLines = new Map<number, FlowLineKind>();
-  const chunks =
-    source.length <= HTML_PARSE_BUDGET_CHARS
-      ? [{ text: source, lines: Infinity }]
-      : splitMarkdownBlocks(source, 0, knownLines).chunks;
-  let remaining = HTML_PARSE_BUDGET_CHARS;
-  let precedingLines = 0;
-  let chunkIndex = 0;
-  let kinds: ReturnType<typeof classifyFlowLines> | undefined;
-
-  return (line: number) => {
-    const known = knownLines.get(line);
-    if (known) return known;
-    let chunk = chunks[chunkIndex];
-    while (chunk && line > precedingLines + chunk.lines) {
-      precedingLines += chunk.lines;
-      chunk = chunks[++chunkIndex];
-      kinds = undefined;
-    }
-    if (!chunk) return undefined;
-    if (kinds === undefined) {
-      const cost = Math.max(chunk.text.length, MIN_FLOW_PARSE_COST);
-      if (cost > remaining) return undefined;
-      remaining -= cost;
-      kinds = classifyFlowLines(chunk.text);
-    }
-    return kinds.get(line - precedingLines);
-  };
-}
-
-function classifyFlowLines(source: string) {
-  const kinds = new Map<number, FlowLineKind>();
-  const nodes = [...flowParser.parse(source).children];
-  const topLevelCount = nodes.length;
-  const bomOffset = source.startsWith("\uFEFF") ? 1 : 0;
-  for (let i = 0; i < nodes.length; i++) {
-    const node = nodes[i]!;
-    const position = node.position;
-    if (node.type === "paragraph" && position) {
-      for (let line = position.start.line; line <= position.end.line; line++) {
-        kinds.set(line, "paragraph");
-      }
-      if (position.end.line > position.start.line) nodes.push(...node.children);
-    } else if (node.type === "inlineCode" && position) {
-      for (let line = position.start.line + 1; line <= position.end.line; line++) {
-        kinds.set(line, "inline-code");
-      }
-    } else if (node.type === "code" && position && i < topLevelCount) {
-      const first = source[(position.start.offset ?? 0) + bomOffset];
-      if (first !== " " && first !== "\t") continue;
-      for (let line = position.start.line; line <= position.end.line; line++) {
-        kinds.set(line, "indented-code");
-      }
-    } else if ("children" in node) nodes.push(...node.children);
-  }
-  return kinds;
-}
 
 function indentationColumn(whitespace: string, column = 0): number {
   for (const character of whitespace) {
@@ -965,8 +903,6 @@ export interface MarkdownFootnotes {
   readonly stubs: string;
   /** Real footnote definitions in document order for the trailing footnotes section. */
   readonly definitions: string;
-  /** Where each of `definitions` sits in the file, so edits made in the section reach the file. */
-  readonly definitionSpans: readonly (readonly [offset: number, length: number])[];
   /** Referenced footnote labels in document order for each chunk (empty when a chunk has none). */
   readonly chunkRefs: readonly (readonly string[])[];
 }
@@ -1007,8 +943,6 @@ function splitMarkdownBlocks(
   const seenFootnoteKeys = new Set<string>();
   const capturedFootnoteLabels: string[] = [];
   const footnoteDefs: string[] = [];
-  const footnoteDefSpans: (readonly [offset: number, length: number])[] = [];
-  let activeFootnoteOffset = 0;
   let chunkStartLine = 0;
   let first = true;
   let closes: ((line: string) => boolean) | null = null;
@@ -1073,7 +1007,6 @@ function splitMarkdownBlocks(
         capturedFootnoteKeys.add(footnoteLabelKey(activeFootnoteLabel));
         capturedFootnoteLabels.push(activeFootnoteLabel);
         footnoteDefs.push(block);
-        footnoteDefSpans.push([activeFootnoteOffset, block.length]);
         footnoteChars += block.length + 2;
       } else {
         footnoteCapExceeded = true;
@@ -1381,7 +1314,6 @@ function splitMarkdownBlocks(
         const containedStart =
           containerMarkers?.length ?? (listedFootnote ? whitespace.length : -1);
         let footnoteLine = line;
-        let footnoteOffset = lineStarts[lineIndex]!;
         if (containedStart >= 0 && FOOTNOTE_DEFINITION_START.test(line.slice(containedStart))) {
           if (lineIndex > containedFootnotesParsedThrough) {
             // Parse this container's lines once; past the cap its definitions stay local.
@@ -1420,8 +1352,6 @@ function splitMarkdownBlocks(
               const itemColumn = nestedListIndents.findLast((column) => column <= indent);
               const opener = `${emptyListItemOpener(Math.max(itemColumn ?? listContentIndent, indent - 3))}\n`;
               footnoteLine = opener + " ".repeat(indent) + line.slice(whitespace.length);
-              // Shift the span so offsets past the rebuilt indent still map to the file.
-              footnoteOffset -= opener.length + indent - whitespace.length;
             }
           }
           skippedContainedFootnote = containedFootnotesSkipped;
@@ -1438,7 +1368,6 @@ function splitMarkdownBlocks(
             seenFootnoteKeys.add(key);
             activeFootnoteLabel = label;
             activeFootnoteLines = [footnoteLine];
-            activeFootnoteOffset = footnoteOffset;
           } else {
             activeFootnoteLabel = null;
             activeFootnoteLines = null;
@@ -1872,7 +1801,6 @@ function splitMarkdownBlocks(
       footnotes = {
         stubs: capturedFootnoteLabels.map((label) => `[^${label}]: .`).join("\n"),
         definitions: footnoteDefs.join("\n\n"),
-        definitionSpans: footnoteDefSpans,
         chunkRefs,
       };
     }
@@ -1902,7 +1830,6 @@ export function withMarkdownDefinitions(text: string, definitions: string): stri
 
 export interface PreparedMarkdownChunk {
   readonly text: string;
-  readonly offsetShift: number;
   readonly footnotesMode?: "omit" | "omit-seeded" | undefined;
 }
 
@@ -1920,14 +1847,12 @@ export function prepareMarkdownChunk(
   if (!footnotes) {
     return {
       text: withMarkdownDefinitions(chunkText, definitions),
-      offsetShift: definitions ? definitions.length + 2 : 0,
     };
   }
   const refsInChunk = footnotes.chunkRefs[chunkIndex];
   if (!refsInChunk || refsInChunk.length === 0) {
     return {
       text: withMarkdownDefinitions(chunkText, definitions),
-      offsetShift: definitions ? definitions.length + 2 : 0,
       footnotesMode: "omit",
     };
   }
@@ -1949,15 +1874,12 @@ export function prepareMarkdownChunk(
   const prefix = prefixParts.join("\n\n");
   return {
     text: withMarkdownDefinitions(chunkText, prefix),
-    offsetShift: prefix.length + 2,
     footnotesMode: priorRefs.length > 0 ? "omit-seeded" : "omit",
   };
 }
 
 export interface MarkdownFootnotesSection {
   readonly text: string;
-  /** Maps an offset in `text` to the file, or null outside the footnote definitions. */
-  readonly fileOffset: (offset: number) => number | null;
 }
 
 /** Builds the Markdown source for the single trailing footnotes section of a split document. */
@@ -1972,20 +1894,7 @@ export function buildMarkdownFootnotesSection(
   if (definitions) parts.push(definitions);
   parts.push(allRefs.map((label) => `[^${label}]`).join(" "));
   parts.push(footnotes.definitions);
-  const text = parts.join("\n\n");
-  const { definitionSpans } = footnotes;
-  return {
-    text,
-    fileOffset: (offset) => {
-      let start = text.length - footnotes.definitions.length;
-      for (const [fileStart, length] of definitionSpans) {
-        if (offset < start) return null;
-        if (offset < start + length) return fileStart + offset - start;
-        start += length + 2;
-      }
-      return null;
-    },
-  };
+  return { text: parts.join("\n\n") };
 }
 
 /** Maps a footnote backref (`fnref-<fnNumber>` / `fnref-<fnNumber>-<occurrence>`) to its chunk. */

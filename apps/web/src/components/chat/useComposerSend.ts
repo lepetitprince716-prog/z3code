@@ -27,7 +27,6 @@ import {
   type EnvironmentId,
   type ModelSelection,
   type ResponseContextRecord,
-  type ScopedThreadRef,
   type ThreadContextRecord,
   type ThreadId,
   ProviderInteractionMode,
@@ -75,7 +74,6 @@ import {
   finalizePromotedDraftThreadByRef,
   markPromotedDraftThreadByRef,
   restoreFailedDraftThread,
-  checkoutPullRequestUrlToLink,
   composerDraftHasUserContent,
   composerTargetKey,
   type ComposerFileAttachment,
@@ -292,8 +290,6 @@ interface ComposerSendInput {
     runtimeMode: RuntimeMode;
     interactionMode: ProviderInteractionMode;
   }) => Promise<AtomCommandResult<void, unknown>>;
-  /** Links a checked-out pull request to its thread; best effort, failures only logged. */
-  readonly linkCheckoutPullRequest: (threadRef: ScopedThreadRef, url: string) => void;
 }
 
 /**
@@ -370,7 +366,6 @@ export function useComposerSend(input: ComposerSendInput) {
     sideChatDisabledReason,
     handleNewThreadInActiveProject,
     persistThreadSettingsForNextTurn,
-    linkCheckoutPullRequest,
   } = input;
   const linkedEnvironments = useLinkedEnvironments(environmentId);
   const handleNewThread = useNewThreadHandler();
@@ -516,7 +511,6 @@ export function useComposerSend(input: ComposerSendInput) {
           files: draftAfterHold.files,
           terminalContexts: draftAfterHold.terminalContexts,
           previewAnnotations: draftAfterHold.previewAnnotations,
-          reviewComments: draftAfterHold.reviewComments,
           threadContexts: draftAfterHold.threadContexts,
           environmentContexts: draftAfterHold.environmentContexts,
         };
@@ -573,7 +567,6 @@ export function useComposerSend(input: ComposerSendInput) {
         elementContextCount:
           (replyTo === null ? 0 : 1) +
           sendCtx.previewAnnotations.length +
-          sendCtx.reviewComments.length +
           sendCtx.threadContexts.length +
           sendCtx.environmentContexts.length,
       });
@@ -585,7 +578,6 @@ export function useComposerSend(input: ComposerSendInput) {
           sendCtx.files.length > 0 ||
           sendableTerminalContexts.length > 0 ||
           sendCtx.previewAnnotations.length > 0 ||
-          sendCtx.reviewComments.length > 0 ||
           sendCtx.threadContexts.length > 0 ||
           sendCtx.environmentContexts.length > 0)
       ) {
@@ -732,7 +724,6 @@ export function useComposerSend(input: ComposerSendInput) {
       files: composerFiles,
       terminalContexts: composerTerminalContexts,
       previewAnnotations: composerPreviewAnnotations,
-      reviewComments: composerReviewComments,
       threadContexts: composerThreadContexts,
       environmentContexts: composerEnvironmentContexts,
       selectedProvider: ctxSelectedProvider,
@@ -768,7 +759,6 @@ export function useComposerSend(input: ComposerSendInput) {
           images: composerImages,
           files: composerFiles,
           terminalContexts: composerTerminalContexts,
-          reviewComments: composerReviewComments,
           previewAnnotations: composerPreviewAnnotations,
           threadContexts: composerThreadContexts,
           environmentContexts: composerEnvironmentContexts,
@@ -790,7 +780,6 @@ export function useComposerSend(input: ComposerSendInput) {
       terminalContexts: composerTerminalContexts,
       elementContextCount:
         composerPreviewAnnotations.length +
-        composerReviewComments.length +
         composerThreadContexts.length +
         composerEnvironmentContexts.length,
     });
@@ -799,7 +788,6 @@ export function useComposerSend(input: ComposerSendInput) {
       composerFiles.length === 0 &&
       sendableComposerTerminalContexts.length === 0 &&
       composerPreviewAnnotations.length === 0 &&
-      composerReviewComments.length === 0 &&
       composerThreadContexts.length === 0 &&
       composerEnvironmentContexts.length === 0 &&
       replyTo === null;
@@ -848,7 +836,6 @@ export function useComposerSend(input: ComposerSendInput) {
       terminalContexts: composerTerminalContexts,
       sendableTerminalContexts: sendableComposerTerminalContexts,
       previewAnnotations: composerPreviewAnnotations,
-      reviewComments: composerReviewComments,
       threadContexts: composerThreadContexts,
       environmentContexts: composerEnvironmentContexts,
       replyTo,
@@ -858,7 +845,6 @@ export function useComposerSend(input: ComposerSendInput) {
       attachments: composerAttachmentsSnapshot,
       terminalContexts: composerTerminalContextsSnapshot,
       previewAnnotations: composerPreviewAnnotationsSnapshot,
-      reviewComments: composerReviewCommentsSnapshot,
       threadContexts: composerThreadContextsSnapshot,
       environmentContexts: composerEnvironmentContextsSnapshot,
       messageText: messageTextForSend,
@@ -980,7 +966,6 @@ export function useComposerSend(input: ComposerSendInput) {
     const buildOutgoingMessageContext = (attachmentIds: ReadonlyArray<string>) =>
       buildMessageContext({
         terminalContexts: composerTerminalContextsSnapshot,
-        reviewComments: composerReviewCommentsSnapshot,
         previewAnnotations: composerPreviewAnnotationsSnapshot,
         threadContexts: composerThreadContextsSnapshot,
         environmentContexts: composerEnvironmentContextsSnapshot,
@@ -1466,13 +1451,6 @@ export function useComposerSend(input: ComposerSendInput) {
         submissionIntent === "background" && isLocalDraftThread
           ? scopeThreadRef(environmentId, threadIdForSend)
           : null;
-      // Read the live session, not the render snapshot: the draft is finalized away once the
-      // thread exists.
-      const checkoutPullRequestUrl = isLocalDraftThread
-        ? checkoutPullRequestUrlToLink(
-            draftId === null ? null : useComposerDraftStore.getState().getDraftSession(draftId),
-          )
-        : null;
       if (backgroundThreadRef) beginBackgroundDraftSubmissionByRef(backgroundThreadRef);
       const startPromise = startThreadTurn({
         environmentId,
@@ -1526,12 +1504,6 @@ export function useComposerSend(input: ComposerSendInput) {
         failure = startResult;
       } else {
         turnStartSucceeded = true;
-        if (checkoutPullRequestUrl) {
-          linkCheckoutPullRequest(
-            scopeThreadRef(environmentId, threadIdForSend),
-            checkoutPullRequestUrl,
-          );
-        }
         setKeepFullHistory(routeThreadKey, false);
         if (freshArm !== undefined) disarmFreshSession(routeThreadKey, freshArm);
         clearUsageLimitsFor(routeThreadKey);

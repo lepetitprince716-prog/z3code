@@ -10,7 +10,7 @@ export type WireBenchmarkBucketId =
   | "thread-open-paging"
   | "active-streaming-ws"
   | "reconnect-resume"
-  | "terminal-vcs-diff-sse"
+  | "terminal-vcs-files-sse"
   | "telemetry-diagnostics";
 
 export interface WireBenchmarkBucketDefinition {
@@ -25,7 +25,7 @@ export const WIRE_BENCHMARK_BUCKETS: ReadonlyArray<WireBenchmarkBucketDefinition
   { id: "thread-open-paging", label: "Thread Open and Paging", weight: 3 },
   { id: "active-streaming-ws", label: "Active Streaming and WS Framing", weight: 6 },
   { id: "reconnect-resume", label: "Reconnect and Resume", weight: 2 },
-  { id: "terminal-vcs-diff-sse", label: "Terminal, VCS, Diff and SSE", weight: 2 },
+  { id: "terminal-vcs-files-sse", label: "Terminal, VCS, files and SSE", weight: 2 },
   { id: "telemetry-diagnostics", label: "Telemetry and Diagnostics", weight: 2 },
 ];
 
@@ -52,9 +52,8 @@ const WIRE_SCENARIO_IDS = [
   "resume-short-turn",
   "terminal-burst-and-reattach",
   "vcs-status-stream",
-  "review-diff-preview",
+  "projects-read-file",
   "projects-list-entries",
-  "pr-diff-http",
   "sse-event-stream",
   "telemetry-history-poll",
 ] as const;
@@ -159,9 +158,8 @@ const SCENARIO_CEILINGS: Readonly<
     "resume-short-turn": { totalWireBytes: 1_450, totalDecodedBytes: 12_200 },
     "terminal-burst-and-reattach": { totalWireBytes: 4_200, totalDecodedBytes: 26_000 },
     "vcs-status-stream": { totalWireBytes: 1_350, totalDecodedBytes: 12_300 },
-    "review-diff-preview": { totalWireBytes: 2_400, totalDecodedBytes: 66_500 },
+    "projects-read-file": { totalWireBytes: 2_400, totalDecodedBytes: 66_500 },
     "projects-list-entries": { totalWireBytes: 650, totalDecodedBytes: 6_700 },
-    "pr-diff-http": { totalWireBytes: 1_650, totalDecodedBytes: 27_000 },
     "sse-event-stream": { totalWireBytes: 22_000, totalDecodedBytes: 20_000 },
     "telemetry-history-poll": { totalWireBytes: 2_950, totalDecodedBytes: 43_800 },
   },
@@ -188,9 +186,8 @@ const SCENARIO_CEILINGS: Readonly<
     "resume-short-turn": { totalWireBytes: 12_200, totalDecodedBytes: 12_200 },
     "terminal-burst-and-reattach": { totalWireBytes: 26_500, totalDecodedBytes: 26_000 },
     "vcs-status-stream": { totalWireBytes: 12_400, totalDecodedBytes: 12_300 },
-    "review-diff-preview": { totalWireBytes: 66_500, totalDecodedBytes: 66_500 },
+    "projects-read-file": { totalWireBytes: 66_500, totalDecodedBytes: 66_500 },
     "projects-list-entries": { totalWireBytes: 6_700, totalDecodedBytes: 6_700 },
-    "pr-diff-http": { totalWireBytes: 27_500, totalDecodedBytes: 27_000 },
     "sse-event-stream": { totalWireBytes: 20_500, totalDecodedBytes: 20_000 },
     "telemetry-history-poll": { totalWireBytes: 43_800, totalDecodedBytes: 43_800 },
   },

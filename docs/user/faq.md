@@ -10,7 +10,7 @@ Bring your own: Claude Code, Codex, OpenCode, Google Antigravity, Pi, or any [AC
 
 - **Bring your own subscription**: Use Claude, Codex, and every other agent you already have installed in one place.
 - **Remote-first**: Run the server on a workstation and connect over a network you control.
-- **Native mobile app**: Approve steps, review PRs, and steer threads from iOS and Android.
+- **Native mobile app**: Approve steps and steer threads from iOS and Android.
 - **Open source (MIT)**: Fork the source code under your own branding if you ever want something different.
 
 ## Can I use T3 Code with my Claude Code subscription?

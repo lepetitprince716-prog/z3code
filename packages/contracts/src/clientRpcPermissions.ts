@@ -1,5 +1,3 @@
-import * as Schema from "effect/Schema";
-import { GitPreparePullRequestThreadInput, GitRunStackedActionInput } from "./git.ts";
 import {
   AuthAccessWriteScope,
   AuthEnvironmentMaintainScope,
@@ -29,29 +27,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // Listing models spends the stored API key, so only those who can choose a model may.
   [WS_METHODS.serverListTextGeneratorModels]: AuthSettingsWriteScope,
   [WS_METHODS.serverRefreshProviders]: AuthOrchestrationReadScope,
-  [WS_METHODS.pullRequestsRunAction]: AuthSourceControlWriteScope,
-  [WS_METHODS.pullRequestsUpdate]: AuthSourceControlWriteScope,
-  [WS_METHODS.pullRequestsComment]: AuthSourceControlWriteScope,
-  [WS_METHODS.pullRequestsUpdateComment]: AuthSourceControlWriteScope,
-  [WS_METHODS.pullRequestsSubmitReview]: AuthSourceControlWriteScope,
-  [WS_METHODS.pullRequestsReplyToThread]: AuthSourceControlWriteScope,
-  [WS_METHODS.pullRequestsSetThreadResolution]: AuthSourceControlWriteScope,
-  [WS_METHODS.pullRequestsSetReaction]: AuthSourceControlWriteScope,
-  [WS_METHODS.pullRequestsSetFilesViewed]: AuthSourceControlWriteScope,
-  [WS_METHODS.pullRequestsRequestReviewers]: AuthSourceControlWriteScope,
-  [WS_METHODS.pullRequestsSetLabels]: AuthSourceControlWriteScope,
-  // Writing a guide runs a model on this environment's providers, which reading one does not.
-  [WS_METHODS.pullRequestsGenerateReviewGuide]: AuthOrchestrationOperateScope,
   [WS_METHODS.projectsCreateFromThread]: AuthOrchestrationOperateScope,
   [WS_METHODS.threadsMoveWorkspace]: AuthOrchestrationOperateScope,
-  [WS_METHODS.sourceControlPublishRepository]: AuthSourceControlWriteScope,
-  // Signing in replaces the server's GitHub credential, as saving a token in Settings does.
-  [WS_METHODS.sourceControlSignInStart]: AuthSettingsWriteScope,
-  [WS_METHODS.sourceControlSignInWait]: AuthSettingsWriteScope,
-  [WS_METHODS.sourceControlSignInCancel]: AuthSettingsWriteScope,
-  [WS_METHODS.vcsPull]: AuthSourceControlWriteScope,
-  [WS_METHODS.gitRunStackedAction]: AuthSourceControlWriteScope,
-  [WS_METHODS.gitPreparePullRequestThread]: AuthSourceControlWriteScope,
   [WS_METHODS.vcsCreateWorktree]: AuthSourceControlWriteScope,
   [WS_METHODS.vcsRemoveWorktree]: AuthSourceControlWriteScope,
   [WS_METHODS.workspaceAddTaskFolderRepository]: AuthSourceControlWriteScope,
@@ -73,30 +50,13 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.peerLinksLink]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksUnlink]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksDecideHandoff]: AuthOrchestrationOperateScope,
-  // Send stores and sends a report from a thread's turn: the bar of running that thread.
 } as const;
 export type ClientGuardedRpcTag = keyof typeof CLIENT_GUARDED_RPC_SCOPES;
 
-const decodePrepareThread = Schema.decodeUnknownSync(GitPreparePullRequestThreadInput);
-const decodeStackedAction = Schema.decodeUnknownSync(GitRunStackedActionInput);
-
 export function clientRpcRequiredScopes(
   method: string,
-  input: unknown,
+  _input: unknown,
 ): readonly AuthEnvironmentScope[] {
-  if (method === WS_METHODS.gitPreparePullRequestThread && input !== undefined) {
-    const payload = decodePrepareThread(input);
-    if (payload.mode === "worktree" && payload.threadId !== undefined)
-      return [AuthSourceControlWriteScope, AuthOrchestrationOperateScope];
-  }
-  if (method === WS_METHODS.gitRunStackedAction && input !== undefined) {
-    const payload = decodeStackedAction(input);
-    if (
-      payload.threadId !== undefined &&
-      (payload.action === "create_pr" || payload.action === "commit_push_pr")
-    )
-      return [AuthSourceControlWriteScope, AuthOrchestrationReadScope];
-  }
   // Checking a secret source resolves a caller-named reference and applies it to providers.
   if (method === WS_METHODS.serverCheckSecretSource) {
     return [AuthSettingsWriteScope, AuthProvidersManageScope];

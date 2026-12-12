@@ -18,7 +18,6 @@ import {
   deriveTurnRepositoryChanges,
   repositoryCheckpointScopeIds,
   repositoryFilePath,
-  repositorySectionForPath,
   repositorySectionSummary,
   resolveWorktreeRepositorySelection,
   rewindFileRestore,
@@ -28,7 +27,6 @@ import {
   threadGitRepositories,
   threadRepositoryScopes,
   threadRepositorySections,
-  turnDiffSections,
   worktreeRepositoryChoices,
 } from "./threadRepositories.ts";
 
@@ -315,6 +313,11 @@ describe("isRelativePathInsideFolder", () => {
   });
 });
 
+it("joins file paths relative to the thread folder", () => {
+  expect(repositoryFilePath("api/client", "src/a.ts")).toBe("api/client/src/a.ts");
+  expect(repositoryFilePath("", "src/a.ts")).toBe("src/a.ts");
+});
+
 describe("worktree repository selection", () => {
   const folders = [
     { path: "/work/wrapper/web", name: "web", state: "git" },
@@ -406,47 +409,6 @@ describe("turn changes", () => {
   });
 });
 
-describe("turnDiffSections", () => {
-  const sections = turnDiffSections(
-    {
-      diff: "diff --git a/README.md b/README.md\n",
-      repositories: [
-        { name: "api", repositoryPath: "/work/api", relativePath: "api", diff: "diff api\n" },
-        { name: "empty", repositoryPath: "/work/empty", relativePath: "empty", diff: "" },
-        {
-          name: "api-client",
-          repositoryPath: "/work/api/client",
-          relativePath: "api/client",
-          diff: "diff client\n",
-        },
-        { name: "shared", repositoryPath: "/shared", relativePath: "../shared", diff: "diff s\n" },
-      ],
-    },
-    "wrapper",
-  );
-
-  it("puts the thread folder first and drops empty patches", () => {
-    expect(sections.map(({ key, name, relativePath }) => [key, name, relativePath])).toEqual([
-      [".", "wrapper", ""],
-      ["/work/api", "api", "api"],
-      ["/work/api/client", "api-client", "api/client"],
-      ["/shared", "shared", "../shared"],
-    ]);
-    expect(turnDiffSections({ diff: "" }, "wrapper")).toEqual([]);
-    expect(turnDiffSections({ diff: "", repositories: [] }, "wrapper")).toEqual([]);
-  });
-
-  it("maps a thread-relative path back to the innermost repository", () => {
-    expect(repositoryFilePath("api/client", "src/a.ts")).toBe("api/client/src/a.ts");
-    expect(repositoryFilePath("", "src/a.ts")).toBe("src/a.ts");
-    const match = repositorySectionForPath(sections, "api/client/src/a.ts");
-    expect([match?.section.name, match?.path]).toEqual(["api-client", "src/a.ts"]);
-    expect(repositorySectionForPath(sections, "../shared/x.ts")?.path).toBe("x.ts");
-    expect(repositorySectionForPath(sections, "README.md")).toBeNull();
-    expect(repositorySectionForPath(sections, "apiary/x.ts")).toBeNull();
-  });
-});
-
 describe("repositorySectionSummary", () => {
   const baseStatus: VcsStatusResult = {
     isRepo: true,
@@ -462,7 +424,6 @@ describe("repositorySectionSummary", () => {
     hasUpstream: true,
     aheadCount: 0,
     behindCount: 0,
-    pr: null,
   };
 
   it("uses workingTree.fileCount when files are omitted and falls back to files.length", () => {
@@ -472,7 +433,6 @@ describe("repositorySectionSummary", () => {
       changedFiles: 1,
       insertions: 3,
       deletions: 1,
-      pullRequest: null,
     });
     expect(
       repositorySectionSummary({
@@ -491,7 +451,6 @@ describe("repositorySectionSummary", () => {
       changedFiles: 7,
       insertions: 12,
       deletions: 4,
-      pullRequest: null,
     });
   });
 });

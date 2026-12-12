@@ -7,7 +7,6 @@ import {
   SecretProviderKind,
   ServerSettings,
   ServerSettingsPatch,
-  type ServerProvider,
 } from "@t3tools/contracts";
 import * as Duration from "effect/Duration";
 import * as Schema from "effect/Schema";
@@ -23,8 +22,6 @@ import {
   resolveModelFavoriteSlug,
   resolveModelPreferences,
   isModelSelectionProviderEnabled,
-  resolveReviewGuideModelSelection,
-  resolveSourceControlWriterModelSelection,
 } from "./serverSettings.ts";
 
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
@@ -98,24 +95,6 @@ describe("serverSettings helpers", () => {
       worktreeKeepWhen: "uncommitted-changes",
       logsAfterDays: 30,
     });
-  });
-
-  it("keeps a source control host's saved tokens when a patch sets another host's token", () => {
-    const reference = { provider: "vault", reference: "github/token" };
-    const saved = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-      sourceControlHosts: { github: { tokens: { "github.com": reference } } },
-    });
-    const patched = applyServerSettingsPatch(saved, {
-      sourceControlHosts: { github: { tokens: { "ghe.example": "x" } } },
-    });
-    expect(patched.sourceControlHosts.github?.tokens).toEqual({
-      "github.com": reference,
-      "ghe.example": "x",
-    });
-    const recased = applyServerSettingsPatch(saved, {
-      sourceControlHosts: { github: { tokens: { " GitHub.com ": "ghp_new" } } },
-    });
-    expect(recased.sourceControlHosts.github?.tokens).toEqual({ "github.com": "ghp_new" });
   });
 
   it("inherits actions, preserves existing actions, and supports empty overrides and reset", () => {
@@ -250,9 +229,9 @@ describe("serverSettings helpers", () => {
     });
   });
 
-  it("falls back from a disabled source control writer provider without clearing its selection", () => {
+  it("recognizes a disabled model provider", () => {
     const instanceId = ProviderInstanceId.make("codex_writer");
-    const sourceControlWriterModelSelection = createModelSelection(instanceId, "gpt-5.4-mini");
+    const textGenerationModelSelection = createModelSelection(instanceId, "gpt-5.4-mini");
     const settings = {
       ...DEFAULT_SERVER_SETTINGS,
       providerInstances: {
@@ -262,87 +241,10 @@ describe("serverSettings helpers", () => {
           config: {},
         },
       },
-      sourceControlWriterModelSelection,
+      textGenerationModelSelection,
     };
 
-    expect(isModelSelectionProviderEnabled(settings, sourceControlWriterModelSelection)).toBe(
-      false,
-    );
-    expect(resolveSourceControlWriterModelSelection(settings, undefined, null)).toBe(
-      settings.textGenerationModelSelection,
-    );
-    expect(settings.sourceControlWriterModelSelection).toBe(sourceControlWriterModelSelection);
-  });
-
-  it("routes every text task but review guides to a text generator, until it is turned off", () => {
-    const generatorId = ProviderInstanceId.make("openrouter");
-    const selection = createModelSelection(generatorId, "openai/gpt-5-mini");
-    const settings = (enabled: boolean) => ({
-      ...DEFAULT_SERVER_SETTINGS,
-      textGenerators: {
-        [generatorId]: {
-          kind: "openaiCompatible" as const,
-          baseUrl: "https://openrouter.ai/api/v1",
-          apiKey: "",
-          enabled,
-        },
-      },
-      sourceControlWriterModelSelection: selection,
-      reviewGuideModelSelection: selection,
-    });
-    // A text generator has no provider snapshot; an empty list must not read as unusable.
-    const on = settings(true);
-    expect(resolveSourceControlWriterModelSelection(on, [], null)).toBe(selection);
-    expect(resolveReviewGuideModelSelection(on, [], null)).toBe(selection);
-    expect(
-      resolveReviewGuideModelSelection(
-        { ...on, sourceControlWriterModelSelection: null },
-        [],
-        null,
-      ),
-    ).toBe(on.textGenerationModelSelection);
-
-    const off = settings(false);
-    expect(resolveSourceControlWriterModelSelection(off, [], null)).toBe(
-      off.textGenerationModelSelection,
-    );
-  });
-
-  it("falls back from a writer provider a project turned off, keeping it for other projects", () => {
-    const instanceId = ProviderInstanceId.make("codex_writer");
-    const projectId = ProjectId.make("project-a");
-    const sourceControlWriterModelSelection = createModelSelection(instanceId, "gpt-5.4-mini");
-    const settings = {
-      ...DEFAULT_SERVER_SETTINGS,
-      providerInstances: {
-        [instanceId]: { driver: ProviderDriverKind.make("codex"), enabled: true, config: {} },
-      },
-      projectSettingsOverrides: {
-        [projectId]: { providerInstances: { [instanceId]: { enabled: false } } },
-      },
-      sourceControlWriterModelSelection,
-    };
-    const provider = {
-      instanceId,
-      driver: ProviderDriverKind.make("codex"),
-      enabled: true,
-      installed: true,
-      version: null,
-      status: "ready",
-      auth: { status: "authenticated" },
-      checkedAt: "2026-07-27T00:00:00.000Z",
-      availability: "available",
-      models: [],
-      slashCommands: [],
-      skills: [],
-    } satisfies ServerProvider;
-
-    expect(resolveSourceControlWriterModelSelection(settings, [provider], projectId)).toBe(
-      settings.textGenerationModelSelection,
-    );
-    expect(resolveSourceControlWriterModelSelection(settings, [provider], null)).toBe(
-      sourceControlWriterModelSelection,
-    );
+    expect(isModelSelectionProviderEnabled(settings, textGenerationModelSelection)).toBe(false);
   });
 
   it("replaces providerInstances maps so omitted instance fields are cleared", () => {
@@ -386,7 +288,7 @@ describe("serverSettings helpers", () => {
       ...DEFAULT_SERVER_SETTINGS,
       projectSettingsOverrides: {
         [projectId]: {
-          sidebarAutoSettleOnMerge: true,
+          continueThreadsAfterServerUpdate: true,
           providerInstances: { [instanceId]: { enabled: false } },
         },
       },
@@ -394,12 +296,12 @@ describe("serverSettings helpers", () => {
 
     const patched = applyServerSettingsPatch(current, {
       projectSettingsOverrides: {
-        [projectId]: { sidebarAutoSettleOnMerge: false },
+        [projectId]: { continueThreadsAfterServerUpdate: false },
       },
     });
 
     expect(patched.projectSettingsOverrides[projectId]).toEqual({
-      sidebarAutoSettleOnMerge: false,
+      continueThreadsAfterServerUpdate: false,
       providerInstances: { [instanceId]: { enabled: false } },
     });
   });
@@ -410,13 +312,13 @@ describe("serverSettings helpers", () => {
     const current = decodeServerSettings({
       projectSettingsFolded: true,
       projectSettingsOverrides: {
-        [projectId]: { sidebarAutoSettleKeepPullRequests: true, addedByNewerServer: 3 },
+        [projectId]: { continueThreadsAfterServerUpdate: false, addedByNewerServer: 3 },
       },
     });
     const patch = decodeServerSettingsPatch({
       projectSettingsOverrides: {
         [projectId]: {
-          sidebarAutoSettleKeepPullRequests: false,
+          continueThreadsAfterServerUpdate: true,
           addedByNewerServer: 4,
           addedByNewerClient: "x",
         },
@@ -425,7 +327,7 @@ describe("serverSettings helpers", () => {
 
     const updated = applyServerSettingsPatch(current, patch);
     expect(updated.projectSettingsOverrides[projectId]).toEqual({
-      sidebarAutoSettleKeepPullRequests: false,
+      continueThreadsAfterServerUpdate: true,
       addedByNewerServer: 3,
     });
     const reset = applyServerSettingsPatch(updated, {
@@ -510,7 +412,7 @@ describe("serverSettings helpers", () => {
     };
 
     const next = applyServerSettingsPatch(current, {
-      sourceControlWriterModelSelection: createModelSelection(
+      textGenerationModelSelection: createModelSelection(
         ProviderInstanceId.make("codex"),
         "gpt-5.4-mini",
       ),

@@ -1135,7 +1135,7 @@ describe("derived server query triggers", () => {
             },
           ],
           settings: {
-            sidebarAutoSettleKeepPullRequests: false,
+            continueThreadsAfterServerUpdate: true,
             disabledSkills: [],
             mcpServers: {},
             projectSettingsOverrides: {},
@@ -1186,7 +1186,7 @@ describe("derived server query triggers", () => {
               ],
             },
           ],
-          settings: { ...baseConfig.settings, sidebarAutoSettleKeepPullRequests: true },
+          settings: { ...baseConfig.settings, continueThreadsAfterServerUpdate: false },
         } as unknown as ServerConfig);
         yield* Effect.yieldNow;
         expect(toolsCalls).toBe(1);

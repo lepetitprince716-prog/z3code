@@ -178,8 +178,8 @@ describe("readFile", () => {
   );
 });
 
-describe("writeFile metadata", () => {
-  it.effect("retires a saved overlay after an equal read succeeds, preserving newer drafts", () =>
+describe("readFile metadata", () => {
+  it.effect("shares equal file values across a failed refresh", () =>
     Effect.gen(function* () {
       const h = yield* makeHarness();
       const target = { environmentId: ENVIRONMENT_ID, cwd: "/repo", relativePath: "foo" };
@@ -190,10 +190,6 @@ describe("writeFile metadata", () => {
       h.registry.mount(query);
       const read = () => AtomRegistry.getResult(h.registry, query, { suspendOnWaiting: true });
       const original = yield* read();
-      const overlay = h.commands.optimisticFile(target);
-      h.registry.mount(overlay);
-      const saved = { ...original, contents: "saved" };
-      h.registry.set(overlay, { data: saved, saved: true, confirmingQuery: query });
       h.readResponse.wait = Effect.fail(
         new ProjectReadFileError({
           cwd: "/repo",
@@ -202,20 +198,13 @@ describe("writeFile metadata", () => {
         }),
       );
       h.registry.refresh(query);
-      yield* Effect.exit(read());
-      expect(h.registry.get(overlay)?.data.contents).toBe("saved");
+      expect((yield* Effect.exit(read()))._tag).toBe("Failure");
 
       h.readResponse.wait = Effect.void;
       h.registry.refresh(query);
       const refreshed = yield* read();
-      // The production query shares equal file values across this failed confirmation.
+      // The production query shares equal file values across this failed refresh.
       expect(refreshed).toBe(original);
-      expect(h.registry.get(overlay)).toBeNull();
-
-      h.registry.set(overlay, { data: { ...saved, contents: "newer draft" }, saved: false });
-      h.registry.refresh(query);
-      yield* read();
-      expect(h.registry.get(overlay)?.data.contents).toBe("newer draft");
     }),
   );
 });

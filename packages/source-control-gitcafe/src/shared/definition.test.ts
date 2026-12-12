@@ -1,25 +1,29 @@
-import { recognizeRemoteWith } from "@t3tools/source-control-core/shared/definition";
+import {
+  makeSourceControlDefinitionRegistry,
+  parseGitRemoteHost,
+} from "@t3tools/source-control-core/shared/definition";
 import { describe, expect, it } from "vite-plus/test";
 
-import { canonicalizePullRequestUrl, definition, parsePullRequestUrl } from "./definition.ts";
+import { definition } from "./definition.ts";
+
+const registry = makeSourceControlDefinitionRegistry([definition]);
+const parse = (url: string) => registry.parseChangeRequestUrl(url)?.link ?? null;
 
 describe("GitCafe change request URLs", () => {
-  it.each(["git.cafe"])("normalizes links for storage on %s", (host) => {
+  it.each(["git.cafe"])("reads repository and number on %s", (host) => {
     for (const repository of ["web", "pull", "pulls"]) {
       for (const route of ["pull", "pulls"]) {
         const url = `https://${host}/Acme/${repository}/${route}/42/files?w=1#diff`;
-        expect(parsePullRequestUrl(url)).toMatchObject({
+        expect(parse(url)).toMatchObject({
           host,
           repository: `acme/${repository}`,
           number: 42,
         });
-        expect(definition.isChangeRequestReference(url)).toBe(true);
-        expect(canonicalizePullRequestUrl(url)).toBe(`https://${host}/acme/${repository}/pulls/42`);
       }
     }
   });
 
-  it("preserves other URLs and rejects invalid GitCafe references", () => {
+  it("rejects invalid GitCafe references and other URLs", () => {
     for (const url of [
       "https://github.com/team/repo/pull/7",
       "https://forge.example/team/repo/pulls/7",
@@ -32,24 +36,23 @@ describe("GitCafe change request URLs", () => {
       "ftp://git.cafe/team/repo/pull/7",
       "not a url",
     ]) {
-      expect(parsePullRequestUrl(url), url).toBeNull();
-      expect(definition.isChangeRequestReference(url), url).toBe(false);
-      expect(canonicalizePullRequestUrl(url), url).toBe(url);
+      expect(parse(url), url).toBeNull();
     }
   });
 });
 
 describe("GitCafe remotes", () => {
   it("recognises its own hosts only, without a port", () => {
-    expect(recognizeRemoteWith(definition, "https://git.cafe:8443/a/b")).toEqual({
+    expect(definition.recognizeRemote(parseGitRemoteHost("https://git.cafe:8443/a/b")!)).toEqual({
       kind: "gitcafe",
       name: "GitCafe",
       baseUrl: "https://git.cafe",
     });
-    expect(recognizeRemoteWith(definition, "git@staging.git.cafe:team/repo.git")?.kind).toBe(
-      "gitcafe",
-    );
-    expect(recognizeRemoteWith(definition, "https://cafe.example/a/b")).toBeNull();
+    expect(
+      definition.recognizeRemote(parseGitRemoteHost("noreply@staging.git.cafe:team/repo.git")!)
+        ?.kind,
+    ).toBe("gitcafe");
+    expect(definition.recognizeRemote(parseGitRemoteHost("https://cafe.example/a/b")!)).toBeNull();
   });
 });
 

@@ -6,12 +6,8 @@ import type {
   ProjectTrackedFolder,
   ProjectId,
   ServerConfig,
-  ServerSettings,
-  SourceControlDiscoveryResult,
-  SourceControlProviderKind,
 } from "@t3tools/contracts";
 import { isAbsolutePath, isExplicitRelativePath, newProjectFolderName } from "@t3tools/shared/path";
-import * as Option from "effect/Option";
 
 import {
   ensureBrowseDirectoryPath,
@@ -22,11 +18,8 @@ import {
   resolveProjectPathForDispatch,
 } from "../state/projects.ts";
 import type { EnvironmentProject } from "../state/models.ts";
-import { sourceControlClients } from "../sourceControlClients.ts";
-import type { SourceControlDefinition } from "../sourceControlClients.ts";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
-import { sourceControlInstallHintText } from "../contractLabels.ts";
 
 export function canCreateProjectInEnvironment(
   connectionPhase: EnvironmentConnectionPhase | null | undefined,
@@ -62,57 +55,6 @@ export function availableScratchWorkspaceRoot(
     : null;
 }
 
-interface AddProjectRemoteSourceReadinessEntry {
-  readonly ready: boolean;
-  readonly hint: string | null;
-}
-
-type AddProjectRemoteSourceReadiness = (
-  source: SourceControlProviderKind,
-) => AddProjectRemoteSourceReadinessEntry;
-
-export type OfferedSourceControlProviders = ServerSettings["offeredSourceControlProviders"];
-
-/** Whether the project pickers offer a host. Only the default host is on until the user turns others on. */
-export function isSourceControlProviderOffered(
-  offered: OfferedSourceControlProviders | undefined,
-  kind: SourceControlProviderKind,
-): boolean {
-  return offered?.[kind] ?? kind === sourceControlClients.get(undefined).kind;
-}
-
-const READY: AddProjectRemoteSourceReadinessEntry = { ready: true, hint: null };
-const UNAVAILABLE_HINT = msg(
-  "Provider status unavailable. Open Source Control settings and rescan.",
-);
-
-function buildAddProjectRemoteSourceReadiness(
-  discovery: SourceControlDiscoveryResult | null,
-  resolve: M = mFallback,
-): AddProjectRemoteSourceReadiness {
-  const providerByKind = new Map(
-    (discovery?.sourceControlProviders ?? []).map((provider) => [provider.kind, provider]),
-  );
-  return (source) => {
-    const provider = providerByKind.get(source);
-    if (!provider) return { ready: false, hint: resolve(UNAVAILABLE_HINT) };
-    if (provider.status !== "available") {
-      return { ready: false, hint: sourceControlInstallHintText(provider.installHint, resolve) };
-    }
-    if (provider.auth.status === "unauthenticated") {
-      return {
-        ready: false,
-        hint:
-          Option.getOrNull(provider.auth.detail) ??
-          resolve(
-            msg`${{ provider: provider.label }} is not authenticated. Open Source Control settings for setup guidance.`,
-          ),
-      };
-    }
-    return READY;
-  };
-}
-
 export function getAddProjectInitialQuery(baseDirectory: string | null | undefined): string {
   const trimmed = baseDirectory?.trim() ?? "";
   if (trimmed.length === 0) return "~/";
@@ -128,44 +70,6 @@ export function getAddProjectInitialQuery(baseDirectory: string | null | undefin
 
 export function getNewProjectPathPreview(newProjectsRoot: string, name: string): string {
   return `${ensureBrowseDirectoryPath(newProjectsRoot)}${newProjectFolderName(name)}`;
-}
-
-export interface NewProjectPublishTarget {
-  readonly definition: SourceControlDefinition;
-  readonly owner: string | null;
-}
-
-export function getNewProjectPublishTargets(
-  discovery: SourceControlDiscoveryResult | null,
-  offered: OfferedSourceControlProviders | undefined,
-): ReadonlyArray<NewProjectPublishTarget> {
-  const readiness = buildAddProjectRemoteSourceReadiness(discovery);
-  return sourceControlClients.definitions.flatMap((definition) => {
-    if (!isSourceControlProviderOffered(offered, definition.kind)) return [];
-    if (!readiness(definition.kind).ready) return [];
-    const provider = discovery?.sourceControlProviders.find(
-      (candidate) => candidate.kind === definition.kind,
-    );
-    const placement = definition.newRepositoryOwner(
-      provider ? Option.getOrNull(provider.auth.account) : null,
-    );
-    return placement === null ? [] : [{ definition, owner: placement.owner }];
-  });
-}
-
-export function getNewProjectPublishTarget(
-  targets: ReadonlyArray<NewProjectPublishTarget>,
-  kind: SourceControlProviderKind | null,
-): NewProjectPublishTarget | null {
-  return targets.find((target) => target.definition.kind === kind) ?? targets[0] ?? null;
-}
-
-export function getNewProjectRepository(
-  target: Pick<NewProjectPublishTarget, "owner">,
-  workspaceRoot: string,
-): string {
-  const folderName = workspaceRoot.split(/[\\/]/).filter(Boolean).at(-1) ?? "";
-  return target.owner ? `${target.owner}/${folderName}` : folderName;
 }
 
 export function resolveAddProjectPath(

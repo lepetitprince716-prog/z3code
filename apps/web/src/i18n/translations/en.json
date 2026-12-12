@@ -16,68 +16,6 @@
   "9166fb07e13f1ba7": "When you return",
   "6df173423afc9e8e": "Before the cache expires (beta)",
   "1606ea78606fccb5": "Never",
-  "4fe3f14368dcf0d5": ["Install Git from ", ["url"], " or with your package manager."],
-  "bf2f724f147bb77a": ["Install Jujutsu with ", ["command"], " or from ", ["url"], "."],
-  "defd1e4eedbc1afe": [
-    "Install the GitHub command-line tool (",
-    ["cli"],
-    ") via ",
-    ["url"],
-    " or your package manager (for example ",
-    ["command"],
-    ")."
-  ],
-  "6f62a89b8062fabc": [
-    "Install the GitLab command-line tool (",
-    ["cli"],
-    ") from ",
-    ["url"],
-    " or your package manager (for example ",
-    ["command"],
-    ")."
-  ],
-  "d5cc844bdcc7fde5": [
-    "Install the Azure command-line tools (",
-    ["cli"],
-    "), then enable Azure DevOps support with ",
-    ["command"],
-    "."
-  ],
-  "9596ea2497ab3328": "Add a Bitbucket token in Settings → Source control & issues.",
-  "6af062189346cfa1": ["Install the Origin CLI with ", ["install"], ", then run ", ["login"], "."],
-  "795d518c8f085157": [
-    "Install ",
-    ["fj"],
-    " 0.6 or later from ",
-    ["fjUrl"],
-    " and run ",
-    ["fjLogin"],
-    ", or install ",
-    ["gt"],
-    " 2.0 or later from ",
-    ["gtUrl"],
-    " and run ",
-    ["gtLogin"],
-    " for each Forgejo or Gitea server."
-  ],
-  "b7670144df114730": [
-    "Install the GitCafe CLI with ",
-    ["install"],
-    ", then run ",
-    ["login"],
-    ", save a token in Settings, or set ",
-    ["variable"],
-    " on the server."
-  ],
-  "95195e5e89d4070e": [
-    "Install the TanStack Source CLI with ",
-    ["install"],
-    ", then run ",
-    ["login"],
-    ", save a token in Settings, or set ",
-    ["variable"],
-    " on the server."
-  ],
   "d07e2b7e8fb4477a": "The file could not be loaded. Reconnect and try again.",
   "efae3b7c2acd13c8": "Preview cancelled.",
   "3e707505cd7d6d4c": "Streaming file previews are unavailable in this runtime.",
@@ -113,7 +51,6 @@
   "ecc6d3027eee509d": "Normal",
   "4d4fa2e9cff279f9": [["label"], " On"],
   "c3ebf54d06929c29": [["label"], " Off"],
-  "b6bcd5a674924f68": "Pull requests",
   "883cb1fd1467ce6f": "Usage",
   "0cf800d9fc9b0151": [
     [
@@ -133,81 +70,7 @@
       }
     ]
   ],
-  "59f4536684883ae6": [
-    "No project in this environment can read ",
-    ["host"],
-    "/",
-    ["repository"],
-    "."
-  ],
-  "932382623564401f": "Paste the full pull request URL; this thread has no repository to resolve the number against.",
-  "5bff70a6466d1937": [
-    "Paste a full URL; this project's host has no known ",
-    ["changeRequest"],
-    " URL."
-  ],
-  "9ce864da2f04844a": "thumbs up",
-  "2509339fe338e38f": "thumbs down",
-  "4ab3f217246fe953": "laugh",
-  "6b82a3a8c225b8ea": "hooray",
-  "9bae66086b8f8021": "confused",
-  "36169bf1500b6eec": "heart",
-  "15c880499b66f931": "rocket",
-  "4bfa5e884d46125d": "eyes",
-  "59601915851e1f9c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " other"],
-        "other": [["count"], " others"]
-      }
-    ]
-  ],
-  "8627a289f40dea43": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " person"],
-        "other": [["count"], " people"]
-      }
-    ]
-  ],
-  "ff4b7df4c8768bb9": [["names"], " reacted with thumbs up emoji"],
-  "08c7ad8e62cb1049": [["names"], " reacted with thumbs down emoji"],
-  "c576ae38108ad78e": [["names"], " reacted with laugh emoji"],
-  "28b1dbe7f0bc5e45": [["names"], " reacted with hooray emoji"],
-  "1d9e702fc079d8e7": [["names"], " reacted with confused emoji"],
-  "6202b53c1fd879cc": [["names"], " reacted with heart emoji"],
-  "3b19d691f2c79ea8": [["names"], " reacted with rocket emoji"],
-  "b54f5b24c2e54e66": [["names"], " reacted with eyes emoji"],
-  "282ea8ade30077e7": "You",
-  "f9365a94ba556723": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["label"], ", ", ["count"], " stack layer through #", ["number"]],
-        "other": [["label"], ", ", ["count"], " stack layers through #", ["number"]]
-      }
-    ]
-  ],
   "fdd298e5952bda51": "Answer the question to edit queued messages",
-  "84207cfdd492fd97": "Context, no code",
-  "79ffc779b271fe0b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " file"],
-        "other": [["count"], " files"]
-      }
-    ]
-  ],
-  "ea21c65daf87e2cb": "Enter a name for this view.",
-  "e904762129dd1de6": ["Use ", ["max"], " characters or fewer."],
-  "171d2bd28d10fcc1": "A view with this name already exists.",
   "e72bf3694ce42fdd": "equals",
   "128f0ff976464016": "does not equal",
   "5b87f053a6eade85": "is one of",
@@ -234,19 +97,6 @@
   "9438f05ee269d191": "Declined",
   "008aed57fa05dfe6": "Request ended",
   "383ec0d25615ca90": ["Use a 1Password reference like ", ["example"], "."],
-  "6e0ac92f285866e9": ["Not available on this server: ", ["hint"]],
-  "a033a865a7861bfe": ["Authenticated as ", ["account"], " · ", ["detail"]],
-  "c0012a8eed24d513": ["Authenticated as ", ["account"]],
-  "2dd1b3ac133792fd": ["Authenticated · ", ["detail"]],
-  "ba513bd51a61d626": "Authenticated",
-  "c00323370f90cbca": ["Available. ", ["hint"]],
-  "42ea98e35c9634c1": ["Every ", ["provider"], " host is turned off."],
-  "b614bcadc63db44f": [
-    "Not authenticated on this server. Sign in with the ",
-    ["tool"],
-    " tool on the server host, or save a token here."
-  ],
-  "98ab3de98919a4ea": ["Could not verify ", ["provider"], ". ", ["detail"]],
   "449bdf8b5897d197": [
     [
       "count",
@@ -1617,15 +1467,12 @@
   ],
   "5887433c45d03e78": "Thread copied",
   "f8dd92a3549f906f": "Failed to copy thread",
-  "86dc00963b0c0848": "PR link copied",
-  "b081c01918943e5b": "Failed to copy PR link",
   "54c7a415088f5c81": "Thread title",
   "cfa883244b228f98": "Project icon",
   "146f0153eea600a0": "Project name",
   "276c164b589875ce": "Environment",
   "5ddfcfbf50681002": "Branch and worktree",
   "5f4b5c713e83e97f": "Running terminals",
-  "cf8ae88059c0f90f": "Pull request",
   "f6ee86dff72ea9ff": "Provider",
   "bbb06b41a032f146": "Running subagents",
   "62d0b7045746d0a3": "Time and status",
@@ -1791,8 +1638,6 @@
   "783fe8721ae775b4": ["Connection failed. Reason: ", ["error"]],
   "9dbe8b76006179c9": "Connection failed",
   "1519e7e4a83d00bb": "Failed to connect. Reconnecting...",
-  "279a88b41264b2ee": "Pull request routing preferences are unavailable on this client.",
-  "6321741d2a855181": "This environment does not have a saved connection endpoint.",
   "d1e6755c9ba29266": [
     "That address claims to be ",
     ["host"],
@@ -1807,11 +1652,6 @@
   "9d272cd97e977ff6": [["host"], " did not respond to a connection health check."],
   "6fe2a1d2cdd2b639": "It may be overloaded, asleep, or off the network.",
   "94bf1f38fc8b649e": [["host"], " did not confirm the message within 60 seconds."],
-  "b4fec19564e34b1e": "Provider status unavailable. Open Source Control settings and rescan.",
-  "0511908e0194c518": [
-    ["provider"],
-    " is not authenticated. Open Source Control settings for setup guidance."
-  ],
   "34edf13e0fbde802": "Enter a project path.",
   "4959f93cc44b0b17": "Windows-style paths are only supported on Windows environments.",
   "f1d1686e9329c118": "Relative paths require an active project in this environment.",
@@ -1877,186 +1717,6 @@
   "4e2c7d3a46bfc1a4": "Could not authorize the environment request.",
   "a38602a0ece3f34d": "The environment rejected the renewed session authorization.",
   "83297c79d5753217": "This environment is not connected.",
-  "e97081b544864b59": "Commit",
-  "e7b903477a595cf7": "Push",
-  "f6a09d428343a9b9": ["View ", ["shortLabel"]],
-  "2143520ca11ac13e": ["Create ", ["shortLabel"]],
-  "cdaf8495788f5c45": "Git action in progress.",
-  "0b2a63f4f56a2294": "Git status is unavailable.",
-  "09afcdf63ff36582": [
-    [
-      "kind",
-      "select",
-      {
-        "generic": "Create and checkout a branch before pushing or opening a change request.",
-        "mr": "Create and checkout a branch before pushing or opening an MR.",
-        "other": [
-          "Create and checkout a branch before pushing or opening ",
-          ["changeRequest"],
-          "."
-        ],
-        "pr": "Create and checkout a branch before pushing or opening a PR."
-      }
-    ]
-  ],
-  "c8d546b7a4352f76": "Commit & push",
-  "8606cf0257c46069": ["Commit, push & ", ["shortLabel"]],
-  "f6aa056be674d440": [
-    [
-      "kind",
-      "select",
-      {
-        "generic": "Add an \"origin\" remote before pushing or creating a change request.",
-        "mr": "Add an \"origin\" remote before pushing or creating an MR.",
-        "other": ["Add an \"origin\" remote before pushing or creating ", ["changeRequest"], "."],
-        "pr": "Add an \"origin\" remote before pushing or creating a PR."
-      }
-    ]
-  ],
-  "874f580f14f98712": "No local commits to push.",
-  "b13035c4c3e6ccae": ["Push & create ", ["shortLabel"]],
-  "1c62465168172651": "Sync branch",
-  "a4cec41b7334e4c0": "Branch has diverged from upstream. Rebase/merge first.",
-  "ffc50cdf55ade72c": "Pull",
-  "773c05ddfc6e1fd3": "Branch is up to date. No action needed.",
-  "4ff099da295322ea": "Worktree is clean. Make changes before committing.",
-  "3185100fcff5e9b5": "Commit is currently unavailable.",
-  "208b09bf47d09af2": "Detached HEAD: checkout a branch before pushing.",
-  "4c0ada2e443d6ec8": "Commit or stash local changes before pushing.",
-  "967be4590b4e8cee": "Branch is behind upstream. Pull/rebase before pushing.",
-  "2f6451d740159f3f": "Add an \"origin\" remote before pushing.",
-  "ab6c5c4ec7614435": "Push is currently unavailable.",
-  "e0080dcb2944e8cd": ["View ", ["shortLabel"], " is currently unavailable."],
-  "c078adba3169f37a": [
-    [
-      "kind",
-      "select",
-      {
-        "generic": "Detached HEAD: checkout a branch before creating a change request.",
-        "mr": "Detached HEAD: checkout a branch before creating an MR.",
-        "other": ["Detached HEAD: checkout a branch before creating ", ["changeRequest"], "."],
-        "pr": "Detached HEAD: checkout a branch before creating a PR."
-      }
-    ]
-  ],
-  "4fd533f92a56594a": [
-    [
-      "kind",
-      "select",
-      {
-        "generic": "Add an \"origin\" remote before creating a change request.",
-        "mr": "Add an \"origin\" remote before creating an MR.",
-        "other": ["Add an \"origin\" remote before creating ", ["changeRequest"], "."],
-        "pr": "Add an \"origin\" remote before creating a PR."
-      }
-    ]
-  ],
-  "9e63c7a3ca9ae59d": [
-    [
-      "kind",
-      "select",
-      {
-        "generic": "No local commits to include in a change request.",
-        "mr": "No local commits to include in an MR.",
-        "other": ["No local commits to include in ", ["changeRequest"], "."],
-        "pr": "No local commits to include in a PR."
-      }
-    ]
-  ],
-  "4fcad24f8b86e331": [
-    [
-      "kind",
-      "select",
-      {
-        "generic": "Branch is behind upstream. Pull/rebase before creating a change request.",
-        "mr": "Branch is behind upstream. Pull/rebase before creating an MR.",
-        "other": [
-          "Branch is behind upstream. Pull/rebase before creating ",
-          ["changeRequest"],
-          "."
-        ],
-        "pr": "Branch is behind upstream. Pull/rebase before creating a PR."
-      }
-    ]
-  ],
-  "c81b5fc1ee2bc0e6": ["Create ", ["shortLabel"], " is currently unavailable."],
-  "bc98e8d56c68de29": "Commit & push to default branch?",
-  "7421576012c25066": [
-    "This action will commit and push changes on \"",
-    ["branch"],
-    "\". You can continue on this branch or create a feature branch and run the same action there."
-  ],
-  "cf48122cc0de72b7": ["Commit & push to ", ["branch"]],
-  "c6a62a801b7b9054": "Push to default branch?",
-  "01717a8c21b9b8f8": [
-    "This action will push local commits on \"",
-    ["branch"],
-    "\". You can continue on this branch or create a feature branch and run the same action there."
-  ],
-  "3e12875cfcd4c782": ["Push to ", ["branch"]],
-  "f4f6ceda3c10578f": ["Commit, push & create ", ["shortLabel"], " from default branch?"],
-  "4680723b6d1db669": [
-    [
-      "kind",
-      "select",
-      {
-        "generic": [
-          "This action will commit, push, and create a change request on \"",
-          ["branch"],
-          "\". You can continue on this branch or create a feature branch and run the same action there."
-        ],
-        "mr": [
-          "This action will commit, push, and create an MR on \"",
-          ["branch"],
-          "\". You can continue on this branch or create a feature branch and run the same action there."
-        ],
-        "other": [
-          "This action will commit, push, and create ",
-          ["changeRequest"],
-          " on \"",
-          ["branch"],
-          "\". You can continue on this branch or create a feature branch and run the same action there."
-        ],
-        "pr": [
-          "This action will commit, push, and create a PR on \"",
-          ["branch"],
-          "\". You can continue on this branch or create a feature branch and run the same action there."
-        ]
-      }
-    ]
-  ],
-  "736e4e2ee18a6b47": ["Commit, push & create ", ["shortLabel"]],
-  "5fa8f1eec56e4cc5": ["Push & create ", ["shortLabel"], " from default branch?"],
-  "6d3dd673a2fcb218": [
-    [
-      "kind",
-      "select",
-      {
-        "generic": [
-          "This action will push local commits and create a change request on \"",
-          ["branch"],
-          "\". You can continue on this branch or create a feature branch and run the same action there."
-        ],
-        "mr": [
-          "This action will push local commits and create an MR on \"",
-          ["branch"],
-          "\". You can continue on this branch or create a feature branch and run the same action there."
-        ],
-        "other": [
-          "This action will push local commits and create ",
-          ["changeRequest"],
-          " on \"",
-          ["branch"],
-          "\". You can continue on this branch or create a feature branch and run the same action there."
-        ],
-        "pr": [
-          "This action will push local commits and create a PR on \"",
-          ["branch"],
-          "\". You can continue on this branch or create a feature branch and run the same action there."
-        ]
-      }
-    ]
-  ],
   "a338ec1b5745c745": [["count"], "s"],
   "416268289fa2ef0f": [["count"], "m"],
   "87bf9917a9349f91": [["hours"], "h ", ["minutes"], "m"],
@@ -2094,12 +1754,6 @@
   "bebcd316dae945d9": "This removes only the project entries, not the files on disk.",
   "35dbd4fa0d95b57e": "Other entries in this grouped project are unaffected.",
   "0e54bead1984a4c7": "This action cannot be undone.",
-  "dfed99393c514126": "This environment session has expired. Refresh the page or pair this device again.",
-  "e86e515f1ecc08b7": "This environment session was revoked. Pair this device again to restore access.",
-  "fc2ffe5f298d89fa": "This environment session is no longer valid (invalid_credential). Refresh the page or quit and reopen T3 Code.",
-  "f35ed412353e4761": "The environment did not respond to the PR request.",
-  "fbd8f6c6e68baa18": "The environment was removed.",
-  "d08ccb18ce9f350f": "The environment HTTP connection is not ready.",
   "bc5b3e98befaf0e5": ["Environment ", ["environmentId"], " is offline."],
   "a73d2c3ed489108b": ["Environment ", ["environmentId"], " is blocked."],
   "c1600e511e771dce": ["Environment ", ["environmentId"], " is not connected."],
@@ -2223,7 +1877,6 @@
     ]
   ],
   "e9f7bbee69f6ff6b": [["items"], " and ", ["last"]],
-  "9cbfb8fc9be6b579": ["Watching pull requests ", ["references"]],
   "6c9cb181dee397d3": ["Waiting · ", ["label"]],
   "d6e16bc660376879": ["Running · ", ["label"]],
   "82aeb2358dc16045": ["Waiting on ", ["groups"]],
@@ -2281,10 +1934,6 @@
       }
     ]
   ],
-  "a413c99814db28ad": "Push hooks approval",
-  "a27e1df3756e7612": "Run this repository's push hooks?",
-  "cd0fd292769f4198": "Hook file",
-  "86fd5e56fce46f08": "Configured hook",
   "983f531acc51c3c2": "Why am I being asked this?",
   "2f74dfe54d8347e3": "Full access skips approvals, but an ask rule in the agent's own settings matches this action, so it still asks. Remove or narrow that rule to stop these prompts.",
   "ec72bcb7a2beb08b": "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. T3 Code can't turn these off, so check the request and approve it if it's what you expect.",
@@ -2445,13 +2094,6 @@
   "c0c720add533e30c": "Updating…",
   "8f1d27e2eb919df2": ["Updating ", ["environment"], "…"],
   "08450a53b35a1bec": ["Updating ", ["count"], " environments…"],
-  "e47bff1f4fec4e62": ["Source control operation '", ["operation"], "' is unavailable."],
-  "a901983e4e48c1a4": ["Source control action '", ["action"], "' failed during execution."],
-  "bbf692be592c65d3": ["Source control action '", ["action"], "' failed during ", ["phase"], "."],
-  "27c857ea3a48247a": ["Source control action '", ["action"], "' ended without a terminal result."],
-  "db435cff553147fd": "Running source control action",
-  "958ec4f90d68fdc9": "Source control action failed.",
-  "826ca2fdfddfd546": ["Running ", ["hook"], "..."],
   "710b4429b8e77959": "You are offline",
   "73ae933280f91012": "Syncing threads...",
   "4b1d10bc052bf149": "Loading threads...",
@@ -3480,17 +3122,6 @@
   "fa8fc2599c4baea4": ["Declined ", ["program"]],
   "9381c8db61c7b0d4": ["Stopped ", ["program"]],
   "2916e741be39d31d": ["Ran ", ["program"]],
-  "49b406b255637447": "Preview limited to files under 50 MB.",
-  "ad271893f311ae30": "This archive contains more than 2,048 entries.",
-  "81cddad25a0e45f4": "An archive path is too long to preview.",
-  "a8d5b9d8311f2ff6": "The expanded archive exceeds the preview size or compression ratio limit.",
-  "3f88500d7601f8a7": "This file requires a password.",
-  "92b38d7625968c1e": "Incorrect password. Try again.",
-  "8ef0298ad4b4bc51": "This file uses encryption that the preview cannot open.",
-  "87d593f7d18f1d57": "This is not a readable ZIP archive.",
-  "baeb1c0595509188": "Unsupported ZIP64 directory.",
-  "fd84b9005becf313": "This ZIP64 directory is too large or damaged.",
-  "cc563f6e2a0129a4": "This ZIP directory is damaged.",
   "0bb31efa69b62247": "View environment",
   "f79fceddc0490be3": "Read threads, status, checkpoints, and configuration.",
   "d4d523fadb7d9297": "Operate tasks",
@@ -3508,7 +3139,7 @@
   "de704e778acd2c95": "Use terminals",
   "ee4e0ab2332a0cc5": "Create terminals and send input to running shells.",
   "54c8274338c255ec": "Change source control",
-  "f66e29b8b0fff02b": "Commit, push, manage branches and repositories, and change pull requests.",
+  "6f2c9fe5c7493686": "Commit, push, and manage branches and repositories.",
   "1d97fd51ea7cfe62": "Read files",
   "58d242340f308726": "Browse host files, search workspaces, and inspect local changes.",
   "96abb2b9f5588524": "Write files",
@@ -3536,7 +3167,6 @@
   "e52d745db2bfc09c": [["minutes"], "m ", ["seconds"], "s"],
   "69643c4709fff61e": [["hours"], "h ", ["minutes"], "m ", ["seconds"], "s"],
   "49be54dbb30869ff": [["hours"], "h ", ["seconds"], "s"],
-  "a0617ef433010e57": "PR",
   "419f0d628cf40808": "Branch",
   "ade9e61c4ba82bd0": "Project",
   "bbb46141e6b2842e": "ID or link",
@@ -3678,7 +3308,6 @@
     "."
   ],
   "43b5e7f50eda6595": "This connection cannot open an editor on this environment.",
-  "0e573160f73e19bc": "The file is unavailable.",
   "6d55f7af5d5b5d2c": "Open",
   "6bf73d8f769e6ec7": "Open with",
   "f3ccff9ed3620d1d": ["Could not open in ", ["editor"]],
@@ -3901,18 +3530,6 @@
   "1a50da7907b4246c": "This connection cannot change the thread's branch.",
   "b3b403f3da9bdafa": "Failed to switch ref.",
   "ea8f9e590847b239": "Failed to create and switch ref.",
-  "a4a93c4de965adfb": [
-    "Checkout ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
   "cfda2965d282afc2": ["Branch: ", ["branch"]],
   "56e37d3423dd9ed7": [
     "Create new ref \"",
@@ -3938,11 +3555,7 @@
   "4d4e2fa1517a8cca": "This connection cannot reveal files on this environment.",
   "e466d85b01957916": "Unable to open in browser",
   "69b3ec0f3fd7f23b": "Open app",
-  "1ddb7b8a0c05f4ba": "Toggle task",
   "cdb305d7c5065a39": "Thread",
-  "51739a26cade1165": "Unable to link pull request",
-  "18d85c7136c84604": "Unable to unlink pull request",
-  "4a2528bddfc4b083": "The request failed.",
   "89345e9a975112a8": "Mermaid diagram",
   "075797c48575b7e8": "Show markdown source",
   "20df453ecfaeffbd": "Show rendered markdown",
@@ -3999,7 +3612,6 @@
   "7b4c5b2f6a7cacd3": "The thread has changed. Select a message to rewind again.",
   "b4166372ce095fd6": "Timed out waiting for the thread to rewind.",
   "2913733011424704": [["reason"], " Start a new thread to use this model."],
-  "34fd3a406e968395": ["Review: ", ["label"]],
   "696b026b87e24dcc": "The composer is not ready",
   "01988d83c978dcb0": "Try citing the selection after the connection or pending input is resolved.",
   "b10f802fa3f8a882": "Try replying after the connection or pending input is resolved.",
@@ -4034,9 +3646,6 @@
   "0d6d366bbbfd7ebe": "Rewinding conversation",
   "67a503b54c93e830": "Messages loading",
   "1d71de619ed453a1": "Preparing worktree",
-  "d35e15e79ab8b8eb": "Untitled thread",
-  "0c4dbea074aef39c": "Linked thread",
-  "8000324897b0612e": "Archived thread",
   "ca2d1b0ec390a5b5": "Remote",
   "85d5e261e96d9d94": "Current thread",
   "c3d067503b300cdb": "Suggestions",
@@ -4069,10 +3678,7 @@
   "7ad1ff3a368cfe88": "New thread in...",
   "571ffaa4bc0b1432": "New thread without a project",
   "f6386ab1adfc0f0a": "Find in current thread",
-  "39314babd17a059d": "Copy PR link",
   "646a8bc95b317f8c": "Copy thread",
-  "a9d175e987c826db": "Link pull request to thread",
-  "521642b9445bb6f1": "Show linked items",
   "1157f537c401b4c1": "Show subagents",
   "2d3d7b18b952105e": "Restart agent session",
   "9f8126ae246984b2": "Agent session will restart",
@@ -4080,7 +3686,6 @@
   "8253bf01dd74b3f5": "Go to file",
   "a98430e73239726f": "Add project",
   "5e80a98bcdfca4b7": "Open WSL folder",
-  "62b66356b58cb841": "Open pull requests",
   "cb786d50180baabf": "Open usage",
   "43bf8f748f083289": "Focus Next Workspace Area",
   "b67bb846c01caafa": "Focus Previous Workspace Area",
@@ -4100,10 +3705,6 @@
   "89b07083f1587c13": "Thread workspace updated",
   "773b27e0db18f18e": "Add existing project",
   "3407b8f0235afd94": "Open a folder on disk",
-  "7ea4418c69b344ce": "Options",
-  "ad9786acbc987855": "Create private repository",
-  "6e384a750c45e36f": ["Create private repository on ", ["host"]],
-  "8fba2e6a4e322633": ["Your ", ["host"], " account"],
   "e7bd97e7e42f893c": "Choose a workspace folder",
   "39db243430e8a76e": "Use folder",
   "81afb4e119ef782b": "Create & Add",
@@ -4119,7 +3720,6 @@
   "50438f6f8c6a1bfd": "Create",
   "034129c5fe38c1ab": ["Create (", ["shortcut"], ")"],
   "3d7f0127e2fee356": "Saving…",
-  "a43f59dc4c63b58f": "Toggle",
   "31b2ff2fd55d999b": "Select",
   "fbe4817d2282af64": ["Open in ", ["app"]],
   "dacf5e91681c0bf1": "Back",
@@ -4140,7 +3740,6 @@
   ],
   "dbc0288da29ce1d4": "Searching messages…",
   "360702bf29668cf7": "Loading folders...",
-  "4ed38c1a6fa4aa3a": "Host for the new repository",
   "7c3adb711cde1998": ["Creates ", ["path"]],
   "14bbcad4e392e8f7": ["Creates ", ["path"], " on ", ["environment"]],
   "6eec45bef8f0e62d": ["Goes in ", ["root"]],
@@ -4205,126 +3804,6 @@
     }
   ],
   "de57709b5c104ab0": "Needs a project and the Replay (dev) provider, which dev servers start.",
-  "ee3d9f83f7b1f447": "Copy file path",
-  "f0f10661820bdfea": "Copied",
-  "3ca50086601d8df1": "Copy path",
-  "9698567b5b6edd9d": ["Expand ", ["path"]],
-  "9bb84864bf7631b3": ["Collapse ", ["path"]],
-  "a9432f05227b9193": "Expand diff",
-  "db284bdce8444503": "Collapse diff",
-  "7dab178ea6843399": "Automatic",
-  "6e8e98131150825a": ["Commit ", ["sha"]],
-  "dd2bf8db8f44ab76": "Uncommitted",
-  "bdad1a43dd00bd8f": "Changes",
-  "47e42af053fd291e": ["Turn ", ["count"]],
-  "08ee131f304c3cfa": "Commit",
-  "7a5d1c9379d91c1d": "Latest turn",
-  "44ef16f15cee8fc2": "Project folder",
-  "e1672565cc9545a3": "Loading tool call diff...",
-  "fe4b289ff5686116": "Loading checkpoint diff...",
-  "8fa199f02cb1cd36": "Loading uncommitted changes...",
-  "77db329b7ed9ed27": "Loading commit...",
-  "3f0383fb3807f7e0": "Loading changes...",
-  "6a04fa75dce373d6": "Diff file contents are unavailable for this selection.",
-  "9f481f15058d36fd": ["Diff scope: ", ["scope"]],
-  "796b2a85a59aadcf": ["Open commit ", ["sha"]],
-  "faf75f6f50358378": "Checking file access...",
-  "dc729a93802e996c": "This connection cannot read local diffs.",
-  "7415081303b3f0f8": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Showing latest ", ["count"], " commits"],
-        "other": ["Showing latest ", ["count"], " commits"]
-      }
-    ]
-  ],
-  "01359bf5088f7f59": ["Repository: ", ["name"]],
-  "6cfcdaa99562f1c4": ["Comparing ", ["head"], " against ", ["base"]],
-  "8b9b279bf2affa77": ["Change comparison target. Currently ", ["base"]],
-  "cc12394d7d358d10": ["Use remote version of ", ["ref"]],
-  "16a6f79120a3515c": "Remote only",
-  "8188ab76f4bf694c": "Refreshing diff",
-  "3858a2a5c20c7612": "Refresh diff",
-  "465febf92b6bed6c": "Refreshing diff…",
-  "a815cf9061406c28": "Expand all files",
-  "b0d9a093a0157f79": "Collapse all files",
-  "19951ac86bb7bbd7": "Diff layout",
-  "f134aa83fccea1fb": "Stacked diff view",
-  "ea5235830fac560a": "Split diff view",
-  "61fb244a5bcd94ed": "Disable diff line wrapping",
-  "e3bb0984fbe0d8db": "Enable diff line wrapping",
-  "14971f92754134f4": "Disable line wrapping",
-  "a03251d945b936ec": "Enable line wrapping",
-  "8efc1a41d8bcc24f": "Show whitespace changes",
-  "952373cdc545df22": "Hide whitespace changes",
-  "f6cda4f7a8ff1ba6": "Hide test files",
-  "ecbb9b90f0a72d45": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Show ", ["count"], " hidden test file"],
-        "other": ["Show ", ["count"], " hidden test files"]
-      }
-    ]
-  ],
-  "af9108e599eef9ba": "Hide file tree",
-  "58087f17fa326f0f": "Show file tree",
-  "0940e342864b9ff4": "Showing tracked changes. Untracked changes could not be loaded. Refresh to retry.",
-  "528d326efd26ea0b": "Showing tracked changes. Checking untracked files...",
-  "6655640e377adfe6": "This preview exceeds the size limit. Changes shown are incomplete. Totals include all changes.",
-  "c935146ed628e321": "This preview exceeds the size limit. Changes shown are incomplete.",
-  "d8b3515d930dbead": [
-    "This tool call changed ",
-    ["recorded"],
-    " files. The recorded patch omits ",
-    ["omitted"],
-    " of them."
-  ],
-  "89a9b0978998f956": "Empty content.",
-  "86baff2955934c9e": "No net changes in this selection.",
-  "0c034466ee848dbd": "No patch available for this selection.",
-  "3305c46717f8dac4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " test file hidden"],
-        "other": [["count"], " test files hidden"]
-      }
-    ]
-  ],
-  "311f529785cd0043": "Show test files",
-  "5b7b7366f302e12a": "Resize Changes files",
-  "9223c987b1aa4fd1": [["section"], " files"],
-  "3e9ddb26c2c59bcc": "Changes",
-  "d293587abc871e7c": "Uncommitted",
-  "8f3906e1adcda127": "Latest turn",
-  "c35ff689e28afdcf": "Turn",
-  "82a4da72cb6480e3": [
-    "Turn ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "cb6401c0e520f909": "Commits",
-  "edde0b7e8a04b15b": "Loading commits...",
-  "847e680908469878": "No commits on this branch.",
-  "fb8a1e48976d91c6": "All repositories",
-  "b05ec52a0eda3bc3": "vs",
-  "9c21691ac8882b97": "Branch",
-  "b829a31946e29c7d": "Remote",
-  "9cc4c84be333328c": "No matching refs.",
-  "98ff214e63fcf542": "Automatic",
-  "e5463739226a8465": "Remote only",
-  "91d60479372e2ffe": "Select a thread to inspect turn diffs.",
-  "5ddb7a524b64a923": "Turn diffs are unavailable because this project is not a git repository.",
-  "bc426d9d8f686f71": "No completed turns yet.",
-  "2c7dd1701c1e4878": "The provider recorded file content without a diff.",
-  "7af7238975f15a8f": "Loading code...",
   "0b9f7b7a24d4faf3": ["Machine, ", ["label"]],
   "6d1ddb14a32cd331": "T3 Code environment",
   "6f06b922ea9c03e7": "Machine not in this app",
@@ -4334,336 +3813,6 @@
   "b787aa9ced655c64": "Laptop",
   "1dee05196915a0c0": "Mini PC",
   "e72aa4c8d6e56a06": "Workstation",
-  "02f954df6654aca8": "Pulling latest changes...",
-  "d200c02e56cb9211": "Starting source control action...",
-  "ee305820609daa52": [
-    "Create ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ]
-  ],
-  "fc9af00a3347422a": "Detached HEAD: check out a branch before pushing.",
-  "0e4a55bdfb0b9fb0": [
-    "Detached HEAD: check out a branch before creating a ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "."
-  ],
-  "3c4da94a008519d5": [
-    "Add an \"origin\" remote before creating a ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "."
-  ],
-  "65cef200492b607e": [
-    "No local commits to include in a ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "."
-  ],
-  "189b1a906df3d964": [
-    "Branch is behind upstream. Pull/rebase before creating a ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "."
-  ],
-  "0dd8d1a75035a47b": [
-    "Create ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " is currently unavailable."
-  ],
-  "b87a3af9ef659e2f": [
-    "Create and checkout a ref before pushing or opening a ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "."
-  ],
-  "3df90f5b06721f36": [
-    "Commit, push & ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ]
-  ],
-  "c81b748d11429657": "Publish repository",
-  "7f15d170cbbd82d3": [
-    "Push & create ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ]
-  ],
-  "6078e9c80c32167c": "Sync ref",
-  "351b04db6c0f7bf3": "Pull",
-  "8d21a36c50817d28": "Commit & push to default ref?",
-  "af57c02fba4796eb": [
-    "This action will commit and push changes on \"",
-    ["branch"],
-    "\". You can continue on this ref or create a feature ref and run the same action there."
-  ],
-  "5f4980dd0a7a9aaf": "Push to default ref?",
-  "732da04597899d56": [
-    "This action will push local commits on \"",
-    ["branch"],
-    "\". You can continue on this ref or create a feature ref and run the same action there."
-  ],
-  "50530ad975161ce8": [
-    "Commit, push & create ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    " from default ref?"
-  ],
-  "a4f25ab910bc2f7d": [
-    "This action will commit, push, and create a ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " on \"",
-    ["branch"],
-    "\". You can continue on this ref or create a feature ref and run the same action there."
-  ],
-  "18592efd7024bc8e": [
-    "Commit, push & create ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ]
-  ],
-  "65af7e4aff7b9ddf": [
-    "Push & create ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    " from default ref?"
-  ],
-  "69977e7278a417ed": [
-    "This action will push local commits and create a ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " on \"",
-    ["branch"],
-    "\". You can continue on this ref or create a feature ref and run the same action there."
-  ],
-  "4baef1042216985d": [
-    "There are no changes to commit, so a feature branch can't be named. Create a branch yourself or continue on ",
-    ["branch"],
-    "."
-  ],
-  "84dcdb4105742ccf": [
-    "This action doesn't commit your changes, so a feature branch can't be named. Create a branch yourself or continue on ",
-    ["branch"],
-    "."
-  ],
-  "78506b3d25672be9": "Provider status unavailable. Open Settings -> Source control & issues and rescan.",
-  "3dba95e1ca31e303": [
-    ["provider"],
-    " is not authenticated. Open Settings -> Source control & issues for setup guidance."
-  ],
-  "3166aac59e03e6b1": "Commit changes",
-  "0d2abe793e7a4c71": "Review and confirm your commit. Leave the message blank to auto-generate one.",
-  "c1899370994a56c8": "Provider",
-  "5278f972c1aa05e9": "Repository",
-  "138b1600461284c3": "Summary",
-  "7ac14f06dcc632f3": "Pick where to host it, then point us at a repo to push to.",
-  "7de91e99c8908488": "Open Settings -> Source control & issues to configure this provider.",
-  "f1a92226021b1db2": "Private",
-  "e0b62c22a23eb272": "Only invited people",
-  "02c77a172072fe25": "Public",
-  "a0dc27c18dc306af": "Anyone on the web",
-  "3c61027aa279aa3a": "Repository published",
-  "ff0d4c73e81f7e0e": "Repository created",
-  "f307cbaa3fb7f248": [["branch"], " is now live on ", ["provider"], "."],
-  "61628abb64ba45de": [
-    "Remote \"",
-    ["remote"],
-    "\" is set up. Make a commit and push it to share your code."
-  ],
-  "5a73088ccb8d2596": ["vs ", ["ref"]],
-  "9ca614fdc51fd59d": "This connection cannot change source control.",
-  "dd20b2bcee55a644": "This action is currently unavailable.",
-  "b9fa6a610a905851": "Action failed",
-  "8036f22bc1ae4863": [
-    "Created ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ]
-  ],
-  "a5dfa0d399b56a1b": "Pull failed",
-  "3e45feb875ee8e83": "Pulled",
-  "629d11d746318d75": "Already up to date",
-  "c4349d7feb8bdf24": ["Updated ", ["ref"], " from ", ["upstream"]],
-  "c8c340250b01324a": ["Updated ", ["ref"], " from upstream"],
-  "bb7f9afc193947ad": [["ref"], " is already synchronized."],
-  "a2387337845d97a8": "Editor opening is unavailable.",
-  "f82a455291991916": "Unable to open file",
-  "6a79152ed8331ff2": "Git initialization failed",
-  "e6283a02e2eee449": [
-    "Detached HEAD: create and check out a branch to enable push and ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " actions."
-  ],
-  "dd0d376a9100cb49": ["Git actions for ", ["name"]],
-  "2baafdd458681dbe": "Git actions",
-  "ef55448144914e38": "Git action options",
-  "afdcf9a76edcdcff": [["additions"], " additions, ", ["deletions"], " deletions"],
-  "8f4547d7366e4b98": "(detached HEAD)",
-  "3e3cc42a6d8bb601": "Include all files",
-  "0e45d94d1401d20c": ["(", ["selected"], " of ", ["total"], ")"],
-  "303ee22b55e168c0": ["Include ", ["path"]],
-  "89a3fea6475d9385": ["Open ", ["path"], " in editor"],
-  "b8d3d9ed62bb71cf": "Leave empty to auto-generate",
-  "63a7449d504a9ef5": "Run action on default branch?",
-  "3cdc82d6554f7846": "Continue",
-  "2c9f15303f6643dd": "Provider",
-  "1fe6afb5ec4534b7": "Setup Required",
-  "640914bc91985c4c": "Repository",
-  "662ee5f0f9e31760": "Visibility",
-  "18c4c0ec6803e392": "Advanced",
-  "3c6d1caef66f3135": "Remote",
-  "3309a41a16389eaa": "Protocol",
-  "52f7c129588fb5af": [
-    "Publishing repository to ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "..."
-  ],
-  "1f1233e893f475ff": "Publish failed",
-  "e0903285cf8e1655": [
-    "Open on ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "029dbda77aea8039": "Publish result unavailable.",
-  "768644e21dec2838": "Done",
-  "77b5f98f1f9a4ca7": "Next",
-  "5148c9a30e4a5260": "Publishing...",
-  "59bb4331e9a8536d": "Publish",
-  "f22254f79a6d8ae3": "Publish repository...",
-  "895e269833827873": "Behind upstream. Pull/rebase first.",
-  "f1f3d81d2a97f0ed": "Initializing...",
-  "463a465f7da99e88": "Initialize Git",
-  "f138b297bd462725": "Git action options",
-  "52a49c91029053f0": "Folder",
-  "49ab62abc64e7594": "Default branch",
-  "105f99a4e5b6c362": "Files",
-  "72c74536ea4cbbb4": "Done",
-  "b0d6a54da63aa886": "Edit",
-  "9bbecec926c3b695": "Retry",
-  "f780864e3218484a": "none",
-  "df6dad594cd78417": "Excluded",
-  "983426d3b3735ae3": "Commit message (optional)",
-  "bc8c52fd255ea8d0": "Commit on new branch",
-  "0bafdf01b3799538": "Commit",
-  "2d786f6466f42ba1": "Abort",
-  "809d74fd98dd8b0f": "Check out feature branch & continue",
   "ba27e7c4e7a7e907": "Unable to open keybindings file",
   "36c667ef3056f8c7": "Unknown error opening file.",
   "72a2da9567734e5e": [
@@ -4742,165 +3891,16 @@
   "4951ced799fd3053": "Add project action…",
   "58ed621df434a204": "Script actions",
   "b61178c878fa19de": "Actions",
-  "097873d204a07603": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ],
-    " #",
-    ["number"]
-  ],
-  "57615e0335936983": [
-    "Failed to prepare ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " thread."
-  ],
-  "744327da29fbdb44": [
-    "Paste a ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " URL, checkout command, or enter 123 / #123."
-  ],
-  "372fde79e43bc745": [
-    "Use a ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " URL, checkout command, 123, or #123."
-  ],
-  "22ab13452c9af08b": [
-    "Resolve a ",
-    ["provider"],
-    " ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    ", then create the draft thread in the main repo or in a dedicated worktree."
-  ],
-  "ecbacbb523d589e4": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
-  "287e7058664a2a5b": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    " URL, checkout command, or #42"
-  ],
-  "67bc582c6ade2a55": [
-    [
-      "state",
-      "select",
-      {
-        "closed": "closed",
-        "merged": "merged",
-        "open": "open",
-        "other": [["state"]]
-      }
-    ]
-  ],
-  "bc305367f8565619": [
-    "Resolving ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "..."
-  ],
-  "744985ab3a0d1e4e": "Cancel",
-  "599453e38fabc528": "Preparing local...",
-  "409d4e3b30b7277b": "Local",
-  "114edde9e2c5b90c": "Preparing worktree...",
-  "c9f1f42e42062d68": "Worktree",
-  "342fce3f0f370020": [
-    "#",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ·",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " to",
-    " ",
-    {
-      "i": 3,
-      "v": "v"
-    }
-  ],
   "cdf3e0b86fa4f6c9": ["Hold ", ["shortcut"], " or press twice to quit"],
   "d71dae2d1974f886": ["Press ", ["shortcut"], " again to quit"],
   "95edd468c7119d8f": "Could not reopen view",
   "158a785cabe10dda": "Workspace panel",
   "0391227db64b87f9": "Terminal surfaces are only available from a project thread.",
-  "102c7f0fb471514a": "Files are only available when a project is open.",
-  "f50dec606ae09c8d": "Diff is only available for server threads in Git repositories.",
-  "8bd90cda18ebade3": "This thread's branch has no pull request yet.",
-  "a6eca6c52b605d23": "This thread has no linked items.",
   "812a2837be6f89a7": "This thread has no subagents yet.",
   "867cd06c54968cc5": "Available when a project is open.",
-  "087a6522627d7159": "Available for Git repositories.",
-  "73b40c54f292b3df": "No pull request on this branch yet.",
-  "e5fd2e5bc474f6f6": "No linked items available.",
   "af78759c2937cec5": "No subagents in this thread yet.",
   "a431afada3e32d25": "Available after the first message.",
   "e656320ba55dca04": "Terminal",
-  "e80ac53c256085a3": "Files",
-  "40fbe6a49d8e0c2b": "Diff",
-  "3b14d39c5094189f": "Linked items",
   "9a471246c0b75e69": "Subagents",
   "87c43dba480dd8e0": "Watch and open subagents running for this thread.",
   "e00d3a5841d2ccdc": "Ask a side question while this thread keeps working.",
@@ -4912,6 +3912,7 @@
   "7ce4f5a680529296": [["title"], ", ", ["state"]],
   "21eea487049664c8": "Open in main view",
   "5ecf4ad2b003c0c6": "Keep open",
+  "3ca50086601d8df1": "Copy path",
   "0d1065ad89bd06ba": "Close selected tabs",
   "7e29158b49610cfd": "Close others",
   "05ae06c83ad342f6": "Close to the right",
@@ -4925,58 +3926,6 @@
   "f8eb9982a2ef2897": "Open a surface",
   "15c3625e1fb38d6f": "Scroll tabs left",
   "9d797b98df95cd23": "Scroll tabs right",
-  "cf0a17d6b4b901cd": [
-    [
-      "list",
-      "select",
-      {
-        "other": "Saved issue views",
-        "pullRequest": "Saved pull request views"
-      }
-    ]
-  ],
-  "faa750474945192c": [
-    [
-      "list",
-      "select",
-      {
-        "other": "Could not save issue views",
-        "pullRequest": "Could not save PR views"
-      }
-    ]
-  ],
-  "6cf8e3fc407b9cd7": "Local storage is unavailable or full. Try again after freeing space or allowing storage.",
-  "58c9fc072b6ec7bd": "This saved view was removed",
-  "014ce9d78c4cf59d": "Your name has been kept. Save it as a new view or cancel.",
-  "d56ee365797fccd0": "Views",
-  "05ab80fdd16c028c": "Modified view",
-  "9970a739c4907e43": [
-    [
-      "list",
-      "select",
-      {
-        "other": "Rename issue view",
-        "pullRequest": "Rename PR view"
-      }
-    ]
-  ],
-  "3ddb2a7139c59fb9": [
-    [
-      "list",
-      "select",
-      {
-        "other": "Save issue view",
-        "pullRequest": "Save PR view"
-      }
-    ]
-  ],
-  "3392a38671707f35": "Save current view…",
-  "7f83c202ed65ec81": "Update saved view",
-  "312bd60d71430ff8": "Rename view…",
-  "a7e2554c47b04d38": "Delete view",
-  "5b0640ce2505c260": "Save your search, filters, and sort order on this device.",
-  "4231c1d78f9753b8": "View name",
-  "9eb2dbf6073def42": "Save",
   "8df5e79b235d946a": ["Regenerating… (", ["count"], ")"],
   "d5c00487eb087c4c": ["Regenerate titles (", ["count"], ")"],
   "b94750dcbef2bb4d": ["Unpin (", ["count"], ")"],
@@ -5100,30 +4049,6 @@
       "v": "v"
     }
   ],
-  "5a1318ba39deca58": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " isn't installed on",
-    " ",
-    {
-      "t": "span",
-      "i": 2,
-      "c": {
-        "i": 3,
-        "v": "v"
-      }
-    },
-    ", so requests here use your own GitHub login and its lower rate limit."
-  ],
-  "09ac9dd6becaf880": [
-    "Install on ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "4f55be1fe16f685e": "On another machine, so this machine's agent can't read it. Remove it or switch back to send.",
   "5bbac0e5afeec779": "Current thread",
   "1f5e04895bb5ed00": ["Thread, ", ["title"]],
@@ -5136,29 +4061,6 @@
   "ab72d114d0d156a9": "Save",
   "17a26127d9e6c769": "Create group",
   "b1d47cb8da547ee1": "Threads stay in their current lists.",
-  "91dd9851247de1ac": "this environment",
-  "02158996aa76f7f1": "Searching…",
-  "4fb8f22ba6bb3b31": "Search failed",
-  "06bdcfa05cbfd906": "Choose a thread",
-  "113f80410a1d881b": "Search threads or projects...",
-  "06a8cac168bb5f7d": [
-    "No active threads on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Threads on other environments can't be linked here."
-  ],
-  "250b26e22ab65d29": [
-    "No matching active threads on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Threads on other environments can't be linked here."
-  ],
-  "2f664754d005d9a7": "No active threads found.",
-  "6095e59daf8ac2d6": "Linked",
   "957f597e50409e51": "Thread completed",
   "641b628eee739c41": "Approval needed",
   "c49b9856256d0529": "Thread failed",
@@ -5174,317 +4076,6 @@
   "54fccb6e1ebbd42a": [["label"], ":"],
   "3e597ec938e7551b": "You:",
   "a1fbf2422c588292": "Agent:",
-  "c8e177b9b0598ec7": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Stack of ",
-          ["count"],
-          " ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "change requests",
-              "mr": "merge requests",
-              "other": "pull requests"
-            }
-          ],
-          ", open"
-        ],
-        "other": [
-          "Stack of ",
-          ["count"],
-          " ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "change requests",
-              "mr": "merge requests",
-              "other": "pull requests"
-            }
-          ],
-          ", open"
-        ]
-      }
-    ]
-  ],
-  "2278f65910506846": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Stack of ",
-          ["count"],
-          " ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "change requests",
-              "mr": "merge requests",
-              "other": "pull requests"
-            }
-          ],
-          ", draft"
-        ],
-        "other": [
-          "Stack of ",
-          ["count"],
-          " ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "change requests",
-              "mr": "merge requests",
-              "other": "pull requests"
-            }
-          ],
-          ", draft"
-        ]
-      }
-    ]
-  ],
-  "dc79281c33ab3e2a": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Stack of ",
-          ["count"],
-          " ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "change requests",
-              "mr": "merge requests",
-              "other": "pull requests"
-            }
-          ],
-          ", closed"
-        ],
-        "other": [
-          "Stack of ",
-          ["count"],
-          " ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "change requests",
-              "mr": "merge requests",
-              "other": "pull requests"
-            }
-          ],
-          ", closed"
-        ]
-      }
-    ]
-  ],
-  "4f49577c70e87d24": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Stack of ",
-          ["count"],
-          " ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "change requests",
-              "mr": "merge requests",
-              "other": "pull requests"
-            }
-          ],
-          ", merged"
-        ],
-        "other": [
-          "Stack of ",
-          ["count"],
-          " ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "change requests",
-              "mr": "merge requests",
-              "other": "pull requests"
-            }
-          ],
-          ", merged"
-        ]
-      }
-    ]
-  ],
-  "6b76175b7c5c7080": [
-    [
-      "others",
-      "plural",
-      {
-        "one": [["tooltip"], ", and ", ["others"], " more linked; overall open"],
-        "other": [["tooltip"], ", and ", ["others"], " more linked; overall open"]
-      }
-    ]
-  ],
-  "0e697d50e6e5b9ae": [
-    [
-      "others",
-      "plural",
-      {
-        "one": [["tooltip"], ", and ", ["others"], " more linked; overall draft"],
-        "other": [["tooltip"], ", and ", ["others"], " more linked; overall draft"]
-      }
-    ]
-  ],
-  "4cbc54dbe086dd0b": [
-    [
-      "others",
-      "plural",
-      {
-        "one": [["tooltip"], ", and ", ["others"], " more linked; overall closed"],
-        "other": [["tooltip"], ", and ", ["others"], " more linked; overall closed"]
-      }
-    ]
-  ],
-  "72d4dd9bec240b93": [
-    [
-      "others",
-      "plural",
-      {
-        "one": [["tooltip"], ", and ", ["others"], " more linked; overall merged"],
-        "other": [["tooltip"], ", and ", ["others"], " more linked; overall merged"]
-      }
-    ]
-  ],
-  "7c626c1b827282e6": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    " open"
-  ],
-  "67f48ea219837606": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    " #",
-    ["number"],
-    " - Open"
-  ],
-  "439345325a9ae520": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    " draft"
-  ],
-  "aa0228a72764ac78": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    " #",
-    ["number"],
-    " - Draft"
-  ],
-  "3c0c3387a3fc0968": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    " closed"
-  ],
-  "5d600312eac0eaad": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    " #",
-    ["number"],
-    " - Closed"
-  ],
-  "6571b25f5ef76fe3": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    " merged"
-  ],
-  "882fd25f90c63141": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    " #",
-    ["number"],
-    " - Merged"
-  ],
-  "0a6674147206c0d4": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    " #",
-    ["number"],
-    ", status pending"
-  ],
-  "07c842b71b071d03": [["tooltipLead"], ": ", ["title"]],
   "81a0a9e28d128393": "Terminal process running",
   "156e2b42b0b5133e": [
     [
@@ -5498,24 +4089,6 @@
   ],
   "e1d1f5b504ae072f": ["Worktree: ", ["path"], " (", ["branch"], ")"],
   "391fcf82f628f2a0": ["Worktree: ", ["path"]],
-  "b30fabc48dd2052e": [
-    "+",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " more"
-  ],
-  "c4ad04f7777187ad": [
-    "+",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " more in Linked items"
-  ],
-  "56f37ff8ca568059": "stack",
-  "6831e9a46cbd8939": "chain",
   "3326a14ee3ac5341": "Add to chat",
   "54346cbaeca965aa": "Copy",
   "e210444d674a40d1": "Paste",
@@ -5585,7 +4158,6 @@
   "5c6a6009aedbf1d0": "Select all",
   "24c98c5086b8e76e": "Select none",
   "bbc5a6605d82655d": [["status"], ": ", ["title"]],
-  "ebabfd5ade14ab44": "Review comment",
   "46514921584caa25": [
     [
       "count",
@@ -5636,7 +4208,6 @@
   "eae64567c6b7f98a": "This context is no longer available. Remove it or attach it again.",
   "2015dc02d7941a79": "Screenshot unavailable",
   "2011a2b6ad6ad620": [["label"], ". Show details"],
-  "235efc13ab0959f1": ["Open ", ["kind"], " ", ["label"], ": ", ["title"]],
   "d8b012879dd4aea8": ["Image attachment, ", ["name"], ", ", ["size"]],
   "c8cd74c7315ff2e9": ["Unavailable context, ", ["label"]],
   "d79fec3060cebf1f": "Play",
@@ -5686,13 +4257,6 @@
   "7c785ec68fc205f5": "Saving…",
   "374caa799474ba78": "Save changes",
   "e075244ca816ebf6": "Save action",
-  "8775bd380b7c0af6": ["Give ", ["appName"], " access to ", ["owner"]],
-  "2705d52ee06ccf36": [
-    "It isn't installed there, so GitHub requests for ",
-    ["repository"],
-    " use your own login and its lower rate limit."
-  ],
-  "00170ec99e166656": "Install",
   "6a8b89b94e69fc3b": "Copy",
   "c5fc2d75a8e09dbd": "Path",
   "e33e526a47f7ef55": "Branch",
@@ -5773,10 +4337,6 @@
   "10120b5d944f12a4": ["Could not encode the local connection catalog: ", ["cause"]],
   "cca73d77b4caa2c8": ["Could not load the local connection catalog: ", ["cause"]],
   "170a1b2663000416": ["Could not save the local connection catalog: ", ["cause"]],
-  "10737fd450b56d59": [
-    "Could not save pull request routing permissions in the local connection catalog: ",
-    ["cause"]
-  ],
   "48a27989d7021873": ["Could not list targets: ", ["cause"]],
   "973e4a358c53313f": ["Could not list disabled targets: ", ["cause"]],
   "90dc1a10c5f91071": ["Could not list pinned targets: ", ["cause"]],
@@ -5927,9 +4487,6 @@
   "97f8c83ea826b655": "Could not unpin environment",
   "fd9d8d170c75cbb5": "Failed to pin the environment.",
   "4836930a469c8a9c": "Failed to unpin the environment.",
-  "d0615e8d78797816": ["Could not create the ", ["label"], " repository"],
-  "5c159f439485e134": [["error"], " Use Publish Repository in the Git menu to try again."],
-  "2b0b172fde910204": ["Published to ", ["label"]],
   "0d6e856d1fabda98": "Could not create the project",
   "e1670cb909e66935": ["Created ", ["name"]],
   "d13cfe60eca8e859": ["Created ", ["name"], " without a first commit"],
@@ -5944,9 +4501,6 @@
   "8f7b84b12d9832f2": "Failed to unpin project",
   "df6cb24194da05fb": "This connection cannot change projects in this environment.",
   "fef3136e5ce500e1": ["This connection cannot change projects in ", ["environment"], "."],
-  "3dbc99316ad469fa": "The pull request is not available in this environment.",
-  "57f3d7b112a367d4": "This environment does not support linking this pull request.",
-  "9133f5853fb54758": "Link update interrupted.",
   "d485924edc843cf7": "Could not start without a project",
   "21db41cd2ce37666": "Model preferences not saved",
   "66e62841a76eeb10": "Could not load saved model preferences. Try again.",
@@ -6014,10 +4568,6 @@
   "28d98f7503ffc06c": ["L", ["start"], " (before)"],
   "f5891060a52467c2": ["L", ["start"], " to L", ["end"], " (before)"],
   "f6297a96d28466a3": ["L", ["start"], " to L", ["end"]],
-  "a1578428b5f6df44": "File comment",
-  "3abbdc3094b1008f": "Review guide",
-  "ceaff808ba0d18b9": ["PR #", ["number"], " review"],
-  "872ff6a35b52bd14": [["start"], " to ", ["end"]],
   "86fc25cb12d6d443": [
     [
       "count",
@@ -6038,68 +4588,8 @@
       }
     ]
   ],
-  "ba58854bab834273": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ]
-  ],
-  "fb581dbaf544ca9c": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Open change request",
-        "mr": "Open merge request",
-        "other": "Open pull request"
-      }
-    ]
-  ],
-  "ac99fecad4de5994": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Draft change request",
-        "mr": "Draft merge request",
-        "other": "Draft pull request"
-      }
-    ]
-  ],
-  "e9884377d9b9ed5e": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Merged change request",
-        "mr": "Merged merge request",
-        "other": "Merged pull request"
-      }
-    ]
-  ],
-  "813305a79643db0f": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Closed change request",
-        "mr": "Closed merge request",
-        "other": "Closed pull request"
-      }
-    ]
-  ],
-  "7bd8c69e96c39d0f": "Clipboard API is unavailable while copying pull request link.",
-  "094eb44f1a7fd0a1": "Failed to copy pull request link to the clipboard.",
   "4bb536911ff6387f": "Clipboard API is unavailable while copying thread.",
   "c9a0425e19eb9812": "Failed to copy thread to the clipboard.",
-  "7f7093c3dd4d29db": "This file changed since the diff was loaded. Refresh the diff to expand it.",
-  "faeae1a4eb3f9ca2": "Unsupported diff format. Showing raw patch.",
-  "75e52cedfdbdcedd": "Failed to parse patch. Showing raw patch.",
   "d74d5325a3450db5": "Failed to restore draft",
   "ecdd89d2fc0f7e4b": "The draft has new content.",
   "c434c1207160aeb8": "Reveal in Finder",
@@ -6107,9 +4597,6 @@
   "abd263217b93c3fc": "Reveal in Files",
   "9c29ef19c4e54e24": "Could not read image data.",
   "8569960e816d2e9b": "Failed to read image.",
-  "c60e1bdea6022614": "This commit is not in the thread's workspace",
-  "a480b18658a30b68": "Open link",
-  "012159ac7b90ba7c": "Unable to open pull request link",
   "de1be67854b45646": "Invalid keybinding.",
   "d8c1d99f74954d77": "No environment is selected.",
   "68a71b09cb86bb87": "This connection cannot restart the resource monitor.",
@@ -6134,14 +4621,13 @@
   ],
   "aab8bd5f084d7e7c": [["terminalLabel"], " line ", ["lineStart"]],
   "962483046611ce1f": [["terminalLabel"], " lines ", ["lineStart"], "-", ["lineEnd"]],
-  "4bb4b32106c1f2a9": "Recorded content before",
-  "3c508acf751e65ff": "Recorded content after",
   "d3d4906c67de01ee": "File Explorer",
   "3a046338454e5d36": "Files",
   "76711c22a3f59fcb": "Clipboard API is unavailable while copying error-report.",
   "7a679c7892b828b7": "Failed to copy error-report to the clipboard.",
   "207c38a9d85f6d9a": "An unexpected router error occurred.",
   "8e4277cf7192b12d": "Something went wrong.",
+  "f0f10661820bdfea": "Copied",
   "8aaa4a65ac8ecb40": "Copy error",
   "f08afb1daf7281d0": "Page not found",
   "7cc75baa727b5891": [
@@ -6201,9 +4687,6 @@
   "ee22957b5fbb641a": "This connection cannot search host files.",
   "41641060bcd240e1": ["Search is limited to ", ["count"], " characters."],
   "78d84dfb70888176": "The environment request failed.",
-  "aaef714545c093db": "Initializing repository",
-  "19002185afc9bed1": "Publishing repository",
-  "a77f3a8c8a54e566": "Preparing pull request thread",
   "516ba3b741c07f77": "Invalid terminal launch input",
   "49413c094f376c9d": "This environment could not report usage.",
   "78a3c5c5e2ef4710": "This connection cannot change threads or projects.",
@@ -6313,6 +4796,7 @@
   "fc03a0237e29235f": "Pair with this environment",
   "4135d4b702fde4fb": "Paste a one-time token or pairing secret",
   "e9e3ed9c04e0efe7": "Pairing...",
+  "3cdc82d6554f7846": "Continue",
   "8049e9ba2e8b4867": "Pairing token",
   "4ece402ab42212cd": [["seconds"], "s"],
   "8e4c1631604e90ae": [["minutes"], "m ", ["seconds"], "s"],
@@ -6416,7 +4900,6 @@
   "986d460ef539bde2": "Expand composer",
   "8c0b1d41a7ce30df": "Enable a provider in Settings",
   "409d88c5c6a1eabc": "Ask anything...",
-  "5f51a8d065816bd0": "Finding pull request...",
   "c1f54d3646d691c0": "Searching workspace skills...",
   "162c2231ff3c1679": "Searching workspace files...",
   "e5dfaa50846e9451": ["Message ", ["title"]],
@@ -6558,6 +5041,7 @@
   "e037b5138d879a2a": "The agent won't see earlier messages in this thread.",
   "47d48991411b7be7": "Keep the current session",
   "fb0ed973eddc882d": "Edit or press Esc to cancel",
+  "744985ab3a0d1e4e": "Cancel",
   "00a790e096f9fa31": [
     [
       "count",
@@ -6776,6 +5260,7 @@
   "5a3d31f639231275": "Full path",
   "a8d56811af708de0": "Copy relative path",
   "273bbf3c4e0ccbe3": "Relative path",
+  "f82a455291991916": "Unable to open file",
   "e302f2ff8b95e12b": "Failed to copy relative path",
   "62464c2e857ca14f": "Failed to copy full path",
   "b0f0eb1ac68d5dc8": "Clipboard API unavailable.",
@@ -6812,6 +5297,7 @@
       "v": "v"
     }
   ],
+  "9bbecec926c3b695": "Retry",
   "de5331276861cb54": "Copy message",
   "4e61e6a74e395adc": [
     [
@@ -6873,6 +5359,7 @@
     " tokens"
   ],
   "5e304d3afa0b58f1": "Cut off by a steer",
+  "e2fb20ffcf133b45": "Changed files",
   "a060187e70ab99ff": "New model",
   "9c02cb24883723b8": "New",
   "6be60e9733a1cef6": "Remove from favorites",
@@ -7075,8 +5562,6 @@
   "de5c52c3f47ff209": "Sent by T3 Code",
   "ded43a280aed9f20": "Open thread",
   "7635dd64bbbe10ec": "Open automation",
-  "6f0e108a57a89d78": "Pull requests unavailable",
-  "41a63028636d3638": "Update this environment's T3 Code server to browse pull requests.",
   "d11234c744676a1e": ["Show ", ["label"]],
   "993dcd04611f9571": "Save securely",
   "a5d211c810f56b07": "Decline",
@@ -7217,15 +5702,6 @@
   "0e88ab9f5175886c": ["Dropped ", ["item"], " at ", ["target"], "."],
   "01c4c228140e4c4d": ["Move ", ["name"]],
   "3ed9c97f8d57c3ee": "Thread details",
-  "43c5fbd02c6f330a": "Show less",
-  "28d123ab4d64cf98": [
-    "Show ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " more"
-  ],
   "42f634397f3960aa": "Show in thread details",
   "e3738ef0423ddfe7": "Reset to default",
   "378baf0052fef265": [
@@ -7269,155 +5745,6 @@
   "b4d3e3d43fd03323": "Disk",
   "41301931ddd142c7": [["used"], " of ", ["total"], " used, ", ["free"], " free"],
   "8ab1235557b08956": "Choose what to show",
-  "f3e7ef7251a8e6f4": "Added to the composer",
-  "14f9582ca9470f21": "The task is in the composer. Read it over, then send.",
-  "3ea879ebf405b05e": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ],
-    " #",
-    ["number"],
-    ", ",
-    ["state"],
-    ": ",
-    ["title"]
-  ],
-  "4bb41c5c2ba63eee": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ],
-    " #",
-    ["number"],
-    ", ",
-    ["state"]
-  ],
-  "4c56b047f954c5f4": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ],
-    " #",
-    ["number"],
-    ": ",
-    ["title"]
-  ],
-  "b1c1e3e9d293a9fe": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["formatted"], " file"],
-        "other": [["formatted"], " files"]
-      }
-    ]
-  ],
-  "6bc1bca9197838d8": "Resolve",
-  "16aa88bba52da633": "Preparing...",
-  "95332e81b0734496": "Check the branch out and resolve the conflicts in a new thread",
-  "00ead26b6ddcf38c": "Resolve the conflicts in this thread",
-  "f4837d40caf91ef1": "Ready",
-  "588527e04795422a": "Marking...",
-  "1d8bf22baeef57f4": [
-    "Mark this ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " as ready for review"
-  ],
-  "d493b42285367fe2": "Fix",
-  "d3f2f3307e6c9af6": "Preparing fix",
-  "451565a3fbe62ebe": "Fix the failing checks in a new thread",
-  "6f744f67d3675b25": "Fix the failing checks in this thread",
-  "bb74439dfc2567b5": "Merge",
-  "234204b40d0639b7": "Merging...",
-  "ca9c72bbeb3220e5": [
-    "Merge this ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " (",
-    [
-      "method",
-      "select",
-      {
-        "fastForward": "fast-forward",
-        "merge": "merge",
-        "other": "merge",
-        "rebase": "rebase",
-        "squash": "squash"
-      }
-    ],
-    ")"
-  ],
-  "29271645ae45d161": ["Stop watching #", ["number"]],
-  "4d9d14fdf6313400": [
-    "Merge ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "?"
-  ],
-  "2dd3fb51c232f8b1": [
-    "This merges #",
-    ["number"],
-    " using ",
-    [
-      "method",
-      "select",
-      {
-        "fastForward": "fast-forward",
-        "merge": "merge",
-        "other": "merge",
-        "rebase": "rebase",
-        "squash": "squash"
-      }
-    ],
-    "."
-  ],
-  "a6ec8d86cc659ddc": [
-    "Merge conflicts with ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "159ddd0d146a0f22": "Watching: the agent wakes when checks finish, someone comments, or the branch conflicts. Click to stop.",
-  "1cbc8b5db51b4c77": "Merge",
   "9f6da3c4955bdd3a": "Pending",
   "8e87a705b94895b2": "Running",
   "923f23c203c37117": "Tasks",
@@ -7449,6 +5776,8 @@
   "eb14f029220a1981": "Dismiss error",
   "e2dd1df33d37f171": "ChatGPT usage limit reached",
   "847d9f569fae7112": "Copy request for admin",
+  "02158996aa76f7f1": "Searching…",
+  "4fb8f22ba6bb3b31": "Search failed",
   "de15a761c845d969": "Previous match",
   "0a64b8e3c2f85eed": "Next match",
   "a5c773ea160bd33a": "Close find",
@@ -7517,6 +5846,14 @@
   "e9cc11706d0f04d4": "More thread actions",
   "e570baebc968676c": ["Side chats · ", ["runningSideChats"], " running"],
   "f3867dc4375508d8": "Side chats",
+  "28d123ab4d64cf98": [
+    "Show ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " more"
+  ],
   "89dbdb4e59a009c0": [
     {
       "i": 1,
@@ -7536,6 +5873,7 @@
   "e1aa7836151aae97": ["Repository ", ["name"]],
   "7972b771c0723991": "Not a Git repository",
   "8731715f1dd2fde8": "Detached HEAD",
+  "afdcf9a76edcdcff": [["additions"], " additions, ", ["deletions"], " deletions"],
   "b4f7b1026cc9d789": "Loading repositories...",
   "649cf2b56d20bc6c": "Repositories appear here once this thread changes them.",
   "712008dc3d24f18f": "This thread has no repository worktrees yet.",
@@ -7551,6 +5889,7 @@
   "09756246b4f00416": ["Stop localhost:", ["port"]],
   "8285b08beb0ea60b": "Open in your browser.",
   "3c7763243445b28d": "Stop server",
+  "43c5fbd02c6f330a": "Show less",
   "ab3eb29c2afd79f9": "Needs input",
   "bb587c71ad619254": "Could not load subagents",
   "56a3cb02e961194c": "No subagents yet",
@@ -7779,7 +6118,7 @@
   "2209c5cc5fccb393": ["Video attachment, ", ["label"], ", ", ["size"]],
   "a9a8ae7460482f89": ["File attachment, ", ["label"], ", ", ["size"]],
   "1856db128592c098": ["Browser element, ", ["label"]],
-  "4d7b4ca0905606d4": [["kind"], ", ", ["label"], ", ", ["title"]],
+  "ebabfd5ade14ab44": "Review comment",
   "f8fb53241aca51c6": [["kind"], ", ", ["label"]],
   "3bc2316a45168232": ["Preview annotation, ", ["label"]],
   "cebc83d08a9ca1ac": "Output is no longer available.",
@@ -7792,7 +6131,6 @@
       "v": "v"
     }
   ],
-  "55b936e3014e16c8": "Open diff",
   "61ec59d311a6d89f": "Queued",
   "faafe7a671300409": "Running",
   "38d6f9a6c39ef905": "Waiting",
@@ -7856,6 +6194,7 @@
   "6db6491ad27026c9": "Goal",
   "7349125b4a4910c7": "Context and references",
   "83e0ca02de752949": "Path on this workstation",
+  "640914bc91985c4c": "Repository",
   "736259fb20fd73ca": "Git ref",
   "7c49c1c5b3ee86fb": "Paths and Git refs are shared as text. No files are uploaded.",
   "17d014adcc1bd4b7": "Keep the goal and context within 2,048 UTF-8 bytes in total.",
@@ -7948,8 +6287,6 @@
   "e72703927086da32": "Snapshot copying requires a secure browser connection.",
   "e23a337ce7f03a2c": "Open in system browser",
   "65f3b974446a77d7": "Copy Link",
-  "46f3ce2313cc1fbf": "Link to thread",
-  "3891abbe6d922b98": "Unlink from thread",
   "7e82ef7092c343b4": "(guest)",
   "c1a07f59c7c5db2e": "Retry or remove failed uploads before saving.",
   "bd992b8d589981a8": "Supervised",
@@ -7961,8 +6298,6 @@
   "782f53e41d8cb118": "Full access",
   "6420d1b544e25bc0": "Allow commands and edits without prompts.",
   "cbe29abb29b7b6e7": "Environment and worktree",
-  "4a5b2fa42b4f00e5": "Branch and pull request",
-  "aa3c0b142e86e0b7": "Changes",
   "89b47ad6c14843e3": "Servers",
   "bc3eb65b3b8e1dd9": "Lineage",
   "ae019410a77801db": "Agent tasks",
@@ -8019,10 +6354,6 @@
   "5b64e8bec77304dd": "Run provider command",
   "e9be2b28ba668425": [["scope"], " skill"],
   "574819fc38a37ad1": "Run provider skill",
-  "aa0675d23935cd93": "Pull requests are not available for this project.",
-  "610ce77f05bd78b8": "Pull requests could not be read for this project.",
-  "a43cf2a1a5360b1d": ["No pull request matches ", ["query"], "."],
-  "44de1e00d6788061": "No pull requests found in this repository.",
   "3dfea5720723bed0": "Could not resume thread.",
   "02da35530eecabd3": "Still sending your previous message.",
   "3c5a55eb59f37122": "Send again once it goes through or fails.",
@@ -8164,7 +6495,6 @@
   "ba23dd67ab86b83e": ["Deleted action \"", ["name"], "\""],
   "a2a2f8a1295648e2": "Unknown",
   "5fb57d41f6b19fc6": "Could not delete action",
-  "05b14f6bb2f60a86": "No active project is available for this pull request.",
   "cdb30c93e57d9abc": "Draft changed while preparing this message. Review it and save again.",
   "dd96264098d16c6e": "Could not save the edited queued message.",
   "f26f56b87cc55f5d": "Queued message is no longer queued",
@@ -8215,19 +6545,6 @@
   "aed00530c8bb0c82": ["Add the backend at ", ["origin"], "?"],
   "f27e279e67a9c931": "Backend added",
   "7a8dae29148e27a5": "The environment is saved and will reconnect on app startup.",
-  "f3722f25e8b86480": "Delete comment",
-  "af7899e312a4e8a6": "Add a comment…",
-  "2460963f1dc69e20": ["Comment on lines ", ["rangeLabel"]],
-  "be7ff035ead03fdb": [["shortcut"], " to send"],
-  "e0148ba13fb4142d": "Comment",
-  "fb7f161a96a63695": "Loading diff…",
-  "b69b7d542a6b90d3": "Retry loading diff",
-  "77b6eadd6d957a32": "Partial diff preview",
-  "d0cb6c38a4897276": "This file is too large to show in full. Counts include all changes.",
-  "0b4cc8a51ae0f25f": "Collapse all folders",
-  "da8a86d407f89058": "Expand all folders",
-  "7e23a7462deca63c": "Removed",
-  "9aea542ec6a53fc9": "Added",
   "3f2254956e8df58c": "Show Mermaid source",
   "c7734d64c9da374f": "Show rendered diagram",
   "2677b2dcc81ecb76": "Show source",
@@ -8274,30 +6591,56 @@
   "5a75006af1c51b0b": ["Pause ", ["name"]],
   "f79937298ade6b25": "Audio unavailable. Open the file or retry playback.",
   "21ef54c9ca91c869": ["Retry ", ["name"]],
-  "f1b86aebe2e914c8": "This file took too long to preview. Close it and try again.",
-  "2b332e4dfe7a1c02": "Could not load the file viewer. Close it and try again.",
-  "083d5ea0ddfdc86c": "Could not read this file.",
-  "c04fb5fe630921bd": "Only UTF-8 text and images can be opened inside an archive.",
-  "2bee8f4618e777e8": "Back to archive",
-  "f22992613247c387": "Parent folder",
-  "ab55ccd558b789f0": "Archive contents",
-  "1f1e6490165e046e": "Table",
-  "34c43b7f8aa5b66c": "Previous rows",
-  "3d3c54f5aafdcebf": "0 rows",
-  "5345d290bf65406b": [["start"], "–", ["end"], " of ", ["total"]],
-  "b86e4d5a4bc96353": "Next rows",
-  "6211869de9f3fca2": "… columns",
-  "adaba1f556e715e1": "Archive entries",
-  "e79772e814ec4365": [
+  "7af7238975f15a8f": "Loading code...",
+  "d3712f31ab236465": "This file is unavailable.",
+  "d78cfeb7477ba03b": "This connection cannot read host files.",
+  "b1ea9792207b9ce6": "Refresh workspace files",
+  "9e2ee18abaf3ec2a": [
     [
       "count",
       "plural",
       {
-        "one": [["formatted"], " entry"],
-        "other": [["formatted"], " entries"]
+        "one": ["Preview limited to the first 1 MB of a ", ["formatted"], " byte file."],
+        "other": ["Preview limited to the first 1 MB of a ", ["formatted"], " byte file."]
       }
     ]
   ],
+  "a7723be8b02333ac": "No preview for this file",
+  "ae286e68c57057fb": "Could not read file",
+  "ef170ae189520528": "Unable to load file preview.",
+  "bc03e11dd5872fd5": "Unable to load workspace image.",
+  "fa1583b41113bf2e": "Checking file access...",
+  "4e6e18388a5ac6da": [
+    "Attempted path",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
+  "56bdb35587ce2fae": [
+    "Workspace folder:",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ". Check the link's path."
+  ],
+  "cc8b5716a766fe74": "The file is still loading. Try again in a moment.",
+  "c4a5b06fc0f4f2b0": "The text viewer stopped.",
+  "1b8673101ad26dfd": "Could not load the text viewer. Close the file and try again.",
+  "c7b337b413a0b228": "Preview closed.",
+  "167b72483c48fc40": "The file is unavailable.",
+  "38e2729183aeb9bf": "Another copy is in progress.",
+  "c412a233e745bdd0": "File ready to copy. Press Copy again.",
   "e61305ccf2bbfec5": [
     [
       "count",
@@ -8318,122 +6661,6 @@
       }
     ]
   ],
-  "9d4119a99c21a0ed": "Preview limited to the first 1 MB.",
-  "ebd8fcabd21bedb9": "Read-only. Up to 50 columns and 1,024 characters per cell. Blob contents are omitted.",
-  "8962eefd148dc310": "Name",
-  "af79dd554d8d9fc9": "Size",
-  "d2e25f6c4e18e214": "Modified",
-  "7b05d792ad825483": "This folder is empty.",
-  "0a698dff05246810": "This table is empty.",
-  "a52678523d189f7b": "This database has no readable tables.",
-  "848822d3afa775b2": "Decrease reading size",
-  "5d389cb6fccc8743": "Increase reading size",
-  "2344a4d2b1304376": "Reset reading size",
-  "8fb4451717425201": "Video preview",
-  "2d65ecab1d4b2e9e": "Audio preview",
-  "6b15826a94660c9d": "Pause narration",
-  "e8390228d598643b": "Read aloud",
-  "db2ceba8607de735": "Could not play narration.",
-  "23bbde5000dbfcac": ["Chapter ", ["number"]],
-  "2eadad21918d4f2e": "Previous chapter",
-  "1e3cfab852f4e9e7": "Chapter",
-  "8235cb84aab88fdf": "Next chapter",
-  "2c55e87df6e25a97": ["Chapter ", ["page"], " of ", ["count"]],
-  "bd3814105d61faa7": "No entries from this folder are available in the partial workspace index.",
-  "ba3207016a512c9f": "This folder is empty.",
-  "05d9f72f0ecd2ea7": ["Browse ", ["folder"]],
-  "19a5b23d64e76959": "File path",
-  "f51ea2facbb51ec2": [
-    "Back to ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "e5612e9fec20f0c9": "Loading folder…",
-  "44bbb4a5e6fbd4bb": "Retry loading folder",
-  "1156c17fac334260": "This folder is no longer available.",
-  "8a671ec441369708": "Refresh failed. Retry",
-  "cc8f45525edb6ab4": "Some workspace entries are not shown.",
-  "b1ea9792207b9ce6": "Refresh workspace files",
-  "56d3f4a265db57b9": "Refreshing…",
-  "17b6d4a362afabc4": "Refresh files",
-  "3e7ac644de5ef747": "Search files",
-  "c505637f45050dc1": "Open preview",
-  "9b06e8601b5b3727": "Copy mention",
-  "b0e67819483ba238": "Failed to copy mention",
-  "95acc5776c80a51d": "Open a chat for this project and try again.",
-  "da538f16f19de0d3": "Loading…",
-  "4a60f865b23293c1": ["Search ", ["projectName"], " files"],
-  "2a318dcf1e4415f9": [["error"], " Click to retry."],
-  "2610f6db57c5e312": [["projectName"], " files"],
-  "bb60a3700a8053c6": "More matches available. Refine your search.",
-  "ffe1f2305d0a274d": "Loading files…",
-  "723d88a5fa7e2fdd": "No matching files.",
-  "4f35510f82831e79": "File explorer",
-  "6e121d73fc197357": "Resize file explorer",
-  "d4f11bddd5433567": "File password",
-  "51cbb1c3dc221ce0": "Unlock",
-  "d3712f31ab236465": "This file is unavailable.",
-  "7cf00bd57f039338": "File",
-  "d78cfeb7477ba03b": "This connection cannot read host files.",
-  "66d2a0e6e11d4d16": "Hide file explorer",
-  "7d27e8133c7cd702": "Show file explorer",
-  "9e2ee18abaf3ec2a": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Preview limited to the first 1 MB of a ", ["formatted"], " byte file."],
-        "other": ["Preview limited to the first 1 MB of a ", ["formatted"], " byte file."]
-      }
-    ]
-  ],
-  "ae286e68c57057fb": "Could not read file",
-  "ef170ae189520528": "Unable to load file preview.",
-  "bc03e11dd5872fd5": "Unable to load workspace image.",
-  "fa1583b41113bf2e": "Checking file access...",
-  "94e68b57b9d38925": "Read-only connection. Unsaved edits are kept until write access returns.",
-  "4e6e18388a5ac6da": [
-    "Attempted path",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    }
-  ],
-  "d7816034ced14c51": [
-    "Workspace folder:",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    ". Check the link's path or locate the file in Files."
-  ],
-  "a88409ec4e4a99a3": "The font could not be loaded.",
-  "e57f07999371a29c": "Font previews are limited to 10 MB.",
-  "2e6b284aee404f34": "The font is unavailable.",
-  "34b2fc1931b046b5": "The font could not be decoded.",
-  "94745d08c731bde8": "The font took too long to load.",
-  "07dc17c1a4e582d5": "The font is damaged or unsupported.",
-  "924d45f1b5ad9588": [["error"], " Save it to open in another app."],
-  "e26efca047ed0020": "Font preview",
-  "570fc00b92df0235": "The quick brown fox jumps over the lazy dog.",
-  "cc8b5716a766fe74": "The file is still loading. Try again in a moment.",
-  "c4a5b06fc0f4f2b0": "The text viewer stopped.",
-  "1b8673101ad26dfd": "Could not load the text viewer. Close the file and try again.",
-  "c7b337b413a0b228": "Preview closed.",
-  "167b72483c48fc40": "The file is unavailable.",
-  "38e2729183aeb9bf": "Another copy is in progress.",
-  "c412a233e745bdd0": "File ready to copy. Press Copy again.",
   "12790608da25e101": [
     [
       "count",
@@ -8447,99 +6674,9 @@
   "b75105bef8f564a4": "Showing the first 1,024 columns. Source and Save retain every column.",
   "2a6e1b1f209c3888": "This file is empty.",
   "192fc79eb3b5b2cb": "This diagram contains resource URLs, markup, node metadata, or custom configuration. Show Mermaid source to inspect it safely.",
-  "3de9550c8b6d41f4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["formatted"], " cell"],
-        "other": [["formatted"], " cells"]
-      }
-    ]
-  ],
-  "87e975b43ae0f3b2": ["Cell ", ["number"]],
-  "a9aee54e6e438421": ["Cell ", ["number"], " HTML output"],
-  "e34b2579eebf8f8f": ["Cell ", ["number"], " output"],
-  "eaf73e1b754b2a78": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Show more cells (", ["count"], " remaining)"],
-        "other": ["Show more cells (", ["count"], " remaining)"]
-      }
-    ]
-  ],
-  "d999fe8cc29e31e4": "Saved outputs only. Code is never executed.",
-  "c0dcfa827c8c6fc1": "This notebook is empty.",
-  "a58519defb2dad1b": "This document took too long to preview. Open it in another app.",
-  "5ae735fc2dd948da": "Could not load the Office viewer. Close the file and try again.",
-  "59328be299fd24dc": [["error"], " Save it or open it in another app."],
-  "c08a70b56de9ea4a": ["Sheet ", ["number"]],
-  "878dcb18b94a11d9": ["Page ", ["number"]],
-  "8112bef16ed1f818": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " slide"],
-        "other": [["count"], " slides"]
-      }
-    ]
-  ],
-  "e82459004a28f1e9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " page"],
-        "other": [["count"], " pages"]
-      }
-    ]
-  ],
-  "26d7347b2c4ebb6d": "Previous sheet",
-  "824833fb91b7bd13": "Previous page",
-  "469b418f19575d8e": "Previous slide",
-  "7b5d16b083976c01": "Next sheet",
-  "134f15fef3d90829": "Next page",
-  "67c16462cae72b42": "Next slide",
-  "b4c3fbeba12067e8": "Sheet",
-  "574b6dbc53fdd351": ["Slide ", ["page"], " of ", ["count"]],
-  "44dfefcb4f24688d": ["Page ", ["page"], " of ", ["count"]],
-  "21038ca17de5679a": ["Sheet ", ["page"], " of ", ["count"]],
-  "145d4a6bf1680bd2": "Cell values only. Charts, images, and formatting are not shown. Limited to 500 rows and 50 columns.",
-  "15c077af28a80771": "Cell values only. Charts, images, and formatting are not shown. Preview limited to 250,000 rows, 1,024 columns, and bounded cell text.",
-  "05222a2449fdb67e": "Cell values only. Charts, images, and formatting are not shown.",
-  "9fd5e1a67eef8abb": "Text and images. Layout and embedded objects may differ from the original.",
-  "a50be788ea7f39dd": "This sheet has values beyond the previewed columns.",
-  "4e847c438e6e8535": "This sheet is empty.",
-  "1b663256ff527feb": "Could not render this Office document.",
-  "5cf1904d8d2547e8": "Could not load the Office viewer.",
-  "77aaf74150206a69": "Could not read the Office viewer response.",
-  "aabd9c9f4b98dfe1": "Fit to width",
-  "50ee53f6920ebe57": "Preview limited. Save it or open it in another app to read the full document.",
-  "3c2efcf4cb50041b": "This PDF page could not render.",
-  "3a6b49a55f30b585": "This PDF took too long to load. Try again.",
-  "fd18f75aef440ee9": "Preview limited to 2,000 pages. Save this PDF to read it in full.",
-  "d949cf8ebcd646f0": "Unable to open PDF.",
-  "b5c379bbfd0add79": "This PDF has too much text to search. Save it to search in another app.",
-  "afb2d6c9004a4265": "Could not search this PDF.",
-  "b8fcd89e68478e13": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["current"], " / ", ["count"], " page"],
-        "other": [["current"], " / ", ["count"], " pages"]
-      }
-    ]
-  ],
-  "d14a69aabac45068": "Zoom out",
-  "8b66f7a0e87bdd36": "Fit width",
-  "ed87d2a3b152b0c5": "Zoom in",
-  "7a7a8dede71dc0db": "Find in PDF",
-  "c1c52ebba3cc943a": "Next matching page",
   "b2c0f3e7631946a4": "Loading image…",
+  "d14a69aabac45068": "Zoom out",
+  "ed87d2a3b152b0c5": "Zoom in",
   "d97b3b273277772c": "Fit image",
   "ad44ecf88755e999": "Actual image size",
   "e45372c7581bd054": ["Zoom ", ["name"]],
@@ -8553,11 +6690,6 @@
   "25a3381da355603a": "Search files…",
   "12e0b17270235916": "Open a project to search its files.",
   "00599d4c3d46849e": "Find in file",
-  "6717e2e8af697d48": "Image decoding cancelled.",
-  "3923e90b159dc12f": "This image took too long to decode.",
-  "2f6d3ddf55da6c24": "Could not load the image decoder.",
-  "a807787449ddd55c": "Could not decode this image.",
-  "59543fcececb5132": ["L", ["start"], " to L", ["end"]],
   "edd2ca03885c8c63": "The path is a directory or special file, not a regular file.",
   "a2351e890e06560d": "The file is binary and cannot be displayed as text.",
   "2926a1b785e6fa61": "The requested path is outside the workspace.",
@@ -8566,117 +6698,15 @@
   "623482ca8f86ccef": "The file could not be accessed or read. It may be missing or inaccessible.",
   "ae5369a4ed8ad286": "Loading file",
   "e94ce5cca0d498b3": "Load anyway",
-  "f1437ead1647b865": "The file could not be loaded. Close it and try again.",
   "ff043b6f11a3c75e": "This file is too large to preview.",
-  "f4e1658ddcf4dca4": "Could not preview this file.",
-  "cdf83c4264ef2b11": "Could not parse this file.",
-  "c9c2f962e68c2eae": "This TAR uses an unsupported numeric format.",
-  "b902581f83f3cfab": "The TAR header is damaged.",
-  "15702aacc3aa624e": "An archive entry is too large or damaged.",
-  "4ddec58c4737e111": "Archive metadata is too large.",
-  "93f4e1f05e73b0f1": "The TAR metadata is damaged.",
-  "46cff07dcff340b3": "This archive has no readable entries.",
-  "2880df3937daae2b": "This archive entry is unavailable.",
-  "a94654682a3c939c": "Entry previews are limited to 10 MB.",
-  "ce02217e83bceb77": "This disk image is damaged.",
-  "e18015e452847023": "Previews support disk images with an HFS+ volume.",
-  "9e9790c111ff47b6": "This disk image uses APFS, which cannot be previewed yet.",
-  "77d412cf9a4857cc": "This disk image is encrypted.",
-  "08ec49219b8af68b": "Listing this disk image needs more than 128 MB of data.",
-  "4759a926847895e6": "This disk image contains more than 100,000 entries.",
-  "329513aa4f6f5551": "This disk image uses a compression format that cannot be previewed. Zlib and ADC images are supported.",
-  "9f09c8b236bb151d": "This file is stored compressed and cannot be previewed.",
-  "64c08ade8fee2cbe": "This table is unavailable.",
-  "c721b2d1d3a71b6e": "Database previews are limited to 100 tables.",
+  "083d5ea0ddfdc86c": "Could not read this file.",
   "b32ba29fde7513d2": "This file contains binary data.",
   "1739c231b22644c5": "This file is not UTF-8 text. Open it in another app to view its contents.",
   "6899ece6b5c96d88": "A line or record exceeds the 1 MB preview limit.",
   "01747e7d54d77bcd": "Text previews support up to 5 million rows.",
   "ff20cd8ef9ef937b": "The file download was incomplete. Close it and try again.",
-  "6ed98c6a8085ea3a": "This sheet is unavailable.",
-  "5de3367a5070f933": "This document contains invalid or unsupported XML.",
-  "57d7c4de71458cf4": "This document is nested too deeply to preview.",
-  "31e5f73dbc12baa1": "This document has too much content to preview.",
-  "94e8ebe792f1028b": "The rendered document is too large to preview.",
-  "5d33c99fd54012f5": "This document contains invalid repeated content.",
-  "00f3d1a9386325ff": "This OpenDocument file has no readable content.",
-  "5d8b12a8daa36574": "This workbook has no sheets or too many sheets to preview.",
-  "a7be648c647dbb14": "A spreadsheet cell is too large to preview.",
-  "8fe52f1fad4a4e9c": "This spreadsheet has too much text to preview.",
-  "31325a7e80a9c84f": "This document has no pages or too many pages to preview.",
-  "544ca0669101a2cc": "This EPUB has no readable package.",
-  "5834f1af0bd80ae1": "This EPUB has no chapters or too many chapters to preview.",
-  "118c1c3478dc67f9": "This EPUB has no readable chapters or image pages.",
-  "38ddc7b1336999bb": "A notebook cell is too large to preview.",
-  "0215dca0f25dada7": "Preview supports version 4 notebooks with up to 500 cells.",
-  "aa896fe79afbd359": "A notebook cell has too many outputs to preview.",
-  "e21a8418bb3ade45": "This is not a valid rich text document.",
-  "d99058ae41ef9e3f": "Rich text preview limited to 500 pages.",
-  "1e1c10648a3a7ecb": "This rich text document has too much content to preview.",
-  "a2eb529ac5a42547": "This rich text document is nested too deeply.",
-  "8b79c8446371a64c": "This rich text document is damaged.",
-  "f631f3067e75abcb": "Invalid rich text byte escape.",
-  "907b5ce7da231235": "Invalid rich text binary data.",
-  "2735bf6ac16b6be7": "This rich text code page is not supported.",
-  "ec06bd68825fefed": "This document contains unsupported XML declarations.",
-  "bc39e26186df981b": "This Word document has excessive XML nesting.",
-  "4d4e12a9d7b330a9": "This Word document has too much section markup.",
-  "8d52a0a93893dd39": "Preview limited: this Word document has too much section markup.",
-  "2307db8330ccc704": "This Word document has no readable body.",
-  "a76d41e9cf3b9acb": "Preview limited: this Word document has an aliased document part.",
-  "97e259b60e2c8d00": "Preview limited: this Word document has an unsupported document relationship.",
-  "9756821f3b194dd5": "Preview limited: this Word document has excessive XML nesting.",
-  "38bddb27443e301f": "Preview limited: this Word document has unsupported archive paths.",
-  "9d9ffe259f365f53": "Preview limited: this Word document has too much auxiliary markup.",
-  "9558c02cfcb778c0": "Preview limited: this Word document has too much expanded markup.",
-  "e7221c5fca5933ec": "The document's fonts could not be prepared",
-  "04cca521aac5d7a5": "The document produced no pages",
-  "0a018e4ac9c9e885": "This workbook contains invalid cell coordinates.",
-  "b9b7be48a2b8f9bb": "This workbook contains invalid worksheet dimensions.",
-  "cf8ef761653bcd8d": "This workbook contains excessive XML nesting.",
-  "9effa1e1443e2ecd": "This workbook contains invalid worksheet structure.",
-  "5075aeb0d7925b4e": "This workbook contains invalid row coordinates.",
-  "213b53c88df4d94d": "This workbook exceeds the preview limit: 250,000 rows.",
-  "a7108441ddd489bd": "This workbook contains inconsistent cell rows.",
-  "76a47af86c88471b": "This workbook exceeds the preview limit: 2 million cells or 8 million grid positions.",
-  "721aafb62c6c47a6": "This workbook contains invalid cell metadata.",
-  "9c66c79545c1fca3": "This workbook has no worksheet data.",
-  "167b8cebbfe25923": "This workbook contains duplicate stylesheet blocks.",
-  "457e3363ea87cb16": "This workbook has invalid or too many sheets.",
-  "6138c85625cbc814": "This workbook has a missing worksheet.",
-  "d256f9f183698353": "The expanded document is too large to preview safely.",
-  "caa4db7790be1bff": "This document requires too much work to decrypt in the preview.",
-  "dcc1b9236fc4f330": "This file is damaged or is not a valid Office document.",
-  "73b730302b8f5dda": "This ebook requires a reader that supports its DRM.",
-  "5fa8c0a0aa63ccbb": "This file contains too many archive entries to preview.",
-  "38ba7f6a28ec3fab": "This is not a valid Office Open XML file.",
-  "ff81197abcc7f1b3": "The Office engine stopped",
-  "c252a565d232cc28": "The Office engine sent an unreadable reply",
-  "b2e270059d7496e5": "This browser has no fonts in workers",
-  "76ade71a7c9e850a": "Invalid TIFF metadata.",
-  "129b6aa6fe8ea964": "This TIFF has too much or truncated metadata.",
-  "0293a0ef5d38019e": "Unsupported TIFF metadata type.",
-  "2808dc7e629ca6a2": "Invalid TIFF metadata pointer.",
-  "3e6ed9a7011d2484": "Image previews are limited to 32 megapixels and 16,384 pixels per side.",
-  "5f1711481437fd76": "This image has too much metadata.",
-  "4831d4b121522b31": "Invalid HEIF metadata.",
-  "a724658f06afa115": "Invalid HEIF dimensions.",
-  "422975d8b5f390e0": "This HEIF image has no readable dimensions.",
-  "e52b80e32d445d4c": "Invalid or oversized TIFF strip.",
-  "7b213dcda9543689": "Invalid TIFF LZW dictionary.",
-  "5d761add30f7c4ab": "Truncated TIFF strip.",
-  "ca50fbb4a1f64de5": "Unsupported TIFF strip layout.",
-  "3a274eb447a7dc3c": "Invalid TIFF strip.",
-  "c0e19a02a68e78a3": "Oversized TIFF strip.",
-  "28fdf0a0fe944330": "This TIFF compression is not supported.",
-  "313c62a577f61b1f": "This TIFF has too much image data.",
-  "43b2cc794c88d40b": "This TIFF has no readable image.",
-  "7f44e2f331919f16": "This TIFF orientation is not supported.",
-  "77e51e090c81e25f": "This TIFF color format is not supported.",
-  "924699a1eb7a361b": "Image decoding is unavailable.",
   "6040bfe66c32b5d2": "Workspace query failed.",
   "ba30c99f384b47e2": ["'", ["path"], "' does not exist."],
-  "889dc706634b035f": "Unable to load folder.",
   "5b1c5de444b1e917": "Could not download file",
   "78a3e2dfa09aa9e0": "This media is unavailable. Try reopening the preview.",
   "8d312dd412580772": "Reconnect to this environment and try again.",
@@ -8701,6 +6731,7 @@
   "675567eb861d9bf5": "The media action failed.",
   "4f612bf1873cfdc6": "Retrying…",
   "646ebaacca16926c": "Retry video",
+  "8fb4451717425201": "Video preview",
   "2095109f28cf40e5": "Video preview unavailable",
   "9fb98cdaf4b1fde3": "Loading video",
   "98ee8f5ba993e3fd": "Play video",
@@ -8927,2047 +6958,6 @@
     "."
   ],
   "f5d986fad54b4670": "Add to PATH",
-  "a5f8407d3022c4c2": "Code",
-  "25aabb11cf5057a7": "Tests",
-  "5adf6b20efd9050f": "Mocks",
-  "a797a614624e676b": "Generated",
-  "287c3a4af473530e": "Docs",
-  "9ede48a932e48a47": "Total",
-  "a4c17fd463f82866": "Could not link the pull request.",
-  "074b2e6983bd5858": "Paste a pull request URL or enter 123 / #123.",
-  "acd795adf745f820": "Use a pull request URL, 123, or #123.",
-  "f0e72f780902f355": "Pull request URL or #42",
-  "ec4bf0bce12d6b9c": "Linking...",
-  "3e42814d5a07cf27": "Link",
-  "2fa87a620c5db1e0": "Link pull request",
-  "49c4ec00e1d9271b": "Attach a pull request to this thread by its URL, or by its number for this thread's repository.",
-  "0c29d9cc83d6b7a4": "Could not save maintainer access",
-  "0132728080519974": [
-    "Failed to copy ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    " link"
-  ],
-  "df7748381aa2e73b": [
-    "Failed to copy ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    " number"
-  ],
-  "0999a23aa5a1ee97": [
-    "Refreshing ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
-  "a94b0ca26f435c08": [
-    "More ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " actions"
-  ],
-  "435d00256ca16f9e": "Opening...",
-  "353cf4b9aaab5043": "Ask a question",
-  "84deec4023218146": [
-    "Adds the ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " to this thread's composer."
-  ],
-  "a08197c08bd1a19a": [
-    "Opens a thread that knows which ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " you mean."
-  ],
-  "fff08167428f5fd4": [
-    "Explain this ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ]
-  ],
-  "af9995aeed81e353": "Writing guide...",
-  "c91c01fe3601b4bb": "Write guide",
-  "809ad4bcb44ffae0": "Rewrite guide",
-  "9cafaac53d033b63": "Allow edits from maintainers",
-  "d1def024f139f121": "Ready for review",
-  "5a5b5cef22274c05": "Convert to draft",
-  "591d0c71e4717e80": "Confirm merge?",
-  "4da923a8a4e1a3ee": "Merge now",
-  "d795226536612d09": "Confirm auto-merge?",
-  "407cf5c07f44ac11": "Enable auto-merge",
-  "b820d1850204d197": "Confirm close?",
-  "1b4dcafee2f07c18": [
-    "Close ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
-  "4c5b653603802ee9": "Confirm revert?",
-  "d284c59c31acbf22": "Revert changes",
-  "2e499c9f5bdb7959": "Deleting branch...",
-  "24894c6827082fb9": "Delete branch",
-  "7cbc47dbf1db8280": "Reconnect to delete this branch",
-  "1a573846e5637317": "Refresh",
-  "15eb78d09462585e": "A walk through the diff and what to read closely.",
-  "8b4eec0d51aba17c": "Allow edits from maintainers",
-  "536e6b51857fe979": "Maintainers can push to this branch. If your fork has workflows, this can also give access to its secrets.",
-  "23ffc2d4097c7026": "Disable auto-merge",
-  "2d5b2e803ad5f7d5": [
-    "Copy",
-    " ",
-    {
-      "t": "Select",
-      "i": 1,
-      "d": {
-        "b": {
-          "mr": "MR",
-          "cr": "change request",
-          "other": "PR"
-        },
-        "t": "s"
-      }
-    },
-    " ",
-    "number"
-  ],
-  "b744895a9c0266ae": [
-    "Reopen",
-    " ",
-    {
-      "t": "Select",
-      "i": 1,
-      "d": {
-        "b": {
-          "mr": "merge request",
-          "cr": "change request",
-          "other": "pull request"
-        },
-        "t": "s"
-      }
-    }
-  ],
-  "6d68e5b480f74ad2": [
-    "Could not load",
-    " ",
-    {
-      "t": "Select",
-      "i": 1,
-      "d": {
-        "b": {
-          "mr": "merge request",
-          "cr": "change request",
-          "other": "pull request"
-        },
-        "t": "s"
-      }
-    },
-    " ",
-    "activity"
-  ],
-  "92bb23bf0e906311": ["This branch is out-of-date with ", ["baseBranch"], "."],
-  "03183bdbc98d63e5": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "This branch is out-of-date with ",
-          ["baseBranch"],
-          " by ",
-          ["formatted"],
-          " commit."
-        ],
-        "other": [
-          "This branch is out-of-date with ",
-          ["baseBranch"],
-          " by ",
-          ["formatted"],
-          " commits."
-        ]
-      }
-    ]
-  ],
-  "8052c2981bcf08c8": "Update with rebase",
-  "1e849a5eb5bbdb8f": "Update branch",
-  "6b608cfb8e3d6161": "Stacked pull request",
-  "c0e81fa527a62d47": ["Stacked on ", ["baseBranch"]],
-  "8af62738f800a882": "Changes can be cleanly merged.",
-  "ef8d60e92c2f08a2": "Loading breakdown",
-  "8e9aeee24d96f240": "Unable to open check details",
-  "0b74a6dd72e244e7": "Loading checks…",
-  "2e27dde274c005b2": "No checks reported",
-  "74f2a3cac928b01b": "Show all",
-  "3f0916d8b927f5ff": ["Open checks: ", ["summary"]],
-  "fa82bf44ddb6ac2b": ["Checks: ", ["summary"]],
-  "cb116c139cdace98": "No checks reported",
-  "60b56e201607c7ec": "Check details are out of date. Refresh the pull request to update them.",
-  "bdcf2d9ad92a7764": "Unchanged lines are unavailable in a file with cut lines.",
-  "9d7869aadd7bd073": "More comments could not be loaded",
-  "1ddeb314d934b01f": "Reply could not be posted",
-  "19c3c08757f09562": "The comment could not be saved",
-  "c2debe4f557551bb": "The conversation could not be updated",
-  "641d6a11f72881e1": "Changed",
-  "95bf8e3208cb4785": "Viewed",
-  "3f3738530c034958": "Fix in a thread",
-  "8f15be5e1d187898": "Loading more files...",
-  "7629a52e715e3b44": "Add to review",
-  "fd84d6dcf86af841": "Add to agent",
-  "408c4ecef68c639d": "All commits",
-  "4adc3cf341942f27": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Show more (", ["count"], " left)"],
-        "other": ["Show more (", ["count"], " left)"]
-      }
-    ]
-  ],
-  "f192df1431dc553d": ["viewed in ", ["app"]],
-  "b220feac2662ad6e": "viewed",
-  "5ed25b84783d8069": "These ticks are kept here, not on the host",
-  "ca67d4891e3a5259": "Your ticks could not be read",
-  "0e7b7ed3ae845fce": "This count covers only part of the change",
-  "c9ad21889a59a7f5": "Some of this diff was not shown",
-  "8a52f98a7c002b34": "Line comments are written from the whole change",
-  "e92e5e418cebaf3e": "Diff options",
-  "e6aa7d6cb8c10fb1": [
-    "Loading ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " diff..."
-  ],
-  "7c7b5c33688f7dbc": [
-    "This ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " has no file changes."
-  ],
-  "3d254f51c3c13c52": "This commit has no file changes.",
-  "dfe5565a158d0542": "Conversations not on the current diff",
-  "4133604b272aa20f": "Conversations not on the diff loaded so far",
-  "bd862e2901e43c32": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " conversation"],
-        "other": [["count"], " conversations"]
-      }
-    ]
-  ],
-  "050b22cc7940fd2c": "Resize PR Code files",
-  "c55f7505a683844c": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ],
-    " #",
-    ["number"],
-    " files"
-  ],
-  "376c1a919cb09310": "Load more files",
-  "f028016069ad2196": "Couldn't load this diff.",
-  "f989a9f66f567019": "No text diff for this file.",
-  "74edce5ae54a0c49": "Diff too large to display.",
-  "ba3461d203c55cc3": "Loading...",
-  "eeae993d86e0ba3b": "Load diff",
-  "c12888742e7bd0ce": "This file has been pushed to since you marked it viewed.",
-  "d4ccbc96f4d05950": "Changed",
-  "6594b013f63d2a3a": "Viewed",
-  "687f81dd084a5ab0": "The rest of this diff could not be loaded.",
-  "cf44cf4e3479ea7a": "All commits",
-  "d27b1db7f856ec3a": "This host keeps no shared record of which files you have read, so these ticks are kept by this environment. They follow you between the apps connected to it, but the host's own web UI will not show them.",
-  "25d20be14de81560": [
-    "The boxes below are whatever was last read, and empty if nothing has been read yet. ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "1c70364624c9ff9d": "This change has more files than the host will report ticks for in one read, so the count is short and some boxes below start empty.",
-  "d01be46a5dda7091": "The host withheld part of this diff: a binary file, or a change too large to inline.",
-  "0af8911d9ea884e3": "A comment is anchored to the whole change, so switch to All commits to write one.",
-  "41997756eb5309f0": "Diff options",
-  "d9bb5198dee0cfb9": "Hide whitespace changes",
-  "c6f9bb1c747cc0f0": "Wrap lines",
-  "cc988b75573bfe24": "Stacked",
-  "1ca9279177fc7377": "Split",
-  "17767b6a57f72117": [
-    "Line ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "4f6e53e33e923a3f": "Show full comment",
-  "909ecbe2bc11a886": "Could not post the comment",
-  "c28af7f82321f337": "Leave a comment",
-  "236c1bc899ab6267": [
-    "Comment on this ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
-  "99a4e269ab300c6e": "Closing...",
-  "2fe52a7e71cfd348": "Close with comment",
-  "0757781b553d5bb3": "Reopening...",
-  "6d4506b6f3c8fade": "Reopen with comment",
-  "aaa212f81aa6483f": "Posting...",
-  "c79b18d50cc65904": "Close with comment",
-  "446f0c6ecafe2aef": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Review ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "change request",
-              "mr": "merge request",
-              "other": "pull request"
-            }
-          ],
-          ", ",
-          ["count"],
-          " comment pending"
-        ],
-        "other": [
-          "Review ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "change request",
-              "mr": "merge request",
-              "other": "pull request"
-            }
-          ],
-          ", ",
-          ["count"],
-          " comments pending"
-        ]
-      }
-    ]
-  ],
-  "293f5b8cb9b64943": [
-    "Review ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
-  "4a572ab5c4fd3b68": [
-    "Comment on ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
-  "af431acfc9a22dfc": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ],
-    " composer"
-  ],
-  "6c2d0fc2a693a5d9": "Composer mode",
-  "628f5a2b4d213790": ["Review (", ["count"], ")"],
-  "d5028d0a82898ae7": "Review",
-  "23185f14edb9c8ae": "Discard pending line comments",
-  "9864e63ca4ff358a": "Close composer",
-  "29fb3b6df867952f": "Comment",
-  "e7588632064e0364": "Copied",
-  "80f4072d6a200117": "Checking out...",
-  "6d3317b4cf8f0db7": "Check out",
-  "ea920c951eb5d3d8": "Resolve conflicts",
-  "d5c847f276c0b2f0": [
-    ["label"],
-    ": the host will merge this on its own once its requirements are met"
-  ],
-  "4e4c2216dece760d": "Enabling...",
-  "5bfd2fec5d870931": "Approving...",
-  "b581e95321046024": "Confirm approve?",
-  "4126e9ffcc03ecca": "Approve workflows to run",
-  "249c643b02ef3ea5": [
-    "Check out this",
-    " ",
-    {
-      "t": "Select",
-      "i": 1,
-      "d": {
-        "b": {
-          "mr": "merge request",
-          "cr": "change request",
-          "other": "pull request"
-        },
-        "t": "s"
-      }
-    }
-  ],
-  "443742ebc45e90e4": "In a separate worktree",
-  "6035b70e92f126e3": "Its own folder and thread. Nothing you have open moves.",
-  "0611af5c77d01f62": "In this repository",
-  "aae4e44328ff5289": "Switches the branch you are working in.",
-  "9118979e7d982335": "Ready for review",
-  "68be0490e24fc785": "Approve workflows to run",
-  "981704551d2ae102": "Confirm approve?",
-  "cfed8e1691896c65": "Back to this thread's pull requests",
-  "a1eaadb274d99e6f": [
-    "Open ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " #",
-    ["number"],
-    " on host"
-  ],
-  "02f1d50d9fd962cd": ["Open ", ["repository"], " repository"],
-  "2b55951478b71805": "Back to pull requests",
-  "48338ee42b00c5bc": "receives changes from",
-  "552cd1d8b82c5688": "Pull request tabs",
-  "0b8c80d71e19239f": [
-    "Could not merge this ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
-  "05035d87854acd71": "Could not mark this ready for review",
-  "2fd347b1a1b8416b": "Could not convert this to a draft",
-  "6ed41d97f2d789a6": [
-    "Could not close this ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
-  "366c0b46119d1430": [
-    "Could not reopen this ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
-  "9df82bb0a795d054": "Could not update this branch",
-  "0a2a434b57753764": "Could not turn on auto-merge",
-  "296b1f443c82bfd8": "Could not turn off auto-merge",
-  "988eb7d202bbf049": [
-    "Could not open a revert ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
-  "178a00c897fe2d25": "Could not delete this branch",
-  "06aefab4ead61303": "Could not approve workflows",
-  "2b820a4804d61410": "The host refused the merge. Check that you have write access, that the checks it requires have passed, and that the branch is not conflicting.",
-  "e2f91d4dfb703df5": "The host refused it. Check that you have write access to this repository.",
-  "774af37e90d640ec": "The host refused it. Check that you have write access, or that you opened it.",
-  "471da38f91b98ad2": "The host refused it. Check that you have write access, and that the branch still exists.",
-  "753b27041607ce97": "The host refused it. Check that you have write access to the branch (a fork branch also needs its author to allow edits from maintainers), and that it does not conflict with the base.",
-  "f6e7848ced0295d9": "The host refused it. Check that this repository allows auto-merge, that you have write access, and that there is something left for it to wait on.",
-  "6c5c588a808764c5": "The host refused it. Check that you have write access, and that the merge has not already happened.",
-  "465761584f84a934": [
-    "The host refused it. Check that you have write access and that this ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " was merged on the host."
-  ],
-  "2dc7537ebf8980d5": "The host refused it. Check that you have write access to the source repository and that the branch has not moved since this page loaded.",
-  "5562b950268e9d66": "The host refused it. Check that you have Actions write access and that these workflow runs are still awaiting approval.",
-  "372cde75448ab688": "Auto-merge (merge)",
-  "9e62c26a8d0c4593": "Auto-merge (squash and merge)",
-  "7b189b6efd157f6b": "Auto-merge (rebase and merge)",
-  "24ea0f1c7bd46287": "Auto-merge (fast-forward merge)",
-  "741d4bddef45ab29": "The host refused it. A rebase stops at the first commit that does not apply cleanly; updating with a merge commit may still work.",
-  "3cd3193f5c545013": "Summary",
-  "024ec064a9f0b185": "Guide",
-  "74e3163daa24f352": "Timeline",
-  "260d3f90ee2189e8": "Code",
-  "2b93a48530141456": "Could not copy checkout command",
-  "3024842038c65a19": [
-    "Clipboard API is unavailable while copying ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " reference."
-  ],
-  "2e386a3de7267908": [
-    "Failed to copy ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " reference to the clipboard."
-  ],
-  "ebb9b13f13e8ace6": [
-    "Revert ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " opened"
-  ],
-  "4eb7f15cce666cb4": "Branch deleted",
-  "54d4caf4c95350ce": "The question is in the composer. Read it over, then send.",
-  "2de95dc15df69b31": [
-    "The ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " is in the composer. Type your question, then send."
-  ],
-  "c0ddf3d7c5c08ac1": "Could not open a thread",
-  "6c94b1dc306cf78f": "Try again from the project, or open a thread first.",
-  "a95055a8bc99c595": "Asked in a thread",
-  "7730aee3dee27102": [
-    "Preparing the ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " checkout..."
-  ],
-  "8087afe43059f793": "Could not open a thread for the checkout",
-  "d6d84e82fcee7616": [
-    "Could not prepare the ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " checkout"
-  ],
-  "22c11a0a71dcce05": "Checked out here",
-  "08fe3f80641d31db": "Checked out",
-  "24d1d792809b5562": [
-    "This repository is on the ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "'s branch, with a thread open on it."
-  ],
-  "1692f005d2a22fd0": [
-    "The ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " is in its own worktree, with a thread open on it."
-  ],
-  "8c5f332ff347a550": "Checkout ready",
-  "34bb5bc6948a02bf": [
-    "Could not load ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " activity"
-  ],
-  "1517e82329a0bdd1": ["Delete branch ", ["branch"], "?"],
-  "c4d6af780a065085": [
-    "This deletes ",
-    ["branch"],
-    " from ",
-    ["repository"],
-    ". Local branches and worktrees are not changed."
-  ],
-  "3ae42022232d13ad": [
-    "Clipboard API is unavailable while copying ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " checkout command."
-  ],
-  "ba39a0152a285150": [
-    "Failed to copy ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " checkout command to the clipboard."
-  ],
-  "becf3e34a74397c7": "Couldn't check stack membership",
-  "6b9d2b7e175ebfa0": "Checking stack membership…",
-  "d3e7281c3d7f33f1": "Auto-merge",
-  "d37a348d26551bcc": [
-    "Collapse ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " panel"
-  ],
-  "659c9447469750cf": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["formatted"], " changed file"],
-        "other": [["formatted"], " changed files"]
-      }
-    ]
-  ],
-  "b480c8093f9b7b71": "Copy checkout command",
-  "3acbd8f94b6b0560": "Checkout command copied",
-  "3f045546196dfa10": [
-    "Copy ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " branch"
-  ],
-  "f02a7d2cb457ef60": "Branch name copied",
-  "a6881a37378baf12": [
-    "New commits were pushed. A merge or review still applies to ",
-    ["sha"],
-    "."
-  ],
-  "1643933e3ad3ea2c": "Load new commits",
-  "c4fbcbd61e1e6c38": "Checks",
-  "667f273235506833": "Comments unavailable",
-  "3300abccca3cab30": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["formatted"], " comment"],
-        "other": [["formatted"], " comments"]
-      }
-    ]
-  ],
-  "6b51a7f49ba4aec0": "Commits unavailable",
-  "c5a7e552ba583177": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["formatted"], " commit"],
-        "other": [["formatted"], " commits"]
-      }
-    ]
-  ],
-  "a8d94a4c87b65d96": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["formatted"], " approval"],
-        "other": [["formatted"], " approvals"]
-      }
-    ]
-  ],
-  "832f247e367dae53": "Show oldest activity first",
-  "97c62fbe95afd1cf": "Show newest activity first",
-  "d17f0d32825215a6": "Newest first",
-  "fec209115d4b4c5c": "Oldest first",
-  "23858658171de9af": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ],
-    " #",
-    ["number"],
-    " not found"
-  ],
-  "5f9284ed52ff7256": [
-    "It may be an issue rather than a ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    ", or this account can't see it."
-  ],
-  "6d2ebc126fb570a9": "Retry stack lookup",
-  "9c81bb6cea0a08fa": [
-    "updated",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "ed94b223bff0eb75": "Technical details",
-  "9e3dc1ceb802ad3d": "Loading pull requests",
-  "48cc5f346d634d9b": [
-    "Loading ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
-  "b8d9c5212b4e3869": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ],
-    " actions loading"
-  ],
-  "c4974782e5c2b1d0": "Reviewers loading",
-  "34ea35ca806412e8": "Labels loading",
-  "f812675493d85e09": "Loading people",
-  "98f7a2942157b827": "Loading timeline",
-  "e1798c659ab01581": [
-    "Loading ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " conversation"
-  ],
-  "17d60a07476eb42f": "Reviewers",
-  "166e4903e8ae7b37": "Labels",
-  "fd93f4720ff70aaf": "None",
-  "ab8222ce9132da09": "Description",
-  "6c14b6f2efbf820c": "Check the review guide model in Settings → Source control & issues.",
-  "0ca61af04ea4ec60": "Reading the change...",
-  "8ef41b4800721c82": "Writing a review guide",
-  "0c73e4c861a65a24": "No review guide yet",
-  "da5fce0e699f036b": "Could not write a review guide",
-  "62130ebf52fc7259": "An agent is reading the change. A large one takes a few minutes. You can leave; you will be told when it is ready.",
-  "d2b16acc2521e9f2": "A guide is a tour of the change: stops through the code in reading order, with the calls only a maintainer can make.",
-  "54aa046892677e0e": "Try again",
-  "67a00ee3872d64a9": "Rewriting this guide. You will be told when the new one is ready.",
-  "2039a182936c952f": "Written before the latest push.",
-  "89fe22755a8eca0f": "Could not rewrite this guide. Check the review guide model in Settings → Source control.",
-  "d951ede18d88ab8c": "Rewrite",
-  "7adad5c4beaec7e8": ["Could not put ", ["names"], " on"],
-  "105c3b2b04dec440": ["Could not take ", ["names"], " off"],
-  "afc6809ede6abcbb": "The host refused it. Check that you have triage access on this repository.",
-  "62f63229f663a83d": "Change labels",
-  "a8e2fb1d8b82f103": "Changing labels needs triage access on this repository",
-  "dd633616606eb095": "Search labels",
-  "4ffd62e969e2e7f8": "This repository has no labels.",
-  "dc0bf5383edd3960": "No label matches that.",
-  "e772edf928e3cf7f": "The labels could not be read.",
-  "3c355b596708d642": "This repository has more labels than are listed here. Apply the rest on the host.",
-  "943e62f113ba6444": "Applied",
-  "97881b6cf193fcf7": [
-    "opened ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "67a25c6e94bff34b": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    {
-      "t": "span",
-      "i": 2,
-      "c": "commented"
-    }
-  ],
-  "40aef797726fc7a7": ["Searching every host for “", ["query"], "”"],
-  "0cded91bcc813e54": "Checking...",
-  "90d5841d810ade3e": "Nothing under these filters",
-  "9c5012ffad51f359": "No pull requests",
-  "60cc693d94033735": "Widen the state, involvement or project filter to see more.",
-  "03b0426dac770d80": "Pull requests from every project in this workspace appear here.",
-  "a4eda188f4f06e36": "Load more pull requests",
-  "45084f66eb18094b": "No projects in this workspace",
-  "12caa5f714eef2d1": "Add a project, and the pull requests from its repository appear here.",
-  "f93c662f9f98d7b3": [
-    "Nothing matches “",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "”"
-  ],
-  "335f16c766b675f9": "The hosts were searched for it. Try fewer words, or search by number, author or branch.",
-  "3e2e4940c7332c07": "Clear search",
-  "904ba7dd648e09c0": "All",
-  "497c9e51db9e4bce": "Drafts only",
-  "2d1a5f9429b12bf0": "Hide drafts",
-  "76182af1ca82e194": "Approved",
-  "b2278352631abb42": "Changes requested",
-  "b2ba395d5f642f3f": "Review required",
-  "dc7b9a7105f8a050": "No reviews",
-  "7b3f43b0c3409434": "Passing",
-  "b2343e2cb2022cae": "Failing",
-  "6160bfe9a5c803d3": "Unavailable",
-  "301b6a247f93d3b3": "Search authors",
-  "1361771d4805f012": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " merge loaded"],
-        "other": [["count"], " merges loaded"]
-      }
-    ]
-  ],
-  "f9d5107e259fc26a": "No authors found",
-  "20e82b9d9020aa30": "Couldn't search authors on the host",
-  "3979310f441ddd5c": "Anyone",
-  "d14bfd1e3c33026c": "No labels found",
-  "5570e40493f0df67": "Couldn't search labels on the host",
-  "e339f34bb2e4ad66": "Any",
-  "8738fbeb3a1cf5db": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " selected"],
-        "other": [["count"], " selected"]
-      }
-    ]
-  ],
-  "fe4d961437e66da1": "State",
-  "b41dac24853bef0c": "Involvement",
-  "336454176dc64618": "Draft",
-  "724d858915fac684": "Review",
-  "0437621fc311ddec": "Checks",
-  "7ae07df831e1bf38": "Host",
-  "600af0916cb5b73a": "Server",
-  "3f3beaaa9958fb00": "Project",
-  "be82c3e203203181": "Anyone",
-  "fcc675dbe55a5611": "Author",
-  "af7eb4f9c7f0f575": "Filters",
-  "308e55392bd026ba": [
-    "Open attachment on",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "878157f103d02582": "Markdown editor mode",
-  "52c1065afd9755da": "Write",
-  "40c823d072934fae": "Preview",
-  "af62cbfbc072050b": "Nothing to preview.",
-  "981bf38a0194ba8d": "Open issue",
-  "59a8c815c74a55ca": "Closed issue",
-  "3446540566683f55": "Mention a user",
-  "1e69f6a7c7aabdb9": "Searching users...",
-  "ed3ad83cd5f9a146": "Couldn't search users on the host",
-  "9840fb83cc4b557e": "No matching users",
-  "e75032bff0f9f3e0": "Reference an issue or change request",
-  "2533fb04e87ded96": "Searching...",
-  "abfc2d0b78393de8": "Couldn't search the host",
-  "c697fb7652f28276": "No matching issues or change requests",
-  "0637345f4c31d918": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["formatted"], " more reply"],
-        "other": [["formatted"], " more replies"]
-      }
-    ]
-  ],
-  "1d152e8d87ec59ff": "More replies",
-  "8ad6e11f6c70f005": "View on host",
-  "b6ab66822bbf16ae": "The reaction could not be saved",
-  "5bbcf39f010d35cd": [["reaction"], ", ", ["count"]],
-  "4a0fe16bbac8d9cf": "Add a reaction",
-  "0a1e46afca4b6be6": "Unresolve",
-  "fa70d2a49fb3a393": "Resolve",
-  "704006c1c712ddb9": "Discard this comment",
-  "7df673527a70fc21": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Resolved conversation",
-        "other": [["count"], " resolved conversations"]
-      }
-    ]
-  ],
-  "1968340fef77df87": "Resolved",
-  "4100e38c3ee5783a": "Open",
-  "0d98ad687ea383e8": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " comment"],
-        "other": [["count"], " comments"]
-      }
-    ]
-  ],
-  "5c9d185d1bf7a872": "Edit comment",
-  "a56008a20d8b5b26": "Load more comments",
-  "6437de1d2ec3e1ec": "Reply",
-  "e5cfa2ed817ba430": "Reply to this conversation",
-  "8fa405d27bb3180a": "Pending. Sent when you submit the review",
-  "2bc15e77eb0c700f": "Outdated",
-  "9dde74668b73ad29": "Reply",
-  "0bfeccb3889fefd7": "Comment",
-  "c92c71007261fb79": "Review submitted",
-  "1549a5d96bbb3b25": "Approve",
-  "30f9faf608c0b074": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ],
-    " approved"
-  ],
-  "0521b5748d7f17ca": "Request changes",
-  "3b15f9504d621ef8": "The review could not be submitted",
-  "796008d45d7ae861": "The host refused the review. Your draft is still here to try again.",
-  "58b486c702e22919": "Summarize your review (optional)",
-  "6cbed79da5c82edb": "Summarize your review (required to request changes)",
-  "177da5784383d339": "Summarize your review or add line comments",
-  "fa14a558fc13996b": "Review summary",
-  "f0ca7f4a753eb8c2": "Review verdict",
-  "befbccd4c77e201f": "Submit review",
-  "520831ba9e62761f": "This repository has more people with access than are listed here. Ask for the rest on the host.",
-  "49c58ff64bf64d07": "This repository has more people with access than are listed here. Search to find them.",
-  "15273266fbadf6cb": [
-    "Only the people already listed are matched: the host search failed. ",
-    ["error"]
-  ],
-  "79a016978deafdfc": "More people match than the host returned. Keep typing to narrow it down.",
-  "44b65fb5f641b6fd": ["Could not ask ", ["logins"], " for a review"],
-  "c81c997e722aef52": ["Could not take back the review request to ", ["logins"]],
-  "52cc62b0f93983f8": "The host refused it. Check that you have write access on this repository, and that they still have access to it.",
-  "012ee99f555bf037": "Request a review",
-  "eeb5b2248e1ba3db": "Asking someone to review needs write access on this repository",
-  "da4bc0f2539f6270": "Search people with access",
-  "baef74dfde58150f": "Nobody else has access to this repository.",
-  "4b06ecc433d44388": "Nobody with access matches that.",
-  "5b111d965d62ac52": "The people with access could not be read.",
-  "6f3a7b3922cc79e5": "Already asked",
-  "3625557b4fc8ba68": "Matched in the description",
-  "ad822604a0059e71": "matched in the description",
-  "e11c623ba869d152": "No merge method is available for this repository.",
-  "4a136718f03dfa56": "Close",
-  "38164fb184cc3c21": ["Close #", ["number"]],
-  "63b6d31612729cbf": "Close immediately",
-  "e0fed7acaa0b6589": "Merge",
-  "8d8ea0e6429a03f8": ["Merge #", ["number"]],
-  "83676e3ac809d081": "Merge immediately",
-  "ee3a20f49c8b9af2": ["Ready for review #", ["number"]],
-  "e5fcab747adf049d": "Ready for review immediately",
-  "9f25feb90583ab95": "Reopen",
-  "257dd12afa7a13d4": ["Reopen #", ["number"]],
-  "9cf3a541a162820a": "Reopen immediately",
-  "69f7891b457c0e93": [
-    "Quick actions for ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " #",
-    ["number"]
-  ],
-  "e3ba98d77eb53659": [
-    "Open this ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " to merge its stack"
-  ],
-  "4d5082ed0b0d6cfc": "Close immediately, or drag across rows to close several",
-  "82c10a877d1455e8": "May be stale",
-  "5ce2bc280d4ade08": [
-    "Stack #",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "4c4f2c77259ba591": "Merging stack...",
-  "ec57a04292f780c5": "Enabling stack auto-merge...",
-  "ed96875ff06f129b": "Rebasing stack...",
-  "76dc133052545af2": "Could not merge the stack",
-  "ada1e0284f14e997": "Could not enable stack auto-merge",
-  "09ffb557af18f3b8": "Could not rebase the stack",
-  "e912f0e5c452958a": "The host refused the rebase. A rebase stops at the first commit that does not apply cleanly.",
-  "56e440e355fc998b": "Stack merge request completed",
-  "1a3f40c2574ecb68": "Stack auto-merge enabled",
-  "028adc9cc35bdcf4": "Stack rebased",
-  "85e6bebce921bac6": [["host"], " merged the stack or added it to its merge queue."],
-  "48c646af7f5e8712": [
-    ["host"],
-    " merges the stack through #",
-    ["number"],
-    " once its requirements are met."
-  ],
-  "253b49d79f6c9a18": "Could not cancel stack auto-merge",
-  "61b6cb85c6bb0640": "The host refused to cancel auto-merge. Refresh and try again.",
-  "b32d509ef232874a": "Checking the stack with the host…",
-  "dbf46b8a81df4b2e": ["Stack ", ["number"], ", layer ", ["position"], " of ", ["size"]],
-  "b1fce9712969aab1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Merge stack through #",
-          ["number"],
-          " into ",
-          ["base"],
-          " (",
-          ["count"],
-          " ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "change request",
-              "mr": "merge request",
-              "other": "pull request"
-            }
-          ],
-          ")"
-        ],
-        "other": [
-          "Merge stack through #",
-          ["number"],
-          " into ",
-          ["base"],
-          " (",
-          ["count"],
-          " ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "change requests",
-              "mr": "merge requests",
-              "other": "pull requests"
-            }
-          ],
-          ")"
-        ]
-      }
-    ]
-  ],
-  "63c23bb70c23edaa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Merge ",
-          ["count"],
-          " ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "change request",
-              "mr": "merge request",
-              "other": "pull request"
-            }
-          ],
-          "?"
-        ],
-        "other": [
-          "Merge ",
-          ["count"],
-          " ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "change requests",
-              "mr": "merge requests",
-              "other": "pull requests"
-            }
-          ],
-          "?"
-        ]
-      }
-    ]
-  ],
-  "6e566bf0514b5210": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Auto-merge ",
-          ["count"],
-          " ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "change request",
-              "mr": "merge request",
-              "other": "pull request"
-            }
-          ],
-          "?"
-        ],
-        "other": [
-          "Auto-merge ",
-          ["count"],
-          " ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "change requests",
-              "mr": "merge requests",
-              "other": "pull requests"
-            }
-          ],
-          "?"
-        ]
-      }
-    ]
-  ],
-  "cf7a548595267ea0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Rebase ",
-          ["count"],
-          " ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "change request",
-              "mr": "merge request",
-              "other": "pull request"
-            }
-          ],
-          "?"
-        ],
-        "other": [
-          "Rebase ",
-          ["count"],
-          " ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "change requests",
-              "mr": "merge requests",
-              "other": "pull requests"
-            }
-          ],
-          "?"
-        ]
-      }
-    ]
-  ],
-  "5227373022ff608b": [
-    "Merge #",
-    ["number"],
-    " and its unmerged layers below into ",
-    ["base"],
-    " using ",
-    ["method"],
-    ". ",
-    ["host"],
-    " checks their rules before merging or queueing them and rebases the remaining stack after merging."
-  ],
-  "e90a57c544e3bf6d": [
-    "Merge #",
-    ["number"],
-    " and its unmerged layers below into ",
-    ["base"],
-    " using ",
-    ["method"],
-    " once every one of them meets the requirements on ",
-    ["host"],
-    ". This may happen immediately."
-  ],
-  "3d1fbdefaca61bc6": [
-    "Rebase the remote branches from bottom to top onto ",
-    ["base"],
-    ". This rewrites branch history and may restart checks. If a layer fails, earlier updates remain."
-  ],
-  "c8b252c8b044533a": "Merge stack",
-  "fcb59aa57586e96b": "Rebase stack",
-  "ea95b748abde863c": [
-    "View stack #",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ", layer ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " of",
-    " ",
-    {
-      "i": 3,
-      "v": "v"
-    }
-  ],
-  "bed78531c2555646": "Retry stack refresh",
-  "00b7a02b9d565b82": [
-    "Merge stack (",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ")"
-  ],
-  "6d17c9d09a90fab6": [
-    "Auto-merge stack (",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ")"
-  ],
-  "33d18dda74f6d7b3": "Cancel stack auto-merge",
-  "30440f98e929440a": "Rebase stack",
-  "13718a03e3144142": "Every layer being merged must be open and ready for review.",
-  "012c67c7f1a99e33": "Auto-merge stack",
-  "4aafe1baf113088a": "Merge stack",
-  "8fbfc09ab7f1109c": "Loading stack…",
-  "eced1f84abab0149": "This pull request is no longer in a stack.",
-  "5a1271fb492ed596": "Commented",
-  "d68811ce81b1937b": "Pending",
-  "bffbde386696893e": "Could not save the description",
-  "0ef3723cf80d8aa9": "Could not save the comment",
-  "ee7d53813ea9aa39": "Open comment on host",
-  "bc8ccbc339c3b31e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " reply"],
-        "other": [["count"], " replies"]
-      }
-    ]
-  ],
-  "801cd3f59a6edbbd": "Fix",
-  "0887eae742bd79c9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Show ", ["shown"], " older conversation (", ["count"], " hidden)"],
-        "other": ["Show ", ["shown"], " older conversations (", ["count"], " hidden)"]
-      }
-    ]
-  ],
-  "b834492b2dc4da77": "Review dismissed",
-  "71bd2e95345758b0": "Reviewers",
-  "92e0c20d16914811": "Labels",
-  "43fd78982dfdb01f": "Description",
-  "cc01216ec16e1229": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ],
-    " description"
-  ],
-  "546a437368d4f6d3": [
-    "Describe this ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
-  "0b1272e86761a7d9": "_No description provided._",
-  "5409427d66947407": "Edit description",
-  "f7551c16659295e4": ["Comments (", ["count"], ")"],
-  "d2c79b84220983ed": "Filter comments",
-  "3ce1cc488235b668": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " hidden"],
-        "other": [["count"], " hidden"]
-      }
-    ]
-  ],
-  "9ba436dab2b1d109": "Filter",
-  "2807ec63d88fcb0e": "Show oldest comments first",
-  "1d1fb81999dc9b6b": "Show newest comments first",
-  "7f15a7f06acb9bb7": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "This conversation is only partially loaded. ",
-          ["count"],
-          " comment is loaded; open it on the host to read the rest."
-        ],
-        "other": [
-          "This conversation is only partially loaded. ",
-          ["count"],
-          " comments are loaded; open it on the host to read the rest."
-        ]
-      }
-    ]
-  ],
-  "89b08e6096e07603": "The only comment is hidden by the filter.",
-  "84ce901adefa398d": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["All ", ["count"], " comments are hidden by the filter."],
-        "other": ["All ", ["count"], " comments are hidden by the filter."]
-      }
-    ]
-  ],
-  "eba79691ca074ef8": "None",
-  "774b2047d6fe4a53": "Check details are out of date.",
-  "fa7305d81d40046f": "Refresh",
-  "406bfbc6b51dda02": "No checks reported.",
-  "f939b7f9017d62b6": "Show",
-  "2e3383ea80b314bd": "Bot comments",
-  "5d74e0f8203d214e": "Resolved or dismissed",
-  "98707f319f98bb28": "No comments yet.",
-  "3c9a17a702c9f5e4": [
-    "Show only ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " recent conversations"
-  ],
-  "3a3df3695edb8fe1": [
-    "Could not unlink the ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
-  "af56b60c48c69b3a": [
-    "Could not link the ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
-  "ce21db997b2c55f4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Linked from ", ["count"], " thread"],
-        "other": ["Linked from ", ["count"], " threads"]
-      }
-    ]
-  ],
-  "7f77eca3a806c5db": "Linked threads",
-  "06c4e05725e70fdf": [["label"], ". Search in the command palette."],
-  "5a33c5e987d76f57": "Unlink from this thread",
-  "571dc3b42c0c2dfc": "Link to this thread",
-  "50dad6540af5b344": [
-    "Link",
-    " ",
-    {
-      "t": "Select",
-      "i": 1,
-      "d": {
-        "b": {
-          "mr": "merge request",
-          "cr": "change request",
-          "other": "pull request"
-        },
-        "t": "s"
-      }
-    },
-    " ",
-    "to a thread"
-  ],
-  "7b3d7ebcc289c3e4": "Open activity on host",
-  "14ed940d36adb12d": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["formatted"], " author"],
-        "other": [["formatted"], " authors"]
-      }
-    ]
-  ],
-  "b2e5cee0a962b3a5": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["formatted"], " reply"],
-        "other": [["formatted"], " replies"]
-      }
-    ]
-  ],
-  "0458289e876625d8": ["View commit ", ["sha"]],
-  "7c6198fdd5ff505a": "Untitled commit",
-  "2f2a5fc737681b69": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ],
-    " opened"
-  ],
-  "d58665902099b8e3": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ],
-    " merged"
-  ],
-  "753a8edf1dfd394e": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ],
-    " closed"
-  ],
-  "706cecbec562025a": "Approved, before the latest commits",
-  "1878ef25fdc8e3b5": "Changes requested, before the latest commits",
-  "ed3e5bfacce01990": "Review dismissed, before the latest commits",
-  "388ce7b075512914": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    {
-      "t": "span",
-      "i": 2,
-      "c": "reviewed"
-    }
-  ],
-  "04ea50285b00dcdd": "Overview",
-  "37819cf9b549b56b": "Resolved",
-  "068936885f990c0e": "Review dismissed",
-  "dc828161fb5bae3d": "No activity yet.",
-  "1b6b154e03250c1c": "The linked item is not in the loaded activity.",
-  "af31ac2ec89b2b15": "The title could not be saved",
-  "c91dc386a8716928": "The host refused the new title.",
-  "133d7c7d7e275e56": "Edit title",
-  "65532f45ab2a7a6f": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ],
-    " title"
-  ],
-  "a8a98015e8b21e26": "Search pull requests",
-  "ccf87bd521a6262a": "Pull request scope",
-  "4414a8cc89aee2a4": "Filter by state",
-  "f2fd6e03515d9abc": "Filter by involvement",
-  "e6ba20b59a594ac7": "Filter by host",
-  "47d7e9df6c3317f4": "Pull requests breadcrumb",
-  "d30468c73618914d": "Filter by provider",
-  "ab01f9bb26df7457": "All",
-  "b665a3402d3b6132": "Refresh pull requests",
-  "3e68dc9ebf575f54": "Pull requests",
-  "0105dde41a49394c": [
-    "Clipboard API is unavailable while copying ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " link."
-  ],
-  "107f6f2346d8a602": [
-    "Failed to copy ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " link to the clipboard."
-  ],
-  "a29603c0eaad2794": "Search pull requests, or label:bug",
-  "15ee8bc75c1646fe": "Select a pull request first",
-  "73b5306b70c02abc": "Loading pull requests…",
-  "7b70b87449bbc2ac": "Update your T3 Code servers to browse pull requests.",
-  "afacf4f25b6a2a2a": [["error"], " Showing the last pull requests loaded."],
-  "0dbb6316a2cd3f42": "Updating pull requests",
-  "46980a32845968e2": "Loading more",
-  "657a770e2786ada1": "All",
-  "3dc32bdc83646cfd": "This host could not be read.",
-  "fa32ec58bd3d6125": "All servers",
-  "adb95d3bb4905033": "Sort pull requests",
-  "096c369a6b22480b": "Sort",
-  "78ed532fd774df56": "Load more pull requests",
-  "406cdde8249ecb16": "Narrow your search to find more pull requests.",
-  "8101d1c902969bf7": "Could not load pull requests",
-  "90084d8fffa782d8": "Linked by you",
-  "d7ed527e069220cf": "Created from this thread",
-  "8f6d43742110dd63": "Linked by the agent",
-  "3b86a20ad2f01d95": "Found in the stack",
-  "edd5611a96a67013": "Dismissed",
-  "3d6039f3e56f6448": "Waiting for host state",
-  "e1a0ce2e00552177": "Watching",
-  "ec8cd2e1f02440f1": [
-    ["host"],
-    " stack of ",
-    ["size"],
-    ": merging a layer lands the ones below it."
-  ],
-  "82f90776dbf36695": [
-    ["size"],
-    " ",
-    [
-      "terms",
-      "select",
-      {
-        "cr": "change requests",
-        "mr": "merge requests",
-        "other": "pull requests"
-      }
-    ],
-    " chained by base branch."
-  ],
-  "3050b8972fc460c8": ["Actions for #", ["number"]],
-  "37cf0f199f9afac1": "Stop watching",
-  "7d81dfc4935197f7": "Watch for changes",
-  "4b45e056cfaefaf6": "Dismiss from thread",
-  "5f029a6440de2840": "Linked items unavailable",
-  "f4c3f09d10b451b3": "The thread's environment is not available.",
-  "7079fde621bea037": [
-    [
-      "openCount",
-      "plural",
-      {
-        "one": [["openCount"], " open"],
-        "other": [["openCount"], " open"]
-      }
-    ],
-    " · ",
-    [
-      "linkCount",
-      "plural",
-      {
-        "one": [["linkCount"], " linked"],
-        "other": [["linkCount"], " linked"]
-      }
-    ]
-  ],
-  "106c1bf3308a8c33": "Watching: the agent wakes when checks finish, someone comments, or the branch conflicts",
-  "15a560968264b0ed": "Open",
-  "a4e0e1e0bad3dcd8": "No linked pull requests",
-  "973b668999e33451": "Pull requests the agent opens from this thread land here. Link one yourself from a URL or a number.",
-  "c90f05b0ffda7189": [
-    "synced",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "7d160729d1afcd58": "Link pull request",
-  "55faeb9d7bd3c7ba": "Could not update viewed files",
-  "9c7f39f0755f6d53": "Checked out, but not confirmed on the latest commit",
-  "1a4a339d41cca074": [
-    "This checkout could not be confirmed at the ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "'s latest commit, so its code may differ. Local commits or uncommitted work keep a checkout where it is."
-  ],
-  "c16daa997ef15f38": "Merge",
-  "6cc017d9a8cb9ab3": "Squash and merge",
-  "04d5b11def8ab0fe": "Rebase and merge",
-  "861dd46ff249853c": "Fast-forward merge",
-  "cbc1fa5aa9c79e1a": "Fix in this thread",
-  "89db2c7440f09a28": "Fix findings in this thread",
-  "de362c885cc0eb94": "Fix findings in a thread",
-  "1e4cf3ff5b623253": [["pending"], " of ", ["total"], " running"],
-  "d9d94f6262580527": [["actionRequired"], " of ", ["total"], " awaiting action"],
-  "e9b143ff56fcc911": [["failed"], " failed"],
-  "65188586054eb059": [["failed"], " of ", ["total"], " failing"],
-  "6ec90227c1607200": "All checks passed",
-  "60da053abc3c4c8d": [["passed"], " of ", ["total"], " passing"],
-  "e8e00a75a64613fd": [
-    "opened this ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
-  "3979ff2f2d666a00": "Check that the branch still exists and is not checked out elsewhere, then try again.",
-  "458fa3d4db5c5285": [["providerName"], " rate limit reached"],
-  "be50a89e36ec3759": [
-    ["providerName"],
-    " is temporarily limiting requests, so this diff couldn't be loaded. Try again after the limit resets, or view the changes on ",
-    ["providerName"],
-    "."
-  ],
-  "faf080a8519b6232": "Couldn't load the changes",
-  "e239fae7987bf83d": [
-    "The environment couldn't load this ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "'s diff. Try again, or view the changes on ",
-    ["providerName"],
-    "."
-  ],
-  "c25af012d8b60677": "Open",
-  "5fff69737b24d87d": "Draft",
-  "bcdbd67c1aa33eca": "Closed",
-  "a47b852425d1385a": "Merged",
-  "1b604ba15b1939c0": "Open on host",
-  "90affb45e8855742": ["Open on ", ["host"]],
-  "3e8600bbd366d3b6": "Copy link",
-  "6a3ad942ccef649c": "Could not copy the link",
-  "aa33f1bf18961089": "Review requested",
-  "01ae2533bad86ff9": "Authored",
-  "37305383d6d62f7a": "Others",
-  "7b11edc242a29002": "Reviewing",
-  "5fdab46eb9ca236f": "Authored",
-  "bfe64d19a9ab2aa8": "Merge readiness",
-  "b6edb2d330721604": "Blocked on me",
-  "29d8b88c443dab1f": "Recently updated",
-  "331f9006b4859f9c": "Newest shown",
-  "982b7558f3bba684": "Oldest shown",
-  "570cc7f3230efa0a": "Largest shown",
-  "6e494a3d9c29d14a": "Smallest shown",
-  "331f996f662b518c": "Awaiting review",
-  "4fc09b0b8e318d50": ["Conflicts with ", ["baseBranch"]],
-  "d967b0104ee266d8": "Has conflicts",
-  "00fa39796ba143d1": "Running",
-  "9ebfbb25fac124f7": "Awaiting action",
-  "15a10219aff982fb": "Passed",
-  "3453c4f772b5e8e7": "Failed",
-  "3c49349959e8c1d3": "Cancelled",
-  "2f58184a4d874f06": "Skipped",
-  "5bce0f9d1eb41c39": "Neutral",
-  "0b232608131cc08f": "Awaiting approval",
-  "573791b020560b33": "All checks have passed",
-  "0e5132973ebc16b0": "Some checks were not successful",
-  "9aac6b5a4c32e535": "Some checks haven't completed yet",
-  "444097f14feb63c5": "Approved",
-  "1c995f89461b6918": "Approved earlier changes",
-  "359dba03e38fe003": "Changes requested earlier changes",
-  "bc9204b56ac17f2f": "Review dismissed earlier changes",
-  "b7699bf8ae4569c3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " failed"],
-        "other": [["count"], " failed"]
-      }
-    ]
-  ],
-  "46c60b6d49263467": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " awaiting action"],
-        "other": [["count"], " awaiting action"]
-      }
-    ]
-  ],
-  "7a101aceb8045610": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " running"],
-        "other": [["count"], " running"]
-      }
-    ]
-  ],
-  "343cc712edff0d9a": [
-    [
-      "workflows",
-      "plural",
-      {
-        "one": [["workflows"], " workflow"],
-        "other": [["workflows"], " workflows"]
-      }
-    ],
-    " and ",
-    [
-      "checks",
-      "plural",
-      {
-        "one": [["checks"], " check"],
-        "other": [["checks"], " checks"]
-      }
-    ],
-    " awaiting action"
-  ],
-  "59e81cf2daf56171": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " workflow awaiting approval"],
-        "other": [["count"], " workflows awaiting approval"]
-      }
-    ]
-  ],
-  "14ea8ab4aea36766": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " check awaiting action"],
-        "other": [["count"], " checks awaiting action"]
-      }
-    ]
-  ],
-  "3067f0998a85baff": ["Open ", ["login"], "'s profile"],
-  "e8f34134e0717d84": "Open profile",
-  "536afa69113b3cdc": "PRs Requesting My Review",
-  "3c0e3770fb13d6a9": "Stack data may be stale. We couldn’t refresh it.",
-  "3b020e1cfbe7b7de": "Refreshing stack… Showing saved data.",
-  "708c65c108a697e9": "Merge requested",
-  "f41625bd9dbab266": "Marked ready for review",
-  "86f4e5be2bc437db": "Converted to draft",
-  "a65b3d08581f3b91": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ],
-    " reopened"
-  ],
-  "19f2cd6eba241fe0": "Branch updated with the base branch",
-  "b700ff2af8ed3e44": "Auto-merge enabled",
-  "b92f8d767141ea49": "Auto-merge disabled",
-  "93259773fdc92700": "Workflows approved",
-  "2d388b5fe6a02fcc": "Could not enable auto-merge",
-  "739c6af9b23c2762": "Could not disable auto-merge",
-  "4567f447ab644255": "The host refused it. Check that you have write access, and that the base branch has not diverged in a way the host cannot merge.",
-  "5aeab156de5a401f": "The host refused it. Check that auto-merge is enabled for this repository and that you have write access.",
-  "7d63b633f9abbc41": [
-    [
-      "total",
-      "plural",
-      {
-        "one": ["Closed ", ["closed"], " of ", ["total"], " pull request"],
-        "other": ["Closed ", ["closed"], " of ", ["total"], " pull requests"]
-      }
-    ]
-  ],
-  "57ea90f3b2eb4784": [
-    [
-      "closed",
-      "plural",
-      {
-        "one": ["Closed ", ["closed"], " pull request"],
-        "other": ["Closed ", ["closed"], " pull requests"]
-      }
-    ]
-  ],
-  "095a31bac63ac346": "Unable to update the thread pull request",
   "8ea93270a64cab1d": "Search project contents…",
   "3a69e037cacc240b": ["Search file contents in ", ["project"]],
   "add8167a1410648f": "Match case",
@@ -11105,6 +7095,7 @@
   "e628a0c1626b11b1": "Instance ID",
   "dc87902396b8ade4": "Letters, digits, '-', or '_'.",
   "251dfec07b7c3612": "This driver has no required configuration. You can add the instance now.",
+  "77b5f98f1f9a4ca7": "Next",
   "27b770d3402abfa2": "Advanced",
   "2f0c483a5aea8b35": "Artwork",
   "e1ade8e1d15f6e0d": "Nightly artwork",
@@ -11116,12 +7107,21 @@
   "238e97d628be7d44": "Full",
   "6e884c1f8bd20472": "Word",
   "355a2fee28a2a337": "Bars",
+  "499ef301fbf5d0c6": "Choose colors for added and removed line counts.",
+  "2543b9b1f3fdbfbb": "Reset change count colors to default",
+  "159026ab6b463e1b": "Change count colors",
+  "18b4948181700915": "Blue & orange",
+  "fe215b38cb1b07f6": "Red & green",
+  "fe399e082d3dc26c": "Red & green (default)",
   "9d870d19f23c6721": "Only built-in themes show artwork, so this theme shows the version pill.",
   "054c67007b708d88": "Only built-in themes show artwork.",
   "ad0aa38ee9fe8b32": "Choose how Dev and Nightly environments are identified.",
   "ae855c2abea26b43": "Show Dev or Nightly artwork in the sidebar header.",
   "a995ac8a302b6845": "Colors & themes",
   "ae718f151c87307e": "Interface",
+  "cbf8e3641c788926": "Open the subagents panel when a new subagent starts.",
+  "04f0afcb696860e0": "Reset proactive panels to default",
+  "466c0615a144eb9a": "Open subagents panel proactively",
   "409e93ab18470e6c": "Adjust the contrast of colors and borders across the interface.",
   "08e2a3703f431839": "Reset contrast to default",
   "8f3d078ad0b3d58a": "Contrast",
@@ -11283,6 +7283,22 @@
   ],
   "9fcba6ab75be131d": "Remove",
   "5a7141d30e272792": "Install",
+  "1782dacf498be3dc": "Repository conventions",
+  "5aaead73dfc06d5f": "Tells agents to follow each project's commit conventions.",
+  "06365705636b0fb8": "Conventional Commits",
+  "36d1470b8d7e7ae1": "Tells agents to start commit subjects with a Conventional Commits prefix.",
+  "696d4f99ef8a6902": "Custom instructions",
+  "dbe955f336a2c7ab": "Tells agents to follow your instructions for commit messages.",
+  "45be728a73639ffc": "Commit messages",
+  "a419b25ff4b077bc": "Reset commit message writing to default",
+  "b9b8c514a16ca353": "Commit message writing",
+  "bb45f1f3e73b1a88": "Mixed",
+  "d5ba2c6b17e39677": "Custom commit instructions for all selected environments",
+  "f366112fbffd0d14": "Write the instructions each selected environment should use.",
+  "f843a867fd5a1268": "Keep commit subjects under 60 characters.",
+  "5250f2ff0ddf7b87": "Custom commit instructions",
+  "a126620439bdc9f2": "Apply instructions to all",
+  "ce81a3fa832af18f": "Write custom instructions for all",
   "4de11659532e840c": "Failed",
   "1bd6cbce8aeaade3": "Not checked",
   "7c40c7c6662797ee": "Clipboard API is unavailable while copying connection diagnostics.",
@@ -11385,6 +7401,7 @@
   "70cf445fcddd0a13": "Unpin",
   "a0264063c718257f": "Pin",
   "32f50e2de26da758": "Version",
+  "da538f16f19de0d3": "Loading…",
   "a2d5eb6f5a1d67ea": "Turn off WSL and switch back to Windows?",
   "c981c96f82fbe6a5": "Disable WSL backend?",
   "7d5e32a4ea254394": "Switch WSL distro?",
@@ -11937,9 +7954,6 @@
   "6a328224de0502b9": "default",
   "3a6db4ed8fb7bb53": "Search fonts…",
   "ea08337bcadd35b4": "No fonts found.",
-  "990d57f287b68a18": "Clicking a pull request link opens it in T3 Code. Turn off to open pull request links like any other link, on your git host.",
-  "7db68e9926f245ec": "Reset open pull requests in T3 Code to default",
-  "90aa1603550454ad": "Open pull requests in T3 Code",
   "efcff280a5c896b4": "Clear all conditions",
   "f9acaf4dcbd2ad74": "Remove condition",
   "5e4f65d543e41b85": "Remove group and its conditions",
@@ -11948,7 +7962,7 @@
   "962a7e8880b61bed": "Project",
   "78c2fb198de6b9b1": "Navigation",
   "f5293dc1049d47c1": "Composer",
-  "356ea4cc1804d63c": "Preview & diff",
+  "7faed4608c2e269c": "File preview",
   "6e5333e2ae0c75fd": "Appearance",
   "4b286598d9c558e5": "Other",
   "4a8e8711b4bc9801": "Composer: Opposite Queue or Steer Action",
@@ -11957,7 +7971,7 @@
   "bc2de252931791fe": "Composer: Send and Go to Next Thread",
   "2f33fd4ba878579a": "Queue: Send First Queued Message",
   "f86dc7ceaa1160a9": "Queue: Edit Last Queued Message",
-  "e0d3d1518b158237": "Pull Request: Copy Link or Thread",
+  "7d4dfe5f0b59c518": "Thread: Copy Reference",
   "7becdc6f3255bcdb": "Sidebar: Toggle",
   "1f7a97cb2d7aeefd": "Navigation: Back",
   "c772c85d5f2f8eea": "Navigation: Forward",
@@ -11973,8 +7987,6 @@
   "c4d98b8e8539d89c": "Thread Panel: Toggle",
   "034609141b80bfb0": "Right Panel: Toggle Maximized",
   "7cdfefe912b362f2": "Right Panel: Close",
-  "f2d73578c953931c": "Pull Request: Copy Number",
-  "d12fb55031575b0c": "Diff: Toggle",
   "6da15ee94a19d3a5": "Command Palette: Toggle",
   "51bd15d8252ba5c0": "File Picker: Toggle",
   "cee9ef2f56b8a6fe": "Project Search: Toggle",
@@ -12276,6 +8288,7 @@
   "c684ff9c409fc8c0": "Client secret",
   "2645be659a9140fb": "Issuer, if not the server's own",
   "7cdd2d273988c65d": "Token endpoint, if not on the issuer's address",
+  "9eb2dbf6073def42": "Save",
   "27b44316eab62b46": "Add server",
   "47ad995f980033f7": "T3 Code already has a server with this name.",
   "d5ae1220fef464ca": "Use lowercase letters, digits, - and _, starting with a letter.",
@@ -12378,18 +8391,7 @@
   "68ed8b9e3bc92b69": "Default permissions for new threads. Projects can override them.",
   "bd34acae7e784884": "Reset default permissions to default",
   "87116d3aa4641da2": "Default permissions",
-  "afcc7d5b90debb54": "Remove recognized agent credit lines from merge and squash messages on hosts that support it, keeping human co-authors. Includes auto-merge. Excludes merge queues, stack merges, and existing commits.",
-  "ad503706e1739f5f": "Reset agent credit removal to default",
-  "657c5f528413deee": "Keep agent credits",
-  "e2c145d54ad3df58": "Remove agent credits when merging",
-  "48d82f4386068679": "Pull requests in this project start with this method.",
-  "55c39062c69ac536": "Pull requests start with this method. Last selected reuses whatever you chose most recently on this device.",
-  "e75beb9a442dee19": "Reset default merge method to default",
-  "af52f21d4bb04853": "Reset to last selected",
-  "2d16a9e7dc76fa4f": "Default pull request merge method",
-  "6654edf7c3238f59": "Last selected",
   "2c2b437431e4cd1d": "No providers available",
-  "561c7b30cbf698ec": "Last selected",
   "114072624c01ed47": "Searching project files…",
   "7fed42bf1b2dc8d9": "Indexing project files…",
   "de9855441857d0f2": "No matching image files.",
@@ -12646,7 +8648,6 @@
   "5c23fb5b38762b09": "GCP project",
   "fddda8ab066bb6b8": "GCP location",
   "68ef4fc97532f710": "Access token",
-  "2d451f6a5f3aa80f": "Atlassian account email",
   "c70da95957fbc4d7": "API token",
   "1d089571ab447acf": "Token",
   "e38cfe6e90541f57": "Path to the Codex binary used by this instance.",
@@ -12665,10 +8666,6 @@
   "55c5e772a15a272b": "Path to the OpenCode binary.",
   "05100e67460b0231": "Path to the Pi coding agent binary.",
   "0cd1d572e8d4d0de": "Additional CLI arguments passed to pi --mode rpc on session start.",
-  "5de5b5e2925cbf52": "Scoped to one repository, project, or workspace. Create it in that item's Bitbucket settings.",
-  "9e5b039959e38eb3": "With an API token instead of an access token.",
-  "cdeb60d92a16086a": "Reaches every repository your Atlassian account can. Give it read and write access to repositories and pull requests, plus read:user:bitbucket and read:workspace:bitbucket.",
-  "733db4a56e82c7a4": "A git.cafe token, used before CAFE_TOKEN and the cafe login, so GitCafe works without the CLI signed in.",
   "cac6fd72a138de86": "e.g. --chrome",
   "517b443f80c8d58e": "e.g. 300000",
   "f3d4fabbd2a83a79": "Optional",
@@ -12730,14 +8727,6 @@
   "a589c2038d11e56c": "Run codex login in a terminal on this workstation.",
   "8692642720160391": ["Reset ", ["provider"], " provider settings to default"],
   "5f4280344b1853ea": "Refresh provider status",
-  "b745d481a18e6108": "Off",
-  "66767f7dc1521327": "Read PRs",
-  "37db37a785bc7fb1": "Read and act",
-  "317762e783657573": [["machines"], " read and act"],
-  "c82a15f54997ea5c": [["machines"], " read PRs"],
-  "db1e3734340dd332": "Could not save pull request routing permission",
-  "e91d7f236678f00d": [["environment"], " pull request routing"],
-  "ae4761ddc038b102": "Machines you trust here can read PR data through each other's source control access. Enable both machines. Read and act may use broader permissions than the machine that owns them. This applies only to this device.",
   "add9fe899cdbb545": "Connect to this environment to rename it.",
   "b628f596e7e9e45d": "Update T3 Code on this environment to rename it.",
   "e26ef82eb45d3533": "Rename workstation",
@@ -12762,6 +8751,7 @@
     ]
   ],
   "cd6365e44b23b972": "Backend child",
+  "c1899370994a56c8": "Provider",
   "34ec2921ef755336": "Electron main",
   "400a0f9306c4cf67": "Renderer",
   "c087e1da0dc9378b": "Electron utility",
@@ -13036,6 +9026,7 @@
   "5c4e7c23312b0d86": "Destination thread",
   "8b479a8cc85ec5d8": "Search threads",
   "93b04434101c9bf1": "Search all threads...",
+  "d35e15e79ab8b8eb": "Untitled thread",
   "541e21fa1e96b792": "Scheduled task is incomplete",
   "e27927a14d0cbb8a": "Add a title, prompt, project, and model.",
   "a401b88ac0ef40f3": "Invalid filter",
@@ -13094,6 +9085,7 @@
   ],
   "663236966ce34e4c": "Save task",
   "732147fca729ea83": "Create task",
+  "af7eb4f9c7f0f575": "Filters",
   "5baf27d764acc26d": "Run only when every filter matches. Other requests are logged as filtered. Separate “is one of” values with commas; a value can't contain a comma.",
   "1abe7fdace9bed26": "Add filter",
   "ce5c81a41b72193a": "New task",
@@ -13219,12 +9211,7 @@
   "a7074e485249126d": "Not granted",
   "32659cddbd37d220": "These permissions apply to your active route. Other routes may have different permissions.",
   "26fa470bd81ee396": "These permissions apply to this client’s current connection.",
-  "1782dacf498be3dc": "Repository conventions",
-  "06365705636b0fb8": "Conventional Commits",
-  "696d4f99ef8a6902": "Custom instructions",
   "f9f3f5a213e56730": "Never",
-  "747a2a601e144c99": "Text generation model",
-  "a0eb7688cfcce321": "Source control writer model",
   "efc2eb36edee473b": "Inherit",
   "2cceb4a0925c8b62": "On",
   "a11352ac52199199": "Off",
@@ -13289,11 +9276,10 @@
   "2d305326dda2e5da": "System default",
   "cf75eca753221a56": "12-hour",
   "c9c17730fd1e34cc": "24-hour",
-  "b20f155f055c7bce": "Stacked",
-  "81d62ef87a847a55": "Split",
   "f636a06002e8be68": "Direct",
   "3f661cf6f276edfa": "Hold",
   "555bc7814e684f24": "Double press",
+  "74f2a3cac928b01b": "Show all",
   "99143ca58211f28b": "Hide successful",
   "729aee320c60dae6": "Hide all",
   "4163cfa6a394f351": "Zen",
@@ -13305,7 +9291,6 @@
   "660d62a2c17be79f": "Theme",
   "0acdabe0cc54abe7": "Follow system",
   "a0e2f0f6d62630a3": "Theme mix",
-  "7be755d463d8e89c": "Diff colors",
   "8093a166374c3111": "Panel animations",
   "4289aa2fe13992f5": "Language",
   "3ac964c639e5b2de": "Time format",
@@ -13314,17 +9299,12 @@
   "c1ad7ceaf68ebad5": "Project order",
   "557a6e22489fb58d": "Working section",
   "2cbe9321e5d8acd4": "Auto-settle inactive threads",
-  "388f38e8ab00ab3f": "Keep threads with a PR",
-  "b30df6c651944a20": "Auto-settle merged threads",
   "0b9bf3c26e587da8": "Resume after usage limits",
   "f969738f6417c716": "Snooze until limits reset",
   "d5110e041bd41b25": "Snooze options",
   "ce4c1599719b5fd0": "Word wrap",
   "50ae4184e50fc9f0": "Composer context",
   "5b0e2687bc15a535": "Sidebar thread rows",
-  "7ab7e47220db2448": "Default diff file state",
-  "705185649eb930eb": "Diff whitespace changes",
-  "1108860eb12b1a2c": "Open subagents, pull requests, and changes panels proactively",
   "086390aaf8ac8864": "Show skills in slash menu",
   "a8b9148b7c375981": "Rich text composer",
   "707775b217e0ff0b": "Send shortcut",
@@ -13344,6 +9324,7 @@
   "ce96b983f10b7034": "Terminal close confirmation",
   "e339939e626a458a": "Delete confirmation",
   "37332cedde655a07": "Quit shortcut",
+  "747a2a601e144c99": "Text generation model",
   "80689a0dc7d82e6c": "Thread title instructions",
   "3536e53c8aeccfaa": "Restore default settings?",
   "921adb918d97c345": ["This will reset: ", ["settings"], "."],
@@ -13420,25 +9401,8 @@
   "968e6c674606ef15": "Reset screen reader announcements to default",
   "e105b889a58b66db": "Start the window title with the thread's status, like Needs approval, and its name, so screen readers read them first when you switch apps. Taskbars, shared screens, and time trackers see it too.",
   "ca90d2aed2c19d8e": "Reset screen reader window title to default",
-  "a97964cc6a5c7b10": "Choose colors for additions and deletions, including change counts.",
-  "6f943acc4c3b13f1": "Reset diff colors to default",
-  "18b4948181700915": "Blue & orange",
-  "fe215b38cb1b07f6": "Red & green",
-  "f3a2a928169c154f": "Diffs",
-  "d499634575de03f6": "Show diffs stacked or side by side. The toggle in the diff toolbar changes this too.",
-  "d33f7093cbebf21c": "Reset diff layout to default",
-  "4bc8c3519ef58ed0": "Set whether the diff panel ignores whitespace-only edits by default.",
-  "98342a19dc0f7bb5": "Reset diff whitespace changes to default",
-  "3938ffd87b2fa1a5": "Hide whitespace changes by default",
-  "53ae361d4ac01e63": "Start with files expanded or collapsed when opening diffs or a pull request's Code tab.",
-  "ff16061e72d7207b": "Reset default diff file state to default",
-  "2af9803f8d97f2e2": "Collapsed",
-  "0f2f621b14cb9594": "Expanded",
-  "5343a6d5a58c9fee": "Open active subagents and linked pull requests first. Otherwise, open Changes for edits to at least 3 files or 50 lines.",
-  "04f0afcb696860e0": "Reset proactive panels to default",
   "d0f59e3bd18a620a": "When to compact an idle Claude thread over 200,000 tokens: after you return, just before its prompt cache expires, or never. Each Claude provider can override this.",
   "c4187917b1a58a7f": "Reset compact idle threads to default",
-  "bb45f1f3e73b1a88": "Mixed",
   "e4ca6af30278cfd4": "New projects",
   "684552d8719c3a60": "Leave empty to use \"~/\" when the Add Project browser opens.",
   "45d2bd7dfbb9f73a": "Reset add project base directory to default",
@@ -13446,14 +9410,11 @@
   "537b13fd9a0e132a": "Automatically resume threads when their usage limits reset. You can cancel auto-resume in each thread.",
   "a2311e0445c5d648": "Snooze threads until their usage limits reset. Enable auto-resume to continue the agent after the reset.",
   "c3f360650bc87130": "Auto-settle",
-  "228fbe1ed8abbc08": "Settle a thread when its pull request merges. Closed pull requests still settle automatically.",
-  "044afcb0ca6a65e0": "Reset auto-settle on merge to default",
   "b15891e39aabdcdc": "Sidebar threads with no activity for this long settle automatically.",
   "f04a742044ab187f": "Reset auto-settle to default",
   "35529621835469c0": "Any new activity un-settles a thread automatically.",
-  "a615ef88ebb1a9d0": "Inactivity does not settle threads with a pull request. Merge and close still do.",
   "2817cd8f9d90912d": "Text generation",
-  "2853fd05d87932f7": "For thread titles and other generated text. Source control has its own setting. Text generators from Providers also appear here.",
+  "db0596449be40b1f": "For thread titles. Text generators from Providers also appear here.",
   "539e8eba01e1978b": "Reset text generation model to default",
   "05747a6c1e5a21d8": "Text generation model not saved",
   "cd3bbca43f9ed096": "The selected targets use different streaming modes.",
@@ -13485,10 +9446,6 @@
   "c711b55bc1500f08": "Steer",
   "e79128045796685d": "Side panel",
   "d81dc62319ba223e": "Main view",
-  "54139af0114a2729": "Red & green (default)",
-  "8d4a851d370639e4": "Blue & orange",
-  "b1d7c1ea891b7db5": "Expanded",
-  "6dcf585837a9d861": "Collapsed",
   "126a28a1ad4b2d57": "Connect an environment to choose its text generation model.",
   "5fe5a45199fa9c07": "No text generation providers available.",
   "99ceba64591c9257": "View diagnostics",
@@ -13775,317 +9732,6 @@
     },
     " options"
   ],
-  "1d75773b5a1e5557": "Hidden account",
-  "963b4ce2bc568961": ["Toggle source control account visibility: ", ["account"]],
-  "f4e96c8d0d637a89": "Toggle source control account visibility",
-  "b3ecd2fef85e360b": ["Hide ", ["label"], " accounts"],
-  "469be3e7bdb53dde": ["Reveal ", ["label"], " accounts"],
-  "ca77d995e6f1d5a0": ["Use ", ["label"], " on ", ["host"]],
-  "c8725cc6e6144255": [["label"], " account for ", ["host"]],
-  "988c50e4064bcff2": ["Account ", ["number"]],
-  "b3951900097e0820": [
-    "Sign in with",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "on the server host, then rescan to choose accounts here."
-  ],
-  "420e82a6bb74e4f0": [
-    "Choose which",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "login each ",
-    {
-      "i": 3,
-      "v": "v"
-    },
-    " host uses, or turn a host off."
-  ],
-  "9e8b725de0072098": "Signed in as",
-  "ecb9684abcb07322": [
-    "Active ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " account (",
-    {
-      "t": "RedactedLogin",
-      "i": 2
-    },
-    ")"
-  ],
-  "91e5a2ee6062eb33": [
-    "Active ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " account"
-  ],
-  "a39c8877c3a33fbc": [
-    "The chosen login is no longer signed in, so the active ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "login is used."
-  ],
-  "6e72b298ef439944": "Use active login",
-  "5698a24295f0b108": [
-    {
-      "t": "RedactedLogin",
-      "i": 1
-    },
-    " ",
-    {
-      "t": "span",
-      "i": 2,
-      "c": [
-        "can't be used: ",
-        {
-          "i": 3,
-          "v": "v"
-        }
-      ]
-    }
-  ],
-  "2eebd695249c75c9": [
-    {
-      "t": "RedactedLogin",
-      "i": 1
-    },
-    " ",
-    {
-      "t": "span",
-      "i": 2,
-      "c": [
-        "can't be used: ",
-        {
-          "i": 3,
-          "v": "v"
-        },
-        " reports this login as invalid."
-      ]
-    }
-  ],
-  "745025392ac984d3": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " is set on the server, so it overrides the account chosen here until it is unset."
-  ],
-  "4cdbd7e464b7ab7b": "Clipboard API is unavailable while copying sign-in code.",
-  "8379d108a0f6c0ab": "Failed to copy sign-in code to the clipboard.",
-  "b6c819c0deae0663": "Signed-in GitHub account",
-  "67896b614e2bb340": "Show account",
-  "594fa01cbad3b4d8": "Hide account",
-  "322059d6f238fa35": "Signed in, but the token saved below is used while it can be read.",
-  "2c5ad3233c3687d6": "Signed in",
-  "2cc1ee6977e4b43a": "Approve the app on GitHub to finish signing in.",
-  "7979a498bb621ce5": "A far higher GitHub API rate limit than a personal token or gh login.",
-  "f3884f4e29e50718": "Sign in with GitHub",
-  "c97e21dd6897fa79": [
-    "Signed in as",
-    {
-      "t": "RedactedSensitiveText",
-      "i": 1
-    }
-  ],
-  "78a1a02732fc74e8": "Sign out",
-  "a9d6996c73500a5c": "Copy code & open GitHub",
-  "31afa371004d5c12": [
-    "Waiting for approval · code expires at ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "795283fe03fcfac4": "Reaches repositories in accounts and organizations that installed the app.",
-  "834dced9a4651f60": "Install on an organization",
-  "d15cc7522e8d9637": "Manage on GitHub",
-  "70a1cf200c5e035f": "Not authenticated",
-  "4a9aafccd5a90045": "Status unknown",
-  "00d2c8feec6306fc": ["Toggle ", ["label"], " details"],
-  "5244241e89e12045": ["Offer ", ["label"], " when adding or publishing a project"],
-  "bf07f3070ea72578": [["label"], " availability"],
-  "92a25b63cc3bf98d": "Server environment",
-  "3273d954445bbc67": "Could not scan the server environment",
-  "af28cc71f5d384a9": "Nothing detected yet",
-  "e66ec0ee0c0d48bf": "Install Git on the server, add optional hosting integrations or credentials your workspace needs, then rescan.",
-  "9f34376031ff77dd": "Rescan server environment",
-  "3de25d9875977472": "Source control providers",
-  "b1341a2ae07d83d1": [
-    "Support for ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " is coming soon."
-  ],
-  "1cb64331fcb2f890": [
-    "Not available on this server: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "3d084099adaeed61": "Authenticated",
-  "fa6f16ce77941aee": [
-    "Available. ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "982a73f38a37a67d": [
-    "Every ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " host is turned off."
-  ],
-  "e19f66eb35000cb4": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " is not authenticated on this server. Sign in or configure credentials using the",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": {
-        "i": 3,
-        "v": "v"
-      }
-    },
-    " ",
-    "tool on the server host to enable change request features."
-  ],
-  "696344e6437b63f0": [
-    "Could not verify ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
-  "64481e76ed30c67f": "Available",
-  "59045f37c3c67266": "Coming Soon",
-  "2f547b15ac52a85e": "Offer when adding or publishing a project",
-  "03de6915d6392cf4": "Scan",
-  "76a2280b1b70b042": "Or use your own credentials",
-  "027d70661a6fc7ac": "Rescan Git and hosting integrations",
-  "847dfcd39ed0f9a5": "Connect an environment to inspect its version control tools and hosting integrations.",
-  "f3cd1ab45268f350": "read and write access to pull requests and contents",
-  "eca00c837b4b287f": [["host"], " token"],
-  "e35363e1e444e3b5": [
-    "No token saved; the server uses ",
-    ["envVar"],
-    " or the ",
-    ["cliName"],
-    " login."
-  ],
-  "5b477f9fe68cfe61": ["Saved for ", ["hosts"], "."],
-  "915b8067988c0cf0": [
-    "A token saved here is used before",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "and the",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": {
-        "i": 4,
-        "v": "v"
-      }
-    },
-    " ",
-    "login, so ",
-    {
-      "i": 5,
-      "v": "v"
-    },
-    " works without the",
-    " ",
-    {
-      "i": 6,
-      "v": "v"
-    },
-    ". Give it ",
-    {
-      "i": 7,
-      "v": "v"
-    },
-    "."
-  ],
-  "c3b322e041dd88da": "Create a token",
-  "e147ee6a5a38e6cd": "Host",
-  "ded875ce84c22d60": "Token",
-  "64f07bc30640ed5c": "Commit messages and pull request titles and descriptions match each project's history.",
-  "ca81a81ea1106af9": "Conventional Commit prefixes, with short pull request titles and descriptions.",
-  "7a065a0adc81854f": "Your instructions shape commit messages and pull request titles and descriptions.",
-  "085aec0fdfd19427": "Commits & pull requests",
-  "8eacf69a511fca58": "Reset commit and pull request writing to default",
-  "1cd07ed99a80c170": "Commit and pull request writing",
-  "5c13fbbbc68ca002": "Custom commit and pull request instructions for all selected environments",
-  "f366112fbffd0d14": "Write the instructions each selected environment should use.",
-  "e45109c8a2f99a65": "Keep commit subjects under 60 characters. Keep pull request descriptions short and plain.",
-  "d368f8bcfca38fdd": "Custom commit and pull request instructions",
-  "dbfe853f1c951250": "Add a Guide tab to pull requests. An agent explains the changes and points out decisions that need review.",
-  "1376d0133ea47960": "Review guides",
-  "d5369c73812d6bce": "Must be a coding agent: it reads the pull request over many steps. Off uses the writer model, or Codex or Claude if that model is a text generator.",
-  "dec43e2a35a7a286": "Review guide model",
-  "6250776b73dd2d26": "Review guide model not saved",
-  "74892f6cb1b355a4": "Use a separate review guide model",
-  "d1f96a83a6c484a2": "Your preferences for review guides: what to show first, dwell on, or skip. The guide's format and coverage stay the same.",
-  "4b3db949f2222922": "Reset review guide instructions to default",
-  "4d26c41ab19b17bb": "Review guide instructions",
-  "fbda18083a6279a9": "Mixed. Enter instructions to apply to all selected targets.",
-  "e9ac4ff71923dfa0": "Show service interfaces before implementations. Skip test files unless they change behavior. Keep summaries to two sentences.",
-  "a1cdf339b1317c22": "Use the repository's pull request template when it has one.",
-  "851cfdd5c0526192": "Reset pull request templates to default",
-  "1bc708752a0c225c": "Follow pull request templates",
-  "4125238369262ae7": "Model for commit messages, pull request text, and branch or bookmark names. When disabled, use the text generation model configured for this environment.",
-  "bfd67f86669476ae": "Source control writer model not saved",
-  "33e5bc3860f0adaf": "Writer model not saved",
-  "3bf1007d65221692": "Use a separate source control writer model",
-  "a126620439bdc9f2": "Apply instructions to all",
-  "ce81a3fa832af18f": "Write custom instructions for all",
-  "244bfc546988eb5f": "Connect an environment to choose its review guide model.",
-  "61c697969348e228": "Connect an environment to choose its source control writer model.",
   "cabd8a3de13ec801": "Any local files",
   "4d6851557ad60082": "Uncommitted changes",
   "768b9a26068535b1": "Edited tracked files",
@@ -14099,6 +9745,16 @@
   "878dfa56ffa95ed2": ["Increase ", ["label"]],
   "643ce90b70e3e880": "Worktrees",
   "6b24800eb19dce6d": "Rotated logs",
+  "b1c1e3e9d293a9fe": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["formatted"], " file"],
+        "other": [["formatted"], " files"]
+      }
+    ]
+  ],
   "13e7faef464f6529": [
     [
       "omitted",
@@ -14159,8 +9815,8 @@
   "7d8ffe2859155d11": "Custom",
   "152b32038c047f5d": "Delete worktrees with deleted threads",
   "b56e53355a6f79d5": "Remove unused worktrees when active or archived threads are deleted. Worktrees with local changes are kept.",
-  "cc60f718e80871cf": "Delete merged worktrees",
-  "a13c935d29f2427f": "Remove worktrees whose pull request is merged and whose commits are included in the default branch.",
+  "e8e8e11cadd9ad16": "Delete merged subagent worktrees",
+  "95e51fb2a4835d64": "Remove finished subagent worktrees when their commits are included in the default branch.",
   "bea353d916b41c16": "Delete inactive worktrees",
   "637c45d691822ab4": "Remove worktrees after their threads have been inactive for this many days. Branches and thread history are kept.",
   "7050cd507ede0fab": "Delete settled worktrees",
@@ -14242,16 +9898,15 @@
   ],
   "9d751177d2dfe094": "Connect",
   "1be0173cb31a7f78": "Use it",
-  "55691ca2a2110600": "Thread titles and other generated text",
-  "9b6da383c9b108e4": "Commit messages and pull requests",
+  "cfe3ec51e6372cf5": "Thread titles",
   "6cb5f2443c1202cc": "No text generators yet",
-  "797a847b60405422": "Add a model API to write thread titles, commit messages, and other short text without starting a coding agent.",
+  "548a8f439f9fef20": "Add a model API to write thread titles without starting a coding agent.",
   "6cd8b646b9e46f4f": "Off · ",
   "9f06f839d33cb550": ["More actions for ", ["name"]],
   "1d487dc5b3bc2704": ["Enable ", ["name"]],
   "d8fd23684b5eb65e": "OpenAI-compatible endpoint",
   "0faf99576edf98ea": "Add a text generator",
-  "cb48e98d00817f82": "Writes thread titles, commit messages, and other short text without starting a coding agent. Your API key is stored on this environment.",
+  "c1b2ad9f21dc60b4": "Writes thread titles without starting a coding agent. Your API key is stored on this environment.",
   "ffbf921b3789f430": "e.g. My local model",
   "bae6d4da2ef6cb25": [
     [
@@ -14534,6 +10189,7 @@
   "6376ba05eace0f70": ["Thread details: ", ["enabled"], " of ", ["total"], " on"],
   "101fae6e491fcc9e": "Appended to the prompt for new and regenerated thread titles.",
   "c8d5543577ecec87": "Reset thread title instructions to default",
+  "fbda18083a6279a9": "Mixed. Enter instructions to apply to all selected targets.",
   "4a1a459e284d0d3e": "Keep titles to a few words. Lead with the main subject.",
   "66029954dc3532cb": "MCP servers",
   "c5f83d20a9dc96d6": "MCP servers apply to the whole environment. Select All projects to change them.",
@@ -14572,21 +10228,21 @@
   "74f5809cf881d8cd": "Only the box you write prompts in. Mono works well here.",
   "af1471aadd6f3a59": "Prompt font size",
   "c74960bb53635836": "Reset code font to default",
-  "b061a90a3f11d877": "Code blocks, diffs, and file previews.",
+  "21ebe4623a627d57": "Code blocks and file previews.",
   "b3b936a1193b1c0d": "Code font size",
   "451a087fb60a4fa5": "Reset terminal font to default",
-  "9a2efe20414f4b20": "Terminal output, independent from code blocks and diffs.",
+  "2cdc4e8ded89f63e": "Terminal output, independent from code blocks and file previews.",
   "5d3d77350b09e739": "Terminal font size",
   "c5523964c6410c74": "Use thinner grayscale text smoothing instead of the macOS default.",
   "72459557623bb3a4": "Reset font smoothing to default",
-  "59fc7da969abeb76": "Wrap long lines in code blocks, diffs, and file previews by default.",
+  "665a85fcfae5ddff": "Wrap long lines in code blocks and file previews by default.",
   "2f235e2cee4e0fa0": "Reset word wrapping to default",
-  "dd67785d7253cec3": "Wrap code, diffs, and file previews by default",
+  "d22f1a39388a65c2": "Wrap code and file previews by default",
   "34396a05933bcb3e": "Set the prompt, code, and terminal fonts separately instead of one monospace font.",
   "932e49c46f8e0f81": "Separate fonts",
   "cad6c828ced1ad68": "Monospace font",
   "ffa99661c1bed786": "Reset monospace font to default",
-  "aa30e856573729b0": "Code blocks, diffs, file previews, and the terminal.",
+  "0beda573de0d46fb": "Code blocks, file previews, and the terminal.",
   "08b028810a47dcf4": "Typography",
   "a1fdf30827883729": [["title"], " family"],
   "f679a90b37c71003": "Creation",
@@ -14618,12 +10274,14 @@
   "0e32cc7d63961210": "Not found",
   "f07b905ec4f8c3cb": "CLI not detected on PATH.",
   "08edaeb8f59af541": ["Not authenticated · ", ["method"]],
+  "70a1cf200c5e035f": "Not authenticated",
   "95ed222ecd6d69b3": "Installed · Sign-in not checked",
   "969c6dfdfacd5f51": "Needs attention",
   "847d799e8022d258": "The provider is installed, but the server could not fully verify it.",
   "93195db6f63012c0": "Unavailable",
   "0beaafddbbdc15ea": "The provider failed its startup checks.",
   "bcc224427dcbd12b": ["Authenticated · ", ["method"]],
+  "ba513bd51a61d626": "Authenticated",
   "c3d8eeb0eb52e4da": "Available",
   "34eb59d0956c8bd9": "On webhook",
   "2b216db27a077978": ["Once, ", ["time"]],
@@ -14686,25 +10344,20 @@
   "0ece23c84a555473": "This checkout's environment is no longer available.",
   "236a3358c0e50ed0": "General",
   "009cca2f3dd7fb4d": "Chat",
-  "057b5e3a90013be0": "Diffs & pull requests",
   "6cc80e231e32f6d3": "Keybindings",
   "c1d65ff684515b18": "Scheduled tasks",
   "6d094f19f872ffda": "Tools",
-  "d539069ef50b4453": "Source control & issues",
   "13853b48a98b4af7": "Workstations",
   "e3c934558953f8ae": "Sharing & access",
   "cb42df13dee0dc91": "Secrets",
   "bc8eac5a8919c85d": "Maintenance",
   "65be55ab7a5695a0": "Labs",
   "b9048fe222bb7936": "About",
-  "b9bb3d505fb6423f": "Source control & issues",
   "b5833e5aa46f8faa": "Sharing & access",
   "aba29d437ae25c42": "Preferences",
   "6eefc4a4a2fea182": "Code",
   "b35682794f0edef1": "Connections",
   "cbc8c349c33c0b8b": "More",
-  "b9ffed6cd6a28aed": [["label"], " accounts and token"],
-  "867dca6444e71536": [["label"], " credentials"],
   "02c2801b9dccd002": "any local files uncommitted changes edited tracked files ignored env build output cleanup",
   "12c1de79bb31a6e0": "storage cleanup run now results report removed kept failed",
   "97338960aeefa5d8": "Worktree cleanup",
@@ -14725,22 +10378,22 @@
   "3dd10a16cd11acfb": "appearance colors palette custom import",
   "72710f5a2462e0da": "colors borders interface",
   "b6ed2aab885b4c44": "transparent transparency solid menus dialogs composer",
-  "621bd3cfb98d4ac9": "red green blue orange additions deletions changes counts palette colorblind",
+  "c2d8c148a466d5d0": "red green blue orange additions deletions line counts palette colorblind",
   "a85e5014889a9732": "wide full width column layout messages composer monitor",
-  "817c75fd131771b6": "customize show hide panel card environment editor scripts branch pull request git changes servers automations lineage usage limits 5 hour weekly quota tokens context window",
-  "c99cb2f031511147": "customize layout sidebar thread row card line branch worktree environment machine project pull request terminals agents hide move",
+  "82f0b42ca30827a8": "customize show hide panel card environment editor scripts branch git changes servers automations lineage usage limits 5 hour weekly quota tokens context window",
+  "1910b49e5fdcbc02": "customize layout sidebar thread row card line branch worktree environment machine project terminals agents hide move",
   "a9c3ac6e1ee4a822": "reasoning effort thinking bars graph word label level composer",
   "d588ba32a73e7116": "latex tex katex equations formulas markdown",
   "083607c9731cf2e5": "dev nightly latest channel artwork pill label hide none",
   "d63f5cf5fed19b5b": "typography family size system sans",
   "12133f2f0cd67b83": "typography family size composer input",
-  "f6fb2301f2796641": "typography family size monospace code blocks diffs file previews",
+  "eae8ae9e1f8c9c8a": "typography family size monospace code blocks and file previews",
   "a129ff57c65b1a19": "typography family size monospace output",
   "31ca09a5a167e0ab": "typography advanced prompt code terminal font family size individually",
   "a21b972592cbd8b3": "typography text grayscale anti aliasing macos thin",
-  "11d55d2e33a6a8b3": "long lines code blocks diffs file previews",
+  "903d4787ba407918": "long lines code blocks and file previews",
   "c545435b9a68df44": "combine matching repositories environments sidebar",
-  "6c143d2c8b198cf2": "hide show sidebar tabs pull requests usage",
+  "4666c449465b247a": "hide show sidebar tabs usage",
   "097214df6550b5b2": "sort projects sidebar manual created recent",
   "f1057208d1899124": "snooze presets times later tonight tomorrow next week remind",
   "79cc709a153be9b7": "usage quota rate limit reset wake recover continue",
@@ -14748,7 +10401,7 @@
   "cac7d70a0cd22347": "hide fold running monitoring threads inbox sidebar shelf",
   "743dda5e37bdd614": "beta folders project tree classic sidebar",
   "cb6e8342b756a092": "beta group related threads sidebar machines",
-  "43eeee8c6cc810b8": "beta boring sidebar folder rows multiline branch pull request details",
+  "f265e53bdd18d4d9": "beta boring sidebar folder rows multiline branch details",
   "0419a86dcbff1088": "beta popout pop out detach floating standalone thread window",
   "87826b0c9c56666e": "hide tool calls commands edits searches work log activity quiet chat zen final answers only",
   "c5fe746ec731243f": "accessibility a11y screen reader nvda jaws voiceover orca narrator speech announce read aloud messages activity steps",
@@ -14759,18 +10412,13 @@
   "53893f6abff70b43": "beta fast worktree checkout clone apfs copy-on-write cache macos speed",
   "6038bf222888a552": "sidebar inactivity days no activity automatically",
   "94f4f71d712505e4": "claude context compaction idle cache tokens usage summary resume",
-  "3792d438dd71b999": "pull request merge closed automatically sidebar",
-  "6481013eafb34fdb": "pull request inactivity auto-settle merge close sidebar",
   "f1c5283ef348ebb4": "thread timeout activity sidebar",
   "06fc34ffaa476b64": "notification sound alert completion input approval desktop",
   "e53926e46882fb86": "notification toast popup completion input approval failure",
   "5ac8ffe5a0115823": "locale translation english deutsch german español spanish français french português portuguese brasil brazilian chinese 中文 japanese 日本語 korean 한국어 russian русский swedish svenska sprache idioma langue 语言 言語 언어 язык",
   "c07429ef849c64c3": "timestamp clock locale system browser os 12 hour 24 hour",
   "91e5a5c66217e7d0": "output token paragraph buffered wait turn legacy",
-  "70b8c36ffa9244b8": "diff ignore spaces edits default",
-  "3d6868c98d7d9bc1": "collapsed expanded collapse expand files pull request pr code tab",
-  "569646fa8c570d95": "stacked split side by side unified inline view",
-  "03f05e395eb0ecad": "proactive automatically open subagents agents diff pull request pr right panel agent completion",
+  "e3c2fa93e88327aa": "proactive automatically open subagents agents right panel",
   "4a474a930795b92a": "command menu dollar $ slash /",
   "6f260bda07e34519": "composer rich text tiptap bold italic markdown styled wysiwyg",
   "6aa85bf2d9d5f5e1": "enter return command ctrl multiline prompt new line composer",
@@ -14786,7 +10434,7 @@
   "0c4d2d7a98d21e38": "ask before thread second click inline action",
   "897996e9c77ad677": "ask before thread chat history",
   "d5a157cc8a5c372f": "confirmation desktop app exit direct hold double click press twice",
-  "2446344cc0192553": "generated thread titles source control content default provider",
+  "7b3af0b67d0b2daf": "generated thread titles text default provider",
   "d503b7b5c884e329": "generated thread titles prompt custom style naming rename regenerate",
   "b47957ede1157530": "about application version",
   "57e546f4a6e5972e": "t3 command",
@@ -14798,23 +10446,14 @@
   "5201b8c26ff58c79": "keyboard shortcuts hotkeys commands bindings json",
   "44a8309c5168e700": "agents cli codex claude opencode antigravity google pi acp sign in instances authentication api key models configuration binary path config directory codex_home shadow home endpoint arguments environment variables display name accent color custom favorite hidden auto compact native sessions import resume",
   "9064800223f7e641": "Text generators",
-  "0bc2c6891e8df6d9": "model api api key openai compatible ollama lm studio custom endpoint base url thread titles commit messages",
+  "5ae0d97a04f188e6": "model api api key openai compatible ollama lm studio custom endpoint base url thread titles",
   "ba742ef27be1950e": "Health check interval",
   "17705d2a5c2f4986": "refresh availability versions auth state models background probes seconds off",
   "c77b761e0f68cd65": "tools mcp server add edit remove oauth",
   "6a67b74ddd11b2d1": "import mcp servers claude codex antigravity config",
-  "28245cf117e2dba3": "Default merge method",
-  "05687ad16a38bd2d": "pull request merge squash rebase last selected",
-  "c3b53d05717c10dd": "Source control",
   "3bca9688718b5015": "Worktree branch prefix",
   "16c65c70519bf509": "worktree branch prefix random hexadecimal",
-  "52956114bc9bcded": "repository conventions conventional commits custom instructions commit messages change pr pull request merge request titles descriptions body style prompt write my own",
-  "d94420806147a40b": "repository pr pull request merge request change request description structure",
-  "13e642453ba05e21": "override generated commit change request pr titles descriptions",
-  "832b284d4c15ebee": "Review guides (beta)",
-  "6dcb9d27a381bc78": "pull request pr guided review guide tour beta experimental",
-  "e8e2f9a0ecbe0493": "pull request pr guided review guide brief maintainer",
-  "2188f8c4a49df39f": "pull request pr guided review guide preferences taste prompt custom",
+  "6f925622a2aea2a8": "repository conventions conventional commits custom instructions commit messages subjects body style prompt write my own",
   "461a015c5a76d153": "commands scripts setup run dev server checkout worktree t3.json import",
   "fa837fdbe5649031": "tracked folders multi repo workspace code-workspace rescan add folder",
   "56530cce23d87a06": "Environment icon",
@@ -14829,7 +10468,6 @@
   "36264b51d4fb9ef5": "Outgoing task links",
   "4f067dd188a0fc37": "link peer another machine vps agents work there pairing code",
   "a342b63ed16f2f4b": "z3connect add pair workstation host code device sessions environments",
-  "27c0cd860622936f": "Pull request sharing",
   "f820aa6f07a35735": "Secret providers",
   "59dec694d3e79544": "1password vault credentials api key",
   "1530004d22f67c92": "Add secret provider",
@@ -15101,6 +10739,7 @@
   "59e6cdf357f52c19": "The line is where even spending would be.",
   "41f3328940bf1211": ["Account ", ["initials"]],
   "21fbd82ecb2862c7": "Plan",
+  "2c5ad3233c3687d6": "Signed in",
   "542b6cc324265cb6": "Via",
   "b542cf2e60ab1a0a": "Left",
   "d842db45f35ec58e": "Resets",
@@ -15231,6 +10870,7 @@
   "05df841368f3c7ec": "Some environments could not report usage",
   "4a5322248e3eb6a1": "Update required",
   "d66fb5526257009b": "Scanning…",
+  "56d3f4a265db57b9": "Refreshing…",
   "9e0cde6ba449c59f": "Ready",
   "cd31d4062208981f": "All providers",
   "8a34e6f68c332c58": "No providers",
@@ -15351,156 +10991,5 @@
   "aee0d3fc14ca731a": "Enter a pairing token to continue.",
   "819c3ca502415a0b": "The local environment is disabled.",
   "79183ccad52902e4": "Terminal input",
-  "44d5235a44eca3e1": "Terminal scrollback",
-  "b10c32722fb81062": ["Slide ", ["number"]],
-  "d27c0abf15356201": "This browser cannot draw slides.",
-  "687612b219717474": "Preview limited to presentations with 1 to 500 slides.",
-  "4a1d5f1d22d4ecb4": "Speaker notes",
-  "0e8e6c1fcc13f183": "This slide could not be drawn.",
-  "b8699141a765d996": "Hidden slide",
-  "cc8f5047ecbc7757": "This workbook has no visible sheets.",
-  "e89641b1ab544173": "This sheet could not be opened.",
-  "8884cc0b9558c120": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " sheet"],
-        "other": [["count"], " sheets"]
-      }
-    ]
-  ],
-  "b59e148b58063f63": "These cells could not be drawn. Try scrolling to another area.",
-  "47c6aaf52712cbf0": "These cells could not be drawn.",
-  "949398bd7daa657e": "Resizing preview...",
-  "77221593aa145243": "This row or column could not be resized.",
-  "7287d28a4bf28db4": "Select fewer than 200,000 cells to copy.",
-  "ba2789c7eafe61e9": "The selected cells could not be copied.",
-  "8a87fc86137536a5": "Sheets",
-  "397d7cee615a9376": [["count"], "+ pages"],
-  "36e79f10e316305e": "Preview limited to 1,000 pages.",
-  "54be3592ceac7c09": [
-    [
-      "total",
-      "plural",
-      {
-        "one": ["removed code, showing ", ["shown"], " of ", ["total"], " diff line"],
-        "other": ["removed code, showing ", ["shown"], " of ", ["total"], " diff lines"]
-      }
-    ]
-  ],
-  "e76447cde59a33dc": [
-    [
-      "total",
-      "plural",
-      {
-        "one": ["showing ", ["shown"], " of ", ["total"], " diff line"],
-        "other": ["showing ", ["shown"], " of ", ["total"], " diff lines"]
-      }
-    ]
-  ],
-  "096b3d102dab8453": ["Open ", ["path"], " in Code"],
-  "c6f1cf8fa65bd731": "Ask the agent about these lines…",
-  "b49050ab2461b353": "Ask agent",
-  "8808ccb28390d7b6": [
-    "Loading ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "..."
-  ],
-  "c975133c24d68bb3": [
-    {
-      "t": "span",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "lines ",
-    {
-      "i": 3,
-      "v": "v"
-    },
-    "-",
-    {
-      "i": 4,
-      "v": "v"
-    },
-    " are not in the loaded diff."
-  ],
-  "400e883fd0e1a9b6": "Open in Code",
-  "67d8d81163c601bc": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " note"],
-        "other": [["count"], " notes"]
-      }
-    ]
-  ],
-  "00e01016036ec853": "Notes on this stop",
-  "21f01eabc7b5096e": "Review tour",
-  "16d94435a8c5fa70": [
-    [
-      "total",
-      "plural",
-      {
-        "one": [["reviewed"], " of ", ["total"], " read"],
-        "other": [["reviewed"], " of ", ["total"], " read"]
-      }
-    ]
-  ],
-  "a4d53f024fc1fa78": ["Stop ", ["number"], ", read"],
-  "3c1b7cb5b0ae0669": "Look closely",
-  "b4c1ea2f33787ddd": "A tradeoff to weigh",
-  "77e43456845c79a6": "A contract to check",
-  "3e2bfa1bf4ad5551": "A product call",
-  "639eca5ec1a73f26": "A risk to judge",
-  "391039d1a7a1a337": "An accessibility call",
-  "4b13408f82da728d": "Previous stop",
-  "8c1c30d4693ca746": "Next stop",
-  "e939b82d11ab1f54": "Also in this stop",
-  "9dcb18a39ba4ef62": "Files in this stop",
-  "82e38af285845cd4": "Loading the diff...",
-  "834913554fc51dd1": "This file is not in the loaded diff.",
-  "272aeef8deaa6a25": "Ask an agent: ",
-  "d288c7daac339ced": [
-    "Stop ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " of ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
-  "8a79c29136eccfc5": "Questions to consider",
-  "ece7c08d198323df": "Ask about this stop",
-  "ebca1b949acd0b6f": [
-    "Next: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "dc51df37e4ab575c": "Finish review",
-  "ecf7a70f99c95a3a": [
-    "The diff could not be loaded, so excerpts are missing: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "b30e4bab74bac872": "This change has no files to tour.",
-  "8a7fde7c3ead39fc": "Review guide ready",
-  "6d7f7e9d1c304fbf": "Review guide failed",
-  "3c0251c48f1b09b1": "Open guide",
-  "f105ebba00bd4f07": "Could not start a review guide"
+  "44d5235a44eca3e1": "Terminal scrollback"
 }

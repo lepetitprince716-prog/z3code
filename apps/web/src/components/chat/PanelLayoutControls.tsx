@@ -35,7 +35,6 @@ export interface PanelLayoutControlsProps {
   rightPanelAvailable: boolean;
   rightPanelOpen: boolean;
   rightPanelShortcutLabel: string | null;
-  rightPanelUnavailableLabel?: string;
   onToggleTerminal: () => void;
   onToggleThreadPanel: () => void;
   onToggleRightPanel: () => void;
@@ -55,7 +54,6 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
   rightPanelAvailable,
   rightPanelOpen,
   rightPanelShortcutLabel,
-  rightPanelUnavailableLabel,
   onToggleTerminal,
   onToggleThreadPanel,
   onToggleRightPanel,
@@ -133,7 +131,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
               ? rightPanelShortcutLabel
                 ? gt`Toggle right panel (${{ shortcut: rightPanelShortcutLabel }})`
                 : gt`Toggle right panel`
-              : (rightPanelUnavailableLabel ?? gt`Right panel is unavailable`)
+              : gt`Right panel is unavailable`
           }
           side="bottom"
         >

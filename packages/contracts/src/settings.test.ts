@@ -221,7 +221,7 @@ describe("ServerSettings.sourceControlWritingStyle", () => {
       customInstructions: "Prefer concise wording.\nKeep issue references.",
     },
   ])("normalizes legacy writing style $legacy in snapshots only", ({ legacy, ...expected }) => {
-    const style = { ...expected, followChangeRequestTemplates: true };
+    const style = expected;
     for (const [input, normalized] of [
       [{ sourceControlWritingStyle: legacy }, { sourceControlWritingStyle: style }],
       [
@@ -244,9 +244,9 @@ it("loads settings saved with keys of removed features and drops them", () => {
     enableDeviceSupport: true,
     deviceHosts: [{ id: "mini", label: "Mac mini", target: "user@mini", port: 2222 }],
     htmlPreviewWidth: "wide",
-    sidebarAutoSettleKeepPullRequests: true,
+    continueThreadsAfterServerUpdate: false,
   });
-  expect(settings.sidebarAutoSettleKeepPullRequests).toBe(true);
+  expect(settings.continueThreadsAfterServerUpdate).toBe(false);
   expect(settings).not.toHaveProperty("mcpGatewayEnabled");
   expect(settings).not.toHaveProperty("deviceHosts");
   expect(settings).not.toHaveProperty("enableDeviceSupport");
@@ -261,7 +261,7 @@ describe("ServerSettings project overrides across versions", () => {
     const entry = decodeServerSettings({
       projectSettingsOverrides: {
         [projectId]: {
-          sidebarAutoSettleKeepPullRequests: true,
+          continueThreadsAfterServerUpdate: false,
           addedByNewerServer: { mode: "kept" },
         },
       },
@@ -269,12 +269,12 @@ describe("ServerSettings project overrides across versions", () => {
 
     const sent = encodeServerSettingsPatch({
       projectSettingsOverrides: {
-        [projectId]: { ...entry, sidebarAutoSettleKeepPullRequests: false },
+        [projectId]: { ...entry, continueThreadsAfterServerUpdate: true },
       },
     });
 
     expect(decodeServerSettingsPatch(sent).projectSettingsOverrides?.[projectId]).toEqual({
-      sidebarAutoSettleKeepPullRequests: false,
+      continueThreadsAfterServerUpdate: true,
       addedByNewerServer: { mode: "kept" },
     });
   });

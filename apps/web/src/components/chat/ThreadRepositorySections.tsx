@@ -40,7 +40,6 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { vcsEnvironment } from "~/state/vcs";
 import { useThreadRepositoryPins, useThreadRepositoryPinsStore } from "~/threadRepositoryPinsStore";
 
-import { GitActionsControl } from "../GitActionsControl";
 import { Menu, MenuItem, MenuItemLabel, MenuPopup, MenuTrigger } from "../ui/menu";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
@@ -67,7 +66,6 @@ interface ThreadRepositorySectionsProps {
   onTaskFolderChange: () => void;
   /** Says so when no repository is listed, instead of leaving the section blank. */
   explainsEmpty: boolean;
-  showActions: boolean;
 }
 
 const RepositorySection = memo(function RepositorySection(props: {
@@ -78,13 +76,10 @@ const RepositorySection = memo(function RepositorySection(props: {
   removable: boolean;
   expanded: boolean;
   overflow: boolean;
-  owner: { readonly threadId?: ThreadId; readonly projectId?: ProjectId };
-  showActions: boolean;
   onToggle: (key: string) => void;
   onRemove: (key: string) => void;
 }) {
-  // Local status only: a remote read for every listed repository would fetch on a timer. The
-  // expanded section's actions hold the full subscription, and its remote updates land here too.
+  // Local status only: a remote read for every listed repository would fetch on a timer.
   const status = useEnvironmentQuery(
     vcsEnvironment.status({
       environmentId: props.threadRef.environmentId,
@@ -92,7 +87,7 @@ const RepositorySection = memo(function RepositorySection(props: {
     }),
   );
   const summary = repositorySectionSummary(status.data);
-  const expandable = props.showActions || props.removable;
+  const expandable = props.removable;
   const expanded = props.expanded && expandable;
   const Chevron = expanded ? ChevronDownIcon : ChevronRightIcon;
   const bodyId = `thread-repository-${props.sectionKey}`;
@@ -132,11 +127,6 @@ const RepositorySection = memo(function RepositorySection(props: {
           </span>
           {summary?.isRepository ? (
             <span className="ml-auto flex shrink-0 items-baseline gap-2 ps-2 font-mono tabular-nums">
-              {summary.pullRequest ? (
-                <span className="font-sans font-normal text-muted-foreground">
-                  #{summary.pullRequest.number}
-                </span>
-              ) : null}
               {summary.changedFiles > 0 ? (
                 <span
                   role="group"
@@ -157,14 +147,6 @@ const RepositorySection = memo(function RepositorySection(props: {
       </ThreadDetailsControl>
       {expanded ? (
         <div id={bodyId} className="flex flex-col ps-4">
-          {props.showActions ? (
-            <GitActionsControl
-              target={{ key: props.sectionKey, cwd: props.cwd, name: props.name }}
-              threadRef={props.threadRef}
-              owner={props.owner}
-              showChanges={false}
-            />
-          ) : null}
           {props.removable ? (
             <ThreadDetailsControl
               size="sm"
@@ -296,9 +278,6 @@ export function ThreadRepositorySections(props: ThreadRepositorySectionsProps) {
     setShowAll(true);
     setExpandedKey(repository.repositoryPath);
   };
-  const owner = props.isServerThread
-    ? { threadId: props.threadId }
-    : { projectId: props.projectId };
   const toggle = (key: string) => setExpandedKey((current) => (current === key ? null : key));
   const remove = (key: string) => unpin(threadRef, key);
   const renderSection = (section: ThreadRepositorySection, index: number) => (
@@ -311,8 +290,6 @@ export function ThreadRepositorySections(props: ThreadRepositorySectionsProps) {
       removable={section.origin === "pinned"}
       expanded={expandedKey === section.key}
       overflow={index >= THREAD_REPOSITORY_SECTIONS_VISIBLE}
-      owner={owner}
-      showActions={props.showActions}
       onToggle={toggle}
       onRemove={remove}
     />

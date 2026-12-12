@@ -8,8 +8,8 @@ import { render } from "../../../test/render";
 import { getSyntaxHighlighterPromise } from "~/lib/syntaxHighlighting";
 
 // The pool starts its workers before showing any code, which can outlast a cold CI browser.
-vi.mock(import("~/components/DiffWorkerPoolProvider"), () => ({
-  DiffWorkerPoolProvider: ({ children }: { children?: ReactNode }) => <>{children}</>,
+vi.mock(import("./CodeHighlightWorkerPoolProvider"), () => ({
+  CodeHighlightWorkerPoolProvider: ({ children }: { children?: ReactNode }) => <>{children}</>,
 }));
 
 import ReadOnlySourcePreview from "./ReadOnlySourcePreview";

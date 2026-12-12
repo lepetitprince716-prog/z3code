@@ -100,7 +100,7 @@ describe("focusTerminal", () => {
       useRightPanelStore.getState().byThreadKey,
       ref,
     ).activeSurfaceId!;
-    panel.open(ref, "diff");
+    panel.openFile(ref, "notes.md");
     const diffSurfaceId = selectThreadRightPanelState(
       useRightPanelStore.getState().byThreadKey,
       ref,
@@ -113,7 +113,7 @@ describe("focusTerminal", () => {
     focusPanelTerminalAfterClose(ref, terminalSurfaceId);
     expect(focus).not.toHaveBeenCalled();
 
-    panel.open(ref, "diff");
+    panel.openFile(ref, "notes.md");
     const reopenedDiffId = selectThreadRightPanelState(
       useRightPanelStore.getState().byThreadKey,
       ref,

@@ -74,8 +74,6 @@ export const STATIC_KEYBINDING_COMMANDS = [
   "rightPanel.toggleMaximized",
   "rightPanel.close",
   "view.reopenClosed",
-  "pullRequest.copyNumber",
-  "diff.toggle",
   "preview.find",
   "commandPalette.toggle",
   "filePicker.toggle",

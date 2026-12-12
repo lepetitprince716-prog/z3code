@@ -197,6 +197,50 @@ export function findRouteToSameAddress(
   return key === null ? undefined : routes.find((existing) => routeAddressKey(existing) === key);
 }
 
+/** A sorted key for the saved addresses, excluding routes learned from a live server. */
+export function savedConnectionAddressKey(entry: ConnectionCatalogEntry): string | null {
+  const routes = [
+    { target: entry.target, profile: entry.profile },
+    ...(entry.alternateRoutes ?? []),
+  ].filter((route) => {
+    const profile = Option.getOrNull(route.profile);
+    return !(profile?._tag === "BearerConnectionProfile" && profile.learned === true);
+  });
+  if (routes.length === 1) return routeConnectionKey(routes[0]!.target, routes[0]!.profile);
+  const keys = routes.map((route) => routeConnectionKey(route.target, route.profile));
+  return keys.every((key) => key !== null) ? JSON.stringify([...keys].sort()) : null;
+}
+
+function routeConnectionKey(
+  target: ConnectionCatalogEntry["target"],
+  routeProfile: ConnectionCatalogEntry["profile"],
+): string | null {
+  const profile = Option.getOrNull(routeProfile);
+  const baseUrls =
+    target._tag === "PrimaryConnectionTarget"
+      ? [target.httpBaseUrl, target.wsBaseUrl]
+      : profile?._tag === "BearerConnectionProfile"
+        ? [profile.httpBaseUrl, profile.wsBaseUrl]
+        : null;
+  if (baseUrls === null) return null;
+  try {
+    const urls = baseUrls.map((baseUrl) => new URL(baseUrl));
+    if (
+      !["http:", "https:"].includes(urls[0]!.protocol) ||
+      !["ws:", "wss:"].includes(urls[1]!.protocol) ||
+      urls.some((url) => url.username || url.password)
+    )
+      return null;
+    return JSON.stringify([
+      target._tag,
+      target.environmentId,
+      ...urls.map((url) => url.href.replace(/\/+$/, "")),
+    ]);
+  } catch {
+    return null;
+  }
+}
+
 function routeAddressKey(route: ConnectionRoute): string | null {
   const profile = Option.getOrNull(route.profile);
   switch (profile?._tag) {

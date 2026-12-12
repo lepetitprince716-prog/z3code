@@ -3,7 +3,6 @@ import {
   EnvironmentId,
   ORCHESTRATION_PROTOCOL_HEADER,
   ORCHESTRATION_PROTOCOL_VERSION_TEXT,
-  ProjectId,
   ThreadId,
   type AuthSessionState,
   type OrchestrationV2ShellSnapshot,
@@ -49,7 +48,6 @@ import {
 } from "../authorization/dpopSigner.ts";
 import { type RemoteEnvironmentRequestError } from "../rpc/http.ts";
 import * as RpcHttp from "../rpc/http.ts";
-import * as PullRequestDiffLoader from "./pullRequestDiffHttp.ts";
 import { fetchEnvironmentSessionState, sessionDeniesScope } from "./session.ts";
 import { fetchEnvironmentShellSnapshot } from "./shellSnapshotHttp.ts";
 import * as ThreadSnapshotLoader from "./threadSnapshotHttp.ts";
@@ -82,12 +80,6 @@ const PREPARED: PreparedConnection = {
   },
   target: TARGET,
 };
-const DIFF = {
-  projectId: ProjectId.make("project-1"),
-  repository: "owner/repository",
-  number: 42,
-};
-const DIFF_RESULT = { patch: "diff --git a/file.ts b/file.ts", truncated: false, nextCursor: null };
 const AUTH = {
   policy: "remote-reachable",
   bootstrapMethods: ["one-time-token"],
@@ -118,6 +110,7 @@ const TRANSCRIPT = {
   updatedAt: v2Projection.updatedAt,
   items: v2Projection.visibleTurnItems,
 } satisfies OrchestrationV2ThreadTranscript;
+const TRANSCRIPT_PATH = `/api/orchestration/threads/${TRANSCRIPT.threadId}/transcript`;
 const BOUNDED_THREAD = {
   ...THREAD,
   historyCursor: "older-page",
@@ -207,21 +200,8 @@ const LOADERS: ReadonlyArray<{
   readonly expected: unknown;
   readonly load: (
     input: HttpInput,
-  ) => Effect.Effect<
-    unknown,
-    RemoteEnvironmentRequestError | PullRequestDiffLoader.PullRequestDiffCredentialRejectedError,
-    HttpClient.HttpClient
-  >;
+  ) => Effect.Effect<unknown, RemoteEnvironmentRequestError, HttpClient.HttpClient>;
 }> = [
-  {
-    name: "PR diff",
-    method: "POST",
-    path: "/api/pull-requests/diff",
-    response: DIFF_RESULT,
-    expected: DIFF_RESULT,
-    load: (input: HttpInput) =>
-      PullRequestDiffLoader.fetchEnvironmentPullRequestDiff({ ...input, diff: DIFF }),
-  },
   {
     name: "session permissions",
     method: "GET",
@@ -241,7 +221,7 @@ const LOADERS: ReadonlyArray<{
   {
     name: "thread transcript",
     method: "GET",
-    path: `/api/orchestration/threads/${TRANSCRIPT.threadId}/transcript`,
+    path: TRANSCRIPT_PATH,
     response: encodeThreadTranscript(TRANSCRIPT),
     expected: TRANSCRIPT,
     load: (input: HttpInput) =>
@@ -331,21 +311,23 @@ describe("authenticated environment HTTP requests", () => {
       }),
   );
 
-  it.effect("retries a rejected diff once with a new token and proof at the same origin", () =>
+  it.effect("retries a rejected request once with a new token and proof at the same origin", () =>
     Effect.gen(function* () {
       const harness = makeHarness((requestNumber) =>
-        requestNumber === 1 ? credentialRejectedResponse() : Response.json(DIFF_RESULT),
+        requestNumber === 1
+          ? credentialRejectedResponse()
+          : Response.json(encodeThreadTranscript(TRANSCRIPT)),
       );
-      const result = yield* PullRequestDiffLoader.fetchEnvironmentPullRequestDiff({
+      const result = yield* fetchEnvironmentThreadTranscript({
         ...harness.input,
-        diff: DIFF,
+        threadId: TRANSCRIPT.threadId,
       }).pipe(Effect.provide(harness.httpLayer));
 
-      expect(result).toEqual(DIFF_RESULT);
+      expect(result).toEqual(TRANSCRIPT);
       expect(harness.authorizations).toEqual([undefined, "current-token"]);
       expect(harness.calls.map((call) => call.url)).toEqual([
-        `${CURRENT_ORIGIN}/api/pull-requests/diff`,
-        `${CURRENT_ORIGIN}/api/pull-requests/diff`,
+        `${CURRENT_ORIGIN}${TRANSCRIPT_PATH}`,
+        `${CURRENT_ORIGIN}${TRANSCRIPT_PATH}`,
       ]);
       expect(
         harness.calls.map((call) => new Headers(call.init.headers).get("authorization")),
@@ -355,8 +337,8 @@ describe("authenticated environment HTTP requests", () => {
         "proof-2",
       ]);
       expect(harness.proofs[1]).toEqual({
-        method: "POST",
-        url: `${CURRENT_ORIGIN}/api/pull-requests/diff`,
+        method: "GET",
+        url: `${CURRENT_ORIGIN}${TRANSCRIPT_PATH}`,
         accessToken: "renewed-token",
       });
       expect(harness.calls[1]!.init.body).toEqual(harness.calls[0]!.init.body);
@@ -405,13 +387,13 @@ describe("authenticated environment HTTP requests", () => {
   it.effect("preserves the credential rejection after the one recovery attempt fails", () =>
     Effect.gen(function* () {
       const harness = makeHarness(() => credentialRejectedResponse());
-      const error = yield* PullRequestDiffLoader.fetchEnvironmentPullRequestDiff({
+      const error = yield* fetchEnvironmentThreadTranscript({
         ...harness.input,
-        diff: DIFF,
+        threadId: TRANSCRIPT.threadId,
       }).pipe(Effect.provide(harness.httpLayer), Effect.flip);
 
       expect(error).toMatchObject({
-        _tag: "PullRequestDiffCredentialRejectedError",
+        _tag: "EnvironmentAuthInvalidError",
         traceId: "trace-rejected",
       });
       expect(harness.calls).toHaveLength(2);
@@ -442,9 +424,9 @@ describe("authenticated environment HTTP requests", () => {
   ])("does not renew or retry on $name", ({ reply, errorTag }) =>
     Effect.gen(function* () {
       const harness = makeHarness(reply);
-      const error = yield* PullRequestDiffLoader.fetchEnvironmentPullRequestDiff({
+      const error = yield* fetchEnvironmentThreadTranscript({
         ...harness.input,
-        diff: DIFF,
+        threadId: TRANSCRIPT.threadId,
       }).pipe(Effect.provide(harness.httpLayer), Effect.flip);
 
       expect(error._tag).toBe(errorTag);

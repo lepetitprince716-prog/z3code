@@ -4,24 +4,17 @@ import { MaximizeIcon, MinusIcon, PlusIcon, ScanIcon } from "lucide-react";
 import { ExpandedImageDialog } from "~/components/chat/ExpandedImageDialog";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { observeResize } from "~/lib/observeResize";
-import { AttachmentImage } from "../media/AttachmentImage";
 import { FileSurfaceAction, FileSurfaceFailure } from "./fileSurfaceChrome";
-import { previewDownloadFailure, type PreviewFailure } from "./previewFailure";
-import { previewErrorText } from "./previewFailureMessages";
 
 export default function PreviewImageContent(props: {
   readonly src: string;
   readonly name: string;
   readonly mimeType?: string;
   readonly onError?: (message: string) => void;
-  readonly isLocalFile?: boolean;
 }) {
   const gt = useGT();
   const sizeFormat = new Intl.NumberFormat(useFormattingLocale());
   const [error, setError] = useState<string | null>(null);
-  const [downloadTooLarge, setDownloadTooLarge] = useState<PreviewFailure | null>(null);
-  const [loadAnyway, setLoadAnyway] = useState(false);
-  const allowLargeFile = props.isLocalFile === true || loadAnyway || props.src.startsWith("blob:");
   const [expanded, setExpanded] = useState(false);
   const [natural, setNatural] = useState({ width: 0, height: 0, src: props.src });
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
@@ -53,22 +46,7 @@ export default function PreviewImageContent(props: {
     : 1;
   const scale = zoom ?? fit;
   const changeZoom = (factor: number) => setZoom(Math.max(0.05, Math.min(8, scale * factor)));
-  if (error)
-    return (
-      <FileSurfaceFailure
-        message={error}
-        downloadSize={{ src: props.src, sizeBytes: downloadTooLarge?.sizeBytes }}
-        onLoadAnyway={
-          downloadTooLarge && !allowLargeFile
-            ? () => {
-                setError(null);
-                setDownloadTooLarge(null);
-                setLoadAnyway(true);
-              }
-            : undefined
-        }
-      />
-    );
+  if (error) return <FileSurfaceFailure message={error} />;
   return (
     <>
       <div className="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/60 px-3 py-1 text-xs text-muted-foreground">
@@ -123,11 +101,8 @@ export default function PreviewImageContent(props: {
             className="shrink-0 cursor-zoom-in"
             onClick={() => setExpanded(true)}
           >
-            <AttachmentImage
-              name={props.name}
-              mimeType={props.mimeType}
+            <img
               src={props.src}
-              allowLargeFile={allowLargeFile}
               alt={props.name}
               className="block max-w-none"
               // A cached image has its natural size before onLoad runs, so it stays at 0x0 until the
@@ -148,13 +123,6 @@ export default function PreviewImageContent(props: {
                 const message = gt`Unable to load image.`;
                 setError(message);
                 props.onError?.(message);
-              }}
-              onDecodeError={(cause) => {
-                const tooLarge = previewDownloadFailure(cause);
-                const message = previewErrorText(cause, gt`Unable to load image.`);
-                setDownloadTooLarge(tooLarge);
-                setError(message);
-                if (!tooLarge) props.onError?.(message);
               }}
             />
           </button>

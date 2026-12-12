@@ -34,9 +34,6 @@ import {
   previewAnnotationContextId,
   previewAnnotationContextRecord,
   previewAnnotationFromRecord,
-  reviewCommentContextId,
-  reviewCommentContextRecord,
-  reviewCommentFromRecord,
   terminalContextDraftFromRecord,
   terminalContextRecord,
   terminalContextReference,
@@ -86,7 +83,7 @@ async function downloadAttachmentBlob(url: string): Promise<Blob | null> {
 }
 
 /**
- * Imports copied composer context (terminal output, review comments, annotations, threads,
+ * Imports copied composer context (terminal output, annotations, threads,
  * images and files) into the open draft, and counts the attachment slots already spoken for.
  */
 export function useComposerContextImport(input: {
@@ -130,7 +127,6 @@ export function useComposerContextImport(input: {
   const addComposerDraftTerminalContexts = useComposerDraftStore(
     (store) => store.addTerminalContexts,
   );
-  const addComposerDraftReviewComment = useComposerDraftStore((store) => store.addReviewComment);
   const addComposerDraftPreviewAnnotation = useComposerDraftStore(
     (store) => store.addPreviewAnnotation,
   );
@@ -362,21 +358,17 @@ export function useComposerContextImport(input: {
       const existingRecord =
         existing?.kind === "terminal"
           ? terminalContextRecord(existing.record)
-          : existing?.kind === "review-comment"
-            ? reviewCommentContextRecord(existing.record)
-            : existing?.kind === "preview-annotation"
-              ? previewAnnotationContextRecord(existing.record, {
-                  screenshotContextId: composerImages.some(
-                    (image) => image.id === existing.record.id,
-                  )
-                    ? existing.record.id
-                    : undefined,
-                })
-              : existing?.kind === "thread" || existing?.kind === "environment"
-                ? existing.record
-                : existing
-                  ? (uploadedContextRecordFromDraft(existing) ?? undefined)
-                  : undefined;
+          : existing?.kind === "preview-annotation"
+            ? previewAnnotationContextRecord(existing.record, {
+                screenshotContextId: composerImages.some((image) => image.id === existing.record.id)
+                  ? existing.record.id
+                  : undefined,
+              })
+            : existing?.kind === "thread" || existing?.kind === "environment"
+              ? existing.record
+              : existing
+                ? (uploadedContextRecordFromDraft(existing) ?? undefined)
+                : undefined;
       if (
         existingRecord &&
         isSameComposerContextPayload(existingRecord, record) &&
@@ -405,15 +397,8 @@ export function useComposerContextImport(input: {
           rewritten.set(record.contextId, terminalContextReference(kept ?? draft).contextId);
           break;
         }
-        case "review-comment": {
-          const imported = reviewCommentFromRecord(record);
-          const comment = conflicts ? { ...imported, id: randomUUID() } : imported;
-          addComposerDraftReviewComment(composerDraftTarget, comment, {
-            appendReference: false,
-          });
-          rewritten.set(record.contextId, reviewCommentContextId(comment.id));
+        case "review-comment":
           break;
-        }
         case "element":
         case "preview-annotation": {
           const imported =
