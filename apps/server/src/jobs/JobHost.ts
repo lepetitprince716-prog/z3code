@@ -54,7 +54,7 @@ export interface JobHostShape {
  * half of it. With a trap set, SIGTERM to the group waits for the command instead of ending the
  * wrapper, and the command gets the default handler back.
  */
-export const JOB_SCRIPT = [
+const JOB_SCRIPT = [
   "trap : TERM INT HUP",
   '/bin/sh -c "$1"',
   "code=$?",
@@ -62,7 +62,7 @@ export const JOB_SCRIPT = [
 ].join("\n");
 
 // /proc/<pid>/stat after comm: state, ppid, pgrp, … starttime (field 22).
-export function parseLinuxStat(stat: string): ProcessLookup {
+function parseLinuxStat(stat: string): ProcessLookup {
   const fields = stat
     .slice(stat.lastIndexOf(")") + 2)
     .trim()
@@ -75,7 +75,7 @@ export function parseLinuxStat(stat: string): ProcessLookup {
 }
 
 /** Parses the C-locale, UTC output of `ps -o pgid=,stat=,lstart= -p <pid>`. */
-export function parsePsLine(output: string): ProcessLookup {
+function parsePsLine(output: string): ProcessLookup {
   const [pgid, stat, ...started] = output.trim().split(/\s+/);
   if (stat?.startsWith("Z")) return "absent";
   const start = DateTime.make(`${started.join(" ")} GMT`);

@@ -73,7 +73,7 @@ const quote = (command: string) => {
   return line.length > 80 ? `${line.slice(0, 79)}…` : line;
 };
 
-export function exitMessage(job: Job): string {
+function exitMessage(job: Job): string {
   const head = `Job ${job.id} (\`${quote(job.command)}\`)`;
   const tail = `Log: ${job.logFile}`;
   if (job.state === "lost") return `${head} ended without recording an exit code. ${tail}`;

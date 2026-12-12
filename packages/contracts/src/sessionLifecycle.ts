@@ -3,7 +3,7 @@ import * as Schema from "effect/Schema";
 
 import { NonNegativeInt, ProviderSessionId, ThreadId } from "./baseSchemas.ts";
 
-export const DEFAULT_HIBERNATE_AFTER_IDLE_MINUTES = 24 * 60;
+const DEFAULT_HIBERNATE_AFTER_IDLE_MINUTES = 24 * 60;
 export const DEFAULT_WARM_SESSION_LIMIT = 8;
 /** The limit, the pressure rule and Free memory now only take sessions idle at least this long. */
 export const RECLAIMABLE_IDLE_MINUTES = 30;
