@@ -309,7 +309,7 @@ export interface SourceControlDefinitionRegistry {
   readonly findByPublicHost: (hostname: string) => SourceControlDefinition | undefined;
   /**
    * The host whose `publicHost` is `hostname` or a parent domain of it, such as GitHub for
-   * `gist.github.com`: which host a link is on, not one T3 can read from.
+   * `gist.github.com`: which host a link is on, not one z3code can read from.
    */
   readonly findByPublicDomain: (hostname: string) => SourceControlDefinition | undefined;
   /** The first host, in registry order, that reads `url` as one of its change requests. */

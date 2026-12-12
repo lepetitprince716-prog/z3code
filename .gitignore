@@ -12,7 +12,7 @@ build/
 .logs/
 release/
 release-mock/
-.t3
+.z3code
 .idea/
 apps/web/.playwright
 apps/web/playwright-report

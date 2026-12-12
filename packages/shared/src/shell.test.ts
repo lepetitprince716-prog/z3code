@@ -72,12 +72,12 @@ describe("readEnvironmentFromLoginShell", () => {
       ) => string
     >(() =>
       [
-        "__T3CODE_ENV_PATH_START__",
+        "__Z3CODE_ENV_PATH_START__",
         "/a:/b",
-        "__T3CODE_ENV_PATH_END__",
-        "__T3CODE_ENV_SSH_AUTH_SOCK_START__",
+        "__Z3CODE_ENV_PATH_END__",
+        "__Z3CODE_ENV_SSH_AUTH_SOCK_START__",
         "/tmp/secretive.sock",
-        "__T3CODE_ENV_SSH_AUTH_SOCK_END__",
+        "__Z3CODE_ENV_SSH_AUTH_SOCK_END__",
       ].join("\n"),
     );
 
@@ -127,7 +127,7 @@ describe("readEnvironmentFromWindowsShell", () => {
         ) => string
       >(
         () =>
-          "__T3CODE_ENV_PATH_START__\nC:\\Users\\testuser\\AppData\\Roaming\\npm\n__T3CODE_ENV_PATH_END__\n",
+          "__Z3CODE_ENV_PATH_START__\nC:\\Users\\user\\AppData\\Roaming\\npm\n__Z3CODE_ENV_PATH_END__\n",
       );
 
       expect(
@@ -135,7 +135,7 @@ describe("readEnvironmentFromWindowsShell", () => {
           Effect.sync(() => Option.liftThrowable(execFile)(...args)),
         ),
       ).toEqual({
-        PATH: "C:\\Users\\testuser\\AppData\\Roaming\\npm",
+        PATH: "C:\\Users\\user\\AppData\\Roaming\\npm",
       });
       expect(execFile).toHaveBeenCalledWith(
         "pwsh.exe",
@@ -158,7 +158,7 @@ describe("readEnvironmentFromWindowsShell", () => {
         ) => string
       >(
         () =>
-          "__T3CODE_ENV_FNM_DIR_START__\r\nC:\\Users\\testuser\\AppData\\Roaming\\fnm\r\n__T3CODE_ENV_FNM_DIR_END__\r\n",
+          "__Z3CODE_ENV_FNM_DIR_START__\r\nC:\\Users\\user\\AppData\\Roaming\\fnm\r\n__Z3CODE_ENV_FNM_DIR_END__\r\n",
       );
 
       expect(
@@ -166,7 +166,7 @@ describe("readEnvironmentFromWindowsShell", () => {
           Effect.sync(() => Option.liftThrowable(execFile)(...args)),
         ),
       ).toEqual({
-        FNM_DIR: "C:\\Users\\testuser\\AppData\\Roaming\\fnm",
+        FNM_DIR: "C:\\Users\\user\\AppData\\Roaming\\fnm",
       });
     }),
   );
@@ -175,7 +175,7 @@ describe("readEnvironmentFromWindowsShell", () => {
     "reads a non-ASCII value from the real shell",
     () =>
       Effect.gen(function* () {
-        const name = "T3CODE_TEST_NON_ASCII_PATH";
+        const name = "Z3CODE_TEST_NON_ASCII_PATH";
         const value = "C:\\Users\\Jürgen\\Grüße";
         vi.stubEnv(name, value);
         try {
@@ -198,7 +198,7 @@ describe("readEnvironmentFromWindowsShell", () => {
         if (file === "pwsh.exe") {
           throw new Error("spawn pwsh.exe ENOENT");
         }
-        return "__T3CODE_ENV_PATH_START__\nC:\\Tools\n__T3CODE_ENV_PATH_END__\n";
+        return "__Z3CODE_ENV_PATH_START__\nC:\\Tools\n__Z3CODE_ENV_PATH_END__\n";
       });
 
       expect(
@@ -224,12 +224,12 @@ describe("mergePathValues", () => {
   it("sanitizes and dedupes Windows entries while preserving preferred order", () => {
     expect(
       mergePathValues(
-        'C:\\Users\\testuser\\AppData\\Roaming\\npm;"C:\\Program Files\\nodejs"',
-        "c:\\users\\testuser\\appdata\\roaming\\npm;C:\\Windows\\System32",
+        'C:\\Users\\user\\AppData\\Roaming\\npm;"C:\\Program Files\\nodejs"',
+        "c:\\users\\user\\appdata\\roaming\\npm;C:\\Windows\\System32",
         "win32",
       ),
     ).toBe(
-      "C:\\Users\\testuser\\AppData\\Roaming\\npm;C:\\Program Files\\nodejs;C:\\Windows\\System32",
+      "C:\\Users\\user\\AppData\\Roaming\\npm;C:\\Program Files\\nodejs;C:\\Windows\\System32",
     );
   });
 });
@@ -396,9 +396,9 @@ const NPM_OPENCODE_SHIM = [
 ].join("\r\n");
 
 describe("npmShimExecutable", () => {
-  const shimPath = "C:\\Users\\me\\AppData\\Roaming\\npm\\opencode.cmd";
+  const shimPath = "C:\\Users\\user\\AppData\\Roaming\\npm\\opencode.cmd";
   const executable =
-    "C:\\Users\\me\\AppData\\Roaming\\npm\\node_modules\\opencode-ai\\bin\\opencode.exe";
+    "C:\\Users\\user\\AppData\\Roaming\\npm\\node_modules\\opencode-ai\\bin\\opencode.exe";
   const exists = (filePath: string) => filePath === executable;
 
   it("finds the executable npm's shim runs", () => {
@@ -635,9 +635,9 @@ effectIt.layer(NodeServices.layer)("resolveWindowsEnvironment", (it) => {
         yield* withWindowsEnvironmentMocks(
           resolveWindowsEnvironment({
             PATH: "C:\\Windows\\System32",
-            APPDATA: "C:\\Users\\testuser\\AppData\\Roaming",
-            LOCALAPPDATA: "C:\\Users\\testuser\\AppData\\Local",
-            USERPROFILE: "C:\\Users\\testuser",
+            APPDATA: "C:\\Users\\user\\AppData\\Roaming",
+            LOCALAPPDATA: "C:\\Users\\user\\AppData\\Local",
+            USERPROFILE: "C:\\Users\\user",
           }),
           readEnvironment,
           commandAvailable,
@@ -646,13 +646,13 @@ effectIt.layer(NodeServices.layer)("resolveWindowsEnvironment", (it) => {
         PATH: [
           "C:\\Shell\\Bin",
           "C:\\Windows\\System32",
-          "C:\\Users\\testuser\\AppData\\Roaming\\npm",
-          "C:\\Users\\testuser\\AppData\\Local\\Programs\\nodejs",
-          "C:\\Users\\testuser\\AppData\\Local\\Volta\\bin",
-          "C:\\Users\\testuser\\AppData\\Local\\pnpm",
-          "C:\\Users\\testuser\\.local\\bin",
-          "C:\\Users\\testuser\\.bun\\bin",
-          "C:\\Users\\testuser\\scoop\\shims",
+          "C:\\Users\\user\\AppData\\Roaming\\npm",
+          "C:\\Users\\user\\AppData\\Local\\Programs\\nodejs",
+          "C:\\Users\\user\\AppData\\Local\\Volta\\bin",
+          "C:\\Users\\user\\AppData\\Local\\pnpm",
+          "C:\\Users\\user\\.local\\bin",
+          "C:\\Users\\user\\.bun\\bin",
+          "C:\\Users\\user\\scoop\\shims",
         ].join(";"),
       });
       expect(readEnvironment).toHaveBeenCalledTimes(1);
@@ -671,8 +671,8 @@ effectIt.layer(NodeServices.layer)("resolveWindowsEnvironment", (it) => {
           options?.loadProfile
             ? {
                 PATH: "C:\\Profile\\Node;C:\\Windows\\System32",
-                FNM_DIR: "C:\\Users\\testuser\\AppData\\Roaming\\fnm",
-                FNM_MULTISHELL_PATH: "C:\\Users\\testuser\\AppData\\Local\\fnm_multishells\\123",
+                FNM_DIR: "C:\\Users\\user\\AppData\\Roaming\\fnm",
+                FNM_MULTISHELL_PATH: "C:\\Users\\user\\AppData\\Local\\fnm_multishells\\123",
               }
             : { PATH: "C:\\Shell\\Bin;C:\\Windows\\System32" },
       );
@@ -682,9 +682,9 @@ effectIt.layer(NodeServices.layer)("resolveWindowsEnvironment", (it) => {
         yield* withWindowsEnvironmentMocks(
           resolveWindowsEnvironment({
             PATH: "C:\\Windows\\System32",
-            APPDATA: "C:\\Users\\testuser\\AppData\\Roaming",
-            LOCALAPPDATA: "C:\\Users\\testuser\\AppData\\Local",
-            USERPROFILE: "C:\\Users\\testuser",
+            APPDATA: "C:\\Users\\user\\AppData\\Roaming",
+            LOCALAPPDATA: "C:\\Users\\user\\AppData\\Local",
+            USERPROFILE: "C:\\Users\\user",
           }),
           readEnvironment,
           commandAvailable,
@@ -694,16 +694,16 @@ effectIt.layer(NodeServices.layer)("resolveWindowsEnvironment", (it) => {
           "C:\\Profile\\Node",
           "C:\\Windows\\System32",
           "C:\\Shell\\Bin",
-          "C:\\Users\\testuser\\AppData\\Roaming\\npm",
-          "C:\\Users\\testuser\\AppData\\Local\\Programs\\nodejs",
-          "C:\\Users\\testuser\\AppData\\Local\\Volta\\bin",
-          "C:\\Users\\testuser\\AppData\\Local\\pnpm",
-          "C:\\Users\\testuser\\.local\\bin",
-          "C:\\Users\\testuser\\.bun\\bin",
-          "C:\\Users\\testuser\\scoop\\shims",
+          "C:\\Users\\user\\AppData\\Roaming\\npm",
+          "C:\\Users\\user\\AppData\\Local\\Programs\\nodejs",
+          "C:\\Users\\user\\AppData\\Local\\Volta\\bin",
+          "C:\\Users\\user\\AppData\\Local\\pnpm",
+          "C:\\Users\\user\\.local\\bin",
+          "C:\\Users\\user\\.bun\\bin",
+          "C:\\Users\\user\\scoop\\shims",
         ].join(";"),
-        FNM_DIR: "C:\\Users\\testuser\\AppData\\Roaming\\fnm",
-        FNM_MULTISHELL_PATH: "C:\\Users\\testuser\\AppData\\Local\\fnm_multishells\\123",
+        FNM_DIR: "C:\\Users\\user\\AppData\\Roaming\\fnm",
+        FNM_MULTISHELL_PATH: "C:\\Users\\user\\AppData\\Local\\fnm_multishells\\123",
       });
       expect(readEnvironment).toHaveBeenNthCalledWith(1, ["PATH"], { loadProfile: false });
       expect(readEnvironment).toHaveBeenNthCalledWith(
@@ -723,13 +723,13 @@ describe("pathSetupCommand", () => {
   // the registry PATH), macOS bash (several startup files), other shells, and unsafe paths.
   it.each([
     [
-      "/home/theo/.local/bin",
+      "/home/user/.local/bin",
       "/bin/bash",
       "linux",
-      `printf '\\n%s\\n' 'export PATH="$PATH:/home/theo/.local/bin"' >> ~/.bashrc`,
+      `printf '\\n%s\\n' 'export PATH="$PATH:/home/user/.local/bin"' >> ~/.bashrc`,
     ],
     [
-      "/Users/theo/.local/bin",
+      "/Users/user/.local/bin",
       "/usr/bin/fish",
       "linux",
       `mkdir -p ~/.config/fish && printf '\\n%s\\n' 'fish_add_path --append --path $HOME/.local/bin' >> ~/.config/fish/config.fish`,
@@ -741,8 +741,8 @@ describe("pathSetupCommand", () => {
       `printf '\\n%s\\n' 'export PATH="$PATH:/opt/t3/bin"' >> ~/.zshrc`,
     ],
     ["C:\\Users\\theo\\.local\\bin", "pwsh", "win32", undefined],
-    ["/Users/theo/it's here", "/bin/zsh", "darwin", undefined],
+    ["/Users/user/it's here", "/bin/zsh", "darwin", undefined],
   ] as const)("%s with %s on %s", (directory, shell, platform, expected) => {
-    expect(pathSetupCommand({ directory, home: "/Users/theo", shell, platform })).toBe(expected);
+    expect(pathSetupCommand({ directory, home: "/Users/user", shell, platform })).toBe(expected);
   });
 });

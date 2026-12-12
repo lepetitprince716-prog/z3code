@@ -106,7 +106,7 @@ import FilePreviewPanel from "./FilePreviewPanel";
 const environmentId = EnvironmentId.make("markdown-preview-test");
 const threadRef = { environmentId, threadId: ThreadId.make("thread") };
 function setup() {
-  const keys = ["t3code.renderMarkdown"];
+  const keys = ["z3code.renderMarkdown"];
   const previous = keys.map((key) => localStorage.getItem(key));
   localStorage.setItem(keys[0]!, "true");
   state.file = null;
@@ -288,7 +288,7 @@ describe("source file scroll", () => {
       expectedIncludedLine,
     }) => {
       using _settings = setup();
-      localStorage.setItem("t3code.renderMarkdown", "false");
+      localStorage.setItem("z3code.renderMarkdown", "false");
       const style = document.createElement("style");
       style.textContent = appCss;
       document.head.append(style);

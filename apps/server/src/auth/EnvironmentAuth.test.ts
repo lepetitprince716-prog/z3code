@@ -142,7 +142,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         const sessions = yield* SessionStore.SessionStore;
         const bearer = yield* serverAuth.issueSession();
         const verified = yield* serverAuth.authenticateHttpRequest({
-          cookies: { [sessions.legacyCookieName ?? "t3_session"]: "stale" },
+          cookies: { [sessions.legacyCookieName ?? "z3code_session"]: "stale" },
           headers: { authorization: `Bearer ${bearer.token}` },
         } as never);
 
@@ -316,7 +316,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         const issue = (peerLink: boolean) =>
           serverAuth
             .issueMcpClientSession({
-              label: peerLink ? "T3 Code · A" : "ChatGPT",
+              label: peerLink ? "z3code · A" : "ChatGPT",
               access: "auto",
               peerLink,
               ...(peerLink ? { proofKeyThumbprint: key.thumbprint } : {}),
@@ -692,7 +692,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           origin: "https://box.tail1234.ts.net",
           "x-forwarded-host": "box.tail1234.ts.net",
         });
-        const desktop = yield* Effect.flip(upgrade({ origin: "t3code://app" }));
+        const desktop = yield* Effect.flip(upgrade({ origin: "z3code://app" }));
         expect(desktop._tag).toBe("ServerAuthInvalidCredentialError");
         yield* upgrade({ origin: "http://localhost:5733" });
         yield* upgrade({});

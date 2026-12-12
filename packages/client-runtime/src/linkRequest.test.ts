@@ -66,20 +66,20 @@ const presentation = (
 
 describe("linkableMachines", () => {
   it("offers only user-paired routes, never an address learned from another server", () => {
-    const here = presentation("environment-here", "Here", { saved: ["http://localhost:3773"] });
+    const here = presentation("environment-here", "Here", { saved: ["http://localhost:3737"] });
     // A loopback address would name the linking server itself, so it is no address of the VPS.
     const vps = presentation("environment-vps", "VPS", {
       saved: [
         "https://vps.example.com",
         "https://second.example.test",
-        "http://127.0.0.1:3773",
+        "http://127.0.0.1:3737",
         "https://learned.example.test",
       ],
       learned: "https://learned.example.test",
       reported: [
         "https://new-route.example.test",
         "https://second.example.test",
-        "http://localhost:3773",
+        "http://localhost:3737",
       ],
     });
     const mini = presentation("environment-mini", "Mini", { connected: false });

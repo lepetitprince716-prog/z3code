@@ -27,7 +27,7 @@ describe("Self invocation", () => {
 describe("Node runtime selection", () => {
   it.effect("keeps the current Node or Electron runtime without requiring Node on PATH", () =>
     Effect.gen(function* () {
-      for (const executable of ["/runtime/node", "/Applications/T3 Code.app/Electron"]) {
+      for (const executable of ["/runtime/node", "/Applications/z3code.app/Electron"]) {
         expect(
           yield* resolveSelfInvocation().pipe(
             Effect.map(({ command }) => command),

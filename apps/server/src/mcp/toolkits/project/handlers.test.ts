@@ -223,7 +223,7 @@ it.effect(
           ),
         );
         const result = yield* toolkit
-          .handle("t3_thread_launch", targeted === false ? input : { ...input, projectId })
+          .handle("thread_launch", targeted === false ? input : { ...input, projectId })
           .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies));
         return { result: result.at(-1)?.result, launched, projectId, modelSelection };
       });
@@ -235,7 +235,7 @@ it.effect(
       expect(belowCeiling.result).toMatchObject({
         projectId: belowCeiling.projectId,
         modelSelection: belowCeiling.modelSelection,
-        link: `[Fix](t3-thread://v2/environment/${belowCeiling.launched[0]?.threadId})`,
+        link: `[Fix](z3code-thread://v2/environment/${belowCeiling.launched[0]?.threadId})`,
       });
       expect(belowCeiling.launched[0]?.runtimeMode).toBe("approval-required");
       expect(belowCeiling.launched[0]?.initialMessage?.senderThreadId).toBeUndefined();
@@ -348,7 +348,7 @@ it.effect("a launch steps an inherited mode down to the provider's, and refuses 
         ),
       );
       const result = yield* toolkit
-        .handle("t3_thread_launch", {
+        .handle("thread_launch", {
           projectId,
           title: "Fix",
           modelSelection: { instanceId: pi, model: "pi-model" },
@@ -424,7 +424,7 @@ it.effect("a launch with a model its provider does not advertise creates no thre
     );
     const launchWith = (instanceId: string, model: string) =>
       toolkit
-        .handle("t3_thread_launch", {
+        .handle("thread_launch", {
           title: "Fix",
           projectId,
           modelSelection: { instanceId: ProviderInstanceId.make(instanceId), model },
@@ -512,7 +512,7 @@ it.effect("only a full-access client may pick the agent's own mode at launch", (
           ),
         );
         const result = yield* toolkit
-          .handle("t3_thread_launch", {
+          .handle("thread_launch", {
             projectId,
             title: "Fix",
             message: "Fix the bug",
@@ -556,7 +556,7 @@ it.effect("a launch retried with the same clientRequestId replays the first one"
     );
     const launch = (clientRequestId: string | undefined) =>
       toolkit
-        .handle("t3_thread_launch", {
+        .handle("thread_launch", {
           title: "Fix",
           projectId,
           message: "Fix the bug",
@@ -600,7 +600,7 @@ it.effect("a linked launch replays a card across transport retries, not across c
     };
     const launch = (id: string, clientRequestId: string) =>
       toolkit
-        .handle("t3_thread_launch", {
+        .handle("thread_launch", {
           title: "Review",
           projectId,
           message: "Check the release",
@@ -669,7 +669,7 @@ it.effect("a launch binds only an existing checkout that is one of the project's
     );
     const launchInto = (worktreePath: string, clientRequestId?: string) =>
       toolkit
-        .handle("t3_thread_launch", {
+        .handle("thread_launch", {
           title: "Fix",
           projectId,
           ...(clientRequestId === undefined ? {} : { clientRequestId }),
@@ -741,7 +741,7 @@ it.effect("a launch into a new worktree creates nothing when its base ref has no
     );
     const launchFrom = (baseRef: string, branch?: string) =>
       toolkit
-        .handle("t3_thread_launch", {
+        .handle("thread_launch", {
           title: "Fix",
           projectId,
           workspaceStrategy: {
@@ -772,7 +772,7 @@ it.effect("a launch into a new worktree creates nothing when its base ref has no
 it.effect("a launch that omits its workspace follows the new-threads-in-a-worktree default", () =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
-    for (const source of ["setting", "t3.json"] as const) {
+    for (const source of ["setting", "z3code.json"] as const) {
       const repo = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-launch-env-mode-" });
       const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
       const { projectId, dependencies } = clientLaunchHarness({
@@ -788,9 +788,9 @@ it.effect("a launch that omits its workspace follows the new-threads-in-a-worktr
       ]) {
         yield* git.execute({ operation: "test.setupRepo", cwd: repo, args });
       }
-      if (source === "t3.json")
+      if (source === "z3code.json")
         yield* fileSystem.writeFileString(
-          `${repo}/t3.json`,
+          `${repo}/z3code.json`,
           JSON.stringify({ defaultThreadEnvMode: "worktree" }),
         );
       const toolkit = yield* ProjectToolkit.pipe(
@@ -802,7 +802,7 @@ it.effect("a launch that omits its workspace follows the new-threads-in-a-worktr
       );
       for (const workspaceStrategy of [undefined, { type: "root" as const }]) {
         yield* toolkit
-          .handle("t3_thread_launch", {
+          .handle("thread_launch", {
             title: "Fix",
             projectId,
             ...(workspaceStrategy === undefined ? {} : { workspaceStrategy }),
@@ -866,7 +866,7 @@ it.effect("a defaulted worktree launch stays shared only when Git says HEAD has 
         ),
       );
       const result = (yield* toolkit
-        .handle("t3_thread_launch", { title: "Fix", projectId })
+        .handle("thread_launch", { title: "Fix", projectId })
         .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies))).at(-1)?.result;
 
       if (expected === "refused") {
@@ -919,7 +919,7 @@ it.effect("a client launches with the fallback for an exhausted default", () =>
       ),
     );
     const result = yield* toolkit
-      .handle("t3_thread_launch", {
+      .handle("thread_launch", {
         projectId,
         title: "Fallback",
       })
@@ -963,7 +963,7 @@ it.effect("registers a local directory as the project workspace", () =>
     );
     const input = { title: "Local", workspaceRoot: "/projects/local" };
     const result = yield* toolkit
-      .handle("t3_project_create", input)
+      .handle("project_create", input)
       .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies));
     expect(result.at(-1)?.result).toMatchObject(input);
   }),
@@ -996,7 +996,7 @@ it.effect("an agent cannot delete the built-in scratch project, even with force"
     );
 
     const refused = yield* toolkit
-      .handle("t3_project_delete", { projectId: harness.projectId, force: true })
+      .handle("project_delete", { projectId: harness.projectId, force: true })
       .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies));
 
     expect(deleted).toEqual([]);

@@ -2,13 +2,8 @@
   "name": "t3",
   "version": "0.1.15",
   "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/pingdotgg/t3code",
-    "directory": "apps/server"
-  },
   "bin": {
-    "t3": "./dist/bin.mjs"
+    "z3code": "./dist/bin.mjs"
   },
   "files": [
     "dist"

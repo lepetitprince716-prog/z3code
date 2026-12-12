@@ -20,7 +20,7 @@ export const releaseResourceAttributes = (
     return typeof value === "string" && value !== "" ? value : undefined;
   };
   return {
-    "t3code.release.channel": operatorValue("t3code.release.channel") ?? channel,
+    "z3code.release.channel": operatorValue("z3code.release.channel") ?? channel,
     "deployment.environment.name":
       operatorValue("deployment.environment.name") ??
       (channel === "dev" ? "development" : channel === "preview" ? "staging" : "production"),

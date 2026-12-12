@@ -64,7 +64,7 @@ export const ProviderInstanceEnvironment = Schema.Array(StoredVariable).pipe(
 );
 export type ProviderInstanceEnvironment = typeof ProviderInstanceEnvironment.Type;
 
-/** Whether T3 may read this provider's local usage files and sign-in. Unset means not asked yet. */
+/** Whether z3code may read this provider's local usage files and sign-in. Unset means not asked yet. */
 export const ProviderUsageAccess = Schema.Literals(["allowed", "denied"]);
 export type ProviderUsageAccess = typeof ProviderUsageAccess.Type;
 

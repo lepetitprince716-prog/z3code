@@ -55,11 +55,10 @@ source.tanstack.com Recognises TanStack Source remotes; never contacted.
 ssh The `<scheme>://ssh/...` link that asks Zed to open a folder over SSH; the editor handles it, z3code never connects.
 ssh.bitbucket.org Recognises Bitbucket SSH clone remotes; never contacted.
 ssh.dev.azure.com Recognises Azure DevOps SSH clone remotes; never contacted.
-t3.codes Upstream's site: its download page on the boot error screen, the line written into a new managed project's README, the project file's schema URL and description, and a fake fetched page in the ACP mock agent; never fetched.
 type.googleapis.com The protobuf type URL of the error detail Antigravity reports, matched as text; never contacted.
-v The `t3-thread://v` prefix of thread links, a custom scheme the web UI handles itself; not a host.
-v1 The `t3-thread://v1/` prefix of thread links, a custom scheme the web UI handles itself; not a host.
-v2 The `t3-thread://v2/` prefix of thread links, a custom scheme the web UI handles itself; not a host.
+v The `z3code-thread://v` prefix of thread links, a custom scheme the web UI handles itself; not a host.
+v1 The `z3code-thread://v1/` prefix of thread links, a custom scheme the web UI handles itself; not a host.
+v2 The `z3code-thread://v2/` prefix of thread links, a custom scheme the web UI handles itself; not a host.
 vertexaisearch.cloud.google.com A grounding source link inside the ACP mock agent's recorded reply; never contacted.
 vs-ssh.visualstudio.com Recognises legacy Azure DevOps SSH remotes; never contacted.
 vscode-remote The `<scheme>://vscode-remote/ssh-remote+...` link that asks VS Code or a fork to open a folder over SSH; the editor handles it, z3code never connects.

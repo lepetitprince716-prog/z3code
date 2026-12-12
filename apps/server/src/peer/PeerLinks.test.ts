@@ -144,7 +144,7 @@ it.effect("links with a pairing code, and the peer holds its agents to the limit
       });
       // B lists the link under A's name, where it can be revoked.
       expect((yield* linkedSessions(b)).map((session) => session.client.label)).toEqual([
-        "T3 Code · Laptop",
+        "z3code · Laptop",
       ]);
       expect(
         (yield* a.links.list).map(({ environmentId, status }) => [environmentId, status]),
@@ -153,8 +153,8 @@ it.effect("links with a pairing code, and the peer holds its agents to the limit
       // The caller's limits narrow the link's access; they never widen it.
       expect(
         yield* probe(a, { runtimeMode: "approval-required", interactionMode: "plan" }),
-      ).toEqual({ caller: "T3 Code · Laptop", modes: "approval-required/plan" });
-      expect(yield* probe(a)).toEqual({ caller: "T3 Code · Laptop", modes: "auto/default" });
+      ).toEqual({ caller: "z3code · Laptop", modes: "approval-required/plan" });
+      expect(yield* probe(a)).toEqual({ caller: "z3code · Laptop", modes: "auto/default" });
 
       const [authorization] = yield* Ref.get(b.bearers);
       const proofs = yield* Ref.get(b.proofs);
@@ -212,10 +212,10 @@ it.effect("the peer names a linked environment by its current name after it is r
         })).credential,
         access: "auto",
       });
-      expect((yield* probe(a)).caller).toBe("T3 Code · Laptop");
+      expect((yield* probe(a)).caller).toBe("z3code · Laptop");
 
       renamable.label = "Desk";
-      expect((yield* probe(a)).caller).toBe("T3 Code · Desk");
+      expect((yield* probe(a)).caller).toBe("z3code · Desk");
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
@@ -250,7 +250,7 @@ it.effect("each workstation must allow links, and a link waits while it is off",
       expect(waiting.code).toBe("orchestration_error");
       expect(waiting.message).toContain("has task links turned off");
       yield* b.settings.updateSettings({ linkedEnvironmentsEnabled: true });
-      expect(yield* probe(a)).toEqual({ caller: "T3 Code · Laptop", modes: "auto/default" });
+      expect(yield* probe(a)).toEqual({ caller: "z3code · Laptop", modes: "auto/default" });
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

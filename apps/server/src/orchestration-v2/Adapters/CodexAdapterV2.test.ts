@@ -185,7 +185,7 @@ describe("CodexAdapterV2 runtime policy", () => {
       }),
   );
 
-  it.effect("derives concrete Codex turn policies from every T3 runtime mode", () =>
+  it.effect("derives concrete Codex turn policies from every z3code runtime mode", () =>
     Effect.gen(function* () {
       const build = (
         runtimeMode: "approval-required" | "auto-accept-edits" | "auto" | "full-access",
@@ -254,10 +254,10 @@ describe("CodexAdapterV2 runtime policy", () => {
       });
       assert.deepEqual((yield* build("approval-required")).sandboxPolicy, { type: "readOnly" });
       assert.deepEqual((yield* build("full-access")).sandboxPolicy, { type: "dangerFullAccess" });
-      // The folder list reaches the model without T3 Code's MCP tools.
-      assert.deepEqual(Object.keys(autoAcceptEdits.additionalContext ?? {}), ["t3_code_workspace"]);
+      // The folder list reaches the model without z3code's MCP tools.
+      assert.deepEqual(Object.keys(autoAcceptEdits.additionalContext ?? {}), ["z3code_workspace"]);
       assert.include(
-        autoAcceptEdits.additionalContext?.["t3_code_workspace"]?.value,
+        autoAcceptEdits.additionalContext?.["z3code_workspace"]?.value,
         "- api (Git repository): /work/api",
       );
     }),
@@ -299,7 +299,7 @@ describe("CodexAdapterV2 native protocol logging", () => {
             payload: {
               id: requestId,
               method: "thread/start",
-              params: { config: { "shell_environment_policy.set.T3CODE_THREAD_ID": appThreadId } },
+              params: { config: { "shell_environment_policy.set.Z3CODE_THREAD_ID": appThreadId } },
             },
           });
           yield* protocolLogger({
@@ -560,7 +560,7 @@ const CODEX_TEST_RUNTIME_POLICY = ProviderAdapter.ProviderAdapterV2RuntimePolicy
   interactionMode: "default",
   cwd: "/workspace",
 });
-const T3_THREAD_ENV_KEY = "shell_environment_policy.set.T3CODE_THREAD_ID";
+const T3_THREAD_ENV_KEY = "shell_environment_policy.set.Z3CODE_THREAD_ID";
 const threadEnvOf = (params: unknown) =>
   Predicate.hasProperty(params, "config") && Predicate.hasProperty(params.config, T3_THREAD_ENV_KEY)
     ? params.config[T3_THREAD_ENV_KEY]
@@ -668,7 +668,7 @@ function codexReplayPreamble(input: {
         id: 1,
         method: "initialize",
         params: {
-          clientInfo: { name: "T3 Code", title: "T3 Code", version: packageJson.version },
+          clientInfo: { name: "z3code", title: "z3code", version: packageJson.version },
           capabilities: {
             experimentalApi: true,
             optOutNotificationMethods: ["turn/diff/updated"],
@@ -682,7 +682,7 @@ function codexReplayPreamble(input: {
       frame: {
         id: 1,
         result: {
-          userAgent: "T3 Code/0.156.1",
+          userAgent: "z3code/0.156.1",
           codexHome: "/tmp/codex-home",
           platformFamily: "unix",
           platformOs: "macos",
@@ -1215,7 +1215,7 @@ describe("CodexAdapterV2 session initialize", () => {
               frame: {
                 id: 1,
                 result: {
-                  userAgent: "T3 Code/0.144.3 (Mac OS 15.5.0; x86_64) unknown (T3 Code; 0.1.5)",
+                  userAgent: "z3code/0.144.3 (Mac OS 15.5.0; x86_64) unknown (z3code; 0.1.5)",
                   codexHome: "/tmp/codex-home",
                   platformFamily: "unix",
                   platformOs: "macos",
@@ -1239,7 +1239,7 @@ describe("CodexAdapterV2 session initialize", () => {
       assert.instanceOf(failure.cause, ProviderSetupError);
       assert.equal(
         failure.cause.message,
-        "Codex 0.144.3 does not work with this T3 Code release. Update Codex to >=0.159.0, then retry.",
+        "Codex 0.144.3 does not work with this z3code release. Update Codex to >=0.159.0, then retry.",
       );
     }).pipe(
       Effect.scoped,
@@ -2529,22 +2529,22 @@ describe("CodexAdapterV2 post-settle continuation", () => {
             "tools.update_plan.enabled": true,
             mcp_optional_startup_grace_ms: 10_000,
             "features.concurrent_reasoning_summaries": true,
-            "shell_environment_policy.set.T3CODE_THREAD_ID": `thread-${scenario}`,
-            "mcp_servers.envprobe.env.T3CODE_THREAD_ID": `thread-${scenario}`,
-            "mcp_servers.t3-code": {
+            "shell_environment_policy.set.Z3CODE_THREAD_ID": `thread-${scenario}`,
+            "mcp_servers.envprobe.env.Z3CODE_THREAD_ID": `thread-${scenario}`,
+            "mcp_servers.z3code": {
               url: "http://127.0.0.1:43123/mcp",
               tool_timeout_sec: 3_900,
               http_headers: { Authorization: "Bearer secret-codex-token" },
-              disabled_tools: ["t3_thread_wait", "delegate_task"],
+              disabled_tools: ["thread_wait", "delegate_task"],
             },
-            "mcp_servers.t3-code-direct": {
+            "mcp_servers.z3code-direct": {
               url: "http://127.0.0.1:43123/mcp",
               tool_timeout_sec: 3_900,
               http_headers: {
                 Authorization: "Bearer secret-codex-token",
                 "t3-direct-tools": "1",
               },
-              enabled_tools: ["t3_thread_wait", "delegate_task"],
+              enabled_tools: ["thread_wait", "delegate_task"],
               omit_tools_from: ["code_mode", "deferred"],
             },
           },
@@ -2738,7 +2738,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           }),
         )
         .pipe(Effect.forkScoped);
-      // Stop lands after Codex accepted turn/start but before its reply reaches T3.
+      // Stop lands after Codex accepted turn/start but before its reply reaches z3code.
       yield* Deferred.await(accepted);
       yield* Fiber.interrupt(starting);
       yield* Deferred.succeed(release, undefined);
@@ -3530,7 +3530,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
     ),
   );
 
-  it.effect("preserves T3 context on the wire and restores it after compaction", () =>
+  it.effect("preserves z3code context on the wire and restores it after compaction", () =>
     Effect.gen(function* () {
       const nativeThreadId = "context-thread";
       const nativeTurnId = "context-turn";
@@ -3548,7 +3548,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         cyberAccess: { defaultProgram: "daybreakBlue" },
       });
       assert.include(
-        params.additionalContext?.t3_code_orchestration_01?.value ?? "",
+        params.additionalContext?.z3code_orchestration_01?.value ?? "",
         "delegate_task",
       );
       const entries = codexReplayPreamble({ nativeThreadId, nativeTurnId, prompt: "work" });
@@ -3670,7 +3670,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
       assert.deepEqual(
         wireOrder,
         ["item/completed", "turn/completed", "thread/inject_items"],
-        "restored T3 context while the compacting native turn was still running",
+        "restored z3code context while the compacting native turn was still running",
       );
     }).pipe(
       Effect.provide(
@@ -3685,7 +3685,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
   );
 
   // Codex 0.171 keeps additionalContext in the compacted history, so a restore sends it twice.
-  it.effect("does not restore T3 context that Codex kept through compaction", () =>
+  it.effect("does not restore z3code context that Codex kept through compaction", () =>
     Effect.gen(function* () {
       const nativeThreadId = "kept-context-thread";
       const nativeTurnId = "kept-context-turn";
@@ -3704,7 +3704,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
                 frame: {
                   id: 1,
                   result: {
-                    userAgent: "T3 Code/0.171.0",
+                    userAgent: "z3code/0.171.0",
                     codexHome: "/tmp/codex-home",
                     platformFamily: "unix",
                     platformOs: "macos",
@@ -3774,7 +3774,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
       assert.notInclude(
         requested,
         "thread/inject_items",
-        "injected T3 context that Codex kept in its compacted history",
+        "injected z3code context that Codex kept in its compacted history",
       );
     }).pipe(
       Effect.provide(
@@ -3908,7 +3908,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
                   item: {
                     type: itemType,
                     id,
-                    ...(itemType === "webSearch" ? { query: "T3 Code", action: null } : {}),
+                    ...(itemType === "webSearch" ? { query: "z3code", action: null } : {}),
                   },
                   ...timestamps,
                 },
@@ -3995,7 +3995,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         assert.equal(unfinished[0]?.id, unfinished[1]?.id);
         assert.deepEqual(unfinished[1]?.startedAt, DateTime.makeUnsafe(1782622443000));
         if (unfinished[1]?.type === "web_search") {
-          assert.deepEqual(unfinished[1].patterns, ["T3 Code"]);
+          assert.deepEqual(unfinished[1].patterns, ["z3code"]);
           assert.deepEqual(
             harness.events.flatMap((event) =>
               event.type === "node.updated" &&
@@ -6325,7 +6325,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
                     id: `image-${index}`,
                     status: "completed",
                     result,
-                    revisedPrompt: "A tree shaped like T3",
+                    revisedPrompt: "A tree shaped like z3code",
                     transparentBackground: true,
                     ...image,
                   },
@@ -6372,7 +6372,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         assert.strictEqual(item.title, "Generate image");
         if (item.type !== "dynamic_tool") continue;
         assert.deepEqual(item.input, {
-          prompt: "A tree shaped like T3",
+          prompt: "A tree shaped like z3code",
           transparent_background: true,
         });
         const image = images[index]!;
@@ -9239,8 +9239,8 @@ describe("CodexAdapterV2 post-settle continuation", () => {
             item: {
               type: "mcpToolCall",
               id: COMPLETED_WAIT_ITEM,
-              server: "t3-code",
-              tool: "t3_thread_wait",
+              server: "z3code",
+              tool: "thread_wait",
               status: "inProgress",
               arguments: { threadId: "thread:completed-wait", timeoutMs: 30000 },
             },
@@ -9259,8 +9259,8 @@ describe("CodexAdapterV2 post-settle continuation", () => {
             item: {
               type: "mcpToolCall",
               id: COMPLETED_WAIT_ITEM,
-              server: "t3-code",
-              tool: "t3_thread_wait",
+              server: "z3code",
+              tool: "thread_wait",
               status: "completed",
               arguments: { threadId: "thread:completed-wait", timeoutMs: 30000 },
               result: { content: [{ type: "text", text: "idle" }] },
@@ -9280,8 +9280,8 @@ describe("CodexAdapterV2 post-settle continuation", () => {
             item: {
               type: "mcpToolCall",
               id: ORPHAN_WAIT_ITEM,
-              server: "t3-code",
-              tool: "t3_thread_wait",
+              server: "z3code",
+              tool: "thread_wait",
               status: "inProgress",
               arguments: {
                 threadId:
@@ -10779,7 +10779,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           .pipe(Effect.exit);
         assert.equal(Exit.isSuccess(yield* rollback), expected !== null);
         assert.deepEqual(nativeTurns, expected ?? initialNativeTurns);
-        // A failed file restore retries with the original T3 turn records.
+        // A failed file restore retries with the original z3code turn records.
         assert.equal(Exit.isSuccess(yield* rollback), expected !== null);
         assert.deepEqual(nativeTurns, expected ?? initialNativeTurns);
       }).pipe(

@@ -13,7 +13,7 @@ const isNavigationEntry = (entry: string): entry is NavigationEntry =>
 
 export function useHiddenNavigationEntries() {
   const [stored, setStored] = useLocalStorage(
-    "t3code.hiddenNavigationEntries",
+    "z3code.hiddenNavigationEntries",
     DEFAULT_HIDDEN_ENTRIES,
     HiddenNavigationEntries,
   );

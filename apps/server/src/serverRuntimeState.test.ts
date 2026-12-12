@@ -25,7 +25,7 @@ describe("server ownership", () => {
   ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
   const makeState = ServerRuntimeState.makePersistedServerRuntimeState({
     config: { host: "127.0.0.1", devUrl: undefined },
-    port: 3773,
+    port: 3737,
   });
 
   it.effect("lets only one of two racing starts own a state directory", () =>

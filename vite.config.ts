@@ -5,7 +5,7 @@ import { cachedTestInclude, cachedTestTasks } from "./scripts/lib/cached-tests.t
 import { cliTestFiles } from "./scripts/lib/cli-test-files.ts";
 
 const TEST_EXCLUDE = [
-  "**/.t3/**",
+  "**/.z3code/**",
   "**/node_modules/**",
   "**/dist/**",
   "**/.{idea,git,cache,output,temp}/**",

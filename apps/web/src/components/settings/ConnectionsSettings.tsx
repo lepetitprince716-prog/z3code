@@ -747,7 +747,7 @@ function ConnectionsSettingsContent({
         {desktopWslState.enabled ? (
           <SettingsRow
             title={gt`WSL only`}
-            description={gt`Run only the WSL backend. T3 Code restarts when this changes.`}
+            description={gt`Run only the WSL backend. z3code restarts when this changes.`}
             className="bg-muted/20 pl-7 sm:pl-8"
             control={
               <Switch
@@ -1025,15 +1025,15 @@ function ConnectionsSettingsContent({
                 <AlertDialogDescription>
                   {pendingWslChange?.kind === "disable"
                     ? pendingWslChange.wasWslOnly
-                      ? gt`T3 Code will restart on the Windows backend. Threads and projects opened against WSL stay safe inside the distro and become available again when you re-enable WSL.`
-                      : gt`The WSL backend will stop. Threads and projects opened against WSL stay safe inside the distro, but they'll be unavailable in T3 Code until you re-enable WSL.`
+                      ? gt`z3code will restart on the Windows backend. Threads and projects opened against WSL stay safe inside the distro and become available again when you re-enable WSL.`
+                      : gt`The WSL backend will stop. Threads and projects opened against WSL stay safe inside the distro, but they'll be unavailable in z3code until you re-enable WSL.`
                     : pendingWslChange?.kind === "distro"
-                      ? gt`T3 Code will restart the WSL backend on the new distro. Sessions still running on the current distro will be interrupted.`
+                      ? gt`z3code will restart the WSL backend on the new distro. Sessions still running on the current distro will be interrupted.`
                       : pendingWslChange?.kind === "enable"
                         ? gt`Run the WSL backend alongside the Windows one, or stop the Windows backend and use only WSL? You can change this later from Settings.`
                         : pendingWslChange?.nextValue
-                          ? gt`T3 Code will restart and start only the WSL backend. Your Windows-side projects won't be accessible until you turn this off again.`
-                          : gt`T3 Code will restart and bring the Windows backend back up alongside WSL.`}
+                          ? gt`z3code will restart and start only the WSL backend. Your Windows-side projects won't be accessible until you turn this off again.`
+                          : gt`z3code will restart and bring the Windows backend back up alongside WSL.`}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

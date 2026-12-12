@@ -189,7 +189,7 @@ const make = Effect.gen(function* () {
 
   const requestReclaim = Effect.fail(
     new DatabaseReclaimError({
-      reason: `Stop T3 Code on this machine, then run: ${compactCommand}`,
+      reason: `Stop z3code on this machine, then run: ${compactCommand}`,
     }),
   ).pipe(Effect.withSpan("DatabaseStorage.requestReclaim"));
 

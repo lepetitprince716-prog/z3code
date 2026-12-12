@@ -566,7 +566,7 @@ it("readThread returns the newest items that fit the response budget", async () 
         thread: undefined,
         client: {
           sessionId: "laptop",
-          label: "T3 Code · laptop",
+          label: "z3code · laptop",
           access: "auto",
           linked: true,
         },
@@ -589,7 +589,7 @@ it("readThread returns the newest items that fit the response budget", async () 
     expect(outside.items.at(-1)?.position).toBe(99);
     expect(outside.earlierPosition).toBe(outside.items[0]?.position);
     expect(outside.hasMore).toBe(false);
-    // The t3 thread CLI pages forward from here, following only hasMore.
+    // The z3code thread CLI pages forward from here, following only hasMore.
     expect(fromStart.items[0]?.position).toBe(0);
     expect(fromStart.hasMore).toBe(true);
     expect(fromStart.nextPosition).toBe(fromStart.items.at(-1)?.position);

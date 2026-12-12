@@ -38,7 +38,7 @@ export async function readT3ProjectFile(
   return toT3ProjectFile(result._tag === "Success" ? result.value : lastRead);
 }
 
-/** The project's settled t3.json, or `undefined` while none has loaded or a refresh is in flight. */
+/** The project's settled z3code.json, or `undefined` while none has loaded or a refresh is in flight. */
 export function peekT3ProjectFile(
   environmentId: EnvironmentId,
   workspaceRoot: string,

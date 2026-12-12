@@ -58,8 +58,8 @@ it.effect("doctor --dry-run leaves the data directory and uploads alone", () =>
         ConfigProvider.layer(
           ConfigProvider.fromEnv({
             env: {
-              T3CODE_PORT: "3773",
-              T3CODE_TRACE_FILE: path.join(baseDir, "trace", "trace.ndjson"),
+              Z3CODE_PORT: "3737",
+              Z3CODE_TRACE_FILE: path.join(baseDir, "trace", "trace.ndjson"),
             },
           }),
         ),
@@ -98,8 +98,8 @@ it.effect("doctor names a settings file the server rejects, and why", () =>
         ConfigProvider.layer(
           ConfigProvider.fromEnv({
             env: {
-              T3CODE_PORT: "3773",
-              T3CODE_TRACE_FILE: path.join(baseDir, "trace", "trace.ndjson"),
+              Z3CODE_PORT: "3737",
+              Z3CODE_TRACE_FILE: path.join(baseDir, "trace", "trace.ndjson"),
             },
           }),
         ),
@@ -177,7 +177,7 @@ it.effect(
       calls.length = 0;
       const state = yield* makePersistedServerRuntimeState({
         config: { host: "127.0.0.1", devUrl: undefined },
-        port: 3773,
+        port: 3737,
       });
       const refused = yield* Effect.scoped(
         acquireServerOwnership(serverRuntimeStatePath).pipe(
@@ -187,7 +187,7 @@ it.effect(
       ).pipe(Effect.flip);
       assert.equal(
         refused.message,
-        `Stop T3 Code server process ${state.pid} before repairing the database.`,
+        `Stop z3code server process ${state.pid} before repairing the database.`,
       );
       assert.deepEqual(calls, []);
     }).pipe(Effect.provide(layerHost)),

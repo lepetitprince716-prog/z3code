@@ -13,7 +13,7 @@ import {
 } from "./toolOutput.ts";
 
 describe("compactDynamicToolOutput", () => {
-  it("extracts IDs through the MCP result envelopes used by T3 summaries", () => {
+  it("extracts IDs through the MCP result envelopes used by z3code summaries", () => {
     const metadata = { threadId: "thread-1", messageId: "message-1" };
     const json = JSON.stringify({ ...metadata, response: "Private response body" });
     for (const value of [
@@ -37,7 +37,7 @@ describe("compactDynamicToolOutput", () => {
     // OpenCode 2 Code Mode reports a script's nested send_to_user call as one `execute` item.
     const output = JSON.stringify({ sentMessage: "Draft", message: "Shown to the user." });
     expect(sentMessageFromToolItem({ toolName: "execute", output })).toBe("Draft");
-    expect(compactT3McpToolOutput("t3-code.send_to_user", output)).toEqual({
+    expect(compactT3McpToolOutput("z3code.send_to_user", output)).toEqual({
       sentMessage: "Draft",
     });
     expect(compactT3McpToolOutput("other.send_to_user", output)).toBeUndefined();
@@ -52,10 +52,10 @@ describe("compactDynamicToolOutput", () => {
       { isError: false, content: [{ type: "text", text: held }, image] },
       { taskSpaceHeldByUser: true },
     ]) {
-      expect(compactDynamicToolOutput(value, "mcp__t3-code__browser")).toEqual({
+      expect(compactDynamicToolOutput(value, "mcp__z3code__browser")).toEqual({
         taskSpaceHeldByUser: true,
       });
-      expect(compactT3McpToolOutput("t3-code.browser", value)).toEqual({
+      expect(compactT3McpToolOutput("z3code.browser", value)).toEqual({
         taskSpaceHeldByUser: true,
       });
     }
@@ -64,7 +64,7 @@ describe("compactDynamicToolOutput", () => {
       compactDynamicToolOutput([{ type: "text", text: `log\n${held}` }], "browser"),
     ).toBeUndefined();
     expect(compactDynamicToolOutput(held, "browser_guide")).toBeUndefined();
-    expect(compactDynamicToolOutput(held, "t3_thread_read")).toBeUndefined();
+    expect(compactDynamicToolOutput(held, "thread_read")).toBeUndefined();
     expect(
       compactDynamicToolOutput(
         { isError: true, content: [{ type: "text", text: held }] },

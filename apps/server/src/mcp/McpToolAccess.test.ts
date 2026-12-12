@@ -197,10 +197,10 @@ it("only dispatch and its companion tools take workstation targets", () => {
   expect(targets.sort()).toEqual([
     "delegate_task",
     "orchestrator_capabilities",
-    "t3_project_list",
-    "t3_thread_read",
-    "t3_thread_send",
-    "t3_thread_wait",
+    "project_list",
+    "thread_read",
+    "thread_send",
+    "thread_wait",
   ]);
 });
 

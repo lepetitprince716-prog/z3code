@@ -136,7 +136,7 @@ it.effect.each([
       module: "ChildProcess",
       method: "spawn",
     });
-    const target = "http://localhost:3773";
+    const target = "http://localhost:3737";
     const spawned: ChildProcess.StandardCommand[] = [];
     yield* ExternalLauncher.ExternalLauncher.use((launcher) => launcher.launchBrowser(target)).pipe(
       Effect.provide(
@@ -348,7 +348,7 @@ it.effect.skipIf(windowsHost)(
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-// A project opened from T3 must not replace the editor's last active window.
+// A project opened from z3code must not replace the editor's last active window.
 it.effect.skipIf(windowsHost)(
   "opens a project folder in a new VS Code window and a file in the existing one",
   () =>

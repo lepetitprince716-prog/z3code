@@ -455,7 +455,7 @@ export const makePendingOpenCodeProvider = Effect.fn(
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message: "OpenCode is disabled in T3 Code settings.",
+        message: "OpenCode is disabled in z3code settings.",
       },
     });
   }

@@ -63,13 +63,13 @@ const event = (type: string, data: Record<string, unknown>): ProviderReplayEntry
 const labelled = (entry: ProviderReplayEntry, label: string): ProviderReplayEntry =>
   entry.type === "runtime_exit" ? entry : { ...entry, label };
 /**
- * MCP rules are last-match-wins; allow this thread after denying all T3 servers.
+ * MCP rules are last-match-wins; allow this thread after denying all z3code servers.
  * No thread's own MCP servers are allowed, since these threads have none.
  */
 const mcpRules = (name: string) => [
-  { action: "t3-code-*", resource: "*", effect: "deny" },
+  { action: "z3code-*", resource: "*", effect: "deny" },
   {
-    action: `t3-code-${NodeCrypto.createHash("sha256").update(`thread:${name}`).digest("hex").slice(0, 16)}_*`,
+    action: `z3code-${NodeCrypto.createHash("sha256").update(`thread:${name}`).digest("hex").slice(0, 16)}_*`,
     resource: "*",
     effect: "allow",
   },
@@ -148,7 +148,7 @@ const sessionInfo = (directory: string, permissions: ReadonlyArray<unknown>, tit
 });
 
 const instructionsWritten: ReadonlyArray<ProviderReplayEntry> = [
-  out("session.instructions.entry.put", { sessionID: SESSION, key: "t3-code", value: "<any>" }),
+  out("session.instructions.entry.put", { sessionID: SESSION, key: "z3code", value: "<any>" }),
   reply("session.instructions.entry.put", null),
 ];
 

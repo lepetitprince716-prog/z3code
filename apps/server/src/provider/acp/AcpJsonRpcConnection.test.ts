@@ -225,12 +225,13 @@ describe("AcpSessionRuntime", () => {
         Effect.provideService(AgentScope, {
           ...AgentScope.defaultValue(),
           wrap: ({ command, args }) =>
-            Effect.succeed({ command, args, unit: "t3code-acp-test.scope" }),
+            Effect.succeed({ command, args, unit: "z3code-acp-test.scope" }),
         }),
       );
       yield* runtime.start();
       yield* runtime.notify("_test/exit", {});
       const events = yield* runtime.getEvents().pipe(Stream.take(1), Stream.runCollect);
+
       const event = events[0];
       expect(event).toMatchObject({ _tag: "ConnectionTerminated", error: { code: 19 } });
       if (event?._tag !== "ConnectionTerminated") return;
@@ -429,7 +430,7 @@ describe("AcpSessionRuntime", () => {
         (event) => event.method === "session/new" && event.status === "started",
       );
       expect(created?.payload).toMatchObject({
-        mcpServers: [{ type: "acp", name: "t3-code", serverId: "t3-code" }],
+        mcpServers: [{ type: "acp", name: "z3code", serverId: "z3code" }],
       });
       // This agent does not advertise additional directories, so the thread's other folders stay out.
       expect(created?.payload).not.toHaveProperty("additionalDirectories");
@@ -439,13 +440,13 @@ describe("AcpSessionRuntime", () => {
           spawn: {
             command: mockAgentCommand,
             args: mockAgentArgs,
-            env: { T3_ACP_MCP_ACP: "1" },
+            env: { Z3CODE_ACP_MCP_ACP: "1" },
           },
           cwd: process.cwd(),
           clientInfo: { name: "t3-test", version: "0.0.0" },
           authMethodId: "test",
-          mcpServers: [{ type: "stdio", name: "t3-code", command: "/usr/bin/node", args: [] }],
-          acpMcpServers: [{ type: "acp", name: "t3-code", serverId: "t3-code" }],
+          mcpServers: [{ type: "stdio", name: "z3code", command: "/usr/bin/node", args: [] }],
+          acpMcpServers: [{ type: "acp", name: "z3code", serverId: "z3code" }],
           extraRoots: ["/tmp/t3-tracked"],
           requestLogger: (event) =>
             Effect.sync(() => {
@@ -478,9 +479,7 @@ describe("AcpSessionRuntime", () => {
           (created?.payload as { mcpServers?: ReadonlyArray<{ name: string }> } | undefined)
             ?.mcpServers ?? []
         ).map((server) => server.name);
-        expect(names).toEqual(
-          acceptsUnadvertisedHttpMcp ? ["t3-code", "better-auth"] : ["t3-code"],
-        );
+        expect(names).toEqual(acceptsUnadvertisedHttpMcp ? ["z3code", "better-auth"] : ["z3code"]);
       }).pipe(
         Effect.provide(
           AcpSessionRuntime.layer({
@@ -490,7 +489,7 @@ describe("AcpSessionRuntime", () => {
             authMethodId: "test",
             ...(acceptsUnadvertisedHttpMcp ? { acceptsUnadvertisedHttpMcp } : {}),
             mcpServers: [
-              { name: "t3-code", command: "/usr/bin/node", args: [], env: [] },
+              { name: "z3code", command: "/usr/bin/node", args: [], env: [] },
               {
                 type: "http",
                 name: "better-auth",
@@ -499,7 +498,7 @@ describe("AcpSessionRuntime", () => {
               },
             ],
             httpMcpServers: [
-              { type: "http", name: "t3-code", url: "http://127.0.0.1:1/mcp", headers: [] },
+              { type: "http", name: "z3code", url: "http://127.0.0.1:1/mcp", headers: [] },
               {
                 type: "http",
                 name: "better-auth",

@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 
 import { t3AcpPromptWithInstructions } from "./orchestrationInstructions.ts";
 
-describe("T3 orchestration instructions", () => {
+describe("z3code orchestration instructions", () => {
   it("reach ACP agents again only when their state changes", () => {
     const state = { interactionMode: "default", hasT3Mcp: true } as const;
     assert.equal(
@@ -14,7 +14,7 @@ describe("T3 orchestration instructions", () => {
       state: { ...state, interactionMode: "plan" },
       previousState: state,
     });
-    assert.include(planned, "## T3 Code interaction mode: Plan");
+    assert.include(planned, "## z3code interaction mode: Plan");
     const withProxy = t3AcpPromptWithInstructions({
       prompt: "Render a chart.",
       state: { ...state, toolExposure: "deferred-proxy" },

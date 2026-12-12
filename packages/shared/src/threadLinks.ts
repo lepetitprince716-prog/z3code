@@ -9,10 +9,11 @@ import { unified, type Processor } from "unified";
 import { UNFINISHED_DRIVE_PATH } from "./markdownLinks.ts";
 import { remarkKeepWindowsPaths } from "./markdownWindowsPaths.ts";
 
-export const THREAD_LINK_PROTOCOL = "t3-thread";
+export const THREAD_LINK_PROTOCOL = "z3code-thread";
+export const LEGACY_THREAD_LINK_PROTOCOL = "t3-thread";
 const V1_PREFIX = `${THREAD_LINK_PROTOCOL}://v1/`;
 const V2_PREFIX = `${THREAD_LINK_PROTOCOL}://v2/`;
-const THREAD_HREF = String.raw`t3-thread:\/\/v[12]\/`;
+const THREAD_HREF = String.raw`(?:${THREAD_LINK_PROTOCOL}|${LEGACY_THREAD_LINK_PROTOCOL}):\/\/v[12]\/`;
 // Unescaped brackets end a label, so consecutive unclosed brackets cannot restart a long scan.
 // Code spans and autolinks bind tighter than brackets, so a label holding ` or < is left to the parser.
 const LABEL = String.raw`(?:\\[^\n]|[^\\[\]\n<\`])*`;
@@ -186,7 +187,10 @@ export function threadPageLink(ref: ScopedThreadRef, origin: string): string {
 }
 
 /** Read ids as written. Some providers use ids that contain literal percent escapes. */
-export function parseThreadLinkHref(href: string): ThreadLink | null {
+export function parseThreadLinkHref(sourceHref: string): ThreadLink | null {
+  const href = sourceHref.startsWith(`${LEGACY_THREAD_LINK_PROTOCOL}://`)
+    ? THREAD_LINK_PROTOCOL + sourceHref.slice(LEGACY_THREAD_LINK_PROTOCOL.length)
+    : sourceHref;
   if (href.startsWith(V1_PREFIX)) {
     const threadId = Option.getOrNull(decodeThreadId(href.slice(V1_PREFIX.length)));
     return threadId === null ? null : { environmentId: null, threadId };
@@ -298,7 +302,7 @@ export function formatThreadLink(ref: ThreadLink, label?: string): string {
   return cleaned ? `[${cleaned}](${destination})` : `<${href}>`;
 }
 
-/** What a person copies out of T3 Code: a Markdown link to its page. */
+/** What a person copies out of z3code: a Markdown link to its page. */
 export function formatThreadPageLink(ref: ScopedThreadRef, label: string, origin: string): string {
   const href = threadPageLink(ref, origin);
   const cleaned = linkLabel(label);
@@ -306,7 +310,10 @@ export function formatThreadPageLink(ref: ScopedThreadRef, label: string, origin
 }
 
 export function hasThreadLinks(markdown: string): boolean {
-  return markdown.includes(`${THREAD_LINK_PROTOCOL}://v`);
+  return (
+    markdown.includes(`${THREAD_LINK_PROTOCOL}://v`) ||
+    markdown.includes(`${LEGACY_THREAD_LINK_PROTOCOL}://v`)
+  );
 }
 
 /** Every thread the markdown's links can name, so their titles are keyed reads. */

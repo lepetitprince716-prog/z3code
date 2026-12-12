@@ -285,8 +285,8 @@ describe("web server config subscription options", () => {
     const primaryTarget = new PrimaryConnectionTarget({
       environmentId: PRIMARY,
       label: "Local",
-      httpBaseUrl: "http://127.0.0.1:3773",
-      wsBaseUrl: "ws://127.0.0.1:3773",
+      httpBaseUrl: "http://127.0.0.1:3737",
+      wsBaseUrl: "ws://127.0.0.1:3737",
     });
     const bearerTarget = new BearerConnectionTarget({
       environmentId: A,

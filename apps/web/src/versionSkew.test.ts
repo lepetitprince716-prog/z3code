@@ -5,7 +5,7 @@ vi.mock("./branding", () => branding);
 import { resolveVersionMismatch } from "./versionSkew";
 
 const MISMATCH_HINT =
-  "Version mismatch. Try syncing the client and server to the same T3 Code version.";
+  "Version mismatch. Try syncing the client and server to the same z3code version.";
 
 describe("versionSkew", () => {
   beforeEach(() => {

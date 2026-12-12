@@ -86,8 +86,8 @@ const CLIENT_WIRE_CEILINGS = {
   "thread-visit-dispatches-per-60s-stream": 7,
 } as const;
 
-const CLIENT_WIRE_REPORT_PATH_ENV = "T3CODE_CLIENT_WIRE_BENCHMARK_REPORT_PATH";
-const CLIENT_WIRE_RESULT_PATH_ENV = "T3CODE_CLIENT_WIRE_BENCHMARK_RESULT_PATH";
+const CLIENT_WIRE_REPORT_PATH_ENV = "Z3CODE_CLIENT_WIRE_BENCHMARK_REPORT_PATH";
+const CLIENT_WIRE_RESULT_PATH_ENV = "Z3CODE_CLIENT_WIRE_BENCHMARK_RESULT_PATH";
 
 const ENV_ID = EnvironmentId.make("environment-wire-efficiency");
 const TARGET = new PrimaryConnectionTarget({
@@ -130,7 +130,7 @@ const BASE_SERVER_CONFIG: ServerConfigType = {
     policy: "loopback-browser",
     bootstrapMethods: ["one-time-token"],
     sessionMethods: ["browser-session-cookie", "bearer-access-token"],
-    sessionCookieName: "t3_session",
+    sessionCookieName: "z3code_session",
   },
   cwd: "/workspace/wire-efficiency",
   keybindingsConfigPath: "/workspace/wire-efficiency/keybindings.json",

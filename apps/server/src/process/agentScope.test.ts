@@ -284,7 +284,7 @@ describe("AgentScope service", () => {
         const memoryLimits = () =>
           calls
             .filter(
-              ([, verb, , slice]) => verb === "set-property" && slice === "app-t3code-agents.slice",
+              ([, verb, , slice]) => verb === "set-property" && slice === "app-z3code-agents.slice",
             )
             .map((args) => args.slice(4));
         yield* launch;
@@ -345,7 +345,7 @@ describe("AgentScope service", () => {
             name: "terminal",
             survivesRestart: true,
           });
-          expect(sliceOf(terminal)).toBe("app-t3code-agents.slice");
+          expect(sliceOf(terminal)).toBe("app-z3code-agents.slice");
           expect(stopsOf(calls)).toEqual([]);
         }),
       { leftovers: true },

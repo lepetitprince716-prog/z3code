@@ -2,6 +2,7 @@
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 
+import { LEGACY_PROJECT_FILE_NAME, T3_PROJECT_FILE_NAME } from "@t3tools/contracts";
 import type {
   FilesystemEntryMetadata,
   FilesystemGetMetadataInput,
@@ -405,7 +406,13 @@ export const make = Effect.gen(function* () {
       exists: false,
     };
     const realTargetPath = target.realTargetPath;
-    if (realTargetPath === null) return absentResult;
+    if (realTargetPath === null) {
+      if (input.allowMissing && input.relativePath === T3_PROJECT_FILE_NAME) {
+        const legacy = yield* readFile({ ...input, relativePath: LEGACY_PROJECT_FILE_NAME });
+        if (legacy.exists !== false) return { ...legacy, readOnly: true };
+      }
+      return absentResult;
+    }
     if (yield* isServerInternalPath(realTargetPath)) {
       return yield* new WorkspacePaths.WorkspacePathOutsideRootError({
         workspaceRoot: input.cwd,

@@ -94,7 +94,7 @@ describe("browserWaitsOnUser", () => {
   ) => ({
     ...base(id, ordinal),
     type: "dynamic_tool" as const,
-    toolName: "mcp__t3-code__browser",
+    toolName: "mcp__z3code__browser",
     input: { script: "await task.handOff();" },
     output,
     outputOmitted: true,
@@ -125,7 +125,7 @@ describe("browserWaitsOnUser", () => {
       name: "a hand-off followed by other tools",
       items: [
         tool("held", 1, heldOnWire),
-        tool("note", 2, {}, { toolName: "t3-code.send_to_user" }),
+        tool("note", 2, {}, { toolName: "z3code.send_to_user" }),
       ],
       waits: true,
     },
@@ -156,7 +156,7 @@ describe("browserWaitsOnUser", () => {
     },
     {
       name: "the same text from another tool",
-      items: [tool("other", 1, heldRaw, { toolName: "t3-code.browser_guide" })],
+      items: [tool("other", 1, heldRaw, { toolName: "z3code.browser_guide" })],
       waits: false,
     },
   ])("$name: waits $waits", ({ items, waits }) => {

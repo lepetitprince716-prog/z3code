@@ -11,7 +11,7 @@ test(
   WEB,
   async ({ t3, app, browser, screen }) => {
     const project = await t3.project("failed-checkout", {
-      "t3.json": JSON.stringify({ worktreeSparsePatternsPath: "missing-patterns.txt" }),
+      "z3code.json": JSON.stringify({ worktreeSparsePatternsPath: "missing-patterns.txt" }),
     });
     await runPromise(
       Effect.gen(function* () {
@@ -67,7 +67,7 @@ test(
       snapshot.value?.phase !== "failed" ||
       snapshot.value.worktreePath !== null
     ) {
-      throw new Error("The checkout did not fail before T3 recorded a worktree");
+      throw new Error("The checkout did not fail before z3code recorded a worktree");
     }
     await t3.open(thread);
     await screen.getByRole("button", "Retry", { exact: true }).waitFor();
