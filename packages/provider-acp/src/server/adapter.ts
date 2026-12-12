@@ -239,6 +239,7 @@ const ACP_PROMPT_ACTIVITY_UPDATES: ReadonlySet<string> = new Set([
 ]);
 
 export interface AcpAdapterV2RuntimeInput {
+  readonly onProcessStarted?: ProviderAdapter.ProviderAdapterV2OpenSessionInput["onProcessStarted"];
   readonly cwd: string;
   readonly runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy;
   readonly extraRoots?: ReadonlyArray<string>;
@@ -3475,6 +3476,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
         ): AcpAdapterV2RuntimeInput => {
           return {
             cwd: input.runtimePolicy.cwd ?? process.cwd(),
+            onProcessStarted: input.onProcessStarted,
             runtimePolicy: input.runtimePolicy,
             ...(input.runtimePolicy.workspace === undefined
               ? {}

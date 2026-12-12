@@ -129,6 +129,7 @@ export class TurnMeters extends Context.Service<
   {
     readonly readThread: (
       input: ThreadMetersInput,
+      network?: Effect.Effect<ThreadMeters["network"]>,
     ) => Effect.Effect<ThreadMeters, TurnMetersReadError>;
     readonly readDaily: (
       input: DailyTurnMetersInput,
@@ -170,7 +171,7 @@ const make = Effect.gen(function* () {
   `;
 
   const readThread = Effect.fn("TurnMeters.readThread")(
-    function* (input: ThreadMetersInput) {
+    function* (input: ThreadMetersInput, network?: Effect.Effect<ThreadMeters["network"]>) {
       const rows = yield* sql<ProviderTurnRow>`
         SELECT ${providerTurnColumns}
         FROM orchestration_v2_projection_run_attempts AS attempt
@@ -187,7 +188,7 @@ const make = Effect.gen(function* () {
       return {
         meters,
         settled: rows.every((row) => SETTLED_TURN_STATUSES.has(row.status)),
-        network: null,
+        network: network && input.runId === undefined ? yield* network : null,
       } satisfies ThreadMeters;
     },
     Effect.mapError((cause) => new TurnMetersReadError({ scope: "thread", cause })),

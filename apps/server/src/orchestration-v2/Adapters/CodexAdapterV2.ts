@@ -118,6 +118,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { resolveAttachmentPath } from "../../attachmentStore.ts";
 import * as PortScanner from "../../process/PortScanner.ts";
+import * as SessionProcessGroups from "../../process/SessionProcessGroups.ts";
 import { getCodexServiceTierOptionValue } from "../../codexModelOptions.ts";
 import { ServerConfig } from "../../config.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
@@ -1798,7 +1799,7 @@ export const makeCodexAppServerSpawnCommand = Effect.fn(
     shell: spawnCommand.shell,
     forceKillAfter: CODEX_APP_SERVER_FORCE_KILL_AFTER,
   });
-  return { command, unit: launch.unit };
+  return { command };
 });
 
 function readCodexProtocolPath(value: unknown, ...path: ReadonlyArray<string>): unknown {
@@ -1976,6 +1977,7 @@ export const layerAppServerClientFactory: Layer.Layer<
     const { native: nativeEventLogger } = yield* ProviderEventLoggers.ProviderEventLoggers;
     const agentScope = yield* AgentScope;
     const portDiscovery = yield* PortScanner.PortDiscovery;
+    const processGroups = yield* SessionProcessGroups.SessionProcessGroups;
 
     return CodexAppServerClientFactory.of({
       open: Effect.fn("CodexAdapterV2.open")(function* (input) {
@@ -1991,14 +1993,12 @@ export const layerAppServerClientFactory: Layer.Layer<
           cwd: yield* HostProcess.WorkingDirectory,
           environment,
         }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
-        const { command, unit } = yield* makeCodexAppServerSpawnCommand({
+        const { command } = yield* makeCodexAppServerSpawnCommand({
           command: binaryPath,
           args,
           env: environment,
           threadId: input.threadId,
         }).pipe(Effect.provideService(AgentScope, agentScope));
-        // Finalizers run in reverse order: reap detached work after terminating the app-server.
-        if (unit !== undefined) yield* Scope.addFinalizer(scope, agentScope.stop(unit));
         const handle = yield* spawner.spawn(command).pipe(
           Effect.provideService(Scope.Scope, scope),
           Effect.mapError(
@@ -2010,6 +2010,14 @@ export const layerAppServerClientFactory: Layer.Layer<
               }),
           ),
         );
+        // The spawner starts the app-server as the leader of its own process group.
+        yield* processGroups
+          .record(
+            String(input.providerSessionId),
+            Number(handle.pid),
+            handle.isRunning.pipe(Effect.orElseSucceed(() => false)),
+          )
+          .pipe(Effect.forkDetach);
         // Its shells carry each thread's Z3CODE_THREAD_ID, so port discovery reads listeners' threads.
         yield* Effect.acquireRelease(Effect.sync(portDiscovery.trackAgent), (release) =>
           Effect.sync(release),

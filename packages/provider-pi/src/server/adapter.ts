@@ -96,8 +96,6 @@ const PI_REQUEST_TIMEOUT_MS = 15_000;
 const PI_SUBAGENT_ASYNC_PREFIX = "PI_SUBAGENT_ASYNC_JSON:";
 const decodePiJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 const PI_SESSION_TIMEOUT_MS = 60_000;
-/** pi refreshes an idle prompt cache only while it runs: first after 270 s, then for up to 30 minutes. */
-const PI_IDLE_CACHE_WARMING_MS = 30 * 60_000;
 const MAX_EXTENSION_STATUSES = 32;
 const MAX_EXTENSION_STATUS_KEY_LENGTH = 256;
 const MAX_EXTENSION_STATUS_TEXT_LENGTH = 4096;
@@ -565,14 +563,8 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
             threadId: input.threadId,
             env: launch.env,
           });
-          // Finalizers run in reverse order: reap detached work after terminating Pi.
-          const scopeUnit = scopedLaunch.unit;
-          const stopScope =
-            scopeUnit === undefined
-              ? Effect.void
-              : yield* Effect.cached(agentScope.stop(scopeUnit));
-          yield* Effect.addFinalizer(() => stopScope);
           const connection = yield* makePiRpcConnection({
+            onProcessStarted: input.onProcessStarted,
             command: scopedLaunch.command,
             args: scopedLaunch.args,
             cwd,
@@ -583,13 +575,6 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
           if (trackAgent !== undefined) {
             yield* Effect.acquireRelease(Effect.sync(trackAgent), (release) =>
               Effect.sync(release),
-            );
-          }
-          // Detached children can keep stdout open after Pi exits.
-          if (scopeUnit !== undefined) {
-            yield* connection.exited.pipe(
-              Effect.matchEffect({ onFailure: () => stopScope, onSuccess: () => stopScope }),
-              Effect.forkIn(connectionScope),
             );
           }
           return { connection, scope: connectionScope };
@@ -3490,7 +3475,6 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
           return sessionEntity;
         },
         canResumeAfterRestart: true,
-        idleTimeoutMs: PI_IDLE_CACHE_WARMING_MS,
         events: Stream.fromQueue(events),
         backgroundTasksEndWithProcess: true,
         // An async pi-subagents run or outlived open tool dies with the Pi process, so the session stays loaded.

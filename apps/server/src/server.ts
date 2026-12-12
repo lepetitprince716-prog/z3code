@@ -27,6 +27,7 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as KeepAwake from "./background/KeepAwake.ts";
+import * as Jobs from "./jobs/Jobs.ts";
 import * as NetworkGuardSettings from "./networkGuard/settingsHosts.ts";
 import * as ServerConfig from "./config.ts";
 
@@ -69,6 +70,7 @@ import * as PeerMcpClient from "./peer/PeerMcpClient.ts";
 import * as McpSessionRegistry from "./mcp/McpSessionRegistry.ts";
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
 import * as PortScanner from "./process/PortScanner.ts";
+import * as SessionProcessGroups from "./process/SessionProcessGroups.ts";
 import * as ProcessRunner from "./processRunner.ts";
 import * as GitManager from "./git/GitManager.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
@@ -395,6 +397,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   StorageCleanup.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
   DatabaseStorage.layer.pipe(Layer.provide(ProjectionMaintenance.layer)),
   KeepAwake.layer,
+  Jobs.layer,
   NetworkGuardSettings.layer,
   // One per server, so its cache outlives each client connection.
   ThinkingTranslation.layer,
@@ -452,6 +455,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   // Provider hydration builds the Claude runner, which reports agents to the same scanner the
   // terminal layer uses.
   Layer.provideMerge(layerPortScanner),
+  // One record of the process groups providers start, shared by their adapters and the session manager.
+  Layer.provideMerge(SessionProcessGroups.layer),
   Layer.provideMerge(AntigravityInstallation.AntigravityInstallation.layer),
 );
 

@@ -1,5 +1,15 @@
 import * as Context from "effect/Context";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+
+// A detached child can keep the pipe open forever. Drain any buffered final
+// response after the CLI exits without waiting for that child or stopping it.
+export const stdoutDrainDeadline = <A, E>(exitCode: Effect.Effect<A, E>) =>
+  exitCode.pipe(
+    Effect.ignore,
+    Effect.andThen(Effect.sleep("250 millis")),
+    Effect.provideService(Clock.Clock, Clock.Clock.defaultValue()),
+  );
 
 export interface AgentScopeShape {
   readonly wrap: (input: {
@@ -16,18 +26,16 @@ export interface AgentScopeShape {
      */
     readonly shared?: boolean | undefined;
   }) => Effect.Effect<AgentScopeCommand>;
+  /**
+   * Places a job in a scope of its own outside every agents slice, so it outlives the server and
+   * no agent limit applies to it. Nothing here tracks or stops it.
+   */
+  readonly wrapJob: (input: {
+    readonly command: string;
+    readonly args: ReadonlyArray<string>;
+    readonly name: string;
+  }) => Effect.Effect<AgentScopeCommand>;
   readonly oomKilled: (threadId: string) => Effect.Effect<boolean>;
-  /**
-   * Reaps processes left after the owning agent exits, including setsid
-   * descendants outside its process group. Preserves systemd OOM diagnosis.
-   */
-  readonly stop: (unit: string) => Effect.Effect<void>;
-  /**
-   * SIGKILLs every process in the thread's own scope, which works even while
-   * the kernel throttles them. Shared scopes serve other threads and are never
-   * killed here. Succeeds with whether a scope was killed.
-   */
-  readonly kill: (threadId: string) => Effect.Effect<boolean>;
   /**
    * Where agents' memory can be read: the cgroup of the agents slice and of each
    * live agent scope, with the thread that owns it. Undefined without scopes.
@@ -65,9 +73,8 @@ export interface AgentScopeCommand {
 export const AgentScope = Context.Reference<AgentScopeShape>("@t3tools/shared/AgentScope", {
   defaultValue: () => ({
     wrap: ({ command, args }) => Effect.succeed({ command, args }),
+    wrapJob: ({ command, args }) => Effect.succeed({ command, args }),
     oomKilled: () => Effect.succeed(false),
-    stop: () => Effect.void,
-    kill: () => Effect.succeed(false),
     controlGroups: Effect.undefined,
     clear: () => Effect.void,
   }),
@@ -88,13 +95,14 @@ export const RAISE_OOM_SCORE_LINE = `{ echo ${AGENT_OOM_SCORE_ADJ} >/proc/self/o
 const LAUNCH_SCRIPT = [RAISE_OOM_SCORE_LINE, 'exec "$@"'].join("\n");
 
 // systemd-run needs XDG_RUNTIME_DIR to reach this user's manager.
-const SCOPED_LAUNCH_SCRIPT = [
-  RAISE_OOM_SCORE_LINE,
+const SCOPED_LAUNCH_LINES = [
   ': "${XDG_RUNTIME_DIR:=$1}"',
   "export XDG_RUNTIME_DIR",
   "shift",
   'exec "$@"',
-].join("\n");
+];
+const SCOPED_LAUNCH_SCRIPT = [RAISE_OOM_SCORE_LINE, ...SCOPED_LAUNCH_LINES].join("\n");
+const SCOPED_JOB_LAUNCH_SCRIPT = SCOPED_LAUNCH_LINES.join("\n");
 
 export interface AgentSystemdScope {
   readonly systemdRun: string;
@@ -122,6 +130,8 @@ export function agentScopeCommand(input: {
   readonly args: ReadonlyArray<string>;
   readonly scope?: AgentSystemdScope | undefined;
   readonly shell?: string | undefined;
+  /** Jobs keep the session's OOM score, so a job using most of memory dies before an agent. */
+  readonly keepOomScore?: boolean | undefined;
 }): AgentScopeCommand {
   const { command, args, scope, shell = DEFAULT_SHELL } = input;
   if (scope === undefined) {
@@ -131,7 +141,7 @@ export function agentScopeCommand(input: {
     command: shell,
     args: [
       "-c",
-      SCOPED_LAUNCH_SCRIPT,
+      input.keepOomScore === true ? SCOPED_JOB_LAUNCH_SCRIPT : SCOPED_LAUNCH_SCRIPT,
       "t3-agent",
       scope.runtimeDir,
       scope.systemdRun,

@@ -31,7 +31,6 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
-import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as ServerSettings from "../serverSettings.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import { traceSqlRouting } from "../persistence/testkit/SqliteRouting.ts";
@@ -1317,6 +1316,7 @@ it.effect.each([
       Layer.provide(
         Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({
           isLive: () => Effect.succeed(true),
+          forceStopProcesses: () => Effect.succeed(killed),
           otherWorkingThreads: () => Effect.succeed(others.map((id) => ThreadId.make(id))),
           releaseUnlessBusy: () =>
             Effect.sync(() => teardowns.push("release")).pipe(
@@ -1363,12 +1363,6 @@ it.effect.each([
             }),
         }),
       ),
-      Layer.provide(
-        Layer.succeed(AgentScope, {
-          ...AgentScope.defaultValue(),
-          kill: () => Effect.succeed(killed),
-        }),
-      ),
       Layer.provide(ServerSettings.layerTest()),
       Layer.provide(layerReceiptsTest),
     );
@@ -1395,7 +1389,11 @@ it.effect("Force stop refuses once a newer run has started, before killing anyth
     const threadId = ThreadId.make("thread:thread-management:force-stop-superseded");
     let killed = false;
     const layerTest = ThreadManagementService.layer.pipe(
-      Layer.provide(Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({})),
+      Layer.provide(
+        Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({
+          forceStopProcesses: () => Effect.sync(() => (killed = true)),
+        }),
+      ),
       Layer.provide(
         Layer.mock(Orchestrator.OrchestratorV2)({
           getThreadRecords: () =>
@@ -1408,12 +1406,6 @@ it.effect("Force stop refuses once a newer run has started, before killing anyth
               providerThreads: [],
               providerTurns: [],
             } as unknown as OrchestrationV2ThreadProjection),
-        }),
-      ),
-      Layer.provide(
-        Layer.succeed(AgentScope, {
-          ...AgentScope.defaultValue(),
-          kill: () => Effect.sync(() => (killed = true)),
         }),
       ),
       Layer.provide(ServerSettings.layerTest()),

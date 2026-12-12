@@ -10,7 +10,8 @@ ${
     : `Use \`delegate_task\` for subagents. Set isolation:"worktree" for a separate checkout.`
 } Check \`orchestrator_capabilities\` first. Honor the requested model and target.options. For another workstation use \`environment_links\` then target.environmentId. Follow next without polling. Cancel unwanted delegates with \`task_cancel\`. Children delegate only if asked.
 Use \`thread_launch\` for a new top-level thread, not a delegate. Refer to threads by their link. If provided, use tool_search then tool_call for unlisted tools.
-For web tasks read \`browser_guide\` before using \`browser\`.`,
+For web tasks read \`browser_guide\` before using \`browser\`.
+Stop children you no longer need with \`processes\`. Use \`job_start\` to outlive this session; exit wakes you. \`job_stop\` stops a job.`,
 ];
 
 export const T3_CODE_ORCHESTRATION_INSTRUCTIONS = `

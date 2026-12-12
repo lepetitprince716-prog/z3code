@@ -118,8 +118,8 @@ export function ThreadMetersSection({
           tooltip={
             <span className="text-foreground">
               {network === null
-                ? gt`This system does not report network use per process.`
-                : gt`Sent and received by this thread's agent processes`}
+                ? gt`No per-process counters are available for this session.`
+                : gt`Sent and received by this session's live agent processes since they started.`}
             </span>
           }
         />
