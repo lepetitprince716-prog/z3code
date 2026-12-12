@@ -8,11 +8,11 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Deferred from "effect/Deferred";
 import * as FileSystem from "effect/FileSystem";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as TestClock from "effect/testing/TestClock";
-import * as SqlClient from "effect/sql/SqlClient";
 
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
@@ -77,7 +77,6 @@ const makeDiskSessionStoreLayer = Effect.fn("makeDiskSessionStoreLayer")(functio
       layerServerConfig({
         ...paths,
         baseDir,
-        mode: "web",
         devUrl,
         ...(token === undefined ? {} : { devAuthToken: Redacted.make(token) }),
       }),
@@ -139,12 +138,6 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.lay
   it.effect.each([
     { name: "a renewal for the same key", renewal: {}, closesAtMinute: 119 },
     {
-      name: "a renewal for the same key, on a media ticket",
-      renewal: {},
-      closesAtMinute: 119,
-      ticket: "media",
-    },
-    {
       name: "a renewal for another key",
       renewal: { proofKeyThumbprint: "other-proof-key" },
       closesAtMinute: 60,
@@ -171,18 +164,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.lay
       const sessions = yield* SessionStore.SessionStore;
       const client = yield* sessions.issue(relaySessionInput);
       const invalidated = yield* Deferred.make<void>();
-      // Media tickets carry no proof key, so their routes wait without one.
-      const watched =
-        "ticket" in testCase
-          ? yield* sessions.verifyWebSocketToken(
-              (yield* sessions.issueWebSocketToken(client.sessionId, { audience: "media" })).token,
-            )
-          : {
-              sessionId: client.sessionId,
-              proofKeyThumbprint: relaySessionInput.proofKeyThumbprint,
-            };
       const watcher = yield* sessions
-        .awaitInvalidation(watched.sessionId, watched.proofKeyThumbprint)
+        .awaitInvalidation(client.sessionId, relaySessionInput.proofKeyThumbprint)
         .pipe(
           Effect.andThen(Deferred.succeed(invalidated, undefined)),
           Effect.forkScoped({ startImmediately: true }),
@@ -369,53 +352,12 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.lay
     ),
   );
 
-  it.effect("atomically replaces active sessions with the same subject and method", () =>
-    Effect.gen(function* () {
-      const sessions = yield* SessionStore.SessionStore;
-      const browser = yield* sessions.issue({
-        subject: "desktop-bootstrap",
-        method: "browser-session-cookie",
-      });
-      const [firstBearer, secondBearer] = yield* Effect.all(
-        [
-          sessions.issue({
-            subject: "desktop-bootstrap",
-            method: "bearer-access-token",
-            replaceActiveForSubjectAndMethod: true,
-          }),
-          sessions.issue({
-            subject: "desktop-bootstrap",
-            method: "bearer-access-token",
-            replaceActiveForSubjectAndMethod: true,
-          }),
-        ],
-        { concurrency: "unbounded" },
-      );
-
-      const active = yield* sessions.listActive();
-      const bearerVerification = yield* Effect.all([
-        sessions.verify(firstBearer.token).pipe(Effect.option),
-        sessions.verify(secondBearer.token).pipe(Effect.option),
-      ]);
-
-      expect(active).toHaveLength(2);
-      expect(active.find((entry) => entry.sessionId === browser.sessionId)).toBeDefined();
-      expect(
-        active.filter(
-          (entry) =>
-            entry.subject === "desktop-bootstrap" && entry.method === "bearer-access-token",
-        ),
-      ).toHaveLength(1);
-      expect(bearerVerification.filter(Option.isSome)).toHaveLength(1);
-    }).pipe(Effect.provide(layerSessionStore())),
-  );
-
-  it.effect("keeps the previous desktop session valid when replacement fails", () =>
+  it.effect("keeps the previous session valid when replacement fails", () =>
     Effect.gen(function* () {
       const sessions = yield* SessionStore.SessionStore;
       const sql = yield* SqlClient.SqlClient;
       const previous = yield* sessions.issue({
-        subject: "desktop-bootstrap",
+        subject: "one-time-token",
         method: "bearer-access-token",
       });
       yield* sql`
@@ -427,9 +369,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.lay
 
       const error = yield* sessions
         .issue({
-          subject: "desktop-bootstrap",
+          subject: "one-time-token",
           method: "bearer-access-token",
-          replaceActiveForSubjectAndMethod: true,
+          replaceSessionId: previous.sessionId,
         })
         .pipe(Effect.flip);
 

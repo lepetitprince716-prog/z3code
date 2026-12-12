@@ -62,8 +62,6 @@ const devServerInput = {
   port: 13_773,
   devUrl: undefined,
   dryRun: false,
-  share: false,
-  built: false,
   runArgs: ["--inspect", "secret-token-value"],
 } as const;
 
@@ -90,31 +88,6 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
           assert.equal(env.T3CODE_DEV_WEB_HOST, "127.0.0.1");
           assert.equal(env.VITE_DEV_SERVER_URL, "http://127.0.0.1:5733");
         }),
-    );
-
-    it.effect("turns product analytics off unless the developer opts in", () =>
-      Effect.gen(function* () {
-        const input = {
-          mode: "dev",
-          serverOffset: 0,
-          webOffset: 0,
-          t3Home: undefined,
-          browser: undefined,
-          autoBootstrapProjectFromCwd: undefined,
-          logWebSocketEvents: undefined,
-          host: undefined,
-          port: undefined,
-          devUrl: undefined,
-        } as const;
-        const byDefault = yield* createDevRunnerEnv({ ...input, baseEnv: {} });
-        const optedIn = yield* createDevRunnerEnv({
-          ...input,
-          baseEnv: { T3CODE_TELEMETRY_ENABLED: "true" },
-        });
-
-        assert.equal(byDefault.T3CODE_TELEMETRY_ENABLED, "false");
-        assert.equal(optedIn.T3CODE_TELEMETRY_ENABLED, "true");
-      }),
     );
 
     it.effect.each(["dev"] as const)("leaves the client backend URLs unset in %s mode", (mode) =>
@@ -147,26 +120,27 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
       }),
     );
 
-    it.effect("drops an inherited T3CODE_HOST and T3CODE_LAN from a parent T3 server", () =>
-      Effect.gen(function* () {
-        const env = yield* createDevRunnerEnv({
-          mode: "dev",
-          baseEnv: { T3CODE_PORT: "3773", T3CODE_HOST: "0.0.0.0", T3CODE_LAN: "true" },
-          serverOffset: 0,
-          webOffset: 0,
-          t3Home: undefined,
-          browser: undefined,
-          autoBootstrapProjectFromCwd: undefined,
-          logWebSocketEvents: undefined,
-          host: undefined,
-          port: undefined,
-          devUrl: undefined,
-        });
+    it.effect.each([{ host: undefined }, { host: "::" }])(
+      "passes only the dev runner's explicit host ($host) to the backend",
+      ({ host }) =>
+        Effect.gen(function* () {
+          const env = yield* createDevRunnerEnv({
+            mode: "dev",
+            baseEnv: { T3CODE_PORT: "3773", T3CODE_DEV_BACKEND_HOST: "127.0.0.1" },
+            serverOffset: 0,
+            webOffset: 0,
+            t3Home: undefined,
+            browser: undefined,
+            autoBootstrapProjectFromCwd: undefined,
+            logWebSocketEvents: undefined,
+            host,
+            port: undefined,
+            devUrl: undefined,
+          });
 
-        assert.equal(env.T3CODE_PORT, "13773");
-        assert.equal(env.T3CODE_HOST, undefined);
-        assert.equal(env.T3CODE_LAN, undefined);
-      }),
+          assert.equal(env.T3CODE_PORT, "13773");
+          assert.equal(env.T3CODE_DEV_BACKEND_HOST, host);
+        }),
     );
   });
 
@@ -226,97 +200,6 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
     // per-module waterfall pays a tailnet round trip per import level. The
     // runner defaults bundled dev on for the spawned stack, but only
     // defaults: an explicit T3CODE_BUNDLED_DEV (even "0") must pass through.
-    describe("--share spawn wiring", () => {
-      const shareSpawned = (input: {
-        readonly ambientBundledDev?: string | undefined;
-        readonly built?: boolean;
-        readonly host?: string;
-      }) =>
-        Effect.gen(function* () {
-          let captured: Record<string, string | undefined> | undefined;
-          let vpArgs: ReadonlyArray<string> = [];
-          const tailscaleCalls: Array<ReadonlyArray<string>> = [];
-          const spawnerLayer = Layer.succeed(
-            ChildProcessSpawner.ChildProcessSpawner,
-            ChildProcessSpawner.make((command) => {
-              const spawned = command as unknown as {
-                readonly command: string;
-                readonly args: ReadonlyArray<string>;
-                readonly options?: { readonly env?: Record<string, string | undefined> };
-              };
-              if (spawned.command === "vp") {
-                captured = spawned.options?.env;
-                vpArgs = spawned.args;
-                return Effect.succeed(mockProcess(0));
-              }
-              tailscaleCalls.push(spawned.args);
-              return Effect.succeed(
-                ChildProcessSpawner.makeHandle({
-                  pid: ChildProcessSpawner.ProcessId(2),
-                  exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
-                  exitStatus: Effect.succeed({
-                    _tag: "Exited",
-                    code: ChildProcessSpawner.ExitCode(0),
-                  }),
-                  isRunning: Effect.succeed(false),
-                  kill: () => Effect.void,
-                  unref: Effect.succeed(Effect.void),
-                  stdin: Sink.drain,
-                  stdout: spawned.args.includes("status")
-                    ? Stream.make(
-                        new TextEncoder().encode(
-                          JSON.stringify({ Self: { DNSName: "host.example.ts.net." } }),
-                        ),
-                      )
-                    : Stream.empty,
-                  stderr: Stream.empty,
-                  all: Stream.empty,
-                  getInputFd: () => Sink.drain,
-                  getOutputFd: () => Stream.empty,
-                }),
-              );
-            }),
-          );
-
-          yield* runDevRunnerWithInput({
-            ...devServerInput,
-            mode: "dev",
-            port: undefined,
-            share: true,
-            built: input.built ?? false,
-            host: input.host,
-          }).pipe(
-            Effect.provide(Layer.mergeAll(emptyConfigLayer, netServiceLayer, spawnerLayer)),
-            Effect.provideService(HostProcess.Platform, "linux"),
-            Effect.provideService(
-              HostProcess.Environment,
-              input.ambientBundledDev === undefined
-                ? {}
-                : { T3CODE_BUNDLED_DEV: input.ambientBundledDev },
-            ),
-          );
-
-          return { env: captured, vpArgs, tailscaleCalls };
-        });
-
-      it.effect("--built --host :: targets the IPv6 loopback a v6-only wildcard answers on", () =>
-        Effect.gen(function* () {
-          const { env, tailscaleCalls } = yield* shareSpawned({ built: true, host: "::" });
-          const serve = tailscaleCalls.find((args) => args.includes("--bg"));
-          assert.equal(serve?.at(-1), `http://[::1]:${env?.T3CODE_PORT}`);
-        }),
-      );
-
-      // The server binds 127.0.0.1 for `localhost`; the name could reach another account's ::1.
-      it.effect("--built --host localhost targets the backend's numeric loopback", () =>
-        Effect.gen(function* () {
-          const { env, tailscaleCalls } = yield* shareSpawned({ built: true, host: "localhost" });
-          const serve = tailscaleCalls.find((args) => args.includes("--bg"));
-          assert.equal(serve?.at(-1), `http://127.0.0.1:${env?.T3CODE_PORT}`);
-        }),
-      );
-    });
-
     describe("t3 home precedence", () => {
       const makeWorktree = Effect.acquireRelease(
         Effect.sync(() => {

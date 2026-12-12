@@ -1,4 +1,3 @@
-import * as Schema from "effect/Schema";
 import {
   AuthAccessWriteScope,
   AuthEnvironmentMaintainScope,
@@ -9,9 +8,7 @@ import {
   AuthSourceControlWriteScope,
   AuthTerminalOperateScope,
   type AuthEnvironmentScope,
-  mcpClientScopes,
 } from "./auth.ts";
-import { PeerLinkLinkPairingInput } from "./peerLink.ts";
 import { ORCHESTRATION_V2_WS_METHODS } from "./orchestrationV2.ts";
 import { WS_METHODS } from "./rpc.ts";
 
@@ -51,36 +48,15 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: AuthOrchestrationOperateScope,
   // Force stop kills agent processes, as Stop on a terminal does.
   [ORCHESTRATION_V2_WS_METHODS.forceStopThread]: AuthOrchestrationOperateScope,
-  // A guest link hands thread access to someone outside, like a pairing link.
-  [WS_METHODS.guestShareCreate]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksLink]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksUnlink]: AuthAccessWriteScope,
-  // A link lets every agent here reach the other environment: Settings' bar.
-  [WS_METHODS.peerLinksAnswerRequest]: AuthAccessWriteScope,
-  [WS_METHODS.peerLinksPairClient]: AuthAccessWriteScope,
-  [WS_METHODS.peerLinksPairLink]: AuthAccessWriteScope,
-  // Moving a thread ends its work here and starts it on the linked environment.
-  [WS_METHODS.threadHandoffStart]: AuthOrchestrationOperateScope,
-  [WS_METHODS.threadHandoffCancel]: AuthOrchestrationOperateScope,
-  [WS_METHODS.threadHandoffAdopt]: AuthOrchestrationOperateScope,
-  // Send stores and sends a report from a thread's turn: the bar of running that thread.
-  [WS_METHODS.agentFeedbackAnswerRequest]: AuthOrchestrationOperateScope,
 } as const;
 export type ClientGuardedRpcTag = keyof typeof CLIENT_GUARDED_RPC_SCOPES;
-const decodeLinkPairing = Schema.decodeUnknownSync(PeerLinkLinkPairingInput);
 
 export function clientRpcRequiredScopes(
   method: string,
-  input: unknown,
+  _input: unknown,
 ): readonly AuthEnvironmentScope[] {
-  // Handing out access takes holding it: the caller gets back a credential it can spend itself.
-  if (method === WS_METHODS.peerLinksPairLink && input !== undefined) {
-    const held = mcpClientScopes(decodeLinkPairing(input).access);
-    return [AuthAccessWriteScope, ...held];
-  }
-  if (method === WS_METHODS.guestShareCreate) {
-    return [AuthAccessWriteScope, AuthOrchestrationReadScope];
-  }
   // Checking a secret source resolves a caller-named reference and applies it to providers.
   if (method === WS_METHODS.serverCheckSecretSource) {
     return [AuthSettingsWriteScope, AuthProvidersManageScope];

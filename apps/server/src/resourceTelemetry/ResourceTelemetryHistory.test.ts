@@ -1,5 +1,4 @@
 import type {
-  DesktopHostTelemetrySnapshot,
   ResourceMonitorProcessSample,
   ResourceMonitorSnapshotEvent,
   ResourceTelemetryHealth,
@@ -85,11 +84,6 @@ const health: ResourceTelemetryHealth = {
     lastSampleAt: Option.none(),
     lastError: Option.none(),
   },
-  desktop: {
-    status: "healthy",
-    lastSampleAt: Option.none(),
-    lastError: Option.none(),
-  },
   sidecarVersion: Option.some("0.1.0"),
   sidecarPid: Option.some(400),
   restartCount: 0,
@@ -99,43 +93,8 @@ const health: ResourceTelemetryHealth = {
   inaccessibleProcessCount: 0,
 };
 
-function desktopSnapshot(): DesktopHostTelemetrySnapshot {
-  const sampledAt = DateTime.makeUnsafe(STARTED_AT_MS + 1_000);
-  return {
-    version: 1,
-    type: "desktopTelemetry",
-    sequence: 1,
-    sampledAtUnixMs: STARTED_AT_MS + 1_000,
-    electronPid: ELECTRON_PID,
-    power: {
-      source: "electron-main",
-      idle: "false",
-      idleSeconds: 0,
-      locked: "false",
-      suspended: false,
-      onBattery: "false",
-      lowPowerMode: "unknown",
-      thermalState: "nominal",
-      stale: false,
-      updatedAt: sampledAt,
-    },
-    speedLimitPercent: Option.none(),
-    electronProcesses: [
-      {
-        pid: ELECTRON_PID,
-        creationTimeMs: 20,
-        type: "Browser",
-        cpuPercent: 999,
-        idleWakeupsPerSecond: 999,
-        workingSetBytes: 999_999,
-        peakWorkingSetBytes: 999_999,
-      },
-    ],
-  };
-}
-
 describe("buildResourceTelemetryHistory", () => {
-  it("replays native snapshots on demand without applying current Electron metrics", () => {
+  it("replays native snapshots with recorded external process identities", () => {
     const history = buildResourceTelemetryHistory({
       readAt: DateTime.makeUnsafe(STARTED_AT_MS + 2_000),
       windowMs: 10_000,
@@ -143,10 +102,13 @@ describe("buildResourceTelemetryHistory", () => {
       sampleIntervalMs: 1_000,
       serverPid: SERVER_PID,
       sidecarPid: Option.some(400),
-      desktopSnapshot: Option.some(desktopSnapshot()),
       snapshots: [
-        snapshot(1, STARTED_AT_MS, 100, 1_000, { externalProcesses: undefined }),
-        snapshot(2, STARTED_AT_MS + 1_000, 350, 5_000, { externalProcesses: undefined }),
+        snapshot(1, STARTED_AT_MS, 100, 1_000, {
+          externalProcesses: [{ pid: ELECTRON_PID, startTimeMs: 20 }],
+        }),
+        snapshot(2, STARTED_AT_MS + 1_000, 350, 5_000, {
+          externalProcesses: [{ pid: ELECTRON_PID, startTimeMs: 20 }],
+        }),
       ],
       health,
     });
@@ -182,7 +144,6 @@ describe("buildResourceTelemetryHistory", () => {
       sampleIntervalMs: 1_000,
       serverPid: SERVER_PID,
       sidecarPid: Option.none(),
-      desktopSnapshot: Option.none(),
       snapshots: initialSnapshots,
       health,
     });
@@ -199,7 +160,6 @@ describe("buildResourceTelemetryHistory", () => {
       sampleIntervalMs: 1_000,
       serverPid: SERVER_PID,
       sidecarPid: Option.none(),
-      desktopSnapshot: Option.none(),
       snapshots: nextSnapshots,
       health,
     });
@@ -219,7 +179,6 @@ describe("buildResourceTelemetryHistory", () => {
       sampleIntervalMs: 1_000,
       serverPid: SERVER_PID,
       sidecarPid: Option.none(),
-      desktopSnapshot: Option.none(),
       snapshots: nextSnapshots,
       health,
     });
@@ -254,7 +213,6 @@ describe("buildResourceTelemetryHistory", () => {
       sampleIntervalMs: 1_000,
       serverPid: SERVER_PID,
       sidecarPid: Option.none(),
-      desktopSnapshot: Option.none(),
       snapshots: snapshots.slice(0, 3),
       health,
     });
@@ -270,7 +228,6 @@ describe("buildResourceTelemetryHistory", () => {
       sampleIntervalMs: 1_000,
       serverPid: SERVER_PID,
       sidecarPid: Option.none(),
-      desktopSnapshot: Option.none(),
       snapshots,
       health,
     });
@@ -281,7 +238,6 @@ describe("buildResourceTelemetryHistory", () => {
       sampleIntervalMs: 1_000,
       serverPid: SERVER_PID,
       sidecarPid: Option.none(),
-      desktopSnapshot: Option.none(),
       snapshots,
       health,
     });
@@ -325,7 +281,6 @@ describe("buildResourceTelemetryHistory", () => {
       sampleIntervalMs: 1_000,
       serverPid: SERVER_PID,
       sidecarPid: Option.none(),
-      desktopSnapshot: Option.none(),
       snapshots: snapshots.slice(0, 7),
       health,
     });
@@ -366,7 +321,6 @@ describe("buildResourceTelemetryHistory", () => {
         sampleIntervalMs: 1_000,
         serverPid: SERVER_PID,
         sidecarPid: Option.none(),
-        desktopSnapshot: Option.none(),
         snapshots: secondSnapshots,
         health,
       });
@@ -377,7 +331,6 @@ describe("buildResourceTelemetryHistory", () => {
         sampleIntervalMs: 1_000,
         serverPid: SERVER_PID,
         sidecarPid: Option.none(),
-        desktopSnapshot: Option.none(),
         snapshots: secondSnapshots,
         health,
       });
@@ -497,7 +450,6 @@ describe("buildResourceTelemetryHistory", () => {
       sampleIntervalMs: 1_000,
       serverPid: SERVER_PID,
       sidecarPid: Option.none(),
-      desktopSnapshot: Option.none(),
       snapshots: initialSnapshots,
       health,
     });
@@ -585,7 +537,6 @@ describe("buildResourceTelemetryHistory", () => {
         sampleIntervalMs: 1_000,
         serverPid: SERVER_PID,
         sidecarPid: Option.none(),
-        desktopSnapshot: Option.none(),
         snapshots: testCase.secondSnapshots,
         health,
       });
@@ -596,7 +547,6 @@ describe("buildResourceTelemetryHistory", () => {
         sampleIntervalMs: 1_000,
         serverPid: SERVER_PID,
         sidecarPid: Option.none(),
-        desktopSnapshot: Option.none(),
         snapshots: testCase.secondSnapshots,
         health,
       });
@@ -636,7 +586,6 @@ describe("buildResourceTelemetryHistory", () => {
       sampleIntervalMs: 1_000,
       serverPid: SERVER_PID,
       sidecarPid: Option.none(),
-      desktopSnapshot: Option.none(),
       snapshots: allSnapshots.slice(0, 8),
       health,
     });
@@ -654,7 +603,6 @@ describe("buildResourceTelemetryHistory", () => {
       sampleIntervalMs: 1_000,
       serverPid: SERVER_PID,
       sidecarPid: Option.none(),
-      desktopSnapshot: Option.none(),
       snapshots: secondWindowSnapshots,
       health,
     });
@@ -665,7 +613,6 @@ describe("buildResourceTelemetryHistory", () => {
       sampleIntervalMs: 1_000,
       serverPid: SERVER_PID,
       sidecarPid: Option.none(),
-      desktopSnapshot: Option.none(),
       snapshots: secondWindowSnapshots,
       health,
     });
@@ -699,7 +646,6 @@ describe("buildResourceTelemetryHistory", () => {
         sampleIntervalMs: 1_000,
         serverPid: SERVER_PID,
         sidecarPid: Option.none(),
-        desktopSnapshot: Option.none(),
         snapshots: samples,
         health,
       });
@@ -708,7 +654,7 @@ describe("buildResourceTelemetryHistory", () => {
     }
   });
 
-  it("returns a full response when snapshots omit externalProcesses and desktop identity reclassifies an interior bucket", () => {
+  it("preserves historical I/O and uses incremental reads for snapshots with explicit empty roots", () => {
     const bucketMs = 10_000;
     const windowMs = 60_000;
     const firstReadAtMs = STARTED_AT_MS + 63_000;
@@ -759,7 +705,6 @@ describe("buildResourceTelemetryHistory", () => {
       sampleIntervalMs: 1_000,
       serverPid: SERVER_PID,
       sidecarPid: Option.none(),
-      desktopSnapshot: Option.none(),
       snapshots: legacySnapshots.slice(0, 5),
       health,
     });
@@ -771,80 +716,7 @@ describe("buildResourceTelemetryHistory", () => {
     );
     expect(twentySecondFirst?.ioWriteBytes).toBe(4_000);
 
-    const reclassified = buildResourceTelemetryHistory({
-      readAt: DateTime.makeUnsafe(secondReadAtMs),
-      windowMs,
-      bucketMs,
-      sinceTimestamp: lastStartedAtMs,
-      sampleIntervalMs: 1_000,
-      serverPid: SERVER_PID,
-      sidecarPid: Option.none(),
-      desktopSnapshot: Option.some(desktopSnapshot()),
-      snapshots: legacySnapshots,
-      health,
-    });
-    const fullReclassified = buildResourceTelemetryHistory({
-      readAt: DateTime.makeUnsafe(secondReadAtMs),
-      windowMs,
-      bucketMs,
-      sampleIntervalMs: 1_000,
-      serverPid: SERVER_PID,
-      sidecarPid: Option.none(),
-      desktopSnapshot: Option.some(desktopSnapshot()),
-      snapshots: legacySnapshots,
-      health,
-    });
-    expect(reclassified.incremental).toBeUndefined();
-    expect(reclassified.buckets).toEqual(fullReclassified.buckets);
-    expect(reclassified.legacyBackendBuckets).toEqual(fullReclassified.legacyBackendBuckets);
-    expect(
-      reclassified.legacyBackendBuckets.find(
-        (bucket) => DateTime.toEpochMillis(bucket.startedAt) === STARTED_AT_MS + 20_000,
-      )?.ioWriteBytes,
-    ).toBe(0);
-
-    const clearedDesktop = buildResourceTelemetryHistory({
-      readAt: DateTime.makeUnsafe(secondReadAtMs),
-      windowMs,
-      bucketMs,
-      sinceTimestamp: lastStartedAtMs,
-      sampleIntervalMs: 1_000,
-      serverPid: SERVER_PID,
-      sidecarPid: Option.none(),
-      desktopSnapshot: Option.none(),
-      snapshots: legacySnapshots,
-      health,
-    });
-    expect(clearedDesktop.incremental).toBeUndefined();
-    expect(clearedDesktop.legacyBackendBuckets).toHaveLength(fullReclassified.buckets.length);
-
-    // Even when only the preceding baseline snapshot omits externalProcesses, in-window snapshots
-    // with pid-only externalProcesses inherit its classification.
-    const mixedSnapshots = [
-      legacySnapshots[0]!,
-      ...buildSnapshots([{ pid: ELECTRON_PID }]).slice(1),
-    ];
-    const mixedSecond = buildResourceTelemetryHistory({
-      readAt: DateTime.makeUnsafe(secondReadAtMs),
-      windowMs,
-      bucketMs,
-      sinceTimestamp: lastStartedAtMs,
-      sampleIntervalMs: 1_000,
-      serverPid: SERVER_PID,
-      sidecarPid: Option.none(),
-      desktopSnapshot: Option.some(desktopSnapshot()),
-      snapshots: mixedSnapshots,
-      health,
-    });
-    expect(mixedSecond.incremental).toBeUndefined();
-    expect(
-      mixedSecond.legacyBackendBuckets.find(
-        (bucket) => DateTime.toEpochMillis(bucket.startedAt) === STARTED_AT_MS + 20_000,
-      )?.ioWriteBytes,
-    ).toBe(0);
-
-    // Explicit empty externalProcesses records no desktop roots, so desktopSnapshot changes cannot
-    // reclassify historical buckets and incremental slicing stays enabled.
+    // Explicit empty externalProcesses records no external roots.
     const explicitEmptySnapshots = buildSnapshots([]);
     const explicitDelta = buildResourceTelemetryHistory({
       readAt: DateTime.makeUnsafe(secondReadAtMs),
@@ -854,7 +726,6 @@ describe("buildResourceTelemetryHistory", () => {
       sampleIntervalMs: 1_000,
       serverPid: SERVER_PID,
       sidecarPid: Option.none(),
-      desktopSnapshot: Option.some(desktopSnapshot()),
       snapshots: explicitEmptySnapshots,
       health,
     });
@@ -865,7 +736,6 @@ describe("buildResourceTelemetryHistory", () => {
       sampleIntervalMs: 1_000,
       serverPid: SERVER_PID,
       sidecarPid: Option.none(),
-      desktopSnapshot: Option.some(desktopSnapshot()),
       snapshots: explicitEmptySnapshots,
       health,
     });

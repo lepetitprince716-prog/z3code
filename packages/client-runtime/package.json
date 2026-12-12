@@ -87,10 +87,6 @@
       "types": "./src/worktreeSetup.ts",
       "default": "./src/worktreeSetup.ts"
     },
-    "./load-balancing": {
-      "types": "./src/load-balancing.ts",
-      "default": "./src/load-balancing.ts"
-    },
     "./project-favicon-cache": {
       "types": "./src/projectFaviconCache.ts",
       "default": "./src/projectFaviconCache.ts"
@@ -99,21 +95,9 @@
       "types": "./src/userMessage.ts",
       "default": "./src/userMessage.ts"
     },
-    "./prompt-links": {
-      "types": "./src/promptLinks.ts",
-      "default": "./src/promptLinks.ts"
-    },
     "./secret-request": {
       "types": "./src/secretRequest.ts",
       "default": "./src/secretRequest.ts"
-    },
-    "./feedback-request": {
-      "types": "./src/feedbackRequest.ts",
-      "default": "./src/feedbackRequest.ts"
-    },
-    "./handoff-request": {
-      "types": "./src/handoffRequest.ts",
-      "default": "./src/handoffRequest.ts"
     },
     "./link-batch": {
       "types": "./src/linkBatch.ts",
@@ -154,10 +138,6 @@
     "./authorization": {
       "types": "./src/authorization/index.ts",
       "default": "./src/authorization/index.ts"
-    },
-    "./connect-device-notices": {
-      "types": "./src/connectDeviceNotices.ts",
-      "default": "./src/connectDeviceNotices.ts"
     },
     "./host-pressure-dismissals": {
       "types": "./src/hostPressureDismissals.ts",
@@ -223,10 +203,6 @@
       "types": "./src/t3ToolSummary.ts",
       "default": "./src/t3ToolSummary.ts"
     },
-    "./relay": {
-      "types": "./src/relay/index.ts",
-      "default": "./src/relay/index.ts"
-    },
     "./state/revisionedQuery": {
       "types": "./src/state/revisionedQuery.ts",
       "default": "./src/state/revisionedQuery.ts"
@@ -283,10 +259,6 @@
       "types": "./src/state/commandOutput.ts",
       "default": "./src/state/commandOutput.ts"
     },
-    "./state/guest-share": {
-      "types": "./src/state/guestShare.ts",
-      "default": "./src/state/guestShare.ts"
-    },
     "./state/item-support": {
       "types": "./src/state/itemSupport.ts",
       "default": "./src/state/itemSupport.ts"
@@ -299,14 +271,6 @@
       "types": "./src/state/orchestration.ts",
       "default": "./src/state/orchestration.ts"
     },
-    "./state/thread-stream": {
-      "types": "./src/state/threadStream.ts",
-      "default": "./src/state/threadStream.ts"
-    },
-    "./state/thread-history-merge": {
-      "types": "./src/state/threadHistoryMerge.ts",
-      "default": "./src/state/threadHistoryMerge.ts"
-    },
     "./state/orchestration-v2-projection": {
       "types": "./src/state/orchestrationV2Projection.ts",
       "default": "./src/state/orchestrationV2Projection.ts"
@@ -318,14 +282,6 @@
     "./state/peerLinks": {
       "types": "./src/state/peerLinks.ts",
       "default": "./src/state/peerLinks.ts"
-    },
-    "./state/environmentHttpAuth": {
-      "types": "./src/state/environmentHttpAuth.ts",
-      "default": "./src/state/environmentHttpAuth.ts"
-    },
-    "./state/connectMcpApproval": {
-      "types": "./src/state/connectMcpApproval.ts",
-      "default": "./src/state/connectMcpApproval.ts"
     },
     "./state/peerPairingCode": {
       "types": "./src/state/peerPairingCode.ts",
@@ -347,10 +303,6 @@
       "types": "./src/state/projectGrouping.ts",
       "default": "./src/state/projectGrouping.ts"
     },
-    "./state/relay": {
-      "types": "./src/state/relayDiscovery.ts",
-      "default": "./src/state/relayDiscovery.ts"
-    },
     "./state/runtime": {
       "types": "./src/state/runtime.ts",
       "default": "./src/state/runtime.ts"
@@ -366,10 +318,6 @@
     "./state/server": {
       "types": "./src/state/server.ts",
       "default": "./src/state/server.ts"
-    },
-    "./state/outdatedServerUpdate": {
-      "types": "./src/state/outdatedServerUpdate.ts",
-      "default": "./src/state/outdatedServerUpdate.ts"
     },
     "./state/session": {
       "types": "./src/state/session.ts",

@@ -2,31 +2,19 @@ import {
   type AuthMcpApprovalDecision,
   type AuthMcpApprovalDetails,
   type AuthMcpClientAccess,
-  isRuntimeModeAbove,
-  parseMcpApprovalCode,
 } from "@t3tools/contracts";
 import { isLoopbackHost } from "@t3tools/shared/loopbackHost";
 
-/**
- * The picker's access, lowered to a managed ceiling: the user's choice, else Auto for a typed
- * code, else Read only, since approving without a code says nothing about what the user wants.
- */
 export function resolveMcpAccess(
   requested: AuthMcpClientAccess | null,
-  ceiling: AuthMcpApprovalDetails["runtimeModeCeiling"],
   hasCode: boolean,
 ): AuthMcpClientAccess {
-  const access = requested ?? (hasCode ? "auto" : "read-only");
-  return access !== "read-only" &&
-    ceiling !== undefined &&
-    isRuntimeModeAbove(access, ceiling.maxRuntimeMode)
-    ? ceiling.maxRuntimeMode
-    : access;
+  return requested ?? (hasCode ? "auto" : "read-only");
 }
 
 /**
  * What Approve sends. A typed code is always checked as a code, even when the browser's
- * session could approve, and a level-bound code sends its own level. Null: nothing to send.
+ * session could approve. Null: nothing to send.
  */
 export function resolveApprovalDecision(input: {
   readonly code: string;
@@ -37,7 +25,7 @@ export function resolveApprovalDecision(input: {
   if (code.length > 0) {
     return {
       _tag: "pairing-code",
-      access: parseMcpApprovalCode(code)?.access ?? input.access,
+      access: input.access,
       code,
     };
   }

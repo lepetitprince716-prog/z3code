@@ -239,33 +239,9 @@
       "types": "./src/dpop.ts",
       "import": "./src/dpop.ts"
     },
-    "./desktopBootstrapToken": {
-      "types": "./src/desktopBootstrapToken.ts",
-      "import": "./src/desktopBootstrapToken.ts"
-    },
-    "./desktopReadinessProof": {
-      "types": "./src/desktopReadinessProof.ts",
-      "import": "./src/desktopReadinessProof.ts"
-    },
     "./dpopCommon": {
       "types": "./src/dpopCommon.ts",
       "import": "./src/dpopCommon.ts"
-    },
-    "./telemetryId": {
-      "types": "./src/telemetryId.ts",
-      "import": "./src/telemetryId.ts"
-    },
-    "./relayAuth": {
-      "types": "./src/relayAuth.ts",
-      "import": "./src/relayAuth.ts"
-    },
-    "./relayUrl": {
-      "types": "./src/relayUrl.ts",
-      "import": "./src/relayUrl.ts"
-    },
-    "./relayJwt": {
-      "types": "./src/relayJwt.ts",
-      "import": "./src/relayJwt.ts"
     },
     "./oauthScope": {
       "types": "./src/oauthScope.ts",
@@ -282,10 +258,6 @@
     "./cliArgs": {
       "types": "./src/cliArgs.ts",
       "import": "./src/cliArgs.ts"
-    },
-    "./connectAuth": {
-      "types": "./src/connectAuth.ts",
-      "import": "./src/connectAuth.ts"
     },
     "./symlink": {
       "types": "./src/symlink.ts",
@@ -323,10 +295,6 @@
       "types": "./src/assistantCitations.ts",
       "import": "./src/assistantCitations.ts"
     },
-    "./promptLinks": {
-      "types": "./src/promptLinks.ts",
-      "import": "./src/promptLinks.ts"
-    },
     "./threadLinks": {
       "types": "./src/threadLinks.ts",
       "import": "./src/threadLinks.ts"
@@ -354,14 +322,6 @@
     "./terminalLabels": {
       "types": "./src/terminalLabels.ts",
       "import": "./src/terminalLabels.ts"
-    },
-    "./relayClient": {
-      "types": "./src/relayClient.ts",
-      "import": "./src/relayClient.ts"
-    },
-    "./relayTracing": {
-      "types": "./src/relayTracing.ts",
-      "import": "./src/relayTracing.ts"
     },
     "./mediaPreview": {
       "types": "./src/mediaPreview.ts",
@@ -395,10 +355,6 @@
       "types": "./src/AgentScope.ts",
       "import": "./src/AgentScope.ts"
     },
-    "./managedPolicyFile": {
-      "types": "./src/managedPolicyFile.ts",
-      "import": "./src/managedPolicyFile.ts"
-    },
     "./FeatureFlags": {
       "types": "./src/FeatureFlags.ts",
       "import": "./src/FeatureFlags.ts"
@@ -422,10 +378,6 @@
     "./databaseMigrationLog": {
       "types": "./src/databaseMigrationLog.ts",
       "import": "./src/databaseMigrationLog.ts"
-    },
-    "./httpReadiness": {
-      "types": "./src/httpReadiness.ts",
-      "import": "./src/httpReadiness.ts"
     },
     "./devHome": {
       "types": "./src/devHome.ts",
@@ -498,10 +450,6 @@
     "./hostClassification": {
       "types": "./src/hostClassification.ts",
       "import": "./src/hostClassification.ts"
-    },
-    "./cliRelease": {
-      "types": "./src/cliRelease.ts",
-      "import": "./src/cliRelease.ts"
     },
     "./gitPatchPath": {
       "types": "./src/gitPatchPath.ts",
@@ -647,10 +595,6 @@
       "types": "./src/toolActivityCopy.ts",
       "import": "./src/toolActivityCopy.ts"
     },
-    "./promptLinksCopy": {
-      "types": "./src/promptLinksCopy.ts",
-      "import": "./src/promptLinksCopy.ts"
-    },
     "./paletteSearchCopy": {
       "types": "./src/paletteSearchCopy.ts",
       "import": "./src/paletteSearchCopy.ts"
@@ -666,10 +610,6 @@
     "./assistantInsights": {
       "types": "./src/assistantInsights.ts",
       "import": "./src/assistantInsights.ts"
-    },
-    "./hostRequest": {
-      "types": "./src/hostRequest.ts",
-      "import": "./src/hostRequest.ts"
     },
     "./turnFoldReplies": {
       "types": "./src/turnFoldReplies.ts",

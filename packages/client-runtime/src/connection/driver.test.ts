@@ -14,24 +14,22 @@ import {
   BearerConnectionTarget,
   ConnectionBlockedError,
   ConnectionTransientError,
-  RelayConnectionTarget,
-  SshConnectionTarget,
   type PreparedConnection,
 } from "./model.ts";
 import * as ConnectionResolver from "./resolver.ts";
 
-const sshTarget = (connectionId: string) =>
-  new SshConnectionTarget({
+const directTarget = (connectionId: string) =>
+  new BearerConnectionTarget({
     environmentId: EnvironmentId.make("environment-1"),
     label: "Test environment",
     connectionId,
   });
 
 const ENTRY: ConnectionCatalogEntry = {
-  target: sshTarget("ssh-first"),
+  target: directTarget("direct-first"),
   profile: Option.none(),
   enabled: true,
-  alternateRoutes: [{ target: sshTarget("ssh-second"), profile: Option.none() }],
+  alternateRoutes: [{ target: directTarget("direct-second"), profile: Option.none() }],
 };
 
 describe("ConnectionDriver", () => {
@@ -132,7 +130,7 @@ describe("ConnectionDriver", () => {
           ...environment,
           connectionId: "still-silent",
         });
-        const relay = new RelayConnectionTarget(environment);
+        const relay = new BearerConnectionTarget({ ...environment, connectionId: "remote-route" });
         const connection = {
           prepared: { target: secondLate } as PreparedConnection,
           session: {} as RpcSession.RpcSession,
@@ -204,90 +202,6 @@ describe("ConnectionDriver", () => {
       }),
   );
 
-  describe("publish-only relay", () => {
-    const environment = { environmentId: EnvironmentId.make("environment-1"), label: "Host" };
-    const relay = {
-      target: new RelayConnectionTarget(environment),
-      profile: Option.none(),
-      failure: new ConnectionBlockedError({
-        reason: "permission",
-        hop: "tunnel",
-        failureCause: "tunnel_not_enabled",
-        detail: "The host only publishes activity.",
-      }),
-    };
-    const unreachable = {
-      target: new BearerConnectionTarget({ ...environment, connectionId: "unreachable" }),
-      profile: Option.none(),
-      failure: new ConnectionTransientError({
-        reason: "transport",
-        detail: "The host is restarting.",
-      }),
-    };
-
-    it.effect.each([
-      {
-        name: "keeps the refusal when relay is the only route",
-        primary: relay,
-        alternates: [],
-        expected: relay.failure,
-      },
-      {
-        name: "allows retries when a direct route cannot reach the host",
-        primary: unreachable,
-        alternates: [relay],
-        expected: unreachable.failure,
-      },
-    ])("$name", ({ primary, alternates, expected }) =>
-      Effect.gen(function* () {
-        const routes = [primary, ...alternates];
-        const error = yield* ConnectionDriver.connectOverRoutes(
-          {
-            target: primary.target,
-            profile: primary.profile,
-            enabled: true,
-            alternateRoutes: alternates,
-          },
-          (route) =>
-            Effect.succeed<ConnectionDriver.RouteCheck>(
-              route.target === relay.target ? "unchecked" : "silent",
-            ),
-          (route) => Effect.fail(routes.find(({ target }) => target === route.target)!.failure),
-        ).pipe(Effect.scoped, Effect.flip);
-
-        expect(error).toBe(expected);
-      }),
-    );
-
-    it.effect("still tries a later silent direct route after the first one fails", () =>
-      Effect.gen(function* () {
-        const usable = new BearerConnectionTarget({ ...environment, connectionId: "usable" });
-        const connection = {
-          prepared: { target: usable } as PreparedConnection,
-          session: {} as RpcSession.RpcSession,
-        };
-        const lease = yield* ConnectionDriver.connectOverRoutes(
-          {
-            target: unreachable.target,
-            profile: Option.none(),
-            enabled: true,
-            alternateRoutes: [{ target: usable, profile: Option.none() }, relay],
-          },
-          (route) =>
-            Effect.succeed<ConnectionDriver.RouteCheck>(
-              route.target === relay.target ? "unchecked" : "silent",
-            ),
-          (route) =>
-            route.target === usable
-              ? Effect.succeed(connection)
-              : Effect.fail(route.target === relay.target ? relay.failure : unreachable.failure),
-        ).pipe(Effect.scoped);
-
-        expect(lease.prepared).toBe(connection.prepared);
-      }),
-    );
-  });
-
   describe("direct-header bearer handshake diagnosis", () => {
     const environmentId = EnvironmentId.make("environment-1");
     const target = new BearerConnectionTarget({
@@ -305,7 +219,6 @@ describe("ConnectionDriver", () => {
       reason: "transport",
       detail: "Mac mini could not establish a WebSocket connection.",
       hop: "server",
-      via: "direct",
     });
 
     const makeDriverLayer = (input: {
@@ -338,10 +251,8 @@ describe("ConnectionDriver", () => {
             Layer.succeed(RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization, {
               authorizeBearer: () => Effect.die("unused"),
               rememberCheckedDescriptor: () => Effect.void,
-              authorizeDpop: () => Effect.die("unused"),
               authorizeDirectDpop: () => Effect.die("unused"),
               authorizeDirectDpopHttp: () => Effect.die("unused"),
-              authorizeDpopHttp: () => Effect.die("unused"),
               renewDpopBeforeExpiry: () => Effect.void,
             }),
             FetchHttpClient.layer.pipe(
@@ -392,7 +303,6 @@ describe("ConnectionDriver", () => {
             reason: "authentication",
             failureCause: expectedCause,
             hop: "server",
-            via: "direct",
             traceId: `trace-${credentialFailureReason}`,
           });
           expect(fetchCalls).toEqual(["https://host.example.test/api/auth/websocket-ticket/rpc"]);

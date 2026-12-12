@@ -28,7 +28,11 @@ const importAll =
 
 describe("importPastedComposerText", () => {
   it("pastes a copied thread link back as the chip it was copied from", () => {
-    const target = threadChipCopyTarget(thread, "Fix the login flow");
+    const target = threadChipCopyTarget(
+      thread,
+      "Fix the login flow",
+      "https://workstation.example.test",
+    );
     const imported: Array<ComposerContextClipboardFragment> = [];
     const text = importPastedComposerText(
       clipboard({
@@ -48,7 +52,7 @@ describe("importPastedComposerText", () => {
     );
     expect(text).toBe(chip("Login"));
     const withBrackets = clipboard({
-      "text/plain": String.raw`[Fix \[login\]](https://app.t3.codes/threads/env-1/thread-1)`,
+      "text/plain": String.raw`[Fix \[login\]](t3-thread://v2/env-1/thread-1)`,
     });
     expect(importPastedComposerText(withBrackets, importAll([]))).toBe(chip("Fix login"));
   });

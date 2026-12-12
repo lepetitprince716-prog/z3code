@@ -4,7 +4,6 @@ import { use } from "react";
 import { T, useGT, useMessages } from "gt-react";
 
 import { shortcutLabelForCommand } from "../keybindings";
-import { useManagedPolicy } from "../state/managedPolicy";
 import {
   RuntimeModeLimitsTargetContext,
   runtimeModeLimitsTarget,
@@ -47,7 +46,6 @@ export function ComposerContextPermissions(props: {
   const limitsFor = runtimeModeLimitsTarget(props.environmentId, props.instanceId, props.cwd);
   const options = resolveRuntimeModeOptions(
     modes,
-    useManagedPolicy(props.environmentId),
     messages,
     useProviderRuntimeModeLimits(limitsFor),
   );

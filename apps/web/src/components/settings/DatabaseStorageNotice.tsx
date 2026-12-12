@@ -84,7 +84,7 @@ export function DatabaseStorageNotice({
         description={
           visible.every((recommendation) => recommendation.reclaimable)
             ? gt`These databases still hold space freed by history cleanup.`
-            : gt`These databases still hold space freed by history cleanup. Run the command on each machine to reclaim it. It restarts the background service. Quit the desktop app first if it hosts the environment.`
+            : gt`These databases still hold space freed by history cleanup. Stop the server on each machine before running the repair command.`
         }
       />
       {visible.map(({ environmentId, status, label, reclaimable }) => {

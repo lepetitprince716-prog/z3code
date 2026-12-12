@@ -1,35 +1,14 @@
 import { assert, describe, it } from "@effect/vitest";
-import {
-  AuthSessionId,
-  RpcClientId,
-  type HostPowerSnapshot,
-  type ClientActivityReportInput,
-} from "@t3tools/contracts";
+import { AuthSessionId, RpcClientId, type ClientActivityReportInput } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as PubSub from "effect/PubSub";
-import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerSettings from "../serverSettings.ts";
 import * as BackgroundPolicy from "./BackgroundPolicy.ts";
-import * as HostPowerMonitor from "./HostPowerMonitor.ts";
 
 const TEST_NOW = DateTime.makeUnsafe("2026-05-13T00:00:00.000Z");
-
-const nominalHostPower: HostPowerSnapshot = {
-  source: "unknown",
-  idle: "unknown",
-  idleSeconds: null,
-  locked: "unknown",
-  suspended: false,
-  onBattery: "unknown",
-  lowPowerMode: "unknown",
-  thermalState: "unknown",
-  stale: true,
-  updatedAt: TEST_NOW,
-};
 
 function makeReport(overrides: Partial<ClientActivityReportInput> = {}): ClientActivityReportInput {
   return {
@@ -45,29 +24,8 @@ function makeReport(overrides: Partial<ClientActivityReportInput> = {}): ClientA
   };
 }
 
-function layerFor(
-  hostPower: HostPowerSnapshot,
-  settingsOverrides: Parameters<typeof ServerSettings.layerTest>[0] = {},
-) {
-  const layerHost = Layer.effect(
-    HostPowerMonitor.HostPowerMonitor,
-    Effect.gen(function* () {
-      const changes = yield* PubSub.sliding<HostPowerSnapshot>(1);
-      let snapshot = hostPower;
-      return HostPowerMonitor.HostPowerMonitor.of({
-        snapshot: Effect.sync(() => snapshot),
-        report: (next) =>
-          Effect.sync(() => {
-            snapshot = next;
-          }).pipe(Effect.andThen(PubSub.publish(changes, next)), Effect.asVoid),
-        streamChanges: Stream.fromPubSub(changes),
-      });
-    }),
-  );
-  return BackgroundPolicy.layer.pipe(
-    Layer.provide(Layer.merge(layerHost, ServerSettings.layerTest(settingsOverrides))),
-  );
-}
+const layerFor = (settings?: Parameters<typeof ServerSettings.layerTest>[0]) =>
+  BackgroundPolicy.layer.pipe(Layer.provide(ServerSettings.layerTest(settings)));
 
 describe("BackgroundPolicy", () => {
   it.effect("removes all leases for a disconnected websocket connection", () =>
@@ -84,7 +42,7 @@ describe("BackgroundPolicy", () => {
       assert.equal(snapshot.activeForegroundLeaseCount, 0);
       assert.deepStrictEqual(snapshot.activeScopeKeys, []);
       assert.equal(snapshot.shouldRunOpportunisticWork, false);
-    }).pipe(Effect.provide(layerFor(nominalHostPower))),
+    }).pipe(Effect.provide(layerFor())),
   );
 
   it.effect("keeps leases from another session when rpc client ids are reused", () =>
@@ -108,20 +66,7 @@ describe("BackgroundPolicy", () => {
       assert.equal(snapshot.activeForegroundLeaseCount, 1);
       assert.equal(snapshot.leases[0]?.sessionId, AuthSessionId.make("session-2"));
       assert.equal(snapshot.leases[0]?.clientId, "client-2");
-    }).pipe(Effect.provide(layerFor(nominalHostPower))),
-  );
-
-  it.effect("host work follows host constraints without any client lease", () =>
-    Effect.gen(function* () {
-      const nominal = yield* BackgroundPolicy.BackgroundPolicy.pipe(
-        Effect.provide(layerFor({ ...nominalHostPower, stale: false })),
-      );
-      assert.equal(yield* nominal.shouldRunHostWork, true);
-      const locked = yield* BackgroundPolicy.BackgroundPolicy.pipe(
-        Effect.provide(layerFor({ ...nominalHostPower, locked: "true", stale: false })),
-      );
-      assert.equal(yield* locked.shouldRunHostWork, false);
-    }),
+    }).pipe(Effect.provide(layerFor())),
   );
 
   it.effect("keeps background demand visible while preventing scoped work", () =>
@@ -137,7 +82,7 @@ describe("BackgroundPolicy", () => {
       assert.equal(snapshot.activeForegroundLeaseCount, 0);
       assert.deepStrictEqual(snapshot.activeScopeKeys, ["vcs-status:/repo"]);
       assert.equal(yield* policy.shouldRunScopeWork({ type: "vcs-status", cwd: "/repo" }), false);
-    }).pipe(Effect.provide(layerFor(nominalHostPower))),
+    }).pipe(Effect.provide(layerFor())),
   );
 
   it.effect(
@@ -174,9 +119,7 @@ describe("BackgroundPolicy", () => {
 
         yield* TestClock.adjust("50 seconds");
         assert.equal(yield* policy.shouldRunScopeWork(scope), false);
-      }).pipe(
-        Effect.provide(layerFor(nominalHostPower, { backgroundActivityProfile: "performance" })),
-      ),
+      }).pipe(Effect.provide(layerFor({ backgroundActivityProfile: "performance" }))),
   );
 
   it.effect("keeps scoped work active after a recently used visible window loses focus", () =>
@@ -192,30 +135,6 @@ describe("BackgroundPolicy", () => {
       assert.equal(snapshot.activeForegroundLeaseCount, 1);
       assert.equal(snapshot.shouldRunOpportunisticWork, true);
       assert.equal(yield* policy.shouldRunScopeWork({ type: "vcs-status", cwd: "/repo" }), true);
-    }).pipe(Effect.provide(layerFor(nominalHostPower))),
-  );
-
-  it.effect("battery saver profile pauses scoped work on battery", () =>
-    Effect.gen(function* () {
-      const policy = yield* BackgroundPolicy.BackgroundPolicy;
-      yield* policy.reportClientActivity(
-        AuthSessionId.make("session-1"),
-        RpcClientId.make(1),
-        makeReport(),
-      );
-
-      assert.equal(yield* policy.shouldRunScopeWork({ type: "vcs-status", cwd: "/repo" }), false);
-    }).pipe(
-      Effect.provide(
-        layerFor(
-          {
-            ...nominalHostPower,
-            onBattery: "true",
-            stale: false,
-          },
-          { backgroundActivityProfile: "battery-saver" },
-        ),
-      ),
-    ),
+    }).pipe(Effect.provide(layerFor())),
   );
 });

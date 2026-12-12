@@ -301,7 +301,6 @@ interface MessagesTimelineProps {
     /** How the click asked to open a subagent or side chat; a plain click when absent. */
     intent?: SideThreadOpenIntent,
   ) => void;
-  turnItemSource?: TimelineRowSharedState["turnItemSource"];
   /**
    * The thread this one is a subagent or side chat of; `open` is absent when it cannot be
    * opened from here.
@@ -418,7 +417,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
   displayThreadKey,
   announceTurnStatus = true,
   onOpenThread,
-  turnItemSource,
   parentThreadLink = null,
   workflowOpening = null,
   onForkFromRun,
@@ -1269,7 +1267,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
     onUseArtifactTemplate,
     onFileDownload,
     onOpenThread,
-    turnItemSource,
     workflowOpening,
     onForkFromRun,
     onToggleTurnFold,

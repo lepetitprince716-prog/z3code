@@ -3,7 +3,6 @@ import * as NodeFSP from "node:fs/promises";
 
 import type { AntigravityAuthMethod, ProviderInstanceId } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { resolveNodeExecutable, nodeRuntimeUnavailableMessage } from "@t3tools/shared/nodeRuntime";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
@@ -423,17 +422,7 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
       input.baseEnv ?? process.env,
       yield* HostProcess.HomeDirectory,
     );
-  const runtimeExecutablePath =
-    input.runtimeExecutablePath ??
-    (yield* resolveNodeExecutable("Antigravity sign-in", input.baseEnv).pipe(
-      Effect.mapError(
-        (cause) =>
-          new AcpErrors.AcpTransportError({
-            detail: nodeRuntimeUnavailableMessage("Antigravity sign-in"),
-            cause,
-          }),
-      ),
-    ));
+  const runtimeExecutablePath = input.runtimeExecutablePath ?? (yield* HostProcess.ExecutablePath);
   const helperExecutable =
     platform === "win32" ? runtimeExecutablePath.replaceAll("\\", "/") : runtimeExecutablePath;
   const browserArguments = [helperExecutable, "-e", browserHelperSource, "--", "%s"];

@@ -222,7 +222,7 @@ describe("buildThreadActionItems", () => {
     ]);
   });
 
-  it("excludes orphan remote delegates and departed handoff copies even outside delegatedUnderParent", () => {
+  it("excludes orphan remote delegates even outside delegatedUnderParent", () => {
     const items = buildThreadActionItems({
       threads: [
         makeThread({ id: ThreadId.make("listed"), title: "Deploy fix" }),
@@ -233,17 +233,6 @@ describe("buildThreadActionItems", () => {
             environmentId: EnvironmentId.make("env-remote"),
             threadId: ThreadId.make("archived-parent"),
             title: "Deploy fix",
-          },
-        }),
-        makeThread({
-          id: ThreadId.make("departed-copy"),
-          title: "Deploy fix",
-          handoff: {
-            handoffId: "h-1",
-            state: "departed",
-            environmentId: EnvironmentId.make("env-remote"),
-            label: "Remote",
-            threadId: ThreadId.make("continued"),
           },
         }),
       ],

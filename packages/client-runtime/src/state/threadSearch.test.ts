@@ -191,7 +191,7 @@ describe("searchThreadList", () => {
   });
 });
 
-it("filters out subagents, remote delegates, side chats, workflow steps, archived, and departed threads", () => {
+it("filters out subagents, remote delegates, side chats, workflow steps, and archived threads", () => {
   const listedLineage = {
     rootThreadId: ThreadId.make("root"),
     parentThreadId: null,
@@ -232,18 +232,6 @@ it("filters out subagents, remote delegates, side chats, workflow steps, archive
         environmentId: envB,
         threadId: ThreadId.make("parent"),
         title: "Parent",
-      },
-    },
-    {
-      id: "departed",
-      archivedAt: null,
-      lineage: listedLineage,
-      handoff: {
-        handoffId: "h-1",
-        state: "departed" as const,
-        environmentId: envB,
-        label: "Other",
-        threadId: ThreadId.make("continued"),
       },
     },
   ];

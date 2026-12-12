@@ -4,7 +4,6 @@ import { useAtomValue } from "@effect/atom-react";
 import { shortcutLabelForCommand } from "../keybindings";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import type { EnvironmentId } from "@t3tools/contracts";
-import { ScaleIcon } from "lucide-react";
 import { Fragment, memo, useState } from "react";
 import { T, useGT } from "gt-react";
 
@@ -14,7 +13,7 @@ import {
   useSetEnvironmentPinned,
 } from "../hooks/useEnvironmentPin";
 import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
-import { type EnvironmentOption } from "./BranchToolbar.logic";
+import type { EnvironmentOption } from "./BranchToolbar.logic";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { ProjectPinButton } from "./ProjectPinButton";
 import { useComposerMenuProps } from "./chat/composerEventScope";
@@ -30,22 +29,15 @@ import {
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
 interface BranchToolbarEnvironmentSelectorProps {
-  autoEnvironmentLabel?: string | undefined;
-  onAutoEnvironment?: (() => void) | undefined;
   envLocked: boolean;
   environmentId: EnvironmentId;
   availableEnvironments: readonly EnvironmentOption[];
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
 }
 
-// Action values cannot collide with server-minted environment IDs.
-const AUTO_VALUE = "action:auto";
-
 const environmentValue = (id: EnvironmentId) => `env:${id}`;
 
 export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvironmentSelector({
-  autoEnvironmentLabel,
-  onAutoEnvironment,
   envLocked,
   environmentId,
   availableEnvironments,
@@ -66,15 +58,10 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
   const activeEnvironment =
     availableEnvironments.find((env) => env.environmentId === environmentId) ?? null;
 
-  const environmentItems = [
-    ...(onAutoEnvironment
-      ? [{ value: AUTO_VALUE, label: autoEnvironmentLabel ?? gt`Auto balance` }]
-      : []),
-    ...orderedEnvironments.map((env) => ({
-      value: environmentValue(env.environmentId),
-      label: env.label,
-    })),
-  ];
+  const environmentItems = orderedEnvironments.map((env) => ({
+    value: environmentValue(env.environmentId),
+    label: env.label,
+  }));
 
   // Match the xs control's height and padding: the composer strip has no min-height,
   // and its glass seam assumes that height even when this label is the only control.
@@ -101,11 +88,9 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
       modal={false}
       open={open}
       onOpenChange={setOpen}
-      value={autoEnvironmentLabel ? AUTO_VALUE : environmentValue(environmentId)}
+      value={environmentValue(environmentId)}
       onValueChange={(value) => {
-        if (value === AUTO_VALUE) {
-          onAutoEnvironment?.();
-        } else if (value?.startsWith("env:")) {
+        if (value?.startsWith("env:")) {
           onEnvironmentChange?.(value.slice(4) as EnvironmentId);
         }
       }}
@@ -123,19 +108,15 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
         }
         label={
           <>
-            {autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`}
+            {activeEnvironment?.label ?? gt`Run on`}
             {shortcutLabel ? ` · ${shortcutLabel}` : null}
           </>
         }
       >
-        {autoEnvironmentLabel ? (
-          <ScaleIcon className="size-3 shrink-0" aria-hidden="true" />
-        ) : (
-          <EnvironmentMachineIcon
-            kind={activeEnvironment?.machine ?? "server"}
-            className="size-3 shrink-0"
-          />
-        )}
+        <EnvironmentMachineIcon
+          kind={activeEnvironment?.machine ?? "server"}
+          className="size-3 shrink-0"
+        />
         <ComposerContextLabel>
           <SelectValue />
         </ComposerContextLabel>
@@ -157,19 +138,6 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
           <SelectGroupLabel>
             <T>Run on</T>
           </SelectGroupLabel>
-          {onAutoEnvironment && (
-            <SelectItem
-              value={AUTO_VALUE}
-              onClick={() => {
-                if (autoEnvironmentLabel) onAutoEnvironment?.();
-              }}
-            >
-              <span className="inline-flex items-center gap-1.5">
-                <ScaleIcon className="size-3" aria-hidden="true" />
-                {autoEnvironmentLabel ?? gt`Auto balance`}
-              </span>
-            </SelectItem>
-          )}
           {orderedEnvironments.map((env, index) => {
             const showPinnedBreak = isPinnedSectionBoundary(
               orderedEnvironments,

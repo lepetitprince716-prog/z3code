@@ -24,6 +24,7 @@ import {
   Profiler,
   useRef,
   useState,
+  useSyncExternalStore,
   type ComponentProps,
   type ReactElement,
 } from "react";
@@ -59,6 +60,7 @@ const environmentQuery = vi.hoisted(() => ({
   data: null as unknown,
   titles: null as Atom.Atom<AsyncResult.AsyncResult<Record<ThreadId, string>, never>> | null,
   titleEnvironments: [] as EnvironmentId[],
+  streamsCommands: false,
 }));
 vi.mock(import("~/state/orchestration"), async (original) => {
   const actual = await original();
@@ -92,17 +94,30 @@ vi.mock(import("~/state/presentation"), async (original) => {
     },
   };
 });
-vi.mock(import("~/state/query"), async (original) => ({
+vi.mock(import("./CommandOutputPanel"), async (original) => ({
   ...(await original()),
-  useEnvironmentQuery: (() => ({
-    data: environmentQuery.data,
+  useCommandOutputStreaming: () => environmentQuery.streamsCommands,
+}));
+const environmentQueryListeners = new Set<() => void>();
+const subscribeToEnvironmentQuery = (notify: () => void) => {
+  environmentQueryListeners.add(notify);
+  return () => environmentQueryListeners.delete(notify);
+};
+function useEnvironmentQueryFixture() {
+  const data = useSyncExternalStore(subscribeToEnvironmentQuery, () => environmentQuery.data);
+  return {
+    data,
     dataUpdatedAt: 0,
     error: environmentQuery.error,
     failure: null,
     isPending: false,
     isSuccess: false,
     refresh: () => {},
-  })) as never,
+  };
+}
+vi.mock(import("~/state/query"), async (original) => ({
+  ...(await original()),
+  useEnvironmentQuery: useEnvironmentQueryFixture as never,
 }));
 
 const stubbedAsset = vi.hoisted(() => ({ url: "", failed: false }));
@@ -364,15 +379,14 @@ describe("MessagesTimeline work rows", () => {
   );
 
   it.each([
-    { targetEnvironment: ENVIRONMENT_ID, href: `/${ENVIRONMENT_ID}/older-thread`, refresh: true },
+    { targetEnvironment: ENVIRONMENT_ID, href: `/${ENVIRONMENT_ID}/older-thread` },
     {
-      targetEnvironment: "linked-machine",
-      href: `/linked/${ENVIRONMENT_ID}/linked-machine/older-thread`,
-      refresh: false,
+      targetEnvironment: "paired-machine",
+      href: "/paired-machine/older-thread",
     },
   ])(
     "links a thread read using its recorded title and environment",
-    async ({ targetEnvironment, href, refresh }) => {
+    async ({ targetEnvironment, href }) => {
       setup();
       const titles = Atom.make<AsyncResult.AsyncResult<Record<ThreadId, string>, never>>(
         AsyncResult.initial(),
@@ -411,20 +425,16 @@ describe("MessagesTimeline work rows", () => {
       await expect
         .element(screen.getByRole("link", { name: "Recorded title" }))
         .toHaveAttribute("href", href);
-      if (refresh) {
-        expect(new Set(environmentQuery.titleEnvironments)).toEqual(new Set([targetEnvironment]));
-        await act(() =>
-          registry.set(
-            titles,
-            AsyncResult.success({ [ThreadId.make("older-thread")]: "Current title" }),
-          ),
-        );
-        await expect
-          .element(screen.getByRole("link", { name: "Current title" }))
-          .toHaveAttribute("href", href);
-      } else {
-        expect(environmentQuery.titleEnvironments).toEqual([]);
-      }
+      expect(new Set(environmentQuery.titleEnvironments)).toEqual(new Set([targetEnvironment]));
+      await act(() =>
+        registry.set(
+          titles,
+          AsyncResult.success({ [ThreadId.make("older-thread")]: "Current title" }),
+        ),
+      );
+      await expect
+        .element(screen.getByRole("link", { name: "Current title" }))
+        .toHaveAttribute("href", href);
     },
   );
 
@@ -892,6 +902,10 @@ describe("MessagesTimeline messages", () => {
   it.each(disclosureModes)("keeps the scroll position when toggling %s output", async (mode) => {
     const inline = mode === "inline" || mode === "at-end";
     setup();
+    environmentQuery.streamsCommands = !inline;
+    onTestFinished(() => {
+      environmentQuery.streamsCommands = false;
+    });
     environmentQuery.data =
       mode === "grouped-end"
         ? {
@@ -910,10 +924,6 @@ describe("MessagesTimeline messages", () => {
       ),
     );
     const projectedItem = makeStreamingTimelineFixture().visibleTurnItems[1]!;
-    const source = {
-      detail: () => Atom.make(AsyncResult.initial()),
-      commandOutput: () => Atom.make(AsyncResult.initial()),
-    };
     let routeThreadKey = props.routeThreadKey;
     const timeline = () => (
       <MessagesTimeline
@@ -921,14 +931,6 @@ describe("MessagesTimeline messages", () => {
         routeThreadKey={routeThreadKey}
         liveFollowEnabled={mode === "at-end"}
         isWorking={mode === "at-end"}
-        {...(inline
-          ? {}
-          : {
-              turnItemSource: {
-                detail: () => source.detail(),
-                commandOutput: () => source.commandOutput(),
-              },
-            })}
         contentInsetEndAdjustment={composerOverlayHeight}
         timelineEntries={[
           ...tallEntries.slice(0, 6),
@@ -1080,11 +1082,13 @@ describe("MessagesTimeline messages", () => {
     await click(header());
     if (!inline && mode !== "grouped-end") {
       await vi.waitFor(() => expect(screen.text()).toContain("Loading output"));
-      environmentQuery.data = {
-        output: { text: `${"output line\n".repeat(20)}TOOL_INPUT_END`, truncated: false },
-        running: false,
-      };
-      await screen.rerender(timeline());
+      await act(() => {
+        environmentQuery.data = {
+          output: { text: `${"output line\n".repeat(20)}TOOL_INPUT_END`, truncated: false },
+          running: false,
+        };
+        for (const notify of environmentQueryListeners) notify();
+      });
     }
     await vi.waitFor(() => {
       expect(screen.text()).toContain("TOOL_INPUT_END");

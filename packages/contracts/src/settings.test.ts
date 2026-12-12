@@ -36,6 +36,10 @@ const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const encodeServerSettingsPatch = Schema.encodeSync(ServerSettingsPatch);
 const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
 
+it("ignores the former guest sharing setting", () => {
+  expect(decodeServerSettings({ guestSharingEnabled: true })).toEqual(decodeServerSettings({}));
+});
+
 describe("storage cleanup settings", () => {
   it("keeps cleanup disabled for existing installations", () => {
     expect(decodeServerSettings({}).worktreeCleanup).toBeNull();
@@ -235,6 +239,7 @@ describe("ServerSettings.sourceControlWritingStyle", () => {
 
 it("loads settings saved with keys of removed features and drops them", () => {
   const settings = decodeServerSettings({
+    requireConnectDeviceApproval: true,
     mcpGatewayEnabled: true,
     enableDeviceSupport: true,
     deviceHosts: [{ id: "mini", label: "Mac mini", target: "user@mini", port: 2222 }],
@@ -246,6 +251,7 @@ it("loads settings saved with keys of removed features and drops them", () => {
   expect(settings).not.toHaveProperty("deviceHosts");
   expect(settings).not.toHaveProperty("enableDeviceSupport");
   expect(settings).not.toHaveProperty("htmlPreviewWidth");
+  expect(settings).not.toHaveProperty("requireConnectDeviceApproval");
 });
 
 describe("ServerSettings project overrides across versions", () => {

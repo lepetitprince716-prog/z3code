@@ -1,9 +1,6 @@
 import {
   GitCommandError,
-  isRuntimeModeAbove,
   linkOriginIsFenced,
-  managedPolicyDeniedMessage,
-  managedRuntimeModeDenial,
   type OrchestrationV2LinkOrigin,
   type ProjectId,
   type ProjectTrackedFolder,
@@ -42,7 +39,6 @@ import * as ServerConfig from "../config.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
-import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
@@ -264,8 +260,7 @@ export class TaskFolderCheckoutBlockedError extends Schema.TaggedError<TaskFolde
 }
 
 /**
- * A caller's answer for who asked. Whether a person approved the command's text and whether
- * policy allows it are not the caller's to answer: this service checks both at every run.
+ * The caller identifies who asked. This service checks approval of the command text at every run.
  */
 export type ProjectCommands = "permitted" | "request-not-permitted" | "agent-below-full-access";
 
@@ -286,9 +281,7 @@ export const projectCommandsForLink = (
 
 /**
  * For a worktree an agent asked for. Below Full access the agent's own commands wait for a
- * person, so the project's do not run for it either, approved or not. `maxRuntimeMode` is the
- * administrator's limit: a thread recorded above it starts no work in that mode, so it is not in
- * Full access here whatever it records.
+ * person, so the project's do not run for it either, approved or not.
  */
 export const projectCommandsForAgent = (
   origin: OrchestrationV2LinkOrigin | undefined,
@@ -296,13 +289,10 @@ export const projectCommandsForAgent = (
     readonly runtimeMode: RuntimeMode;
     readonly interactionMode: ProviderInteractionMode;
   },
-  maxRuntimeMode: RuntimeMode | undefined,
 ): ProjectCommands => {
   const link = projectCommandsForLink(origin);
   if (link !== "permitted") return link;
-  return modes.runtimeMode === "full-access" &&
-    !isRuntimeModeAbove(modes.runtimeMode, maxRuntimeMode) &&
-    modes.interactionMode === "default"
+  return modes.runtimeMode === "full-access" && modes.interactionMode === "default"
     ? "permitted"
     : "agent-below-full-access";
 };
@@ -382,10 +372,6 @@ const make = Effect.gen(function* () {
   const onWindows = yield* HostProcess.isWindows;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const approvals = yield* LayoutCommandApprovals.LayoutCommandApprovals;
-  const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
-  const layoutCommandsOffBy = ManagedPolicy.deniedBy(managedPolicy, "worktreeLayoutCommands");
-  // Set when the administrator's limit leaves no thread in Full access: "Example Corp limits…".
-  const fullAccessOff = managedRuntimeModeDenial(managedPolicy.summary, "full-access");
 
   const exists = (target: string) =>
     fileSystem.exists(target).pipe(Effect.orElseSucceed(() => false));
@@ -459,15 +445,7 @@ const make = Effect.gen(function* () {
         return refuse("which this request is not permitted to run.");
       if (asked === "agent-below-full-access")
         return refuse(
-          `which an agent can only have run from a thread in Full access. ${
-            fullAccessOff === undefined
-              ? "Switch the calling thread to Full access, or start the worktree thread yourself."
-              : `${fullAccessOff} Start the worktree thread yourself.`
-          }`,
-        );
-      if (layoutCommandsOffBy !== undefined)
-        return refuse(
-          `and ${managedPolicyDeniedMessage(layoutCommandsOffBy, "project worktree layout commands")}`,
+          `which an agent can only have run from a thread in Full access. Switch the calling thread to Full access, or start the worktree thread yourself.`,
         );
       const approved = yield* (
         approvals

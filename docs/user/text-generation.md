@@ -9,7 +9,3 @@ A dedicated **text generator** can write titles without starting a coding agent 
 Open **Settings → Providers → Text generators → Add generator** and enter your OpenAI-compatible API's base URL. If the API requires a key, enter it or choose a reference from [Secrets](./secrets.md). The endpoint is configured per environment, so `localhost` refers to that environment's server.
 
 Click **Test** beside a model picker to verify the key works, or **Show models** to refresh the catalog. Disabling or removing a generator falls back to the environment's default text generation model.
-
-## Limitations
-
-- A [managed policy](./managed-policy.md) that restricts providers also disables text generators.

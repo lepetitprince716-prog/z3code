@@ -7,6 +7,7 @@ import {
   type ChatAttachment,
   type MessageId,
   type ModelSelection,
+  type OrchestrationV2ThreadLaunchInput,
   type OrchestrationV2Actor,
   type OrchestrationV2CreationSource,
   type OrchestrationV2DelegatedFrom,
@@ -85,7 +86,9 @@ export interface ThreadLaunchInitialMessage {
   readonly senderThreadId?: ThreadId;
   readonly text: string;
   readonly attachments: ReadonlyArray<ChatAttachment>;
-  readonly context?: import("@t3tools/contracts").OrchestrationMessageContext | undefined;
+  readonly context?:
+    | NonNullable<OrchestrationV2ThreadLaunchInput["initialMessage"]>["context"]
+    | undefined;
   /** Ask the first run for a result as data matching this JSON Schema. */
   readonly outputSchema?: Readonly<Record<string, Schema.Json>> | undefined;
 }
@@ -342,8 +345,6 @@ const make = Effect.gen(function* () {
         cause,
       });
 
-  // The administrator's limit, fixed for the server's life as it is where turns start.
-  const maxRuntimeMode = serverSettings.managedPolicy?.limits?.maxRuntimeMode;
   /**
    * Whether the project's own code may run for this preparation. An agent has it run only from a
    * thread in Full access: the thread it asked from, or the one being prepared when it named
@@ -366,7 +367,6 @@ const make = Effect.gen(function* () {
     return TaskFolders.projectCommandsForAgent(
       input.linkOrigin,
       asker ?? { runtimeMode: "approval-required", interactionMode: "default" },
-      maxRuntimeMode,
     );
   });
 

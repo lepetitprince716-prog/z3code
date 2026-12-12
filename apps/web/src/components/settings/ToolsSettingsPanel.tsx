@@ -1,7 +1,6 @@
 import {
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
-  isManagedSettingPath,
   mcpServerTransportSummary,
   suggestMcpServerName,
   type AgentMcpServer,
@@ -11,17 +10,15 @@ import {
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { T, useGT, useMessages } from "gt-react";
-import { BuildingIcon, CheckIcon, EllipsisIcon, PlusIcon } from "lucide-react";
+import { CheckIcon, EllipsisIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { cn } from "../../lib/utils";
-import { useManagedPolicy } from "../../state/managedPolicy";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
-import { ManagedControl } from "../ManagedPolicy";
 import { McpServerIcon } from "../McpServerIcon";
 import {
   AlertDialog,
@@ -97,11 +94,6 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
       : projectScoped
         ? gt`MCP servers apply to the whole environment. Select All projects to change them.`
         : undefined;
-  const policy = useManagedPolicy(environmentId);
-  const managed = policy && gt`Managed by ${{ organization: policy.organization }}.`;
-  const lockedReason = (name: string) =>
-    isManagedSettingPath(policy, `mcpServers.${name}`) ? managed : undefined;
-  const addLockedReason = policy?.lockedSettings.includes("mcpServers") ? managed : undefined;
 
   return (
     <SettingsPageContainer>
@@ -110,7 +102,7 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
         title={gt`MCP servers`}
         headerAction={
           canManage ? (
-            <EditControl lockedReason={addLockedReason} disabledReason={editDisabledReason}>
+            <EditControl disabledReason={editDisabledReason}>
               <Button size="sm" variant="outline" disabled={!canEdit} onClick={servers.add}>
                 <PlusIcon aria-hidden />
                 <T>Add server</T>
@@ -126,7 +118,6 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
             canManage={canManage}
             canEdit={canEdit}
             editDisabledReason={editDisabledReason}
-            lockedReason={lockedReason}
             onEdit={servers.edit}
           />
         )}
@@ -136,7 +127,6 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
           environmentId={environmentId}
           configs={configs}
           canAdd={canEdit}
-          addLockedReason={addLockedReason}
           editDisabledReason={editDisabledReason}
           onImport={servers.importServer}
         />
@@ -152,7 +142,6 @@ function McpServerRows({
   canManage,
   canEdit,
   editDisabledReason,
-  lockedReason,
   onEdit,
 }: {
   readonly environmentId: EnvironmentId;
@@ -160,8 +149,6 @@ function McpServerRows({
   readonly canManage: boolean;
   readonly canEdit: boolean;
   readonly editDisabledReason: string | undefined;
-  /** Why an administrator's policy keeps this server as it is, if it does. */
-  readonly lockedReason: (name: string) => string | undefined;
   readonly onEdit: (name: string, config: McpServerConfig) => void;
 }) {
   const notice =
@@ -226,7 +213,6 @@ function McpServerRows({
                 canEdit={canEdit}
                 divided={rowIndex > 0}
                 topRoundedOnNarrow={!hasTopBanner && rowIndex === 0}
-                lockedReason={lockedReason(name)}
                 editDisabledReason={editDisabledReason}
                 onEdit={onEdit}
               />
@@ -245,7 +231,6 @@ function McpServerRow({
   canEdit,
   divided,
   topRoundedOnNarrow,
-  lockedReason,
   editDisabledReason,
   onEdit,
 }: {
@@ -257,7 +242,6 @@ function McpServerRow({
   readonly canEdit: boolean;
   readonly divided: boolean;
   readonly topRoundedOnNarrow: boolean;
-  readonly lockedReason: string | undefined;
   readonly editDisabledReason: string | undefined;
   readonly onEdit: (name: string, config: McpServerConfig) => void;
 }) {
@@ -300,21 +284,6 @@ function McpServerRow({
             command={config.transport.type === "stdio"}
             dimmed={!config.enabled}
           />
-          {lockedReason === undefined ? null : (
-            <SharedTooltipTrigger
-              render={
-                <span
-                  tabIndex={0}
-                  role="img"
-                  aria-label={lockedReason}
-                  className="inline-flex shrink-0 cursor-default items-center rounded-xs text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                />
-              }
-              label={lockedReason}
-            >
-              <BuildingIcon aria-hidden className="size-3.5" />
-            </SharedTooltipTrigger>
-          )}
           {!config.enabled && (
             <span className="inline-flex shrink-0 @min-[42rem]/tools-table:hidden">
               <TurnedOffBadge />
@@ -340,7 +309,7 @@ function McpServerRow({
         {canManage ? (
           <div className="col-start-2 row-span-2 row-start-1 flex items-center justify-end @min-[42rem]/tools-table:col-start-4 @min-[42rem]/tools-table:row-span-1">
             <Menu>
-              <EditControl lockedReason={lockedReason} disabledReason={editDisabledReason}>
+              <EditControl disabledReason={editDisabledReason}>
                 <MenuTrigger
                   render={
                     <Button
@@ -434,17 +403,12 @@ function ServerAddressText({ summary }: { readonly summary: string }) {
 
 /** Wraps an unavailable edit control so hover and keyboard focus still explain why it is off. */
 function EditControl({
-  lockedReason,
   disabledReason,
   children,
 }: {
-  readonly lockedReason: string | undefined;
   readonly disabledReason: string | undefined;
   readonly children: ReactNode;
 }) {
-  if (lockedReason !== undefined) {
-    return <ManagedControl reason={lockedReason}>{children}</ManagedControl>;
-  }
   if (disabledReason === undefined) return children;
   return (
     <SharedTooltipTrigger
@@ -470,14 +434,12 @@ function AgentMcpServerRows({
   environmentId,
   configs,
   canAdd,
-  addLockedReason,
   editDisabledReason,
   onImport,
 }: {
   readonly environmentId: EnvironmentId;
   readonly configs: Readonly<Record<string, McpServerConfig>>;
   readonly canAdd: boolean;
-  readonly addLockedReason: string | undefined;
   readonly editDisabledReason: string | undefined;
   readonly onImport: (server: AgentMcpServer, name: string) => void;
 }) {
@@ -682,7 +644,7 @@ function AgentMcpServerRows({
                     <T context="agent MCP server uses unsupported transport">Unsupported</T>
                   </SharedTooltipTrigger>
                 ) : (
-                  <EditControl lockedReason={addLockedReason} disabledReason={editDisabledReason}>
+                  <EditControl disabledReason={editDisabledReason}>
                     <Button
                       size="sm"
                       variant="outline"

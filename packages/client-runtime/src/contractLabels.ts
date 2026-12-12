@@ -3,10 +3,6 @@
  * English; apps call these instead of the contracts helpers so the text follows the UI language.
  */
 import {
-  isRuntimeModeAbove,
-  managedCapabilityDenial as contractsManagedCapabilityDenial,
-  managedUpdatesDenial as contractsManagedUpdatesDenial,
-  type ManagedPolicySummary,
   type ProviderRuntimeModeLimit,
   RUN_STOPPED_BY_PROVIDER_REASON,
   RUN_STOPPED_BY_USER_REASON,
@@ -42,58 +38,6 @@ export function runStopReasonLabel(reason: string, resolve: M = mFallback): stri
   return label === undefined ? reason : resolve(label);
 }
 
-/** @public */
-export function managedUpdatesMessage(organization: string, resolve: M = mFallback): string {
-  return resolve(msg`${{ organization }} manages T3 Code updates.`);
-}
-
-/** @public */
-export function managedNightlyDeniedMessage(organization: string, resolve: M = mFallback): string {
-  return resolve(
-    msg`${{ organization }} manages T3 Code updates. Only stable releases can be installed.`,
-  );
-}
-
-/** @public */
-export function managedUpdatesDenial(
-  summary: ManagedPolicySummary | undefined,
-  resolve: M = mFallback,
-): string | undefined {
-  return summary !== undefined && contractsManagedUpdatesDenial(summary) !== undefined
-    ? managedUpdatesMessage(summary.organization, resolve)
-    : undefined;
-}
-
-/** @public */
-export function managedRuntimeModeCeilingMessage(
-  organization: string,
-  ceiling: RuntimeMode,
-  resolve: M = mFallback,
-): string {
-  switch (ceiling) {
-    case "approval-required":
-      return resolve(msg`${{ organization }} limits threads to Supervised.`);
-    case "auto-accept-edits":
-      return resolve(msg`${{ organization }} limits threads to Auto-accept edits.`);
-    case "auto":
-      return resolve(msg`${{ organization }} limits threads to Auto.`);
-    case "full-access":
-      return resolve(msg`${{ organization }} limits threads to Full access.`);
-  }
-}
-
-/** @public */
-export function managedRuntimeModeDenial(
-  summary: ManagedPolicySummary | undefined,
-  mode: RuntimeMode,
-  resolve: M = mFallback,
-): string | undefined {
-  const ceiling = summary?.limits?.maxRuntimeMode;
-  return summary !== undefined && ceiling !== undefined && isRuntimeModeAbove(mode, ceiling)
-    ? managedRuntimeModeCeilingMessage(summary.organization, ceiling, resolve)
-    : undefined;
-}
-
 /** Why a provider cannot run `mode` in the current folder, or undefined when it can. */
 export function providerRuntimeModeLimitMessage(
   limits: ReadonlyArray<ProviderRuntimeModeLimit> | undefined,
@@ -113,45 +57,6 @@ export function providerRuntimeModeLimitMessage(
     case "settings":
       return resolve(msg("Claude's settings turn auto mode off."));
   }
-}
-
-export type ManagedCapability =
-  | "remoteClients"
-  | "connect"
-  | "webhookTasks"
-  | "worktreeLayoutCommands";
-
-function managedCapabilityDeniedMessage(
-  organization: string,
-  capability: ManagedCapability,
-  resolve: M,
-): string {
-  switch (capability) {
-    case "remoteClients":
-      return resolve(
-        msg`${{ organization }}'s policy does not allow connecting from other devices.`,
-      );
-    case "connect":
-      return resolve(msg`${{ organization }}'s policy does not allow T3 Connect.`);
-    case "webhookTasks":
-      return resolve(msg`${{ organization }}'s policy does not allow webhook tasks.`);
-    case "worktreeLayoutCommands":
-      return resolve(
-        msg`${{ organization }}'s policy does not allow project worktree layout commands.`,
-      );
-  }
-}
-
-/** @public */
-export function managedCapabilityDenial(
-  summary: ManagedPolicySummary | undefined,
-  capability: ManagedCapability,
-  resolve: M = mFallback,
-): string | undefined {
-  return summary !== undefined &&
-    contractsManagedCapabilityDenial(summary, capability) !== undefined
-    ? managedCapabilityDeniedMessage(summary.organization, capability, resolve)
-    : undefined;
 }
 
 const IDLE_COMPACTION_MODE_LABELS: Record<IdleCompactionMode | "default", string | Msg> = {

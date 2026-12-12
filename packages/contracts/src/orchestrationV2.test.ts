@@ -10,6 +10,7 @@ import {
   RunAttemptId,
   RunId,
   ScheduledTaskId,
+  ServerSettings,
   ThreadId,
   TrimmedNonEmptyString,
   TurnItemId,
@@ -17,6 +18,8 @@ import {
 import {
   latestProviderTurnForAttempt,
   repositoryRewindCheckpoint,
+  OrchestrationV2AppThread,
+  OrchestrationV2DomainEvent,
   OrchestrationV2ProviderCapabilities,
   OrchestrationV2ProviderThread,
   OrchestrationV2ProviderThreadJson,
@@ -24,12 +27,63 @@ import {
   OrchestrationV2ShellStreamItem,
   OrchestrationV2SubscribeThreadInput,
   OrchestrationV2ThreadHistoryPage,
+  OrchestrationV2ThreadHandoff,
   OrchestrationV2TurnItem,
   OrchestrationV2TurnItemJson,
   withMessageSenderNote,
 } from "./orchestrationV2.ts";
 
 const now = DateTime.makeUnsafe("2026-04-20T00:00:00.000Z");
+const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
+const decodeStoredItem = Schema.decodeUnknownSync(Schema.toCodecJson(OrchestrationV2TurnItem));
+const decodeStoredMove = Schema.decodeUnknownSync(OrchestrationV2ThreadHandoff);
+
+it("decodes stored link requests, move requests, and completed moves", () => {
+  const shared = {
+    id: "item-1",
+    threadId: "thread-1",
+    runId: null,
+    nodeId: null,
+    providerThreadId: null,
+    providerTurnId: null,
+    nativeItemRef: null,
+    parentItemId: null,
+    ordinal: 0,
+    status: "completed",
+    title: null,
+    startedAt: null,
+    completedAt: null,
+    updatedAt: DateTime.formatIso(now),
+  };
+  const feedback = {
+    type: "feedback_request",
+    feedbackStatus: "sent",
+    preview: {
+      kind: "bug",
+      subject: "Editor",
+      expected: "Open",
+      actual: "Closed",
+      workaround: "",
+      trace: null,
+    },
+  };
+  expect(decodeStoredItem({ ...shared, ...feedback })).toMatchObject(feedback);
+  const link = { type: "link_request", reason: "Run work elsewhere", linkStatus: "linked" };
+  const request = { type: "handoff_request", handoffStatus: "accepted" };
+  expect(decodeStoredItem({ ...shared, ...link })).toMatchObject(link);
+  expect(decodeStoredItem({ ...shared, ...request })).toMatchObject(request);
+  const move = {
+    state: "departed",
+    handoffId: "move-1",
+    environmentId: "environment-2",
+    label: "Workstation",
+    threadId: "thread-2",
+  };
+  expect(decodeStoredMove(move)).toEqual(move);
+});
+
+const decodeAppThread = Schema.decodeUnknownSync(OrchestrationV2AppThread);
+const decodeDomainEvent = Schema.decodeUnknownSync(OrchestrationV2DomainEvent);
 
 const decodeOrchestrationV2TurnItemJson = Schema.decodeUnknownSync(OrchestrationV2TurnItemJson);
 const encodeOrchestrationV2TurnItemJson = Schema.encodeSync(OrchestrationV2TurnItemJson);
@@ -45,6 +99,47 @@ const decodeOrchestrationV2ProviderCapabilities = Schema.decodeUnknownSync(
 );
 
 describe("orchestration V2 contracts", () => {
+  it("decodes a stored guest share update and thread projection", () => {
+    const guestShare = {
+      id: "share-1",
+      host: "example.test",
+      createdAt: "2026-04-20T00:00:00.000Z",
+      expiresAt: "2026-04-21T00:00:00.000Z",
+      guestName: "Sam",
+      messages: [],
+    };
+    const thread = {
+      id: "thread-1",
+      projectId: "project-1",
+      title: "Shared thread",
+      providerInstanceId: "codex",
+      modelSelection: { instanceId: "codex", model: "gpt-6" },
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      activeProviderThreadId: null,
+      lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: "thread-1" },
+      forkedFrom: null,
+      createdAt: now,
+      updatedAt: now,
+      archivedAt: null,
+      deletedAt: null,
+      createdBy: "user",
+      creationSource: "web",
+      guestShare,
+    };
+    expect(decodeAppThread(thread).guestShare).toEqual(guestShare);
+    const event = decodeDomainEvent({
+      id: "event-1",
+      threadId: thread.id,
+      occurredAt: now,
+      type: "thread.guest-share-updated",
+      payload: thread,
+    });
+    expect(event).toMatchObject({ type: "thread.guest-share-updated", payload: { guestShare } });
+  });
+
   it("decodes thread event types from a newer server as skippable items", () => {
     const decodeWireItems = Schema.decodeUnknownSync(
       Schema.toCodecJson(Schema.Array(OrchestrationV2RpcSchemas.subscribeThread.output)),
@@ -701,4 +796,9 @@ describe("thread stream text-delta contract", () => {
       acceptTextDeltas: true,
     });
   });
+});
+
+it("loads settings saved with agent feedback enabled", () => {
+  const settings = decodeServerSettings({ agentFeedback: { mode: "auto" } });
+  expect(settings).not.toHaveProperty("agentFeedback");
 });

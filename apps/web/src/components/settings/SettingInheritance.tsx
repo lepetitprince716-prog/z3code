@@ -40,13 +40,6 @@ const WRITING_STYLE_LABELS: Record<string, string> = {
   custom: msg("Custom instructions"),
 };
 
-// Matches the agent feedback picker in LabsSettingsPanel.
-const AGENT_FEEDBACK_MODE_LABELS: Record<string, string> = {
-  off: msg("Off"),
-  "on-request": msg("When I ask"),
-  auto: msg("Automatic"),
-};
-
 const BACKGROUND_ACTIVITY_PROFILE_LABELS: Record<string, string | Msg> = {
   balanced: msg("Balanced"),
   performance: msg("Performance"),
@@ -64,7 +57,7 @@ function formatValue(
       ? resolve(msg("Never"))
       : key === "defaultModelSelection"
         ? resolve(msg("Automatic"))
-        : key === "defaultThreadEnvMode" || key === "worktreeSubmodules"
+        : key === "defaultThreadEnvMode"
           ? resolve(msg("Inherit"))
           : resolve(msg("Not set"));
   }
@@ -118,10 +111,6 @@ function formatValue(
         return value.mode === "off"
           ? resolve(msg({ context: "setting value" })`Off`)
           : resolve(msg({ context: "setting value" })`Custom`);
-      }
-      if (key === "agentFeedback") {
-        const label = AGENT_FEEDBACK_MODE_LABELS[value.mode];
-        return label ? resolve(label) : value.mode;
       }
       return key === "sourceControlWritingStyle"
         ? (() => {

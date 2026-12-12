@@ -106,16 +106,16 @@ import * as WorkspacePreviewRevisions from "./assets/WorkspacePreviewRevisions.t
 import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
 import * as AgentSessionImporter from "./project/AgentSessionImporter.ts";
 import * as AgentSessionScanner from "./project/AgentSessionScanner.ts";
-import * as AnalyticsService from "./telemetry/AnalyticsService.ts";
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as NativeChildWorkQuery from "./orchestration-v2/NativeChildWorkQuery.ts";
 import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
 import {
-  applyThreadStreamItem,
-  initialThreadStreamState,
-} from "../../../packages/client-runtime/src/state/threadStream.ts";
+  applyOrchestrationV2ProjectionEvent,
+  applyOrchestrationV2ThreadTextDelta,
+} from "../../../packages/client-runtime/src/state/orchestrationV2Projection.ts";
+import { boundedSnapshotProjection } from "@t3tools/shared/orchestrationV2BoundedSnapshot";
 import * as DirectEndpoints from "./environment/DirectEndpoints.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
@@ -129,10 +129,6 @@ import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import * as OtlpEndpointCheck from "./observability/OtlpEndpointCheck.ts";
 import * as PairingGrantStore from "./auth/PairingGrantStore.ts";
 import * as RpcAuthorization from "./auth/RpcAuthorization.ts";
-import * as PeerLinkRequests from "./peer/PeerLinkRequests.ts";
-import * as PeerThreadRelay from "./peer/PeerThreadRelay.ts";
-import * as PeerClientPairing from "./peer/PeerClientPairing.ts";
-import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
 import * as PeerLinks from "./peer/PeerLinks.ts";
 import * as PortScanner from "./process/PortScanner.ts";
 import * as ProcessDiagnostics from "./diagnostics/ProcessDiagnostics.ts";
@@ -142,19 +138,14 @@ import * as AcpRegistrySessions from "./provider/AcpRegistrySessions.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
-import * as RelayClient from "@t3tools/shared/relayClient";
 import * as RemoteOpenTargets from "./environment/RemoteOpenTargets.ts";
 import * as RepositoryIdentityResolver from "./project/RepositoryIdentityResolver.ts";
 import * as ResourceTelemetry from "./resourceTelemetry/ResourceTelemetry.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
-import * as FeedbackStore from "./feedback/FeedbackStore.ts";
-import * as GuestShareService from "./guest/GuestShareService.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
-import * as ServerSelfUpdate from "./cloud/selfUpdate.ts";
-import * as NpmRelease from "./cloud/npmRelease.ts";
 import * as SessionStore from "./auth/SessionStore.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
 import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
@@ -182,7 +173,6 @@ import * as Keybindings from "./keybindings.ts";
 import { USAGE_LIMITS_COMMAND } from "@t3tools/shared/usageLimits";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as ServerSettings from "./serverSettings.ts";
-import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 
 import * as EventStore from "./orchestration-v2/EventStore.ts";
 import * as ThreadManagement from "./orchestration-v2/ThreadManagementService.ts";
@@ -1560,7 +1550,6 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(AcpRegistrySessions.AcpRegistrySessions)({}),
   Layer.mock(AgentSessionImporter.AgentSessionImporter)({}),
   Layer.mock(AgentSessionScanner.AgentSessionScanner)({}),
-  Layer.mock(AnalyticsService.AnalyticsService)({}),
   Layer.mock(BackgroundPolicy.BackgroundPolicy)({}),
   Layer.mock(NativeChildWorkQuery.NativeChildWorkQuery)({}),
   Layer.mock(CommandOutputHub.CommandOutputHub)({}),
@@ -1575,10 +1564,6 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(OtlpEndpointCheck.OtlpEndpointCheck)({}),
   Layer.mock(PairingGrantStore.PairingGrantStore)({}),
   Layer.mock(PeerLinks.PeerLinks)({}),
-  Layer.mock(PeerLinkRequests.PeerLinkRequests)({}),
-  Layer.mock(PeerThreadRelay.PeerThreadRelay)({}),
-  Layer.mock(PeerClientPairing.PeerClientPairing)({}),
-  Layer.mock(ThreadHandoff.ThreadHandoff)({}),
   Layer.mock(PortScanner.PortDiscovery)({ trackAgent: () => () => undefined }),
   Layer.mock(ProcessDiagnostics.ProcessDiagnostics)({}),
   Layer.mock(ProcessResourceMonitor.ProcessResourceMonitor)({}),
@@ -1587,18 +1572,13 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(ProjectStore.ProjectStoreV2)({}),
   Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({}),
   Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({}),
-  Layer.mock(RelayClient.RelayClient)({}),
   Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({}),
   Layer.mock(ResourceTelemetry.ResourceTelemetry)({}),
   Layer.mock(ScheduledTasks.ScheduledTaskService)({}),
   Layer.mock(SecretRequests.SecretRequests)({}),
-  Layer.mock(FeedbackStore.FeedbackStore)({}),
   Layer.mock(SecretResolver.SecretResolver)({}),
-  Layer.mock(GuestShareService.GuestShareService)({}),
   Layer.mock(ServerLifecycleEvents.ServerLifecycleEvents)({}),
   Layer.mock(ServerRuntimeStartup.ServerRuntimeStartup)({}),
-  Layer.mock(ServerSelfUpdate.ServerSelfUpdate)({}),
-  Layer.mock(NpmRelease.NpmRelease)({}),
   Layer.mock(SessionStore.SessionStore)({ cookieName: "config-test", legacyCookieName: undefined }),
   Layer.mock(StorageCleanup.StorageCleanup)({}),
   Layer.mock(DatabaseStorage.DatabaseStorage)({}),
@@ -1623,9 +1603,7 @@ const layerConfigSources = Layer.mergeAll(
   Keybindings.layer,
   AssetSigner.layer.pipe(Layer.provide(ServerSecretStore.layer)),
   WorkspacePreviewRevisions.layer,
-  ServerSettings.layer.pipe(
-    Layer.provide(Layer.merge(ServerSecretStore.layer, ManagedPolicy.layerTest())),
-  ),
+  ServerSettings.layer.pipe(Layer.provide(ServerSecretStore.layer)),
 ).pipe(
   Layer.provideMerge(Layer.fresh(SqlitePersistence.layerMemory)),
   Layer.provideMerge(
@@ -1636,10 +1614,7 @@ const layerConfigSources = Layer.mergeAll(
   Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
 );
 
-it.live.each([
-  { subject: "desktop-bootstrap", extensions: "", framed: false },
-  { subject: "one-time-token", extensions: "permessage-deflate", framed: false },
-])(
+it.live.each([{ subject: "one-time-token", extensions: "permessage-deflate", framed: false }])(
   "negotiates compression for $subject sessions (framed=$framed)",
   ({ subject, extensions, framed }) =>
     Effect.gen(function* () {
@@ -1661,7 +1636,6 @@ it.live.each([
           markDisconnected: () => Effect.void,
           awaitInvalidation: () => Effect.never,
         }),
-        Layer.mock(AnalyticsService.AnalyticsService)({ recordOwners: () => Effect.void }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           namedProjectsRoot: process.cwd(),
         }),
@@ -1728,12 +1702,6 @@ it.effect.each([
   "omit-keybindings",
   "expired-editors",
   "expired-targets",
-  "direct-pending",
-  "direct-cached",
-  "direct-settled",
-  "direct-reversed-completion",
-  "direct-failed",
-  "direct-interrupted",
 ] as const)(
   "%s endpoint discovery preserves initial config and updates through discovery and ACK",
   (discovery) =>
@@ -1755,21 +1723,7 @@ it.effect.each([
       const finishRemoteDiscovery = yield* Deferred.make<void>();
       const targets = [{ kind: "mdns" as const, host: "test.local" }];
       const omitKeybindings = discovery === "omit-keybindings";
-      const direct = discovery.startsWith("direct-");
       const bound = [{ kind: "lan" as const, httpBaseUrl: "http://192.168.1.10:3773/" }];
-      const fresherBound = [
-        ...bound,
-        { kind: "lan" as const, httpBaseUrl: "http://192.168.1.20:3773/" },
-      ];
-      const tailnet = { kind: "tailnet" as const, httpBaseUrl: "https://test.ts.net/" };
-      const endpoints = [...bound, tailnet];
-      const mergedEndpoints = [...fresherBound, tailnet];
-      const directStarted = yield* Deferred.make<void>();
-      const finishDirect = yield* Deferred.make<void>();
-      const directStopped = yield* Deferred.make<void>();
-      const availableStarted = yield* Deferred.make<void>();
-      const finishAvailable = yield* Deferred.make<void>();
-      let resolveAvailableCalls = 0;
       const responses = yield* Queue.unbounded<ServerConfigStreamEvent>();
       const configRpcServices = Layer.mergeAll(
         layerUnusedConfigRpcServices,
@@ -1795,55 +1749,18 @@ it.effect.each([
           resolveTargets: () =>
             Deferred.succeed(remoteDiscoveryStarted, undefined).pipe(
               Effect.andThen(
-                discovery === "cached" || direct || discovery === "expired-targets"
+                discovery === "cached" || discovery === "expired-targets"
                   ? Effect.void
                   : Deferred.await(finishRemoteDiscovery),
               ),
               Effect.as(discovery === "expired-targets" ? [] : targets),
             ),
           resolveSettledTargets: () =>
-            (discovery === "cached" || direct
-              ? Effect.void
-              : Deferred.await(finishRemoteDiscovery)
-            ).pipe(Effect.as(targets)),
+            (discovery === "cached" ? Effect.void : Deferred.await(finishRemoteDiscovery)).pipe(
+              Effect.as(targets),
+            ),
         }),
-        Layer.mock(DirectEndpoints.DirectEndpoints)({
-          resolveAvailable: () =>
-            Effect.suspend(() => {
-              resolveAvailableCalls += 1;
-              return discovery === "direct-reversed-completion"
-                ? Deferred.succeed(availableStarted, undefined).pipe(
-                    Effect.andThen(Deferred.await(finishAvailable)),
-                    Effect.as(bound),
-                  )
-                : Effect.succeed(discovery === "direct-cached" ? endpoints : bound);
-            }),
-          resolve: () =>
-            direct
-              ? Deferred.succeed(directStarted, undefined).pipe(
-                  Effect.andThen(
-                    discovery === "direct-cached" || discovery === "direct-settled"
-                      ? Effect.void
-                      : discovery === "direct-reversed-completion"
-                        ? Deferred.await(availableStarted)
-                        : Deferred.await(finishDirect),
-                  ),
-                  Effect.andThen(
-                    discovery === "direct-failed"
-                      ? Effect.die("probe failed")
-                      : Effect.succeed(
-                          discovery === "direct-reversed-completion" ? mergedEndpoints : endpoints,
-                        ),
-                  ),
-                  Effect.tap(() =>
-                    discovery === "direct-reversed-completion"
-                      ? Deferred.succeed(finishAvailable, undefined)
-                      : Effect.void,
-                  ),
-                  Effect.onExit(() => Deferred.succeed(directStopped, undefined)),
-                )
-              : Effect.succeed(bound),
-        }),
+        Layer.mock(DirectEndpoints.DirectEndpoints)({ resolve: () => Effect.succeed(bound) }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,
           namedProjectsRoot: process.cwd(),
@@ -1900,7 +1817,6 @@ it.effect.each([
               method: "browser-session-cookie",
               scopes: [],
             },
-            {},
             { secretReferences: true },
           ).pipe(Layer.provide(configRpcServices)),
         ),
@@ -1921,21 +1837,8 @@ it.effect.each([
       assert.equal(snapshot.type, "snapshot");
       if (snapshot.type !== "snapshot") return yield* Effect.die("Missing initial snapshot");
       assert.deepEqual(snapshot.config.availableEditors, []);
-      assert.deepEqual(
-        snapshot.config.remoteOpenTargets,
-        discovery === "cached" || direct ? targets : [],
-      );
-      assert.deepEqual(
-        snapshot.config.directEndpoints,
-        discovery === "direct-reversed-completion"
-          ? mergedEndpoints
-          : discovery === "direct-cached" || discovery === "direct-settled"
-            ? endpoints
-            : bound,
-      );
-      if (discovery === "direct-settled") {
-        assert.equal(resolveAvailableCalls, 0);
-      }
+      assert.deepEqual(snapshot.config.remoteOpenTargets, discovery === "cached" ? targets : []);
+      assert.deepEqual(snapshot.config.directEndpoints, bound);
       assert.isTrue(snapshot.config.settings.continueThreadsAfterServerUpdate);
       assert.deepEqual(snapshot.config.keybindings, omitKeybindings ? [] : initialKeybindings);
       const duringDiscovery = yield* settings.updateSettings({
@@ -1992,31 +1895,6 @@ it.effect.each([
         assert.deepEqual(resolved.config.keybindings, latestKeybindings.keybindings);
         yield* acknowledge;
       }
-      if (direct) {
-        yield* Deferred.await(directStarted);
-        if (discovery === "direct-pending") {
-          yield* Deferred.succeed(finishDirect, undefined);
-          const resolved = yield* Queue.take(responses);
-          assert.equal(resolved.type, "snapshot");
-          if (resolved.type !== "snapshot") return yield* Effect.die("Missing direct endpoints");
-          assert.deepEqual(resolved.config.directEndpoints, endpoints);
-          assert.deepEqual(
-            resolved.config.settings,
-            ServerSettings.redactServerSettingsForClient(latestSettings, {
-              secretReferences: true,
-            }),
-          );
-          assert.deepEqual(resolved.config.keybindings, latestKeybindings.keybindings);
-          yield* acknowledge;
-        } else if (discovery === "direct-failed") {
-          yield* Deferred.succeed(finishDirect, undefined);
-          yield* Deferred.await(directStopped);
-          yield* settings.updateSettings({ continueThreadsAfterServerUpdate: true });
-          const event = yield* Queue.take(responses);
-          assert.equal(event.type, "settingsUpdated");
-          yield* acknowledge;
-        }
-      }
       yield* Deferred.succeed(finishDiscovery, undefined);
       const resolvedEditors = yield* Queue.take(responses);
       assert.equal(resolvedEditors.type, "snapshot");
@@ -2029,7 +1907,6 @@ it.effect.each([
       );
       yield* acknowledge;
       yield* server.write(0, { _tag: "Interrupt", requestId, interruptors: [] });
-      if (direct) yield* Deferred.await(directStopped);
     }).pipe(Effect.provide(Layer.mergeAll(Layer.fresh(layerConfigSources)))),
 );
 
@@ -2039,13 +1916,8 @@ it.effect(
     Effect.gen(function* () {
       const finishEditors = yield* Deferred.make<void>();
       const finishRemote = yield* Deferred.make<void>();
-      const finishDirect = yield* Deferred.make<void>();
       const targets = [{ kind: "mdns" as const, host: "test.local" }];
-      const bound = [{ kind: "lan" as const, httpBaseUrl: "http://192.168.1.10:3773/" }];
-      const endpoints = [
-        ...bound,
-        { kind: "tailnet" as const, httpBaseUrl: "https://test.ts.net/" },
-      ];
+      const endpoints = [{ kind: "lan" as const, httpBaseUrl: "http://192.0.2.10:3773/" }];
       const responses = yield* Queue.unbounded<ServerConfigStreamEvent>();
       const configRpcServices = Layer.mergeAll(
         layerUnusedConfigRpcServices,
@@ -2066,8 +1938,7 @@ it.effect(
           resolveSettledTargets: () => Deferred.await(finishRemote).pipe(Effect.as(targets)),
         }),
         Layer.mock(DirectEndpoints.DirectEndpoints)({
-          resolveAvailable: () => Effect.succeed(bound),
-          resolve: () => Deferred.await(finishDirect).pipe(Effect.as(endpoints)),
+          resolve: () => Effect.succeed(endpoints),
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,
@@ -2113,7 +1984,6 @@ it.effect(
               method: "browser-session-cookie",
               scopes: [],
             },
-            {},
             { secretReferences: true },
           ).pipe(Layer.provide(configRpcServices)),
         ),
@@ -2130,6 +2000,8 @@ it.effect(
 
       const snapshot = yield* Queue.take(responses);
       assert.equal(snapshot.type, "snapshot");
+      if (snapshot.type !== "snapshot") return yield* Effect.die("Missing initial config");
+      assert.deepEqual(snapshot.config.directEndpoints, endpoints);
       const snapshotBytes = JSON.stringify(snapshot).length;
       yield* acknowledge;
 
@@ -2139,15 +2011,6 @@ it.effect(
         version: 1,
         type: "discoveryUpdated",
         payload: { remoteOpenTargets: targets },
-      });
-      yield* acknowledge;
-
-      yield* Deferred.succeed(finishDirect, undefined);
-      const directEvent = yield* Queue.take(responses);
-      assert.deepEqual(directEvent, {
-        version: 1,
-        type: "discoveryUpdated",
-        payload: { directEndpoints: endpoints },
       });
       yield* acknowledge;
 
@@ -2164,7 +2027,7 @@ it.effect(
       });
       yield* acknowledge;
 
-      const deltaBytes = JSON.stringify([remoteEvent, directEvent, editorsEvent]).length;
+      const deltaBytes = JSON.stringify([remoteEvent, editorsEvent]).length;
       assert.isBelow(deltaBytes, snapshotBytes * 0.25);
 
       yield* server.write(0, { _tag: "Interrupt", requestId, interruptors: [] });
@@ -2193,7 +2056,6 @@ it.effect("a scratch folder whose Git check recovers after the snapshot reaches 
       }),
       Layer.mock(DirectEndpoints.DirectEndpoints)({
         resolve: () => Effect.succeed([]),
-        resolveAvailable: () => Effect.succeed([]),
       }),
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
         scratchRoot: Effect.succeedNone,
@@ -2237,7 +2099,6 @@ it.effect("a scratch folder whose Git check recovers after the snapshot reaches 
             method: "browser-session-cookie",
             scopes: [],
           },
-          {},
           { secretReferences: true },
         ).pipe(Layer.provide(configRpcServices)),
       ),
@@ -2300,7 +2161,6 @@ it.effect("access changes made while the snapshot loads reach the client after i
             method: "browser-session-cookie",
             scopes: [],
           },
-          {},
           { secretReferences: true },
         ).pipe(
           Layer.merge(RpcAuthorization.layer([AuthAccessReadScope])),
@@ -2318,7 +2178,6 @@ it.effect("access changes made while the snapshot loads reach the client after i
               Layer.mock(ServerEnvironment.ServerEnvironment)({}),
               Layer.mock(EnvironmentAuth.EnvironmentAuth)({
                 listPairingLinks: () => Effect.succeed([]),
-                listConnectDevices: () => Effect.succeed([]),
                 // Another client revokes a session after the snapshot read it.
                 listClientSessions: () =>
                   PubSub.publish(sessionChanges, {
@@ -2366,14 +2225,6 @@ it.effect("access changes made while the snapshot loads reach the client after i
     assert.equal((yield* Queue.take(responses)).type, "pairingLinkRemoved");
     yield* server.write(0, { _tag: "Ack", requestId });
 
-    // Device trust has no incremental event, so a change re-sends the whole snapshot.
-    yield* PubSub.publish(pairingChanges, { type: "connectDevicesChanged" });
-    assert.deepEqual(yield* Queue.take(responses), {
-      version: 1,
-      revision: 4,
-      type: "snapshot",
-      payload: { pairingLinks: [], clientSessions: [], connectDevices: [] },
-    });
     yield* server.write(0, { _tag: "Interrupt", requestId, interruptors: [] });
   }).pipe(Effect.provide(Layer.mergeAll(Layer.fresh(layerConfigSources)))),
 );
@@ -2440,7 +2291,6 @@ it.effect("streams full workspace catalogs and compacts unchanged provider field
       }),
       Layer.mock(DirectEndpoints.DirectEndpoints)({
         resolve: () => Effect.succeed([]),
-        resolveAvailable: () => Effect.succeed([]),
       }),
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
         scratchRoot: Effect.succeedNone,
@@ -2488,7 +2338,6 @@ it.effect("streams full workspace catalogs and compacts unchanged provider field
             method: "browser-session-cookie",
             scopes: [],
           },
-          {},
           { secretReferences: true },
         ).pipe(Layer.provide(configRpcServices)),
       ),
@@ -2718,7 +2567,6 @@ it.effect(
           resolveSettledTargets: () => Effect.succeed([]),
         }),
         Layer.mock(DirectEndpoints.DirectEndpoints)({
-          resolveAvailable: () => Effect.succeed([]),
           resolve: () => Effect.succeed([]),
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
@@ -2766,7 +2614,6 @@ it.effect(
               method: "browser-session-cookie",
               scopes: [],
             },
-            {},
             { secretReferences: true },
           ).pipe(Layer.provide(configRpcServices)),
         ),
@@ -2892,7 +2739,6 @@ it.effect(
                 method: "browser-session-cookie",
                 scopes: [...scopes],
               },
-              {},
               { secretReferences: true },
             ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
           ),
@@ -2971,7 +2817,6 @@ it.effect(
                 method: "browser-session-cookie",
                 scopes: [...scopes],
               },
-              {},
               { secretReferences: true },
             ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
           ),
@@ -3726,11 +3571,20 @@ it.effect(
         providerTurns: [],
         updatedAt: t0,
       };
-      const seed = applyThreadStreamItem(initialThreadStreamState, {
-        kind: "snapshot",
-        snapshotSequence: 0,
-        projection: initialProjection,
-      });
+      const seed = { projection: initialProjection, sequence: 0 };
+      const applyThreadStreamItem = (state: typeof seed, item: OrchestrationV2ThreadStreamItem) => {
+        if (item.kind === "snapshot") {
+          return { projection: boundedSnapshotProjection(item), sequence: item.snapshotSequence };
+        }
+        if (item.kind === "synchronized" || item.sequence <= state.sequence) return state;
+        if (item.kind === "unknown-event") return { ...state, sequence: item.sequence };
+        const projection =
+          item.kind === "text-delta"
+            ? applyOrchestrationV2ThreadTextDelta(state.projection, item)
+            : applyOrchestrationV2ProjectionEvent(state.projection, item.event);
+        if (item.kind === "text-delta" && projection === null) return state;
+        return { projection: projection ?? state.projection, sequence: item.sequence };
+      };
 
       const afterDrop = wireRoundTrip(preDropItems).reduce(applyThreadStreamItem, seed);
       const preDropSyncIndex = preDropItems.findIndex((item) => item.kind === "synchronized");
@@ -4205,7 +4059,6 @@ it.effect("ACP session RPCs list a thread missing its history and repair it on i
             method: "browser-session-cookie",
             scopes: [],
           },
-          {},
           { secretReferences: true },
         ).pipe(
           Layer.provide(services),
@@ -4443,7 +4296,6 @@ const makeOmittableShellWireCaller = Effect.fn("test.makeOmittableShellWireCalle
           method: "browser-session-cookie",
           scopes,
         },
-        {},
         { secretReferences: true },
       ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
     ),
@@ -4839,7 +4691,6 @@ it.effect(
         }),
         Layer.mock(DirectEndpoints.DirectEndpoints)({
           resolve: () => Effect.succeed([]),
-          resolveAvailable: () => Effect.succeed([]),
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,
@@ -4877,7 +4728,6 @@ it.effect(
               method: "browser-session-cookie",
               scopes,
             },
-            {},
             { secretReferences: true },
           ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
         ),
@@ -5200,7 +5050,6 @@ it.effect(
         }),
         Layer.mock(DirectEndpoints.DirectEndpoints)({
           resolve: () => Effect.succeed([]),
-          resolveAvailable: () => Effect.succeed([]),
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,
@@ -5238,7 +5087,6 @@ it.effect(
               method: "browser-session-cookie",
               scopes,
             },
-            {},
             { secretReferences: true },
           ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
         ),
@@ -5734,7 +5582,6 @@ it.effect(
               method: "browser-session-cookie",
               scopes: [AuthOrchestrationReadScope],
             },
-            {},
             { secretReferences: true },
           ).pipe(
             Layer.provide(services),
@@ -6060,7 +5907,6 @@ it.effect(
               method: "browser-session-cookie",
               scopes: [AuthOrchestrationReadScope],
             },
-            {},
             { secretReferences: true },
           ).pipe(
             Layer.provide(services),
@@ -6176,7 +6022,6 @@ it.effect("vcs.refreshStatus omits the full status payload when omitResult is tr
             method: "browser-session-cookie",
             scopes,
           },
-          {},
           { secretReferences: true },
         ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
       ),

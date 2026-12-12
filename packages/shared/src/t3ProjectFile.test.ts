@@ -17,6 +17,7 @@ describe("T3ProjectFileFromJson", () => {
     }`);
 
     expect(decoded.iconPath).toBe("assets/logo.svg");
+    expect(decoded).not.toHaveProperty("worktreeSubmodules");
     expect(decoded.scripts?.[0]).toEqual({ name: "Dev", command: "pnpm dev", stopOnSettle: true });
   });
 });

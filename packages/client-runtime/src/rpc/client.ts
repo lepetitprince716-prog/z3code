@@ -62,7 +62,6 @@ type RpcMethod<TTag extends EnvironmentRpcTag> = WsRpcProtocolClient[TTag];
 export type EnvironmentSubscriptionRpcTag =
   | typeof ORCHESTRATION_V2_WS_METHODS.subscribeShell
   | typeof ORCHESTRATION_V2_WS_METHODS.subscribeThread
-  | typeof WS_METHODS.peerLinksSubscribeThread
   | typeof ORCHESTRATION_V2_WS_METHODS.subscribeCommandOutput
   | typeof ORCHESTRATION_V2_WS_METHODS.subscribePromptSuggestion
   | typeof ORCHESTRATION_V2_WS_METHODS.searchThreadStream
@@ -81,13 +80,7 @@ export type EnvironmentSubscriptionRpcTag =
   | typeof WS_METHODS.terminalAttach
   | typeof WS_METHODS.terminalObserve;
 
-export type EnvironmentStreamCommandRpcTag =
-  | typeof WS_METHODS.cloudInstallRelayClient
-  | typeof WS_METHODS.serverUpdateServerWithProgress;
-
-export type EnvironmentStreamRpcTag =
-  | EnvironmentSubscriptionRpcTag
-  | EnvironmentStreamCommandRpcTag;
+export type EnvironmentStreamRpcTag = EnvironmentSubscriptionRpcTag;
 
 export type EnvironmentUnaryRpcTag = Exclude<EnvironmentRpcTag, EnvironmentStreamRpcTag>;
 
@@ -249,40 +242,6 @@ export const requestGuarded = Effect.fnUntraced(function* <TTag extends Environm
 ) {
   return yield* requestInSession(yield* currentSession(), tag, input);
 });
-
-function runStreamGuarded<TTag extends EnvironmentStreamCommandRpcTag>(
-  tag: TTag,
-  input: EnvironmentRpcInput<TTag>,
-): Stream.Stream<
-  EnvironmentRpcStreamValue<TTag>,
-  | EnvironmentRpcStreamFailure<TTag>
-  | EnvironmentRpcUnavailableError
-  | EnvironmentAuthorizationError,
-  EnvironmentSupervisor.EnvironmentSupervisor
-> {
-  return Stream.unwrap(
-    currentSession().pipe(Effect.map((session) => runStreamInSession(session, tag, input))),
-  );
-}
-
-export function runStreamInSession<TTag extends EnvironmentStreamCommandRpcTag>(
-  session: RpcSession,
-  tag: TTag,
-  input: EnvironmentRpcInput<TTag>,
-): Stream.Stream<
-  EnvironmentRpcStreamValue<TTag>,
-  EnvironmentRpcStreamFailure<TTag> | EnvironmentAuthorizationError,
-  EnvironmentSupervisor.EnvironmentSupervisor
-> {
-  const method = session.client[tag] as (
-    input: EnvironmentRpcInput<TTag>,
-  ) => Stream.Stream<EnvironmentRpcStreamValue<TTag>, EnvironmentRpcStreamFailure<TTag>>;
-  return Stream.unwrap(authorizeRequest(tag, input).pipe(Effect.map(() => method(input)))).pipe(
-    Stream.withSpan("EnvironmentRpc.runStream", {
-      attributes: { "rpc.method": tag },
-    }),
-  );
-}
 
 interface SubscriptionOptions<TTag extends EnvironmentSubscriptionRpcTag> {
   /** Reports defects; the subscription then waits for the next session or resubscribe. */
@@ -631,10 +590,3 @@ export const request = <TTag extends Exclude<EnvironmentUnaryRpcTag, ClientGuard
   tag: TTag,
   input: EnvironmentRpcInput<TTag>,
 ) => requestGuarded(tag, input);
-
-export const runStream = <
-  TTag extends Exclude<EnvironmentStreamCommandRpcTag, ClientGuardedRpcTag>,
->(
-  tag: TTag,
-  input: EnvironmentRpcInput<TTag>,
-) => runStreamGuarded(tag, input);

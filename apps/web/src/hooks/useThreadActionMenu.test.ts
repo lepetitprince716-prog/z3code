@@ -74,10 +74,6 @@ vi.mock("../state/threadWorkspace", () => ({
   openThreadWorkspaceDialog: () => recordEffect("move-workspace"),
   readCanMoveThreadWorkspace: (environmentId: string) => state.granted.has(environmentId),
 }));
-vi.mock("../state/threadHandoff", () => ({
-  openThreadHandoffDialog: () => {},
-  readCanMoveThreads: () => false,
-}));
 vi.mock("../state/environments", () => ({ usePrimaryEnvironmentId: () => "primary" }));
 vi.mock("../state/threads", () => ({ threadEnvironment: { updateMetadata: "metadata" } }));
 vi.mock("../state/use-atom-command", () => ({
@@ -172,7 +168,6 @@ const createMenu = (options: { readonly onFind?: (threadRef: typeof target) => v
     projectCwd: "/project",
     onStartRename: () => recordEffect("rename"),
     onFind: options.onFind,
-    canShareWithGuest: false,
   });
 
 beforeEach(() => {

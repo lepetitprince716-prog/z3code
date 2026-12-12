@@ -10,44 +10,24 @@ import * as Duration from "effect/Duration";
 export interface ResolvedBackgroundActivitySettings {
   readonly profile: BackgroundActivityProfile;
   readonly providerHealthRefreshInterval: Duration.Duration;
-  readonly hostPowerMonitorActiveInterval: Duration.Duration;
-  readonly hostPowerMonitorIdleInterval: Duration.Duration;
-  readonly pauseWhenHostLocked: boolean;
-  readonly pauseWhenHostLowPower: boolean;
   readonly pauseWhenClientLowPower: boolean;
-  readonly pauseWhenOnBattery: boolean;
 }
 
 const PRESET_SETTINGS: Record<BackgroundActivityProfile, ResolvedBackgroundActivitySettings> = {
   performance: {
     profile: "performance",
     providerHealthRefreshInterval: Duration.minutes(1),
-    hostPowerMonitorActiveInterval: Duration.seconds(30),
-    hostPowerMonitorIdleInterval: Duration.minutes(2),
-    pauseWhenHostLocked: true,
-    pauseWhenHostLowPower: false,
     pauseWhenClientLowPower: false,
-    pauseWhenOnBattery: false,
   },
   balanced: {
     profile: "balanced",
     providerHealthRefreshInterval: DEFAULT_PROVIDER_HEALTH_REFRESH_INTERVAL,
-    hostPowerMonitorActiveInterval: Duration.seconds(30),
-    hostPowerMonitorIdleInterval: Duration.minutes(5),
-    pauseWhenHostLocked: true,
-    pauseWhenHostLowPower: true,
     pauseWhenClientLowPower: true,
-    pauseWhenOnBattery: false,
   },
   "battery-saver": {
     profile: "battery-saver",
     providerHealthRefreshInterval: Duration.minutes(15),
-    hostPowerMonitorActiveInterval: Duration.minutes(1),
-    hostPowerMonitorIdleInterval: Duration.minutes(10),
-    pauseWhenHostLocked: true,
-    pauseWhenHostLowPower: true,
     pauseWhenClientLowPower: true,
-    pauseWhenOnBattery: true,
   },
 };
 
@@ -76,14 +56,7 @@ export function resolveBackgroundActivitySettings(
     profile: baseProfile,
     providerHealthRefreshInterval:
       overrides.providerHealthRefreshInterval ?? preset.providerHealthRefreshInterval,
-    hostPowerMonitorActiveInterval:
-      overrides.hostPowerMonitorActiveInterval ?? preset.hostPowerMonitorActiveInterval,
-    hostPowerMonitorIdleInterval:
-      overrides.hostPowerMonitorIdleInterval ?? preset.hostPowerMonitorIdleInterval,
-    pauseWhenHostLocked: overrides.pauseWhenHostLocked ?? preset.pauseWhenHostLocked,
-    pauseWhenHostLowPower: overrides.pauseWhenHostLowPower ?? preset.pauseWhenHostLowPower,
     pauseWhenClientLowPower: overrides.pauseWhenClientLowPower ?? preset.pauseWhenClientLowPower,
-    pauseWhenOnBattery: overrides.pauseWhenOnBattery ?? preset.pauseWhenOnBattery,
   };
 }
 
@@ -97,12 +70,7 @@ function resolvedSettingsEqual(
 ): boolean {
   return (
     durationsEqual(a.providerHealthRefreshInterval, b.providerHealthRefreshInterval) &&
-    durationsEqual(a.hostPowerMonitorActiveInterval, b.hostPowerMonitorActiveInterval) &&
-    durationsEqual(a.hostPowerMonitorIdleInterval, b.hostPowerMonitorIdleInterval) &&
-    a.pauseWhenHostLocked === b.pauseWhenHostLocked &&
-    a.pauseWhenHostLowPower === b.pauseWhenHostLowPower &&
-    a.pauseWhenClientLowPower === b.pauseWhenClientLowPower &&
-    a.pauseWhenOnBattery === b.pauseWhenOnBattery
+    a.pauseWhenClientLowPower === b.pauseWhenClientLowPower
   );
 }
 
@@ -143,26 +111,8 @@ export function normalizeBackgroundActivitySettings(
     )
       ? { providerHealthRefreshInterval: resolved.providerHealthRefreshInterval }
       : {}),
-    ...(!durationsEqual(
-      resolved.hostPowerMonitorActiveInterval,
-      preset.hostPowerMonitorActiveInterval,
-    )
-      ? { hostPowerMonitorActiveInterval: resolved.hostPowerMonitorActiveInterval }
-      : {}),
-    ...(!durationsEqual(resolved.hostPowerMonitorIdleInterval, preset.hostPowerMonitorIdleInterval)
-      ? { hostPowerMonitorIdleInterval: resolved.hostPowerMonitorIdleInterval }
-      : {}),
-    ...(resolved.pauseWhenHostLocked !== preset.pauseWhenHostLocked
-      ? { pauseWhenHostLocked: resolved.pauseWhenHostLocked }
-      : {}),
-    ...(resolved.pauseWhenHostLowPower !== preset.pauseWhenHostLowPower
-      ? { pauseWhenHostLowPower: resolved.pauseWhenHostLowPower }
-      : {}),
     ...(resolved.pauseWhenClientLowPower !== preset.pauseWhenClientLowPower
       ? { pauseWhenClientLowPower: resolved.pauseWhenClientLowPower }
-      : {}),
-    ...(resolved.pauseWhenOnBattery !== preset.pauseWhenOnBattery
-      ? { pauseWhenOnBattery: resolved.pauseWhenOnBattery }
       : {}),
   };
 
@@ -224,12 +174,7 @@ export function normalizeServerBackgroundActivitySettings(
     baseProfile: resolved.profile,
     overrides: {
       providerHealthRefreshInterval: resolved.providerHealthRefreshInterval,
-      hostPowerMonitorActiveInterval: resolved.hostPowerMonitorActiveInterval,
-      hostPowerMonitorIdleInterval: resolved.hostPowerMonitorIdleInterval,
-      pauseWhenHostLocked: resolved.pauseWhenHostLocked,
-      pauseWhenHostLowPower: resolved.pauseWhenHostLowPower,
       pauseWhenClientLowPower: resolved.pauseWhenClientLowPower,
-      pauseWhenOnBattery: resolved.pauseWhenOnBattery,
     },
   });
 }

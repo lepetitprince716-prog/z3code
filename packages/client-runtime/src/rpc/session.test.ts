@@ -41,8 +41,8 @@ import {
   AVAILABLE_CONNECTION_STATE,
   ConnectionBlockedError,
   ConnectionTransientError,
+  BearerConnectionTarget,
   PrimaryConnectionTarget,
-  RelayConnectionTarget,
   type PreparedConnection,
 } from "../connection/model.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
@@ -1583,7 +1583,6 @@ describe("RpcSessionFactory", () => {
           shellRevealInFileManager: true,
           shellRevealInFileManagerKind: "finder",
           remoteOpenTargets: [{ kind: "mdns", host: "box.local" }],
-          directEndpoints: [{ kind: "tailnet", httpBaseUrl: "https://box.ts.net/" }],
         },
       };
       yield* publishConfigEvents(socket, [delta]);
@@ -1601,7 +1600,6 @@ describe("RpcSessionFactory", () => {
             shellRevealInFileManager: true,
             shellRevealInFileManagerKind: "finder",
             remoteOpenTargets: [{ kind: "mdns", host: "box.local" }],
-            directEndpoints: [{ kind: "tailnet", httpBaseUrl: "https://box.ts.net/" }],
           },
         },
       });
@@ -1625,7 +1623,8 @@ describe("RpcSessionFactory", () => {
       });
       yield* Fiber.join(primaryReady);
 
-      const remoteTarget = new RelayConnectionTarget({
+      const remoteTarget = new BearerConnectionTarget({
+        connectionId: "bearer:remote",
         environmentId: EnvironmentId.make("environment-remote"),
         label: "Remote host",
       });

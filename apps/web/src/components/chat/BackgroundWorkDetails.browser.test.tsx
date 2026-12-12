@@ -36,11 +36,17 @@ vi.mock(import("../../state/orchestration"), async (importOriginal) => {
   };
 });
 
+vi.mock(import("../../state/environments"), async (original) => ({
+  ...(await original()),
+  useEnvironment: ((id: EnvironmentId | null) =>
+    id === "boat" ? { environmentId: id, label: "Boat" } : null) as never,
+}));
+
 import { render } from "../../../test/render";
 import { backgroundWorkNowItem } from "./ThreadActivityBanners";
 import { ThreadNow } from "./ThreadNow";
 
-it("offers to open a subagent running in a linked environment", async () => {
+it("offers to open a subagent running in a saved environment", async () => {
   const remoteItemId = TurnItemId.make("subagent-item-1");
   await using screen = await render(
     <ThreadNow

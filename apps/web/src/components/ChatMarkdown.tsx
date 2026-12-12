@@ -646,7 +646,6 @@ function useChatMarkdownState(
             target !== null &&
             resolveRemoteOpenState({
               target,
-              routes: [],
               remoteOpenTargets: undefined,
               isDesktopRenderer: window.desktopBridge !== undefined,
               hostEnvironmentId: appAtomRegistry.get(hostEnvironmentIdAtom),
@@ -1172,7 +1171,6 @@ const CHAT_MARKDOWN_COMPONENTS = {
       environmentId,
       imageBaseDir,
       markdownFileLinkMetaByHref,
-      threadRef,
       openExternalLink,
       fileLinkChip,
       renderContextReference,
@@ -1192,12 +1190,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
       // An autolink's text is its own URL, which is no label.
       const label = written && parseThreadLinkHref(written) === null ? written : null;
       return environmentId ? (
-        <MarkdownThreadLink
-          environmentId={environmentId}
-          threadRef={threadRef}
-          link={threadLink}
-          label={label}
-        />
+        <MarkdownThreadLink environmentId={environmentId} link={threadLink} label={label} />
       ) : (
         <span>{label ?? gt`Thread`}</span>
       );

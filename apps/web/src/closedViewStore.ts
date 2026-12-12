@@ -4,7 +4,6 @@ import * as Schema from "effect/Schema";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
-import { decodeLinkedThreadSurface } from "./linkedThreadSurface";
 import { resolveStorage } from "./lib/storage";
 import { randomUUID } from "./lib/utils";
 import { decodeThreadSurface, type RightPanelSurface } from "./rightPanelStore";
@@ -51,11 +50,6 @@ const isClosedViewEntry = (entry: unknown): entry is ClosedViewEntry => {
       );
     case "thread":
       return typeof surface.threadId === "string" && surface.id === `thread:${surface.threadId}`;
-    case "linked-thread":
-      return (
-        (surface.title === null || typeof surface.title === "string") &&
-        decodeLinkedThreadSurface(surface)?.id === surface.id
-      );
     default:
       return false;
   }

@@ -114,7 +114,6 @@ export const makeWindowsFolderOpener = (
 /** The worker runs as the server's own `__shell-open` subcommand. */
 export const makeWorkerOpener = (host: {
   readonly executable: string;
-  readonly isExecutable: boolean;
   readonly environment: NodeJS.ProcessEnv;
 }) => {
   // In a bundle import.meta.url is bin.mjs; development and tests use this source module.
@@ -123,7 +122,7 @@ export const makeWorkerOpener = (host: {
   );
   return makeWindowsFolderOpener({
     command: host.executable,
-    args: [...(host.isExecutable ? [] : [entry]), "__shell-open"],
+    args: [entry, "__shell-open"],
     environment: host.environment,
   });
 };

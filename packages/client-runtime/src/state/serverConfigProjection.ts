@@ -267,15 +267,6 @@ export function applyServerConfigProjection(
             ),
           };
         }
-        if (payload.directEndpoints !== undefined) {
-          next = {
-            ...next,
-            directEndpoints: reuseUnchanged(
-              projection.config.directEndpoints,
-              payload.directEndpoints,
-            ),
-          };
-        }
         return {
           config: reuseUnchanged(projection.config, next),
           latestEvent: event,

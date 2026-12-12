@@ -11,7 +11,6 @@ import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Stream from "effect/Stream";
 
-import * as DesktopTelemetryReceiver from "./DesktopTelemetryReceiver.ts";
 import * as NativeTelemetryClient from "./NativeTelemetryClient.ts";
 import * as ResourceAttribution from "./ResourceAttribution.ts";
 import * as ResourceTelemetry from "./ResourceTelemetry.ts";
@@ -137,13 +136,7 @@ describe("ResourceTelemetry", () => {
         }),
       });
       const layerTelemetry = ResourceTelemetry.layer.pipe(
-        Layer.provide(
-          Layer.mergeAll(
-            layerNative,
-            DesktopTelemetryReceiver.layerTest(),
-            ResourceAttribution.layer,
-          ),
-        ),
+        Layer.provide(Layer.mergeAll(layerNative, ResourceAttribution.layer)),
       );
 
       yield* Effect.gen(function* () {

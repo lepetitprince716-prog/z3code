@@ -666,52 +666,6 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
-    case "environment-link": {
-      const count = selected.length;
-      label = done
-        ? resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Asked to link ${{ count }} environment`,
-                other: part`Asked to link ${{ count }} environments`,
-              },
-            )}`,
-          )
-        : resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Tried to ask to link ${{ count }} environment`,
-                other: part`Tried to ask to link ${{ count }} environments`,
-              },
-            )}`,
-          );
-      break;
-    }
-    case "environment-unlink": {
-      const count = countEntities(entityIds("environmentId"));
-      label = done
-        ? resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Forgot ${{ count }} linked environment`,
-                other: part`Forgot ${{ count }} linked environments`,
-              },
-            )}`,
-          )
-        : resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Tried to forget ${{ count }} linked environment`,
-                other: part`Tried to forget ${{ count }} linked environments`,
-              },
-            )}`,
-          );
-      break;
-    }
     case "attachment-prepare": {
       const count = countEntities(entityIds("attachmentId"));
       label = done

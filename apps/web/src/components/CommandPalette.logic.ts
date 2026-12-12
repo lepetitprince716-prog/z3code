@@ -427,7 +427,6 @@ export type BuildThreadActionItemsThread = Pick<
       | "latestUserMessageAt"
       | "latestUserAuthoredMessageAt"
       | "delegatedFrom"
-      | "handoff"
       | "settledOverride"
       | "pinnedAt"
     >

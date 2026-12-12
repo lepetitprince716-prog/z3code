@@ -3,49 +3,20 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import * as Queue from "effect/Queue";
-import * as TestClock from "effect/testing/TestClock";
-import {
-  DESKTOP_BOOTSTRAP_TOKEN_WINDOW_MS,
-  currentDesktopBootstrapToken,
-} from "@t3tools/shared/desktopBootstrapToken";
 
 import * as ServerConfig from "../config.ts";
-import { MCP_APPROVAL_SUBJECT_PREFIX } from "../persistence/AuthPairingLinks.ts";
+import { PEER_LINK_PAIRING_SUBJECT_PREFIX } from "../persistence/AuthPairingLinks.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as PairingGrantStore from "./PairingGrantStore.ts";
 
-const layerServerConfig = (
-  overrides?: Partial<
-    Pick<ServerConfig.ServerConfig["Service"], "desktopBootstrapToken" | "desktopBootstrapSecret">
-  >,
-) =>
-  Layer.effect(
-    ServerConfig.ServerConfig,
-    Effect.gen(function* () {
-      const config = yield* ServerConfig.ServerConfig;
-      return {
-        ...config,
-        ...overrides,
-      } satisfies ServerConfig.ServerConfig["Service"];
-    }),
-  ).pipe(
-    Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-auth-bootstrap-test-" })),
-  );
-
-const layerPairingGrantStore = (
-  overrides?: Partial<
-    Pick<ServerConfig.ServerConfig["Service"], "desktopBootstrapToken" | "desktopBootstrapSecret">
-  >,
-) =>
-  PairingGrantStore.layer.pipe(
-    Layer.provide(SqlitePersistence.layerMemory),
-    Layer.provide(layerServerConfig(overrides)),
-  );
+const layerPairingGrantStore = PairingGrantStore.layer.pipe(
+  Layer.provide(SqlitePersistence.layerMemory),
+  Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-auth-bootstrap-test-" })),
+);
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PairingGrantStore.layer", (it) => {
   it.effect("accepts lowercase one-time tokens exactly once", () =>
@@ -63,7 +34,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PairingGrantStor
       expect(second._tag).toBe("UnknownBootstrapCredentialError");
       expect(second.message).toContain("Unknown bootstrap credential");
     }).pipe(
-      Effect.provide(layerPairingGrantStore()),
+      Effect.provide(layerPairingGrantStore),
       Effect.provideService(
         SecureRandom.SecureRandom,
         SecureRandom.make((size) => new Uint8Array(size).fill(8)),
@@ -84,7 +55,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PairingGrantStor
 
       expect(consumed.method).toBe("one-time-token");
       expect(spaced.method).toBe("one-time-token");
-    }).pipe(Effect.provide(layerPairingGrantStore())),
+    }).pipe(Effect.provide(layerPairingGrantStore)),
   );
 
   it.effect("atomically consumes a one-time token when multiple requests race", () =>
@@ -113,7 +84,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PairingGrantStor
         expect(failure.failure._tag).toBe("UnknownBootstrapCredentialError");
         expect(failure.failure.message).toContain("Unknown bootstrap credential");
       }
-    }).pipe(Effect.provide(layerPairingGrantStore())),
+    }).pipe(Effect.provide(layerPairingGrantStore)),
   );
 
   it.effect("requires the bound proof key thumbprint when present", () =>
@@ -146,68 +117,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PairingGrantStor
       expect(wrong.message).toContain("proof key mismatch");
       expect(forbiddenScope._tag).toBe("BootstrapCredentialScopeNotGrantedError");
       expect(consumed.proofKeyThumbprint).toBe("client-proof-key-thumbprint");
-    }).pipe(Effect.provide(layerPairingGrantStore())),
-  );
-
-  it.effect("reports seeded desktop bootstrap credentials as expired after their ttl", () =>
-    Effect.gen(function* () {
-      const bootstrapCredentials = yield* PairingGrantStore.PairingGrantStore;
-
-      yield* TestClock.adjust(Duration.hours(12));
-      const stillValid = yield* bootstrapCredentials.consume("desktop-bootstrap-token");
-      expect(stillValid.method).toBe("desktop-bootstrap");
-
-      yield* TestClock.adjust(Duration.hours(13));
-      const expired = yield* Effect.flip(bootstrapCredentials.consume("desktop-bootstrap-token"));
-
-      expect(expired._tag).toBe("ExpiredBootstrapCredentialError");
-      expect(expired.message).toContain("Bootstrap credential expired");
-    }).pipe(
-      Effect.provide(
-        Layer.merge(
-          layerPairingGrantStore({
-            desktopBootstrapToken: "desktop-bootstrap-token",
-          }),
-          TestClock.layer(),
-        ),
-      ),
-    ),
-  );
-
-  it.effect("accepts rotating desktop bootstrap tokens derived from the desktop secret", () =>
-    Effect.gen(function* () {
-      const bootstrapCredentials = yield* PairingGrantStore.PairingGrantStore;
-      const window = DESKTOP_BOOTSTRAP_TOKEN_WINDOW_MS;
-
-      yield* TestClock.adjust(Duration.days(5));
-      const now = 5 * 24 * 60 * 60 * 1000;
-      const current = yield* bootstrapCredentials.consume(
-        yield* currentDesktopBootstrapToken("desktop-secret", now).pipe(
-          Effect.provide(NodeCrypto.layerMac),
-        ),
-      );
-      expect(current.method).toBe("desktop-bootstrap");
-
-      const staleToken = yield* currentDesktopBootstrapToken(
-        "desktop-secret",
-        now - 2 * window,
-      ).pipe(Effect.provide(NodeCrypto.layerMac));
-      const stale = yield* Effect.flip(bootstrapCredentials.consume(staleToken));
-      expect(stale._tag).toBe("UnknownBootstrapCredentialError");
-
-      const launch = yield* Effect.flip(bootstrapCredentials.consume("desktop-bootstrap-token"));
-      expect(launch._tag).toBe("UnknownBootstrapCredentialError");
-    }).pipe(
-      Effect.provide(
-        Layer.merge(
-          layerPairingGrantStore({
-            desktopBootstrapToken: "desktop-bootstrap-token",
-            desktopBootstrapSecret: "desktop-secret",
-          }),
-          TestClock.layer(),
-        ),
-      ),
-    ),
+    }).pipe(Effect.provide(layerPairingGrantStore)),
   );
 
   it.effect("keeps credentials out of pairing lists and change events", () =>
@@ -218,10 +128,12 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PairingGrantStor
         Stream.runForEach((change) => Queue.offer(changes, change)),
         Effect.forkScoped({ startImmediately: true }),
       );
-      // An app approval code sends no update, issued or spent; the next belongs to a plain code.
-      const approval = yield* grants.issueOneTimeToken({ mcpApproval: "auto" });
+      // A workstation link code sends no update, issued or spent; the next belongs to a plain code.
+      const approval = yield* grants.issueOneTimeToken({
+        subject: `${PEER_LINK_PAIRING_SUBJECT_PREFIX}auto`,
+      });
       yield* grants.consume(approval.credential, {
-        allowedSubject: `${MCP_APPROVAL_SUBJECT_PREFIX}auto`,
+        allowedSubject: `${PEER_LINK_PAIRING_SUBJECT_PREFIX}auto`,
       });
       for (const input of [{}, { label: "Synthetic phone" }]) {
         const issued = yield* grants.issueOneTimeToken(input);
@@ -237,6 +149,6 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PairingGrantStor
         expect(consumed.scopes).toEqual(change.pairingLink.scopes);
         expect(yield* Queue.take(changes)).toEqual({ type: "pairingLinkRemoved", id: issued.id });
       }
-    }).pipe(Effect.scoped, Effect.provide(layerPairingGrantStore())),
+    }).pipe(Effect.scoped, Effect.provide(layerPairingGrantStore)),
   );
 });

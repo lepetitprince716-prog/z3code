@@ -26,14 +26,12 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 
-import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ScheduledTaskService from "./ScheduledTaskService.ts";
-import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 
 const isScheduledTaskError = Schema.is(ScheduledTaskError);
 
@@ -199,7 +197,6 @@ it.effect(
             Layer.provideMerge(
               ScheduledTaskService.layer,
               Layer.mergeAll(
-                ManagedPolicy.layerTest(),
                 Layer.mock(ThreadLaunchService.ThreadLaunchService)({
                   launch: () =>
                     Ref.updateAndGet(dispatched, (n) => n + 1).pipe(
@@ -303,7 +300,6 @@ const restartAfterInterruptedOnceRun = (accepted: boolean) =>
           Layer.provideMerge(
             ScheduledTaskService.layer,
             Layer.mergeAll(
-              ManagedPolicy.layerTest(),
               Layer.mock(ThreadLaunchService.ThreadLaunchService)({
                 launch: (input) =>
                   Ref.update(launches, (all) => [...all, input.initialMessage?.text ?? ""]).pipe(
@@ -402,7 +398,6 @@ const restartAfterInterruptedFixedTimeRun = (options: {
           Layer.provideMerge(
             ScheduledTaskService.layer,
             Layer.mergeAll(
-              ManagedPolicy.layerTest(),
               Layer.mock(ThreadLaunchService.ThreadLaunchService)({
                 launch: (input) =>
                   Ref.update(launches, (all) => [...all, input.initialMessage?.text ?? ""]).pipe(
@@ -486,7 +481,6 @@ it.effect("thread cleanup notifies subscribers and a finishing run cannot recrea
     const layer = ScheduledTaskService.layer.pipe(
       Layer.provide(
         Layer.mergeAll(
-          ManagedPolicy.layerTest(),
           Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
           Layer.mock(ThreadManagementService.ThreadManagementService)({
             sendToThread: () =>
@@ -560,7 +554,6 @@ it.effect.each([
     const layer = ScheduledTaskService.layer.pipe(
       Layer.provide(
         Layer.mergeAll(
-          ManagedPolicy.layerTest(),
           Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
           Layer.mock(ThreadManagementService.ThreadManagementService)({
             sendToThread: (input) => Ref.set(sent, input.messageId).pipe(Effect.as({} as never)),
@@ -653,7 +646,6 @@ it.effect("a one-time task is removed once its turn completes", () =>
     const layer = ScheduledTaskService.layer.pipe(
       Layer.provide(
         Layer.mergeAll(
-          ManagedPolicy.layerTest(),
           Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
           Layer.mock(ThreadManagementService.ThreadManagementService)({
             sendToThread: (input) => Ref.set(sent, input.messageId).pipe(Effect.as({} as never)),
@@ -722,7 +714,6 @@ it.effect("a fresh-session task launches one thread, then starts each later run 
     const layer = ScheduledTaskService.layer.pipe(
       Layer.provide(
         Layer.mergeAll(
-          ManagedPolicy.layerTest(),
           Layer.mock(ThreadLaunchService.ThreadLaunchService)({
             launch: () =>
               Ref.update(launches, (n) => n + 1).pipe(
@@ -817,7 +808,6 @@ it.effect("a launch that fails because the project is gone records that reason",
     const layer = ScheduledTaskService.layer.pipe(
       Layer.provide(
         Layer.mergeAll(
-          ManagedPolicy.layerTest(),
           Layer.mock(ThreadLaunchService.ThreadLaunchService)({
             launch: (input) =>
               Effect.fail(
@@ -864,157 +854,6 @@ it.effect("a launch that fails because the project is gone records that reason",
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
-it.effect.each([
-  { state: "departed", retarget: false, enabled: false },
-  { state: "departing", retarget: false, enabled: true },
-  { state: "departed", retarget: true, enabled: true },
-] as const)(
-  "a run refused because its thread is $state (retargeted mid-run: $retarget) leaves the task enabled: $enabled",
-  (move) =>
-    Effect.gen(function* () {
-      const projectId = ProjectId.make("project:test");
-      const sending = yield* Deferred.make<void>();
-      const retargeted = yield* Deferred.make<void>();
-      const layer = ScheduledTaskService.layer.pipe(
-        Layer.provide(
-          Layer.mergeAll(
-            ManagedPolicy.layerTest(),
-            Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
-            Layer.mock(ThreadManagementService.ThreadManagementService)({
-              getThreadShell: () => Effect.succeed(threadShell(projectId)),
-              sendToThread: (input) =>
-                (move.retarget
-                  ? Deferred.succeed(sending, undefined).pipe(
-                      Effect.andThen(Deferred.await(retargeted)),
-                    )
-                  : Effect.void
-                ).pipe(
-                  Effect.andThen(
-                    Effect.fail(
-                      new Orchestrator.OrchestratorThreadMovedError({
-                        commandId: input.commandId,
-                        threadId: input.threadId,
-                        label: "Work laptop",
-                        state: move.state,
-                      }),
-                    ),
-                  ),
-                ),
-            }),
-            Layer.mock(SecretRequests.SecretRequests)({}),
-            Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
-              namedProjectsRoot: "/projects",
-              isScratchProject: () => Effect.succeed(false),
-            }),
-            NodeCrypto.layer,
-            Layer.succeed(Scheduler.Scheduler, { register: () => Effect.void }),
-          ),
-        ),
-      );
-      yield* Effect.gen(function* () {
-        const service = yield* ScheduledTaskService.ScheduledTaskService;
-        const input = {
-          id: ScheduledTaskId.make("task:moved"),
-          title: "Claim credits",
-          prompt: "Claim the emailed credits",
-          enabled: true,
-          schedule: { type: "interval", everyMs: 60_000 },
-          projectId,
-          threadId: ThreadId.make("thread:moved"),
-          workspaceStrategy: { type: "root" },
-          modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
-          runtimeMode: "full-access",
-          interactionMode: "default",
-        } as const;
-        const { task } = yield* service.upsert(input);
-        const run = yield* service.runNow({ id: task.id }).pipe(Effect.forkChild);
-        if (move.retarget) {
-          yield* Deferred.await(sending);
-          yield* service.upsert({ ...input, threadId: ThreadId.make("thread:here") });
-          yield* Deferred.succeed(retargeted, undefined);
-        }
-        yield* Fiber.join(run);
-
-        const [stored] = (yield* service.list()).tasks;
-        assert.equal(stored?.lastRunStatus, "failed");
-        assert.match(stored?.lastRunError ?? "", /Work laptop/);
-        assert.equal(stored?.threadId, move.retarget ? "thread:here" : "thread:moved");
-        assert.equal(stored?.enabled, move.enabled);
-        assert.equal(stored?.nextRunAt === null, !move.enabled);
-      }).pipe(Effect.provide(layer));
-    }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
-);
-
-it.effect("refuses saving an enabled task above the policy ceiling", () =>
-  Effect.gen(function* () {
-    const layer = ScheduledTaskService.layer.pipe(
-      Layer.provide(
-        Layer.mergeAll(
-          ManagedPolicy.layerTest({
-            schemaVersion: 1,
-            organization: "Example Corp",
-            limits: { maxRuntimeMode: "auto-accept-edits" },
-          }),
-          Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
-          Layer.mock(ThreadManagementService.ThreadManagementService)({
-            getThreadShell: () => Effect.succeed(threadShell(ProjectId.make("project:test"))),
-          }),
-          Layer.mock(SecretRequests.SecretRequests)({}),
-          Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
-            namedProjectsRoot: "/projects",
-            isScratchProject: () => Effect.succeed(false),
-          }),
-          NodeCrypto.layer,
-          Scheduler.layer,
-        ),
-      ),
-    );
-    yield* Effect.gen(function* () {
-      const service = yield* ScheduledTaskService.ScheduledTaskService;
-      const save = (enabled: boolean) =>
-        service.upsert({
-          id: ScheduledTaskId.make("task:above-ceiling"),
-          title: "Nightly",
-          prompt: "Check progress",
-          enabled,
-          schedule: { type: "interval", everyMs: 60_000 },
-          projectId: ProjectId.make("project:test"),
-          workspaceStrategy: { type: "root" },
-          modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
-          runtimeMode: "full-access",
-          interactionMode: "default",
-        });
-      const refused = yield* save(true).pipe(Effect.flip);
-      assert.equal(refused.message, "Example Corp limits threads to Auto-accept edits.");
-      assert.lengthOf((yield* service.list()).tasks, 0);
-      // A disabled task does not run, so it can still be saved.
-      yield* save(false);
-      assert.lengthOf((yield* service.list()).tasks, 1);
-      // Nor can it be switched back on while its mode is above the ceiling.
-      const reenabled = yield* service
-        .setEnabled({ id: ScheduledTaskId.make("task:above-ceiling"), enabled: true })
-        .pipe(Effect.flip);
-      assert.equal(reenabled.message, "Example Corp limits threads to Auto-accept edits.");
-      // A task bound to a thread runs in that thread's mode, so its own is not checked.
-      const bound = {
-        id: ScheduledTaskId.make("task:bound"),
-        title: "Follow up",
-        prompt: "Check progress",
-        enabled: true,
-        schedule: { type: "interval", everyMs: 60_000 },
-        projectId: ProjectId.make("project:test"),
-        workspaceStrategy: { type: "root" },
-        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
-        runtimeMode: "full-access",
-        interactionMode: "default",
-      } as const;
-      yield* service.upsert({ ...bound, threadId: ThreadId.make("thread:bound") });
-      // Nor when an edit omits the thread it stays bound to.
-      yield* service.upsert(bound);
-    }).pipe(Effect.provide(layer));
-  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
-);
-
 it.effect("checks a task's destination thread only when the destination changes", () =>
   Effect.gen(function* () {
     const project = ProjectId.make("project:test");
@@ -1033,7 +872,6 @@ it.effect("checks a task's destination thread only when the destination changes"
     const layer = ScheduledTaskService.layer.pipe(
       Layer.provide(
         Layer.mergeAll(
-          ManagedPolicy.layerTest(),
           Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
           Layer.mock(ThreadManagementService.ThreadManagementService)({
             getThreadShell: (threadId) =>

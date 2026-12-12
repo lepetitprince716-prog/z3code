@@ -20,11 +20,11 @@ test(
 
     await browser.evaluate((threadId) => {
       const environment = window.location.pathname.split("/")[1];
-      const href = `https://app.t3.codes/threads/${environment}/${encodeURIComponent(threadId)}`;
+      const href = `t3-thread://v2/${environment}/${threadId}`;
       const clipboardData = new DataTransfer();
       clipboardData.setData(
         "text/plain",
-        `See [${href}]( https://example.com "Example") and ${href}`,
+        `See [${href}]( https://example.com "Example") and <${href}>`,
       );
       const editor = document.activeElement;
       if (!editor?.matches('[contenteditable="true"]')) throw new Error("Composer is not focused");
@@ -37,6 +37,6 @@ test(
     await chip.first().waitFor();
     await app.screenshot("pasted-website-link");
     await expect(chip).toHaveCount(1);
-    await expect(composer.getByText(/\[https:\/\/app\.t3\.codes\/threads\//)).toBeVisible();
+    await expect(composer.getByText(/\[t3-thread:\/\/v2\//)).toBeVisible();
   },
 );

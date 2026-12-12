@@ -67,11 +67,11 @@ const soleThreadAtom = Atom.make((get) => {
 
 export function FirstRunGate({
   enabled,
-  hostedStatic,
+  localEnvironmentDisabled,
   children,
 }: {
   readonly enabled: boolean;
-  readonly hostedStatic: boolean;
+  readonly localEnvironmentDisabled: boolean;
   readonly children: React.ReactNode;
 }) {
   const navigate = useNavigate();
@@ -90,7 +90,7 @@ export function FirstRunGate({
   const workspaceEvidenceLive = useAtomValue(workspaceEvidenceLiveAtom);
   const [gateState, setGateState] = useState<FirstRunGateState>(() => ({
     decision:
-      (!enabled && !hostedStatic) || (hydrated && onboardingCompletedAt !== null)
+      (!enabled && !localEnvironmentDisabled) || (hydrated && onboardingCompletedAt !== null)
         ? "app"
         : "pending",
     stalled: false,
@@ -113,7 +113,7 @@ export function FirstRunGate({
       threads: soleThread === null ? [] : [soleThread],
     });
 
-  const { decision: nextDecision, persistCompletion } = hostedStatic
+  const { decision: nextDecision, persistCompletion } = localEnvironmentDisabled
     ? resolveHostedFirstRunDecision(hydrated)
     : resolveFirstRunDecision({
         enabled,

@@ -1,8 +1,6 @@
 # Remote architecture
 
-Each connection joins a client to one environment over HTTP and WebSocket. Direct access, Tailscale,
-SSH, and T3 Connect change how the client reaches the server; they do not introduce a different
-execution model.
+Each client connects directly to its environment over HTTP and WebSocket.
 
 ## Identity is independent of the route
 
@@ -41,16 +39,12 @@ side lists and revokes it in Sharing & access like any other session, and owns i
   [`TaskFolders`](../../apps/server/src/workspace/TaskFolders.ts) at every run.
 - **Namespace idempotency keys.** All callers on the linking side share one session on the receiving
   side, so idempotency keys must be hashed with the caller's namespace before forwarding.
-- **Clients read linked threads as standard thread streams.**
-  [`PeerThreadRelay`](../../apps/server/src/peer/PeerThreadRelay.ts) proxies the same stream format
-  read-only so there is no second transcript schema to maintain.
 
-## Hosted web is a client
+## The web app connects directly
 
-The hosted web app stores its connection catalog in the browser and connects directly to each
-environment without proxying traffic. A [hosted pairing URL](../../apps/web/src/hostedPairing.ts)
-puts the backend target in the query and the pairing secret in the URL fragment so the secret never
-reaches the hosted origin, then strips it from history.
+The web app stores its connection catalog in the browser and connects directly to each environment.
+Pairing links open the target server's own pairing page and carry the one-time token in the URL
+fragment, which the page removes from history.
 
 ## Desktop previews tunnel loopback
 
@@ -70,9 +64,6 @@ through `/api/preview/tunnel` on the environment's own origin:
 
 ## Access and process ownership are separate
 
-- Tailscale supplies an endpoint for normal pairing; auth remains the environment's responsibility.
-- [SSH cleanup](../../packages/ssh/src/tunnel.ts) stops a remote server only if the launcher started
-  it; a server discovered already running must survive client disconnect.
+- A private-network address is an endpoint for normal pairing; auth remains the environment's responsibility.
 - Remote servers outlive client releases. Clients negotiate features via advertised capabilities
-  rather than assuming version parity. Process replacement uses the
-  [update protocol](./07_server-updates.md).
+  rather than assuming version parity.
