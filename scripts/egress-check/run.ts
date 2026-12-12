@@ -233,12 +233,13 @@ const runInNamespace = async () => {
     // Above the sum of the driver's own step deadlines.
     const driverExit = await runUser(
       "the driver",
-      215,
+      450,
       asUser(
         userEnv,
         NodePath.join(here, "drive.ts"),
         "--work",
         runWork,
+        "--namespace",
         "--server-env",
         JSON.stringify(serverEnv),
       ),

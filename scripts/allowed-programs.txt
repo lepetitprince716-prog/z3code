@@ -93,6 +93,7 @@ xdg-open Opens files, folders and links on Linux when the user asks.
 [variable]
 apps/server/scripts/record-codex-app-server-replay-fixture.ts#layerCodex The Codex CLI path the developer recording a replay fixture passes.
 apps/server/scripts/record-pi-rpc-replay-fixture.ts#<module> The Pi CLI path the developer recording a replay fixture passes.
+apps/server/scripts/workstation-replay-agent.ts#workstationReplay.returnResult Node running the built MCP client to return a test result to the sending workstation.
 apps/server/src/background/KeepAwake.ts#<module> The keep-awake command for this platform: caffeinate through sh, systemd-inhibit or PowerShell, all listed above.
 apps/server/src/cli/automaticPort.ts#<module> netstat.exe in WSL, at the path wslpath returns.
 apps/server/src/jobs/JobHost.ts#JobHost.spawn The job's /bin/sh wrapper, inside the systemd-run scope AgentScope.wrapJob puts around it when there is one.
