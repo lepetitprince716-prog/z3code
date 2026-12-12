@@ -11,8 +11,15 @@ import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { deriveEffectiveComposerModelState } from "./composerDraftStore";
 import { getComposerProviderState } from "./components/chat/composerProviderState";
 import { resolveComposerProviderSelection } from "./components/ChatView.logic";
-import { NO_PROVIDER_MODEL_SELECTION, providerInstanceEntriesFor } from "./providerInstances";
 import {
+  deriveProviderInstanceEntries,
+  isProviderInstancePickerReady,
+  NO_PROVIDER_MODEL_SELECTION,
+  providerInstanceEntriesFor,
+  type ProviderInstanceEntry,
+} from "./providerInstances";
+import {
+  getAppModelOptionsForInstance,
   resolveAppModelSelectionForInstance,
   resolveAppModelSelectionState,
   resolveEffectiveDefaultModelSelection,
@@ -69,6 +76,36 @@ function settingsWithProviderInstances(): UnifiedSettings {
 }
 
 describe("instance-scoped model selection", () => {
+  it("offers the saved model before the CLI reports a complete catalog", () => {
+    const snapshot = provider({
+      instanceId: "studio",
+      provider: ProviderDriverKind.make("acpRegistry"),
+      models: ["default"],
+    });
+    const [cold, partial, checked] = deriveProviderInstanceEntries([
+      {
+        ...snapshot,
+        awaitingFirstCheck: true,
+        status: "warning",
+        installed: false,
+        auth: { status: "unknown" },
+      },
+      { ...snapshot, modelsIncomplete: true },
+      snapshot,
+    ]);
+    expect(isProviderInstancePickerReady(cold!)).toBe(true);
+    const saved = (entry: ProviderInstanceEntry) =>
+      getAppModelOptionsForInstance(DEFAULT_UNIFIED_SETTINGS, entry, "studio-mini").find(
+        (option) => option.slug === "studio-mini",
+      );
+    for (const entry of [cold!, partial!]) {
+      const model = saved(entry);
+      expect(model?.name).toBe("studio-mini");
+      expect(model?.isUnavailable).not.toBe(true);
+    }
+    expect(saved(checked!)?.isUnavailable).toBe(true);
+  });
+
   it("falls back when the selected model is hidden", () => {
     const providers = [
       provider({

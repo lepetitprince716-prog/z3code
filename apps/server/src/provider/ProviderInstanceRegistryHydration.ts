@@ -91,9 +91,8 @@ const seedDevReplayInstance = Effect.fn("ProviderInstanceRegistryHydration.seedD
     const config = yield* ServerConfig.ServerConfig;
     if (config.devUrl === undefined) return;
     const path = yield* Path.Path;
-    const agentPath = yield* path.fromFileUrl(
-      new URL("../../scripts/dev-replay-agent.ts", import.meta.url),
-    );
+    const agentUrl = new URL("../../scripts/dev-replay-agent.ts", import.meta.url);
+    const agentPath = yield* path.fromFileUrl(agentUrl);
     if (!(yield* (yield* FileSystem.FileSystem).exists(agentPath))) return;
     const commandPath = yield* HostProcess.ExecutablePath;
     const serverSettings = yield* Settings.ServerSettingsService;
@@ -102,16 +101,25 @@ const seedDevReplayInstance = Effect.fn("ProviderInstanceRegistryHydration.seedD
     // Rewritten only when stale: the node and checkout paths can move.
     if (
       existingConfig?.commandPath === commandPath &&
-      (existingConfig.commandArgs as ReadonlyArray<unknown> | undefined)?.[0] === agentPath
+      (existingConfig.commandArgs as ReadonlyArray<unknown> | undefined)?.[0] === agentPath &&
+      existingConfig.customModels !== undefined
     ) {
       return;
     }
-    // Keeps user edits, such as turning the provider off.
+    // The recordings are local fixtures. Show them without launching a discovery session.
+    const { SCENARIOS } = yield* Effect.promise<typeof import("../../scripts/dev-replay-agent.ts")>(
+      () => import(agentUrl.href),
+    );
     const instance: ProviderInstanceConfig = {
       displayName: "Replay (dev)",
       ...existing,
       driver: ProviderDriverKind.make("acpRegistry"),
-      config: { ...existingConfig, commandPath, commandArgs: [agentPath] },
+      config: {
+        customModels: SCENARIOS.map(({ id, name }) => ({ slug: id, name })),
+        ...existingConfig,
+        commandPath,
+        commandArgs: [agentPath],
+      },
     };
     yield* serverSettings.updateProviderInstance({
       operation: "upsert",

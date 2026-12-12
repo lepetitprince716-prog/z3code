@@ -1,7 +1,7 @@
 import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { getProviderSummary } from "./providerStatus";
+import { getProviderStatusKey, getProviderSummary } from "./providerStatus";
 
 const provider: ServerProvider = {
   instanceId: ProviderInstanceId.make("codex"),
@@ -18,6 +18,20 @@ const provider: ServerProvider = {
 };
 
 describe("getProviderSummary", () => {
+  it("distinguishes an unchecked CLI from a completed check that found no binary", () => {
+    const missing: ServerProvider = {
+      ...provider,
+      status: "warning",
+      installed: false,
+      auth: { status: "unknown" },
+    };
+    const pending = { ...missing, awaitingFirstCheck: true };
+    expect(getProviderStatusKey(pending)).toBe("neutral");
+    expect(getProviderSummary(pending).headline).toBe("Not checked yet");
+    expect(getProviderStatusKey(missing)).toBe("warning");
+    expect(getProviderSummary(missing).headline).toBe("Not found");
+  });
+
   it("does not hide a provider error behind a previous authenticated state", () => {
     expect(
       getProviderSummary({

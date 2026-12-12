@@ -213,7 +213,7 @@ export function applyAcpRegistryLiveConfiguration(
   customModels: ReadonlyArray<CustomModelSetting>,
   previousModels: ReadonlyArray<ServerProviderModel> = provider.models,
 ): ServerProvider {
-  const { message: _staleProbeMessage, ...snapshot } = provider;
+  const { message: _staleProbeMessage, modelsIncomplete, ...snapshot } = provider;
   // session/load may omit models (Kimi returns `{}`); keep the probed list
   // and apply any live option descriptors to it.
   const probedModels = provider.models.filter((model) => !model.isCustom);
@@ -246,6 +246,7 @@ export function applyAcpRegistryLiveConfiguration(
       };
   return {
     ...snapshot,
+    ...(!useLiveCatalog && modelsIncomplete ? { modelsIncomplete: true } : {}),
     installed: provider.enabled || provider.installed,
     status: provider.enabled ? "ready" : provider.status,
     models:

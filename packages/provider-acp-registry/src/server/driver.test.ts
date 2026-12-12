@@ -142,18 +142,18 @@ describe("acpRegistrySnapshotReadiness", () => {
       },
     });
 
-    expect(
-      applyAcpRegistryLiveConfiguration(
-        provider,
-        {
-          models: [{ id: "live-model", name: "Live model", description: null }],
-          currentModelId: "live-model",
-          configOptions: [],
-          modelsFromModelSelect: false,
-        },
-        [],
-      ),
-    ).toMatchObject({
+    const live = applyAcpRegistryLiveConfiguration(
+      { ...provider, modelsIncomplete: true },
+      {
+        models: [{ id: "live-model", name: "Live model", description: null }],
+        currentModelId: "live-model",
+        configOptions: [],
+        modelsFromModelSelect: false,
+      },
+      [],
+    );
+    expect(live.modelsIncomplete).not.toBe(true);
+    expect(live).toMatchObject({
       auth: { status: "unknown" },
       nativeSessions: { canList: true, canLoad: true, canResume: true },
       models: [{ slug: "live-model", isDefault: true }],
