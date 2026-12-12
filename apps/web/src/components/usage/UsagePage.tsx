@@ -609,9 +609,7 @@ function UsageOverview({
                   )}`}
                 </span>
                 {metric === "cost" && ` · ${gt`API estimate`}`}
-                {metric === "cost" && priceDates !== ""
-                  ? ` · ${gt`Prices as of ${{ date: priceDates }}`}`
-                  : null}
+                {priceDates !== "" ? ` · ${gt`Prices as of ${{ date: priceDates }}`}` : null}
               </span>
               {metric === "cost" && merged.costQuality.unpricedShare > 0 && (
                 <Popover>

@@ -19,7 +19,7 @@ Usage aggregates history across Codex, Claude Code, OpenCode, Antigravity, and P
 Each answer ends with its turn's input and output tokens, cache hit rate, time to first token and output speed, counted from what the agent reported during that turn. **Thread details → Tokens and speed** sums them for the thread, and **Usage → Turns by day** sums them per day across the selected environments.
 
 - **Output speed** runs from the turn's first output to its last, so tool runs inside a turn lower it.
-- **Cache hit rate** is cache-read tokens divided by all input tokens, cache writes included.
+- **Cache hit rate** is cache-read tokens divided by all input tokens, cache writes included. Turns from agents that do not report cache reads are left out of it.
 - **Network** use by an agent's processes shows as unavailable where the system does not report it per process.
 - **Cost estimates** name the date of the price table that ships with the app.
 
