@@ -6828,6 +6828,7 @@
   "1f0fe4c400e5f57d": ["Turn on: ", ["agent"]],
   "c1e424b1544bf550": "Details",
   "ee4d104c54e60bd3": "Agents",
+  "a9825a04038b851d": "Check installed agents",
   "179565d65b7426ab": "Add more agents",
   "df94c015517e1027": "Set up an agent",
   "1f8486f9b5a75976": "Could not save usage access",
@@ -6910,7 +6911,7 @@
   "216ab7514aea1d61": "Start without an agent",
   "f77d000c0710f066": "Turn on",
   "fc05a3512bf05489": "Checking…",
-  "6c674e0faf41c6f2": "Check installed agents",
+  "ff7d5cdc159712f0": "Check now",
   "d45aa3e45e1f98e3": [
     "Checking ",
     {

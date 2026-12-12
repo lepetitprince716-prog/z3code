@@ -498,9 +498,10 @@ function AgentsSection({
               size="xs"
               variant="outline"
               disabled={checking}
+              aria-label={gt`Check installed agents`}
               onClick={() => void checkInstalledAgents()}
             >
-              {checking ? <T>Checking…</T> : <T>Check installed agents</T>}
+              {checking ? <T>Checking…</T> : <T>Check now</T>}
             </Button>
           }
         >
