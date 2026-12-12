@@ -545,6 +545,7 @@
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
     "vite-plus": "catalog:"
   }
 }
