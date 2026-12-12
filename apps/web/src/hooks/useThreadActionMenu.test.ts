@@ -75,6 +75,10 @@ vi.mock("../state/threadWorkspace", () => ({
   readCanMoveThreadWorkspace: (environmentId: string) => state.granted.has(environmentId),
 }));
 vi.mock("../state/environments", () => ({ usePrimaryEnvironmentId: () => "primary" }));
+vi.mock("../state/peerLinks", () => ({
+  canSendToWorkstation: () => false,
+  openWorkstationDialog: vi.fn(),
+}));
 vi.mock("../state/threads", () => ({ threadEnvironment: { updateMetadata: "metadata" } }));
 vi.mock("../state/use-atom-command", () => ({
   useAtomCommand: () => async () => {
