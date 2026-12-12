@@ -8,9 +8,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
-import { TestClock } from "effect/testing";
 
 import * as SessionProcessGroups from "./SessionProcessGroups.ts";
 
@@ -25,6 +23,8 @@ const row = (
   startTime,
   residentBytes,
 });
+
+const running = Effect.succeed(true);
 
 function fakeTable(initial: ReadonlyArray<SessionProcessGroups.ProcessRow>) {
   let table: ReadonlyArray<SessionProcessGroups.ProcessRow> | undefined = initial;
@@ -58,12 +58,12 @@ describe("session process groups", () => {
         // An unrelated process in another group.
         row(7, 7, 1),
       ]);
-      yield* fake.groups.record("session-a", 100);
+      yield* fake.groups.record("session-a", 100, running);
       assert.deepEqual(
         yield* fake.groups.usage(["session-a"]),
         new Map([["session-a", { processCount: 2, residentBytes: 2048 }]]),
       );
-      yield* fake.groups.stop("session-a");
+      yield* fake.groups.stop(yield* fake.groups.recorded("session-a"));
       assert.deepEqual(fake.signals, [
         [100, "SIGTERM"],
         [101, "SIGTERM"],
@@ -74,11 +74,11 @@ describe("session process groups", () => {
   it.effect("signals nothing once the recorded pid belongs to another process", () =>
     Effect.gen(function* () {
       const fake = fakeTable([row(100, 100, 50), row(101, 100, 51)]);
-      yield* fake.groups.record("session-a", 100);
+      yield* fake.groups.record("session-a", 100, running);
       assert.equal((yield* fake.groups.usage(["session-a"]))?.get("session-a")?.processCount, 2);
       // Both exited and their pids came back as an unrelated group with later start times.
       fake.set([row(100, 100, 90), row(101, 100, 91)]);
-      yield* fake.groups.stop("session-a");
+      yield* fake.groups.stop(yield* fake.groups.recorded("session-a"));
       assert.deepEqual(yield* fake.groups.orphans(new Set()), []);
       assert.deepEqual(fake.signals, []);
     }),
@@ -87,8 +87,10 @@ describe("session process groups", () => {
   it.effect("finds what a stopped session left in its group and stops only what was named", () =>
     Effect.gen(function* () {
       const fake = fakeTable([row(100, 100, 50), row(101, 100, 51), row(103, 100, 53)]);
-      yield* fake.groups.record("session-a", 100);
-      yield* fake.groups.usage(["session-a"]);
+      yield* fake.groups.record("session-a", 100, running);
+      // Not live yet, as while it opens its session, but its CLI still runs.
+      assert.deepEqual(yield* fake.groups.orphans(new Set()), []);
+      assert.equal(yield* fake.groups.stopOrphans({ pids: [101], liveOwners: new Set() }), 0);
       // The CLI exited; two of its children are still the same processes in its group.
       fake.set([row(101, 100, 51), row(103, 100, 53), row(104, 104, 54)]);
       assert.deepEqual(yield* fake.groups.orphans(new Set(["session-a"])), []);
@@ -113,8 +115,8 @@ describe("session process groups", () => {
         },
         grace: 0,
       });
-      yield* groups.record("session-a", 100);
-      yield* groups.stop("session-a");
+      yield* groups.record("session-a", 100, running);
+      yield* groups.stop(yield* groups.recorded("session-a"));
       assert.deepEqual(signals, [
         [100, "SIGTERM"],
         [100, "SIGKILL"],
@@ -122,42 +124,35 @@ describe("session process groups", () => {
     }),
   );
 
-  it.effect("leaves alone a group the owner records while it is being stopped", () =>
+  it.effect("stops only the groups taken before a session reopened under the same id", () =>
     Effect.gen(function* () {
-      let table: ReadonlyArray<SessionProcessGroups.ProcessRow> = [row(100, 100, 50)];
-      const signals: Array<readonly [number, NodeJS.Signals]> = [];
-      const groups = SessionProcessGroups.makeSessionProcessGroups({
-        readTable: () => Effect.sync(() => table),
-        signal: (pid, signal) => {
-          signals.push([pid, signal]);
-          if (signal === "SIGKILL") table = table.filter((entry) => entry.pid !== pid);
-        },
-        grace: "1 second",
-      });
-      yield* groups.record("session-a", 100);
-      const stopping = yield* groups.stop("session-a").pipe(Effect.forkChild);
-      yield* Effect.yieldNow;
-      // The session reopened under the same id and its new CLI leads a new group.
-      table = [...table, row(200, 200, 60)];
-      yield* groups.record("session-a", 200);
-      yield* TestClock.adjust("1 second");
-      yield* Fiber.join(stopping);
-      assert.deepEqual(signals, [
+      const fake = fakeTable([row(100, 100, 50), row(101, 100, 51)]);
+      yield* fake.groups.record("session-a", 100, running);
+      const closing = yield* fake.groups.recorded("session-a");
+      // The session reopened under the same id before the stop began; its CLI leads a new group.
+      fake.set([row(100, 100, 50), row(101, 100, 51), row(200, 200, 60)]);
+      yield* fake.groups.record("session-a", 200, running);
+      yield* fake.groups.stop(closing);
+      assert.deepEqual(fake.signals, [
         [100, "SIGTERM"],
-        [100, "SIGKILL"],
+        [101, "SIGTERM"],
       ]);
-      assert.equal((yield* groups.usage(["session-a"]))?.get("session-a")?.processCount, 1);
+      assert.equal((yield* fake.groups.usage(["session-a"]))?.get("session-a")?.processCount, 1);
     }),
   );
 
-  it.effect("records only a pid that leads its own group, and reads nothing it cannot", () =>
-    Effect.gen(function* () {
-      const fake = fakeTable([row(100, 99, 50), row(99, 99, 49)]);
-      yield* fake.groups.record("session-a", 100);
-      assert.deepEqual(yield* fake.groups.usage(["session-a"]), new Map());
-      fake.set(undefined);
-      assert.isUndefined(yield* fake.groups.usage(["session-a"]));
-    }),
+  it.effect(
+    "records only a running pid that leads its own group, and reads nothing it cannot",
+    () =>
+      Effect.gen(function* () {
+        const fake = fakeTable([row(100, 99, 50), row(99, 99, 49), row(300, 300, 70)]);
+        yield* fake.groups.record("session-a", 100, running);
+        // The spawned child was reaped, so pid 300 may already be another process.
+        yield* fake.groups.record("session-a", 300, Effect.succeed(false));
+        assert.deepEqual(yield* fake.groups.usage(["session-a"]), new Map());
+        fake.set(undefined);
+        assert.isUndefined(yield* fake.groups.usage(["session-a"]));
+      }),
   );
 
   it("parses the process table that ps prints", () => {
@@ -220,13 +215,17 @@ describe("session process groups", () => {
             }),
         );
         const groups = yield* SessionProcessGroups.SessionProcessGroups;
-        yield* groups.record("session-real", leader.pid!);
+        yield* groups.record(
+          "session-real",
+          leader.pid!,
+          Effect.sync(() => leader.exitCode === null && leader.signalCode === null),
+        );
         const usage = (yield* groups.usage(["session-real"]))?.get("session-real");
         assert.equal(usage?.processCount, 2);
         assert.isTrue((usage?.residentBytes ?? 0) > 0);
 
         // stop returns after its grace period, by which time a process that took SIGTERM is gone.
-        yield* groups.stop("session-real");
+        yield* groups.stop(yield* groups.recorded("session-real"));
         yield* Effect.promise(() => leaderExited);
         assert.isFalse(isAlive(pids.child));
         assert.isTrue(isAlive(pids.detached));

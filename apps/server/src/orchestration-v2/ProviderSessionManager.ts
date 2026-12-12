@@ -644,8 +644,7 @@ export const layerWithOptions = (
         onSome: (host) =>
           host.readPressure.pipe(Effect.map((pressure) => pressure.memory !== "none")),
       });
-      // Read live, so a changed setting reaches each session the next time it goes idle. Without
-      // a pressure reading the pressure rule has nothing to act on.
+      // Without a pressure reading the pressure rule has nothing to act on.
       const lifecycleSettings = (
         Option.isNone(serverSettings)
           ? Effect.succeed(DEFAULT_SERVER_SETTINGS.sessionLifecycle)
@@ -1760,28 +1759,33 @@ export const layerWithOptions = (
           ),
         );
 
+      /** A pinned thread, or one with a question or approval waiting on this session. */
+      const isThreadKeptWarm = Effect.fn("ProviderSessionManager.isThreadKeptWarm")(
+        function* (threadId: ThreadId, providerSessionId: ProviderSessionId) {
+          const records = yield* projectionStore.getThreadRecords(threadId, ["runtimeRequests"], {
+            runtimeRequestStatuses: ["pending"],
+          });
+          return (
+            (records.thread.pinnedAt ?? null) !== null ||
+            records.runtimeRequests.some(
+              (request) =>
+                request.responseCapability.type === "live" &&
+                request.responseCapability.providerSessionId === providerSessionId,
+            )
+          );
+        },
+        (effect) => effect.pipe(Effect.orElseSucceed(() => true)),
+      );
+
       /**
-       * Never hibernated: a session one of whose threads is pinned, has a question or approval
-       * waiting outside a turn, or is a delegated child whose result its parent has not taken.
-       * Busy turns are checked atomically with the removal instead. An unreadable record keeps it.
+       * Never hibernated: a session one of whose threads is kept warm, or is a delegated child
+       * whose result its parent has not taken. Busy turns are checked atomically with the removal
+       * instead. An unreadable record keeps it.
        */
       const isExemptFromHibernation = Effect.fn("ProviderSessionManager.isExemptFromHibernation")(
         function* (entry: LiveSessionEntry) {
-          const providerSessionId = entry.runtime.providerSessionId;
           for (const threadId of entry.attachedThreadIds) {
-            const records = yield* projectionStore.getThreadRecords(threadId, ["runtimeRequests"], {
-              runtimeRequestStatuses: ["pending"],
-            });
-            if (
-              (records.thread.pinnedAt ?? null) !== null ||
-              records.runtimeRequests.some(
-                (request) =>
-                  request.responseCapability.type === "live" &&
-                  request.responseCapability.providerSessionId === providerSessionId,
-              )
-            ) {
-              return true;
-            }
+            if (yield* isThreadKeptWarm(threadId, entry.runtime.providerSessionId)) return true;
           }
           for (const { threadId } of entry.idleThreadUnloads.values()) {
             if ((yield* delegatedChildArchive(threadId)) === "awaiting_delivery") return true;
@@ -1844,6 +1848,8 @@ export const layerWithOptions = (
             }),
           { discard: true },
         );
+        // Taken while the entry is live, so a session reopened under a shared id keeps its CLI.
+        const startedGroups = yield* processGroups.recorded(String(input.providerSessionId));
         const released = yield* releaseEntry({
           providerSessionId: input.providerSessionId,
           reason: "idle_timeout",
@@ -1862,7 +1868,7 @@ export const layerWithOptions = (
         );
         if (released) {
           // The provider stopped its process group as its scope closed; this stops what outlived it.
-          yield* processGroups.stop(String(input.providerSessionId));
+          yield* processGroups.stop(startedGroups);
           yield* Effect.logInfo("orchestration-v2.driver-session.hibernated", {
             providerSessionId: input.providerSessionId,
             reason: input.reason,
@@ -2077,6 +2083,53 @@ export const layerWithOptions = (
           if (released) wanted -= 1;
         }
       });
+
+      /** Re-arms every idle session's timer from when it went idle, under the current settings. */
+      const applyLifecycleSettings = Effect.gen(function* () {
+        const thresholdMs = yield* idleTimeoutMs;
+        const now = yield* Clock.currentTimeMillis;
+        for (const entry of (yield* Ref.get(sessions)).values()) {
+          if (entry.busyTurns.size > 0 || entry.idleSinceMs === null) continue;
+          const providerSessionId = entry.runtime.providerSessionId;
+          const key = sessionKey(providerSessionId);
+          const generation = entry.idleGeneration + 1;
+          const idleFiber = yield* Effect.sleep(
+            Duration.millis(Math.max(1, entry.idleSinceMs + thresholdMs - now)),
+          ).pipe(
+            Effect.andThen(releaseIfStillIdle({ providerSessionId, generation })),
+            Effect.forkIn(layerScope),
+          );
+          const replaced = yield* Ref.modify(sessions, (latest) => {
+            const latestEntry = latest.get(key);
+            if (
+              latestEntry === undefined ||
+              latestEntry.busyTurns.size > 0 ||
+              latestEntry.idleGeneration !== entry.idleGeneration
+            ) {
+              return [false, latest] as const;
+            }
+            return [
+              true,
+              new Map(latest).set(key, { ...latestEntry, idleGeneration: generation, idleFiber }),
+            ] as const;
+          });
+          yield* cancelIdleFiber(replaced ? entry.idleFiber : idleFiber);
+        }
+        yield* scheduleReclaimCheck;
+      });
+      if (Option.isSome(serverSettings)) {
+        yield* serverSettings.value.streamChanges.pipe(
+          Stream.map((settings) => settings.sessionLifecycle),
+          Stream.changesWith(
+            (a, b) =>
+              a.hibernateAfterIdleMinutes === b.hibernateAfterIdleMinutes &&
+              a.warmSessionLimit === b.warmSessionLimit &&
+              a.hibernateUnderMemoryPressure === b.hibernateUnderMemoryPressure,
+          ),
+          Stream.runForEach(() => applyLifecycleSettings),
+          Effect.forkIn(layerScope),
+        );
+      }
 
       // Progress events can be frequent, so keep this untraced.
       const scheduleIdleReleaseInternal = Effect.fnUntraced(function* (
@@ -2617,7 +2670,8 @@ export const layerWithOptions = (
               if (
                 hasPendingWork ||
                 (input.archiveOnly !== true &&
-                  (yield* hasListeningAgentServerFor(new Set([input.threadId]))))
+                  ((yield* hasListeningAgentServerFor(new Set([input.threadId]))) ||
+                    (yield* isThreadKeptWarm(input.threadId, input.providerSessionId))))
               ) {
                 return { retryAfterMs: yield* idleTimeoutMs };
               }

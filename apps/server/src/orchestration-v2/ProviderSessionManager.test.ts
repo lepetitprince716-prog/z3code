@@ -38,6 +38,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
+import * as PubSub from "effect/PubSub";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
@@ -404,9 +405,7 @@ function makeProviderThread(input: {
 
 // A Codex native subagent's provider thread is owned by its child app thread
 // but reachable from the parent's projection through the subagent record.
-const makeNativeChildFixture = Effect.fnUntraced(function* (
-  options: { readonly pinParent?: boolean } = {},
-) {
+const makeNativeChildFixture = Effect.fnUntraced(function* () {
   const idAllocator = yield* IdAllocator.IdAllocatorV2;
   const eventSink = yield* EventSink.EventSinkV2;
   const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
@@ -431,12 +430,7 @@ const makeNativeChildFixture = Effect.fnUntraced(function* (
   const parentRunId = idAllocator.derive.run({ threadId: parentThreadId, ordinal: 1 });
   yield* eventSink.write({
     events: [
-      yield* makeThreadCreatedEvent({
-        idAllocator,
-        threadId: parentThreadId,
-        now,
-        ...(options.pinParent === true ? { pinnedAt: now } : {}),
-      }),
+      yield* makeThreadCreatedEvent({ idAllocator, threadId: parentThreadId, now }),
       {
         ...childThreadEvent,
         payload: {
@@ -4468,11 +4462,28 @@ it.effect.each([{ childAttached: false }] as const)(
       yield* Effect.gen(function* () {
         const idAllocator = yield* IdAllocator.IdAllocatorV2;
         const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
-        // A pinned parent keeps the shared session open past its own idle unload.
-        const { parent, runtime, resumeChild } = yield* makeNativeChildFixture({ pinParent: true });
+        const { parent, runtime, resumeChild } = yield* makeNativeChildFixture();
         if (childAttached) yield* resumeChild;
         const now = yield* DateTime.now;
         const { threadId, providerSessionId } = parent;
+        // A pinned thread keeps the shared session open past the parent's idle unload.
+        const keeperThreadId = ThreadId.make("native-keeper");
+        yield* (yield* EventSink.EventSinkV2).write({
+          events: [
+            yield* makeThreadCreatedEvent({
+              idAllocator,
+              threadId: keeperThreadId,
+              now,
+              pinnedAt: now,
+            }),
+          ],
+        });
+        yield* (yield* ProviderSessionManager.ProviderSessionManagerV2).open({
+          threadId: keeperThreadId,
+          providerSessionId,
+          modelSelection,
+          runtimePolicy,
+        });
         const runId = idAllocator.derive.run({ threadId, ordinal: 1 });
         const providerThread = makeProviderThread({
           idAllocator,
@@ -4695,9 +4706,9 @@ it.effect.each([
     }),
 );
 
-it.effect(
-  "ProviderSessionManagerV2 detaches an idle-unloaded thread so later session updates skip it",
-  () =>
+it.effect.each(["unpinned", "pinned"] as const)(
+  "ProviderSessionManagerV2 idle-unloads and detaches a finished %s thread only when unpinned",
+  (pin) =>
     Effect.gen(function* () {
       const state = yield* Ref.make(emptyState);
       const effect = Effect.gen(function* () {
@@ -4714,7 +4725,12 @@ it.effect(
         });
         yield* eventSink.write({
           events: [
-            yield* makeThreadCreatedEvent({ idAllocator, threadId: finishedThreadId, now }),
+            yield* makeThreadCreatedEvent({
+              idAllocator,
+              threadId: finishedThreadId,
+              now,
+              ...(pin === "pinned" ? { pinnedAt: now } : {}),
+            }),
             // A pinned thread keeps the shared session open past the other thread's idle unload.
             yield* makeThreadCreatedEvent({
               idAllocator,
@@ -4783,6 +4799,11 @@ it.effect(
         });
         yield* subscription.events.pipe(Stream.runHead);
         yield* TestClock.adjust("1 second");
+        if (pin === "pinned") {
+          yield* TestClock.adjust("5 seconds");
+          assert.deepEqual((yield* Ref.get(state)).unloadedNativeThreadIds, []);
+          return;
+        }
         assert.deepEqual((yield* Ref.get(state)).unloadedNativeThreadIds, ["native-idle-detach"]);
 
         // The pump persists a session update before it publishes it to subscribers.
@@ -5061,8 +5082,10 @@ function fakeProcessGroups(input: {
   const calls: Array<string> = [];
   const groups: SessionProcessGroups.SessionProcessGroupsShape = {
     record: () => Effect.void,
+    recorded: (owner) => Effect.succeed([{ owner, pgid: 1, leaderStartTime: 1 }]),
     usage: () => Effect.succeed(input.usage),
-    stop: (owner) => Effect.sync(() => void calls.push(`stop:${owner}`)),
+    stop: (stopped) =>
+      Effect.sync(() => void calls.push(...stopped.map((group) => `stop:${group.owner}`))),
     orphans: (liveOwners) =>
       Effect.succeed((input.orphans ?? []).filter((orphan) => !liveOwners.has(orphan.owner))),
     stopOrphans: ({ pids, liveOwners }) =>
@@ -5137,6 +5160,46 @@ it.effect(
         ),
         Effect.scoped,
       );
+    }),
+);
+
+it.effect(
+  "ProviderSessionManagerV2 applies a lowered idle threshold to sessions already idle",
+  () =>
+    Effect.gen(function* () {
+      const state = yield* Ref.make(emptyState);
+      const base = yield* ServerSettings.ServerSettingsService.pipe(
+        Effect.provide(ServerSettings.layerTest()),
+      );
+      const settings = yield* Ref.make(yield* base.getSettings);
+      const changes = yield* PubSub.unbounded<Effect.Success<typeof base.getSettings>>();
+      const serverSettingsLayer = Layer.succeed(
+        ServerSettings.ServerSettingsService,
+        ServerSettings.ServerSettingsService.of({
+          ...base,
+          getSettings: Ref.get(settings),
+          streamChanges: Stream.fromPubSub(changes),
+        }),
+      );
+      yield* Effect.gen(function* () {
+        const early = yield* openIdleSession("lowered-early");
+        yield* TestClock.adjust(minutes(90));
+        const late = yield* openIdleSession("lowered-late");
+        yield* TestClock.adjust(minutes(30));
+        const ids = [early.providerSessionId, late.providerSessionId];
+        assert.deepEqual(yield* liveSessions(ids), [true, true]);
+
+        const lowered = yield* Ref.updateAndGet(settings, (current) => ({
+          ...current,
+          sessionLifecycle: { ...current.sessionLifecycle, hibernateAfterIdleMinutes: 60 },
+        }));
+        yield* PubSub.publish(changes, lowered);
+        yield* Effect.yieldNow;
+        yield* TestClock.adjust("1 second");
+        assert.deepEqual(yield* liveSessions(ids), [false, true]);
+        yield* TestClock.adjust(minutes(30));
+        assert.deepEqual(yield* liveSessions(ids), [false, false]);
+      }).pipe(Effect.provide(layerTest({ state, serverSettingsLayer })), Effect.scoped);
     }),
 );
 

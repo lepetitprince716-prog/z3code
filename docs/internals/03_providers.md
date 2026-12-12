@@ -96,8 +96,9 @@ Traps that have broken multiple adapters:
   session. Gate cancellation on the provider's turn-started signal.
 - **Work outliving a turn.** Background tasks, subagents, and provider-initiated continuations can
   report after T3's turn settles. Route subagent updates by subagent (not active run), request
-  continuations when needed, and report pending background work so idle cleanup does not kill the
-  session.
+  continuations when needed, and report pending background work so the warm session limit and
+  memory pressure skip the session and an idle thread unload keeps that thread. Only the idle
+  threshold hibernates a session regardless.
 - **Terminal settlement.** Every terminal path (completion, Stop, provider error, process exit) must
   settle open tool calls, subagents, and pending requests.
 - **Usage limits.** Classify quota/rate-limit errors as `usage_limit` (with reset time when

@@ -1469,7 +1469,13 @@ export const layerQueryRunner: Layer.Layer<
             );
             // The CLI leads its own process group; only that group is ever stopped for it.
             const record = (pid: number) =>
-              void runFork(processGroups.record(String(input.providerSessionId), pid));
+              void runFork(
+                processGroups.record(
+                  String(input.providerSessionId),
+                  pid,
+                  Effect.sync(() => child.exitCode === null && child.signalCode === null),
+                ),
+              );
             if (child.pid !== undefined) record(child.pid);
             else child.once("spawn", () => child.pid !== undefined && record(child.pid));
             return child;

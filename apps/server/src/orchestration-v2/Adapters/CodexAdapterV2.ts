@@ -2096,7 +2096,11 @@ export const layerAppServerClientFactory: Layer.Layer<
         );
         // The spawner starts the app-server as the leader of its own process group.
         yield* processGroups
-          .record(String(input.providerSessionId), Number(handle.pid))
+          .record(
+            String(input.providerSessionId),
+            Number(handle.pid),
+            handle.isRunning.pipe(Effect.orElseSucceed(() => false)),
+          )
           .pipe(Effect.forkDetach);
         // Its shells carry each thread's T3CODE_THREAD_ID, so port discovery reads listeners' threads.
         yield* Effect.acquireRelease(Effect.sync(portDiscovery.trackAgent), (release) =>

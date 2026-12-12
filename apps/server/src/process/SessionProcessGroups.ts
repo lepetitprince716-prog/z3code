@@ -35,9 +35,24 @@ export interface GroupOrphan {
   readonly owner: string;
 }
 
+export interface RecordedGroup {
+  readonly owner: string;
+  readonly pgid: number;
+  readonly leaderStartTime: number;
+}
+
 export interface SessionProcessGroupsShape {
-  /** Records the group a session's CLI leads, right after it was spawned as a group leader. */
-  readonly record: (owner: string, pid: number) => Effect.Effect<void>;
+  /**
+   * Records the group a session's CLI leads, right after it was spawned as a group leader.
+   * `isRunning` reports whether the spawned child is still unreaped, so its pid is still its own.
+   */
+  readonly record: (
+    owner: string,
+    pid: number,
+    isRunning: Effect.Effect<boolean>,
+  ) => Effect.Effect<void>;
+  /** The groups recorded for an owner so far, to stop later without a reopened session's. */
+  readonly recorded: (owner: string) => Effect.Effect<ReadonlyArray<RecordedGroup>>;
   /**
    * Process count and memory of each owner that has a live recorded group; undefined where the
    * process table cannot be read.
@@ -45,9 +60,9 @@ export interface SessionProcessGroupsShape {
   readonly usage: (
     owners: ReadonlyArray<string>,
   ) => Effect.Effect<ReadonlyMap<string, GroupUsage> | undefined>;
-  /** Stops what is left in the owner's groups. */
-  readonly stop: (owner: string) => Effect.Effect<void>;
-  /** Processes left in the groups of owners that are no longer live. */
+  /** Stops what is left in these groups. */
+  readonly stop: (groups: ReadonlyArray<RecordedGroup>) => Effect.Effect<void>;
+  /** Processes left in groups whose leader exited and whose owner is no longer live. */
   readonly orphans: (liveOwners: ReadonlySet<string>) => Effect.Effect<ReadonlyArray<GroupOrphan>>;
   /** Stops the named orphans that are still the processes they were; succeeds with how many. */
   readonly stopOrphans: (input: {
@@ -61,6 +76,7 @@ export const SessionProcessGroups = Context.Reference<SessionProcessGroupsShape>
   {
     defaultValue: () => ({
       record: () => Effect.void,
+      recorded: () => Effect.succeed([]),
       usage: () => Effect.undefined,
       stop: () => Effect.void,
       orphans: () => Effect.succeed([]),
@@ -69,13 +85,13 @@ export const SessionProcessGroups = Context.Reference<SessionProcessGroupsShape>
   },
 );
 
-interface Group {
-  readonly owner: string;
-  readonly pgid: number;
-  readonly leaderStartTime: number;
+interface Group extends RecordedGroup {
   /** Members by pid and start time, as last observed. */
   members: ReadonlyMap<number, number>;
 }
+
+const leaderLives = (group: Group, members: ReadonlyArray<ProcessRow>) =>
+  members.some((row) => row.pid === group.pgid && row.startTime === group.leaderStartTime);
 
 const STOP_GRACE = Duration.seconds(2);
 
@@ -133,15 +149,14 @@ export function makeSessionProcessGroups(input: {
   };
 
   /**
-   * Signals the selected members of the groups recorded when it starts, so a group a reopened
-   * session records meanwhile is left alone. Each pass reads the table again, so a process is
-   * signalled only while it is still the same one, and SIGKILL goes only to what got SIGTERM.
+   * Signals the chosen members of the selected groups. Each pass reads the table again, so a
+   * process is signalled only while it is still the same one, and SIGKILL goes only to what got
+   * SIGTERM.
    */
   const signalMembers = Effect.fn("SessionProcessGroups.signalMembers")(function* (
-    selectGroup: (group: Group) => boolean,
-    selectRow: (row: ProcessRow) => boolean,
+    selected: ReadonlySet<RecordedGroup>,
+    choose: (group: Group, members: ReadonlyArray<ProcessRow>) => ReadonlyArray<ProcessRow>,
   ) {
-    const selected = new Set(groups.filter(selectGroup));
     let signalled = new Set<number>();
     for (const signal of ["SIGTERM", "SIGKILL"] as const) {
       if (signal === "SIGKILL") {
@@ -153,10 +168,8 @@ export function makeSessionProcessGroups(input: {
       const targets = new Set<number>();
       for (const [group, members] of live) {
         if (!selected.has(group)) continue;
-        for (const row of members) {
-          if (selectRow(row) && (signal === "SIGTERM" || signalled.has(row.pid))) {
-            targets.add(row.pid);
-          }
+        for (const row of choose(group, members)) {
+          if (signal === "SIGTERM" || signalled.has(row.pid)) targets.add(row.pid);
         }
       }
       signalAll(targets, signal);
@@ -165,11 +178,15 @@ export function makeSessionProcessGroups(input: {
     return signalled.size;
   });
 
-  const record = Effect.fn("SessionProcessGroups.record")(function* (owner: string, pid: number) {
+  const record = Effect.fn("SessionProcessGroups.record")(function* (
+    owner: string,
+    pid: number,
+    isRunning: Effect.Effect<boolean>,
+  ) {
     const table = yield* input.readTable({ memory: false });
     const leader = table?.find((row) => row.pid === pid);
     // A leader that already exited, or that leads no group of its own, is never recorded.
-    if (leader === undefined || leader.pgid !== pid) return;
+    if (leader === undefined || leader.pgid !== pid || !(yield* isRunning)) return;
     yield* reading.withPermits(1)(
       Effect.sync(() => {
         groups = [
@@ -205,19 +222,17 @@ export function makeSessionProcessGroups(input: {
 
   return {
     record,
+    recorded: (owner) => Effect.sync(() => groups.filter((group) => group.owner === owner)),
     usage,
-    stop: (owner) =>
-      signalMembers(
-        (group) => group.owner === owner,
-        () => true,
-      ).pipe(Effect.asVoid),
+    stop: (stopped) => signalMembers(new Set(stopped), (_, members) => members).pipe(Effect.asVoid),
+    // A group whose leader still runs belongs to a CLI that may still be opening its session.
     orphans: (liveOwners) =>
       refresh(false).pipe(
         Effect.map((live) =>
           live === undefined
             ? []
             : [...live].flatMap(([group, members]) =>
-                liveOwners.has(group.owner)
+                liveOwners.has(group.owner) || leaderLives(group, members)
                   ? []
                   : members.map((row) => ({ pid: row.pid, owner: group.owner })),
               ),
@@ -226,8 +241,9 @@ export function makeSessionProcessGroups(input: {
     stopOrphans: ({ pids, liveOwners }) => {
       const named = new Set(pids);
       return signalMembers(
-        (group) => !liveOwners.has(group.owner),
-        (row) => named.has(row.pid),
+        new Set(groups.filter((group) => !liveOwners.has(group.owner))),
+        (group, members) =>
+          leaderLives(group, members) ? [] : members.filter((row) => named.has(row.pid)),
       );
     },
   };
