@@ -1,7 +1,7 @@
 /** Reads agent configuration for the read-only MCP inventory in Settings. */
 import {
   ProviderDriverKind,
-  type AgentMcpServer,
+  type AgentMcpServers as ClientInventory,
   type AgentMcpServerSource,
   McpServerTransport,
 } from "@t3tools/contracts";
@@ -233,8 +233,11 @@ const configFiles = Effect.gen(function* () {
   ] satisfies ReadonlyArray<ConfigFile>;
 });
 
-/** Two files name the same server when everything z3code would save matches. */
-function sameServerKey({ name, transport, unsupported }: Omit<FoundMcpServer, "disabled">) {
+export function sameServerKey({
+  name,
+  transport,
+  unsupported,
+}: Pick<FoundMcpServer, "name" | "transport" | "unsupported">) {
   if (transport === undefined) return [name, unsupported].join("\n");
   const values = transport.type === "stdio" ? transport.env : transport.headers;
   // Length-prefixed, so arguments that join to the same command line stay apart.
@@ -247,6 +250,25 @@ function sameServerKey({ name, transport, unsupported }: Omit<FoundMcpServer, "d
   ]
     .map(exact)
     .join("");
+}
+
+type AgentMcpServer = Omit<FoundMcpServer, "disabled" | "project"> & {
+  readonly sources: ReadonlyArray<AgentMcpServerSource>;
+};
+
+/** Arguments and URLs can contain credentials even when headers and env are redacted. */
+export function clientInventory({
+  servers,
+}: {
+  readonly servers: ReadonlyArray<AgentMcpServer>;
+}): ClientInventory {
+  return {
+    servers: servers.map(({ name, sources, transport }) => ({
+      name,
+      sources,
+      transportKind: transport?.type ?? "sse",
+    })),
+  };
 }
 
 export class AgentMcpServers extends Context.Service<

@@ -35,13 +35,6 @@ export const ThreadToolOverrides = Schema.Struct({
 });
 export type ThreadToolOverrides = typeof ThreadToolOverrides.Type;
 
-/** What a row shows for a server: its command line or URL, never a secret. */
-export function mcpServerTransportSummary(transport: McpServerTransport): string {
-  return transport.type === "stdio"
-    ? [transport.command, ...transport.args].join(" ")
-    : transport.url;
-}
-
 // ── Listing ──────────────────────────────────────────────────────────
 
 export const AgentToolsListInput = Schema.Struct({
@@ -93,13 +86,7 @@ export type AgentMcpServerSource = typeof AgentMcpServerSource.Type;
 export const AgentMcpServer = Schema.Struct({
   /** The server name in the agent configuration. */
   name: Schema.String,
-  /** Legacy SSE entries have no transport summary. */
-  transport: Schema.optionalKey(McpServerTransport),
-  unsupported: Schema.optionalKey(Schema.Literal("sse")),
-  /** Variables and headers with redacted values. */
-  valuesToEnter: Schema.Array(Schema.String),
-  /** Settings omitted from the summary. */
-  dropped: Schema.Array(Schema.String),
+  transportKind: Schema.Literals(["stdio", "http", "sse"]),
   sources: Schema.Array(AgentMcpServerSource),
 });
 export type AgentMcpServer = typeof AgentMcpServer.Type;

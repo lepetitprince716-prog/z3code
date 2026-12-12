@@ -123,6 +123,8 @@ import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts"
 import * as DocumentText from "./provider/DocumentText.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as Tasks from "./tasks/Tasks.ts";
+import * as ConfigInventory from "./instructions/ConfigInventory.ts";
+import * as InstructionFiles from "./instructions/InstructionFiles.ts";
 import {
   applyShellStreamWireOptions,
   bufferShellLiveStream,
@@ -1715,6 +1717,8 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession)
       const providerSessionManager = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const scheduledTasks = yield* ScheduledTasks.ScheduledTaskService;
       const tasks = yield* Tasks.Tasks;
+      const instructionFiles = yield* InstructionFiles.InstructionFiles;
+      const configInventory = yield* ConfigInventory.ConfigInventory;
       const random = yield* SecureRandom.SecureRandom;
       // RPC client ids are only unique within one socket; terminals share viewers across sockets.
       const terminalViewerPrefix = yield* random.uuidV4();
@@ -2588,6 +2592,13 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession)
             Effect.andThen(tasks.deferStale(input)),
           ),
         [WS_METHODS.tasksSubscribeAssignments]: (_input) => tasks.assignments,
+        [WS_METHODS.instructionsList]: (input) => instructionFiles.list(input),
+        [WS_METHODS.instructionsRead]: (input) => instructionFiles.read(input),
+        [WS_METHODS.instructionsWrite]: (input) => instructionFiles.write(input),
+        [WS_METHODS.instructionsUndo]: (input) => instructionFiles.undo(input),
+        [WS_METHODS.instructionsShare]: (input) => instructionFiles.share(input),
+        [WS_METHODS.instructionsAcceptStyle]: (input) => instructionFiles.acceptStyle(input),
+        [WS_METHODS.instructionsInventory]: () => configInventory.list,
         [WS_METHODS.scheduledTasksListWebhookDeliveries]: (input) =>
           Effect.annotateCurrentSpan({ "scheduled_task.id": input.id }).pipe(
             Effect.andThen(scheduledTasks.listWebhookDeliveries(input)),
@@ -2673,7 +2684,8 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession)
         [WS_METHODS.peerLinksLink]: (input) => peerLinks.link(input),
         [WS_METHODS.peerLinksUnlink]: ({ environmentId }) => peerLinks.unlink(environmentId),
         [WS_METHODS.peerLinksDecideHandoff]: (input) => remoteDelegation.decideHandoff(input),
-        [WS_METHODS.toolsAgentMcpServers]: () => agentMcpServers.list,
+        [WS_METHODS.toolsAgentMcpServers]: () =>
+          agentMcpServers.list.pipe(Effect.map(AgentMcpServers.clientInventory)),
         [WS_METHODS.toolsList]: Effect.fnUntraced(function* (input) {
           const thread =
             input.threadId === undefined

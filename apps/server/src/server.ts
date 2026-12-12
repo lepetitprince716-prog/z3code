@@ -69,6 +69,8 @@ import * as PeerLinks from "./peer/PeerLinks.ts";
 import * as PeerMcpClient from "./peer/PeerMcpClient.ts";
 import * as McpSessionRegistry from "./mcp/McpSessionRegistry.ts";
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
+import * as ConfigInventory from "./instructions/ConfigInventory.ts";
+import * as InstructionFiles from "./instructions/InstructionFiles.ts";
 import * as PortScanner from "./process/PortScanner.ts";
 import * as SessionProcessGroups from "./process/SessionProcessGroups.ts";
 import * as ProcessRunner from "./processRunner.ts";
@@ -401,6 +403,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   NetworkGuardSettings.layer,
   // One per server, so its cache outlives each client connection.
   ThinkingTranslation.layer,
+  InstructionFiles.layer.pipe(Layer.provide(ProjectStore.layer)),
+  ConfigInventory.layer.pipe(Layer.provide(AgentMcpServers.layer)),
   Layer.effectDiscard(
     Effect.gen(function* () {
       const service = yield* DelegatedTaskQuestionReactor.DelegatedTaskQuestionReactor;

@@ -272,6 +272,20 @@ import {
   TasksThreadActionInput,
   TasksThreadActionResult,
 } from "./tasks/beadsTasks.ts";
+import {
+  ConfigInventory,
+  InstructionsAcceptStyleInput,
+  InstructionsError,
+  InstructionsFileContents,
+  InstructionsShareInput,
+  InstructionsShareResult,
+  InstructionsFileInput,
+  InstructionsListInput,
+  InstructionsOverview,
+  InstructionsUndoInput,
+  InstructionsWriteInput,
+  InstructionsWriteResult,
+} from "./instructions.ts";
 
 export const WS_METHODS = {
   projectsListEntries: "projects.listEntries",
@@ -383,6 +397,14 @@ export const WS_METHODS = {
   tasksRelease: "tasks.release",
   tasksDeferStale: "tasks.deferStale",
   tasksSubscribeAssignments: "tasks.subscribeAssignments",
+
+  instructionsList: "instructions.list",
+  instructionsRead: "instructions.read",
+  instructionsWrite: "instructions.write",
+  instructionsUndo: "instructions.undo",
+  instructionsShare: "instructions.share",
+  instructionsAcceptStyle: "instructions.acceptStyle",
+  instructionsInventory: "instructions.inventory",
 
   subscribeVcsStatus: "subscribeVcsStatus",
   subscribeVcsBranch: "subscribeVcsBranch",
@@ -1325,6 +1347,50 @@ const WsTasksSubscribeAssignmentsRpc = Rpc.make(WS_METHODS.tasksSubscribeAssignm
   stream: true,
 });
 
+const InstructionsRpcError = Schema.Union([InstructionsError, EnvironmentAuthorizationError]);
+
+const WsInstructionsListRpc = Rpc.make(WS_METHODS.instructionsList, {
+  payload: InstructionsListInput,
+  success: InstructionsOverview,
+  error: InstructionsRpcError,
+});
+
+const WsInstructionsReadRpc = Rpc.make(WS_METHODS.instructionsRead, {
+  payload: InstructionsFileInput,
+  success: InstructionsFileContents,
+  error: InstructionsRpcError,
+});
+
+const WsInstructionsWriteRpc = Rpc.make(WS_METHODS.instructionsWrite, {
+  payload: InstructionsWriteInput,
+  success: InstructionsWriteResult,
+  error: InstructionsRpcError,
+});
+
+const WsInstructionsUndoRpc = Rpc.make(WS_METHODS.instructionsUndo, {
+  payload: InstructionsUndoInput,
+  success: InstructionsWriteResult,
+  error: InstructionsRpcError,
+});
+
+const WsInstructionsShareRpc = Rpc.make(WS_METHODS.instructionsShare, {
+  payload: InstructionsShareInput,
+  success: InstructionsShareResult,
+  error: InstructionsRpcError,
+});
+
+const WsInstructionsAcceptStyleRpc = Rpc.make(WS_METHODS.instructionsAcceptStyle, {
+  payload: InstructionsAcceptStyleInput,
+  success: Schema.Void,
+  error: InstructionsRpcError,
+});
+
+const WsInstructionsInventoryRpc = Rpc.make(WS_METHODS.instructionsInventory, {
+  payload: Schema.Struct({}),
+  success: ConfigInventory,
+  error: EnvironmentAuthorizationError,
+});
+
 const WsSubscribeAuthAccessRpc = Rpc.make(WS_METHODS.subscribeAuthAccess, {
   payload: Schema.Struct({}),
   success: AuthAccessStreamEvent,
@@ -1403,6 +1469,13 @@ export const WsRpcGroup = RpcGroup.make(
   WsTasksReleaseRpc,
   WsTasksDeferStaleRpc,
   WsTasksSubscribeAssignmentsRpc,
+  WsInstructionsListRpc,
+  WsInstructionsReadRpc,
+  WsInstructionsWriteRpc,
+  WsInstructionsUndoRpc,
+  WsInstructionsShareRpc,
+  WsInstructionsAcceptStyleRpc,
+  WsInstructionsInventoryRpc,
   WsServerReportClientActivityRpc,
   WsProjectsListEntriesRpc,
   WsProjectsListIgnoredFilesRpc,

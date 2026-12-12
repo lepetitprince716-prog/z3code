@@ -106,6 +106,8 @@ import * as GitWorkflowService from "../src/git/GitWorkflowService.ts";
 import * as ServerHttp from "../src/http.ts";
 import * as Keybindings from "../src/keybindings.ts";
 import * as AgentMcpServers from "../src/mcp/AgentMcpServers.ts";
+import * as ConfigInventory from "../src/instructions/ConfigInventory.ts";
+import * as InstructionFiles from "../src/instructions/InstructionFiles.ts";
 import * as OtlpEndpointCheck from "../src/observability/OtlpEndpointCheck.ts";
 import * as CommandOutputHub from "../src/orchestration-v2/CommandOutputHub.ts";
 import * as EventSink from "../src/orchestration-v2/EventSink.ts";
@@ -1204,6 +1206,8 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         }),
         Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({}),
         Layer.mock(AgentMcpServers.AgentMcpServers)({}),
+        Layer.mock(InstructionFiles.InstructionFiles)({}),
+        Layer.mock(ConfigInventory.ConfigInventory)({}),
         Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({}),
         Layer.mock(ScheduledTasks.ScheduledTaskService)({}),
         Layer.mock(Tasks.Tasks)({}),

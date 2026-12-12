@@ -96,7 +96,7 @@ it.effect("lists a server several agents share once, with each file", () =>
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const home = yield* fs.makeTempDirectoryScoped();
-    const notes = { command: "notes-mcp", args: [] };
+    const notes = { command: "notes-mcp", args: ["private-argument"] };
     yield* fs.writeFileString(
       path.join(home, ".claude.json"),
       JSON.stringify({ mcpServers: { notes, old: { type: "sse", url: "https://old.example" } } }),
@@ -111,6 +111,12 @@ it.effect("lists a server several agents share once, with each file", () =>
       Effect.provideService(HostProcess.HomeDirectory, home),
       Effect.provideService(HostProcess.Environment, {}),
     );
+    const clients = AgentMcpServers.clientInventory({ servers });
+    assert.deepStrictEqual(
+      clients.servers.map((server) => server.transportKind),
+      ["stdio", "sse"],
+    );
+    assert.notMatch(JSON.stringify(clients), /notes-mcp|private-argument|old\.example/);
     assert.deepStrictEqual(
       servers.map(({ name, unsupported, sources }) => ({ name, unsupported, sources })),
       [

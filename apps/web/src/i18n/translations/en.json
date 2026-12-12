@@ -3067,6 +3067,8 @@
   "58d242340f308726": "Browse host files, search workspaces, and inspect local changes.",
   "96abb2b9f5588524": "Write files",
   "47767104cca3319b": "Edit workspace files and save plans to disk.",
+  "40d8ae1790429ba1": "Edit instruction files",
+  "aafd40e327fcc2d3": "Read and save each agent's instruction files and styles, user-level ones included.",
   "5986a583df122852": "View access",
   "bff56e91e88129a9": "Inspect pairing links and authorized clients.",
   "95379b7aea5e3958": "Manage access",
@@ -8010,6 +8012,182 @@
   "6a328224de0502b9": "default",
   "3a6db4ed8fb7bb53": "Search fonts…",
   "ea08337bcadd35b4": "No fonts found.",
+  "dafeeedb44ded75d": "Instruction files",
+  "0a6b8983023cefe0": "This workstation",
+  "8a733562dd35829a": "Added after the runtime details in new agent sessions on this workstation. Never copied to other workstations.",
+  "5513b4590a02868a": [["bytes"], "/", ["limit"], " bytes"],
+  "ec4d981de0737d3e": "Workstation note",
+  "ed5891ee20805b7e": "For example: Use this workstation for builds and browser tests.",
+  "1c0b52ec3a336f87": [["tool"], " now reads ", ["file"]],
+  "6995ed1357e72bbb": ["Added to ", ["target"]],
+  "7fbeae607817a44a": ["Could not share ", ["file"]],
+  "aee4e69a880e2c05": "Could not update the style check",
+  "cc059f86f0920d11": "Shared",
+  "7ab1bb7a87a136dd": [["name"], " as a fallback"],
+  "80ffff27fe28b8c3": [["name"], " through an import"],
+  "2c8de33385db744d": [["name"], " as its style"],
+  "7e87717f410f5206": "Not created",
+  "5981743f633f69bc": "Edit",
+  "bd121cd9eab199d0": "same",
+  "7fcc1e43c28228dd": "different",
+  "12f092b84660c31f": "missing",
+  "50fd467b6d31a9e3": "no tool there reads it",
+  "f1d346d6e5d43386": "offline",
+  "f055a199c84f1e77": "no permission to read it there",
+  "d2917d2696aabe50": "reading…",
+  "1e1a5b2470bf6842": "couldn't read it there",
+  "beabe20d14f10319": "Update",
+  "73909ce3c7cfd842": "has it",
+  "b6ea7bdab6c97a15": "Skills, plugins and MCP servers",
+  "f99c2396be79f0f8": "Not on this workstation; found on another",
+  "0157f2ca0b063755": "Skill",
+  "4eb369bdc08b8895": "Plugin",
+  "4bbcf45a5431af18": "MCP server",
+  "ae64abaab476060d": [["size"], " in ", ["count"], " files"],
+  "5ba0d1364e021e21": ["It also reaches ", ["others"], ", which you accepted."],
+  "91b6427af49cae3f": "fallback",
+  "ca40f38983a83fbc": "import",
+  "28abd8d987ba0d20": "style",
+  "2626df95e0e0518c": "confirmed",
+  "b6552061baedce42": "assumed",
+  "56e01ecf1050964c": "Add style",
+  "3790733ba664d4a6": "Edit style",
+  "0695848d93113405": "Style check",
+  "35ab517a8f09b39a": [["tool"], "'s style reaches ", ["others"]],
+  "1e80925e927a2631": ["Saved here, not on ", ["workstations"]],
+  "690a349a13dd4cfc": "The copy there changed since it was read, or the save failed. Use Update next to the file to compare and copy it.",
+  "9343bc683e98dfaf": ["Could not save ", ["file"]],
+  "83079b7f2cb4ff2a": "Could not undo the last save",
+  "c27c61d9ebfdd067": ["Contents of ", ["file"]],
+  "cb7609e314bfbeae": ["Saving also writes it to ", ["workstations"], "."],
+  "02cc25f33a9ab90f": ["Not reachable now: ", ["workstations"], ". Update it there later."],
+  "569edc00346b2086": [
+    "Different on ",
+    ["workstations"],
+    ", so not written there. Use Update next to the file to compare first."
+  ],
+  "2dfdfd64690126d6": ["Could not update ", ["file"], " on ", ["workstation"]],
+  "489a4852a365f309": [
+    "Replace ",
+    ["file"],
+    " on ",
+    ["workstation"],
+    " with this workstation's version?"
+  ],
+  "ad52e64b2cd9d1e8": "Connect a workstation to see its instruction files.",
+  "46cd398a43a8863c": "This session cannot open instruction files here",
+  "a633ce516554e7d4": "They include files in the home folder, so they need the Edit instruction files permission. Open z3code on that machine, or pair again with that permission.",
+  "9eb2dbf6073def42": "Save",
+  "71257abec418c8a0": "Reading instruction files…",
+  "6b9d4deb9000f2c5": "Couldn't read the instruction files",
+  "39ce5563540a835b": "User-level files on this workstation. Choose a project above to add its project files.",
+  "8956c56f6104cdf3": [
+    "User-level files and the files of",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
+  "3803ee8889c52023": "No file is read by more than one tool",
+  "5e522c86f7996f48": "It resolves outside its tool's folder, so edit it where it lives.",
+  "0e217ec73deab850": "Share with",
+  "c5c9da63fcdf713e": "Reading…",
+  "a5c8936c5f3b4459": "No user-level skill, plugin or MCP server found",
+  "7eb2143b2d004646": "Not copied between workstations",
+  "7548f1cf0508d0e1": "Compared by name, folder and contents. Install each one on every workstation with its own tool. Skills show once their tool has been checked here.",
+  "622a10b8ea2a9cb6": "What it receives",
+  "b481202c69278ee8": "z3code does not know where this agent reads instructions from.",
+  "c206a2f720670a0c": "No instruction file yet.",
+  "03e9a84044b87847": "Style shared on purpose",
+  "16197c99686bb25c": "Sharing",
+  "3f7242523efb30af": "Includes another file with an @path line.",
+  "3fb65f362a24c0e5": "Includes other files through the instructions list in opencode.json.",
+  "51464f6e55792914": "Cannot include another file; it reads only the files listed here.",
+  "3c94f4039c953a3b": "Reads project files only in folders it trusts.",
+  "0cfb05db81294f77": "Every rule here is assumed from the tool's public conventions.",
+  "1cf30a81d5b7d2d5": [
+    "Rules marked confirmed were checked against ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "; the rest are assumed."
+  ],
+  "f3582b89a0e0aba4": "No output style is set; Claude Code uses its default voice.",
+  "6c8134a94063df52": [
+    "Output style ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", built in or not found as a file."
+  ],
+  "7c38ecaea4ae619e": [
+    "Output style ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " in",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
+    "."
+  ],
+  "eb2a1a5006dc462e": [
+    "A marked block in",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
+  "daf9835dd58c4b08": "No style yet. Add a marked block to the tool's own user-level file.",
+  "253770e4ab9e6759": "Kept in the tool's own settings, not in a file.",
+  "453c395fbdb4616e": "Unknown for this agent.",
+  "35d88199b7dd7f43": "Style",
+  "4941997659955d0c": "Its style text appears in a file the other tools read. Keep style in the tool's own style file or block.",
+  "590e42a2cf9bd066": "This is intended",
+  "c38cf3e11af2b4e2": "Holds a style block, but it is a shared or project file.",
+  "9ce08bd22252c19e": "This file changed on disk after you opened it.",
+  "61f6dbf0bf56c6ee": "Load the new version",
+  "93b204da5e770668": "Overwrite it",
+  "6d1468a69246bc7b": "Undo last save",
+  "a0f5b4c6127b79d0": "Reading both copies…",
+  "437955f76ba492d2": [
+    "Lines marked − are only on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " and will be replaced; lines marked + come from this workstation."
+  ],
+  "872c0617f9b53045": [
+    "The file does not exist on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " yet; it will be created."
+  ],
+  "b7088cd1c566d9c9": "Replace",
   "efcff280a5c896b4": "Clear all conditions",
   "f9acaf4dcbd2ad74": "Remove condition",
   "5e4f65d543e41b85": "Remove group and its conditions",
@@ -10158,7 +10336,7 @@
   "1bdeaa71a210355e": "No configured provider names one in its configuration.",
   "3a47c1420ef44a91": "All agents",
   "d2186474e9a34805": "Server",
-  "e0f1789c4964d62c": "Address or command",
+  "691bcce6373a040c": "Configuration file",
   "e9f4c03a60bb16e0": "From",
   "1c5d25b5c3efcf91": "SSE transport",
   "885c3f0f158e54e3": "System monospace",
@@ -10289,6 +10467,7 @@
   "6cc80e231e32f6d3": "Keybindings",
   "c1d65ff684515b18": "Scheduled tasks",
   "6d094f19f872ffda": "Tools",
+  "0e41d5b23fff4d46": "Instructions",
   "b82ec43baf55cf6d": "Network",
   "e3c934558953f8ae": "Sharing & access",
   "bc8eac5a8919c85d": "Maintenance",
@@ -10400,6 +10579,8 @@
   "3279d8873e7645f4": "beads bd tasks issues database folder directory",
   "5bf5995c11dbccbb": "beads bd tasks assign claim actor assignee template",
   "188a276fa7f0e3ca": "beads bd tasks blocked waiting label filter pattern",
+  "7206ca7a663c7118": "local instructions hardware workstation note",
+  "0468092f89986213": "AGENTS.md CLAUDE.md GEMINI.md rules memory output style persona voice",
   "3bca9688718b5015": "Worktree branch prefix",
   "16c65c70519bf509": "worktree branch prefix random hexadecimal",
   "6f925622a2aea2a8": "repository conventions conventional commits custom instructions commit messages subjects body style prompt write my own",

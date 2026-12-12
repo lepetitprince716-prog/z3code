@@ -6,6 +6,7 @@ import {
   AuthFilesystemReadScope,
   AuthFilesystemWriteScope,
   type AuthGrantScope,
+  AuthInstructionsManageScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthProvidersManageScope,
@@ -76,6 +77,13 @@ export const AUTH_SCOPE_OPTIONS: ReadonlyArray<{
     scope: AuthFilesystemWriteScope,
     title: msg("Write files"),
     description: msg("Edit workspace files and save plans to disk."),
+  },
+  {
+    scope: AuthInstructionsManageScope,
+    title: msg("Edit instruction files"),
+    description: msg(
+      "Read and save each agent's instruction files and styles, user-level ones included.",
+    ),
   },
   {
     scope: AuthAccessReadScope,
