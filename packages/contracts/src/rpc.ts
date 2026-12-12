@@ -28,8 +28,6 @@ import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 import { IsoDateTime, ProjectId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
-import { SecretSourceCheckResult } from "./settingsSecretValue.ts";
-import { SecretReference } from "./secretReference.ts";
 import { ProviderSetupError } from "./providerSetup.ts";
 
 import {
@@ -314,7 +312,6 @@ export const WS_METHODS = {
   peerLinksDecideHandoff: "peerLinks.decideHandoff",
   serverGetSettings: "server.getSettings",
   serverUpdateSettings: "server.updateSettings",
-  serverCheckSecretSource: "server.checkSecretSource",
   serverListAcpRegistrySessions: "server.listAcpRegistrySessions",
   serverImportAcpRegistrySession: "server.importAcpRegistrySession",
   serverDeleteAcpRegistrySession: "server.deleteAcpRegistrySession",
@@ -386,8 +383,6 @@ export const WsServerRefreshProvidersRpc = Rpc.make(WS_METHODS.serverRefreshProv
     fresh: Schema.optional(Schema.Boolean),
     /** Bypass model caches and refresh installation status. */
     refreshModels: Schema.optional(Schema.Boolean),
-    /** Read secret references again; unlocking a vault can prompt on the host, so only explicit user refreshes ask. */
-    reloadSecrets: Schema.optional(Schema.Boolean),
     /** As on `subscribeServerConfig`: add /usage-limits to the replied snapshot. */
     usageLimitsCommand: Schema.optional(Schema.Boolean),
     /**
@@ -516,12 +511,6 @@ const WsServerUpdateSettingsRpc = Rpc.make(WS_METHODS.serverUpdateSettings, {
   }),
   success: ServerSettingsUpdateResult,
   error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
-});
-
-const WsServerCheckSecretSourceRpc = Rpc.make(WS_METHODS.serverCheckSecretSource, {
-  payload: Schema.Struct({ source: SecretReference }),
-  success: SecretSourceCheckResult,
-  error: EnvironmentAuthorizationError,
 });
 
 const WsServerListAcpRegistrySessionsRpc = Rpc.make(WS_METHODS.serverListAcpRegistrySessions, {
@@ -1230,7 +1219,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsPeerLinksLinkRpc,
   WsPeerLinksUnlinkRpc,
   WsPeerLinksDecideHandoffRpc,
-  WsServerCheckSecretSourceRpc,
   WsServerListAcpRegistrySessionsRpc,
   WsServerImportAcpRegistrySessionRpc,
   WsServerDeleteAcpRegistrySessionRpc,

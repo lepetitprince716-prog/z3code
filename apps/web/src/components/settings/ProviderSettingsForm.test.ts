@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  makeProviderSettingsSchema,
-  ProviderDriverKind,
-  SettingsSecretValue,
-  TrimmedString,
-} from "@t3tools/contracts";
-import * as Schema from "effect/Schema";
+import { ProviderDriverKind } from "@t3tools/contracts";
 
 import { providerClients } from "./providerDriverMeta";
 import {
@@ -16,24 +10,6 @@ import {
 } from "./ProviderSettingsForm";
 
 describe("ProviderSettingsForm helpers", () => {
-  it("keeps every masked field as a stored secret and offers a reference only where typed so", () => {
-    const settingsSchema = makeProviderSettingsSchema({
-      token: TrimmedString.pipe(
-        Schema.annotateKey({ providerSettingsForm: { control: "password" } }),
-      ),
-      apiKey: SettingsSecretValue,
-    });
-
-    expect(
-      deriveProviderSettingsFields({ settingsSchema }).map(
-        ({ key, secret, acceptsSecretReference }) => ({ key, secret, acceptsSecretReference }),
-      ),
-    ).toEqual([
-      { key: "token", secret: true, acceptsSecretReference: undefined },
-      { key: "apiKey", secret: true, acceptsSecretReference: true },
-    ]);
-  });
-
   it("preserves unknown config keys while omitting empty configurable fields", () => {
     const opencode = providerClients.get(ProviderDriverKind.make("opencode"));
     expect(opencode).toBeDefined();

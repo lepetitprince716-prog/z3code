@@ -114,9 +114,8 @@ const layerScannerTest = (input: ScannerTestInput) =>
                 {
                   name: "PI_CODING_AGENT_DIR",
                   value: input.piAgentDir ?? `${input.claudeHomePath}/pi-agent`,
-                  sensitive: false,
                 },
-                { name: "PI_CODING_AGENT_SESSION_DIR", value: "", sensitive: false },
+                { name: "PI_CODING_AGENT_SESSION_DIR", value: "" },
               ],
               config: {},
             },
@@ -519,41 +518,37 @@ it.layer(NodeServices.layer)("AgentSessionScanner", (it) => {
           providerInstances: {
             [ProviderInstanceId.make("claudeAgent")]: {
               driver: ProviderDriverKind.make("claudeAgent"),
-              environment: [
-                { name: "CLAUDE_CONFIG_DIR", value: claudeEnvironmentHome, sensitive: false },
-              ],
+              environment: [{ name: "CLAUDE_CONFIG_DIR", value: claudeEnvironmentHome }],
               config: {},
             },
             [ProviderInstanceId.make("codex")]: {
               driver: ProviderDriverKind.make("codex"),
-              environment: [{ name: "CODEX_HOME", value: codexEnvironmentHome, sensitive: false }],
+              environment: [{ name: "CODEX_HOME", value: codexEnvironmentHome }],
               config: {},
             },
             [ProviderInstanceId.make("pi")]: {
               driver: ProviderDriverKind.make("pi"),
               enabled: true,
               environment: [
-                { name: "PI_CODING_AGENT_DIR", value: piAgentDir, sensitive: false },
-                { name: "PI_CODING_AGENT_SESSION_DIR", value: "", sensitive: false },
+                { name: "PI_CODING_AGENT_DIR", value: piAgentDir },
+                { name: "PI_CODING_AGENT_SESSION_DIR", value: "" },
               ],
               config: {},
             },
             [ProviderInstanceId.make("pi-flat")]: {
               driver: ProviderDriverKind.make("pi"),
               enabled: true,
-              environment: [
-                { name: "PI_CODING_AGENT_SESSION_DIR", value: piSessionDir, sensitive: false },
-              ],
+              environment: [{ name: "PI_CODING_AGENT_SESSION_DIR", value: piSessionDir }],
               config: {},
             },
             [ProviderInstanceId.make("pi-home")]: {
               driver: ProviderDriverKind.make("pi"),
               enabled: true,
               environment: [
-                { name: "HOME", value: piInstanceHome, sensitive: false },
-                { name: "USERPROFILE", value: piInstanceHome, sensitive: false },
-                { name: "PI_CODING_AGENT_DIR", value: "~/custom-pi", sensitive: false },
-                { name: "PI_CODING_AGENT_SESSION_DIR", value: "", sensitive: false },
+                { name: "HOME", value: piInstanceHome },
+                { name: "USERPROFILE", value: piInstanceHome },
+                { name: "PI_CODING_AGENT_DIR", value: "~/custom-pi" },
+                { name: "PI_CODING_AGENT_SESSION_DIR", value: "" },
               ],
               config: {},
             },

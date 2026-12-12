@@ -2453,9 +2453,7 @@ it.layer(
       {
         source: "instance HTTP endpoint overriding Anthropic",
         baseUrl: "https://api.anthropic.com",
-        overrides: [
-          { name: "ANTHROPIC_BASE_URL", value: "http://localhost:8080", sensitive: false },
-        ],
+        overrides: [{ name: "ANTHROPIC_BASE_URL", value: "http://localhost:8080" }],
       },
     ])("keeps Claude ready with an empty first-party account: $source", ({ baseUrl, overrides }) =>
       Effect.gen(function* () {
@@ -2542,7 +2540,7 @@ it.layer(
       (baseUrl) =>
         Effect.gen(function* () {
           const environment = yield* mergeProviderInstanceEnvironment(
-            [{ name: "ANTHROPIC_BASE_URL", value: baseUrl, sensitive: false }],
+            [{ name: "ANTHROPIC_BASE_URL", value: baseUrl }],
             { ANTHROPIC_BASE_URL: "https://proxy.example/api" },
           );
           const status = yield* checkClaudeProviderStatus(

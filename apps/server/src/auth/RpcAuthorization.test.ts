@@ -8,7 +8,6 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   ProjectId,
-  SecretProviderId,
   ThreadId,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
@@ -145,12 +144,8 @@ describe("settings mutation authorization", () => {
             driver: ProviderDriverKind.make("codex"),
             environment: [
               {
-                name: "OPENAI_API_KEY",
-                sensitive: true,
-                value: {
-                  provider: SecretProviderId.make("personal"),
-                  reference: "op://Private/OpenAI/credential",
-                },
+                name: "PROFILE",
+                value: "work",
               },
             ],
           },
@@ -161,12 +156,6 @@ describe("settings mutation authorization", () => {
         yield* client[WS_METHODS.serverUpdateSettings]({
           patch: { defaultRuntimeMode: "full-access" },
           providerInstanceMutation,
-        }).pipe(Effect.flip),
-      ).toMatchObject({ requiredPermission: AuthSettingsWriteScope });
-      // Removing a secret provider clears settings fields that read from it.
-      expect(
-        yield* client[WS_METHODS.serverUpdateSettings]({
-          patch: { secretProviders: { [SecretProviderId.make("personal")]: null } },
         }).pipe(Effect.flip),
       ).toMatchObject({ requiredPermission: AuthSettingsWriteScope });
       expect(handled).toBe(2);
@@ -197,22 +186,13 @@ describe("settings mutation authorization", () => {
       ).toMatchObject({ requiredPermission: AuthProvidersManageScope });
       expect(
         yield* client[WS_METHODS.serverUpdateSettings]({
-          patch: { secretProviders: { [SecretProviderId.make("personal")]: null } },
-        }).pipe(Effect.flip),
-      ).toMatchObject({ requiredPermission: AuthProvidersManageScope });
-      // A reference names any secret the store holds, so choosing where one goes is provider authority.
-      expect(
-        yield* client[WS_METHODS.serverUpdateSettings]({
           patch: {
             textGenerators: {
               [ProviderInstanceId.make("example")]: {
                 kind: "openaiCompatible",
                 baseUrl: "https://example.test/v1",
                 enabled: true,
-                apiKey: {
-                  provider: SecretProviderId.make("personal"),
-                  reference: "op://Private/OpenAI/credential",
-                },
+                apiKeyEnv: "TEST_KEY",
               },
             },
           },

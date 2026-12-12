@@ -17,8 +17,6 @@ import {
   ServerSettingsError,
   type ServerSettingsPatch,
   globalIdleCompaction,
-  isSecretReference,
-  type SecretReference,
   withIdleCompaction,
 } from "@t3tools/contracts";
 import * as Cache from "effect/Cache";
@@ -55,25 +53,11 @@ import {
   fallbackTextGenerationModelSelection,
   isModelSelectionProviderEnabled,
 } from "@t3tools/shared/serverSettings";
-import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
-import { secretProviderDefinitions } from "./secrets/secretProviderDefinitions.ts";
 import { watchDirectoryReplacements } from "./watchDirectoryReplacements.ts";
-
-import {
-  mapSettingsSecrets,
-  mapSettingsSecretValues,
-  withoutRemovedSecretProviderReferences,
-  withoutRedirectedSecrets,
-  SECRET_REDACTED,
-  type SettingsSecret,
-} from "./settingsSecrets.ts";
 
 const encodeServerSettings = Schema.encodeEffect(ServerSettings);
 const encodeServerSettingsJson = Schema.encodeUnknownEffect(fromJsonStringPretty(ServerSettings));
 const decodeServerSettings = Schema.decodeUnknownEffect(ServerSettings);
-
-const textEncoder = new TextEncoder();
-const textDecoder = new TextDecoder();
 
 // Conflicting flags resolve to false to preserve user disables.
 const normalizeProviderInstances = (settings: ServerSettings): ServerSettings => {
@@ -81,6 +65,11 @@ const normalizeProviderInstances = (settings: ServerSettings): ServerSettings =>
   const providerInstances: Record<string, ProviderInstanceConfig> = {};
   for (const [instanceId, instance] of Object.entries(settings.providerInstances)) {
     let config = instance.config;
+    if (config && typeof config === "object" && "apiKey" in config) {
+      const { apiKey: _key, ...rest } = config;
+      config = rest;
+      changed = true;
+    }
     if (
       instance.driver === "opencode" &&
       typeof config === "object" &&
@@ -147,29 +136,10 @@ const normalizeServerSettings = (
     ),
   );
 
-export interface SettingsClient {
-  readonly secretReferences: boolean;
-}
-
-export function redactServerSettingsForClient(
-  settings: ServerSettings,
-  client: SettingsClient,
-): ServerSettings {
-  const redacted = mapSettingsSecrets(settings, (secret) =>
-    secret.sensitive
-      ? { value: "", redacted: secret.redacted || secret.value.length > 0 }
-      : { value: secret.value, redacted: false },
-  );
-  // Older clients decode secret fields as strings and fail on a reference, so they see a saved secret.
-  const shaped = client.secretReferences
-    ? redacted
-    : mapSettingsSecretValues(redacted, (value) =>
-        isSecretReference(value) ? SECRET_REDACTED : value,
-      );
+export function redactServerSettingsForClient(settings: ServerSettings): ServerSettings {
   return {
-    ...shaped,
-    observability: mapObservabilityUrls(shaped.observability, redactConfiguredUrl),
-    secretProviders: withoutUnknownSecretProviderConfigs(shaped),
+    ...settings,
+    observability: mapObservabilityUrls(settings.observability, redactConfiguredUrl),
   };
 }
 
@@ -196,32 +166,6 @@ function withEchoedObservabilityUrls(
   };
 }
 
-/** A client shown a reference as a saved secret sends that marker back; it keeps the reference. */
-function withEchoedSecretReferences(current: ServerSettings, next: ServerSettings): ServerSettings {
-  const references = new Map<string, SecretReference>();
-  mapSettingsSecretValues(current, (value, secretName) => {
-    if (isSecretReference(value)) references.set(secretName, value);
-    return value;
-  });
-  if (references.size === 0) return next;
-  return mapSettingsSecretValues(next, (value, secretName) =>
-    value === SECRET_REDACTED ? (references.get(secretName) ?? value) : value,
-  );
-}
-
-// A newer kind's config may hold credentials this build cannot recognize, so it never leaves the server.
-function withoutUnknownSecretProviderConfigs(
-  settings: ServerSettings,
-): ServerSettings["secretProviders"] {
-  return Object.fromEntries(
-    Object.entries(settings.secretProviders).map(([id, entry]) => {
-      if (secretProviderConfigGuards.has(entry.kind)) return [id, entry];
-      const { config: _config, ...envelope } = entry;
-      return [id, envelope];
-    }),
-  ) as ServerSettings["secretProviders"];
-}
-
 export function applyProviderInstanceMutation(
   settings: ServerSettings,
   mutation: ProviderInstanceMutation,
@@ -245,40 +189,6 @@ export function applyProviderInstanceMutation(
     projectSettingsOverrides[ProjectId.make(projectId)] = { ...entry, providerInstances: others };
   }
   return { ...settings, providerInstances, projectSettingsOverrides };
-}
-
-const secretProviderConfigGuards = new Map(
-  secretProviderDefinitions.definitions.map((definition) => [
-    definition.kind as string,
-    Schema.is(definition.configSchema),
-  ]),
-);
-
-// Rejects a kind this server has not loaded rather than storing a config it cannot check.
-function ensureSecretProviderWritesAllowed(
-  patch: ServerSettingsPatch,
-  settingsPath: string,
-): Effect.Effect<void, ServerSettingsError> {
-  for (const [id, entry] of Object.entries(patch.secretProviders ?? {})) {
-    if (entry === null) continue;
-    const isConfig = secretProviderConfigGuards.get(entry.kind);
-    const problem =
-      isConfig === undefined
-        ? `Unsupported secret provider kind: ${entry.kind}.`
-        : isConfig(entry.config)
-          ? undefined
-          : `Invalid ${entry.kind} config for secret provider ${id}.`;
-    if (problem !== undefined) {
-      return Effect.fail(
-        new ServerSettingsError({
-          settingsPath,
-          operation: "write-secret-provider",
-          cause: new Error(problem),
-        }),
-      );
-    }
-  }
-  return Effect.void;
 }
 
 function ensureProviderInstanceMutationAllowed(
@@ -707,7 +617,6 @@ const make = Effect.gen(function* () {
   const { settingsPath } = yield* ServerConfig.ServerConfig;
   const fs = yield* FileSystem.FileSystem;
   const pathService = yield* Path.Path;
-  const secretStore = yield* ServerSecretStore.ServerSecretStore;
   const sql = yield* SqlClient.SqlClient;
   const writeSemaphore = yield* Semaphore.make(1);
   const cacheKey = "settings" as const;
@@ -763,37 +672,6 @@ const make = Effect.gen(function* () {
           cause,
         }),
     ),
-  );
-
-  const moveInlineSettingsSecrets = Effect.fn("serverSettings.moveInlineSettingsSecrets")(
-    function* (settings: ServerSettings) {
-      const pending: SettingsSecret[] = [];
-      mapSettingsSecrets(settings, (secret) => {
-        if (secret.kind === "field" && !secret.redacted && secret.value.length > 0) {
-          pending.push(secret);
-        }
-        return secret;
-      });
-      const moved = new Set<string>();
-      for (const secret of pending) {
-        const stored = yield* secretStore
-          .set(secret.secretName, textEncoder.encode(secret.value))
-          .pipe(
-            Effect.as(true),
-            Effect.catch(() =>
-              Effect.logWarning("failed to move a settings secret into the secret store").pipe(
-                Effect.as(false),
-              ),
-            ),
-          );
-        if (stored) moved.add(secret.secretName);
-      }
-      return moved.size === 0
-        ? settings
-        : mapSettingsSecrets(settings, (secret) =>
-            moved.has(secret.secretName) ? { value: "", redacted: true } : secret,
-          );
-    },
   );
 
   const loadSettingsFromDisk = Effect.gen(function* () {
@@ -881,7 +759,7 @@ const make = Effect.gen(function* () {
     const folded = settingsFileTrusted
       ? foldLegacyProjectSettings(loaded, legacyProjectRows)
       : loaded;
-    const migrated = settingsFileTrusted ? yield* moveInlineSettingsSecrets(folded) : folded;
+    const migrated = folded;
     if (migrated !== loaded || (settingsFileTrusted && legacyProviders !== undefined)) {
       yield* writeSettingsAtomically(migrated);
     }
@@ -900,240 +778,7 @@ const make = Effect.gen(function* () {
     Effect.andThen(Cache.get(settingsCache, cacheKey)),
   );
 
-  const materializeSettingsSecrets = Effect.fn("serverSettings.materializeSettingsSecrets")(
-    function* (settings: ServerSettings): Effect.fn.Return<ServerSettings, ServerSettingsError> {
-      const storedSecrets = new Map<string, string>();
-      const pending = new Map<string, SettingsSecret>();
-      mapSettingsSecrets(settings, (secret) => {
-        if (secret.sensitive && secret.redacted) pending.set(secret.secretName, secret);
-        return secret;
-      });
-      for (const secret of pending.values()) {
-        const value = yield* secretStore.get(secret.secretName).pipe(
-          Effect.mapError(
-            (cause) =>
-              new ServerSettingsError({
-                settingsPath,
-                operation: "read-secret",
-                providerInstanceId: secret.providerInstanceId,
-                environmentVariable: secret.environmentVariable,
-                cause,
-              }),
-          ),
-        );
-        storedSecrets.set(
-          secret.secretName,
-          Option.isSome(value) ? textDecoder.decode(value.value) : "",
-        );
-      }
-      return mapSettingsSecrets(settings, (secret) => ({
-        value:
-          secret.sensitive && secret.redacted
-            ? (storedSecrets.get(secret.secretName) ?? "")
-            : secret.value,
-        redacted: secret.sensitive && secret.kind === "environment" && secret.redacted,
-      }));
-    },
-  );
-
-  // Background sweeps read settings every few seconds; reading secret files each time is wasted.
-  // Every secret write rewrites the settings file, so a new cached object implies fresh secrets.
-  let materialized: { readonly source: ServerSettings; readonly value: ServerSettings } | null =
-    null;
-  // Odd while a save changes secrets. A read overlapping one may pair the old settings with the
-  // new secrets, so it returns the last whole snapshot instead, or waits when there is none.
-  let secretWriteGeneration = 0;
-  const bumpSecretWriteGeneration = Effect.sync(() => {
-    secretWriteGeneration++;
-  });
-  const getMaterializedSettings: Effect.Effect<ServerSettings, ServerSettingsError> =
-    Effect.suspend(() => {
-      const generation = secretWriteGeneration;
-      return getSettingsFromCache.pipe(
-        Effect.flatMap((source) => {
-          if (materialized?.source === source) return Effect.succeed(materialized.value);
-          return materializeSettingsSecrets(source).pipe(
-            Effect.flatMap((settings) => {
-              if (generation % 2 === 0 && generation === secretWriteGeneration) {
-                materialized = { source, value: resolveTextGenerationProvider(settings) };
-                return Effect.succeed(materialized.value);
-              }
-              return materialized === null
-                ? writeSemaphore.withPermits(1)(getMaterializedSettings)
-                : Effect.succeed(materialized.value);
-            }),
-          );
-        }),
-      );
-    });
-
-  type SecretChange = {
-    readonly secretName: string;
-    readonly providerInstanceId?: string;
-    readonly environmentVariable?: string;
-  } & (
-    | { readonly kind: "write"; readonly value: Uint8Array }
-    | { readonly kind: "remove"; readonly operation: "remove-secret" | "remove-stale-secret" }
-  );
-
-  const persistSettingsSecrets = (current: ServerSettings, next: ServerSettings) =>
-    Effect.sync(() => {
-      // Only sensitive rows own a stored secret; a plain duplicate must not hide one from cleanup.
-      const previous = new Map<string, SettingsSecret>();
-      const inlineValues = new Map<string, string>();
-      mapSettingsSecrets(current, (secret) => {
-        if (!secret.sensitive) return secret;
-        previous.set(secret.secretName, secret);
-        if (!secret.redacted && secret.value.length > 0) {
-          inlineValues.set(secret.secretName, secret.value);
-        }
-        return secret;
-      });
-      const changes: SecretChange[] = [];
-      const nextSecretNames = new Set<string>();
-      const keptSecretNames = new Set<string>();
-      const writtenSecretNames = new Set<string>();
-      const inlineWrites = new Map<string, SecretChange>();
-      const settings = mapSettingsSecrets(withEchoedSecretReferences(current, next), (secret) => {
-        const metadata = {
-          secretName: secret.secretName,
-          ...(secret.providerInstanceId !== undefined
-            ? { providerInstanceId: secret.providerInstanceId }
-            : {}),
-          ...(secret.environmentVariable !== undefined
-            ? { environmentVariable: secret.environmentVariable }
-            : {}),
-        };
-        if (!secret.sensitive) {
-          changes.push({ ...metadata, kind: "remove", operation: "remove-secret" });
-          return { value: secret.value, redacted: false };
-        }
-        if (secret.redacted) {
-          keptSecretNames.add(secret.secretName);
-          nextSecretNames.add(secret.secretName);
-          const inlineValue = inlineValues.get(secret.secretName);
-          if (inlineValue !== undefined) {
-            inlineWrites.set(secret.secretName, {
-              ...metadata,
-              kind: "write",
-              value: textEncoder.encode(inlineValue),
-            });
-          }
-          return { value: "", redacted: true };
-        }
-        if (secret.value.length === 0) {
-          changes.push({ ...metadata, kind: "remove", operation: "remove-secret" });
-          return { value: "", redacted: false };
-        }
-        nextSecretNames.add(secret.secretName);
-        writtenSecretNames.add(secret.secretName);
-        changes.push({ ...metadata, kind: "write", value: textEncoder.encode(secret.value) });
-        return { value: "", redacted: true };
-      });
-      // A legacy inline value only moves to the store when no row in this save replaces it.
-      for (const [secretName, change] of inlineWrites) {
-        if (!writtenSecretNames.has(secretName)) changes.push(change);
-      }
-      for (const secret of previous.values()) {
-        if (nextSecretNames.has(secret.secretName)) continue;
-        if (changes.some((change) => change.secretName === secret.secretName)) continue;
-        changes.push({
-          kind: "remove",
-          secretName: secret.secretName,
-          operation: "remove-stale-secret",
-          ...(secret.providerInstanceId !== undefined
-            ? { providerInstanceId: secret.providerInstanceId }
-            : {}),
-          ...(secret.environmentVariable !== undefined
-            ? { environmentVariable: secret.environmentVariable }
-            : {}),
-        });
-      }
-      // A redacted row still claims its stored secret, so a duplicate row must not remove it.
-      const kept = changes.filter(
-        (change) => change.kind === "write" || !keptSecretNames.has(change.secretName),
-      );
-      return { settings, changes: kept };
-    });
-
-  const rollbackSettingsSecretWrites = (
-    writes: ReadonlyArray<{
-      readonly secretName: string;
-      readonly previousValue: Option.Option<Uint8Array>;
-      readonly providerInstanceId?: string;
-      readonly environmentVariable?: string;
-    }>,
-  ) =>
-    Effect.forEach(
-      writes.toReversed(),
-      (write) =>
-        (Option.isSome(write.previousValue)
-          ? secretStore.set(write.secretName, write.previousValue.value)
-          : secretStore.remove(write.secretName)
-        ).pipe(
-          Effect.catch((cause) =>
-            Effect.logWarning("failed to roll back settings secret", {
-              providerInstanceId: write.providerInstanceId,
-              environmentVariable: write.environmentVariable,
-              cause,
-            }),
-          ),
-        ),
-      { discard: true },
-    );
-
-  const applySettingsSecretChanges = (changes: ReadonlyArray<SecretChange>) => {
-    const applied: Array<{
-      readonly secretName: string;
-      readonly previousValue: Option.Option<Uint8Array>;
-      readonly providerInstanceId?: string;
-      readonly environmentVariable?: string;
-    }> = [];
-    const rollback = Effect.suspend(() => rollbackSettingsSecretWrites(applied));
-    const readSecret = (change: SecretChange) =>
-      secretStore.get(change.secretName).pipe(
-        Effect.mapError(
-          (cause) =>
-            new ServerSettingsError({
-              settingsPath,
-              operation: "read-secret",
-              providerInstanceId: change.providerInstanceId,
-              environmentVariable: change.environmentVariable,
-              cause,
-            }),
-        ),
-      );
-    return Effect.forEach(
-      changes,
-      (change) =>
-        Effect.gen(function* () {
-          const previousValue = yield* readSecret(change);
-          // A store operation may mutate before reporting an error (for example chmod after rename).
-          applied.push({ ...change, previousValue });
-          yield* (
-            change.kind === "write"
-              ? secretStore.set(change.secretName, change.value)
-              : secretStore.remove(change.secretName)
-          ).pipe(
-            Effect.mapError(
-              (cause) =>
-                new ServerSettingsError({
-                  settingsPath,
-                  operation: change.kind === "remove" ? change.operation : "write-secret",
-                  providerInstanceId: change.providerInstanceId,
-                  environmentVariable: change.environmentVariable,
-                  cause,
-                }),
-            ),
-          );
-        }),
-      { discard: true },
-    ).pipe(
-      Effect.tapError(() => rollback),
-      Effect.as(rollback),
-    );
-  };
-
+  const getSettings = getSettingsFromCache.pipe(Effect.map(resolveTextGenerationProvider));
   const updateAndPersistSettings = (
     update: (current: ServerSettings) => Effect.Effect<ServerSettings, ServerSettingsError>,
   ): Effect.Effect<ServerSettings, ServerSettingsError> =>
@@ -1147,68 +792,43 @@ const make = Effect.gen(function* () {
             cause: parseFailure.value,
           });
         }
-        // An older client echoes a reference as the redacted marker; restore it so
-        // a removed provider's reference is cleared below rather than restored by persistence.
-        const updated = withoutRedirectedSecrets(
-          current,
-          withEchoedObservabilityUrls(
-            current,
-            withEchoedSecretReferences(current, yield* update(current)),
-          ),
-        );
-        const persisted = yield* persistSettingsSecrets(
-          current,
-          withoutRemovedSecretProviderReferences(current, yield* normalizeServerSettings(updated)),
-        );
-        const next = yield* normalizeServerSettings(persisted.settings);
-        const resolved = yield* Effect.uninterruptibleMask(() =>
+        const updated = withEchoedObservabilityUrls(current, yield* update(current));
+        const normalized = yield* normalizeServerSettings(updated);
+        const textGenerators = { ...normalized.textGenerators };
+        for (const [id, generator] of Object.entries(textGenerators)) {
+          const key = ProviderInstanceId.make(id);
+          const saved = current.textGenerators[key];
+          if (
+            saved &&
+            saved.baseUrl !== generator.baseUrl &&
+            saved.apiKeyEnv === generator.apiKeyEnv
+          ) {
+            textGenerators[key] = { ...generator, apiKeyEnv: "" };
+          }
+        }
+        const next = { ...normalized, textGenerators };
+        yield* Effect.uninterruptible(
           Effect.gen(function* () {
-            yield* bumpSecretWriteGeneration;
-            const rollbackSecretChanges = yield* applySettingsSecretChanges(persisted.changes);
-            const materializedExit = yield* Effect.exit(materializeSettingsSecrets(next));
-            if (Exit.isFailure(materializedExit)) {
-              yield* rollbackSecretChanges;
-              return yield* Effect.failCause(materializedExit.cause);
-            }
-            const writeExit = yield* Effect.exit(writeSettingsAtomically(next));
-            if (Exit.isFailure(writeExit)) {
-              yield* rollbackSecretChanges;
-              return yield* Effect.failCause(writeExit.cause);
-            }
+            yield* writeSettingsAtomically(next);
             yield* Cache.set(settingsCache, cacheKey, {
               settings: next,
               parseFailure: Option.none(),
             });
-            materialized = {
-              source: next,
-              value: resolveTextGenerationProvider(materializedExit.value),
-            };
-            return materialized.value;
-          }).pipe(Effect.ensuring(bumpSecretWriteGeneration)),
+          }),
         );
+        const resolved = resolveTextGenerationProvider(next);
         yield* emitChange(resolved);
         return resolved;
       }),
     );
 
   const withSettingsSnapshot: ServerSettingsService["Service"]["withSettingsSnapshot"] = (use) =>
-    writeSemaphore.withPermits(1)(getMaterializedSettings.pipe(Effect.flatMap(use)));
+    writeSemaphore.withPermits(1)(getSettings.pipe(Effect.flatMap(use)));
 
-  // Changes carry secrets read under the lock, so a late consumer can't pair them with a later save.
   const revalidateAndEmit = writeSemaphore.withPermits(1)(
     Effect.gen(function* () {
       const { settings } = yield* reloadSettings;
-      const value = yield* getMaterializedSettings.pipe(
-        Effect.catch((error) =>
-          Effect.logWarning("failed to materialize settings secrets", {
-            operation: error.operation,
-            providerInstanceId: error.providerInstanceId,
-            environmentVariable: error.environmentVariable,
-            cause: error.cause,
-          }).pipe(Effect.as(resolveTextGenerationProvider(settings))),
-        ),
-      );
-      yield* emitChange(value);
+      yield* emitChange(resolveTextGenerationProvider(settings));
     }),
   );
 
@@ -1346,17 +966,14 @@ const make = Effect.gen(function* () {
   return {
     start,
     ready: Deferred.await(startedDeferred),
-    getSettings: getMaterializedSettings,
+    getSettings: getSettings,
     updateSettings: (patch) =>
       updateAndPersistSettings((current) =>
-        ensureSecretProviderWritesAllowed(patch, settingsPath).pipe(
-          Effect.as(applyServerSettingsPatch(current, patch)),
-        ),
+        Effect.succeed(applyServerSettingsPatch(current, patch)),
       ),
     updateProviderInstance: (mutation, patch = {}) =>
       updateAndPersistSettings((current) =>
         Effect.gen(function* () {
-          yield* ensureSecretProviderWritesAllowed(patch, settingsPath);
           yield* ensureProviderInstanceMutationAllowed(current, mutation, settingsPath);
           const patched = applyServerSettingsPatch(current, patch);
           return applyProviderInstanceMutation(patched, mutation);

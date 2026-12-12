@@ -23,14 +23,7 @@ import {
 const decodeClientSettings = Schema.decodeUnknownSync(ClientSettingsSchema);
 const encodeClientSettings = Schema.encodeSync(ClientSettingsSchema);
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
-const encodeProviderInstanceEnvironment = Schema.encodeSync(ProviderInstanceEnvironment);
 const decodeProviderInstanceEnvironment = Schema.decodeSync(ProviderInstanceEnvironment);
-// The environment variable shape builds released before secret references decode.
-const decodeStringOnlyEnvironment = Schema.decodeUnknownSync(
-  Schema.Array(
-    Schema.Struct({ name: Schema.String, value: Schema.String, sensitive: Schema.Boolean }),
-  ),
-);
 const decodeServerSettingsPatch = Schema.decodeUnknownSync(ServerSettingsPatch);
 const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const encodeServerSettingsPatch = Schema.encodeSync(ServerSettingsPatch);
@@ -78,49 +71,16 @@ describe("storage cleanup settings", () => {
   });
 });
 
-describe("ServerSettings secret providers", () => {
-  it("stores a provider environment secret reference in a layout older builds still decode", () => {
-    const providerInstances = (secret: unknown) => ({
-      codex: {
-        driver: "codex",
-        environment: [
-          { name: "OPENAI_API_KEY", sensitive: true, value: "", secret },
-          { name: "BASE_URL", value: "https://example.test" },
-        ],
-      },
-    });
-    const secret = { provider: "personal", reference: "op://Private/OpenAI/credential" };
-    const environment = decodeServerSettings({ providerInstances: providerInstances(secret) })
-      .providerInstances[ProviderInstanceId.make("codex")]?.environment;
-    expect(environment).toEqual([
-      { name: "OPENAI_API_KEY", value: secret, sensitive: true },
-      { name: "BASE_URL", value: "https://example.test", sensitive: false },
-    ]);
-
-    const encoded = encodeProviderInstanceEnvironment(environment ?? []);
-    expect(encoded).toEqual([
-      { name: "OPENAI_API_KEY", value: "", sensitive: true, secret },
-      { name: "BASE_URL", value: "https://example.test", sensitive: false },
-    ]);
-    expect(decodeProviderInstanceEnvironment(encoded)).toEqual(environment);
-    expect(decodeStringOnlyEnvironment(encoded)).toEqual([
-      { name: "OPENAI_API_KEY", value: "", sensitive: true },
-      { name: "BASE_URL", value: "https://example.test", sensitive: false },
-    ]);
-
-    for (const invalid of [
-      { provider: "My Vault", reference: "op://a/b/c" },
-      { provider: "personal", reference: " " },
-      { provider: "personal", reference: "op://Private/OpenAI\n/credential" },
-      { provider: "personal", reference: "x".repeat(1025) },
-    ]) {
-      expect(() =>
-        decodeServerSettings({ providerInstances: providerInstances(invalid) }),
-      ).toThrow();
-    }
-  });
+it("keeps plain overrides but discards stored credentials", () => {
+  expect(
+    decodeProviderInstanceEnvironment([
+      { name: "PROFILE", value: "work", sensitive: false },
+      { name: "PRIVATE", value: "old", sensitive: true },
+      { name: "GEMINI_API_KEY", value: "old" },
+      { name: "REFERENCE", value: "", secret: { provider: "personal" } },
+    ]),
+  ).toEqual([{ name: "PROFILE", value: "work" }]);
 });
-
 describe("custom model settings", () => {
   const capabilities = {
     optionDescriptors: [

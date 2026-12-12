@@ -70,17 +70,16 @@ const endpoint = (connection: TextGeneratorConnection, path: string) => {
 
 /** Sends a request and decodes a 2xx JSON body; anything else becomes a readable error. */
 const sendJson = Effect.fn("TextGenerator.sendJson")(function* <S extends Schema.Top>(
-  label: string,
+  { label, apiKey }: TextGeneratorConnection,
   request: HttpClientRequest.HttpClientRequest,
   schema: S,
 ) {
   const http = yield* HttpClient.HttpClient;
   const response: HttpClientResponse.HttpClientResponse = yield* http.execute(request).pipe(
     Effect.mapError(
-      (cause) =>
+      () =>
         new TextGeneratorRequestError({
           detail: `Couldn't reach ${label}. Check the base URL and your connection.`,
-          cause,
         }),
     ),
   );
@@ -90,15 +89,18 @@ const sendJson = Effect.fn("TextGenerator.sendJson")(function* <S extends Schema
       option._tag === "Some" ? option.value.error.message : undefined,
     );
     return yield* new TextGeneratorRequestError({
-      detail: describeStatus(label, response.status, message),
+      detail: describeStatus(
+        label,
+        response.status,
+        apiKey && message?.includes(apiKey) ? undefined : message,
+      ),
     });
   }
   return yield* Schema.decodeUnknownEffect(schema)(body).pipe(
     Effect.mapError(
-      (cause) =>
+      () =>
         new TextGeneratorRequestError({
           detail: `${label} returned a reply T3 Code couldn't read.`,
-          cause,
         }),
     ),
   );
@@ -144,10 +146,14 @@ export const openAICompatible: TextGeneratorDriver = {
       HttpClientRequest.bodyJsonUnsafe({ model, messages: [{ role: "user", content: prompt }] }),
     );
     if (connection.apiKey) request = HttpClientRequest.bearerToken(request, connection.apiKey);
-    return sendJson(label, request, ChatCompletion).pipe(
+    return sendJson(connection, request, ChatCompletion).pipe(
       Effect.flatMap((completion) => {
         const choice = completion.choices[0];
         const text = choice?.message.content?.trim();
+        if (connection.apiKey && text?.includes(connection.apiKey))
+          return Effect.fail(
+            new TextGeneratorRequestError({ detail: "Invalid endpoint response." }),
+          );
         if (choice?.finish_reason === "length") {
           return Effect.fail(
             new TextGeneratorRequestError({ detail: `${label} reached its output limit.` }),
@@ -164,8 +170,18 @@ export const openAICompatible: TextGeneratorDriver = {
     const { label } = connection;
     let request = HttpClientRequest.get(endpoint(connection, "/models"));
     if (connection.apiKey) request = HttpClientRequest.bearerToken(request, connection.apiKey);
-    return sendJson(label, request, OpenAIModelList).pipe(
-      Effect.map((list) => sortModels(list.data.flatMap((entry) => readModel(entry) ?? []))),
+    return sendJson(connection, request, OpenAIModelList).pipe(
+      Effect.map((list) =>
+        sortModels(
+          list.data
+            .flatMap((entry) => readModel(entry) ?? [])
+            .filter(
+              ({ id, name }) =>
+                !connection.apiKey ||
+                !(id.includes(connection.apiKey) || name.includes(connection.apiKey)),
+            ),
+        ),
+      ),
       withTimeout(label, LIST_MODELS_TIMEOUT),
     );
   },

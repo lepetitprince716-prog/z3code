@@ -1,9 +1,9 @@
 import {
   CLIENT_GUARDED_RPC_SCOPES,
   clientRpcRequiredScopes,
-  containsSecretReference,
   authScopeRequiredResponse,
   AssetCreateUrlInput,
+  ListTextGeneratorModelsInput,
   AuthAccessReadScope,
   ServerSettingsPatch,
   ProviderInstanceMutation,
@@ -173,6 +173,7 @@ const requiredScopesForSettingsUpdate = (payload: unknown) => {
     : [...new Set([...scopes, AuthProvidersManageScope])];
 };
 
+const decodeTextGeneratorInput = Schema.decodeUnknownSync(ListTextGeneratorModelsInput);
 const decodeProjectMutation = Schema.decodeUnknownSync(ProjectMutation);
 const decodeAssetCreateUrlInput = Schema.decodeUnknownSync(AssetCreateUrlInput);
 
@@ -195,8 +196,11 @@ const requiredScopesForRpcCall = (
     ];
   }
   if (method === WS_METHODS.serverUpdateSettings) return requiredScopesForSettingsUpdate(payload);
-  // These send the credential they are given to a URL the caller names, as a saved setting would.
-  if (method === WS_METHODS.serverListTextGeneratorModels && containsSecretReference(payload)) {
+  // A draft can send a host credential to a URL chosen by the caller.
+  if (
+    method === WS_METHODS.serverListTextGeneratorModels &&
+    decodeTextGeneratorInput(payload).config?.apiKeyEnv
+  ) {
     return [AuthSettingsWriteScope, AuthProvidersManageScope];
   }
   if (method === WS_METHODS.projectsMutate) {

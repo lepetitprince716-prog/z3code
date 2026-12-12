@@ -1137,7 +1137,6 @@ describe("derived server query triggers", () => {
           settings: {
             continueThreadsAfterServerUpdate: true,
             projectSettingsOverrides: {},
-            secretProviders: [],
           },
         } as unknown as ServerConfig;
         const configAtom = Atom.make<ServerConfig | null>(baseConfig).pipe(Atom.keepAlive);

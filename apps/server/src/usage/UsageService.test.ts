@@ -816,7 +816,6 @@ describe("UsageService", () => {
                       {
                         name: "PI_CODING_AGENT_DIR",
                         value: NodePath.join(home, "pi"),
-                        sensitive: false,
                       },
                     ],
                   },
@@ -1034,12 +1033,12 @@ describe("UsageService", () => {
                 [ProviderInstanceId.make("claude-work")]: {
                   driver: ProviderDriverKind.make("claudeAgent"),
                   enabled: false,
-                  environment: [{ name: "CLAUDE_CONFIG_DIR", value: claudeHome, sensitive: false }],
+                  environment: [{ name: "CLAUDE_CONFIG_DIR", value: claudeHome }],
                 },
                 [ProviderInstanceId.make("codex-work")]: {
                   driver: ProviderDriverKind.make("codex"),
                   config: { shadowHomePath: NodePath.join(home, "work-shadow") },
-                  environment: [{ name: "CODEX_HOME", value: codexHome, sensitive: false }],
+                  environment: [{ name: "CODEX_HOME", value: codexHome }],
                 },
                 [ProviderInstanceId.make("codex-alias")]: {
                   driver: ProviderDriverKind.make("codex"),
@@ -1052,14 +1051,13 @@ describe("UsageService", () => {
                     {
                       name: "CODEX_HOME",
                       value: NodePath.join(home, "ignored"),
-                      sensitive: false,
                     },
                   ],
                 },
                 [ProviderInstanceId.make("grok-work")]: {
                   driver: ProviderDriverKind.make("grok"),
                   config: { customModels: "not-a-list" },
-                  environment: [{ name: "GROK_HOME", value: grokHome, sensitive: false }],
+                  environment: [{ name: "GROK_HOME", value: grokHome }],
                 },
               },
             },
@@ -1203,9 +1201,7 @@ describe("UsageService", () => {
                 enabled: true,
                 usageAccess: "allowed",
                 config: { homePath: "" },
-                environment: [
-                  { name: "CLAUDE_CONFIG_DIR", value: environmentHome, sensitive: false },
-                ],
+                environment: [{ name: "CLAUDE_CONFIG_DIR", value: environmentHome }],
               },
             },
           });
@@ -1232,9 +1228,7 @@ describe("UsageService", () => {
                   [ProviderInstanceId.make("claudeAgent")]: {
                     driver: ProviderDriverKind.make("claudeAgent"),
                     config: { homePath: configured },
-                    environment: [
-                      { name: "CLAUDE_CONFIG_DIR", value: environmentHome, sensitive: false },
-                    ],
+                    environment: [{ name: "CLAUDE_CONFIG_DIR", value: environmentHome }],
                   },
                 },
               },
@@ -2178,11 +2172,10 @@ describe("UsageService", () => {
               ...settings.providerInstances[ProviderInstanceId.make("claudeAgent")],
               environment: [
                 { name: "ANTHROPIC_API_KEY", value: secretToken, sensitive: true },
-                { name: "UNMARKED_SECRET_TOKEN", value: "unmarked-secret-token", sensitive: false },
+                { name: "UNMARKED_SECRET_TOKEN", value: "unmarked-secret-token" },
                 {
                   name: "CLAUDE_CONFIG_DIR",
                   value: NodePath.join(home, "claude"),
-                  sensitive: false,
                 },
               ],
             },
@@ -2295,9 +2288,7 @@ describe("UsageService", () => {
             [ProviderInstanceId.make("pi")]: {
               driver: ProviderDriverKind.make("pi"),
               enabled: true,
-              environment: [
-                { name: "PI_CODING_AGENT_SESSION_DIR", value: sharedDir, sensitive: false },
-              ],
+              environment: [{ name: "PI_CODING_AGENT_SESSION_DIR", value: sharedDir }],
             },
           },
         };

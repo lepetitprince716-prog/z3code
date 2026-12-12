@@ -7,7 +7,6 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
 import * as AcpRegistrySupport from "@t3tools/provider-acp-registry/server/AcpRegistrySupport";
-import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import {
   AuthEnvironmentScope,
   AuthOrchestrationReadScope,
@@ -63,7 +62,6 @@ import {
   type VcsStatusStreamEvent,
   type WsSubscribeServerConfigRpc,
 } from "@t3tools/contracts";
-import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import { KEYBINDINGS_DEFAULTS_DIGEST } from "@t3tools/shared/keybindings";
 import * as PtyAdapter from "@t3tools/shared/PtyAdapter";
 import { SpawnExecutableResolution } from "@t3tools/shared/shell";
@@ -148,7 +146,6 @@ import * as NativeTelemetryClient from "../src/resourceTelemetry/NativeTelemetry
 import * as ResourceAttribution from "../src/resourceTelemetry/ResourceAttribution.ts";
 import * as ResourceTelemetry from "../src/resourceTelemetry/ResourceTelemetry.ts";
 import * as ScheduledTasks from "../src/scheduledTasks/ScheduledTaskService.ts";
-import * as SecretCheck from "../src/secrets/SecretCheck.ts";
 import * as ServerLifecycleEvents from "../src/serverLifecycleEvents.ts";
 import * as ServerRuntimeStartup from "../src/serverRuntimeStartup.ts";
 import * as ServerSettings from "../src/serverSettings.ts";
@@ -938,9 +935,9 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         NodeCrypto.layer,
       ).pipe(Layer.provideMerge(NodeServices.layer));
 
-      const layerSettingsAndPower = Layer.mergeAll(
-        ServerSettings.layer.pipe(Layer.provide(ServerSecretStore.layer)),
-      ).pipe(Layer.provideMerge(layerCoreServices));
+      const layerSettingsAndPower = Layer.mergeAll(ServerSettings.layer).pipe(
+        Layer.provideMerge(layerCoreServices),
+      );
 
       const layerConfigAndAuth = Layer.mergeAll(
         Keybindings.layer,
@@ -1174,7 +1171,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       const layerUnusedServices = Layer.mergeAll(
         Layer.mock(DocumentText.DocumentText)({}),
         Layer.mock(ServerSecretStore.ServerSecretStore)({}),
-        Layer.mock(SecretCheck.SecretCheck)({}),
         Layer.mock(WorkspacePaths.WorkspacePaths)({}),
         Layer.mock(TraceDiagnostics.TraceDiagnostics)({}),
         Layer.mock(TextGenerators.TextGenerators)({}),
@@ -1205,7 +1201,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(AgentMcpServers.AgentMcpServers)({}),
         Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({}),
         Layer.mock(ScheduledTasks.ScheduledTaskService)({}),
-        Layer.mock(SecretResolver.SecretResolver)({}),
         Layer.mock(ServerRuntimeStartup.ServerRuntimeStartup)({
           enqueueCommand: (effect) => effect,
         }),
@@ -1249,7 +1244,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
             ),
         }),
         FetchHttpClient.layer,
-        FeatureFlags.layerTest(),
       );
 
       const layerAllServices = Layer.mergeAll(

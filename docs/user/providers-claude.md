@@ -18,7 +18,7 @@ CLAUDE_CONFIG_DIR=~/.claude_personal claude auth login
 Add a second Claude instance in **Settings → Providers** (or **Add Claude account** on mobile) pointing **CLAUDE_CONFIG_DIR path** to `~/.claude_personal` (leave empty for the default directory). Always use `CLAUDE_CONFIG_DIR` rather than `HOME` so system keychain paths stay intact.
 
 - Existing threads can only switch between Claude instances sharing the same config directory.
-- Put API keys and endpoint overrides in **Environment variables** (not **Launch arguments**).
+- Set API keys in the environment that starts the server. Use **Environment variables** for non-sensitive overrides such as the base URL.
 - Paths in `--settings` and `--append-system-prompt-file` expand `~` to the server's home directory; other relative paths resolve from the thread's workspace.
 
 ## Compact long conversations
@@ -48,12 +48,12 @@ To use the [Claude in Chrome extension](https://code.claude.com/docs/en/chrome) 
 
 ## OpenRouter and local routers
 
-Create a separate Claude instance with its own config directory (e.g. `~/.claude_openrouter`, after running `/logout` if it had a cached Anthropic login) and set **Environment variables**:
+Create a separate Claude instance with its own config directory (e.g. `~/.claude_openrouter`, after running `/logout` if it had a cached Anthropic login) and set these variables in the environment that starts the server. They apply to all Claude instances launched by that server:
 
-| Variable               | Value                                    |
-| ---------------------- | ---------------------------------------- |
-| `ANTHROPIC_BASE_URL`   | `https://openrouter.ai/api`              |
-| `ANTHROPIC_AUTH_TOKEN` | Your OpenRouter API key (mark Sensitive) |
-| `ANTHROPIC_API_KEY`    | Explicitly empty                         |
+| Variable               | Value                       |
+| ---------------------- | --------------------------- |
+| `ANTHROPIC_BASE_URL`   | `https://openrouter.ai/api` |
+| `ANTHROPIC_AUTH_TOKEN` | Your OpenRouter API key     |
+| `ANTHROPIC_API_KEY`    | Explicitly empty            |
 
 Add unlisted OpenRouter models via **Add custom model** in the instance settings. See the [OpenRouter Claude Code guide](https://openrouter.ai/docs/cookbook/coding-agents/claude-code-integration) or [Claude Code Router](https://github.com/musistudio/claude-code-router) for local router setup.

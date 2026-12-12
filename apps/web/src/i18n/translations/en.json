@@ -88,7 +88,6 @@
     ["number"],
     " needs a path under body, headers or query, and a value."
   ],
-  "383ec0d25615ca90": ["Use a 1Password reference like ", ["example"], "."],
   "449bdf8b5897d197": [
     [
       "count",
@@ -8512,15 +8511,11 @@
   "b7dfcbdfda54b4e4": "Click to reveal email",
   "7d0ec1fcdf687fe3": "Click to hide email",
   "7933b7e2039e7160": "Variables",
-  "105ecbbcd01f2146": "API keys, base URLs, and other per-instance CLI settings.",
+  "aa73ec0a003dd6e8": "Only non-sensitive overrides are saved here. Set API keys in the server environment.",
   "0cb6a967590dccb3": ["Environment variable name ", ["number"]],
   "8b7c490563b1d818": ["Remove environment variable ", ["name"]],
-  "cf7fe486f775ae12": ["Mark environment variable ", ["name"], " as sensitive"],
-  "478a8ec798376936": "Sensitive, stored separately",
   "f8104fd35fd5272a": "value",
   "448ccd6e59d4ea70": ["Environment variable value ", ["number"]],
-  "b41cbbf5a30e12b5": "Sensitive values are stored separately and never returned to the app. Enter a new value to rename a saved one or make it plain text.",
-  "8daf99417e8bf8ee": "Sensitive values are stored separately and never returned to the app.",
   "4bdc66353acfe160": "Project",
   "7362e5585220163d": "Device",
   "d4928279c839faef": "Overridden for this project. Show where this value comes from",
@@ -8625,7 +8620,6 @@
   "edc61db5a86061b3": "Auto-compact after",
   "7fd508716da071e1": "Compact idle threads",
   "50528e41401a698f": "Sign-in method",
-  "e1a304bf7c2b8eb1": "API key",
   "5c23fb5b38762b09": "GCP project",
   "fddda8ab066bb6b8": "GCP location",
   "68ef4fc97532f710": "Access token",
@@ -8641,7 +8635,6 @@
   "551d98dc74df638a": "Compact after 100,000 to 1,000,000 tokens. Leave empty to use Claude's default.",
   "82b13c46005c2eab": "When to compact an idle thread over 200,000 tokens: after you return, just before its prompt cache expires, or never. Overrides the default in Providers > Advanced.",
   "64565bcf0b25ff9e": "Google account and Gemini Enterprise use your existing plan. Gemini API key and Agent Platform charge per use to your key or Google Cloud project.",
-  "d7577da004121503": "Gemini or Vertex AI express key. Stored separately on the host.",
   "2dffea5b1668724a": "Required for Gemini Enterprise. Agent Platform uses it when no API key is set.",
   "ffa97dd5c4bd21b8": "Region for Gemini Enterprise or Agent Platform.",
   "55c5e772a15a272b": "Path to the OpenCode binary.",
@@ -8662,7 +8655,6 @@
   "ae7447aa55b1f564": "One literal argument per row, in launch order.",
   "a5da2235db62fa30": ["Argument ", ["number"]],
   "69e76525c4ea77a0": ["Remove argument ", ["number"]],
-  "e02e5f476042e71b": ["Clear ", ["field"]],
   "deb8ed2903a131cd": "Add argument",
   "3b21cf1c0ea2f677": "Enter a valid value. It was not saved.",
   "9d724d24906767b7": "Its saved settings, including any custom binary path, will be removed.",
@@ -9118,82 +9110,13 @@
   "c252355a8f2e8f2d": "Run every",
   "a64cd4ce499fb678": "Enabled",
   "a8fad08ceff4e04f": "Disabled tasks stay saved but do not run.",
-  "defe064067aaf23a": "Stored secret, enter a new value to replace",
-  "baae238d32303934": "Not set",
-  "7b421fa00833aeca": "Enter a name.",
-  "ee817488b5716bc0": "Enter the 1Password account.",
-  "75302d75e5939d6a": "A secret provider with this name exists.",
-  "96f46fc6fb6f61f4": ["Edit ", ["label"]],
-  "a6163bffd6001d73": "Add a 1Password provider",
-  "bb3d45845cb2f870": "Personal",
-  "bfea440b9c1f4c9d": "Save changes",
-  "8fce5b783b71ed3f": [
-    "Provider variables on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " can read values from it by name. Values are read with the op CLI on that server when a provider starts."
-  ],
-  "daf8daec701f0863": "Account",
-  "c3d6c8494c7d4b8f": "The account shorthand, sign-in address without https://, or ID that op account list shows.",
-  "455cb08bf8dff9c6": "Value",
-  "d80eb0fbe8db13df": [["label"], " source"],
-  "d9f3b43b0caae8f3": "Could not reach the server",
-  "5e1345a5470b935d": "You cannot check secrets on this environment",
-  "caa8ec64b0e6c62c": "Check that the secret resolves",
-  "30450f0f299c8add": "Checking the secret",
-  "924b88b8cbcda59c": "Secret resolved",
-  "b9142ec18aebf60f": [["label"], " failed: ", ["detail"]],
-  "da2f9537da3bbaf5": [["label"], " resolved"],
-  "efb19324bb4104ae": [["label"], " reference"],
-  "7b4a7b001b62dc5e": ["Check ", ["label"]],
-  "5f6aaaac8ca19fe2": "Enter a valid secret reference.",
-  "f4c41486b4a774b1": "No secret providers configured.",
-  "64f4418aeb64d5dc": "Add a 1Password account, then pick it as the source of a provider variable.",
-  "89f807b5e63060fe": "Toggle account visibility",
-  "c65abbd37077ac5b": ["Unsupported provider (", ["kind"], ")"],
-  "4894cdf29cd39a41": [
-    "Update T3 Code on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " to manage its secret providers."
-  ],
-  "13d4f258e93f1dc1": "Connect an environment to manage the secret providers its provider variables read from.",
-  "88466f5a03be2419": "Environment-wide setting. Select an environment to change it.",
-  "086f5a6d6476d383": [
-    "Remove ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "?"
-  ],
-  "0d5b3b39f92c04e4": "Remove provider",
-  "7702fc857b2ebb7c": [
-    "Nothing reads from ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". The secrets themselves are untouched."
-  ],
-  "e01682f8bd5db19f": [
-    "These read from ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " and will be unset. The secrets themselves are untouched."
-  ],
   "1c683ad0ce1116f0": "Allowed",
   "a7074e485249126d": "Not granted",
   "32659cddbd37d220": "These permissions apply to your active route. Other routes may have different permissions.",
   "26fa470bd81ee396": "These permissions apply to this client’s current connection.",
   "f9f3f5a213e56730": "Never",
   "efc2eb36edee473b": "Inherit",
+  "baae238d32303934": "Not set",
   "2cceb4a0925c8b62": "On",
   "a11352ac52199199": "Off",
   "999562c318a5feab": [
@@ -9854,7 +9777,7 @@
   "1d487dc5b3bc2704": ["Enable ", ["name"]],
   "d8fd23684b5eb65e": "OpenAI-compatible endpoint",
   "0faf99576edf98ea": "Add a text generator",
-  "c1b2ad9f21dc60b4": "Writes thread titles without starting a coding agent. Your API key is stored on this environment.",
+  "ce952476cd75070a": "Writes thread titles without starting a coding agent. Set the API key in the server environment.",
   "ffbf921b3789f430": "e.g. My local model",
   "bae6d4da2ef6cb25": [
     [
@@ -9895,8 +9818,16 @@
   ],
   "6ea933f0a2f54eea": "Add generator",
   "c38a2b82dbc18e94": "Show models",
-  "8848060105e09176": [
-    "This deletes the API key stored on ",
+  "086f5a6d6476d383": [
+    "Remove ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "f21c87edcebf6db7": [
+    "This removes the generator from ",
     {
       "i": 1,
       "v": "v"
@@ -9904,7 +9835,7 @@
     ". Anything set to use this generator falls back to the text generation model."
   ],
   "c732b08a5fa8c3d7": "Base URL",
-  "a5d2e8fbe9bac047": "API key (optional)",
+  "686f4ded92ba8ef4": "API key environment variable (optional)",
   "3953d1cccd71ab7e": "Name (optional)",
   "9d9bb2b3999c408b": [
     {
@@ -10032,6 +9963,7 @@
   "c73043c3d17a89c8": "Minimize the theme editor",
   "0a6804469217ea0e": "Close the theme editor",
   "b1aab7dd48680521": ["Merge into “", ["label"], "”"],
+  "bfea440b9c1f4c9d": "Save changes",
   "741da9176f6828c5": "Add light palette",
   "4ab1ca1cbcc0fcf8": "Add dark palette",
   "f2ba1c687d850d82": "Theme name",
@@ -10085,6 +10017,7 @@
   "4b88979cfa4d7ef5": ["Use ", ["label"], " theme, currently active"],
   "e05b29979ff43021": ["Use ", ["label"], " theme"],
   "8dbf2dcb39fe9180": ["Duplicate ", ["label"]],
+  "96f46fc6fb6f61f4": ["Edit ", ["label"]],
   "8244be81de37ed4b": ["Export ", ["label"]],
   "e49961fa6e1aa29c": ["Remove themes from ", ["collectionLabel"]],
   "17c9ab9aeaeaba26": ["Remove ", ["label"]],
@@ -10281,7 +10214,6 @@
   "b82ec43baf55cf6d": "Network",
   "13853b48a98b4af7": "Workstations",
   "e3c934558953f8ae": "Sharing & access",
-  "cb42df13dee0dc91": "Secrets",
   "bc8eac5a8919c85d": "Maintenance",
   "65be55ab7a5695a0": "Labs",
   "b9048fe222bb7936": "About",
@@ -10402,10 +10334,6 @@
   "36264b51d4fb9ef5": "Outgoing task links",
   "4f067dd188a0fc37": "link peer another machine vps agents work there pairing code",
   "a342b63ed16f2f4b": "z3connect add pair workstation host code device sessions environments",
-  "f820aa6f07a35735": "Secret providers",
-  "59dec694d3e79544": "1password vault credentials api key",
-  "1530004d22f67c92": "Add secret provider",
-  "f1d6eafab620f7a8": "new 1password vault op cli account",
   "3ef2f40a87c9dfca": "Archived threads",
   "bdf0ae3b21ae39bf": "restore reopen deleted history projects",
   "abf442f5d96ccc55": "Failed to save project actions",

@@ -28,10 +28,7 @@ export const mergeProviderInstanceEnvironment = Effect.fn(function* (
         if (inherited.toUpperCase() === name) delete next[inherited];
       }
     }
-    // An unresolved secret reference carries no value (the registry resolves it for the
-    // provider), and an inherited value of the same name must not stand in for it.
-    if (typeof variable.value !== "string") delete next[name];
-    else next[name] = expandHomeVariable(name, variable.value, home);
+    next[name] = expandHomeVariable(name, variable.value, home);
   }
   return next;
 });
