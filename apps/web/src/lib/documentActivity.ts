@@ -11,7 +11,6 @@ interface ActivityState {
   readonly handleEvent: () => void;
 }
 
-// One entry per window: a thread pop-out is its own window with its own focus.
 const states = new WeakMap<Window, ActivityState>();
 
 function readActivity(view: Window, previous: DocumentActivity): DocumentActivity {

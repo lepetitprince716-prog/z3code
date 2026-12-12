@@ -8,11 +8,9 @@ import { Atom } from "effect/reactivity";
 
 import { environmentCatalog } from "../../connection/catalog";
 import { getDocumentActivity, subscribeDocumentActivity } from "../../lib/documentActivity";
-import { useOwnerWindow } from "../../lib/ownerWindow";
 import { useUiStateStore } from "../../uiStateStore";
 import { environmentThreadShells, threadEnvironment } from "../../state/threads";
 
-// A thread pop-out is viewed through its own window, so each window has its own tracker.
 const threadVisitTrackers = new WeakMap<Window, ReturnType<typeof createThreadVisitTracker>>();
 
 // A scheduled wake can take effect without a newer server update, so the
@@ -62,6 +60,6 @@ function threadVisitTrackerFor(view: Window) {
 // shell's updatedAt, which ticks while a run streams. The tracker subscribes to
 // it outside React, so ChatView keeps reading the quiet shell.
 export function ThreadVisitWatermark(props: { readonly threadRef: ScopedThreadRef }) {
-  useAtomMount(threadVisitTrackerFor(useOwnerWindow())(props.threadRef));
+  useAtomMount(threadVisitTrackerFor(window)(props.threadRef));
   return null;
 }

@@ -1794,7 +1794,6 @@ function useSelectedTimelineRowIds(viewport: HTMLElement | null) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to document selectionchange to track which timeline rows a native selection covers
   useEffect(() => {
     if (!viewport) return;
-    // A thread pop-out shows the timeline in another window than the one running this code.
     const viewportDocument = viewport.ownerDocument;
     const update = () => {
       const selection = viewportDocument.getSelection();

@@ -122,7 +122,7 @@ describe("command dispatcher", () => {
   });
 
   it("gives a scope only the keys of its own window", () => {
-    // A thread pop-out's composer registers after the main window's; it must not take their keys.
+    // Registering a second window later must not let it take the first one's keys.
     const frame = document.createElement("iframe");
     document.body.append(frame);
     const popout = frame.contentWindow as Window & typeof globalThis;

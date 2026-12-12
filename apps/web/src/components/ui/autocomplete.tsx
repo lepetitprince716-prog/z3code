@@ -4,7 +4,6 @@ import { ChevronsUpDownIcon, XIcon } from "lucide-react";
 import { cn } from "~/lib/utils";
 import { Input } from "~/components/ui/input";
 import { ScrollArea } from "~/components/ui/scroll-area";
-import { usePortalContainer } from "./portal-container";
 
 const Autocomplete = AutocompletePrimitive.Root;
 
@@ -91,7 +90,7 @@ function AutocompletePopup({
   anchor?: AutocompletePrimitive.Positioner.Props["anchor"];
 }) {
   return (
-    <AutocompletePrimitive.Portal container={usePortalContainer()}>
+    <AutocompletePrimitive.Portal>
       <AutocompletePrimitive.Positioner
         align={align}
         alignOffset={alignOffset}
@@ -108,7 +107,7 @@ function AutocompletePopup({
           )}
         >
           <AutocompletePrimitive.Popup
-            // Electron drag hit-testing ignores z-index; items over a drag region would swallow clicks.
+            // Drag hit-testing ignores z-index; items over a drag region would swallow clicks.
             className="flex max-h-[min(var(--available-height),23rem)] flex-1 flex-col text-foreground [-webkit-app-region:no-drag]"
             data-slot="autocomplete-popup"
             {...props}

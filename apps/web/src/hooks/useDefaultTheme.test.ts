@@ -22,7 +22,7 @@ vi.mock(import("../state/server"), async () => {
 });
 vi.mock(import("../state/primaryEnvironment"), async () => {
   const { Atom } = await import("effect/reactivity");
-  return { localEnvironmentIdAtom: Atom.make("env-1") } as never;
+  return { primaryEnvironmentIdAtom: Atom.make("env-1") } as never;
 });
 
 import { appAtomRegistry } from "../rpc/atomRegistry";

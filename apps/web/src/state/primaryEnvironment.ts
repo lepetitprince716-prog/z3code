@@ -10,5 +10,3 @@ export const primaryEnvironmentIdAtom = Atom.make((get) => {
   }
   return null;
 }).pipe(Atom.withLabel("web-primary-environment-id"));
-
-export const localEnvironmentIdAtom = primaryEnvironmentIdAtom;

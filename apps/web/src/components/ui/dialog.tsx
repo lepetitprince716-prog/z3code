@@ -22,7 +22,6 @@ import {
   DIALOG_POPUP_CLASS,
 } from "~/components/ui/dialog-styles";
 import { ScrollArea } from "~/components/ui/scroll-area";
-import { usePortalContainer } from "./portal-container";
 
 const ControlledOpenContext = createContext<boolean | undefined>(undefined);
 
@@ -67,7 +66,7 @@ function useDialogActionInitialFocus() {
 }
 
 function DialogPortal(props: DialogPrimitive.Portal.Props) {
-  return <DialogPrimitive.Portal container={usePortalContainer()} {...props} />;
+  return <DialogPrimitive.Portal {...props} />;
 }
 
 function DialogTrigger(props: DialogPrimitive.Trigger.Props) {
