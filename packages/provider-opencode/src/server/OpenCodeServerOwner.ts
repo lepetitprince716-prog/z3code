@@ -17,7 +17,7 @@ interface OpenCodeServerOwnerState {
   idleCloseFiber: Fiber.Fiber<void, never> | null;
 }
 
-export class OpenCodeServerOwner extends Context.Service<
+class OpenCodeServerOwner extends Context.Service<
   OpenCodeServerOwner,
   {
     readonly withServer: <A, E, R>(
