@@ -1,10 +1,6 @@
 import * as NetService from "@t3tools/shared/Net";
 import { isWildcardHost, normalizeHostname } from "@t3tools/shared/hostClassification";
-import {
-  OtlpHeadersFromString,
-  OtlpProtocol,
-  type SignalExport,
-} from "@t3tools/shared/observability";
+import { OtlpProtocol, type SignalExport } from "@t3tools/shared/observability";
 import * as OtelEnvironment from "@t3tools/shared/otelEnvironment";
 import { parsePersistedServerObservabilitySettings } from "@t3tools/shared/serverSettings";
 import { PortSchema } from "@t3tools/contracts";
@@ -90,24 +86,8 @@ const EnvServerConfig = Config.all({
   traceMaxBytes: Config.Int("T3CODE_TRACE_MAX_BYTES").pipe(Config.withDefault(10 * 1024 * 1024)),
   traceMaxFiles: traceMaxFilesConfig,
   traceBatchWindowMs: Config.Int("T3CODE_TRACE_BATCH_WINDOW_MS").pipe(Config.withDefault(1_000)),
-  otlpTracesUrl: Config.String("T3CODE_OTLP_TRACES_URL").pipe(
-    Config.option,
-    Config.map(Option.getOrUndefined),
-  ),
-  otlpMetricsUrl: Config.String("T3CODE_OTLP_METRICS_URL").pipe(
-    Config.option,
-    Config.map(Option.getOrUndefined),
-  ),
-  otlpLogsUrl: Config.String("T3CODE_OTLP_LOGS_URL").pipe(
-    Config.option,
-    Config.map(Option.getOrUndefined),
-  ),
   otlpExportIntervalMs: Config.Int("T3CODE_OTLP_EXPORT_INTERVAL_MS").pipe(
     Config.withDefault(10_000),
-  ),
-  otlpHeaders: Config.schema(OtlpHeadersFromString, "T3CODE_OTLP_HEADERS").pipe(
-    Config.option,
-    Config.map(Option.getOrUndefined),
   ),
   otlpProtocol: Config.schema(OtlpProtocol, "T3CODE_OTLP_PROTOCOL").pipe(
     Config.withDefault("http/json"),
@@ -355,33 +335,9 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
 
   const signalExport: SignalExport = {
     protocol: env.otlpProtocol,
-    headers: env.otlpHeaders,
+    headers: undefined,
     exportIntervalMs: env.otlpExportIntervalMs,
   };
-  const traces = OtelEnvironment.resolveSignalEndpoint(
-    otel,
-    "traces",
-    { url: env.otlpTracesUrl, export: signalExport },
-    {
-      settingsUrl: persistedObservabilitySettings.otlpTracesUrl,
-    },
-  );
-  const metrics = OtelEnvironment.resolveSignalEndpoint(
-    otel,
-    "metrics",
-    { url: env.otlpMetricsUrl, export: signalExport },
-    {
-      settingsUrl: persistedObservabilitySettings.otlpMetricsUrl,
-    },
-  );
-  const logs = OtelEnvironment.resolveSignalEndpoint(
-    otel,
-    "logs",
-    { url: env.otlpLogsUrl, export: signalExport },
-    {
-      settingsUrl: persistedObservabilitySettings.otlpLogsUrl,
-    },
-  );
 
   const config: ServerConfig.ServerConfig["Service"] = {
     logLevel,
@@ -390,18 +346,18 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
     traceBatchWindowMs: env.traceBatchWindowMs,
     traceMaxBytes: env.traceMaxBytes,
     traceMaxFiles: env.traceMaxFiles,
-    otlpTracesUrl: traces?.url,
-    otlpMetricsUrl: metrics?.url,
-    otlpLogsUrl: logs?.url,
-    otlpTracesExport: traces?.export ?? signalExport,
-    otlpMetricsExport: metrics?.export ?? signalExport,
-    otlpLogsExport: logs?.export ?? signalExport,
-    ...(traces !== undefined ? { otlpTracesSource: traces.source } : {}),
-    ...(traces?.variable !== undefined ? { otlpTracesVariable: traces.variable } : {}),
-    ...(metrics !== undefined ? { otlpMetricsSource: metrics.source } : {}),
-    ...(metrics?.variable !== undefined ? { otlpMetricsVariable: metrics.variable } : {}),
-    ...(logs !== undefined ? { otlpLogsSource: logs.source } : {}),
-    ...(logs?.variable !== undefined ? { otlpLogsVariable: logs.variable } : {}),
+    otlpTracesUrl: OtelEnvironment.signalEndpoint(
+      otel,
+      persistedObservabilitySettings.otlpTracesUrl,
+    ),
+    otlpMetricsUrl: OtelEnvironment.signalEndpoint(
+      otel,
+      persistedObservabilitySettings.otlpMetricsUrl,
+    ),
+    otlpLogsUrl: OtelEnvironment.signalEndpoint(otel, persistedObservabilitySettings.otlpLogsUrl),
+    otlpTracesExport: signalExport,
+    otlpMetricsExport: signalExport,
+    otlpLogsExport: signalExport,
     otelEnvironment: otel,
     port,
     cwd,

@@ -1216,6 +1216,7 @@ scripts/scenarios/clone-suggests-ssh-repository-leaf.e2e.ts
 scripts/scenarios/closed-linked-thread-stays-closed-during-pairing.e2e.ts
 scripts/scenarios/closed-workflow-tab-reopens.e2e.ts
 scripts/scenarios/closing-untouched-browser-panel-floats-nothing.e2e.ts
+scripts/scenarios/corrected-telemetry-url-can-be-tested.e2e.ts
 scripts/scenarios/device-host-test-keeps-pending-status.e2e.ts
 scripts/scenarios/dismissed-machine-clone-keeps-new-dialog.e2e.ts
 scripts/scenarios/dismissed-palette-clone-keeps-reopened-palette.e2e.ts

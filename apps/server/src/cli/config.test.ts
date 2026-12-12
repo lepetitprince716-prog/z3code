@@ -51,6 +51,17 @@ const liveProcess = Effect.acquireRelease(
     }),
 );
 
+const setProcessEnvironment = (env: Record<string, string>) => {
+  const previous = Object.entries(env).map(([key]) => [key, process.env[key]] as const);
+  Object.assign(process.env, env);
+  return () => {
+    for (const [key, value] of previous) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  };
+};
+
 it.layer(NodeServices.layer)("cli config resolution", (it) => {
   const defaultObservabilityConfig = {
     traceMinLevel: "Info",
@@ -420,61 +431,67 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
   );
 
   it.effect(
-    "resolves each signal's endpoint through T3CODE_OTLP_*_URL, an OTEL endpoint, and persisted Settings, in that order",
+    "takes export endpoints only from saved settings and leaves the export variables to child processes",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const baseDir = yield* fs.makeTempDirectoryScoped({
-          prefix: "t3-cli-config-otel-precedence-",
+          prefix: "t3-cli-config-otel-settings-",
         });
         const derivedPaths = yield* deriveExplicitServerPaths(baseDir, undefined);
         yield* fs.makeDirectory(path.dirname(derivedPaths.settingsPath), { recursive: true });
         yield* fs.writeFileString(
           derivedPaths.settingsPath,
-          `${JSON.stringify({ observability: { otlpLogsUrl: "http://settings:4318/v1/logs" } })}\n`,
+          `${JSON.stringify({ observability: { otlpLogsUrl: "http://settings.test:4318/v1/logs" } })}\n`,
         );
+        const ignored = {
+          T3CODE_OTLP_TRACES_URL: "http://t3.test:4318/v1/traces",
+          T3CODE_OTLP_METRICS_URL: "http://t3.test:4318/v1/metrics",
+          T3CODE_OTLP_LOGS_URL: "http://t3.test:4318/v1/logs",
+          T3CODE_OTLP_HEADERS: "x-key=secret",
+          OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel.test:4318",
+          OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "http://otel-traces.test:4318/custom",
+          OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: "http://otel-metrics.test:4318/custom",
+          OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: "http://otel-logs.test:4318/custom",
+          OTEL_EXPORTER_OTLP_HEADERS: "x-key=otel",
+          OTEL_EXPORTER_OTLP_PROTOCOL: "http/json",
+          OTEL_LOGS_EXPORTER: "none",
+        };
+        const env = {
+          ...ignored,
+          T3CODE_OTLP_PROTOCOL: "http/protobuf",
+          T3CODE_OTLP_EXPORT_INTERVAL_MS: "5000",
+        };
+        const restoreEnvironment = setProcessEnvironment(env);
 
-        const resolved = yield* resolveServerConfig(
-          {
-            ...minimalWebFlags(baseDir),
-            port: Option.some(4888),
-          },
+        const { resolved, childEnvironment } = yield* resolveServerConfig(
+          { ...minimalWebFlags(baseDir), port: Option.some(4888) },
           Option.none(),
         ).pipe(
-          Effect.provide(
-            Layer.mergeAll(
-              ConfigProvider.layer(
-                ConfigProvider.fromEnv({
-                  env: {
-                    T3CODE_OTLP_TRACES_URL: "http://t3:4318/v1/traces",
-                    T3CODE_OTLP_HEADERS: "x-key=secret",
-                    OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "http://otel-traces:4318/custom",
-                    OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: "http://otel-metrics:4318/custom",
-                    OTEL_EXPORTER_OTLP_HEADERS: "x-key=otel",
-                  },
-                }),
-              ),
-              NetService.layer,
+          Effect.map((resolved) => ({
+            resolved,
+            childEnvironment: NodeChildProcess.execFileSync(
+              process.execPath,
+              ["--print", "JSON.stringify(process.env)"],
+              { encoding: "utf8" },
             ),
+          })),
+          Effect.provide(
+            Layer.mergeAll(ConfigProvider.layer(ConfigProvider.fromEnv()), NetService.layer),
           ),
+          Effect.ensuring(Effect.sync(restoreEnvironment)),
         );
 
-        expect(resolved.otlpTracesUrl).toBe("http://t3:4318/v1/traces");
-        expect(resolved.otlpTracesExport.headers).toEqual({ "x-key": "secret" });
-        expect(resolved.otlpMetricsUrl).toBe("http://otel-metrics:4318/custom");
-        expect(resolved.otlpMetricsExport).toEqual({
+        expect(resolved.otlpTracesUrl).toBeUndefined();
+        expect(resolved.otlpMetricsUrl).toBeUndefined();
+        expect(resolved.otlpLogsUrl).toBe("http://settings.test:4318/v1/logs");
+        expect(resolved.otlpLogsExport).toEqual({
           ...DEFAULT_SIGNAL_EXPORT,
           protocol: "http/protobuf",
-          headers: { "x-key": "otel" },
+          exportIntervalMs: 5_000,
         });
-        expect(resolved.otlpLogsUrl).toBe("http://settings:4318/v1/logs");
-        expect(resolved.otlpLogsExport.headers).toBeUndefined();
-        expect(resolved).toMatchObject({
-          otlpTracesVariable: "T3CODE_OTLP_TRACES_URL",
-          otlpMetricsVariable: "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT",
-        });
-        expect(resolved.otlpLogsVariable).toBeUndefined();
+        expect(JSON.parse(childEnvironment)).toMatchObject(ignored);
       }),
   );
 
