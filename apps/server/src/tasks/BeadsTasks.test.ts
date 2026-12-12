@@ -431,7 +431,7 @@ describe("BeadsTasks", () => {
       );
       assert.deepStrictEqual(
         yield* tasks.resolveDirectory({ configuredDirectory: DIR, projectRoot: withoutDatabase }),
-        Option.some({ directory: DIR, source: "configured" as const }),
+        Option.some({ directory: path.resolve(DIR), source: "configured" as const }),
       );
       assert.deepStrictEqual(
         yield* tasks.resolveDirectory({ configuredDirectory: "", projectRoot: withoutDatabase }),
