@@ -75,11 +75,11 @@ const BdIssue = Schema.Struct({
   status: Schema.String,
   priority: Schema.optionalKey(Schema.Int),
   assignee: Schema.optionalKey(Schema.String),
-  labels: Schema.optionalKey(Schema.Array(Schema.String)),
+  labels: Schema.optionalKey(Schema.NullOr(Schema.Array(Schema.String))),
   notes: Schema.optionalKey(Schema.String),
   updated_at: Schema.String,
 });
-// Go encodes an empty result slice as `null`.
+// Go encodes an empty slice as `null`, both for the result and for `labels`.
 const decodeIssues = Schema.decodeEffect(
   Schema.fromJsonString(Schema.NullOr(Schema.Array(BdIssue))),
 );

@@ -124,7 +124,7 @@ describe("BeadsTasks", () => {
               code: 0,
               stdout: JSON.stringify([
                 issue("demo-new", { labels: ["wait:review"], notes: "Pick a base model" }),
-                issue("demo-old", { updated_at: daysAgo(8), assignee: "someone" }),
+                issue("demo-old", { updated_at: daysAgo(8), assignee: "someone", labels: null }),
               ]),
             }
           : subcommand === "ready"
@@ -217,6 +217,22 @@ describe("BeadsTasks", () => {
       assert.strictEqual(error._tag, "BeadsTaskClaimRejectedError");
       assert.strictEqual(launches, 0);
       assert.deepStrictEqual(bd.calls, [claimArgs]);
+    }).pipe(Effect.provide(bd.layer));
+  });
+
+  it.effect("keeps the claim of a launched thread when the reference write fails", () => {
+    let replies = [0, 1];
+    const bd = fakeBd(() => {
+      const [code = 0, ...rest] = replies;
+      replies = rest;
+      return { code };
+    });
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(NOW);
+      const tasks = yield* BeadsTasks.BeadsTasks;
+      const result = yield* tasks.assign(assignInput, () => Effect.void);
+      assert.deepStrictEqual(result, { ...assignment, referenceWritten: false });
+      assert.strictEqual(bd.calls.length, 2);
     }).pipe(Effect.provide(bd.layer));
   });
 
