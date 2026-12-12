@@ -96,11 +96,16 @@ jobs:
           pnpm install --frozen-lockfile
           echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
 
-      # Everything except the server and the web app, which have their own jobs below.
+      # The program inventory parses the whole source tree. Give it the runner's CPUs.
+      - name: Test scripts
+        run: vp run --filter @t3tools/scripts test
+
+      # The server and web app have their own jobs below.
       - name: Test
         run: >-
           vp run --parallel --concurrency-limit 4
-          --filter '!t3' --filter '!@t3tools/monorepo' --filter '!@t3tools/web' test
+          --filter '!t3' --filter '!@t3tools/monorepo' --filter '!@t3tools/web'
+          --filter '!@t3tools/scripts' test
 
   test_web:
     name: Test Web ${{ matrix.shard }}
