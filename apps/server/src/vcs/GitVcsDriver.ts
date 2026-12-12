@@ -10,7 +10,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Schema from "effect/Schema";
 import { ChildProcessSpawner } from "effect/process";
 
 import {
@@ -67,19 +66,6 @@ export interface ExecuteGitResult {
   readonly stderrTruncated: boolean;
 }
 
-export class GitNothingToCommitError extends Schema.TaggedError<GitNothingToCommitError>()(
-  "GitNothingToCommitError",
-  {
-    operation: Schema.String,
-    cwd: Schema.String,
-    detail: Schema.String,
-  },
-) {
-  override get message(): string {
-    return `Nothing to commit in ${this.operation} (${this.cwd}): ${this.detail}`;
-  }
-}
-
 export interface GitStatusDetails {
   isRepo: boolean;
   sourceControlProvider?: VcsStatusResult["sourceControlProvider"];
@@ -112,20 +98,9 @@ export interface GitRemoteStatusDetails {
   aheadOfDefaultCount: number;
 }
 
-export interface GitPreparedCommitContext {
-  stagedSummary: string;
-  stagedPatch: string;
-}
-
 export interface ExecuteGitProgress {
   readonly onStdoutLine?: (line: string) => Effect.Effect<void, never>;
   readonly onStderrLine?: (line: string) => Effect.Effect<void, never>;
-  readonly onHookStarted?: (hookName: string) => Effect.Effect<void, never>;
-  readonly onHookFinished?: (input: {
-    hookName: string;
-    exitCode: number | null;
-    durationMs: number | null;
-  }) => Effect.Effect<void, never>;
 }
 
 export interface CreateWorktreeProgress {
@@ -153,58 +128,10 @@ export interface CreateWorktreeOptions {
   readonly refreshIndexBeforeReturning?: boolean;
 }
 
-export interface GitCommitProgress {
-  readonly onOutputLine?: (input: {
-    stream: "stdout" | "stderr";
-    text: string;
-  }) => Effect.Effect<void, never>;
-  readonly onHookStarted?: (hookName: string) => Effect.Effect<void, never>;
-  readonly onHookFinished?: (input: {
-    hookName: string;
-    exitCode: number | null;
-    durationMs: number | null;
-  }) => Effect.Effect<void, never>;
-}
-
-export interface GitCommitOptions {
-  readonly timeoutMs?: number;
-  readonly progress?: GitCommitProgress;
-  /** Fails, committing and staging nothing, when the checkout is on another branch. */
-  readonly expectedBranch?: string;
-  readonly stage?: {
-    readonly filePaths?: readonly string[];
-    /** The caller has not run `prepareCommitContext`, so an empty result must keep the index. */
-    readonly unverified?: boolean;
-  };
-}
-
 export interface GitDeleteLocalBranchInput {
   readonly cwd: string;
   readonly refName: string;
   readonly force?: boolean;
-}
-
-export interface GitPushResult {
-  status: "pushed" | "skipped_up_to_date";
-  branch: string;
-  upstreamBranch?: string | undefined;
-  /** Set when `upstreamBranch` is on a configured push remote instead of the tracked upstream. */
-  pushRemote?: string | undefined;
-  setUpstream?: boolean | undefined;
-}
-
-export interface GitPushTarget {
-  remoteName: string;
-  branchName: string;
-  /** The tracked upstream is current, yet pushes go to this configured push remote. */
-  viaPushRemote: boolean;
-}
-
-export interface GitFetchRefInput {
-  cwd: string;
-  /** A ref on the primary remote, or on `remoteName`, such as a host's change request head ref. */
-  ref: string;
-  remoteName?: string;
 }
 
 export interface GitResolveCommitInput {
@@ -214,40 +141,6 @@ export interface GitResolveCommitInput {
 
 export interface GitResolveCommitResult {
   commitSha: string;
-}
-
-export interface GitRefreshCheckedOutBranchInput {
-  cwd: string;
-  targetCommit: string;
-  /** Branch the caller expects checked out; another branch switched in meanwhile is left alone. */
-  branch?: string | undefined;
-  /** Pre-fetch upstream commit; resetting away is safe only if HEAD stayed here. */
-  resetWhenHeadCommit?: string | null | undefined;
-}
-
-export interface GitRefreshCheckedOutBranchResult {
-  headCommit: string;
-  moved: boolean;
-  onTarget: boolean;
-}
-
-export interface GitEnsureRemoteInput {
-  cwd: string;
-  preferredName: string;
-  url: string;
-}
-
-export interface GitFetchRemoteBranchInput {
-  cwd: string;
-  remoteName: string;
-  remoteBranch: string;
-  localBranch: string;
-}
-
-export interface GitFetchRemoteTrackingBranchInput {
-  cwd: string;
-  remoteName: string;
-  remoteBranch: string;
 }
 
 export interface GitRemoteExistsInput {
@@ -282,13 +175,6 @@ export interface GitWriteConfigValueInput {
   readonly value: string;
 }
 
-export interface GitSetBranchUpstreamInput {
-  cwd: string;
-  branch: string;
-  remoteName: string;
-  remoteBranch: string;
-}
-
 export interface GitRemoteStatusOptions {
   /** False skips the base-branch lookup and reports `aheadOfDefaultCount` as 0. */
   readonly includeAheadOfDefault?: boolean;
@@ -304,7 +190,6 @@ export class GitVcsDriver extends Context.Service<
   {
     readonly execute: (input: ExecuteGitInput) => Effect.Effect<ExecuteGitResult, GitCommandError>;
     readonly status: (input: VcsStatusInput) => Effect.Effect<VcsStatusResult, GitCommandError>;
-    readonly readCurrentBranch: (cwd: string) => Effect.Effect<string | null, GitCommandError>;
     readonly statusDetails: (cwd: string) => Effect.Effect<GitStatusDetails, GitCommandError>;
     readonly statusDetailsLocal: (
       cwd: string,
@@ -328,49 +213,9 @@ export class GitVcsDriver extends Context.Service<
     } | null>;
     /** Branch-picker digest input, including worktree paths. */
     readonly readRefSnapshot: (cwd: string, refs?: string) => Effect.Effect<string | null>;
-    readonly prepareCommitContext: (
-      cwd: string,
-      filePaths?: readonly string[],
-      options?: { readonly includePatch?: boolean },
-    ) => Effect.Effect<GitPreparedCommitContext | null, GitCommandError>;
-    readonly commit: (
-      cwd: string,
-      subject: string,
-      body: string,
-      options?: GitCommitOptions,
-    ) => Effect.Effect<
-      {
-        commitSha: string;
-        /** Git recorded the commit, but the real index still holds the pre-commit selection. */
-        indexSyncFailed?: boolean;
-      },
-      GitCommandError | GitNothingToCommitError
-    >;
-    readonly pushCurrentBranch: (
-      cwd: string,
-      fallbackBranch: string | null,
-      options?: {
-        readonly remoteName?: string | null;
-        /** Fails, pushing nothing, when the checkout is on another branch. */
-        readonly expectedBranch?: string | undefined;
-      },
-    ) => Effect.Effect<GitPushResult, GitCommandError>;
-    /** Where `pushCurrentBranch` would push the checked-out branch; null with no remote or when Git picks. */
-    readonly resolvePushTarget: (
-      cwd: string,
-      current: { readonly branch: string; readonly hasUpstream: boolean },
-    ) => Effect.Effect<GitPushTarget | null, GitCommandError>;
     readonly readConfigValue: (
       cwd: string,
       key: string,
-    ) => Effect.Effect<string | null, GitCommandError>;
-    /**
-     * The branch, named as on the host, that T3 recorded `branch` was cut from. Null when none
-     * was recorded.
-     */
-    readonly readBranchBase: (
-      cwd: string,
-      branch: string,
     ) => Effect.Effect<string | null, GitCommandError>;
     readonly resolveBranchName: (
       cwd: string,
@@ -385,20 +230,9 @@ export class GitVcsDriver extends Context.Service<
     ) => Effect.Effect<VcsCreateWorktreeResult, GitCommandError>;
     /** Deletes the macOS worktree checkout cache in the background. */
     readonly clearWorktreeCheckoutCache: Effect.Effect<void>;
-    /** Force-updates local `branch` to the primary remote's `ref`. */
-    readonly fetchRefIntoBranch: (
-      input: GitFetchRefInput & { readonly branch: string },
-    ) => Effect.Effect<void, GitCommandError>;
-    readonly fetchRefCommit: (
-      input: GitFetchRefInput,
-    ) => Effect.Effect<GitResolveCommitResult, GitCommandError>;
     readonly resolveCommit: (
       input: GitResolveCommitInput,
     ) => Effect.Effect<GitResolveCommitResult, GitCommandError>;
-    readonly refreshCheckedOutBranch: (
-      input: GitRefreshCheckedOutBranchInput,
-    ) => Effect.Effect<GitRefreshCheckedOutBranchResult, GitCommandError>;
-    readonly ensureRemote: (input: GitEnsureRemoteInput) => Effect.Effect<string, GitCommandError>;
     readonly resolvePrimaryRemoteName: (cwd: string) => Effect.Effect<string, GitCommandError>;
     readonly resolvePublishedBranchRef: (
       cwd: string,
@@ -415,20 +249,8 @@ export class GitVcsDriver extends Context.Service<
     readonly resolveRemoteTrackingCommit: (
       input: GitResolveRemoteTrackingCommitInput,
     ) => Effect.Effect<GitResolveRemoteTrackingCommitResult, GitCommandError>;
-    readonly fetchRemoteBranch: (
-      input: GitFetchRemoteBranchInput,
-    ) => Effect.Effect<void, GitCommandError>;
-    readonly fetchRemoteTrackingBranch: (
-      input: GitFetchRemoteTrackingBranchInput,
-    ) => Effect.Effect<void, GitCommandError>;
-    readonly setBranchUpstream: (
-      input: GitSetBranchUpstreamInput,
-    ) => Effect.Effect<void, GitCommandError>;
     /** Tracks the start point like `git branch` does. */
     readonly createBranch: (input: GitCreateBranchInput) => Effect.Effect<void, GitCommandError>;
-    readonly writeConfigValue: (
-      input: GitWriteConfigValueInput,
-    ) => Effect.Effect<void, GitCommandError>;
     readonly removeWorktree: (
       input: VcsRemoveWorktreeInput,
     ) => Effect.Effect<void, GitCommandError>;
