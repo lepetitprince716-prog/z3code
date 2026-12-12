@@ -241,27 +241,6 @@ export const refreshPathFromLoginShell = Effect.fn("refreshPathFromLoginShell")(
   }
 });
 
-/**
- * Reads `names` from the user's login shell, where a desktop launch never saw their exports.
- * Gives nothing on Windows or when the shell can't be read.
- */
-export const readLoginShellVariables = Effect.fn("readLoginShellVariables")(function* (
-  names: ReadonlyArray<string>,
-) {
-  const platform = yield* HostProcess.Platform;
-  if (names.length === 0 || (platform !== "darwin" && platform !== "linux")) return {};
-  const [shell] = listLoginShellCandidates(platform, (yield* HostProcess.Environment).SHELL);
-  if (!shell) return {};
-  const output = yield* readLoginShellOutput(shell, names).pipe(
-    Effect.catchCause((cause) =>
-      Effect.logWarning(`Failed to read variables from login shell ${shell}.`, cause).pipe(
-        Effect.as(Option.none<string>()),
-      ),
-    ),
-  );
-  return Option.isNone(output) ? {} : extractEnvironmentValues(output.value, names);
-});
-
 // Installers write PATH to the registry, which the server's launch-time PATH never sees again.
 // Returns whether PATH gained a directory.
 export const refreshWindowsPath = Effect.fn("refreshWindowsPath")(function* () {
