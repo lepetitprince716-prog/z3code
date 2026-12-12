@@ -37,6 +37,13 @@ export function getOnboardingProviderState(provider: ServerProvider | undefined)
   if (provider === undefined) return "checking";
   if (!provider.enabled || provider.status === "disabled") return "disabled";
   if (provider.awaitingFirstCheck) return "checking";
+  // Older workstations use this state for unchecked CLIs. ACP also uses it after a
+  // check finds no configured command.
+  if (!provider.installed && provider.status === "warning" && provider.auth.status === "unknown") {
+    return provider.driver === "acpRegistry" || provider.awaitingFirstCheck === false
+      ? "attention"
+      : "checking";
+  }
   if (!provider.installed) return "install";
   if (provider.auth.status === "unauthenticated") return "signIn";
   if (provider.status === "ready") return "ready";
