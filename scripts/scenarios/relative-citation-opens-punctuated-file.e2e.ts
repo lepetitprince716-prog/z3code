@@ -35,11 +35,11 @@ test(
     await expect(citation).toBeVisible();
     await citation.tap();
     await expect.poll(sourceText).toContain("Quarterly draft body");
-    const path = await browser.evaluate(() =>
-      document.querySelector('[data-current-file-crumb="true"]')?.textContent?.trim(),
+    const path = await browser.evaluate(
+      () => document.querySelector('[data-current-file-crumb="true"]')?.textContent?.trim() ?? null,
     );
     expect(path).toBe(FILE);
-    expect(path?.split("/")).not.toContain(".");
+    expect(path?.split("/").includes(".")).toBe(false);
     await app.screenshot("citation-opened");
   },
 );
