@@ -1,4 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off -- Output handling starts before the CLI runtime.
+// First, so the network guard is in place before any other module of this process runs.
+import "./networkGuard/install.ts";
 import * as NodeFS from "node:fs";
 
 import { isEntrypoint } from "./entrypoint.ts";
