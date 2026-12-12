@@ -100,6 +100,7 @@ import * as RemoteOpenTargets from "../src/environment/RemoteOpenTargets.ts";
 import * as ServerEnvironment from "../src/environment/ServerEnvironment.ts";
 import * as BrowserBackendTestkit from "../src/browser/BrowserBackend.testkit.ts";
 import * as Jobs from "../src/jobs/Jobs.ts";
+import { LidSleep } from "../src/background/LidSleep.ts";
 import * as EnvironmentTheme from "../src/environmentTheme.ts";
 import { eventStreamResponse } from "../src/eventStreamResponse.ts";
 import * as GitWorkflowService from "../src/git/GitWorkflowService.ts";
@@ -1301,6 +1302,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         }),
         BrowserBackendTestkit.layerUnavailable,
         Layer.mock(Jobs.Jobs)({}),
+        Layer.mock(LidSleep)({}),
         Layer.mock(ServerEnvironment.ServerEnvironment)({
           getDescriptor: Effect.succeed({
             environmentId: BENCH_ENV_ID,

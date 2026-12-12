@@ -362,6 +362,8 @@ export const WS_METHODS = {
   sessionStopProcess: "session.stopProcess",
   sessionPreviewFreeMemory: "session.previewFreeMemory",
   sessionFreeMemory: "session.freeMemory",
+  serverLidSleep: "server.lidSleep",
+  serverSetLidSleep: "server.setLidSleep",
   serverReportClientActivity: "server.reportClientActivity",
   serverGetUsageSummary: "server.getUsageSummary",
 
@@ -679,6 +681,17 @@ const WsSessionStopProcessRpc = Rpc.make(WS_METHODS.sessionStopProcess, {
   success: Schema.Boolean,
   error: EnvironmentAuthorizationError,
 });
+const WsServerLidSleepRpc = Rpc.make(WS_METHODS.serverLidSleep, {
+  payload: Schema.Struct({}),
+  success: Schema.Struct({ enabled: Schema.NullOr(Schema.Boolean), canChange: Schema.Boolean }),
+  error: EnvironmentAuthorizationError,
+});
+const WsServerSetLidSleepRpc = Rpc.make(WS_METHODS.serverSetLidSleep, {
+  payload: Schema.Struct({ enabled: Schema.Boolean }),
+  success: Schema.Boolean,
+  error: EnvironmentAuthorizationError,
+});
+
 const WsSessionPreviewFreeMemoryRpc = Rpc.make(WS_METHODS.sessionPreviewFreeMemory, {
   payload: Schema.Struct({}),
   success: FreeMemoryPlan,
@@ -1389,6 +1402,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsSessionStopProcessRpc,
   WsSessionPreviewFreeMemoryRpc,
   WsSessionFreeMemoryRpc,
+  WsServerLidSleepRpc,
+  WsServerSetLidSleepRpc,
   WsScheduledTasksSubscribeRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,

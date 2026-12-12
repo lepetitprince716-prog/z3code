@@ -1244,6 +1244,16 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:preview-free-memory",
       tag: WS_METHODS.sessionPreviewFreeMemory,
     }),
+    lidSleep: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:lid-sleep",
+      tag: WS_METHODS.serverLidSleep,
+      idleTtlMs: 0,
+    }),
+    setLidSleep: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:set-lid-sleep",
+      tag: WS_METHODS.serverSetLidSleep,
+      concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
+    }),
     freeMemory: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:free-memory",
       tag: WS_METHODS.sessionFreeMemory,

@@ -40,6 +40,8 @@ sudo The isolated Linux egress test creates its own network namespace and reads 
 /usr/bin/mdfind Finds an installed application with Spotlight on macOS to show its icon.
 /usr/bin/mdls Reads when an installed application was last used on macOS, to pick its icon.
 /usr/bin/nettop Reads byte counts for the visible thread's agent processes on macOS without looking up hostnames.
+/usr/bin/osascript Asks macOS for administrator approval to set or clear the system sleep override on a local user's request.
+/usr/bin/pmset Reads the sleep override and, with macOS administrator approval, changes only that override.
 /usr/bin/plutil Reads an installed application's Info.plist on macOS to find its icon.
 /usr/bin/sips Converts an installed application's icon to PNG on macOS.
 /usr/bin/vm_stat Reads memory statistics on macOS.

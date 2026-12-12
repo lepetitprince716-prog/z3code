@@ -79,6 +79,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.sessionStopProcess]: "server",
   [WS_METHODS.sessionPreviewFreeMemory]: "server",
   [WS_METHODS.sessionFreeMemory]: "server",
+  [WS_METHODS.serverLidSleep]: "server",
+  [WS_METHODS.serverSetLidSleep]: "server",
   [WS_METHODS.serverReportClientActivity]: "server",
   [WS_METHODS.scheduledTasksSubscribe]: "scheduledTasks",
   [WS_METHODS.scheduledTasksUpsert]: "scheduledTasks",
