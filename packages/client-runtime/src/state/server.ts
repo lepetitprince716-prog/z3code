@@ -1047,7 +1047,7 @@ export function createServerEnvironmentAtoms<R, E>(
     tasksBoard: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:tasks:board",
       tag: WS_METHODS.tasksBoard,
-      staleTimeMs: 30_000,
+      staleTimeMs: 0,
     }),
     tasksAssignments: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:server:tasks:assignments",

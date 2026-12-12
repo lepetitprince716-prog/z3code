@@ -44,14 +44,24 @@ interface TasksTarget {
   readonly projectId: ProjectId;
 }
 
-const useTasksDialog = create<{ target: TasksTarget | null }>(() => ({ target: null }));
+const useTasksDialog = create<{
+  target: TasksTarget | null;
+  lastRead?: TasksTarget & { waiting: number };
+}>(() => ({ target: null }));
+
+// The sidebar never starts bd. Only show what was waiting on the last board the user opened.
+export function useWaitingTaskCount(target: TasksTarget | null) {
+  return useTasksDialog(({ lastRead }) =>
+    lastRead &&
+    lastRead.environmentId === target?.environmentId &&
+    lastRead.projectId === target.projectId
+      ? lastRead.waiting
+      : 0,
+  );
+}
 
 export function openTasksDialog(target: TasksTarget) {
   useTasksDialog.setState({ target });
-}
-
-function closeTasksDialog() {
-  useTasksDialog.setState({ target: null });
 }
 
 const NO_SERVER_CONFIG = Atom.make<ServerConfig | null>(null);
@@ -99,6 +109,12 @@ function TasksDialog({ target }: { readonly target: TasksTarget }) {
     input: bypassCache ? { projectId, refresh: true } : { projectId },
   });
   const boardQuery = useEnvironmentQuery(boardAtom);
+  const board = boardQuery.data;
+  const closeTasksDialog = () =>
+    useTasksDialog.setState({
+      target: null,
+      lastRead: { ...target, waiting: board?.enabled ? board.board.waiting.length : 0 },
+    });
   const assignments =
     useEnvironmentQueryData(
       serverEnvironment.tasksAssignments({ environmentId, input: {} }),
@@ -169,7 +185,6 @@ function TasksDialog({ target }: { readonly target: TasksTarget }) {
     }
   };
 
-  const board = boardQuery.data;
   const threadFor = (task: BeadsTask) =>
     assignments.find((assignment) => assignment.taskId === task.id);
 
@@ -182,22 +197,22 @@ function TasksDialog({ target }: { readonly target: TasksTarget }) {
     >
       <DialogPopup className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>
-            <span className="flex items-center gap-2">
-              <ListTodoIcon className="size-4" />
+          <div className="flex items-center gap-2 pe-8">
+            <ListTodoIcon className="size-4 shrink-0" />
+            <DialogTitle>
               {project ? gt`Tasks in ${{ project: project.title }}` : gt`Tasks`}
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                className="ms-auto"
-                aria-label={gt`Refresh tasks`}
-                disabled={boardQuery.isPending}
-                onClick={refresh}
-              >
-                <RefreshIcon refreshing={boardQuery.isPending} />
-              </Button>
-            </span>
-          </DialogTitle>
+            </DialogTitle>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              className="ms-auto"
+              aria-label={gt`Refresh tasks`}
+              disabled={boardQuery.isPending}
+              onClick={refresh}
+            >
+              <RefreshIcon refreshing={boardQuery.isPending} />
+            </Button>
+          </div>
         </DialogHeader>
         <DialogPanel>
           {boardQuery.error !== null ? (
@@ -227,6 +242,7 @@ function TasksDialog({ target }: { readonly target: TasksTarget }) {
                       note={latestNote(task)}
                       action={
                         <OpenThreadLink
+                          onOpen={closeTasksDialog}
                           environmentId={environmentId}
                           assignment={threadFor(task)}
                         />
@@ -354,9 +370,11 @@ function TaskRow({
 function OpenThreadLink({
   environmentId,
   assignment,
+  onOpen,
 }: {
   readonly environmentId: EnvironmentId;
   readonly assignment: TaskAssignmentSummary | undefined;
+  readonly onOpen: () => void;
 }) {
   if (assignment === undefined) return null;
   return (
@@ -367,7 +385,7 @@ function OpenThreadLink({
         <Link
           to="/$environmentId/$threadId"
           params={buildThreadRouteParams(scopeThreadRef(environmentId, assignment.threadId))}
-          onClick={closeTasksDialog}
+          onClick={onOpen}
         />
       }
     >
