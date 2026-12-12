@@ -37,6 +37,7 @@ import { ModelSelection } from "./modelSelection.ts";
 import { ProjectScript, type ProjectMutation } from "./project.ts";
 import { DEFAULT_TASK_SETTINGS, TaskSettings } from "./tasks/beadsTasks.ts";
 import { DEFAULT_RUNTIME_MODE, RuntimeMode } from "./providerPolicy.ts";
+import { SessionLifecycleSettings, SessionLifecycleSettingsPatch } from "./sessionLifecycle.ts";
 import {
   ProviderInstanceConfig,
   ProviderInstanceId,
@@ -1268,6 +1269,7 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
   observability: ObservabilitySettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+  sessionLifecycle: SessionLifecycleSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   textGenerators: Schema.Record(ProviderInstanceId, TextGeneratorConfig).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
@@ -1318,6 +1320,7 @@ const ENCODED_DEFAULT_SERVER_SETTINGS = encodeServerSettingsJson(
 const SPARSE_NESTED_SETTINGS_KEYS: ReadonlySet<string> = new Set([
   "storageCleanup",
   "observability",
+  "sessionLifecycle",
   "sourceControlWritingStyle",
 ]);
 
@@ -1814,6 +1817,7 @@ export const ServerSettingsPatch = Schema.Struct({
       otlpLogsUrl: Schema.optionalKey(TrimmedString),
     }),
   ),
+  sessionLifecycle: Schema.optionalKey(SessionLifecycleSettingsPatch),
   // Replace whole maps to avoid half-merged driver configs.
   providerInstances: Schema.optionalKey(Schema.Record(ProviderInstanceId, ProviderInstanceConfig)),
   // Merge per source to avoid racing other edits; null removes an entry.

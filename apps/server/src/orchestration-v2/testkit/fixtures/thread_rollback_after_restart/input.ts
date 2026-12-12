@@ -5,13 +5,13 @@ import {
   type OrchestratorFixtureInput,
 } from "../shared.ts";
 
-/** Exceed the 30-minute idle timeout to release the session as a restart would. */
+/** Exceed the idle threshold to release the session as a restart would. */
 export function threadRollbackAfterRestartInput(): OrchestratorFixtureInput {
   return {
     steps: [
       { type: "message", text: THREAD_ROLLBACK_FIRST_PROMPT },
       { type: "message", text: THREAD_ROLLBACK_SECOND_PROMPT },
-      { type: "advance_clock", duration: "31 minutes" },
+      { type: "advance_clock", duration: "25 hours" },
       {
         type: "rollback",
         checkpointScopeSuffix: "root",

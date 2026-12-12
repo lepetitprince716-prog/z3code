@@ -451,7 +451,7 @@ describe("SERVER_SETTINGS_DEFAULTS_DIGEST", () => {
     >;
     const digestInput = {
       defaults: encodedDefaults,
-      nested: ["observability", "sourceControlWritingStyle", "storageCleanup"],
+      nested: ["observability", "sessionLifecycle", "sourceControlWritingStyle", "storageCleanup"],
       legacy: ["projectScriptOverrides"],
     };
     expect(SERVER_SETTINGS_DEFAULTS_DIGEST).toBe(canonicalJsonDigest(digestInput));

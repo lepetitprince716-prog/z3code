@@ -55,6 +55,7 @@ export * from "./scheduledTask.ts";
 export * from "./tasks/beadsTasks.ts";
 export * from "./worktreeMcp.ts";
 export * from "./resourceTelemetry.ts";
+export * from "./sessionLifecycle.ts";
 export * from "./rpc.ts";
 export * from "./worktreeSetup.ts";
 export * from "./secretRequest.ts";

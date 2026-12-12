@@ -1,0 +1,84 @@
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+
+import { NonNegativeInt, ProviderSessionId, ThreadId } from "./baseSchemas.ts";
+
+export const DEFAULT_HIBERNATE_AFTER_IDLE_MINUTES = 24 * 60;
+export const DEFAULT_WARM_SESSION_LIMIT = 8;
+/** The limit, the pressure rule and Free memory now only take sessions idle at least this long. */
+export const RECLAIMABLE_IDLE_MINUTES = 30;
+
+export const HibernateAfterIdleMinutes = Schema.Int.check(
+  Schema.isBetween({ minimum: 1, maximum: 30 * 24 * 60 }),
+);
+export const WarmSessionLimit = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 64 }));
+
+export const SessionLifecycleSettings = Schema.Struct({
+  /** A warm session hibernates after this long idle, whatever it holds. */
+  hibernateAfterIdleMinutes: HibernateAfterIdleMinutes.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_HIBERNATE_AFTER_IDLE_MINUTES)),
+  ),
+  /** Null turns the limit off. */
+  warmSessionLimit: Schema.NullOr(WarmSessionLimit).pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_WARM_SESSION_LIMIT)),
+  ),
+  hibernateUnderMemoryPressure: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.succeed(true)),
+  ),
+});
+export type SessionLifecycleSettings = typeof SessionLifecycleSettings.Type;
+
+export const SessionLifecycleSettingsPatch = Schema.Struct({
+  hibernateAfterIdleMinutes: Schema.optionalKey(HibernateAfterIdleMinutes),
+  warmSessionLimit: Schema.optionalKey(Schema.NullOr(WarmSessionLimit)),
+  hibernateUnderMemoryPressure: Schema.optionalKey(Schema.Boolean),
+});
+
+export const SessionHibernationReason = Schema.Literals([
+  "idle_threshold",
+  "warm_limit",
+  "memory_pressure",
+  "free_memory",
+]);
+export type SessionHibernationReason = typeof SessionHibernationReason.Type;
+
+/** A warm session that Free memory now would hibernate. */
+export const FreeMemorySession = Schema.Struct({
+  providerSessionId: ProviderSessionId,
+  threadIds: Schema.Array(ThreadId),
+  driver: Schema.String,
+  idleForMs: NonNegativeInt,
+  /** It holds a listening server or background work, which stops with it. */
+  holdsWork: Schema.Boolean,
+});
+export type FreeMemorySession = typeof FreeMemorySession.Type;
+
+/** A process left in a stopped session's process group. */
+export const FreeMemoryOrphan = Schema.Struct({
+  pid: NonNegativeInt,
+  threadIds: Schema.Array(ThreadId),
+});
+export type FreeMemoryOrphan = typeof FreeMemoryOrphan.Type;
+
+export const FreeMemoryPlan = Schema.Struct({
+  sessions: Schema.Array(FreeMemorySession),
+  orphans: Schema.Array(FreeMemoryOrphan),
+});
+export type FreeMemoryPlan = typeof FreeMemoryPlan.Type;
+
+export const FreeMemoryResult = Schema.Struct({
+  hibernated: Schema.Array(ProviderSessionId),
+  /** Sessions the preview named that became busy, pinned or were asked something since. */
+  skipped: Schema.Array(ProviderSessionId),
+  stoppedOrphans: NonNegativeInt,
+});
+export type FreeMemoryResult = typeof FreeMemoryResult.Type;
+
+export const ThreadProcessUsage = Schema.Struct({
+  threadId: ThreadId,
+  /** Null where the operating system's process table cannot be read. */
+  processCount: Schema.NullOr(NonNegativeInt),
+  /** Resident memory of those processes; null where it cannot be read. */
+  residentBytes: Schema.NullOr(NonNegativeInt),
+});
+export type ThreadProcessUsage = typeof ThreadProcessUsage.Type;

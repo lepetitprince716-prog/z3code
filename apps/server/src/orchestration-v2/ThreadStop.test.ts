@@ -2017,7 +2017,7 @@ it.effect.each([
           threadDisposition: "reusable",
         });
         yield* worker.drain();
-        yield* TestClock.adjust("31 minutes");
+        yield* TestClock.adjust("25 hours");
         assert.equal(
           (yield* orchestrator.getThreadProjection(threadId)).runs[1]?.status,
           "completed",

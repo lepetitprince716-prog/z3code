@@ -2,7 +2,9 @@ import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import {
   CommandId,
+  DEFAULT_SERVER_SETTINGS,
   isOrchestrationV2WorkActive,
+  type SessionHibernationReason,
   ModelSelection,
   type OrchestrationV2AppThread,
   OrchestrationV2DomainEvent,
@@ -54,6 +56,8 @@ import {
 } from "../observability/Metrics.ts";
 import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
 import * as PortScanner from "../process/PortScanner.ts";
+import * as HostResources from "../resourceTelemetry/HostResources.ts";
+import * as SessionLifecyclePolicy from "./SessionLifecyclePolicy.ts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import {
   EMPTY_MCP_PROVIDER_SESSION_TOOLS,
@@ -90,10 +94,6 @@ import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 
-const DEFAULT_IDLE_TIMEOUT_MS = 2 * 60 * 1000;
-// A runtime that cannot restore its session comes back as a summary of the thread, so it stays longer.
-const NO_RESUME_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
-const DEFAULT_MAX_IDLE_PIN_MS = 4 * 60 * 60 * 1000;
 const RELEASE_SCOPE_CLOSE_TIMEOUT_MS = 30 * 1000;
 /** Past adapters' own 10 s stop fallbacks, so they settle first when the provider answers at all. */
 export const PROVIDER_INTERRUPT_TIMEOUT_MS = 15 * 1000;
@@ -362,7 +362,8 @@ interface LiveSessionEntry {
   readonly idleGeneration: number;
   readonly busyTurns: ReadonlySet<string>;
   readonly idleFiber: Fiber.Fiber<void, never> | null;
-  readonly pinnedSinceMs: number | null;
+  /** When the session last went idle or reported activity; null while a turn runs. */
+  readonly idleSinceMs: number | null;
   /** Keyed by native thread: a fresh session leaves the replaced one to unload on its own timer. */
   readonly idleThreadUnloads: ReadonlyMap<ProviderThreadId, IdleThreadUnload>;
 }
@@ -382,8 +383,8 @@ type ProviderSessionEventSignal =
     };
 
 export interface ProviderSessionManagerV2LayerOptions {
+  /** Replaces the idle threshold from the server settings. */
   readonly idleTimeoutMs?: number;
-  readonly maxIdlePinMs?: number;
   readonly configureMcp?: boolean;
 }
 
@@ -620,17 +621,32 @@ export const layerWithOptions = (
         readonly providerSessionId: ProviderSessionId;
         readonly threadId: ThreadId;
       }) => `${input.providerSessionId}\u0000${input.threadId}`;
-      const idleTimeoutFor = (runtime: ProviderAdapter.ProviderAdapterV2SessionRuntime) =>
-        Math.max(
-          1,
-          options.idleTimeoutMs ??
-            runtime.idleTimeoutMs ??
-            ((runtime.canResumeAfterRestart ??
-            runtime.providerSession.capabilities.turns.supportsNativeResume === true)
-              ? DEFAULT_IDLE_TIMEOUT_MS
-              : NO_RESUME_IDLE_TIMEOUT_MS),
-        );
-      const maxIdlePinMs = Math.max(0, options.maxIdlePinMs ?? DEFAULT_MAX_IDLE_PIN_MS);
+      const hostResources = yield* Effect.serviceOption(HostResources.HostResources);
+      const memoryPressure = Option.match(hostResources, {
+        onNone: () => Effect.succeed(false),
+        onSome: (host) =>
+          host.readPressure.pipe(Effect.map((pressure) => pressure.memory !== "none")),
+      });
+      // Read live, so a changed setting reaches each session the next time it goes idle. Without
+      // a pressure reading the pressure rule has nothing to act on.
+      const lifecycleSettings = (
+        Option.isNone(serverSettings)
+          ? Effect.succeed(DEFAULT_SERVER_SETTINGS.sessionLifecycle)
+          : serverSettings.value.getSettings.pipe(
+              Effect.map((settings) => settings.sessionLifecycle),
+              Effect.orElseSucceed(() => DEFAULT_SERVER_SETTINGS.sessionLifecycle),
+            )
+      ).pipe(
+        Effect.map((settings) =>
+          Option.isNone(hostResources)
+            ? { ...settings, hibernateUnderMemoryPressure: false }
+            : settings,
+        ),
+      );
+      const idleTimeoutMs =
+        options.idleTimeoutMs === undefined
+          ? Effect.map(lifecycleSettings, SessionLifecyclePolicy.hibernateAfterIdleMs)
+          : Effect.succeed(Math.max(1, options.idleTimeoutMs));
       interface PreparedMcpCredential {
         readonly mcpCredentialId: string | undefined;
         readonly issued: boolean;
@@ -1618,7 +1634,7 @@ export const layerWithOptions = (
           removeLiveEntry(input),
           ([entry, releasedAt]) =>
             Option.match(entry, {
-              onNone: () => Effect.void,
+              onNone: () => Effect.succeed(false),
               onSome: (entry) =>
                 Effect.gen(function* () {
                   const detachedThread =
@@ -1670,11 +1686,12 @@ export const layerWithOptions = (
                   const recorded = yield* Effect.exit(writeReleaseRecords(records));
                   if (Exit.isFailure(recorded)) {
                     yield* retryReleaseRecords(records);
-                    return yield* recorded;
+                    return yield* Effect.failCause(recorded.cause);
                   }
                   if (Option.isSome(closeExit) && Exit.isFailure(closeExit.value)) {
                     return yield* Effect.failCause(closeExit.value.cause);
                   }
+                  return true;
                 }).pipe(
                   withMetrics({
                     counter: providerSessionsTotal,
@@ -1726,14 +1743,130 @@ export const layerWithOptions = (
           ),
         );
 
+      /**
+       * Never hibernated: a session one of whose threads is pinned, has a question or approval
+       * waiting outside a turn, or is a delegated child whose result its parent has not taken.
+       * Busy turns are checked atomically with the removal instead. An unreadable record keeps it.
+       */
+      const isExemptFromHibernation = Effect.fn("ProviderSessionManager.isExemptFromHibernation")(
+        function* (entry: LiveSessionEntry) {
+          const providerSessionId = entry.runtime.providerSessionId;
+          for (const threadId of entry.attachedThreadIds) {
+            const records = yield* projectionStore.getThreadRecords(threadId, ["runtimeRequests"], {
+              runtimeRequestStatuses: ["pending"],
+            });
+            if (
+              (records.thread.pinnedAt ?? null) !== null ||
+              records.runtimeRequests.some(
+                (request) =>
+                  request.responseCapability.type === "live" &&
+                  request.responseCapability.providerSessionId === providerSessionId,
+              )
+            ) {
+              return true;
+            }
+          }
+          for (const { threadId } of entry.idleThreadUnloads.values()) {
+            if ((yield* delegatedChildArchive(threadId)) === "awaiting_delivery") return true;
+          }
+          return false;
+        },
+        (effect) => effect.pipe(Effect.orElseSucceed(() => true)),
+      );
+
+      /** A listening server or background work the session holds, which stops with it. */
+      const holdsWork = Effect.fn("ProviderSessionManager.holdsWork")(function* (
+        entry: LiveSessionEntry,
+      ) {
+        const pendingWork =
+          entry.runtime.hasPendingBackgroundWork === undefined
+            ? false
+            : yield* entry.runtime.hasPendingBackgroundWork.pipe(
+                Effect.catchCause(() => Effect.succeed(true)),
+              );
+        return pendingWork || (yield* hasListeningAgentServerFor(entry.attachedThreadIds));
+      });
+
+      const hibernationDetail: Record<SessionHibernationReason, string> = {
+        idle_threshold: "Hibernated after the idle threshold.",
+        warm_limit: "Hibernated to stay within the warm session limit.",
+        memory_pressure: "Hibernated under memory pressure.",
+        free_memory: "Hibernated by Free memory now.",
+      };
+
+      /**
+       * Stops an idle session so its thread resumes through the CLI's own session resume. Kept,
+       * and false, when a turn started, activity arrived since `idleGeneration` or it is exempt.
+       */
+      const hibernate = Effect.fn("ProviderSessionManager.hibernate")(function* (input: {
+        readonly providerSessionId: ProviderSessionId;
+        readonly reason: SessionHibernationReason;
+        readonly idleGeneration: number;
+        /** The idle timer calls from its own fiber, which must not interrupt itself. */
+        readonly fromIdleFiber?: boolean;
+      }) {
+        const entry = (yield* Ref.get(sessions)).get(sessionKey(input.providerSessionId));
+        if (
+          entry === undefined ||
+          entry.busyTurns.size > 0 ||
+          entry.idleGeneration !== input.idleGeneration ||
+          (yield* isExemptFromHibernation(entry))
+        ) {
+          return false;
+        }
+        // Closing skips the threads' own idle unloads, so archive delivered children first.
+        yield* Effect.forEach(
+          entry.idleThreadUnloads,
+          ([providerThreadId, pending]) =>
+            unloadIdleThread({
+              providerSessionId: input.providerSessionId,
+              threadId: pending.threadId,
+              providerThreadId,
+              generation: pending.generation,
+              archiveOnly: true,
+            }),
+          { discard: true },
+        );
+        const released = yield* releaseEntry({
+          providerSessionId: input.providerSessionId,
+          reason: "idle_timeout",
+          detail: hibernationDetail[input.reason],
+          cancelIdleFiber: input.fromIdleFiber !== true,
+          onlyIfIdleGeneration: input.idleGeneration,
+          keepIf: isExemptFromHibernation(entry),
+        }).pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning("orchestration-v2.driver-session.hibernate-failed", {
+              providerSessionId: input.providerSessionId,
+              reason: input.reason,
+              cause,
+            }).pipe(Effect.as(false)),
+          ),
+        );
+        if (released) {
+          yield* Effect.logInfo("orchestration-v2.driver-session.hibernated", {
+            providerSessionId: input.providerSessionId,
+            reason: input.reason,
+          });
+        }
+        return released;
+      });
+
+      // A warm session hibernates after the threshold whatever it holds; an exempt one is
+      // checked again one threshold later.
       const releaseIfStillIdle = Effect.fn("ProviderSessionManager.releaseIfStillIdle")(
         function* (input: {
           readonly providerSessionId: ProviderSessionId;
           readonly generation: number;
         }): Effect.fn.Return<void> {
-          const current = yield* Ref.get(sessions);
-          const key = sessionKey(input.providerSessionId);
-          const entry = current.get(key);
+          const released = yield* hibernate({
+            providerSessionId: input.providerSessionId,
+            reason: "idle_threshold",
+            idleGeneration: input.generation,
+            fromIdleFiber: true,
+          });
+          if (released) return;
+          const entry = (yield* Ref.get(sessions)).get(sessionKey(input.providerSessionId));
           if (
             entry === undefined ||
             entry.busyTurns.size > 0 ||
@@ -1741,96 +1874,9 @@ export const layerWithOptions = (
           ) {
             return;
           }
-          // Capture runtime identity before yielding; replacements can reuse the session id.
-          const probedRuntime = entry.runtime;
-          const hasPendingRuntimeWork =
-            probedRuntime.hasPendingBackgroundWork === undefined
-              ? false
-              : yield* probedRuntime.hasPendingBackgroundWork.pipe(
-                  Effect.catchCause(() => Effect.succeed(false)),
-                );
-          const runtimeProcessBound =
-            hasPendingRuntimeWork && probedRuntime.backgroundTasksEndWithProcess === true;
-          // Closing a session stops its agent scope and descendant tracker, which would kill a
-          // dev server the agent started while its thread is still active.
-          const hasListeningAgentServer = runtimeProcessBound
-            ? false
-            : yield* hasListeningAgentServerFor(entry.attachedThreadIds);
-          const hasPendingWork =
-            hasPendingRuntimeWork ||
-            hasListeningAgentServer ||
-            // Closing now would skip the archive of a child whose parent has not taken its result.
-            Option.isSome(
-              yield* Effect.findFirst(entry.idleThreadUnloads.values(), ({ threadId }) =>
-                delegatedChildArchive(threadId).pipe(
-                  Effect.map((child) => child === "awaiting_delivery"),
-                ),
-              ),
-            );
-          if (hasPendingWork) {
-            const now = yield* Clock.currentTimeMillis;
-            const pinnedSinceMs = entry.pinnedSinceMs ?? now;
-            // Closing the process would kill work that ends with it, so only cap pins it would survive.
-            const processBound = runtimeProcessBound || hasListeningAgentServer;
-            if (processBound || now - pinnedSinceMs < maxIdlePinMs) {
-              const shouldContinuePin = yield* Ref.modify(sessions, (latest) => {
-                const latestEntry = latest.get(key);
-                if (
-                  latestEntry === undefined ||
-                  latestEntry.busyTurns.size > 0 ||
-                  latestEntry.idleGeneration !== input.generation ||
-                  latestEntry.runtime !== probedRuntime
-                ) {
-                  return [false, latest] as const;
-                }
-                const updated = new Map(latest);
-                updated.set(key, { ...latestEntry, pinnedSinceMs });
-                return [true, updated] as const;
-              });
-              if (!shouldContinuePin) {
-                return;
-              }
-              yield* Effect.logInfo("orchestration-v2.driver-session.idle-release-deferred", {
-                providerSessionId: input.providerSessionId,
-                pinnedForMs: now - pinnedSinceMs,
-                ...(hasListeningAgentServer ? { listeningAgentServer: true } : {}),
-              });
-              // Recheck on this fiber; scheduleIdleReleaseInternal would interrupt it and self-deadlock.
-              yield* Effect.sleep(Duration.millis(idleTimeoutFor(probedRuntime)));
-              return yield* releaseIfStillIdle(input);
-            }
-            yield* Effect.logWarning("orchestration-v2.driver-session.idle-release-pin-expired", {
-              providerSessionId: input.providerSessionId,
-              pinnedForMs: now - pinnedSinceMs,
-            });
-          }
-          // Closing skips the threads' own idle unloads, so archive delivered children first.
-          yield* Effect.forEach(
-            entry.idleThreadUnloads,
-            ([providerThreadId, pending]) =>
-              unloadIdleThread({
-                providerSessionId: input.providerSessionId,
-                threadId: pending.threadId,
-                providerThreadId,
-                generation: pending.generation,
-                archiveOnly: true,
-              }),
-            { discard: true },
-          );
-          // Adapter probes yield; guard busyTurns and idleGeneration atomically when removing the entry.
-          yield* releaseEntry({
-            providerSessionId: input.providerSessionId,
-            reason: "idle_timeout",
-            cancelIdleFiber: false,
-            onlyIfIdleGeneration: input.generation,
-          }).pipe(
-            Effect.catchCause((cause) =>
-              Effect.logWarning("orchestration-v2.driver-session.idle-release-failed", {
-                providerSessionId: input.providerSessionId,
-                cause,
-              }),
-            ),
-          );
+          // Recheck on this fiber; scheduleIdleReleaseInternal would interrupt it and self-deadlock.
+          yield* Effect.sleep(Duration.millis(yield* idleTimeoutMs));
+          return yield* releaseIfStillIdle(input);
         },
       );
 
@@ -1849,13 +1895,75 @@ export const layerWithOptions = (
           ),
         );
 
-      // Provider activity restarts the pin budget, so background work that keeps
-      // reporting progress is never cut off; only work that outlives the process
-      // and went silent for maxIdlePinMs is released. Progress events can be
-      // frequent, so keep this untraced.
+      // The warm session limit and the pressure rule share one timer, armed for the earliest time
+      // either could act. A check that finds nothing to do re-arms from the sessions it sees.
+      const reclaimTimer = { at: null as number | null, fiber: null as Fiber.Fiber<void> | null };
+      const warmSessionStates = (current: ReadonlyMap<string, LiveSessionEntry>) =>
+        Array.from(current.values(), (entry) => ({
+          id: entry.runtime.providerSessionId,
+          idleSinceMs: entry.busyTurns.size > 0 ? null : entry.idleSinceMs,
+        }));
+      const scheduleReclaimCheck: Effect.Effect<void> = Effect.gen(function* () {
+        const at = SessionLifecyclePolicy.nextReclaimCheckAt({
+          sessions: warmSessionStates(yield* Ref.get(sessions)),
+          settings: yield* lifecycleSettings,
+          nowMs: yield* Clock.currentTimeMillis,
+        });
+        if (at === null || (reclaimTimer.at !== null && reclaimTimer.at <= at)) return;
+        const previous = reclaimTimer.fiber;
+        reclaimTimer.at = at;
+        reclaimTimer.fiber = yield* Effect.sleep(
+          Duration.millis(Math.max(0, at - (yield* Clock.currentTimeMillis))),
+        ).pipe(
+          Effect.andThen(
+            Effect.suspend(() => {
+              reclaimTimer.at = null;
+              reclaimTimer.fiber = null;
+              return runReclaimCheck;
+            }),
+          ),
+          Effect.andThen(Effect.suspend(() => scheduleReclaimCheck)),
+          Effect.catchCause((cause) =>
+            Effect.logWarning("orchestration-v2.driver-session.reclaim-check-failed", { cause }),
+          ),
+          Effect.forkIn(layerScope),
+        );
+        if (previous !== null) yield* Fiber.interrupt(previous).pipe(Effect.forkDetach);
+      });
+
+      /** Hibernates least recently used sessions that hold nothing, as the limit and pressure ask. */
+      const runReclaimCheck: Effect.Effect<void> = Effect.gen(function* () {
+        const settings = yield* lifecycleSettings;
+        const current = yield* Ref.get(sessions);
+        const candidates = SessionLifecyclePolicy.reclaimCandidates(
+          warmSessionStates(current),
+          yield* Clock.currentTimeMillis,
+        );
+        if (candidates.length === 0) return;
+        const overLimit =
+          settings.warmSessionLimit !== null && current.size > settings.warmSessionLimit;
+        const underPressure = settings.hibernateUnderMemoryPressure ? yield* memoryPressure : false;
+        let wanted = SessionLifecyclePolicy.automaticReclaimCount({
+          warmCount: current.size,
+          settings,
+          memoryPressure: underPressure,
+        });
+        for (const candidate of candidates) {
+          if (wanted <= 0) return;
+          const entry = (yield* Ref.get(sessions)).get(sessionKey(candidate.id));
+          if (entry === undefined || (yield* holdsWork(entry))) continue;
+          const released = yield* hibernate({
+            providerSessionId: candidate.id,
+            reason: overLimit ? "warm_limit" : "memory_pressure",
+            idleGeneration: entry.idleGeneration,
+          });
+          if (released) wanted -= 1;
+        }
+      });
+
+      // Progress events can be frequent, so keep this untraced.
       const scheduleIdleReleaseInternal = Effect.fnUntraced(function* (
         providerSessionId: ProviderSessionId,
-        options?: { readonly providerActivity?: boolean },
       ) {
         const key = sessionKey(providerSessionId);
         const current = yield* Ref.get(sessions);
@@ -1866,37 +1974,28 @@ export const layerWithOptions = (
 
         yield* cancelIdleFiber(entry.idleFiber);
         const generation = entry.idleGeneration + 1;
-        const idleFiber = yield* Effect.sleep(Duration.millis(idleTimeoutFor(entry.runtime))).pipe(
+        const idleFiber = yield* Effect.sleep(Duration.millis(yield* idleTimeoutMs)).pipe(
           Effect.andThen(releaseIfStillIdle({ providerSessionId, generation })),
           Effect.forkIn(layerScope),
         );
+        const idleSinceMs = yield* Clock.currentTimeMillis;
         yield* Ref.update(sessions, (latest) => {
           const latestEntry = latest.get(key);
           if (latestEntry === undefined || latestEntry.busyTurns.size > 0) {
             return latest;
           }
           const updated = new Map(latest);
-          updated.set(key, {
-            ...latestEntry,
-            idleGeneration: generation,
-            idleFiber,
-            ...(options?.providerActivity === true ? { pinnedSinceMs: null } : {}),
-          });
+          updated.set(key, { ...latestEntry, idleGeneration: generation, idleFiber, idleSinceMs });
           return updated;
         });
+        yield* scheduleReclaimCheck;
       });
 
       const scheduleIdleRelease = (providerSessionId: ProviderSessionId) =>
         withActivityError(providerSessionId, scheduleIdleReleaseInternal(providerSessionId));
 
-      const touchActivity = (
-        providerSessionId: ProviderSessionId,
-        options?: { readonly providerActivity?: boolean },
-      ) =>
-        withActivityError(
-          providerSessionId,
-          scheduleIdleReleaseInternal(providerSessionId, options),
-        );
+      const touchActivity = (providerSessionId: ProviderSessionId) =>
+        withActivityError(providerSessionId, scheduleIdleReleaseInternal(providerSessionId));
 
       const attachThread = (input: {
         readonly providerSessionId: ProviderSessionId;
@@ -2133,7 +2232,7 @@ export const layerWithOptions = (
                 ...entry,
                 busyTurns: new Set(entry.busyTurns).add(turnKey),
                 idleFiber: null,
-                pinnedSinceMs: null,
+                idleSinceMs: null,
               });
               return [{ idleFiber: entry.idleFiber }, updated] as const;
             });
@@ -2239,7 +2338,7 @@ export const layerWithOptions = (
           const pending = entry.idleThreadUnloads.get(providerThreadId);
           if (pending === undefined) return;
           const generation = pending.generation + 1;
-          const fiber = yield* Effect.sleep(Duration.millis(idleTimeoutFor(entry.runtime))).pipe(
+          const fiber = yield* Effect.sleep(Duration.millis(yield* idleTimeoutMs)).pipe(
             Effect.andThen(
               unloadIdleThread({
                 providerSessionId,
@@ -2403,12 +2502,12 @@ export const layerWithOptions = (
                 (input.archiveOnly !== true &&
                   (yield* hasListeningAgentServerFor(new Set([input.threadId]))))
               ) {
-                return { retryAfterMs: idleTimeoutFor(entry.runtime) };
+                return { retryAfterMs: yield* idleTimeoutMs };
               }
               const child = yield* delegatedChildArchive(input.threadId);
               // Unloading now would miss the archive once the parent takes the result.
               if (child === "awaiting_delivery") {
-                return { retryAfterMs: idleTimeoutFor(entry.runtime) };
+                return { retryAfterMs: yield* idleTimeoutMs };
               }
               const archive = child === "ready";
               if (input.archiveOnly === true && !archive) return "skipped" as const;
@@ -3313,7 +3412,7 @@ export const layerWithOptions = (
                   )
                 : metadataOnly
                   ? Effect.void
-                  : touchActivity(entry.runtime.providerSessionId, { providerActivity: true }),
+                  : touchActivity(entry.runtime.providerSessionId),
             ).pipe(
               Effect.andThen(armRetryStall),
               Effect.andThen(
@@ -3673,7 +3772,7 @@ export const layerWithOptions = (
                 idleGeneration: 0,
                 busyTurns: new Set(),
                 idleFiber: null,
-                pinnedSinceMs: null,
+                idleSinceMs: null,
                 idleThreadUnloads: new Map(),
               };
               // Publish the entry and its generation in one step, so an interruption cannot leave a
