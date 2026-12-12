@@ -131,6 +131,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     );
     const sessionCapabilities = yield* Ref.make<ClaudeSessionCapabilities | undefined>(undefined);
     const workspaceSnapshots = yield* Ref.make<ReadonlyArray<ServerProviderWorkspaceSnapshot>>([]);
+    const instructionSources = new Map<string, readonly string[]>();
     const orchestrationAdapter = yield* createClaudeAdapterV2(
       {
         instanceId,
@@ -142,6 +143,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       },
       {
         onUsageLimits: (update) => snapshot.applyUsageLimits(update),
+        onInstructionSources: (cwd, files) => instructionSources.set(cwd, files),
         onSessionInit: Effect.fn("ClaudeDriver.onSessionInit")(
           function* (cwd, capabilities, version) {
             if (capabilities === undefined) return;
@@ -224,6 +226,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       accentColor,
       enabled,
       snapshot,
+      instructionSourcesForCwd: (cwd) => instructionSources.get(cwd),
       // Unreadable settings report no limit; the thread's own notice covers a refused mode.
       runtimeModeLimitsForCwd: (cwd: string) =>
         resolveClaudeModeAvailability({

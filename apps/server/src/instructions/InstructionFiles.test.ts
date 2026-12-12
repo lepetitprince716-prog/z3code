@@ -1,6 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { ProjectId, ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
+import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -9,6 +10,7 @@ import * as Path from "effect/Path";
 
 import * as ServerConfig from "../config.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
+import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as InstructionFiles from "./InstructionFiles.ts";
 
@@ -23,6 +25,7 @@ const withWorkspace = <A, E>(
   body: (input: {
     readonly home: string;
     readonly root: string;
+    readonly reports: Map<string, readonly string[]>;
     readonly files: InstructionFiles.InstructionFiles["Service"];
   }) => Effect.Effect<A, E, FileSystem.FileSystem | Path.Path>,
 ) =>
@@ -32,6 +35,7 @@ const withWorkspace = <A, E>(
     const scratch = yield* fs.makeTempDirectoryScoped({ prefix: "z3code-instructions-" });
     const home = path.join(scratch, "home");
     const root = path.join(scratch, "work", "project");
+    const reports = new Map<string, readonly string[]>();
     yield* fs.makeDirectory(path.join(root, ".git"), { recursive: true });
     yield* fs.makeDirectory(home, { recursive: true });
     const layer = InstructionFiles.layer.pipe(
@@ -50,11 +54,21 @@ const withWorkspace = <A, E>(
           Layer.mock(ProjectStore.ProjectStoreV2)({
             get: () => Effect.succeedSome({ workspaceRoot: root } as ProjectStore.ProjectRow),
           }),
+          Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
+            getInstance: (id) =>
+              Effect.succeed(
+                id === "codex"
+                  ? ({
+                      instructionSourcesForCwd: (cwd: string) => reports.get(cwd),
+                    } as ProviderInstance)
+                  : undefined,
+              ),
+          }),
         ),
       ),
     );
     const files = yield* InstructionFiles.InstructionFiles.pipe(Effect.provide(layer));
-    return yield* body({ home, root, files }).pipe(
+    return yield* body({ home, root, files, reports }).pipe(
       Effect.provideService(HostProcess.HomeDirectory, home),
       Effect.provideService(HostProcess.Environment, {}),
     );
@@ -67,6 +81,38 @@ const write = (file: string, text: string) =>
     yield* fs.makeDirectory(path.dirname(file), { recursive: true });
     yield* fs.writeFileString(file, text);
   });
+
+it.effect("compares the last session's instruction paths only for its own project and tool", () =>
+  withWorkspace(({ home, root, files, reports }) =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const agents = path.join(home, ".codex", "AGENTS.md");
+      const extra = path.join(home, "other.md");
+      yield* write(agents, "Keep changes small.");
+      yield* write(extra, "Not an editable file.");
+      reports.set(root, [extra]);
+      const overview = yield* files.list({ projectId });
+      const codex = overview.tools.find((tool) => tool.instanceId === "codex");
+      assert.deepStrictEqual(codex?.lastSessionFiles, ["~/other.md"]);
+      assert.isFalse(overview.files.some((file) => file.path === "~/other.md"));
+      assert.isTrue(
+        overview.tools.every((tool) => tool === codex || tool.lastSessionFiles === undefined),
+      );
+      assert.isTrue(
+        (yield* files.list({})).tools.every((tool) => tool.lastSessionFiles === undefined),
+      );
+      reports.set(root, [agents]);
+      const matching = yield* files.list({ projectId });
+      assert.isTrue(matching.tools.every((tool) => tool.lastSessionFiles === undefined));
+      reports.set(root, []);
+      const empty = yield* files.list({ projectId });
+      assert.deepStrictEqual(
+        empty.tools.find((tool) => tool.instanceId === "codex")?.lastSessionFiles,
+        [],
+      );
+    }),
+  ),
+);
 
 it.effect("lists what each tool receives, imports and fallbacks included", () =>
   withWorkspace(({ home, root, files }) =>

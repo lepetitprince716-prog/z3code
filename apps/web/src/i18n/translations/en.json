@@ -8119,6 +8119,8 @@
   "622a10b8ea2a9cb6": "What it receives",
   "b481202c69278ee8": "z3code does not know where this agent reads instructions from.",
   "c206a2f720670a0c": "No instruction file yet.",
+  "dee7e0e060af327b": "The last session reported different files",
+  "c6d9f79836cd6d4f": "The agent reported no instruction files for this project.",
   "03e9a84044b87847": "Style shared on purpose",
   "16197c99686bb25c": "Sharing",
   "3f7242523efb30af": "Includes another file with an @path line.",

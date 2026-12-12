@@ -50,6 +50,7 @@ import { parse as parseToml } from "smol-toml";
 
 import * as ServerConfig from "../config.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
+import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import { deriveProviderInstanceConfigMap } from "../provider/ProviderInstanceRegistryHydration.ts";
 import { resolveAntigravityUserHome } from "../provider/Drivers/AntigravitySkills.ts";
 import { resolveClaudeHomePath } from "../provider/Drivers/ClaudeHome.ts";
@@ -177,6 +178,7 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const settingsService = yield* ServerSettings.ServerSettingsService;
   const projects = yield* ProjectStore.ProjectStoreV2;
+  const instances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
   const locks = yield* KeyedLock.make<string>();
   const previousDir = path.join(config.stateDir, "instructions", "previous");
   const previousPath = (file: string) => path.join(previousDir, `${sha256(file)}.json`);
@@ -536,11 +538,21 @@ const make = Effect.gen(function* () {
       }
 
       received.set(tool.instanceId, texts.join("\n"));
+      const instance =
+        chain === undefined ? undefined : yield* instances.getInstance(tool.instanceId);
+      const reported =
+        chain === undefined ? undefined : instance?.instructionSourcesForCwd?.(chain.root);
+      const sources = reported === undefined ? undefined : new Set(reported.map(shown));
+      const predicted = loads.filter((entry) => entry.via !== "style");
+      const different =
+        sources !== undefined &&
+        (sources.size !== predicted.length || predicted.some((entry) => !sources.has(entry.path)));
       toolViews.push({
         instanceId: tool.instanceId,
         driver: tool.driver,
         name: tool.name,
         loads,
+        ...(different ? { lastSessionFiles: [...sources] } : {}),
         totalBytes: loads.reduce((total, entry) => total + entry.bytes, 0),
         include: rules.include,
         style,

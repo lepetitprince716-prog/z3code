@@ -2167,6 +2167,7 @@ export function makeClaudeQueryOptions(input: {
   readonly onUserDialog?: ClaudeQueryOptions["onUserDialog"];
   readonly onElicitation?: ClaudeQueryOptions["onElicitation"];
   readonly onStop?: HookCallback;
+  readonly onInstructionsLoaded?: HookCallback;
   readonly supportedDialogKinds?: ClaudeQueryOptions["supportedDialogKinds"];
   readonly allowDangerouslySkipPermissions?: boolean;
   readonly appendSystemPromptFileText?: string;
@@ -2335,11 +2336,18 @@ export function makeClaudeQueryOptions(input: {
         ...launchAppendSystemPrompt,
       ].join("\n\n"),
     },
-    ...(input.onStop === undefined && input.builtInTools === undefined
+    ...(input.onStop === undefined &&
+    input.builtInTools === undefined &&
+    input.onInstructionsLoaded === undefined
       ? {}
       : {
           hooks: {
             ...(input.onStop === undefined ? {} : { Stop: [{ hooks: [input.onStop] }] }),
+            ...(input.onInstructionsLoaded === undefined
+              ? {}
+              : {
+                  InstructionsLoaded: [{ hooks: [input.onInstructionsLoaded] }],
+                }),
             ...(input.builtInTools === undefined
               ? {}
               : { PreToolUse: [{ hooks: [claudeBuiltInToolLimit(input.builtInTools)] }] }),
@@ -5811,6 +5819,7 @@ export interface ClaudeAdapterV2Options {
   readonly idAllocator: IdAllocator.IdAllocatorV2["Service"];
   readonly queryRunner: ClaudeAgentSdkQueryRunnerShape;
   readonly onUsageLimits?: ManagedServerProvider["applyUsageLimits"];
+  readonly onInstructionSources?: (cwd: string, sources: readonly string[]) => void;
   /**
    * Called with the requested cwd on a process's first init message, after its synchronous
    * SessionStart hooks have run, so cwd-keyed workspace scans can be refreshed.
@@ -14227,6 +14236,18 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             launchArgSettings === undefined
               ? undefined
               : claudeSdkLaunchArgSettings(launchArgSettings);
+          const instructionSources = new Set<string>();
+          const onInstructionsLoaded: HookCallback = (entry) => {
+            if (
+              entry.hook_event_name === "InstructionsLoaded" &&
+              entry.memory_type !== "Managed" &&
+              (entry.load_reason === "session_start" || entry.load_reason === "include")
+            ) {
+              instructionSources.add(entry.file_path);
+              adapterOptions.onInstructionSources?.(entry.cwd, [...instructionSources]);
+            }
+            return Promise.resolve({});
+          };
           const queryOptions = makeClaudeQueryOptions({
             modelSelection: turnInput.modelSelection,
             modelCatalog: catalog,
@@ -14273,6 +14294,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             onUserDialog,
             onElicitation,
             onStop,
+            ...(adapterOptions.onInstructionSources === undefined ? {} : { onInstructionsLoaded }),
             supportedDialogKinds: ["resume_return"],
             ...(appendSystemPromptFileText === undefined ? {} : { appendSystemPromptFileText }),
             ...(toolSearchOverride === undefined ? {} : { toolSearchOverride }),
@@ -16085,7 +16107,11 @@ export const createClaudeAdapterV2 = Effect.fn("ClaudeAdapterV2Driver.create")(
     input: ProviderAdapterDriverCreateInput<ClaudeSettings>,
     hooks: Pick<
       ClaudeAdapterV2Options,
-      "onUsageLimits" | "onSessionInit" | "modelCatalog" | "routeModelCatalog"
+      | "onUsageLimits"
+      | "onSessionInit"
+      | "onInstructionSources"
+      | "modelCatalog"
+      | "routeModelCatalog"
     > = {},
   ) {
     const { instanceId, environment, enabled, config } = input;

@@ -695,6 +695,22 @@ function ToolSection({
           )
         }
       />
+      {tool.lastSessionFiles === undefined ? null : (
+        <SettingsRow
+          title={<T>The last session reported different files</T>}
+          description={
+            tool.lastSessionFiles.length === 0 ? (
+              <T>The agent reported no instruction files for this project.</T>
+            ) : (
+              <ul className="mt-1 grid gap-0.5 font-mono break-all select-text">
+                {tool.lastSessionFiles.map((path) => (
+                  <li key={path}>{path}</li>
+                ))}
+              </ul>
+            )
+          }
+        />
+      )}
       {own
         .filter((file) => tool.style.kind !== "output-style" || file.id !== styleFileId)
         .map((file) => (

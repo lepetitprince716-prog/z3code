@@ -1750,7 +1750,11 @@ function codexThreadRuntimeParams(input: {
 }
 
 const decodeCodexResumeMetadata = Schema.decodeUnknownEffect(
-  Schema.Struct({ thread: Schema.Struct({ id: Schema.String, updatedAt: Schema.Number }) }),
+  Schema.Struct({
+    thread: Schema.Struct({ id: Schema.String, updatedAt: Schema.Number }),
+    cwd: Schema.optionalKey(Schema.String),
+    instructionSources: Schema.optionalKey(Schema.Array(Schema.String)),
+  }),
 );
 
 const CodexChildSelection = Schema.Struct({
@@ -2061,7 +2065,7 @@ export const createCodexAdapterV2 = Effect.fn("CodexAdapterV2.createCodexAdapter
   { instanceId, environment, enabled, config }: ProviderAdapterDriverCreateInput<CodexSettings>,
   hooks: Pick<
     CodexAdapterV2Options,
-    "onUsageLimits" | "onSessionCatalog" | "compatibility" | "models"
+    "onUsageLimits" | "onSessionCatalog" | "onInstructionSources" | "compatibility" | "models"
   > = {},
 ) {
   const clientFactory = yield* CodexAppServerClientFactory;
@@ -2116,6 +2120,7 @@ export interface CodexAdapterV2Options {
   readonly environment: NodeJS.ProcessEnv;
   readonly clientFactory: CodexAppServerClientFactoryShape;
   readonly onUsageLimits?: ManagedServerProvider["applyUsageLimits"];
+  readonly onInstructionSources?: (cwd: string, sources: readonly string[]) => void;
   readonly onSessionCatalog?: (
     cwd: string,
     catalog: CodexSessionCatalog,
@@ -8532,6 +8537,9 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               ),
               Effect.tap((response) => {
                 appThreadByNativeThread.set(response.thread.id, threadInput.threadId);
+                if (response.instructionSources !== undefined) {
+                  adapterOptions.onInstructionSources?.(response.cwd, response.instructionSources);
+                }
                 return reportStartupPhase();
               }),
               Effect.map((response): OrchestrationV2ProviderThread =>
@@ -8600,6 +8608,9 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                   }),
                 ),
               );
+              if (response.cwd !== undefined && response.instructionSources !== undefined) {
+                adapterOptions.onInstructionSources?.(response.cwd, response.instructionSources);
+              }
               const resumed = {
                 ...threadInput.providerThread,
                 providerSessionId: input.providerSessionId,
@@ -9657,6 +9668,9 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 ),
               );
               pinStdioMcpServers(response.thread.id, stdioMcpServers);
+              if (response.instructionSources !== undefined) {
+                adapterOptions.onInstructionSources?.(response.cwd, response.instructionSources);
+              }
               let forkedThread = response.thread;
               if (boundary.rollbackTurnCount > 0) {
                 const { historyMode } = yield* ensureInitialized.pipe(
