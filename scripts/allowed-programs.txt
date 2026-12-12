@@ -27,6 +27,7 @@
 # Add the entry in the change that adds the start and delete it in the change that removes it.
 
 [programs]
+bd Reads and assigns local tasks in a configured beads database. The server passes --sandbox to keep changes local.
 ego-browser Opens and controls the thread's ego lite task space at the user's or the agent's request.
 pgrep Checks whether ego lite is running before reading the thread's pages, without starting the browser.
 plutil Reads the installed version of ego lite on macOS.
