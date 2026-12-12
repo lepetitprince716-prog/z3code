@@ -126,6 +126,7 @@ import { resolveAttachmentPath } from "../../attachmentStore.ts";
 import * as PortScanner from "../../process/PortScanner.ts";
 import { getCodexServiceTierOptionValue } from "../../codexModelOptions.ts";
 import { ServerConfig } from "../../config.ts";
+import * as ServerHttpClient from "../../serverHttpClient.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import { buildCodexAdditionalContext } from "../../provider/CodexDeveloperInstructions.ts";
@@ -9618,9 +9619,8 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 // Codex listens on the machine it runs on, which may not be the browser's. Its
                 // listener closes once a browser reached it, so a refused request can still win.
                 delivered = yield* HttpClient.get(callback).pipe(
-                  Effect.provide(FetchHttpClient.layer),
+                  Effect.provide(ServerHttpClient.layer),
                   Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
-                  Effect.provideService(HttpClient.TracerPropagationEnabled, false),
                   Effect.timeout("10 seconds"),
                   Effect.as(true),
                   Effect.orElseSucceed(() => false),
