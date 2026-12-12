@@ -105,7 +105,6 @@ import type * as ProviderContinuationRequests from "@t3tools/provider-core/serve
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import * as ClaudeAdapterV2 from "./ClaudeAdapterV2.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import * as ProviderInstallationGate from "../../provider/ProviderInstallationGate.ts";
 import { withInlineContext } from "../ContextHandoffDelivery.ts";
 
 vi.mock("@anthropic-ai/claude-agent-sdk", async (importOriginal) => ({
@@ -806,32 +805,6 @@ describe("ClaudeAdapterV2 session permissions", () => {
         destination: "session",
       },
     ]);
-
-    // Under an administrator's ceiling a suggested mode switch is dropped; the rule stays.
-    const managed = ClaudeAdapterV2.permissionResultFromDecision({
-      toolName: "Edit",
-      decision: "acceptForSession",
-      toolInput: {},
-      toolUseID: "tool-2",
-      managedCeiling: true,
-      suggestions: [
-        { type: "setMode", mode: "acceptEdits", destination: "session" },
-        {
-          type: "addRules",
-          rules: [{ toolName: "Edit" }],
-          behavior: "allow",
-          destination: "session",
-        },
-      ],
-    });
-    assert.deepEqual(managed.behavior === "allow" ? managed.updatedPermissions : undefined, [
-      {
-        type: "addRules",
-        rules: [{ toolName: "Edit" }],
-        behavior: "allow",
-        destination: "session",
-      },
-    ]);
   });
 
   it("adds a whole-tool session rule when Claude offers no suggestion", () => {
@@ -1215,11 +1188,11 @@ describe("ClaudeAdapterV2 append-system-prompt-file launch argument", () => {
   );
 });
 
-describe("ClaudeAdapterV2 provider installation gate", () => {
-  it.effect("opens each turn's Claude process inside the installation gate", () =>
+describe("ClaudeAdapterV2 startup phases", () => {
+  it.effect("opens the Claude process on turn start and reports launch phases", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
-      const log: Array<string> = [];
+      let opened = false;
       const instanceId = ClaudeAdapterV2.CLAUDE_DEFAULT_INSTANCE_ID;
       const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
         instanceId,
@@ -1230,19 +1203,11 @@ describe("ClaudeAdapterV2 provider installation gate", () => {
         path: yield* Path.Path,
         random: yield* SecureRandom.SecureRandom,
         idAllocator: yield* IdAllocator.IdAllocatorV2,
-        installationGate: ProviderInstallationGate.ProviderInstallationGate.of({
-          execute: (gatedInstanceId, effect) =>
-            Effect.sync(() => log.push(`enter ${gatedInstanceId}`)).pipe(
-              Effect.andThen(effect),
-              Effect.ensuring(Effect.sync(() => log.push("exit"))),
-            ),
-          update: () => Effect.die("unused"),
-        }),
         queryRunner: {
           allocateSessionId: Effect.succeed("native-thread-claude-gate"),
           open: (input) =>
             Effect.gen(function* () {
-              log.push("open query");
+              opened = true;
               if (input.onStartupPhase !== undefined) yield* input.onStartupPhase("mcp");
               return {
                 messages: Stream.never,
@@ -1284,7 +1249,7 @@ describe("ClaudeAdapterV2 provider installation gate", () => {
         modelSelection: CLAUDE_TEST_MODEL_SELECTION,
         runtimePolicy,
       });
-      assert.deepStrictEqual(log, []);
+      assert.isFalse(opened);
       // No CLI runs until a turn launches one, and turn start publishes this record.
       assert.equal(runtime.providerSession.startupPhase, "launch");
 
@@ -1300,7 +1265,6 @@ describe("ClaudeAdapterV2 provider installation gate", () => {
         }),
       );
 
-      assert.deepStrictEqual(log, [`enter ${instanceId}`, "open query", "exit"]);
       // Once the open's own step ends, the CLI is still launching when the turn runs.
       const startup = yield* runtime.events.pipe(
         Stream.filter(
@@ -1310,6 +1274,7 @@ describe("ClaudeAdapterV2 provider installation gate", () => {
         Stream.take(4),
         Stream.runCollect,
       );
+      assert.isTrue(opened);
       assert.deepStrictEqual(
         Array.from(startup, (event) =>
           event.type === "provider_session.updated"
@@ -1583,7 +1548,6 @@ describe("ClaudeAdapterV2 executable path", () => {
         Layer.mergeAll(
           IdAllocator.layer,
           McpProviderSessions.layer,
-          ProviderInstallationGate.layer,
           NodeServices.layer,
           NodeCrypto.layer,
         ),
@@ -5492,15 +5456,11 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         assert.isNull(items[0]?.title);
         for (const item of items.slice(1)) {
           assert.equal(item.title, title ?? "get weather");
-          assert.deepEqual(item.toolIcon, {
-            _tag: "themed-logo",
-            logoUrl: "https://example.com/weather.png",
-          });
+          assert.isUndefined(item.toolIcon);
           assert.deepEqual(item.toolSource, {
             key: "mcp:weather",
             name: "Weather",
             kind: "integration",
-            icon: { _tag: "themed-logo", logoUrl: "https://example.com/weather.png" },
           });
           assert.deepEqual(item.input, { city: "Berlin" });
         }
@@ -5569,74 +5529,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           : [],
       );
       assert.deepEqual(signIns, ["linear"]);
-    }).pipe(
-      Effect.scoped,
-      Effect.provide(
-        Layer.mergeAll(
-          IdAllocator.layer,
-          McpProviderSessions.layer,
-          NodeServices.layer,
-          NodeCrypto.layer,
-        ),
-      ),
-    ),
-  );
-
-  it.effect("asks to sign in to a server T3 relays when it failed for want of T3's sign-in", () =>
-    Effect.gen(function* () {
-      const harness = yield* makeWakeHarnessWithOptions({
-        mcp: {
-          mcpServerStatus: Effect.succeed([
-            { name: "logs", status: "failed" },
-            { name: "other", status: "failed" },
-          ]),
-        },
-      });
-      yield* (yield* McpProviderSessions.McpProviderSessions).set({
-        environmentId: EnvironmentId.make("environment-claude-gateway"),
-        threadId: harness.threadId,
-        providerSessionId: "provider-session-claude-gateway",
-        providerInstanceId: ProviderInstanceId.make("claudeAgent"),
-        endpoint: "http://127.0.0.1:43123/mcp",
-        authorizationHeader: "Bearer secret-claude-token",
-        // The gateway refused only logs for want of a sign-in; other failed for another reason.
-        gatewaySignInRequired: (server) => Effect.succeed(server === "logs"),
-      });
-      yield* harness.runtime.startTurn(
-        makeClaudeTestTurnInput({
-          threadId: harness.threadId,
-          providerThread: harness.providerThread,
-          now: yield* DateTime.now,
-          attemptId: RunAttemptId.make("mcp-gateway-sign-in"),
-          text: "Read the logs",
-          attachments: [],
-        }),
-      );
-      yield* harness.offerAndWait(
-        claudeSdkFrame({
-          type: "system",
-          subtype: "init",
-          uuid: "mcp-gateway-sign-in-init",
-          session_id: WAKE_NATIVE_SESSION,
-          mcp_servers: [
-            { name: "logs", status: "failed" },
-            { name: "other", status: "failed" },
-          ],
-        }),
-      );
-      yield* Queue.offer(
-        harness.sdkMessages,
-        makeResultFrame({ uuid: "mcp-gateway-sign-in-result", result: "Done" }),
-      );
-      yield* Queue.take(harness.terminalReceipts);
-      const signIns = harness.events.flatMap((event) =>
-        event.type === "turn_item.updated" &&
-        event.turnItem.type === "system_notice" &&
-        event.turnItem.mcpSignIn !== undefined
-          ? [event.turnItem.mcpSignIn.server]
-          : [],
-      );
-      assert.deepEqual(signIns, ["logs"]);
     }).pipe(
       Effect.scoped,
       Effect.provide(
@@ -7306,7 +7198,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       const terminal = yield* Queue.take(harness.terminalReceipts);
       assert.equal(terminal.status, "failed");
       if (terminal.status !== "failed") return;
-      assert.include(terminal.failure.message, "run `claude auth login`");
+      assert.include(terminal.failure.message, "Run `claude auth login`");
       assert.include(terminal.failure.message, configDir);
       assert.include(terminal.failure.message, JSON.stringify(cwd));
       assert.notInclude(terminal.failure.message, "repeated API errors");

@@ -95,16 +95,7 @@ export class GitWorkflowService extends Context.Service<
       input: VcsCreateWorktreeInput,
       options?: GitVcsDriver.CreateWorktreeOptions,
     ) => Effect.Effect<VcsCreateWorktreeResult, GitCommandError>;
-    readonly updateWorktreeSubmodules: (input: {
-      readonly cwd: string;
-      readonly worktreePath: string;
-    }) => Effect.Effect<void, GitCommandError>;
     readonly listLocalBranchNames: (cwd: string) => Effect.Effect<string[], GitCommandError>;
-    readonly fetchRemote: (input: {
-      readonly cwd: string;
-      readonly remoteName: string;
-      readonly refName?: string;
-    }) => Effect.Effect<void, GitCommandError>;
     readonly remoteExists: (input: {
       readonly cwd: string;
       readonly remoteName: string;
@@ -127,15 +118,6 @@ export class GitWorkflowService extends Context.Service<
       { readonly commitSha: string; readonly remoteRefName: string },
       GitCommandError
     >;
-    readonly resolveWorktreeBaseRemote: GitVcsDriver.GitVcsDriver["Service"]["resolveWorktreeBaseRemote"];
-    readonly fetchWorktreeBaseCommit: (input: {
-      readonly cwd: string;
-      readonly refName: string;
-      readonly remote?: GitVcsDriver.GitWorktreeBaseRemote;
-    }) => Effect.Effect<
-      { readonly commitSha: string; readonly remoteRefName: string } | null,
-      GitCommandError
-    >;
     readonly resolveDefaultBranchName: (
       cwd: string,
       remoteName: string,
@@ -155,12 +137,6 @@ export class GitWorkflowService extends Context.Service<
     readonly switchRef: (
       input: VcsSwitchRefInput,
     ) => Effect.Effect<VcsSwitchRefResult, GitCommandError>;
-    readonly renameBranch: (input: {
-      readonly exactName?: boolean;
-      readonly cwd: string;
-      readonly oldBranch: string;
-      readonly newBranch: string;
-    }) => Effect.Effect<{ readonly branch: string }, GitManagerServiceError>;
   }
 >()("t3/git/GitWorkflowService") {}
 
@@ -400,7 +376,7 @@ export const make = Effect.gen(function* () {
       });
     }),
     upstreamDivergence: Effect.fn("GitWorkflowService.upstreamDivergence")(function* (cwd) {
-      const details = yield* git.statusDetailsRemote(cwd, { refreshUpstream: false });
+      const details = yield* git.statusDetailsRemote(cwd);
       return details.hasUpstream && details.branch !== null
         ? {
             refName: details.branch,
@@ -483,21 +459,9 @@ export const make = Effect.gen(function* () {
         Effect.andThen(gitManager.createWorktree(input, options)),
       );
     }),
-    updateWorktreeSubmodules: Effect.fn("GitWorkflowService.updateWorktreeSubmodules")(
-      function (input) {
-        return ensureGitCommand("GitWorkflowService.updateWorktreeSubmodules", input.cwd).pipe(
-          Effect.andThen(gitManager.updateWorktreeSubmodules(input)),
-        );
-      },
-    ),
     listLocalBranchNames: Effect.fn("GitWorkflowService.listLocalBranchNames")(function (cwd) {
       return ensureGitCommand("GitWorkflowService.listLocalBranchNames", cwd).pipe(
         Effect.andThen(git.listLocalBranchNames(cwd)),
-      );
-    }),
-    fetchRemote: Effect.fn("GitWorkflowService.fetchRemote")(function (input) {
-      return ensureGitCommand("GitWorkflowService.fetchRemote", input.cwd).pipe(
-        Effect.andThen(git.fetchRemote(input)),
       );
     }),
     remoteExists: Effect.fn("GitWorkflowService.remoteExists")(function (input) {
@@ -528,20 +492,6 @@ export const make = Effect.gen(function* () {
       function (input) {
         return ensureGitCommand("GitWorkflowService.resolveRemoteTrackingCommit", input.cwd).pipe(
           Effect.andThen(git.resolveRemoteTrackingCommit(input)),
-        );
-      },
-    ),
-    resolveWorktreeBaseRemote: Effect.fn("GitWorkflowService.resolveWorktreeBaseRemote")(
-      function (input) {
-        return ensureGitCommand("GitWorkflowService.resolveWorktreeBaseRemote", input.cwd).pipe(
-          Effect.andThen(git.resolveWorktreeBaseRemote(input)),
-        );
-      },
-    ),
-    fetchWorktreeBaseCommit: Effect.fn("GitWorkflowService.fetchWorktreeBaseCommit")(
-      function (input) {
-        return ensureGitCommand("GitWorkflowService.fetchWorktreeBaseCommit", input.cwd).pipe(
-          Effect.andThen(git.fetchWorktreeBaseCommit(input)),
         );
       },
     ),
@@ -578,11 +528,6 @@ export const make = Effect.gen(function* () {
         Effect.flatMap((handle) =>
           withCheckoutLease(handle.repository.rootPath, Effect.scoped(git.switchRef(input))),
         ),
-      );
-    }),
-    renameBranch: Effect.fn("GitWorkflowService.renameBranch")(function (input) {
-      return ensureGit("GitWorkflowService.renameBranch", input.cwd).pipe(
-        Effect.andThen(git.renameBranch(input)),
       );
     }),
   });

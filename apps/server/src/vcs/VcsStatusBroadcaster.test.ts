@@ -29,11 +29,9 @@ import type {
 import { GitCommandError, GitManagerError } from "@t3tools/contracts";
 import { applyGitStatusStreamEvent } from "@t3tools/shared/git";
 
-import * as VcsAutomaticFetchInterval from "./VcsAutomaticFetchInterval.ts";
 import * as VcsStatusBroadcaster from "./VcsStatusBroadcaster.ts";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
-import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
 
 const TEST_EPOCH = DateTime.makeUnsafe("1970-01-01T00:00:00.000Z");
 
@@ -78,7 +76,6 @@ function layerTestFor(state: {
   remoteStatusCalls: number;
   localInvalidationCalls: number;
   remoteInvalidationCalls: number;
-  remoteStatusRefreshUpstreamValues?: Array<boolean | undefined>;
   remoteStatusReusedDetails?: Array<boolean>;
   localStatusBranchChanges?: Array<boolean>;
   refSnapshot?: string | null;
@@ -88,7 +85,6 @@ function layerTestFor(state: {
   digestReads?: Array<string | undefined>;
   remoteStatusError?: GitManagerError;
   backgroundWorkEnabled?: boolean;
-  automaticFetchInterval?: Effect.Effect<Duration.Duration>;
   beforeRemoteStatus?: Effect.Effect<void, GitManagerError>;
   beforeLocalStatus?: Effect.Effect<void>;
   beforeCurrentBranch?: Effect.Effect<void>;
@@ -109,12 +105,6 @@ function layerTestFor(state: {
         : NodeServices.layer,
     ),
     Layer.provide(layerBackgroundPolicy(() => state.backgroundWorkEnabled !== false)),
-    Layer.provide(
-      Layer.succeed(
-        VcsAutomaticFetchInterval.VcsAutomaticFetchInterval,
-        state.automaticFetchInterval ?? Effect.succeed(Duration.seconds(30)),
-      ),
-    ),
     Layer.provide(
       Layer.mock(GitWorkflowService.GitWorkflowService)({
         localStatus: (_input, options) =>
@@ -212,7 +202,6 @@ function layerTestFor(state: {
               Effect.andThen(
                 Effect.sync(() => {
                   state.remoteStatusCalls += 1;
-                  state.remoteStatusRefreshUpstreamValues?.push(options?.refreshUpstream);
                   state.remoteStatusReusedDetails?.push(options?.statusDetails !== undefined);
                   return state.currentRemoteStatus;
                 }),
@@ -425,7 +414,6 @@ describe("VcsStatusBroadcaster", () => {
       localInvalidationCalls: 0,
       remoteInvalidationCalls: 0,
       backgroundWorkEnabled: false,
-      automaticFetchInterval: Effect.succeed(Duration.zero),
     };
 
     return Effect.gen(function* () {
@@ -440,7 +428,6 @@ describe("VcsStatusBroadcaster", () => {
         yield* broadcaster.getStatus({ cwd: `/visited-repo-${index}` });
       }
 
-      // With fetching disabled, nothing would reload a remote dropped from the cache.
       const localCalls = state.localStatusCalls;
       const remoteCalls = state.remoteStatusCalls;
       const snapshot = yield* Stream.runHead(broadcaster.streamStatus({ cwd: "/active-repo" }));
@@ -730,71 +717,6 @@ describe("VcsStatusBroadcaster", () => {
     },
   );
 
-  it.effect.skipIf(!symlinksSupported)(
-    "automatically pulls an enabled clean default branch when status detects it is behind",
-    () => {
-      let remoteStatus: VcsStatusRemoteResult = { ...baseRemoteStatus, behindCount: 2 };
-      let pullCalls = 0;
-      let configuredWorkspaceRoot = "";
-      const localStatus: VcsStatusLocalResult = {
-        ...baseLocalStatus,
-        isDefaultRef: true,
-        refName: "main",
-      };
-      const layerTest = VcsStatusBroadcaster.layer.pipe(
-        Layer.provideMerge(NodeServices.layer),
-        Layer.provide(layerBackgroundPolicy(() => true)),
-        Layer.provide(
-          Layer.succeed(VcsStatusBroadcaster.VcsAutoPullPolicy, {
-            isEnabled: (cwd) => Effect.succeed(cwd === configuredWorkspaceRoot),
-          }),
-        ),
-        Layer.provide(
-          Layer.mock(GitWorkflowService.GitWorkflowService)({
-            localStatus: () => Effect.succeed(localStatus),
-            currentBranch: () => Effect.succeed(localStatus.refName),
-            readStatusRefreshRefs: () => Effect.succeed("refs"),
-            readStatusPoll: () => Effect.succeed(null),
-            readRefSnapshot: () => Effect.succeed("refs"),
-            remoteStatus: () => Effect.succeed(remoteStatus),
-            invalidateLocalStatus: () => Effect.void,
-            invalidateRemoteStatus: () => Effect.void,
-            invalidateStatus: () => Effect.void,
-            pullCurrentBranch: () =>
-              Effect.sync(() => {
-                pullCalls += 1;
-                remoteStatus = { ...remoteStatus, behindCount: 0 };
-                return {
-                  status: "pulled" as const,
-                  refName: "main",
-                  upstreamRef: "origin/main",
-                };
-              }),
-          }),
-        ),
-      );
-
-      return Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const realDir = yield* fileSystem.makeTempDirectoryScoped({
-          prefix: "t3-vcs-auto-pull-real-",
-        });
-        const linkParent = yield* fileSystem.makeTempDirectoryScoped({
-          prefix: "t3-vcs-auto-pull-link-",
-        });
-        configuredWorkspaceRoot = path.join(linkParent, "repo-link");
-        yield* fileSystem.symlink(realDir, configuredWorkspaceRoot);
-
-        const broadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
-        const status = yield* broadcaster.refreshStatus(configuredWorkspaceRoot);
-
-        assert.equal(pullCalls, 1);
-        assert.equal(status.behindCount, 0);
-      }).pipe(Effect.provide(layerTest));
-    },
-  );
-
   it.effect("refreshes a loaded cwd without reusing a previous branch's PR", () => {
     const state: Parameters<typeof layerTestFor>[0] = {
       currentLocalStatus: baseLocalStatus,
@@ -803,7 +725,6 @@ describe("VcsStatusBroadcaster", () => {
       remoteStatusCalls: 0,
       localInvalidationCalls: 0,
       remoteInvalidationCalls: 0,
-      remoteStatusRefreshUpstreamValues: [],
     };
 
     return Effect.gen(function* () {
@@ -823,7 +744,6 @@ describe("VcsStatusBroadcaster", () => {
       const merged = yield* broadcaster.getStatus({ cwd: "/repo" });
       assert.equal(merged.aheadCount, 7);
       assert.equal(merged.behindCount, 0);
-      assert.equal(state.remoteStatusRefreshUpstreamValues?.at(-1), false);
       assert.equal(state.remoteStatusCalls, 2);
       assert.equal(state.remoteInvalidationCalls, 2);
 
@@ -1301,7 +1221,6 @@ describe("VcsStatusBroadcaster", () => {
         remoteStatusCalls: 0,
         localInvalidationCalls: 0,
         remoteInvalidationCalls: 0,
-        remoteStatusRefreshUpstreamValues: [] as Array<boolean | undefined>,
         headPath,
       };
 
@@ -1335,12 +1254,6 @@ describe("VcsStatusBroadcaster", () => {
         assert.deepStrictEqual(
           clientStates.filter((status) => status.refName === "repro").map((status) => status.pr),
           [null, null],
-        );
-        // A checkout must not trigger a network fetch. Its two HEAD.lock events can arrive apart
-        // and refresh twice.
-        assert.deepStrictEqual(
-          [...new Set(state.remoteStatusRefreshUpstreamValues.slice(1))],
-          [false],
         );
       }).pipe(Effect.provide(layerTestFor(state)), Effect.scoped);
     }).pipe(Effect.provide(NodeServices.layer)),

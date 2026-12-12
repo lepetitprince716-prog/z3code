@@ -1,6 +1,5 @@
 import type { OrchestrationV2HistoricalMessage } from "@t3tools/contracts";
 import {
-  type AgentFeedbackMode,
   ChatAttachment,
   CheckpointId,
   MessageId,
@@ -68,11 +67,6 @@ export const ProviderAdapterV2RuntimePolicy = Schema.Struct({
   cwd: Schema.NullOr(Schema.String),
   approvalPolicy: Schema.optional(Schema.Unknown),
   sandboxPolicy: Schema.optional(Schema.Unknown),
-  /**
-   * The administrator's ceiling, when a managed policy sets one. `runtimeMode` is already under
-   * it; adapters use it to refuse native mode choices a user makes beside T3 Code's own.
-   */
-  maxRuntimeMode: Schema.optional(RuntimeMode),
   workspace: Schema.optional(ProviderAdapterV2RuntimeWorkspace),
 });
 export type ProviderAdapterV2RuntimePolicy = typeof ProviderAdapterV2RuntimePolicy.Type;
@@ -589,7 +583,6 @@ export interface ProviderAdapterV2EnsureThreadInput {
 }
 
 export interface ProviderAdapterV2TurnInput {
-  readonly agentFeedback?: AgentFeedbackMode;
   readonly appThread: OrchestrationV2AppThread;
   readonly threadId: ThreadId;
   readonly runId: RunId;
@@ -727,14 +720,6 @@ export interface ProviderAdapterV2McpSignIn {
     readonly server: string;
     readonly callbackUrl: string;
   }) => Effect.Effect<void, ProviderMcpSignInError | ProviderAdapterV2Error>;
-  /**
-   * Connects a server again in the live session, after T3 signed it in for the gateway. A
-   * provider without it reopens the session instead.
-   */
-  readonly reconnect?: (input: {
-    readonly providerThread: OrchestrationV2ProviderThread;
-    readonly server: string;
-  }) => Effect.Effect<void, ProviderMcpSignInError | ProviderAdapterV2Error>;
 }
 
 export type ProviderAdapterV2SubagentOutcome = {
@@ -772,14 +757,6 @@ export interface ProviderAdapterV2SessionRuntime {
     cwd?: string | null,
   ) => number | undefined;
   readonly canReuseContextUsage?: (previous: ModelSelection, next: ModelSelection) => boolean;
-  /**
-   * False when the native session no longer holds a cancelled turn's request. Set only by
-   * providers that can drop one, so a turn a restart cut off is settled like a Stop.
-   */
-  readonly nativeTurnKept?: (input: {
-    readonly providerThread: OrchestrationV2ProviderThread;
-    readonly nativeTurnId: string;
-  }) => Effect.Effect<boolean, ProviderAdapterV2Error>;
   /** Excludes turn-scoped options from native thread load matching. */
   readonly normalizeThreadLoadModelSelection?: (selection: ModelSelection) => ModelSelection;
   readonly ensureThread: (
@@ -864,10 +841,6 @@ export interface ProviderAdapterV2SessionRuntime {
   readonly readThreadSnapshot: (
     input: ProviderAdapterV2ReadThreadSnapshotInput,
   ) => Effect.Effect<ProviderAdapterV2ThreadSnapshot, ProviderAdapterV2Error>;
-  readonly uploadFeedback?: (input: {
-    readonly providerThread: OrchestrationV2ProviderThread;
-    readonly reason?: string;
-  }) => Effect.Effect<{ readonly feedbackId: string }, ProviderAdapterV2Error>;
   /** Absent when the agent has no way to sign an MCP server in. */
   readonly mcpSignIn?: ProviderAdapterV2McpSignIn;
   readonly rollbackThread: (

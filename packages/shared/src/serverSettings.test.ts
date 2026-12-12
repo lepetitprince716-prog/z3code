@@ -68,12 +68,6 @@ describe("fallbackTextGenerationModelSelection", () => {
     );
     expect(fallback).toEqual({ instanceId: configured, model: "claude-haiku-5-5" });
   });
-  // Cursor retired Composer 2; its runs now fail with "Composer 2 is retired".
-  it("uses Composer 2.5 when only Cursor is enabled", () => {
-    expect(
-      fallbackTextGenerationModelSelection({}, (instanceId) => instanceId === "cursor"),
-    ).toEqual({ instanceId: "cursor", model: "composer-2.5" });
-  });
 });
 
 describe("serverSettings helpers", () => {
@@ -392,7 +386,7 @@ describe("serverSettings helpers", () => {
       ...DEFAULT_SERVER_SETTINGS,
       projectSettingsOverrides: {
         [projectId]: {
-          newWorktreesStartFromOrigin: true,
+          sidebarAutoSettleOnMerge: true,
           providerInstances: { [instanceId]: { enabled: false } },
         },
       },
@@ -400,12 +394,12 @@ describe("serverSettings helpers", () => {
 
     const patched = applyServerSettingsPatch(current, {
       projectSettingsOverrides: {
-        [projectId]: { newWorktreesStartFromOrigin: false },
+        [projectId]: { sidebarAutoSettleOnMerge: false },
       },
     });
 
     expect(patched.projectSettingsOverrides[projectId]).toEqual({
-      newWorktreesStartFromOrigin: false,
+      sidebarAutoSettleOnMerge: false,
       providerInstances: { [instanceId]: { enabled: false } },
     });
   });
@@ -416,18 +410,22 @@ describe("serverSettings helpers", () => {
     const current = decodeServerSettings({
       projectSettingsFolded: true,
       projectSettingsOverrides: {
-        [projectId]: { defaultAutoPull: true, addedByNewerServer: 3 },
+        [projectId]: { sidebarAutoSettleKeepPullRequests: true, addedByNewerServer: 3 },
       },
     });
     const patch = decodeServerSettingsPatch({
       projectSettingsOverrides: {
-        [projectId]: { defaultAutoPull: false, addedByNewerServer: 4, addedByNewerClient: "x" },
+        [projectId]: {
+          sidebarAutoSettleKeepPullRequests: false,
+          addedByNewerServer: 4,
+          addedByNewerClient: "x",
+        },
       },
     });
 
     const updated = applyServerSettingsPatch(current, patch);
     expect(updated.projectSettingsOverrides[projectId]).toEqual({
-      defaultAutoPull: false,
+      sidebarAutoSettleKeepPullRequests: false,
       addedByNewerServer: 3,
     });
     const reset = applyServerSettingsPatch(updated, {
@@ -478,7 +476,6 @@ describe("serverSettings helpers", () => {
       overrides: {},
     });
     expect(next.backgroundActivityProfile).toBe("battery-saver");
-    expect(Duration.toMillis(next.automaticGitFetchInterval)).toBe(0);
     expect(Duration.toMillis(next.providerHealthRefreshInterval)).toBe(
       Duration.toMillis(Duration.minutes(15)),
     );
@@ -486,7 +483,7 @@ describe("serverSettings helpers", () => {
 
   it("turns legacy interval patches into custom background activity overrides", () => {
     const next = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-      automaticGitFetchInterval: Duration.seconds(15),
+      providerHealthRefreshInterval: Duration.seconds(15),
     });
 
     expect(next.backgroundActivity).toEqual({
@@ -494,12 +491,14 @@ describe("serverSettings helpers", () => {
       profile: "custom",
       baseProfile: "balanced",
       overrides: {
-        automaticGitFetchInterval: Duration.seconds(15),
+        providerHealthRefreshInterval: Duration.seconds(15),
       },
     });
     expect(resolveServerBackgroundActivitySettings(next).profile).toBe("balanced");
     expect(
-      Duration.toMillis(resolveServerBackgroundActivitySettings(next).automaticGitFetchInterval),
+      Duration.toMillis(
+        resolveServerBackgroundActivitySettings(next).providerHealthRefreshInterval,
+      ),
     ).toBe(15_000);
   });
 
@@ -507,7 +506,6 @@ describe("serverSettings helpers", () => {
     const current = {
       ...DEFAULT_SERVER_SETTINGS,
       backgroundActivityProfile: "performance" as const,
-      automaticGitFetchInterval: Duration.seconds(7),
       providerHealthRefreshInterval: Duration.minutes(4),
     };
 
@@ -523,12 +521,10 @@ describe("serverSettings helpers", () => {
       profile: "custom",
       baseProfile: "performance",
       overrides: {
-        automaticGitFetchInterval: Duration.seconds(7),
         providerHealthRefreshInterval: Duration.minutes(4),
       },
     });
     expect(next.backgroundActivityProfile).toBe("performance");
-    expect(Duration.toMillis(next.automaticGitFetchInterval)).toBe(7_000);
     expect(Duration.toMillis(next.providerHealthRefreshInterval)).toBe(240_000);
   });
 });

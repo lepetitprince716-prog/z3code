@@ -1,7 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
-  type ManagedPolicySummary,
   type ModelSelection,
   type OrchestrationV2AppThread,
   ProjectId,
@@ -16,7 +15,7 @@ import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
-import * as ServerSettings from "../serverSettings.ts";
+
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as RuntimePolicy from "./RuntimePolicy.ts";
@@ -97,11 +96,9 @@ const layerWorkspaceFoldersTest = Layer.mock(WorkspaceFolders.WorkspaceFolders)(
 });
 
 const layerWithPolicy = (
-  policy?: ManagedPolicySummary,
   layerWorkspaceFolders: Layer.Layer<WorkspaceFolders.WorkspaceFolders> = layerWorkspaceFoldersTest,
 ) =>
   RuntimePolicy.layerFromProjectStore.pipe(
-    Layer.provide(ServerSettings.layerTest({}, policy)),
     Layer.provide(layerWorkspaceFolders),
     Layer.provide(
       Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
@@ -122,7 +119,6 @@ const layerWithPolicy = (
             defaultModelSelection: null,
             defaultThreadEnvMode: null,
             hasCustomTitle: false,
-            autoPull: false,
             faviconPath: null,
             projectIcon: null,
             scripts: [],
@@ -145,7 +141,6 @@ const layerTaskFolderStore = TaskFolderStore.layer.pipe(
   Layer.provide(NodeServices.layer),
 );
 const layerTaskFolderPolicy = layerWithPolicy(
-  undefined,
   WorkspaceFolders.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
@@ -218,36 +213,6 @@ it.layer(layerTaskFolderPolicy)("RuntimePolicyV2 in a task folder", (it) => {
         { folders: workspace?.folders.map((folder) => folder.path), roots: workspace?.extraRoots },
         { folders: ["/worktrees/task/tracked/api"], roots: ["/worktrees/task/tracked/api"] },
       );
-    }),
-  );
-});
-
-it.layer(
-  layerWithPolicy({
-    organization: "Example Corp",
-    lockedSettings: [],
-    limits: { maxRuntimeMode: "auto-accept-edits" },
-  }),
-)("RuntimePolicyV2 under a runtime mode ceiling", (it) => {
-  it.effect("refuses to start a turn above the ceiling, such as one resumed after a restart", () =>
-    Effect.gen(function* () {
-      const policy = yield* RuntimePolicy.RuntimePolicyV2;
-      const now = yield* DateTime.now;
-      const resolve = (runtimeMode: RuntimeMode) =>
-        policy.resolve({
-          thread: makeThread({ now, worktreePath: "/work", runtimeMode }),
-          modelSelection,
-        });
-
-      const refused = yield* resolve("full-access").pipe(Effect.flip);
-      assert.equal(refused._tag, "RuntimePolicyAboveCeilingError");
-      assert.equal(
-        refused.message,
-        "Example Corp limits threads to Auto-accept edits. Switch this thread's mode to continue.",
-      );
-      const allowed = yield* resolve("auto-accept-edits");
-      assert.equal(allowed.runtimeMode, "auto-accept-edits");
-      assert.equal(allowed.maxRuntimeMode, "auto-accept-edits");
     }),
   );
 });

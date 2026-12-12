@@ -22,7 +22,7 @@ import { requireSettingsSecret } from "../secrets/settingsSecretValue.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { SECRET_REDACTED } from "../settingsSecrets.ts";
 import {
-  TEXT_GENERATOR_DRIVERS,
+  openAICompatible,
   type TextGeneratorConnection,
   TextGeneratorRequestError,
 } from "./textGeneratorDrivers.ts";
@@ -62,9 +62,6 @@ export const make = Effect.gen(function* () {
   const secrets = yield* SecretResolver.SecretResolver;
   const http = yield* HttpClient.HttpClient;
   const modelCache = yield* Ref.make(new Map<ProviderInstanceId, CachedModels>());
-  // Settings already drop saved generators under an allow-list; this stops unsaved ones too.
-  const allowListed =
-    settingsService.managedPolicy?.limits?.providers?.allowedDrivers !== undefined;
 
   const readConfig = Effect.fn("TextGenerators.readConfig")(function* (id: ProviderInstanceId) {
     const settings = yield* settingsService.getSettings.pipe(
@@ -87,11 +84,10 @@ export const make = Effect.gen(function* () {
   const runnerFor =
     (config: TextGeneratorConfig): TextGenerationOperations.Runner =>
     (request) => {
-      const driver = TEXT_GENERATOR_DRIVERS[config.kind];
       const label = generatorLabel(config);
       return connect(config).pipe(
         Effect.flatMap((connection) =>
-          driver.generate(connection, request.modelSelection.model, request.prompt),
+          openAICompatible.generate(connection, request.modelSelection.model, request.prompt),
         ),
         Effect.provideService(HttpClient.HttpClient, http),
         Effect.mapError(
@@ -124,11 +120,6 @@ export const make = Effect.gen(function* () {
 
   const listModels = Effect.fn("TextGenerators.listModels")(
     function* (input: ListTextGeneratorModelsInput) {
-      if (allowListed) {
-        return yield* new TextGeneratorRequestError({
-          detail: "Your organization's provider policy turns off text generators.",
-        });
-      }
       const saved = yield* readConfig(input.id);
       const config =
         input.config === undefined
@@ -158,8 +149,7 @@ export const make = Effect.gen(function* () {
         return { models: cached.models };
       }
       const connection = yield* connect(config);
-      const driver = TEXT_GENERATOR_DRIVERS[config.kind];
-      const models = yield* driver
+      const models = yield* openAICompatible
         .listModels(connection)
         .pipe(Effect.provideService(HttpClient.HttpClient, http));
       if (input.test === true) {
@@ -173,7 +163,7 @@ export const make = Effect.gen(function* () {
             detail: `${connection.label} lists no models to test with.`,
           });
         }
-        yield* driver
+        yield* openAICompatible
           .generate(connection, model, "Reply with OK.")
           .pipe(Effect.provideService(HttpClient.HttpClient, http));
         return { models, testedModel: model };

@@ -1,7 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   AuthProvidersManageScope,
-  AuthDiagnosticsReadScope,
   USAGE_CONTRACT_VERSION,
   type EnvironmentId,
   type UsageBucket,
@@ -10,7 +9,7 @@ import {
   type UsageProviderKind,
   type UsageSummaryInput,
 } from "@t3tools/contracts";
-import { refreshUsage, usageSummaryInput } from "@t3tools/client-runtime/state/usage";
+import { usageSummaryInput } from "@t3tools/client-runtime/state/usage";
 import {
   resolveUsageAccess,
   unansweredUsageAccessRequests,
@@ -20,10 +19,9 @@ import { msg } from "gt-react";
 import { useState } from "react";
 
 import { mergeUsage, type EnvironmentUsage, type MergedUsage } from "@t3tools/shared/usageMerge";
-import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentPresentations } from "./presentation";
 import { serverEnvironment } from "./server";
-import { environmentSession, readEnvironmentScope, sessionHasScope } from "./session";
+import { environmentSession, sessionHasScope } from "./session";
 import { m } from "../i18n/messages";
 
 export interface EnvironmentUsageStatus {
@@ -113,7 +111,6 @@ export interface UsageView {
     readonly environments: readonly EnvironmentUsageStatus[];
   } | null;
   readonly isPartial: boolean;
-  readonly refresh: (input?: UsageSummaryInput) => Promise<void>;
 }
 
 export function mergeAnsweredUsage(
@@ -219,21 +216,6 @@ export function useUsage(
   }
   const { selectedEnvironments, merged } = current;
 
-  const refresh = (nextInput?: UsageSummaryInput) =>
-    refreshUsage({
-      registry: appAtomRegistry,
-      server: serverEnvironment,
-      presentations: environmentPresentations,
-      environmentIds: selectedEnvironments
-        .filter(
-          (environment) =>
-            environment.canReadDiagnostics &&
-            readEnvironmentScope(environment.environmentId, AuthDiagnosticsReadScope),
-        )
-        .map(({ environmentId }) => environmentId),
-      input: nextInput ?? (JSON.parse(windowKey) as UsageSummaryInput),
-    });
-
   const answeredCount = selectedEnvironments.filter(
     (environment) => environment.summary !== null,
   ).length;
@@ -280,6 +262,5 @@ export function useUsage(
     isPending,
     shown,
     isPartial: answeredCount > 0 && stillReporting > 0,
-    refresh,
   };
 }

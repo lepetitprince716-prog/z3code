@@ -210,10 +210,9 @@ describe("OtelEnvironment", () => {
 });
 
 describe("telemetry opt-out", () => {
-  it.effect("product opt-out does not disable user-configured tracing", () =>
+  it.effect("the local SDK setting overrides the inherited tracing switch", () =>
     Effect.gen(function* () {
       const env = {
-        T3CODE_TELEMETRY_ENABLED: "false",
         T3CODE_OTEL_SDK_DISABLED: "false",
         OTEL_SDK_DISABLED: "true",
         OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "https://user.example.test/v1/traces",

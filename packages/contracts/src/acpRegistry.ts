@@ -1,117 +1,11 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import {
-  NonBlankString,
-  ProjectId,
-  ThreadId,
-  TrimmedNonEmptyString,
-  TrimmedString,
-} from "./baseSchemas.ts";
+import { NonBlankString, ProjectId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { ProviderOptionDescriptor } from "./model.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
 
-const AcpRegistryAgentId = TrimmedNonEmptyString.check(
-  Schema.isMaxLength(128),
-  Schema.isPattern(/^[a-z0-9][a-z0-9._-]*$/),
-);
-
-const ACP_REGISTRY_CDN_HOSTNAME = "cdn.agentclientprotocol.com";
-const ACP_REGISTRY_AGENT_ID_PATTERN = /^[a-z0-9][a-z0-9._-]*$/;
-
-export function officialAcpRegistryIconUrlForAgentId(
-  agentId: string | null | undefined,
-): string | null {
-  if (agentId === null || agentId === undefined || !ACP_REGISTRY_AGENT_ID_PATTERN.test(agentId)) {
-    return null;
-  }
-  return `https://${ACP_REGISTRY_CDN_HOSTNAME}/registry/v1/latest/${agentId}.svg`;
-}
-
-export function resolveOfficialAcpRegistryIconUrl(icon: string | null | undefined): string | null {
-  if (!icon) return null;
-  try {
-    const url = new URL(icon);
-    if (
-      url.protocol !== "https:" ||
-      url.hostname !== ACP_REGISTRY_CDN_HOSTNAME ||
-      url.port !== "" ||
-      url.username !== "" ||
-      url.password !== ""
-    ) {
-      return null;
-    }
-    return url.href;
-  } catch {
-    return null;
-  }
-}
-
-export const AcpRegistryDistribution = Schema.Literals(["binary", "npx", "uvx"]);
-export type AcpRegistryDistribution = typeof AcpRegistryDistribution.Type;
-
-export const AcpRegistryIntegrity = Schema.Literals(["sha256", "registry"]);
-export type AcpRegistryIntegrity = typeof AcpRegistryIntegrity.Type;
-
-export const ACP_REGISTRY_MAX_AGENTS = 512;
-export const ACP_REGISTRY_SEARCH_QUERY_MAX_LENGTH = 120;
-
-export const AcpRegistrySearchInput = Schema.Struct({
-  query: TrimmedString.check(Schema.isMaxLength(ACP_REGISTRY_SEARCH_QUERY_MAX_LENGTH)),
-  limit: Schema.optional(
-    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: ACP_REGISTRY_MAX_AGENTS })),
-  ),
-});
-export type AcpRegistrySearchInput = typeof AcpRegistrySearchInput.Type;
-
 const AcpRegistryUrl = Schema.String.check(Schema.isMaxLength(2_048));
-
-export const AcpRegistrySearchAgent = Schema.Struct({
-  id: AcpRegistryAgentId,
-  name: TrimmedNonEmptyString.check(Schema.isMaxLength(160)),
-  version: TrimmedNonEmptyString.check(Schema.isMaxLength(128)),
-  description: Schema.String.check(Schema.isMaxLength(1_024)),
-  authors: Schema.Array(Schema.String.check(Schema.isMaxLength(256))).check(Schema.isMaxLength(16)),
-  license: Schema.NullOr(Schema.String.check(Schema.isMaxLength(128))),
-  website: Schema.NullOr(AcpRegistryUrl),
-  repository: Schema.NullOr(AcpRegistryUrl),
-  icon: Schema.NullOr(AcpRegistryUrl),
-  distribution: AcpRegistryDistribution,
-  integrity: AcpRegistryIntegrity,
-});
-export type AcpRegistrySearchAgent = typeof AcpRegistrySearchAgent.Type;
-
-export const AcpRegistrySearchResult = Schema.Struct({
-  agents: Schema.Array(AcpRegistrySearchAgent).check(Schema.isMaxLength(ACP_REGISTRY_MAX_AGENTS)),
-});
-export type AcpRegistrySearchResult = typeof AcpRegistrySearchResult.Type;
-
-export const AcpRegistryPrepareInput = Schema.Struct({
-  agentId: AcpRegistryAgentId,
-});
-export type AcpRegistryPrepareInput = typeof AcpRegistryPrepareInput.Type;
-
-export const AcpRegistryPrepareResult = Schema.Struct({
-  agentId: AcpRegistryAgentId,
-  version: TrimmedNonEmptyString.check(Schema.isMaxLength(128)),
-  distribution: AcpRegistryDistribution,
-  prepared: Schema.Literal(true),
-});
-export type AcpRegistryPrepareResult = typeof AcpRegistryPrepareResult.Type;
-
-export const AcpRegistryManagedBinaryUninstallInput = Schema.Struct({
-  agentId: AcpRegistryAgentId,
-});
-export type AcpRegistryManagedBinaryUninstallInput =
-  typeof AcpRegistryManagedBinaryUninstallInput.Type;
-
-export const AcpRegistryManagedBinaryUninstallResult = Schema.Struct({
-  agentId: AcpRegistryAgentId,
-  removed: Schema.Boolean,
-});
-export type AcpRegistryManagedBinaryUninstallResult =
-  typeof AcpRegistryManagedBinaryUninstallResult.Type;
-
 const AcpRegistryProbeText = TrimmedNonEmptyString.check(Schema.isMaxLength(256));
 const AcpRegistryProbeDescription = Schema.NullOr(Schema.String.check(Schema.isMaxLength(1_024)));
 
@@ -125,26 +19,6 @@ export const AcpRegistryProbeAuthMethod = Schema.Struct({
   link: Schema.optionalKey(AcpRegistryUrl),
 });
 export type AcpRegistryProbeAuthMethod = typeof AcpRegistryProbeAuthMethod.Type;
-
-export const AcpRegistryUrlAuthAction = Schema.Struct({
-  elicitationId: AcpRegistryProbeText,
-  url: AcpRegistryUrl,
-  message: Schema.String.check(Schema.isMaxLength(1_024)),
-  createdAt: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(128))),
-  expiresAt: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(128))),
-});
-export type AcpRegistryUrlAuthAction = typeof AcpRegistryUrlAuthAction.Type;
-
-export const AcpRegistryAcceptUrlAuthInput = Schema.Struct({
-  instanceId: ProviderInstanceId,
-  elicitationId: AcpRegistryProbeText,
-});
-export type AcpRegistryAcceptUrlAuthInput = typeof AcpRegistryAcceptUrlAuthInput.Type;
-
-export const AcpRegistryAcceptUrlAuthResult = Schema.Struct({
-  accepted: Schema.Boolean,
-});
-export type AcpRegistryAcceptUrlAuthResult = typeof AcpRegistryAcceptUrlAuthResult.Type;
 
 const AcpRegistrySessionId = TrimmedNonEmptyString.check(Schema.isMaxLength(1_024));
 const AcpRegistrySessionPath = NonBlankString.check(Schema.isMaxLength(4_096));
@@ -215,72 +89,6 @@ export type AcpRegistryDeleteSessionInput = typeof AcpRegistryDeleteSessionInput
 export const AcpRegistryDeleteSessionResult = Schema.Struct({ deleted: Schema.Literal(true) });
 export type AcpRegistryDeleteSessionResult = typeof AcpRegistryDeleteSessionResult.Type;
 
-const AcpRegistryProviderId = TrimmedNonEmptyString.check(Schema.isMaxLength(256));
-const AcpRegistryProviderProtocol = TrimmedNonEmptyString.check(Schema.isMaxLength(64));
-
-export const AcpRegistryConfigurableProvider = Schema.Struct({
-  providerId: AcpRegistryProviderId,
-  supported: Schema.Array(AcpRegistryProviderProtocol).check(Schema.isMaxLength(16)),
-  required: Schema.Boolean,
-  current: Schema.NullOr(
-    Schema.Struct({
-      apiType: AcpRegistryProviderProtocol,
-      baseUrl: AcpRegistryUrl,
-    }),
-  ),
-});
-export type AcpRegistryConfigurableProvider = typeof AcpRegistryConfigurableProvider.Type;
-
-export const AcpRegistryListProvidersInput = Schema.Struct({
-  instanceId: ProviderInstanceId,
-  projectId: ProjectId,
-});
-export type AcpRegistryListProvidersInput = typeof AcpRegistryListProvidersInput.Type;
-
-export const AcpRegistryListProvidersResult = Schema.Struct({
-  providers: Schema.Array(AcpRegistryConfigurableProvider).check(Schema.isMaxLength(64)),
-});
-export type AcpRegistryListProvidersResult = typeof AcpRegistryListProvidersResult.Type;
-
-export const AcpRegistrySetProviderInput = Schema.Struct({
-  instanceId: ProviderInstanceId,
-  projectId: ProjectId,
-  providerId: AcpRegistryProviderId,
-  apiType: AcpRegistryProviderProtocol,
-  baseUrl: AcpRegistryUrl,
-  // Write-only secrets. Provider list responses intentionally cannot carry headers.
-  headers: Schema.optionalKey(
-    Schema.Record(
-      TrimmedNonEmptyString.check(Schema.isMaxLength(128)),
-      Schema.String.check(Schema.isMaxLength(8_192)),
-    ),
-  ),
-});
-export type AcpRegistrySetProviderInput = typeof AcpRegistrySetProviderInput.Type;
-
-export const AcpRegistrySetProviderResult = Schema.Struct({ configured: Schema.Literal(true) });
-export type AcpRegistrySetProviderResult = typeof AcpRegistrySetProviderResult.Type;
-
-export const AcpRegistryDisableProviderInput = Schema.Struct({
-  instanceId: ProviderInstanceId,
-  projectId: ProjectId,
-  providerId: AcpRegistryProviderId,
-});
-export type AcpRegistryDisableProviderInput = typeof AcpRegistryDisableProviderInput.Type;
-
-export const AcpRegistryDisableProviderResult = Schema.Struct({ disabled: Schema.Literal(true) });
-export type AcpRegistryDisableProviderResult = typeof AcpRegistryDisableProviderResult.Type;
-
-export const AcpRegistryLogoutInput = Schema.Struct({
-  instanceId: ProviderInstanceId,
-});
-export type AcpRegistryLogoutInput = typeof AcpRegistryLogoutInput.Type;
-
-export const AcpRegistryLogoutResult = Schema.Struct({
-  loggedOut: Schema.Literal(true),
-});
-export type AcpRegistryLogoutResult = typeof AcpRegistryLogoutResult.Type;
-
 export const AcpRegistryProbeModel = Schema.Struct({
   id: AcpRegistryProbeText,
   name: AcpRegistryProbeText,
@@ -308,18 +116,14 @@ export const AcpRegistryProbeResult = Schema.Struct({
     canList: Schema.Boolean,
     canLoad: Schema.Boolean,
     canResume: Schema.Boolean,
-    canLogout: Schema.Boolean,
     canDelete: Schema.Boolean,
-    canConfigureProviders: Schema.Boolean,
   }).pipe(
     Schema.withDecodingDefault(
       Effect.succeed({
         canList: false,
         canLoad: false,
         canResume: false,
-        canLogout: false,
         canDelete: false,
-        canConfigureProviders: false,
       }),
     ),
   ),
@@ -362,7 +166,6 @@ export class AcpRegistryOperationError extends Schema.TaggedError<AcpRegistryOpe
     authMethods: Schema.optionalKey(
       Schema.Array(AcpRegistryProbeAuthMethod).check(Schema.isMaxLength(32)),
     ),
-    authAction: Schema.optionalKey(AcpRegistryUrlAuthAction),
     /** The T3 thread that owns the native session when only its history copy failed. */
     threadId: Schema.optionalKey(ThreadId),
     cause: Schema.optionalKey(Schema.Defect()),

@@ -16,7 +16,6 @@ const testState = vi.hoisted(() => {
   let connectedEnvironmentIds = ["environment-primary", "environment-ssh"];
   let targetSettings = {
     defaultThreadEnvMode: "local" as "local" | "worktree" | null,
-    newWorktreesStartFromOrigin: false,
     defaultModelSelection: null,
     defaultRuntimeMode: "full-access" as RuntimeMode,
   };
@@ -46,7 +45,7 @@ const testState = vi.hoisted(() => {
     getDraftSessionByLogicalProjectKey: vi.fn(() => storedDraft),
     getDraftSession: vi.fn(() =>
       openDraftRoute === null
-        ? { ...draftSession, promotedTo: null, startFromOrigin: false }
+        ? { ...draftSession, promotedTo: null }
         : {
             logicalProjectKey: "remote-project",
             promotedTo: null,
@@ -109,7 +108,6 @@ const testState = vi.hoisted(() => {
       nextStoredDraft: typeof storedDraft,
       workspaceDefaults = {
         envMode: "local" as "local" | "worktree" | null,
-        startFromOrigin: false,
       },
     ) {
       storedDraft = nextStoredDraft;
@@ -127,7 +125,6 @@ const testState = vi.hoisted(() => {
       connectedEnvironmentIds = ["environment-primary", "environment-ssh"];
       targetSettings = {
         defaultThreadEnvMode: workspaceDefaults.envMode,
-        newWorktreesStartFromOrigin: workspaceDefaults.startFromOrigin,
         defaultModelSelection: null,
         defaultRuntimeMode: "full-access",
       };
@@ -153,7 +150,6 @@ const testServerConfigs = () =>
       {
         settings: {
           ...testState.targetSettings,
-          newWorktreesStartFromOrigin: !testState.targetSettings.newWorktreesStartFromOrigin,
         },
       },
     ],
@@ -170,10 +166,7 @@ vi.mock("../rpc/atomRegistry", () => ({
 }));
 
 vi.mock("@effect/atom-react", () => ({
-  useAtomValue: (atom: unknown) =>
-    atom === "primary-settings"
-      ? { newWorktreesStartFromOrigin: !testState.targetSettings.newWorktreesStartFromOrigin }
-      : testServerConfigs(),
+  useAtomValue: (atom: unknown) => (atom === "primary-settings" ? {} : testServerConfigs()),
 }));
 vi.mock("@t3tools/client-runtime/environment", () => ({
   scopedProjectKey: (ref: { environmentId: string; projectId: string }) =>
@@ -298,7 +291,7 @@ describe.each([
   ],
 ])("useNewThreadHandler with a %s draft", (_, draft) => {
   it("opens the draft before the project file is read, then applies its workspace default", async () => {
-    testState.reset(draft, { envMode: null, startFromOrigin: false });
+    testState.reset(draft, { envMode: null });
     const opened = await useNewThreadHandler()({
       environmentId: "environment-ssh",
       projectId: "project-remote",
@@ -323,7 +316,6 @@ describe.each([
 
     expect(testState.draftStore.setDraftThreadContext).toHaveBeenCalledWith(opened?.draftId, {
       envMode: "worktree",
-      startFromOrigin: false,
     });
   });
 });

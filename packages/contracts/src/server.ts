@@ -1,11 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { AcpRegistryUrlAuthAction } from "./acpRegistry.ts";
-import {
-  type EnvironmentMachineKind,
-  ExecutionEnvironmentDescriptor,
-  ServerSelfUpdateMethod,
-} from "./environment.ts";
+import { type EnvironmentMachineKind, ExecutionEnvironmentDescriptor } from "./environment.ts";
 import { ServerAuthDescriptor } from "./auth.ts";
 import {
   ForwardCompatibleArray,
@@ -23,17 +18,11 @@ import {
   ResolvedKeybindingsConfig,
 } from "./keybindings.ts";
 import { EditorId, FileManagerRevealKind, RemoteOpenTarget } from "./editor.ts";
-import { ManagedPolicySummary } from "./managedPolicy.ts";
 import { ModelCapabilities, ModelCapabilityProfiles, ProviderOptionDescriptor } from "./model.ts";
 import { RuntimeMode } from "./providerPolicy.ts";
 import { HostPressure } from "./resourceTelemetry.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
-import {
-  ServerProviderUsageLimits,
-  type UsageLimitSourceSnapshot,
-  UsageLimitSourceSnapshots,
-} from "./providerUsageLimits.ts";
-import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
+import { ServerProviderUsageLimits } from "./providerUsageLimits.ts";
 import {
   ServerSettings,
   ServerSettingsWirePatch,
@@ -75,10 +64,6 @@ export const ServerProviderAuth = Schema.Struct({
   type: Schema.optional(TrimmedNonEmptyString),
   label: Schema.optional(TrimmedNonEmptyString),
   email: Schema.optional(TrimmedNonEmptyString),
-  action: Schema.optional(AcpRegistryUrlAuthAction),
-  canLogout: Schema.optional(Schema.Boolean),
-  subscriptionSharing: Schema.optional(Schema.Boolean),
-  profileId: Schema.optional(TrimmedNonEmptyString),
   workspaceId: Schema.optional(TrimmedNonEmptyString),
   /** Origin of the custom endpoint the instance sends its requests to. */
   endpoint: Schema.optional(TrimmedNonEmptyString),
@@ -158,22 +143,6 @@ export const ServerProviderWorkspaceSnapshot = Schema.Struct({
 });
 export type ServerProviderWorkspaceSnapshot = typeof ServerProviderWorkspaceSnapshot.Type;
 
-export const PROVIDER_WORKSPACE_SNAPSHOT_TTL_MS = 5 * 60_000;
-
-export function isProviderWorkspaceSnapshotCurrent(
-  snapshot: Pick<ServerProviderWorkspaceSnapshot, "checkedAt">,
-  nowMs: number,
-): boolean {
-  return nowMs - Date.parse(snapshot.checkedAt) < PROVIDER_WORKSPACE_SNAPSHOT_TTL_MS;
-}
-
-/** A pending snapshot keeps what it found before and is rescanned before its TTL. */
-export function isProviderWorkspaceSnapshotPending(
-  snapshot: Pick<ServerProviderWorkspaceSnapshot, "slashCommandsPending" | "modelsPending">,
-): boolean {
-  return snapshot.slashCommandsPending === true || snapshot.modelsPending === true;
-}
-
 /** Whose settings keep a provider from running a mode; "settings" when the source is not known. */
 export const ProviderRuntimeModeLimitReason = Schema.Literals([
   "managed-settings",
@@ -220,50 +189,11 @@ export const ServerProviderCompatibilityStatus = Schema.Literals([
 ]);
 export const ServerProviderCompatibilityAdvisory = Schema.Struct({
   status: ServerProviderCompatibilityStatus,
-  latestVersionStatus: Schema.optionalKey(ServerProviderCompatibilityStatus),
   message: Schema.NullOr(TrimmedNonEmptyString),
   recommendedVersion: Schema.NullOr(TrimmedNonEmptyString),
   recommendedRange: Schema.NullOr(TrimmedNonEmptyString),
 });
 export type ServerProviderCompatibilityAdvisory = typeof ServerProviderCompatibilityAdvisory.Type;
-
-export const ServerProviderVersionAdvisoryStatus = Schema.Literals([
-  "unknown",
-  "current",
-  "behind_latest",
-]);
-export type ServerProviderVersionAdvisoryStatus = typeof ServerProviderVersionAdvisoryStatus.Type;
-
-export const ServerProviderVersionAdvisory = Schema.Struct({
-  status: ServerProviderVersionAdvisoryStatus,
-  currentVersion: Schema.NullOr(TrimmedNonEmptyString),
-  latestVersion: Schema.NullOr(TrimmedNonEmptyString),
-  updateCommand: Schema.NullOr(TrimmedNonEmptyString),
-  canUpdate: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  canInstallVersion: Schema.optionalKey(Schema.Boolean),
-  checkedAt: Schema.NullOr(IsoDateTime),
-  message: Schema.NullOr(TrimmedNonEmptyString),
-});
-export type ServerProviderVersionAdvisory = typeof ServerProviderVersionAdvisory.Type;
-
-export const ServerProviderUpdateStatus = Schema.Literals([
-  "idle",
-  "queued",
-  "running",
-  "succeeded",
-  "failed",
-  "unchanged",
-]);
-export type ServerProviderUpdateStatus = typeof ServerProviderUpdateStatus.Type;
-
-export const ServerProviderUpdateState = Schema.Struct({
-  status: ServerProviderUpdateStatus,
-  startedAt: Schema.NullOr(IsoDateTime),
-  finishedAt: Schema.NullOr(IsoDateTime),
-  message: Schema.NullOr(TrimmedNonEmptyString),
-  output: Schema.NullOr(Schema.String.check(Schema.isMaxLength(10_000))),
-});
-export type ServerProviderUpdateState = typeof ServerProviderUpdateState.Type;
 
 export const ServerProvider = Schema.Struct({
   // Only instanceId is stable enough for provider routing.
@@ -280,13 +210,6 @@ export const ServerProvider = Schema.Struct({
   supportedRuntimeModes: Schema.optional(ForwardCompatibleArray(RuntimeMode)),
   supportsConversationRollback: Schema.optional(Schema.Boolean),
   supportsTextGeneration: Schema.optional(Schema.Boolean),
-  setup: Schema.optional(
-    Schema.Struct({
-      canAuthenticate: Schema.Boolean,
-      canInstall: Schema.Boolean,
-      documentationUrl: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(2_048))),
-    }),
-  ),
   nativeSessions: Schema.optional(
     Schema.Struct({
       canList: Schema.Boolean,
@@ -295,7 +218,6 @@ export const ServerProvider = Schema.Struct({
       canDelete: Schema.optional(Schema.Boolean),
     }),
   ),
-  configurableProviders: Schema.optional(Schema.Boolean),
   runtimePaths: Schema.optionalKey(
     Schema.Struct({
       homePath: TrimmedNonEmptyString,
@@ -334,16 +256,7 @@ export const ServerProvider = Schema.Struct({
    */
   workspaceRescannedAt: Schema.optionalKey(IsoDateTime),
   usageLimits: Schema.optional(ServerProviderUsageLimits),
-  versionAdvisory: Schema.optionalKey(ServerProviderVersionAdvisory),
   compatibilityAdvisory: Schema.optionalKey(ServerProviderCompatibilityAdvisory),
-  updateState: Schema.optionalKey(ServerProviderUpdateState),
-  /**
-   * Stands for the machine slash commands and skills, which are then left out. Sent to clients
-   * that ask for catalog digests; they load both lists with their next cwd snapshot.
-   */
-  catalogDigest: Schema.optionalKey(TrimmedNonEmptyString),
-  /** Set by the client, never sent: the `catalogDigest` its slash commands and skills belong to. */
-  loadedCatalogDigest: Schema.optionalKey(TrimmedNonEmptyString),
 });
 export type ServerProvider = typeof ServerProvider.Type;
 
@@ -543,23 +456,8 @@ export const ServerProviderCheckStamp = Schema.Struct({
   instanceId: ProviderInstanceId,
   checkedAt: Schema.optionalKey(IsoDateTime),
   usageLimitsCheckedAt: Schema.optionalKey(IsoDateTime),
-  versionAdvisoryCheckedAt: Schema.optionalKey(Schema.NullOr(IsoDateTime)),
 });
 export type ServerProviderCheckStamp = typeof ServerProviderCheckStamp.Type;
-
-export const UsageLimitSourceAccountCheckStamp = Schema.Struct({
-  index: NonNegativeInt,
-  id: TrimmedNonEmptyString,
-  checkedAt: IsoDateTime,
-});
-export type UsageLimitSourceAccountCheckStamp = typeof UsageLimitSourceAccountCheckStamp.Type;
-
-export const UsageLimitSourceCheckStamp = Schema.Struct({
-  id: UsageLimitSourceId,
-  checkedAt: Schema.optionalKey(IsoDateTime),
-  accounts: Schema.optionalKey(ForwardCompatibleArray(UsageLimitSourceAccountCheckStamp)),
-});
-export type UsageLimitSourceCheckStamp = typeof UsageLimitSourceCheckStamp.Type;
 
 /** Extracts only the `checkedAt` timestamps that changed between otherwise identical provider snapshots. */
 export function serverProviderCheckStamps(
@@ -576,18 +474,11 @@ export function serverProviderCheckStamps(
       before.usageLimits !== undefined &&
       after.usageLimits !== undefined &&
       before.usageLimits.checkedAt !== after.usageLimits.checkedAt;
-    const versionAdvisoryChanged =
-      before.versionAdvisory !== undefined &&
-      after.versionAdvisory !== undefined &&
-      before.versionAdvisory.checkedAt !== after.versionAdvisory.checkedAt;
-    if (!checkedAtChanged && !usageLimitsChanged && !versionAdvisoryChanged) continue;
+    if (!checkedAtChanged && !usageLimitsChanged) continue;
     stamps.push({
       instanceId: after.instanceId,
       ...(checkedAtChanged ? { checkedAt: after.checkedAt } : {}),
       ...(usageLimitsChanged ? { usageLimitsCheckedAt: after.usageLimits!.checkedAt } : {}),
-      ...(versionAdvisoryChanged
-        ? { versionAdvisoryCheckedAt: after.versionAdvisory!.checkedAt }
-        : {}),
     });
   }
   return stamps;
@@ -611,17 +502,7 @@ export function applyServerProviderCheckStamps(
       provider.usageLimits.checkedAt !== stamp.usageLimitsCheckedAt
         ? { ...provider.usageLimits, checkedAt: stamp.usageLimitsCheckedAt }
         : provider.usageLimits;
-    const versionAdvisory =
-      stamp.versionAdvisoryCheckedAt !== undefined &&
-      provider.versionAdvisory !== undefined &&
-      provider.versionAdvisory.checkedAt !== stamp.versionAdvisoryCheckedAt
-        ? { ...provider.versionAdvisory, checkedAt: stamp.versionAdvisoryCheckedAt }
-        : provider.versionAdvisory;
-    if (
-      checkedAt === provider.checkedAt &&
-      usageLimits === provider.usageLimits &&
-      versionAdvisory === provider.versionAdvisory
-    ) {
+    if (checkedAt === provider.checkedAt && usageLimits === provider.usageLimits) {
       return provider;
     }
     changed = true;
@@ -629,89 +510,7 @@ export function applyServerProviderCheckStamps(
       ...provider,
       checkedAt,
       ...(usageLimits === undefined ? {} : { usageLimits }),
-      ...(versionAdvisory === undefined ? {} : { versionAdvisory }),
     };
-  });
-  return changed ? next : previous;
-}
-
-/** Extracts only the `checkedAt` timestamps that changed between otherwise identical usage-limit snapshots. */
-export function usageLimitSourceCheckStamps(
-  previous: ReadonlyArray<UsageLimitSourceSnapshot>,
-  next: ReadonlyArray<UsageLimitSourceSnapshot>,
-): UsageLimitSourceCheckStamp[] {
-  const stamps: UsageLimitSourceCheckStamp[] = [];
-  for (let index = 0; index < next.length; index += 1) {
-    const before = previous[index];
-    const after = next[index]!;
-    if (before === undefined || before.id !== after.id) continue;
-    const sourceCheckedAtChanged = before.checkedAt !== after.checkedAt;
-    const accounts: UsageLimitSourceAccountCheckStamp[] = [];
-    for (let accountIndex = 0; accountIndex < after.accounts.length; accountIndex += 1) {
-      const prevAccount = before.accounts[accountIndex];
-      const nextAccount = after.accounts[accountIndex]!;
-      if (
-        prevAccount !== undefined &&
-        prevAccount.id === nextAccount.id &&
-        nextAccount.id.trim().length > 0 &&
-        prevAccount.usageLimits.checkedAt !== nextAccount.usageLimits.checkedAt
-      ) {
-        accounts.push({
-          index: accountIndex,
-          id: nextAccount.id,
-          checkedAt: nextAccount.usageLimits.checkedAt,
-        });
-      }
-    }
-    if (!sourceCheckedAtChanged && accounts.length === 0) continue;
-    stamps.push({
-      id: after.id,
-      ...(sourceCheckedAtChanged ? { checkedAt: after.checkedAt } : {}),
-      ...(accounts.length > 0 ? { accounts } : {}),
-    });
-  }
-  return stamps;
-}
-
-/** Applies `usageLimitSourceCheckStamps` while keeping unchanged sources and accounts by reference. */
-export function applyUsageLimitSourceCheckStamps(
-  previous: ReadonlyArray<UsageLimitSourceSnapshot>,
-  stamps: ReadonlyArray<UsageLimitSourceCheckStamp>,
-): ReadonlyArray<UsageLimitSourceSnapshot> {
-  if (stamps.length === 0) return previous;
-  const bySourceId = new Map(stamps.map((stamp) => [stamp.id, stamp]));
-  let changed = false;
-  const next = previous.map((source) => {
-    const stamp = bySourceId.get(source.id);
-    if (stamp === undefined) return source;
-    const checkedAt = stamp.checkedAt ?? source.checkedAt;
-    let accountsChanged = false;
-    let accounts = source.accounts;
-    if (stamp.accounts !== undefined && stamp.accounts.length > 0) {
-      // Forward-compatible decode can drop earlier accounts and shift indices; match by unique id.
-      const accountIndexById = new Map<string, number>();
-      for (let index = 0; index < source.accounts.length; index += 1) {
-        const { id } = source.accounts[index]!;
-        accountIndexById.set(id, accountIndexById.has(id) ? -1 : index);
-      }
-      const updated = [...source.accounts];
-      for (const accountStamp of stamp.accounts) {
-        const targetIndex = accountIndexById.get(accountStamp.id);
-        if (targetIndex === undefined || targetIndex < 0) continue;
-        const existing = updated[targetIndex]!;
-        if (existing.usageLimits.checkedAt !== accountStamp.checkedAt) {
-          updated[targetIndex] = {
-            ...existing,
-            usageLimits: { ...existing.usageLimits, checkedAt: accountStamp.checkedAt },
-          };
-          accountsChanged = true;
-        }
-      }
-      if (accountsChanged) accounts = updated;
-    }
-    if (checkedAt === source.checkedAt && !accountsChanged) return source;
-    changed = true;
-    return { ...source, checkedAt, accounts };
   });
   return changed ? next : previous;
 }
@@ -1068,8 +867,6 @@ export const ServerConfig = Schema.Struct({
   directEndpoints: Schema.optionalKey(ForwardCompatibleArray(ServerDirectEndpoint)),
   observability: ServerObservability,
   settings: ServerSettings,
-  /** Present when an administrator's policy file manages this environment. */
-  managedPolicy: Schema.optionalKey(ManagedPolicySummary),
   shellResumeCompletionMarker: Schema.optionalKey(Schema.Boolean),
   /**
    * The shell can leave idle subagent children out of snapshots (`omitIdleSubagents`), and
@@ -1118,9 +915,7 @@ export const ServerConfig = Schema.Struct({
    * subscriber the same array twice per connect.
    */
   environmentThemes: Schema.optional(Schema.Array(EnvironmentTheme)),
-  /** Stream-only and opt-in; the source stream emits the current set on subscribe. */
-  usageLimitSources: Schema.optional(UsageLimitSourceSnapshots),
-  /** Stream-only and opt-in, like `usageLimitSources`; absent while there is none. */
+  /** Stream-only and opt-in; absent while there is none. */
   hostPressure: Schema.optional(HostPressure),
 });
 export type ServerConfig = typeof ServerConfig.Type;
@@ -1307,20 +1102,6 @@ export const ServerConfigStreamEnvironmentThemesUpdatedEvent = Schema.Struct({
 export type ServerConfigStreamEnvironmentThemesUpdatedEvent =
   typeof ServerConfigStreamEnvironmentThemesUpdatedEvent.Type;
 
-export const ServerConfigUsageLimitSourcesUpdatedPayload = Schema.Struct({
-  sources: UsageLimitSourceSnapshots,
-});
-export type ServerConfigUsageLimitSourcesUpdatedPayload =
-  typeof ServerConfigUsageLimitSourcesUpdatedPayload.Type;
-
-export const ServerConfigStreamUsageLimitSourcesUpdatedEvent = Schema.Struct({
-  version: Schema.Literal(1),
-  type: Schema.Literal("usageLimitSourcesUpdated"),
-  payload: ServerConfigUsageLimitSourcesUpdatedPayload,
-});
-export type ServerConfigStreamUsageLimitSourcesUpdatedEvent =
-  typeof ServerConfigStreamUsageLimitSourcesUpdatedEvent.Type;
-
 export const ServerConfigStreamHostPressureUpdatedEvent = Schema.Struct({
   version: Schema.Literal(1),
   type: Schema.Literal("hostPressureUpdated"),
@@ -1347,7 +1128,6 @@ export type ServerConfigStreamDiscoveryUpdatedEvent =
 
 export const ServerConfigCheckStampsUpdatedPayload = Schema.Struct({
   providers: Schema.optionalKey(ForwardCompatibleArray(ServerProviderCheckStamp)),
-  usageLimitSources: Schema.optionalKey(ForwardCompatibleArray(UsageLimitSourceCheckStamp)),
 });
 export type ServerConfigCheckStampsUpdatedPayload =
   typeof ServerConfigCheckStampsUpdatedPayload.Type;
@@ -1369,26 +1149,20 @@ export const ServerConfigStreamEvent = Schema.Union([
   ServerConfigStreamSettingsUpdatedEvent,
   ServerConfigStreamSettingsPatchedEvent,
   ServerConfigStreamEnvironmentThemesUpdatedEvent,
-  ServerConfigStreamUsageLimitSourcesUpdatedEvent,
   ServerConfigStreamHostPressureUpdatedEvent,
   ServerConfigStreamDiscoveryUpdatedEvent,
   ServerConfigStreamCheckStampsUpdatedEvent,
 ]);
 export type ServerConfigStreamEvent = typeof ServerConfigStreamEvent.Type;
 
-export const ServerSelfUpdateOutcome = Schema.Struct({
-  id: TrimmedNonEmptyString,
-  fromVersion: TrimmedNonEmptyString,
-  targetVersion: TrimmedNonEmptyString,
-  status: Schema.Literals(["committed", "rolled-back", "failed"]),
-  reason: Schema.optionalKey(TrimmedNonEmptyString),
+export const ServerProviderUpdatedPayload = Schema.Struct({
+  providers: ServerProviders,
 });
-export type ServerSelfUpdateOutcome = typeof ServerSelfUpdateOutcome.Type;
+export type ServerProviderUpdatedPayload = typeof ServerProviderUpdatedPayload.Type;
 
 export const ServerLifecycleReadyPayload = Schema.Struct({
   at: IsoDateTime,
   environment: ExecutionEnvironmentDescriptor,
-  updateOutcome: Schema.optionalKey(ServerSelfUpdateOutcome),
 });
 export type ServerLifecycleReadyPayload = typeof ServerLifecycleReadyPayload.Type;
 
@@ -1443,31 +1217,6 @@ export const ServerLifecycleStreamEvent = Schema.Union([
 ]);
 export type ServerLifecycleStreamEvent = typeof ServerLifecycleStreamEvent.Type;
 
-export const ServerProviderUpdatedPayload = Schema.Struct({
-  providers: ServerProviders,
-});
-export type ServerProviderUpdatedPayload = typeof ServerProviderUpdatedPayload.Type;
-
-export const ServerProviderUpdateInput = Schema.Struct({
-  provider: ProviderDriverKind,
-  targetVersion: Schema.optionalKey(TrimmedNonEmptyString),
-  instanceId: Schema.optionalKey(ProviderInstanceId),
-});
-export type ServerProviderUpdateInput = typeof ServerProviderUpdateInput.Type;
-
-export class ServerProviderUpdateError extends Schema.TaggedError<ServerProviderUpdateError>()(
-  "ServerProviderUpdateError",
-  {
-    provider: ProviderDriverKind,
-    reason: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect()),
-  },
-) {
-  override get message(): string {
-    return `Provider update failed for ${this.provider}: ${this.reason}`;
-  }
-}
-
 export const DatabaseMigrationProgress = Schema.Struct({
   current: Schema.Int.check(Schema.isGreaterThan(0)),
   total: Schema.Int.check(Schema.isGreaterThan(0)),
@@ -1479,69 +1228,3 @@ export const ServerStartupStatus = Schema.Struct({
   migration: Schema.NullOr(DatabaseMigrationProgress),
 });
 export type ServerStartupStatus = typeof ServerStartupStatus.Type;
-
-export const ServerNpmReleaseInput = Schema.Struct({
-  spec: Schema.String.check(
-    Schema.isMaxLength(64),
-    Schema.isPattern(/^(?:latest|nightly|\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/),
-  ),
-});
-export type ServerNpmReleaseInput = typeof ServerNpmReleaseInput.Type;
-
-export const ServerNpmRelease = Schema.Struct({
-  version: Schema.String,
-  databaseMigration: Schema.optionalKey(Schema.Int),
-});
-export type ServerNpmRelease = typeof ServerNpmRelease.Type;
-
-export class ServerNpmReleaseError extends Schema.TaggedError<ServerNpmReleaseError>()(
-  "ServerNpmReleaseError",
-  { reason: Schema.String },
-) {
-  override get message(): string {
-    return `Could not check the configured npm registry: ${this.reason}`;
-  }
-}
-
-export const ServerSelfUpdateInput = Schema.Struct({
-  /** Exact npm version, never a dist-tag, so server and client agree on the request. */
-  targetVersion: TrimmedNonEmptyString,
-  /** The target release's highest migration; the host refuses to leave Nightly without it. */
-  targetDatabaseMigration: Schema.optionalKey(Schema.Int),
-  stageOnly: Schema.optionalKey(Schema.Boolean),
-});
-export type ServerSelfUpdateInput = typeof ServerSelfUpdateInput.Type;
-
-export const ServerSelfUpdateResult = Schema.Struct({
-  targetVersion: TrimmedNonEmptyString,
-  method: ServerSelfUpdateMethod,
-  updateId: Schema.optionalKey(TrimmedNonEmptyString),
-});
-export type ServerSelfUpdateResult = typeof ServerSelfUpdateResult.Type;
-
-export const ServerSelfUpdateProgressStage = Schema.Literals(["downloading", "installing"]);
-export type ServerSelfUpdateProgressStage = typeof ServerSelfUpdateProgressStage.Type;
-
-export const ServerSelfUpdateProgressEvent = Schema.Union([
-  Schema.Struct({
-    type: Schema.Literal("progress"),
-    stage: ServerSelfUpdateProgressStage,
-  }),
-  Schema.Struct({
-    type: Schema.Literal("complete"),
-    result: ServerSelfUpdateResult,
-  }),
-]);
-export type ServerSelfUpdateProgressEvent = typeof ServerSelfUpdateProgressEvent.Type;
-
-export class ServerSelfUpdateError extends Schema.TaggedError<ServerSelfUpdateError>()(
-  "ServerSelfUpdateError",
-  {
-    reason: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect()),
-  },
-) {
-  override get message(): string {
-    return `Server update failed: ${this.reason}`;
-  }
-}

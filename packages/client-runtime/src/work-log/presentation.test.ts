@@ -137,16 +137,16 @@ describe("workEntryIndicatesToolFailure", () => {
 describe("resolveWorkEntryToolPresentation", () => {
   it("shows returned MCP errors as failures even in the live activity row", () => {
     const entry: WorkLogPresentationEntry = {
-      id: "clone",
+      id: "create",
       createdAt: "2026-09-19T00:00:00.000Z",
       tone: "tool",
-      label: "T3-code.t3_project_clone",
+      label: "T3-code.t3_project_create",
       toolLifecycleStatus: "inProgress",
       itemType: "dynamic_tool",
       toolData: { output: { isError: true } },
     };
     expect(resolveWorkEntryToolPresentation(entry)?.displayName).toBe(
-      "Failed to clone a repository",
+      "Failed to register a project",
     );
     expect(workEntryDisplayIndicatesToolFailure(entry)).toBe(true);
     const childFailure = {

@@ -20,7 +20,6 @@ import { McpSchema, McpServer, Tool, Toolkit } from "effect/ai";
 import { advertisedJsonSchema } from "./advertisedJsonSchema.ts";
 import { AttachmentToolkit } from "./toolkits/attachment/tools.ts";
 import { EnvironmentToolkit } from "./toolkits/environment/tools.ts";
-import { FeedbackToolkit } from "./toolkits/feedback/tools.ts";
 import { MessageToolkit } from "./toolkits/message/tools.ts";
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
@@ -176,7 +175,6 @@ it("only dispatch and its companion tools take workstation targets", () => {
   const tools = {
     ...AttachmentToolkit.tools,
     ...EnvironmentToolkit.tools,
-    ...FeedbackToolkit.tools,
     ...MessageToolkit.tools,
     ...OrchestratorToolkit.tools,
     ...ProjectToolkit.tools,
@@ -296,10 +294,8 @@ const fullAccessLinkedClient: McpInvocationContext.McpInvocationScope = {
   ...fullAccessClient,
   client: { ...fullAccessClient.client!, linked: true },
 };
-// An administrator's ceiling narrows every client to it.
-const atCeilingClient: McpInvocationContext.McpInvocationScope = {
+const narrowedAutoClient: McpInvocationContext.McpInvocationScope = {
   ...fullAccessClient,
-  runtimeModeCeiling: "auto",
   client: {
     ...fullAccessClient.client!,
     narrowedTo: { runtimeMode: "auto", interactionMode: "default" },
@@ -373,8 +369,8 @@ it.effect.each([
   ["writes_owner_work", ended, {}, "parent_not_active"],
   ["writes_owner_work", readOnlyClient, {}, "capability_denied"],
   ["writes_owner_work", linkedClient, {}, "capability_denied"],
-  ["writes_owner_work", atCeilingClient, {}, "ran"],
-  ["writes_environment", atCeilingClient, {}, "capability_denied"],
+  ["writes_owner_work", narrowedAutoClient, {}, "capability_denied"],
+  ["writes_environment", narrowedAutoClient, {}, "capability_denied"],
 ] as const)("%s from %o with %o: %s", ([tool, scope, args, expected]) =>
   call(tool, scope, args).pipe(
     Effect.map((outcome) => expect(outcome).toBe(expected)),

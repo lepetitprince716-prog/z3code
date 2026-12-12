@@ -2,25 +2,14 @@ import {
   type AuthMcpApprovalDecision,
   type AuthMcpApprovalDetails,
   type AuthMcpClientAccess,
-  isRuntimeModeAbove,
 } from "@t3tools/contracts";
 import { isLoopbackHost } from "@t3tools/shared/loopbackHost";
 
-/**
- * The picker's access, lowered to a managed ceiling: the user's choice, else Auto for a typed
- * code, else Read only, since approving without a code says nothing about what the user wants.
- */
 export function resolveMcpAccess(
   requested: AuthMcpClientAccess | null,
-  ceiling: AuthMcpApprovalDetails["runtimeModeCeiling"],
   hasCode: boolean,
 ): AuthMcpClientAccess {
-  const access = requested ?? (hasCode ? "auto" : "read-only");
-  return access !== "read-only" &&
-    ceiling !== undefined &&
-    isRuntimeModeAbove(access, ceiling.maxRuntimeMode)
-    ? ceiling.maxRuntimeMode
-    : access;
+  return requested ?? (hasCode ? "auto" : "read-only");
 }
 
 /**

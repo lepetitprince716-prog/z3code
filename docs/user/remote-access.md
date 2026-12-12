@@ -2,41 +2,32 @@
 
 Open the server in a browser while your agents run on the workstation. The host must stay awake and running while you work.
 
-## Pair over a LAN or private network
+## Add a workstation to z3connect
 
-- **CLI host**: Run `t3 serve --lan`, then run `t3 pair` to generate a QR code / pairing URL.
-- **Session lifetime**: Paired devices stay signed in while active; sessions unused for 30 days must re-pair.
+1. Start the other server with `t3 serve --lan` on a trusted network. By default, the server accepts connections only from its own machine.
+2. On that workstation, open **Settings → Workstations** and create a pairing link, or run `t3 pair`.
+3. On the machine you want to work from, open **Settings → Workstations → Add workstation**. Paste the link and choose a name. The address in the link must be reachable from your browser.
+4. Leave **Send tasks from here** checked to let agents on this machine propose work for the other one. Uncheck it if you only want to browse and manage its threads yourself.
 
-### Reach one machine several ways
+z3connect connects directly. It needs no account or relay. The browser stores a non-exportable key for each paired workstation. Open the main page over HTTPS or on a loopback address so the browser can use its cryptography APIs.
 
-A host can have multiple routes (LAN, VPN, or an HTTPS URL). T3 Code learns direct routes advertised by the server, connects over the fastest working route, and switches back to higher-priority routes when you return home. Reorder or add routes in **Settings → Environments** (**Add route**).
+A plain HTTP connection does not encrypt messages, files or handoff notes. Use an encrypted private network or put HTTPS in front of the server when other people can see traffic on the network.
 
-## Local servers on a remote environment
+## Send work
 
-T3 Code lists listening ports from your terminals and agents as `http://localhost:<port>`. On a remote environment these addresses belong to the host, so open them from a browser that can reach it. Disable discovery with `T3CODE_PORT_DISCOVERY=0`.
+A task link is one-way. Both workstations must allow links. If you can change settings on both, z3connect can enable them when you pair. If only the browser pairing succeeds, check link permissions and add a task link in **Workstations**.
 
-## Link another environment
+Open a thread's menu and choose **Send to workstation…**. Choose a project and write a brief. Leave the provider and model blank to use the target's defaults. A **dispatch** returns a result to this thread. A **handoff** leaves the work on the other workstation. Neither transfers the full conversation or copies files. Share paths and Git references so the other agent can find the work.
 
-Link two T3 Code machines (beta) so agents on one can launch, message, delegate to, and manage threads on the other.
+An agent's proposed dispatch stays in the sending thread as a draft. You can edit it, discard it or select **Dispatch**. To send proposals automatically, turn on **Dispatch without asking** for a specific workstation or for all linked workstations. The target still enforces the narrower of the link's access and the calling agent's permissions.
 
-1. Enable **Settings → Labs → Linked environments** on **both** machines (or `"linkedEnvironmentsEnabled": true` in `userdata/settings.json`).
-2. On the source machine, open **Settings → Environments → Linked environments → Link** (or drag from one machine's `+` to another on the Environments map, or run `t3 environment link <address> --pairing-code <code> --access <mode>`). Use **Link several…** or `--from <file>` for batch linking.
-3. Links are one-way (tick **Also link … back** for two-way) and do not chain. Links expire after 30 days of inactivity and can be revoked in **Settings → Sharing & access** or **Forget**.
+The card shows updates from the receiving thread. Pair the browser with both workstations to open that thread directly. If one workstation goes offline, the others keep working. z3connect reconnects automatically and resumes following open dispatches.
 
-- **Access boundary**: Agents never get more permissions on the target than the link's access level or their own thread mode. Below Full access, linked agents can only modify threads they started and skip project setup scripts.
-- **Delegation**: Agents can send work to linked machines with `delegate_task`. To open the resulting conversation in your browser, pair the browser directly with that machine.
+## Disconnect or revoke access
 
-## Manage or revoke access
+- Switch a workstation off to keep its saved connection and cached threads.
+- Remove it to end the browser pairing and clear the local cache. If the workstation is offline, revoke the session there when it comes back.
+- Use **Forget** on a task link to stop new dispatches in that direction without ending the browser pairing. Remove both the pairing and the link to disconnect completely.
+- On the receiving workstation, open **Workstations → Authorized clients** to revoke a session.
 
-Manage pairing links and active client sessions in **Settings → Sharing & access** or via `t3 auth --help`.
-
-- **Scoped tokens**: Pass `--scope <scope>` (repeatable) to `t3 pair`, `t3 auth pairing create`, or `t3 auth session issue` to restrict permissions (e.g. `orchestration:read`, `source-control:write`, `filesystem:read`, `filesystem:write`, `terminal:operate`). Re-pair with a fresh link to change an existing client's scopes.
-- Treat pairing URLs and codes as passwords—never paste them into logs or screenshots.
-
-## Desktop app as a remote only
-
-Switch off **Settings → Environments → Local environment** in the desktop app to run with no local server, WSL backend, or incoming connections while continuing to drive remote hosts (if a local background service uses the same T3 home, **Open in** still works locally).
-
-## Troubleshooting
-
-Use **Settings → Environments → Details** to inspect a connection. See [Outside agents](./outside-agents.md) for MCP connections.
+See [Outside agents](./outside-agents.md) for MCP connections.

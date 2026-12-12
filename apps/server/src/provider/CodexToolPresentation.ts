@@ -24,9 +24,7 @@ function normalizedImageUrl(value: unknown): string | undefined {
   if (typeof value !== "string" || value.length > 4096) return undefined;
   try {
     const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:" || url.protocol === "data:"
-      ? url.href
-      : undefined;
+    return url.protocol === "data:" ? url.href : undefined;
   } catch {
     return undefined;
   }
@@ -229,8 +227,6 @@ export const mcpToolPresentation = Effect.fn("CodexToolPresentation.mcpToolPrese
       title: appContext?.actionName,
       serverDisplayName: appContext?.appName,
       source: sourceMetadata,
-      iconUrl: sourceLogo?._tag === "themed-logo" ? sourceLogo.logoUrl : undefined,
-      iconUrlDark: sourceLogo?._tag === "themed-logo" ? sourceLogo.logoUrlDark : undefined,
     });
   },
 );

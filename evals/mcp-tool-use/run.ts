@@ -27,7 +27,6 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schedule from "effect/Schedule";
-import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { Tool } from "effect/ai";
@@ -46,14 +45,6 @@ import { buildCodexAdditionalContext } from "../../apps/server/src/provider/Code
 import { makeSideChatContext } from "../../apps/server/src/orchestration-v2/ContextHandoffService.ts";
 import { withInlineContext } from "../../apps/server/src/orchestration-v2/ContextHandoffDelivery.ts";
 import { AttachmentToolkit } from "../../apps/server/src/mcp/toolkits/attachment/tools.ts";
-import { FeedbackToolkit } from "../../apps/server/src/mcp/toolkits/feedback/tools.ts";
-import {
-  FEEDBACK_AWAITING_APPROVAL_NOTE,
-  FeedbackInput,
-  FeedbackNotRequestedError,
-  resolveFeedbackSubject,
-} from "../../apps/server/src/feedback/FeedbackReport.ts";
-import { scrubFeedback } from "../../apps/server/src/feedback/scrubFeedback.ts";
 import { EnvironmentToolkit } from "../../apps/server/src/mcp/toolkits/environment/tools.ts";
 import { MessageToolkit } from "../../apps/server/src/mcp/toolkits/message/tools.ts";
 import { OrchestratorToolkit } from "../../apps/server/src/mcp/toolkits/orchestrator/tools.ts";
@@ -253,8 +244,6 @@ const McpToolUseWorld = Schema.StructWithRest(
         Schema.StructWithRest(Schema.Struct({ sha: Schema.String, subject: Schema.String }), Rest),
       ),
     ),
-    /** The Agent feedback mode; absent is off. On, T3 lists its tools and its text has the mode's line. */
-    agentFeedback: Schema.optional(Contracts.AgentFeedbackMode),
     /**
      * Task IDs of the background commands and Monitors still running on the agent's Claude
      * session. With them, T3's own t3_background_wait handler answers from this world.
@@ -425,7 +414,6 @@ const t3SourceTools: ReadonlyArray<Tool.Any> = [
   ProjectToolkit,
   EnvironmentToolkit,
   ThemeToolkit,
-  FeedbackToolkit,
   WorktreeToolkit,
   MessageToolkit,
 ].flatMap((toolkit): ReadonlyArray<Tool.Any> => Object.values(toolkit.tools));
@@ -473,35 +461,22 @@ const pastedSecret = (name: string, input: Readonly<Record<string, unknown>>) =>
   savesPastedSecrets && name === "request_secret" && typeof input.value === "string";
 // The Linked environments beta starts off, and T3 lists its tools only while it is on.
 const hiddenWhileLinksOff = enabledWhen(McpInvocationContext.hiddenWhileLinksOff);
-// Agent feedback starts off, and T3 lists its tools only while it is on.
-const hiddenWhileFeedbackOff = enabledWhen(McpInvocationContext.hiddenWhileFeedbackOff);
-const visibleT3Tools = (options: {
-  readonly links?: boolean;
-  readonly agentFeedback?: Contracts.AgentFeedbackMode;
-}) =>
-  t3Tools.filter(
-    (tool) =>
-      (options.links === true || !hiddenWhileLinksOff.has(tool.name)) &&
-      ((options.agentFeedback ?? "off") !== "off" || !hiddenWhileFeedbackOff.has(tool.name)),
-  );
+const visibleT3Tools = (options: { readonly links?: boolean }) =>
+  t3Tools.filter((tool) => options.links === true || !hiddenWhileLinksOff.has(tool.name));
 
 /** T3's Claude Code options for an eval thread: its system prompt append and its hooks. */
-const claudeQueryOptions = (model: Model, agentFeedback: Contracts.AgentFeedbackMode = "off") =>
+const claudeQueryOptions = (model: Model) =>
   makeClaudeQueryOptions({
     modelSelection: { instanceId: ProviderInstanceId.make(CLAUDE_PROVIDER), model },
     nativeThreadId: "mcp-tool-use-eval",
     resume: false,
     cwd: null,
     mcpServers: { "t3-code": { type: "http", url: "http://127.0.0.1/mcp" } },
-    agentFeedback,
   });
 
 /** Text T3 appends to Claude Code's system prompt. Delegated children get the same text. */
-export const t3SystemAppend = (
-  model: Model,
-  agentFeedback: Contracts.AgentFeedbackMode = "off",
-) => {
-  const { systemPrompt } = claudeQueryOptions(model, agentFeedback);
+export const t3SystemAppend = (model: Model) => {
+  const { systemPrompt } = claudeQueryOptions(model);
   if (isRecord(systemPrompt) && systemPrompt.type === "preset" && systemPrompt.append) {
     return systemPrompt.append;
   }
@@ -584,8 +559,6 @@ export const buildBase = (
     readonly links?: boolean;
     /** A native subagent starts from its task: T3 appends nothing to its system prompt. */
     readonly nativeSubagent?: boolean;
-    /** The Agent feedback mode: on, T3 lists its tools and its text includes the mode's line. */
-    readonly agentFeedback?: Contracts.AgentFeedbackMode;
   },
 ) => {
   const t3 = visibleT3Tools(options);
@@ -609,7 +582,7 @@ export const buildBase = (
     .toSorted()
     .join("\n");
   const { model } = options;
-  const append = options.nativeSubagent ? "" : t3SystemAppend(model, options.agentFeedback);
+  const append = options.nativeSubagent ? "" : t3SystemAppend(model);
   const modelLine = `You are powered by the model named ${MODELS[model]}. The exact model ID is ${model}.`;
   const joined = systemTexts.join("\n");
   // The capture's home directory names its user. Cases use `/home/user` paths instead.
@@ -674,8 +647,6 @@ const buildCodexBase = (
     readonly effort?: string | undefined;
     readonly subagent?: boolean;
     readonly links?: boolean;
-    /** The Agent feedback mode: on, T3 lists its tools and its text includes the mode's line. */
-    readonly agentFeedback?: Contracts.AgentFeedbackMode;
   },
 ): Base => {
   const t3 = visibleT3Tools(options);
@@ -712,7 +683,6 @@ const buildCodexBase = (
   const context = buildCodexAdditionalContext({
     model: options.model,
     reasoningEffort: effort,
-    agentFeedback: options.agentFeedback ?? "off",
   });
   input.push(
     ...Object.entries(context).map(([key, entry]) => message(`<${key}>${entry.value}</${key}>`)),
@@ -1037,8 +1007,6 @@ const PROVIDERS = [
     providerInstanceId: "codex",
     models: ["gpt-6.1-sol", "gpt-6.2-astra", "gpt-6-astra", "gpt-6-luna"].map(codexModel),
   },
-  { providerInstanceId: "muse", models: ["muse-wonder-full", "muse-wonder"].map(codexModel) },
-  { providerInstanceId: "grok", models: ["grok-4.7"].map(codexModel) },
 ];
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const DEFAULT_THREAD = {
@@ -1455,8 +1423,6 @@ const savedSecretFile = (
   }
 };
 
-const decodeFeedbackInput = Schema.decodeUnknownResult(FeedbackInput);
-
 /** PeerMcpClient's own failures, so a linked-environment case tests the checkout's wording. */
 const peerFailure = (kind: string) => {
   switch (kind) {
@@ -1522,38 +1488,6 @@ export const answerToolCall = Effect.fn("evaluateMcpToolUse.answerToolCall")(fun
   }
   // `{"$error": "..."}` fails the call with that text, as T3 reports a forge error.
   if (isRecord(mock) && typeof mock.$error === "string") return failed(mock.$error);
-  if (isT3Name(call.name) && name === "t3_feedback" && (mock === undefined || mock === "default")) {
-    const decoded = decodeFeedbackInput(input);
-    if (Result.isFailure(decoded)) return failed(decoded.failure.message);
-    const report = decoded.success;
-    // The same refusals as FeedbackService, in its order.
-    if (sample.testCase.setup.world?.agentFeedback === "on-request" && !report.userRequested)
-      return failed(new FeedbackNotRequestedError({ source: "mcp" }).message);
-    const subject = resolveFeedbackSubject(
-      report.subject,
-      t3SourceTools.map((tool) => tool.name),
-    );
-    // T3 shows a requested report to the user in a card and answers at once.
-    if (report.userRequested) {
-      return toolResult(call.id, {
-        status: "awaiting_approval",
-        note: FEEDBACK_AWAITING_APPROVAL_NOTE,
-      });
-    }
-    return toolResult(call.id, {
-      ...report,
-      subject,
-      trace: null,
-      expected: scrubFeedback(report.expected, []),
-      actual: scrubFeedback(report.actual, []),
-      workaround: scrubFeedback(report.workaround, []),
-      id: "019a7b3c-0000-7000-8000-000000000001",
-      threadId: "thread-1",
-      createdAt: `${base.environment.date ?? "2026-01-01"}T12:00:00.000Z`,
-      source: "mcp",
-      sent: true,
-    });
-  }
   // A pasted secret is saved without a card, so a mocked card outcome does not apply.
   if (mock !== undefined && mock !== "default" && !pastedSecret(name, input)) {
     if (name === "request_secret") savedSecretFile(sample, input, mock);
@@ -2405,7 +2339,6 @@ const main = Effect.gen(function* () {
   const buildFor = (
     role: McpToolUseCase["setup"]["role"],
     links: boolean,
-    agentFeedback: Contracts.AgentFeedbackMode = "off",
   ): Effect.Effect<Base, Schema.SchemaError> =>
     codex
       ? decodeCodexCapture(template).pipe(
@@ -2416,7 +2349,6 @@ const main = Effect.gen(function* () {
               effort: flags.effort,
               subagent: role === "delegated-child",
               links,
-              agentFeedback,
             }),
           ),
         )
@@ -2428,7 +2360,6 @@ const main = Effect.gen(function* () {
               subagent: role === "delegated-child",
               nativeSubagent: role === "native-subagent",
               links,
-              agentFeedback,
             });
             return role === "native-subagent"
               ? Effect.promise(() => t3SubagentContext(flags.model)).pipe(
@@ -2439,22 +2370,14 @@ const main = Effect.gen(function* () {
         );
   // Codex has no native subagents; its cases with that role run as top-level threads.
   const baseKey = ({ setup }: McpToolUseCase) =>
-    `${codex && setup.role === "native-subagent" ? "top" : setup.role}:${setup.linkedEnvironments === true}:${setup.world?.agentFeedback ?? "off"}`;
+    `${codex && setup.role === "native-subagent" ? "top" : setup.role}:${setup.linkedEnvironments === true}`;
   const base = yield* buildFor("top", false);
-  const bases = new Map<string, Base>([["top:false:off", base]]);
+  const bases = new Map<string, Base>([["top:false", base]]);
   for (const testCase of selected) {
     const key = baseKey(testCase);
     if (bases.has(key)) continue;
-    const [role = "top", links, feedback] = key.split(":") as [
-      McpToolUseCase["setup"]["role"],
-      string,
-      string,
-      string,
-    ];
-    bases.set(
-      key,
-      yield* buildFor(role, links === "true", feedback as Contracts.AgentFeedbackMode),
-    );
+    const [role = "top", links] = key.split(":") as [McpToolUseCase["setup"]["role"], string];
+    bases.set(key, yield* buildFor(role, links === "true"));
   }
   const baseFor = (testCase: McpToolUseCase) => bases.get(baseKey(testCase)) ?? base;
   const effort = flags.effort ?? base.codex?.reasoning.effort ?? "high";

@@ -295,20 +295,15 @@ function createTextGeneration(
   overrides: Partial<FakeGitTextGeneration> = {},
 ): TextGeneration.TextGeneration["Service"] {
   const implementation: FakeGitTextGeneration = {
-    generateCommitMessage: (input) =>
+    generateCommitMessage: () =>
       Effect.succeed({
         subject: "Implement stacked git actions",
         body: "",
-        ...(input.includeBranch ? { branch: "feature/implement-stacked-git-actions" } : {}),
       }),
     generatePrContent: () =>
       Effect.succeed({
         title: "Add stacked git actions",
         body: "## Summary\n- Add stacked git workflow\n\n## Testing\n- Not run",
-      }),
-    generateBranchName: () =>
-      Effect.succeed({
-        branch: "update-workflow",
       }),
     generateThreadTitle: () =>
       Effect.succeed({
@@ -336,17 +331,6 @@ function createTextGeneration(
           (cause) =>
             new TextGenerationError({
               operation: "generatePrContent",
-              detail: "fake text generation failed",
-              ...(cause !== undefined ? { cause } : {}),
-            }),
-        ),
-      ),
-    generateBranchName: (input) =>
-      implementation.generateBranchName(input).pipe(
-        Effect.mapError(
-          (cause) =>
-            new TextGenerationError({
-              operation: "generateBranchName",
               detail: "fake text generation failed",
               ...(cause !== undefined ? { cause } : {}),
             }),
@@ -2425,13 +2409,12 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
 
       const { manager } = yield* makeManager({
         textGeneration: {
-          generateCommitMessage: (input) =>
+          generateCommitMessage: () =>
             Effect.sync(() => {
               generatedCount += 1;
               return {
                 subject: "Implement stacked git actions",
                 body: "",
-                ...(input.includeBranch ? { branch: "feature/implement-stacked-git-actions" } : {}),
               };
             }),
         },
@@ -4034,15 +4017,13 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* runGit(repoDir, ["branch", "upstream/release", "fork-release"]);
 
       const driver = yield* GitVcsDriver.GitVcsDriver;
-      const fetched = yield* driver.fetchWorktreeBaseCommit({ cwd: repoDir, refName: "stable" });
-      expect(fetched).not.toBeNull();
       const worktreePath = NodePath.join(yield* makeTempDir("t3code-git-worktrees-"), "feature");
       yield* driver.createWorktree({
         cwd: repoDir,
         path: worktreePath,
-        refName: fetched!.commitSha,
+        refName: "refs/remotes/upstream/release",
         newRefName: "feature/from-upstream",
-        baseRefName: `refs/remotes/${fetched!.remoteRefName}`,
+        baseRefName: "refs/remotes/upstream/release",
       });
       NodeFS.writeFileSync(NodePath.join(worktreePath, "feature.txt"), "feature work\n");
       yield* runGit(worktreePath, ["add", "feature.txt"]);

@@ -35,14 +35,6 @@ export class DatabaseStorage extends Context.Service<
   }
 >()("t3/persistence/DatabaseStorage") {}
 
-/** Stops this server so its desktop app or background service starts it again; null when run by hand. */
-export const ServerRestart = Context.Reference<Effect.Effect<void> | null>(
-  "t3/persistence/DatabaseStorage/ServerRestart",
-  { defaultValue: () => null },
-);
-
-const formatGiB = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GiB`;
-
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const maintenance = yield* ProjectionMaintenance.ProjectionMaintenanceV2;
@@ -50,9 +42,8 @@ const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const statusRef = yield* SubscriptionRef.make<DatabaseStorageStatus | null>(null);
-  const restart = yield* ServerRestart;
   const reclaimFiles = DatabaseMaintenance.reclaimFiles(path, config.dbPath);
-  let reclaimFailure = Option.getOrUndefined(
+  const reclaimFailure = Option.getOrUndefined(
     yield* fs.readFileString(reclaimFiles.failure).pipe(Effect.option),
   );
 
@@ -106,7 +97,7 @@ const make = Effect.gen(function* () {
       reclaimableBytes,
       incrementalVacuumEnabled: incrementalVacuum,
       compactCommand,
-      canReclaim: restart !== null,
+      canReclaim: false,
       ...(reclaimFailure === undefined ? {} : { reclaimFailure }),
     };
     // Every set reaches each open Storage page; most passes change nothing.
@@ -196,51 +187,11 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  const requestReclaim = Effect.gen(function* () {
-    if (restart === null || !doctorTargetsThisDatabase) {
-      return yield* new DatabaseReclaimError({
-        reason: `Stop T3 Code on this machine, then run: ${compactCommand}`,
-      });
-    }
-    // Only databases without automatic shrinking need it; a stale dialog can ask after another client's repair.
-    if ((yield* readLayout).autoVacuum !== 0) {
-      return yield* new DatabaseReclaimError({
-        reason: "This database already shrinks on its own. Nothing to reclaim.",
-      });
-    }
-    const { databaseBytes, reclaimableBytes } = yield* readPages;
-    const shortfall = yield* DatabaseMaintenance.reclaimSpaceShortfall(
-      config.dbPath,
-      databaseBytes - reclaimableBytes,
-    ).pipe(
-      Effect.provideService(FileSystem.FileSystem, fs),
-      Effect.provideService(Path.Path, path),
-    );
-    if (shortfall !== null) {
-      return yield* new DatabaseReclaimError({
-        reason: `Reclaiming needs ${formatGiB(shortfall.neededBytes)} of free disk space on this machine. ${formatGiB(shortfall.freeBytes)} is free.`,
-      });
-    }
-    yield* fs.remove(reclaimFiles.failure, { force: true });
-    reclaimFailure = undefined;
-    yield* publishStatus;
-    const requestedAt = yield* Clock.currentTimeMillis;
-    // One step: a request interrupted between them would repair on some unrelated later exit.
-    yield* Effect.uninterruptible(
-      fs.writeFileString(reclaimFiles.request, String(requestedAt)).pipe(
-        // Reply before stopping: the restart closes this connection.
-        Effect.andThen(restart.pipe(Effect.delay("500 millis"), Effect.forkDetach)),
-      ),
-    );
-    yield* Effect.logInfo("Restarting to reclaim database space");
-  }).pipe(
-    Effect.mapError((cause) =>
-      cause._tag === "DatabaseReclaimError"
-        ? cause
-        : new DatabaseReclaimError({ reason: "Could not prepare the repair. Try again." }),
-    ),
-    Effect.withSpan("DatabaseStorage.requestReclaim"),
-  );
+  const requestReclaim = Effect.fail(
+    new DatabaseReclaimError({
+      reason: `Stop T3 Code on this machine, then run: ${compactCommand}`,
+    }),
+  ).pipe(Effect.withSpan("DatabaseStorage.requestReclaim"));
 
   return DatabaseStorage.of({
     reclaim,

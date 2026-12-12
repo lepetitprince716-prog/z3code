@@ -203,10 +203,6 @@
       "types": "./src/htmlRender.ts",
       "import": "./src/htmlRender.ts"
     },
-    "./favicon": {
-      "types": "./src/favicon.ts",
-      "import": "./src/favicon.ts"
-    },
     "./Struct": {
       "types": "./src/Struct.ts",
       "import": "./src/Struct.ts"
@@ -258,10 +254,6 @@
     "./dpopCommon": {
       "types": "./src/dpopCommon.ts",
       "import": "./src/dpopCommon.ts"
-    },
-    "./telemetryId": {
-      "types": "./src/telemetryId.ts",
-      "import": "./src/telemetryId.ts"
     },
     "./oauthScope": {
       "types": "./src/oauthScope.ts",
@@ -383,10 +375,6 @@
       "types": "./src/AgentScope.ts",
       "import": "./src/AgentScope.ts"
     },
-    "./managedPolicyFile": {
-      "types": "./src/managedPolicyFile.ts",
-      "import": "./src/managedPolicyFile.ts"
-    },
     "./FeatureFlags": {
       "types": "./src/FeatureFlags.ts",
       "import": "./src/FeatureFlags.ts"
@@ -483,10 +471,6 @@
       "types": "./src/hostClassification.ts",
       "import": "./src/hostClassification.ts"
     },
-    "./cliRelease": {
-      "types": "./src/cliRelease.ts",
-      "import": "./src/cliRelease.ts"
-    },
     "./diffCutLines": {
       "types": "./src/diffCutLines.ts",
       "import": "./src/diffCutLines.ts"
@@ -494,22 +478,6 @@
     "./gitPatchPath": {
       "types": "./src/gitPatchPath.ts",
       "import": "./src/gitPatchPath.ts"
-    },
-    "./providerAuthReturnUrl": {
-      "types": "./src/providerAuthReturnUrl.ts",
-      "import": "./src/providerAuthReturnUrl.ts"
-    },
-    "./vendorCliInstall": {
-      "types": "./src/vendorCliInstall.ts",
-      "import": "./src/vendorCliInstall.ts"
-    },
-    "./codexAuthCallback": {
-      "types": "./src/codexAuthCallback.ts",
-      "import": "./src/codexAuthCallback.ts"
-    },
-    "./codexAuthHandoff": {
-      "types": "./src/codexAuthHandoff.ts",
-      "import": "./src/codexAuthHandoff.ts"
     },
     "./oauthCallback": {
       "types": "./src/oauthCallback.ts",
@@ -681,7 +649,6 @@
     "@noble/hashes": "catalog:",
     "@t3tools/contracts": "workspace:*",
     "effect": "catalog:",
-    "ffi-rs": "1.3.2",
     "get-east-asian-width": "^1.6.0",
     "gt-i18n": "2.0.0-samsara.15",
     "hast-util-sanitize": "^5.0.2",

@@ -544,7 +544,6 @@ it.live("listens only on loopback when the server starts without arguments", () 
           env: {
             T3CODE_HOME: baseDir,
             T3CODE_NO_BROWSER: "true",
-            T3CODE_TELEMETRY_ENABLED: "false",
             T3CODE_LOG_LEVEL: "Debug",
           },
           extendEnv: false,

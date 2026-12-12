@@ -39,7 +39,6 @@ import {
   type VcsRemoveWorktreeInput,
   type VcsStatusInput,
   type VcsStatusResult,
-  type WorktreeSubmodules,
 } from "@t3tools/contracts";
 import { isMissingExecutable } from "@t3tools/source-control-core/server/discovery";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -155,21 +154,10 @@ export interface CreateWorktreeProgress {
     completed: number;
     total: number;
   }) => Effect.Effect<void, never>;
-  readonly onSubmodulesStarted?: () => Effect.Effect<void, never>;
-  readonly onSubmodulesDisabled?: (input: {
-    source: "settings" | "t3.json";
-  }) => Effect.Effect<void, never>;
-  readonly onSubmoduleLine?: (line: string) => Effect.Effect<void, never>;
-  readonly onSubmodulesFinished?: (input: {
-    ok: boolean;
-    detail: string | null;
-  }) => Effect.Effect<void, never>;
 }
 
 export interface CreateWorktreeOptions {
   readonly progress?: CreateWorktreeProgress;
-  /** Null or omitted defers to the checkout's t3.json. */
-  readonly submodules?: WorktreeSubmodules | null;
   readonly worktreesDirectory?: string;
   /** Clone the checkout from the macOS worktree checkout cache. */
   readonly fastCheckout?: boolean;
@@ -233,17 +221,6 @@ export interface GitRangeContext {
   diffPatch: string;
 }
 
-export interface GitRenameBranchInput {
-  exactName?: boolean;
-  cwd: string;
-  oldBranch: string;
-  newBranch: string;
-}
-
-export interface GitRenameBranchResult {
-  branch: string;
-}
-
 export interface GitFetchRefInput {
   cwd: string;
   /** A ref on the primary remote, or on `remoteName`, such as a host's change request head ref. */
@@ -294,12 +271,6 @@ export interface GitFetchRemoteTrackingBranchInput {
   remoteBranch: string;
 }
 
-export interface GitFetchRemoteInput {
-  cwd: string;
-  remoteName: string;
-  refName?: string;
-}
-
 export interface GitRemoteExistsInput {
   cwd: string;
   remoteName: string;
@@ -320,11 +291,6 @@ export interface GitResolveRemoteTrackingCommitResult {
   remoteRefName: string;
 }
 
-export interface GitFetchWorktreeBaseCommitInput {
-  cwd: string;
-  refName: string;
-}
-
 export interface GitCreateBranchInput {
   readonly cwd: string;
   readonly branch: string;
@@ -335,11 +301,6 @@ export interface GitWriteConfigValueInput {
   readonly cwd: string;
   readonly key: string;
   readonly value: string;
-}
-
-export interface GitWorktreeBaseRemote {
-  remoteName: string;
-  branchName: string;
 }
 
 export interface GitSetBranchUpstreamInput {
@@ -354,15 +315,6 @@ export interface GitRemoteStatusOptions {
   /** False skips the base-branch lookup and reports `aheadOfDefaultCount` as 0. */
   readonly includeAheadOfDefault?: boolean;
 }
-
-/**
- * Set by a one-time reader, such as the startup automatic pull, that has no later poll to see a
- * slow status fetch land. Its status read waits for a running fetch instead of using the last
- * fetched references after five seconds. The fetch keeps its own safety limit.
- */
-export const AwaitStatusFetch = Context.Reference<boolean>("t3/vcs/AwaitStatusFetch", {
-  defaultValue: () => false,
-});
 
 /**
  * The hooks Git would run for a push from a checkout, and a digest of what the named files hold.
@@ -437,7 +389,6 @@ export class GitVcsDriver extends Context.Service<
     readonly readStatusPoll: (
       cwd: string,
       branch: string | null,
-      refreshUpstream: boolean,
     ) => Effect.Effect<{
       readonly inputStamp: string;
       readonly inputStampAfterLookup: Effect.Effect<string | null>;
@@ -518,14 +469,6 @@ export class GitVcsDriver extends Context.Service<
       input: VcsCreateWorktreeInput,
       options?: CreateWorktreeOptions,
     ) => Effect.Effect<VcsCreateWorktreeResult, GitCommandError>;
-    /**
-     * Checks out a worktree's submodules as worktree creation does, honoring the same setting.
-     * Best effort: a failure is logged and leaves them incomplete.
-     */
-    readonly updateWorktreeSubmodules: (
-      worktreePath: string,
-      options?: Pick<CreateWorktreeOptions, "progress" | "submodules">,
-    ) => Effect.Effect<void>;
     /** Deletes the macOS worktree checkout cache in the background. */
     readonly clearWorktreeCheckoutCache: Effect.Effect<void>;
     /** Force-updates local `branch` to the primary remote's `ref`. */
@@ -551,7 +494,6 @@ export class GitVcsDriver extends Context.Service<
       cwd: string,
       remoteName: string,
     ) => Effect.Effect<string | null, GitCommandError>;
-    readonly fetchRemote: (input: GitFetchRemoteInput) => Effect.Effect<void, GitCommandError>;
     readonly remoteExists: (input: GitRemoteExistsInput) => Effect.Effect<boolean, GitCommandError>;
     readonly remoteBranchExists: (
       input: GitRemoteBranchExistsInput,
@@ -559,16 +501,6 @@ export class GitVcsDriver extends Context.Service<
     readonly resolveRemoteTrackingCommit: (
       input: GitResolveRemoteTrackingCommitInput,
     ) => Effect.Effect<GitResolveRemoteTrackingCommitResult, GitCommandError>;
-    readonly resolveWorktreeBaseRemote: (
-      input: GitFetchWorktreeBaseCommitInput,
-    ) => Effect.Effect<GitWorktreeBaseRemote | null, GitCommandError>;
-    /**
-     * Fetches the configured upstream, explicit remote ref, or origin; null uses the local base.
-     * A caller that already ran `resolveWorktreeBaseRemote` passes its result as `remote`.
-     */
-    readonly fetchWorktreeBaseCommit: (
-      input: GitFetchWorktreeBaseCommitInput & { readonly remote?: GitWorktreeBaseRemote },
-    ) => Effect.Effect<GitResolveRemoteTrackingCommitResult | null, GitCommandError>;
     readonly fetchRemoteBranch: (
       input: GitFetchRemoteBranchInput,
     ) => Effect.Effect<void, GitCommandError>;
@@ -593,9 +525,6 @@ export class GitVcsDriver extends Context.Service<
     readonly deleteLocalBranch: (
       input: GitDeleteLocalBranchInput,
     ) => Effect.Effect<void, GitCommandError>;
-    readonly renameBranch: (
-      input: GitRenameBranchInput,
-    ) => Effect.Effect<GitRenameBranchResult, GitCommandError>;
     readonly createRef: (
       input: VcsCreateRefInput & { readonly startPoint?: string },
     ) => Effect.Effect<VcsCreateRefResult, GitCommandError>;

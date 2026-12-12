@@ -725,7 +725,6 @@ describe("EnvironmentRegistry", () => {
       const error = new ConnectionBlockedError({
         reason: "unsupported",
         detail: "Update the server to use this client.",
-        serverUpdateRequired: true,
       });
       const attempts = yield* Ref.make(0);
       const retryStarted = yield* Deferred.make<void>();
@@ -757,7 +756,6 @@ describe("EnvironmentRegistry", () => {
           target: BEARER_TARGET,
           enabled: true,
           unsupportedReason: error.message,
-          serverUpdateRequired: true,
         });
         expect(yield* Ref.get(attempts)).toBe(1);
 
@@ -766,7 +764,6 @@ describe("EnvironmentRegistry", () => {
         const retrying = (yield* SubscriptionRef.get(registry.entries)).get(environmentId);
         expect(retrying?.enabled).toBe(true);
         expect(retrying?.unsupportedReason).toBeUndefined();
-        expect(retrying?.serverUpdateRequired).toBeUndefined();
         expect((yield* Ref.get(harness.storedDisabled)).has(environmentId)).toBe(false);
 
         yield* Deferred.succeed(retryResult, compatible ? undefined : error);
@@ -782,7 +779,6 @@ describe("EnvironmentRegistry", () => {
           expect((yield* SubscriptionRef.get(registry.entries)).get(environmentId)).toMatchObject({
             enabled: true,
             unsupportedReason: error.message,
-            serverUpdateRequired: true,
           });
           expect((yield* Ref.get(harness.storedDisabled)).has(environmentId)).toBe(false);
           expect(yield* Ref.get(harness.sessions)).toHaveLength(0);

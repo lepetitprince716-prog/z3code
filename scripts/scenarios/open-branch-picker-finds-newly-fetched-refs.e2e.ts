@@ -5,7 +5,7 @@ import { run } from "./shell.ts";
 import { runPromise, test, WEB } from "./t3.ts";
 
 test(
-  "An open branch picker can find a branch the background fetch downloaded",
+  "An open branch picker can find a branch fetched outside the app",
   WEB,
   async ({ t3, app, browser, screen }) => {
     const project = await t3.project("demo", {
@@ -82,13 +82,14 @@ test(
       "Add review base",
     );
     await git("-C", updater, "push", "origin", "HEAD:main", "HEAD:review-target");
+    await git("fetch", "origin");
     await browser.locator('html[data-behind="1"]').waitFor({ state: "attached", timeout: 55_000 });
     await git("show-ref", "--verify", "refs/remotes/origin/review-target");
 
     try {
       await expect(screen.getByRole("option", /^origin\/\s*review-target/)).toBeVisible();
     } finally {
-      await app.screenshot("search-after-background-fetch");
+      await app.screenshot("search-after-external-fetch");
     }
   },
 );

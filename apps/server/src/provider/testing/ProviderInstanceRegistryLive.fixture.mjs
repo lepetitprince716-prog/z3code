@@ -17,57 +17,21 @@ if (process.env.T3_CLAUDE_PROBE_LOG)
 const lines = NodeReadline.createInterface({ input: process.stdin });
 lines.on("line", (line) => {
   const message = JSON.parse(line);
+  if (message.type === "user") {
+    const sessionFlag = process.argv.indexOf("--session-id");
+    process.stdout.write(
+      JSON.stringify({
+        type: "system",
+        subtype: "init",
+        session_id: process.argv[sessionFlag + 1],
+        cwd: process.cwd(),
+        model: "claude-sonnet-4-6",
+        permissionMode: "default",
+      }) + "\n",
+    );
+    return;
+  }
   if (message.type !== "control_request") return;
-  if (message.request?.subtype === "get_usage" && signedOut) {
-    process.stdout.write(
-      JSON.stringify({
-        type: "control_response",
-        response: {
-          subtype: "success",
-          request_id: message.request_id,
-          response: { session: {}, rate_limits_available: false, rate_limits: null },
-        },
-      }) + "\n",
-    );
-    return;
-  }
-  if (message.request?.subtype === "get_usage") {
-    const marker = process.env.T3_CLAUDE_RESET_MARKER;
-    const usageFailsUntil = process.env.T3_CLAUDE_USAGE_FAILS_UNTIL;
-    if (
-      (usageFailsUntil && !NodeFS.existsSync(usageFailsUntil)) ||
-      (process.env.T3_CLAUDE_USAGE_FAILS_AFTER_CLAIM && marker && NodeFS.existsSync(marker))
-    ) {
-      process.stdout.write(
-        JSON.stringify({
-          type: "control_response",
-          response: { subtype: "error", request_id: message.request_id, error: "usage failed" },
-        }) + "\n",
-      );
-      return;
-    }
-    process.stdout.write(
-      JSON.stringify({
-        type: "control_response",
-        response: {
-          subtype: "success",
-          request_id: message.request_id,
-          response: {
-            session: {},
-            subscription_type: "pro",
-            rate_limits_available: true,
-            rate_limits: {
-              five_hour: {
-                utilization: marker && NodeFS.existsSync(marker) ? 0 : 100,
-                resets_at: null,
-              },
-            },
-          },
-        },
-      }) + "\n",
-    );
-    return;
-  }
   if (message.request?.subtype === "get_settings" && process.env.T3_CLAUDE_SETTINGS_UNSUPPORTED) {
     process.stdout.write(
       JSON.stringify({
@@ -110,7 +74,7 @@ lines.on("line", (line) => {
         subtype: "success",
         request_id: message.request_id,
         response: {
-          commands: [],
+          commands: [{ name: "review", description: "Review code", argumentHint: "" }],
           agents: [],
           models: [],
           output_style: "default",

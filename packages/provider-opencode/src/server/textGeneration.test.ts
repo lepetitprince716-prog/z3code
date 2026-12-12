@@ -1,4 +1,4 @@
-import { ProviderInstanceId, settingsSecretLiteral, TextGenerationError } from "@t3tools/contracts";
+import { ProviderInstanceId, TextGenerationError } from "@t3tools/contracts";
 import { OpenCodeSettings } from "../settings.ts";
 import type { OpencodeClient } from "@opencode-ai/sdk/v2";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -74,11 +74,7 @@ const OpenCodeRuntimeTestDouble: OpenCodeRuntime.OpenCodeRuntime["Service"] = {
           runtimeMock.state.closeCalls.push(url);
         }),
       );
-      const effectiveServerPassword = OpenCodeRuntime.resolveOpenCodeServerPassword({
-        external: false,
-        ...(serverPassword !== undefined ? { serverPassword } : {}),
-        ...(environment !== undefined ? { environment } : {}),
-      });
+      const effectiveServerPassword = serverPassword ?? environment?.OPENCODE_SERVER_PASSWORD;
       return {
         url,
         ...(effectiveServerPassword !== undefined
@@ -89,22 +85,6 @@ const OpenCodeRuntimeTestDouble: OpenCodeRuntime.OpenCodeRuntime["Service"] = {
         exitCode: Effect.never,
       };
     }),
-  connectToOpenCodeServer: ({ serverUrl, serverPassword }) =>
-    runtimeMock.state.connectionError
-      ? Effect.fail(
-          new OpenCodeRuntime.OpenCodeRuntimeError({
-            operation: "global.health",
-            detail: runtimeMock.state.connectionError.message,
-            cause: runtimeMock.state.connectionError,
-          }),
-        )
-      : Effect.succeed({
-          url: serverUrl ?? "http://127.0.0.1:4301",
-          ...(serverPassword ? { serverPassword } : {}),
-          version: "1.14.19",
-          exitCode: null,
-          external: Boolean(serverUrl),
-        }),
   runOpenCodeCommand: () => Effect.succeed({ stdout: "", stderr: "", code: 0 }),
   createOpenCodeSdkClient: ({ baseUrl, serverPassword }) =>
     ({
@@ -180,7 +160,6 @@ const OpenCodeRuntimeTestDouble: OpenCodeRuntime.OpenCodeRuntime["Service"] = {
         cause: null,
       }),
     ),
-  loadOpenCodeSkills: () => Effect.succeed([]),
 };
 
 const DEFAULT_TEST_MODEL_SELECTION = {
@@ -195,18 +174,7 @@ const DEFAULT_COMMIT_MESSAGE_INPUT = {
   modelSelection: DEFAULT_TEST_MODEL_SELECTION,
 };
 
-const OPENCODE_TEXT_GENERATION_IDLE_TTL_MS = 30_000;
-
 const layerOpenCodeTextGenerationTest = Layer.succeed(
-  OpenCodeRuntime.OpenCodeRuntime,
-  OpenCodeRuntimeTestDouble,
-).pipe(
-  Layer.provideMerge(TestProviderHost.layer()),
-  Layer.provideMerge(NetService.layer),
-  Layer.provideMerge(NodeServices.layer),
-);
-
-const layerOpenCodeTextGenerationExistingServerTest = Layer.succeed(
   OpenCodeRuntime.OpenCodeRuntime,
   OpenCodeRuntimeTestDouble,
 ).pipe(
@@ -218,16 +186,6 @@ const layerOpenCodeTextGenerationExistingServerTest = Layer.succeed(
 const DEFAULT_OPENCODE_SETTINGS = Schema.decodeSync(OpenCodeSettings)({
   binaryPath: "fake-opencode",
 });
-const EXISTING_SERVER_OPENCODE_SETTINGS = Schema.decodeSync(OpenCodeSettings)({
-  binaryPath: "fake-opencode",
-  serverUrl: "http://127.0.0.1:9999",
-  serverPassword: "secret-password",
-});
-const EXTERNAL_SERVER_WITHOUT_AUTH_OPENCODE_SETTINGS = Schema.decodeSync(OpenCodeSettings)({
-  binaryPath: "fake-opencode",
-  serverUrl: "http://127.0.0.1:9999",
-});
-
 function withOpenCodeTextGeneration<A, E, R>(
   settings: OpenCodeSettings,
   effectFn: (textGeneration: ProviderTextGeneration) => Effect.Effect<A, E, R>,
@@ -237,12 +195,9 @@ function withOpenCodeTextGeneration<A, E, R>(
     const serverOwner = yield* OpenCodeServerOwner.make({
       binaryPath: settings.binaryPath,
       directory: process.cwd(),
-      ...(settingsSecretLiteral(settings.serverPassword)
-        ? { serverPassword: settingsSecretLiteral(settings.serverPassword) }
-        : {}),
       ...(environment ? { environment } : {}),
     });
-    const textGeneration = yield* OpenCodeTextGeneration.makeOpenCodeTextGeneration(settings).pipe(
+    const textGeneration = yield* OpenCodeTextGeneration.makeOpenCodeTextGeneration().pipe(
       Effect.provideService(OpenCodeServerOwner.OpenCodeServerOwner, serverOwner),
     );
     return yield* effectFn(textGeneration);
@@ -251,12 +206,6 @@ function withOpenCodeTextGeneration<A, E, R>(
 
 beforeEach(() => {
   runtimeMock.reset();
-});
-
-const advanceIdleClock = Effect.gen(function* () {
-  yield* Effect.yieldNow;
-  yield* TestClock.adjust(Duration.millis(OPENCODE_TEXT_GENERATION_IDLE_TTL_MS + 1));
-  yield* Effect.yieldNow;
 });
 
 it.layer(layerOpenCodeTextGenerationTest)("OpenCodeTextGeneration", (it) => {
@@ -400,59 +349,3 @@ it.layer(layerOpenCodeTextGenerationTest)("OpenCodeTextGeneration", (it) => {
     ),
   );
 });
-
-it.layer(layerOpenCodeTextGenerationExistingServerTest)(
-  "OpenCodeTextGeneration with configured server URL",
-  (it) => {
-    it.effect("does not send a local environment password to a configured server", () =>
-      withOpenCodeTextGeneration(
-        EXTERNAL_SERVER_WITHOUT_AUTH_OPENCODE_SETTINGS,
-        (textGeneration) =>
-          Effect.gen(function* () {
-            yield* textGeneration.generateCommitMessage(DEFAULT_COMMIT_MESSAGE_INPUT);
-            expect(runtimeMock.state.authHeaders).toEqual([null]);
-          }),
-        { OPENCODE_SERVER_PASSWORD: "local-secret" },
-      ),
-    );
-
-    it.effect("reuses a configured OpenCode server URL without spawning or applying idle TTL", () =>
-      withOpenCodeTextGeneration(EXISTING_SERVER_OPENCODE_SETTINGS, (textGeneration) =>
-        Effect.gen(function* () {
-          yield* textGeneration.generateCommitMessage({
-            cwd: process.cwd(),
-            branch: "feature/opencode-reuse",
-            stagedSummary: "M README.md",
-            stagedPatch: "diff --git a/README.md b/README.md",
-            modelSelection: DEFAULT_TEST_MODEL_SELECTION,
-          });
-          yield* textGeneration.generateCommitMessage({
-            cwd: process.cwd(),
-            branch: "feature/opencode-reuse",
-            stagedSummary: "M README.md",
-            stagedPatch: "diff --git a/README.md b/README.md",
-            modelSelection: DEFAULT_TEST_MODEL_SELECTION,
-          });
-
-          expect(runtimeMock.state.startCalls).toEqual([]);
-          expect(runtimeMock.state.sessionCalls).toEqual([
-            "delete http://127.0.0.1:9999/session",
-            "delete http://127.0.0.1:9999/session",
-          ]);
-          expect(runtimeMock.state.promptUrls).toEqual([
-            "http://127.0.0.1:9999",
-            "http://127.0.0.1:9999",
-          ]);
-          expect(runtimeMock.state.authHeaders).toEqual([
-            `Basic ${btoa("opencode:secret-password")}`,
-            `Basic ${btoa("opencode:secret-password")}`,
-          ]);
-
-          yield* advanceIdleClock;
-
-          expect(runtimeMock.state.closeCalls).toEqual([]);
-        }),
-      ).pipe(Effect.provide(TestClock.layer())),
-    );
-  },
-);

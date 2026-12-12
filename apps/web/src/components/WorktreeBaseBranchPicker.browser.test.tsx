@@ -79,8 +79,6 @@ describe("WorktreeBaseBranchPicker", () => {
         cwd="/repo"
         value=""
         onValueChange={onValueChange}
-        startFromOrigin={false}
-        onStartFromOriginChange={() => {}}
       />
     );
     await using screen = await render(picker());

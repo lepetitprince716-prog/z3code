@@ -58,7 +58,7 @@ const makeServerConfig = Effect.fn(function* (baseDir: string) {
     autoBootstrapProjectFromCwd: false,
     logWebSocketEvents: false,
     port: 0,
-    host: undefined,
+    host: "127.0.0.1",
     staticDir: undefined,
     devUrl: undefined,
     devAllowedOrigins: [],
@@ -97,13 +97,11 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerEnvironmen
           ),
         ),
         Effect.provideService(HostProcess.Arguments, ["node", entry]),
-        Effect.provideService(HostProcess.IsExecutable, false),
         Effect.provideService(HostProcess.Environment, {}),
       );
       expect(descriptor.capabilities.serverInstallation).toEqual(
         platform !== "win32" ? { kind: "npm-global", prefix } : undefined,
       );
-      expect(descriptor.capabilities.serverSelfUpdate).toBeUndefined();
       expect(descriptor.capabilities).toMatchObject({
         settledWorktreeCleanup: true,
         storageCleanupRun: true,

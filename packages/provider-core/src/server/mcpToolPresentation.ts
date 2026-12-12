@@ -1,4 +1,4 @@
-import type { ToolActivityIcon, ToolActivitySource } from "@t3tools/contracts";
+import type { ToolActivitySource } from "@t3tools/contracts";
 import { resolveT3McpToolDefinition } from "@t3tools/shared/t3McpToolPresentation";
 
 export function normalizeMcpText(value: unknown, maxLength = 160): string | undefined {
@@ -24,12 +24,9 @@ export function mcpToolPresentation(input: {
   readonly serverName?: unknown;
   readonly title?: unknown;
   readonly serverDisplayName?: unknown;
-  readonly iconUrl?: unknown;
-  readonly iconUrlDark?: unknown;
   readonly source?: unknown;
 }): {
   readonly title?: string;
-  readonly toolIcon?: ToolActivityIcon;
   readonly toolSource?: ToolActivitySource;
 } {
   const source =
@@ -48,23 +45,12 @@ export function mcpToolPresentation(input: {
     normalizeMcpText(source && Reflect.get(source, "name")) ??
     normalizeMcpText(server.replace(/[_-]+/gu, " ")) ??
     server;
-  const logoUrl =
-    normalizeMcpHttpUrl(input.iconUrl) ??
-    normalizeMcpHttpUrl(source && Reflect.get(source, "logoUrl"));
-  const logoUrlDark =
-    normalizeMcpHttpUrl(input.iconUrlDark) ??
-    normalizeMcpHttpUrl(source && Reflect.get(source, "logoUrlDark"));
-  const icon = logoUrl
-    ? { _tag: "themed-logo" as const, logoUrl, ...(logoUrlDark ? { logoUrlDark } : {}) }
-    : undefined;
   return {
     ...(title ? { title } : {}),
-    ...(icon ? { toolIcon: icon } : {}),
     toolSource: {
       key: `mcp:${server.toLowerCase()}`,
       name,
       kind: "integration",
-      ...(icon ? { icon } : {}),
     },
   };
 }

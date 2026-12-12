@@ -64,7 +64,6 @@ export function resolveLocalFilePath(
 
 export function canFallbackLocalFileToPath(input: {
   readonly runtimeMode: RuntimeMode;
-  readonly runtimeModeCeilingDenial: string | undefined;
   readonly runtimeModeLimits: ReadonlyArray<ProviderRuntimeModeLimit>;
   readonly canInsertComposerText: boolean;
   readonly target: FolderDropTarget;
@@ -73,7 +72,6 @@ export function canFallbackLocalFileToPath(input: {
     input.target !== "remote" &&
     input.canInsertComposerText &&
     input.runtimeMode === "full-access" &&
-    input.runtimeModeCeilingDenial === undefined &&
     !input.runtimeModeLimits.some((limit) => limit.mode === "full-access")
   );
 }

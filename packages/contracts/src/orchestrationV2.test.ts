@@ -12,6 +12,7 @@ import {
   RunAttemptId,
   RunId,
   ScheduledTaskId,
+  ServerSettings,
   ThreadId,
   TrimmedNonEmptyString,
   TurnItemId,
@@ -35,6 +36,7 @@ import {
 } from "./orchestrationV2.ts";
 
 const now = DateTime.makeUnsafe("2026-04-20T00:00:00.000Z");
+const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
 const decodeStoredItem = Schema.decodeUnknownSync(Schema.toCodecJson(OrchestrationV2TurnItem));
 const decodeStoredMove = Schema.decodeUnknownSync(OrchestrationV2ThreadHandoff);
 
@@ -67,6 +69,19 @@ it("decodes stored link requests, move requests, and completed moves", () => {
     completedAt: null,
     updatedAt: DateTime.formatIso(now),
   };
+  const feedback = {
+    type: "feedback_request",
+    feedbackStatus: "sent",
+    preview: {
+      kind: "bug",
+      subject: "Editor",
+      expected: "Open",
+      actual: "Closed",
+      workaround: "",
+      trace: null,
+    },
+  };
+  expect(decodeStoredItem({ ...shared, ...feedback })).toMatchObject(feedback);
   const link = { type: "link_request", reason: "Run work elsewhere", linkStatus: "linked" };
   const request = { type: "handoff_request", handoffStatus: "accepted" };
   expect(decodeStoredItem({ ...shared, ...link })).toMatchObject(link);
@@ -795,4 +810,9 @@ describe("thread stream text-delta contract", () => {
       acceptTextDeltas: true,
     });
   });
+});
+
+it("loads settings saved with agent feedback enabled", () => {
+  const settings = decodeServerSettings({ agentFeedback: { mode: "auto" } });
+  expect(settings).not.toHaveProperty("agentFeedback");
 });

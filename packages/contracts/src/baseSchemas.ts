@@ -21,7 +21,7 @@ export const TrimmedString = Schema.String.pipe(
   ),
 );
 // `make` and encode see untrimmed values; `isNonEmpty` would accept whitespace that encodes to an invalid empty string.
-export const isNonBlank = Schema.makeFilter((value: string) => value.trim().length > 0, {
+const isNonBlank = Schema.makeFilter((value: string) => value.trim().length > 0, {
   expected: "a non-blank string",
   toJsonSchema: () => [{ minLength: 1 }, true],
   arbitraryConstraint: { minLength: 1 },
@@ -363,9 +363,6 @@ export type ClientDeviceType = typeof ClientDeviceType.Type;
 
 export const ClientWebDeployment = Schema.Literals(["hosted", "server"]);
 export type ClientWebDeployment = typeof ClientWebDeployment.Type;
-
-export const ClientConnectionMethod = Schema.Literals(["direct", "ssh", "relay", "unknown"]);
-export type ClientConnectionMethod = typeof ClientConnectionMethod.Type;
 
 export const ProviderItemId = makeEntityId("ProviderItemId");
 export type ProviderItemId = typeof ProviderItemId.Type;

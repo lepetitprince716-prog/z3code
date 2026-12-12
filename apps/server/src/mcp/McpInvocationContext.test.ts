@@ -42,7 +42,7 @@ it.effect("reports a missing capability with the neutral error", () => {
   });
 });
 
-it("acts at an administrator's ceiling for a client approved above it", () => {
+it("respects approved and narrowed client modes", () => {
   const scope = (
     access: McpInvocationContext.McpClientCaller["access"],
     narrowedTo?: McpInvocationContext.ClientModes,
@@ -54,32 +54,11 @@ it("acts at an administrator's ceiling for a client approved above it", () => {
     capabilities: new Set(["orchestration"]),
     issuedAt: 1,
   });
-  const modes = (invocation: McpInvocationContext.McpInvocationScope, ceiling?: "auto") =>
-    McpInvocationContext.clientModeCeiling(
-      McpInvocationContext.withRuntimeModeCeiling(invocation, ceiling).client,
-    );
-
-  expect(modes(scope("full-access"), "auto")).toEqual({
-    runtimeMode: "auto",
-    interactionMode: "default",
-  });
-  // A narrower request and the approved mode still win below the ceiling.
+  const modes = (invocation: McpInvocationContext.McpInvocationScope) =>
+    McpInvocationContext.clientModeCeiling(invocation.client);
   expect(
-    modes(
-      scope("full-access", { runtimeMode: "approval-required", interactionMode: "plan" }),
-      "auto",
-    ),
+    modes(scope("full-access", { runtimeMode: "approval-required", interactionMode: "plan" })),
   ).toEqual({ runtimeMode: "approval-required", interactionMode: "plan" });
-  expect(modes(scope("auto-accept-edits"), "auto").runtimeMode).toBe("auto-accept-edits");
+  expect(modes(scope("auto-accept-edits")).runtimeMode).toBe("auto-accept-edits");
   expect(modes(scope("full-access")).runtimeMode).toBe("full-access");
-  // The scope says what the ceiling is, for a thread caller too.
-  expect(
-    McpInvocationContext.withRuntimeModeCeiling(scope("full-access"), "auto").runtimeModeCeiling,
-  ).toBe("auto");
-  expect(
-    McpInvocationContext.withRuntimeModeCeiling(
-      { ...scope("full-access"), client: undefined },
-      "auto",
-    ).runtimeModeCeiling,
-  ).toBe("auto");
 });

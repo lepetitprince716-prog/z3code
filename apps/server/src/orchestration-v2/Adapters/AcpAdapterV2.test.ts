@@ -96,19 +96,16 @@ import {
   registerMistralVibeAcpExtensions,
 } from "@t3tools/provider-acp-registry/testing";
 
-const DROID_SETTINGS = Schema.decodeSync(AcpRegistrySettings)({ agentId: "factory-droid" });
-const DEVIN_SETTINGS = Schema.decodeSync(AcpRegistrySettings)({ agentId: "devin" });
+const DROID_SETTINGS = Schema.decodeSync(AcpRegistrySettings)({ commandPath: "droid" });
+const DEVIN_SETTINGS = Schema.decodeSync(AcpRegistrySettings)({ commandPath: "devin" });
 const OMP_SETTINGS = Schema.decodeSync(AcpRegistrySettings)({
-  source: "local",
   commandPath: "/usr/local/bin/omp",
   commandArgs: ["acp"],
 });
 const DROID_LOCAL_SETTINGS = Schema.decodeSync(AcpRegistrySettings)({
-  source: "local",
   commandPath: "/opt/droid/bin/droid",
 });
 const OPENCODE_SETTINGS = Schema.decodeSync(AcpRegistrySettings)({
-  source: "local",
   commandPath: "/usr/local/bin/opencode",
   commandArgs: ["acp"],
 });
@@ -3953,9 +3950,8 @@ describe("AcpAdapterV2", () => {
           key: "mcp:weather",
           name: "Weather",
           kind: "integration",
-          icon: { _tag: "themed-logo", logoUrl: "https://example.com/weather.png" },
         });
-        assert.deepEqual(item?.toolIcon, item?.toolSource?.icon);
+        assert.isUndefined(item?.toolIcon);
       }
       assert.isTrue(
         items.some(
@@ -4339,40 +4335,40 @@ describe("AcpAdapterV2", () => {
 
   it.effect.each([
     {
-      name: "warns once per native session for unbridged HTTP servers while keeping gateway-bridged ones",
+      name: "warns once per native session for all skipped HTTP servers",
       environment: {},
       acceptsUnadvertisedHttpMcp: undefined,
-      includeUnbridgedHttp: true,
-      sent: ["t3-code", "local", "notes"],
+      includeHttp: true,
+      sent: ["t3-code", "local"],
       noticed: 2,
     },
     {
-      name: "stays quiet when every HTTP server is bridged through the Labs MCP gateway",
+      name: "stays quiet with only local command servers",
       environment: {},
       acceptsUnadvertisedHttpMcp: undefined,
-      includeUnbridgedHttp: false,
-      sent: ["t3-code", "local", "notes"],
+      includeHttp: false,
+      sent: ["t3-code", "local"],
       noticed: 0,
     },
     {
       name: "stays quiet when the agent advertises http",
       environment: { T3_ACP_MCP_HTTP: "1" },
       acceptsUnadvertisedHttpMcp: undefined,
-      includeUnbridgedHttp: true,
-      sent: ["t3-code", "linear", "local", "sentry", "notes"],
+      includeHttp: true,
+      sent: ["t3-code", "linear", "local", "notes", "sentry"],
       noticed: 0,
     },
     {
       name: "stays quiet when the flavor accepts unadvertised HTTP MCP servers",
       environment: {},
       acceptsUnadvertisedHttpMcp: true,
-      includeUnbridgedHttp: true,
-      sent: ["t3-code", "linear", "local", "sentry", "notes"],
+      includeHttp: true,
+      sent: ["t3-code", "linear", "local", "notes", "sentry"],
       noticed: 0,
     },
   ] as const)(
     "skipped HTTP MCP notice $name",
-    ({ environment, acceptsUnadvertisedHttpMcp, includeUnbridgedHttp, sent, noticed }) =>
+    ({ environment, acceptsUnadvertisedHttpMcp, includeHttp, sent, noticed }) =>
       Effect.gen(function* () {
         const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
         const selfInvocation = yield* resolveSelfInvocation();
@@ -4420,13 +4416,12 @@ describe("AcpAdapterV2", () => {
           authorizationHeader: "Bearer skipped-mcp-token",
           tools: {
             servers: [
-              ...(includeUnbridgedHttp ? [http("linear")] : []),
+              ...(includeHttp ? [http("linear")] : []),
               {
                 name: "local",
                 transport: { type: "stdio" as const, command: "/bin/true", args: [], env: [] },
               },
-              http("notes", `${endpoint}/up/notes`),
-              ...(includeUnbridgedHttp ? [http("sentry")] : []),
+              ...(includeHttp ? [http("notes", `${endpoint}/up/notes`), http("sentry")] : []),
             ],
             disabledSkills: [],
             fingerprint: "skipped-mcp",
@@ -4497,9 +4492,9 @@ describe("AcpAdapterV2", () => {
           notices,
           Array.from({ length: noticed }, () => ({
             message:
-              "MCP servers skipped: linear, sentry\n\n" +
+              "MCP servers skipped: linear, notes, sentry\n\n" +
               "This agent does not accept MCP servers that connect over HTTP, so T3 Code left them out of this session. " +
-              "Local command servers and signed-in servers routed through the Labs MCP gateway still work.",
+              "Local command servers still work.",
             level: "warning",
           })),
           "one notice per native session, not one per turn",
@@ -7519,13 +7514,6 @@ describe("AcpAdapterV2", () => {
                   suppressNormalTool: tool.status !== "failed",
                 }
               : undefined,
-          isCancelledToolCall: Schema.is(
-            Schema.Struct({
-              update: Schema.Struct({
-                toolCallId: Schema.Literals(["native-cancel-tool", "native-unseen-cancel-tool"]),
-              }),
-            }),
-          ),
           makeRuntime: makeMockRuntime({
             childProcessSpawner,
             mockAgentPath: yield* bundledMockAgentPath,
@@ -7632,7 +7620,7 @@ describe("AcpAdapterV2", () => {
             : [],
         )
         .at(-1);
-      assert.equal(failure?.status, "failed");
+      assert.equal(failure?.status, "interrupted");
       const subagent = untilTerminal
         .flatMap((event) =>
           event.type === "turn_item.updated" && event.turnItem.type === "subagent"
@@ -7640,7 +7628,7 @@ describe("AcpAdapterV2", () => {
             : [],
         )
         .at(-1);
-      assert.equal(subagent?.status, "failed");
+      assert.equal(subagent?.status, "interrupted");
       assert.include(
         failure?.type === "command_execution" ? failure.output : "",
         "Permission denied",
@@ -9900,145 +9888,5 @@ describe("AcpAdapterV2", () => {
         `[Attached image "screenshot.png" is saved at: ${screenshotPath}]`,
       );
     }).pipe(Effect.provide(layerTest)),
-  );
-
-  it.live.each(["refused", "stopped"] as const)(
-    "marks a prompt steer with the flavor's _meta and resends it plain unless stopped (%s)",
-    (outcome) =>
-      Effect.gen(function* () {
-        const instanceId = ProviderInstanceId.make("acp-test-steer-prompt-meta");
-        const threadId = ThreadId.make("thread-acp-steer-prompt-meta");
-        const idAllocator = yield* IdAllocator.IdAllocatorV2;
-        const sent: Array<{ readonly text: string; readonly meta: unknown }> = [];
-        const firstStarted = yield* Deferred.make<void>();
-        const firstGate = yield* Deferred.make<EffectAcpSchema.PromptResponse>();
-        const steerSent = yield* Deferred.make<void>();
-        const refuseSteer = yield* Deferred.make<void>();
-        const adapter = yield* makeAcpAdapterV2({
-          instanceId,
-          selfInvocation: yield* resolveSelfInvocation(),
-          flavor: {
-            driver: ACP_TEST_DRIVER,
-            capabilities: AcpProviderCapabilitiesV2,
-            steersWithPrompt: () => true,
-            steerPromptMeta: { agent: { steer: true } },
-            makeRuntime: makeMockRuntime({
-              childProcessSpawner: yield* ChildProcessSpawner.ChildProcessSpawner,
-              mockAgentPath: yield* bundledMockAgentPath,
-              wrapRuntime: (runtime) => ({
-                ...runtime,
-                prompt: (payload, promptOptions) =>
-                  Effect.gen(function* () {
-                    sent.push({
-                      text: payload.prompt
-                        .flatMap((block) => (block.type === "text" ? [block.text] : []))
-                        .join("\n"),
-                      meta: payload._meta,
-                    });
-                    if (promptOptions?.dispatched) {
-                      yield* Deferred.succeed(promptOptions.dispatched, undefined);
-                    }
-                    if (sent.length === 1) {
-                      yield* Deferred.succeed(firstStarted, undefined);
-                      return yield* Deferred.await(firstGate);
-                    }
-                    if (payload._meta !== undefined) {
-                      yield* Deferred.succeed(steerSent, undefined);
-                      yield* Deferred.await(refuseSteer);
-                      // The running turn ends before it reads the steer.
-                      yield* Deferred.succeed(firstGate, {
-                        stopReason: outcome === "stopped" ? "cancelled" : "end_turn",
-                      });
-                      return yield* new EffectAcpErrors.AcpRequestError({
-                        code: -32600,
-                        errorMessage: "No active turn to steer",
-                        method: "session/prompt",
-                      });
-                    }
-                    return { stopReason: "end_turn" as const };
-                  }),
-              }),
-            }),
-          },
-        });
-        const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
-          runtimeMode: "full-access",
-          interactionMode: "default",
-          cwd: process.cwd(),
-        });
-        const modelSelection = { instanceId, model: "default" } as const;
-        const runtime = yield* adapter.openSession({
-          threadId,
-          providerSessionId: ProviderSessionId.make("provider-session-acp-steer-prompt-meta"),
-          modelSelection,
-          runtimePolicy,
-        });
-        assert.isTrue(runtime.providerSession.capabilities.turns.supportsActiveSteering);
-        const providerThread = yield* runtime.ensureThread({
-          threadId,
-          modelSelection,
-          runtimePolicy,
-        });
-        const sessionId = providerThread.nativeThreadRef?.nativeId;
-        if (sessionId == null) return assert.fail("expected native session id");
-        yield* runtime.startTurn(
-          makeTurnInput({
-            threadId,
-            providerThread,
-            instanceId,
-            runtimePolicy,
-            now: yield* DateTime.now,
-            ordinal: 1,
-            messageText: "Start",
-          }),
-        );
-        yield* Deferred.await(firstStarted);
-        const providerTurnId = idAllocator.derive.providerTurn({
-          driver: ACP_TEST_DRIVER,
-          nativeTurnId: acpScopedNativeId(instanceId, `${sessionId}:turn:1`),
-        });
-        yield* runtime.steerTurn({
-          threadId,
-          runId: RunId.make(`run:${threadId}:1`),
-          providerThread,
-          providerTurnId,
-          message: {
-            createdBy: "user",
-            creationSource: "web",
-            messageId: MessageId.make("steer-meta-1"),
-            text: "Also say PINEAPPLE",
-            attachments: [],
-          },
-        });
-        yield* Deferred.await(steerSent);
-        const stop =
-          outcome === "stopped"
-            ? yield* Effect.forkChild(runtime.interruptTurn({ providerThread, providerTurnId }))
-            : undefined;
-        if (stop !== undefined) {
-          // Let Stop mark the turn before the agent refuses the steer.
-          yield* Effect.yieldNow;
-        }
-        yield* Deferred.succeed(refuseSteer, undefined);
-        const terminal = Array.from(
-          yield* runtime.events.pipe(
-            Stream.takeUntil((event) => event.type === "turn.terminal"),
-            Stream.runCollect,
-          ),
-        ).at(-1);
-        if (stop !== undefined) yield* Fiber.join(stop);
-        assert.equal(
-          terminal?.type === "turn.terminal" ? terminal.status : null,
-          outcome === "stopped" ? "interrupted" : "completed",
-        );
-        assert.deepEqual(
-          sent.slice(1).map((prompt) => [prompt.text, prompt.meta]),
-          [
-            ["Also say PINEAPPLE", { agent: { steer: true } }],
-            // A stopped turn never resends the steer.
-            ...(outcome === "stopped" ? [] : [["Also say PINEAPPLE", undefined]]),
-          ],
-        );
-      }).pipe(Effect.provide(layerTest)),
   );
 });

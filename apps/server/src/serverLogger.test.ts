@@ -76,7 +76,7 @@ const layerConfig = (overrides: Partial<ServerConfig.ServerConfig["Service"]>) =
         autoBootstrapProjectFromCwd: false,
         logWebSocketEvents: false,
         port: 0,
-        host: undefined,
+        host: "127.0.0.1",
         staticDir: undefined,
         devUrl: undefined,
         devAllowedOrigins: [],

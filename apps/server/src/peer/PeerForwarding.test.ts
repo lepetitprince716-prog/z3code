@@ -4,10 +4,8 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   EnvironmentId,
-  managedPolicyDeniedMessage,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadShell,
-  type SourceControlCloneRepositoryInput,
   ProjectId,
   ProviderInstanceId,
   RunId,
@@ -19,20 +17,17 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
-import * as SqlClient from "effect/sql/SqlClient";
+
 import { McpSchema, McpServer } from "effect/ai";
 
-import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import type { ProjectionTimelinePageOptions } from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ThreadSearch from "../orchestration-v2/ThreadSearch.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
-import * as SourceControlRepositoryService from "../sourceControl/SourceControlRepositoryService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
-import * as ProjectCloneTracker from "../project/ProjectCloneTracker.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
@@ -59,7 +54,6 @@ interface Seen {
   readonly reads: ReadonlyArray<ProjectionTimelinePageOptions>;
   readonly launches: ReadonlyArray<ThreadLaunch.ThreadLaunchInput>;
   readonly projects: ReadonlyArray<ProjectService.ProjectCreateInput>;
-  readonly clones: ReadonlyArray<SourceControlCloneRepositoryInput>;
   /** Commands dispatched and delegated-task stops, as `<type> <threadId>`. */
   readonly stops: ReadonlyArray<string>;
 }
@@ -69,7 +63,6 @@ const nothingSeen: Seen = {
   reads: [],
   launches: [],
   projects: [],
-  clones: [],
   stops: [],
 };
 
@@ -181,53 +174,40 @@ const boxLaunches = (seen: Ref.Ref<Seen>) =>
       ),
   });
 
-/** B clones and registers whatever it is asked to, and records it. */
 const boxProjects = (seen: Ref.Ref<Seen>) =>
-  Layer.merge(
-    Layer.mock(ProjectService.ProjectService)({
-      getById: (id) =>
-        Effect.succeed(
-          id === boxProject
-            ? Option.some({
-                id,
-                title: "t3code",
-                workspaceRoot: "/box/t3code",
-                defaultModelSelection: null,
-                scripts: [],
-                createdAt: "2026-10-18T00:00:00.000Z",
-                updatedAt: "2026-10-18T00:00:00.000Z",
-                deletedAt: null,
-              })
-            : Option.none(),
-        ),
-      create: (input) =>
-        Ref.update(seen, (current) => ({
-          ...current,
-          projects: [...current.projects, input],
-        })).pipe(
-          Effect.as({
-            id: input.projectId,
-            title: input.title,
-            workspaceRoot: input.workspaceRoot,
-            defaultModelSelection: null,
-            scripts: [],
-            createdAt: "2026-10-18T00:00:00.000Z",
-            updatedAt: "2026-10-18T00:00:00.000Z",
-            deletedAt: null,
-          }),
-        ),
-    }),
-    Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({
-      cloneRepository: (input) =>
-        Ref.update(seen, (current) => ({ ...current, clones: [...current.clones, input] })).pipe(
-          Effect.as({
-            cwd: input.destinationPath,
-            remoteUrl: "https://github.com/pingdotgg/t3code.git",
-            repository: null,
-          }),
-        ),
-    }),
-  );
+  Layer.mock(ProjectService.ProjectService)({
+    getById: (id) =>
+      Effect.succeed(
+        id === boxProject
+          ? Option.some({
+              id,
+              title: "t3code",
+              workspaceRoot: "/box/t3code",
+              defaultModelSelection: null,
+              scripts: [],
+              createdAt: "2026-10-18T00:00:00.000Z",
+              updatedAt: "2026-10-18T00:00:00.000Z",
+              deletedAt: null,
+            })
+          : Option.none(),
+      ),
+    create: (input) =>
+      Ref.update(seen, (current) => ({
+        ...current,
+        projects: [...current.projects, input],
+      })).pipe(
+        Effect.as({
+          id: input.projectId,
+          title: input.title,
+          workspaceRoot: input.workspaceRoot,
+          defaultModelSelection: null,
+          scripts: [],
+          createdAt: "2026-10-18T00:00:00.000Z",
+          updatedAt: "2026-10-18T00:00:00.000Z",
+          deletedAt: null,
+        }),
+      ),
+  });
 
 /**
  * The orchestrator and project toolkits on B's real `/mcp`, behind its real
@@ -263,7 +243,6 @@ const serveBox = (seen: Ref.Ref<Seen>, linkSession: Ref.Ref<string>) =>
       ),
       Layer.provide(Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({})),
       Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
-      Layer.provide(Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({})),
       Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
       Layer.provide(ServerSettings.layerTest()),
       Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
@@ -304,7 +283,6 @@ const makeLaptop = Effect.gen(function* () {
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/projects" }),
     ),
     Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
-    Layer.provide(Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({})),
     Layer.provide(
       ServerConfig.layerTest(process.cwd(), { prefix: "t3-peer-forwarding-laptop-" }).pipe(
         Layer.provide(NodeServices.layer),
@@ -343,7 +321,6 @@ const makeLaptop = Effect.gen(function* () {
         Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({}),
         Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
         Layer.mock(ProjectService.ProjectService)({}),
-        Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({}),
         Layer.mock(SecretRequests.SecretRequests)({}),
         ServerSettings.layerTest(),
         // No thread here delegated to the box, so a send there is no follow-up.
@@ -452,74 +429,6 @@ it.effect("an agent here works on a linked environment's threads within its own 
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
-it.effect("a policy lock stops existing links from reading threads or probing peers", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      const seen = yield* Ref.make<Seen>(nothingSeen);
-      const linkSession = yield* Ref.make("");
-      const b = yield* serveBox(seen, linkSession);
-      const linking = yield* Layer.build(layerLinkingEnvironment(laptop));
-      yield* linkTo(Context.get(linking, PeerLinks.PeerLinks), b);
-      yield* Ref.set(linkSession, (yield* b.linkedSessions)[0]!.sessionId);
-
-      const readThread = Effect.gen(function* () {
-        const forwarding = yield* PeerForwarding.PeerForwarding;
-        return yield* forwarding.readThread(
-          {
-            environmentId: laptop.environmentId,
-            requestNamespace: "client:test",
-            thread: undefined,
-            client: { sessionId: "test", label: "Test", access: "full-access" },
-            capabilities: new Set(["orchestration"]),
-            issuedAt: 1,
-          },
-          box.environmentId,
-          { threadId: boxThread },
-        );
-      }).pipe(
-        Effect.provide(
-          PeerForwarding.layer.pipe(
-            Layer.provide(Layer.mock(ThreadManagement.ThreadManagementService)({})),
-          ),
-        ),
-      );
-      yield* Context.get(linking, ServerSettings.ServerSettingsService).updateSettings({
-        linkedEnvironmentsEnabled: false,
-      });
-      yield* readThread.pipe(Effect.provideContext(linking));
-
-      const policy = {
-        organization: "Example Corp",
-        lockedSettings: ["linkedEnvironmentsEnabled"],
-      };
-      const locked = yield* Layer.build(
-        layerLinkingEnvironment(
-          laptop,
-          Layer.succeed(
-            ServerSecretStore.ServerSecretStore,
-            Context.get(linking, ServerSecretStore.ServerSecretStore),
-          ),
-          Layer.succeed(SqlClient.SqlClient, Context.get(linking, SqlClient.SqlClient)),
-          ServerSettings.layerTest({ linkedEnvironmentsEnabled: false }, policy),
-        ),
-      );
-      yield* Ref.set(b.probes, 0);
-      yield* Ref.set(b.bearers, []);
-      const read = yield* readThread.pipe(Effect.provideContext(locked), Effect.result);
-      const links = yield* Context.get(locked, PeerLinks.PeerLinks).list;
-      const message = managedPolicyDeniedMessage(policy.organization, "linked environments");
-      expect.soft(read).toMatchObject({ _tag: "Failure", failure: { message } });
-      expect
-        .soft(links)
-        .toMatchObject([
-          { environmentId: box.environmentId, status: "unreachable", lastError: message },
-        ]);
-      expect.soft(yield* Ref.get(b.probes)).toBe(0);
-      expect(yield* Ref.get(b.bearers)).toHaveLength(0);
-    }),
-  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
-);
-
 it.effect("keeps a forwarded wait short and its retries scoped to the caller", () =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -611,6 +520,20 @@ it.effect("refuses what a linked environment cannot take before anything leaves"
       });
       expect(failureOf(unknown)).toMatchObject({ code: "invalid_request" });
       expect(yield* Ref.get(b.bearers)).toEqual([]);
+
+      for (const [name, args] of [
+        ["t3_project_create", { title: "local", workspaceRoot: "/projects/local" }],
+        ["t3_thread_launch", { projectId: boxProject, title: "local" }],
+      ] as const) {
+        const error = yield* Effect.flip(
+          a.call("thread:laptop-full", name, { ...args, environmentId: box.environmentId }),
+        );
+        expect(error).toBeInstanceOf(McpSchema.InvalidParams);
+        expect(error.message).toContain('Unknown argument "environmentId"');
+      }
+      expect(yield* Ref.get(b.bearers)).toEqual([]);
+      expect((yield* Ref.get(seen)).projects).toEqual([]);
+      expect((yield* Ref.get(seen)).launches).toEqual([]);
 
       // The box sees only the link's credential, so one that may not control
       // threads here may not reach them there either.
