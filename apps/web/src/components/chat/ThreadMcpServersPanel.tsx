@@ -49,13 +49,7 @@ function DraftMcpServers(props: ThreadMcpServersPanelProps & { readonly draftId:
   const allowlist = useComposerDraftStore(
     (store) => store.getDraftSession(props.draftId)?.mcpServerAllowlist ?? null,
   );
-  return (
-    <ThreadMcpServersControl
-      key={allowlist === null ? "all" : allowlist.join(",")}
-      {...props}
-      allowlist={allowlist}
-    />
-  );
+  return <ThreadMcpServersControl key={props.draftId} {...props} allowlist={allowlist} />;
 }
 
 function ExistingThreadMcpServers(props: ThreadMcpServersPanelProps) {
@@ -72,8 +66,7 @@ function ExistingThreadMcpServers(props: ThreadMcpServersPanelProps) {
   if (driver !== "codex") return null;
   return (
     <ThreadMcpServersControl
-      // A change from elsewhere resets what is being typed here.
-      key={allowlist === null ? "all" : allowlist.join(",")}
+      key={`${props.environmentId}:${props.threadId}`}
       {...props}
       allowlist={allowlist}
     />
@@ -127,8 +120,9 @@ function ThreadMcpServersControl(
   const m = useMessages();
   const saved: Mode =
     props.allowlist === null ? "all" : props.allowlist.length === 0 ? "none" : "only";
-  const [mode, setMode] = useState<Mode>(saved);
-  const [names, setNames] = useState(props.allowlist?.join(", ") ?? "");
+  const [editing, setEditing] = useState<string | null>(null);
+  const mode = editing === null ? saved : "only";
+  const names = editing ?? props.allowlist?.join(", ") ?? "";
   const setAllowlist = useOrchestrationCommand(threadEnvironment.setMcpServerAllowlist, {
     reportFailure: false,
   });
@@ -143,8 +137,7 @@ function ThreadMcpServersControl(
       input: { threadId: props.threadId, mcpServerAllowlist },
     });
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      setMode(saved);
-      setNames(props.allowlist?.join(", ") ?? "");
+      setEditing(null);
       toastManager.add({
         type: "error",
         title: gt`Could not change MCP servers`,
@@ -155,10 +148,14 @@ function ThreadMcpServersControl(
     }
   };
 
+  const choose = (selected: McpServerAllowlist) => {
+    // An empty selection starts no configured servers, even if the chooser is still open.
+    setEditing(selected.length === 0 ? "" : null);
+    if (selected.join(",") !== props.allowlist?.join(",")) void save(selected);
+  };
+
   const saveNames = () => {
-    const parsed = parseMcpServerNames(names);
-    if (parsed.length === 0 || parsed.join(",") === props.allowlist?.join(",")) return;
-    void save(parsed);
+    if (editing !== null) choose(parseMcpServerNames(editing));
   };
 
   return (
@@ -174,7 +171,11 @@ function ThreadMcpServersControl(
           onValueChange={(next) => {
             const value = next[0];
             if (value !== "all" && value !== "only" && value !== "none") return;
-            setMode(value);
+            if (value === "only") {
+              if (mode !== "only") choose([]);
+              return;
+            }
+            setEditing(null);
             if (value === "all" && saved !== "all") void save(null);
             if (value === "none" && saved !== "none") void save([]);
           }}
@@ -194,17 +195,14 @@ function ThreadMcpServersControl(
             <ConfiguredServers
               environmentId={props.environmentId}
               selected={parseMcpServerNames(names)}
-              onChange={(selected) => {
-                setNames(selected.join(", "));
-                void save(selected);
-              }}
+              onChange={choose}
             />
             <Input
               size="sm"
               aria-label={gt`MCP server names, separated by commas`}
               placeholder={gt`Names, separated by commas`}
               value={names}
-              onChange={(event) => setNames(event.target.value)}
+              onChange={(event) => setEditing(event.target.value)}
               onBlur={saveNames}
               onKeyDown={(event) => {
                 if (event.key === "Enter") saveNames();

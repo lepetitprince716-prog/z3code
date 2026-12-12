@@ -85,10 +85,17 @@ it("selects a configured server before sending without touching a live session",
     <ThreadMcpServersPanel environmentId={environmentId} threadId={threadId} draftId={draftId} />,
   );
   await screen.getByRole("button", { name: "Only" }).click();
+  expect(store.getDraftSession(draftId)?.mcpServerAllowlist).toEqual([]);
   await expect.element(screen.getByText("disabled")).not.toBeInTheDocument();
   await expect.element(screen.getByText("unrelated")).not.toBeInTheDocument();
   await screen.getByText("with.dot").click();
   await expect.element(screen.getByRole("checkbox", { name: "with.dot" })).toBeChecked();
+  expect(store.getDraftSession(draftId)?.mcpServerAllowlist).toEqual(["with.dot"]);
+  const names = screen.getByRole("textbox", { name: "MCP server names, separated by commas" });
+  await names.fill("");
+  await userEvent.keyboard("{Enter}");
+  expect(store.getDraftSession(draftId)?.mcpServerAllowlist).toEqual([]);
+  await screen.getByText("with.dot").click();
   expect(store.getDraftSession(draftId)?.mcpServerAllowlist).toEqual(["with.dot"]);
   await screen.getByRole("button", { name: "None" }).click();
   expect(store.getDraftSession(draftId)?.mcpServerAllowlist).toEqual([]);
@@ -111,7 +118,7 @@ it("sends the typed names, none, or every server again", async () => {
     await screen.getByRole("button", { name: "Only" }).click();
     await screen.getByRole("textbox", { name: "MCP server names, separated by commas" }).click();
     await userEvent.keyboard("notes, tracker,, notes{Enter}");
-    expect(state.sent).toEqual([["notes", "tracker"]]);
+    expect(state.sent).toEqual([[], ["notes", "tracker"]]);
   }
 
   state.allowlist = ["notes"];

@@ -892,7 +892,7 @@ const make = Effect.gen(function* () {
 export const layer = Layer.effect(InstructionFiles, make);
 
 /** Codex reads these names where a folder has no AGENTS.md; only plain file names are kept. */
-export function codexFallbackNames(text: string): ReadonlyArray<string> {
+function codexFallbackNames(text: string): ReadonlyArray<string> {
   let parsed: unknown;
   try {
     parsed = parseToml(text);

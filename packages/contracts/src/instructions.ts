@@ -134,7 +134,7 @@ export const InstructionsFileContents = Schema.Struct({
 });
 export type InstructionsFileContents = typeof InstructionsFileContents.Type;
 
-export const INSTRUCTION_FILE_MAX_BYTES = 512 * 1024;
+const INSTRUCTION_FILE_MAX_LENGTH = 512 * 1024;
 
 /** Marks a tool's style inside its own user-level file, where the tool has no style mechanism. */
 export const INSTRUCTION_STYLE_BLOCK_START = "<!-- z3code:style -->";
@@ -143,7 +143,7 @@ export const INSTRUCTION_STYLE_BLOCK_END = "<!-- /z3code:style -->";
 export const InstructionsWriteInput = Schema.Struct({
   projectId: Schema.optionalKey(ProjectId),
   fileId: InstructionFileId,
-  content: Schema.String.check(Schema.isMaxLength(INSTRUCTION_FILE_MAX_BYTES)),
+  content: Schema.String.check(Schema.isMaxLength(INSTRUCTION_FILE_MAX_LENGTH)),
   /** The hash the editor read; null to create a file that does not exist yet. */
   expectedHash: Schema.NullOr(Schema.String),
 });
