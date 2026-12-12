@@ -6909,6 +6909,8 @@
   "e91952ce5869d80c": "now",
   "216ab7514aea1d61": "Start without an agent",
   "f77d000c0710f066": "Turn on",
+  "fc05a3512bf05489": "Checking…",
+  "6c674e0faf41c6f2": "Check installed agents",
   "d45aa3e45e1f98e3": [
     "Checking ",
     {
@@ -6947,7 +6949,7 @@
     },
     " history"
   ],
-  "fc05a3512bf05489": "Checking…",
+  "920c5e84aca64d97": "Not checked",
   "9d9b9624c7bd95df": "Other folders",
   "8ea93270a64cab1d": "Search project contents…",
   "3a69e037cacc240b": ["Search file contents in ", ["project"]],

@@ -350,15 +350,18 @@ function WelcomeHeadline({
 // Each part of the page is one band: its label on the left, its rows on the right.
 function WelcomeSection({
   title,
+  action,
   children,
 }: {
   readonly title: string;
+  readonly action?: ReactNode;
   readonly children: ReactNode;
 }) {
   return (
     <section className="grid gap-x-10 border-b border-border/60 py-4 sm:grid-cols-[6rem_minmax(0,1fr)]">
       <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start sm:justify-start">
         <h2 className="text-sm leading-10 text-muted-foreground">{title}</h2>
+        {action}
       </div>
       <div className="min-w-0">{children}</div>
     </section>
@@ -391,7 +394,7 @@ function AgentsSection({
   // The project scan only reads agents that are on, so turning one on can find more history.
   readonly onImportSourceEnabled: () => void;
 }) {
-  const { serverConfig, checking, readyCount, firstClass, found, available } =
+  const { providers, serverConfig, readyCount, firstClass, found, available } =
     useWelcomeAgents(environmentId);
   const gt = useGT();
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
@@ -402,14 +405,17 @@ function AgentsSection({
   const [moreOpen, setMoreOpen] = useState<boolean | null>(null);
   const [addingProvider, setAddingProvider] = useState(false);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the environment to refresh its provider list when the environment changes
-  useEffect(() => {
-    void refreshProviders({ environmentId, input: {} });
-  }, [environmentId, refreshProviders]);
+  const [checking, setChecking] = useState(false);
+  const checkInstalledAgents = async () => {
+    setChecking(true);
+    try {
+      await refreshProviders({ environmentId, input: {} });
+    } finally {
+      setChecking(false);
+    }
+  };
 
-  // Opened once the finished checks find nothing, since adding an agent is then the task. A first
-  // status can be wrong, so this waits for the checks, and a later check never closes it.
-  if (moreOpen === null && !checking && found.length === 0 && firstClass.length === 0) {
+  if (moreOpen === null && providers != null && found.length === 0 && firstClass.length === 0) {
     setMoreOpen(true);
   }
   const showMore = moreOpen ?? false;
@@ -488,7 +494,19 @@ function AgentsSection({
     <>
       <WelcomeHeadline readyCount={readyCount} label={isPrimary ? null : label} />
       <div className="mt-10 border-t border-border/60">
-        <WelcomeSection title={gt`Agents`}>
+        <WelcomeSection
+          title={gt`Agents`}
+          action={
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={checking}
+              onClick={() => void checkInstalledAgents()}
+            >
+              {checking ? <T>Checking…</T> : <T>Check installed agents</T>}
+            </Button>
+          }
+        >
           {firstClass.map((provider) => (
             <AgentRow
               key={provider.instanceId}
@@ -570,8 +588,8 @@ function AgentsSection({
               environmentLabel={label}
               showMoreProviders
               onOpenChange={setAddingProvider}
-              onCreated={(_instanceId, driver) => {
-                void refreshProviders({ environmentId, input: {} });
+              onCreated={(instanceId, driver) => {
+                void refreshProviders({ environmentId, input: { instanceId } });
                 // A new Claude Code, Codex, or Pi instance can bring more history to import.
                 if (isImportSource(driver)) onImportSourceEnabled();
               }}
@@ -907,7 +925,7 @@ function AgentRow({
           <ReadyMark />
         ) : state === "checking" ? (
           <span className="text-xs text-muted-foreground">
-            <T>Checking…</T>
+            <T>Not checked</T>
           </span>
         ) : (
           action
