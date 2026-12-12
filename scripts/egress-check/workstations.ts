@@ -1,4 +1,4 @@
-// CI assigns the peer a non-loopback test address inside an isolated network namespace.
+// Pair once over loopback and once over an isolated LAN with no route to the internet.
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -49,7 +49,11 @@ async function pair(home: URL, peer: URL) {
     const page = await browser.newPage();
     await page.goto(home.href);
     await page.waitForURL((url) => !url.pathname.startsWith("/pair"));
-    await page.goto(new URL("/settings/connections", home).href);
+    const receive = (workstation: URL) =>
+      page
+        .waitForEvent("websocket", (socket) => new URL(socket.url()).host === workstation.host)
+        .then((socket) => socket.waitForEvent("framereceived"));
+    await Promise.all([receive(home), page.goto(new URL("/settings/connections", home).href)]);
     await page.getByRole("button", { name: "Add workstation", exact: true }).first().click();
     const dialog = page.getByRole("dialog", { name: "Add workstation", exact: true });
     await dialog.getByLabel("Pairing link or host").fill(peer.href);
@@ -63,9 +67,7 @@ async function pair(home: URL, peer: URL) {
           response.request().method() === "POST" &&
           response.ok(),
       ),
-      page
-        .waitForEvent("websocket", (socket) => new URL(socket.url()).host === peer.host)
-        .then((socket) => socket.waitForEvent("framereceived")),
+      receive(peer),
       dialog.getByRole("button", { name: "Add workstation" }).click(),
     ]);
     await page.getByRole("button", { name: "More actions for Build machine" }).first().waitFor();
@@ -82,6 +84,6 @@ Effect.gen(function* () {
     catch: (cause) => new ScenarioError({ message: `Could not pair the workstation: ${cause}` }),
   });
   yield* Console.log(
-    "Chromium paired over HTTP and received WebSocket data from the other workstation.",
+    "Chromium paired over HTTP and received WebSocket data from both workstations.",
   );
 }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, NetService.layer]), NodeRuntime.runMain);

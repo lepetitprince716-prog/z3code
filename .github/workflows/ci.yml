@@ -239,13 +239,18 @@ jobs:
       - name: Check outbound traffic and direct dispatch
         run: node scripts/egress-check/run.ts
 
-      - name: Pair a local Chromium page with an HTTP workstation
+      # Chromium reports the device offline when loopback is the only interface.
+      - name: Pair Chromium with loopback and LAN workstations
         run: |
           sudo unshare --net bash -eu -c '
             ip link set lo up
-            ip address add 192.0.2.2/32 dev lo
-            exec setpriv --reuid="$SUDO_UID" --regid="$SUDO_GID" --clear-groups \
-              env -i HOME="$1" PATH="$2" node scripts/egress-check/workstations.ts 192.0.2.2
+            ip link add lan0 type dummy
+            ip address add 192.0.2.2/24 dev lan0
+            ip link set lan0 up
+            for peer in 127.0.0.1 192.0.2.2; do
+              setpriv --reuid="$SUDO_UID" --regid="$SUDO_GID" --clear-groups \
+                env -i HOME="$1" PATH="$2" node scripts/egress-check/workstations.ts "$peer"
+            done
           ' bash "$HOME" "$PATH"
 
       # Build both revisions here so architecture and runner load affect both measurements.
