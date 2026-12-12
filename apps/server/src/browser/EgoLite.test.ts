@@ -549,6 +549,20 @@ describe("EgoLite", () => {
       },
     );
 
+    it.effect("keeps a handoff visible without keeping its screenshots across hibernation", () => {
+      const outputs: Array<string> = [];
+      return withEgoLite(withSdk("agentDelegatedToUser", outputs), () =>
+        Effect.gen(function* () {
+          const folder = yield* usedBefore;
+          const browser = yield* BrowserBackend;
+          yield* browser.endTaskSpace(threadId, "hibernate");
+          assert.deepStrictEqual(yield* browser.readTaskSpace(threadId), { _tag: "WithUser" });
+          assert.deepStrictEqual(sdkCalls(outputs.at(-1) ?? ""), ["listTaskSpaces"]);
+          assert.deepStrictEqual(yield* (yield* FileSystem.FileSystem).readDirectory(folder), []);
+        }),
+      );
+    });
+
     it.effect("keeps the screenshots when the space could not be finished", () =>
       withEgoLite(
         (input) =>
