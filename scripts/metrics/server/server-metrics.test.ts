@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { regressions } from "../footprint.ts";
 import { compareMetrics, heapRetainers, retainerGrowth, ServerMetrics } from "./report.ts";
 
 type Quiet = {
@@ -38,6 +39,15 @@ const gatedRules = [
   { pattern: /gcPauseMs$/, floor: 10, gate: true },
   { pattern: /./, floor: 300, gate: true },
 ];
+
+it("flags each footprint measure only above ten percent, before rounding", () => {
+  const reference = { startupMs: 90, idleKiB: 2000, buildBytes: 5000 };
+  const limit = { startupMs: 99, idleKiB: 2200, buildBytes: 5500 };
+  expect(regressions(reference, limit)).toEqual([]);
+  for (const key of ["startupMs", "idleKiB", "buildBytes"] as const) {
+    expect(regressions(reference, { ...limit, [key]: limit[key] + 0.01 })).toEqual([key]);
+  }
+});
 
 describe("compareMetrics", () => {
   it.each([
