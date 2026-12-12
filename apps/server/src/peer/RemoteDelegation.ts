@@ -3,8 +3,8 @@ import {
   CommandId,
   type EnvironmentId,
   isHandoffBrief,
-  HandoffCard,
-  HandoffUpdate,
+  type HandoffCard,
+  type HandoffUpdate,
   type HandoffChange,
   type HandoffDecision,
   type HandoffUpdateInput,
@@ -37,7 +37,6 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
-import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Tool from "effect/ai/Tool";
@@ -64,15 +63,38 @@ import { forkParked } from "../serverActivation.ts";
 import * as PeerForwarding from "./PeerForwarding.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 
-const encodeCard = Schema.encodeSync(Schema.fromJsonString(HandoffCard));
-const encodeUpdate = Schema.encodeSync(Schema.fromJsonString(HandoffUpdate));
+const cardDetails = "See thread_read (view:activity) for the full card.";
 
-function handoffPrompt(card: HandoffCard) {
-  return `Workstation ${card.kind}. Quoted record from the sender in "from":\n${encodeCard(card)}\nReport progress with handoff_update and the card id. Start at revision 1. Send returned when the work finishes, including after a background job.`;
+export function handoffPrompt(card: HandoffCard) {
+  const { id, kind, from, task, refs, pointers, brief } = card;
+  const fields = [
+    ["Goal", brief.goal],
+    ["State", brief.currentState],
+    ["Decisions", brief.decisions],
+    ["Blockers", brief.blockers],
+    ["Next", brief.nextSteps],
+  ] as const;
+  const body = fields
+    .filter(([, text]) => text)
+    .map(([label, text]) => `${label}: ${text}`)
+    .join("\n");
+  const limit = 512 + Buffer.byteLength(Object.values(brief).join(""));
+  const heading = `Workstation ${kind} ${id}. Keep your style. Send plain progress via handoff_update from revision 1; report returned on completion, including after a job.\nQuoted from ${from.providerInstanceId}/${from.model} on ${from.environmentId}, thread ${from.threadId}:`;
+  const details =
+    task || refs?.length || pointers?.length ? "\n" + JSON.stringify({ task, refs, pointers }) : "";
+  const prompt = `${heading}${details}\n${body}`;
+  if (Buffer.byteLength(prompt) <= limit) return prompt;
+  const compact = `${heading}\n${cardDetails}\n${body}`;
+  return Buffer.byteLength(compact) <= limit ? compact : undefined;
 }
 
 function handoffResult(cardId: string, update: HandoffUpdate) {
-  return `Handoff ${cardId}. Quoted record from the workstation in "author":\n${encodeUpdate(update)}`;
+  const { author, note, refs, pointers, status } = update;
+  const source = `Handoff ${cardId} (${status}). Keep your own style. Quoted from ${author.providerInstanceId}/${author.model} on ${author.environmentId}, thread ${author.threadId}:`;
+  const details = refs?.length || pointers?.length ? JSON.stringify({ refs, pointers }) : "";
+  return [source, Buffer.byteLength(details) <= 256 ? details : cardDetails, note]
+    .filter(Boolean)
+    .join("\n");
 }
 
 /** How long one follow of a remote task waits on its thread there before checking again. */
@@ -582,6 +604,13 @@ const make = Effect.gen(function* () {
         to: { ...card.to, projectId },
       };
       const message = supportsCards ? handoffPrompt(sent) : task;
+      if (message === undefined) {
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message:
+            "The sender's workstation, thread or model name exceeds the 512-byte card header.",
+        });
+      }
       const useTargetDefaults =
         supportsCards &&
         target.model === undefined &&

@@ -1,5 +1,8 @@
 {
-  "claudeSystemAppendBytes": 3467,
-  "codexAdditionalContextBytes": 2922,
-  "mcpToolListJsonBytes": 32746
+  "upfrontTools": 3,
+  "claudeSystemAppendBytes": 1136,
+  "codexAdditionalContextBytes": 937,
+  "mcpToolListJsonBytes": 17599,
+  "handoffEnvelopeBytes": 448,
+  "handoffBriefBytes": 2048
 }

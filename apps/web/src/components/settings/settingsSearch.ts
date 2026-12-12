@@ -696,6 +696,13 @@ const SETTINGS_SEARCH_ITEMS = [
     desktopOnly: true,
   },
   {
+    id: "generate-thread-titles",
+    title: msg("Generate thread titles"),
+    to: "/settings/threads",
+    scope: "project-defaults",
+    searchTerms: [msg("local first message automatic thread names")],
+  },
+  {
     id: "text-generation-model",
     title: msg("Text generation model"),
     to: "/settings/threads",

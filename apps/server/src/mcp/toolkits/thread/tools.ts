@@ -32,8 +32,7 @@ import * as ThreadManagementService from "../../../orchestration-v2/ThreadManage
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
 const ThreadOrganizeTool = Tool.make("thread_organize", {
-  description:
-    "Pin, snooze, settle, archive, or mark a thread unread. Omit `threadId` for this thread. `snooze` needs `snoozedUntil`. Settling this thread applies at turn end. A failed turn or queued message leaves it active.",
+  description: "Pin, archive, settle, snooze, mark unread or undo.",
   parameters: Schema.Struct({
     threadId: Schema.optional(ThreadId),
     action: Schema.Literals([
@@ -78,8 +77,7 @@ const commandTool = {
 // Its own tool, so a machine with Labs → Thread groups off advertises nothing about groups.
 const ThreadGroupTool = Tool.make("thread_group", {
   ...commandTool,
-  description:
-    "Put a thread in a group, or take it out. Omit `threadId` for this thread. `group` needs `group` {id, name}: threads that share an id form one group across projects and machines. Reuse a group that `thread_list` shows, or use a new UUID and a short topic name. To organize loose threads, list with `allProjects` and group only threads that have no group. A thread in another group needs `ungroup` first.",
+  description: "Group by shared ID. Ungroup before moving.",
   parameters: Schema.Struct({
     threadId: Schema.optional(ThreadId),
     action: Schema.Literals(["group", "ungroup"]),
@@ -99,8 +97,7 @@ const queueEntry = Schema.Struct({
 const QUEUE_READ_ACTIONS = ["list", "read"] as const;
 const QueueTool = Tool.make("queue", {
   ...commandTool,
-  description:
-    "Manage a thread's queued messages. Omit `threadId` for this thread. list: send order, paged by `cursor` and `limit`. read: up to 16,000 chars of one. edit: replace its `text`; attachments stay. cancel. reorder: before `beforeRunId` (null: end). promote_to_steer: steer active `targetRunId` with it now. Writes fail after it leaves the queue.",
+  description: "View or change queued messages.",
   parameters: Schema.Struct({
     action: Schema.Literals([
       ...QUEUE_READ_ACTIONS,
@@ -143,8 +140,7 @@ const question = Schema.Struct({
 });
 const PendingRequestTool = Tool.make("pending_request", {
   ...commandTool,
-  description:
-    "Pending user questions in a thread. Omit `threadId` for this thread. list: their ids; approvals are not listed. read: one by `requestId`. respond: answer one with `answers`; this cannot approve a permission request.",
+  description: "Read or answer questions, not approvals.",
   parameters: Schema.Struct({
     action: Schema.Literals(["list", "read", "respond"]),
     threadId: Schema.optional(ThreadId),
@@ -168,8 +164,7 @@ const threadConfiguration = Schema.Struct({
 });
 const ThreadConfigureTool = Tool.make("thread_configure", {
   ...commandTool,
-  description:
-    "Read a thread's provider, model, and modes, or set its provider, model, and options with `modelSelection`. Omit `threadId` for this thread. Permission modes stay. Values from `orchestrator_capabilities`.",
+  description: "Read or change a thread's model.",
   parameters: Schema.Struct({
     threadId: Schema.optional(ThreadId),
     modelSelection: Schema.optional(ModelSelection),
@@ -180,8 +175,7 @@ const ThreadConfigureTool = Tool.make("thread_configure", {
 
 const ThreadTransferTool = Tool.make("thread_transfer", {
   ...commandTool,
-  description:
-    "Move context between threads. Omit `threadId` for this thread. fork: copy it from `sourcePoint` (default latest stable run) into a new thread with the same setup; no turn runs yet. merge_back: merge it from `sourcePoint` into a related `targetThreadId` in the same project. status: its context transfers.",
+  description: "Fork a thread or merge its context back. No files move.",
   parameters: Schema.Struct({
     action: Schema.Literals(["fork", "merge_back", "status"]),
     threadId: Schema.optional(ThreadId),
@@ -206,8 +200,7 @@ const ThreadTransferTool = Tool.make("thread_transfer", {
 
 const ThreadSearchTool = Tool.make("thread_search", {
   ...commandTool,
-  description:
-    "Search active threads by title, branch, project, then message text. Skips subagent threads. `projectId`: one project, else yours, else all outside a thread. Not exhaustive.",
+  description: "Search thread messages.",
   parameters: Schema.Struct({
     ...OrchestrationSearchThreadsInput.fields,
     projectId: Schema.optional(ProjectId),
@@ -233,8 +226,7 @@ const ThreadSearchTool = Tool.make("thread_search", {
 
 const ScheduledTaskRunTool = Tool.make("run_scheduled_task_now", {
   ...commandTool,
-  description:
-    "Run one scheduled task now. Needs a full-access or default caller. Returns its thread, or null if not started. Success means started, not finished.",
+  description: "Run once outside the schedule.",
   parameters: Schema.Struct({
     taskId: ScheduledTaskId,
   }),
@@ -254,8 +246,7 @@ const ScheduledTaskRunTool = Tool.make("run_scheduled_task_now", {
 
 const SubmitOutputTool = Tool.make("submit_output", {
   ...commandTool,
-  description:
-    "Return this turn's result as data, when the message asked for one. `json`: JSON text matching the schema it gave. A rejection says what did not fit; fix it and call again.",
+  description: "Submit requested output as JSON text.",
   // Stored on the run, which every client of the thread holds.
   parameters: Schema.Struct({ json: Schema.String.check(Schema.isMaxLength(200000)) }),
   success: Schema.Struct({ runId: RunId }),

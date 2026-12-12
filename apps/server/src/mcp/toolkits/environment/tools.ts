@@ -55,8 +55,7 @@ const Machine = Schema.Struct({
 });
 const EnvironmentReadTool = Tool.make("environment_read", {
   ...shared,
-  description:
-    "Read this server's identity, preferences and current machine load. Providers and models: `orchestrator_capabilities`.",
+  description: "Read workstation preferences.",
   success: Schema.Struct({
     environmentId: ExecutionEnvironmentDescriptor.fields.environmentId,
     label: Schema.String,
@@ -71,8 +70,7 @@ const EnvironmentReadTool = Tool.make("environment_read", {
   .annotate(Tool.Destructive, false);
 const EnvironmentPreferencesTool = Tool.make("environment_preferences_update", {
   ...shared,
-  description:
-    "Update environment-wide preferences. Live full-access or default caller thread only. Omitted fields are unchanged; `customInstructions: ''` clears it.",
+  description: "Change workstation preferences.",
   parameters: Schema.Struct({
     defaultThreadEnvMode: ServerSettingsPatch.fields.defaultThreadEnvMode,
     backgroundActivity: Schema.optionalKey(Schema.Struct({ profile: BackgroundActivityProfile })),

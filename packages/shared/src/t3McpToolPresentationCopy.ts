@@ -20,7 +20,6 @@ const DISPLAY_NAMES: ReadonlyMap<string, string> = new Map([
   ["Read a z3code thread", msg("Read a z3code thread")],
   ["Send to a z3code thread", msg("Send to a z3code thread")],
   ["Wait for a z3code thread", msg("Wait for a z3code thread")],
-  ["Stop a workflow", msg("Stop a workflow")],
   ["Update background waits", msg("Update background waits")],
   ["Interrupt a z3code thread", msg("Interrupt a z3code thread")],
   ["Hand off thread to a git worktree", msg("Hand off thread to a git worktree")],
@@ -50,8 +49,6 @@ const DISPLAY_NAMES: ReadonlyMap<string, string> = new Map([
   ["Read environment preferences", msg("Read environment preferences")],
   ["List linked environments", msg("List linked environments")],
   ["Update environment preferences", msg("Update environment preferences")],
-  ["Read themes", msg("Read themes")],
-  ["Set the theme", msg("Set the theme")],
   ["List MCP servers", msg("List MCP servers")],
   ["Set up an MCP server", msg("Set up an MCP server")],
   ["Remove an MCP server", msg("Remove an MCP server")],
@@ -80,6 +77,6 @@ export function resolveT3McpToolPresentation(
   const displayName = DISPLAY_NAMES.get(definition.displayName);
   return {
     displayName: displayName === undefined ? definition.displayName : resolve(displayName),
-    logo: "z3code",
+    logo: "t3-code",
   };
 }

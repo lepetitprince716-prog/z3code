@@ -5637,6 +5637,7 @@ describe("AcpAdapterV2", () => {
               { name: "ELECTRON_RUN_AS_NODE", value: "1" },
               { name: "Z3CODE_ACP_MCP_ENDPOINT", value: "http://127.0.0.1:43123/mcp" },
               { name: "Z3CODE_ACP_MCP_AUTHORIZATION", value: "Bearer target-thread-token" },
+              { name: "Z3CODE_ACP_MCP_TOOL_EXPOSURE", value: "deferred-proxy" },
             ],
           },
         ],

@@ -286,6 +286,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       : []),
     ...(settings.confirmQuit !== DEFAULT_UNIFIED_SETTINGS.confirmQuit ? [gt`Quit shortcut`] : []),
     ...(isTextGenerationModelDirty ? [gt`Text generation model`] : []),
+    ...(settings.generateThreadTitles ? [gt`Generate thread titles`] : []),
     ...(settings.thinkingTranslation !== DEFAULT_UNIFIED_SETTINGS.thinkingTranslation
       ? [gt`Thinking translation`]
       : []),
@@ -390,6 +391,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       confirmThreadUnpin: DEFAULT_UNIFIED_SETTINGS.confirmThreadUnpin,
       confirmQuit: DEFAULT_UNIFIED_SETTINGS.confirmQuit,
       textGenerationModelSelection: DEFAULT_UNIFIED_SETTINGS.textGenerationModelSelection,
+      generateThreadTitles: DEFAULT_UNIFIED_SETTINGS.generateThreadTitles,
       threadTitleInstructions: DEFAULT_UNIFIED_SETTINGS.threadTitleInstructions,
       thinkingTranslation: DEFAULT_UNIFIED_SETTINGS.thinkingTranslation,
       sidebarRowLayout: DEFAULT_UNIFIED_SETTINGS.sidebarRowLayout,
@@ -1505,6 +1507,21 @@ export function ThreadsSettingsPanel() {
       ) : null}
 
       <SettingsSection id="text-generation" title={gt`Text generation`}>
+        <SettingsRow
+          serverScoped
+          settingKeys={["generateThreadTitles"]}
+          {...setting("generate-thread-titles")}
+          description={gt`Use the text generation model to name new threads. When off, the first message supplies the title locally. You can still regenerate a title on request.`}
+          control={
+            <ScopedSwitch
+              settingKeys={["generateThreadTitles"]}
+              checked={settings.generateThreadTitles}
+              disabled={!hasServerTargets}
+              onCheckedChange={(checked) => updateSettings({ generateThreadTitles: checked })}
+              aria-label={gt`Generate thread titles`}
+            />
+          }
+        />
         <SettingsRow
           serverScoped
           settingKeys={["textGenerationModelSelection"]}

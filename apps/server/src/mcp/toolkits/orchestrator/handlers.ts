@@ -53,26 +53,6 @@ const handlers = {
       return yield* service.cancelTask(scope, input);
     }),
   ),
-  workflow_stop: McpToolAccess.writesThreads(
-    (input) => [input.threadId],
-    (input) =>
-      Effect.gen(function* () {
-        const { threads } = yield* readCaller();
-        return yield* threads.stopWorkflow(input).pipe(
-          Effect.as({}),
-          Effect.mapError(
-            (cause) =>
-              new OrchestratorMcpFailure({
-                code:
-                  cause.reason === "unavailable" || cause.reason === "stop-failed"
-                    ? "orchestration_error"
-                    : "invalid_request",
-                message: cause.message,
-              }),
-          ),
-        );
-      }),
-  ),
   // Claude can start a turn by itself before z3code starts its run, so a live-run check would refuse the mark.
   background_wait: McpToolAccess.readsAsCaller((input) =>
     Effect.gen(function* () {

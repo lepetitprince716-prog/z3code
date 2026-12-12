@@ -465,8 +465,7 @@ export interface AcpAdapterV2Flavor {
   >["_meta"];
   readonly mcpOverHttp?: boolean;
   /**
-   * The agent has no tool search of its own, so z3code lists optional tools on demand.
-   * `"proxy"` keeps a fixed core set plus `tool_search` and `tool_call` for agents that freeze tools per turn.
+   * Use a fixed toolbox unless the agent can discover new tools over HTTP (`true`).
    */
   readonly deferMcpTools?: boolean | "proxy";
   readonly normalizeSessionUpdate?: (
@@ -1045,15 +1044,15 @@ interface AcpMcpContext {
   readonly processEnvironment?: NodeJS.ProcessEnv;
   readonly endpoint?: string;
   readonly authorization?: string;
-  /** Only proxy mode reaches the stdio and MCP-over-ACP bridges; Copilot lists every tool there. */
+  /** The stdio and MCP-over-ACP bridges do not relay tools/list_changed. */
   readonly bridgeToolExposure?: McpProviderSession.McpToolExposureMode;
 }
 
 function mcpToolExposureMode(
   deferMcpTools: boolean | "proxy" | undefined,
 ): McpProviderSession.McpToolExposureMode | undefined {
-  if (deferMcpTools === "proxy") return "deferred-proxy";
-  return deferMcpTools === true ? "deferred" : undefined;
+  if (deferMcpTools === false) return undefined;
+  return deferMcpTools === true ? "deferred" : "deferred-proxy";
 }
 
 // A GUI-subsystem executable (packaged Windows desktop) does not hold the console, so PowerShell
@@ -1100,7 +1099,7 @@ function acpMcpContext(
     return { servers: [], acpServers: [], httpServers: [] };
   }
   const exposure = mcpToolExposureMode(deferMcpTools);
-  const bridgeToolExposure = exposure === "deferred-proxy" ? exposure : undefined;
+  const bridgeToolExposure = exposure === undefined ? undefined : "deferred-proxy";
   // codex-acp 1.2.0 and pi-acp drop injected HTTP servers, so HTTP is opt-in per flavor.
   return {
     servers: [

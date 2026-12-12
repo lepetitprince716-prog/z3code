@@ -6,7 +6,6 @@ import { advertisedJsonSchema } from "./advertisedJsonSchema.ts";
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
 import { ThreadToolkit } from "./toolkits/thread/tools.ts";
-import { ThemeToolkit } from "./toolkits/theme/tools.ts";
 
 it("drops JSON noise, merges tagged unions, and keeps null where it is required", () => {
   const Every = Schema.Struct({ ms: Schema.Int });
@@ -58,7 +57,8 @@ it("advertises only string enum values, which Gemini requires", () => {
       else collect(value);
     }
   };
-  collect(advertisedJsonSchema(ThemeToolkit.tools.theme_set));
+  for (const tool of Object.values(OrchestratorToolkit.tools)) collect(advertisedJsonSchema(tool));
+  expect(enumValues.length).toBeGreaterThan(0);
 
   expect(enumValues.filter((value) => typeof value !== "string")).toEqual([]);
 });

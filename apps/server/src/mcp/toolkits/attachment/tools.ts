@@ -33,8 +33,7 @@ const shared = {
 };
 const AttachmentUploadTool = Tool.make("attachment_prepare_upload", {
   ...shared,
-  description:
-    "Get an upload URL. POST the file's exact bytes to `uploadUrl` (else this server's `relativeUrl`), then send via `thread_send_attachments` with the returned `attachmentId`.",
+  description: "POST bytes to uploadUrl. Use attachmentId in thread_send_attachments.",
   parameters: Schema.Struct({ upload: AttachmentCreateUploadUrlInput }),
   success: Schema.Struct({
     ...AttachmentCreateUploadUrlResult.fields,
@@ -43,15 +42,14 @@ const AttachmentUploadTool = Tool.make("attachment_prepare_upload", {
 }).annotate(Tool.Destructive, true);
 const AttachmentDiscardTool = Tool.make("attachment_discard", {
   ...shared,
-  description: "Discard a pending upload (not a sent attachment).",
+  description: "Discard a pending upload.",
   parameters: AttachmentDeleteInput,
   success: Schema.Struct({}),
 }).annotate(Tool.Destructive, true);
 const AttachmentSendTool = Tool.make("thread_send_attachments", {
   ...shared,
   dependencies: [...shared.dependencies, DocumentText.DocumentText],
-  description:
-    "Send uploaded attachments as a new message to a thread. No retry key. Target modes cannot exceed yours. Success does not mean the provider read them or finished.",
+  description: "Send uploaded attachments.",
   parameters: Schema.Struct({
     threadId: Schema.optional(ThreadId),
     message: Schema.optional(Schema.String.check(Schema.isMaxLength(120000))),

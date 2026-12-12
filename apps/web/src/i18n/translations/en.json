@@ -128,26 +128,6 @@
       }
     ]
   ],
-  "b86eb469cfb03009": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Requested stops for ", ["count"], " workflow"],
-        "other": ["Requested stops for ", ["count"], " workflows"]
-      }
-    ]
-  ],
-  "6dd742567b09bc91": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to stop ", ["count"], " workflow"],
-        "other": ["Tried to stop ", ["count"], " workflows"]
-      }
-    ]
-  ],
   "328b1e587f408f21": [
     [
       "count",
@@ -965,46 +945,6 @@
       {
         "one": ["Tried to update environment preferences ", ["count"], " time"],
         "other": ["Tried to update environment preferences ", ["count"], " times"]
-      }
-    ]
-  ],
-  "5c1b76d71d997bd9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Checked themes ", ["count"], " time"],
-        "other": ["Checked themes ", ["count"], " times"]
-      }
-    ]
-  ],
-  "1b154eba05367b3e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to check themes ", ["count"], " time"],
-        "other": ["Tried to check themes ", ["count"], " times"]
-      }
-    ]
-  ],
-  "bc21d23c12125114": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Set the theme ", ["count"], " time"],
-        "other": ["Set the theme ", ["count"], " times"]
-      }
-    ]
-  ],
-  "7a12d0cdae17179b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to set the theme ", ["count"], " time"],
-        "other": ["Tried to set the theme ", ["count"], " times"]
       }
     ]
   ],
@@ -3168,7 +3108,6 @@
   "2203093e72794e4f": "Read a z3code thread",
   "5b22a3020596d26e": "Send to a z3code thread",
   "873b997a8ce6f204": "Wait for a z3code thread",
-  "6c0f36e93d8e8707": "Stop a workflow",
   "ad9eee7524568002": "Update background waits",
   "cfc6c4eb565c2519": "Interrupt a z3code thread",
   "c2df5bdda884d8bc": "Hand off thread to a git worktree",
@@ -3198,8 +3137,6 @@
   "71eba0368e8e3de1": "Read environment preferences",
   "4feb18d51be76d7b": "List linked environments",
   "4dd1e2dd1d52ded5": "Update environment preferences",
-  "ed540e076c53684e": "Read themes",
-  "d2adc348f98c2ee6": "Set the theme",
   "97c5edf5963a188d": "List MCP servers",
   "eb9a5eca00ab1289": "Set up an MCP server",
   "8c543c73a3b7c3f5": "Remove an MCP server",
@@ -9275,6 +9212,7 @@
   "e339939e626a458a": "Delete confirmation",
   "37332cedde655a07": "Quit shortcut",
   "747a2a601e144c99": "Text generation model",
+  "61bff5d05f92355b": "Generate thread titles",
   "e9a411ea650d2db5": "Thinking translation",
   "80689a0dc7d82e6c": "Thread title instructions",
   "3536e53c8aeccfaa": "Restore default settings?",
@@ -9365,6 +9303,7 @@
   "f04a742044ab187f": "Reset auto-settle to default",
   "35529621835469c0": "Any new activity un-settles a thread automatically.",
   "2817cd8f9d90912d": "Text generation",
+  "0dc7f98e2f13f9fa": "Use the text generation model to name new threads. When off, the first message supplies the title locally. You can still regenerate a title on request.",
   "d2923bcc82c152e7": "For thread titles and thinking translation. Text generators from Providers also appear here.",
   "539e8eba01e1978b": "Reset text generation model to default",
   "05747a6c1e5a21d8": "Text generation model not saved",
@@ -10368,6 +10307,7 @@
   "0c4d2d7a98d21e38": "ask before thread second click inline action",
   "897996e9c77ad677": "ask before thread chat history",
   "d5a157cc8a5c372f": "confirmation desktop app exit direct hold double click press twice",
+  "f9f3e42547c7af6e": "local first message automatic thread names",
   "7b3af0b67d0b2daf": "generated thread titles text default provider",
   "d503b7b5c884e329": "generated thread titles prompt custom style naming rename regenerate",
   "7e24a06b660dd916": "translate reasoning thoughts language chinese english text endpoint",

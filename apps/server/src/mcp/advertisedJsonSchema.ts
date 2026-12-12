@@ -142,6 +142,63 @@ const compact = (
   return result;
 };
 
+// Give agents a short shape for nested records. Decoding uses the complete codec, including
+// fields only a workstation sends over a link.
+function describeRecords(tool: string, properties: JsonObject) {
+  const record = (description: string) => ({ type: "object", description });
+  const items = (name: string, shape: string) => {
+    const property = properties[name];
+    if (Predicate.isObject(property)) properties[name] = { ...property, items: record(shape) };
+  };
+  switch (tool) {
+    case "thread_launch":
+      delete properties.delegatedFrom;
+      delete properties.workstationCard;
+      properties.workspaceStrategy = record(
+        "{type:worktree,baseRef,branch?,repositories?:{path}[]} or {type:existing_worktree,worktreePath}. Default: root.",
+      );
+      items("attachments", "{type:image|file,id,name,mimeType,sizeBytes,source?}");
+      break;
+    case "thread_wait":
+      delete properties.handoff;
+      break;
+    case "attachment_prepare_upload":
+      properties.upload = record("{type:image|file,name,mimeType,sizeBytes}");
+      break;
+    case "thread_send_attachments":
+      items("attachments", "{type:image|file,id,name,mimeType,sizeBytes,source?}");
+      break;
+    case "schedule_task":
+      properties.schedule = record(
+        "{type:interval,everyMs>=60000}, {type:fixed_time,timeOfDay,weekdays?:0-6[]}, {type:once,runAt} or {type:webhook,signature?:{header,encoding,prefix,secretEnv?},dedupe?:{replayKey?,coalesceKey?,coalesceWindowSeconds?},filters?:{path,op,value?}[]}",
+      );
+      break;
+    case "project_update":
+    case "project_create":
+      if (properties.projectIcon) {
+        properties.projectIcon = record(
+          "{kind:lucide,name,color?}, {kind:emoji,emoji} or {kind:monogram,text,color?}",
+        );
+      }
+      items(
+        "scripts",
+        "{id,name,command,icon,runOnWorktreeCreate,runOnSettle?,stopOnSettle?,async?}",
+      );
+      items("trackedFolders", "{path,name}, absolute paths");
+      break;
+    case "create_threads":
+      items(
+        "threads",
+        "{title?,prompt?,target?:{providerInstanceId?,driverKind?,model?,options?},runtimeMode?,interactionMode?}",
+      );
+      break;
+    case "handoff_update":
+      items("pointers", "{environmentId,path}");
+      items("refs", "{repository,ref}");
+      break;
+  }
+}
+
 /**
  * The input schema z3code advertises for a tool, without JSON noise every thread pays for. Optional
  * properties lose their `null` branch unless annotated `advertiseNull`. Tagged unions become one
@@ -156,7 +213,9 @@ export const advertisedJsonSchema = (tool: Tool.Any) => {
           .map((property) => String(property.name))
       : [],
   );
-  return compact(Tool.getJsonSchema(tool), false, keepsNull) as ReturnType<
-    typeof Tool.getJsonSchema
-  >;
+  const schema = compact(Tool.getJsonSchema(tool), false, keepsNull);
+  if (Predicate.isObject(schema) && Predicate.isObject(schema.properties)) {
+    describeRecords(tool.name, schema.properties);
+  }
+  return schema as ReturnType<typeof Tool.getJsonSchema>;
 };

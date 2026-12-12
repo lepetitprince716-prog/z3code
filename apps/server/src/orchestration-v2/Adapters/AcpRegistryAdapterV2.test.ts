@@ -1467,12 +1467,15 @@ describe("AcpRegistryAdapterV2", () => {
         };
         return { new: sent("session/new"), load: sent("session/load") };
       });
-      const plainHttp = (authorization: string) => [
+      const proxyHttp = (authorization: string) => [
         {
           type: "http",
           name: "z3code",
           url: endpoint,
-          headers: [{ name: "Authorization", value: authorization }],
+          headers: [
+            { name: "Authorization", value: authorization },
+            { name: "t3-tool-exposure", value: "deferred-proxy" },
+          ],
         },
       ];
       const http = (authorization: string) => [
@@ -1495,6 +1498,7 @@ describe("AcpRegistryAdapterV2", () => {
             { name: "ELECTRON_RUN_AS_NODE", value: "1" },
             { name: "Z3CODE_ACP_MCP_ENDPOINT", value: endpoint },
             { name: "Z3CODE_ACP_MCP_AUTHORIZATION", value: authorization },
+            { name: "Z3CODE_ACP_MCP_TOOL_EXPOSURE", value: "deferred-proxy" },
           ],
         },
       ];
@@ -1523,26 +1527,17 @@ describe("AcpRegistryAdapterV2", () => {
         },
       );
       // Local agy / antigravity commands defer optional tools through tool_call, as the Antigravity provider does.
-      const agyStdio = stdio("Bearer opened-token");
-      const expectedAgyStdio = [
-        {
-          ...agyStdio[0],
-          env: [
-            ...agyStdio[0]!.env,
-            { name: "Z3CODE_ACP_MCP_TOOL_EXPOSURE", value: "deferred-proxy" },
-          ],
-        },
-      ];
+
       assert.deepEqual(
         (yield* sessionMcpServers({ commandPath: "agy", commandArgs: ["acp"] })).new,
-        expectedAgyStdio,
+        stdio("Bearer opened-token"),
       );
       assert.deepEqual(
         (yield* sessionMcpServers({
           commandPath: "antigravity",
           commandArgs: ["acp"],
         })).new,
-        expectedAgyStdio,
+        stdio("Bearer opened-token"),
       );
       // Command Code cannot start the stdio bridge on Windows: it spawns MCP commands through
       // cmd.exe, which splits the unquoted z3code executable path at the space.
@@ -1550,10 +1545,10 @@ describe("AcpRegistryAdapterV2", () => {
         commandPath: "C:\\tools\\cmdc.exe",
         commandArgs: ["acp"],
       };
-      // Command Code is not Copilot: no deferred tool-exposure header.
+      // Command Code freezes its tool list, so it gets the proxy over HTTP as well.
       assert.deepEqual(yield* sessionMcpServers(commandCode, { Z3CODE_ACP_MCP_HTTP: "1" }), {
-        new: plainHttp("Bearer opened-token"),
-        load: plainHttp("Bearer rotated-token"),
+        new: proxyHttp("Bearer opened-token"),
+        load: proxyHttp("Bearer rotated-token"),
       });
       assert.deepEqual(yield* sessionMcpServers(commandCode), {
         new: stdio("Bearer opened-token"),

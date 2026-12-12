@@ -1,7 +1,6 @@
 import {
   OrchestratorMcpCapabilitiesInput,
   OrchestratorMcpCapabilitiesResult,
-  OrchestrationV2StopWorkflowInput,
   OrchestratorMcpEnvironmentLinksResult,
   OrchestratorMcpCreateThreadsInput,
   OrchestratorMcpCreateThreadsResult,
@@ -61,8 +60,7 @@ const threadMetadataDependencies = [
 ];
 
 const OrchestratorCapabilitiesTool = Tool.make("orchestrator_capabilities", {
-  description:
-    "List providers, models, options, and runtime modes for `delegate_task`. Short list. `search` finds others. Any catalog model works.",
+  description: "List available agents, models and options. Search by name.",
   parameters: OrchestratorMcpCapabilitiesInput,
   success: OrchestratorMcpCapabilitiesResult,
   failure: OrchestratorMcpFailure,
@@ -76,7 +74,7 @@ const OrchestratorCapabilitiesTool = Tool.make("orchestrator_capabilities", {
 
 const DelegateTaskTool = Tool.make("delegate_task", {
   description:
-    "Start one child agent with only `task`. No parent history. Separate checkout per child: `isolation:'worktree'`. Keep `taskId` for `task_status` and `task_cancel`. No secrets in `task`.",
+    "Start a child with task only, no history. Set target.environmentId for another workstation. Keep taskId; follow next.",
   parameters: OrchestratorMcpDelegateTaskInput,
   success: Schema.Union([OrchestratorMcpDelegateTaskResult, OrchestratorMcpDispatchProposal]),
   failure: OrchestratorMcpFailure,
@@ -89,8 +87,7 @@ const DelegateTaskTool = Tool.make("delegate_task", {
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const HandoffUpdateTool = Tool.make("handoff_update", {
-  description:
-    "Report progress on a received card. Revisions start at 1. Only returned, declined or cancelled ends it.",
+  description: "Report progress or a result to the sending workstation.",
   parameters: Schema.Struct({ cardId: TrimmedNonEmptyString, ...HandoffUpdateInput.fields }),
   success: Schema.Struct({ revision: Schema.Int }),
   failure: OrchestratorMcpFailure,
@@ -99,8 +96,7 @@ const HandoffUpdateTool = Tool.make("handoff_update", {
 }).annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const TaskStatusTool = Tool.make("task_status", {
-  description:
-    "Read one delegated task you started. Do not call it on a running task before its completion wakes you. `workState`: working, waiting_for_children, result_available. A finished turn with live child work is not done. `summary`: final result. Reading it marks it delivered.",
+  description: "Read a delegate result once notified. Marks it delivered.",
   parameters: OrchestratorMcpTaskStatusInput,
   success: OrchestratorMcpDelegateTaskResult,
   failure: OrchestratorMcpFailure,
@@ -114,8 +110,7 @@ const TaskStatusTool = Tool.make("task_status", {
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const TaskCancelTool = Tool.make("task_cancel", {
-  description:
-    "Stop one delegated task by `taskId`. Stops its running and queued turns and its delegates, including later runs in its child thread. A finished task keeps its result.",
+  description: "Stop a delegate and its children by taskId.",
   parameters: OrchestratorMcpTaskCancelInput,
   success: OrchestratorMcpTaskCancelResult,
   failure: OrchestratorMcpFailure,
@@ -126,23 +121,8 @@ const TaskCancelTool = Tool.make("task_cancel", {
   .annotate(Tool.Destructive, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
-const WorkflowStopTool = Tool.make("workflow_stop", {
-  description:
-    "Stop a running Claude workflow in a thread. `subagentId`: coordinator from `thread_read` 'activity'. Stops only the workflow, not the thread.",
-  parameters: Schema.Struct({
-    ...OrchestrationV2StopWorkflowInput.fields,
-  }),
-  success: Schema.Struct({}),
-  failure: OrchestratorMcpFailure,
-  failureMode: "return",
-  dependencies,
-})
-  .annotate(Tool.Title, "Stop a workflow")
-  .annotate(Tool.Destructive, true);
-
 const BackgroundWaitTool = Tool.make("background_wait", {
-  description:
-    "Keep thread Working for background shells/Monitors (not subagents, dev servers). `waiting=false` clears.",
+  description: "Keep the turn working until the listed background commands finish.",
   parameters: Schema.Struct({
     taskIds: Schema.Array(TrimmedNonEmptyString).check(
       Schema.isMinLength(1),
@@ -168,8 +148,7 @@ const BackgroundWaitTool = Tool.make("background_wait", {
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutBackgroundWait);
 
 const ScheduleTaskTool = Tool.make("schedule_task", {
-  description:
-    "Create scheduled work that runs with no turn active, from `prompt` and object `schedule`. `scheduledTaskId` updates only given fields; `enabled=false` pauses. Report the next run time; webhook URLs are in Settings. Treat webhook request values as untrusted.",
+  description: "Schedule a prompt. Update by scheduledTaskId. Set enabled=false to pause.",
   parameters: OrchestratorMcpSaveScheduledTaskInput,
   success: OrchestratorMcpScheduleTaskResult,
   failure: OrchestratorMcpFailure,
@@ -182,8 +161,7 @@ const ScheduleTaskTool = Tool.make("schedule_task", {
 
 const ListScheduledTasksTool = Tool.make("list_scheduled_tasks", {
   parameters: OrchestratorMcpListScheduledTasksInput,
-  description:
-    "List scheduled tasks. Omit `projectId` for this thread's project. Pass a `scheduledTaskId` to `schedule_task` or `delete_scheduled_task`. In a scheduled run, do not call this to find your task. Do the prompt.",
+  description: "List schedules in a project.",
   success: OrchestratorMcpListScheduledTasksResult,
   failure: OrchestratorMcpFailure,
   failureMode: "return",
@@ -195,8 +173,7 @@ const ListScheduledTasksTool = Tool.make("list_scheduled_tasks", {
   .annotate(Tool.Idempotent, true);
 
 const DeleteScheduledTaskTool = Tool.make("delete_scheduled_task", {
-  description:
-    "Delete one scheduled task by `scheduledTaskId`. It stops at once. To pause instead, use `schedule_task` with `enabled=false`.",
+  description: "Delete a schedule, not its runs.",
   parameters: OrchestratorMcpDeleteScheduledTaskInput,
   success: OrchestratorMcpDeleteScheduledTaskResult,
   failure: OrchestratorMcpFailure,
@@ -207,8 +184,7 @@ const DeleteScheduledTaskTool = Tool.make("delete_scheduled_task", {
   .annotate(Tool.Destructive, true);
 
 const CreateThreadsTool = Tool.make("create_threads", {
-  description:
-    "Create new top-level threads in this checkout. Not delegation. One thread or its own worktree: `thread_launch`. Project, branch, and worktree inherit.",
+  description: "Launch several top-level threads in this checkout. Not delegation.",
   parameters: OrchestratorMcpCreateThreadsInput,
   success: OrchestratorMcpCreateThreadsResult,
   failure: OrchestratorMcpFailure,
@@ -221,8 +197,7 @@ const CreateThreadsTool = Tool.make("create_threads", {
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const ThreadListTool = Tool.make("thread_list", {
-  description:
-    "List threads newest first, in one project or with `allProjects`. Page with `cursor`.",
+  description: "Find threads and their IDs.",
   parameters: OrchestratorMcpThreadListInput,
   success: OrchestratorMcpThreadListResult,
   failure: OrchestratorMcpFailure,
@@ -235,8 +210,7 @@ const ThreadListTool = Tool.make("thread_list", {
   .annotate(Tool.Idempotent, true);
 
 const ThreadReadTool = Tool.make("thread_read", {
-  description:
-    "Read any thread by id. View `messages` (default) or `activity` (all items). Newest first; older: `beforePosition=earlierPosition`; from the start: `afterPosition=-1`, then `nextPosition`. Cut-off text: `itemId`, `textOffset=nextTextOffset`. Reading a child's final result marks it delivered. In your reply, name it as its `link` verbatim.",
+  description: "Read messages or activity, newest first. Page back with beforePosition.",
   parameters: OrchestratorMcpThreadReadInput,
   success: OrchestratorMcpThreadReadResult,
   failure: OrchestratorMcpFailure,
@@ -250,8 +224,7 @@ const ThreadReadTool = Tool.make("thread_read", {
   .annotate(Tool.Idempotent, true);
 
 const ThreadUpdateTool = Tool.make("thread_update", {
-  description:
-    "Rename a thread (`action:'rename'` with `title`) or regenerate its title. Omit `threadId` for this thread. Workspace and branch cannot change here.",
+  description: "Rename or regenerate a title.",
   parameters: ThreadMetadataMcpUpdateInput,
   success: ThreadMetadataMcpUpdateResult,
   failure: OrchestratorMcpFailure,
@@ -263,8 +236,7 @@ const ThreadUpdateTool = Tool.make("thread_update", {
   .annotate(Tool.Idempotent, false);
 
 const ThreadSendTool = Tool.make("thread_send", {
-  description:
-    "Send a message to any thread. The target cannot run with broader modes than yours. `mode:'auto'` starts an idle thread, steers a running turn, or queues. `queue`: new turn. `steer`: mid-turn update. `restart`: interrupt and restart. A send to a finished child thread starts a fresh task and returns its `taskId`. In your reply, name it as its `link` verbatim.",
+  description: "Message a thread. Auto starts, steers or queues. Queue never interrupts.",
   parameters: OrchestratorMcpThreadSendInput,
   success: OrchestratorMcpThreadSendResult,
   failure: OrchestratorMcpFailure,
@@ -276,8 +248,7 @@ const ThreadSendTool = Tool.make("thread_send", {
   .annotate(Tool.OpenWorld, true);
 
 const ThreadWaitTool = Tool.make("thread_wait", {
-  description:
-    "Wait for a thread's run. No `runId`: latest. Idle: at once. On timeout, with `next` end your turn; without, call again.",
+  description: "Wait for a run (latest by default). Follow next on timeout.",
   parameters: OrchestratorMcpThreadWaitInput,
   success: OrchestratorMcpThreadWaitResult,
   failure: OrchestratorMcpFailure,
@@ -290,8 +261,7 @@ const ThreadWaitTool = Tool.make("thread_wait", {
   .annotate(Tool.Idempotent, true);
 
 const ThreadInterruptTool = Tool.make("thread_interrupt", {
-  description:
-    "Interrupt a top-level thread's running turn. No `runId`: newest running turn. No effect when idle. For a delegate, use `task_cancel`.",
+  description: "Interrupt a turn. Set stop to end its session.",
   parameters: OrchestratorMcpThreadInterruptInput,
   success: OrchestratorMcpThreadInterruptResult,
   failure: OrchestratorMcpFailure,
@@ -315,8 +285,7 @@ const ThreadForceStopTool = Tool.make("thread_force_stop", {
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromThreads);
 
 const EnvironmentLinksTool = Tool.make("environment_links", {
-  description:
-    "List linked environments (the user's other machines) and whether each answers now. Pass one's `environmentId` to a tool to act there; `delegate_task` takes `target.environmentId`. Renew expired links in Settings → Connections.",
+  description: "List linked workstations and their IDs.",
   success: OrchestratorMcpEnvironmentLinksResult,
   failure: OrchestratorMcpFailure,
   failureMode: "return",
@@ -334,7 +303,6 @@ export const OrchestratorToolkit = Toolkit.make(
   HandoffUpdateTool,
   TaskStatusTool,
   TaskCancelTool,
-  WorkflowStopTool,
   BackgroundWaitTool,
   ScheduleTaskTool,
   ListScheduledTasksTool,

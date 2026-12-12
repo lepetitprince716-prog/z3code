@@ -2534,17 +2534,10 @@ describe("CodexAdapterV2 post-settle continuation", () => {
             "mcp_servers.z3code": {
               url: "http://127.0.0.1:43123/mcp",
               tool_timeout_sec: 3_900,
-              http_headers: { Authorization: "Bearer secret-codex-token" },
-              disabled_tools: ["thread_wait", "delegate_task"],
-            },
-            "mcp_servers.z3code-direct": {
-              url: "http://127.0.0.1:43123/mcp",
-              tool_timeout_sec: 3_900,
               http_headers: {
                 Authorization: "Bearer secret-codex-token",
-                "t3-direct-tools": "1",
+                "t3-tool-exposure": "deferred-proxy",
               },
-              enabled_tools: ["thread_wait", "delegate_task"],
               omit_tools_from: ["code_mode", "deferred"],
             },
           },

@@ -1,8 +1,9 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { ProviderInstanceId } from "@t3tools/contracts";
+import { EnvironmentId, isHandoffBrief, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
 import { McpProviderSessions } from "@t3tools/provider-core/server/McpProviderSessions";
+import { PI_DIRECT_TOOLS } from "@t3tools/provider-core/server/mcpSession";
 import * as ThreadViewers from "../orchestration-v2/ThreadViewers.ts";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
@@ -21,6 +22,7 @@ import { HostResources } from "../resourceTelemetry/HostResources.ts";
 import { TaskFolders } from "../workspace/TaskFolders.ts";
 import { WorkspaceFolders } from "../workspace/WorkspaceFolders.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
+import * as McpToolExposure from "../mcp/McpToolExposure.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import {
   CLAUDE_PROVIDER,
@@ -33,7 +35,7 @@ import { ThreadManagementService } from "../orchestration-v2/ThreadManagementSer
 import { ThreadSearch } from "../orchestration-v2/ThreadSearch.ts";
 import { PeerForwarding } from "../peer/PeerForwarding.ts";
 import { PeerLinks } from "../peer/PeerLinks.ts";
-import { RemoteDelegation } from "../peer/RemoteDelegation.ts";
+import { handoffPrompt, RemoteDelegation } from "../peer/RemoteDelegation.ts";
 import { ManagedProjectFolders } from "../project/ManagedProjectFolders.ts";
 import { ProjectService } from "../project/ProjectService.ts";
 import { ProjectSetupScriptRunner } from "../project/ProjectSetupScriptRunner.ts";
@@ -43,7 +45,6 @@ import { GitVcsDriver } from "../vcs/GitVcsDriver.ts";
 import { VcsStatusBroadcaster } from "../vcs/VcsStatusBroadcaster.ts";
 import { buildCodexAdditionalContext } from "./CodexDeveloperInstructions.ts";
 import { DocumentText } from "./DocumentText.ts";
-import { EnvironmentThemeService } from "../environmentTheme.ts";
 import { ProviderRegistry } from "./ProviderRegistry.ts";
 import budget from "./agentContextBudget.json" with { type: "json" };
 
@@ -52,7 +53,6 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(AssetSigner)({}),
   Layer.mock(BrowserBackend)({}),
   Layer.mock(DocumentText)({}),
-  Layer.mock(EnvironmentThemeService)({}),
   Layer.mock(GitVcsDriver)({}),
   Layer.mock(GitWorkflowService)({}),
   Layer.mock(HostResources)({}),
@@ -109,12 +109,57 @@ const codexAdditionalContext = () =>
     .map((entry) => entry.value)
     .join("");
 
-const layerAdvertisedTools = McpHttpServer.layerTools.pipe(
+const handoffSize = () => {
+  const environmentId = EnvironmentId.make("a".repeat(36));
+  const brief = {
+    goal: "中".repeat(680),
+    currentState: '"\n',
+    decisions: "ok",
+    blockers: "no",
+    nextSteps: "go",
+  };
+  const card = {
+    id: "c".repeat(64),
+    kind: "dispatch",
+    from: {
+      environmentId,
+      threadId: ThreadId.make("b".repeat(36)),
+      providerInstanceId: ProviderInstanceId.make("codex"),
+      model: "gpt-6.1-sol",
+    },
+    to: { environmentId: EnvironmentId.make("d".repeat(36)) },
+    createdAt: "2026-08-16T10:00:00Z",
+    task: { id: "example-7", home: environmentId },
+    brief,
+  } as const;
+  const bytes = utf8Bytes(Object.values(brief).join(""));
+  expect(bytes).toBe(2048);
+  expect(isHandoffBrief(brief)).toBe(true);
+  expect(isHandoffBrief({ ...brief, goal: brief.goal + "x" })).toBe(false);
+  const message = handoffPrompt(card);
+  if (!message) throw new Error("Expected a handoff prompt");
+  expect(message).toContain(brief.goal);
+  expect(message).toContain("example-7");
+  const withRefs = handoffPrompt({
+    ...card,
+    refs: [{ repository: "long".repeat(200), ref: "main" }],
+  });
+  if (!withRefs) throw new Error("Expected a reference to the card");
+  expect(withRefs).toContain("thread_read");
+  expect(withRefs).toContain(brief.goal);
+  expect(utf8Bytes(withRefs) - bytes).toBeLessThanOrEqual(512);
+  return { handoffEnvelopeBytes: utf8Bytes(message) - bytes, handoffBriefBytes: bytes };
+};
+
+const layerAdvertisedTools = Layer.mergeAll(
+  McpHttpServer.layerTools,
+  McpHttpServer.layerToolSearch,
+).pipe(
   Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
   Layer.provide(toolHandlerServices),
 );
 
-// Claude Code loads these tools up front instead of behind ToolSearch, outside this budget.
+// Claude Code loads these tools up front instead of behind ToolSearch.
 it.effect("only background_wait and send_to_user ask Claude Code to load them up front", () =>
   Effect.gen(function* () {
     const mcp = yield* McpServer.McpServer;
@@ -128,12 +173,31 @@ it.effect("only background_wait and send_to_user ask Claude Code to load them up
   }).pipe(Effect.provide(layerAdvertisedTools)),
 );
 
-// CI rejects a PR that raises any value above main's agentContextBudget.json, so growth
-// needs the agent-context-increase label. Lower the values when the text shrinks.
 it.effect("agent context matches the committed budget", () =>
   Effect.gen(function* () {
     const mcp = yield* McpServer.McpServer;
+    const names = mcp.tools.map(({ tool }) => tool.name);
+    const exposure = McpToolExposure.make(
+      () => [],
+      () => Effect.void,
+    );
+    const direct = (mode: "deferred" | "deferred-proxy") =>
+      names.filter((name) => exposure.isListed("fresh", name, mode)).sort();
+    expect(direct("deferred")).toEqual([
+      "delegate_task",
+      "orchestrator_capabilities",
+      "tool_search",
+    ]);
+    expect(direct("deferred-proxy")).toEqual(["delegate_task", "tool_call", "tool_search"]);
+    expect(names).toEqual(expect.arrayContaining([...PI_DIRECT_TOOLS]));
     const measured = {
+      ...handoffSize(),
+      upfrontTools: Math.max(
+        PI_DIRECT_TOOLS.length,
+        direct("deferred").length,
+        direct("deferred-proxy").length,
+        mcp.tools.filter(({ tool }) => tool._meta?.["anthropic/alwaysLoad"] === true).length,
+      ),
       claudeSystemAppendBytes: utf8Bytes(claudeSystemAppend()),
       codexAdditionalContextBytes: utf8Bytes(codexAdditionalContext()),
       // The model sees these fields. outputSchema and annotations are protocol metadata.
@@ -154,6 +218,12 @@ it.effect("agent context matches the committed budget", () =>
       ),
     };
 
+    expect(measured.claudeSystemAppendBytes).toBeLessThanOrEqual(2048);
+    expect(measured.codexAdditionalContextBytes).toBeLessThanOrEqual(2048);
+    expect(measured.upfrontTools).toBeLessThanOrEqual(3);
+    expect(measured.mcpToolListJsonBytes).toBeLessThanOrEqual(20 * 1024);
+    expect(measured.handoffEnvelopeBytes).toBeLessThanOrEqual(512);
+    expect(measured.handoffBriefBytes).toBeLessThanOrEqual(2048);
     expect(
       measured,
       "Set agentContextBudget.json to the measured values. Before you cut text to fit, run the evals that cover it (evals/README.md).",

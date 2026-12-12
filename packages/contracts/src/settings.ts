@@ -912,6 +912,7 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
   "thinMode",
   "defaultProjectScripts",
   "textGenerationModelSelection",
+  "generateThreadTitles",
   "threadTitleInstructions",
   "sourceControlWritingStyle",
   "branchNamePrefix",
@@ -936,6 +937,7 @@ export const ProjectSettingsOverrides = Schema.Struct({
   thinMode: Schema.optionalKey(Schema.Boolean),
   defaultProjectScripts: Schema.optionalKey(Schema.Array(ProjectScript)),
   textGenerationModelSelection: Schema.optionalKey(ModelSelection),
+  generateThreadTitles: Schema.optionalKey(Schema.Boolean),
   threadTitleInstructions: Schema.optionalKey(TrimmedString),
   sourceControlWritingStyle: Schema.optionalKey(SourceControlWritingStyleSetting),
   branchNamePrefix: Schema.optionalKey(TrimmedString),
@@ -1201,6 +1203,7 @@ export const ServerSettings = Schema.Struct({
       }),
     ),
   ),
+  generateThreadTitles: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   threadTitleInstructions: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   thinkingTranslation: ThinkingTranslationMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("off" as const)),
@@ -1748,6 +1751,7 @@ export const ServerSettingsPatch = Schema.Struct({
   thinMode: Schema.optionalKey(Schema.Boolean),
   addProjectBaseDirectory: Schema.optionalKey(TrimmedString),
   textGenerationModelSelection: Schema.optionalKey(ModelSelectionPatch),
+  generateThreadTitles: Schema.optionalKey(Schema.Boolean),
   threadTitleInstructions: Schema.optionalKey(TrimmedString),
   branchNamePrefix: Schema.optionalKey(TrimmedString),
   sourceControlWritingStyle: Schema.optionalKey(

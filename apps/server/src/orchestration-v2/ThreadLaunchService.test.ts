@@ -160,7 +160,13 @@ function makeHarness(options: HarnessOptions = {}) {
   const layerOrchestrator = ProviderReplayHarness.layerWithRegistry(
     { name: "thread-launch" },
     layerRegistry,
-    { databaseLayer: layerDatabase, runEffectWorker: false },
+    {
+      databaseLayer: layerDatabase,
+      runEffectWorker: false,
+      ...(options.serverSettings?.generateThreadTitles === undefined
+        ? {}
+        : { generateThreadTitles: options.serverSettings.generateThreadTitles }),
+    },
   );
   const layerServerSettings = ServerSettings.layerTest(options.serverSettings);
   const layerReceipts = CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase));
@@ -794,6 +800,7 @@ it.effect("keeps native maintenance commands out of steering and restart message
 it.effect("arms durable title generation after accepting the first message", () =>
   Effect.gen(function* () {
     const harness = makeHarness({
+      serverSettings: { generateThreadTitles: true },
       generateTitle: (input) =>
         Effect.succeed({
           title: input.previousTitle === undefined ? "Generated title" : "Regenerated title",

@@ -2413,22 +2413,11 @@ function splitClaudeSleepTimerSteps(tail: string): string[] | undefined {
   return steps;
 }
 
-// Claude Code defers most MCP tools behind ToolSearch, and the system prompt tells it when
-// to reach for background_wait.
-const CLAUDE_BACKGROUND_WAIT_INSTRUCTIONS = `
+const CLAUDE_BACKGROUND_WAIT_INSTRUCTIONS =
+  "Before ending a turn waiting on a background command or Monitor, call `background_wait` with taskIds. Set needsUserAction only if the user must act.\n";
 
-### Background work you wait on
-
-To wait for a background command or Monitor, call \`background_wait\` with \`taskIds: ["<id>"]\` before ending your turn. If only the user can end it (a sign-in), add \`needsUserAction: true\`. Do not mark work you leave running, or PRs.
-`;
-
-// Claude 5.1+ returns text written before a tool call as a progress update, which the API
-// returns only as a summary.
-const CLAUDE_SEND_TO_USER_INSTRUCTIONS = `
-### Text the user must read mid-turn
-
-Text you write before a tool call may reach the user only as a one-line summary. When the user must read something in full before your turn ends, such as a draft, a code block, or what a question you're about to ask refers to, send it with \`send_to_user\`. Put everything else in your final reply.
-`;
+const CLAUDE_SEND_TO_USER_INSTRUCTIONS =
+  "Mid-turn text may be summarized. Use `send_to_user` if the user must read it in full before your final reply.\n";
 
 export function makeClaudeQueryOptions(input: {
   readonly modelSelection: ModelSelection;
@@ -2728,7 +2717,6 @@ export const CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS: ReadonlyArray<string> = [
   "mcp__z3code__thread_search",
   "mcp__z3code__environment_read",
   "mcp__z3code__environment_links",
-  "mcp__z3code__theme_read",
   "mcp__z3code__send_to_user",
   "mcp__z3code__submit_output",
 ];
