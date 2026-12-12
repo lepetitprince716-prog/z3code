@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { expect } from "e2e";
 
-import { SECOND_HOME, startSecondServer } from "./second-server.ts";
+import { SECOND_HOME, pairSecondServer, startSecondServer } from "./second-server.ts";
 import { makeState, test, WEB } from "./t3.ts";
 
 test(
@@ -50,16 +50,13 @@ test(
       });
 
       await t3.open("/settings/connections");
-      await screen.getByRole("button", "Add environment").tap();
-      const dialog = screen.getByRole("dialog", "Add Environment", { exact: true });
-      await dialog.getByPlaceholder("backend.example.com").fill(host);
-      await dialog.getByPlaceholder("PAIRCODE").fill(token);
-      await dialog.getByRole("button", "Add environment").tap();
-      await dialog.waitFor({ state: "hidden" });
+      await pairSecondServer(screen, host, token);
       await screen
         .getByRole("dialog", "Settings", { exact: true })
         .getByRole("button", "Close", { exact: true })
         .tap();
+      // The sidebar is already visible while closing Settings still navigates to a draft.
+      await screen.getByRole("textbox", "Message New thread").waitFor();
       const row = (thread: { threadId: string }) =>
         browser.locator(`[data-sidebar-row$=":${thread.threadId}"]`);
       await row(remote).tap();
