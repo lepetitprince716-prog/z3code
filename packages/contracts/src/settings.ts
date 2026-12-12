@@ -34,6 +34,7 @@ import {
 } from "./model.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import { ProjectScript, type ProjectMutation } from "./project.ts";
+import { DEFAULT_TASK_SETTINGS, TaskSettings } from "./tasks/beadsTasks.ts";
 import { DEFAULT_RUNTIME_MODE, RuntimeMode } from "./providerPolicy.ts";
 import {
   ProviderInstanceConfig,
@@ -1263,6 +1264,7 @@ export const ServerSettings = Schema.Struct({
   mcpServers: McpServers.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   /** Skill names hidden from every agent on this environment. */
   disabledSkills: DisabledSkills.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  tasks: TaskSettings.pipe(Schema.withDecodingDefault(Effect.succeed(DEFAULT_TASK_SETTINGS))),
 });
 export type ServerSettings = typeof ServerSettings.Type;
 
@@ -1805,6 +1807,13 @@ export const ServerSettingsPatch = Schema.Struct({
    */
   mcpServers: Schema.optionalKey(Schema.Record(McpServerName, Schema.NullOr(McpServerConfig))),
   disabledSkills: Schema.optionalKey(DisabledSkills),
+  tasks: Schema.optionalKey(
+    Schema.Struct({
+      directory: Schema.optionalKey(TrimmedString),
+      actorTemplate: Schema.optionalKey(TrimmedString),
+      waitingLabelPattern: Schema.optionalKey(TrimmedString),
+    }),
+  ),
 });
 export type ServerSettingsPatch = typeof ServerSettingsPatch.Type;
 

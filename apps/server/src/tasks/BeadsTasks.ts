@@ -1,13 +1,17 @@
 import {
   BeadsTaskId,
+  DEFAULT_TASK_ACTOR_TEMPLATE,
   type BeadsTask,
   type BeadsTaskAssignment,
   type BeadsTaskBoard,
   type BeadsTaskDeferResult,
   type BeadsTaskReleaseReason,
   type BeadsTaskWriteOutcome,
+  type TaskBoardSource,
   type ThreadId,
 } from "@t3tools/contracts";
+import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Cache from "effect/Cache";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -28,17 +32,8 @@ const BOARD_TIME_TO_LIVE = Duration.seconds(30);
 const STALE_AFTER = Duration.days(7);
 const BOARD_CACHE_CAPACITY = 32;
 
-const DEFAULT_ACTOR_TEMPLATE = "{provider}-{model}/z3code#{thread}";
-const DEFAULT_READER_ACTOR = "z3code";
-
-export interface BeadsTasksOptions {
-  /** Placeholders: `{provider}`, `{model}`, `{thread}` (the thread id's last six letters or digits). */
-  readonly actorTemplate?: string | undefined;
-  /** Actor named on reads and on writes that no claim owns, such as deferring stale tasks. */
-  readonly readerActor?: string | undefined;
-  /** Narrows the waiting group, for example `wait:*`. */
-  readonly waitingLabelPattern?: string | undefined;
-}
+/** Actor named on reads and on writes that no claim owns, such as deferring stale tasks. */
+const READER_ACTOR = "z3code";
 
 export class BeadsCommandError extends Schema.TaggedError<BeadsCommandError>()(
   "BeadsCommandError",
@@ -68,6 +63,15 @@ export class BeadsTaskClaimRejectedError extends Schema.TaggedError<BeadsTaskCla
   }
 }
 
+export class BeadsTaskActorEmptyError extends Schema.TaggedError<BeadsTaskActorEmptyError>()(
+  "BeadsTaskActorEmptyError",
+  {},
+) {
+  override get message(): string {
+    return "The task actor template renders an empty name.";
+  }
+}
+
 const BdIssue = Schema.Struct({
   id: BeadsTaskId,
   title: Schema.String,
@@ -83,6 +87,10 @@ const BdIssue = Schema.Struct({
 const decodeIssues = Schema.decodeEffect(
   Schema.fromJsonString(Schema.NullOr(Schema.Array(BdIssue))),
 );
+// `show` prints one issue, or a list of the ids it was given.
+const decodeShown = Schema.decodeEffect(
+  Schema.fromJsonString(Schema.Union([Schema.NullOr(Schema.Array(BdIssue)), BdIssue])),
+);
 
 const toTask = ({ updated_at, labels, ...issue }: typeof BdIssue.Type): BeadsTask => ({
   ...issue,
@@ -92,15 +100,16 @@ const toTask = ({ updated_at, labels, ...issue }: typeof BdIssue.Type): BeadsTas
 
 export const firstLine = (text: string): string => text.trim().split(/\r?\n/, 1)[0] ?? "";
 
-const renderActor = (
+export const renderActor = (
   template: string,
   input: { readonly provider: string; readonly model: string; readonly threadId: ThreadId },
 ): string => {
   const thread = input.threadId.replace(/[^A-Za-z0-9]/g, "").slice(-6);
-  return template
+  return (template.trim() === "" ? DEFAULT_TASK_ACTOR_TEMPLATE : template)
     .replaceAll("{provider}", input.provider)
     .replaceAll("{model}", input.model)
     .replaceAll("{thread}", thread)
+    .trim()
     .replace(/\s+/g, "-");
 };
 
@@ -123,12 +132,8 @@ const releaseNote = (reason: BeadsTaskReleaseReason, threadId: ThreadId): string
 };
 
 export interface BeadsTaskClaim {
-  readonly directory: string;
+  readonly assignment: BeadsTaskAssignment;
   readonly task: BeadsTask;
-  readonly actor: string;
-  readonly threadId: ThreadId;
-  readonly provider: string;
-  readonly model: string;
   readonly firstMessage: string;
 }
 
@@ -139,25 +144,43 @@ export interface BeadsTaskAssignInput {
   readonly model: string;
   /** Allocated by the caller so the actor name and the written reference can name it before launch. */
   readonly threadId: ThreadId;
+  /** Empty uses the default template. */
+  readonly actorTemplate: string;
 }
+
+/** The status a release starts from: z3code blocks a task on a question, so it also releases a blocked one. */
+export type BeadsTaskReleaseFrom = "in_progress" | "blocked";
 
 export class BeadsTasks extends Context.Service<
   BeadsTasks,
   {
     /** The open project's own beads database wins over the configured task directory. */
     readonly resolveDirectory: (input: {
-      readonly configuredDirectory?: string | undefined;
+      readonly configuredDirectory: string;
       readonly projectRoot?: string | undefined;
-    }) => Effect.Effect<Option.Option<string>>;
+    }) => Effect.Effect<
+      Option.Option<{ readonly directory: string; readonly source: TaskBoardSource }>
+    >;
     readonly board: (input: {
       readonly directory: string;
+      /** Empty or absent shows every blocked task. */
+      readonly waitingLabelPattern?: string | undefined;
       readonly refresh?: boolean | undefined;
     }) => Effect.Effect<BeadsTaskBoard, BeadsCommandError>;
+    /** The task as bd has it now, or none when bd does not know it. */
+    readonly show: (input: {
+      readonly directory: string;
+      readonly taskId: BeadsTaskId;
+    }) => Effect.Effect<Option.Option<BeadsTask>, BeadsCommandError>;
     /** Claims the task, then calls `launch`; a failed or interrupted launch releases the claim. */
     readonly assign: <E, R>(
       input: BeadsTaskAssignInput,
       launch: (claim: BeadsTaskClaim) => Effect.Effect<void, E, R>,
-    ) => Effect.Effect<BeadsTaskAssignment, BeadsCommandError | BeadsTaskClaimRejectedError | E, R>;
+    ) => Effect.Effect<
+      BeadsTaskAssignment,
+      BeadsCommandError | BeadsTaskClaimRejectedError | BeadsTaskActorEmptyError | E,
+      R
+    >;
     readonly blockOnQuestion: (
       assignment: BeadsTaskAssignment,
       question: string,
@@ -168,6 +191,7 @@ export class BeadsTasks extends Context.Service<
     readonly release: (
       assignment: BeadsTaskAssignment,
       reason: BeadsTaskReleaseReason,
+      from: BeadsTaskReleaseFrom,
     ) => Effect.Effect<BeadsTaskWriteOutcome, BeadsCommandError>;
     readonly close: (
       assignment: BeadsTaskAssignment,
@@ -182,6 +206,7 @@ export class BeadsTasks extends Context.Service<
     /** Defers the named tasks that are still stale, waiting and unassigned; the user's explicit action. */
     readonly deferStale: (input: {
       readonly directory: string;
+      readonly waitingLabelPattern?: string | undefined;
       readonly taskIds: ReadonlyArray<BeadsTaskId>;
     }) => Effect.Effect<BeadsTaskDeferResult, BeadsCommandError>;
   }
@@ -199,12 +224,14 @@ interface GuardedUpdate {
   readonly assignee?: string;
 }
 
-const make = Effect.fn("BeadsTasks.make")(function* (options: BeadsTasksOptions = {}) {
+// Neither a path nor a bd argument can hold NUL, so it separates the two parts of a cache key.
+const boardKey = (directory: string, waitingLabelPattern: string) =>
+  `${directory}\u0000${waitingLabelPattern}`;
+
+const make = Effect.gen(function* () {
   const processRunner = yield* ProcessRunner.ProcessRunner;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const actorTemplate = options.actorTemplate ?? DEFAULT_ACTOR_TEMPLATE;
-  const readerActor = options.readerActor ?? DEFAULT_READER_ACTOR;
 
   const runBd = Effect.fn("BeadsTasks.runBd")(function* (input: {
     readonly operation: string;
@@ -236,7 +263,7 @@ const make = Effect.fn("BeadsTasks.make")(function* (options: BeadsTasksOptions 
     directory: string,
     args: ReadonlyArray<string>,
   ) {
-    const result = yield* runBd({ operation, directory, actor: readerActor, args });
+    const result = yield* runBd({ operation, directory, actor: READER_ACTOR, args });
     if (result.code !== 0) {
       return yield* new BeadsCommandError({ operation, directory, exitCode: result.code });
     }
@@ -246,16 +273,15 @@ const make = Effect.fn("BeadsTasks.make")(function* (options: BeadsTasksOptions 
     return (issues ?? []).map(toTask);
   });
 
-  const readBoard = Effect.fn("BeadsTasks.readBoard")(function* (directory: string) {
+  const readBoard = Effect.fn("BeadsTasks.readBoard")(function* (key: string) {
+    const [directory = "", waitingLabelPattern = ""] = key.split("\u0000");
     const waiting = yield* readIssues("list", directory, [
       "list",
       "--status",
       "blocked",
       "--limit",
       "0",
-      ...(options.waitingLabelPattern === undefined
-        ? []
-        : ["--label-pattern", options.waitingLabelPattern]),
+      ...(waitingLabelPattern === "" ? [] : ["--label-pattern", waitingLabelPattern]),
     ]);
     const ready = yield* readIssues("ready", directory, ["ready"]);
     return { waiting, ready, readAtMillis: yield* Clock.currentTimeMillis };
@@ -267,8 +293,9 @@ const make = Effect.fn("BeadsTasks.make")(function* (options: BeadsTasksOptions 
   });
 
   const board: BeadsTasks["Service"]["board"] = Effect.fn("BeadsTasks.board")(function* (input) {
-    if (input.refresh === true) yield* Cache.invalidate(boards, input.directory);
-    const read = yield* Cache.get(boards, input.directory);
+    const key = boardKey(input.directory, input.waitingLabelPattern?.trim() ?? "");
+    if (input.refresh === true) yield* Cache.invalidate(boards, key);
+    const read = yield* Cache.get(boards, key);
     const staleBefore = (yield* Clock.currentTimeMillis) - Duration.toMillis(STALE_AFTER);
     const isStale = (task: BeadsTask) => Date.parse(task.updatedAt) < staleBefore;
     return {
@@ -278,6 +305,31 @@ const make = Effect.fn("BeadsTasks.make")(function* (options: BeadsTasksOptions 
       ready: read.ready,
       readAt: DateTime.formatIso(DateTime.makeUnsafe(read.readAtMillis)),
     };
+  });
+
+  const show: BeadsTasks["Service"]["show"] = Effect.fn("BeadsTasks.show")(function* (input) {
+    const result = yield* runBd({
+      operation: "show",
+      directory: input.directory,
+      actor: READER_ACTOR,
+      args: ["show", input.taskId],
+    });
+    if (result.code !== 0) {
+      return yield* new BeadsCommandError({
+        operation: "show",
+        directory: input.directory,
+        exitCode: result.code,
+      });
+    }
+    const shown = yield* decodeShown(result.stdout).pipe(
+      Effect.mapError(
+        (cause) => new BeadsCommandError({ operation: "show", directory: input.directory, cause }),
+      ),
+    );
+    const issues = shown === null ? [] : Array.isArray(shown) ? shown : [shown];
+    return Option.fromNullishOr(issues.find((issue) => issue.id === input.taskId)).pipe(
+      Option.map(toTask),
+    );
   });
 
   const update = Effect.fn("BeadsTasks.update")(function* (input: GuardedUpdate) {
@@ -296,7 +348,7 @@ const make = Effect.fn("BeadsTasks.make")(function* (options: BeadsTasksOptions 
         ...(input.status === undefined ? [] : ["--status", input.status]),
         ...(input.assignee === undefined ? [] : ["--assignee", input.assignee]),
       ],
-    }).pipe(Effect.ensuring(Cache.invalidate(boards, input.directory)));
+    }).pipe(Effect.ensuring(Cache.invalidateAll(boards)));
     if (result.code === 0) return "applied" as const;
     if (result.code === BD_GUARD_MISMATCH_EXIT_CODE) return "skipped" as const;
     return yield* new BeadsCommandError({
@@ -318,13 +370,13 @@ const make = Effect.fn("BeadsTasks.make")(function* (options: BeadsTasksOptions 
       assignee: input.actor,
     });
 
-  const release: BeadsTasks["Service"]["release"] = (assignment, reason) =>
+  const release: BeadsTasks["Service"]["release"] = (assignment, reason, from) =>
     update({
       operation: "release",
       directory: assignment.directory,
       actor: assignment.actor,
       taskId: assignment.taskId,
-      ifStatus: "in_progress",
+      ifStatus: from,
       ifAssignee: assignment.actor,
       note: releaseNote(reason, assignment.threadId),
       status: "open",
@@ -334,7 +386,9 @@ const make = Effect.fn("BeadsTasks.make")(function* (options: BeadsTasksOptions 
   const assign: BeadsTasks["Service"]["assign"] = (input, launch) =>
     Effect.uninterruptibleMask((restore) =>
       Effect.gen(function* () {
-        const actor = renderActor(actorTemplate, input);
+        const actor = renderActor(input.actorTemplate, input);
+        // An empty `--if-assignee` means unassigned, so an empty actor would match every free task.
+        if (actor === "") return yield* new BeadsTaskActorEmptyError();
         // bd refuses `--claim` together with guards; this guarded claim is just as atomic and exits 13 on a lost race.
         const claimed = yield* update({
           operation: "claim",
@@ -352,7 +406,6 @@ const make = Effect.fn("BeadsTasks.make")(function* (options: BeadsTasksOptions 
             taskId: input.task.id,
           });
         }
-        const claimedAt = DateTime.formatIso(yield* DateTime.now);
         const assignment = {
           taskId: input.task.id,
           directory: input.directory,
@@ -360,22 +413,14 @@ const make = Effect.fn("BeadsTasks.make")(function* (options: BeadsTasksOptions 
           threadId: input.threadId,
           provider: input.provider,
           model: input.model,
-          claimedAt,
+          claimedAt: DateTime.formatIso(yield* DateTime.now),
           referenceWritten: false,
         } satisfies BeadsTaskAssignment;
         yield* restore(
-          launch({
-            directory: input.directory,
-            task: input.task,
-            actor,
-            threadId: input.threadId,
-            provider: input.provider,
-            model: input.model,
-            firstMessage: taskFirstMessage(input.task),
-          }),
+          launch({ assignment, task: input.task, firstMessage: taskFirstMessage(input.task) }),
         ).pipe(
           Effect.onError(() =>
-            release(assignment, "launch-failed").pipe(
+            release(assignment, "launch-failed", "in_progress").pipe(
               Effect.ignore({ log: "Warn", message: "Failed to release a task claim" }),
             ),
           ),
@@ -435,7 +480,11 @@ const make = Effect.fn("BeadsTasks.make")(function* (options: BeadsTasksOptions 
 
   const deferStale: BeadsTasks["Service"]["deferStale"] = Effect.fn("BeadsTasks.deferStale")(
     function* (input) {
-      const current = yield* board({ directory: input.directory, refresh: true });
+      const current = yield* board({
+        directory: input.directory,
+        waitingLabelPattern: input.waitingLabelPattern,
+        refresh: true,
+      });
       const requested = new Set<string>(input.taskIds);
       const candidates = current.staleWaiting.filter(
         (task) => requested.has(task.id) && (task.assignee ?? "") === "",
@@ -445,7 +494,7 @@ const make = Effect.fn("BeadsTasks.make")(function* (options: BeadsTasksOptions 
         const outcome = yield* update({
           operation: "defer",
           directory: input.directory,
-          actor: readerActor,
+          actor: READER_ACTOR,
           taskId: task.id,
           ifStatus: "blocked",
           ifAssignee: "",
@@ -468,14 +517,21 @@ const make = Effect.fn("BeadsTasks.make")(function* (options: BeadsTasksOptions 
       const hasOwnDatabase = yield* fileSystem
         .exists(path.join(input.projectRoot, ".beads"))
         .pipe(Effect.catchTags({ PlatformError: () => Effect.succeed(false) }));
-      if (hasOwnDatabase) return Option.some(input.projectRoot);
+      if (hasOwnDatabase) {
+        return Option.some({ directory: input.projectRoot, source: "project" as const });
+      }
     }
-    return Option.fromNullishOr(input.configuredDirectory);
+    if (input.configuredDirectory === "") return Option.none();
+    const configured = expandHomePath(input.configuredDirectory, yield* HostProcess.HomeDirectory);
+    return path.isAbsolute(configured)
+      ? Option.some({ directory: path.resolve(configured), source: "configured" as const })
+      : Option.none();
   });
 
   return BeadsTasks.of({
     resolveDirectory,
     board,
+    show,
     assign,
     blockOnQuestion,
     resumeAfterAnswer,
@@ -486,4 +542,4 @@ const make = Effect.fn("BeadsTasks.make")(function* (options: BeadsTasksOptions 
   });
 });
 
-export const layer = (options?: BeadsTasksOptions) => Layer.effect(BeadsTasks, make(options));
+export const layer = Layer.effect(BeadsTasks, make);

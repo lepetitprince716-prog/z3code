@@ -26,10 +26,7 @@ interface Reply {
   readonly stdout?: string;
 }
 
-const fakeBd = (
-  reply: (subcommand: string | undefined) => Reply,
-  options?: BeadsTasks.BeadsTasksOptions,
-) => {
+const fakeBd = (reply: (subcommand: string | undefined) => Reply) => {
   const calls: Array<ReadonlyArray<string>> = [];
   const run: ProcessRunner.ProcessRunner["Service"]["run"] = (input) =>
     Effect.sync(() => {
@@ -46,7 +43,7 @@ const fakeBd = (
         stderrInvalidUtf8: false,
       };
     });
-  const layer = BeadsTasks.layer(options).pipe(
+  const layer = BeadsTasks.layer.pipe(
     Layer.provide(
       Layer.mergeAll(Layer.succeed(ProcessRunner.ProcessRunner, { run }), NodeServices.layer),
     ),
@@ -75,7 +72,14 @@ const task: BeadsTask = {
 };
 const threadId = ThreadId.make("thread-9f8e7d6c-abc123");
 const actor = "codex-gpt-6.3/z3code#abc123";
-const assignInput = { directory: DIR, task, provider: "codex", model: "gpt-6.3", threadId };
+const assignInput = {
+  directory: DIR,
+  task,
+  provider: "codex",
+  model: "gpt-6.3",
+  threadId,
+  actorTemplate: "",
+};
 const assignment = {
   taskId: task.id,
   directory: DIR,
@@ -100,12 +104,12 @@ const claimArgs = [
   "--assignee",
   actor,
 ];
-const releaseArgs = (note: string) => [
+const releaseArgs = (note: string, from = "in_progress") => [
   ...prefix(actor),
   "update",
   "demo-a1",
   "--if-status",
-  "in_progress",
+  from,
   "--if-assignee",
   actor,
   `--append-notes=${note}`,
@@ -117,25 +121,24 @@ const releaseArgs = (note: string) => [
 
 describe("BeadsTasks", () => {
   it.effect("caches the board per directory until it expires, is refreshed or is written", () => {
-    const bd = fakeBd(
-      (subcommand) =>
-        subcommand === "list"
-          ? {
-              code: 0,
-              stdout: JSON.stringify([
-                issue("demo-new", { labels: ["wait:review"], notes: "Pick a base model" }),
-                issue("demo-old", { updated_at: daysAgo(8), assignee: "someone", labels: null }),
-              ]),
-            }
-          : subcommand === "ready"
-            ? { code: 0, stdout: "null" }
-            : { code: 0 },
-      { waitingLabelPattern: "wait:*" },
+    const bd = fakeBd((subcommand) =>
+      subcommand === "list"
+        ? {
+            code: 0,
+            stdout: JSON.stringify([
+              issue("demo-new", { labels: ["wait:review"], notes: "Pick a base model" }),
+              issue("demo-old", { updated_at: daysAgo(8), assignee: "someone", labels: null }),
+            ]),
+          }
+        : subcommand === "ready"
+          ? { code: 0, stdout: "null" }
+          : { code: 0 },
     );
     return Effect.gen(function* () {
       yield* TestClock.setTime(NOW);
       const tasks = yield* BeadsTasks.BeadsTasks;
-      const board = yield* tasks.board({ directory: DIR });
+      const read = { directory: DIR, waitingLabelPattern: "wait:*" };
+      const board = yield* tasks.board(read);
       assert.deepStrictEqual(bd.calls, [
         [
           ...prefix("z3code"),
@@ -159,16 +162,22 @@ describe("BeadsTasks", () => {
       );
       assert.deepStrictEqual(board.ready, []);
 
-      yield* tasks.board({ directory: DIR });
+      yield* tasks.board(read);
       assert.strictEqual(bd.calls.length, 2);
       yield* TestClock.adjust("31 seconds");
-      yield* tasks.board({ directory: DIR });
+      yield* tasks.board(read);
       assert.strictEqual(bd.calls.length, 4);
-      yield* tasks.board({ directory: DIR, refresh: true });
+      yield* tasks.board({ ...read, refresh: true });
       assert.strictEqual(bd.calls.length, 6);
       yield* tasks.close(assignment);
-      yield* tasks.board({ directory: DIR });
+      yield* tasks.board(read);
       assert.strictEqual(bd.calls.length, 9);
+      // A changed filter in settings is read at once, not after the cached board expires.
+      yield* tasks.board({ directory: DIR });
+      assert.deepStrictEqual(bd.calls.slice(9), [
+        [...prefix("z3code"), "list", "--status", "blocked", "--limit", "0"],
+        [...prefix("z3code"), "ready"],
+      ]);
     }).pipe(Effect.provide(bd.layer));
   });
 
@@ -217,6 +226,44 @@ describe("BeadsTasks", () => {
       assert.strictEqual(error._tag, "BeadsTaskClaimRejectedError");
       assert.strictEqual(launches, 0);
       assert.deepStrictEqual(bd.calls, [claimArgs]);
+    }).pipe(Effect.provide(bd.layer));
+  });
+
+  it.effect("refuses an actor template that renders empty before running bd", () => {
+    const bd = fakeBd(() => ({ code: 0 }));
+    return Effect.gen(function* () {
+      const tasks = yield* BeadsTasks.BeadsTasks;
+      const error = yield* tasks
+        .assign(
+          { ...assignInput, actorTemplate: "{thread}", threadId: ThreadId.make("--") },
+          () => Effect.void,
+        )
+        .pipe(Effect.flip);
+      assert.strictEqual(error._tag, "BeadsTaskActorEmptyError");
+      assert.deepStrictEqual(bd.calls, []);
+    }).pipe(Effect.provide(bd.layer));
+  });
+
+  it.effect("reads one task in either shape bd prints it", () => {
+    let stdout = "";
+    const bd = fakeBd(() => ({ code: 0, stdout }));
+    return Effect.gen(function* () {
+      const tasks = yield* BeadsTasks.BeadsTasks;
+      const read = { directory: DIR, taskId: task.id };
+      stdout = JSON.stringify([issue("demo-a1", { status: "in_progress", assignee: actor })]);
+      const listed = yield* tasks.show(read);
+      stdout = JSON.stringify(issue("demo-a1", { status: "closed", labels: null }));
+      const single = yield* tasks.show(read);
+      stdout = "[]";
+      const missing = yield* tasks.show(read);
+      assert.deepStrictEqual(
+        [listed, single].map((shown) =>
+          Option.map(shown, (entry) => [entry.status, entry.assignee]),
+        ),
+        [Option.some(["in_progress", actor]), Option.some(["closed", undefined])],
+      );
+      assert.isTrue(Option.isNone(missing));
+      assert.deepStrictEqual(bd.calls[0], [...prefix("z3code"), "show", "demo-a1"]);
     }).pipe(Effect.provide(bd.layer));
   });
 
@@ -284,10 +331,11 @@ describe("BeadsTasks", () => {
         assignment,
         "  --which base model?\nSDXL or Flux, and why.",
       );
-      const released = yield* tasks.release(assignment, "thread-failed");
+      const released = yield* tasks.release(assignment, "thread-failed", "in_progress");
       assert.deepStrictEqual([blocked, released], ["applied", "skipped"]);
       yield* tasks.resumeAfterAnswer(assignment);
       yield* tasks.close(assignment);
+      yield* tasks.release(assignment, "thread-interrupted", "blocked");
       assert.deepStrictEqual(bd.calls, [
         [
           ...prefix(actor),
@@ -325,6 +373,7 @@ describe("BeadsTasks", () => {
           "--status",
           "closed",
         ],
+        releaseArgs(`z3code thread ${threadId} was interrupted; claim released`, "blocked"),
       ]);
     }).pipe(Effect.provide(bd.layer));
   });
@@ -378,14 +427,22 @@ describe("BeadsTasks", () => {
       yield* fileSystem.makeDirectory(path.join(withDatabase, ".beads"));
       assert.deepStrictEqual(
         yield* tasks.resolveDirectory({ configuredDirectory: DIR, projectRoot: withDatabase }),
-        Option.some(withDatabase),
+        Option.some({ directory: withDatabase, source: "project" as const }),
       );
       assert.deepStrictEqual(
         yield* tasks.resolveDirectory({ configuredDirectory: DIR, projectRoot: withoutDatabase }),
-        Option.some(DIR),
+        Option.some({ directory: DIR, source: "configured" as const }),
       );
       assert.deepStrictEqual(
-        yield* tasks.resolveDirectory({ projectRoot: withoutDatabase }),
+        yield* tasks.resolveDirectory({ configuredDirectory: "", projectRoot: withoutDatabase }),
+        Option.none(),
+      );
+      // A relative directory would follow the server's working directory, so it counts as unset.
+      assert.deepStrictEqual(
+        yield* tasks.resolveDirectory({
+          configuredDirectory: "tasks",
+          projectRoot: withoutDatabase,
+        }),
         Option.none(),
       );
       assert.deepStrictEqual(bd.calls, []);
