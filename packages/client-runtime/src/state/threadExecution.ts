@@ -70,11 +70,6 @@ const LIVE_PROVIDER_SESSION_STATUSES = new Set(["ready", "running", "waiting"]);
 const isBrowserToolItem = (item: ThreadStructureTurnItem) =>
   item.type === "dynamic_tool" && resolveT3McpToolId(item.toolName) === "browser";
 
-/** The thread's agent has called the `browser` tool, so it may have a task space. */
-export function threadUsedBrowser(turnItems: ThreadStructure["turnItems"]): boolean {
-  return turnItems.some(isBrowserToolItem);
-}
-
 /**
  * The agent left the thread's browser task space with the user: its newest `browser` call says so,
  * and neither a message nor another `browser` call came after it.

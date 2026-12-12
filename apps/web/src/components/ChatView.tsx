@@ -115,7 +115,6 @@ import {
   pendingProviderStartup,
   deriveThreadStructureRuntime,
   limitRecoveryOwnsSnooze,
-  threadUsedBrowser,
 } from "@t3tools/client-runtime/state/thread-execution";
 import {
   resolveWorkflowOpening,
@@ -4059,7 +4058,6 @@ export default function ChatView(props: ChatViewProps) {
                     contextWindow: activeContextWindow,
                   }}
                   taskList={detailsTaskList}
-                  usedBrowser={threadUsedBrowser(serverProjection?.turnItems ?? EMPTY_TURN_ITEMS)}
                 />
               </>
             )}

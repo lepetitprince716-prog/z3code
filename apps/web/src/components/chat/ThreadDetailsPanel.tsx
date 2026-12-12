@@ -92,8 +92,6 @@ interface ThreadDetailsPanelProps extends Pick<
   onDeleteProjectScript: (scriptId: string) => Promise<ProjectScriptActionResult>;
   usage: ThreadDetailsUsageInput;
   taskList: TaskListPlan | null;
-  /** The thread's agent has used the browser, so ego lite may hold its task space. */
-  usedBrowser: boolean;
 }
 
 export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
@@ -107,11 +105,9 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const project = useProject(scopeProjectRef(props.environmentId, props.projectId));
   const serverConfig = useServerConfigs().get(props.environmentId);
   const isClientHost = useAtomValue(clientHostEnvironmentAtom(props.environmentId));
-  // Pages are read through this machine's ego lite; another machine shows none.
+  // Links and agents that omit tool events can both create spaces outside the transcript.
   const offersBrowserPages =
-    props.usedBrowser &&
-    isClientHost &&
-    serverConfig?.environment.capabilities.browserTools === true;
+    isClientHost && serverConfig?.environment.capabilities.browserTools === true;
   const tracksFolders = (project?.trackedFolders?.length ?? 0) > 0;
   // A worktree thread reaches tracked repositories only through its own task folder.
   const taskFolderQuery = useEnvironmentQuery(

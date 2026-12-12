@@ -28,7 +28,6 @@ import {
   presentPendingBackgroundWork,
   presentRunStop,
   threadRuntimeHasInterruptibleRun,
-  threadUsedBrowser,
 } from "./threadExecution.ts";
 
 const now = DateTime.makeUnsafe("2026-07-28T10:00:00.000Z");
@@ -164,11 +163,13 @@ describe("browserWaitsOnUser", () => {
     expect(browserWaitsOnUser(items)).toBe(waits);
   });
 
-  it("knows a thread used the browser only from its browser calls", () => {
-    expect(
-      threadUsedBrowser([message("hi", 1), tool("guide", 2, {}, { toolName: "browser_guide" })]),
-    ).toBe(false);
-    expect(threadUsedBrowser([message("hi", 1), tool("run", 2, {})])).toBe(true);
+  it("only a browser call, not a guide lookup, can take the space back", () => {
+    const items = [
+      tool("held", 1, heldOnWire),
+      tool("guide", 2, {}, { toolName: "browser_guide" }),
+    ];
+    expect(browserWaitsOnUser(items)).toBe(true);
+    expect(browserWaitsOnUser([...items, tool("run", 3, {})])).toBe(false);
   });
 });
 

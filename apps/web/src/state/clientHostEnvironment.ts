@@ -15,7 +15,8 @@ export function isClientHostEnvironment(
   if (target?._tag !== "PrimaryConnectionTarget") return false;
   if (isDesktopRenderer) return true;
   try {
-    return isLoopbackHostname(new URL(target.httpBaseUrl).hostname);
+    const { hostname } = new URL(target.httpBaseUrl);
+    return isLoopbackHostname(hostname) || hostname.endsWith(".localhost");
   } catch {
     return false;
   }
