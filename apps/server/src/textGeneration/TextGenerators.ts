@@ -2,6 +2,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   type ListTextGeneratorModelsInput,
   type ListTextGeneratorModelsResult,
+  type ModelSelection,
   type ProviderInstanceId,
   TextGenerationError,
   type TextGeneratorConfig,
@@ -36,6 +37,11 @@ export class TextGenerators extends Context.Service<
     readonly listModels: (
       input: ListTextGeneratorModelsInput,
     ) => Effect.Effect<ListTextGeneratorModelsResult, TextGeneratorError>;
+    /** A plain-text reply from the text generator the selection names; never an agent CLI. */
+    readonly generateText: (
+      selection: ModelSelection,
+      prompt: string,
+    ) => Effect.Effect<string, TextGeneratorError>;
   }
 >()("t3/textGeneration/TextGenerators") {}
 
@@ -172,7 +178,28 @@ export const make = Effect.gen(function* () {
     Effect.mapError((error) => new TextGeneratorError({ detail: error.detail })),
   );
 
-  return TextGenerators.of({ runner, listModels });
+  const generateText = Effect.fn("TextGenerators.generateText")(
+    function* (selection: ModelSelection, prompt: string) {
+      const config = yield* readConfig(selection.instanceId);
+      if (config === undefined) {
+        return yield* new TextGeneratorRequestError({
+          detail: "The text generation model is not a text generator.",
+        });
+      }
+      if (!config.enabled) {
+        return yield* new TextGeneratorRequestError({
+          detail: `${generatorLabel(config)} is off. Turn it on in Settings → Providers.`,
+        });
+      }
+      const connection = yield* connect(config);
+      return yield* openAICompatible
+        .generate(connection, selection.model, prompt)
+        .pipe(Effect.provideService(HttpClient.HttpClient, http));
+    },
+    Effect.mapError((error) => new TextGeneratorError({ detail: error.detail })),
+  );
+
+  return TextGenerators.of({ runner, listModels, generateText });
 });
 
 export const layer = Layer.effect(TextGenerators, make).pipe(Layer.provide(ServerHttpClient.layer));

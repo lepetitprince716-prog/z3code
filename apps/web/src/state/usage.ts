@@ -37,9 +37,9 @@ export interface EnvironmentUsageStatus {
   readonly summary: UsageSummary | null;
 }
 
-const usageByWindowAtom = Atom.family((windowKey: string) =>
+const usageByWindowAtom = Atom.family((windowKey: string | null) =>
   Atom.make((get): readonly EnvironmentUsageStatus[] => {
-    const input = JSON.parse(windowKey) as UsageSummaryInput;
+    const input = windowKey === null ? null : (JSON.parse(windowKey) as UsageSummaryInput);
     const presentations = get(environmentPresentations.presentationsAtom);
 
     const statuses: EnvironmentUsageStatus[] = [];
@@ -54,7 +54,7 @@ const usageByWindowAtom = Atom.family((windowKey: string) =>
         },
         m,
       );
-      if (!access.canReadDiagnostics) {
+      if (!access.canReadDiagnostics || input === null) {
         statuses.push({
           environmentId,
           label: presentation.entry.target.label,
@@ -111,6 +111,15 @@ export interface UsageView {
     readonly environments: readonly EnvironmentUsageStatus[];
   } | null;
   readonly isPartial: boolean;
+}
+
+/** Dates of the price tables the answering servers priced with; empty when none said. */
+export function priceTableDates(environments: readonly EnvironmentUsageStatus[]): string {
+  return [
+    ...new Set(environments.flatMap((environment) => environment.summary?.priceTableDate ?? [])),
+  ]
+    .toSorted()
+    .join(", ");
 }
 
 export function mergeAnsweredUsage(
@@ -190,6 +199,7 @@ export function useUsage(
   input: UsageSummaryInput,
   selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null = null,
   hiddenProviders: ReadonlySet<UsageProviderKind> = NO_HIDDEN_PROVIDERS,
+  { readTranscripts = true } = {},
 ): UsageView {
   const windowKey = JSON.stringify({
     sinceDay: input.sinceDay,
@@ -199,7 +209,7 @@ export function useUsage(
     sinceTime: input.sinceTime,
     untilTime: input.untilTime,
   });
-  const atom = usageByWindowAtom(windowKey);
+  const atom = usageByWindowAtom(readTranscripts ? windowKey : null);
   const environments = useAtomValue(atom);
   // Identity-based render sync needs a derivation retained by inputs across renders.
   const [derived, setDerived] = useState(() =>
@@ -222,7 +232,7 @@ export function useUsage(
   const stillReporting = selectedEnvironments.filter(
     (environment) => environment.summary === null && environment.error === null,
   ).length;
-  const isPending = answeredCount === 0 && stillReporting > 0;
+  const isPending = readTranscripts && answeredCount === 0 && stillReporting > 0;
 
   const [lastAnswered, setLastAnswered] = useState<
     | (NonNullable<UsageView["shown"]> & {

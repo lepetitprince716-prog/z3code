@@ -38,7 +38,8 @@ import { primaryServerKeybindingsAtom } from "../../state/server";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { isModelPickerOpen } from "../../modelPickerVisibility";
 import { shortcutLabelForCommand } from "../../keybindings";
-import { useUsage, type EnvironmentUsageStatus } from "../../state/usage";
+import { priceTableDates, useUsage, type EnvironmentUsageStatus } from "../../state/usage";
+import { UsageTurnMeters } from "../meters/UsageTurnMeters";
 import {
   enumerateDays,
   enumerateHourStarts,
@@ -83,6 +84,7 @@ import { SpeedPremium, UsageModelDialog } from "./UsageModelDialog";
 import { UsageShareBar } from "./UsageShareBar";
 import {
   breakdownHourLabel,
+  cacheHitRate,
   costTypeSegments,
   modelShare,
   sortModelsByTokens,
@@ -198,6 +200,7 @@ export function UsagePage() {
   }));
   const metric = preferences.metric;
   const showingLimits = metric === "limits";
+  const showingTurns = metric === "turns";
   const [limitsNow, setLimitsNow] = useState(() => Date.now());
   const modalActionsRef = useRef<DialogPrimitive.Root.Actions | null>(null);
   const [priceDialog, setPriceDialog] = useState<{ readonly model?: string } | null>(null);
@@ -211,7 +214,7 @@ export function UsagePage() {
     selectedEnvironments,
     shown,
     isPartial,
-  } = useUsage(window, selectedEnvironmentIds, hiddenProviders);
+  } = useUsage(window, selectedEnvironmentIds, hiddenProviders, { readTranscripts: !showingTurns });
   const merged = shown?.merged ?? answeredUsage;
   const shownWindow = shown?.window ?? window;
   const shownHourly = shownWindow.resolution === "hour";
@@ -305,20 +308,24 @@ export function UsagePage() {
             selectedEnvironments={selectedEnvironments}
             selectedEnvironmentIds={selectedEnvironmentIds}
             onSelectionChange={setSelectedEnvironmentIds}
-            showUsageStatus={!showingLimits}
+            showUsageStatus={!showingLimits && !showingTurns}
             isPartial={isPartial}
             duplicateSources={merged.duplicateSources}
             contractMismatches={merged.contractMismatches}
             onOpenModelPrices={() => setPriceDialog({})}
           />
         </WorkspaceBreadcrumbItem>
-        <WorkspaceBreadcrumbSeparator />
-        <WorkspaceBreadcrumbItem current className="min-w-10">
-          <UsageProviderFilter
-            hiddenProviders={hiddenProviders}
-            onChange={(next) => updatePreferences({ hiddenProviders: next })}
-          />
-        </WorkspaceBreadcrumbItem>
+        {!showingTurns ? (
+          <>
+            <WorkspaceBreadcrumbSeparator />
+            <WorkspaceBreadcrumbItem current className="min-w-10">
+              <UsageProviderFilter
+                hiddenProviders={hiddenProviders}
+                onChange={(next) => updatePreferences({ hiddenProviders: next })}
+              />
+            </WorkspaceBreadcrumbItem>
+          </>
+        ) : null}
       </WorkspaceBreadcrumb>
       {!showingLimits ? (
         <span className="hidden min-w-0 truncate text-xs text-muted-foreground @7xl/usage-header:block">
@@ -451,6 +458,15 @@ export function UsagePage() {
                   </p>
                 ))}
               </div>
+            ) : showingTurns ? (
+              <UsageTurnMeters
+                input={window}
+                environmentIds={selectedEnvironments
+                  .filter(
+                    (environment) => environment.isConnected && environment.canReadDiagnostics,
+                  )
+                  .map((environment) => environment.environmentId)}
+              />
             ) : (
               <UsageOverview
                 merged={merged}
@@ -531,6 +547,8 @@ function UsageOverview({
   // scope.
   const loadingPartial = loading.partial === true;
   const unpricedShare = formatPercent(merged.costQuality.unpricedShare, undefined, locale);
+  const priceDates = priceTableDates(selectedEnvironments);
+  const hitRate = cacheHitRate({ tokens: merged });
   const loadingProviders = new Set(
     PROVIDER_ORDER.filter((provider) => loading.everyProvider || loading.providers.has(provider)),
   );
@@ -597,6 +615,7 @@ function UsageOverview({
                   )}`}
                 </span>
                 {metric === "cost" && ` · ${gt`API estimate`}`}
+                {priceDates !== "" ? ` · ${gt`Prices as of ${{ date: priceDates }}`}` : null}
               </span>
               {metric === "cost" && merged.costQuality.unpricedShare > 0 && (
                 <Popover>
@@ -718,7 +737,7 @@ function UsageOverview({
         <h2 className="text-sm font-medium text-foreground">
           <T>Totals</T>
         </h2>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 py-1 md:grid-cols-5">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 py-1 md:grid-cols-4 xl:grid-cols-7">
           <Metric
             loading={loadingPartial}
             label={gt`Processed tokens`}
@@ -728,6 +747,16 @@ function UsageOverview({
             loading={loadingPartial}
             label={gt`Cached input`}
             value={formatTokens(merged.cachedInputTokens, locale)}
+          />
+          <Metric
+            loading={loadingPartial}
+            label={gt`Cache write`}
+            value={formatTokens(merged.cacheCreationTokens, locale)}
+          />
+          <Metric
+            loading={loadingPartial}
+            label={gt`Cache hit`}
+            value={hitRate === null ? "-" : formatPercent(hitRate, undefined, locale)}
           />
           <Metric
             loading={loadingPartial}
@@ -1355,6 +1384,8 @@ function UsageSkeleton() {
           labels={[
             gt`Processed tokens`,
             gt`Cached input`,
+            gt`Cache write`,
+            gt`Cache hit`,
             gt`Uncached input`,
             gt({ context: "output tokens" })`Output`,
             gt`Cache savings`,
@@ -1385,7 +1416,7 @@ function UsageSkeleton() {
 
 function MetricSkeletons({ labels }: { readonly labels: readonly string[] }) {
   return (
-    <div className="grid grid-cols-2 gap-x-6 gap-y-4 py-1 md:grid-cols-5">
+    <div className="grid grid-cols-2 gap-x-6 gap-y-4 py-1 md:grid-cols-4 xl:grid-cols-7">
       {labels.map((label) => (
         <div key={label} className="flex flex-col gap-0.5">
           <span className="text-xs text-muted-foreground">{label}</span>

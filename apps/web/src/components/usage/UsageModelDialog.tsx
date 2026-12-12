@@ -2,7 +2,11 @@ import { T, useGT, useLocale, Var, plural, part } from "gt-react";
 import { formatPercent, formatTokens, formatUsd } from "@t3tools/shared/usageFormat";
 import { isModelCostUnknown, type ModelTotals } from "@t3tools/shared/usageMerge";
 
-import { mergeAnsweredUsage, type EnvironmentUsageStatus } from "../../state/usage";
+import {
+  mergeAnsweredUsage,
+  priceTableDates,
+  type EnvironmentUsageStatus,
+} from "../../state/usage";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { Button } from "../ui/button";
 import {
@@ -60,6 +64,7 @@ export function UsageModelDialog({
   const costUnknown = isModelCostUnknown(model);
   const hitRate = cacheHitRate(model);
   const perMillion = costPerMillionTokens(model);
+  const priceDates = priceTableDates(environments);
   const stats = [
     { label: gt`Cost`, value: costUnknown ? gt`Unpriced` : formatUsd(model.costUsd, locale) },
     { label: gt`Tokens`, value: formatTokens(model.totalTokens, locale) },
@@ -91,6 +96,9 @@ export function UsageModelDialog({
             {costUnknown
               ? ""
               : ` · ${gt`${{ share: formatPercent(model.costShare, undefined, locale) }} of cost`}`}
+            {costUnknown || priceDates === ""
+              ? ""
+              : ` · ${gt`Prices as of ${{ date: priceDates }}`}`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>

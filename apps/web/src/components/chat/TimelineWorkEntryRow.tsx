@@ -64,6 +64,7 @@ import { cn } from "~/lib/utils";
 import type { MessageResolver } from "~/i18n/messages";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { FetchedToolOutput, TurnItemDetailStatus, V2ItemInspector } from "./V2ItemInspector";
+import { ReasoningTranslation } from "./ReasoningTranslation";
 import { SubagentNotificationLink } from "./V2LifecycleRow";
 import {
   TimelineRowCtx,
@@ -280,22 +281,34 @@ function ReasoningTraceEntry({
   const pending = fetches && fetchedReasoning === null && detail.isPending;
   const unavailable = fetches && fetchedReasoning === null && detail.data?.item === null;
   const error = fetches && fetchedReasoning === null && !unavailable ? detail.error : null;
+  const renderText = (markdown: string, streaming: boolean) => (
+    <ChatMarkdown
+      className="text-foreground"
+      text={markdown}
+      cwd={ctx.markdownCwd}
+      threadRef={ctx.threadRef ?? undefined}
+      skills={ctx.skills}
+      isStreaming={streaming}
+      streamingId={entry.id}
+      headingLevelOffset={MESSAGE_HEADING_LEVEL}
+      onUseArtifactTemplate={ctx.onUseArtifactTemplate}
+      onImageExpand={ctx.onImageExpand}
+      lineBreaks
+    />
+  );
   return (
     <>
-      {text ? (
-        <ChatMarkdown
-          className="text-foreground"
+      {text && projected?.item.type === "reasoning" ? (
+        <ReasoningTranslation
+          environmentId={ctx.activeThreadEnvironmentId}
+          threadId={projected.sourceThreadId}
+          itemId={projected.sourceItemId}
           text={text}
-          cwd={ctx.markdownCwd}
-          threadRef={ctx.threadRef ?? undefined}
-          skills={ctx.skills}
           isStreaming={isStreaming}
-          streamingId={entry.id}
-          headingLevelOffset={MESSAGE_HEADING_LEVEL}
-          onUseArtifactTemplate={ctx.onUseArtifactTemplate}
-          onImageExpand={ctx.onImageExpand}
-          lineBreaks
+          renderText={renderText}
         />
+      ) : text ? (
+        renderText(text, isStreaming)
       ) : null}
       {pending || error || unavailable ? (
         <TurnItemDetailStatus pending={pending} error={error} unavailable={unavailable} />

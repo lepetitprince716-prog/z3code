@@ -41,6 +41,7 @@ describe("thread details items", () => {
       "tasks",
       "usage",
       "context",
+      "meters",
       "machineLoad",
       "environment",
       "openIn",

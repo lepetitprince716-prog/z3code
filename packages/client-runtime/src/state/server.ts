@@ -1017,6 +1017,10 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.tasksBoard,
       staleTimeMs: 0,
     }),
+    dailyTurnMeters: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:meters:daily",
+      tag: WS_METHODS.metersDaily,
+    }),
     tasksAssignments: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:server:tasks:assignments",
       tag: WS_METHODS.tasksSubscribeAssignments,

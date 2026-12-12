@@ -174,6 +174,8 @@ export const UsageSummary = Schema.Struct({
   revision: Schema.optional(TrimmedNonEmptyString),
   /** True when `ifRevision` matched `revision`; `buckets` is empty and the caller reuses cached buckets. */
   notModified: Schema.optional(Schema.Literal(true)),
+  /** Date of the price table that ships with the server and prices `costUsd`. */
+  priceTableDate: Schema.optional(UsageDay),
 });
 export type UsageSummary = typeof UsageSummary.Type;
 

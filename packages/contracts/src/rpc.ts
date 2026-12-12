@@ -117,6 +117,11 @@ import {
   VcsStatusStreamEvent,
 } from "./git.ts";
 import { KeybindingsConfigError } from "./keybindings.ts";
+import {
+  TranslateReasoningError,
+  TranslateReasoningInput,
+  TranslateReasoningResult,
+} from "./thinkingTranslation.ts";
 import { OrchestrationSearchThreadsError } from "./threadSearch.ts";
 import { ProviderInstanceId, ProviderInstanceMutation } from "./providerInstance.ts";
 import {
@@ -210,6 +215,13 @@ import {
   ResourceTelemetrySnapshot,
 } from "./resourceTelemetry.ts";
 import { UsageReadError, UsageSummary, UsageSummaryInput } from "./usage.ts";
+import {
+  DailyTurnMeters,
+  DailyTurnMetersInput,
+  ThreadMeters,
+  ThreadMetersInput,
+  TurnMetersReadError,
+} from "./meters.ts";
 import {
   StorageCleanupReport,
   DatabaseReclaimError,
@@ -339,6 +351,9 @@ export const WS_METHODS = {
   serverSignalProcess: "server.signalProcess",
   serverReportClientActivity: "server.reportClientActivity",
   serverGetUsageSummary: "server.getUsageSummary",
+
+  metersThread: "meters.thread",
+  metersDaily: "meters.daily",
 
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
   scheduledTasksUpsert: "scheduledTasks.upsert",
@@ -611,6 +626,20 @@ const WsServerGetUsageSummaryRpc = Rpc.make(WS_METHODS.serverGetUsageSummary, {
   payload: UsageSummaryInput,
   success: UsageSummary,
   error: Schema.Union([EnvironmentAuthorizationError, UsageReadError]),
+});
+
+const MetersRpcError = Schema.Union([TurnMetersReadError, EnvironmentAuthorizationError]);
+
+const WsMetersThreadRpc = Rpc.make(WS_METHODS.metersThread, {
+  payload: ThreadMetersInput,
+  success: ThreadMeters,
+  error: MetersRpcError,
+});
+
+const WsMetersDailyRpc = Rpc.make(WS_METHODS.metersDaily, {
+  payload: DailyTurnMetersInput,
+  success: DailyTurnMeters,
+  error: MetersRpcError,
 });
 
 const WsServerSignalProcessRpc = Rpc.make(WS_METHODS.serverSignalProcess, {
@@ -1051,6 +1080,15 @@ const WsOrchestrationV2GetTurnItemRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.get
   error: Schema.Union([OrchestrationV2GetThreadProjectionError, EnvironmentAuthorizationError]),
 });
 
+const WsOrchestrationV2TranslateReasoningRpc = Rpc.make(
+  ORCHESTRATION_V2_WS_METHODS.translateReasoning,
+  {
+    payload: TranslateReasoningInput,
+    success: TranslateReasoningResult,
+    error: Schema.Union([TranslateReasoningError, EnvironmentAuthorizationError]),
+  },
+);
+
 const WsOrchestrationV2LaunchThreadRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.launchThread, {
   payload: OrchestrationV2RpcSchemas.launchThread.input,
   success: OrchestrationV2RpcSchemas.launchThread.output,
@@ -1294,6 +1332,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerCheckOtlpEndpointRpc,
   WsServerListTextGeneratorModelsRpc,
   WsServerGetUsageSummaryRpc,
+  WsMetersThreadRpc,
+  WsMetersDailyRpc,
   WsServerSignalProcessRpc,
   WsScheduledTasksSubscribeRpc,
   WsScheduledTasksUpsertRpc,
@@ -1368,6 +1408,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsOrchestrationV2StopWorkflowRpc,
   WsOrchestrationV2ForceStopThreadRpc,
   WsOrchestrationV2GetTurnItemRpc,
+  WsOrchestrationV2TranslateReasoningRpc,
   WsOrchestrationV2SearchThreadsRpc,
   WsOrchestrationV2SearchThreadRpc,
   WsOrchestrationV2SearchThreadStreamRpc,

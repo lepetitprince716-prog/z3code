@@ -2,8 +2,8 @@
 
 Track token usage, cache hit rates, estimated API-equivalent costs, and session-reported subscription limits across all connected environments.
 
-- **Open Usage**: Click **Usage** in the sidebar, press `mod+u` (web/desktop outside terminals), or pick **Usage** on mobile.
-- **Quick shortcuts** (web/desktop on Usage): `C` (Cost), `T` (Tokens), `L` (Limits), `mod+Shift+1/2/3/4` (24h / 7d / 30d / 90d), `Esc` (back).
+- **Open Usage**: Click **Usage** in the sidebar or press `mod+u` outside the terminal.
+- **Quick shortcuts**: `R` (Turns), `C` (Cost), `T` (Tokens), `L` (Limits), `mod+Shift+1/2/3/4` (24h / 7d / 30d / 90d), `Esc` (back).
 
 ## Understand your usage
 
@@ -13,6 +13,17 @@ Usage aggregates history across Codex, Claude Code, OpenCode, Antigravity, and P
 - **Retention**: Servers keep scanned usage history for **92 days** by default (preserving Claude history after Claude's 30-day cleanup). Change `usageHistoryRetentionDays` in `<t3-home>/userdata/settings.json` (e.g. `365` or `"unlimited"`; views show up to 90 days).
 - **Custom data directories**: Honors `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `PI_CODING_AGENT_DIR` / `PI_CODING_AGENT_SESSION_DIR`, `OPENCODE_DATA_DIR`, `ANTIGRAVITY_DATA_DIR`. Use absolute or `~/` paths. Set `T3CODE_HOST_ID` to pin a container's host identity.
 - **Exclusions**: Codex and Claude Code 2.0.63+ text-generation runs (thread titles) are not included.
+
+## Turn meters
+
+**Usage → Turns** shows daily totals from turns recorded in the selected workstations. This view doesn't read the CLIs' conversation files. A dash means the agent didn't report a value.
+
+Each answer shows its own input and output tokens, cache hit rate, time to first token and output speed. Hover over the token counts to see cache reads and writes. **Thread details → Tokens and speed** sums the figures for the thread.
+
+- **Output speed** runs from the turn's first output to its last, so tool runs inside a turn lower it.
+- **Cache hit rate** is cache-read tokens divided by all input tokens, cache writes included. Turns from agents that do not report cache reads are left out of it.
+- **Network** use by an agent's processes shows as unavailable where the system does not report it per process.
+- **Cost estimates** name the date of the price table that ships with the app.
 
 ## Custom model prices and filtering
 
