@@ -2654,6 +2654,7 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession,
         [WS_METHODS.browserReadTaskSpace]: ({ threadId }) => browser.readTaskSpace(threadId),
         [WS_METHODS.browserOpenUrl]: (input) => browser.openUrl(input),
         [WS_METHODS.jobsList]: ({ threadId }) => jobs.listForThread(threadId),
+        [WS_METHODS.jobsReadLog]: (ref) => jobs.readLog(ref),
         [WS_METHODS.jobsStop]: ({ threadId, jobId }) => jobs.stop({ threadId, jobId, by: "user" }),
         [WS_METHODS.serverUpsertKeybinding]:
           /* Request instrumentation already owns the span; keep this helper in that context. */

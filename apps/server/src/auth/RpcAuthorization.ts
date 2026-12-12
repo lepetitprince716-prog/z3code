@@ -85,6 +85,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.browserOpenUrl]: AuthOrchestrationOperateScope,
   [WS_METHODS.serverLidSleep]: AuthEnvironmentMaintainScope,
   [WS_METHODS.jobsList]: AuthOrchestrationReadScope,
+  [WS_METHODS.jobsReadLog]: AuthTerminalReadScope,
   [WS_METHODS.jobsStop]: AuthTerminalOperateScope,
   [WS_METHODS.serverGetTraceDiagnostics]: AuthDiagnosticsReadScope,
   [WS_METHODS.serverGetProcessDiagnostics]: AuthDiagnosticsReadScope,

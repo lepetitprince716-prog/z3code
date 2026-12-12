@@ -215,7 +215,7 @@ import {
   ResourceTelemetrySnapshot,
 } from "./resourceTelemetry.ts";
 import { UsageReadError, UsageSummary, UsageSummaryInput } from "./usage.ts";
-import { Job, JobError, JobListInput, JobStopInput } from "./jobs.ts";
+import { Job, JobError, JobListInput, JobLog, JobRef } from "./jobs.ts";
 import {
   DailyTurnMeters,
   DailyTurnMetersInput,
@@ -331,6 +331,7 @@ export const WS_METHODS = {
   browserReadTaskSpace: "browser.readTaskSpace",
   browserOpenUrl: "browser.openUrl",
   jobsList: "jobs.list",
+  jobsReadLog: "jobs.readLog",
   jobsStop: "jobs.stop",
   serverUpsertKeybinding: "server.upsertKeybinding",
   serverRemoveKeybinding: "server.removeKeybinding",
@@ -481,9 +482,15 @@ const WsJobsListRpc = Rpc.make(WS_METHODS.jobsList, {
   error: EnvironmentAuthorizationError,
 });
 
+const WsJobsReadLogRpc = Rpc.make(WS_METHODS.jobsReadLog, {
+  payload: JobRef,
+  success: JobLog,
+  error: Schema.Union([JobError, EnvironmentAuthorizationError]),
+});
+
 /** Stops a job of the thread for the user, only while it is still the process it started. */
 const WsJobsStopRpc = Rpc.make(WS_METHODS.jobsStop, {
-  payload: JobStopInput,
+  payload: JobRef,
   success: Job,
   error: Schema.Union([JobError, EnvironmentAuthorizationError]),
 });
@@ -1385,6 +1392,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsBrowserReadTaskSpaceRpc,
   WsBrowserOpenUrlRpc,
   WsJobsListRpc,
+  WsJobsReadLogRpc,
   WsJobsStopRpc,
   WsServerGetTraceDiagnosticsRpc,
   WsServerGetProcessDiagnosticsRpc,

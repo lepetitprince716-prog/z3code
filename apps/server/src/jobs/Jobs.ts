@@ -1,4 +1,13 @@
-import { CommandId, Job, JobError, JobId, MessageId, type ThreadId } from "@t3tools/contracts";
+import {
+  CommandId,
+  Job,
+  JobError,
+  JobId,
+  type JobLog,
+  type JobRef,
+  MessageId,
+  type ThreadId,
+} from "@t3tools/contracts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -35,6 +44,7 @@ export interface JobsShape {
   }) => Effect.Effect<Job, JobError>;
   /** The thread's jobs, newest first. */
   readonly listForThread: (threadId: ThreadId) => Effect.Effect<ReadonlyArray<Job>>;
+  readonly readLog: (ref: JobRef) => Effect.Effect<JobLog, JobError>;
 }
 
 export class Jobs extends Context.Service<Jobs, JobsShape>()("t3/jobs/Jobs") {}
@@ -324,11 +334,37 @@ export const make = Effect.fn("Jobs.make")(function* (input: {
     return toJob(result);
   });
 
-  const stop: JobsShape["stop"] = Effect.fn("Jobs.stop")(function* ({ threadId, jobId, by }) {
+  const findJob = Effect.fn("Jobs.findJob")(function* ({ threadId, jobId }: JobRef) {
     const record = records.get(jobId);
     if (record === undefined || record.threadId !== threadId) {
       return yield* new JobError({ message: `This thread has no job ${jobId}.` });
     }
+    return record;
+  });
+
+  const readLog: JobsShape["readLog"] = Effect.fn("Jobs.readLog")(function* (ref) {
+    const job = yield* findJob(ref);
+    return yield* Effect.gen(function* () {
+      const file = yield* fs.open(fileOf(job.id, "log"), { flag: "r" });
+      const size = Number((yield* file.stat).size);
+      const offset = Math.max(0, size - 64 * 1024);
+      if (offset > 0) yield* file.seek(BigInt(offset), "start");
+      const bytes = size === 0 ? Option.none<Uint8Array>() : yield* file.readAlloc(size - offset);
+      if (Option.isNone(bytes)) return { text: "", truncated: false };
+      // A byte limit can land inside a multi-byte character.
+      let start = 0;
+      if (offset > 0) {
+        while (((bytes.value[start] ?? 0) & 0xc0) === 0x80) start++;
+      }
+      return { text: new TextDecoder().decode(bytes.value.subarray(start)), truncated: offset > 0 };
+    }).pipe(
+      Effect.scoped,
+      Effect.mapError(() => new JobError({ message: `Could not read the log for job ${job.id}.` })),
+    );
+  });
+
+  const stop: JobsShape["stop"] = Effect.fn("Jobs.stop")(function* ({ threadId, jobId, by }) {
+    const record = yield* findJob({ threadId, jobId });
     if (by === "thread") answering.add(jobId);
     return yield* halt(record, by).pipe(
       Effect.ensuring(
@@ -389,7 +425,7 @@ export const make = Effect.fn("Jobs.make")(function* (input: {
     { discard: true },
   ).pipe(Effect.forkIn(scope));
 
-  return Jobs.of({ start, stop, listForThread });
+  return Jobs.of({ start, stop, listForThread, readLog });
 });
 
 export const layer = Layer.effect(

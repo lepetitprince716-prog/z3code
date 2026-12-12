@@ -945,6 +945,11 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.jobsList,
       idleTtlMs: 0,
     }),
+    jobLog: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:job-log",
+      tag: WS_METHODS.jobsReadLog,
+      idleTtlMs: 0,
+    }),
     stopJob: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:stop-job",
       tag: WS_METHODS.jobsStop,
