@@ -67,7 +67,6 @@ node The knip check runs Node on its own script.
 node_modules/.bin/e2e The scenario prover runs the end-to-end runner.
 node_modules/.bin/vp The cached test runner runs Vite+.
 open Opens files, folders and links on macOS when the user asks.
-openssl The server metrics script makes a throwaway self-signed certificate for its local stand-in forge.
 pi The Pi CLI when no path is set in the provider settings, for agent sessions and text generation.
 pnpm The ACP binding generator formats the files it wrote.
 powershell.exe Keeps a Windows machine awake; the metrics scripts read process tables with it.

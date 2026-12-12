@@ -25,8 +25,7 @@ export const SWITCH_CASES = [
   "working",
   "approval",
   "medium",
-  "browser",
-  "device",
+  "terminal-panel",
 ] as const;
 /** Interactions inside one thread, each a few measured steps. */
 export const INTERACTION_CASES = [

@@ -28,6 +28,12 @@ type PackageManifest = typeof PackageManifest.Type;
 const decodeManifest = Schema.decodeUnknownSync(Schema.fromJsonString(PackageManifest));
 
 describe("shouldBundleCliDependency", () => {
+  it("stages the HTTP client the server loads from disk at startup", () => {
+    const dependencies = { undici: "8", "undici-types": "8" };
+    assert.deepStrictEqual(selectCliRuntimeExternalDependencies(dependencies), { undici: "8" });
+    assert.strictEqual(shouldBundleCliDependency("undici"), false);
+  });
+
   it("leaves native addons and their dlopen wrappers external", () => {
     for (const id of [
       "node-pty",

@@ -30,7 +30,7 @@ import {
   type ProviderInstanceId,
 } from "@t3tools/contracts";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
-import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
+import { displayHomePath, expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
@@ -172,8 +172,6 @@ const ioError = (message: string) => (cause: unknown) =>
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const tilde = (home: string, file: string) =>
-    file === home || file.startsWith(`${home}${path.sep}`) ? `~${file.slice(home.length)}` : file;
   const config = yield* ServerConfig.ServerConfig;
   const settingsService = yield* ServerSettings.ServerSettingsService;
   const projects = yield* ProjectStore.ProjectStoreV2;
@@ -327,7 +325,7 @@ const make = Effect.gen(function* () {
 
   const survey = Effect.fn("InstructionFiles.survey")(function* (input: InstructionsListInput) {
     const home = yield* HostProcess.HomeDirectory;
-    const shown = (file: string) => tilde(home, file);
+    const shown = (file: string) => displayHomePath(file, home);
     let chain: ProjectChain | undefined;
     if (input.projectId !== undefined) {
       const row = yield* projects.get(input.projectId).pipe(
@@ -816,11 +814,11 @@ const make = Effect.gen(function* () {
     if (into === undefined) {
       return yield* cannotInclude("Choose a project to share a project file.");
     }
-    if (into === slot.path) return { path: tilde(home, into) };
+    if (into === slot.path) return { path: displayHomePath(into, home) };
     if (!(yield* resolvesInside(into, path.dirname(into)))) {
       return yield* new InstructionsError({
         reason: "not-editable",
-        message: `${tilde(home, into)} resolves outside its tool's folder, so z3code does not write it.`,
+        message: `${displayHomePath(into, home)} resolves outside its tool's folder, so z3code does not write it.`,
       });
     }
     const relative = (from: string) => path.relative(from, slot.path).split(path.sep).join("/");
@@ -857,7 +855,7 @@ const make = Effect.gen(function* () {
         yield* replace(into, applyJsoncEdits(text, edits));
       }),
     );
-    return { path: tilde(home, into) };
+    return { path: displayHomePath(into, home) };
   }, withPlatform);
 
   const acceptStyle = Effect.fn("InstructionFiles.acceptStyle")(function* (

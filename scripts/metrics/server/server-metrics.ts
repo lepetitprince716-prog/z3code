@@ -51,7 +51,6 @@ import * as Scope from "effect/Scope";
 import * as Socket from "effect/socket/Socket";
 
 import { run } from "../../scenarios/shell.ts";
-import { serveFakeGitHub, type FakeGitHub } from "../core/forge.ts";
 import { describeFailure, loadWarnings, round } from "../core/report.ts";
 import {
   descendantsOf,
@@ -568,8 +567,6 @@ interface Environment {
 interface ServerOptions {
   /** A base dir `migrate-dev-db` prepared; the server starts on a copy of its database. */
   readonly seed?: string;
-  /** A fake GitHub host the project's origin points at. */
-  readonly forge?: FakeGitHub;
 }
 
 /** Transcript text: paths there are words in a conversation, which the server never acts on. */
@@ -786,7 +783,6 @@ const startServer = Effect.fn("serverMetrics.startServer")(function* (
   ]) {
     yield* run("git", args, { cwd: project });
   }
-  if (options.forge !== undefined) yield* options.forge.setupProject(project);
   const baseDir = path.join(directory, "base");
   // Branch names come from Claude too, so a worktree launch's naming call reaches the fake API.
   yield* fs.makeDirectory(path.join(baseDir, "userdata"), { recursive: true });
@@ -819,7 +815,6 @@ const startServer = Effect.fn("serverMetrics.startServer")(function* (
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
     OTEL_SDK_DISABLED: "true",
     Z3CODE_DEV_SEED: "0",
-    ...options.forge?.env,
   };
   const port = yield* freePort;
   const started = yield* nowMs;
@@ -1899,154 +1894,138 @@ const runOnce = Effect.fn("serverMetrics.runOnce")(function* (options: RunOption
     );
   }
   if (options.soakMinutes > 0) {
-    const forge = yield* serveFakeGitHub();
-    yield* withServer(
-      "soak",
-      (server) =>
-        Effect.gen(function* () {
-          let threads = yield* openThreads(server, 0, SOAK_THREADS);
-          // A busy repository under a web client: thousands of loose remote-tracking refs, more
-          // arriving every turn as fetches and agent branches add them, so caches keyed by ref
-          // state churn the way they do on a real checkout.
-          const head = (yield* run("git", ["rev-parse", "HEAD"], { cwd: server.project })).stdout;
-          // Under a remote with no config, so no fetch (or a host's fetch.prune) can delete them.
-          const remotes = path.join(server.project, ".git", "refs", "remotes", "mirror");
-          yield* fs.makeDirectory(remotes, { recursive: true });
-          yield* Effect.forEach(
-            Array.from({ length: 3_000 }, (_, index) => index),
-            (index) => fs.writeFileString(path.join(remotes, `bench-${index}`), head),
-            { concurrency: 64, discard: true },
+    yield* withServer("soak", (server) =>
+      Effect.gen(function* () {
+        let threads = yield* openThreads(server, 0, SOAK_THREADS);
+        // A busy checkout gains a loose remote-tracking ref on every turn, without fetching.
+        const head = (yield* run("git", ["rev-parse", "HEAD"], { cwd: server.project })).stdout;
+        const remotes = path.join(server.project, ".git", "refs", "remotes", "mirror");
+        yield* fs.makeDirectory(remotes, { recursive: true });
+        yield* Effect.forEach(
+          Array.from({ length: 3_000 }, (_, index) => index),
+          (index) => fs.writeFileString(path.join(remotes, `bench-${index}`), head),
+          { concurrency: 64, discard: true },
+        );
+        // A reftable store (GIT_DEFAULT_REF_FORMAT can still pick one) ignores refs written as files.
+        const listed = yield* run("git", ["for-each-ref", "--count=3000", "refs/remotes/mirror/"], {
+          cwd: server.project,
+        });
+        if (listed.stdout.trim().split("\n").length < 3_000) {
+          return yield* new MetricsError({ message: "git does not see the soak's loose refs" });
+        }
+        const token = yield* server.issueToken;
+        // The client gets a scope of its own so each churn cycle can drop it and reconnect.
+        const clientScope = Effect.acquireRelease(Scope.make(), (scope, exit) =>
+          Scope.close(scope, exit),
+        );
+        const connect = Effect.fn("serverMetrics.soakClient")(function* (
+          threadIds: ReadonlyArray<string>,
+        ) {
+          // A heap snapshot pauses the server for longer than the default 5 s ping timeout.
+          const client = yield* attachClient(
+            server,
+            token,
+            threadIds,
+            undefined,
+            Duration.minutes(2),
           );
-          // A reftable store (GIT_DEFAULT_REF_FORMAT can still pick one) ignores refs written as files.
-          const listed = yield* run(
-            "git",
-            ["for-each-ref", "--count=3000", "refs/remotes/mirror/"],
-            {
-              cwd: server.project,
-            },
+          return client;
+        });
+        let scope = yield* clientScope;
+        let client = yield* connect(threads).pipe(Scope.provide(scope));
+        yield* Effect.sleep(Duration.seconds(60));
+        // The first snapshot inflates RSS once, so the slopes start after it.
+        const snapshots = [yield* server.snapshot];
+        const samples: Array<{
+          hours: number;
+          window: Window;
+          rssMB: number;
+          processes: number | null;
+        }> = [];
+        const start = yield* nowMs;
+        const elapsed = Effect.map(nowMs, (now) => now - start);
+        let snapshotRssMB = 0;
+        const takeSample = Effect.gen(function* () {
+          const hours = (yield* elapsed) / 3_600_000;
+          const window = yield* server.measure(5);
+          // Windows lists no descendants, which is not the same as having none.
+          const processes =
+            platform === "win32"
+              ? null
+              : yield* descendantsOf(server.pid).pipe(
+                  Effect.map((found) => found.length),
+                  // Unknown, not zero: a failed probe leaves the process slope out.
+                  Effect.orElseSucceed(() => null),
+                );
+          samples.push({ hours, window, rssMB: window.rssMB - snapshotRssMB, processes });
+          yield* Console.error(
+            `soak ${round(hours * 60)} min: heap ${window.heapAfterGcMB} MB, RSS ${window.rssMB} MB${processes === null ? "" : `, ${processes} child processes`}`,
           );
-          if (listed.stdout.trim().split("\n").length < 3_000) {
-            return yield* new MetricsError({ message: "git does not see the soak's loose refs" });
+        });
+        let nextSample = 0;
+        for (let turn = 0; (yield* elapsed) < options.soakMinutes * 60_000; turn++) {
+          if (snapshots.length === 1 && (yield* elapsed) >= options.soakMinutes * 30_000) {
+            // RSS the snapshot itself added stays off the slope: later samples drop the step.
+            const before = (yield* sample(server.pid)).rss;
+            snapshots.push(yield* server.snapshot);
+            snapshotRssMB = Math.max(0, ((yield* sample(server.pid)).rss - before) / 1e6);
           }
-          const token = yield* server.issueToken;
-          // The client gets a scope of its own so each churn cycle can drop it and reconnect.
-          const clientScope = Effect.acquireRelease(Scope.make(), (scope, exit) =>
-            Scope.close(scope, exit),
-          );
-          const connect = Effect.fn("serverMetrics.soakClient")(function* (
-            threadIds: ReadonlyArray<string>,
-          ) {
-            // A heap snapshot pauses the server for longer than the default 5 s ping timeout.
-            const client = yield* attachClient(
-              server,
-              token,
-              threadIds,
-              undefined,
-              Duration.minutes(2),
-            );
-            return client;
-          });
-          let scope = yield* clientScope;
-          let client = yield* connect(threads).pipe(Scope.provide(scope));
-          yield* Effect.sleep(Duration.seconds(60));
-          // The first snapshot inflates RSS once, so the slopes start after it.
-          const snapshots = [yield* server.snapshot];
-          const samples: Array<{
-            hours: number;
-            window: Window;
-            rssMB: number;
-            processes: number | null;
-          }> = [];
-          const start = yield* nowMs;
-          const elapsed = Effect.map(nowMs, (now) => now - start);
-          let snapshotRssMB = 0;
-          const takeSample = Effect.gen(function* () {
-            const hours = (yield* elapsed) / 3_600_000;
-            const window = yield* server.measure(5);
-            // Windows lists no descendants, which is not the same as having none.
-            const processes =
-              platform === "win32"
-                ? null
-                : yield* descendantsOf(server.pid).pipe(
-                    Effect.map((found) => found.length),
-                    // Unknown, not zero: a failed probe leaves the process slope out.
-                    Effect.orElseSucceed(() => null),
-                  );
-            samples.push({ hours, window, rssMB: window.rssMB - snapshotRssMB, processes });
-            yield* Console.error(
-              `soak ${round(hours * 60)} min: heap ${window.heapAfterGcMB} MB, RSS ${window.rssMB} MB${processes === null ? "" : `, ${processes} child processes`}`,
-            );
-          });
-          let nextSample = 0;
-          for (let turn = 0; (yield* elapsed) < options.soakMinutes * 60_000; turn++) {
-            if (snapshots.length === 1 && (yield* elapsed) >= options.soakMinutes * 30_000) {
-              // RSS the snapshot itself added stays off the slope: later samples drop the step.
-              const before = (yield* sample(server.pid)).rss;
-              snapshots.push(yield* server.snapshot);
-              snapshotRssMB = Math.max(0, ((yield* sample(server.pid)).rss - before) / 1e6);
-            }
-            if ((yield* elapsed) >= nextSample) {
-              yield* takeSample;
-              nextSample += 120_000;
-            }
-            // Users come and go: a new thread replaces the oldest, which is archived and deleted,
-            // and the client reconnects, so state kept per thread or per connection must be freed.
-            if (turn > 0 && turn % SOAK_CHURN_TURNS === 0) {
-              yield* client.healthy;
-              const [fresh] = yield* openThreads(server, SOAK_THREADS + turn, 1);
-              const [oldest, ...rest] = threads;
-              if (fresh === undefined || oldest === undefined)
-                return yield* new MetricsError({ message: "no soak thread to churn" });
-              threads = [...rest, fresh];
-              const retiring = client;
-              yield* Scope.close(scope, Exit.void);
-              // A loss while the replacement thread started still counts against the run.
-              yield* retiring.healthy.pipe(
-                Effect.mapError(
-                  (error) => new MetricsError({ message: `the retired client: ${error.message}` }),
-                ),
-              );
-              scope = yield* clientScope;
-              client = yield* connect(threads).pipe(Scope.provide(scope));
-              yield* forge.advanceRemote;
-              yield* client.retire("thread.archive", oldest, `bench-archive-${turn}`);
-              yield* client.retire("thread.delete", oldest, `bench-delete-${turn}`);
-            }
-            // Round robin, so two soaks send the same turns to the same threads.
-            const threadId = threads[turn % threads.length];
-            if (threadId === undefined)
-              return yield* new MetricsError({ message: "no soak threads" });
-            yield* fs.writeFileString(path.join(remotes, `soak-${turn}`), head);
-            const sent = yield* server.threadSend(threadId, `Short reply ${turn}.`);
-            if (sent.exitCode !== 0) {
-              return yield* new MetricsError({
-                message: `soak turn ${turn} on ${threadId} failed: ${sent.stderr.trim() || sent.stdout.trim()}`,
-              });
-            }
-            yield* Effect.sleep(
-              Duration.millis(Math.max(0, (turn + 1) * 30_000 - (yield* elapsed))),
-            );
+          if ((yield* elapsed) >= nextSample) {
+            yield* takeSample;
+            nextSample += 120_000;
           }
-          yield* takeSample;
-          yield* client.healthy;
-          yield* forge.checkFetched(server.project);
-          const perHour = (pick: (sample: (typeof samples)[number]) => number) =>
-            round(slope(samples.map((sample) => [sample.hours, pick(sample)])));
-          measured.soak = {
-            minutes: options.soakMinutes,
-            heapMBPerHour: perHour(({ window }) => window.heapAfterGcMB),
-            rssMBPerHour: perHour(({ rssMB }) => rssMB),
-            ...(samples.some(({ processes }) => processes === null)
-              ? {}
-              : { childProcessesPerHour: perHour(({ processes }) => processes ?? 0) }),
-          };
-          snapshots.push(yield* server.snapshot);
-          soakHeapGrowth = heapGrowth(snapshots[0]!.byConstructor, snapshots.at(-1)!.byConstructor);
-          soakRetainerGrowth = retainerGrowth(snapshots.map((snapshot) => snapshot.retainers));
-        }),
-      { forge },
+          // Users come and go: a new thread replaces the oldest, which is archived and deleted,
+          // and the client reconnects, so state kept per thread or per connection must be freed.
+          if (turn > 0 && turn % SOAK_CHURN_TURNS === 0) {
+            yield* client.healthy;
+            const [fresh] = yield* openThreads(server, SOAK_THREADS + turn, 1);
+            const [oldest, ...rest] = threads;
+            if (fresh === undefined || oldest === undefined)
+              return yield* new MetricsError({ message: "no soak thread to churn" });
+            threads = [...rest, fresh];
+            const retiring = client;
+            yield* Scope.close(scope, Exit.void);
+            // A loss while the replacement thread started still counts against the run.
+            yield* retiring.healthy.pipe(
+              Effect.mapError(
+                (error) => new MetricsError({ message: `the retired client: ${error.message}` }),
+              ),
+            );
+            scope = yield* clientScope;
+            client = yield* connect(threads).pipe(Scope.provide(scope));
+            yield* client.retire("thread.archive", oldest, `bench-archive-${turn}`);
+            yield* client.retire("thread.delete", oldest, `bench-delete-${turn}`);
+          }
+          // Round robin, so two soaks send the same turns to the same threads.
+          const threadId = threads[turn % threads.length];
+          if (threadId === undefined)
+            return yield* new MetricsError({ message: "no soak threads" });
+          yield* fs.writeFileString(path.join(remotes, `soak-${turn}`), head);
+          const sent = yield* server.threadSend(threadId, `Short reply ${turn}.`);
+          if (sent.exitCode !== 0) {
+            return yield* new MetricsError({
+              message: `soak turn ${turn} on ${threadId} failed: ${sent.stderr.trim() || sent.stdout.trim()}`,
+            });
+          }
+          yield* Effect.sleep(Duration.millis(Math.max(0, (turn + 1) * 30_000 - (yield* elapsed))));
+        }
+        yield* takeSample;
+        yield* client.healthy;
+        const perHour = (pick: (sample: (typeof samples)[number]) => number) =>
+          round(slope(samples.map((sample) => [sample.hours, pick(sample)])));
+        measured.soak = {
+          minutes: options.soakMinutes,
+          heapMBPerHour: perHour(({ window }) => window.heapAfterGcMB),
+          rssMBPerHour: perHour(({ rssMB }) => rssMB),
+          ...(samples.some(({ processes }) => processes === null)
+            ? {}
+            : { childProcessesPerHour: perHour(({ processes }) => processes ?? 0) }),
+        };
+        snapshots.push(yield* server.snapshot);
+        soakHeapGrowth = heapGrowth(snapshots[0]!.byConstructor, snapshots.at(-1)!.byConstructor);
+        soakRetainerGrowth = retainerGrowth(snapshots.map((snapshot) => snapshot.retainers));
+      }),
     );
-    yield* forge.verify;
   }
   measured.machine = yield* machine;
   return { measured: measured as Measured, profiles, soakHeapGrowth, soakRetainerGrowth };
@@ -2199,7 +2178,7 @@ const runFlags = {
   soak: Flag.Int("soak").pipe(
     Flag.withSchema(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
     Flag.withDescription(
-      "Minutes of soak: 10 threads under one web client, a short turn every 30 s in a project with 3,000 loose remote refs that gains one per turn. From minute 2, every 2 minutes a new thread replaces the oldest (archived, then deleted), the client reconnects and a fake GitHub remote gains a commit. Reports heap, RSS and child-process slopes per hour, the constructors that grew, and the objects whose retained size grew at each of three snapshots with the path that holds them. Needs openssl on PATH and Node 24.5 or later. Runs alone unless --only names more.",
+      "Minutes of soak: 10 threads under one web client, a short turn every 30 s in a project with 3,000 loose remote refs that gains one per turn. From minute 2, every 2 minutes a new thread replaces the oldest (archived, then deleted) and the client reconnects. Reports heap, RSS and child-process slopes per hour, the constructors that grew, and the objects whose retained size grew at each of three snapshots with the path that holds them. Needs Node 24.5 or later. Runs alone unless --only names more.",
     ),
     Flag.withDefault(0),
   ),

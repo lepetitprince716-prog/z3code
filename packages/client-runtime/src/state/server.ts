@@ -922,6 +922,7 @@ export function createServerEnvironmentAtoms<R, E>(
     agentMcpServers: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:agent-mcp-servers",
       tag: WS_METHODS.toolsAgentMcpServers,
+      idleTtlMs: 0,
     }),
     /** Whether ego lite is installed there. Each fetch reads it again, so opening Settings does. */
     browserAvailability: createEnvironmentRpcQueryAtomFamily(runtime, {

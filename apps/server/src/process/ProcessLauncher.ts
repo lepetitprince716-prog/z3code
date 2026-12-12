@@ -3,6 +3,8 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as RcRef from "effect/RcRef";
+import * as Ref from "effect/Ref";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
@@ -19,13 +21,14 @@ export class ProcessLauncher extends Context.Reference<{
 }) {}
 
 // On Linux, libuv forks the whole server for every spawn and blocks the event loop while the
-// kernel copies its page tables, so commands are launched by a small long-lived helper instead.
+// kernel copies its page tables, so concurrent commands share a small launcher instead.
 const make = Effect.fn("ProcessLauncher.make")(function* () {
-  const fallback = Context.make(
-    ChildProcessSpawner.ChildProcessSpawner,
-    yield* ChildProcessSpawner.ChildProcessSpawner,
-  ).pipe(Context.add(ProcessLauncher, { currentPid: Effect.undefined }));
-  if ((yield* HostProcess.Platform) !== "linux") return fallback;
+  const native = yield* ChildProcessSpawner.ChildProcessSpawner;
+  if ((yield* HostProcess.Platform) !== "linux") {
+    return Context.make(ChildProcessSpawner.ChildProcessSpawner, native).pipe(
+      Context.add(ProcessLauncher, { currentPid: Effect.undefined }),
+    );
+  }
 
   const helper = NodeChildProcessSpawner.layerProxyProcess({
     executable: yield* HostProcess.ExecutablePath,
@@ -40,24 +43,38 @@ const make = Effect.fn("ProcessLauncher.make")(function* () {
   // The trampoline keeps a hung cwd or PATH entry from stalling the helper, and with it every command.
   // Fresh: the server has already built this layer around the forking spawner.
   const launched = Layer.fresh(NonBlockingSpawner.layer).pipe(Layer.provideMerge(helper));
-  return yield* Layer.build(launched).pipe(
-    Effect.map((context) => {
+  const active = yield* Ref.make<NodeChildProcessSpawner.ProxyProcess["Service"] | undefined>(
+    undefined,
+  );
+  const launcher = yield* RcRef.make({
+    // A git operation often runs several short commands back to back.
+    idleTimeToLive: "1 second",
+    acquire: Effect.gen(function* () {
+      const context = yield* Layer.build(launched);
       const proxy = Context.get(context, NodeChildProcessSpawner.ProxyProcess);
-      return Context.make(
-        ChildProcessSpawner.ChildProcessSpawner,
-        Context.get(context, ChildProcessSpawner.ChildProcessSpawner),
-      ).pipe(
-        Context.add(ProcessLauncher, {
-          currentPid: Effect.map(proxy.currentPid, Option.getOrUndefined),
-        }),
+      yield* Effect.acquireRelease(Ref.set(active, proxy), () =>
+        Ref.update(active, (current) => (current === proxy ? undefined : current)),
       );
-    }),
-    Effect.catch((error) =>
-      Effect.as(
-        Effect.logWarning("The process launcher did not start; commands fork the server.", error),
-        fallback,
+      return Context.get(context, ChildProcessSpawner.ChildProcessSpawner);
+    }).pipe(
+      Effect.catch((error) =>
+        Effect.as(
+          Effect.logWarning("The process launcher did not start; commands fork the server.", error),
+          native,
+        ),
       ),
     ),
+  });
+  // Borrow for the command's scope. Reading the PID must never start a launcher.
+  const spawner = ChildProcessSpawner.make((command) =>
+    Effect.flatMap(RcRef.get(launcher), (service) => service.spawn(command)),
+  );
+  return Context.make(ChildProcessSpawner.ChildProcessSpawner, spawner).pipe(
+    Context.add(ProcessLauncher, {
+      currentPid: Effect.flatMap(Ref.get(active), (proxy) =>
+        proxy ? Effect.map(proxy.currentPid, Option.getOrUndefined) : Effect.undefined,
+      ),
+    }),
   );
 });
 

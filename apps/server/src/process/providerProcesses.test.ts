@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerConfig from "../config.ts";
 import * as ProcessLauncher from "./ProcessLauncher.ts";
@@ -127,6 +128,41 @@ describe.runIf(HostProcess.Platform.defaultValue() === "linux")("ProviderProcess
         ),
       ),
     ),
+  );
+
+  it.effect("shares the launcher for a burst of commands and releases it when idle", () =>
+    Effect.gen(function* () {
+      const launcher = yield* ProcessLauncher.ProcessLauncher;
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const start = spawner.spawn(
+        ChildProcess.make(process.execPath, ["-e", "process.stdin.resume()"], {
+          stdin: { stream: "pipe", endOnDone: false },
+        }),
+      );
+      expect(yield* launcher.currentPid).toBeUndefined();
+      const tree = AcpSessionRuntime.makePosixProcessTreeController("linux");
+      for (let round = 0; round < 2; round++) {
+        const helper = yield* Effect.scoped(
+          Effect.gen(function* () {
+            const first = yield* start;
+            const pid = yield* launcher.currentPid;
+            assert(pid !== undefined);
+            expect(tree.identity(first.pid)?.ppid).toBe(pid);
+            yield* Effect.scoped(
+              Effect.gen(function* () {
+                const second = yield* start;
+                expect(tree.identity(second.pid)?.ppid).toBe(pid);
+              }),
+            );
+            expect(yield* launcher.currentPid).toBe(pid);
+            return pid;
+          }),
+        );
+        expect(yield* launcher.currentPid).toBe(helper);
+        yield* TestClock.adjust("2 seconds");
+        expect(yield* launcher.currentPid).toBeUndefined();
+      }
+    }).pipe(Effect.provide(ProcessLauncher.layerServer.pipe(Layer.provide(NodeServices.layer)))),
   );
 
   it.live("registers providers spawned through the server's ProcessLauncher", () =>

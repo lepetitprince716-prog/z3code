@@ -266,6 +266,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               <ThreadMcpServersPanel
                 environmentId={props.environmentId}
                 threadId={props.threadId}
+                projectId={props.projectId}
                 {...(props.draftId && { draftId: props.draftId })}
               />
             ) : null,
