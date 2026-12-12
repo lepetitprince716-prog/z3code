@@ -21,7 +21,7 @@ export const TrimmedString = Schema.String.pipe(
   ),
 );
 // `make` and encode see untrimmed values; `isNonEmpty` would accept whitespace that encodes to an invalid empty string.
-export const isNonBlank = Schema.makeFilter((value: string) => value.trim().length > 0, {
+const isNonBlank = Schema.makeFilter((value: string) => value.trim().length > 0, {
   expected: "a non-blank string",
   toJsonSchema: () => [{ minLength: 1 }, true],
   arbitraryConstraint: { minLength: 1 },
