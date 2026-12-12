@@ -80,11 +80,6 @@ export const Arguments = Context.Reference<ReadonlyArray<string>>(
   },
 );
 
-/** Original shell command spelling; argv[0] and execPath instead identify the resolved binary. */
-export const InvokedAs = Context.Reference<string>("@t3tools/shared/HostProcess/InvokedAs", {
-  defaultValue: () => process.argv0,
-});
-
 export class HostnameLookupError extends Schema.TaggedError<HostnameLookupError>()(
   "HostnameLookupError",
   { hostname: Schema.String, cause: Schema.Defect() },
