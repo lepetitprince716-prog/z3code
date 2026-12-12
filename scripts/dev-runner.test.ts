@@ -165,6 +165,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
     it.effect("expands a home-relative z3code home the way the server does", () =>
       Effect.gen(function* () {
         const path = yield* Path.Path;
+        const home = path.resolve("/home/user");
         const homeFor = (t3Home: string) =>
           createDevRunnerEnv({
             mode: "dev",
@@ -179,20 +180,20 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
             port: undefined,
             devUrl: undefined,
           }).pipe(
-            Effect.provideService(HostProcess.HomeDirectory, "/home/user"),
+            Effect.provideService(HostProcess.HomeDirectory, home),
             Effect.map((env) => env.Z3CODE_HOME),
           );
 
-        assert.equal(yield* homeFor("~/t3-dev"), path.join("/home/user", "t3-dev"));
-        assert.equal(yield* homeFor("~"), "/home/user");
-        assert.equal(yield* homeFor("~\\t3-dev"), path.join("/home/user", "t3-dev"));
-        assert.equal(yield* homeFor("  ~/t3-dev  "), path.join("/home/user", "t3-dev"));
+        assert.equal(yield* homeFor("~/t3-dev"), path.join(home, "t3-dev"));
+        assert.equal(yield* homeFor("~"), home);
+        assert.equal(yield* homeFor("~\\t3-dev"), path.join(home, "t3-dev"));
+        assert.equal(yield* homeFor("  ~/t3-dev  "), path.join(home, "t3-dev"));
         assert.equal(yield* homeFor("~someone/t3-dev"), path.resolve("~someone/t3-dev"));
         assert.equal(yield* homeFor("relative/t3-dev"), path.resolve("relative/t3-dev"));
         assert.equal(yield* homeFor("/tmp/t3-dev"), path.resolve("/tmp/t3-dev"));
         // An explicit ~/.z3code would put state in the live userdata; leaving it implicit selects ~/.z3code/dev.
         assert.equal(yield* homeFor("~/.z3code"), undefined);
-        assert.equal(yield* homeFor("/home/user/.z3code/"), undefined);
+        assert.equal(yield* homeFor(path.join(home, ".z3code") + path.sep), undefined);
       }),
     );
 
