@@ -1,4 +1,5 @@
 // Pi frames are LF-delimited with trailing CR stripped; readline also splits U+2028/U+2029 and corrupts them.
+import { stdoutDrainDeadline } from "@t3tools/shared/AgentScope";
 import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -102,7 +103,6 @@ export interface PiRpcConnection {
     timeoutMs?: number,
   ) => Effect.Effect<unknown, PiRpcError | PiRpcTimeoutError>;
   readonly events: Queue.Queue<PiRpcRecord, PiRpcError>;
-  readonly exited: Effect.Effect<number, PiRpcError>;
   readonly terminate: Effect.Effect<void>;
 }
 
@@ -359,6 +359,7 @@ export const makePiRpcConnection = Effect.fnUntraced(function* (options: PiRpcSp
   yield* Effect.gen(function* () {
     const frame = makeJsonlFramer();
     yield* child.stdout.pipe(
+      Stream.interruptWhen(stdoutDrainDeadline(Deferred.await(exitDeferred))),
       Stream.decodeText(),
       Stream.runForEach((chunk) =>
         Effect.gen(function* () {
@@ -480,7 +481,6 @@ export const makePiRpcConnection = Effect.fnUntraced(function* (options: PiRpcSp
     send,
     request,
     events,
-    exited: Deferred.await(exitDeferred),
     terminate: failTransport(
       new PiRpcError({ operation: "terminate", detail: "pi process was stopped" }),
     ).pipe(Effect.andThen(terminateProcess), Effect.ignore, Effect.uninterruptible),

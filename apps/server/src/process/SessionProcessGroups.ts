@@ -1,7 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off -- /proc is read synchronously, as the ACP process controller does.
 import * as NodeFS from "node:fs";
 
-import type { ProcessIdentity } from "@t3tools/contracts";
+import type { ProcessIdentity, ProcessTreeNetwork } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -62,6 +62,7 @@ export interface SessionProcessGroupsShape {
   readonly usage: (
     owners: ReadonlyArray<string>,
   ) => Effect.Effect<ReadonlyMap<string, GroupUsage> | undefined>;
+  readonly network: (owners: ReadonlySet<string>) => Effect.Effect<ProcessTreeNetwork | null>;
   /** Stops what is left in these groups. */
   readonly stop: (groups: ReadonlyArray<RecordedGroup>) => Effect.Effect<void>;
   readonly stopChild: (
@@ -85,6 +86,7 @@ export const SessionProcessGroups = Context.Reference<SessionProcessGroupsShape>
       record: () => Effect.void,
       recorded: () => Effect.succeed([]),
       usage: () => Effect.undefined,
+      network: () => Effect.succeed(null),
       stop: () => Effect.void,
       stopChild: () => Effect.succeed(false),
       forceStop: () => Effect.succeed(false),
@@ -121,6 +123,7 @@ function observe(group: Group, table: ReadonlyArray<ProcessRow>): ReadonlyArray<
 
 export function makeSessionProcessGroups(input: {
   readonly readTable: ReadProcessTable;
+  readonly readNetwork?: (pids: ReadonlyArray<number>) => Effect.Effect<string | undefined>;
   readonly signal: (pid: number, signal: NodeJS.Signals) => void;
   /** How long a stopped process has between SIGTERM and SIGKILL. */
   readonly grace?: Duration.Input;
@@ -248,6 +251,37 @@ export function makeSessionProcessGroups(input: {
         : refresh(false).pipe(Effect.as(started));
     },
     usage,
+    network: Effect.fn("SessionProcessGroups.network")(function* (owners: ReadonlySet<string>) {
+      if (!input.readNetwork || owners.size === 0) return null;
+      const current = (live: ReadonlyMap<RecordedGroup, ReadonlyArray<ProcessRow>>) =>
+        new Map(
+          [...live].flatMap(([group, rows]) =>
+            owners.has(group.owner) ? rows.map((row) => [row.pid, row.startTime] as const) : [],
+          ),
+        );
+      const before = yield* refresh(false);
+      if (!before) return null;
+      const targets = current(before);
+      if (targets.size === 0) return null;
+      const output = yield* input.readNetwork([...targets.keys()]);
+      if (!output) return null;
+      const after = yield* refresh(false);
+      if (!after) return null;
+      const live = current(after);
+      let found = false;
+      let bytesSent = 0;
+      let bytesReceived = 0;
+      for (const line of output.split("\n")) {
+        const fields = /\.(\d+),(\d+),(\d+),?\s*$/.exec(line);
+        if (!fields) continue;
+        const pid = Number(fields[1]);
+        if (!targets.has(pid) || targets.get(pid) !== live.get(pid)) continue;
+        found = true;
+        bytesReceived += Number(fields[2]);
+        bytesSent += Number(fields[3]);
+      }
+      return found ? { bytesSent, bytesReceived } : null;
+    }),
     stop: (stopped) => signalMembers(new Set(stopped), (_, members) => members).pipe(Effect.asVoid),
     stopChild: (owners, target) =>
       signalMembers(new Set(groups.filter((group) => owners.has(group.owner))), (group, members) =>
@@ -380,7 +414,32 @@ const makeLayer = Effect.gen(function* () {
         Effect.map((result) => (result.code === 0 ? parsePsTable(result.stdout) : undefined)),
         Effect.orElseSucceed(() => undefined),
       );
-  return makeSessionProcessGroups({ readTable, signal });
+  return makeSessionProcessGroups({
+    readTable,
+    signal,
+    readNetwork: (pids) =>
+      runner
+        .run({
+          command: "/usr/bin/nettop",
+          args: [
+            "-n",
+            "-P",
+            "-L",
+            "1",
+            "-x",
+            "-J",
+            "bytes_in,bytes_out",
+            ...pids.flatMap((pid) => ["-p", String(pid)]),
+          ],
+          timeout: "5 seconds",
+        })
+        .pipe(
+          Effect.map((result) =>
+            result.code === 0 && !result.stdoutTruncated ? result.stdout : undefined,
+          ),
+          Effect.orElseSucceed(() => undefined),
+        ),
+  });
 });
 
 export const layer = Layer.effect(SessionProcessGroups, makeLayer).pipe(

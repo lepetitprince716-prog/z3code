@@ -49,7 +49,7 @@ const ownedProcess = Effect.gen(function* () {
   return {
     pid,
     startTime: `${boot}:${identity.startTime}`,
-    pgid: 0,
+    pgid: identity.pgid,
     running: () => {
       const observed = controller.identity(pid);
       return observed !== undefined && !AcpSessionRuntime.posixProcessIsZombie(observed);
@@ -64,7 +64,7 @@ describe.runIf(HostProcess.Platform.defaultValue() === "linux")("ProviderProcess
       const config = yield* ServerConfig.ServerConfig;
       const directory = NodePath.join(config.stateDir, "provider-processes");
       NodeFS.mkdirSync(directory, { recursive: true });
-      type Identity = { readonly pid: number; readonly startTime: string };
+      type Identity = { readonly pid: number; readonly startTime: string; readonly pgid: number };
       const record = (owner: Identity, processes: ReadonlyArray<Identity>) => {
         const instanceId = NodeCrypto.randomUUID();
         NodeFS.writeFileSync(
@@ -75,7 +75,7 @@ describe.runIf(HostProcess.Platform.defaultValue() === "linux")("ProviderProcess
             hostname: NodeOS.hostname(),
             stateDir: config.stateDir,
             owner: { pid: owner.pid, startTime: owner.startTime },
-            processes: processes.map(({ pid, startTime }) => ({ pid, startTime, pgid: 0 })),
+            processes: processes.map(({ pid, startTime, pgid }) => ({ pid, startTime, pgid })),
           }),
         );
       };
@@ -88,21 +88,21 @@ describe.runIf(HostProcess.Platform.defaultValue() === "linux")("ProviderProcess
       const reusedOwner = yield* ownedProcess;
       const liveProvider = yield* ownedProcess;
       const reusedProvider = yield* ownedProcess;
+      const detached = yield* ownedProcess;
       const orphan = yield* ownedProcess;
       const orphanOfReusedOwner = yield* ownedProcess;
       const unrecorded = yield* ownedProcess;
       record(liveOwner, [liveProvider]);
       record(deadOwner, [reused(reusedProvider)]);
+      record(deadOwner, [{ ...detached, pgid: detached.pgid + 1 }]);
       record(deadOwner, [orphan]);
       record(reused(reusedOwner), [orphanOfReusedOwner]);
       yield* deadOwner.stop;
 
-      const context = yield* Layer.build(ProviderProcesses.layer);
-      expect(Context.get(context, ProviderProcesses.ProviderProcesses).hasOtherLiveOwner).toBe(
-        true,
-      );
+      yield* Layer.build(ProviderProcesses.layer);
 
       expect({
+        detached: detached.running(),
         orphan: orphan.running(),
         orphanOfReusedOwner: orphanOfReusedOwner.running(),
         liveProvider: liveProvider.running(),
@@ -110,6 +110,7 @@ describe.runIf(HostProcess.Platform.defaultValue() === "linux")("ProviderProcess
         reusedOwner: reusedOwner.running(),
         unrecorded: unrecorded.running(),
       }).toEqual({
+        detached: true,
         orphan: false,
         orphanOfReusedOwner: false,
         liveProvider: true,

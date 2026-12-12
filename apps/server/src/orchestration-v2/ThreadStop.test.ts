@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { AgentScope } from "@t3tools/shared/AgentScope";
+import { SessionProcessGroups } from "../process/SessionProcessGroups.ts";
 import {
   CommandId,
   ContextTransferId,
@@ -1440,9 +1440,9 @@ it.effect("Force stop succeeds when its target finishes before the interrupt", (
     const resumeForceStop = yield* Deferred.make<void>();
     const layerRace = layerTest.pipe(
       Layer.provide(
-        Layer.succeed(AgentScope, {
-          ...AgentScope.defaultValue(),
-          kill: () =>
+        Layer.succeed(SessionProcessGroups, {
+          ...SessionProcessGroups.defaultValue(),
+          forceStop: () =>
             Deferred.succeed(preflightFinished, undefined).pipe(
               Effect.andThen(Deferred.await(resumeForceStop)),
               Effect.as(false),

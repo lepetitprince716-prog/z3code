@@ -206,7 +206,6 @@ describe("AcpSessionRuntime", () => {
 
   it.effect("reports an idle child exit and rejects later prompts", () =>
     Effect.gen(function* () {
-      const stopped = yield* Deferred.make<string>();
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const runtime = yield* AcpSessionRuntime.make(mockRuntimeOptions).pipe(
         Effect.provideService(
@@ -216,11 +215,8 @@ describe("AcpSessionRuntime", () => {
               Effect.map((child) =>
                 ChildProcessSpawner.makeHandle({
                   ...child,
-                  // Model an inherited pipe held open until detached work is stopped.
-                  stdout: Stream.concat(
-                    child.stdout,
-                    Stream.fromEffect(Deferred.await(stopped)).pipe(Stream.drain),
-                  ),
+                  // A detached child still owns a copy of the descriptor.
+                  stdout: Stream.concat(child.stdout, Stream.never),
                 }),
               ),
             ),
@@ -230,14 +226,11 @@ describe("AcpSessionRuntime", () => {
           ...AgentScope.defaultValue(),
           wrap: ({ command, args }) =>
             Effect.succeed({ command, args, unit: "t3code-acp-test.scope" }),
-          stop: (unit) => Deferred.succeed(stopped, unit).pipe(Effect.asVoid),
         }),
       );
       yield* runtime.start();
-      expect(yield* Deferred.isDone(stopped)).toBe(false);
       yield* runtime.notify("_test/exit", {});
       const events = yield* runtime.getEvents().pipe(Stream.take(1), Stream.runCollect);
-      expect(yield* Deferred.await(stopped)).toBe("t3code-acp-test.scope");
       const event = events[0];
       expect(event).toMatchObject({ _tag: "ConnectionTerminated", error: { code: 19 } });
       if (event?._tag !== "ConnectionTerminated") return;

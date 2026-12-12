@@ -95,6 +95,10 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.metersThread]: AuthOrchestrationReadScope,
   [WS_METHODS.metersDaily]: AuthDiagnosticsReadScope,
   [WS_METHODS.serverSignalProcess]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.sessionProcesses]: AuthOrchestrationReadScope,
+  [WS_METHODS.sessionStopProcess]: AuthTerminalOperateScope,
+  [WS_METHODS.sessionPreviewFreeMemory]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.sessionFreeMemory]: AuthEnvironmentMaintainScope,
   [WS_METHODS.serverReportClientActivity]: AuthOrchestrationReadScope,
   [WS_METHODS.scheduledTasksSubscribe]: AuthOrchestrationReadScope,
   // Delivery logs hold request bodies, so they need the same scope as the URL.

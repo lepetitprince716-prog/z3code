@@ -1,5 +1,15 @@
 import * as Context from "effect/Context";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+
+// A detached child can keep the pipe open forever. Drain any buffered final
+// response after the CLI exits without waiting for that child or stopping it.
+export const stdoutDrainDeadline = <A, E>(exitCode: Effect.Effect<A, E>) =>
+  exitCode.pipe(
+    Effect.ignore,
+    Effect.andThen(Effect.sleep("250 millis")),
+    Effect.provideService(Clock.Clock, Clock.Clock.defaultValue()),
+  );
 
 export interface AgentScopeShape {
   readonly wrap: (input: {
@@ -17,17 +27,6 @@ export interface AgentScopeShape {
     readonly shared?: boolean | undefined;
   }) => Effect.Effect<AgentScopeCommand>;
   readonly oomKilled: (threadId: string) => Effect.Effect<boolean>;
-  /**
-   * Reaps processes left after the owning agent exits, including setsid
-   * descendants outside its process group. Preserves systemd OOM diagnosis.
-   */
-  readonly stop: (unit: string) => Effect.Effect<void>;
-  /**
-   * SIGKILLs every process in the thread's own scope, which works even while
-   * the kernel throttles them. Shared scopes serve other threads and are never
-   * killed here. Succeeds with whether a scope was killed.
-   */
-  readonly kill: (threadId: string) => Effect.Effect<boolean>;
   /**
    * Where agents' memory can be read: the cgroup of the agents slice and of each
    * live agent scope, with the thread that owns it. Undefined without scopes.
@@ -66,8 +65,6 @@ export const AgentScope = Context.Reference<AgentScopeShape>("@t3tools/shared/Ag
   defaultValue: () => ({
     wrap: ({ command, args }) => Effect.succeed({ command, args }),
     oomKilled: () => Effect.succeed(false),
-    stop: () => Effect.void,
-    kill: () => Effect.succeed(false),
     controlGroups: Effect.undefined,
     clear: () => Effect.void,
   }),

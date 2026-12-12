@@ -10,7 +10,6 @@ import { assert, describe, it } from "@effect/vitest";
 import { ProviderSessionId, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -19,8 +18,8 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { vi } from "vite-plus/test";
 
-import * as HostProcess from "@t3tools/shared/HostProcess";
 import { AgentScope } from "@t3tools/shared/AgentScope";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { ProviderEventLoggers } from "@t3tools/provider-core/server/ProviderEventLoggers";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import { signalProcessGroup } from "@t3tools/provider-core/server/processGroup";
@@ -338,7 +337,6 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude CLI pro
       const leftoverStopped = new Promise<void>((resolve) => alive.once("close", () => resolve()));
       alive.resume();
 
-      const stopped = yield* Deferred.make<string>();
       const session = yield* openFakeCli(cli).pipe(
         Effect.provide(
           realQueryRunner.pipe(
@@ -347,7 +345,6 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude CLI pro
                 ...AgentScope.defaultValue(),
                 wrap: ({ command, args }) =>
                   Effect.succeed({ command, args, unit: "t3code-claude-test.scope" }),
-                stop: (unit) => Deferred.succeed(stopped, unit).pipe(Effect.asVoid),
               }),
             ),
           ),
@@ -356,7 +353,6 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude CLI pro
       yield* Effect.promise(() => leftoverStarted);
       yield* session.close;
       yield* Effect.promise(() => leftoverStopped);
-      assert.strictEqual(yield* Deferred.await(stopped), "t3code-claude-test.scope");
     }),
   );
 
@@ -367,14 +363,16 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude CLI pro
       const cli = fakeClaudeCli(
         [
           'dir=$(dirname "$0")',
-          `perl -e 'setpgrp(0, 0); exec @ARGV' sleep 600 &`,
+          `perl -e 'setpgrp(0, 0) or die $!; exec @ARGV' sh -c 'echo ready > "$1/ready"; exec sleep 600' sh "$dir" &`,
           'echo $! > "$dir/job.pid"',
+          'read ready < "$dir/ready"',
           'sleep 600 > "$dir/alive" &',
           "cat > /dev/null",
         ].join("\n"),
       );
       const dir = NodePath.dirname(cli);
       const jobPidFile = NodePath.join(dir, "job.pid");
+      NodeChildProcess.execFileSync("mkfifo", [NodePath.join(dir, "ready")]);
       NodeChildProcess.execFileSync("mkfifo", [NodePath.join(dir, "alive")]);
       yield* Effect.addFinalizer(() =>
         Effect.sync(() => {
@@ -390,7 +388,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude CLI pro
       alive.resume();
 
       const session = yield* openFakeCli(cli).pipe(Effect.provide(realQueryRunner));
-      // The script writes the job's pid before it starts the child that opens the FIFO.
+      // The CLI starts the child only once the job has moved to its own group.
       yield* Effect.promise(() => childStarted);
       yield* session.close;
       yield* Effect.promise(() => childStopped);

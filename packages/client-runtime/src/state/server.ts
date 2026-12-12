@@ -1226,6 +1226,19 @@ export function createServerEnvironmentAtoms<R, E>(
           `${environmentId}:${input.instanceId}:${input.projectId}:${input.sessionId}`,
       },
     }),
+    stopThreadProcess: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:stop-thread-process",
+      tag: WS_METHODS.sessionStopProcess,
+    }),
+    previewFreeMemory: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:preview-free-memory",
+      tag: WS_METHODS.sessionPreviewFreeMemory,
+    }),
+    freeMemory: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:free-memory",
+      tag: WS_METHODS.sessionFreeMemory,
+      concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
+    }),
     signalProcess: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:signal-process",
       tag: WS_METHODS.serverSignalProcess,

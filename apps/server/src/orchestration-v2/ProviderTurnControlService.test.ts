@@ -226,6 +226,9 @@ function layerSessions(
       previewFreeMemory: Effect.die("unused previewFreeMemory"),
       freeMemoryNow: () => Effect.die("unused freeMemoryNow"),
       threadProcessUsage: () => Effect.die("unused threadProcessUsage"),
+      threadNetwork: () => Effect.die("unused threadNetwork"),
+      stopThreadProcess: () => Effect.die("unused stopThreadProcess"),
+      forceStopProcesses: () => Effect.die("unused forceStopProcesses"),
     }),
   );
 }

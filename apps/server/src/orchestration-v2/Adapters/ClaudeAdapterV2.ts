@@ -419,14 +419,12 @@ const CLAUDE_GROUP_WATCH_SCRIPT = [
 ].join("\n");
 
 /**
- * Kill the CLI's group on exit to stop MCP grandchildren; `onExit` stops its agent scope for
- * setsid daemons. The CLI keeps working after its pipes close, so a watcher stops the group on
- * EOF from a pipe only this server holds, including when the server crashes. `register` records
+ * The CLI keeps working after its pipes close, so a watcher stops its group on EOF
+ * from a pipe only this server holds, including when the server crashes. `register` records
  * the CLI before it may run, so a restarted server can reap it if the watcher did not.
  */
 export function spawnClaudeProcessGroup(
   options: ClaudeSpawnOptions,
-  onExit?: () => void,
   onStderr: (text: string) => void = () => {},
   onStderrClose: () => void = () => {},
   register?: (pid: number) => () => void,
@@ -461,7 +459,6 @@ export function spawnClaudeProcessGroup(
     try {
       forget?.();
     } catch {}
-    onExit?.();
   });
   const gate = child.stdio[4];
   const release = (pid: number) => {
@@ -1411,8 +1408,6 @@ export const layerQueryRunner: Layer.Layer<
               pathToClaudeCodeExecutable: launch.command,
               executableArgs: [...launch.args, ...(queryOptions.executableArgs ?? [])],
             };
-      const unit = launch?.unit;
-      const stopScope = unit === undefined ? undefined : () => void runFork(agentScope.stop(unit));
       // Only a CLI that fails before its first message explains itself on
       // stderr. The known root refusal becomes a curated failure; any other
       // stderr can hold private text, so it stays out of turn failures.
@@ -1433,7 +1428,6 @@ export const layerQueryRunner: Layer.Layer<
             stderrClosed = new Promise((resolve) => (stderrDone = resolve));
             const child = spawnClaudeProcessGroup(
               spawnOptions,
-              stopScope,
               appendStderr,
               stderrDone,
               providerProcesses.register,

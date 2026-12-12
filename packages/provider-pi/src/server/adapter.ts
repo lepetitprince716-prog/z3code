@@ -563,13 +563,6 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
             threadId: input.threadId,
             env: launch.env,
           });
-          // Finalizers run in reverse order: reap detached work after terminating Pi.
-          const scopeUnit = scopedLaunch.unit;
-          const stopScope =
-            scopeUnit === undefined
-              ? Effect.void
-              : yield* Effect.cached(agentScope.stop(scopeUnit));
-          yield* Effect.addFinalizer(() => stopScope);
           const connection = yield* makePiRpcConnection({
             onProcessStarted: input.onProcessStarted,
             command: scopedLaunch.command,
@@ -582,13 +575,6 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
           if (trackAgent !== undefined) {
             yield* Effect.acquireRelease(Effect.sync(trackAgent), (release) =>
               Effect.sync(release),
-            );
-          }
-          // Detached children can keep stdout open after Pi exits.
-          if (scopeUnit !== undefined) {
-            yield* connection.exited.pipe(
-              Effect.matchEffect({ onFailure: () => stopScope, onSuccess: () => stopScope }),
-              Effect.forkIn(connectionScope),
             );
           }
           return { connection, scope: connectionScope };

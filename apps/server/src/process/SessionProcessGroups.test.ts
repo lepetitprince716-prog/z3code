@@ -49,6 +49,29 @@ function fakeTable(initial: ReadonlyArray<SessionProcessGroups.ProcessRow>) {
 }
 
 describe("session process groups", () => {
+  it.effect("counts only the same live processes at both ends of a network sample", () =>
+    Effect.gen(function* () {
+      let table = [row(100, 100, 50), row(101, 100, 51), row(102, 102, 52)];
+      const groups = SessionProcessGroups.makeSessionProcessGroups({
+        readTable: () => Effect.succeed(table),
+        signal: () => assert.fail("a sample should not signal anything"),
+        readNetwork: (pids) =>
+          Effect.sync(() => {
+            assert.deepEqual(pids, [100, 101]);
+            table = [row(100, 100, 50), row(101, 100, 80)];
+            return ",bytes_in,bytes_out,\nagent.host.100,37,21,\ntool.101,17,12,\nother.102,404,200,\n";
+          }),
+      });
+      yield* groups.record("thread", 100, running);
+      assert.isNull(yield* groups.network(new Set(["elsewhere"])));
+      assert.deepEqual(yield* groups.network(new Set(["thread"])), {
+        bytesReceived: 37,
+        bytesSent: 21,
+      });
+      assert.isNull(yield* groups.network(new Set()));
+    }),
+  );
+
   it.effect("stops the group it recorded and never a process that left it", () =>
     Effect.gen(function* () {
       const fake = fakeTable([

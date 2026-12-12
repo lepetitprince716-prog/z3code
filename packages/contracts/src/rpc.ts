@@ -223,6 +223,12 @@ import {
   TurnMetersReadError,
 } from "./meters.ts";
 import {
+  FreeMemoryPlan,
+  FreeMemoryResult,
+  StopThreadProcessInput,
+  ThreadProcessUsage,
+} from "./sessionLifecycle.ts";
+import {
   StorageCleanupReport,
   DatabaseReclaimError,
   DatabaseStorageStatus,
@@ -349,6 +355,10 @@ export const WS_METHODS = {
   serverCheckOtlpEndpoint: "server.checkOtlpEndpoint",
   serverListTextGeneratorModels: "server.listTextGeneratorModels",
   serverSignalProcess: "server.signalProcess",
+  sessionProcesses: "session.processes",
+  sessionStopProcess: "session.stopProcess",
+  sessionPreviewFreeMemory: "session.previewFreeMemory",
+  sessionFreeMemory: "session.freeMemory",
   serverReportClientActivity: "server.reportClientActivity",
   serverGetUsageSummary: "server.getUsageSummary",
 
@@ -640,6 +650,27 @@ const WsMetersDailyRpc = Rpc.make(WS_METHODS.metersDaily, {
   payload: DailyTurnMetersInput,
   success: DailyTurnMeters,
   error: MetersRpcError,
+});
+
+const WsSessionProcessesRpc = Rpc.make(WS_METHODS.sessionProcesses, {
+  payload: Schema.Struct({ threadId: ThreadId }),
+  success: ThreadProcessUsage,
+  error: EnvironmentAuthorizationError,
+});
+const WsSessionStopProcessRpc = Rpc.make(WS_METHODS.sessionStopProcess, {
+  payload: StopThreadProcessInput,
+  success: Schema.Boolean,
+  error: EnvironmentAuthorizationError,
+});
+const WsSessionPreviewFreeMemoryRpc = Rpc.make(WS_METHODS.sessionPreviewFreeMemory, {
+  payload: Schema.Struct({}),
+  success: FreeMemoryPlan,
+  error: EnvironmentAuthorizationError,
+});
+const WsSessionFreeMemoryRpc = Rpc.make(WS_METHODS.sessionFreeMemory, {
+  payload: FreeMemoryPlan,
+  success: FreeMemoryResult,
+  error: EnvironmentAuthorizationError,
 });
 
 const WsServerSignalProcessRpc = Rpc.make(WS_METHODS.serverSignalProcess, {
@@ -1335,6 +1366,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsMetersThreadRpc,
   WsMetersDailyRpc,
   WsServerSignalProcessRpc,
+  WsSessionProcessesRpc,
+  WsSessionStopProcessRpc,
+  WsSessionPreviewFreeMemoryRpc,
+  WsSessionFreeMemoryRpc,
   WsScheduledTasksSubscribeRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,

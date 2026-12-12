@@ -109,7 +109,6 @@ export const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const hostEnvironment = yield* HostProcess.Environment;
   const { stateDir } = yield* ServerConfig.ServerConfig;
-  const { hasOtherLiveOwner } = yield* ProviderProcesses.ProviderProcesses;
   const ownedSlice = ownedAgentSlice(stateDir);
   const layerScope = yield* Effect.scope;
 
@@ -139,37 +138,6 @@ export const make = Effect.gen(function* () {
       .readFileString(path.join("/sys/fs/cgroup", controlGroup, file))
       .pipe(Effect.orElseSucceed(() => ""));
 
-  // Old agents keep their scopes when the server is killed, and the restarted
-  // server resumes their sessions. Stop them first, so two copies of one
-  // session never work in the same worktree.
-  const stopLeftoverAgents = Effect.fn("agentScope.stopLeftoverAgents")(function* (
-    systemctl: string,
-  ) {
-    if (hasOtherLiveOwner) return;
-    const shown = yield* run(systemctl, [
-      "--user",
-      "show",
-      ownedSlice,
-      "--property=ActiveState,ControlGroup",
-    ]);
-    if (shown._tag === "None") return;
-    const values = parseKeyValues(shown.value.stdout);
-    if (values.get("ActiveState") !== "active") return;
-    const controlGroup = values.get("ControlGroup") ?? "";
-    const events = controlGroup ? yield* readCgroupFile(controlGroup, "cgroup.events") : "";
-    if (parseCgroupCounter(events, "populated") === 0) return;
-    yield* Effect.logWarning("Stopping agents left by a previous server", { slice: ownedSlice });
-    const stopped = yield* runner
-      .run({ command: systemctl, args: ["--user", "stop", ownedSlice], timeout: "30 seconds" })
-      .pipe(Effect.option);
-    if (stopped._tag === "None" || stopped.value.code !== 0) {
-      yield* Effect.logWarning("Could not stop agents left by a previous server", {
-        slice: ownedSlice,
-        stderr: stopped._tag === "Some" ? stopped.value.stderr.trim() : undefined,
-      });
-    }
-  });
-
   const systemd = yield* Effect.cached(
     Effect.gen(function* () {
       const runtimeDir = hostEnvironment.XDG_RUNTIME_DIR;
@@ -183,7 +151,6 @@ export const make = Effect.gen(function* () {
         yield* Effect.logInfo("Agent scopes are off: systemd-run or systemctl not found");
         return undefined;
       }
-      yield* stopLeftoverAgents(systemctl);
       const probe = (options: ReadonlyArray<string>) =>
         run(systemdRun, [
           "--user",
@@ -270,8 +237,6 @@ export const make = Effect.gen(function* () {
     }),
   );
 
-  // Layer acquisition is the startup barrier: recovery must not terminalize or
-  // continue old runs while a previous server's providers can still execute.
   yield* systemd;
 
   // `shared` scopes serve other threads too: tracked only for OOM diagnosis on old systemd.
@@ -376,72 +341,6 @@ export const make = Effect.gen(function* () {
     },
   );
 
-  const stop = Effect.fn("AgentScope.stop")(function* (unit: string) {
-    if (!unit.startsWith("t3code-") || !unit.endsWith(".scope")) return;
-    const scope = yield* systemd;
-    if (scope === undefined) return;
-    const state = yield* readScope(scope.systemctl, unit);
-    if (
-      state === undefined ||
-      state.loadState !== "loaded" ||
-      state.activeState !== "active" ||
-      state.result === "oom-kill" ||
-      state.populated === false
-    )
-      return;
-    // The kernel counts OOM kills before signaling the victim. Let OOMPolicy
-    // record the result before a manual stop can overwrite it; an unreadable
-    // counter cannot rule out that race. Older managers need us to stop it, and
-    // a continuing shared scope records no OOM result: a tool's past kill stays counted.
-    if (
-      scope.supportsOomPolicy &&
-      state.oomPolicy !== "continue" &&
-      (state.oomKills === undefined || state.oomKills > 0)
-    )
-      return;
-    const stopped = yield* run(scope.systemctl, ["--user", "stop", "--no-block", unit]);
-    if (stopped._tag === "None" || stopped.value.code !== 0) {
-      yield* Effect.logWarning("Could not stop an exited agent's scope", {
-        unit,
-        exitCode: stopped._tag === "Some" ? stopped.value.code : undefined,
-      });
-    }
-  });
-
-  const kill: AgentScopeShape["kill"] = Effect.fn("AgentScope.kill")(function* (threadId) {
-    const tracked = scopeByThread.get(threadId);
-    if (tracked === undefined || tracked.shared) return false;
-    const scope = yield* systemd;
-    if (scope === undefined) return false;
-    const shown = yield* run(scope.systemctl, [
-      "--user",
-      "show",
-      tracked.unit,
-      "--property=ActiveState,ControlGroup",
-    ]);
-    if (shown._tag === "None" || shown.value.code !== 0) return false;
-    const values = parseKeyValues(shown.value.stdout);
-    if (values.get("ActiveState") !== "active") return false;
-    const controlGroup = values.get("ControlGroup") ?? "";
-    // cgroup.kill (Linux 5.14+) kills the whole tree at once; systemd's kill is the fallback.
-    const killedByCgroup =
-      controlGroup.length > 0 &&
-      (yield* fileSystem
-        .writeFileString(path.join("/sys/fs/cgroup", controlGroup, "cgroup.kill"), "1")
-        .pipe(
-          Effect.as(true),
-          Effect.orElseSucceed(() => false),
-        ));
-    if (killedByCgroup) return true;
-    const killed = yield* run(scope.systemctl, [
-      "--user",
-      "kill",
-      "--signal=SIGKILL",
-      tracked.unit,
-    ]);
-    return killed._tag === "Some" && killed.value.code === 0;
-  });
-
   let sliceControlGroup: string | undefined;
   const controlGroups: AgentScopeShape["controlGroups"] = Effect.gen(function* () {
     const scope = yield* systemd;
@@ -528,8 +427,6 @@ export const make = Effect.gen(function* () {
       };
     }),
     oomKilled,
-    stop,
-    kill,
     controlGroups,
     clear,
   } satisfies AgentScopeShape;

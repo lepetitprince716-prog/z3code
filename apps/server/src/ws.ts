@@ -2735,12 +2735,20 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession)
         [WS_METHODS.serverGetResourceTelemetryHistory]: (input) =>
           resourceTelemetry.readHistory(input),
         [WS_METHODS.serverGetUsageSummary]: (input) => usage.readSummary(input),
-        [WS_METHODS.metersThread]: (input) => turnMeters.readThread(input),
+        [WS_METHODS.metersThread]: (input) =>
+          turnMeters.readThread(input, providerSessionManager.threadNetwork(input.threadId)),
         [WS_METHODS.metersDaily]: (input) => turnMeters.readDaily(input),
         [WS_METHODS.serverRetryResourceTelemetry]: (_input) => resourceTelemetry.retry,
         [WS_METHODS.serverCheckOtlpEndpoint]: (input) => otlpEndpointCheck.check(input),
         [WS_METHODS.serverListTextGeneratorModels]: (input) => textGenerators.listModels(input),
         [WS_METHODS.serverSignalProcess]: (input) => processDiagnostics.signal(input),
+        [WS_METHODS.sessionProcesses]: ({ threadId }) =>
+          providerSessionManager
+            .threadProcessUsage([threadId])
+            .pipe(Effect.map(([usage]) => usage!)),
+        [WS_METHODS.sessionStopProcess]: (input) => providerSessionManager.stopThreadProcess(input),
+        [WS_METHODS.sessionPreviewFreeMemory]: () => providerSessionManager.previewFreeMemory,
+        [WS_METHODS.sessionFreeMemory]: (input) => providerSessionManager.freeMemoryNow(input),
         [WS_METHODS.serverReportClientActivity]: (input, metadata) =>
           Ref.update(rpcClientIds, (clientIds) => {
             const next = new Set(clientIds);

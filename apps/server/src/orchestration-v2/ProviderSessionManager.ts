@@ -5,6 +5,7 @@ import {
   DEFAULT_SERVER_SETTINGS,
   type FreeMemoryPlan,
   type FreeMemoryResult,
+  type ProcessTreeNetwork,
   isOrchestrationV2WorkActive,
   type ThreadProcessUsage,
   type StopThreadProcessInput,
@@ -340,6 +341,7 @@ export interface ProviderSessionManagerV2Shape {
     threadIds: ReadonlyArray<ThreadId>,
   ) => Effect.Effect<ReadonlyArray<ThreadProcessUsage>>;
   readonly stopThreadProcess: (input: StopThreadProcessInput) => Effect.Effect<boolean>;
+  readonly threadNetwork: (threadId: ThreadId) => Effect.Effect<ProcessTreeNetwork | null>;
   readonly forceStopProcesses: (threadId: ThreadId) => Effect.Effect<boolean>;
 }
 
@@ -4259,6 +4261,8 @@ export const layerWithOptions = (
         previewFreeMemory,
         freeMemoryNow,
         threadProcessUsage,
+        threadNetwork: (threadId) =>
+          ownedSessions(threadId).pipe(Effect.flatMap(processGroups.network)),
         stopThreadProcess,
         forceStopProcesses,
       } satisfies ProviderSessionManagerV2Shape);

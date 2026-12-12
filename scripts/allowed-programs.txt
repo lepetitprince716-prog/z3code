@@ -39,6 +39,7 @@ sudo The isolated Linux egress test creates its own network namespace and reads 
 /usr/bin/env `env -C` starts a program in its working directory without the server waiting on a slow mount.
 /usr/bin/mdfind Finds an installed application with Spotlight on macOS to show its icon.
 /usr/bin/mdls Reads when an installed application was last used on macOS, to pick its icon.
+/usr/bin/nettop Reads byte counts for the visible thread's agent processes on macOS without looking up hostnames.
 /usr/bin/plutil Reads an installed application's Info.plist on macOS to find its icon.
 /usr/bin/sips Converts an installed application's icon to PNG on macOS.
 /usr/bin/vm_stat Reads memory statistics on macOS.
@@ -104,13 +105,10 @@ apps/server/src/process/NonBlockingSpawner.ts#<module> The spawner behind every 
 apps/server/src/process/PortScanner.ts#PortDiscovery.withWindowsProcessNames tasklist.exe from System32.
 apps/server/src/process/SpawnWorker.ts#<module> The inline worker that runs child_process.spawn for the commands the spawn worker pool is given.
 apps/server/src/process/agentScope.ts#<module> systemctl at the path resolved from PATH.
-apps/server/src/process/agentScope.ts#AgentScope.kill systemctl at the path resolved from PATH.
-apps/server/src/process/agentScope.ts#AgentScope.stop systemctl at the path resolved from PATH.
 apps/server/src/process/agentScope.ts#AgentScope.wrap Wraps the program its caller names in systemd-run, or returns it unchanged.
 apps/server/src/process/agentScope.ts#agentScope.clearFailed systemctl at the path resolved from PATH.
 apps/server/src/process/agentScope.ts#agentScope.readScope systemctl at the path resolved from PATH.
 apps/server/src/process/agentScope.ts#agentScope.setProperties systemctl at the path resolved from PATH.
-apps/server/src/process/agentScope.ts#agentScope.stopLeftoverAgents systemctl at the path resolved from PATH.
 apps/server/src/process/agentScope.ts#probe systemd-run at the path resolved from PATH, to test whether scopes work.
 apps/server/src/process/externalLauncher.ts#externalLauncher.launchEditorProcess The user's editor (the commands in packages/contracts/src/editor.ts), when the user opens a file or folder in it.
 apps/server/src/process/externalLauncher.ts#externalLauncher.launchProcess The opener chosen for the platform (open, xdg-open, explorer.exe, PowerShell or the default browser) or the user's editor.

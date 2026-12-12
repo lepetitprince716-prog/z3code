@@ -5804,6 +5804,25 @@
   ],
   "14172f88d51d8511": "Failed",
   "2a61b633ec5035a5": "No agents yet",
+  "0325345a208bc875": "Active",
+  "f08f8283d845532b": "Warm",
+  "7538105b5926e669": "Hibernated",
+  "0034f83af4767360": "Process data unavailable",
+  "890cdce94f210444": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " process"],
+        "other": [["count"], " processes"]
+      }
+    ]
+  ],
+  "ee153afb8b374cb0": "Could not stop the process",
+  "2ced558fd5bb6fa0": "The process is no longer part of this session.",
+  "cc0942076d2b53b5": "Refresh process list",
+  "2efdd13c29510358": "Agent session",
+  "d55274b971393992": ["Stop ", ["name"], " (pid ", ["pid"], ")"],
   "46a1f59b084a6fbe": "Starting",
   "9d5919ee08628e3e": "Running",
   "e5a415ec6e6134ad": "Queued",
@@ -6782,8 +6801,8 @@
   "0e6e45444747c00f": "From the first output to the last, tool runs included",
   "f4268528d4a9d039": "Network",
   "1e41297b5a593de2": [["sent"], " sent · ", ["received"], " received"],
-  "157f8f44d1c3dd2b": "This system does not report network use per process.",
-  "ad2df183be1a6a9f": "Sent and received by this thread's agent processes",
+  "9680786ed137936f": "No per-process counters are available for this session.",
+  "dd39f93008f06ebe": "Sent and received by this session's live agent processes since they started.",
   "5cd6a6cec7437809": [["tokens"], " in"],
   "19d90e766fec0f20": [["rate"], " cache hit"],
   "33cac42bbec860d9": [["tokens"], " out"],
@@ -8788,16 +8807,6 @@
   "dbcb24b060cb8669": "Logical bytes",
   "002cdca641ce0cb6": "All I/O bytes",
   "abf353ad9fc0ef97": "Unknown",
-  "890cdce94f210444": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " process"],
-        "other": [["count"], " processes"]
-      }
-    ]
-  ],
   "5fe784fb6801ba4f": "Read",
   "5a79186d58d2f394": "Write",
   "bfbd9339bbb8bc6f": "Available when this page runs inside the desktop app.",
@@ -9162,6 +9171,44 @@
   "c252355a8f2e8f2d": "Run every",
   "a64cd4ce499fb678": "Enabled",
   "a8fad08ceff4e04f": "Disabled tasks stay saved but do not run.",
+  "95e2dbc011342486": ["Decrease ", ["label"]],
+  "878dfa56ffa95ed2": ["Increase ", ["label"]],
+  "27741bdda7a8a9c0": ["Memory cleanup on ", ["label"]],
+  "b41a9b2908845dac": [
+    "Hibernated: ",
+    ["sessions"],
+    " · Skipped: ",
+    ["skipped"],
+    " · Orphan processes stopped: ",
+    ["stopped"]
+  ],
+  "f704b84c2611050c": "No sessions or orphan processes are eligible right now.",
+  "c66a4a229a5257ca": "These sessions will hibernate and their servers and background commands will stop. A new message resumes a session. Jobs keep running.",
+  "03e76845ad2f8c51": ["Idle for ", ["minutes"], " min"],
+  "0c51420b4f5f4889": " · Has a server or background work",
+  "bd564016d1fb345c": "Minutes to keep an idle agent running. Hibernation stops its processes, including servers. Active, pinned and waiting threads are protected.",
+  "e51c447fc7c634c6": "Idle minutes",
+  "36cd895e37a0df24": "Above this limit, hibernate the oldest sessions idle for at least 30 minutes. Sessions with servers or background work stay warm.",
+  "b4698e38cc0c3e34": "Warm sessions",
+  "d8443f4682ae08fe": "Limit warm sessions",
+  "a0d834faf188b958": "Use the same 30-minute rule when the workstation runs low on memory, even without a session limit.",
+  "6e73ad271b3ff976": "Hibernate under memory pressure",
+  "472901928a621281": "Review sessions idle for at least 30 minutes and any orphan processes before stopping them. Jobs keep running.",
+  "ab5917dea9b28207": [
+    "Free memory on ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "475afd23cf1ae708": [
+    "Orphan process ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "fb8738563217c44e": "Free memory now",
   "1c683ad0ce1116f0": "Allowed",
   "a7074e485249126d": "Not granted",
   "32659cddbd37d220": "These permissions apply to your active route. Other routes may have different permissions.",
@@ -9697,9 +9744,7 @@
   "d8db23c37e3b4683": "Reset worktree location to default",
   "06488e13efb35ebc": "Worktree location",
   "bfe26ebd9eb97d4f": "Default",
-  "95e2dbc011342486": ["Decrease ", ["label"]],
   "d3f2820b22c3cd5c": [["label"], " in days"],
-  "878dfa56ffa95ed2": ["Increase ", ["label"]],
   "643ce90b70e3e880": "Worktrees",
   "6b24800eb19dce6d": "Rotated logs",
   "b1c1e3e9d293a9fe": [
@@ -10365,6 +10410,10 @@
   "638e14382e89a758": "subagent side chat linked thread click right panel side panel main view command ctrl middle click",
   "e53f6cbec5550e10": "resume running active interrupted work restart reboot machine crash desktop update automatically",
   "613eaeb9848690c9": "caffeinate sleep prevent stay awake power laptop lid inhibit",
+  "260d296023d10fed": "Hibernate idle agents",
+  "96d16ce0599dde5f": "session sleep timeout idle minutes",
+  "346cc761d516eea2": "Free memory now",
+  "aa16a9c37774a236": "hibernate RAM orphan processes",
   "a0743133bd939e33": "balanced performance battery saver advanced host power monitor idle policy",
   "2daed4667c7dad3b": "default workspace mode draft local worktree",
   "7c3d8869879411fe": "large workspace tracked files checkpoint untracked local",

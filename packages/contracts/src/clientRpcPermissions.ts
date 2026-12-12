@@ -20,6 +20,9 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.serverRunStorageCleanup]: AuthSettingsWriteScope,
   // Restarts the server, as an update does.
   [WS_METHODS.serverReclaimDatabaseSpace]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.sessionPreviewFreeMemory]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.sessionFreeMemory]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.sessionStopProcess]: AuthTerminalOperateScope,
   [WS_METHODS.serverCheckOtlpEndpoint]: AuthSettingsWriteScope,
   // Listing models spends the stored API key, so only those who can choose a model may.
   [WS_METHODS.serverListTextGeneratorModels]: AuthSettingsWriteScope,
