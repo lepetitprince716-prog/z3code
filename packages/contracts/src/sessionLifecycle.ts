@@ -53,10 +53,10 @@ export const FreeMemorySession = Schema.Struct({
 });
 export type FreeMemorySession = typeof FreeMemorySession.Type;
 
-/** A process left in a stopped session's process group. */
+/** A process left in the process group of a session that is no longer running. */
 export const FreeMemoryOrphan = Schema.Struct({
   pid: NonNegativeInt,
-  threadIds: Schema.Array(ThreadId),
+  providerSessionId: ProviderSessionId,
 });
 export type FreeMemoryOrphan = typeof FreeMemoryOrphan.Type;
 
@@ -76,7 +76,10 @@ export type FreeMemoryResult = typeof FreeMemoryResult.Type;
 
 export const ThreadProcessUsage = Schema.Struct({
   threadId: ThreadId,
-  /** Null where the operating system's process table cannot be read. */
+  /**
+   * Processes in the running session's process group; zero while hibernated. Null where the
+   * process table cannot be read or the provider's process group is not tracked.
+   */
   processCount: Schema.NullOr(NonNegativeInt),
   /** Resident memory of those processes; null where it cannot be read. */
   residentBytes: Schema.NullOr(NonNegativeInt),

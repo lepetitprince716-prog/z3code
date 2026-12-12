@@ -3,7 +3,10 @@ import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import {
   CommandId,
   DEFAULT_SERVER_SETTINGS,
+  type FreeMemoryPlan,
+  type FreeMemoryResult,
   isOrchestrationV2WorkActive,
+  type ThreadProcessUsage,
   type SessionHibernationReason,
   ModelSelection,
   type OrchestrationV2AppThread,
@@ -56,6 +59,7 @@ import {
 } from "../observability/Metrics.ts";
 import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
 import * as PortScanner from "../process/PortScanner.ts";
+import * as SessionProcessGroups from "../process/SessionProcessGroups.ts";
 import * as HostResources from "../resourceTelemetry/HostResources.ts";
 import * as SessionLifecyclePolicy from "./SessionLifecyclePolicy.ts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
@@ -334,6 +338,18 @@ export interface ProviderSessionManagerV2Shape {
   readonly subscribePromptSuggestion: (
     threadId: ThreadId,
   ) => Stream.Stream<OrchestrationV2PromptSuggestion>;
+  /**
+   * What Free memory now would stop: every session idle for 30 minutes that is not exempt, those
+   * holding a server or background work included, and what is left in the process groups of
+   * sessions that no longer run. Jobs are never among them.
+   */
+  readonly previewFreeMemory: Effect.Effect<FreeMemoryPlan>;
+  /** Stops what the plan names that is still eligible, and nothing it does not name. */
+  readonly freeMemoryNow: (plan: FreeMemoryPlan) => Effect.Effect<FreeMemoryResult>;
+  /** Process count and resident memory of each thread's session, read once per call. */
+  readonly threadProcessUsage: (
+    threadIds: ReadonlyArray<ThreadId>,
+  ) => Effect.Effect<ReadonlyArray<ThreadProcessUsage>>;
 }
 
 export class ProviderSessionManagerV2 extends Context.Service<
@@ -621,6 +637,7 @@ export const layerWithOptions = (
         readonly providerSessionId: ProviderSessionId;
         readonly threadId: ThreadId;
       }) => `${input.providerSessionId}\u0000${input.threadId}`;
+      const processGroups = yield* SessionProcessGroups.SessionProcessGroups;
       const hostResources = yield* Effect.serviceOption(HostResources.HostResources);
       const memoryPressure = Option.match(hostResources, {
         onNone: () => Effect.succeed(false),
@@ -1844,12 +1861,112 @@ export const layerWithOptions = (
           ),
         );
         if (released) {
+          // The provider stopped its process group as its scope closed; this stops what outlived it.
+          yield* processGroups.stop(String(input.providerSessionId));
           yield* Effect.logInfo("orchestration-v2.driver-session.hibernated", {
             providerSessionId: input.providerSessionId,
             reason: input.reason,
           });
         }
         return released;
+      });
+
+      const liveOwners = (current: ReadonlyMap<string, LiveSessionEntry>) =>
+        new Set(Array.from(current.values(), (entry) => String(entry.runtime.providerSessionId)));
+
+      const previewFreeMemory = Effect.gen(function* () {
+        const current = yield* Ref.get(sessions);
+        const now = yield* Clock.currentTimeMillis;
+        const planned: Array<FreeMemoryPlan["sessions"][number]> = [];
+        for (const candidate of SessionLifecyclePolicy.reclaimCandidates(
+          warmSessionStates(current),
+          now,
+        )) {
+          const entry = current.get(sessionKey(candidate.id));
+          if (entry === undefined || (yield* isExemptFromHibernation(entry))) continue;
+          planned.push({
+            providerSessionId: candidate.id,
+            threadIds: [...entry.attachedThreadIds],
+            driver: entry.runtime.driver,
+            idleForMs: now - candidate.idleSinceMs!,
+            holdsWork: yield* holdsWork(entry),
+          });
+        }
+        const orphans = yield* processGroups.orphans(liveOwners(current));
+        return {
+          sessions: planned,
+          orphans: orphans.map((orphan) => ({
+            pid: orphan.pid,
+            providerSessionId: ProviderSessionId.make(orphan.owner),
+          })),
+        } satisfies FreeMemoryPlan;
+      });
+
+      const freeMemoryNow = Effect.fn("ProviderSessionManager.freeMemoryNow")(function* (
+        plan: FreeMemoryPlan,
+      ) {
+        const hibernated: Array<ProviderSessionId> = [];
+        const skipped: Array<ProviderSessionId> = [];
+        for (const { providerSessionId } of plan.sessions) {
+          const entry = (yield* Ref.get(sessions)).get(sessionKey(providerSessionId));
+          const stillReclaimable =
+            entry !== undefined &&
+            SessionLifecyclePolicy.reclaimCandidates(
+              warmSessionStates(new Map([[sessionKey(providerSessionId), entry]])),
+              yield* Clock.currentTimeMillis,
+            ).length > 0;
+          const released =
+            stillReclaimable &&
+            (yield* hibernate({
+              providerSessionId,
+              reason: "free_memory",
+              idleGeneration: entry.idleGeneration,
+            }));
+          (released ? hibernated : skipped).push(providerSessionId);
+        }
+        const stoppedOrphans = yield* processGroups.stopOrphans({
+          pids: plan.orphans.map((orphan) => orphan.pid),
+          liveOwners: liveOwners(yield* Ref.get(sessions)),
+        });
+        return { hibernated, skipped, stoppedOrphans } satisfies FreeMemoryResult;
+      });
+
+      const threadProcessUsage = Effect.fn("ProviderSessionManager.threadProcessUsage")(function* (
+        threadIds: ReadonlyArray<ThreadId>,
+      ) {
+        const entries = [...(yield* Ref.get(sessions)).values()];
+        const ownersByThread = new Map(
+          threadIds.map((threadId) => [
+            threadId,
+            entries.flatMap((entry) =>
+              entry.attachedThreadIds.has(threadId)
+                ? [String(entry.runtime.providerSessionId)]
+                : [],
+            ),
+          ]),
+        );
+        const usage = yield* processGroups.usage([...new Set([...ownersByThread.values()].flat())]);
+        return threadIds.map((threadId): ThreadProcessUsage => {
+          const owners = ownersByThread.get(threadId) ?? [];
+          // A thread without a running session has nothing running; one whose provider records
+          // no process group cannot be counted.
+          if (owners.length === 0) return { threadId, processCount: 0, residentBytes: 0 };
+          if (usage === undefined || !owners.some((owner) => usage.has(owner))) {
+            return { threadId, processCount: null, residentBytes: null };
+          }
+          let processCount = 0;
+          let residentBytes: number | null = 0;
+          for (const owner of owners) {
+            const group = usage.get(owner);
+            if (group === undefined) continue;
+            processCount += group.processCount;
+            residentBytes =
+              residentBytes === null || group.residentBytes === null
+                ? null
+                : residentBytes + group.residentBytes;
+          }
+          return { threadId, processCount, residentBytes };
+        });
       });
 
       // A warm session hibernates after the threshold whatever it holds; an exempt one is
@@ -4110,6 +4227,9 @@ export const layerWithOptions = (
             ),
             Stream.changes,
           ),
+        previewFreeMemory,
+        freeMemoryNow,
+        threadProcessUsage,
       } satisfies ProviderSessionManagerV2Shape);
     }),
   );
