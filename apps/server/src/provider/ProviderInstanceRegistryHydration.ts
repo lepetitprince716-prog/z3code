@@ -124,7 +124,7 @@ const seedDevReplayInstance = Effect.fn("ProviderInstanceRegistryHydration.seedD
 // A host built earlier (for the ACP registry) lacks PortDiscovery; build this one fresh.
 const providerHostLayer = Layer.fresh(ProviderHostLive.layer);
 
-export const layerSettingsWatcher = (settingsChanges: Stream.Stream<ServerSettings>) =>
+const layerSettingsWatcher = (settingsChanges: Stream.Stream<ServerSettings>) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
       const mutator = yield* ProviderInstanceRegistryMutator.ProviderInstanceRegistryMutator;
