@@ -55,6 +55,7 @@ export * from "./assets.ts";
 export * from "./review.ts";
 export * from "./usage.ts";
 export * from "./scheduledTask.ts";
+export * from "./tasks/beadsTasks.ts";
 export * from "./worktreeMcp.ts";
 export * from "./resourceTelemetry.ts";
 export * from "./rpc.ts";
