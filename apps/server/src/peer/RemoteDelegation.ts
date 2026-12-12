@@ -1,11 +1,20 @@
 import {
+  canonicalJsonDigest,
   CommandId,
   type EnvironmentId,
+  isHandoffBrief,
+  HandoffCard,
+  HandoffUpdate,
+  type HandoffChange,
+  type HandoffDecision,
+  type HandoffUpdateInput,
+  handoffIsDone,
   NodeId,
   OrchestratorMcpCapabilitiesInput,
   OrchestratorMcpCapabilitiesResult,
   OrchestratorMcpFailure,
   type OrchestratorMcpDelegateTaskInput,
+  type OrchestratorMcpDispatchProposal,
   type OrchestratorMcpTaskCancelResult,
   type OrchestratorMcpThreadRun,
   type OrchestratorMcpThreadSendInput,
@@ -28,6 +37,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
+import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Tool from "effect/ai/Tool";
@@ -52,6 +62,17 @@ import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolv
 import { forkParked } from "../serverActivation.ts";
 import * as PeerForwarding from "./PeerForwarding.ts";
 import * as PeerLinks from "./PeerLinks.ts";
+
+const encodeCard = Schema.encodeSync(Schema.fromJsonString(HandoffCard));
+const encodeUpdate = Schema.encodeSync(Schema.fromJsonString(HandoffUpdate));
+
+function handoffPrompt(card: HandoffCard) {
+  return `Workstation ${card.kind}. Quoted record from the sender in "from":\n${encodeCard(card)}\nReport progress with handoff_update and the card id. Start at revision 1. Send returned when the work finishes, including after a background job.`;
+}
+
+function handoffResult(cardId: string, update: HandoffUpdate) {
+  return `Handoff ${cardId}. Quoted record from the workstation in "author":\n${encodeUpdate(update)}`;
+}
 
 /** How long one follow of a remote task waits on its thread there before checking again. */
 const FOLLOW_WAIT_MS = 10 * 60 * 1_000;
@@ -99,7 +120,19 @@ export class RemoteDelegation extends Context.Service<
           readonly environmentId: EnvironmentId;
         };
       },
-    ) => Effect.Effect<{ readonly taskId: NodeId }, OrchestratorMcpFailure>;
+      approved?: HandoffCard,
+    ) => Effect.Effect<
+      { readonly taskId: NodeId } | OrchestratorMcpDispatchProposal,
+      OrchestratorMcpFailure
+    >;
+    readonly decideHandoff: (
+      decision: HandoffDecision,
+    ) => Effect.Effect<void, OrchestratorMcpFailure>;
+    readonly updateHandoff: (
+      scope: McpInvocationContext.McpInvocationScope,
+      cardId: string,
+      update: HandoffUpdateInput,
+    ) => Effect.Effect<{ readonly revision: number }, OrchestratorMcpFailure>;
     /**
      * A `t3_thread_send` there that started or queued a run on the thread of
      * one of this thread's tasks that has its result: like a follow-up to a
@@ -180,6 +213,92 @@ const make = Effect.gen(function* () {
     threads
       .getThreadRecords(parentThreadId, ["subagents"], { subagentIds: [taskId] })
       .pipe(Effect.map(({ thread, subagents }) => ({ thread, task: subagents[0] })));
+
+  const recordCard = Effect.fn("RemoteDelegation.recordCard")(function* (
+    threadId: ThreadId,
+    change: HandoffChange,
+    runId?: RunId,
+  ) {
+    const commandId = CommandId.make(`handoff:${yield* random.uuidV4()}`);
+    return yield* threads
+      .dispatch({
+        type: "workstation_handoff.record",
+        commandId,
+        threadId,
+        change,
+        ...(runId === undefined ? {} : { runId }),
+      })
+      .pipe(
+        Effect.mapError(
+          () =>
+            new OrchestratorMcpFailure({
+              code: "orchestration_error",
+              message: "Could not record the handoff card.",
+            }),
+        ),
+      );
+  });
+
+  const readCard = Effect.fn("RemoteDelegation.readCard")(function* (
+    threadId: ThreadId,
+    cardId: string,
+  ) {
+    const records = yield* threads.getThreadRecords(threadId, ["turnItems"], {
+      turnItemTypes: ["workstation_handoff"],
+    });
+    const item = records.turnItems.find(
+      (item) => item.type === "workstation_handoff" && item.handoff.card.id === cardId,
+    );
+    return {
+      thread: records.thread,
+      handoff: item?.type === "workstation_handoff" ? item.handoff : undefined,
+    };
+  });
+
+  const missingCard = () =>
+    new OrchestratorMcpFailure({
+      code: "thread_not_found",
+      message: "This thread has no matching handoff card.",
+    });
+
+  const updateHandoff: RemoteDelegation["Service"]["updateHandoff"] = Effect.fn(
+    "RemoteDelegation.updateHandoff",
+  )(function* (scope, cardId, input) {
+    if (!scope.thread || !scope.capabilities.has("orchestration")) return yield* missingCard();
+    const { thread, handoff } = yield* readCard(scope.thread.threadId, cardId).pipe(
+      Effect.mapError(missingCard),
+    );
+    if (
+      handoff?.direction !== "incoming" ||
+      scope.thread.providerInstanceId !== thread.providerInstanceId
+    ) {
+      return yield* missingCard();
+    }
+    if (input.revision <= handoff.updates.length) return { revision: input.revision };
+    if (handoffIsDone(handoff) || input.revision !== handoff.updates.length + 1) {
+      return yield* new OrchestratorMcpFailure({
+        code: "invalid_request",
+        message: handoffIsDone(handoff)
+          ? "The handoff has ended."
+          : `Send revision ${handoff.updates.length + 1} next.`,
+      });
+    }
+    yield* recordCard(thread.id, {
+      action: "update",
+      cardId,
+      update: {
+        ...input,
+        createdAt: DateTime.formatIso(yield* DateTime.now),
+        author: {
+          environmentId: hereId,
+          threadId: thread.id,
+          providerInstanceId: thread.providerInstanceId,
+          model: thread.modelSelection.model,
+        },
+      },
+    });
+    return { revision: input.revision };
+  });
 
   /** The peer's project with this thread's repository, or the one the caller named. */
   const resolveRemoteProject = Effect.fn("RemoteDelegation.resolveRemoteProject")(function* (
@@ -268,7 +387,7 @@ const make = Effect.gen(function* () {
   });
 
   const delegate: RemoteDelegation["Service"]["delegate"] = Effect.fn("RemoteDelegation.delegate")(
-    function* (scope, input) {
+    function* (scope, input, approved) {
       const parent = yield* threads.getThreadRecords(scope.thread.threadId, ["runs"]).pipe(
         Effect.mapError(
           () =>
@@ -278,13 +397,15 @@ const make = Effect.gen(function* () {
             }),
         ),
       );
-      const parentRun = parent.runs
-        .filter(ThreadManagement.isActiveRun)
-        .toSorted((left, right) => right.ordinal - left.ordinal)[0];
+      const parentRun = approved
+        ? followUpOwnerRun(parent.runs)
+        : parent.runs
+            .filter(ThreadManagement.isActiveRun)
+            .toSorted((left, right) => right.ordinal - left.ordinal)[0];
       if (
-        parentRun === undefined ||
+        parentRun == null ||
         parentRun.rootNodeId === null ||
-        parentRun.providerInstanceId !== scope.thread.providerInstanceId
+        (!approved && parentRun.providerInstanceId !== scope.thread.providerInstanceId)
       ) {
         return yield* new OrchestratorMcpFailure({
           code: "parent_not_active",
@@ -302,8 +423,73 @@ const make = Effect.gen(function* () {
             'A task in a linked environment runs in that project\'s checkout; isolation "worktree" is not supported there. Omit isolation, or dispatch to a project on the linked workstation.',
         });
       }
-      // The provider and model inherit as they do for a task here. Another
-      // provider there has no model to inherit, so the caller names one.
+      if (!(yield* links.enabled)) return yield* PeerForwarding.linkedEnvironmentsOff;
+      const key = input.clientRequestId ?? (yield* random.uuidV4());
+      const task = taskPrompt(input);
+      const needsApproval =
+        !approved && !(yield* links.dispatchWithoutAsking(target.environmentId));
+      if (needsApproval) {
+        const link = yield* links.get(target.environmentId).pipe(
+          Effect.mapError(
+            () =>
+              new OrchestratorMcpFailure({
+                code: "orchestration_error",
+                message: "Could not read the task link.",
+              }),
+          ),
+        );
+        if (Option.isNone(link) || link.value.access === "read-only" || parent.thread.linkOrigin) {
+          return yield* new OrchestratorMcpFailure({
+            code: "capability_denied",
+            message: "This thread has no task link that can start work there.",
+          });
+        }
+      }
+      const brief = approved?.brief ?? { goal: task.trim() };
+      if (!isHandoffBrief(brief)) {
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message: "Use a brief of at most 2048 UTF-8 bytes for a workstation task.",
+        });
+      }
+      const card: HandoffCard = approved ?? {
+        id: canonicalJsonDigest([hereId, parent.thread.id, scope.requestNamespace, key]),
+        createdAt: DateTime.formatIso(yield* DateTime.now),
+        kind: "dispatch",
+        from: {
+          environmentId: hereId,
+          threadId: parent.thread.id,
+          providerInstanceId: parent.thread.providerInstanceId,
+          model: parent.thread.modelSelection.model,
+        },
+        to: {
+          environmentId: target.environmentId,
+          ...(target.projectId === undefined ? {} : { projectId: target.projectId }),
+          ...(target.driverKind === undefined ? {} : { driverKind: target.driverKind }),
+          ...(target.providerInstanceId === undefined
+            ? {}
+            : { providerInstanceId: target.providerInstanceId }),
+          ...(target.model === undefined ? {} : { model: target.model }),
+          ...(target.options === undefined ? {} : { options: target.options }),
+        },
+        brief,
+        ...(input.runtimeMode && input.runtimeMode !== "inherit"
+          ? { runtimeMode: input.runtimeMode }
+          : {}),
+        ...(input.interactionMode && input.interactionMode !== "inherit"
+          ? { interactionMode: input.interactionMode }
+          : {}),
+      };
+      if (needsApproval) {
+        yield* recordCard(parent.thread.id, { action: "draft", card }, parentRun.id);
+        return {
+          status: "waiting" as const,
+          cardId: card.id,
+          next: "Waiting for the user to dispatch.",
+        };
+      }
+      // Existing peers without cards expect an explicit selection. A new peer can
+      // choose its own default when the sender leaves the whole selection blank.
       const inherited = parent.thread.modelSelection;
       const instanceId =
         target.driverKind === undefined
@@ -364,9 +550,26 @@ const make = Effect.gen(function* () {
       // One key for the launch there and the record here, so a retry finds both.
       // Both are scoped to the provider session, as every key a caller passes is:
       // the forwarder scopes the launch's, and the record's names it.
-      const key = input.clientRequestId ?? (yield* random.uuidV4());
-      const task = taskPrompt(input);
       const title = input.title ?? parent.thread.title;
+      const supportsCards = yield* links.resolve(target.environmentId).pipe(
+        Effect.map((peer) => peer.capabilities.workstationHandoffs === true),
+        Effect.mapError(
+          (cause) =>
+            new OrchestratorMcpFailure({ code: "orchestration_error", message: cause.message }),
+        ),
+      );
+      const sent: HandoffCard = {
+        ...card,
+        createdAt: DateTime.formatIso(yield* DateTime.now),
+        to: { ...card.to, projectId },
+      };
+      const message = supportsCards ? handoffPrompt(sent) : task;
+      const useTargetDefaults =
+        supportsCards &&
+        target.model === undefined &&
+        target.providerInstanceId === undefined &&
+        target.driverKind === undefined &&
+        target.options === undefined;
       const launched = yield* forwarding.call(
         scope,
         ProjectToolkit.tools.t3_thread_launch,
@@ -374,10 +577,19 @@ const make = Effect.gen(function* () {
         {
           projectId,
           title,
-          modelSelection: { instanceId, model, ...(options === undefined ? {} : { options }) },
+          ...(useTargetDefaults
+            ? {}
+            : {
+                modelSelection: {
+                  instanceId,
+                  model,
+                  ...(options === undefined ? {} : { options }),
+                },
+              }),
           ...(runtimeMode === undefined ? {} : { runtimeMode }),
           ...(interactionMode === undefined ? {} : { interactionMode }),
-          message: task,
+          message,
+          ...(supportsCards ? { workstationCard: sent } : {}),
           clientRequestId: `delegate:${scope.thread.threadId}:${key}`,
           // The thread there shows it is this thread's subagent, with a way back.
           delegatedFrom: {
@@ -387,6 +599,21 @@ const make = Effect.gen(function* () {
           },
         },
       );
+      if (supportsCards || approved) {
+        yield* recordCard(parent.thread.id, { action: "send", card: sent }, parentRun.id);
+        yield* recordCard(parent.thread.id, {
+          action: "started",
+          cardId: sent.id,
+          threadId: launched.threadId,
+        });
+      }
+      if (sent.kind === "handoff") {
+        return {
+          status: "handed-off" as const,
+          cardId: sent.id,
+          next: "Work continues on the receiving workstation.",
+        };
+      }
       const link = yield* links.get(target.environmentId).pipe(
         Effect.map(Option.getOrUndefined),
         Effect.orElseSucceed(() => undefined),
@@ -397,6 +624,7 @@ const make = Effect.gen(function* () {
       const remoteChild: OrchestrationV2RemoteTaskChild = {
         environmentId: target.environmentId,
         threadId: launched.threadId,
+        ...(supportsCards ? { cardId: sent.id } : {}),
         label: link?.label ?? target.environmentId,
         title,
         ...(launched.runId === null ? {} : { runId: launched.runId }),
@@ -414,7 +642,7 @@ const make = Effect.gen(function* () {
           driver: ProviderDriverKind.make("remote"),
           modelSelection: launched.modelSelection,
           remoteChild,
-          completionWake: input.mode === "wait" ? "settled_only" : "always",
+          completionWake: input.mode === "wait" && !approved ? "settled_only" : "always",
         })
         .pipe(
           // The cause goes to the log; the caller learns only that recording failed.
@@ -464,6 +692,64 @@ const make = Effect.gen(function* () {
       return { taskId };
     },
   );
+
+  const decideHandoff: RemoteDelegation["Service"]["decideHandoff"] = Effect.fn(
+    "RemoteDelegation.decideHandoff",
+  )(function* ({ threadId, cardId, action, content }) {
+    const { thread, handoff } = yield* readCard(threadId, cardId).pipe(
+      Effect.mapError(missingCard),
+    );
+    if (handoff && handoff.direction !== "draft") {
+      if (action === "send" && handoff.direction === "outgoing") return;
+      return yield* missingCard();
+    }
+    if (action === "discard") {
+      if (!handoff) return yield* missingCard();
+      yield* recordCard(threadId, { action, cardId });
+      return;
+    }
+    const fields = content ?? handoff?.card;
+    if (!fields) return yield* missingCard();
+    const card: HandoffCard = {
+      ...fields,
+      id: cardId,
+      createdAt: DateTime.formatIso(yield* DateTime.now),
+      from: handoff?.card.from ?? {
+        environmentId: hereId,
+        threadId,
+        providerInstanceId: thread.providerInstanceId,
+        model: thread.modelSelection.model,
+      },
+    };
+    if (action === "save") {
+      yield* recordCard(threadId, { action: "draft", card });
+      return;
+    }
+    const scope: ThreadScope = {
+      environmentId: hereId,
+      requestNamespace: `workstation:${threadId}`,
+      thread: {
+        threadId,
+        providerInstanceId: thread.providerInstanceId,
+        providerSessionId: `workstation:${cardId}`,
+      },
+      capabilities: new Set(["orchestration"]),
+      client: undefined,
+      issuedAt: 0,
+    };
+    yield* delegate(
+      scope,
+      {
+        target: card.to,
+        runtimeMode: card.runtimeMode,
+        interactionMode: card.interactionMode,
+        task: card.brief.goal,
+        clientRequestId: card.id,
+        title: card.brief.goal.split("\n")[0]?.slice(0, 100) || thread.title,
+      },
+      card,
+    );
+  });
 
   const followUp: RemoteDelegation["Service"]["followUp"] = Effect.fn("RemoteDelegation.followUp")(
     function* (scope, environmentId, request, sent) {
@@ -900,6 +1186,43 @@ const make = Effect.gen(function* () {
           Option.isSome(ended) ? Effect.succeed({ endedHere: true } as const) : Effect.never,
         ),
       );
+    if (remote.cardId) {
+      const { handoff } = yield* readCard(parentThreadId, remote.cardId);
+      if (!handoff) return yield* missingCard();
+      let latest = handoff.updates.at(-1);
+      if (!handoffIsDone(handoff)) {
+        const waited = yield* forwarding
+          .waitForThread(scope, remote.environmentId, {
+            threadId: remote.threadId,
+            handoff: { cardId: remote.cardId, afterRevision: handoff.updates.length },
+            timeoutMs: FOLLOW_WAIT_MS,
+          })
+          .pipe(Effect.raceFirst(endedHere));
+        if ("endedHere" in waited) return false;
+        for (const update of waited.updates ?? []) {
+          yield* recordCard(parentThreadId, { action: "update", cardId: remote.cardId, update });
+          latest = update;
+        }
+      }
+      if (!latest || latest.status === "running" || latest.status === "blocked") return false;
+      const status =
+        latest.status === "returned"
+          ? "completed"
+          : latest.status === "cancelled"
+            ? "cancelled"
+            : "failed";
+      const result = handoffResult(remote.cardId, latest);
+      yield* complete(
+        parentThreadId,
+        taskId,
+        status,
+        result,
+        "ran-out",
+        remote.stopCount,
+        latest.author.model,
+      );
+      return yield* settled(parentThreadId, taskId);
+    }
     const pending = task.status === "pending";
     const waited = yield* forwarding
       .waitForThread(scope, remote.environmentId, {
@@ -1159,7 +1482,15 @@ const make = Effect.gen(function* () {
       }).pipe(Effect.ignoreCause({ log: true })),
     );
 
-  return RemoteDelegation.of({ delegate, followUp, cancel, runStatus, start });
+  return RemoteDelegation.of({
+    delegate,
+    decideHandoff,
+    updateHandoff,
+    followUp,
+    cancel,
+    runStatus,
+    start,
+  });
 });
 
 /** A defect, logged, as a failure, so a retry covers it. */

@@ -26,6 +26,7 @@ export type ThreadActionMenuId =
   | "regenerate-title"
   | "mark-unread"
   | "move-workspace"
+  | "send-to-workstation"
   | "copy"
   | "copy-path"
   | "copy-branch"
@@ -136,6 +137,7 @@ export interface ThreadActionMenuState {
   readonly snoozePresets: ReadonlyArray<SnoozePreset>;
   /** This client can move the thread to another workspace. */
   readonly canMoveWorkspace?: boolean;
+  readonly canSendToWorkstation?: boolean;
   /** A No project thread with its own folder, on a server that can promote it. */
   readonly canTurnIntoProject?: boolean;
 }
@@ -320,6 +322,9 @@ export function buildThreadActionMenuItems(
       : []),
     ...(state.hasCompletedRun && !state.isRunning
       ? [{ id: "mark-unread" as const, label: resolve(msg("Mark unread")), icon: "mail-open" }]
+      : []),
+    ...(state.canSendToWorkstation
+      ? [{ id: "send-to-workstation" as const, label: resolve(msg("Send to workstation…")) }]
       : []),
     ...(state.canMoveWorkspace
       ? [

@@ -195,6 +195,7 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   /** `t3_thread_wait` with `untilDelegatedWorkSettled` names the waited run's own answer as
       `resultRun`, never a run another send started or its restart. */
   runScopedThreadWait: Schema.optionalKey(Schema.Boolean),
+  workstationHandoffs: Schema.optionalKey(Schema.Boolean),
   /** Mints pairing codes for a workstation link at a selected access level. */
   peerLinkPairingCodes: Schema.optionalKey(Schema.Boolean),
   /** Server accepts `{ type: "once" }` scheduled tasks; older servers reject them on save. */

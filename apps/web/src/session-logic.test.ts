@@ -4,8 +4,10 @@ import {
   CheckpointId,
   CheckpointRef,
   CheckpointScopeId,
+  EnvironmentId,
   NodeId,
   PlanId,
+  ProviderDriverKind,
   ProviderInstanceId,
   ProviderThreadId,
   RunAttemptId,
@@ -1051,6 +1053,55 @@ describe("native provider presentation in the v2 timeline", () => {
     sourceThreadId: item.threadId,
     sourceItemId: item.id,
     item,
+  });
+
+  it("shows a dispatch once, falling back to the task when the card is on another page", () => {
+    const environmentId = EnvironmentId.make("lab");
+    const providerInstanceId = ProviderInstanceId.make("review");
+    const card = visible({
+      ...base,
+      type: "workstation_handoff",
+      handoff: {
+        direction: "outgoing",
+        card: {
+          id: "review",
+          kind: "dispatch",
+          createdAt: DateTime.formatIso(timestamp),
+          from: {
+            environmentId: EnvironmentId.make("desk"),
+            threadId: base.threadId,
+            providerInstanceId,
+            model: "default",
+          },
+          to: { environmentId },
+          brief: { goal: "Review the notes" },
+        },
+        updates: [],
+      },
+    });
+    const task = visible({
+      ...base,
+      id: TurnItemId.make("child"),
+      type: "subagent",
+      origin: "app_owned",
+      driver: ProviderDriverKind.make("remote"),
+      subagentId: NodeId.make("child"),
+      childThreadId: null,
+      remoteChild: {
+        cardId: "review",
+        environmentId,
+        threadId: ThreadId.make("child"),
+        label: "Lab",
+      },
+      providerInstanceId,
+      prompt: "Review the notes",
+      result: "Wrapped result",
+    });
+    const feed = (...visibleTurnItems: OrchestrationV2ProjectedTurnItem[]) =>
+      deriveTimelineEntriesFromVisibleTurnItems({ visibleTurnItems, optimisticMessages: [] });
+    expect(feed(task)).toHaveLength(1);
+    expect(feed(card)).toHaveLength(1);
+    expect(feed(card, task)).toEqual(feed(card));
   });
 
   it("keeps async answers in the question row, including incrementally appended replies", () => {

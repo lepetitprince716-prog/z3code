@@ -1442,6 +1442,7 @@ describe("OrchestratorMcpService provider resolution", () => {
             "a wait without timeoutMs was still silent at 299 s, so a Node MCP client loses the taskId",
           );
           if (Option.isSome(result)) {
+            if (!("taskId" in result.value)) assert.fail("Local delegation must start a task");
             assert.equal(result.value.taskId, taskId);
             assert.isTrue(result.value.waitTimedOut);
           }
@@ -1467,6 +1468,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           },
         } as unknown as OrchestrationV2StoredEvent);
         const result = yield* Fiber.join(waiting);
+        if (!("taskId" in result)) assert.fail("Local delegation must start a task");
         assert.isFalse(result.waitTimedOut);
         if (terminal) {
           assert.equal(result.status, "completed");
@@ -2177,6 +2179,7 @@ describe("OrchestratorMcpService provider resolution", () => {
             assert.deepEqual(commands, []);
           } else {
             const result = yield* delegation;
+            if (!("taskId" in result)) assert.fail("Local delegation must start a task");
             assert.equal(result.model, model);
             assert.equal(commands.length, 1);
             assert.deepEqual((commands[0] as { modelSelection: unknown }).modelSelection, {

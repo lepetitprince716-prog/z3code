@@ -25,6 +25,7 @@ import {
   type OrchestratorMcpCreatedThread,
   type OrchestratorMcpDelegateTaskInput,
   type OrchestratorMcpDelegateTaskResult,
+  type OrchestratorMcpDispatchProposal,
   type OrchestratorMcpDeleteScheduledTaskInput,
   type OrchestratorMcpRequestSecretInput,
   type OrchestratorMcpRequestSecretResult,
@@ -211,7 +212,10 @@ export interface OrchestratorMcpServiceShape {
   readonly delegateTask: (
     scope: McpInvocationScope,
     input: OrchestratorMcpDelegateTaskInput,
-  ) => Effect.Effect<OrchestratorMcpDelegateTaskResult, OrchestratorMcpFailure>;
+  ) => Effect.Effect<
+    OrchestratorMcpDelegateTaskResult | OrchestratorMcpDispatchProposal,
+    OrchestratorMcpFailure
+  >;
   readonly taskStatus: (
     scope: McpInvocationScope,
     taskId: NodeId,
@@ -1318,6 +1322,8 @@ function turnItemText(item: OrchestrationV2TurnItem): string | null {
       return `Asked the user to approve a ${item.preview.kind} report about ${item.preview.subject} for the T3 team: ${item.feedbackStatus}.`;
     case "handoff_request":
       return `Asked the user to move this thread${item.label === undefined ? "" : ` to ${item.label}`}: ${item.handoffStatus}.`;
+    case "workstation_handoff":
+      return jsonText(item.handoff);
     case "link_request":
       return item.linkStatus === "linked"
         ? `Linked ${item.linkedLabel ?? item.url ?? "an environment"} (${item.linkedAccess}).`
@@ -3067,11 +3073,13 @@ const make = Effect.gen(function* () {
         yield* requireCapability(callerScope);
         const scope = yield* requireThreadScope(callerScope, "delegate_task");
         // The task's child runs as an ordinary thread there; this thread keeps the task.
-        const { taskId } = yield* remoteDelegation.delegate(scope, {
+        const result = yield* remoteDelegation.delegate(scope, {
           ...input,
           ...(title === undefined ? {} : { title }),
           target: { ...input.target, environmentId },
         });
+        if ("cardId" in result) return result;
+        const { taskId } = result;
         return yield* input.mode === "wait"
           ? awaitTask(scope, taskId, taskId, input.timeoutMs)
           : readTask(scope, taskId, false, true);
@@ -3999,6 +4007,61 @@ const make = Effect.gen(function* () {
     }),
     waitForThread: Effect.fn("OrchestratorMcpService.waitForThread")(function* (scope, input) {
       const { parent, target } = yield* loadScopedThread(scope, input.threadId, []);
+      if (input.handoff) {
+        const { cardId, afterRevision } = input.handoff;
+        const threadId = input.threadId;
+        const afterSequence = yield* threadManagement
+          .getThreadEventSequence(threadId)
+          .pipe(Effect.mapError(threadManagementFailure));
+        const { turnItems } = yield* threadManagement
+          .getThreadRecords(threadId, ["turnItems"], {
+            turnItemTypes: ["workstation_handoff"],
+          })
+          .pipe(Effect.mapError(threadManagementFailure));
+        const item = turnItems.find(
+          (item) => item.type === "workstation_handoff" && item.handoff.card.id === cardId,
+        );
+        if (item?.type !== "workstation_handoff" || item.handoff.direction !== "incoming") {
+          return yield* failure("thread_not_found", "This thread has not received that card.");
+        }
+        const read = item.handoff.updates.slice(afterRevision);
+        const updates = read.length
+          ? read
+          : yield* threadManagement
+              .streamStoredEventsFrom({
+                threadId,
+                afterSequence,
+                eventType: "turn-item.updated",
+              })
+              .pipe(
+                Stream.map(({ event }) =>
+                  event.type === "turn-item.updated" &&
+                  event.payload.type === "workstation_handoff" &&
+                  event.payload.id === item.id
+                    ? event.payload.handoff.updates.slice(afterRevision)
+                    : [],
+                ),
+                Stream.filter((batch) => batch.length > 0),
+                Stream.runHead,
+                Effect.timeoutOption(
+                  Duration.millis(
+                    Math.min(
+                      MAX_WAIT_TIMEOUT_MS,
+                      Math.max(1, input.timeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS),
+                    ),
+                  ),
+                ),
+                Effect.map((result) => Option.getOrElse(Option.flatten(result), () => [])),
+                Effect.mapError(threadManagementFailure),
+              );
+        return {
+          threadId,
+          runId: item.runId,
+          status: "idle" as const,
+          timedOut: updates.length === 0,
+          updates,
+        };
+      }
       const result = yield* threadManagement
         .waitForThread({
           projectId: target.thread.projectId,

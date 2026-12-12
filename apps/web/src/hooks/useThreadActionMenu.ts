@@ -37,6 +37,7 @@ import { copyThreadReference } from "../lib/copyThreadReference";
 import { m } from "../i18n/messages";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import { openThreadWorkspaceDialog, readCanMoveThreadWorkspace } from "../state/threadWorkspace";
+import { canSendToWorkstation, openWorkstationDialog } from "../state/peerLinks";
 import { threadEnvironment } from "../state/threads";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
 import { readEnvironmentScope } from "../state/session";
@@ -158,6 +159,8 @@ export function useThreadActionMenu(input: {
       hasCompletedRun: canMarkLatestRunUnread(thread.latestRun),
       supports,
       snoozePresets,
+      canSendToWorkstation:
+        canSendToWorkstation(threadRef.environmentId) && thread.latestRun != null,
       canMoveWorkspace:
         thread.lineage.relationshipToParent !== "subagent" &&
         readCanMoveThreadWorkspace(threadRef.environmentId),
@@ -294,6 +297,9 @@ export function useThreadActionMenu(input: {
           return;
         case "move-workspace":
           openThreadWorkspaceDialog(threadRef, "project");
+          return;
+        case "send-to-workstation":
+          openWorkstationDialog({ thread: threadRef });
           return;
         case "turn-into-project": {
           const result = await turnThreadIntoProject(threadRef);

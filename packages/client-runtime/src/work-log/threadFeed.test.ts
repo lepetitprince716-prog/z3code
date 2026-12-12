@@ -1,6 +1,7 @@
 import {
   CheckpointId,
   CheckpointScopeId,
+  EnvironmentId,
   MessageId,
   RuntimeRequestId,
   NodeId,
@@ -468,6 +469,56 @@ function assistantMessage(updatedAt = "2026-06-20T00:00:03.000Z") {
 }
 
 describe("buildThreadFeed", () => {
+  it("shows a workstation card instead of its duplicate task, even when history pages change", () => {
+    const environmentId = EnvironmentId.make("workstation");
+    const providerInstanceId = ProviderInstanceId.make("reviewer");
+    const timestamp = "2026-06-20T00:00:02.000Z";
+    const remote = projected(
+      {
+        ...base("subagent", timestamp, 1),
+        type: "subagent",
+        origin: "app_owned",
+        subagentId: NodeId.make("child"),
+        driver: ProviderDriverKind.make("remote"),
+        providerInstanceId,
+        childThreadId: null,
+        remoteChild: { cardId: "check", environmentId, threadId: sourceThreadId, label: "Lab" },
+        prompt: "Review",
+        result: "Wrapped task result",
+      },
+      1,
+    );
+    const card = projected(
+      {
+        ...base("card", timestamp, 0),
+        type: "workstation_handoff",
+        handoff: {
+          direction: "outgoing",
+          card: {
+            id: "check",
+            kind: "dispatch",
+            createdAt: timestamp,
+            from: {
+              environmentId: EnvironmentId.make("desk"),
+              threadId,
+              providerInstanceId,
+              model: "review",
+            },
+            to: { environmentId },
+            brief: { goal: "Review" },
+          },
+          updates: [],
+          targetThreadId: sourceThreadId,
+        },
+      },
+      0,
+    );
+    const cache = createThreadFeedCache();
+    expect(buildThreadFeed([remote], { cache })).toHaveLength(1);
+    expect(buildThreadFeed([card, remote], { cache })).toEqual(buildThreadFeed([card]));
+    expect(buildThreadFeed([remote], { cache })).toHaveLength(1);
+  });
+
   it("hides a withdrawn reply after its replacement completes", () => {
     const reply = assistantMessage();
     const withdrawn: OrchestrationV2TurnItem = {

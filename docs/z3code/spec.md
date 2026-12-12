@@ -294,6 +294,8 @@ A task can also travel to another workstation on a handoff card (see Workstation
 
 ## Workstations
 
+z3connect links workstations directly. It requires no account, hosted relay or central coordinator. Pairing gives a browser access to another workstation. A separate, one-way task link lets agents send work there.
+
 A user with several machines adds each one as a workstation in Settings → Workstations: by its pairing link, with a name. The page pairs with each workstation directly and holds a session bound to a key that cannot be exported. The same page lists this machine's own pairing link and the sessions paired to it, and removing a workstation ends the session there.
 
 - The sidebar shows the projects and threads of every connected workstation, grouped by repository. A workstation that goes offline shows its cached threads, and the page reconnects to it on its own, backing off until it tries once every 5 minutes; the others are not affected.

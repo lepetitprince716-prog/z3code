@@ -3,6 +3,7 @@ import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 
 import { AuthMcpClientAccess } from "./auth.ts";
+import { HandoffUpdate } from "./workstationHandoff.ts";
 import {
   ContextTransferId,
   EnvironmentId,
@@ -118,7 +119,7 @@ export const OrchestratorMcpTarget = Schema.Struct({
   environmentId: Schema.optional(
     EnvironmentId.annotate({
       description:
-        "Linked environment to run in. Provider and model default to yours; others come from `orchestrator_capabilities` with this `environmentId`.",
+        "Linked workstation. Omit provider and model for its defaults, or see `orchestrator_capabilities` with this `environmentId`.",
     }),
   ),
   projectId: Schema.optional(
@@ -258,6 +259,13 @@ export const OrchestratorMcpDelegateTaskResult = Schema.Struct({
   next: Schema.optional(OrchestratorMcpRunningTaskNext),
 });
 export type OrchestratorMcpDelegateTaskResult = typeof OrchestratorMcpDelegateTaskResult.Type;
+
+export const OrchestratorMcpDispatchProposal = Schema.Struct({
+  status: Schema.Literals(["waiting", "handed-off"]),
+  cardId: TrimmedNonEmptyString,
+  next: Schema.String,
+});
+export type OrchestratorMcpDispatchProposal = typeof OrchestratorMcpDispatchProposal.Type;
 
 export const OrchestratorMcpTaskStatusInput = Schema.Struct({
   taskId: NodeId,
@@ -590,6 +598,12 @@ export type OrchestratorMcpThreadSendResult = typeof OrchestratorMcpThreadSendRe
 export const OrchestratorMcpThreadWaitInput = Schema.Struct({
   environmentId: OrchestratorMcpEnvironmentTarget,
   threadId: ThreadId,
+  handoff: Schema.optionalKey(
+    Schema.Struct({
+      cardId: TrimmedNonEmptyString,
+      afterRevision: NonNegativeInt,
+    }),
+  ),
   runId: Schema.optional(RunId),
   timeoutMs: Schema.optional(Schema.Finite).annotate({
     description: "Default 30000, max 45000.",
@@ -611,6 +625,7 @@ export type OrchestratorMcpThreadWaitInput = typeof OrchestratorMcpThreadWaitInp
 
 export const OrchestratorMcpThreadWaitResult = Schema.Struct({
   threadId: ThreadId,
+  updates: Schema.optionalKey(Schema.Array(HandoffUpdate)),
   runId: Schema.NullOr(RunId),
   status: OrchestratorMcpThreadStatus,
   timedOut: Schema.Boolean,

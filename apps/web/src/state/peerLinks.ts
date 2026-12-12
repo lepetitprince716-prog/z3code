@@ -11,7 +11,13 @@ import {
 } from "@t3tools/client-runtime/link-batch";
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { createPeerLinkEnvironmentAtoms } from "@t3tools/client-runtime/state/peerLinks";
-import { AuthAccessReadScope, AuthAccessWriteScope, type EnvironmentId } from "@t3tools/contracts";
+import {
+  AuthAccessReadScope,
+  AuthAccessWriteScope,
+  type EnvironmentId,
+  type ScopedThreadRef,
+  type HandoffCard,
+} from "@t3tools/contracts";
 
 import { Atom } from "effect/reactivity";
 import * as Result from "effect/Result";
@@ -29,6 +35,34 @@ import { environmentSession, readEnvironmentScope, useEnvironmentsWithScope } fr
 import { waitForAtomValue } from "./waitForAtomValue";
 
 export const peerLinkEnvironment = createPeerLinkEnvironmentAtoms(connectionAtomRuntime);
+
+export interface WorkstationDialogRequest {
+  readonly thread: ScopedThreadRef;
+  readonly draft?: HandoffCard;
+}
+
+export const workstationDialogAtom = Atom.make<WorkstationDialogRequest | null>(null).pipe(
+  Atom.keepAlive,
+);
+
+export function canSendToWorkstation(environmentId: EnvironmentId) {
+  const config = appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId));
+  return (
+    config?.environment.capabilities.workstationHandoffs === true &&
+    config.settings.linkedEnvironmentsEnabled &&
+    appAtomRegistry.get(peerLinkEnvironment.decideHandoff.permissionAtom(environmentId))
+  );
+}
+
+export function openWorkstationDialog(request: WorkstationDialogRequest) {
+  appAtomRegistry.set(workstationDialogAtom, request);
+}
+
+export function closeWorkstationDialog(request: WorkstationDialogRequest) {
+  if (appAtomRegistry.get(workstationDialogAtom) === request) {
+    appAtomRegistry.set(workstationDialogAtom, null);
+  }
+}
 
 /** Pairing saves the route before its session and settings arrive. Only the selected address
  * may receive the separate, one-use code for a link. */

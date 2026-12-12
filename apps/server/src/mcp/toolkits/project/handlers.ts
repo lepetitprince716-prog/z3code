@@ -236,6 +236,19 @@ const launchesThread = McpToolAccess.startsThreads(
       const scope = yield* McpInvocationContext.McpInvocationContext;
       const context = yield* readCaller();
       const { caller } = context;
+      const card = input.workstationCard;
+      if (
+        card &&
+        (!linkOrigin ||
+          card.to.environmentId !== scope.environmentId ||
+          card.from.environmentId !== input.delegatedFrom?.environmentId ||
+          card.from.threadId !== input.delegatedFrom.threadId)
+      ) {
+        return yield* new OrchestratorMcpFailure({
+          code: "capability_denied",
+          message: "This card does not name the linked sender and destination.",
+        });
+      }
       // A retry with the same key replays the first launch: the ids derive
       // from the caller and the key, and the launch service replays a
       // command it already accepted.
@@ -544,6 +557,17 @@ const launchesThread = McpToolAccess.startsThreads(
       );
       const thread = result.projection.thread;
       const run = result.projection.runs.find((run) => run.userMessageId === messageId);
+      if (card) {
+        yield* context.threads
+          .dispatch({
+            type: "workstation_handoff.record",
+            commandId: CommandId.make(`handoff:${thread.id}:${card.id}:receive`),
+            threadId: thread.id,
+            ...(run === undefined ? {} : { runId: run.id }),
+            change: { action: "receive", card },
+          })
+          .pipe(Effect.mapError(unavailable));
+      }
       // A retry leaves the thread's group to the user. One that raced the first call only
       // shows as resumed.
       if (caller !== undefined && !replaying && !result.resumed)

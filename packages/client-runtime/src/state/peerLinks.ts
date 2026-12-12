@@ -57,6 +57,10 @@ export function createPeerLinkEnvironmentAtoms<R, E>(
       label: "environment-data:peer-links:link-in-batch",
       tag: WS_METHODS.peerLinksLink,
     }),
+    decideHandoff: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:peer-links:decide-handoff",
+      tag: WS_METHODS.peerLinksDecideHandoff,
+    }),
     unlink: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:peer-links:unlink",
       tag: WS_METHODS.peerLinksUnlink,

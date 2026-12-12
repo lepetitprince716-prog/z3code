@@ -86,8 +86,10 @@ import {
   ThreadId,
   TurnItemId,
   TrimmedNonEmptyString,
+  handoffIsDone,
   managedRuntimeModeCeilingMessage,
 } from "@t3tools/contracts";
+import { applyHandoffChange } from "./workstationHandoff.ts";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { threadToolOverridesEqual } from "@t3tools/shared/agentTools";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
@@ -740,6 +742,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "secret_request.record":
     case "link_request.record":
     case "feedback_request.record":
+    case "workstation_handoff.record":
     case "handoff_request.record":
       return command.threadId;
     case "thread.fork":
@@ -11088,7 +11091,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     );
     if (
       parentRun === undefined ||
-      (followsUp
+      (followsUp || command.remoteChild.cardId !== undefined
         ? parentRun.id !== followUpOwnerRun(parentProjection.runs)?.id
         : !isActiveRun(parentRun)) ||
       parentRun.rootNodeId === null
@@ -11946,6 +11949,74 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
     },
   );
+
+  const recordWorkstationHandoff = Effect.fn("orchestrationV2.recordWorkstationHandoff")(function* (
+    command: Extract<
+      OrchestrationV2InternalCommand,
+      { readonly type: "workstation_handoff.record" }
+    >,
+    events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+  ) {
+    const { threadId, change } = command;
+    const projection = yield* projectionStore
+      .getThreadRecords(threadId, ["turnItems"], {
+        turnItemTypes: ["workstation_handoff"],
+        messageRoles: [],
+      })
+      .pipe(Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause })));
+    const cardId = "card" in change ? change.card.id : change.cardId;
+    const id = TurnItemId.make(
+      `workstation:${encodeURIComponent(threadId)}:${encodeURIComponent(cardId)}`,
+    );
+    const existing = projection.turnItems.find((item) => item.id === id);
+    const previous = existing?.type === "workstation_handoff" ? existing.handoff : undefined;
+    const handoff = applyHandoffChange(threadId, previous, change);
+    if (typeof handoff === "string") {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: handoff,
+      });
+    }
+    if (handoff === previous) return;
+    const now = yield* DateTime.now;
+    const runId = existing ? existing.runId : (command.runId ?? null);
+    const last = handoff.updates.at(-1);
+    const done = handoffIsDone(handoff) || handoff.direction === "discarded";
+    yield* emit(
+      events,
+      command,
+    )({
+      type: "turn-item.updated",
+      threadId,
+      ...(runId === null ? {} : { runId }),
+      occurredAt: now,
+      payload: {
+        id,
+        type: "workstation_handoff",
+        threadId,
+        runId,
+        nodeId: null,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: existing?.ordinal ?? (yield* nextTurnItemOrdinal(projection)),
+        status: done
+          ? last?.status === "returned"
+            ? "completed"
+            : "cancelled"
+          : handoff.direction === "draft" || last?.status === "blocked"
+            ? "waiting"
+            : "running",
+        title: handoff.card.brief.goal,
+        startedAt: existing?.startedAt ?? now,
+        completedAt: done ? now : null,
+        updatedAt: now,
+        handoff,
+      },
+    });
+  });
 
   /** Records or updates the card for a move an agent asked the user to make. */
   const dispatchHandoffRequestRecord = Effect.fn("orchestrationV2.dispatch.handoffRequestRecord")(
@@ -17494,6 +17565,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "feedback_request.record":
         yield* dispatchFeedbackRequestRecord(command, events);
         break;
+      case "workstation_handoff.record":
+        yield* recordWorkstationHandoff(command, events);
+        break;
       case "handoff_request.record":
         yield* dispatchHandoffRequestRecord(command, events);
         break;
@@ -17631,6 +17705,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           pendingRestartStop !== undefined ||
           isUnobservedAcknowledgement(command) ||
           command.type === "thread.background-work.settle" ||
+          // A peer can deliver the same card or revision again with another request id.
+          command.type === "workstation_handoff.record" ||
           // A stale visit changes no read state.
           command.type === "thread.visit" ||
           // A read can answer a watch again before a push's reopen lands; nothing is left to clear.

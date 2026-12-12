@@ -179,7 +179,10 @@ it.effect("links with a pairing code, and the peer holds its agents to the limit
       expect(notFound).toMatchObject({ code: "thread_not_found", message: "No such thread." });
 
       // Unlinking ends the session on B too, instead of leaving a live credential behind.
+      yield* a.settings.updateSettings({ dispatchWithoutAskingTo: [box.environmentId] });
+      expect(yield* a.links.dispatchWithoutAsking(box.environmentId)).toBe(true);
       expect(yield* a.links.unlink(box.environmentId)).toEqual({ removed: true, endedThere: true });
+      expect(yield* a.links.dispatchWithoutAsking(box.environmentId)).toBe(false);
       expect(yield* linkedSessions(b)).toEqual([]);
 
       // An address that now answers as another environment never receives the token.

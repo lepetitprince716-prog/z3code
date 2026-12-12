@@ -14,6 +14,7 @@ import { Collapsible, CollapsibleTrigger, CollapsiblePanel } from "../ui/collaps
 import { EnvironmentSubagentAvatar, SubagentElapsed, V2LifecycleRow } from "./V2LifecycleRow";
 import { FeedbackRequestCard } from "./FeedbackRequestCard";
 import { SecretRequestCard } from "./SecretRequestCard";
+import { WorkstationCard } from "./WorkstationCard";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
 import { subagentGroupTiming } from "./TimelineV2EventRow.logic";
 
@@ -29,6 +30,17 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
       : null;
   if (item.type === "subagent" && (row.subagents?.length ?? 1) > 1) {
     return <V2SubagentGroup key={row.id} row={row} />;
+  }
+  if (item.type === "workstation_handoff") {
+    return (
+      <WorkstationCard
+        environmentId={ctx.activeThreadEnvironmentId}
+        threadId={item.threadId}
+        handoff={item.handoff}
+        local={visibility === "local"}
+        onOpenThread={ctx.onOpenThread}
+      />
+    );
   }
   if (item.type === "secret_request") {
     return (

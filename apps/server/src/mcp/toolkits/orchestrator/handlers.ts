@@ -32,6 +32,13 @@ const handlers = {
       return yield* service.delegateTask(scope, input);
     }),
   ),
+  handoff_update: McpToolAccess.actsAsCaller(({ cardId, ...update }) =>
+    Effect.gen(function* () {
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      const remote = yield* RemoteDelegation.RemoteDelegation;
+      return yield* remote.updateHandoff(scope, cardId, update);
+    }),
+  ),
   task_status: McpToolAccess.actsAsCaller(({ taskId }) =>
     Effect.gen(function* () {
       const scope = yield* McpInvocationContext.McpInvocationContext;

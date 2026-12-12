@@ -104,6 +104,7 @@ export class PeerLinks extends Context.Service<
   {
     /** Whether this workstation allows task links. */
     readonly enabled: Effect.Effect<boolean>;
+    readonly dispatchWithoutAsking: (environmentId: EnvironmentId) => Effect.Effect<boolean>;
     readonly link: (input: PeerLinkCreateInput) => Effect.Effect<PeerLink, PeerLinkError>;
     /**
      * Links like `link`, except that a machine whose link has not expired is
@@ -717,6 +718,16 @@ const make = Effect.gen(function* () {
 
   const unlink: PeerLinks["Service"]["unlink"] = Effect.fn("PeerLinks.unlink")(
     function* (environmentId) {
+      const settings = yield* serverSettings.getSettings.pipe(Effect.catch(failStorage));
+      if (settings.dispatchWithoutAskingTo.includes(environmentId)) {
+        yield* serverSettings
+          .updateSettings({
+            dispatchWithoutAskingTo: settings.dispatchWithoutAskingTo.filter(
+              (id) => id !== environmentId,
+            ),
+          })
+          .pipe(Effect.catch(failStorage));
+      }
       const deleted = yield* sql<{ secret_name: string; urls_json: string }>`
         DELETE FROM peer_environment_links WHERE environment_id = ${environmentId}
         RETURNING secret_name, urls_json
@@ -843,6 +854,17 @@ const make = Effect.gen(function* () {
 
   return PeerLinks.of({
     enabled,
+    dispatchWithoutAsking: Effect.fn("PeerLinks.dispatchWithoutAsking")(
+      (environmentId: EnvironmentId) =>
+        serverSettings.getSettings.pipe(
+          Effect.map(
+            (settings) =>
+              settings.dispatchWithoutAsking ||
+              settings.dispatchWithoutAskingTo.includes(environmentId),
+          ),
+          Effect.orElseSucceed(() => false),
+        ),
+    ),
     link,
     linkUnlessLinked,
     list,

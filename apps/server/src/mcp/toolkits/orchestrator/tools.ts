@@ -7,6 +7,8 @@ import {
   OrchestratorMcpCreateThreadsResult,
   OrchestratorMcpDelegateTaskInput,
   OrchestratorMcpDelegateTaskResult,
+  OrchestratorMcpDispatchProposal,
+  HandoffUpdateInput,
   OrchestratorMcpDeleteScheduledTaskInput,
   OrchestratorMcpDeleteScheduledTaskResult,
   OrchestratorMcpRequestSecretInput,
@@ -78,7 +80,7 @@ const DelegateTaskTool = Tool.make("delegate_task", {
   description:
     "Start one child agent with only `task`. No parent history. Separate checkout or PR per child: `isolation:'worktree'`. Keep `taskId` for `task_status` and `task_cancel`. No secrets in `task`.",
   parameters: OrchestratorMcpDelegateTaskInput,
-  success: OrchestratorMcpDelegateTaskResult,
+  success: Schema.Union([OrchestratorMcpDelegateTaskResult, OrchestratorMcpDispatchProposal]),
   failure: OrchestratorMcpFailure,
   failureMode: "return",
   dependencies,
@@ -87,6 +89,16 @@ const DelegateTaskTool = Tool.make("delegate_task", {
   .annotate(Tool.Destructive, true)
   .annotate(Tool.OpenWorld, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
+const HandoffUpdateTool = Tool.make("handoff_update", {
+  description:
+    "Report progress on a received card. Revisions start at 1. Only returned, declined or cancelled ends it.",
+  parameters: Schema.Struct({ cardId: TrimmedNonEmptyString, ...HandoffUpdateInput.fields }),
+  success: Schema.Struct({ revision: Schema.Int }),
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies: [...dependencies, RemoteDelegation.RemoteDelegation],
+}).annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const TaskStatusTool = Tool.make("task_status", {
   description:
@@ -336,6 +348,7 @@ const EnvironmentLinksTool = Tool.make("t3_environment_links", {
 export const OrchestratorToolkit = Toolkit.make(
   OrchestratorCapabilitiesTool,
   DelegateTaskTool,
+  HandoffUpdateTool,
   TaskStatusTool,
   TaskCancelTool,
   WorkflowStopTool,

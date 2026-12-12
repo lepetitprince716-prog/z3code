@@ -119,30 +119,52 @@ function WorkstationLinkSwitch({
   readonly enabled: boolean;
 }) {
   const gt = useGT();
+  const settings = useEnvironment(environmentId)?.serverConfig?.settings;
   const canSave = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
   const update = useAtomCommand(serverEnvironment.updateSettings, "workstation link preference");
   return (
-    <SettingsRow
-      title={label}
-      description={
-        enabled
-          ? gt`Can send and receive tasks over links you create. Switching off lets running tasks finish.`
-          : gt`Only browser access. Enable links here and on the other workstation to delegate tasks.`
-      }
-      control={
-        <Switch
-          aria-label={gt`Allow links on ${{ workstation: label }}`}
-          checked={enabled}
-          disabled={!canSave}
-          onCheckedChange={(checked) =>
-            void update({
-              environmentId,
-              input: { patch: { linkedEnvironmentsEnabled: Boolean(checked) } },
-            })
+    <>
+      <SettingsRow
+        title={label}
+        description={
+          enabled
+            ? gt`Can send and receive tasks over links you create. Switching off lets running tasks finish.`
+            : gt`Only browser access. Enable links here and on the other workstation to delegate tasks.`
+        }
+        control={
+          <Switch
+            aria-label={gt`Allow links on ${{ workstation: label }}`}
+            checked={enabled}
+            disabled={!canSave}
+            onCheckedChange={(checked) =>
+              void update({
+                environmentId,
+                input: { patch: { linkedEnvironmentsEnabled: Boolean(checked) } },
+              })
+            }
+          />
+        }
+      />
+      {enabled && settings ? (
+        <SettingsRow
+          title={gt`Dispatch without asking from ${{ workstation: label }}`}
+          description={gt`Send tasks to all linked workstations without a click. Only the link access level and the agent’s permission mode limit what it can do.`}
+          control={
+            <Switch
+              aria-label={gt`Dispatch without asking from ${{ workstation: label }}`}
+              checked={settings.dispatchWithoutAsking}
+              disabled={!canSave}
+              onCheckedChange={(checked) =>
+                void update({
+                  environmentId,
+                  input: { patch: { dispatchWithoutAsking: Boolean(checked) } },
+                })
+              }
+            />
           }
         />
-      }
-    />
+      ) : null}
+    </>
   );
 }
 
@@ -232,6 +254,13 @@ function LinkedEnvironmentRow({
   const m = useMessages();
   const nowMinute = useNowMinute();
   const health = peerLinkHealth(link, DateTime.makeUnsafe(nowMinute));
+  const settings = useEnvironment(environmentId)?.serverConfig?.settings;
+  const canSave = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
+  const update = useAtomCommand(
+    serverEnvironment.updateSettings,
+    "workstation dispatch preference",
+  );
+  const automatic = settings?.dispatchWithoutAskingTo ?? [];
   const canUnlink = useAtomValue(peerLinkEnvironment.unlink.permissionAtom(environmentId));
   const { busy, forget } = useForgetPeerLink(environmentId, link);
   const status = peerLinkStatusText(health, gt);
@@ -260,6 +289,27 @@ function LinkedEnvironmentRow({
             {link.urls.some((url) => url.startsWith("http://")) ? gt` · Unencrypted HTTP` : null}
           </p>
           <p className="truncate text-xs text-muted-foreground/80">{link.urls.join(", ")}</p>
+          {link.access !== "read-only" && !settings?.dispatchWithoutAsking ? (
+            <label className="mt-2 flex items-center gap-2 text-xs">
+              <Checkbox
+                checked={automatic.includes(link.environmentId)}
+                disabled={!canSave}
+                onCheckedChange={(checked) =>
+                  void update({
+                    environmentId,
+                    input: {
+                      patch: {
+                        dispatchWithoutAskingTo: checked
+                          ? [...automatic, link.environmentId]
+                          : automatic.filter((id) => id !== link.environmentId),
+                      },
+                    },
+                  })
+                }
+              />
+              {gt`Dispatch to ${{ workstation: link.label }} without asking`}
+            </label>
+          ) : null}
         </div>
         {canUnlink ? (
           <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto sm:justify-end">

@@ -5,6 +5,8 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   CommandId,
   EventId,
+  type HandoffCard,
+  type HandoffChange,
   MessageId,
   type ModelSelection,
   NodeId,
@@ -26,6 +28,7 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
@@ -111,6 +114,7 @@ interface BoxThread {
   readonly launchedWith: Ref.Ref<LaunchedWith | null>;
   /** The first message the thread there was launched with. */
   readonly message: Ref.Ref<string | null>;
+  readonly receivedCard: Ref.Ref<HandoffCard | null>;
   readonly status: Ref.Ref<OrchestrationV2Run["status"]>;
   readonly reply: Ref.Ref<string | null>;
   readonly error: Ref.Ref<string | null>;
@@ -175,6 +179,7 @@ const makeBoxThread = Effect.gen(function* () {
     delegatedFrom: yield* Ref.make<ThreadLaunch.ThreadLaunchInput["delegatedFrom"] | null>(null),
     launchedWith: yield* Ref.make<LaunchedWith | null>(null),
     message: yield* Ref.make<string | null>(null),
+    receivedCard: yield* Ref.make<HandoffCard | null>(null),
     status: yield* Ref.make<OrchestrationV2Run["status"]>("running"),
     reply: yield* Ref.make<string | null>("Working…"),
     error: yield* Ref.make<string | null>(null),
@@ -573,7 +578,11 @@ const boxToolkitLayer = (thread: BoxThread) => {
             ),
             Effect.as({ sequence: 0, storedEvents: [] } as never),
           )
-        : Effect.die(`The box does not expect ${command.type}`),
+        : command.type === "workstation_handoff.record" && command.change.action === "receive"
+          ? Ref.set(thread.receivedCard, command.change.card).pipe(
+              Effect.as({ sequence: 1, storedEvents: [] } as never),
+            )
+          : Effect.die(`The box does not expect ${command.type}`),
     stopDelegatedTasks: (input) => recordStop(input.commandId, "delegated-tasks"),
     sendToThread: (input) =>
       Ref.update(thread.sent, (seen) => [...seen, input.text]).pipe(
@@ -775,6 +784,11 @@ const makeLaptop = (
 ) =>
   Effect.gen(function* () {
     const linking = kept ?? (yield* layerLinkingEnvironment(laptop).pipe(Layer.build));
+    if (!kept) {
+      yield* Context.get(linking, ServerSettings.ServerSettingsService).updateSettings({
+        dispatchWithoutAsking: true,
+      });
+    }
     const layerDatabase = Layer.succeedContext(database);
     const layerOrchestrator = Layer.mergeAll(
       layerDatabase,
@@ -1069,6 +1083,262 @@ const captureThreadReads = (
   };
   return { reads, fetch };
 };
+
+it.effect(
+  "records a handoff once and accepts only the target's consecutive updates across restart",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+        const offers = yield* SubscriptionRef.make<
+          ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+        >([]);
+        const card: HandoffCard = {
+          id: "dispatch-1",
+          createdAt: "2026-08-16T10:00:00Z",
+          from: {
+            environmentId: laptop.environmentId,
+            threadId: parentThreadId,
+            providerInstanceId: instanceId,
+            model: modelSelection.model,
+          },
+          to: { environmentId: box.environmentId, projectId: boxProject },
+          kind: "dispatch",
+          brief: { goal: "Check the release build" },
+          pointers: [{ environmentId: box.environmentId, path: "out/build.log" }],
+        };
+        const target = ThreadId.make("thread:box-target");
+        const author = { ...card.from, threadId: target, environmentId: box.environmentId };
+        const blocked = {
+          revision: 1,
+          status: "blocked",
+          note: "Waiting for compilation",
+          author,
+          createdAt: card.createdAt,
+        } as const;
+        const returned = {
+          ...blocked,
+          revision: 2,
+          status: "returned",
+          note: "Build passed",
+        } as const;
+        let request = 0;
+        const record = (a: Effect.Success<ReturnType<typeof makeLaptop>>, change: HandoffChange) =>
+          a.threads.dispatch({
+            type: "workstation_handoff.record",
+            threadId: parentThreadId,
+            runId: parentRunId,
+            commandId: CommandId.make(`card-record-${++request}`),
+            change,
+          });
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const a = yield* makeLaptop(database, offers);
+            yield* seedParent(a);
+            yield* record(a, { action: "draft", card });
+            yield* record(a, { action: "send", card });
+            yield* record(a, { action: "started", cardId: card.id, threadId: target });
+            expect(
+              yield* Effect.isFailure(
+                record(a, { action: "update", cardId: card.id, update: returned }),
+              ),
+            ).toBe(true);
+            expect(
+              yield* Effect.isFailure(
+                record(a, {
+                  action: "update",
+                  cardId: card.id,
+                  update: { ...blocked, author: card.from },
+                }),
+              ),
+            ).toBe(true);
+            yield* record(a, { action: "update", cardId: card.id, update: blocked });
+          }),
+        );
+
+        const a = yield* makeLaptop(database, offers);
+        yield* record(a, { action: "send", card: { ...card, brief: { goal: "Rewrite" } } });
+        const replay = yield* record(a, { action: "update", cardId: card.id, update: blocked });
+        expect(replay.storedEvents).toHaveLength(0);
+        yield* record(a, { action: "update", cardId: card.id, update: returned });
+        expect(
+          yield* Effect.isFailure(
+            record(a, { action: "update", cardId: card.id, update: { ...blocked, revision: 3 } }),
+          ),
+        ).toBe(true);
+        const { turnItems } = yield* a.threads.getThreadRecords(parentThreadId, ["turnItems"], {
+          turnItemTypes: ["workstation_handoff"],
+        });
+        expect(turnItems).toMatchObject([
+          {
+            status: "completed",
+            handoff: {
+              card,
+              direction: "outgoing",
+              targetThreadId: target,
+              updates: [blocked, returned],
+            },
+          },
+        ]);
+      }),
+    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect(
+  "attributes handoff updates to the receiving thread and resumes the wait after a revision",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+        const offers = yield* SubscriptionRef.make<
+          ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+        >([]);
+        const a = yield* makeLaptop(database, offers);
+        yield* seedParent(a);
+        const cardId = "from-box";
+        const update = { cardId, revision: 1, status: "blocked", note: "Building" };
+        expect((yield* a.call("handoff_update", update)).isError).toBe(true);
+        yield* a.threads.dispatch({
+          type: "workstation_handoff.record",
+          commandId: CommandId.make("command:receive"),
+          threadId: parentThreadId,
+          runId: parentRunId,
+          change: {
+            action: "receive",
+            card: {
+              id: cardId,
+              kind: "dispatch",
+              createdAt: "2026-08-16T10:00:00Z",
+              from: {
+                environmentId: box.environmentId,
+                threadId: ThreadId.make("thread:box"),
+                providerInstanceId: boxClaude.instanceId,
+                model: "claude-sonnet-4-6",
+              },
+              to: { environmentId: laptop.environmentId },
+              brief: { goal: "Build" },
+            },
+          },
+        });
+        const wait = (afterRevision: number) =>
+          a.call("t3_thread_wait", {
+            threadId: parentThreadId,
+            handoff: { cardId, afterRevision },
+          });
+        const waiting = yield* wait(0).pipe(Effect.forkChild);
+        expect((yield* a.call("handoff_update", update)).structuredContent).toMatchObject({
+          revision: 1,
+        });
+        expect((yield* Fiber.join(waiting)).structuredContent).toMatchObject({
+          timedOut: false,
+          updates: [
+            {
+              revision: 1,
+              note: "Building",
+              author: {
+                environmentId: laptop.environmentId,
+                threadId: parentThreadId,
+                providerInstanceId: instanceId,
+                model: modelSelection.model,
+              },
+            },
+          ],
+        });
+        expect((yield* a.call("handoff_update", { ...update, note: "Replay" })).isError).toBe(
+          false,
+        );
+        expect((yield* a.call("handoff_update", { ...update, revision: 3 })).isError).toBe(true);
+        expect(
+          (yield* a.call("handoff_update", {
+            ...update,
+            revision: 2,
+            status: "returned",
+            note: "Passed",
+          })).isError,
+        ).toBe(false);
+        expect((yield* wait(1)).structuredContent).toMatchObject({
+          updates: [{ revision: 2, status: "returned", note: "Passed" }],
+        });
+        expect((yield* a.call("handoff_update", { ...update, revision: 3 })).isError).toBe(true);
+      }),
+    ),
+);
+
+it.effect(
+  "keeps a proposed dispatch here until the user sends it, even for a full-access link",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const thread = yield* makeBoxThread;
+        const b = yield* servePeer(
+          descriptorOf(box.environmentId, "Box", { workstationHandoffs: true }),
+          boxToolkitLayer(thread),
+        );
+        yield* b.settings.updateSettings({
+          defaultModelSelection: { instanceId: boxClaude.instanceId, model: "claude-sonnet-4-6" },
+        });
+        const linking = yield* layerLinkingEnvironment(laptop).pipe(Layer.build);
+        const offers = yield* SubscriptionRef.make<
+          ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+        >([]);
+        const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+        const a = yield* makeLaptop(database, offers, linking);
+        yield* linkTo(a.links, b, "full-access");
+        yield* seedParent(a);
+        const proposed = yield* a.call("delegate_task", {
+          task: "Check the release",
+          target: { environmentId: box.environmentId },
+          mode: "wait",
+          clientRequestId: "release",
+        });
+        expect(proposed.isError, JSON.stringify(proposed.content)).toBe(false);
+        expect(proposed.structuredContent).toMatchObject({
+          status: "waiting",
+          next: "Waiting for the user to dispatch.",
+        });
+        expect(yield* Ref.get(thread.launched)).toBeNull();
+        const parent = yield* a.orchestrator.getThreadProjection(parentThreadId);
+        expect(parent.subagents).toHaveLength(0);
+        expect(
+          parent.turnItems.filter((item) => item.type === "workstation_handoff"),
+        ).toMatchObject([
+          {
+            handoff: { direction: "draft", card: { brief: { goal: "Check the release" } } },
+          },
+        ]);
+        const draft = parent.turnItems.find((item) => item.type === "workstation_handoff");
+        if (draft?.type !== "workstation_handoff") throw new Error("Expected a draft");
+        const cardId = draft.handoff.card.id;
+        const decision = {
+          threadId: parentThreadId,
+          cardId,
+          action: "send",
+          content: {
+            kind: "handoff",
+            to: { environmentId: box.environmentId },
+            brief: { goal: "Check release notes", nextSteps: "Write the summary here." },
+          },
+        } as const;
+        yield* a.remote.decideHandoff(decision);
+        yield* a.remote.decideHandoff(decision);
+        expect(yield* Ref.get(thread.receivedCard)).toMatchObject({
+          id: cardId,
+          from: { threadId: parentThreadId },
+          to: { projectId: boxProject },
+          brief: decision.content.brief,
+        });
+        expect(yield* Ref.get(thread.message)).toContain("Check release notes");
+        expect(yield* Ref.get(thread.launchedWith)).toMatchObject({
+          modelSelection: { instanceId: boxClaude.instanceId, model: "claude-sonnet-4-6" },
+        });
+        const after = yield* a.orchestrator.getThreadProjection(parentThreadId);
+        expect(after.subagents).toHaveLength(0);
+        expect(after.turnItems.filter((item) => item.type === "workstation_handoff")).toMatchObject(
+          [{ handoff: { direction: "outgoing", targetThreadId: yield* Ref.get(thread.launched) } }],
+        );
+      }),
+    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
 
 it.effect("a task delegated to the box wakes the laptop's parent when it ends there", () =>
   Effect.scoped(
@@ -2560,6 +2830,9 @@ it.effect("a task cancelled while the box is unreachable is stopped there after 
       const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
       // Its links outlive the restart, so the box knows it as the same link session.
       const linking = yield* layerLinkingEnvironment(laptop).pipe(Layer.build);
+      yield* Context.get(linking, ServerSettings.ServerSettingsService).updateSettings({
+        dispatchWithoutAsking: true,
+      });
       // The laptop cancels while the box sleeps, then restarts before it wakes.
       const delegated = yield* Effect.scoped(
         Effect.gen(function* () {

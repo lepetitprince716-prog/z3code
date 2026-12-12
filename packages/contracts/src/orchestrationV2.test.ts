@@ -4,6 +4,8 @@ import * as Schema from "effect/Schema";
 
 import {
   EnvironmentId,
+  isHandoffBrief,
+  HandoffUpdateInput,
   MessageId,
   NodeId,
   PlanId,
@@ -35,6 +37,18 @@ import {
 const now = DateTime.makeUnsafe("2026-04-20T00:00:00.000Z");
 const decodeStoredItem = Schema.decodeUnknownSync(Schema.toCodecJson(OrchestrationV2TurnItem));
 const decodeStoredMove = Schema.decodeUnknownSync(OrchestrationV2ThreadHandoff);
+
+const isUpdate = Schema.is(HandoffUpdateInput);
+
+it("measures a handoff in UTF-8 bytes across fields, not characters per field", () => {
+  const brief = { goal: "任务", currentState: "a".repeat(2042) };
+  expect(isHandoffBrief(brief)).toBe(true);
+  expect(isHandoffBrief({ ...brief, nextSteps: "x" })).toBe(false);
+  const update = { revision: 1, status: "blocked", note: "🧪".repeat(256) };
+  expect(isUpdate(update)).toBe(true);
+  expect(isUpdate({ ...update, note: update.note + "x" })).toBe(false);
+  expect(isUpdate({ ...update, revision: 0 })).toBe(false);
+});
 
 it("decodes stored link requests, move requests, and completed moves", () => {
   const shared = {
