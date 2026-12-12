@@ -1,4 +1,4 @@
-# Let an agent use a browser
+# Let an agent use ego lite
 
 Install [ego lite](https://github.com/citrolabs/ego-lite) on the workstation running the agent. Make sure its `ego-browser` command is on the server's path. Check availability in **Settings → General**. z3code does not install a browser or download browser binaries.
 

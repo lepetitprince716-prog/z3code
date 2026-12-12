@@ -19,7 +19,7 @@ Sign in with the CLI on the workstation where the agent runs. Open **Settings â†
 
 - [Start and organize threads](./thread-sidebar.md), [write a message](./composer.md) and [answer with attachments](./question-attachments.md).
 - [Inspect tool calls](./activity-log.md), [work with subagents](./subagents.md) and [switch models](./portable-handoffs.md).
-- [Open pages in ego lite](./browser.md) and [assign tasks from beads](./tasks.md).
+- [Open pages in ego lite](./ego-lite.md) and [assign tasks from beads](./tasks.md).
 - [Keep long jobs running](./sessions.md), [check usage](./usage.md) and [translate thinking](./text-generation.md).
 
 ## Projects

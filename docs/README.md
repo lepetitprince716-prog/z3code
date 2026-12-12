@@ -5,7 +5,7 @@ Start with [installation](./user/install.md) and [your first project](./user/wel
 - [Connect workstations](./user/remote-access.md) and [send a task to another machine](./user/tasks.md).
 - [Compare instruction files](./user/instructions.md) and [choose tools](./user/tools.md).
 - [Run long jobs](./user/sessions.md) and [inspect usage](./user/usage.md).
-- [Use an external browser](./user/browser.md) or [connect an outside agent](./user/outside-agents.md).
+- [Use an external browser](./user/ego-lite.md) or [connect an outside agent](./user/outside-agents.md).
 
 ## Development
 

@@ -23,7 +23,7 @@ The server listens on loopback and stores its state in `~/.z3code` by default. U
 - [Connect workstations](docs/user/remote-access.md) with **z3connect**. Pair directly, then send a brief to another machine and get the result back in the original thread. You decide whether proposals need a click.
 - [Switch models](docs/user/portable-handoffs.md) and pass earlier replies along as quotes from the original model. [Compare instructions](docs/user/instructions.md) across machines while keeping local notes separate.
 - [Follow a job](docs/user/sessions.md), see what a session is using, or free memory without stopping its jobs. On a Mac laptop, you can also choose to keep working with the lid closed.
-- [Use ego lite](docs/user/browser.md) for browser tasks and inline screenshots. [Connect a task database](docs/user/tasks.md) if you already use `bd`.
+- [Use ego lite](docs/user/ego-lite.md) for browser tasks and inline screenshots. [Connect a task database](docs/user/tasks.md) if you already use `bd`.
 - [Track tokens and latency](docs/user/usage.md). Generated titles and [thinking translation](docs/user/text-generation.md) are opt-in.
 
 ## Network and privacy
