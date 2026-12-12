@@ -7,6 +7,33 @@ export interface NamespaceEvidence {
   readonly proxyConnections: ReadonlyArray<Record<string, unknown>>;
 }
 
+/** What the self-test sends on purpose: documentation addresses and a reserved name only. */
+export const SELF_TEST = {
+  ipv4: "198.51.100.1",
+  ipv6: "2001:db8::1",
+  port: 9,
+  name: "self-test.invalid",
+} as const;
+
+/** Each probe that missed what the self-test sent; empty when all three saw it. */
+export const selfTestFailures = (evidence: NamespaceEvidence): Array<string> => [
+  ...[SELF_TEST.ipv4, SELF_TEST.ipv6]
+    .map((address) => `udp ${address} port ${SELF_TEST.port}`)
+    .filter((destination) => !evidence.packets.destinations.includes(destination))
+    .map(
+      (destination) =>
+        `The packet counter did not record ${destination}; it recorded ${evidence.packets.violations} packet(s) to: ${evidence.packets.destinations.join(", ") || "nothing"}`,
+    ),
+  ...(evidence.dnsQueries.some((query) => query.name === SELF_TEST.name)
+    ? []
+    : [
+        `The DNS sink did not record ${SELF_TEST.name}; it recorded ${JSON.stringify(evidence.dnsQueries)}`,
+      ]),
+  ...(evidence.proxyConnections.length > 0
+    ? []
+    : ["The proxy listener recorded no connection although the proxy variables point at it"]),
+];
+
 // The server's console logger writes "[12:00:00.000] ERROR (#42): message".
 export const errorLogLines = (log: string) =>
   log.split("\n").filter((line) => /^\[[^\]]*\] (?:ERROR|FATAL) /.test(line));

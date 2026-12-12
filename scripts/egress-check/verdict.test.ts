@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { DriveResult } from "./drive.ts";
-import { judge } from "./verdict.ts";
+import { judge, selfTestFailures } from "./verdict.ts";
 
 const passing: DriveResult = {
   steps: [{ name: "start the built server", ok: true }],
@@ -54,6 +54,30 @@ describe("judge", () => {
       "2 packet(s) left through the counting interface, to:\n  udp 198.51.100.7 port 53",
       'The DNS sink received 1 query(ies):\n  {"transport":"udp","name":"probe.invalid","type":1}',
       'The proxy listener received 1 connection(s):\n  {"lines":["CONNECT probe.invalid:443 HTTP/1.1"]}',
+    ]);
+  });
+
+  it("fails the self-test for each probe that missed what it sent", () => {
+    const seen = {
+      packets: {
+        violations: 2,
+        kernelIcmpv6: 0,
+        destinations: ["udp 198.51.100.1 port 9", "udp 2001:db8::1 port 9"],
+      },
+      dnsQueries: [{ transport: "udp", name: "self-test.invalid", type: 1 }],
+      proxyConnections: [{ lines: ["CONNECT 198.51.100.1:80 HTTP/1.1"] }],
+    };
+    expect(selfTestFailures(seen)).toEqual([]);
+    expect(
+      selfTestFailures({
+        packets: { violations: 1, kernelIcmpv6: 0, destinations: ["udp 198.51.100.1 port 9"] },
+        dnsQueries: [],
+        proxyConnections: [],
+      }),
+    ).toEqual([
+      "The packet counter did not record udp 2001:db8::1 port 9; it recorded 1 packet(s) to: udp 198.51.100.1 port 9",
+      "The DNS sink did not record self-test.invalid; it recorded []",
+      "The proxy listener recorded no connection although the proxy variables point at it",
     ]);
   });
 

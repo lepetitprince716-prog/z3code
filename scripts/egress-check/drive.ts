@@ -62,6 +62,24 @@ const formatError = (error: unknown) =>
     ? error.message
     : NodeUtil.inspect(error, { depth: 4 });
 
+/** Rejects with "<what> timed out after N s" when `promise` takes longer. */
+export const withDeadline = async <A>(promise: Promise<A>, seconds: number, what: string) => {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`${what} timed out after ${seconds} s`)),
+          seconds * 1000,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
 const freePort = () =>
   new Promise<number>((resolve) => {
     const probe = NodeNet.createServer().listen(0, "127.0.0.1", () => {
@@ -69,9 +87,6 @@ const freePort = () =>
       probe.close(() => resolve(port));
     });
   });
-
-const git = (cwd: string, ...args: Array<string>) =>
-  NodeChildProcess.execFileSync("git", args, { cwd, stdio: "pipe" });
 
 /**
  * `serverEnv` is added to the server's environment and so reaches every program it starts; the
@@ -86,24 +101,13 @@ export const drive = async (options: {
     const entry: DriveStep = { name, ok: false };
     steps.push(entry);
     console.log(`egress-check: ${name}`);
-    let timer: NodeJS.Timeout | undefined;
     try {
-      const value = await Promise.race([
-        run(),
-        new Promise<never>((_, reject) => {
-          timer = setTimeout(
-            () => reject(new Error(`timed out after ${seconds} s`)),
-            seconds * 1000,
-          );
-        }),
-      ]);
+      const value = await withDeadline(run(), seconds, "the step");
       entry.ok = true;
       return value;
     } catch (error) {
       entry.error = formatError(error);
       throw error;
-    } finally {
-      clearTimeout(timer);
     }
   };
 
@@ -112,19 +116,22 @@ export const drive = async (options: {
   const serverLog = NodePath.join(options.work, "server.log");
   NodeFS.mkdirSync(home, { recursive: true });
   NodeFS.mkdirSync(project, { recursive: true });
-  NodeFS.writeFileSync(NodePath.join(project, "README.md"), "Egress check\n");
-  git(project, "init", "-q", "-b", "main");
-  git(project, "add", "README.md");
-  git(
-    project,
-    "-c",
-    "user.name=Egress Check",
-    "-c",
-    "user.email=egress-check@example.com",
-    "commit",
-    "-qm",
-    "Initial commit",
+  NodeFS.writeFileSync(serverLog, "");
+  // A user's git has an identity. Without one, git looks up the machine's own name to make one up.
+  NodeFS.writeFileSync(
+    NodePath.join(home, ".gitconfig"),
+    "[user]\n\tname = Egress Check\n\temail = egress-check@example.com\n",
   );
+  NodeFS.writeFileSync(NodePath.join(project, "README.md"), "Egress check\n");
+  const git = (...args: Array<string>) =>
+    NodeChildProcess.execFileSync("git", args, {
+      cwd: project,
+      env: { ...process.env, HOME: home },
+      stdio: "pipe",
+    });
+  git("init", "-q", "-b", "main");
+  git("add", "README.md");
+  git("commit", "-qm", "Initial commit");
 
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
@@ -165,7 +172,7 @@ export const drive = async (options: {
   let exit: DriveResult["exit"];
   const scope = Scope.makeUnsafe();
   try {
-    const pairingToken = await step("start the built server", 45, () => token);
+    const pairingToken = await step("start the built server", 30, () => token);
 
     const accessToken = await step("exchange the pairing token for a session", 10, async () => {
       const response = await fetch(`${origin}/oauth/token`, {
@@ -262,7 +269,7 @@ export const drive = async (options: {
       ),
     );
 
-    await step("run one turn with the replay provider", 45, async () => {
+    await step("run one turn with the replay provider", 30, async () => {
       const [projection] = await Effect.runPromise(
         client["orchestration.subscribeThread"]({ threadId }).pipe(
           Stream.mapEffect((item) =>
@@ -289,7 +296,7 @@ export const drive = async (options: {
       }
     });
 
-    await step(`idle for ${IDLE_SECONDS} s`, IDLE_SECONDS + 10, () =>
+    await step(`idle for ${IDLE_SECONDS} s`, IDLE_SECONDS + 5, () =>
       NodeTimersPromises.setTimeout(IDLE_SECONDS * 1000),
     );
 
