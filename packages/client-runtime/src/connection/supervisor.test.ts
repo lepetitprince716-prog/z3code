@@ -123,6 +123,20 @@ const LAN_ENTRY: ConnectionCatalogEntry = {
   enabled: true,
 };
 
+const LOOPBACK_ENTRY: ConnectionCatalogEntry = {
+  target: LAN_TARGET,
+  profile: Option.some(
+    new BearerConnectionProfile({
+      connectionId: LAN_TARGET.connectionId,
+      environmentId: TARGET.environmentId,
+      label: TARGET.label,
+      httpBaseUrl: "http://127.0.0.1:3773/",
+      wsBaseUrl: "ws://127.0.0.1:3773/",
+    }),
+  ),
+  enabled: true,
+};
+
 const PROBE_CAPABLE_CONFIG = {
   environment: { capabilities: { connectionProbe: true } },
 } as ServerConfig;
@@ -380,10 +394,16 @@ describe("EnvironmentSupervisor", () => {
     }),
   );
 
-  it.effect("waits while offline and connects immediately when the network returns", () =>
+  it.effect.each([
+    { label: "a remote workstation", entry: WAN_ENTRY },
+    {
+      label: "a workstation with a remote fallback",
+      entry: { ...LOOPBACK_ENTRY, alternateRoutes: [WAN_ROUTE] },
+    },
+  ])("waits while offline and connects to $label when the network returns", ({ entry }) =>
     Effect.gen(function* () {
       const harness = yield* makeHarness({ networkStatus: "offline" });
-      const supervisor = yield* EnvironmentSupervisor.make(WAN_ENTRY, {
+      const supervisor = yield* EnvironmentSupervisor.make(entry, {
         initiallyDesired: true,
       }).pipe(Effect.provide(harness.dependencies));
 
@@ -464,10 +484,13 @@ describe("EnvironmentSupervisor", () => {
     }),
   );
 
-  it.effect("connects to the primary environment while the device reports offline", () =>
+  it.effect.each([
+    { label: "the primary environment", entry: TARGET_ENTRY },
+    { label: "a saved loopback workstation", entry: LOOPBACK_ENTRY },
+  ])("connects to $label while the device reports offline", ({ entry }) =>
     Effect.gen(function* () {
       const harness = yield* makeHarness({ networkStatus: "offline" });
-      const supervisor = yield* EnvironmentSupervisor.make(TARGET_ENTRY, {
+      const supervisor = yield* EnvironmentSupervisor.make(entry, {
         initiallyDesired: true,
       }).pipe(Effect.provide(harness.dependencies));
 

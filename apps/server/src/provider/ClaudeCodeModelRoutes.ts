@@ -100,6 +100,7 @@ export const makeClaudeCodeModelRoutes = Effect.fn("makeClaudeCodeModelRoutes")(
       cwd: string | null,
       launchSettings?: ClaudeSdkSettings,
     ) {
+      if (claudeModelSettingsKey(launchSettings ?? {}) !== NO_MODEL_SETTINGS_KEY) return base;
       // The first turn can itself be the first time the CLI runs.
       if (yield* Ref.get(firstProbeStarted)) {
         yield* Deferred.await(firstProbeSettled).pipe(
@@ -107,7 +108,6 @@ export const makeClaudeCodeModelRoutes = Effect.fn("makeClaudeCodeModelRoutes")(
           Effect.andThen(Deferred.succeed(firstProbeSettled, undefined)),
         );
       }
-      if (claudeModelSettingsKey(launchSettings ?? {}) !== NO_MODEL_SETTINGS_KEY) return base;
       const { models, settingsKey: probeKey } = yield* Ref.get(reported);
       const routed = withClaudeCodeModelRoutes(base, models);
       // Project settings can point an alias at another model, so routes hold only where the

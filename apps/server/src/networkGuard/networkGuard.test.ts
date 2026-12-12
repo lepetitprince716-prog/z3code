@@ -60,6 +60,11 @@ const connected = (socket: NodeNet.Socket) =>
   new Promise((resolve, reject) => socket.on("connect", resolve).on("error", reject));
 
 describe("connections the guard refuses before any name lookup", () => {
+  it("keeps native DNS lookups out of Node diagnostic reports", () => {
+    const { header } = process.report.getReport() as { header: object };
+    expect("networkInterfaces" in header).toBe(false);
+  });
+
   it.each([
     ["fetch", () => fetch("http://blocked.invalid/")],
     ["fetch over TLS", () => fetch("https://blocked.invalid/")],
@@ -270,6 +275,7 @@ const attempt = (host) =>
   parentPort.postMessage({
     elsewhere: await attempt("0.0.0.0"),
     loopback: await attempt("127.0.0.1"),
+    excludeNetwork: process.report.excludeNetwork,
     execArgv: process.execArgv,
   });
 })();
@@ -283,11 +289,14 @@ describe("worker threads started after the guard", () => {
   );
   const evalSource = `const { connect } = require("node:net");\nconst { parentPort, workerData } = require("node:worker_threads");\n${WORKER_BODY}`;
   const run = (worker: NodeWorkerThreads.Worker) =>
-    new Promise<{ elsewhere: unknown; loopback: unknown; execArgv: Array<string> }>(
-      (resolve, reject) => {
-        worker.once("message", resolve).once("error", reject);
-      },
-    ).finally(() => worker.terminate());
+    new Promise<{
+      elsewhere: unknown;
+      loopback: unknown;
+      excludeNetwork: boolean;
+      execArgv: Array<string>;
+    }>((resolve, reject) => {
+      worker.once("message", resolve).once("error", reject);
+    }).finally(() => worker.terminate());
 
   it.each([
     ["a file worker", () => new NodeWorkerThreads.Worker(workerFile, { workerData: { port } })],
@@ -299,6 +308,7 @@ describe("worker threads started after the guard", () => {
     const result = await run(start());
     expect(result.elsewhere).toBe(NETWORK_REFUSED);
     expect(result.loopback).toBe("connected");
+    expect(result.excludeNetwork).toBe(true);
   });
 
   it("a file worker keeps the execArgv its caller passed", async () => {
