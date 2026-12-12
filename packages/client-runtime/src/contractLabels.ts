@@ -3,8 +3,6 @@
  * English; apps call these instead of the contracts helpers so the text follows the UI language.
  */
 import {
-  type ProjectCloneSnapshot,
-  type ProjectCloneStage,
   type ProviderRuntimeModeLimit,
   RUN_STOPPED_BY_PROVIDER_REASON,
   RUN_STOPPED_BY_USER_REASON,
@@ -18,9 +16,7 @@ import type { M } from "gt-i18n";
 
 // Contracts decides each stage's English label; this table only makes that text translatable.
 const WORKTREE_SETUP_STAGE_LABELS: Readonly<Record<string, string>> = {
-  "Fetch base branch": msg("Fetch base branch"),
   "Check out files": msg("Check out files"),
-  "Init submodules": msg("Init submodules"),
   "Run setup script": msg("Run setup script"),
   "Start agent": msg("Start agent"),
 };
@@ -40,32 +36,6 @@ const RUN_STOP_REASON_LABELS: Readonly<Record<string, string>> = {
 export function runStopReasonLabel(reason: string, resolve: M = mFallback): string {
   const label = RUN_STOP_REASON_LABELS[reason];
   return label === undefined ? reason : resolve(label);
-}
-
-const PROJECT_CLONE_STAGE_LABELS: Record<ProjectCloneStage, string | Msg> = {
-  connecting: msg({ context: "git clone stage" })`Connecting`,
-  counting: msg("Counting objects"),
-  receiving: msg("Receiving objects"),
-  resolving: msg("Resolving deltas"),
-  checkout: msg("Checking out files"),
-};
-
-/** @public */
-export function projectCloneStageLabel(stage: ProjectCloneStage, resolve: M = mFallback): string {
-  return resolve(PROJECT_CLONE_STAGE_LABELS[stage]);
-}
-
-/** @public */
-export function projectCloneProgressSummary(
-  snapshot: Pick<ProjectCloneSnapshot, "stage" | "percent" | "detail" | "stalled">,
-  resolve: M = mFallback,
-): string {
-  const parts = [projectCloneStageLabel(snapshot.stage, resolve)];
-  if (snapshot.percent !== null) parts.push(`${snapshot.percent}%`);
-  // The detail carries git's last transfer speed, which a stall makes a lie.
-  if (snapshot.stalled) parts.push(resolve(msg({ context: "git clone progress" })`Stalled`));
-  else if (snapshot.detail) parts.push(snapshot.detail);
-  return parts.join(" · ");
 }
 
 /** Why a provider cannot run `mode` in the current folder, or undefined when it can. */

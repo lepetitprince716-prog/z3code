@@ -1328,9 +1328,6 @@ function makeLocalCommandHarness(input: {
         runtimeMode: thread.runtimeMode,
       } as never),
   );
-  const updateWorktreeSubmodules = vi.fn<
-    GitWorkflow.GitWorkflowService["Service"]["updateWorktreeSubmodules"]
-  >(() => Effect.void);
   const createWorktree = vi.fn<GitWorkflow.GitWorkflowService["Service"]["createWorktree"]>(() =>
     Effect.succeed({} as never),
   );
@@ -1451,7 +1448,6 @@ function makeLocalCommandHarness(input: {
               pruneWorktrees: () => Effect.void,
               listLocalBranchNames: () => Effect.succeed(["feature/restore"]),
               createWorktree,
-              updateWorktreeSubmodules,
             })
           : Layer.succeed(GitWorkflow.GitWorkflowService, input.gitWorkflow),
         Layer.mock(ProjectService.ProjectService)({
@@ -1514,7 +1510,6 @@ function makeLocalCommandHarness(input: {
     },
     resolveRuntimePolicy,
     createWorktree,
-    updateWorktreeSubmodules,
     markSetupPending,
     setupDone,
     open,
@@ -2484,10 +2479,11 @@ effectIt.effect.each(["cleanup-first", "startup-first"])(
       yield* Fiber.join(startup);
       if (laterCleanup !== undefined) yield* Fiber.join(laterCleanup);
       if (order === "cleanup-first") {
-        expect(harness.createWorktree).toHaveBeenCalledWith(
-          { cwd: "/tmp/native-account-project", refName: "feature/restore", path: worktreePath },
-          expect.anything(),
-        );
+        expect(harness.createWorktree).toHaveBeenCalledExactlyOnceWith({
+          cwd: "/tmp/native-account-project",
+          refName: "feature/restore",
+          path: worktreePath,
+        });
       }
       expect(harness.resolveRuntimePolicy).toHaveBeenCalledWith(
         expect.objectContaining({

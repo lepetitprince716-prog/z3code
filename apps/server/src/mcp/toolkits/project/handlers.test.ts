@@ -30,7 +30,6 @@ import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementSer
 import * as ServerConfig from "../../../config.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import * as Project from "../../../project/ProjectService.ts";
-import * as ProjectCloneTracker from "../../../project/ProjectCloneTracker.ts";
 import * as ManagedProjectFolders from "../../../project/ManagedProjectFolders.ts";
 import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
@@ -44,7 +43,6 @@ const clientLaunchHarness = (input: {
   readonly runtimeModeCeiling: RuntimeMode;
   readonly linked?: boolean;
   readonly defaultRuntimeMode?: RuntimeMode;
-  readonly newWorktreesStartFromOrigin?: boolean;
   readonly defaultThreadEnvMode?: "local" | "worktree";
   readonly fallbackModel?: ModelSelection;
   readonly providers?: readonly ServerProvider[];
@@ -76,9 +74,6 @@ const clientLaunchHarness = (input: {
       ...(input.defaultRuntimeMode === undefined
         ? {}
         : { defaultRuntimeMode: input.defaultRuntimeMode }),
-      ...(input.newWorktreesStartFromOrigin === undefined
-        ? {}
-        : { newWorktreesStartFromOrigin: input.newWorktreesStartFromOrigin }),
       ...(input.defaultThreadEnvMode === undefined
         ? {}
         : { defaultThreadEnvMode: input.defaultThreadEnvMode }),
@@ -732,7 +727,6 @@ it.effect("a launch into a new worktree creates nothing when its base ref has no
             type: "worktree",
             baseRef,
             ...(branch === undefined ? {} : { branch }),
-            startFromOrigin: false,
           },
         })
         .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies));
@@ -924,13 +918,35 @@ const deletedProject = (id: ProjectId) => ({
   faviconPath: null,
   defaultModelSelection: null,
   defaultThreadEnvMode: null,
-  autoPull: false,
   projectIcon: null,
   scripts: [],
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
   deletedAt: "2026-01-01T00:00:00.000Z",
 });
+
+it.effect("registers a local directory as the project workspace", () =>
+  Effect.gen(function* () {
+    const harness = clientLaunchHarness({ runtimeModeCeiling: "full-access", launched: [] });
+    const dependencies = Layer.merge(
+      harness.dependencies,
+      Layer.mock(Project.ProjectService)({
+        create: ({ projectId, title, workspaceRoot }) =>
+          Effect.succeed({ ...deletedProject(projectId), title, workspaceRoot, deletedAt: null }),
+      }),
+    );
+    const toolkit = yield* ProjectToolkit.pipe(
+      Effect.provide(
+        McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(Layer.provide(dependencies)),
+      ),
+    );
+    const input = { title: "Local", workspaceRoot: "/projects/local" };
+    const result = yield* toolkit
+      .handle("t3_project_create", input)
+      .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies));
+    expect(result.at(-1)?.result).toMatchObject(input);
+  }),
+);
 
 it.effect("an agent cannot delete the built-in scratch project, even with force", () =>
   Effect.gen(function* () {
@@ -950,7 +966,6 @@ it.effect("an agent cannot delete the built-in scratch project, even with force"
               return deletedProject(input.projectId);
             }),
         }),
-        Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({ discard: () => Effect.void }),
       ),
     );
     const toolkit = yield* ProjectToolkit.pipe(

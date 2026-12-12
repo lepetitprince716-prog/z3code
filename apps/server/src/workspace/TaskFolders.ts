@@ -17,7 +17,6 @@ import {
   type WorktreeLayoutCommandKind,
   T3_PROJECT_FILE_NAME,
 } from "@t3tools/contracts";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { flattenTemporaryWorktreeBranchName, isTemporaryWorktreeBranch } from "@t3tools/shared/git";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { windowsSystem32Path } from "@t3tools/shared/windowsSystem";
@@ -153,7 +152,6 @@ export class TaskFolders extends Context.Service<
        * not starts from its own default branch.
        */
       readonly baseBranch?: string | undefined;
-      readonly startFromOrigin: boolean;
       /**
        * Whether the project's own layout command may run for whoever asks. A project that
        * declares one gets no worktree without it: the default layout is not what it asked for.
@@ -173,8 +171,6 @@ export class TaskFolders extends Context.Service<
         readonly branch: string;
         /** The project's own command made the checkouts, from whatever start it chose. */
         readonly laidOutByProject: boolean;
-        /** A repository's worktree starts from the commit just fetched from its remote. */
-        readonly repositoriesStartedFromOrigin: boolean;
         /** Optional repositories of the plan that could not get a worktree, and why. */
         readonly skippedRepositories: ReadonlyArray<{
           readonly name: string;
@@ -195,12 +191,10 @@ export class TaskFolders extends Context.Service<
     ) => Effect.Effect<VcsCreateWorktreeResult | null, TaskFolderError>;
     /**
      * Gives a tracked Git folder its worktree in a thread's task folder, on the thread's branch.
-     * `startFromOrigin` defaults to the project's setting for new worktrees.
      */
     readonly addRepository: (input: {
       readonly threadId: ThreadId;
       readonly repositoryPath: string;
-      readonly startFromOrigin?: boolean | undefined;
     }) => Effect.Effect<TaskFolder, TaskFolderError>;
     /** The task folder that is, or contains, `target`. */
     readonly find: (target: string) => Effect.Effect<TaskFolder | null, TaskFolderError>;
@@ -747,11 +741,10 @@ const make = Effect.gen(function* () {
 
   /**
    * Where a repository's branch starts: `baseBranch` when the repository has it, else its
-   * default branch. The remote commit of either when starting from origin.
+   * default branch.
    */
   const repositoryStart = Effect.fn("TaskFolders.repositoryStart")(function* (
     cwd: string,
-    startFromOrigin: boolean,
     baseBranch?: string,
   ) {
     // Clients send `HEAD` when no base was chosen; as a name it would match `origin/HEAD`.
@@ -772,13 +765,7 @@ const make = Effect.gen(function* () {
       else if (yield* git.hasCommit({ cwd, refName: `refs/remotes/origin/${defaultBranch}` }))
         baseRef = `origin/${defaultBranch}`;
     }
-    const remoteBase =
-      startFromOrigin && baseRef !== "HEAD"
-        ? yield* git.fetchWorktreeBaseCommit({ cwd, refName: baseRef })
-        : null;
-    return remoteBase === null
-      ? { refName: baseRef, baseRefName: baseRef }
-      : { refName: remoteBase.commitSha, baseRefName: `refs/remotes/${remoteBase.remoteRefName}` };
+    return { refName: baseRef, baseRefName: baseRef };
   });
 
   /**
@@ -1122,7 +1109,6 @@ const make = Effect.gen(function* () {
     taskFolder: TaskFolder,
     repository: ProjectTrackedFolder,
     branch: string,
-    startFromOrigin: boolean,
     baseBranch: string | undefined,
     recordBranch: <A, E>(exit: Exit.Exit<A, E>) => Effect.Effect<void>,
   ) {
@@ -1135,7 +1121,7 @@ const make = Effect.gen(function* () {
     )
       return null;
     yield* fileSystem.makeDirectory(path.dirname(worktreePath), { recursive: true });
-    const start = yield* repositoryStart(repository.path, startFromOrigin, baseBranch);
+    const start = yield* repositoryStart(repository.path, baseBranch);
     yield* git
       .createWorktree({
         cwd: repository.path,
@@ -1165,7 +1151,6 @@ const make = Effect.gen(function* () {
         worktreePath,
         name: repository.name,
       } satisfies TaskFolderRepository,
-      fromOrigin: start.refName !== start.baseRefName,
     };
   });
 
@@ -1202,7 +1187,6 @@ const make = Effect.gen(function* () {
         repositories: [],
       };
       const created: TaskFolderRepository[] = [];
-      let repositoriesStartedFromOrigin = false;
       const current = (): TaskFolder => ({ ...empty, repositories: [...created] });
       const checkedOutFrom = [
         ...(taskPlan.projectIsRepository ? [taskPlan.projectRoot] : []),
@@ -1315,7 +1299,6 @@ const make = Effect.gen(function* () {
             taskFolder,
             branch,
             laidOutByProject: true,
-            repositoriesStartedFromOrigin: false,
             skippedRepositories: [],
           };
         }
@@ -1364,7 +1347,6 @@ const make = Effect.gen(function* () {
                     empty,
                     repository,
                     branch,
-                    input.startFromOrigin,
                     input.baseBranch,
                     recordBranch(repository.path),
                   )
@@ -1375,7 +1357,6 @@ const make = Effect.gen(function* () {
                     if (worktree === null) skipped.push(repository.path);
                     else {
                       created.push(worktree.repository);
-                      repositoriesStartedFromOrigin ||= worktree.fromOrigin;
                     }
                     return (
                       input.onRepository?.({
@@ -1437,7 +1418,6 @@ const make = Effect.gen(function* () {
           taskFolder,
           branch,
           laidOutByProject: false,
-          repositoriesStartedFromOrigin,
           skippedRepositories: leftOut,
         };
       }).pipe(
@@ -1501,15 +1481,6 @@ const make = Effect.gen(function* () {
   );
 
   /** The project's setting for where new worktrees start. */
-  const startsFromOrigin = (operation: TaskFolderError["operation"], projectId: ProjectId) =>
-    settings.getSettings.pipe(
-      Effect.mapError(fail(operation, "Could not read settings")),
-      Effect.map(
-        (current) =>
-          resolveProjectSettings(current, projectId).settings.newWorktreesStartFromOrigin,
-      ),
-    );
-
   const createForProjectFolder: TaskFolders["Service"]["createForProjectFolder"] = Effect.fn(
     "TaskFolders.createForProjectFolder",
   )(function* (input, { projectCommands }) {
@@ -1527,7 +1498,6 @@ const make = Effect.gen(function* () {
       branch: input.newRefName,
       projectStart: { refName: input.refName, baseRefName: input.baseRefName ?? input.refName },
       baseBranch: input.baseRefName ?? input.refName,
-      startFromOrigin: yield* startsFromOrigin("create", projectId),
       projectCommands,
     });
     return { worktree: { path: taskFolder.projectPath, refName: branch } };
@@ -1543,8 +1513,6 @@ const make = Effect.gen(function* () {
     if (thread === null || thread.worktreePath === null || thread.branch === null)
       return yield* refuse("This thread does not work in a worktree.");
     const recordedBranch = thread.branch;
-    const startFromOrigin =
-      input.startFromOrigin ?? (yield* startsFromOrigin("add-repository", thread.projectId));
     const found = yield* requireTaskFolder("add-repository", thread.worktreePath);
     return yield* locked(
       found,
@@ -1623,7 +1591,7 @@ const make = Effect.gen(function* () {
               path: worktreePath,
             });
           } else {
-            const start = yield* repositoryStart(repositoryPath, startFromOrigin);
+            const start = yield* repositoryStart(repositoryPath);
             yield* git.createWorktree({
               cwd: repositoryPath,
               refName: start.refName,

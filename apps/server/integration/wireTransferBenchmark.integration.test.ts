@@ -75,7 +75,6 @@ import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -137,7 +136,6 @@ import * as ProcessRunner from "../src/processRunner.ts";
 import * as AgentSessionImporter from "../src/project/AgentSessionImporter.ts";
 import * as AgentSessionScanner from "../src/project/AgentSessionScanner.ts";
 import * as ManagedProjectFolders from "../src/project/ManagedProjectFolders.ts";
-import * as ProjectCloneTracker from "../src/project/ProjectCloneTracker.ts";
 import * as ProjectEnrichmentService from "../src/project/ProjectEnrichmentService.ts";
 import * as ProjectFaviconResolver from "../src/project/ProjectFaviconResolver.ts";
 import * as ProjectService from "../src/project/ProjectService.ts";
@@ -171,7 +169,6 @@ import * as StorageCleanup from "../src/storageCleanup.ts";
 import * as TerminalManager from "../src/terminal/Manager.ts";
 import * as TextGenerators from "../src/textGeneration/TextGenerators.ts";
 import * as UsageService from "../src/usage/UsageService.ts";
-import * as VcsAutomaticFetchInterval from "../src/vcs/VcsAutomaticFetchInterval.ts";
 import * as VcsProcess from "../src/vcs/VcsProcess.ts";
 import * as VcsProvisioningService from "../src/vcs/VcsProvisioningService.ts";
 import * as VcsStatusBroadcaster from "../src/vcs/VcsStatusBroadcaster.ts";
@@ -1214,15 +1211,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         headPath: () => Effect.succeed(null),
       });
 
-      const layerVcs = VcsStatusBroadcaster.layer.pipe(
-        Layer.provide(
-          Layer.succeed(
-            VcsAutomaticFetchInterval.VcsAutomaticFetchInterval,
-            Effect.succeed(Duration.hours(1)),
-          ),
-        ),
-        Layer.provide(layerGitWorkflow),
-      );
+      const layerVcs = VcsStatusBroadcaster.layer.pipe(Layer.provide(layerGitWorkflow));
 
       const layerTelemetry = Layer.effect(
         ResourceTelemetry.ResourceTelemetry,
@@ -1288,7 +1277,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(PortScanner.PortDiscovery)({ trackAgent: () => () => undefined }),
         Layer.mock(ProcessDiagnostics.ProcessDiagnostics)({}),
         Layer.mock(ProcessResourceMonitor.ProcessResourceMonitor)({}),
-        Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({}),
         Layer.mock(ProjectService.ProjectService)({
           getShell: () => Effect.succeedNone,
         }),

@@ -98,7 +98,8 @@ const makeHarness = Effect.fn("makeAntigravityDriverHarness")(function* (
   const directories = yield* resolveAntigravityInstanceDirectories(config.stateDir, instanceId);
   const profileDirectory = directories.profile;
   // Ends with the vendor CLI folder, so the driver appends nothing whatever the host PATH holds.
-  const instancePath = `${path.join(root, "instance-bin")}:${baseEnv.PATH ?? ""}:${baseEnv.HOME?.trim() || (yield* HostProcess.HomeDirectory)}/.local/bin`;
+  const instancePath = `${path.join(root, "instance-bin")}:${baseEnv.PATH ?? ""}:${root}/.local/bin`;
+  const userConfig = path.join(root, ".gemini", "config");
 
   const agentExecutables = new Set<string>();
   const makeExecutable = Effect.fn("AntigravityDriverTest.makeExecutable")(function* (
@@ -244,6 +245,7 @@ const makeHarness = Effect.fn("makeAntigravityDriverHarness")(function* (
     enabled: options.enabled ?? true,
     config: { ...AntigravityDriver.defaultConfig(), ...options.config },
     environment: [
+      { name: "HOME", value: root },
       { name: "PATH", value: instancePath },
       { name: "T3_ACP_ANTIGRAVITY", value: "1" },
       { name: "T3_ACP_REQUEST_LOG_PATH", value: requestLog },
@@ -307,6 +309,7 @@ const makeHarness = Effect.fn("makeAntigravityDriverHarness")(function* (
     fs,
     path,
     profileDirectory,
+    userConfig,
     directories,
     instancePath,
     first,
@@ -392,6 +395,12 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
       ]);
 
       // The agy CLI rejects `yolo` and `auto_edit`; it stays in `default` and T3 answers its requests.
+      expect(h.launches.at(-1)?.args).not.toContain("--log-file");
+      yield* h.fs.makeDirectory(h.userConfig, { recursive: true });
+      yield* h.fs.writeFileString(
+        h.path.join(h.userConfig, "mcp_config.json"),
+        JSON.stringify({ mcpServers: { fixture: { command: "fixture" } } }),
+      );
       h.controls.selected = yield* h.makeExecutable("runtime cli", { initialMode: "auto_edit" });
       for (const runtimeMode of ["full-access", "auto-accept-edits"] as const) {
         const requestsBefore = (yield* h.readRequests).length;

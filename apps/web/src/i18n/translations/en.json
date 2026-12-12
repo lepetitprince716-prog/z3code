@@ -3,19 +3,11 @@
   "ee478f4526b4ca8f": "Thread",
   "e059497cb4d3306a": ["Thread on ", ["machine"]],
   "921d084f1108785b": "Machine",
-  "246f4ced8ab2303e": "Fetch base branch",
   "3086508951da85a5": "Check out files",
-  "fcf990eb937638a9": "Init submodules",
   "42b05b340a956216": "Run setup script",
   "aeeabf2cdf4cabc9": "Start agent",
   "c3190af064a382a4": "Stopped by user",
   "0d152217ba893473": "Stopped by the provider",
-  "85d9772349b69d25": "Connecting",
-  "24356fad345e8d70": "Counting objects",
-  "e737c118a8c08369": "Receiving objects",
-  "ece7c59acc26a52f": "Resolving deltas",
-  "72ff7998c0bc5796": "Checking out files",
-  "f999afca00c8768e": "Stalled",
   "c1e039b61ec84041": "Your organization's Claude settings turn auto mode off.",
   "d9d985895fec59a3": "Your Claude settings turn auto mode off.",
   "ee9ff58cbf4e181d": "This project's Claude settings turn auto mode off.",
@@ -732,66 +724,6 @@
       {
         "one": ["Tried to delete ", ["count"], " project"],
         "other": ["Tried to delete ", ["count"], " projects"]
-      }
-    ]
-  ],
-  "c04f14e1b85eb47f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Cloned ", ["count"], " repository"],
-        "other": ["Cloned ", ["count"], " repositories"]
-      }
-    ]
-  ],
-  "670a4947fb72afcb": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to clone ", ["count"], " repository"],
-        "other": ["Tried to clone ", ["count"], " repositories"]
-      }
-    ]
-  ],
-  "1b6f7ac074eab833": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Asked to link ", ["count"], " environment"],
-        "other": ["Asked to link ", ["count"], " environments"]
-      }
-    ]
-  ],
-  "b47f9ea4d37a84da": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to ask to link ", ["count"], " environment"],
-        "other": ["Tried to ask to link ", ["count"], " environments"]
-      }
-    ]
-  ],
-  "89170f30e5543893": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Forgot ", ["count"], " linked environment"],
-        "other": ["Forgot ", ["count"], " linked environments"]
-      }
-    ]
-  ],
-  "cf51cb7aa9346a80": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to forget ", ["count"], " linked environment"],
-        "other": ["Tried to forget ", ["count"], " linked environments"]
       }
     ]
   ],
@@ -1873,9 +1805,6 @@
   "9d272cd97e977ff6": [["host"], " did not respond to a connection health check."],
   "6fe2a1d2cdd2b639": "It may be overloaded, asleep, or off the network.",
   "94bf1f38fc8b649e": [["host"], " did not confirm the message within 60 seconds."],
-  "43f8b64a91308514": "Git URL",
-  "6e7f53f8debf9323": "URL",
-  "ea08b989910e23f7": "Enter the full owner/repository name.",
   "b4fec19564e34b1e": "Provider status unavailable. Open Source Control settings and rescan.",
   "0511908e0194c518": [
     ["provider"],
@@ -3271,34 +3200,6 @@
       }
     ]
   ],
-  "30b0370337d33f46": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Asked to link an environment",
-        "declined": "Declined to ask to link an environment",
-        "failed": "Failed to ask to link an environment",
-        "inProgress": "Asking to link an environment",
-        "other": "Asking to link an environment",
-        "stopped": "Stopped asking to link an environment"
-      }
-    ]
-  ],
-  "ea854dbad6af20c2": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Forgot a linked environment",
-        "declined": "Declined to forget a linked environment",
-        "failed": "Failed to forget a linked environment",
-        "inProgress": "Forgetting a linked environment",
-        "other": "Forgetting a linked environment",
-        "stopped": "Stopped forgetting a linked environment"
-      }
-    ]
-  ],
   "a824388ecd1a8b4d": [
     [
       "status",
@@ -3464,20 +3365,6 @@
         "inProgress": "Deleting a project",
         "other": "Deleting a project",
         "stopped": "Stopped deleting a project"
-      }
-    ]
-  ],
-  "aed53c4b6cb58847": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Cloned a repository",
-        "declined": "Declined to clone a repository",
-        "failed": "Failed to clone a repository",
-        "inProgress": "Cloning a repository",
-        "other": "Cloning a repository",
-        "stopped": "Stopped cloning a repository"
       }
     ]
   ],
@@ -3698,8 +3585,6 @@
   "bfe15d7f26aa7012": "List workspace branches",
   "71eba0368e8e3de1": "Read environment preferences",
   "4feb18d51be76d7b": "List linked environments",
-  "5c45e4a749201072": "Ask to link an environment",
-  "a8522353343a1b62": "Forget a linked environment",
   "4dd1e2dd1d52ded5": "Update environment preferences",
   "ed540e076c53684e": "Read themes",
   "d2adc348f98c2ee6": "Set the theme",
@@ -3712,7 +3597,6 @@
   "ad8c5f05f0abd6e4": "Register a project",
   "84ec642b2291157b": "Update a project",
   "c275e8272e382a4b": "Delete a project",
-  "69cb2e4ce24a942c": "Clone a repository",
   "fa4dbbe16a2692d1": "Prepare an attachment upload",
   "3b27f87b265de32a": "Discard a pending attachment",
   "465f0a0a3fb6f95c": "Send attachments",
@@ -3963,95 +3847,25 @@
     ["port"],
     " runs on another machine that this browser can't reach."
   ],
-  "4dab407e4b5bb516": "Choose a folder on the other machine.",
-  "36ece9a6a959f73c": "Could not start the clone.",
-  "26ae99e654c28a70": "This machine",
-  "33571d2ca388952b": "no files",
-  "d5764e8fa31ebfde": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["+ ", ["count"], " file"],
-        "other": ["+ ", ["count"], " files"]
-      }
-    ]
-  ],
-  "f25b6d65dd158045": "Machine to add the project to",
-  "43679dd7aa6c6db3": "No machine available",
-  "6406dacecc1569d7": "Clone protocol",
-  "b704172cf66b46a4": ["Folder on ", ["machine"]],
-  "e8e0c22eaa1306d4": "Folder on the other machine",
-  "e713386e51caeebe": [["selected"], " of ", ["total"]],
-  "9af8c46d11370074": "None",
-  "cbc314e77b79f760": "All",
-  "fb0893d6d8c80398": "Search ignored files",
-  "5ca5c561a62a5daf": "Finding ignored files…",
-  "1332d1f048ab4a23": "No ignored files match.",
-  "6f7e44be914c0df1": "No ignored files to copy.",
-  "f60a537cb7fe8969": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Showing the first ", ["count"], " files. Search to find the rest."],
-        "other": ["Showing the first ", ["count"], " files. Search to find the rest."]
-      }
-    ]
-  ],
-  "c5d0ed9208bcdd3f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Showing the first ", ["count"], " files."],
-        "other": ["Showing the first ", ["count"], " files."]
-      }
-    ]
-  ],
-  "3d7a303d3e2151e2": "Starting…",
-  "e49538809b0d2537": ["Clone to ", ["machine"]],
-  "302c4be415537a44": "Clone to machine",
-  "db8a12ebaa37d796": "Over 1 MB",
-  "dbb08d8033f0a1a8": "Add to another machine",
-  "4ce53b9fc5d1a8ac": [
-    "Clone ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " and bring the local files git does not track."
-  ],
-  "77494a56d6315a2e": "Clone over",
-  "1c7a3992dd8e38af": "Copy ignored files",
-  "7d4bb884e519b298": "Files are copied after the clone finishes. Folders git ignores whole, like node_modules, are left out.",
-  "d15d4ce9981708e9": "Cancel",
   "10da7d087cc8511f": "Close",
   "68c3fc91482c027e": "Close (Esc)",
   "9cf217639b7829ef": "Toggle main sidebar",
   "5a5871ff4f304d82": ["Toggle main sidebar (", ["shortcut"], ")"],
   "3d57efc5e941cd4b": "Threads",
   "9ca05b5fe661652d": "Search refs...",
-  "ed84bc1fcb047d58": "Start worktree from remote",
   "abe09be0859888d6": "current",
   "35305496295eb206": "worktree",
   "741ff4e0a092e805": "remote",
   "1dc0cb0161f8c271": "default",
   "4a293e5eccd4847d": "No refs found.",
-  "24f207ab3dee1a15": "Start from remote",
-  "4cc01e8063a057e9": "Uses the latest commit of the base branch’s tracked remote branch, even if its name differs. Otherwise uses the same-named branch on origin. Uses your local branch if that remote branch is missing.",
   "688481c7d3782a33": "New worktree",
   "83a00a8b00f571db": "Current checkout",
-  "a54a9f0d562e75b2": "Recursive",
-  "6da640c1bb806b85": "Top level only",
-  "c9b52596d9e065c0": "Skip",
   "3156e97be5954f86": "Current worktree",
   "cd3933c4d1740135": "Worktree",
   "beb2286a4d9c291d": "Local checkout",
   "b1c1e5a7e24221a9": ["Previous worktree (", ["branch"], ")"],
   "f21a2cf51b1d4f5b": "Previous worktree",
   "08313078e159e90b": "Select ref",
-  "f652df7b3176c9d3": ["From ", ["branch"], " (remote)"],
   "26219f91e1ed3059": ["From ", ["branch"]],
   "3751256d2cd6d469": "Copy full path",
   "59761d631db4f3bb": "Clipboard API is unavailable while copying workspace path.",
@@ -4107,7 +3921,6 @@
     "\""
   ],
   "d4b2f7ee5a355f8b": "Workspace",
-  "52fe31800606ec22": "Add to another machine",
   "73aa44f35aa128cb": "Insight",
   "2336aeedb9bb9c14": "Note",
   "721ed4a6fdc2fd3a": "Tip",
@@ -4238,8 +4051,6 @@
   "12e3af154119250d": "Enter project path (e.g. ~/projects/my-app)",
   "01130a32d8feeee2": "Search...",
   "775104da56d9c000": "Enter path (e.g. ~/projects/my-app)",
-  "68c3690b2351b448": "Enter Git clone URL",
-  "5b6e3b63f0dad1df": ["Enter ", ["source"], " repository (", ["hint"], ")"],
   "f24a9891c7178b0b": "Change theme",
   "aecd9dc9516169d2": "File picker",
   "864582083b8105a8": "Search project contents",
@@ -4249,10 +4060,6 @@
   "ea32f6cc2405afb2": "Browse a folder on disk",
   "feb51d2aa0bc4416": "New project",
   "cf93d7faa23297bd": "Start a new Git repository from a name",
-  "51ad61d5f3c5a30e": [["source"], " repository"],
-  "50202720d8a9c7b6": "Clone from a remote URL",
-  "65c0e1f3e7dcdb5e": ["Clone ", ["source"], " ", ["hint"]],
-  "7de91e99c8908488": "Open Settings -> Source control & issues to configure this provider.",
   "98192642bb3e48bc": "Sources",
   "caa7eab3d2b45bf3": [["environment"], " is not connected."],
   "8f9283941fb0dbdb": "The selected environment is not connected.",
@@ -4292,26 +4099,16 @@
   "fcd156036dc2d6e9": "Could not change the workspace.",
   "a4c53bf5d0a7ed47": "Project folder updated",
   "89b07083f1587c13": "Thread workspace updated",
-  "e6aeb62f76f62ea7": "Repository name incomplete",
-  "981cff7e9d5799b3": "Repository lookup failed",
-  "24f2dbfdf9fed41a": "Clone unavailable",
-  "eeefe1e9227bbfae": "This connection needs permission to write source control and add projects.",
-  "3b8cc10f6d501f5b": "Clone failed",
-  "187fc7727daac71e": "Select where to clone",
   "773b27e0db18f18e": "Add existing project",
-  "ba013365eeb16a3c": "Open a folder or clone a repository",
+  "3407b8f0235afd94": "Open a folder on disk",
   "7ea4418c69b344ce": "Options",
   "ad9786acbc987855": "Create private repository",
   "6e384a750c45e36f": ["Create private repository on ", ["host"]],
   "8fba2e6a4e322633": ["Your ", ["host"], " account"],
   "e7bd97e7e42f893c": "Choose a workspace folder",
   "39db243430e8a76e": "Use folder",
-  "afeb64b247fd2852": "Create & Clone",
-  "5af4328e261126f1": "Clone",
   "81afb4e119ef782b": "Create & Add",
   "200b118f02777c45": "Add",
-  "3cdc82d6554f7846": "Continue",
-  "a5cbec569b4e2cbb": "Lookup",
   "07a2b40b2bd52db5": "Thread search is unavailable on this server.",
   "e830dd7964291ac8": "Update the server to enable it.",
   "e42d269c5e4530d6": "Unable to run command",
@@ -4319,24 +4116,17 @@
   "58dcadb35e8e5fce": "Choose a folder on the thread's machine.",
   "cf90179b9f9ca510": "Could not add WSL project",
   "8d2f1c8737f1706f": "Start the matching WSL backend, then choose the folder again.",
-  "8d74df14454ea6d5": "Choose a folder in the environment the repository is cloned into.",
   "19c0dd65fb15f5dc": "Creating",
   "50438f6f8c6a1bfd": "Create",
   "034129c5fe38c1ab": ["Create (", ["shortcut"], ")"],
-  "b3c32a92bdd14224": [["action"], " (Enter)"],
   "3d7f0127e2fee356": "Saving…",
-  "3de978c3bdd21ee5": "Cloning",
   "a43f59dc4c63b58f": "Toggle",
   "31b2ff2fd55d999b": "Select",
   "fbe4817d2282af64": ["Open in ", ["app"]],
   "dacf5e91681c0bf1": "Back",
-  "187648445dbb3bbb": "Enter a Git clone URL and press Enter to continue.",
-  "1ba8526e25ddf11d": "Enter a repository path and press Enter to look it up.",
-  "00db4a9a7aee6adb": "Choose a destination path and press Enter to clone.",
   "769c0da063acca07": "Press Enter to create this folder and add it as a project.",
   "265b5694c307f960": "Searching thread messages…",
   "e51036642a853dac": "Couldn't search thread messages.",
-  "1fe6afb5ec4534b7": "Setup Required",
   "f94fbc833a41a38e": [
     "New thread in",
     " ",
@@ -4356,7 +4146,6 @@
   "14bbcad4e392e8f7": ["Creates ", ["path"], " on ", ["environment"]],
   "6eec45bef8f0e62d": ["Goes in ", ["root"]],
   "9866fe39429ead09": ["Goes in ", ["root"], " on ", ["environment"]],
-  "640914bc91985c4c": "Repository",
   "50582c6b45965a9f": "Navigate",
   "9db16884c1c9d324": "Back",
   "480646ceb98c7163": "Close",
@@ -4381,6 +4170,7 @@
   "6443f220f6574402": ["Preview ", ["path"]],
   "32fc3d65c651252d": "Confirm action",
   "ba27d9c3929e12cb": "This action requires your confirmation.",
+  "d15d4ce9981708e9": "Cancel",
   "e74139c17fab1fa1": "Confirm",
   "e1406cb6c1428090": "Choose a valid date and time in the future.",
   "578d93cf12c118e9": "Enter a positive duration.",
@@ -4766,6 +4556,7 @@
   "5278f972c1aa05e9": "Repository",
   "138b1600461284c3": "Summary",
   "7ac14f06dcc632f3": "Pick where to host it, then point us at a repo to push to.",
+  "7de91e99c8908488": "Open Settings -> Source control & issues to configure this provider.",
   "f1a92226021b1db2": "Private",
   "e0b62c22a23eb272": "Only invited people",
   "02c77a172072fe25": "Public",
@@ -4827,7 +4618,10 @@
   "89a3fea6475d9385": ["Open ", ["path"], " in editor"],
   "b8d3d9ed62bb71cf": "Leave empty to auto-generate",
   "63a7449d504a9ef5": "Run action on default branch?",
+  "3cdc82d6554f7846": "Continue",
   "2c9f15303f6643dd": "Provider",
+  "1fe6afb5ec4534b7": "Setup Required",
+  "640914bc91985c4c": "Repository",
   "662ee5f0f9e31760": "Visibility",
   "18c4c0ec6803e392": "Advanced",
   "3c6d1caef66f3135": "Remote",
@@ -4914,17 +4708,6 @@
   "0456cc6a5159b7f9": "Open Sharing & access",
   "a9c009ddc444e832": "Dismiss",
   "5f1f54e42cd5b57a": "Previous worktree",
-  "68b22e747355ffc4": ["Cloning ", ["name"]],
-  "744985ab3a0d1e4e": "Cancel",
-  "60bbf444f2350154": "Failed to cancel clone",
-  "ca12aec1c4a4dc0d": ["Cloned ", ["name"]],
-  "a268d27673dea311": "Open project",
-  "870b48c4ace8376f": ["Cancelled cloning ", ["name"]],
-  "0d56a11efaf66ce6": ["Failed to clone ", ["name"]],
-  "84d76d3ec5a94203": "The clone failed.",
-  "6958c12e7c5bf16f": "Retry",
-  "2722434ea4c58f16": "Failed to retry clone",
-  "006696ad3b4cd3fd": "Remove project",
   "f09f5d0ff34c855e": ["Also on ", ["labels"]],
   "b288326dbc315f0e": ["On ", ["labels"]],
   "e201f553d62bbf4f": ["Unpin ", ["name"]],
@@ -5075,6 +4858,7 @@
     ],
     "..."
   ],
+  "744985ab3a0d1e4e": "Cancel",
   "599453e38fabc528": "Preparing local...",
   "409d4e3b30b7277b": "Local",
   "114edde9e2c5b90c": "Preparing worktree...",
@@ -6165,7 +5949,6 @@
   "3dbc99316ad469fa": "The pull request is not available in this environment.",
   "57f3d7b112a367d4": "This environment does not support linking this pull request.",
   "9133f5853fb54758": "Link update interrupted.",
-  "ee5d3169444bf0f9": "Failed to remove project",
   "d485924edc843cf7": "Could not start without a project",
   "21db41cd2ce37666": "Model preferences not saved",
   "66e62841a76eeb10": "Could not load saved model preferences. Try again.",
@@ -6213,20 +5996,6 @@
   "d87195520fdeccd9": "Delete thread \"this thread\"?",
   "73ea724d46b688d0": "Sidebar shown",
   "1ed74c01ee24f8c4": "Sidebar hidden",
-  "6df8a4887307f8cb": "Too large to copy.",
-  "749d60dc1975f103": [
-    "Could not copy ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " file"],
-        "other": [["count"], " files"]
-      }
-    ],
-    " to ",
-    ["target"]
-  ],
   "59090cf40cf9148a": ["Upload rejected (", ["status"], ")"],
   "490be4c634be6a14": "Upload failed",
   "7fe7519ff2e6ca4a": "Upload timed out",
@@ -8349,12 +8118,6 @@
   "23461ee9ffbb6b52": "Failed to dismiss the question.",
   "d048d81935bf7670": "Your typed text was set aside",
   "ef734a83cd2b189e": "It will be back in the composer once the question is answered.",
-  "8b16abf8ce40a955": "Cloning repository",
-  "12af31d8b5db6957": "Repository not cloned",
-  "5beb2a689598f6b9": "Copying files",
-  "1000b45bd0874a08": "Retry to bring in the repository.",
-  "64a465553433ba09": "Remove project",
-  "403ea72058c9e917": "Retry",
   "0b4734029bbd1829": "The script was deleted, but its keyboard shortcut could not be removed because permission changed.",
   "547d15c444d601ac": "The script was saved, but this connection can no longer change keyboard shortcuts.",
   "a58c31c2faf929f3": "Script not found.",
@@ -8916,6 +8679,7 @@
   "a88b5d1676f9a308": "Still connecting",
   "a57764994115b134": "Your saved settings could not be loaded.",
   "ea18b97c64846a15": "T3 Code could not confirm this workspace.",
+  "6958c12e7c5bf16f": "Retry",
   "cc423ba542c74378": "Reload",
   "2eb756ce7da7d95d": "Ready",
   "d3552539c76d387a": "Scan limit reached. Some projects or conversations may be missing.",
@@ -8939,6 +8703,7 @@
   "271368293f28803c": "Welcome",
   "6736fa884520a914": "Projects · after your first agent is ready",
   "20ef7845b99603bb": "Importing…",
+  "3d7a303d3e2151e2": "Starting…",
   "e15b25bd53fb80a4": [
     [
       "count",
@@ -11420,9 +11185,6 @@
   "d79c711ae5275da3": "Pauses background probes when a client reports low power mode.",
   "e67ee465aa5f4640": "Pause on client low power",
   "6567cec7258fcbc9": "Shared background policy",
-  "4b4f2abe09e6fc61": "Decrease Git fetch interval",
-  "77b6d6c4da179db9": "Git fetch interval in seconds",
-  "5211c9a084b5167e": "Increase Git fetch interval",
   "ff4ad0fdb7121f7d": "Decrease provider health interval",
   "87d58280a7c49e0e": "Provider health interval in seconds",
   "7c02954ce7ad1812": "Increase provider health interval",
@@ -11437,10 +11199,9 @@
   "f24af066118e0b30": "Tune background intervals and client low power behavior.",
   "e05df18a60c4310e": "Shared policy",
   "1a242d5421628927": "Controls whether background work may run after a subscribed interval fires.",
-  "77fdf9a4e5c0285d": "Refresh remote branch status in the background.",
-  "a28418c4fb8f07c2": "seconds",
   "ec045fc4902f8611": "Provider health interval",
   "edab1f88054f7179": "Refresh installed provider versions and availability. Sessions report models and sign-in status.",
+  "a28418c4fb8f07c2": "seconds",
   "d13f97c11d2f322b": "Reset all",
   "cc310b2ec0179edf": "Configure background activity",
   "949df7f9428db261": "New worktrees use this prefix followed by eight random hexadecimal characters, such as t3/4a1b2c3d. Leave empty for no prefix.",
@@ -11557,6 +11318,7 @@
   "a85d67300d52c648": "Only this machine can connect. Restart with a non-loopback host for remote pairing.",
   "4014c9f0505a6337": "Network exposure information is unavailable.",
   "f9c7065f2fcf5c40": "Enable network access",
+  "26ae99e654c28a70": "This machine",
   "49811d498a77ce28": "Primary environment",
   "7174ec78d27b54d4": "More actions for this machine",
   "70cf445fcddd0a13": "Unpin",
@@ -12561,12 +12323,6 @@
   "68ed8b9e3bc92b69": "Default permissions for new threads. Projects can override them.",
   "bd34acae7e784884": "Reset default permissions to default",
   "87116d3aa4641da2": "Default permissions",
-  "5dd232f61ab522d2": "Automatically pull",
-  "5c38d73cf458df9c": "Keeps this project's default branch current when the checkout has no local changes or commits.",
-  "46184b754fe5b194": "Keeps the default branch current when the checkout has no local changes or commits. Projects can override it.",
-  "f3615838d74a4416": "Reset default automatic pull to default",
-  "0cea10482d460bc6": "Reset automatic pull to off",
-  "4151c479194b4590": "Default automatic pull",
   "afcc7d5b90debb54": "Remove recognized agent credit lines from merge and squash messages on hosts that support it, keeping human co-authors. Includes auto-merge. Excludes merge queues, stack merges, and existing commits.",
   "ad503706e1739f5f": "Reset agent credit removal to default",
   "657c5f528413deee": "Keep agent credits",
@@ -12577,10 +12333,6 @@
   "af52f21d4bb04853": "Reset to last selected",
   "2d16a9e7dc76fa4f": "Default pull request merge method",
   "6654edf7c3238f59": "Last selected",
-  "79f4de2e5f7f5a95": "How new worktrees in this project populate git submodules.",
-  "f57d3bd76279358a": "How new worktrees populate git submodules. Projects and their t3.json can override it.",
-  "cd0d6666e9f8a577": "Reset worktree submodules to default",
-  "c6cf90f7bf8cd51f": "Worktree submodules",
   "2c2b437431e4cd1d": "No providers available",
   "561c7b30cbf698ec": "Last selected",
   "114072624c01ed47": "Searching project files…",
@@ -12639,6 +12391,7 @@
   "fcb3e06b291f007b": "Project title cannot be empty",
   "beb08f0a87c17a7a": "Failed to rename project",
   "fcd608ad734737d9": "Failed to update project icon",
+  "ee5d3169444bf0f9": "Failed to remove project",
   "e74d12d1f5e705c4": ["Failed to remove \"", ["title"], "\""],
   "f6847180c0cc3391": ["Remove checkout ", ["path"]],
   "4e7cdd98c9610cee": "Remove",
@@ -12662,6 +12415,7 @@
   "49acdb7e15af8e7b": "Danger",
   "a7e28cc09bb85621": "Remove checkout",
   "728196a992e71c49": "Remove this project everywhere",
+  "006696ad3b4cd3fd": "Remove project",
   "d58cd2a76b084587": "Deletes the selected machine's checkout entries and their threads. Other machines and files on disk are not touched.",
   "d99a4e78be52f928": [
     [
@@ -13528,9 +13282,7 @@
   "786cf46a0c226dc5": "Background activity",
   "ed2b58aa84b4ca1c": "Keep awake while agents work",
   "cdc4bd4153a3c440": "New thread mode",
-  "7977c8bfe083b169": "New worktrees start from remote",
   "31024bdb03ce8c2e": "Add project base directory",
-  "0515115a707117e7": "Clone into host folders",
   "40bd3f35b245e2d4": "Unpin confirmation",
   "266a7726c03920f2": "Archive confirmation",
   "ce96b983f10b7034": "Terminal close confirmation",
@@ -13634,8 +13386,6 @@
   "e4ca6af30278cfd4": "New projects",
   "684552d8719c3a60": "Leave empty to use \"~/\" when the Add Project browser opens.",
   "45d2bd7dfbb9f73a": "Reset add project base directory to default",
-  "54eb3ed5fa2972b7": "Clones go to github.com/owner/repo under the folder above, like ghq.",
-  "87925bc70e6eb4fb": "Reset clone into host folders to default",
   "487cb8e319034ca3": "Snooze",
   "537b13fd9a0e132a": "Automatically resume threads when their usage limits reset. You can cancel auto-resume in each thread.",
   "a2311e0445c5d648": "Snooze threads until their usage limits reset. Enable auto-resume to continue the agent after the reset.",
@@ -14783,9 +14533,6 @@
   "aa30e856573729b0": "Code blocks, diffs, file previews, and the terminal.",
   "08b028810a47dcf4": "Typography",
   "a1fdf30827883729": [["title"], " family"],
-  "cddc988a3dec56bf": "Uses the latest commit of the base branch’s tracked remote branch, even if its name differs. Otherwise uses the same-named branch on origin. Uses your local branch if that remote branch is missing.",
-  "16c4d5f3c37666d0": "Reset new worktrees start from remote to default",
-  "d013fecdabd3c75f": "Start new worktrees from remote by default",
   "f679a90b37c71003": "Creation",
   "c7dc5fc7033b8b8f": "Branches",
   "abf30d2b57772b3b": "Low",
@@ -14973,15 +14720,10 @@
   "638e14382e89a758": "subagent side chat linked thread click right panel side panel main view command ctrl middle click",
   "e53f6cbec5550e10": "resume running active interrupted work restart reboot machine crash desktop update automatically",
   "613eaeb9848690c9": "caffeinate sleep prevent stay awake power laptop lid inhibit",
-  "97da9f198299a802": "balanced performance battery saver advanced git fetch provider health refresh host power monitor idle policy",
+  "8b041ed95b14ac7a": "balanced performance battery saver advanced provider health refresh host power monitor idle policy",
   "2daed4667c7dad3b": "default workspace mode draft local worktree",
-  "bc2c491bd598d957": "Submodules",
-  "8eebb69fcd317398": "git submodule init recursive top-level none worktree t3.json",
-  "1e665270ce85b8a5": "Start from remote",
-  "67470327cb21eb7f": "new worktrees start remote origin latest fetched branch local",
   "00c6864b8b2efc98": "Add project starts in",
   "c7b97f0636ba5228": "base directory folder browser path home",
-  "3328b44c964ef58d": "ghq clone destination host owner repository root layout",
   "346ee1f3b271675a": "ask before thread pinned section",
   "0c4d2d7a98d21e38": "ask before thread second click inline action",
   "897996e9c77ad677": "ask before thread chat history",
@@ -15003,12 +14745,9 @@
   "17705d2a5c2f4986": "refresh availability versions auth state models background probes seconds off",
   "c77b761e0f68cd65": "tools mcp server add edit remove oauth",
   "6a67b74ddd11b2d1": "import mcp servers claude codex antigravity config",
-  "c20dc0afc7217fec": "auto pull default branch current checkout fast forward upstream",
   "28245cf117e2dba3": "Default merge method",
   "05687ad16a38bd2d": "pull request merge squash rebase last selected",
   "c3b53d05717c10dd": "Source control",
-  "21eb8942d936fa12": "Git fetch interval",
-  "ae890328c0aa7f00": "automatic remote branch refresh background credentials security keys seconds off",
   "3bca9688718b5015": "Worktree branch prefix",
   "16c65c70519bf509": "worktree branch prefix random hexadecimal",
   "52956114bc9bcded": "repository conventions conventional commits custom instructions commit messages change pr pull request merge request titles descriptions body style prompt write my own",

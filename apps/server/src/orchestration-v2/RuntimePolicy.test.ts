@@ -119,7 +119,6 @@ const layerWithPolicy = (
             defaultModelSelection: null,
             defaultThreadEnvMode: null,
             hasCustomTitle: false,
-            autoPull: false,
             faviconPath: null,
             projectIcon: null,
             scripts: [],

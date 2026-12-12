@@ -6,7 +6,6 @@ import {
   EnvironmentId,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadShell,
-  type SourceControlCloneRepositoryInput,
   ProjectId,
   ProviderInstanceId,
   RunId,
@@ -27,10 +26,8 @@ import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ThreadSearch from "../orchestration-v2/ThreadSearch.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
-import * as SourceControlRepositoryService from "../sourceControl/SourceControlRepositoryService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
-import * as ProjectCloneTracker from "../project/ProjectCloneTracker.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
@@ -57,7 +54,6 @@ interface Seen {
   readonly reads: ReadonlyArray<ProjectionTimelinePageOptions>;
   readonly launches: ReadonlyArray<ThreadLaunch.ThreadLaunchInput>;
   readonly projects: ReadonlyArray<ProjectService.ProjectCreateInput>;
-  readonly clones: ReadonlyArray<SourceControlCloneRepositoryInput>;
   /** Commands dispatched and delegated-task stops, as `<type> <threadId>`. */
   readonly stops: ReadonlyArray<string>;
 }
@@ -67,7 +63,6 @@ const nothingSeen: Seen = {
   reads: [],
   launches: [],
   projects: [],
-  clones: [],
   stops: [],
 };
 
@@ -179,53 +174,40 @@ const boxLaunches = (seen: Ref.Ref<Seen>) =>
       ),
   });
 
-/** B clones and registers whatever it is asked to, and records it. */
 const boxProjects = (seen: Ref.Ref<Seen>) =>
-  Layer.merge(
-    Layer.mock(ProjectService.ProjectService)({
-      getById: (id) =>
-        Effect.succeed(
-          id === boxProject
-            ? Option.some({
-                id,
-                title: "t3code",
-                workspaceRoot: "/box/t3code",
-                defaultModelSelection: null,
-                scripts: [],
-                createdAt: "2026-10-18T00:00:00.000Z",
-                updatedAt: "2026-10-18T00:00:00.000Z",
-                deletedAt: null,
-              })
-            : Option.none(),
-        ),
-      create: (input) =>
-        Ref.update(seen, (current) => ({
-          ...current,
-          projects: [...current.projects, input],
-        })).pipe(
-          Effect.as({
-            id: input.projectId,
-            title: input.title,
-            workspaceRoot: input.workspaceRoot,
-            defaultModelSelection: null,
-            scripts: [],
-            createdAt: "2026-10-18T00:00:00.000Z",
-            updatedAt: "2026-10-18T00:00:00.000Z",
-            deletedAt: null,
-          }),
-        ),
-    }),
-    Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({
-      cloneRepository: (input) =>
-        Ref.update(seen, (current) => ({ ...current, clones: [...current.clones, input] })).pipe(
-          Effect.as({
-            cwd: input.destinationPath,
-            remoteUrl: "https://github.com/pingdotgg/t3code.git",
-            repository: null,
-          }),
-        ),
-    }),
-  );
+  Layer.mock(ProjectService.ProjectService)({
+    getById: (id) =>
+      Effect.succeed(
+        id === boxProject
+          ? Option.some({
+              id,
+              title: "t3code",
+              workspaceRoot: "/box/t3code",
+              defaultModelSelection: null,
+              scripts: [],
+              createdAt: "2026-10-18T00:00:00.000Z",
+              updatedAt: "2026-10-18T00:00:00.000Z",
+              deletedAt: null,
+            })
+          : Option.none(),
+      ),
+    create: (input) =>
+      Ref.update(seen, (current) => ({
+        ...current,
+        projects: [...current.projects, input],
+      })).pipe(
+        Effect.as({
+          id: input.projectId,
+          title: input.title,
+          workspaceRoot: input.workspaceRoot,
+          defaultModelSelection: null,
+          scripts: [],
+          createdAt: "2026-10-18T00:00:00.000Z",
+          updatedAt: "2026-10-18T00:00:00.000Z",
+          deletedAt: null,
+        }),
+      ),
+  });
 
 /**
  * The orchestrator and project toolkits on B's real `/mcp`, behind its real
@@ -261,7 +243,6 @@ const serveBox = (seen: Ref.Ref<Seen>, linkSession: Ref.Ref<string>) =>
       ),
       Layer.provide(Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({})),
       Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
-      Layer.provide(Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({})),
       Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
       Layer.provide(ServerSettings.layerTest()),
       Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
@@ -302,7 +283,6 @@ const makeLaptop = Effect.gen(function* () {
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/projects" }),
     ),
     Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
-    Layer.provide(Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({})),
     Layer.provide(
       ServerConfig.layerTest(process.cwd(), { prefix: "t3-peer-forwarding-laptop-" }).pipe(
         Layer.provide(NodeServices.layer),
@@ -341,7 +321,6 @@ const makeLaptop = Effect.gen(function* () {
         Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({}),
         Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
         Layer.mock(ProjectService.ProjectService)({}),
-        Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({}),
         Layer.mock(SecretRequests.SecretRequests)({}),
         ServerSettings.layerTest(),
         // No thread here delegated to the box, so a send there is no follow-up.
@@ -541,6 +520,20 @@ it.effect("refuses what a linked environment cannot take before anything leaves"
       });
       expect(failureOf(unknown)).toMatchObject({ code: "invalid_request" });
       expect(yield* Ref.get(b.bearers)).toEqual([]);
+
+      for (const [name, args] of [
+        ["t3_project_create", { title: "local", workspaceRoot: "/projects/local" }],
+        ["t3_thread_launch", { projectId: boxProject, title: "local" }],
+      ] as const) {
+        const error = yield* Effect.flip(
+          a.call("thread:laptop-full", name, { ...args, environmentId: box.environmentId }),
+        );
+        expect(error).toBeInstanceOf(McpSchema.InvalidParams);
+        expect(error.message).toContain('Unknown argument "environmentId"');
+      }
+      expect(yield* Ref.get(b.bearers)).toEqual([]);
+      expect((yield* Ref.get(seen)).projects).toEqual([]);
+      expect((yield* Ref.get(seen)).launches).toEqual([]);
 
       // The box sees only the link's credential, so one that may not control
       // threads here may not reach them there either.

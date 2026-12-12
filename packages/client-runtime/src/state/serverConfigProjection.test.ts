@@ -155,7 +155,7 @@ describe("applyServerConfigProjection compact wire events", () => {
 
     const nextSettings = {
       ...initialSettings,
-      defaultAutoPull: true,
+      sidebarAutoSettleKeepPullRequests: true,
       worktreesDirectory: "",
     };
     const patched = applyServerConfigProjection(initial, {

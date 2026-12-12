@@ -59,29 +59,6 @@ export const SourceControlRepositoryInfo = Schema.Struct({
 });
 export type SourceControlRepositoryInfo = typeof SourceControlRepositoryInfo.Type;
 
-export const SourceControlRepositoryLookupInput = Schema.Struct({
-  provider: SourceControlProviderKind,
-  repository: TrimmedNonEmptyString,
-  cwd: Schema.optional(TrimmedNonEmptyString),
-});
-export type SourceControlRepositoryLookupInput = typeof SourceControlRepositoryLookupInput.Type;
-
-export const SourceControlCloneRepositoryInput = Schema.Struct({
-  provider: Schema.optional(SourceControlProviderKind),
-  repository: Schema.optional(TrimmedNonEmptyString),
-  remoteUrl: Schema.optional(TrimmedNonEmptyString),
-  destinationPath: TrimmedNonEmptyString,
-  protocol: Schema.optional(SourceControlCloneProtocol),
-});
-export type SourceControlCloneRepositoryInput = typeof SourceControlCloneRepositoryInput.Type;
-
-export const SourceControlCloneRepositoryResult = Schema.Struct({
-  cwd: TrimmedNonEmptyString,
-  remoteUrl: TrimmedNonEmptyString,
-  repository: Schema.NullOr(SourceControlRepositoryInfo),
-});
-export type SourceControlCloneRepositoryResult = typeof SourceControlCloneRepositoryResult.Type;
-
 export const SourceControlPublishRepositoryInput = Schema.Struct({
   cwd: TrimmedNonEmptyString,
   provider: SourceControlProviderKind,

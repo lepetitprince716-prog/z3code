@@ -136,7 +136,6 @@ import * as PeerLinks from "./peer/PeerLinks.ts";
 import * as PortScanner from "./process/PortScanner.ts";
 import * as ProcessDiagnostics from "./diagnostics/ProcessDiagnostics.ts";
 import * as ProcessResourceMonitor from "./diagnostics/ProcessResourceMonitor.ts";
-import * as ProjectCloneTracker from "./project/ProjectCloneTracker.ts";
 import * as ProjectSetupScriptRunner from "./project/ProjectSetupScriptRunner.ts";
 import * as AcpRegistrySessions from "./provider/AcpRegistrySessions.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
@@ -1580,7 +1579,6 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(PortScanner.PortDiscovery)({ trackAgent: () => () => undefined }),
   Layer.mock(ProcessDiagnostics.ProcessDiagnostics)({}),
   Layer.mock(ProcessResourceMonitor.ProcessResourceMonitor)({}),
-  Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({}),
   Layer.mock(ProjectService.ProjectService)({}),
   Layer.mock(ProjectSetupScriptRunner.ProjectSetupScriptRunner)({}),
   Layer.mock(ProjectStore.ProjectStoreV2)({}),
@@ -1860,9 +1858,11 @@ it.effect.each([
       assert.deepEqual(snapshot.config.availableEditors, []);
       assert.deepEqual(snapshot.config.remoteOpenTargets, discovery === "cached" ? targets : []);
       assert.deepEqual(snapshot.config.directEndpoints, bound);
-      assert.isFalse(snapshot.config.settings.defaultAutoPull);
+      assert.isFalse(snapshot.config.settings.sidebarAutoSettleKeepPullRequests);
       assert.deepEqual(snapshot.config.keybindings, omitKeybindings ? [] : initialKeybindings);
-      const duringDiscovery = yield* settings.updateSettings({ defaultAutoPull: true });
+      const duringDiscovery = yield* settings.updateSettings({
+        sidebarAutoSettleKeepPullRequests: true,
+      });
       const duringAck = yield* keybindings.upsertKeybindingRule({
         key: "mod+alt+y",
         command: "terminal.toggle",
@@ -4879,7 +4879,7 @@ it.effect(
         _tag: "Request",
         id: RpcMessage.RequestId("update-legacy"),
         tag: WS_METHODS.serverUpdateSettings,
-        payload: { patch: { defaultAutoPull: true } },
+        payload: { patch: { sidebarAutoSettleKeepPullRequests: true } },
         headers: Headers.empty,
       });
       const [, legacyReplyValue] = yield* Queue.take(unaryReplies);
@@ -5215,7 +5215,7 @@ it.effect(
         _tag: "Request",
         id: RpcMessage.RequestId("update-missing-digest"),
         tag: WS_METHODS.serverUpdateSettings,
-        payload: { patch: { defaultAutoPull: true }, sparseResult: true },
+        payload: { patch: { sidebarAutoSettleKeepPullRequests: true }, sparseResult: true },
         headers: Headers.empty,
       });
       const [, missingUpdateReply] = yield* Queue.take(unaryReplies);
@@ -5254,7 +5254,7 @@ it.effect(
       ) as Record<string, unknown>;
       assert.isUndefined(missingReplyWire._tag);
       assert.isUndefined(mismatchedReplyWire._tag);
-      assert.equal(missingReplyWire.defaultAutoPull, true);
+      assert.equal(missingReplyWire.sidebarAutoSettleKeepPullRequests, true);
       assert.equal(mismatchedReplyWire.promptSuggestionsEnabled, true);
 
       yield* server.write(0, {

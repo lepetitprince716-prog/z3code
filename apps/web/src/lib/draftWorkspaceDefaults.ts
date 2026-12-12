@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 
 import { type DraftId, type DraftSessionState, useComposerDraftStore } from "../composerDraftStore";
 
-type DraftWorkspaceDefault = Pick<DraftSessionState, "envMode" | "startFromOrigin">;
+type DraftWorkspaceDefault = Pick<DraftSessionState, "envMode">;
 
 interface PendingWorkspaceDefault {
   readonly projectRef: ScopedProjectRef;
@@ -92,18 +92,11 @@ export function trackPendingWorkspaceDefault(
       const draft = getDraftSession(draftId);
       if (pendingDefaults.get(draftId) !== pending || !acceptsWorkspaceDefault(draft, pending))
         return;
-      if (
-        resolved.envMode === workspace.envMode &&
-        resolved.startFromOrigin === workspace.startFromOrigin
-      )
-        return;
+      if (resolved.envMode === workspace.envMode) return;
       // A send waiting on this promise must see the resolved workspace when it resumes.
       flushSync(() =>
         setDraftThreadContext(draftId, {
           envMode: resolved.envMode,
-          ...(draft.startFromOrigin === workspace.startFromOrigin
-            ? { startFromOrigin: resolved.startFromOrigin }
-            : {}),
         }),
       );
     })

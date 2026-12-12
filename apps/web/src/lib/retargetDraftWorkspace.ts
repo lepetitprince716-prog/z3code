@@ -9,7 +9,6 @@ import type { DraftSessionState } from "../composerDraftStore";
 import { readProject, readThreadShells } from "../state/entities";
 import { readEnvironment } from "../state/environments";
 import { readUnloadedThreadCount } from "../state/olderSettledShelf";
-import { resolveNewDraftStartFromOrigin } from "./chatThreadActions";
 import { peekT3ProjectFile, readT3ProjectFile } from "./t3ProjectFileDefaults";
 
 function readWorkspaceContext(projectRef: ScopedProjectRef) {
@@ -59,10 +58,6 @@ async function newThreadWorkspace(projectRef: ScopedProjectRef, signal: AbortSig
   });
   return {
     envMode,
-    startFromOrigin: resolveNewDraftStartFromOrigin({
-      envMode,
-      newWorktreesStartFromOrigin: projectSettings.settings.newWorktreesStartFromOrigin,
-    }),
   };
 }
 
@@ -74,7 +69,7 @@ export async function retargetDraftWorkspace(
   draft: Pick<DraftSessionState, "workspaceExplicit" | "worktreePath">,
   projectRef: ScopedProjectRef,
   signal: AbortSignal,
-): Promise<{ envMode?: DraftSessionState["envMode"]; startFromOrigin?: boolean }> {
+): Promise<{ envMode?: DraftSessionState["envMode"] }> {
   return draft.workspaceExplicit || draft.worktreePath !== null
     ? {}
     : newThreadWorkspace(projectRef, signal);

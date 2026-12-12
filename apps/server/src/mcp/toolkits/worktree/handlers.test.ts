@@ -24,7 +24,6 @@ import * as GitWorkflowService from "../../../git/GitWorkflowService.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../../../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../../../project/ProjectSetupScriptRunner.ts";
-import * as ServerSettings from "../../../serverSettings.ts";
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as VcsStatusBroadcaster from "../../../vcs/VcsStatusBroadcaster.ts";
 import * as TaskFolders from "../../../workspace/TaskFolders.ts";
@@ -145,7 +144,6 @@ const handoffFrom = <A, E>(
         Layer.mock(VcsStatusBroadcaster.VcsStatusBroadcaster)({
           refreshStatus: () => Effect.die("unused"),
         }),
-        ServerSettings.layerTest(),
       ),
     ),
     Layer.provideMerge(layerTaskFoldersWithGit(state)),
@@ -183,17 +181,15 @@ const handoffFrom = <A, E>(
       Effect.provide(McpToolAccess.HandlersLayer.layer(WorktreeHandlers.layer)),
     );
     return yield* test({
-      handoff: toolkit
-        .handle("t3_worktree_handoff", { branch: "handed-off", startFromOrigin: false })
-        .pipe(
-          Stream.unwrap,
-          Stream.runCollect,
-          Effect.map(
-            (results) =>
-              results.at(-1)?.result as WorktreeMcpHandoffResult & { readonly message?: string },
-          ),
-          Effect.orDie,
+      handoff: toolkit.handle("t3_worktree_handoff", { branch: "handed-off" }).pipe(
+        Stream.unwrap,
+        Stream.runCollect,
+        Effect.map(
+          (results) =>
+            results.at(-1)?.result as WorktreeMcpHandoffResult & { readonly message?: string },
         ),
+        Effect.orDie,
+      ),
       writeLayout: fileSystem
         .writeFileString(
           path.join(project, "t3.json"),

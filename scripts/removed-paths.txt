@@ -367,6 +367,9 @@ apps/server/src/policy/managedUpdates.ts
 apps/server/src/policy/policyTemplates.test.ts
 apps/server/src/policy/policyTemplates.ts
 apps/server/src/preview/
+apps/server/src/project/ProjectCloneTracker.test.ts
+apps/server/src/project/ProjectCloneTracker.ts
+apps/server/src/project/gitCloneProgress.ts
 apps/server/src/project/threadWorkspaceRoot.ts
 apps/server/src/provider/AntigravityAuth.test.ts
 apps/server/src/provider/AntigravityAuth.ts
@@ -427,6 +430,7 @@ apps/server/src/relay/relayEnvironmentClient.ts
 apps/server/src/resourceTelemetry/DesktopTelemetryReceiver.test.ts
 apps/server/src/resourceTelemetry/DesktopTelemetryReceiver.ts
 apps/server/src/scheduledTasks/RelayDeliveryProof.ts
+apps/server/src/serverRuntimeStartup.autoPull.test.ts
 apps/server/src/serviceLauncher.test.ts
 apps/server/src/serviceLauncher.ts
 apps/server/src/speech/
@@ -447,6 +451,7 @@ apps/server/src/usage/UsageLimitSources.test.ts
 apps/server/src/usage/UsageLimitSources.ts
 apps/server/src/usage/cliproxyApi.test.ts
 apps/server/src/usage/cliproxyApi.ts
+apps/server/src/vcs/VcsAutomaticFetchInterval.ts
 apps/server/src/workflows/
 apps/server/src/zipArchive.ts
 apps/web/public/.well-known/
@@ -526,6 +531,8 @@ apps/web/src/cloud/t3ConnectState.ts
 apps/web/src/cloud/useCloudLinkController.browser.test.tsx
 apps/web/src/cloud/useCloudLinkController.ts
 apps/web/src/cloud/useT3ConnectTurnOn.ts
+apps/web/src/components/AddProjectToMachineDialog.browser.test.tsx
+apps/web/src/components/AddProjectToMachineDialog.tsx
 apps/web/src/components/ChatView.previewAttach.browser.test.tsx
 apps/web/src/components/CommandPalettePortForwardItems.tsx
 apps/web/src/components/ConnectDeviceApprovalCoordinator.tsx
@@ -534,6 +541,7 @@ apps/web/src/components/GitHubStarPrompt.tsx
 apps/web/src/components/HostedEmptyState.tsx
 apps/web/src/components/InstallT3Commands.tsx
 apps/web/src/components/ManagedPolicy.tsx
+apps/web/src/components/ProjectCloneToastCoordinator.tsx
 apps/web/src/components/ProviderUpdateLaunchNotification.logic.test.ts
 apps/web/src/components/ProviderUpdateLaunchNotification.logic.ts
 apps/web/src/components/ProviderUpdatesAction.browser.test.tsx
@@ -580,6 +588,7 @@ apps/web/src/components/chat/mcpAppDocumentLink.ts
 apps/web/src/components/chat/useAutoBalanceUpdateBanner.tsx
 apps/web/src/components/chat/useComposerImageGroups.ts
 apps/web/src/components/chat/useHandoffProject.tsx
+apps/web/src/components/chat/useProjectCloneBanner.tsx
 apps/web/src/components/chat/useProviderWorkspaceSnapshotRefresh.ts
 apps/web/src/components/clerk/BrowserManagedAuthShell.tsx
 apps/web/src/components/clerk/ClerkUserProfilePage.tsx
@@ -758,8 +767,10 @@ apps/web/src/components/usage/UsageAccessReads.tsx
 apps/web/src/components/workflows/
 apps/web/src/desktopFrontend.test.ts
 apps/web/src/guestPage.ts
+apps/web/src/hooks/useAddProjectTargets.ts
 apps/web/src/hooks/useHtmlRenderTheme.ts
 apps/web/src/hooks/useLoadBalancedEnvironment.ts
+apps/web/src/hooks/useRemoveClonedProject.ts
 apps/web/src/hooks/useStartTriage.ts
 apps/web/src/hostedPairing.test.ts
 apps/web/src/hostedPairing.ts
@@ -773,6 +784,8 @@ apps/web/src/i18n/translations/pt-BR.json
 apps/web/src/i18n/translations/ru.json
 apps/web/src/i18n/translations/sv.json
 apps/web/src/legalLinks.ts
+apps/web/src/lib/addProjectToMachine.test.ts
+apps/web/src/lib/addProjectToMachine.ts
 apps/web/src/lib/desktopSnapShot.ts
 apps/web/src/lib/openIssueLink.test.ts
 apps/web/src/lib/openIssueLink.ts
@@ -827,6 +840,7 @@ apps/web/src/state/portForwards.ts
 apps/web/src/state/preview.ts
 apps/web/src/state/previewStream.ts
 apps/web/src/state/previewTunnel.ts
+apps/web/src/state/projectClones.ts
 apps/web/src/state/relay.ts
 apps/web/src/state/threadHandoff.ts
 apps/web/src/state/waitForQuerySettled.test.ts
@@ -978,6 +992,7 @@ packages/contracts/src/milestones.ts
 packages/contracts/src/preview.ts
 packages/contracts/src/previewAutomation.ts
 packages/contracts/src/previewCapture.ts
+packages/contracts/src/projectClone.ts
 packages/contracts/src/readAloud.ts
 packages/contracts/src/relayClient.ts
 packages/contracts/src/relayHostRequests.ts
@@ -1188,6 +1203,7 @@ scripts/resolve-previous-release-tag.ts
 scripts/scenarios/archive-member-size-follows-app-language.e2e.ts
 scripts/scenarios/auto-machine-keeps-new-base.e2e.ts
 scripts/scenarios/auto-machine-uses-destination-workspace.e2e.ts
+scripts/scenarios/back-keeps-repository-lookup-dismissed.e2e.ts
 scripts/scenarios/browser-dialog-keeps-whole-emoji.e2e.ts
 scripts/scenarios/browser-history-keeps-visits-from-both-tabs.e2e.ts
 scripts/scenarios/browser-paste-keeps-whole-flag.e2e.ts
@@ -1195,10 +1211,14 @@ scripts/scenarios/browser-search-engine-read-only-in-project.e2e.ts
 scripts/scenarios/browser-tab-follows-page-title.e2e.ts
 scripts/scenarios/cancelled-thread-drop-stays-cancelled.e2e.ts
 scripts/scenarios/chat-link-modifiers.e2e.ts
+scripts/scenarios/clone-failure-after-dismissing-progress.e2e.ts
+scripts/scenarios/clone-suggests-ssh-repository-leaf.e2e.ts
 scripts/scenarios/closed-linked-thread-stays-closed-during-pairing.e2e.ts
 scripts/scenarios/closed-workflow-tab-reopens.e2e.ts
 scripts/scenarios/closing-untouched-browser-panel-floats-nothing.e2e.ts
 scripts/scenarios/device-host-test-keeps-pending-status.e2e.ts
+scripts/scenarios/dismissed-machine-clone-keeps-new-dialog.e2e.ts
+scripts/scenarios/dismissed-palette-clone-keeps-reopened-palette.e2e.ts
 scripts/scenarios/edit-from-here-dialog-buttons-fit-in-portuguese.e2e.ts
 scripts/scenarios/git-menu-branch-keeps-whole-characters.e2e.ts
 scripts/scenarios/handoff-picks-project-on-linked-machine.e2e.ts
@@ -1227,6 +1247,7 @@ scripts/scenarios/mobile-opens-a-seeded-thread.e2e.ts
 scripts/scenarios/mobile-usage-cost-follows-app-language.e2e.ts
 scripts/scenarios/new-task-draft-title-keeps-whole-characters.e2e.ts
 scripts/scenarios/reopening-browser-keeps-the-newer-thread.e2e.ts
+scripts/scenarios/repository-lookup-keeps-corrected-name.e2e.ts
 scripts/scenarios/server-preview-app-link-stops-loading.e2e.ts
 scripts/scenarios/t3-mobile.ts
 scripts/scenarios/terminal-font-size-follows-app-language.e2e.ts

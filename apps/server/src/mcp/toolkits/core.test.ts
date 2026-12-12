@@ -669,7 +669,7 @@ function scheduledTask(id: string, runtimeMode: "auto" | "full-access"): never {
     projectId: "project-a",
     threadId: null,
     schedule: { type: "interval", everyMs: 3_600_000 },
-    workspaceStrategy: { type: "worktree", baseRef: "main", startFromOrigin: true },
+    workspaceStrategy: { type: "worktree", baseRef: "main" },
     modelSelection: { instanceId: "codex", model: "gpt-5" },
     runtimeMode,
     interactionMode: "default",

@@ -85,7 +85,6 @@ const create = Effect.fnUntraced(function* (
     branch,
     projectStart: { refName: "main", baseRefName: "main" },
     baseBranch,
-    startFromOrigin: false,
     projectCommands: "permitted",
   });
 });
@@ -596,7 +595,6 @@ it.live(
               plan: plan!,
               branch: "feature",
               projectStart: { refName: "main", baseRefName: "main" },
-              startFromOrigin: false,
               projectCommands: "permitted",
             })
             .pipe(Effect.flip);

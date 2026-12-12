@@ -432,7 +432,7 @@ describe("SERVER_SETTINGS_DEFAULTS_DIGEST", () => {
     const digestInput = {
       defaults: encodedDefaults,
       nested: ["observability", "sourceControlWritingStyle", "storageCleanup"],
-      legacy: ["projectAutoPullOverrides", "projectScriptOverrides"],
+      legacy: ["projectScriptOverrides"],
     };
     expect(SERVER_SETTINGS_DEFAULTS_DIGEST).toBe(canonicalJsonDigest(digestInput));
     expect(
@@ -440,7 +440,7 @@ describe("SERVER_SETTINGS_DEFAULTS_DIGEST", () => {
         ...digestInput,
         defaults: {
           ...encodedDefaults,
-          defaultAutoPull: true,
+          sidebarAutoSettleKeepPullRequests: true,
         },
       }),
     ).not.toBe(SERVER_SETTINGS_DEFAULTS_DIGEST);
@@ -464,7 +464,7 @@ describe("sparse ServerSettings wire encoding", () => {
     const projectId = ProjectId.make("project-1");
     const customSettings = {
       ...serverNormalizedDefault,
-      defaultAutoPull: true,
+      sidebarAutoSettleKeepPullRequests: true,
       defaultThreadEnvMode: "worktree" as const,
       idleCompaction: "beforeCacheExpires" as const,
       compactIdleThreads: true,
@@ -486,12 +486,11 @@ describe("sparse ServerSettings wire encoding", () => {
         profile: "performance" as const,
         overrides: {},
       },
-      automaticGitFetchInterval: Duration.seconds(15),
       providerHealthRefreshInterval: Duration.minutes(1),
       backgroundActivityProfile: "performance" as const,
       projectSettingsOverrides: {
         [projectId]: {
-          defaultAutoPull: true,
+          sidebarAutoSettleKeepPullRequests: true,
           defaultProjectScripts: [
             {
               id: "build",
@@ -503,7 +502,6 @@ describe("sparse ServerSettings wire encoding", () => {
           ],
         },
       },
-      projectAutoPullOverrides: { [projectId]: true },
       projectScriptOverrides: {
         [projectId]: [
           {
@@ -526,7 +524,6 @@ describe("sparse ServerSettings wire encoding", () => {
 
     const sparseCustom = encodeSparseServerSettings(customSettings);
     // Legacy project override maps mirror `projectSettingsOverrides` and are omitted on the wire.
-    expect(sparseCustom).not.toHaveProperty("projectAutoPullOverrides");
     expect(sparseCustom).not.toHaveProperty("projectScriptOverrides");
     expect(sparseCustom.storageCleanup).toEqual({ worktreeOnMerge: true, logsAfterDays: 14 });
     expect(sparseCustom.observability).toEqual({
@@ -535,15 +532,13 @@ describe("sparse ServerSettings wire encoding", () => {
 
     const roundTripped = decodeSparseServerSettings(JSON.parse(JSON.stringify(sparseCustom)));
     expect(roundTripped).toEqual(customSettings);
-    expect(Duration.toMillis(roundTripped.automaticGitFetchInterval)).toBe(15_000);
     expect(Duration.toMillis(roundTripped.providerHealthRefreshInterval)).toBe(60_000);
-    expect(roundTripped.projectAutoPullOverrides).toEqual({ [projectId]: true });
     expect(roundTripped.projectScriptOverrides).toEqual(customSettings.projectScriptOverrides);
 
     // Non-derived legacy maps are preserved explicitly instead of being overwritten by derivation.
-    const divergentLegacy = { ...customSettings, projectAutoPullOverrides: {} };
+    const divergentLegacy = { ...customSettings, projectScriptOverrides: {} };
     const sparseDivergent = encodeSparseServerSettings(divergentLegacy);
-    expect(sparseDivergent.projectAutoPullOverrides).toEqual({});
+    expect(sparseDivergent.projectScriptOverrides).toEqual({});
     expect(decodeSparseServerSettings(sparseDivergent)).toEqual(divergentLegacy);
   });
 
@@ -558,21 +553,21 @@ describe("sparse ServerSettings wire encoding", () => {
         logsAfterDays: 7,
       },
     };
-    const edited = { ...initial, defaultAutoPull: true };
+    const edited = { ...initial, sidebarAutoSettleKeepPullRequests: true };
     const editPatch = diffServerSettingsWire(initial, edited);
-    expect(editPatch).toEqual({ set: { defaultAutoPull: true } });
+    expect(editPatch).toEqual({ set: { sidebarAutoSettleKeepPullRequests: true } });
     expect(applyServerSettingsWirePatch(initial, editPatch)).toEqual(edited);
 
     const resetBack = {
       ...edited,
-      defaultAutoPull: false,
+      sidebarAutoSettleKeepPullRequests: false,
       worktreesDirectory: "",
       storageCleanup: { ...DEFAULT_SERVER_SETTINGS.storageCleanup },
     };
     const resetPatch = diffServerSettingsWire(edited, resetBack);
     expect(resetPatch.set).toEqual({});
     expect(new Set(resetPatch.reset)).toEqual(
-      new Set(["defaultAutoPull", "worktreesDirectory", "storageCleanup"]),
+      new Set(["sidebarAutoSettleKeepPullRequests", "worktreesDirectory", "storageCleanup"]),
     );
     expect(applyServerSettingsWirePatch(edited, resetPatch)).toEqual(resetBack);
   });
@@ -581,7 +576,7 @@ describe("sparse ServerSettings wire encoding", () => {
     const updated = {
       ...DEFAULT_SERVER_SETTINGS,
       idleCompaction: "onReturn" as const,
-      defaultAutoPull: true,
+      sidebarAutoSettleKeepPullRequests: true,
     };
     const legacyWire = JSON.parse(JSON.stringify(encodeServerSettingsUpdateResult(updated)));
     expect(legacyWire).not.toHaveProperty("_tag");
@@ -592,7 +587,7 @@ describe("sparse ServerSettings wire encoding", () => {
     );
     expect(sparseWire).toEqual({
       _tag: "SparseServerSettings",
-      settings: { idleCompaction: "onReturn", defaultAutoPull: true },
+      settings: { idleCompaction: "onReturn", sidebarAutoSettleKeepPullRequests: true },
     });
     const decodedSparse = decodeServerSettingsUpdateResult(sparseWire);
     expect(decodedSparse).not.toHaveProperty("sparseWire");
@@ -631,9 +626,9 @@ describe("sparse ServerSettings wire encoding", () => {
         otlpMetricsEnabled: false,
         otlpLogsEnabled: false,
       },
-      sparseSettings: { defaultAutoPull: true },
+      sparseSettings: { sidebarAutoSettleKeepPullRequests: true },
     });
-    expect(compact.settings.defaultAutoPull).toBe(true);
+    expect(compact.settings.sidebarAutoSettleKeepPullRequests).toBe(true);
     expect(compact).not.toHaveProperty("sparseSettings");
   });
 
@@ -698,13 +693,15 @@ describe("sparse ServerSettings wire encoding", () => {
         ...baseCompactConfig,
         settings: encodeServerSettingsJson({
           ...DEFAULT_SERVER_SETTINGS,
-          defaultAutoPull: true,
+          sidebarAutoSettleKeepPullRequests: true,
         }),
       },
     });
     expect(fullSettings.type).toBe("compactSnapshot");
     if (fullSettings.type === "compactSnapshot") {
-      expect(expandCompactServerConfig(fullSettings.config).settings.defaultAutoPull).toBe(true);
+      expect(
+        expandCompactServerConfig(fullSettings.config).settings.sidebarAutoSettleKeepPullRequests,
+      ).toBe(true);
     }
   });
 });

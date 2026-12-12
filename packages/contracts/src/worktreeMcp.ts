@@ -10,12 +10,6 @@ export const WorktreeMcpHandoffInput = Schema.Struct({
       description: "Default: checked-out branch.",
     }),
   ),
-  startFromOrigin: Schema.optional(
-    Schema.Boolean.annotate({
-      description:
-        "True: fetch, start from the remote ref; check `startedFromOrigin`. Default: server setting.",
-    }),
-  ),
   runSetupScript: Schema.optional(
     Schema.Boolean.annotate({
       description: "Default true.",
@@ -67,7 +61,6 @@ export const WorktreeMcpHandoffResult = Schema.Struct({
   worktreePath: TrimmedNonEmptyString,
   branch: GitRefName,
   baseRef: GitRefName,
-  startedFromOrigin: Schema.Boolean,
   setupScript: WorktreeMcpSetupScriptStatus,
   continuation: WorktreeMcpContinuationStatus,
   note: Schema.String,
@@ -79,9 +72,6 @@ export const WorktreeMcpStatusResult = Schema.Struct({
   worktreePath: Schema.NullOr(TrimmedNonEmptyString),
   branch: Schema.NullOr(GitRefName),
   projectWorkspaceRoot: TrimmedNonEmptyString,
-  defaultStartFromOrigin: Schema.Boolean.annotate({
-    description: "`startFromOrigin` default for `t3_worktree_handoff`.",
-  }),
 });
 export type WorktreeMcpStatusResult = typeof WorktreeMcpStatusResult.Type;
 

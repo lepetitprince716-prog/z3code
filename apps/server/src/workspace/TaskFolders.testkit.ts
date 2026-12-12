@@ -59,7 +59,6 @@ export const layerTaskFoldersWithGit = (state: TaskFoldersTestState) => {
             .listLocalBranchNames(cwd)
             .pipe(Effect.tap(() => Effect.suspend(() => state.onBranchListing ?? Effect.void))),
         pruneWorktrees: git.pruneWorktrees,
-        fetchWorktreeBaseCommit: git.fetchWorktreeBaseCommit,
         hasCommit: ({ cwd, refName }) =>
           succeeds(cwd, ["rev-parse", "--verify", "--quiet", `${refName}^{commit}`]).pipe(
             Effect.map((commit) => commit !== null),
@@ -74,7 +73,6 @@ export const layerTaskFoldersWithGit = (state: TaskFoldersTestState) => {
     hasCustomTitle: false,
     defaultModelSelection: null,
     defaultThreadEnvMode: null,
-    autoPull: false,
     faviconPath: null,
     projectIcon: null,
     scripts: [],

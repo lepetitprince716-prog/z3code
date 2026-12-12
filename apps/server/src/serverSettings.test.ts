@@ -156,22 +156,25 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         config.settingsPath,
         `{
           "responseStreamingMode": "token",
-          "defaultAutoPull": true,
+          "sidebarAutoSettleKeepPullRequests": true,
           "projectSettingsOverrides": {
-            "legacy": { "responseStreamingMode": "token", "defaultAutoPull": true },
+            "legacy": { "responseStreamingMode": "token", "sidebarAutoSettleKeepPullRequests": true },
             "buffered": { "responseStreamingMode": "turn" },
-            "inherited": { "defaultAutoPull": false }
+            "inherited": { "sidebarAutoSettleKeepPullRequests": false }
           }
         }`,
       );
 
       const settings = yield* service.getSettings;
       assert.equal(settings.responseStreamingMode, "paragraph");
-      assert.isTrue(settings.defaultAutoPull);
+      assert.isTrue(settings.sidebarAutoSettleKeepPullRequests);
       assert.deepEqual(settings.projectSettingsOverrides, {
-        [ProjectId.make("legacy")]: { responseStreamingMode: "paragraph", defaultAutoPull: true },
+        [ProjectId.make("legacy")]: {
+          responseStreamingMode: "paragraph",
+          sidebarAutoSettleKeepPullRequests: true,
+        },
         [ProjectId.make("buffered")]: { responseStreamingMode: "turn" },
-        [ProjectId.make("inherited")]: { defaultAutoPull: false },
+        [ProjectId.make("inherited")]: { sidebarAutoSettleKeepPullRequests: false },
       });
 
       yield* service.updateSettings({ responseStreamingMode: "turn" });
@@ -1339,7 +1342,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       };
       yield* serverSettings.updateSettings({
         projectSettingsOverrides: {
-          [project]: { defaultAutoPull: false, mcpServers: { linear } },
+          [project]: { sidebarAutoSettleKeepPullRequests: false, mcpServers: { linear } },
         },
       });
 
@@ -1348,7 +1351,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       });
 
       assert.deepStrictEqual(saved.projectSettingsOverrides[project], {
-        defaultAutoPull: false,
+        sidebarAutoSettleKeepPullRequests: false,
         mcpServers: {
           // The stored secret is kept.
           linear: {
@@ -1636,19 +1639,11 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
           [legacyProject]: {
             defaultModelSelection: model,
             defaultThreadEnvMode: "worktree",
-            defaultAutoPull: true,
           },
-          [scriptedProject]: { defaultAutoPull: true, defaultProjectScripts: [script] },
+          [scriptedProject]: { defaultProjectScripts: [script] },
         },
       );
 
-      assert.deepEqual<ServerSettings["projectAutoPullOverrides"]>(
-        settings.projectAutoPullOverrides,
-        {
-          [legacyProject]: true,
-          [scriptedProject]: true,
-        },
-      );
       assert.deepEqual<ServerSettings["projectScriptOverrides"]>(settings.projectScriptOverrides, {
         [scriptedProject]: [script],
       });
@@ -1664,7 +1659,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
   );
 
   it.effect.each([
-    { label: "malformed JSON", broken: '{"defaultAutoPull": tru' },
+    { label: "malformed JSON", broken: '{"sidebarAutoSettleKeepPullRequests": tru' },
     { label: "invalid retention", broken: '{"usageHistoryRetentionDays": 0}' },
   ])("leaves settings.json with $label untouched and disables destructive defaults", ({ broken }) =>
     Effect.gen(function* () {

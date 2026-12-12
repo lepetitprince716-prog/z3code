@@ -201,7 +201,6 @@ const EMPTY_DRAFT: DraftState = {
   threadMode: "new_thread",
   workspaceMode: "worktree",
   baseRef: "",
-  startFromOrigin: true,
   existingWorktreePath: "",
   modelSelection: null,
   runtimeMode: "full-access",
@@ -1634,7 +1633,6 @@ function ScheduledTaskEditorForm({
           : {
               type: "worktree",
               baseRef: worktreeBaseRef,
-              startFromOrigin: draft.startFromOrigin,
             };
     const input: ScheduledTaskUpsertInput = {
       ...(draft.editingId ? { id: draft.editingId as ScheduledTaskId, requireExisting: true } : {}),
@@ -1700,7 +1698,6 @@ function ScheduledTaskEditorForm({
                   projectId: defaultScheduledTaskProjectId(projectsOn(next.environmentId), scope),
                   modelSelection: null,
                   baseRef: "",
-                  startFromOrigin: true,
                   existingWorktreePath: "",
                 }));
               }}
@@ -1860,10 +1857,6 @@ function ScheduledTaskEditorForm({
                 cwd={selectedProject?.workspaceRoot ?? null}
                 value={automaticBaseRefLoading ? "" : worktreeBaseRef}
                 onValueChange={(baseRef) => setDraft((current) => ({ ...current, baseRef }))}
-                startFromOrigin={draft.startFromOrigin}
-                onStartFromOriginChange={(startFromOrigin) =>
-                  setDraft((current) => ({ ...current, startFromOrigin }))
-                }
                 disabled={saving || !connected}
               />
             </Field>

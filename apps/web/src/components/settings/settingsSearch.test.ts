@@ -125,7 +125,6 @@ describe("searchSettings", () => {
 
     const gatedIds = new Set<string>([
       "follow-change-request-templates",
-      "git-fetch-interval",
       "network-access",
       "provider-health-check-interval",
       "source-control-writer-model",
