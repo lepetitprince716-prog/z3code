@@ -13,6 +13,8 @@ const CLI_RUNTIME_EXTERNAL_PREFIXES = [
 ] as const;
 
 export function isRuntimeExternalCliDependency(id: string): boolean {
+  // The HTTP guard loads undici with createRequire before the server starts.
+  if (id === "undici" || id.startsWith("undici/")) return true;
   return CLI_RUNTIME_EXTERNAL_PREFIXES.some((prefix) => id.startsWith(prefix));
 }
 

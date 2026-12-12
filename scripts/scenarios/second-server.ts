@@ -1,8 +1,9 @@
 // A second z3code server for scenarios that need another machine: its own z3code home, the replay
-// agent, and a pairing token for Settings > Connections > Add environment.
+// agent, and a pairing token for Settings > Workstations.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
+import type { Screen } from "e2e";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -16,8 +17,19 @@ import { prepareHome, SCENARIO_MACHINE_ENV, start } from "./start-app.ts";
 
 export const SECOND_HOME = `${T3_HOME}-second-environment`;
 
+export async function pairSecondServer(screen: Screen, host: string, token: string) {
+  await screen.getByRole("button", "Add workstation", { exact: true }).first().tap();
+  const dialog = screen.getByRole("dialog", "Add workstation", { exact: true });
+  await dialog.getByLabel("Pairing link or host").fill(host);
+  await dialog.getByLabel("Pairing code").fill(token);
+  await dialog.getByRole("checkbox", /^Send tasks from here/).uncheck();
+  await dialog.getByRole("button", "Add workstation", { exact: true }).tap();
+  // Adding an origin can reload the page. A closed dialog doesn't mean the session is ready.
+  await screen.getByRole("dialog", "Workstation added").waitFor({ timeout: 60_000 });
+}
+
 /** A second server on its own z3code home, running until interrupted. `--dev-url` admits the web
- * origin through CORS and registers the replay agent; `paired` gets the Add environment input. */
+ * origin through CORS and registers the replay agent; `paired` gets the workstation credentials. */
 const runSecondServer = Effect.fn("scenario.secondServer")(function* (
   devUrl: string,
   paired: (target: { readonly host: string; readonly token: string }) => void,

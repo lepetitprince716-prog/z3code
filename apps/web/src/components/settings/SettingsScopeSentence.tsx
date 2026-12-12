@@ -94,6 +94,15 @@ export function SettingsScopeSentence() {
   const project = <ProjectScopeMenu {...props} />;
   const environment = <EnvironmentScopeMenu {...props} />;
   const checkout = <CheckoutScopeMenu {...props} />;
+  if (pathname === "/settings/tools") {
+    return (
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5 px-3 sm:px-4">
+        {project}
+        {environment}
+        {hasCheckouts ? checkout : null}
+      </div>
+    );
+  }
   const onEnvironment = scope.search.machine || scope.scope.kind === "checkout";
   return (
     <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 px-3 text-sm text-muted-foreground sm:px-4">

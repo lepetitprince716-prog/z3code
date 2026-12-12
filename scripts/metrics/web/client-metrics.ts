@@ -2,12 +2,10 @@
 // Measures thread switching, right-panel cost and client memory/CPU in the real web app: a
 // production build served by a seeded server, driven by headless Chromium like a person. See
 // docs/internals/16_performance-regressions.md.
-// @effect-diagnostics nodeBuiltinImport:off - NodeHttpServer takes a node:http server, and SourceMap has no Effect counterpart.
-import * as NodeHttp from "node:http";
+// @effect-diagnostics nodeBuiltinImport:off - SourceMap has no Effect counterpart.
 import * as NodeModule from "node:module";
 
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
-import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -25,7 +23,7 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { Argument, Command, Flag } from "effect/cli";
-import { HttpClient, HttpClientResponse, HttpServer, HttpServerResponse } from "effect/http";
+import { HttpClient, HttpClientResponse } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { chromium, type Browser, type CDPSession, type Page } from "playwright-core";
 
@@ -106,27 +104,6 @@ const browserPromise = <A>(what: string, evaluate: () => Promise<A>) =>
     catch: (cause) => new MetricsError({ message: `${what}: ${describeFailure(cause)}` }),
   });
 
-const FIXTURE_PAGE = `<!doctype html>
-<title>Bench fixture</title>
-<body style="font: 16px/1.5 system-ui; margin: 2rem auto; max-width: 48rem">
-<h1>Bench fixture page</h1>
-${Array.from({ length: 30 }, (_, index) => `<h2>Section ${index + 1}</h2><p>${"A static page the server browser streams, with enough text to fill its viewport. ".repeat(6)}</p>`).join("\n")}
-</body>`;
-
-/** Serves the Browser case's page on loopback until the scope closes. */
-const serveFixturePage = Effect.gen(function* () {
-  const context = yield* Layer.build(
-    NodeHttpServer.layer(() => NodeHttp.createServer(), { port: 0, host: "127.0.0.1" }),
-  );
-  return yield* Effect.gen(function* () {
-    yield* HttpServer.serveEffect(
-      Effect.succeed(HttpServerResponse.text(FIXTURE_PAGE, { contentType: "text/html" })),
-    );
-    const { address } = yield* HttpServer.HttpServer;
-    return `http://127.0.0.1:${address._tag === "UnixPathAddress" ? 0 : address.port}/`;
-  }).pipe(Effect.provide(context));
-});
-
 /** Builds a checkout's web app for production, sourcemaps on; unminified keeps component names. */
 const buildWeb = Effect.fn("clientMetrics.buildWeb")(function* (checkout: string, minify: boolean) {
   const path = yield* Path.Path;
@@ -167,7 +144,6 @@ interface Seeded {
   readonly environmentId: string;
   readonly pairingUrl: string;
   readonly threads: Readonly<Record<ThreadName, string>>;
-  readonly fixtureUrl: string;
   /** The working thread's status from the server, `running` while its replayed turn streams. */
   readonly workingStatus: Effect.Effect<string, MetricsError>;
 }
@@ -192,9 +168,6 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
   const home = yield* fs.makeTempDirectoryScoped({ directory: root, prefix: "run-" });
   const baseDir = path.join(home, "base");
   yield* prepareHome(baseDir);
-  // Every run shares one headless-shell install, so only the first run downloads it.
-  yield* fs.makeDirectory(path.join(root, "tools"), { recursive: true });
-  yield* fs.symlink(path.join(root, "tools"), path.join(baseDir, "tools"));
   const settingsFile = path.join(baseDir, "userdata/settings.json");
   const settings = yield* fs.readFileString(settingsFile).pipe(Effect.flatMap(decodeSettings));
   const providerInstances = yield* decodeObject(settings.providerInstances);
@@ -243,9 +216,6 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
     Z3CODE_DEV_SEED: "0",
     Z3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "0",
     ...SCENARIO_MACHINE_ENV,
-    // The fake GitHub's proxy only tunnels its host; the Browser case's headless shell downloads direct.
-    NO_PROXY: `${hostEnvironment.NO_PROXY ?? ""},storage.googleapis.com`,
-    no_proxy: `${hostEnvironment.no_proxy ?? ""},storage.googleapis.com`,
   };
   const port = yield* freePort;
   const child = yield* spawner.spawn(
@@ -273,7 +243,7 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
   );
   yield* Effect.addFinalizer(() =>
     Effect.gen(function* () {
-      // Replay agents and the server's headless shell run below the server.
+      // Replay agents run below the server.
       const spawned = yield* descendantsOf(pid).pipe(Effect.orElseSucceed(() => []));
       yield* child
         .kill({ killSignal: "SIGTERM", forceKillAfter: Duration.seconds(10) })
@@ -369,8 +339,7 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
     ["long", "bench-heavy", longTurns],
     ["approval", "approval", 1],
     ["medium", "bench-heavy", 3],
-    ["browser", "bench-heavy", 3],
-    ["device", "bench-heavy", 3],
+    ["terminal-panel", "bench-heavy", 3],
   ];
   const ids = yield* Effect.forEach(
     plan,
@@ -416,7 +385,6 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
     environmentId,
     pairingUrl,
     threads,
-    fixtureUrl: yield* serveFixturePage,
     workingStatus: cli(["thread", "show", working, "--messages", "0", "--json"]).pipe(
       Effect.flatMap(({ stdout }) => decodeThreadShown(stdout)),
       Effect.map(({ thread }) => thread.status),
@@ -1090,8 +1058,7 @@ const threadOf = (name: Case): ThreadName =>
   isSwitchCase(name) ? name : INTERACTIONS[name].thread;
 
 const PANEL_LAUNCHERS: Partial<Record<ThreadName, string>> = {
-  browser: "Browser",
-  device: "Device",
+  "terminal-panel": "Terminal",
 };
 
 /** The threads whose right panel a case needs open. */
@@ -1123,14 +1090,7 @@ const openPanel = Effect.fn("clientMetrics.openPanel")(function* (
       hasText: new RegExp(`^${label}`),
     });
     await launcher.first().click({ timeout: 30_000 });
-    if (name === "browser") {
-      const address = page.getByRole("textbox", { name: "Search or enter URL" });
-      // Disabled until the server's headless shell is installed; the first run downloads it.
-      await address.fill(seeded.fixtureUrl, { timeout: 300_000 });
-      await address.press("Enter");
-      await page.getByText("Bench fixture").first().waitFor({ timeout: 240_000 });
-    }
-    await page.waitForTimeout(3_000);
+    await page.locator('[data-terminal-owner="right-panel"]').waitFor();
     if (artifacts !== undefined) {
       await page.screenshot({ path: path.join(artifacts, `${name}.png`) });
     }
@@ -1818,7 +1778,7 @@ const runCommand = Command.make(
   }),
 ).pipe(
   Command.withDescription(
-    "Build a checkout's web app, seed a server with replayed threads and a local page, and measure thread switches, interactions, memory and renderer CPU in headless Chromium.",
+    "Build a checkout's web app, seed a server with replayed threads, and measure thread switches, interactions, memory and renderer CPU in headless Chromium.",
   ),
 );
 
@@ -2025,12 +1985,11 @@ Page loads (--loads; each from a blank tab, with an empty HTTP cache and then fr
   welcome         The setup page.
 
 Thread switches (each its own thread, switched to from a small hub thread by a sidebar click):
-  short, long     Panel closed; one turn, and many heavy turns: the timeline's cost.
+  short, long     One turn or many heavy turns, with the right panel closed.
   working         A thread streaming a long replayed turn while it is switched to.
   approval        A thread waiting on an approval.
-  medium          Panel closed, the same timeline as the panel cases: their baseline.
-  browser         Browser surface on a local page.
-  device          Device surface; no device stream exists here, so it shows its empty state (light).
+  medium          Three heavy turns with the panel closed.
+  terminal-panel  The same timeline with a terminal open in the right panel.
 
 Interactions (each a few measured steps inside one thread):
   type-short, type-long   Keys typed into the composer, each key to its next paint.

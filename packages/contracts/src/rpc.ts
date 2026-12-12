@@ -523,11 +523,11 @@ const WsToolsListRpc = Rpc.make(WS_METHODS.toolsList, {
   error: Schema.Union([AgentToolsListError, ServerSettingsError, EnvironmentAuthorizationError]),
 });
 
-/** Servers the environment's agents load from their own configs, ready to add to z3code's list. */
+/** The agents' configuration files in this workstation, project or thread. */
 const WsToolsAgentMcpServersRpc = Rpc.make(WS_METHODS.toolsAgentMcpServers, {
-  payload: Schema.Struct({}),
+  payload: AgentToolsListInput,
   success: AgentMcpServers,
-  error: EnvironmentAuthorizationError,
+  error: Schema.Union([AgentToolsListError, EnvironmentAuthorizationError]),
 });
 
 const WsServerRunStorageCleanupRpc = Rpc.make(WS_METHODS.serverRunStorageCleanup, {

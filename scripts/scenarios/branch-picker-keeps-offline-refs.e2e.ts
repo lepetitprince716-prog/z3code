@@ -1,6 +1,6 @@
 import { expect } from "e2e";
 
-import { SECOND_HOME, startSecondServer } from "./second-server.ts";
+import { SECOND_HOME, pairSecondServer, startSecondServer } from "./second-server.ts";
 import { run } from "./shell.ts";
 import { makeState, runPromise, test, WEB } from "./t3.ts";
 
@@ -28,12 +28,7 @@ test(
       await runPromise(run("git", ["branch", "topic"], { cwd: project }));
 
       await t3.open("/settings/connections");
-      await screen.getByRole("button", "Add environment").tap();
-      const dialog = screen.getByRole("dialog");
-      await dialog.getByPlaceholder("backend.example.com").fill(host);
-      await dialog.getByPlaceholder("PAIRCODE").fill(token);
-      await dialog.getByRole("button", "Add environment").tap();
-      await screen.getByRole("dialog", { name: "Backend added" }).waitFor();
+      await pairSecondServer(screen, host, token);
 
       await app.open("/");
       await browser.locator("[data-draft-project-trigger]").tap();

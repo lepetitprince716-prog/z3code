@@ -836,7 +836,12 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "mcp-servers",
     title: msg("MCP servers"),
     to: "/settings/tools",
-    scope: "environment",
+  },
+  {
+    id: "project-skills",
+    title: msg("Project skills"),
+    to: "/settings/tools",
+    scope: "project",
   },
   {
     id: "workstation-note",
