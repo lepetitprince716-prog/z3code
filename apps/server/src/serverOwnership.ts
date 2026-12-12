@@ -175,7 +175,8 @@ export const acquireServerOwnership = Effect.fn("acquireServerOwnership")(functi
     let lost = lock.replacedDuringAcquire;
     let statWarningLogged = false;
     while (!lost) {
-      yield* Effect.sleep("5 seconds");
+      // Only a warning depends on it, so it checks no more often than an idle server may wake.
+      yield* Effect.sleep("1 minute");
       // Closing another descriptor for this inode releases SQLite's POSIX locks. Stat by path only.
       // Off the event loop: a synchronous stat freezes the server until the volume answers.
       const current = yield* Effect.promise(() =>

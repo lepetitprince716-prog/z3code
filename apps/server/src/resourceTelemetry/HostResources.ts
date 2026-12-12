@@ -24,7 +24,9 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as Schedule from "effect/Schedule";
+import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import * as Config from "../config.ts";
@@ -34,10 +36,15 @@ export class HostResources extends Context.Service<
   HostResources,
   {
     readonly read: Effect.Effect<HostResourcesSnapshot>;
-    /** Changes only; samples while someone listens. */
+    /**
+     * Changes only; samples while someone listens and an agent session is open, and reads calm
+     * otherwise, so an idle server takes no samples.
+     */
     readonly pressure: Stream.Stream<HostPressure>;
     /** The latest pressure, sampling once when nobody listens. */
     readonly readPressure: Effect.Effect<HostPressure>;
+    /** Held by each open agent session. */
+    readonly holdSampling: Effect.Effect<void, never, Scope.Scope>;
   }
 >()("t3/resourceTelemetry/HostResources") {}
 
@@ -1182,17 +1189,30 @@ const make = Effect.fn("makeHostResources")(function* () {
     lookup: (_key: "host") => sample(),
     timeToLive: "5 seconds",
   });
-  const pressure = yield* Stream.fromEffectSchedule(
+  const samePressure = (previous: HostPressure, next: HostPressure) =>
+    JSON.stringify(previous) === JSON.stringify(next);
+  const sampled = yield* Stream.fromEffectSchedule(
     samplePressure(),
     Schedule.spaced(PRESSURE_INTERVAL),
   ).pipe(
-    Stream.changesWith((previous, next) => JSON.stringify(previous) === JSON.stringify(next)),
+    Stream.changesWith(samePressure),
     Stream.share({ capacity: 1, strategy: "sliding", replay: 1 }),
   );
-  const readPressure = Stream.runHead(pressure).pipe(
+  const openSessions = yield* SubscriptionRef.make(0);
+  const holdSampling = Effect.acquireRelease(
+    SubscriptionRef.update(openSessions, (count) => count + 1),
+    () => SubscriptionRef.update(openSessions, (count) => count - 1),
+  );
+  const pressure = SubscriptionRef.changes(openSessions).pipe(
+    Stream.map((count) => count > 0),
+    Stream.changes,
+    Stream.switchMap((open) => (open ? sampled : Stream.make(CALM_HOST_PRESSURE))),
+    Stream.changesWith(samePressure),
+  );
+  const readPressure = Stream.runHead(sampled).pipe(
     Effect.map((latest) => (latest._tag === "Some" ? latest.value : CALM_HOST_PRESSURE)),
   );
-  return HostResources.of({ read: Cache.get(cache, "host"), pressure, readPressure });
+  return HostResources.of({ read: Cache.get(cache, "host"), pressure, readPressure, holdSampling });
 });
 
 export const layer = Layer.effect(HostResources, make());

@@ -5,9 +5,11 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as PlatformError from "effect/PlatformError";
+import * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
 import { expect, vi } from "vite-plus/test";
 import { FetchHttpClient } from "effect/http";
@@ -179,6 +181,44 @@ effectIt.effect("skips scheduled scans while no client is in the foreground", ()
     foreground = true;
     yield* TestClock.adjust(Duration.seconds(3));
     expect(lsofRuns).toBeGreaterThan(afterInitialScan);
+  }).pipe(Effect.scoped, Effect.provide(layer));
+});
+
+effectIt.effect("runs no scheduled poll while nothing retains discovery", () => {
+  let policyChecks = 0;
+  const layer = layerLsofScanner({
+    pid: () => 1234,
+    fetch: (() => Promise.resolve(new Response("not found", { status: 404 }))) as typeof fetch,
+    backgroundPolicy: Layer.mock(BackgroundPolicy.BackgroundPolicy)({
+      shouldRunOpportunisticWork: Effect.sync(() => {
+        policyChecks += 1;
+        return true;
+      }),
+    }),
+  });
+
+  return Effect.gen(function* () {
+    const scanner = yield* PortScanner.PortDiscovery;
+    yield* TestClock.adjust(Duration.minutes(1));
+    expect(policyChecks).toBe(0);
+
+    yield* scanner.retain.pipe(
+      Effect.andThen(TestClock.adjust(Duration.seconds(3))),
+      Effect.scoped,
+    );
+    const whileRetained = policyChecks;
+    expect(whileRetained).toBeGreaterThan(0);
+    yield* TestClock.adjust(Duration.minutes(1));
+    expect(policyChecks).toBe(whileRetained);
+
+    // The poll belongs to all retainers, not to the first one.
+    const first = yield* Scope.make();
+    yield* scanner.retain.pipe(Scope.provide(first));
+    yield* scanner.retain;
+    yield* Scope.close(first, Exit.void);
+    const afterFirstReleased = policyChecks;
+    yield* TestClock.adjust(Duration.seconds(3));
+    expect(policyChecks).toBeGreaterThan(afterFirstReleased);
   }).pipe(Effect.scoped, Effect.provide(layer));
 });
 

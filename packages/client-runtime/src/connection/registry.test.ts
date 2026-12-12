@@ -379,6 +379,7 @@ const makeHarness = Effect.fn("TestEnvironmentRegistry.makeHarness")(function* (
           probe: Effect.void,
           inboundFrames: Effect.succeed(0),
           awaitingReply: Effect.succeed(false),
+          requestSent: Effect.never,
           closed: Deferred.await(closed),
         } satisfies RpcSession.RpcSession),
         () => Ref.update(releasedSessions, (count) => count + 1),

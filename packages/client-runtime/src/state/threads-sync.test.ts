@@ -104,6 +104,7 @@ function testSession(
     probe: Effect.void,
     inboundFrames: Effect.succeed(0),
     awaitingReply: Effect.succeed(false),
+    requestSent: Effect.never,
     closed: Effect.never,
   };
 }

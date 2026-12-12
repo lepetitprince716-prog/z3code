@@ -129,7 +129,7 @@ apps/server/src/provider/CodexProvider.ts#runCodexVersionCommand The Codex CLI p
 apps/server/src/provider/DocumentText.ts#try z3code's own runtime running its `__document-text` helper.
 apps/server/src/provider/antigravityAuthSupport.ts#prepareAntigravityProfile z3code's own runtime running a script that checks the helper which stops the Antigravity CLI from opening a browser.
 apps/server/src/resourceTelemetry/HostResources.ts#HostResources.discoverMounts PowerShell from System32, to list volumes on Windows.
-apps/server/src/resourceTelemetry/NativeTelemetryClient.ts#resourceTelemetry.nativeTelemetryClient.make The bundled resource monitor, from the application bundle or a local build.
+apps/server/src/resourceTelemetry/NativeTelemetryClient.ts#NativeTelemetryClient.runAttempt The bundled resource monitor, from the application bundle or a local build.
 apps/server/src/terminal/Manager.ts#TerminalManager.makeWithOptions ps at a path found on PATH, to read a terminal's foreground process group.
 apps/server/src/terminal/Manager.ts#terminal.posixProcessTableSnapshot ps at a path found on PATH, to list a terminal's processes.
 apps/server/src/terminal/Manager.ts#terminal.trySpawn The user's shell for a terminal, from the settings or the system default.
@@ -157,6 +157,7 @@ packages/shared/src/shell.ts#shell.readEnvironmentFromWindowsShell The user's Wi
 scripts/check-changed.ts#vp vp or another tool the changed-files check runs for a developer.
 scripts/dev-runner.ts#dev-runner.runDevRunnerWithInput The dev runner's own command for a developer.
 scripts/dev-runner.ts#dev-runner.runRepoScript Node running a repository script for a developer.
+scripts/metrics/footprint.ts#footprint.sample Node running the built server to measure its idle footprint.
 scripts/metrics/server/server-metrics.ts#cli Node running the built server's CLI.
 scripts/metrics/server/server-metrics.ts#serverMetrics.metaFor Node printing its version for the run's metadata.
 scripts/metrics/server/server-metrics.ts#serverMetrics.prepareSeed Node running the seed script.

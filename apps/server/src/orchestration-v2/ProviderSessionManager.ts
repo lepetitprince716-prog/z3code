@@ -3860,6 +3860,10 @@ export const layerWithOptions = (
                 const releaseAgent = portDiscovery.value.trackAgent();
                 yield* Scope.addFinalizer(sessionScope, Effect.sync(releaseAgent));
               }
+              // Host pressure is sampled only while an agent session is open.
+              if (Option.isSome(hostResources)) {
+                yield* hostResources.value.holdSampling.pipe(Scope.provide(sessionScope));
+              }
               // Added before the adapter's finalizers so it runs after them: the pump drains shutdown events first.
               const sessionClosed = yield* Deferred.make<void>();
               yield* Scope.addFinalizer(sessionScope, Deferred.done(sessionClosed, Exit.void));

@@ -35,15 +35,11 @@ import { mergeGitStatusParts } from "@t3tools/shared/git";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { routineSpan } from "@t3tools/shared/observability";
 
-import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import type * as GitVcsDriver from "./GitVcsDriver.ts";
 
-const VCS_STATUS_POLL_INTERVAL = Duration.seconds(30);
 const VCS_STATUS_REFRESH_FAILURE_BASE_DELAY = Duration.seconds(30);
 const VCS_STATUS_REFRESH_FAILURE_MAX_DELAY = Duration.minutes(15);
-// Polls that publish nothing back off up to this; any published change resumes the interval.
-const VCS_STATUS_IDLE_POLL_MAX_DELAY = Duration.minutes(5);
 const VCS_STATUS_CACHE_CAPACITY = 256;
 const MAX_FAILURE_DIAGNOSTIC_VALUES = 8;
 // A held index.lock fails the read, and its removal moves no HEAD to trigger another.
@@ -220,24 +216,16 @@ interface ActiveHeadWatcher {
   readonly subscriberCount: number;
 }
 
-interface ActiveRemotePoller {
+interface ActiveRemoteRead {
   readonly fiber: Fiber.Fiber<void, never>;
   readonly subscriberCount: number;
-  readonly demandCwds: Ref.Ref<ReadonlyMap<string, number>>;
 }
 
-function remoteRefreshFailureDelay(
-  consecutiveFailures: number,
-  configuredInterval: Duration.Duration,
-) {
+function remoteRefreshFailureDelay(consecutiveFailures: number) {
   const exponent = Math.max(0, consecutiveFailures - 1);
   const backoffMs =
     Duration.toMillis(VCS_STATUS_REFRESH_FAILURE_BASE_DELAY) * Math.pow(2, exponent);
-  const cappedBackoff = Duration.min(
-    Duration.millis(backoffMs),
-    VCS_STATUS_REFRESH_FAILURE_MAX_DELAY,
-  );
-  return Duration.max(configuredInterval, cappedBackoff);
+  return Duration.min(Duration.millis(backoffMs), VCS_STATUS_REFRESH_FAILURE_MAX_DELAY);
 }
 
 export class VcsStatusBroadcaster extends Context.Service<
@@ -335,7 +323,6 @@ const normalizeCwd = (cwd: string) =>
 /** @public */
 export const make = Effect.gen(function* () {
   const workflow = yield* GitWorkflowService.GitWorkflowService;
-  const backgroundPolicy = yield* BackgroundPolicy.BackgroundPolicy;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const changesPubSub = yield* Effect.acquireRelease(
@@ -343,17 +330,8 @@ export const make = Effect.gen(function* () {
     (pubsub) => PubSub.shutdown(pubsub),
   );
   let statusRevision = 0;
-  // Per polled cwd, bumped on every published change so an idle poller can tell nothing moved.
-  const pollerActivity = new Map<string, { changes: number }>();
-  const noteActivity = (cwd: string) => {
-    const activity = pollerActivity.get(cwd);
-    if (activity) activity.changes += 1;
-  };
   const publishChange = (cwd: string, event: VcsStatusStreamEvent) =>
-    Effect.suspend(() => {
-      noteActivity(cwd);
-      return PubSub.publish(changesPubSub, { cwd, revision: ++statusRevision, event });
-    });
+    Effect.suspend(() => PubSub.publish(changesPubSub, { cwd, revision: ++statusRevision, event }));
   const branchChangesPubSub = yield* Effect.acquireRelease(
     PubSub.unbounded<{
       readonly cwd: string;
@@ -392,13 +370,12 @@ export const make = Effect.gen(function* () {
     }
     const revision = ++branchRevision;
     branches.set(cwd, { refName, isRepo, revision, observation });
-    noteActivity(cwd);
     yield* PubSub.publish(branchChangesPubSub, { cwd, refName, isRepo, revision });
   });
   const localRefreshLocks = yield* KeyedLock.make<string>();
   const cacheRef = yield* Ref.make(new Map<string, CachedVcsStatus>());
   // One permit per cwd for remote reads that write the cache. Without it a
-  // periodic poll that started before an agent creates a PR can finish after the
+  // subscription's read that started before an agent creates a PR can finish after the
   // turn-end refresh and overwrite the fresh PR with its stale `pr: null`.
   const remoteWriteLocks = yield* KeyedLock.make<string>();
   const activeRemoteReads = new Map<string, number>();
@@ -413,7 +390,7 @@ export const make = Effect.gen(function* () {
           else activeRemoteReads.set(cwd, remaining);
         }).pipe(Effect.andThen(trimCachedStatuses)),
     );
-  const pollersRef = yield* SynchronizedRef.make(new Map<string, ActiveRemotePoller>());
+  const remoteReadsRef = yield* SynchronizedRef.make(new Map<string, ActiveRemoteRead>());
   const headWatchersRef = yield* SynchronizedRef.make(new Map<string, ActiveHeadWatcher>());
   // A refresh that started after a request saw every change that request could mean, so queued
   // callers share it instead of each running git status again.
@@ -701,8 +678,6 @@ export const make = Effect.gen(function* () {
     const cached = yield* getCachedStatus(cwd);
     const refreshedLocal =
       branch !== currentBranch || cached?.local?.value.refName !== currentBranch;
-    // Read before the local refresh: a base that moves after it changes the next poll's stamp.
-    const inputStamp = branch === currentBranch && poll ? yield* poll.inputStampAfterLookup : null;
     if (refreshedLocal) {
       yield* refreshLocalStatusCore(cwd);
     }
@@ -711,35 +686,23 @@ export const make = Effect.gen(function* () {
         branch === currentBranch
           ? { branch, value, fingerprint: fingerprintStatusPart(value) }
           : null,
-      inputStamp,
       refreshedLocal,
     };
   });
 
   const refreshRemoteStatus = Effect.fn("VcsStatusBroadcaster.refreshRemoteStatus")(function* (
     cwd: string,
-    options?: {
-      /** Git inputs seen before this poller's last full local read. */
-      readonly inputsAtLocalRead?: Ref.Ref<string | null>;
-    },
   ) {
     return yield* withRemoteWriteLock(
       cwd,
       Effect.gen(function* () {
-        const inputsAtLocalRead = options?.inputsAtLocalRead;
-        const {
-          remote: remoteRead,
-          inputStamp,
-          refreshedLocal,
-        } = yield* readRemoteStatus(cwd, undefined, inputsAtLocalRead !== undefined);
+        const { remote: remoteRead, refreshedLocal } = yield* readRemoteStatus(
+          cwd,
+          undefined,
+          true,
+        );
         // Base refs and merge bases can move without changing divergence counts.
-        if (inputsAtLocalRead === undefined) {
-          if (!refreshedLocal) yield* refreshLocalStatusCore(cwd);
-        } else if (inputStamp === null || inputStamp !== (yield* Ref.get(inputsAtLocalRead))) {
-          yield* Ref.set(inputsAtLocalRead, null);
-          if (!refreshedLocal) yield* refreshLocalStatusCore(cwd);
-          yield* Ref.set(inputsAtLocalRead, inputStamp);
-        }
+        if (!refreshedLocal) yield* refreshLocalStatusCore(cwd);
         return yield* updateCachedRemoteStatus(cwd, remoteRead, { publish: true });
       }),
     );
@@ -812,195 +775,82 @@ export const make = Effect.gen(function* () {
     yield* Deferred.await(localDone);
   });
 
-  // A subscription owns this loop; keep each poll's spans out of a never-ending parent span.
-  const makeRemoteRefreshLoop = Effect.fnUntraced(function* (
-    cwd: string,
-    demandCwdsRef: Ref.Ref<ReadonlyMap<string, number>>,
-    refreshImmediately: boolean,
-  ) {
-    const consecutiveFailuresRef = yield* Ref.make(0);
-    const needsInitialRefreshRef = yield* Ref.make(refreshImmediately);
-    const inputsAtLocalReadRef = yield* Ref.make<string | null>(null);
-    // `ticks` counts intervals since the last poll; `activity` is pollerActivity when it ended.
-    const idleRef = yield* Ref.make({ streak: 0, ticks: 0, activity: 0 });
-    const activity = { changes: 0 };
-    const refreshRemoteStatusIfEnabled = Effect.gen(function* () {
-      const needsInitialRefresh = yield* Ref.get(needsInitialRefreshRef);
-      const idle = yield* Ref.updateAndGet(idleRef, (state) => ({
-        ...state,
-        ticks: state.ticks + 1,
-      }));
-      const maxIdleTicks = Math.max(
-        1,
-        Math.floor(
-          Duration.toMillis(VCS_STATUS_IDLE_POLL_MAX_DELAY) /
-            Duration.toMillis(VCS_STATUS_POLL_INTERVAL),
-        ),
-      );
-      if (
-        !needsInitialRefresh &&
-        activity.changes === idle.activity &&
-        idle.ticks < Math.min(2 ** idle.streak, maxIdleTicks)
-      ) {
-        return VCS_STATUS_POLL_INTERVAL;
-      }
-
-      const demandCwds = yield* Ref.get(demandCwdsRef);
-      const shouldRun =
-        needsInitialRefresh ||
-        (yield* Effect.forEach(
-          [...demandCwds.keys()],
-          (demandCwd) =>
-            backgroundPolicy.shouldRunScopeWork({
-              type: "vcs-status",
-              cwd: demandCwd,
-            }),
-          { concurrency: "unbounded" },
-        )).some(Boolean);
-      if (!shouldRun) {
-        return VCS_STATUS_POLL_INTERVAL;
-      }
-
-      const exit = yield* refreshRemoteStatus(cwd, {
-        inputsAtLocalRead: inputsAtLocalReadRef,
-      }).pipe(Effect.exit);
-      const changes = activity.changes;
-      if (Exit.isSuccess(exit)) {
-        yield* Ref.set(needsInitialRefreshRef, false);
-        yield* Ref.set(consecutiveFailuresRef, 0);
-        yield* Ref.set(idleRef, {
-          streak: changes === idle.activity ? Math.min(idle.streak + 1, 30) : 0,
-          ticks: 0,
-          activity: changes,
-        });
-        return VCS_STATUS_POLL_INTERVAL;
-      }
-      yield* Ref.set(idleRef, { streak: 0, ticks: 0, activity: changes });
-
+  // Nothing polls remote status: it is read when a subscription finds none cached, on explicit
+  // refreshes and checkouts, and turn ends update divergence. A failed first read retries with
+  // back-off. The subscription owns this read; keep its spans out of its parent span.
+  const readRemoteOnSubscribe = Effect.fnUntraced(function* (cwd: string) {
+    let consecutiveFailures = 0;
+    for (;;) {
+      const exit = yield* Effect.updateService(
+        refreshRemoteStatus(cwd),
+        References.TracerSpanAnnotations,
+        (annotations) => ({ ...annotations, ...routineSpan }),
+      ).pipe(Effect.exit);
+      if (Exit.isSuccess(exit)) return;
       const interruptionReasons = exit.cause.reasons.filter(Cause.isInterruptReason);
       if (interruptionReasons.length > 0) {
         return yield* Effect.failCause(Cause.fromReasons<never>(interruptionReasons));
       }
-
-      const consecutiveFailures = yield* Ref.updateAndGet(
-        consecutiveFailuresRef,
-        (count) => count + 1,
-      );
-      const nextDelay = remoteRefreshFailureDelay(consecutiveFailures, VCS_STATUS_POLL_INTERVAL);
+      consecutiveFailures += 1;
+      const nextDelay = remoteRefreshFailureDelay(consecutiveFailures);
       yield* Effect.logWarning("VCS remote status refresh failed", {
         cwdLength: cwd.length,
         ...remoteRefreshFailureDiagnostics(exit.cause),
         consecutiveFailures,
         nextDelayMs: Duration.toMillis(nextDelay),
       });
-      return nextDelay;
-    });
-
-    if (!refreshImmediately) yield* Effect.sleep(VCS_STATUS_POLL_INTERVAL);
-
-    pollerActivity.set(cwd, activity);
-    // Each idle poll runs about ten fast Git processes; let the local trace file sample them.
-    return yield* Effect.updateService(
-      refreshRemoteStatusIfEnabled,
-      References.TracerSpanAnnotations,
-      (annotations) => ({ ...annotations, ...routineSpan }),
-    ).pipe(
-      Effect.repeat(
-        Schedule.identity<Duration.Duration>().pipe(
-          Schedule.addDelay(({ output: delay }) => Effect.succeed(delay)),
-        ),
-      ),
-      Effect.asVoid,
-      Effect.ensuring(
-        Effect.sync(() => {
-          if (pollerActivity.get(cwd) === activity) pollerActivity.delete(cwd);
-        }),
-      ),
-    );
+      yield* Effect.sleep(nextDelay);
+    }
   });
 
-  const retainRemotePoller = Effect.fn("VcsStatusBroadcaster.retainRemotePoller")(function* (
+  const retainRemoteRead = Effect.fn("VcsStatusBroadcaster.retainRemoteRead")(function* (
     cwd: string,
-    demandCwd: string,
-    refreshImmediately: boolean,
+    readNow: boolean,
   ) {
-    yield* SynchronizedRef.modifyEffect(pollersRef, (activePollers) => {
-      const existing = activePollers.get(cwd);
+    yield* SynchronizedRef.modifyEffect(remoteReadsRef, (activeReads) => {
+      const existing = activeReads.get(cwd);
       if (existing) {
-        return Ref.update(existing.demandCwds, (demandCwds) => {
-          const next = new Map(demandCwds);
-          next.set(demandCwd, (next.get(demandCwd) ?? 0) + 1);
-          return next;
-        }).pipe(
-          Effect.map(() => {
-            const nextPollers = new Map(activePollers);
-            nextPollers.set(cwd, {
-              ...existing,
-              subscriberCount: existing.subscriberCount + 1,
-            });
-            return [undefined, nextPollers] as const;
+        return Effect.succeed([
+          undefined,
+          new Map(activeReads).set(cwd, {
+            ...existing,
+            subscriberCount: existing.subscriberCount + 1,
           }),
-        );
+        ] as const);
       }
-
-      return Ref.make<ReadonlyMap<string, number>>(new Map([[demandCwd, 1]])).pipe(
-        Effect.flatMap((demandCwds) =>
-          makeRemoteRefreshLoop(cwd, demandCwds, refreshImmediately).pipe(
-            Effect.forkIn(broadcasterScope),
-            Effect.map((fiber) => {
-              const nextPollers = new Map(activePollers);
-              nextPollers.set(cwd, {
-                fiber,
-                subscriberCount: 1,
-                demandCwds,
-              });
-              return [undefined, nextPollers] as const;
-            }),
-          ),
+      return (readNow ? readRemoteOnSubscribe(cwd) : Effect.void).pipe(
+        Effect.forkIn(broadcasterScope),
+        Effect.map(
+          (fiber) =>
+            [undefined, new Map(activeReads).set(cwd, { fiber, subscriberCount: 1 })] as const,
         ),
       );
     });
   });
 
-  const releaseRemotePoller = Effect.fn("VcsStatusBroadcaster.releaseRemotePoller")(function* (
+  const releaseRemoteRead = Effect.fn("VcsStatusBroadcaster.releaseRemoteRead")(function* (
     cwd: string,
-    demandCwd: string,
   ) {
-    const pollerToInterrupt = yield* SynchronizedRef.modifyEffect(pollersRef, (activePollers) => {
-      const existing = activePollers.get(cwd);
-      if (!existing) {
-        return Effect.succeed([null, activePollers] as const);
-      }
-
+    const readToInterrupt = yield* SynchronizedRef.modify(remoteReadsRef, (activeReads) => {
+      const existing = activeReads.get(cwd);
+      if (!existing) return [null, activeReads] as const;
       if (existing.subscriberCount > 1) {
-        return Ref.update(existing.demandCwds, (demandCwds) => {
-          const nextDemandCwds = new Map(demandCwds);
-          const count = nextDemandCwds.get(demandCwd) ?? 0;
-          if (count <= 1) {
-            nextDemandCwds.delete(demandCwd);
-          } else {
-            nextDemandCwds.set(demandCwd, count - 1);
-          }
-          return nextDemandCwds;
-        }).pipe(
-          Effect.as([
-            null,
-            new Map(activePollers).set(cwd, {
-              ...existing,
-              subscriberCount: existing.subscriberCount - 1,
-            }),
-          ] as const),
-        );
+        return [
+          null,
+          new Map(activeReads).set(cwd, {
+            ...existing,
+            subscriberCount: existing.subscriberCount - 1,
+          }),
+        ] as const;
       }
-
-      return Effect.succeed([
+      return [
         existing.fiber,
-        new Map([...activePollers].filter(([activeCwd]) => activeCwd !== cwd)),
-      ] as const);
+        new Map([...activeReads].filter(([activeCwd]) => activeCwd !== cwd)),
+      ] as const;
     });
 
-    if (pollerToInterrupt) {
-      yield* Fiber.interrupt(pollerToInterrupt).pipe(Effect.ignore);
+    if (readToInterrupt) {
+      yield* Fiber.interrupt(readToInterrupt).pipe(Effect.ignore);
     }
   });
 
@@ -1378,16 +1228,15 @@ export const make = Effect.gen(function* () {
         const initialLocal = cachedStatus?.local?.value ?? loadedLocal;
         const initialRemote = cachedStatus?.remote?.value ?? null;
         if (input.includeRemote !== false) {
-          yield* retainRemotePoller(
+          yield* retainRemoteRead(
             cwd,
-            input.cwd,
             cachedStatus?.remote === null || cachedStatus?.remote === undefined,
           );
         }
         const release =
           input.includeRemote === false
             ? Effect.void
-            : releaseRemotePoller(cwd, input.cwd).pipe(Effect.ignore, Effect.asVoid);
+            : releaseRemoteRead(cwd).pipe(Effect.ignore, Effect.asVoid);
 
         const omitWorkingTreeFiles = input.omitWorkingTreeFiles === true;
         const initial = { local: initialLocal, remote: initialRemote };

@@ -35,7 +35,10 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Semaphore from "effect/Semaphore";
 import * as ServerConfig from "./config.ts";
-import { watchDirectoryReplacements } from "./watchDirectoryReplacements.ts";
+import {
+  REPLACEMENT_PROBE_INTERVAL,
+  watchDirectoryReplacements,
+} from "./watchDirectoryReplacements.ts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { resolveSymlinkTarget } from "@t3tools/shared/symlink";
 import { fromJsonStringPretty, fromLenientJson } from "@t3tools/shared/schemaJson";
@@ -682,14 +685,15 @@ const make = Effect.gen(function* () {
         ),
       );
     };
-    // A link further along the chain is replaced where no watch here sees it, so poll for it.
+    // A link further along the chain is replaced where no watch here sees it, so probe for it
+    // at the same slow pace as a replaced directory.
     const linkTargetWatch = Stream.unwrap(
       Effect.gen(function* () {
         const linkTargetPath = yield* resolveLinkTarget;
         const retargeted =
           linkTargetPath === keybindingsConfigPathResolved
             ? Stream.never
-            : Stream.tick("1 second").pipe(
+            : Stream.tick(REPLACEMENT_PROBE_INTERVAL).pipe(
                 Stream.mapEffect(() => resolveLinkTarget),
                 Stream.filter((next) => next !== linkTargetPath),
                 Stream.as(true),

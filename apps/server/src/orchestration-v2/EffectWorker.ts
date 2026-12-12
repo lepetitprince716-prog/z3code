@@ -1080,7 +1080,9 @@ export interface OrchestrationEffectDaemonOptions {
 }
 
 const DEFAULT_EFFECT_WORKER_CONCURRENCY = 4;
-const DEFAULT_EFFECT_WORKER_LIVENESS_POLL_INTERVAL_MS = 30_000;
+const DEFAULT_EFFECT_WORKER_LIVENESS_POLL_INTERVAL_MS = 5 * 60_000;
+// Retry deadlines are wall-clock times; a shorter sleep keeps a machine sleep from delaying them long.
+const MAX_DEADLINE_SLEEP_MS = 60_000;
 // A provider request can go unanswered indefinitely. After this wait the slot claims other work
 // while the execution keeps its running row (which blocks its own thread) and settles it later.
 const EFFECT_WORKER_SLOT_WAIT = Duration.seconds(30);
@@ -1101,8 +1103,10 @@ export const runDaemonWithOptions = (options: OrchestrationEffectDaemonOptions =
         : DEFAULT_EFFECT_WORKER_LIVENESS_POLL_INTERVAL_MS;
       // Title generation can run for minutes; leave at least one worker free for turn work.
       const claimLimits = concurrency > 1 ? { maxRunningTitleGenerations: concurrency - 1 } : {};
-      // Notifications wake promptly; availableAt persists retry timing, and liveness polling recovers missed wakeups.
-      const runWorker = Effect.gen(function* () {
+      // Notifications wake promptly; availableAt persists retry timing, and the first worker's
+      // liveness poll recovers missed wakeups, so an idle server holds one slow timer.
+      // Untraced: a worker runs for the daemon's lifetime, so its span would never end.
+      const runWorker = Effect.fnUntraced(function* (polls: boolean) {
         while (true) {
           const attempt = yield* worker.runOnce(claimLimits).pipe(
             Effect.map((worked) => (worked ? ("worked" as const) : ("idle" as const))),
@@ -1139,21 +1143,26 @@ export const runDaemonWithOptions = (options: OrchestrationEffectDaemonOptions =
             );
           const now = DateTime.toEpochMillis(yield* DateTime.now);
           const sleepMs = Option.match(nextClaimableAt, {
-            onNone: () => livenessPollIntervalMs,
+            onNone: () => (polls ? livenessPollIntervalMs : undefined),
             onSome: (availableAt) => {
               const untilAvailable = DateTime.toEpochMillis(availableAt) - now;
-              return Math.min(livenessPollIntervalMs, untilAvailable > 0 ? untilAvailable : 25);
+              if (untilAvailable <= 0) return 25;
+              // Every worker meets a near deadline; the polling worker alone watches a far one.
+              if (untilAvailable <= MAX_DEADLINE_SLEEP_MS) return untilAvailable;
+              return polls ? Math.min(MAX_DEADLINE_SLEEP_MS, livenessPollIntervalMs) : undefined;
             },
           });
           yield* Effect.raceFirst(
             worker.awaitWork.pipe(Effect.as("notified" as const)),
-            Effect.sleep(Duration.millis(sleepMs)).pipe(Effect.as("scheduled" as const)),
+            sleepMs === undefined
+              ? Effect.never
+              : Effect.sleep(Duration.millis(sleepMs)).pipe(Effect.as("scheduled" as const)),
           );
         }
       });
 
       return yield* Effect.all(
-        Array.from({ length: concurrency }, () => runWorker),
+        Array.from({ length: concurrency }, (_, index) => runWorker(index === 0)),
         {
           concurrency: "unbounded",
           discard: true,

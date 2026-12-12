@@ -270,6 +270,9 @@ const makeHarness = Effect.fn("TestConnectionHarness.make")(function* (options?:
         probe: options?.probe?.(attempt) ?? Effect.void,
         inboundFrames: options?.inboundFrames ?? Effect.succeed(0),
         awaitingReply: options?.awaitingReply?.(attempt) ?? Effect.succeed(false),
+        requestSent: (options?.awaitingReply?.(attempt) ?? Effect.succeed(false)).pipe(
+          Effect.flatMap((awaiting) => (awaiting ? Effect.void : Effect.never)),
+        ),
         closed: Deferred.await(closed),
       } satisfies RpcSession.RpcSession),
       () =>
@@ -1025,6 +1028,28 @@ describe("EnvironmentSupervisor", () => {
         (state) => state.phase === "connected" && state.generation === 2,
       );
       expect(yield* Ref.get(harness.hostChecks)).toHaveLength(5);
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect("watches an idle connected socket without reading it on a timer", () =>
+    Effect.gen(function* () {
+      let frameReads = 0;
+      const harness = yield* makeHarness({
+        prepare: (_attempt, target) => Effect.succeed(preparedFor(target)),
+        initialConfig: () => Effect.succeed(PROBE_CAPABLE_CONFIG),
+        inboundFrames: Effect.sync(() => {
+          frameReads += 1;
+          return 0;
+        }),
+      });
+      const supervisor = yield* EnvironmentSupervisor.make(LAN_ENTRY, {
+        initiallyDesired: true,
+      }).pipe(Effect.provide(harness.dependencies));
+
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+      yield* TestClock.adjust("10 minutes");
+      expect(frameReads).toBe(0);
+      expect(yield* Ref.get(harness.sessionCount)).toBe(1);
     }).pipe(Effect.provide(TestClock.layer())),
   );
 

@@ -13,6 +13,10 @@ import * as PlatformError from "effect/PlatformError";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 
+export const REPLACEMENT_PROBE_INTERVAL = "1 minute";
+// Rebuilding an unwatchable directory backs off to once per this many probes.
+const MAX_RETRY_PROBES = 16;
+
 /** Buffer parent events before opening the child watch so a replacement cannot strand it. */
 export const watchDirectoryReplacements = <R>(
   watchParent: (ready: Deferred.Deferred<void>) => Stream.Stream<unknown, unknown>,
@@ -137,8 +141,9 @@ export const watchDirectoryPath = (
 
         const fileIdentity = (info: FileSystem.File.Info) =>
           `${info.dev}:${info.ino.valueOrUndefined}:${info.birthtime.valueOrUndefined?.getTime()}`;
-        // One probe per second catches replacements the watches cannot see: a link target's
+        // One probe per minute catches replacements the watches cannot see: a link target's
         // ancestors, or the entry becoming a link before macOS has armed the parent watch.
+        // Such a swap is rare, so it may take a minute to show rather than wake an idle server.
         // A missing entry probes as null and a link whose target is missing as "".
         const identity = fs.lstat(entry).pipe(
           Effect.flatMap((info) => {
@@ -160,7 +165,7 @@ export const watchDirectoryPath = (
           (ready) => {
             let retryDelay = 1;
             let nextRetry = 0;
-            return Stream.tick("1 second").pipe(
+            return Stream.tick(REPLACEMENT_PROBE_INTERVAL).pipe(
               Stream.mapEffect(() => identity),
               Stream.zipWithIndex,
               Stream.mapEffect(([current, tick]) =>
@@ -180,7 +185,7 @@ export const watchDirectoryPath = (
                   if (!childEnded || !current || tick < nextRetry) return false;
 
                   // A stable inode can stay unwatchable due to permissions or OS watch limits.
-                  retryDelay = Math.min(60, retryDelay * 2);
+                  retryDelay = Math.min(MAX_RETRY_PROBES, retryDelay * 2);
                   nextRetry = tick + retryDelay;
                   return true;
                 }),

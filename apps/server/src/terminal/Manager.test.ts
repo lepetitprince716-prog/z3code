@@ -1327,6 +1327,40 @@ it.layer(
     }).pipe(Effect.provide(TestClock.layer())),
   );
 
+  it.effect("reads the process table once a minute for an idle shell until it prints", () =>
+    Effect.gen(function* () {
+      const shell = { pid: 9000, ppid: 1, name: "zsh" };
+      let table = [shell];
+      let queries = 0;
+      const { manager, ptyAdapter, getEvents } = yield* createManager(5, {
+        subprocessPollIntervalMs: 1_000,
+        processKillGraceMs: 0,
+        processTable: Effect.sync(() => {
+          queries += 1;
+          return table;
+        }),
+      }).pipe(Effect.provide(layerWithHostPlatform("linux")));
+      yield* manager.open(openInput());
+
+      yield* TestClock.adjust("1 minute");
+      queries = 0;
+      yield* TestClock.adjust("10 minutes");
+      expect(queries).toBeGreaterThanOrEqual(9);
+      expect(queries).toBeLessThanOrEqual(11);
+
+      table = [shell, { pid: 200, ppid: 9000, name: "node" }];
+      ptyAdapter.processes[0]!.emitData("$ node\r\n");
+      queries = 0;
+      yield* TestClock.adjust("1 second");
+      expect(queries).toBe(1);
+      const activity = (yield* getEvents).flatMap((event) =>
+        event.type === "activity" && event.hasRunningSubprocess ? [event.label] : [],
+      );
+      expect(activity).toEqual(["node"]);
+      yield* manager.close({ threadId: "thread-1" });
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
   // Answers process-table queries after `queryDuration`, honoring the caller's
   // timeout the way ProcessRunner's `timedOutResult` mode does.
   const slowProcessTable = (
