@@ -44,7 +44,7 @@ const TERMINAL_RUN_STATUSES = ["completed", "interrupted", "failed", "cancelled"
 const decodeAccessToken = Schema.decodeUnknownSync(AuthAccessTokenResult);
 const decodeTicket = Schema.decodeUnknownSync(Schema.Struct({ ticket: Schema.String }));
 
-export interface DriveStep {
+interface DriveStep {
   readonly name: string;
   ok: boolean;
   error?: string;
@@ -54,7 +54,12 @@ export interface DriveResult {
   readonly steps: ReadonlyArray<DriveStep>;
   readonly serverLog: string;
   readonly refusals?: ServerNetworkDiagnosticsResult["refusals"];
-  readonly exit?: { readonly code: number | null; readonly signal: string | null };
+  /** `stopped` is whether the driver had sent SIGTERM when the server exited. */
+  readonly exit?: {
+    readonly code: number | null;
+    readonly signal: string | null;
+    readonly stopped: boolean;
+  };
 }
 
 const formatError = (error: unknown) =>
@@ -150,15 +155,16 @@ export const drive = async (options: {
       stdio: ["ignore", "pipe", "pipe"],
     },
   );
+  let stopped = false;
   const exited = new Promise<NonNullable<DriveResult["exit"]>>((resolve) =>
-    server.once("exit", (code, signal) => resolve({ code, signal })),
+    server.once("exit", (code, signal) => resolve({ code, signal, stopped })),
   );
   let output = "";
   const token = new Promise<string>((resolve, reject) => {
     const onData = (chunk: Buffer) => {
       NodeFS.appendFileSync(serverLog, chunk);
       output += chunk.toString();
-      const match = /^Token: (\S+)$/m.exec(output);
+      const match = /^Token: (\S+)\r?\n/m.exec(output);
       if (match?.[1]) resolve(match[1]);
     };
     server.stdout.on("data", onData);
@@ -310,6 +316,7 @@ export const drive = async (options: {
     await Effect.runPromise(Scope.close(scope, Exit.void));
     if (server.exitCode === null && server.signalCode === null) {
       exit = await step("stop the server", 15, () => {
+        stopped = true;
         server.kill("SIGTERM");
         return exited;
       }).catch(() => {

@@ -20,6 +20,8 @@
         "prove-scenario.ts",
         "scenarios/*.ts",
         "setup-worktree.ts",
+        // CI runs the egress check by path, and it starts its probes and driver by path.
+        "egress-check/{run,drive,dns-sink,proxy-sink,self-test-client}.ts",
       ],
     },
     "apps/server": {

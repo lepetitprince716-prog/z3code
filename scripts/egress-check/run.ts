@@ -219,7 +219,7 @@ const runInNamespace = async () => {
 
     const runWork = NodePath.join(work, "run");
     // Above the sum of the driver's own step deadlines.
-    await runUser(
+    const driverExit = await runUser(
       "the driver",
       215,
       asUser(
@@ -231,9 +231,11 @@ const runInNamespace = async () => {
         JSON.stringify(serverEnv),
       ),
     );
-    const result = JSON.parse(
-      NodeFS.readFileSync(NodePath.join(runWork, "result.json"), "utf8"),
-    ) as DriveResult;
+    const resultFile = NodePath.join(runWork, "result.json");
+    if (!NodeFS.existsSync(resultFile)) {
+      throw new Error(`the driver exited with code ${driverExit} before it wrote ${resultFile}`);
+    }
+    const result = JSON.parse(NodeFS.readFileSync(resultFile, "utf8")) as DriveResult;
     // Stopping the proxy listener records connections still open.
     for (const sink of sinks.splice(0)) await sink.stop();
     const evidence = readEvidence(dnsRecords, proxyRecords);

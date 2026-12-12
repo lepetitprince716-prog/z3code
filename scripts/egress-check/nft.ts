@@ -5,7 +5,7 @@ export const TABLE = "egress_check";
 
 // What the kernel sends by itself when an interface comes up: neighbour discovery and multicast
 // listener reports. Counted apart and printed, never judged.
-export const KERNEL_ICMPV6_TYPES = [
+const KERNEL_ICMPV6_TYPES = [
   "nd-router-solicit",
   "nd-neighbor-solicit",
   "nd-neighbor-advert",
@@ -24,8 +24,8 @@ const DESTINATION_SETS = {
 export const ruleset = () => `table inet ${TABLE}
 delete table inet ${TABLE}
 table inet ${TABLE} {
-  counter violations {}
-  counter kernel_icmpv6 {}
+  counter violations { packets 0 bytes 0 }
+  counter kernel_icmpv6 { packets 0 bytes 0 }
 ${Object.entries(DESTINATION_SETS)
   .map(([name, type]) => `  set ${name} { type ${type}; flags dynamic; size 4096; }`)
   .join("\n")}

@@ -7,7 +7,7 @@ const passing: DriveResult = {
   steps: [{ name: "start the built server", ok: true }],
   serverLog: "server.log",
   refusals: { total: 0, recent: [] },
-  exit: { code: 0, signal: null },
+  exit: { code: 130, signal: null, stopped: true },
 };
 
 describe("judge", () => {
@@ -37,7 +37,7 @@ describe("judge", () => {
               { time: 0, protocol: "tcp", host: "198.51.100.7", port: 443, callSite: "at f (x:1)" },
             ],
           },
-          exit: { code: 1, signal: null },
+          exit: { code: 1, signal: null, stopped: true },
         },
         serverLog: "[12:00:00.000] ERROR (#9): boom\nnot a record: ERROR in prose\n",
         namespace: {
@@ -81,10 +81,16 @@ describe("judge", () => {
     ]);
   });
 
-  it("fails a server that had to be killed", () => {
+  it("fails a server that had to be killed or exited on its own", () => {
     const { exit: _, ...killed } = passing;
     expect(judge({ drive: killed, serverLog: "" })).toEqual([
       "The server did not stop on SIGTERM and was killed",
     ]);
+    expect(
+      judge({
+        drive: { ...passing, exit: { code: 0, signal: null, stopped: false } },
+        serverLog: "",
+      }),
+    ).toEqual(["The server exited before it was stopped: code 0, signal null"]);
   });
 });

@@ -14,7 +14,7 @@ export type DnsQuery =
 
 const HEADER_LENGTH = 12;
 
-export const parseQuestion = (message: Buffer) => {
+const parseQuestion = (message: Buffer) => {
   let offset = HEADER_LENGTH;
   const labels: Array<string> = [];
   for (let length = message.readUInt8(offset); length !== 0; length = message.readUInt8(offset)) {
@@ -26,7 +26,7 @@ export const parseQuestion = (message: Buffer) => {
 };
 
 /** The query's header and question with QR, RA and RCODE 3 (NXDOMAIN) set and no records. */
-export const nxdomainReply = (query: Buffer, questionEnd: number) => {
+const nxdomainReply = (query: Buffer, questionEnd: number) => {
   const reply = Buffer.from(query.subarray(0, questionEnd));
   // Keeps the opcode and RD bits of the query.
   reply.writeUInt16BE(0x8000 | (query.readUInt16BE(2) & 0x7900) | 0x0080 | 3, 2);

@@ -7,18 +7,18 @@ import * as NodeDns from "node:dns";
 
 import { SELF_TEST } from "./verdict.ts";
 
+// A failed send is printed, not thrown, so the other probes still get their part.
 const send = (type: "udp4" | "udp6", address: string) =>
-  new Promise<void>((resolve, reject) => {
+  new Promise<string>((resolve) => {
     const socket = NodeDgram.createSocket(type);
     socket.send("egress-check", SELF_TEST.port, address, (error) => {
       socket.close();
-      if (error) reject(error);
-      else resolve();
+      resolve(error ? error.message : "sent");
     });
   });
 
-await send("udp4", SELF_TEST.ipv4);
-await send("udp6", SELF_TEST.ipv6);
+const ipv4 = await send("udp4", SELF_TEST.ipv4);
+const ipv6 = await send("udp6", SELF_TEST.ipv6);
 const lookup = await NodeDns.promises.lookup(SELF_TEST.name).then(
   ({ address }) => `resolved to ${address}`,
   (error: NodeJS.ErrnoException) => error.code,
@@ -27,4 +27,6 @@ const proxied = await fetch(`http://${SELF_TEST.ipv4}/`).then(
   (response) => `status ${response.status}`,
   (error: Error) => error.message,
 );
-console.log(`self-test client: lookup ${lookup}; request ${proxied}`);
+console.log(
+  `self-test client: IPv4 packet ${ipv4}; IPv6 packet ${ipv6}; lookup ${lookup}; request ${proxied}`,
+);

@@ -12,7 +12,7 @@ export interface ProxyConnection {
 const MAX_BYTES = 2048;
 const MAX_LINES = 5;
 
-export const firstLines = (data: Buffer) =>
+const firstLines = (data: Buffer) =>
   data
     .toString("latin1")
     .split("\r\n")

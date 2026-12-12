@@ -34,8 +34,12 @@ export const selfTestFailures = (evidence: NamespaceEvidence): Array<string> => 
     : ["The proxy listener recorded no connection although the proxy variables point at it"]),
 ];
 
+// After SIGTERM the server's runtime interrupts its main fiber and exits 130 (Effect's
+// defaultTeardown for an interruption nobody annotated), or 0 if main had already finished.
+const NORMAL_EXIT_CODES = [0, 130];
+
 // The server's console logger writes "[12:00:00.000] ERROR (#42): message".
-export const errorLogLines = (log: string) =>
+const errorLogLines = (log: string) =>
   log.split("\n").filter((line) => /^\[[^\]]*\] (?:ERROR|FATAL) /.test(line));
 
 const list = (title: string, lines: ReadonlyArray<string>) =>
@@ -69,12 +73,14 @@ export const judge = (input: {
     failures.push(list(`The server logged ${errors.length} error-level record(s):`, errors));
   }
   const exit = input.drive.exit;
-  if (exit?.code !== 0) {
+  if (!exit) {
+    failures.push("The server did not stop on SIGTERM and was killed");
+  } else if (!exit.stopped) {
     failures.push(
-      exit
-        ? `The server did not exit normally: code ${exit.code}, signal ${exit.signal}`
-        : "The server did not stop on SIGTERM and was killed",
+      `The server exited before it was stopped: code ${exit.code}, signal ${exit.signal}`,
     );
+  } else if (!NORMAL_EXIT_CODES.includes(exit.code ?? -1)) {
+    failures.push(`The server did not exit normally: code ${exit.code}, signal ${exit.signal}`);
   }
   if (input.namespace) {
     const { packets, dnsQueries, proxyConnections } = input.namespace;
