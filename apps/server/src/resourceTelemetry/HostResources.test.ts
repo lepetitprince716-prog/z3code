@@ -1,6 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, expect, it } from "@effect/vitest";
 import type * as NodeOS from "node:os";
+import { CALM_HOST_PRESSURE } from "@t3tools/contracts";
 import * as AgentScope from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
@@ -108,6 +109,12 @@ const layerConfig = Config.layerTest(process.cwd(), { prefix: "host-resources-" 
 
 const GiB = 1024 ** 3;
 const MiB = 1024 ** 2;
+// Pressure starts sampling on a fiber of its own once a session holds it, so the clock moves in
+// steps that let that fiber subscribe before the sampler's first sleep.
+const advanceSeconds = (seconds: number) =>
+  Effect.forEach(Array.from({ length: seconds }), () => TestClock.adjust("1 second"), {
+    discard: true,
+  });
 const cgroup = "/sys/fs/cgroup/t3.slice/server.scope";
 const unlimitedCgroup = {
   "/proc/self/cgroup": ["0::/t3.slice/server.scope\n"],
@@ -634,15 +641,33 @@ describe("HostResources pressure on Linux", () => {
     return yield* Fiber.join(fiber);
   });
 
+  it.effect("reads calm and samples nothing until an agent session is open", () =>
+    Effect.gen(function* () {
+      setup(0.98);
+      const hostResources = yield* HostResources.HostResources;
+      const [idle] = yield* Stream.take(hostResources.pressure, 1).pipe(Stream.runCollect);
+      expect(idle).toEqual(CALM_HOST_PRESSURE);
+
+      yield* hostResources.holdSampling;
+      const held = yield* Stream.take(hostResources.pressure, 1).pipe(
+        Stream.runCollect,
+        Effect.forkScoped,
+      );
+      yield* advanceSeconds(3);
+      expect((yield* Fiber.join(held))[0]).toMatchObject({ cpu: "severe" });
+    }).pipe(Effect.provide(pressured({}))),
+  );
+
   it.effect("names the agents using the most CPU while work waits for one", () =>
     Effect.gen(function* () {
       setup(0.98);
       const hostResources = yield* HostResources.HostResources;
+      yield* hostResources.holdSampling;
       const samples = yield* Stream.take(hostResources.pressure, 2).pipe(
         Stream.runCollect,
         Effect.forkScoped,
       );
-      yield* TestClock.adjust("6 seconds");
+      yield* advanceSeconds(7);
       const [first, second] = yield* Fiber.join(samples);
       expect(first).toMatchObject({ cpu: "severe", memory: "none", disk: "none" });
       // One reading cannot tell CPU use; the next one, 15 s of CPU in 5 s, can.
@@ -746,6 +771,7 @@ describe("HostResources pressure on macOS", () => {
     Effect.gen(function* () {
       setup();
       const hostResources = yield* HostResources.HostResources;
+      yield* hostResources.holdSampling;
       const [first] = yield* Stream.take(hostResources.pressure, 1).pipe(Stream.runCollect);
       expect(first?.memory).toBe("severe");
       const later = yield* Stream.take(hostResources.pressure, 2).pipe(
@@ -753,7 +779,7 @@ describe("HostResources pressure on macOS", () => {
         Effect.forkScoped,
       );
       // The sidecar stops answering: the warning must not outlive the pressure.
-      yield* TestClock.adjust("30 seconds");
+      yield* advanceSeconds(31);
       expect((yield* Fiber.join(later)).map((pressure) => pressure.memory)).toEqual([
         "severe",
         "none",

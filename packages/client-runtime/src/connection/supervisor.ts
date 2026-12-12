@@ -915,17 +915,18 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       Effect.forkScoped,
     );
     const routeKind = yield* leaseRouteKind(lease);
-    // Ends once a request sent before one check still has no frame after the
-    // next, so an idle socket is never checked.
+    // Ends once a request still awaiting a reply after one check has no frame
+    // after the next. It waits for a request first, so an idle socket arms no timer.
     const requestUnanswered = Effect.gen(function* () {
-      let awaitingAtFrames: number | undefined;
       for (;;) {
+        yield* lease.session.requestSent;
         yield* Effect.sleep(UNANSWERED_REQUEST_CHECK_EVERY);
+        if (!(yield* lease.session.awaitingReply)) continue;
         const frames = yield* lease.session.inboundFrames;
-        if (awaitingAtFrames === frames) {
+        yield* Effect.sleep(UNANSWERED_REQUEST_CHECK_EVERY);
+        if ((yield* lease.session.inboundFrames) === frames) {
           return { _tag: "RequestUnanswered" } as const;
         }
-        awaitingAtFrames = (yield* lease.session.awaitingReply) ? frames : undefined;
       }
     });
     for (;;) {

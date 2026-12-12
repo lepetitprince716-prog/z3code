@@ -1,4 +1,5 @@
 import { assert, it } from "@effect/vitest";
+import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
@@ -6,6 +7,7 @@ import * as Ref from "effect/Ref";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerActivation from "../serverActivation.ts";
+import * as DueHint from "./DueHint.ts";
 import * as Scheduler from "./Scheduler.ts";
 
 it.effect("keeps other sources running after a source defects", () =>
@@ -52,6 +54,34 @@ it.effect("does not overlap slow work or hold up another source", () =>
     yield* TestClock.adjust("5 seconds");
     yield* Queue.take(receipts);
     assert.equal(yield* Ref.get(runs), 2);
+  }).pipe(Effect.provide(Scheduler.layer)),
+);
+
+it.effect("sleeps until recorded work is due and wakes early on invalidation", () =>
+  Effect.gen(function* () {
+    const scheduler = yield* Scheduler.Scheduler;
+    const due = DueHint.make();
+    const receipts = yield* Queue.unbounded<number>();
+    yield* scheduler.register(
+      "hinted",
+      Effect.gen(function* () {
+        const nowMs = yield* Clock.currentTimeMillis;
+        if (yield* due.isIdle(nowMs)) return;
+        const readVersion = yield* due.version;
+        yield* Queue.offer(receipts, nowMs);
+        yield* due.record(readVersion, nowMs + 300_000, nowMs);
+      }),
+      due,
+    );
+    const firstRunAt = yield* Queue.take(receipts);
+    yield* TestClock.adjust("4 minutes");
+    assert.equal(yield* Queue.size(receipts), 0);
+    yield* TestClock.adjust("1 minute");
+    assert.equal((yield* Queue.take(receipts)) - firstRunAt, 300_000);
+
+    yield* TestClock.adjust("10 seconds");
+    yield* due.invalidate;
+    assert.equal((yield* Queue.take(receipts)) - firstRunAt, 310_000);
   }).pipe(Effect.provide(Scheduler.layer)),
 );
 

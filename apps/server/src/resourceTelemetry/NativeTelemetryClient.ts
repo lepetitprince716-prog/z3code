@@ -26,6 +26,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
+import * as RcRef from "effect/RcRef";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -243,7 +244,7 @@ interface PendingHistoryRequest {
 }
 
 const initialState: ClientState = {
-  status: "starting",
+  status: "stopped",
   handle: Option.none(),
   hello: Option.none(),
   lastSampleAt: Option.none(),
@@ -616,8 +617,8 @@ export const make = Effect.fn("resourceTelemetry.nativeTelemetryClient.make")(fu
     }
   };
 
-  const runAttempt: Effect.Effect<void, NativeTelemetryClientError> = Effect.scoped(
-    Effect.gen(function* () {
+  const runAttempt = Effect.fn("NativeTelemetryClient.runAttempt")(
+    function* (ready: Deferred.Deferred<void>) {
       const executablePath = yield* binary.resolve;
       const command = ChildProcess.make(executablePath, [], {
         cwd: config.cwd,
@@ -731,6 +732,7 @@ export const make = Effect.fn("resourceTelemetry.nativeTelemetryClient.make")(fu
         processes: [...(yield* Ref.get(externalProcesses))],
       });
 
+      yield* Deferred.succeed(ready, undefined);
       const exitEffect = handle.exitCode.pipe(
         Effect.mapError(
           (cause) =>
@@ -747,8 +749,8 @@ export const make = Effect.fn("resourceTelemetry.nativeTelemetryClient.make")(fu
         Effect.andThen(Effect.fail(new NativeTelemetryStreamClosed())),
       );
       return yield* Effect.raceFirst(exitEffect, decoderEffect);
-    }),
-  ).pipe(
+    },
+    Effect.scoped,
     Effect.ensuring(
       Ref.update(state, (current) => ({
         ...current,
@@ -757,55 +759,57 @@ export const make = Effect.fn("resourceTelemetry.nativeTelemetryClient.make")(fu
     ),
   );
 
-  yield* Effect.gen(function* () {
-    let failures: ReadonlyArray<number> = [];
-    let restartAttempt = 0;
+  const supervise = Effect.fn("NativeTelemetryClient.supervise")(
+    function* (ready: Deferred.Deferred<void>) {
+      let failures: ReadonlyArray<number> = [];
+      let restartAttempt = 0;
 
-    while (true) {
-      const result = yield* Effect.result(runAttempt);
-      if (Result.isSuccess(result)) {
-        return;
-      }
+      while (true) {
+        const result = yield* Effect.result(runAttempt(ready));
+        if (Result.isSuccess(result)) {
+          return;
+        }
 
-      const error = result.failure;
-      const now = DateTime.toEpochMillis(yield* DateTime.now);
-      const recentFailures = retainRecentNativeTelemetryFailures(failures, now);
-      if (recentFailures.length === 0) {
-        restartAttempt = 0;
-      }
-      failures = [...recentFailures, now];
-      const exhausted = failures.length >= MAX_FAILURES_PER_WINDOW;
-      yield* Ref.update(state, (current) => ({
-        ...current,
-        status: exhausted ? ("unavailable" as const) : ("degraded" as const),
-        hello: Option.none(),
-        lastError: Option.some(errorMessage(error)),
-        restartCount: current.restartCount + 1,
-      }));
-      yield* publishHealth;
-      yield* failPending(error);
-
-      if (exhausted) {
-        yield* Queue.take(retryQueue);
-        failures = [];
-        restartAttempt = 0;
+        const error = result.failure;
+        const now = DateTime.toEpochMillis(yield* DateTime.now);
+        const recentFailures = retainRecentNativeTelemetryFailures(failures, now);
+        if (recentFailures.length === 0) {
+          restartAttempt = 0;
+        }
+        failures = [...recentFailures, now];
+        const exhausted = failures.length >= MAX_FAILURES_PER_WINDOW;
         yield* Ref.update(state, (current) => ({
           ...current,
-          status: "starting" as const,
+          status: exhausted ? ("unavailable" as const) : ("degraded" as const),
           hello: Option.none(),
-          lastError: Option.none(),
+          lastError: Option.some(errorMessage(error)),
+          restartCount: current.restartCount + 1,
         }));
         yield* publishHealth;
-        continue;
-      }
+        yield* failPending(error);
+        yield* Deferred.succeed(ready, undefined);
 
-      const manuallyRetried = yield* Effect.raceFirst(
-        Effect.sleep(restartDelay(restartAttempt)).pipe(Effect.as(false)),
-        Queue.take(retryQueue).pipe(Effect.as(true)),
-      );
-      restartAttempt = manuallyRetried ? 0 : restartAttempt + 1;
-    }
-  }).pipe(
+        if (exhausted) {
+          yield* Queue.take(retryQueue);
+          failures = [];
+          restartAttempt = 0;
+          yield* Ref.update(state, (current) => ({
+            ...current,
+            status: "starting" as const,
+            hello: Option.none(),
+            lastError: Option.none(),
+          }));
+          yield* publishHealth;
+          continue;
+        }
+
+        const manuallyRetried = yield* Effect.raceFirst(
+          Effect.sleep(restartDelay(restartAttempt)).pipe(Effect.as(false)),
+          Queue.take(retryQueue).pipe(Effect.as(true)),
+        );
+        restartAttempt = manuallyRetried ? 0 : restartAttempt + 1;
+      }
+    },
     Effect.catchCause((cause) =>
       Cause.hasInterruptsOnly(cause)
         ? Effect.void
@@ -823,10 +827,32 @@ export const make = Effect.fn("resourceTelemetry.nativeTelemetryClient.make")(fu
             ),
           ),
     ),
-    Effect.forkScoped,
   );
 
-  // Desktop power samples reach this even when the control state has not changed.
+  // A stream keeps one monitor alive. Concurrent point reads borrow it, but
+  // watching health alone must not leave a child running on an idle server.
+  const monitor = yield* RcRef.make({
+    acquire: Effect.gen(function* () {
+      const ready = yield* Deferred.make<void>();
+      yield* Effect.addFinalizer(() =>
+        Ref.update(state, (current) => ({
+          ...current,
+          status: "stopped" as const,
+          handle: Option.none(),
+          hello: Option.none(),
+        })).pipe(Effect.andThen(publishHealth)),
+      );
+      yield* supervise(ready).pipe(
+        Effect.ensuring(Deferred.succeed(ready, undefined)),
+        Effect.forkScoped,
+      );
+      return Deferred.await(ready);
+    }),
+  });
+  const acquireMonitor = RcRef.get(monitor).pipe(Effect.flatten);
+  const withMonitor = <A, E>(request: Effect.Effect<A, E>) =>
+    Effect.scoped(acquireMonitor.pipe(Effect.andThen(request)));
+
   const applyCollectionControl = Effect.fnUntraced(function* (
     previous: CollectionControl,
     next: CollectionControl,
@@ -886,6 +912,7 @@ export const make = Effect.fn("resourceTelemetry.nativeTelemetryClient.make")(fu
   const liveSnapshots = Stream.unwrap(
     Effect.gen(function* () {
       const subscription = yield* PubSub.subscribe(snapshots);
+      yield* acquireMonitor;
       yield* Effect.acquireRelease(changeLiveSubscriberCount(1), () =>
         changeLiveSubscriberCount(-1).pipe(Effect.ignore),
       );
@@ -964,7 +991,7 @@ export const make = Effect.fn("resourceTelemetry.nativeTelemetryClient.make")(fu
         }),
       ),
     );
-  });
+  }, withMonitor);
 
   const sampleNow: NativeTelemetryClient["Service"]["sampleNow"] = Effect.gen(function* () {
     const current = yield* Ref.get(state);
@@ -1118,32 +1145,36 @@ export const make = Effect.fn("resourceTelemetry.nativeTelemetryClient.make")(fu
   const health = currentHealth;
 
   return NativeTelemetryClient.of({
-    capabilities: Ref.get(state).pipe(
-      Effect.flatMap((current) =>
-        Option.match(current.hello, {
-          onNone: () =>
-            Effect.fail(
-              new NativeTelemetryUnavailable({
-                reason: Option.getOrElse(current.lastError, () => "handshake is incomplete"),
-              }),
-            ),
-          onSome: (hello) => Effect.succeed(hello.capabilities),
-        }),
+    capabilities: withMonitor(
+      Ref.get(state).pipe(
+        Effect.flatMap((current) =>
+          Option.match(current.hello, {
+            onNone: () =>
+              Effect.fail(
+                new NativeTelemetryUnavailable({
+                  reason: Option.getOrElse(current.lastError, () => "handshake is incomplete"),
+                }),
+              ),
+            onSome: (hello) => Effect.succeed(hello.capabilities),
+          }),
+        ),
       ),
     ),
     snapshots: liveSnapshots,
     readHistory,
     setExternalProcesses,
     setHostPowerState,
-    sampleNow,
-    processTable: processTable(false),
-    processIdentities: processTable(true),
-    memoryPressureLevel,
+    sampleNow: withMonitor(sampleNow),
+    processTable: withMonitor(processTable(false)),
+    processIdentities: withMonitor(processTable(true)),
+    memoryPressureLevel: withMonitor(memoryPressureLevel),
     retry: Ref.get(state).pipe(
       Effect.flatMap((current) =>
-        !canRequestNativeTelemetryRetry(current.status, Option.isSome(current.handle))
-          ? Effect.succeed(false)
-          : Queue.offer(retryQueue, undefined).pipe(Effect.as(true)),
+        current.status === "stopped"
+          ? withMonitor(currentHealth).pipe(Effect.map((health) => health.status === "healthy"))
+          : !canRequestNativeTelemetryRetry(current.status, Option.isSome(current.handle))
+            ? Effect.succeed(false)
+            : Queue.offer(retryQueue, undefined).pipe(Effect.as(true)),
       ),
     ),
     health,

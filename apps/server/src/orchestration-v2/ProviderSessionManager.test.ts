@@ -3141,6 +3141,7 @@ it.effect(
             state,
             hostResourcesLayer: Layer.mock(HostResources.HostResources)({
               readPressure: Effect.succeed({ ...CALM_HOST_PRESSURE, memory: "severe" }),
+              holdSampling: Effect.void,
             }),
             hasPendingBackgroundWork: Effect.uninterruptible(
               Effect.gen(function* () {
@@ -5252,6 +5253,7 @@ it.effect.each([{ pressureRule: true }, { pressureRule: false }])(
       const state = yield* Ref.make(emptyState);
       const memory = yield* Ref.make<HostPressureLevel>("elevated");
       const hostResourcesLayer = Layer.mock(HostResources.HostResources)({
+        holdSampling: Effect.void,
         readPressure: Ref.get(memory).pipe(
           Effect.map((level) => ({ ...CALM_HOST_PRESSURE, memory: level })),
         ),

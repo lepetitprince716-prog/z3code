@@ -1,7 +1,10 @@
 // @effect-diagnostics nodeBuiltinImport:off - only node:v8 exposes a heap reading cheap enough to take per span.
 import * as NodeV8 from "node:v8";
 
+import * as Clock from "effect/Clock";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Latch from "effect/Latch";
 import type * as Scope from "effect/Scope";
 import * as Tracer from "effect/Tracer";
 
@@ -9,8 +12,9 @@ const MB = 1024 * 1024;
 // Smaller growth is noise from concurrent fibers; an attribute on every span would bloat exports.
 const SPAN_GROWTH_ATTRIBUTE_BYTES = 8 * MB;
 const SPIKE_GROWTH_BYTES = 128 * MB;
-const SPIKE_WINDOW_SAMPLES = 10;
-const SPIKE_COOLDOWN_SAMPLES = 60;
+const SPIKE_WINDOW_MS = 10_000;
+const SPIKE_COOLDOWN_MS = 60_000;
+const SAMPLE_SPACING_MS = 1_000;
 const RECENT_SPANS = 32;
 const REPORTED_SPANS = 8;
 
@@ -27,28 +31,34 @@ interface Growth {
  */
 export const make = (tracer: Tracer.Tracer, heapUsed: () => number = readHeapUsed) =>
   Effect.sync(() => {
+    // Spans record how many samples preceded them: span times are zero when tracer timing is off.
+    let sampleCount = 0;
     const open = new Map<
       Tracer.Span,
-      { readonly name: string; readonly startHeap: number; readonly startTick: number }
+      { readonly name: string; readonly startHeap: number; readonly startedAfter: number }
     >();
-    const recent: Array<Growth & { readonly endTick: number }> = [];
-    const samples: Array<number> = [];
-    let cooldown = 0;
-    let tick = 0;
+    const recent: Array<Growth & { readonly endedAfter: number }> = [];
+    const samples: Array<{ readonly heap: number; readonly atMs: number; readonly index: number }> =
+      [];
+    let cooldownUntilMs = 0;
+    // Opened by span activity, so an idle server takes no samples.
+    const activity = Latch.makeUnsafe(false);
 
     const wrapped = Tracer.make({
       ...(tracer.context === undefined ? {} : { context: tracer.context }),
       span(options) {
         const span = tracer.span(options);
         const startHeap = heapUsed();
-        open.set(span, { name: options.name, startHeap, startTick: tick });
+        open.set(span, { name: options.name, startHeap, startedAfter: sampleCount });
+        activity.openUnsafe();
         const end = span.end.bind(span);
         span.end = (endTime, exit) => {
           open.delete(span);
+          activity.openUnsafe();
           const growthBytes = heapUsed() - startHeap;
           if (growthBytes >= SPAN_GROWTH_ATTRIBUTE_BYTES) {
             span.attribute("memory.heap_growth_bytes", growthBytes);
-            recent.push({ name: options.name, growthBytes, endTick: tick });
+            recent.push({ name: options.name, growthBytes, endedAfter: sampleCount });
             if (recent.length > RECENT_SPANS) recent.shift();
           }
           end(endTime, exit);
@@ -57,25 +67,23 @@ export const make = (tracer: Tracer.Tracer, heapUsed: () => number = readHeapUse
       },
     });
 
-    // Untraced: it runs every second and only emits a span when the heap spikes.
-    const sample = Effect.fnUntraced(function* () {
+    const sample = Effect.fnUntraced(function* (nowMs: number) {
       const heap = heapUsed();
-      tick++;
-      samples.push(heap);
-      if (samples.length > SPIKE_WINDOW_SAMPLES) samples.shift();
-      if (cooldown > 0) {
-        cooldown--;
-        return;
+      samples.push({ heap, atMs: nowMs, index: sampleCount++ });
+      while (samples[0] !== undefined && samples[0].atMs < nowMs - SPIKE_WINDOW_MS) {
+        samples.shift();
       }
-      const growthBytes = heap - Math.min(...samples);
+      if (nowMs < cooldownUntilMs) return;
+      const growthBytes = heap - Math.min(...samples.map((entry) => entry.heap));
       if (growthBytes < SPIKE_GROWTH_BYTES) return;
-      cooldown = SPIKE_COOLDOWN_SAMPLES;
+      cooldownUntilMs = nowMs + SPIKE_COOLDOWN_MS;
+      const windowStart = samples[0]?.index ?? 0;
       const suspects = [
         // Spans open since before the window, such as subscriptions, would claim all of its growth.
         ...[...open.values()]
-          .filter(({ startTick }) => tick - startTick <= samples.length)
+          .filter(({ startedAfter }) => startedAfter >= windowStart)
           .map(({ name, startHeap }) => ({ name, growthBytes: heap - startHeap })),
-        ...recent.filter(({ endTick }) => tick - endTick <= samples.length),
+        ...recent.filter(({ endedAfter }) => endedAfter >= windowStart),
       ]
         .filter((suspect) => suspect.growthBytes >= SPAN_GROWTH_ATTRIBUTE_BYTES)
         .toSorted((left, right) => right.growthBytes - left.growthBytes)
@@ -96,8 +104,20 @@ export const make = (tracer: Tracer.Tracer, heapUsed: () => number = readHeapUse
       );
     });
 
-    const run: Effect.Effect<void, never, Scope.Scope> = sample().pipe(
-      Effect.andThen(Effect.sleep("1 second")),
+    // Waits for span activity, then samples at most once a second; no timer runs while idle.
+    let lastSampleAtMs = Number.NEGATIVE_INFINITY;
+    const next = Effect.gen(function* () {
+      yield* activity.await;
+      activity.closeUnsafe();
+      const sinceLast = (yield* Clock.currentTimeMillis) - lastSampleAtMs;
+      if (sinceLast < SAMPLE_SPACING_MS) {
+        yield* Effect.sleep(Duration.millis(SAMPLE_SPACING_MS - sinceLast));
+      }
+      lastSampleAtMs = yield* Clock.currentTimeMillis;
+      yield* sample(lastSampleAtMs);
+    });
+
+    const run: Effect.Effect<void, never, Scope.Scope> = next.pipe(
       Effect.forever,
       Effect.withTracer(wrapped),
       Effect.forkScoped,

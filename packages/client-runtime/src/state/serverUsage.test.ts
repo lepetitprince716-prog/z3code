@@ -136,6 +136,7 @@ const makeHarness = Effect.fn("ServerUsageTest.makeHarness")(function* (
     probe: Effect.void,
     inboundFrames: Effect.succeed(0),
     awaitingReply: Effect.succeed(false),
+    requestSent: Effect.never,
     closed: Effect.never,
   };
   const supervisor = EnvironmentSupervisor.EnvironmentSupervisor.of({

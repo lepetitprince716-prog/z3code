@@ -677,3 +677,88 @@ it.effect.each([3, 4])(
       );
     }),
 );
+
+it.effect("lets one idle worker poll for work whose notification was lost", () =>
+  Effect.gen(function* () {
+    let claimable = false;
+    let claims = 0;
+    let deadlineReads = 0;
+    const ran = yield* Deferred.make<void>();
+    yield* EffectWorker.runDaemonWithOptions({
+      concurrency: 3,
+      livenessPollIntervalMs: 300_000,
+    }).pipe(
+      Effect.provideService(EffectWorker.OrchestrationEffectWorkerV2, {
+        awaitWork: Effect.never,
+        runOnce: () =>
+          Effect.sync(() => {
+            claims += 1;
+            const worked = claimable;
+            claimable = false;
+            return worked;
+          }).pipe(
+            Effect.tap((worked) => (worked ? Deferred.succeed(ran, undefined) : Effect.void)),
+          ),
+        runRecoveryOnce: Effect.succeed(false),
+        nextClaimableAt: () =>
+          Effect.sync(() => {
+            deadlineReads += 1;
+            return Option.none();
+          }),
+        drain: () => Effect.succeed(0),
+      }),
+      Effect.forkScoped,
+    );
+    yield* TestClock.adjust(0);
+    assert.equal(claims, 3);
+    assert.equal(deadlineReads, 3);
+
+    claimable = true;
+    yield* TestClock.adjust("4 minutes");
+    assert.equal(claims, 3);
+    yield* TestClock.adjust("1 minute");
+    yield* Deferred.await(ran);
+    assert.equal(deadlineReads, 4);
+  }),
+);
+
+it.effect("wakes one worker a minute while a retry is minutes away", () =>
+  Effect.gen(function* () {
+    let claimable = false;
+    let claims = 0;
+    const ranOnClaim = yield* Deferred.make<number>();
+    const availableAt = DateTime.add(yield* DateTime.now, { minutes: 3 });
+    yield* EffectWorker.runDaemonWithOptions({
+      concurrency: 3,
+      livenessPollIntervalMs: 300_000,
+    }).pipe(
+      Effect.provideService(EffectWorker.OrchestrationEffectWorkerV2, {
+        awaitWork: Effect.never,
+        runOnce: () =>
+          Effect.sync(() => {
+            claims += 1;
+            const worked = claimable;
+            claimable = false;
+            return worked;
+          }).pipe(
+            Effect.tap((worked) => (worked ? Deferred.succeed(ranOnClaim, claims) : Effect.void)),
+          ),
+        runRecoveryOnce: Effect.succeed(false),
+        nextClaimableAt: () =>
+          Effect.succeed(claims < 6 ? Option.some(availableAt) : Option.none()),
+        drain: () => Effect.succeed(0),
+      }),
+      Effect.forkScoped,
+    );
+    yield* TestClock.adjust(0);
+    assert.equal(claims, 3);
+    yield* TestClock.adjust("1 minute");
+    assert.equal(claims, 4);
+    yield* TestClock.adjust("1 minute");
+    assert.equal(claims, 5);
+
+    claimable = true;
+    yield* TestClock.adjust("1 minute");
+    assert.equal(yield* Deferred.await(ranOnClaim), 6);
+  }),
+);

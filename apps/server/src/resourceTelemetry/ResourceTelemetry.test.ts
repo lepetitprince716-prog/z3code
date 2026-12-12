@@ -4,6 +4,7 @@ import type {
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { describe, expect, it } from "@effect/vitest";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -15,10 +16,48 @@ import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Stream from "effect/Stream";
 
+import * as ServerConfig from "../config.ts";
 import * as NativeTelemetryClient from "./NativeTelemetryClient.ts";
 import * as ResourceAttribution from "./ResourceAttribution.ts";
 import * as ResourceMonitorBinary from "./ResourceMonitorBinary.ts";
 import * as ResourceTelemetry from "./ResourceTelemetry.ts";
+
+it.effect("starts the native monitor on demand, not for health observers or idle servers", () =>
+  Effect.gen(function* () {
+    let attempts = 0;
+    const client = yield* NativeTelemetryClient.make().pipe(
+      Effect.provideService(ResourceMonitorBinary.ResourceMonitorBinary, {
+        resolve: Effect.suspend(() => {
+          attempts++;
+          return Effect.fail(
+            new ResourceMonitorBinary.ResourceMonitorBinaryNotFound({
+              platform: "test",
+              architecture: "test",
+              candidates: [],
+            }),
+          );
+        }),
+      }),
+    );
+    yield* client.subscribeHealth;
+    yield* Effect.yieldNow;
+    expect(attempts).toBe(0);
+    expect((yield* client.health).status).toBe("stopped");
+    yield* Effect.flip(client.sampleNow);
+    expect(attempts).toBe(1);
+    expect((yield* client.health).status).toBe("stopped");
+    yield* Effect.flip(client.processTable);
+    expect(attempts).toBe(2);
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(
+      ServerConfig.layerTest(process.cwd(), { prefix: "monitor-" }).pipe(
+        Layer.provideMerge(NodeServices.layer),
+        Layer.provideMerge(NodeCrypto.layer),
+      ),
+    ),
+  ),
+);
 
 it.effect(
   "resolves the packaged monitor even when the environment points to another executable",

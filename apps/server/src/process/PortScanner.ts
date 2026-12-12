@@ -15,12 +15,12 @@ import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as FiberHandle from "effect/FiberHandle";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PlatformError from "effect/PlatformError";
 import * as Ref from "effect/Ref";
-import * as Schedule from "effect/Schedule";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import { FetchHttpClient, HttpClient } from "effect/http";
@@ -1227,25 +1227,42 @@ export const make = Effect.gen(function* PortDiscoveryMake() {
   const scheduledPoll = backgroundPolicy.shouldRunOpportunisticWork.pipe(
     Effect.flatMap((foreground) => (foreground ? pollIfRetained : Effect.void)),
   );
-  yield* Effect.forkScoped(
-    scheduledPoll.pipe(Effect.repeat(Schedule.spaced(POLL_INTERVAL)), withoutParentSpan),
+  // The poll runs only while something retains discovery, so an unwatched server never wakes for it.
+  const poller = yield* FiberHandle.make<void, never>();
+  const retention = yield* Semaphore.make(1);
+  const pollLoop = Effect.sleep(POLL_INTERVAL).pipe(
+    Effect.andThen(scheduledPoll),
+    Effect.forever,
+    withoutParentSpan,
   );
 
   const acquireRetention = Effect.fn("PortDiscovery.retain")(function* () {
-    const wasIdle = yield* Ref.modify(stateRef, (state) => [
-      state.retainCount === 0,
-      { ...state, retainCount: state.retainCount + 1 },
-    ]);
+    const wasIdle = yield* retention.withPermits(1)(
+      Effect.gen(function* () {
+        const wasIdle = yield* Ref.modify(stateRef, (state) => [
+          state.retainCount === 0,
+          { ...state, retainCount: state.retainCount + 1 },
+        ]);
+        if (wasIdle) yield* FiberHandle.run(poller, pollLoop);
+        return wasIdle;
+      }),
+    );
     if (wasIdle) {
       yield* pollTick();
     }
   });
 
   const releaseRetention = Effect.gen(function* () {
-    const idle = yield* Ref.modify(stateRef, (state) => {
-      const retainCount = Math.max(0, state.retainCount - 1);
-      return [retainCount === 0, { ...state, retainCount }];
-    });
+    const idle = yield* retention.withPermits(1)(
+      Effect.gen(function* () {
+        const idle = yield* Ref.modify(stateRef, (state) => {
+          const retainCount = Math.max(0, state.retainCount - 1);
+          return [retainCount === 0, { ...state, retainCount }];
+        });
+        if (idle) yield* FiberHandle.clear(poller);
+        return idle;
+      }),
+    );
     if (!idle) return;
     yield* scanSemaphore.withPermits(1)(clearOwnerCaches);
   });

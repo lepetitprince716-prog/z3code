@@ -21,7 +21,7 @@ import * as Metrics from "./Metrics.ts";
 // Subtract the histogram's timer resolution; this can undercount stalls by up to RESOLUTION_MS.
 const RESOLUTION_MS = 1000;
 const STALL_THRESHOLD_MS = 2000;
-const SAMPLE_INTERVAL = "30 seconds";
+const SAMPLE_INTERVAL = "1 minute";
 const STALL_LOG_MAX_BYTES = 256 * 1024;
 // Long enough that users felt it. Shorter stalls stay in the log only.
 const NOTICEABLE_STALL_MS = 5000;
@@ -61,15 +61,15 @@ export interface EventLoopReadings {
 }
 
 // Node skips the first gap after a reset, so a stall right at a sample boundary can be missed.
+// The histogram's timer wakes the process every RESOLUTION_MS, so it runs only after an interval
+// busy enough to hold a stall: one with less active time than the threshold cannot. A stall in
+// the first busy interval after an idle one is therefore not measured.
 const makeNodeSampler = Effect.gen(function* () {
   const histogram = yield* Effect.acquireRelease(
-    Effect.sync(() => {
-      const histogram = NodePerfHooks.monitorEventLoopDelay({ resolution: RESOLUTION_MS });
-      histogram.enable();
-      return histogram;
-    }),
+    Effect.sync(() => NodePerfHooks.monitorEventLoopDelay({ resolution: RESOLUTION_MS })),
     (histogram) => Effect.sync(() => histogram.disable()),
   );
+  let measuring = false;
   let elu = NodePerfHooks.performance.eventLoopUtilization();
   let usage = process.resourceUsage();
   let sampledAt = NodePerfHooks.performance.now();
@@ -99,7 +99,14 @@ const makeNodeSampler = Effect.gen(function* () {
       loadAverage: NodeOS.loadavg()[0] || undefined,
       cpuCount: NodeOS.availableParallelism(),
     };
+    // A re-enabled histogram counts the disabled gap as one delay unless it is reset first.
     histogram.reset();
+    const busy = loop.active >= STALL_THRESHOLD_MS;
+    if (busy !== measuring) {
+      if (busy) histogram.enable();
+      else histogram.disable();
+      measuring = busy;
+    }
     elu = nextElu;
     usage = nextUsage;
     sampledAt = nextSampledAt;
@@ -114,7 +121,7 @@ const stallMs = ({ delayMaxNs, activeMs }: EventLoopReadings) => {
   return delayMs;
 };
 
-// Untraced: it runs inside every 30-second tick, which already has the monitor's own span.
+// Untraced: it runs inside every one-minute tick, which already has the monitor's own span.
 const recordGauges = Effect.fnUntraced(function* (readings: EventLoopReadings) {
   const cpuMs = (readings.usage.userCPUTime + readings.usage.systemCPUTime) / 1000;
   yield* Metric.update(Metrics.serverResidentBytes, readings.rssBytes);

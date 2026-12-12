@@ -231,7 +231,13 @@ const layerHttpServer = Layer.unwrap(
     return NodeHttpServer.layer(
       () => {
         const server = rejectRequestsUntilServing(
-          keepIdleConnections(guardHttpResponseWriteErrors(NodeHttp.createServer())),
+          keepIdleConnections(
+            guardHttpResponseWriteErrors(
+              // Node checks request and header timeouts on an interval (30 s by default) that runs
+              // even with no connection open; once a minute fits the idle wake-up budget.
+              NodeHttp.createServer({ connectionsCheckingInterval: 60_000 }),
+            ),
+          ),
           () => Ref.getUnsafe(migrationProgress.current),
         );
         if (config.privateNetworkOnly) {

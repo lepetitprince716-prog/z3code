@@ -122,6 +122,9 @@ it.effect.each([
       linked = true;
       silent.links.set(entry, target);
       if (linkedStat === "missing") silent.missing.add(entry);
+      // The probe is slow on purpose, so an idle server does not wake for it every second.
+      yield* TestClock.adjust("59 seconds");
+      assert.equal(yield* Queue.size(acquisitions), 0);
       yield* TestClock.adjust("1 second");
       assert.equal(yield* Queue.size(acquisitions), 1);
       yield* Queue.take(acquisitions);

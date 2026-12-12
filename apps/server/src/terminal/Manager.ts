@@ -124,8 +124,8 @@ const PROCESS_TABLE_QUERY_TIMEOUT = "15 seconds";
 // closeIdle queries while holding the thread lock, so it keeps a short budget
 // rather than stalling other operations on that thread behind a slow table.
 const CLOSE_IDLE_QUERY_TIMEOUT = { posix: "1 second", win32: "1500 millis" } as const;
-// Discover children started without terminal input or output.
-const QUIET_SUBPROCESS_SNAPSHOT_EVERY_TICKS = 30;
+// Discover children started without terminal input or output; an idle shell wakes once a minute.
+const QUIET_SUBPROCESS_SNAPSHOT_EVERY_TICKS = 60;
 // Bounds how late a steady command's silent exit or new child is seen.
 const STEADY_SUBPROCESS_SNAPSHOT_EVERY_TICKS = 5;
 const DEFAULT_PROCESS_KILL_GRACE_MS = 1_000;
@@ -2350,6 +2350,8 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
     for (const listener of metadataListeners) listener(change);
   };
   const sessionStarted = yield* Latch.make();
+  // Opened by terminal input and published events, which end a quiet terminal's long poll sleep.
+  const terminalActivity = yield* Latch.make();
   const workerScope = yield* Scope.make("sequential");
   yield* Effect.addFinalizer(() => Scope.close(workerScope, Exit.void));
 
@@ -2416,7 +2418,8 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
       wake();
     });
     yield* Effect.gen(function* () {
-      while (!exited && session.process === process && session.status === "running") {
+      while (session.process === process && session.status === "running") {
+        if (exited) return;
         const next = Deferred.makeUnsafe<void>();
         changed = next;
         if ((yield* canonicalInput(process)) !== true) return;
@@ -2444,6 +2447,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
   const publishEvent =
     /* Provider events include streaming deltas; avoid a span for each update. */
     Effect.fnUntraced(function* (event: TerminalEvent) {
+      terminalActivity.openUnsafe();
       if (shouldPublishTerminalMetadataEvent(event)) {
         enqueueMetadataChange({
           type: "changed",
@@ -3584,7 +3588,6 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
   // Two unchanged snapshots cover children forked just after the first snapshot.
   // Process identity prevents a restarted shell from inheriting quiet state.
   let quietSessions = new WeakMap<TerminalSessionState, QuietTerminalSession>();
-  let skippedQuietTicks = 0;
   const quietSnapshotEveryTicks = (session: TerminalSessionState & { pid: number }) => {
     const quiet = quietSessions.get(session);
     if (
@@ -3615,14 +3618,6 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
       }));
 
     if (runningSessions.length === 0) return undefined;
-    const snapshotEveryTicks = Math.min(
-      ...runningSessions.map(({ session }) => quietSnapshotEveryTicks(session)),
-    );
-    if (skippedQuietTicks < snapshotEveryTicks - 1) {
-      skippedQuietTicks += 1;
-      return { snapshotSucceeded: true, queryElapsedMs: 0 };
-    }
-    skippedQuietTicks = 0;
 
     const { inspector, snapshotSucceeded, queryElapsedMs } = yield* acquireSubprocessInspector(
       PROCESS_TABLE_QUERY_TIMEOUT,
@@ -3632,7 +3627,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
         reason: inspector.failure,
       });
       quietSessions = new WeakMap();
-      return { snapshotSucceeded: false, queryElapsedMs };
+      return { snapshotSucceeded: false, queryElapsedMs, snapshotEveryTicks: 1 };
     }
 
     const subprocessInspector = inspector.success;
@@ -3739,7 +3734,10 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
       discard: true,
     });
 
-    return { snapshotSucceeded, queryElapsedMs };
+    const snapshotEveryTicks = Math.min(
+      ...runningSessions.map(({ session }) => quietSnapshotEveryTicks(session)),
+    );
+    return { snapshotSucceeded, queryElapsedMs, snapshotEveryTicks };
   });
 
   let subprocessSnapshotFailureCount = 0;
@@ -3747,6 +3745,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
     Effect.gen(function* () {
       // Close before reading sessions so a shell starting concurrently cannot be missed.
       sessionStarted.closeUnsafe();
+      terminalActivity.closeUnsafe();
       const result = yield* pollSubprocessActivity();
       if (result === undefined) {
         subprocessSnapshotFailureCount = 0;
@@ -3755,13 +3754,23 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
       subprocessSnapshotFailureCount = result.snapshotSucceeded
         ? 0
         : Math.min(subprocessSnapshotFailureCount + 1, 30);
-      return yield* Effect.sleep(
-        subprocessSnapshotPollDelayMs(
-          subprocessPollIntervalMs,
-          subprocessSnapshotFailureCount,
-          result.queryElapsedMs,
-        ),
+      const delayMs = subprocessSnapshotPollDelayMs(
+        subprocessPollIntervalMs,
+        subprocessSnapshotFailureCount,
+        result.queryElapsedMs,
       );
+      yield* Effect.sleep(delayMs);
+      if (result.snapshotEveryTicks <= 1) return;
+      // Quiet terminals sleep through their skipped ticks; input, output or a new shell ends the
+      // sleep, and the next snapshot still waits one tick as it did when ticks were counted.
+      const woken = yield* Effect.raceFirst(terminalActivity.await, sessionStarted.await).pipe(
+        Effect.as(true),
+        Effect.timeoutOrElse({
+          duration: delayMs * (result.snapshotEveryTicks - 1),
+          orElse: () => Effect.succeed(false),
+        }),
+      );
+      if (woken) yield* Effect.sleep(delayMs);
     }),
   ).pipe(Effect.forkIn(workerScope));
 
@@ -4493,6 +4502,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
       Effect.try({
         try: () => {
           session.inputCount += 1;
+          terminalActivity.openUnsafe();
           process.write(PtyAdapter.ptyInput(data, binary));
         },
         catch: writeError,

@@ -287,6 +287,7 @@ describe("EnvironmentThreadState.loadEarlier deferredTurn resolution", () => {
             probe: Effect.void,
             inboundFrames: Effect.succeed(0),
             awaitingReply: Effect.succeed(false),
+            requestSent: Effect.never,
             closed: Effect.never,
           } as unknown as RpcSession.RpcSession;
 
@@ -508,6 +509,7 @@ describe("EnvironmentThreadState.loadEarlier deferredTurn resolution", () => {
             probe: Effect.void,
             inboundFrames: Effect.succeed(0),
             awaitingReply: Effect.succeed(false),
+            requestSent: Effect.never,
             closed: Effect.never,
           } as unknown as RpcSession.RpcSession;
 
@@ -724,6 +726,7 @@ describe("EnvironmentThreadState.loadEarlier deferredTurn resolution", () => {
             probe: Effect.void,
             inboundFrames: Effect.succeed(0),
             awaitingReply: Effect.succeed(false),
+            requestSent: Effect.never,
             closed: Effect.never,
           } as unknown as RpcSession.RpcSession;
 
@@ -930,6 +933,7 @@ describe("EnvironmentThreadState.loadEarlier deferredTurn resolution", () => {
             probe: Effect.void,
             inboundFrames: Effect.succeed(0),
             awaitingReply: Effect.succeed(false),
+            requestSent: Effect.never,
             closed: Effect.never,
           } as unknown as RpcSession.RpcSession;
 
@@ -1104,6 +1108,7 @@ describe("EnvironmentThreadState.loadEarlier deferredTurn resolution", () => {
             probe: Effect.void,
             inboundFrames: Effect.succeed(0),
             awaitingReply: Effect.succeed(false),
+            requestSent: Effect.never,
             closed: Effect.never,
           } as unknown as RpcSession.RpcSession;
           const supervisor = EnvironmentSupervisor.EnvironmentSupervisor.of({
@@ -1229,6 +1234,7 @@ describe("EnvironmentThreadState.loadEarlier deferredTurn resolution", () => {
           probe: Effect.void,
           inboundFrames: Effect.succeed(0),
           awaitingReply: Effect.succeed(false),
+          requestSent: Effect.never,
           closed: Effect.never,
         } as unknown as RpcSession.RpcSession;
 
@@ -1489,6 +1495,7 @@ describe("EnvironmentThreadState.loadEarlier deferredTurn resolution", () => {
             probe: Effect.void,
             inboundFrames: Effect.succeed(0),
             awaitingReply: Effect.succeed(false),
+            requestSent: Effect.never,
             closed: Effect.never,
           } as unknown as RpcSession.RpcSession;
 
