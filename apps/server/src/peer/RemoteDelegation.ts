@@ -57,6 +57,7 @@ import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import * as Tasks from "../tasks/Tasks.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import { forkParked } from "../serverActivation.ts";
@@ -197,6 +198,7 @@ const make = Effect.gen(function* () {
   const threads = yield* ThreadManagement.ThreadManagementService;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const projects = yield* ProjectService.ProjectService;
+  const tasks = yield* Tasks.Tasks;
   const repositoryIdentities = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
   const random = yield* SecureRandom.SecureRandom;
   const hereId = yield* ServerEnvironment.ServerEnvironment.pipe(
@@ -204,6 +206,17 @@ const make = Effect.gen(function* () {
   );
   // Followers live as long as this service, so shutting down stops them.
   const followers = yield* Scope.Scope;
+
+  const taskReference = (threadId: ThreadId) =>
+    tasks
+      .findAssignment(threadId)
+      .pipe(
+        Effect.map((claim) =>
+          Option.isSome(claim) && claim.value.state !== "ended"
+            ? { task: { id: claim.value.taskId, home: hereId } }
+            : {},
+        ),
+      );
 
   // One follower runs per open task and holds what it read across a wait of
   // up to FOLLOW_WAIT_MS, so it reads its own task, never the parent's whole
@@ -453,6 +466,7 @@ const make = Effect.gen(function* () {
         });
       }
       const card: HandoffCard = approved ?? {
+        ...(yield* taskReference(parent.thread.id)),
         id: canonicalJsonDigest([hereId, parent.thread.id, scope.requestNamespace, key]),
         createdAt: DateTime.formatIso(yield* DateTime.now),
         kind: "dispatch",
@@ -712,6 +726,7 @@ const make = Effect.gen(function* () {
     if (!fields) return yield* missingCard();
     const card: HandoffCard = {
       ...fields,
+      ...(yield* taskReference(threadId)),
       id: cardId,
       createdAt: DateTime.formatIso(yield* DateTime.now),
       from: handoff?.card.from ?? {
