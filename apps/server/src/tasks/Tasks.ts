@@ -19,7 +19,10 @@ import {
 } from "@t3tools/contracts";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import {
+  resolveProjectFileBackedSetting,
+  resolveProjectSettings,
+} from "@t3tools/shared/projectSettings";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FiberSet from "effect/FiberSet";
@@ -32,6 +35,7 @@ import { forkParked } from "../serverActivation.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import * as T3ProjectFileLoader from "../project/T3ProjectFileLoader.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as BeadsTasks from "./BeadsTasks.ts";
 import * as TaskAssignments from "./TaskAssignments.ts";
@@ -73,6 +77,7 @@ const make = Effect.gen(function* () {
   const store = yield* TaskAssignments.TaskAssignments;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const projects = yield* ProjectService.ProjectService;
+  const projectFiles = yield* T3ProjectFileLoader.T3ProjectFileLoader;
   const threadLaunch = yield* ThreadLaunch.ThreadLaunchService;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   // One lock per thread for the reactor, the user's clicks and the launch, so no two writes race.
@@ -136,12 +141,17 @@ const make = Effect.gen(function* () {
     }
     const threadId = ThreadId.make(yield* randomUuidV4);
     const projectSettings = resolveProjectSettings(yield* settings, project.id, project).settings;
+    const useWorktree =
+      !projectSettings.thinMode &&
+      (projectSettings.defaultThreadEnvMode ??
+        resolveProjectFileBackedSetting(
+          "defaultThreadEnvMode",
+          null,
+          Option.getOrNull(yield* projectFiles.load(project.workspaceRoot)),
+        ).value) === "worktree";
     const workspaceStrategy = yield* threadLaunch.resolveClientWorkspaceStrategy({
       projectId: project.id,
-      workspaceStrategy:
-        projectSettings.defaultThreadEnvMode === "worktree"
-          ? { type: "worktree", baseRef: "HEAD" }
-          : { type: "root" },
+      workspaceStrategy: useWorktree ? { type: "worktree", baseRef: "HEAD" } : { type: "root" },
     });
 
     const assignment = yield* threadLock.withLock(

@@ -5179,6 +5179,7 @@ it.effect(
           ],
         );
         assert.deepEqual(plan.sessions[0]?.threadIds, [server.threadId]);
+        assert.equal(plan.sessions[0]?.instanceId, modelSelection.instanceId);
         assert.equal(plan.sessions[0]?.idleForMs, minutes(35));
         assert.deepEqual(
           plan.orphans.map((orphan) => orphan.pid),

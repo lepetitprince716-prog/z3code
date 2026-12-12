@@ -48,6 +48,7 @@ const clientLaunchHarness = (input: {
   readonly linked?: boolean;
   readonly defaultRuntimeMode?: RuntimeMode;
   readonly defaultThreadEnvMode?: "local" | "worktree";
+  readonly thinMode?: boolean;
   readonly fallbackModel?: ModelSelection;
   readonly providers?: readonly ServerProvider[];
   /** Where Settings saves a project's model; the legacy project field stays null. */
@@ -78,9 +79,10 @@ const clientLaunchHarness = (input: {
       ...(input.defaultRuntimeMode === undefined
         ? {}
         : { defaultRuntimeMode: input.defaultRuntimeMode }),
-      ...(input.defaultThreadEnvMode === undefined
-        ? {}
-        : { defaultThreadEnvMode: input.defaultThreadEnvMode }),
+      // Only the workspace tests have a real directory for Git to inspect.
+      defaultThreadEnvMode:
+        input.defaultThreadEnvMode ?? (input.workspaceRoot === undefined ? "local" : null),
+      thinMode: input.thinMode ?? false,
       ...(input.overrideModel === undefined
         ? {}
         : {
@@ -769,17 +771,25 @@ it.effect("a launch into a new worktree creates nothing when its base ref has no
   }),
 );
 
-it.effect("a launch that omits its workspace follows the new-threads-in-a-worktree default", () =>
+it.effect("a launch that omits its workspace follows the project's workspace policy", () =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
-    for (const source of ["setting", "z3code.json"] as const) {
+    for (const [source, mode, expected] of [
+      ["built-in", undefined, "worktree"],
+      ["setting", "worktree", "worktree"],
+      ["setting", "local", "root"],
+      ["z3code.json", "worktree", "worktree"],
+      ["z3code.json", "local", "root"],
+      ["thin", undefined, "root"],
+    ] as const) {
       const repo = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-launch-env-mode-" });
       const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
       const { projectId, dependencies } = clientLaunchHarness({
         runtimeModeCeiling: "auto",
         launched,
         workspaceRoot: repo,
-        ...(source === "setting" ? { defaultThreadEnvMode: "worktree" as const } : {}),
+        ...(source === "setting" ? { defaultThreadEnvMode: mode } : {}),
+        thinMode: source === "thin",
       });
       const git = yield* GitVcsDriver.GitVcsDriver.pipe(Effect.provide(dependencies));
       for (const args of [
@@ -791,7 +801,7 @@ it.effect("a launch that omits its workspace follows the new-threads-in-a-worktr
       if (source === "z3code.json")
         yield* fileSystem.writeFileString(
           `${repo}/z3code.json`,
-          JSON.stringify({ defaultThreadEnvMode: "worktree" }),
+          JSON.stringify({ defaultThreadEnvMode: mode }),
         );
       const toolkit = yield* ProjectToolkit.pipe(
         Effect.provide(
@@ -813,7 +823,7 @@ it.effect("a launch that omits its workspace follows the new-threads-in-a-worktr
       expect(
         launched.map((launch) => launch.workspaceStrategy.type),
         source,
-      ).toEqual(["worktree", "root"]);
+      ).toEqual([expected, "root"]);
     }
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

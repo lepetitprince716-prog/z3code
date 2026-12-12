@@ -10,6 +10,8 @@ Open **Tasks**. The first group shows blocked tasks waiting for you. If you only
 2. Choose the agent and model. z3code claims the task, starts a thread with its description and adds the thread reference to the task. If the claim fails, no thread starts.
 3. Follow the conversation in that thread. When the agent needs your answer, the question can appear on the blocked task.
 
+An assignment uses the same workspace choice as a new thread. In a Git repository it starts in a separate worktree unless you or the [project settings](./project-settings.md) select the current checkout. Thin mode always uses the current checkout.
+
 If the work finishes with the task still assigned, choose **Close** to mark it complete or **Release** to make it available again. An interruption or failure releases an outstanding claim. A task the agent has already closed or blocked stays that way. The app does not claim a task on behalf of a different owner.
 
 ## Send work to another machine

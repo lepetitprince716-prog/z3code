@@ -1212,7 +1212,7 @@ export const ServerSettings = Schema.Struct({
   /** Empty uses the machine's name. */
   environmentName: EnvironmentName.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   workstationNote: WorkstationNote.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  /** Null inherits z3code.json, then local; omit it on the wire for older clients requiring a literal. */
+  /** Null inherits z3code.json, then the built-in default; omit it for older clients requiring a literal. */
   defaultThreadEnvMode: OmittedWhenNull(ThreadEnvMode),
   thinMode: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   addProjectBaseDirectory: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),

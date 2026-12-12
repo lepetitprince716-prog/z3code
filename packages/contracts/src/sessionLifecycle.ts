@@ -2,6 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { NonNegativeInt, ProviderSessionId, ThreadId } from "./baseSchemas.ts";
+import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 
 const DEFAULT_HIBERNATE_AFTER_IDLE_MINUTES = 24 * 60;
 export const DEFAULT_WARM_SESSION_LIMIT = 8;
@@ -46,7 +47,8 @@ export type SessionHibernationReason = typeof SessionHibernationReason.Type;
 export const FreeMemorySession = Schema.Struct({
   providerSessionId: ProviderSessionId,
   threadIds: Schema.Array(ThreadId),
-  driver: Schema.String,
+  driver: ProviderDriverKind,
+  instanceId: Schema.optionalKey(ProviderInstanceId),
   idleForMs: NonNegativeInt,
   /** It holds a listening server or background work, which stops with it. */
   holdsWork: Schema.Boolean,

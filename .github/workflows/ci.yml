@@ -224,6 +224,48 @@ jobs:
       - name: Boot the built web client
         run: node apps/web/scripts/verify-built-boot.ts
 
+      - name: Install network namespace tools
+        run: |
+          if ! command -v nft || ! command -v ip; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends iproute2 nftables
+          fi
+
+      - name: Check outbound traffic and direct dispatch
+        run: node scripts/egress-check/run.ts
+
+      # Check loopback while Chromium reports offline, then bring up a LAN without a default route.
+      - name: Pair Chromium with loopback and LAN workstations
+        run: |
+          sudo unshare --net bash -eu -c '
+            ip link set lo up
+            for peer in 127.0.0.1 192.0.2.2; do
+              if [ "$peer" != 127.0.0.1 ]; then
+                ip link add lan0 type dummy
+                ip address add "$peer/24" dev lan0
+                ip link set lan0 up
+              fi
+              setpriv --reuid="$SUDO_UID" --regid="$SUDO_GID" --clear-groups \
+                env -i HOME="$1" PATH="$2" node scripts/egress-check/workstations.ts "$peer"
+            done
+          ' bash "$HOME" "$PATH"
+
+      # Build both revisions here so architecture and runner load affect both measurements.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: eb350cdd42be27cdc33686ae7531d777d1b253bb
+          path: footprint-reference
+          persist-credentials: false
+
+      - name: Build the footprint reference
+        working-directory: footprint-reference
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec vp run build
+
+      - name: Compare startup time, idle memory and build size
+        run: vp run report:footprint --reference footprint-reference
+
   # The runner image ships a Rust toolchain; the crate's lockfile pins its dependencies.
   rust:
     name: Test Resource Monitor

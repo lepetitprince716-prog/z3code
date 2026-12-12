@@ -11,6 +11,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
@@ -18,6 +19,7 @@ import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import * as T3ProjectFileLoader from "../project/T3ProjectFileLoader.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as BeadsTasks from "./BeadsTasks.ts";
 import * as TaskAssignments from "./TaskAssignments.ts";
@@ -48,6 +50,7 @@ interface World {
   stopRequested: boolean;
   readonly launches: Array<ThreadLaunch.ThreadLaunchInput>;
   launchFails: boolean;
+  fileMode?: "worktree" | "local" | undefined;
 }
 
 const makeWorld = (): World => ({
@@ -90,6 +93,16 @@ const layerFor = (world: World, settings: { readonly directory: string }) => {
           ),
         ),
         TaskAssignments.layer,
+        Layer.succeed(T3ProjectFileLoader.T3ProjectFileLoader, {
+          load: (root) => {
+            assert.strictEqual(root, project.workspaceRoot);
+            return Effect.succeed(
+              world.fileMode
+                ? Option.some({ defaultThreadEnvMode: world.fileMode })
+                : Option.none(),
+            );
+          },
+        }),
         Layer.mock(ProjectService.ProjectService)({
           getById: (id) => Effect.succeed(id === projectId ? Option.some(project) : Option.none()),
         }),
@@ -206,18 +219,41 @@ describe("Tasks", () => {
       ]);
       const [launch] = world.launches;
       assert.strictEqual(launch?.threadId, result.threadId);
+      assert.deepStrictEqual(launch?.workspaceStrategy, { type: "worktree", baseRef: "HEAD" });
       assert.strictEqual(
         launch?.initialMessage?.text,
         "demo-a1: Rewrite the parser\n\nKeep the old flags.",
       );
       assert.strictEqual(result.assignment.state, "working");
       const found = yield* tasks.findAssignment(result.threadId);
+      const path = yield* Path.Path;
       assert.deepStrictEqual(
         Option.map(found, (claim) => [claim.actor, claim.directory, claim.taskId]),
-        Option.some([actor, DIR, taskId]),
+        Option.some([actor, path.resolve(DIR), taskId]),
       );
-    }).pipe(Effect.provide(withTasks(world, DIR)));
+    }).pipe(Effect.provide(Layer.merge(withTasks(world, DIR), NodeServices.layer)));
   });
+
+  it.effect("uses the project's workspace for assignment, with thin mode taking precedence", () =>
+    Effect.gen(function* () {
+      for (const [fileMode, setting, thinMode, expected] of [
+        ["local", null, false, "root"],
+        ["worktree", null, false, "worktree"],
+        ["worktree", "local", false, "root"],
+        ["local", "worktree", false, "worktree"],
+        ["worktree", "worktree", true, "root"],
+      ] as const) {
+        const world = makeWorld();
+        world.fileMode = fileMode;
+        yield* Effect.gen(function* () {
+          const settings = yield* ServerSettings.ServerSettingsService;
+          yield* settings.updateSettings({ defaultThreadEnvMode: setting, thinMode });
+          yield* assignOnce;
+          assert.strictEqual(world.launches[0]?.workspaceStrategy.type, expected);
+        }).pipe(Effect.provide(withTasks(world, DIR)));
+      }
+    }),
+  );
 
   it.effect("releases the claim and ends the assignment when the thread does not start", () => {
     const world = makeWorld();

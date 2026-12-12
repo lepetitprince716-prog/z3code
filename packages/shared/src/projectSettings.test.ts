@@ -175,7 +175,7 @@ describe("resolveProjectSettings with a z3code.json", () => {
     expect(fromFile.sources.defaultThreadEnvMode).toBe("z3code.json");
 
     const builtIn = resolveProjectSettings(DEFAULT_SERVER_SETTINGS, projectId, null, null);
-    expect(builtIn.settings.defaultThreadEnvMode).toBe("local");
+    expect(builtIn.settings.defaultThreadEnvMode).toBe("worktree");
     expect(builtIn.sources.defaultThreadEnvMode).toBe("environment");
     const nullOverride = resolveProjectSettings(
       {
@@ -208,6 +208,17 @@ describe("resolveNewThreadEnvMode", () => {
     newProjectsRoot: "/data/projects/",
     projectHasThreads: false,
   };
+
+  it("isolates a thread in an existing repo unless it opts into the current checkout", () => {
+    const mode = (file: { defaultThreadEnvMode: "local" } | null) =>
+      resolveNewThreadEnvMode({
+        ...newProject,
+        workspaceRoot: "/src/existing",
+        projectSettings: resolveProjectSettings(DEFAULT_SERVER_SETTINGS, projectId, null, file),
+      });
+    expect(mode(null)).toBe("worktree");
+    expect(mode({ defaultThreadEnvMode: "local" })).toBe("local");
+  });
 
   it("starts a new project's first thread in its checkout", () => {
     expect(resolveNewThreadEnvMode(newProject)).toBe("local");

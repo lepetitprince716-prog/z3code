@@ -20,6 +20,9 @@ To check a change, build a reference checkout with the same Node version, then r
 vp run report:footprint --reference ../reference
 ```
 
+CI uses the original reference build with one change: the Linux command launcher starts on
+demand. Earlier Linux builds could keep a helper running even when the server was idle.
+
 The check compares builds on the same machine, not against the numbers from another machine
 in the table. It runs eight pairs by default, reversing the order after each pair. A rise of more
 than 10% in median startup time, median idle memory or build size fails the check. The report

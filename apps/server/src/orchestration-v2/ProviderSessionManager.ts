@@ -1848,6 +1848,7 @@ export const layerWithOptions = (
             providerSessionId: candidate.id,
             threadIds: [...entry.attachedThreadIds],
             driver: entry.runtime.driver,
+            instanceId: entry.runtime.instanceId,
             idleForMs: now - candidate.idleSinceMs!,
             holdsWork: yield* holdsWork(entry),
           });
