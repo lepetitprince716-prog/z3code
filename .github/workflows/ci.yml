@@ -96,16 +96,11 @@ jobs:
           pnpm install --frozen-lockfile
           echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
 
-      # The program inventory parses the whole source tree. Give it the runner's CPUs.
-      - name: Test scripts
-        run: vp run --filter @t3tools/scripts test
-
-      # The server and web app have their own jobs below.
+      # Everything except the server and the web app, which have their own jobs below.
       - name: Test
         run: >-
           vp run --parallel --concurrency-limit 4
-          --filter '!t3' --filter '!@t3tools/monorepo' --filter '!@t3tools/web'
-          --filter '!@t3tools/scripts' test
+          --filter '!t3' --filter '!@t3tools/monorepo' --filter '!@t3tools/web' test
 
   test_web:
     name: Test Web ${{ matrix.shard }}
@@ -239,15 +234,17 @@ jobs:
       - name: Check outbound traffic and direct dispatch
         run: node scripts/egress-check/run.ts
 
-      # Chromium reports the device offline when loopback is the only interface.
+      # Check loopback while Chromium reports offline, then bring up a LAN without a default route.
       - name: Pair Chromium with loopback and LAN workstations
         run: |
           sudo unshare --net bash -eu -c '
             ip link set lo up
-            ip link add lan0 type dummy
-            ip address add 192.0.2.2/24 dev lan0
-            ip link set lan0 up
             for peer in 127.0.0.1 192.0.2.2; do
+              if [ "$peer" != 127.0.0.1 ]; then
+                ip link add lan0 type dummy
+                ip address add "$peer/24" dev lan0
+                ip link set lan0 up
+              fi
               setpriv --reuid="$SUDO_UID" --regid="$SUDO_GID" --clear-groups \
                 env -i HOME="$1" PATH="$2" node scripts/egress-check/workstations.ts "$peer"
             done
@@ -256,7 +253,7 @@ jobs:
       # Build both revisions here so architecture and runner load affect both measurements.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: f870e0e825db8431cc310c07a73764853070dd57
+          ref: eb350cdd42be27cdc33686ae7531d777d1b253bb
           path: footprint-reference
           persist-credentials: false
 
