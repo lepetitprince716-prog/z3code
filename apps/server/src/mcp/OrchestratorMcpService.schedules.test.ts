@@ -15,7 +15,6 @@ import * as Projects from "../project/ProjectService.ts";
 import * as Providers from "../provider/ProviderRegistry.ts";
 import * as Schedules from "../scheduledTasks/ScheduledTaskService.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
-import * as Secrets from "../secrets/SecretRequests.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as Git from "../vcs/GitVcsDriver.ts";
 import type { McpInvocationScope } from "./McpInvocationContext.ts";
@@ -36,7 +35,6 @@ const dependencies = Layer.mergeAll(
   Layer.mock(Threads.ThreadManagementService)({}),
   Layer.mock(Launch.ThreadLaunchService)({}),
   Layer.mock(Git.GitVcsDriver)({}),
-  Layer.mock(Secrets.SecretRequests)({}),
   Layer.mock(RemoteDelegation.RemoteDelegation)({}),
   Layer.mock(Scheduler.Scheduler)({ register: () => Effect.void }),
 );

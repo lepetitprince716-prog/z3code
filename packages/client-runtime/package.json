@@ -79,9 +79,9 @@
       "types": "./src/userMessage.ts",
       "default": "./src/userMessage.ts"
     },
-    "./secret-request": {
-      "types": "./src/secretRequest.ts",
-      "default": "./src/secretRequest.ts"
+    "./secret-reference": {
+      "types": "./src/secretReference.ts",
+      "default": "./src/secretReference.ts"
     },
     "./link-batch": {
       "types": "./src/linkBatch.ts",

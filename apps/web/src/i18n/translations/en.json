@@ -88,14 +88,6 @@
     ["number"],
     " needs a path under body, headers or query, and a value."
   ],
-  "56bee13ecd65205d": "Stored securely, never shown to the agent",
-  "8e204ff0a93b163a": "Kept out of chat, in a private file this agent's commands can read for 24 hours",
-  "a378af4be3c2c500": "Kept out of chat, in private files this agent's commands can read for 24 hours",
-  "a5d0450a81e31cfa": "Paste the secret",
-  "3286abe604774ebb": "Waiting for an answer in the original thread",
-  "5b9acf8a434c232e": "Saved securely and kept private",
-  "9438f05ee269d191": "Declined",
-  "008aed57fa05dfe6": "Request ended",
   "383ec0d25615ca90": ["Use a 1Password reference like ", ["example"], "."],
   "449bdf8b5897d197": [
     [
@@ -454,26 +446,6 @@
       {
         "one": ["Tried to answer ", ["count"], " pending question request"],
         "other": ["Tried to answer ", ["count"], " pending question requests"]
-      }
-    ]
-  ],
-  "f3b26c9b5a357a8a": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Asked for ", ["count"], " secret"],
-        "other": ["Asked for ", ["count"], " secrets"]
-      }
-    ]
-  ],
-  "adf26ff82af9d40a": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to ask for ", ["count"], " secret"],
-        "other": ["Tried to ask for ", ["count"], " secrets"]
       }
     ]
   ],
@@ -1034,66 +1006,6 @@
       {
         "one": ["Tried to set the theme ", ["count"], " time"],
         "other": ["Tried to set the theme ", ["count"], " times"]
-      }
-    ]
-  ],
-  "aef5df95b3f3c660": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Checked MCP servers ", ["count"], " time"],
-        "other": ["Checked MCP servers ", ["count"], " times"]
-      }
-    ]
-  ],
-  "888e374f90f72c5c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to check MCP servers ", ["count"], " time"],
-        "other": ["Tried to check MCP servers ", ["count"], " times"]
-      }
-    ]
-  ],
-  "e9b9f9db57cc859f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Set up ", ["count"], " MCP server"],
-        "other": ["Set up ", ["count"], " MCP servers"]
-      }
-    ]
-  ],
-  "f80b4b6d124f8863": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to set up ", ["count"], " MCP server"],
-        "other": ["Tried to set up ", ["count"], " MCP servers"]
-      }
-    ]
-  ],
-  "b4bd920198f2446f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Removed ", ["count"], " MCP server"],
-        "other": ["Removed ", ["count"], " MCP servers"]
-      }
-    ]
-  ],
-  "b9a1b086b2f18ed6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to remove ", ["count"], " MCP server"],
-        "other": ["Tried to remove ", ["count"], " MCP servers"]
       }
     ]
   ],
@@ -5639,9 +5551,6 @@
   "de5c52c3f47ff209": "Sent by T3 Code",
   "ded43a280aed9f20": "Open thread",
   "7635dd64bbbe10ec": "Open automation",
-  "d11234c744676a1e": ["Show ", ["label"]],
-  "993dcd04611f9571": "Save securely",
-  "a5d211c810f56b07": "Decline",
   "37369a29116b293b": "Back to subagents",
   "c4e024a0269050de": ["Delete side chat \"", ["title"], "\"?"],
   "a64b88f40d61fcbb": "This permanently clears its conversation history.",
@@ -6263,6 +6172,7 @@
   "24eea689f67a94a3": "Workflow started",
   "e2409a74e480d0c1": "Blocked",
   "c88195614589a1da": "Returned",
+  "9438f05ee269d191": "Declined",
   "0f5b427987aa98b9": "Draft",
   "3cbc97f9fabbdbea": "Discarded",
   "332943320400df11": "Received",

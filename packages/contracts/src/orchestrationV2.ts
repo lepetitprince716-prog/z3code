@@ -4252,25 +4252,6 @@ const OrchestrationV2InternalCommand = Schema.Union([
       }),
     ),
   }),
-  /**
-   * Internal so no client can mark a request saved without the value being
-   * stored.
-   */
-  Schema.Struct({
-    type: Schema.Literal("secret_request.record"),
-    commandId: CommandId,
-    threadId: ThreadId,
-    runId: RunId,
-    nodeId: NodeId,
-    turnItemId: TurnItemId,
-    label: TrimmedNonEmptyString,
-    reason: Schema.String,
-    url: Schema.optional(Schema.String),
-    placeholder: Schema.optional(Schema.String),
-    delivery: Schema.optional(OrchestrationV2SecretRequestDelivery),
-    fields: Schema.optional(Schema.Array(OrchestrationV2SecretRequestField)),
-    secretStatus: OrchestrationV2SecretRequestStatus,
-  }),
   /** Internal so no client can mark a report sent without it being stored and sent. */
   Schema.Struct({
     type: Schema.Literal("feedback_request.record"),
