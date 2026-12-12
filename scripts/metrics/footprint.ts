@@ -48,7 +48,7 @@ const build = Effect.fn("footprint.build")(function* (checkout: string) {
   return { bin, buildBytes, samples: [] as Sample[] };
 });
 
-const sample = Effect.fn("footprint.sample")(function* (bin: string) {
+const sample = Effect.fn("footprint.sample")(function* (bin: string, revision: string) {
   const fs = yield* FileSystem.FileSystem;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const node = yield* HostProcess.ExecutablePath;
@@ -94,8 +94,18 @@ const sample = Effect.fn("footprint.sample")(function* (bin: string) {
   yield* Effect.sleep("5 seconds");
   const children = yield* descendantsOf(Number(server.pid));
   if (children.length) {
+    const path = yield* Path.Path;
+    const processes = yield* output("ps", ["-o", "comm=", "-p", children.join(",")]);
+    const names = Option.match(processes, {
+      onNone: () => "names unavailable",
+      onSome: (lines) =>
+        lines
+          .split("\n")
+          .map((line) => path.basename(line.trim()))
+          .join(", "),
+    });
     return yield* new MetricsError({
-      message: `Idle server retained ${children.length} child processes.`,
+      message: `Idle ${revision} server retained child processes (${children.length}): ${names}.`,
     });
   }
   const rss = yield* output("ps", ["-o", "rss=", "-p", String(server.pid)]);
@@ -132,7 +142,7 @@ const footprint = Command.make(
     for (let roundIndex = 0; roundIndex < rounds; roundIndex++) {
       // Reverse each pair so a change in machine load does not always favor the same side.
       for (const side of roundIndex % 2 === 0 ? sides : sides.toReversed()) {
-        side.samples.push(yield* sample(side.bin));
+        side.samples.push(yield* sample(side.bin, side === current ? "current" : "reference"));
       }
     }
     const result = summarize(current);
