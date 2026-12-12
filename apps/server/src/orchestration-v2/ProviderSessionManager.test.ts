@@ -2,7 +2,6 @@ import * as NetAddress from "effect/net/NetAddress";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   CALM_HOST_PRESSURE,
   EnvironmentId,
@@ -16,17 +15,12 @@ import {
   type OrchestrationV2ProviderThread,
   type OrchestrationV2RestartCancelledBackgroundWork,
   type OrchestrationV2TurnItem,
-  type Project,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
   type ProviderSessionId,
   ThreadId,
-  ServerSettingsError,
-  type ThreadToolOverrides,
-  type McpServerProjectOverrides,
   missingWorkspaceMessage,
-  type ServerSettings as ServerSettingsType,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
@@ -314,7 +308,6 @@ function makeThreadCreatedEvent(input: {
   readonly now: DateTime.Utc;
   readonly projectId?: ProjectId;
   readonly delegatedBy?: ThreadId;
-  readonly toolOverrides?: ThreadToolOverrides;
   readonly pinnedAt?: DateTime.Utc;
 }) {
   return Effect.gen(function* () {
@@ -356,7 +349,6 @@ function makeThreadCreatedEvent(input: {
       settledAt: null,
       lastVisitedAt: null,
       deletedAt: null,
-      ...(input.toolOverrides === undefined ? {} : { toolOverrides: input.toolOverrides }),
       ...(input.pinnedAt === undefined ? {} : { pinnedAt: input.pinnedAt }),
     };
     return {
@@ -918,118 +910,6 @@ const layerPausingMcpRegistry = (pause: {
       });
     }),
   ).pipe(Layer.provide(layerTestMcpRegistry));
-
-function makeAgentAccessProject(projectId: ProjectId): Project {
-  return {
-    id: projectId,
-    title: "Agent access project",
-    workspaceRoot: process.cwd(),
-    repositoryIdentity: null,
-    faviconPath: null,
-    projectIcon: null,
-    defaultModelSelection: null,
-    defaultThreadEnvMode: null,
-    scripts: [],
-    createdAt: "2026-01-01T00:00:00.000Z",
-    updatedAt: "2026-01-01T00:00:00.000Z",
-    deletedAt: null,
-  };
-}
-
-// Every settings read fails, as when the secret store can't be read.
-const unreadableSettings = (layer: ReturnType<typeof ServerSettings.layerTest>) =>
-  Layer.effect(
-    ServerSettings.ServerSettingsService,
-    Effect.gen(function* () {
-      const service = yield* ServerSettings.ServerSettingsService;
-      return ServerSettings.ServerSettingsService.of({
-        ...service,
-        getSettings: Effect.fail(
-          new ServerSettingsError({ settingsPath: "settings.json", operation: "read-secret" }),
-        ),
-      });
-    }),
-  ).pipe(Layer.provide(layer));
-
-function runAgentAccessScenario(input: {
-  readonly createThread?: boolean;
-  readonly projectExists?: boolean;
-  readonly delegatedBy?: ThreadId;
-  readonly toolOverrides?: ThreadToolOverrides;
-  readonly settingsUnreadable?: boolean;
-  readonly mcpServers?: ServerSettingsType["mcpServers"];
-  readonly projectMcpServers?: McpServerProjectOverrides;
-}) {
-  return Effect.gen(function* () {
-    const state = yield* Ref.make(emptyState);
-    const mcpConfigs = yield* Ref.make<
-      ReadonlyArray<McpProviderSession.McpProviderSessionConfig | undefined>
-    >([]);
-    const projectId = ProjectId.make("project-provider-session-manager-agent-access");
-    const threadId = ThreadId.make("thread-provider-session-manager-agent-access");
-    const layerProjectService = Layer.mock(ProjectService.ProjectService)({
-      getById: (requestedProjectId) =>
-        Effect.succeed(
-          input.projectExists === false
-            ? Option.none()
-            : Option.some(makeAgentAccessProject(requestedProjectId)),
-        ),
-    });
-
-    yield* Effect.gen(function* () {
-      const eventSink = yield* EventSink.EventSinkV2;
-      const idAllocator = yield* IdAllocator.IdAllocatorV2;
-      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
-      const now = yield* DateTime.now;
-      const providerSessionId = yield* idAllocator.allocate.providerSession({
-        providerInstanceId: modelSelection.instanceId,
-        threadId,
-      });
-      if (input.createThread !== false) {
-        yield* eventSink.write({
-          events: [
-            yield* makeThreadCreatedEvent({
-              idAllocator,
-              threadId,
-              now,
-              projectId,
-              ...(input.delegatedBy === undefined ? {} : { delegatedBy: input.delegatedBy }),
-              ...(input.toolOverrides === undefined ? {} : { toolOverrides: input.toolOverrides }),
-            }),
-          ],
-        });
-      }
-      yield* manager
-        .open({ threadId, providerSessionId, modelSelection, runtimePolicy })
-        .pipe(Effect.ignore);
-    }).pipe(
-      Effect.provide(
-        layerTest({
-          state,
-          idleTimeoutMs: 1_000,
-          mcpConfigs,
-          projectServiceLayer: layerProjectService,
-          serverSettingsLayer: (input.settingsUnreadable === true
-            ? unreadableSettings
-            : (layer: ReturnType<typeof ServerSettings.layerTest>) => layer)(
-            ServerSettings.layerTest({
-              ...(input.mcpServers === undefined ? {} : { mcpServers: input.mcpServers }),
-              ...(input.projectMcpServers === undefined
-                ? {}
-                : {
-                    projectSettingsOverrides: {
-                      [projectId]: { mcpServers: input.projectMcpServers },
-                    },
-                  }),
-            }),
-          ),
-        }),
-      ),
-    );
-
-    return (yield* Ref.get(mcpConfigs))[0];
-  });
-}
 
 function makePendingRuntimeRequestEvents(input: {
   readonly idAllocator: IdAllocator.IdAllocatorV2["Service"];
@@ -2436,50 +2316,6 @@ it.effect.each([{ relationshipToParent: "subagent", subagent: true }] as const)(
       });
 
       yield* effect.pipe(Effect.provide(layerTest({ state, idleTimeoutMs: 1_000, mcpConfigs })));
-    }),
-);
-
-it.effect(
-  "ProviderSessionManagerV2 fills MCP servers' environment variables and leaves out one that isn't set",
-  () =>
-    Effect.gen(function* () {
-      const captured = yield* runAgentAccessScenario({
-        mcpServers: {
-          linear: {
-            enabled: true,
-            transport: {
-              type: "http",
-              url: "https://mcp.linear.app/${LINEAR_PATH:-mcp}",
-              headers: [
-                { name: "Authorization", value: "Bearer ${LINEAR_TOKEN}", sensitive: false },
-              ],
-            },
-          },
-          tracker: {
-            enabled: true,
-            transport: {
-              type: "stdio",
-              command: "tracker-mcp",
-              args: [],
-              env: [{ name: "TOKEN", value: "${env:TRACKER_TOKEN}", sensitive: false }],
-            },
-          },
-        },
-      }).pipe(
-        Effect.provideService(HostProcess.Environment, { LINEAR_TOKEN: "lin-123" }),
-        // No login shell to read on Windows, so only the environment counts.
-        Effect.provideService(HostProcess.Platform, "win32"),
-      );
-      assert.deepEqual(captured?.tools?.servers, [
-        {
-          name: "linear",
-          transport: {
-            type: "http",
-            url: "https://mcp.linear.app/mcp",
-            headers: [{ name: "Authorization", value: "Bearer lin-123", sensitive: false }],
-          },
-        },
-      ]);
     }),
 );
 

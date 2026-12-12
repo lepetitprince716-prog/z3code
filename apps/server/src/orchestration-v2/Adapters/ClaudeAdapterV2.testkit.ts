@@ -848,10 +848,6 @@ function makeReplayQueryRunner(
             assertNextOutboundFrame({ type: "query.background_tasks", toolUseId });
           }).pipe(Effect.as(true)),
         // A result looks for servers that need a sign-in; the replay reports none.
-        mcpServerStatus: Effect.succeed([]),
-        mcpAuthenticate: () => Effect.die("unexpected MCP sign-in in replay"),
-        mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in in replay"),
-        reconnectMcpServer: () => Effect.die("unexpected MCP reconnect in replay"),
         interrupt: replayEffect(() => {
           assertNextOutboundFrame({ type: "query.interrupt" });
         }),
@@ -1042,7 +1038,7 @@ function layerClaudeProviderAdapterRegistryReplay(
             {
               instanceId: ClaudeAdapterV2.CLAUDE_DEFAULT_INSTANCE_ID,
               displayName: undefined,
-              environment: [{ name: "CLAUDE_CODE_TMPDIR", value: tmpRoot, sensitive: false }],
+              environment: [{ name: "CLAUDE_CODE_TMPDIR", value: tmpRoot }],
               enabled: true,
               config: DEFAULT_CLAUDE_SETTINGS,
             },

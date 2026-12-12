@@ -20,7 +20,7 @@ New to T3 Code? Start with the **[User Guide & Index](./user/README.md)** for ho
 ### Remote, security & operations
 
 - [Remote access](./user/remote-access.md)
-- [Outside agents (MCP)](./user/outside-agents.md) · [Secrets](./user/secrets.md) ([1Password service account](./user/secrets-1password-service-account.md) · [1Password Connect](./user/secrets-1password-connect.md))
+- [Outside agents (MCP)](./user/outside-agents.md)
 - [Usage and limits](./user/usage.md) · [Maintenance & diagnostics](./user/diagnostics.md)
 - [CLI reference (`t3`)](./user/cli.md) · [V1 migration](./user/thread-migration.md) · [Portable handoffs](./user/portable-handoffs.md) · [Question attachments](./user/question-attachments.md) · [Open source licenses](./user/open-source-licenses.md)
 

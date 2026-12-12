@@ -199,10 +199,6 @@
       "types": "./src/serverSettings.ts",
       "import": "./src/serverSettings.ts"
     },
-    "./agentTools": {
-      "types": "./src/agentTools.ts",
-      "import": "./src/agentTools.ts"
-    },
     "./backgroundActivitySettings": {
       "types": "./src/backgroundActivitySettings.ts",
       "import": "./src/backgroundActivitySettings.ts"
@@ -355,10 +351,6 @@
       "types": "./src/AgentScope.ts",
       "import": "./src/AgentScope.ts"
     },
-    "./FeatureFlags": {
-      "types": "./src/FeatureFlags.ts",
-      "import": "./src/FeatureFlags.ts"
-    },
     "./HostProcess": {
       "types": "./src/HostProcess.ts",
       "import": "./src/HostProcess.ts"
@@ -458,10 +450,6 @@
     "./gitPatchPath": {
       "types": "./src/gitPatchPath.ts",
       "import": "./src/gitPatchPath.ts"
-    },
-    "./oauthCallback": {
-      "types": "./src/oauthCallback.ts",
-      "import": "./src/oauthCallback.ts"
     },
     "./codexArtifactTemplates": {
       "types": "./src/codexArtifactTemplates.ts",

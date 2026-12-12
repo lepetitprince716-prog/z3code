@@ -32,11 +32,6 @@ import {
 } from "@t3tools/provider-core/server/driver";
 import type { ServerProviderDraft } from "@t3tools/provider-core/server/snapshotProbe";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
-import {
-  haveProviderSnapshotSettingsChanged,
-  makeProviderSnapshotSettingsSource,
-  type ProviderSnapshotSettings,
-} from "@t3tools/provider-core/server/snapshotSettings";
 
 const decodePiSettings = Schema.decodeSync(PiSettings);
 
@@ -113,7 +108,23 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, Path.Path> = {
             -16,
           ),
         );
-        yield* snapshot.refresh;
+        yield* snapshot.applySession(
+          Effect.gen(function* () {
+            const {
+              message: _message,
+              modelsIncomplete: _incomplete,
+              ...current
+            } = yield* snapshot.getSnapshot;
+            return {
+              ...current,
+              checkedAt,
+              ...catalog,
+              status: "ready" as const,
+              installed: true,
+              workspaceSnapshots: yield* Ref.get(workspaceSnapshots),
+            };
+          }),
+        );
       }),
     }).pipe(
       Effect.mapError(
@@ -153,25 +164,12 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, Path.Path> = {
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
     );
 
-    const snapshotSettings = yield* makeProviderSnapshotSettingsSource(effectiveConfig);
-    const snapshot = yield* makeManagedServerProvider<ProviderSnapshotSettings<PiSettings>>({
-      getSettings: snapshotSettings.getSettings,
-      streamSettings: snapshotSettings.streamSettings,
-      haveSettingsChanged: haveProviderSnapshotSettingsChanged,
-      initialSnapshot: (settings) =>
-        buildInitialPiProviderSnapshot(settings.provider).pipe(Effect.map(stampIdentity)),
-      checkProvider,
-    }).pipe(
-      Effect.mapError(
-        (cause) =>
-          new ProviderDriverError({
-            driver: DRIVER_KIND,
-            instanceId,
-            detail: "Failed to build Pi snapshot.",
-            cause,
-          }),
+    const snapshot = yield* makeManagedServerProvider({
+      initialSnapshot: buildInitialPiProviderSnapshot(effectiveConfig).pipe(
+        Effect.map(stampIdentity),
       ),
-    );
+      checkProvider,
+    });
 
     return {
       instanceId,

@@ -258,8 +258,8 @@ const record = Effect.gen(function* () {
             binaryPath: piBinary,
             launchArgs,
             environment: [
-              { name: "PI_CODING_AGENT_SESSION_DIR", value: sessionDir, sensitive: false },
-              { name: "PI_SKIP_VERSION_CHECK", value: "1", sensitive: false },
+              { name: "PI_CODING_AGENT_SESSION_DIR", value: sessionDir },
+              { name: "PI_SKIP_VERSION_CHECK", value: "1" },
             ],
             spawner: layerRecordingSpawner,
           }),

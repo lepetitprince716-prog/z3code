@@ -530,6 +530,17 @@ const make = Effect.gen(function* () {
     if (!(yield* enabled)) {
       return yield* new PeerLinkError({ reason: "disabled", message: LINKED_ENVIRONMENTS_OFF });
     }
+    if (keepLinked && input.expectedEnvironmentId === undefined) {
+      // A repeat batch may contain a spent code or an offline peer. Neither needs a probe.
+      const origin = URL.parse(input.url)?.origin;
+      const now = yield* DateTime.now;
+      for (const row of yield* readRows) {
+        const link = yield* toLink(row);
+        if (origin && link.urls.includes(origin) && DateTime.isGreaterThan(link.expiresAt, now)) {
+          return { link, alreadyLinked: true };
+        }
+      }
+    }
     const urls = [input.url, ...(input.alternateUrls ?? [])];
     // A new peer has no stored link yet. Allow only the user's addresses for this exchange.
     const secretName = yield* newSecretName;

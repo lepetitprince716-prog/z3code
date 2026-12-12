@@ -24,7 +24,7 @@ export function isProviderSettingsEnvironmentAvailable(input: {
   return input.connectionPhase === "connected" && input.hasServerConfig;
 }
 
-export function compareProviderEnvironmentBaseOrder(
+function compareProviderEnvironmentBaseOrder(
   left: ProviderEnvironmentOptionLike,
   right: ProviderEnvironmentOptionLike,
   primaryEnvironmentId: EnvironmentId | null,

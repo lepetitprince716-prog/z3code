@@ -1,4 +1,3 @@
-import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { WebSocket } from "@effect/platform-node/NodeWS";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- Bind an isolated WebSocket negotiation fixture.
@@ -124,7 +123,6 @@ import * as HostResources from "./resourceTelemetry/HostResources.ts";
 import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
 import * as ThreadWorkspaceService from "./project/ThreadWorkspaceService.ts";
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
-import * as McpSignIn from "./mcpApps/McpSignIn.ts";
 import * as BrowserBackend from "./browser/BrowserBackend.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import * as OtlpEndpointCheck from "./observability/OtlpEndpointCheck.ts";
@@ -145,7 +143,6 @@ import * as RepositoryIdentityResolver from "./project/RepositoryIdentityResolve
 import * as ResourceTelemetry from "./resourceTelemetry/ResourceTelemetry.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as Tasks from "./tasks/Tasks.ts";
-import * as SecretRequests from "./secrets/SecretRequests.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
@@ -170,11 +167,9 @@ import * as TraceDiagnostics from "./diagnostics/TraceDiagnostics.ts";
 import * as TextGenerators from "./textGeneration/TextGenerators.ts";
 import * as WorkspacePaths from "./workspace/WorkspacePaths.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
-import * as SecretCheck from "./secrets/SecretCheck.ts";
 import * as ServerConfigModule from "./config.ts";
 import * as Keybindings from "./keybindings.ts";
 import { USAGE_LIMITS_COMMAND } from "@t3tools/shared/usageLimits";
-import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as ServerSettings from "./serverSettings.ts";
 
 import * as EventStore from "./orchestration-v2/EventStore.ts";
@@ -1543,7 +1538,6 @@ it.effect("shell snapshots omit idle children and older settled threads only on 
 const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(DocumentText.DocumentText)({}),
   Layer.mock(ServerSecretStore.ServerSecretStore)({}),
-  Layer.mock(SecretCheck.SecretCheck)({}),
   Layer.mock(WorkspacePaths.WorkspacePaths)({}),
   Layer.mock(TraceDiagnostics.TraceDiagnostics)({}),
   Layer.mock(TextGenerators.TextGenerators)({}),
@@ -1560,7 +1554,6 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(EnvironmentTheme.EnvironmentThemeService)({}),
   Layer.mock(GitWorkflowService.GitWorkflowService)({}),
   Layer.mock(HostResources.HostResources)({}),
-  Layer.mock(McpSignIn.McpSignIn)({}),
   Layer.mock(BrowserBackend.BrowserBackend)({}),
   Layer.mock(AgentMcpServers.AgentMcpServers)({}),
   Layer.mock(OrchestrationEventStore.OrchestrationEventStore)({}),
@@ -1581,8 +1574,6 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(ResourceTelemetry.ResourceTelemetry)({}),
   Layer.mock(ScheduledTasks.ScheduledTaskService)({}),
   Layer.mock(Tasks.Tasks)({}),
-  Layer.mock(SecretRequests.SecretRequests)({}),
-  Layer.mock(SecretResolver.SecretResolver)({}),
   Layer.mock(ServerLifecycleEvents.ServerLifecycleEvents)({}),
   Layer.mock(ServerRuntimeStartup.ServerRuntimeStartup)({}),
   Layer.mock(SessionStore.SessionStore)({ cookieName: "config-test", legacyCookieName: undefined }),
@@ -1602,7 +1593,6 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(LayoutCommandApprovalWrites.LayoutCommandApprovalWrites)({}),
   Layer.mock(WorkspaceFileSystem.WorkspaceFileSystem)({}),
   Layer.mock(WorktreeSetupTracker.WorktreeSetupTracker)({}),
-  FeatureFlags.layerTest(),
 );
 
 const layerConfigSources = Layer.mergeAll(
@@ -1813,15 +1803,12 @@ it.effect.each([
         },
       ).pipe(
         Effect.provide(
-          layerWsRpc(
-            {
-              sessionId: AuthSessionId.make("config-test"),
-              subject: "config-test",
-              method: "browser-session-cookie",
-              scopes: [],
-            },
-            { secretReferences: true },
-          ).pipe(Layer.provide(configRpcServices)),
+          layerWsRpc({
+            sessionId: AuthSessionId.make("config-test"),
+            subject: "config-test",
+            method: "browser-session-cookie",
+            scopes: [],
+          }).pipe(Layer.provide(configRpcServices)),
         ),
       );
       const requestId = RpcMessage.RequestId("config");
@@ -1862,7 +1849,7 @@ it.effect.each([
         command: "terminal.split",
       });
       const expectedSettings = [duringDiscovery, latestSettings].map((value) =>
-        ServerSettings.redactServerSettingsForClient(value, { secretReferences: true }),
+        ServerSettings.redactServerSettingsForClient(value),
       );
       const expectedKeybindings = omitKeybindings
         ? []
@@ -1893,7 +1880,7 @@ it.effect.each([
         assert.deepEqual(resolved.config.remoteOpenTargets, targets);
         assert.deepEqual(
           resolved.config.settings,
-          ServerSettings.redactServerSettingsForClient(latestSettings, { secretReferences: true }),
+          ServerSettings.redactServerSettingsForClient(latestSettings),
         );
         assert.deepEqual(resolved.config.keybindings, latestKeybindings.keybindings);
         yield* acknowledge;
@@ -1980,15 +1967,12 @@ it.effect(
         },
       ).pipe(
         Effect.provide(
-          layerWsRpc(
-            {
-              sessionId: AuthSessionId.make("config-delta-test"),
-              subject: "config-delta-test",
-              method: "browser-session-cookie",
-              scopes: [],
-            },
-            { secretReferences: true },
-          ).pipe(Layer.provide(configRpcServices)),
+          layerWsRpc({
+            sessionId: AuthSessionId.make("config-delta-test"),
+            subject: "config-delta-test",
+            method: "browser-session-cookie",
+            scopes: [],
+          }).pipe(Layer.provide(configRpcServices)),
         ),
       );
       const requestId = RpcMessage.RequestId("config-delta");
@@ -2095,15 +2079,12 @@ it.effect("a scratch folder whose Git check recovers after the snapshot reaches 
           : Effect.void,
     }).pipe(
       Effect.provide(
-        layerWsRpc(
-          {
-            sessionId: AuthSessionId.make("config-scratch-test"),
-            subject: "config-scratch-test",
-            method: "browser-session-cookie",
-            scopes: [],
-          },
-          { secretReferences: true },
-        ).pipe(Layer.provide(configRpcServices)),
+        layerWsRpc({
+          sessionId: AuthSessionId.make("config-scratch-test"),
+          subject: "config-scratch-test",
+          method: "browser-session-cookie",
+          scopes: [],
+        }).pipe(Layer.provide(configRpcServices)),
       ),
     );
     const requestId = RpcMessage.RequestId("config-scratch");
@@ -2157,15 +2138,12 @@ it.effect("access changes made while the snapshot loads reach the client after i
           : Effect.void,
     }).pipe(
       Effect.provide(
-        layerWsRpc(
-          {
-            sessionId: AuthSessionId.make("current"),
-            subject: "current",
-            method: "browser-session-cookie",
-            scopes: [],
-          },
-          { secretReferences: true },
-        ).pipe(
+        layerWsRpc({
+          sessionId: AuthSessionId.make("current"),
+          subject: "current",
+          method: "browser-session-cookie",
+          scopes: [],
+        }).pipe(
           Layer.merge(RpcAuthorization.layer([AuthAccessReadScope])),
           Layer.provide(
             Layer.mergeAll(
@@ -2334,15 +2312,12 @@ it.effect("streams full workspace catalogs and compacts unchanged provider field
       },
     ).pipe(
       Effect.provide(
-        layerWsRpc(
-          {
-            sessionId: AuthSessionId.make("config-test"),
-            subject: "config-test",
-            method: "browser-session-cookie",
-            scopes: [],
-          },
-          { secretReferences: true },
-        ).pipe(Layer.provide(configRpcServices)),
+        layerWsRpc({
+          sessionId: AuthSessionId.make("config-test"),
+          subject: "config-test",
+          method: "browser-session-cookie",
+          scopes: [],
+        }).pipe(Layer.provide(configRpcServices)),
       ),
     );
     const configRequest = RpcMessage.RequestId("config");
@@ -2610,15 +2585,12 @@ it.effect(
         },
       ).pipe(
         Effect.provide(
-          layerWsRpc(
-            {
-              sessionId: AuthSessionId.make("check-stamp-delta-test"),
-              subject: "check-stamp-delta-test",
-              method: "browser-session-cookie",
-              scopes: [],
-            },
-            { secretReferences: true },
-          ).pipe(Layer.provide(configRpcServices)),
+          layerWsRpc({
+            sessionId: AuthSessionId.make("check-stamp-delta-test"),
+            subject: "check-stamp-delta-test",
+            method: "browser-session-cookie",
+            scopes: [],
+          }).pipe(Layer.provide(configRpcServices)),
         ),
       );
 
@@ -2735,15 +2707,12 @@ it.effect(
             response._tag === "Exit" ? Queue.offer(exits, response.exit._tag) : Effect.void,
         }).pipe(
           Effect.provide(
-            layerWsRpc(
-              {
-                sessionId: AuthSessionId.make("worktree-test"),
-                subject: "worktree-test",
-                method: "browser-session-cookie",
-                scopes: [...scopes],
-              },
-              { secretReferences: true },
-            ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
+            layerWsRpc({
+              sessionId: AuthSessionId.make("worktree-test"),
+              subject: "worktree-test",
+              method: "browser-session-cookie",
+              scopes: [...scopes],
+            }).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
           ),
         );
         yield* server.write(0, {
@@ -2813,15 +2782,12 @@ it.effect(
             response._tag === "Exit" ? Queue.offer(exits, response.exit._tag) : Effect.void,
         }).pipe(
           Effect.provide(
-            layerWsRpc(
-              {
-                sessionId: AuthSessionId.make("layout-test"),
-                subject: "layout-test",
-                method: "browser-session-cookie",
-                scopes: [...scopes],
-              },
-              { secretReferences: true },
-            ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
+            layerWsRpc({
+              sessionId: AuthSessionId.make("layout-test"),
+              subject: "layout-test",
+              method: "browser-session-cookie",
+              scopes: [...scopes],
+            }).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
           ),
         );
         yield* server.write(0, {
@@ -4055,15 +4021,12 @@ it.effect("ACP session RPCs list a thread missing its history and repair it on i
     const services = AcpRegistrySessions.layer.pipe(Layer.provideMerge(dependencies));
     const client = yield* RpcTest.makeClient(acpSessionRpcs).pipe(
       Effect.provide(
-        layerWsRpc(
-          {
-            sessionId: AuthSessionId.make("acp-test"),
-            subject: "acp-test",
-            method: "browser-session-cookie",
-            scopes: [],
-          },
-          { secretReferences: true },
-        ).pipe(
+        layerWsRpc({
+          sessionId: AuthSessionId.make("acp-test"),
+          subject: "acp-test",
+          method: "browser-session-cookie",
+          scopes: [],
+        }).pipe(
           Layer.provide(services),
           Layer.merge(
             RpcAuthorization.layer([AuthOrchestrationReadScope, AuthOrchestrationOperateScope]),
@@ -4292,15 +4255,12 @@ const makeOmittableShellWireCaller = Effect.fn("test.makeOmittableShellWireCalle
 
   yield* RpcServer.make(omittableShellRpcs, WS_RPC_SERVER_OPTIONS).pipe(
     Effect.provide(
-      layerWsRpc(
-        {
-          sessionId: AuthSessionId.make("omittable-shell-test"),
-          subject: "omittable-shell-test",
-          method: "browser-session-cookie",
-          scopes,
-        },
-        { secretReferences: true },
-      ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
+      layerWsRpc({
+        sessionId: AuthSessionId.make("omittable-shell-test"),
+        subject: "omittable-shell-test",
+        method: "browser-session-cookie",
+        scopes,
+      }).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
     ),
     Effect.provideService(RpcServer.Protocol, protocol),
     Effect.forkScoped,
@@ -4724,15 +4684,12 @@ it.effect(
         onFromServer: makeCompactConfigResponseHandler(streamQueues, unaryReplies),
       }).pipe(
         Effect.provide(
-          layerWsRpc(
-            {
-              sessionId: AuthSessionId.make("compact-test"),
-              subject: "compact-test",
-              method: "browser-session-cookie",
-              scopes,
-            },
-            { secretReferences: true },
-          ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
+          layerWsRpc({
+            sessionId: AuthSessionId.make("compact-test"),
+            subject: "compact-test",
+            method: "browser-session-cookie",
+            scopes,
+          }).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
         ),
       );
 
@@ -5083,15 +5040,12 @@ it.effect(
         onFromServer: makeCompactConfigResponseHandler(streamQueues, unaryReplies),
       }).pipe(
         Effect.provide(
-          layerWsRpc(
-            {
-              sessionId: AuthSessionId.make("digest-mismatch"),
-              subject: "digest-mismatch",
-              method: "browser-session-cookie",
-              scopes,
-            },
-            { secretReferences: true },
-          ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
+          layerWsRpc({
+            sessionId: AuthSessionId.make("digest-mismatch"),
+            subject: "digest-mismatch",
+            method: "browser-session-cookie",
+            scopes,
+          }).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
         ),
       );
 
@@ -5578,15 +5532,12 @@ it.effect(
       );
       const client = yield* RpcTest.makeClient(txCleanupRpcs).pipe(
         Effect.provide(
-          layerWsRpc(
-            {
-              sessionId: AuthSessionId.make("targeted-projection-test"),
-              subject: "targeted-projection-test",
-              method: "browser-session-cookie",
-              scopes: [AuthOrchestrationReadScope],
-            },
-            { secretReferences: true },
-          ).pipe(
+          layerWsRpc({
+            sessionId: AuthSessionId.make("targeted-projection-test"),
+            subject: "targeted-projection-test",
+            method: "browser-session-cookie",
+            scopes: [AuthOrchestrationReadScope],
+          }).pipe(
             Layer.provide(services),
             Layer.merge(RpcAuthorization.layer([AuthOrchestrationReadScope])),
           ),
@@ -5903,15 +5854,12 @@ it.effect(
       );
       const client = yield* RpcTest.makeClient(txCleanupRpcs).pipe(
         Effect.provide(
-          layerWsRpc(
-            {
-              sessionId: AuthSessionId.make("search-skills-test"),
-              subject: "search-skills-test",
-              method: "browser-session-cookie",
-              scopes: [AuthOrchestrationReadScope],
-            },
-            { secretReferences: true },
-          ).pipe(
+          layerWsRpc({
+            sessionId: AuthSessionId.make("search-skills-test"),
+            subject: "search-skills-test",
+            method: "browser-session-cookie",
+            scopes: [AuthOrchestrationReadScope],
+          }).pipe(
             Layer.provide(services),
             Layer.merge(RpcAuthorization.layer([AuthOrchestrationReadScope])),
           ),
@@ -6018,15 +5966,12 @@ it.effect("vcs.refreshStatus omits the full status payload when omitResult is tr
     );
     const client = yield* RpcTest.makeClient(vcsRefreshStatusRpcs).pipe(
       Effect.provide(
-        layerWsRpc(
-          {
-            sessionId: AuthSessionId.make("vcs-refresh-test"),
-            subject: "vcs-refresh-test",
-            method: "browser-session-cookie",
-            scopes,
-          },
-          { secretReferences: true },
-        ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
+        layerWsRpc({
+          sessionId: AuthSessionId.make("vcs-refresh-test"),
+          subject: "vcs-refresh-test",
+          method: "browser-session-cookie",
+          scopes,
+        }).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
       ),
     );
 

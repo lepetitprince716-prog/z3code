@@ -1,0 +1,103 @@
+# Run-time dependencies that can open sockets, start programs or load native code, each with the
+# reason it is there.
+#
+# `node scripts/check-dependencies.ts`, run after `pnpm install`, follows the production and
+# optional dependencies of apps/server and apps/web through pnpm-lock.yaml, workspace packages
+# included, and reads each installed package. A package must be listed here when its files import
+# one of the Node modules net, tls, dgram, http, https, http2, dns or child_process, hold or require
+# a `.node` file (addon), or call process.dlopen (dlopen), or when the lockfile limits it to some
+# operating systems or CPUs (platform), which is how prebuilt native code ships. The check fails on
+# a package that is missing, on a listed package that shows a feature its entry does not name, and
+# on entries that no longer match. The network guard sees the sockets that JavaScript in the server
+# opens; it cannot see the programs a package starts or what native code does, which is what the
+# reasons here answer.
+#
+# Under [npm], one entry per line: the package name, its features separated by commas, then one
+# line saying how z3code uses it and whether it connects anywhere on its own. Under [cargo], one
+# entry per crate in native/resource-monitor/Cargo.lock, the bundled resource monitor's native
+# code: the crate name and one line. Versions are not written here. Add an entry in the change
+# that brings the dependency in, and delete it in the change that removes it.
+
+[npm]
+@anthropic-ai/claude-agent-sdk child_process,http,http2,https,net z3code drives the Claude Code CLI through its query API and starts the CLI with its own spawn hook; the bundled HTTP and socket code serves transports z3code does not use, and a socket it opened in the server would still pass the guard.
+@effect/platform-node http,https The server's HTTP server and Node HTTP client layer; outbound requests go through z3code's one HTTP client and the guard.
+@effect/platform-node-shared child_process,dgram,dns,net,tls Effect's Node platform layer: the process spawner behind every program z3code starts (see scripts/allowed-programs.txt) and the socket, UDP and DNS modules behind its listeners; it connects nowhere on its own.
+@ff-labs/fff-node platform The native file finder behind `@` path search and workspace grep; it reads local files only.
+@ff-labs/fff-bin-android-arm64 platform Prebuilt library of the native file finder for this platform; reads local files only.
+@ff-labs/fff-bin-darwin-arm64 platform Prebuilt library of the native file finder for this platform; reads local files only.
+@ff-labs/fff-bin-darwin-x64 platform Prebuilt library of the native file finder for this platform; reads local files only.
+@ff-labs/fff-bin-linux-arm64-gnu platform Prebuilt library of the native file finder for this platform; reads local files only.
+@ff-labs/fff-bin-linux-arm64-musl platform Prebuilt library of the native file finder for this platform; reads local files only.
+@ff-labs/fff-bin-linux-x64-gnu platform Prebuilt library of the native file finder for this platform; reads local files only.
+@ff-labs/fff-bin-linux-x64-musl platform Prebuilt library of the native file finder for this platform; reads local files only.
+@ff-labs/fff-bin-win32-arm64 platform Prebuilt library of the native file finder for this platform; reads local files only.
+@ff-labs/fff-bin-win32-x64 platform Prebuilt library of the native file finder for this platform; reads local files only.
+@hono/node-server http,http2 Server helper of the MCP SDK that the Claude agent SDK requires; z3code starts no server with it.
+@modelcontextprotocol/sdk http,tls Required by the Claude agent SDK for its MCP types and transports; z3code's own MCP server does not use it, and a socket it opened in the server would pass the guard.
+@opencode-ai/sdk child_process The OpenCode client that talks to the `opencode serve` z3code starts on loopback; z3code starts that server itself and does not call the SDK's own launcher.
+@opencode/client child_process The OpenCode v2 client; z3code builds it with the loopback address of the `opencode serve` it started (`OpenCode.make({ baseUrl })`) and does not call the package's background service launcher, which is what can start a program.
+@redis/client dns,net,tls Required by Effect's Node platform package for its Redis module, which z3code never imports.
+@yuuang/ffi-rs-android-arm64 platform Prebuilt ffi-rs library for this platform; see ffi-rs.
+@yuuang/ffi-rs-darwin-arm64 platform Prebuilt ffi-rs library for this platform; see ffi-rs.
+@yuuang/ffi-rs-darwin-x64 platform Prebuilt ffi-rs library for this platform; see ffi-rs.
+@yuuang/ffi-rs-linux-arm-gnueabihf platform Prebuilt ffi-rs library for this platform; see ffi-rs.
+@yuuang/ffi-rs-linux-arm64-gnu platform Prebuilt ffi-rs library for this platform; see ffi-rs.
+@yuuang/ffi-rs-linux-arm64-musl platform Prebuilt ffi-rs library for this platform; see ffi-rs.
+@yuuang/ffi-rs-linux-x64-gnu platform Prebuilt ffi-rs library for this platform; see ffi-rs.
+@yuuang/ffi-rs-linux-x64-musl platform Prebuilt ffi-rs library for this platform; see ffi-rs.
+@yuuang/ffi-rs-win32-arm64-msvc platform Prebuilt ffi-rs library for this platform; see ffi-rs.
+@yuuang/ffi-rs-win32-ia32-msvc platform Prebuilt ffi-rs library for this platform; see ffi-rs.
+@yuuang/ffi-rs-win32-x64-msvc platform Prebuilt ffi-rs library for this platform; see ffi-rs.
+commander child_process Command-line parser of the KaTeX CLI; the page loads only KaTeX's renderer, never the CLI.
+cross-spawn child_process Process launcher used by the OpenCode SDK's server launcher, which z3code does not call.
+express http,https,net Web framework behind the MCP SDK's server helpers; z3code starts no server with it.
+express-rate-limit net Middleware of the MCP SDK's server helpers; z3code starts no server with it.
+ffi-rs addon,child_process Calls the system's clonefile on macOS to copy a checkout and the Windows shell API to open files; its loader asks `ldd` whether Linux uses musl. It opens no sockets.
+node-addon-api child_process C++ headers for node-pty's native build; the child_process use is a build helper script never loaded at run time.
+node-pty addon,child_process,net The user terminal's pseudo-terminal; on Windows it starts and pipes to its console agent locally. It connects nowhere.
+retry dns Retry timing for proper-lockfile; the DNS use is an example file in the package that nothing loads.
+router http Request router of express; see express.
+undici dns,http,http2,net,tls The HTTP stack behind fetch and the server's direct HTTP agents; every connection it opens passes the guard.
+ws http,https,net,tls WebSocket implementation behind Effect's Node WebSocket module, which serves the server's WebSocket API; any client connection it opens passes the guard.
+
+[cargo]
+bitflags Typed bit flags used by the objc2 macOS bindings; no I/O.
+cc Build-time C compiler driver that compiles the monitor's macOS process reader; not in the binary.
+dispatch2 Grand Central Dispatch bindings pulled in by sysinfo's macOS backend; no network use.
+find-msvc-tools Build-time lookup of the MSVC toolchain for cc; not in the binary.
+itoa Integer formatting for serde_json; no I/O.
+libc Bindings to the C library for reading process tables; no network use.
+memchr Byte search for serde_json; no I/O.
+ntapi Windows native API bindings that sysinfo uses to read process information; no network use.
+objc2 Objective-C runtime bindings used by sysinfo on macOS; no network use.
+objc2-core-foundation Core Foundation bindings used by sysinfo on macOS to read system information.
+objc2-encode Type encodings for objc2; no I/O.
+objc2-foundation Foundation bindings used by sysinfo on macOS to read system information.
+objc2-io-kit IOKit bindings used by sysinfo on macOS to read hardware information; no network use.
+objc2-open-directory Open Directory bindings used by sysinfo on macOS to read local user names; no network use.
+proc-macro2 Build-time support for serde's derive macros; not in the binary.
+quote Build-time support for serde's derive macros; not in the binary.
+serde Serialisation of the monitor's JSON messages on stdin and stdout.
+serde_core Core of serde; no I/O.
+serde_derive Build-time derive macros for serde; not in the binary.
+serde_json JSON encoding of the monitor's messages on stdin and stdout.
+shlex Build-time argument splitting for cc; not in the binary.
+syn Build-time parser for serde's derive macros; not in the binary.
+sysinfo Reads the local process table, memory and CPU use; its network module reads interface counters and opens no connection.
+t3-resource-monitor The monitor itself: it reads the process table and answers z3code over stdin and stdout, with no network code.
+unicode-ident Build-time identifier tables for syn; not in the binary.
+winapi Windows API bindings used by ntapi; no network use.
+winapi-i686-pc-windows-gnu Import libraries for winapi on 32-bit Windows with GNU tools; no code of its own.
+winapi-x86_64-pc-windows-gnu Import libraries for winapi on 64-bit Windows with GNU tools; no code of its own.
+windows Windows API bindings the monitor uses to read process snapshots and times.
+windows-collections Collection types of the windows crate; no I/O.
+windows-core Core types of the windows crate; no I/O.
+windows-future Async types of the windows crate; no network use.
+windows-implement Build-time macro of the windows crate; not in the binary.
+windows-interface Build-time macro of the windows crate; not in the binary.
+windows-link Linking support for the windows crates; no code that runs.
+windows-numerics Numeric types of the windows crate; no I/O.
+windows-result Error types of the windows crate; no I/O.
+windows-strings String types of the windows crate; no I/O.
+windows-threading Thread pool helpers of the windows crate; no network use.
+zmij Floating-point formatting for serde_json; no I/O.

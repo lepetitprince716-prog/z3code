@@ -1,3 +1,4 @@
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -26,3 +27,29 @@ export const layer = Layer.effect(
     );
   }),
 ).pipe(Layer.provide(FetchHttpClient.layer));
+
+/** Resolve collector query values below the HTTP client so traces and errors only see names. */
+// Exporting spans must not create another span.
+export const withOtlpCredentials = Effect.fnUntraced(function* <A, E, R>(
+  request: Effect.Effect<A, E, R>,
+) {
+  const env = yield* HostProcess.Environment;
+  const send = yield* FetchHttpClient.Fetch;
+  const fetchCollector: typeof fetch = async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    if (!url.search) return send(input, init);
+    const params = new URLSearchParams();
+    for (const [name, reference] of url.searchParams) {
+      const value = reference.startsWith("$") && env[reference.slice(1)];
+      if (!value) throw new Error("Missing collector environment variable.");
+      params.append(name, value);
+    }
+    url.search = params.toString();
+    try {
+      return await send(url, init);
+    } catch {
+      throw new Error("Collector request failed.");
+    }
+  };
+  return yield* Effect.provideService(request, FetchHttpClient.Fetch, fetchCollector);
+});

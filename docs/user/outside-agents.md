@@ -31,7 +31,7 @@ The first time an outside agent connects, approve its sign-in page (with an alre
 
 ## Available tools and limits
 
-Tools that act as a running T3 thread (`delegate_task`, `create_threads`, `request_secret`, `t3_worktree_handoff`) only work for agents running **inside** T3 Code.
+Tools that act as a running T3 thread (`delegate_task`, `create_threads`, `t3_worktree_handoff`) only work for agents running **inside** T3 Code.
 
 - Use `t3_thread_launch` + `t3_thread_wait` / `t3_thread_read` to run and follow work.
 - Pass `projectId` or `threadId` explicitly (or `allProjects: true` on `t3_thread_list`).

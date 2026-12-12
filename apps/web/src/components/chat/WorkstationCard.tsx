@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { handoffIsDone } from "@t3tools/contracts";
 import type {
   EnvironmentId,
   ThreadId,
@@ -139,6 +140,14 @@ export function WorkstationCard({
             {remoteThread && remote?.connection.phase !== "connected" ? (
               <p>
                 {name} · {remoteThread}
+              </p>
+            ) : null}
+            {direction === "outgoing" && card.kind === "dispatch" && !handoffIsDone(handoff) ? (
+              <p className="mt-1">
+                <T>
+                  Results arrive automatically. If the connection drops, retries can be up to five
+                  minutes apart.
+                </T>
               </p>
             ) : null}
             {card.task ? (

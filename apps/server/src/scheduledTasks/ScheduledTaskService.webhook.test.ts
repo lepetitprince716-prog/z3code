@@ -1,9 +1,10 @@
+import * as HostProcess from "@t3tools/shared/HostProcess";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- Effect's Crypto has no createHmac.
 import * as NodeCrypto from "node:crypto";
 
 import * as NodePlatformCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
-import { ScheduledTaskUpsertInput, SecretRequestError } from "@t3tools/contracts";
+import { ScheduledTaskUpsertInput } from "@t3tools/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -16,7 +17,6 @@ import * as Tracer from "effect/Tracer";
 
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
-import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
@@ -84,7 +84,6 @@ const withService = <A, E>(
     readonly service: ScheduledTaskService.ScheduledTaskService["Service"];
     readonly launches: Queue.Queue<LaunchInput>;
     readonly sql: SqlClient.SqlClient;
-    readonly secretsByRef: Map<string, string>;
   }) => Effect.Effect<A, E, never>,
   options: {
     readonly onFrame?: () => void;
@@ -102,7 +101,6 @@ const withService = <A, E>(
 ) =>
   Effect.gen(function* () {
     const launches = yield* Queue.unbounded<LaunchInput>();
-    const secretsByRef = new Map<string, string>();
     const layerDependencies = Layer.mergeAll(
       NodePlatformCrypto.layerDigest,
       NodePlatformCrypto.layerMac,
@@ -163,26 +161,18 @@ const withService = <A, E>(
         isScratchProject: () => Effect.succeed(false),
       }),
       Layer.mock(ThreadManagementService.ThreadManagementService)({}),
-      Layer.mock(SecretRequests.SecretRequests)({
-        consume: ({ ref }) => {
-          const value = secretsByRef.get(ref);
-          secretsByRef.delete(ref);
-          return value === undefined
-            ? Effect.fail(new SecretRequestError({ reason: "ref_unavailable" }))
-            : Effect.succeed(value);
-        },
-      }),
     );
     return yield* Effect.gen(function* () {
       const service = yield* ScheduledTaskService.ScheduledTaskService;
       const sql = yield* SqlClient.SqlClient;
-      return yield* body({ service, launches, sql, secretsByRef });
+      return yield* body({ service, launches, sql });
     }).pipe(
       Effect.provide(
         Layer.fresh(ScheduledTaskService.layer.pipe(Layer.provide(layerDependencies))),
       ),
     );
   }).pipe(
+    Effect.provideService(HostProcess.Environment, { TEST_SIGNING_KEY: "s3cret" }),
     Effect.provide(
       options.sql === undefined
         ? SqlitePersistence.layerMemory
@@ -264,8 +254,8 @@ it.effect("rotating the token retires the old URL and saving keeps it", () =>
   ),
 );
 
-it.effect("checks the configured signature and keeps the secret write-only", () =>
-  withService(({ service }) =>
+it.effect("verifies webhook signatures without storing the signing key", () =>
+  withService(({ service, sql }) =>
     Effect.gen(function* () {
       const { task } = yield* service.upsert(
         yield* webhookTaskInput({
@@ -275,16 +265,28 @@ it.effect("checks the configured signature and keeps the secret write-only", () 
               header: "X-Hub-Signature-256",
               encoding: "hex",
               prefix: "sha256=",
-              secret: "s3cret",
+              secretEnv: "TEST_SIGNING_KEY",
             },
           },
         }),
       );
       assert.deepEqual(task.schedule, {
         type: "webhook",
-        signature: { header: "x-hub-signature-256", encoding: "hex", prefix: "sha256=" },
+        signature: {
+          header: "x-hub-signature-256",
+          encoding: "hex",
+          prefix: "sha256=",
+          secretEnv: "TEST_SIGNING_KEY",
+        },
       });
       assert.isTrue(task.webhook?.hasSecret);
+      assert.notInclude(JSON.stringify(task), "s3cret");
+      const rows = yield* sql<{
+        webhook_secret: string | null;
+        schedule_json: string;
+      }>`SELECT webhook_secret, schedule_json FROM scheduled_tasks`;
+      assert.isNull(rows[0]?.webhook_secret);
+      assert.notInclude(rows[0]!.schedule_json, "s3cret");
 
       const unsigned = yield* service.triggerWebhook(requestFor(task));
       assert.equal(unsigned._tag, "rejected_signature");
@@ -315,6 +317,14 @@ it.effect("checks the configured signature and keeps the secret write-only", () 
         ["accepted", true],
         ["rejected_signature", false],
       ]);
+      // A pre-existing signed task must not fall back to token-only authentication.
+      yield* sql`UPDATE scheduled_tasks SET schedule_json = json_remove(schedule_json, '$.signature.secretEnv'), webhook_secret = 's3cret' WHERE task_id = ${task.id}`;
+      const legacy = yield* service.triggerWebhook(
+        requestFor(task, {
+          headers: { "content-type": "application/json", "x-hub-signature-256": signature },
+        }),
+      );
+      assert.equal(legacy._tag, "rejected_signature");
     }),
   ),
 );
@@ -412,47 +422,6 @@ it.effect.each(queuedDeliveryCases)(
         { gate },
       ).pipe(Effect.withTracer(tracer));
     }),
-);
-
-const githubSignature = (secret: string) =>
-  `sha256=${NodeCrypto.createHmac("sha256", secret).update(pullRequestBody).digest("hex")}`;
-
-it.effect("a signature can take the user's secret by ref, which works only once", () =>
-  withService(({ service, launches, secretsByRef }) =>
-    Effect.gen(function* () {
-      secretsByRef.set("secret-ref:00000000000000000000000000000001", "github-secret");
-      const githubSchedule = (secretRef: string) => ({
-        type: "webhook",
-        signature: { header: "x-hub-signature-256", encoding: "hex", prefix: "sha256=", secretRef },
-      });
-      const { task } = yield* service.upsert(
-        yield* webhookTaskInput({
-          schedule: githubSchedule("secret-ref:00000000000000000000000000000001"),
-        }),
-      );
-      assert.isTrue(task.webhook!.hasSecret);
-      const signed = yield* service.triggerWebhook(
-        requestFor(task, {
-          headers: {
-            "content-type": "application/json",
-            "x-hub-signature-256": githubSignature("github-secret"),
-          },
-        }),
-      );
-      assert.equal(signed._tag, "accepted");
-      yield* Queue.take(launches);
-
-      const reused = yield* service
-        .upsert(
-          yield* webhookTaskInput({
-            id: "scheduled-task:other",
-            schedule: githubSchedule("secret-ref:00000000000000000000000000000001"),
-          }),
-        )
-        .pipe(Effect.flip);
-      assert.include(reused.message, "already used");
-    }),
-  ),
 );
 
 it.effect("dedupes replay keys per task, persists them, and expires them after seven days", () =>
@@ -645,7 +614,12 @@ it.effect("guards bad-signature floods separately from valid run admission", () 
         yield* webhookTaskInput({
           schedule: {
             type: "webhook",
-            signature: { header: "signature", encoding: "hex", prefix: "", secret: "secret" },
+            signature: {
+              header: "signature",
+              encoding: "hex",
+              prefix: "",
+              secretEnv: "TEST_SIGNING_KEY",
+            },
           },
         }),
       );
@@ -729,7 +703,7 @@ it.effect("checks filters after the signature, and runs only matching deliveries
               header: "x-hub-signature-256",
               encoding: "hex",
               prefix: "sha256=",
-              secret: "s3cret",
+              secretEnv: "TEST_SIGNING_KEY",
             },
             filters: [
               { path: "headers.x-github-event", op: "equals", value: "pull_request" },

@@ -8855,7 +8855,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
     }),
   );
 
-  it.effect("selects the latest waiting secret only from active runs", () =>
+  it.effect("reads historical secret cards without blocking a thread or hiding live input", () =>
     Effect.gen(function* () {
       const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
       const sql = yield* SqlClient.SqlClient;
@@ -8908,13 +8908,19 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         (thread) => thread.id === threadId,
       );
       const secretOnlyProjection = yield* projectionStore.getThreadProjection(threadId);
+      assert.deepEqual(
+        secretOnlyProjection.turnItems
+          .filter((item) => item.type === "secret_request")
+          .map((item) => item.id)
+          .sort(),
+        ["secret:a", "secret:b", "secret:c"],
+      );
       for (const shell of [
         secretOnlyShell,
         ProjectionStore.threadShellFromProjection(secretOnlyProjection),
       ]) {
-        assert.equal(shell?.pendingRuntimeRequest?.id, "secret:b");
-        assert.isTrue(shell?.pendingRuntimeRequest?.blocking);
-        assert.isTrue(shell?.pendingRuntimeRequest?.userOnly);
+        assert.isDefined(shell);
+        assert.isNull(shell?.pendingRuntimeRequest);
       }
 
       const requestId = RuntimeRequestId.make(`request:${suffix}:async`);
@@ -8974,7 +8980,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
               yield* projectionStore.getThreadProjection(threadId),
             ),
           ]) {
-            assert.equal(shell?.pendingRuntimeRequest?.id, fresh ? requestId : "secret:b");
+            assert.equal(shell?.pendingRuntimeRequest?.id, requestId);
           }
         }
       }
@@ -8997,18 +9003,17 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         assert.isDefined(thread);
         const projection = yield* projectionStore.getThreadProjection(threadId);
         const memoryShell = ProjectionStore.threadShellFromProjection(projection);
-        const terminal = status === "completed" || status === "rolled_back";
         assert.deepEqual(
           [thread?.pendingRuntimeRequest?.id, memoryShell.pendingRuntimeRequest?.id],
-          terminal ? [requestId, requestId] : ["secret:b", "secret:b"],
+          [requestId, requestId],
         );
         assert.deepEqual(
           [thread?.pendingRuntimeRequest?.blocking, memoryShell.pendingRuntimeRequest?.blocking],
-          terminal ? [false, false] : [true, true],
+          [false, false],
         );
         assert.deepEqual(
           [thread?.pendingRuntimeRequest?.userOnly, memoryShell.pendingRuntimeRequest?.userOnly],
-          terminal ? [undefined, undefined] : [true, true],
+          [undefined, undefined],
         );
       }
     }),

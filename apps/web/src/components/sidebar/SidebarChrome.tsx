@@ -20,7 +20,7 @@ import {
   type HistoryDirection,
 } from "../../navigationHistory";
 import { primaryServerKeybindingsAtom } from "../../state/server";
-import { openTasksDialog, useTasksEntryTarget } from "../tasks/TasksDialog";
+import { openTasksDialog, useTasksEntryTarget, useWaitingTaskCount } from "../tasks/TasksDialog";
 import { cn } from "../../lib/utils";
 import { AppMark } from "../AppMark";
 import {
@@ -228,10 +228,20 @@ function SidebarUtilityItem({
 function SidebarTasksItem({ onOpen }: { onOpen: () => void }) {
   const gt = useGT();
   const target = useTasksEntryTarget();
+  const waiting = useWaitingTaskCount(target);
   if (target === null) return null;
   return (
     <SidebarUtilityItem
-      icon={<ListTodoIcon />}
+      icon={
+        <span className="relative">
+          <ListTodoIcon className="size-4" />
+          {waiting > 0 ? (
+            <span className="absolute -end-2 -top-2 rounded bg-sidebar px-0.5 text-3xs leading-3 tabular-nums">
+              {waiting}
+            </span>
+          ) : null}
+        </span>
+      }
       label={gt`Tasks`}
       onClick={() => {
         onOpen();

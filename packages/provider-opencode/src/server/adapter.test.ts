@@ -11,7 +11,6 @@ import type { OpencodeClient, ToolPart } from "@opencode-ai/sdk/v2";
 import { toolOutputImages } from "@t3tools/shared/toolOutput";
 import {
   CheckpointId,
-  EnvironmentId,
   NodeId,
   ProjectId,
   ProviderInstanceId,
@@ -47,10 +46,6 @@ import * as OpenCodeRuntime from "./OpenCodeRuntime.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import {
-  EMPTY_MCP_PROVIDER_SESSION_TOOLS,
-  type McpProviderSessionTools,
-} from "@t3tools/provider-core/server/mcpSession";
 
 import {
   advanceOpenCodePromptAdmission,
@@ -139,22 +134,6 @@ function skillAction(rules: ReturnType<typeof openCodePermissionRules>, skill: s
       (rule.pattern === "*" || rule.pattern === skill),
   )?.action;
 }
-
-const setUserTools = Effect.fn("setUserTools")(function* (
-  threadId: ThreadId,
-  tools: Partial<McpProviderSessionTools>,
-) {
-  const sessions = yield* McpProviderSessions.McpProviderSessions;
-  yield* sessions.set({
-    environmentId: EnvironmentId.make("environment-opencode-test"),
-    threadId,
-    providerSessionId: `mcp-${threadId}`,
-    providerInstanceId: ProviderInstanceId.make("opencode-test"),
-    endpoint: "http://t3.invalid/mcp",
-    authorizationHeader: "Bearer test",
-    tools: { ...EMPTY_MCP_PROVIDER_SESSION_TOOLS, ...tools },
-  });
-});
 
 function providerTurn(input: {
   readonly id: string;
@@ -749,7 +728,7 @@ describe("OpenCodeAdapterV2", () => {
       const root = "ses_root";
       const child = "ses_child";
       const taskDeny = { permission: "task", pattern: "*", action: "deny" as const };
-      // OpenCode copies the parent's denies, the skill switch among them, into a new child.
+      // The child has its own native skill and task restrictions.
       const skillDeny = { permission: "skill", pattern: "grill-me", action: "deny" as const };
       const nativePermissions = new Map<string, (typeof updates)[number]["permission"]>([
         [root, openCodePermissionRules(fullAccess)],
@@ -783,7 +762,6 @@ describe("OpenCodeAdapterV2", () => {
           children: async () => ({ data: [] }),
         },
       });
-      yield* setUserTools(harness.threadId, { disabledSkills: ["grill-me"] });
 
       yield* harness.startTurn("hello", harness.providerThread, fullAccess);
       yield* push({
@@ -820,7 +798,7 @@ describe("OpenCodeAdapterV2", () => {
       assert.equal(permissionAction(childRules, "task"), "deny");
       assert.deepStrictEqual(
         childRules,
-        openCodeChildPermissionRules(openCodePermissionRules(supervised, ["grill-me"]), [taskDeny]),
+        openCodeChildPermissionRules(openCodePermissionRules(supervised), [skillDeny, taskDeny]),
       );
 
       yield* harness.runtime.resumeThread({
@@ -870,42 +848,6 @@ describe("OpenCodeAdapterV2", () => {
       yield* harness.startTurn();
       assert.lengthOf(prompts, 1);
       assert.notProperty(prompts[0]?.[0], "model");
-    }).pipe(Effect.provide(Layer.merge(IdAllocator.layer, McpProviderSessions.layer))),
-  );
-
-  it.effect("adds the user's MCP servers to the local OpenCode server", () =>
-    Effect.gen(function* () {
-      const register = Effect.fn("register")(function* (suffix: string) {
-        const added: string[] = [];
-        yield* setUserTools(ThreadId.make(`thread-opencode-${suffix}`), {
-          servers: [
-            {
-              name: "reports",
-              transport: { type: "stdio", command: "reports-mcp", args: [], env: [] },
-            },
-          ],
-        });
-        yield* makeOpenCodeRuntimeHarness(
-          suffix,
-          "root",
-          {
-            event: { subscribe: async () => ({ stream: asyncEventStream().stream }) },
-            session: {
-              create: async () => ({ data: { id: "root", time: { created: 1, updated: 1 } } }),
-            },
-            mcp: {
-              add: async ({ name }: { name: string }) => {
-                added.push(name);
-                return { data: { [name]: { status: "connected" } } };
-              },
-            },
-          },
-          {},
-          { exitCode: Effect.never },
-        );
-        return added;
-      });
-      assert.deepEqual(yield* register("user-mcp-owned"), ["t3-code", "reports"]);
     }).pipe(Effect.provide(Layer.merge(IdAllocator.layer, McpProviderSessions.layer))),
   );
 

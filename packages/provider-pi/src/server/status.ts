@@ -154,7 +154,7 @@ export const buildInitialPiProviderSnapshot = Effect.fn(
       version: null,
       status: "warning",
       auth: { status: "unknown" },
-      message: "Checking Pi CLI availability...",
+      message: "The Pi CLI has not been checked yet.",
     },
   });
 });

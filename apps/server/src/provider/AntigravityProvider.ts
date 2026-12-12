@@ -24,10 +24,7 @@ import type * as EffectAcpSchema from "effect-acp/compat";
 import type * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
 import { parseSessionModeState } from "@t3tools/provider-acp/server/runtimeModel";
 import { acpProviderOptionDescriptors } from "@t3tools/provider-acp/server/sessionConfig";
-import {
-  DeferringFailedCheck,
-  makeManagedServerProvider,
-} from "@t3tools/provider-core/server/managedProvider";
+import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
 import {
   buildServerProvider,
   isCommandMissingCause,
@@ -270,7 +267,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
         status: "warning",
         auth: { status: "unknown", ...(options.auth ? { type: options.auth.type } : {}) },
         message: settings.enabled
-          ? "Checking Antigravity availability."
+          ? "Antigravity has not been checked yet."
           : "Antigravity is disabled in T3 Code settings.",
       },
     }),
@@ -388,21 +385,12 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
         },
       } satisfies AntigravityProviderState;
     };
-    // This state is published as it changes, so a failure the managed provider discards stays out.
-    const deferFailure = errorMessage !== undefined && (yield* DeferringFailedCheck);
-    const next = yield* SubscriptionRef.modifySome(metadata, (state) => {
-      const checked = applyCheck(state);
-      const stored = deferFailure && state.draft.status === "ready" ? state : checked;
-      return [checked, stored === state ? Option.none() : Option.some(stored)];
-    });
+    const next = yield* SubscriptionRef.updateAndGet(metadata, applyCheck);
     return yield* options.stampIdentity(next.draft);
   });
 
   const managed = yield* makeManagedServerProvider({
-    getSettings: Effect.succeed(settings),
-    streamSettings: Stream.empty,
-    haveSettingsChanged: () => false,
-    initialSnapshot: () => getSnapshot,
+    initialSnapshot: getSnapshot,
     checkProvider: checkProvider(),
     enrichSnapshot: ({ publishSnapshot }) =>
       SubscriptionRef.changes(metadata).pipe(

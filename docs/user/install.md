@@ -62,7 +62,7 @@ Open **Settings → Providers** (web or desktop), select the environment, and en
 
 - **Binary path**: If a CLI isn't on the server's `PATH` (common with version managers), set **Binary path** in the provider's settings.
 - **Updates**: Update the provider CLI outside the app on the workstation where it runs.
-- **Multiple instances**: Add extra provider instances for separate accounts, API keys, or custom endpoints (mark secret env vars as sensitive).
+- **Multiple instances**: Add provider instances for separate accounts or custom endpoints. Use CLI login or set API keys in the environment that starts the server.
 
 ### Provider check timeouts
 

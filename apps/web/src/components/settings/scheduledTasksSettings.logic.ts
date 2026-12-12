@@ -158,8 +158,7 @@ export interface DraftState {
   readonly signatureHeader: string;
   readonly signatureEncoding: "hex" | "base64";
   readonly signaturePrefix: string;
-  /** Write-only: empty keeps the secret already stored on the server. */
-  readonly signatureSecret: string;
+  readonly signatureSecretEnv: string;
   readonly replayKey: string;
   readonly coalesceKey: string;
   readonly coalesceWindowSeconds: string;
@@ -270,7 +269,6 @@ export function scheduleFromDraft(draft: DraftState): ScheduledTaskUpsertSchedul
       : undefined;
     const parsedFilters = parseWebhookFilterDrafts(draft.filters);
     if (!("filters" in parsedFilters)) return null;
-    const secret = draft.signatureSecret.trim();
     return {
       type: "webhook",
       signature: draft.signatureEnabled
@@ -278,7 +276,7 @@ export function scheduleFromDraft(draft: DraftState): ScheduledTaskUpsertSchedul
             header: draft.signatureHeader.trim(),
             encoding: draft.signatureEncoding,
             prefix: draft.signaturePrefix,
-            ...(secret ? { secret } : {}),
+            secretEnv: draft.signatureSecretEnv.trim(),
           }
         : null,
       ...(replayKey || coalesceKey || coalesceWindowSeconds !== undefined
@@ -349,7 +347,7 @@ export function taskToDraft(task: ScheduledTask): DraftState {
           signaturePrefix: schedule.signature.prefix,
         }
       : { signatureEnabled: false, ...WEBHOOK_SIGNATURE_DEFAULTS }),
-    signatureSecret: "",
+    signatureSecretEnv: schedule.type === "webhook" ? (schedule.signature?.secretEnv ?? "") : "",
     replayKey: schedule.type === "webhook" ? (schedule.dedupe?.replayKey ?? "") : "",
     coalesceKey: schedule.type === "webhook" ? (schedule.dedupe?.coalesceKey ?? "") : "",
     coalesceWindowSeconds:

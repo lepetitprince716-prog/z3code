@@ -13,7 +13,7 @@ describe("nextTextGeneratorId", () => {
         [ProviderInstanceId.make("openai-2")]: {
           kind: "openaiCompatible" as const,
           baseUrl: "https://api.openai.com/v1",
-          apiKey: "",
+          apiKeyEnv: "",
           enabled: true,
         },
       },

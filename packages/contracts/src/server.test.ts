@@ -1,4 +1,3 @@
-import * as Duration from "effect/Duration";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -506,7 +505,6 @@ describe("sparse ServerSettings wire encoding", () => {
         profile: "performance" as const,
         overrides: {},
       },
-      providerHealthRefreshInterval: Duration.minutes(1),
       backgroundActivityProfile: "performance" as const,
       projectSettingsOverrides: {
         [projectId]: {
@@ -552,7 +550,6 @@ describe("sparse ServerSettings wire encoding", () => {
 
     const roundTripped = decodeSparseServerSettings(JSON.parse(JSON.stringify(sparseCustom)));
     expect(roundTripped).toEqual(customSettings);
-    expect(Duration.toMillis(roundTripped.providerHealthRefreshInterval)).toBe(60_000);
     expect(roundTripped.projectScriptOverrides).toEqual(customSettings.projectScriptOverrides);
 
     // Non-derived legacy maps are preserved explicitly instead of being overwritten by derivation.

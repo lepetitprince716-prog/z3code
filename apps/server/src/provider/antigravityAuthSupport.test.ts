@@ -62,7 +62,6 @@ describe("Antigravity process environment", () => {
       baseEnv: {},
       auth: {
         authMethod: "oauth-business",
-        apiKey: "",
         gcpProject: "example",
         gcpLocation: "global",
       },
@@ -130,7 +129,11 @@ describe("Antigravity process environment", () => {
   });
 
   it("passes only the configured method's credential and keeps the GCP pair out of the environment", () => {
-    const baseEnv = { PATH: "/usr/bin", GOOGLE_API_KEY: "ambient-key" };
+    const baseEnv = {
+      PATH: "/usr/bin",
+      GOOGLE_API_KEY: "vertex-secret",
+      GEMINI_API_KEY: "gemini-secret",
+    };
     const spawnFor = (auth: AntigravityAuthConfig) =>
       buildAntigravityAcpSpawnInput({
         installation: { executablePath: "/usr/bin/agy" },
@@ -142,7 +145,6 @@ describe("Antigravity process environment", () => {
 
     const geminiKey = spawnFor({
       authMethod: "gemini-api-key",
-      apiKey: "gemini-secret",
       gcpProject: "proj",
       gcpLocation: "us-central1",
     });
@@ -152,7 +154,6 @@ describe("Antigravity process environment", () => {
 
     const vertexKey = spawnFor({
       authMethod: "agent-platform",
-      apiKey: "vertex-secret",
       gcpProject: "",
       gcpLocation: "",
     });
@@ -161,7 +162,6 @@ describe("Antigravity process environment", () => {
 
     const business = spawnFor({
       authMethod: "oauth-business",
-      apiKey: "ignored",
       gcpProject: "proj",
       gcpLocation: "us-central1",
     });
@@ -171,8 +171,7 @@ describe("Antigravity process environment", () => {
     // Only the Google account method has the `--login` sign-in that works without the keyring.
     for (const env of [geminiKey, vertexKey, business]) expect(env.SSH_CONNECTION).toBeUndefined();
     expect(
-      spawnFor({ authMethod: "oauth-personal", apiKey: "", gcpProject: "", gcpLocation: "" })
-        .SSH_CONNECTION,
+      spawnFor({ authMethod: "oauth-personal", gcpProject: "", gcpLocation: "" }).SSH_CONNECTION,
     ).toBe("127.0.0.1 0 127.0.0.1 0");
   });
 });
@@ -454,9 +453,9 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
       const temporaryDirectory = yield* fs.makeTempDirectoryScoped();
       const profile = yield* prepareAntigravityProfile({
         profileDirectory: temporaryDirectory,
+        baseEnv: { GOOGLE_API_KEY: "vertex-secret" },
         auth: {
           authMethod: "agent-platform",
-          apiKey: "vertex-secret",
           gcpProject: "proj",
           gcpLocation: "us-central1",
         },

@@ -398,6 +398,7 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
   environment?: NodeJS.ProcessEnv,
   cwd?: string,
   modelCatalog: ClaudeModelCatalog = BUNDLED_CLAUDE_MODEL_CATALOG,
+  sessionVersion?: string | null,
 ): Effect.fn.Return<
   ServerProviderDraft,
   never,
@@ -426,80 +427,86 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
     });
   }
 
-  const versionProbe = yield* runClaudeCommand(
-    claudeSettings,
-    ["--version"],
-    providerProbeEnvironment(resolvedEnvironment),
-    cwd,
-  ).pipe(
-    Effect.timeoutOption(
-      resolveProviderProbeTimeoutMs("claude", CLAUDE_VERSION_CHECK_TIMEOUT_MS, resolvedEnvironment),
-    ),
-    Effect.result,
-  );
+  let parsedVersion = sessionVersion;
+  if (parsedVersion === undefined) {
+    const versionProbe = yield* runClaudeCommand(
+      claudeSettings,
+      ["--version"],
+      providerProbeEnvironment(resolvedEnvironment),
+      cwd,
+    ).pipe(
+      Effect.timeoutOption(
+        resolveProviderProbeTimeoutMs(
+          "claude",
+          CLAUDE_VERSION_CHECK_TIMEOUT_MS,
+          resolvedEnvironment,
+        ),
+      ),
+      Effect.result,
+    );
 
-  if (Result.isFailure(versionProbe)) {
-    const error = versionProbe.failure;
-    yield* Effect.logWarning("Claude Agent CLI health check failed.", {
-      errorTag: error._tag,
-    });
-    return buildServerProvider({
-      presentation: CLAUDE_PRESENTATION,
-      enabled: claudeSettings.enabled,
-      checkedAt,
-      models: allModels,
-      probe: {
-        installed: !isCommandMissingCause(error),
-        version: null,
-        status: "error",
-        auth: { status: "unknown" },
-        message: isCommandMissingCause(error)
-          ? "Claude Agent CLI (`claude`) was not found on PATH."
-          : "Failed to execute Claude Agent CLI health check.",
-      },
-    });
+    if (Result.isFailure(versionProbe)) {
+      const error = versionProbe.failure;
+      yield* Effect.logWarning("Claude Agent CLI health check failed.", {
+        errorTag: error._tag,
+      });
+      return buildServerProvider({
+        presentation: CLAUDE_PRESENTATION,
+        enabled: claudeSettings.enabled,
+        checkedAt,
+        models: allModels,
+        probe: {
+          installed: !isCommandMissingCause(error),
+          version: null,
+          status: "error",
+          auth: { status: "unknown" },
+          message: isCommandMissingCause(error)
+            ? "Claude Agent CLI (`claude`) was not found on PATH."
+            : "Failed to execute Claude Agent CLI health check.",
+        },
+      });
+    }
+
+    if (Option.isNone(versionProbe.success)) {
+      return buildServerProvider({
+        presentation: CLAUDE_PRESENTATION,
+        enabled: claudeSettings.enabled,
+        checkedAt,
+        models: allModels,
+        probe: {
+          installed: true,
+          version: null,
+          status: "error",
+          auth: { status: "unknown" },
+          message:
+            "Claude Agent CLI is installed but failed to run. Timed out while running command.",
+        },
+      });
+    }
+
+    const version = versionProbe.success.value;
+    parsedVersion = parseCliVersionResult(version);
+    if (version.code !== 0) {
+      yield* Effect.logWarning("Claude Agent CLI version probe exited with a non-zero status.", {
+        exitCode: version.code,
+        stdoutLength: version.stdout.length,
+        stderrLength: version.stderr.length,
+      });
+      return buildServerProvider({
+        presentation: CLAUDE_PRESENTATION,
+        enabled: claudeSettings.enabled,
+        checkedAt,
+        models: allModels,
+        probe: {
+          installed: true,
+          version: parsedVersion,
+          status: "error",
+          auth: { status: "unknown" },
+          message: "Claude Agent CLI is installed but failed to run.",
+        },
+      });
+    }
   }
-
-  if (Option.isNone(versionProbe.success)) {
-    return buildServerProvider({
-      presentation: CLAUDE_PRESENTATION,
-      enabled: claudeSettings.enabled,
-      checkedAt,
-      models: allModels,
-      probe: {
-        installed: true,
-        version: null,
-        status: "error",
-        auth: { status: "unknown" },
-        message:
-          "Claude Agent CLI is installed but failed to run. Timed out while running command.",
-      },
-    });
-  }
-
-  const version = versionProbe.success.value;
-  const parsedVersion = parseCliVersionResult(version);
-  if (version.code !== 0) {
-    yield* Effect.logWarning("Claude Agent CLI version probe exited with a non-zero status.", {
-      exitCode: version.code,
-      stdoutLength: version.stdout.length,
-      stderrLength: version.stderr.length,
-    });
-    return buildServerProvider({
-      presentation: CLAUDE_PRESENTATION,
-      enabled: claudeSettings.enabled,
-      checkedAt,
-      models: allModels,
-      probe: {
-        installed: true,
-        version: parsedVersion,
-        status: "error",
-        auth: { status: "unknown" },
-        message: "Claude Agent CLI is installed but failed to run.",
-      },
-    });
-  }
-
   const updateRequiredModels = resolveClaudeUpdateRequiredModels(modelCatalog, parsedVersion);
   const versionUpgradeMessage = formatClaudeVersionUpgradeMessage(modelCatalog, parsedVersion);
 

@@ -50,11 +50,6 @@ import {
 import { withInstanceIdentity } from "@t3tools/provider-core/server/instanceIdentity";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import { providerProbeEnvironment } from "@t3tools/provider-core/server/snapshotProbe";
-import {
-  haveProviderSnapshotSettingsChanged,
-  makeProviderSnapshotSettingsSource,
-  type ProviderSnapshotSettings,
-} from "@t3tools/provider-core/server/snapshotSettings";
 const decodeOpenCodeSettings = Schema.decodeSync(OpenCodeSettings);
 
 const DRIVER_KIND = ProviderDriverKind.make("opencode");
@@ -204,7 +199,7 @@ export const OpenCodeDriver: ProviderDriver<
           -16,
         ),
       );
-      yield* snapshot.refresh;
+      yield* snapshot.applySession(readProvider(resolveRuntime));
     });
     const openCodeV1Adapter = yield* OpenCodeAdapterV2.OpenCodeAdapterV2Driver.create({
       instanceId,
@@ -266,43 +261,28 @@ export const OpenCodeDriver: ProviderDriver<
       ),
     );
 
-    const checkProvider = checkOpenCodeProviderStatus(
-      effectiveConfig,
-      runtimeProbe.refresh,
-      host.compatibility,
-    ).pipe(
-      Effect.annotateLogs({ providerInstanceId: instanceId }),
-      Effect.annotateSpans({ providerInstanceId: instanceId }),
-      Effect.flatMap((provider) =>
-        Effect.gen(function* () {
-          const inventory = yield* Ref.get(sessionInventory);
-          return inventory === undefined
-            ? { ...provider, modelsIncomplete: true }
-            : { ...provider, ...inventory, workspaceSnapshots: yield* Ref.get(workspaceSnapshots) };
-        }),
-      ),
-      Effect.map(stampIdentity),
-    );
-    const snapshotSettings = yield* makeProviderSnapshotSettingsSource(effectiveConfig);
-    const snapshot = yield* makeManagedServerProvider<ProviderSnapshotSettings<OpenCodeSettings>>({
-      getSettings: snapshotSettings.getSettings,
-      streamSettings: snapshotSettings.streamSettings,
-      haveSettingsChanged: haveProviderSnapshotSettingsChanged,
-      checkProviderOnSettingsChange: () => false,
-      initialSnapshot: (settings) =>
-        makePendingOpenCodeProvider(settings.provider).pipe(Effect.map(stampIdentity)),
-      checkProvider,
-    }).pipe(
-      Effect.mapError(
-        (cause) =>
-          new ProviderDriverError({
-            driver: DRIVER_KIND,
-            instanceId,
-            detail: `Failed to build OpenCode snapshot: ${cause.message ?? String(cause)}`,
-            cause,
+    const readProvider = (runtime: typeof runtimeProbe.refresh) =>
+      checkOpenCodeProviderStatus(effectiveConfig, runtime, host.compatibility).pipe(
+        Effect.annotateLogs({ providerInstanceId: instanceId }),
+        Effect.annotateSpans({ providerInstanceId: instanceId }),
+        Effect.flatMap((provider) =>
+          Effect.gen(function* () {
+            const inventory = yield* Ref.get(sessionInventory);
+            return inventory === undefined
+              ? { ...provider, modelsIncomplete: true }
+              : {
+                  ...provider,
+                  ...inventory,
+                  workspaceSnapshots: yield* Ref.get(workspaceSnapshots),
+                };
           }),
-      ),
-    );
+        ),
+        Effect.map(stampIdentity),
+      );
+    const snapshot = yield* makeManagedServerProvider({
+      initialSnapshot: makePendingOpenCodeProvider(effectiveConfig).pipe(Effect.map(stampIdentity)),
+      checkProvider: readProvider(runtimeProbe.refresh),
+    });
 
     return {
       instanceId,

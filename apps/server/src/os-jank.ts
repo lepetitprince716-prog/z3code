@@ -33,13 +33,7 @@ function logPathHydrationWarning(message: string, error?: unknown): void {
 // __MISE_DIFF is mise's record of the PATH entries it added. It must travel
 // with the shell's PATH, or `mise x` can rebuild PATH behind a same-named
 // wrapper (`exec mise x claude -- claude`) that then re-runs itself forever.
-const LOGIN_SHELL_ENV_NAMES = [
-  "PATH",
-  "__MISE_DIFF",
-  "FNM_MULTISHELL_PATH",
-  "JAVA_HOME",
-  "T3CODE_FEATURE_FLAGS",
-] as const;
+const LOGIN_SHELL_ENV_NAMES = ["PATH", "__MISE_DIFF", "FNM_MULTISHELL_PATH", "JAVA_HOME"] as const;
 const LOGIN_SHELL_TIMEOUT = Duration.seconds(5);
 const SLOW_LOGIN_SHELL_TIMEOUT_MS = 20_000;
 
@@ -88,10 +82,6 @@ function applyLoginShellEnvironment(
   // is only reachable through the JAVA_HOME the shell profile sets.
   if (!env.JAVA_HOME && shellEnvironment.JAVA_HOME) {
     env.JAVA_HOME = shellEnvironment.JAVA_HOME;
-  }
-  // A headless server (systemd, launchd) reads no profile, yet flags belong where users export them.
-  if (env.T3CODE_FEATURE_FLAGS === undefined && shellEnvironment.T3CODE_FEATURE_FLAGS) {
-    env.T3CODE_FEATURE_FLAGS = shellEnvironment.T3CODE_FEATURE_FLAGS;
   }
 }
 
@@ -249,27 +239,6 @@ export const refreshPathFromLoginShell = Effect.fn("refreshPathFromLoginShell")(
   } else {
     yield* Effect.logWarning(`Login shell ${shell} printed no PATH; PATH is unchanged.`);
   }
-});
-
-/**
- * Reads `names` from the user's login shell, where a desktop launch never saw their exports.
- * Gives nothing on Windows or when the shell can't be read.
- */
-export const readLoginShellVariables = Effect.fn("readLoginShellVariables")(function* (
-  names: ReadonlyArray<string>,
-) {
-  const platform = yield* HostProcess.Platform;
-  if (names.length === 0 || (platform !== "darwin" && platform !== "linux")) return {};
-  const [shell] = listLoginShellCandidates(platform, (yield* HostProcess.Environment).SHELL);
-  if (!shell) return {};
-  const output = yield* readLoginShellOutput(shell, names).pipe(
-    Effect.catchCause((cause) =>
-      Effect.logWarning(`Failed to read variables from login shell ${shell}.`, cause).pipe(
-        Effect.as(Option.none<string>()),
-      ),
-    ),
-  );
-  return Option.isNone(output) ? {} : extractEnvironmentValues(output.value, names);
 });
 
 // Installers write PATH to the registry, which the server's launch-time PATH never sees again.

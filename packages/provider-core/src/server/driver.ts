@@ -3,7 +3,7 @@ import type {
   AcpRegistryListSessionsResult,
   AcpRegistryOperationError,
   ProviderDriverKind,
-  ResolvedProviderInstanceEnvironment,
+  ProviderInstanceEnvironment,
   ProviderInstanceId,
   ProviderRuntimeModeLimit,
   ServerProvider,
@@ -85,7 +85,7 @@ export interface ProviderDriverCreateInput<Config> {
   readonly instanceId: ProviderInstanceId;
   readonly displayName: string | undefined;
   readonly accentColor?: string | undefined;
-  readonly environment: ResolvedProviderInstanceEnvironment;
+  readonly environment: ProviderInstanceEnvironment;
   readonly enabled: boolean;
   readonly config: Config;
 }
