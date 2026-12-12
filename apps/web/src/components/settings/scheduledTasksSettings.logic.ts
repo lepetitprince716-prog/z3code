@@ -415,7 +415,7 @@ export function scheduledTaskDefaultModel(
   const available = entries.filter(
     (entry) =>
       entry.enabled &&
-      entry.installed &&
+      (entry.installed || entry.snapshot.awaitingFirstCheck) &&
       entry.isAvailable &&
       entry.snapshot.auth.status !== "unauthenticated",
   );
@@ -432,11 +432,14 @@ export function scheduledTaskDefaultModel(
     )
       return selection;
   }
-  const models = available.flatMap((entry) =>
-    entry.models
-      .filter((model) => !model.isLegacy)
-      .map((model) => ({ instanceId: entry.instanceId, model })),
-  );
+  // A saved choice can start the first session. Don't guess a fallback from an unchecked CLI.
+  const models = available
+    .filter((entry) => entry.installed)
+    .flatMap((entry) =>
+      entry.models
+        .filter((model) => !model.isLegacy)
+        .map((model) => ({ instanceId: entry.instanceId, model })),
+    );
   const fallback = models.find(({ model }) => model.isDefault) ?? models[0];
   return fallback ? { instanceId: fallback.instanceId, model: fallback.model.slug } : null;
 }
