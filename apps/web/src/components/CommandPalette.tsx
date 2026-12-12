@@ -53,6 +53,7 @@ import {
   FolderPlusIcon,
   MessageSquareDashedIcon,
   LinkIcon,
+  ListTodoIcon,
   PaletteIcon,
   RotateCcwIcon,
   SettingsIcon,
@@ -80,6 +81,7 @@ import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { useDesktopLocalBootstraps } from "../connection/useDesktopLocalBootstraps";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
+import { openTasksDialog, useTasksEntryTarget } from "./tasks/TasksDialog";
 import { copyThreadReference } from "../lib/copyThreadReference";
 import { moveDraftToProject } from "../lib/moveDraftToProject";
 import {
@@ -375,6 +377,7 @@ function OpenCommandPaletteDialog(props: {
   const messages = useMessages();
   const router = useRouter();
   const navigate = useNavigate();
+  const tasksTarget = useTasksEntryTarget();
   const { openChildSearch, setOpen } = props;
   const { environments } = useEnvironments();
   const setEnvironmentPinned = useSetEnvironmentPinned();
@@ -1458,6 +1461,19 @@ function OpenCommandPaletteDialog(props: {
       await navigate({ to: "/usage" });
     },
   });
+
+  if (tasksTarget !== null) {
+    actionItems.push({
+      kind: "action",
+      value: "action:tasks",
+      searchTerms: ["tasks", "beads", "bd", "assign", "blocked", "waiting", "issues"],
+      title: gt`Open tasks`,
+      icon: <ListTodoIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        openTasksDialog(tasksTarget);
+      },
+    });
+  }
 
   for (const direction of [1, -1] as const) {
     const title =

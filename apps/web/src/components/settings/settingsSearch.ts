@@ -23,6 +23,7 @@ export type SettingsPath =
   | "/settings/tools"
   | "/settings/threads"
   | "/settings/scheduled-tasks"
+  | "/settings/tasks"
   | "/settings/worktrees"
   | "/settings/connections"
   | "/settings/access"
@@ -89,6 +90,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/providers": msg("Providers"),
   "/settings/threads": msg("Threads"),
   "/settings/scheduled-tasks": msg("Scheduled tasks"),
+  "/settings/tasks": msg("Tasks"),
   "/settings/tools": msg("Tools"),
   "/settings/worktrees": msg("Worktrees"),
   "/settings/connections": msg("Environments"),
@@ -126,6 +128,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
       "/settings/tools",
       "/settings/threads",
       "/settings/scheduled-tasks",
+      "/settings/tasks",
     ],
   },
   {
@@ -797,6 +800,27 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/scheduled-tasks",
   },
   {
+    id: "tasks-directory",
+    title: msg("Task directory"),
+    to: "/settings/tasks",
+    scope: "environment",
+    searchTerms: [msg("beads bd tasks issues database folder directory")],
+  },
+  {
+    id: "tasks-actor-template",
+    title: msg("Actor name"),
+    to: "/settings/tasks",
+    scope: "environment",
+    searchTerms: [msg("beads bd tasks assign claim actor assignee template")],
+  },
+  {
+    id: "tasks-waiting-labels",
+    title: msg("Waiting label filter"),
+    to: "/settings/tasks",
+    scope: "environment",
+    searchTerms: [msg("beads bd tasks blocked waiting label filter pattern")],
+  },
+  {
     id: "mcp-servers",
     title: msg("MCP servers"),
     to: "/settings/tools",
@@ -949,6 +973,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/access": "connections",
   "/settings/secrets": null,
   "/settings/scheduled-tasks": null,
+  "/settings/tasks": "environment",
   "/settings/tools": null,
   "/settings/maintenance": null,
   "/settings/labs": null,
