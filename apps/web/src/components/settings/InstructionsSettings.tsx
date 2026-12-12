@@ -628,7 +628,7 @@ function InventorySection({
         description={
           <T>
             Compared by name, folder and contents. Install each one on every workstation with its
-            own tool. Skills show once their tool has been checked here.
+            own tool. Some tools list skills only after you start a session.
           </T>
         }
       />
@@ -678,7 +678,13 @@ function ToolSection({
       }
     >
       <SettingsRow
-        title={<T>What it receives</T>}
+        title={
+          tool.matchesLastSession ? (
+            <T>Load order matches the last session</T>
+          ) : (
+            <T>Expected load order</T>
+          )
+        }
         description={
           tool.loads.length === 0 ? (
             tool.driver === "acpRegistry" && tool.style.kind === "unknown" ? (
@@ -697,7 +703,7 @@ function ToolSection({
       />
       {tool.lastSessionFiles === undefined ? null : (
         <SettingsRow
-          title={<T>The last session reported different files</T>}
+          title={<T>The last session used a different file list or order</T>}
           description={
             tool.lastSessionFiles.length === 0 ? (
               <T>The agent reported no instruction files for this project.</T>
@@ -750,16 +756,13 @@ function ToolSection({
                 <T>Reads project files only in folders it trusts.</T>
               </span>
             ) : null}
-            <span className="block">
-              {tool.checkedAgainst === undefined ? (
-                <T>Every rule here is assumed from the tool's public conventions.</T>
-              ) : (
+            {tool.checkedAgainst ? (
+              <span className="block">
                 <T>
-                  Rules marked confirmed were checked against <Var>{tool.checkedAgainst}</Var>; the
-                  rest are assumed.
+                  Loading rules for <Var>{tool.checkedAgainst}</Var>.
                 </T>
-              )}
-            </span>
+              </span>
+            ) : null}
           </>
         }
       />
@@ -782,11 +785,9 @@ function LoadLine({ load }: { readonly load: InstructionLoad }) {
       className="flex min-w-0 items-baseline gap-2 text-xs"
       style={{ paddingInlineStart: `${load.depth}rem` }}
     >
-      <span className="min-w-0 truncate font-mono">{load.path}</span>
+      <span className="min-w-0 font-mono break-all select-text">{load.path}</span>
       <span className="shrink-0 text-muted-foreground">
-        {[via, formatBytes(load.bytes), load.basis === "confirmed" ? gt`confirmed` : gt`assumed`]
-          .filter((part) => part.length > 0)
-          .join(" · ")}
+        {[via, formatBytes(load.bytes)].filter((part) => part.length > 0).join(" · ")}
       </span>
     </li>
   );

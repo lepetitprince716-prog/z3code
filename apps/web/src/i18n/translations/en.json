@@ -7942,8 +7942,6 @@
   "91b6427af49cae3f": "fallback",
   "ca40f38983a83fbc": "import",
   "28abd8d987ba0d20": "style",
-  "2626df95e0e0518c": "confirmed",
-  "b6552061baedce42": "assumed",
   "56e01ecf1050964c": "Add style",
   "3790733ba664d4a6": "Edit style",
   "0695848d93113405": "Style check",
@@ -7994,11 +7992,12 @@
   "c5c9da63fcdf713e": "Reading…",
   "a5c8936c5f3b4459": "No user-level skill, plugin or MCP server found",
   "7eb2143b2d004646": "Not copied between workstations",
-  "7548f1cf0508d0e1": "Compared by name, folder and contents. Install each one on every workstation with its own tool. Skills show once their tool has been checked here.",
-  "622a10b8ea2a9cb6": "What it receives",
+  "24b2d9bef4cfca0f": "Compared by name, folder and contents. Install each one on every workstation with its own tool. Some tools list skills only after you start a session.",
+  "286028f2b9371b21": "Load order matches the last session",
+  "00e1d2802ca23839": "Expected load order",
   "b481202c69278ee8": "z3code does not know where this agent reads instructions from.",
   "c206a2f720670a0c": "No instruction file yet.",
-  "dee7e0e060af327b": "The last session reported different files",
+  "f4d9c6cf26613f2a": "The last session used a different file list or order",
   "c6d9f79836cd6d4f": "The agent reported no instruction files for this project.",
   "03e9a84044b87847": "Style shared on purpose",
   "16197c99686bb25c": "Sharing",
@@ -8006,14 +8005,13 @@
   "3fb65f362a24c0e5": "Includes other files through the instructions list in opencode.json.",
   "51464f6e55792914": "Cannot include another file; it reads only the files listed here.",
   "3c94f4039c953a3b": "Reads project files only in folders it trusts.",
-  "0cfb05db81294f77": "Every rule here is assumed from the tool's public conventions.",
-  "1cf30a81d5b7d2d5": [
-    "Rules marked confirmed were checked against ",
+  "760300656fce6052": [
+    "Loading rules for ",
     {
       "i": 1,
       "v": "v"
     },
-    "; the rest are assumed."
+    "."
   ],
   "f3582b89a0e0aba4": "No output style is set; Claude Code uses its default voice.",
   "6c8134a94063df52": [

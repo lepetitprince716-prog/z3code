@@ -13,6 +13,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 
 import * as AgentMcpServers from "../mcp/AgentMcpServers.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
@@ -50,24 +51,31 @@ const make = Effect.gen(function* () {
   const providers = yield* ProviderRegistry.ProviderRegistry;
   const mcpServers = yield* AgentMcpServers.AgentMcpServers;
 
-  /** Every file under a skill's folder, by relative path and contents. */
+  /** Skip dependency trees before walking them. A linked skill root is fine; links
+   * inside it do not make other folders part of the skill. */
   const hashLocation = Effect.fn("ConfigInventory.hashLocation")(function* (location: string) {
     const digest = NodeCrypto.createHash("sha256");
     const info = yield* fs.stat(location);
-    const entries =
-      info.type === "Directory"
-        ? (yield* fs.readDirectory(location, { recursive: true }))
-            .map((entry) => entry.split(path.sep).join("/"))
-            .filter((entry) => !entry.split("/").some((part) => MACHINE_LOCAL_ENTRIES.has(part)))
-            .toSorted()
-        : [""];
-    for (const entry of entries) {
-      const file = entry === "" ? location : path.join(location, entry);
-      if ((yield* fs.stat(file)).type !== "File") continue;
-      digest
-        .update(`${entry}\0`)
-        .update(yield* fs.readFile(file))
-        .update("\0");
+    const entries = info.type === "File" ? [""] : [];
+    const directories = info.type === "Directory" ? [""] : [];
+    for (const directory of directories) {
+      for (const entry of yield* fs.readDirectoryEntries(path.join(location, directory))) {
+        if (MACHINE_LOCAL_ENTRIES.has(entry.name)) continue;
+        const relative = directory ? `${directory}/${entry.name}` : entry.name;
+        if (entry.type === "Directory") directories.push(relative);
+        if (entry.type === "File") entries.push(relative);
+      }
+    }
+    for (const entry of entries.sort()) {
+      digest.update(`${entry}\0`);
+      yield* fs.stream(path.join(location, entry)).pipe(
+        Stream.runForEach((bytes) =>
+          Effect.sync(() => {
+            digest.update(bytes);
+          }),
+        ),
+      );
+      digest.update("\0");
     }
     return digest.digest("hex");
   }, Effect.option);
@@ -80,7 +88,12 @@ const make = Effect.gen(function* () {
     for (const provider of yield* providers.getProviders) {
       if (!provider.enabled) continue;
       const tool = provider.displayName ?? provider.instanceId;
-      for (const skill of provider.skills) {
+      // Codex reports its catalog when a session opens, scoped to that workspace.
+      const userSkills =
+        provider.workspaceSnapshots?.flatMap((snapshot) =>
+          snapshot.skills.filter((skill) => skill.scope === "user"),
+        ) ?? [];
+      for (const skill of [...provider.skills, ...userSkills]) {
         if (skill.scope !== undefined && PROJECT_SKILL_SCOPES.has(skill.scope)) continue;
         const folder =
           path.basename(skill.path) === "SKILL.md" ? path.dirname(skill.path) : skill.path;

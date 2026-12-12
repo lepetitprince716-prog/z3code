@@ -104,6 +104,17 @@ it.effect("compares the last session's instruction paths only for its own projec
       reports.set(root, [agents]);
       const matching = yield* files.list({ projectId });
       assert.isTrue(matching.tools.every((tool) => tool.lastSessionFiles === undefined));
+      assert.isTrue(matching.tools.find((tool) => tool.instanceId === "codex")?.matchesLastSession);
+      const local = path.join(root, "AGENTS.md");
+      yield* write(local, "Run locally.");
+      reports.set(root, [local, agents]);
+      const reversed = (yield* files.list({ projectId })).tools.find(
+        (tool) => tool.instanceId === "codex",
+      );
+      assert.deepStrictEqual(reversed?.lastSessionFiles, [
+        local.replace(home, "~"),
+        "~/.codex/AGENTS.md",
+      ]);
       reports.set(root, []);
       const empty = yield* files.list({ projectId });
       assert.deepStrictEqual(

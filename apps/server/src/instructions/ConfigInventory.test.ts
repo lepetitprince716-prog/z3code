@@ -93,6 +93,21 @@ it.effect("lists user-level skills, plugins and MCP servers by name, location an
         { name: "local", path: path.join(project, "SKILL.md"), scope: "project", enabled: true },
       ]),
       provider("opencode", "OpenCode", true, [skill]),
+      {
+        ...provider("codex", "Codex", true, []),
+        workspaceSnapshots: [
+          {
+            cwd: project,
+            checkedAt: "2026-12-12T00:00:00Z",
+            slashCommands: [],
+            skills: [
+              { ...skill, scope: "user" },
+              { ...skill, scope: "system", name: "built-in" },
+              { ...skill, scope: "repo", name: "project-only" },
+            ],
+          },
+        ],
+      },
       provider("antigravity", "Antigravity", false, [skill]),
     ];
     const inventory = yield* ConfigInventory.ConfigInventory.pipe(
@@ -127,7 +142,7 @@ it.effect("lists user-level skills, plugins and MCP servers by name, location an
         ["mcp-server", "search", "~/.claude.json", ["Claude"]],
         ["mcp-server", "search", "~/.codex/config.toml", ["Codex"]],
         ["plugin", "tools@shop", "~/.claude/plugins/cache/shop/tools/1.0.0", ["Claude"]],
-        ["skill", "review", "~/.claude/skills/review", ["Claude", "OpenCode"]],
+        ["skill", "review", "~/.claude/skills/review", ["Claude", "OpenCode", "Codex"]],
       ],
     );
     assert.strictEqual(hashAt(first, "~/.claude.json"), hashAt(first, "~/.codex/config.toml"));

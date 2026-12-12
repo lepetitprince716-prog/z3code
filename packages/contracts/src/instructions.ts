@@ -85,7 +85,9 @@ export const InstructionTool = Schema.Struct({
   driver: ProviderDriverKind,
   name: Schema.String,
   loads: Schema.Array(InstructionLoad),
-  /** Present only when the CLI reported a different set of paths for this project. */
+  /** The last session reported the same instruction paths in the same order. */
+  matchesLastSession: Schema.optionalKey(Schema.Boolean),
+  /** Present only when the CLI reported different paths or a different load order. */
   lastSessionFiles: Schema.optionalKey(Schema.Array(Schema.String)),
   totalBytes: Schema.Int,
   include: InstructionInclude,

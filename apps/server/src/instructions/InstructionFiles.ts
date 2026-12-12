@@ -118,9 +118,6 @@ const decodePrevious = Schema.decodeUnknownOption(PreviousVersion);
 const encodePrevious = Schema.encodeSync(PreviousVersion);
 
 const sha256 = (text: string) => NodeCrypto.createHash("sha256").update(text).digest("hex");
-/** A path for display, with the home folder written as `~`. */
-const tilde = (home: string, file: string) =>
-  file === home || file.startsWith(`${home}/`) ? `~${file.slice(home.length)}` : file;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -175,6 +172,8 @@ const ioError = (message: string) => (cause: unknown) =>
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  const tilde = (home: string, file: string) =>
+    file === home || file.startsWith(`${home}${path.sep}`) ? `~${file.slice(home.length)}` : file;
   const config = yield* ServerConfig.ServerConfig;
   const settingsService = yield* ServerSettings.ServerSettingsService;
   const projects = yield* ProjectStore.ProjectStoreV2;
@@ -542,17 +541,22 @@ const make = Effect.gen(function* () {
         chain === undefined ? undefined : yield* instances.getInstance(tool.instanceId);
       const reported =
         chain === undefined ? undefined : instance?.instructionSourcesForCwd?.(chain.root);
-      const sources = reported === undefined ? undefined : new Set(reported.map(shown));
+      const sources = reported === undefined ? undefined : [...new Set(reported.map(shown))];
       const predicted = loads.filter((entry) => entry.via !== "style");
       const different =
         sources !== undefined &&
-        (sources.size !== predicted.length || predicted.some((entry) => !sources.has(entry.path)));
+        (sources.length !== predicted.length ||
+          predicted.some((entry, index) => sources[index] !== entry.path));
       toolViews.push({
         instanceId: tool.instanceId,
         driver: tool.driver,
         name: tool.name,
         loads,
-        ...(different ? { lastSessionFiles: [...sources] } : {}),
+        ...(different
+          ? { lastSessionFiles: sources }
+          : sources !== undefined
+            ? { matchesLastSession: true }
+            : {}),
         totalBytes: loads.reduce((total, entry) => total + entry.bytes, 0),
         include: rules.include,
         style,

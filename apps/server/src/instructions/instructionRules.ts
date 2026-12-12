@@ -2,7 +2,7 @@
  * Where each agent CLI reads its instruction files, in load order.
  *
  * A rule is `confirmed` only when a recorded CLI report or the pinned SDK's own types show it;
- * everything else is `assumed` from the CLI's public conventions and says so on the page.
+ * everything else is inferred from the CLI's public conventions.
  */
 import {
   INSTRUCTION_STYLE_BLOCK_END,
@@ -84,9 +84,8 @@ export interface ProjectChain {
   readonly parents: ReadonlyArray<string>;
 }
 
-/** Recorded in `apps/server/src/orchestration-v2/testkit/fixtures/simple/codex_transcript.ndjson`. */
-const CODEX_REPORT = "Codex 0.156.1 session report (instructionSources)";
-const CLAUDE_SDK_TYPES = "Claude Agent SDK 0.3.321 types";
+const CODEX_REPORT = "Codex 0.177.3";
+const CLAUDE_SDK_TYPES = "Claude Agent SDK 0.3.321";
 
 const first = (place: StepPlace, candidates: ReadonlyArray<RuleCandidate>): RuleStep => ({
   kind: "first",
