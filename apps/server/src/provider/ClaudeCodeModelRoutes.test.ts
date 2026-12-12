@@ -12,8 +12,19 @@ import {
 } from "./ClaudeModelCatalog.ts";
 
 describe("Claude Code model routes", () => {
+  it.effect("starts the first turn without waiting for an unrequested version check", () =>
+    Effect.gen(function* () {
+      const routes = yield* makeClaudeCodeModelRoutes(() => Effect.succeed("same settings"));
+      const first = yield* routes
+        .route(BUNDLED_CLAUDE_MODEL_CATALOG, "/project")
+        .pipe(Effect.timeoutOption("1 second"), Effect.forkChild({ startImmediately: true }));
+      yield* TestClock.adjust("1 second");
+      assert.deepStrictEqual(yield* Fiber.join(first), Option.some(BUNDLED_CLAUDE_MODEL_CATALOG));
+    }),
+  );
+
   it.effect(
-    "a turn that starts before the first version check settles waits and then gets its routes",
+    "a turn started while the first version check is running waits for its model routes",
     () =>
       Effect.gen(function* () {
         const haiku = {
@@ -21,6 +32,7 @@ describe("Claude Code model routes", () => {
           model: "claude-haiku-4-5",
         } satisfies ModelSelection;
         const routes = yield* makeClaudeCodeModelRoutes(() => Effect.succeed("same settings"));
+        yield* routes.beginProbe;
         const early = yield* routes
           .route(BUNDLED_CLAUDE_MODEL_CATALOG, "/project")
           .pipe(Effect.forkChild({ startImmediately: true }));
@@ -35,6 +47,7 @@ describe("Claude Code model routes", () => {
 
         // The version check releases waiting turns even before any session reports models.
         const unprobed = yield* makeClaudeCodeModelRoutes(() => Effect.succeed("same settings"));
+        yield* unprobed.beginProbe;
         const waiting = yield* unprobed
           .route(BUNDLED_CLAUDE_MODEL_CATALOG, "/project")
           .pipe(Effect.forkChild({ startImmediately: true }));
@@ -42,6 +55,7 @@ describe("Claude Code model routes", () => {
         assert.strictEqual(yield* Fiber.join(waiting), BUNDLED_CLAUDE_MODEL_CATALOG);
 
         const stuck = yield* makeClaudeCodeModelRoutes(() => Effect.succeed("same settings"));
+        yield* stuck.beginProbe;
         const fallback = yield* stuck
           .route(BUNDLED_CLAUDE_MODEL_CATALOG, "/project")
           .pipe(Effect.forkChild({ startImmediately: true }));

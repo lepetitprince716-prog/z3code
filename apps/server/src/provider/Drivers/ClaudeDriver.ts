@@ -191,6 +191,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
 
     const readProvider = Effect.fn("ClaudeDriver.readProvider")(
       function* (sessionVersion: string | null | undefined) {
+        yield* modelRoutes.beginProbe;
         const catalog = yield* modelCatalog;
         const provider = yield* checkClaudeProviderStatus(
           effectiveConfig,

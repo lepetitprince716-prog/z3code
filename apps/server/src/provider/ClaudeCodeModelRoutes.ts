@@ -75,11 +75,12 @@ type ReportedModel = Pick<ClaudeModelInfo, "value" | "resolvedModel">;
 
 /**
  * Claude Code's reported model ids, applied to a turn only where its cwd resolves model settings
- * as the reporting session did. `settle` releases turns after the initial version check.
+ * as the reporting session did. Version checks run only on request.
  */
 export const makeClaudeCodeModelRoutes = Effect.fn("makeClaudeCodeModelRoutes")(function* (
   settingsKey: (cwd: string | null) => Effect.Effect<string | undefined>,
 ) {
+  const firstProbeStarted = yield* Ref.make(false);
   const firstProbeSettled = yield* Deferred.make<void>();
   const reported = yield* Ref.make<{
     readonly models: ReadonlyArray<ReportedModel>;
@@ -92,18 +93,20 @@ export const makeClaudeCodeModelRoutes = Effect.fn("makeClaudeCodeModelRoutes")(
     ) {
       yield* Ref.set(reported, { models, settingsKey: yield* settingsKey(cwd) });
     }),
+    beginProbe: Ref.set(firstProbeStarted, true),
     settle: Deferred.succeed(firstProbeSettled, undefined).pipe(Effect.asVoid),
     route: Effect.fn("ClaudeCodeModelRoutes.route")(function* (
       base: ClaudeModelCatalog,
       cwd: string | null,
       launchSettings?: ClaudeSdkSettings,
     ) {
-      // Leave room for the first version check before falling back once;
-      // an expired wait counts as settled so later calls do not wait again.
-      yield* Deferred.await(firstProbeSettled).pipe(
-        Effect.timeoutOption("2 minutes"),
-        Effect.andThen(Deferred.succeed(firstProbeSettled, undefined)),
-      );
+      // The first turn can itself be the first time the CLI runs.
+      if (yield* Ref.get(firstProbeStarted)) {
+        yield* Deferred.await(firstProbeSettled).pipe(
+          Effect.timeoutOption("2 minutes"),
+          Effect.andThen(Deferred.succeed(firstProbeSettled, undefined)),
+        );
+      }
       if (claudeModelSettingsKey(launchSettings ?? {}) !== NO_MODEL_SETTINGS_KEY) return base;
       const { models, settingsKey: probeKey } = yield* Ref.get(reported);
       const routed = withClaudeCodeModelRoutes(base, models);
