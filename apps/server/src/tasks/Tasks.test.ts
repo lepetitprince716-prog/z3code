@@ -11,6 +11,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
@@ -225,11 +226,12 @@ describe("Tasks", () => {
       );
       assert.strictEqual(result.assignment.state, "working");
       const found = yield* tasks.findAssignment(result.threadId);
+      const path = yield* Path.Path;
       assert.deepStrictEqual(
         Option.map(found, (claim) => [claim.actor, claim.directory, claim.taskId]),
-        Option.some([actor, DIR, taskId]),
+        Option.some([actor, path.resolve(DIR), taskId]),
       );
-    }).pipe(Effect.provide(withTasks(world, DIR)));
+    }).pipe(Effect.provide(Layer.merge(withTasks(world, DIR), NodeServices.layer)));
   });
 
   it.effect("uses the project's workspace for assignment, with thin mode taking precedence", () =>
