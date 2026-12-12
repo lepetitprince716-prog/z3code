@@ -60,6 +60,8 @@ import { MessageToolkit } from "./toolkits/message/tools.ts";
 import * as MessageHandlers from "./toolkits/message/handlers.ts";
 import { BrowserToolkit, browserContent } from "./toolkits/browser/tools.ts";
 import * as BrowserHandlers from "./toolkits/browser/handlers.ts";
+import { JobToolkit } from "./toolkits/job/tools.ts";
+import * as JobHandlers from "./toolkits/job/handlers.ts";
 import * as BrowserBackend from "../browser/BrowserBackend.ts";
 import { MCP_HTTP_PATH } from "../httpCors.ts";
 import { requestUrl } from "../requestUrl.ts";
@@ -609,6 +611,8 @@ const layerBrowserToolkit = toolkitRegistration(
   browserContent,
 );
 
+const layerJobToolkit = toolkitRegistration(JobToolkit, JobHandlers.layer);
+
 const layerWorktreeToolkitRegistration = toolkitRegistration(
   WorktreeToolkit,
   WorktreeHandlers.layer,
@@ -670,6 +674,7 @@ export const layerTools = Layer.mergeAll(
   layerWorktreeToolkitRegistration,
   layerMessageToolkit,
   layerBrowserToolkit,
+  layerJobToolkit,
 );
 
 const enabledWhenFallbackClient = {

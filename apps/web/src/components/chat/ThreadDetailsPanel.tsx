@@ -26,6 +26,7 @@ import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
 import { ThreadRepositorySections } from "./ThreadRepositorySections";
 import { ThreadServersPanel } from "./ThreadServersPanel";
 import { ThreadBrowserPanel } from "./ThreadBrowserPanel";
+import { ThreadJobsPanel } from "./ThreadJobsPanel";
 import {
   ThreadDetailsContext,
   ThreadDetailsUsage,
@@ -247,6 +248,14 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           servers:
             density === "full" && !props.draftId && visible.servers ? (
               <ThreadServersPanel environmentId={props.environmentId} threadId={props.threadId} />
+            ) : null,
+          jobs:
+            density === "full" && !props.draftId && visible.jobs ? (
+              <ThreadJobsPanel
+                key={`${props.environmentId}:${props.threadId}`}
+                environmentId={props.environmentId}
+                threadId={props.threadId}
+              />
             ) : null,
           browser:
             density === "full" && !props.draftId && visible.browser && offersBrowserPages ? (

@@ -28,6 +28,8 @@ const AGENTS_PARENT_SLICE = "app-z3code.slice";
 // has those controllers: current systemd delegates cpu, rarely io. TasksMax keeps agents
 // below logind's 33% per-user task limit, leaving forks for the server.
 const AGENTS_PARENT_PROPERTIES = ["CPUWeight=10", "IOWeight=10", "TasksMax=25%"];
+// The user manager's default slice: outside app-z3code.slice, whose limits are the agents'.
+const JOBS_SLICE = "app.slice";
 
 export function ownedAgentSlice(stateDir: string): string {
   const hash = NodeCrypto.createHash("sha256").update(stateDir).digest("hex").slice(0, 12);
@@ -425,6 +427,23 @@ export const make = Effect.gen(function* () {
         ...agentScopeCommand({ command: anchor(resolved), args, scope: systemdScope, shell }),
         unit,
       };
+    }),
+    wrapJob: Effect.fn("AgentScope.wrapJob")(function* ({ command, args, name }) {
+      const scope = yield* systemd;
+      if (scope === undefined) return { command, args };
+      return agentScopeCommand({
+        command,
+        args,
+        shell,
+        scope: {
+          systemdRun: scope.systemdRun,
+          runtimeDir: scope.runtimeDir,
+          slice: JOBS_SLICE,
+          unit: `z3code-job-${name}.scope`,
+          options: ["--collect"],
+        },
+        keepOomScore: true,
+      });
     }),
     oomKilled,
     controlGroups,

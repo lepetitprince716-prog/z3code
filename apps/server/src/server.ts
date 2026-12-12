@@ -27,6 +27,7 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as KeepAwake from "./background/KeepAwake.ts";
+import * as Jobs from "./jobs/Jobs.ts";
 import * as NetworkGuardSettings from "./networkGuard/settingsHosts.ts";
 import * as ServerConfig from "./config.ts";
 
@@ -396,6 +397,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   StorageCleanup.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
   DatabaseStorage.layer.pipe(Layer.provide(ProjectionMaintenance.layer)),
   KeepAwake.layer,
+  Jobs.layer,
   NetworkGuardSettings.layer,
   // One per server, so its cache outlives each client connection.
   ThinkingTranslation.layer,

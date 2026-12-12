@@ -83,6 +83,8 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.serverReadBrowserAvailability]: AuthOrchestrationReadScope,
   [WS_METHODS.browserReadTaskSpace]: AuthOrchestrationReadScope,
   [WS_METHODS.browserOpenUrl]: AuthOrchestrationOperateScope,
+  [WS_METHODS.jobsList]: AuthOrchestrationReadScope,
+  [WS_METHODS.jobsStop]: AuthTerminalOperateScope,
   [WS_METHODS.serverGetTraceDiagnostics]: AuthDiagnosticsReadScope,
   [WS_METHODS.serverGetProcessDiagnostics]: AuthDiagnosticsReadScope,
   // Thread load balancing reads host load, so it needs thread scope rather than diagnostics scope.

@@ -60,6 +60,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.serverReadBrowserAvailability]: "server",
   [WS_METHODS.browserReadTaskSpace]: "browser",
   [WS_METHODS.browserOpenUrl]: "browser",
+  [WS_METHODS.jobsList]: "jobs",
+  [WS_METHODS.jobsStop]: "jobs",
   [WS_METHODS.serverGetNetworkDiagnostics]: "server",
   [WS_METHODS.serverGetTraceDiagnostics]: "server",
   [WS_METHODS.serverGetProcessDiagnostics]: "server",

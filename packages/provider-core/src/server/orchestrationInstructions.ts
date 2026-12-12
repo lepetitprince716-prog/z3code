@@ -20,6 +20,7 @@ Ordinary coding tasks need no z3code tools.
 - Given a thread id, \`thread_read\` it before you answer about it. Asked to settle a thread, this one too: \`thread_organize\`.
 - Another machine: \`environment_links\` lists linked workstations. Pass \`environmentId\` to \`thread_read\`, \`thread_send\`, or \`thread_wait\`, or set \`target.environmentId\` in \`delegate_task\`.
 - In your reply, mention a thread by its \`link\`, verbatim, never a plain title or bare id.
+- Stop children you no longer need with \`processes\`. Use \`job_start\` to outlive this session; exit wakes you. \`job_stop\` stops a job.
 - z3code tools may load late. Try the name once before you call it absent.`,
 ];
 

@@ -346,6 +346,11 @@ describe("AgentScope service", () => {
             survivesRestart: true,
           });
           expect(sliceOf(terminal)).toBe("app-z3code-agents.slice");
+          const job = yield* scope.wrapJob({ command: "/bin/sh", args: [], name: "0a1b2c3d4e5f" });
+          expect(sliceOf(job)).toBe("app.slice");
+          expect(job.args).toContain("--unit=z3code-job-0a1b2c3d4e5f.scope");
+          expect(job.args[1]).not.toContain("oom_score_adj");
+          expect(terminal.args[1]).toContain("oom_score_adj");
           expect(stopsOf(calls)).toEqual([]);
         }),
       { leftovers: true },

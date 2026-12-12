@@ -939,6 +939,16 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:browser-open-url",
       tag: WS_METHODS.browserOpenUrl,
     }),
+    /** A thread's jobs, read only while its details show them. */
+    threadJobs: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:thread-jobs",
+      tag: WS_METHODS.jobsList,
+      idleTtlMs: 0,
+    }),
+    stopJob: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:stop-job",
+      tag: WS_METHODS.jobsStop,
+    }),
     // Short-lived so opening a mode picker shows a setting changed a moment ago.
     providerRuntimeModeLimits: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:provider-runtime-mode-limits",

@@ -34,7 +34,7 @@ plutil Reads the installed version of ego lite on macOS.
 sudo The isolated Linux egress test creates its own network namespace and reads its packet counters.
 /bin/launchctl Reads the login session's PATH on macOS when the server was not started from a terminal, so it finds the CLIs the user installed.
 /bin/ps Checks that a recorded `opencode serve` process is still the one z3code started before stopping it.
-/bin/sh Wraps commands that ask for a shell, probes whether a terminal shell can run, and wraps ACP agents in their scope; it only runs the programs listed here or what the user or an agent asked for.
+/bin/sh Wraps commands that ask for a shell, probes whether a terminal shell can run, wraps ACP agents in their scope, and runs the command an agent started as a job, then records its exit code with `printf` and `mv`; it only runs the programs listed here or what the user or an agent asked for.
 /sbin/mount Lists mounted file systems on macOS for the disk and memory readout.
 /usr/bin/env `env -C` starts a program in its working directory without the server waiting on a slow mount.
 /usr/bin/mdfind Finds an installed application with Spotlight on macOS to show its icon.
@@ -70,14 +70,14 @@ pi The Pi CLI when no path is set in the provider settings, for agent sessions a
 pnpm The ACP binding generator formats the files it wrote.
 powershell.exe Keeps a Windows machine awake; the metrics scripts read process tables with it.
 process.execPath Developer scripts run the server, its checks and other scripts with the Node that runs them.
-ps Lists processes for terminals, listening ports and the Claude Code processes an agent session leaves behind, checks whether the server recorded as the state directory's owner is still that process, and serves the resource monitor's unit test and the metrics scripts. On macOS `ps -E` reads the launch environment of those Claude Code processes to find the ones z3code marked.
+ps Lists processes for terminals, listening ports and the Claude Code processes an agent session leaves behind, checks whether the server recorded as the state directory's owner is still that process, finds a job again on macOS by its process id and start time, and serves the resource monitor's unit test and the metrics scripts. On macOS `ps -E` reads the launch environment of those Claude Code processes to find the ones z3code marked.
 reg.exe Reads the Windows registry for the default browser.
 scutil Reads the Mac's computer name.
 sh Runs `caffeinate` to keep a Mac awake, runs the user's worktree layout command, and lets the metrics script ask whether systemd-run exists.
 sleep A test helper for ACP thread spawning; the server never runs it.
 stty Reads the settings of a user terminal's device.
 sysctl Reads the Mac's model; the metrics scripts read the load average.
-systemctl Manages the systemd scopes z3code places agent sessions and jobs in on Linux, and stops leftover agent scopes from a previous server.
+systemctl Reads and configures resource limits for z3code scopes on Linux.
 systemd-inhibit Keeps a Linux machine awake while work runs.
 systemd-run Places agent sessions and jobs in their own systemd scopes on Linux.
 taskkill The server metrics script stops the server it started on Windows.
@@ -93,6 +93,7 @@ apps/server/scripts/record-codex-app-server-replay-fixture.ts#layerCodex The Cod
 apps/server/scripts/record-pi-rpc-replay-fixture.ts#<module> The Pi CLI path the developer recording a replay fixture passes.
 apps/server/src/background/KeepAwake.ts#<module> The keep-awake command for this platform: caffeinate through sh, systemd-inhibit or PowerShell, all listed above.
 apps/server/src/cli/automaticPort.ts#<module> netstat.exe in WSL, at the path wslpath returns.
+apps/server/src/jobs/JobHost.ts#JobHost.spawn The job's /bin/sh wrapper, inside the systemd-run scope AgentScope.wrapJob puts around it when there is one.
 apps/server/src/mcp/AgentMcpServers.ts#jsonEntry Reads an MCP server definition from a CLI's configuration for display; the CLI starts it, z3code does not.
 apps/server/src/mcp/AgentMcpServers.ts#parseCodexToml Reads an MCP server definition from Codex's configuration for display; Codex starts it, z3code does not.
 apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts#<module> The Claude Code CLI path from the provider settings, wrapped in its agent scope, and on Windows started through the spawn worker pool with the command the Claude agent SDK gives.
@@ -106,6 +107,7 @@ apps/server/src/process/PortScanner.ts#PortDiscovery.withWindowsProcessNames tas
 apps/server/src/process/SpawnWorker.ts#<module> The inline worker that runs child_process.spawn for the commands the spawn worker pool is given.
 apps/server/src/process/agentScope.ts#<module> systemctl at the path resolved from PATH.
 apps/server/src/process/agentScope.ts#AgentScope.wrap Wraps the program its caller names in systemd-run, or returns it unchanged.
+apps/server/src/process/agentScope.ts#AgentScope.wrapJob Wraps a job's shell in a systemd-run scope of its own, or returns it unchanged.
 apps/server/src/process/agentScope.ts#agentScope.clearFailed systemctl at the path resolved from PATH.
 apps/server/src/process/agentScope.ts#agentScope.readScope systemctl at the path resolved from PATH.
 apps/server/src/process/agentScope.ts#agentScope.setProperties systemctl at the path resolved from PATH.
@@ -147,6 +149,7 @@ packages/provider-pi/src/server/rpc.ts#<module> The Pi CLI command its caller re
 packages/provider-pi/src/server/status.ts#PiProviderStatus.runPiVersionCommand The Pi CLI path from the provider settings, to print its version.
 packages/provider-pi/src/server/textGeneration.ts#PiTextGeneration.runPiJson The Pi CLI path from the provider settings, for an optional generated title.
 packages/shared/src/AgentScope.ts#wrap The default agent scope returns the program its caller names unchanged.
+packages/shared/src/AgentScope.ts#wrapJob The default agent scope returns a job's shell unchanged.
 packages/shared/src/shell.ts#shell.readEnvironmentFromWindowsShell The user's Windows shell, to read PATH and other variables.
 scripts/check-changed.ts#vp vp or another tool the changed-files check runs for a developer.
 scripts/dev-runner.ts#dev-runner.runDevRunnerWithInput The dev runner's own command for a developer.
@@ -166,6 +169,7 @@ scripts/test-cached.ts#<module> vp under node_modules/.bin.
 [shell]
 apps/server/scripts/record-codex-app-server-replay-fixture.ts#layerCodex On Windows, runs the Codex CLI's .cmd shim through cmd.exe.
 apps/server/src/background/KeepAwake.ts#inhibitorCommand `sh -c` runs `caffeinate -i -w <server pid>` on macOS.
+apps/server/src/jobs/JobHost.ts#JobHost.spawn `/bin/sh -c` runs the command line an agent started as a job with `job_start`, then records its exit code.
 apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts#CodexAdapterV2.makeCodexAppServerSpawnCommand On Windows, runs the Codex CLI's .cmd shim through cmd.exe.
 apps/server/src/os-jank.ts#readLoginShellOutput The login shell runs a fixed script with `-ilc` that prints environment variables.
 apps/server/src/process/NonBlockingSpawner.ts#<module> Runs a command through /bin/sh when the command asks for a shell.

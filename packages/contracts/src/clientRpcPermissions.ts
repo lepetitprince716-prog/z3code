@@ -17,6 +17,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.previewStopLocalServer]: AuthTerminalOperateScope,
   // Opens a page in the thread's task space, which the thread's agent then works with.
   [WS_METHODS.browserOpenUrl]: AuthOrchestrationOperateScope,
+  // Stopping a job signals its processes, as closing a terminal does.
+  [WS_METHODS.jobsStop]: AuthTerminalOperateScope,
   [WS_METHODS.serverRunStorageCleanup]: AuthSettingsWriteScope,
   // Restarts the server, as an update does.
   [WS_METHODS.serverReclaimDatabaseSpace]: AuthEnvironmentMaintainScope,

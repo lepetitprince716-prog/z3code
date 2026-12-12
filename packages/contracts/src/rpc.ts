@@ -215,6 +215,7 @@ import {
   ResourceTelemetrySnapshot,
 } from "./resourceTelemetry.ts";
 import { UsageReadError, UsageSummary, UsageSummaryInput } from "./usage.ts";
+import { Job, JobError, JobListInput, JobStopInput } from "./jobs.ts";
 import {
   DailyTurnMeters,
   DailyTurnMetersInput,
@@ -329,6 +330,8 @@ export const WS_METHODS = {
   serverReadBrowserAvailability: "server.readBrowserAvailability",
   browserReadTaskSpace: "browser.readTaskSpace",
   browserOpenUrl: "browser.openUrl",
+  jobsList: "jobs.list",
+  jobsStop: "jobs.stop",
   serverUpsertKeybinding: "server.upsertKeybinding",
   serverRemoveKeybinding: "server.removeKeybinding",
   serverRunStorageCleanup: "server.runStorageCleanup",
@@ -467,6 +470,20 @@ const WsBrowserOpenUrlRpc = Rpc.make(WS_METHODS.browserOpenUrl, {
   payload: BrowserOpenUrlInput,
   success: BrowserOpenUrlResult,
   error: Schema.Union([BrowserBackendError, EnvironmentAuthorizationError]),
+});
+
+/** The thread's jobs; a running one whose process is gone is settled on the way. */
+const WsJobsListRpc = Rpc.make(WS_METHODS.jobsList, {
+  payload: JobListInput,
+  success: Schema.Array(Job),
+  error: EnvironmentAuthorizationError,
+});
+
+/** Stops a job of the thread for the user, only while it is still the process it started. */
+const WsJobsStopRpc = Rpc.make(WS_METHODS.jobsStop, {
+  payload: JobStopInput,
+  success: Job,
+  error: Schema.Union([JobError, EnvironmentAuthorizationError]),
 });
 
 const WsToolsListRpc = Rpc.make(WS_METHODS.toolsList, {
@@ -1354,6 +1371,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerReadBrowserAvailabilityRpc,
   WsBrowserReadTaskSpaceRpc,
   WsBrowserOpenUrlRpc,
+  WsJobsListRpc,
+  WsJobsStopRpc,
   WsServerGetTraceDiagnosticsRpc,
   WsServerGetProcessDiagnosticsRpc,
   WsServerGetHostResourcesRpc,

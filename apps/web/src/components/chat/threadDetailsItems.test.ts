@@ -49,6 +49,7 @@ describe("thread details items", () => {
       "branch",
       "repositories",
       "servers",
+      "jobs",
       "browser",
       "automations",
     ]);

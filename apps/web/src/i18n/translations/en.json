@@ -5781,6 +5781,26 @@
   "de15a761c845d969": "Previous match",
   "0a64b8e3c2f85eed": "Next match",
   "a5c773ea160bd33a": "Close find",
+  "96f401cf9f2c163b": "Could not stop the job",
+  "030159488b1412e5": "Jobs",
+  "fb17b0f351dd43e2": ["Stop job ", ["command"]],
+  "e35d4fc5b6ea7ecc": [
+    "Running · pid ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "b00b8bfa1004c7f5": "Ended without an exit code",
+  "7cda14a9e8aaefb0": "Stopped",
+  "44595d476f046424": [
+    "Exited with code ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "83406a4d9923a6c5": "Stop job",
   "560be3ec0622a04c": "running",
   "f854bef94bef8739": "failed",
   "5eec9a47686ed263": "stopped",
@@ -6322,6 +6342,7 @@
   "6420d1b544e25bc0": "Allow commands and edits without prompts.",
   "cbe29abb29b7b6e7": "Environment and worktree",
   "89b47ad6c14843e3": "Servers",
+  "a48cb78dc65c1801": "Jobs",
   "806b6cf6db66fd6b": "Browser pages",
   "bc3eb65b3b8e1dd9": "Lineage",
   "ae019410a77801db": "Agent tasks",
