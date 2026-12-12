@@ -16,9 +16,11 @@ import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ServerEnvironment from "./ServerEnvironment.ts";
+import * as BrowserBackendTestkit from "../browser/BrowserBackend.testkit.ts";
 
 const layerServerEnvironment = (baseDir: string) =>
   ServerEnvironment.layer.pipe(
+    Layer.provide(BrowserBackendTestkit.layerUnavailable),
     Layer.provide(ServerSecretStore.layer),
     Layer.provide(ServerSettings.layerTest()),
     Layer.provide(ServerConfig.layerTest(process.cwd(), baseDir)),
@@ -91,6 +93,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerEnvironmen
       }).pipe(
         Effect.provide(
           ServerEnvironment.layer.pipe(
+            Layer.provide(BrowserBackendTestkit.layerUnavailable),
             Layer.provide(layerEmptySecretStore),
             Layer.provide(ServerSettings.layerTest()),
             Layer.provide(ServerConfig.layer(config)),
@@ -107,6 +110,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerEnvironmen
         storageCleanupRun: true,
         projectWorktreeCleanup: true,
         worktreesDirectory: true,
+        browserTools: false,
         threadAutoSettlementScope: true,
       });
     }),
@@ -234,6 +238,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerEnvironmen
       }).pipe(
         Effect.provide(
           ServerEnvironment.layer.pipe(
+            Layer.provide(BrowserBackendTestkit.layerUnavailable),
             Layer.provideMerge(ServerSettings.layerTest()),
             Layer.provide(ServerSecretStore.layer),
             Layer.provide(ServerConfig.layerTest(process.cwd(), baseDir)),

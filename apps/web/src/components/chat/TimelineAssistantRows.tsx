@@ -6,6 +6,8 @@ import { T, useGT, useMessages } from "gt-react";
 import { use, useState } from "react";
 import { type ChatMessage } from "../../types";
 import ChatMarkdown from "../ChatMarkdown";
+import { selectMessageImageResources } from "../../session-logic";
+import { ChatMarkdownAssetImage } from "./ChatMarkdownMedia";
 import { GitForkIcon, ReplyIcon } from "lucide-react";
 import { captureAssistantMessageOpening } from "~/lib/assistantTextSelection";
 import { responseContextRecord } from "~/lib/composerContextRecords";
@@ -32,8 +34,11 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
     row.projectedItem?.item.id,
   );
   const text = liveText ?? row.message.text;
+  const images = selectMessageImageResources(row.message.attachments);
   const messageText =
-    !row.message.streaming && text.trim().length === 0 ? gt`(empty response)` : text;
+    !row.message.streaming && images.length === 0 && text.trim().length === 0
+      ? gt`(empty response)`
+      : text;
 
   return (
     <>
@@ -68,6 +73,15 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
               onImageExpand={ctx.onImageExpand}
             />
           </AssistantCitationSource>
+          {images.map((resource) => (
+            <ChatMarkdownAssetImage
+              key={resource.attachmentId}
+              environmentId={ctx.activeThreadEnvironmentId}
+              resource={resource}
+              alt={gt`Assistant image`}
+              onImageExpand={ctx.onImageExpand}
+            />
+          ))}
         </div>
         {!row.showAssistantMeta && row.projectedItem?.item.status === "interrupted" ? (
           <div className="mt-1.5 flex">

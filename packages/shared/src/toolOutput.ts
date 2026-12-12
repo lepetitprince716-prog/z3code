@@ -9,6 +9,12 @@ import { resolveT3McpToolId } from "./t3McpToolPresentation.ts";
 export const SEND_TO_USER_TOOL_NAME = "send_to_user";
 // 4,000 UTF-16 units stay inside MAX_PARSED_BYTES even as 3-byte characters.
 export const SEND_TO_USER_MAX_LENGTH = 4_000;
+// Claude Code saves MCP results over ~25k tokens to a file instead of showing them. Bytes, not
+// chars: CJK text runs near one token per char, which a char budget lets through at 30k tokens.
+export const MCP_TOOL_RESULT_MAX_BYTES = 30_000;
+/** Opens the `browser` result when the user holds the thread's task space, after a hand-off or a takeover. */
+export const BROWSER_USER_CONTROL_NOTE = "The user has control of this thread's task space";
+const BROWSER_TOOL_NAME = "browser";
 
 const MAX_PARSED_BYTES = 16_384;
 const MAX_METADATA_BYTES = 8_192;
@@ -49,6 +55,26 @@ interface CompactToolOutput {
   guides?: Array<{ outcome: "started" | "running" | "failed" }>;
   checks?: Array<{ rerun: boolean }>;
   sentMessage?: string;
+  taskSpaceHeldByUser?: true;
+}
+
+function firstOutputText(value: unknown): string | undefined {
+  if (typeof value === "string") return value;
+  const blocks = Array.isArray(value)
+    ? value
+    : Predicate.isObject(value) && Array.isArray(value.content)
+      ? value.content
+      : [];
+  const text = blocks.find((block) => Predicate.isObject(block) && block.type === "text")?.text;
+  return typeof text === "string" ? text : undefined;
+}
+
+// The raw result opens with the note; the wire and recovered results carry only the compact flag.
+function browserTaskSpaceHeldByUser(value: unknown): boolean {
+  return (
+    (Predicate.isObject(value) && value.taskSpaceHeldByUser === true) ||
+    firstOutputText(value)?.startsWith(BROWSER_USER_CONTROL_NOTE) === true
+  );
 }
 
 function readResult(value: unknown, budget: ResultReadBudget, depth = 0): ResultEnvelope {
@@ -138,7 +164,8 @@ export function compactDynamicToolOutput(
   value: unknown,
   toolName?: string | null,
 ): CompactToolOutput | undefined {
-  const readsThread = resolveT3McpToolId(toolName) === "t3_thread_read";
+  const toolId = resolveT3McpToolId(toolName);
+  const readsThread = toolId === "t3_thread_read";
   const budget: ResultReadBudget = {
     // Thread-read pages can exceed the generic envelope budget before JSON escaping.
     remainingBytes: readsThread ? 128 * 1024 : MAX_PARSED_BYTES,
@@ -147,6 +174,9 @@ export function compactDynamicToolOutput(
   };
   const result = readResult(value, budget);
   const output: CompactToolOutput = result.failed ? { isError: true } : {};
+  if (toolId === BROWSER_TOOL_NAME && !result.failed && browserTaskSpaceHeldByUser(value)) {
+    output.taskSpaceHeldByUser = true;
+  }
   const data = budget.exceeded ? undefined : result.data;
   if (data !== undefined) {
     for (const key of ["threadId", "messageId", "taskId", "scheduledTaskId"] as const) {

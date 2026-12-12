@@ -185,6 +185,12 @@ import {
   PreviewStopLocalServerInput,
 } from "./localServer.ts";
 import {
+  BrowserAvailability,
+  BrowserBackendError,
+  BrowserOpenUrlInput,
+  BrowserOpenUrlResult,
+  BrowserTaskSpace,
+  BrowserTaskSpaceInput,
   ServerConfigStreamEvent,
   ServerProviderUpdatedPayload,
   OtlpEndpointCheckInput,
@@ -302,6 +308,9 @@ export const WS_METHODS = {
   toolsList: "tools.list",
   toolsAgentMcpServers: "tools.agentMcpServers",
   serverGetProviderRuntimeModeLimits: "server.getProviderRuntimeModeLimits",
+  serverReadBrowserAvailability: "server.readBrowserAvailability",
+  browserReadTaskSpace: "browser.readTaskSpace",
+  browserOpenUrl: "browser.openUrl",
   serverUpsertKeybinding: "server.upsertKeybinding",
   serverRemoveKeybinding: "server.removeKeybinding",
   serverRunStorageCleanup: "server.runStorageCleanup",
@@ -409,6 +418,27 @@ const WsServerGetProviderRuntimeModeLimitsRpc = Rpc.make(
     error: EnvironmentAuthorizationError,
   },
 );
+
+/** Reads again whether ego lite is installed; the host reads it once at start and on this call. */
+const WsServerReadBrowserAvailabilityRpc = Rpc.make(WS_METHODS.serverReadBrowserAvailability, {
+  payload: Schema.Struct({}),
+  success: BrowserAvailability,
+  error: EnvironmentAuthorizationError,
+});
+
+/** Reads the thread's task space from ego lite; never starts the browser or creates the space. */
+const WsBrowserReadTaskSpaceRpc = Rpc.make(WS_METHODS.browserReadTaskSpace, {
+  payload: BrowserTaskSpaceInput,
+  success: BrowserTaskSpace,
+  error: Schema.Union([BrowserBackendError, EnvironmentAuthorizationError]),
+});
+
+/** Opens a link the user chose in a new page of the thread's task space. */
+const WsBrowserOpenUrlRpc = Rpc.make(WS_METHODS.browserOpenUrl, {
+  payload: BrowserOpenUrlInput,
+  success: BrowserOpenUrlResult,
+  error: Schema.Union([BrowserBackendError, EnvironmentAuthorizationError]),
+});
 
 const WsToolsListRpc = Rpc.make(WS_METHODS.toolsList, {
   payload: AgentToolsListInput,
@@ -1226,6 +1256,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerImportAcpRegistrySessionRpc,
   WsServerDeleteAcpRegistrySessionRpc,
   WsServerGetProviderRuntimeModeLimitsRpc,
+  WsServerReadBrowserAvailabilityRpc,
+  WsBrowserReadTaskSpaceRpc,
+  WsBrowserOpenUrlRpc,
   WsServerGetTraceDiagnosticsRpc,
   WsServerGetProcessDiagnosticsRpc,
   WsServerGetHostResourcesRpc,

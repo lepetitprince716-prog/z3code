@@ -128,6 +128,8 @@ export interface McpInvocationScope {
   readonly linkedEnvironments?: boolean;
   /** True while Labs → Thread groups is on here; `/mcp` reads it per request. Unset is off. */
   readonly threadGroups?: boolean;
+  /** True while ego lite is installed here; `/mcp` reads it per request. Unset is off. */
+  readonly browserTools?: boolean;
   /** The request origin. Unset for in-process calls. */
   readonly origin?: string | undefined;
   /** Set from `t3-tool-exposure` when an ACP client defers optional T3 MCP tools. */
@@ -177,6 +179,13 @@ export const hiddenWithoutBackgroundWait = (): boolean => {
   return (
     scope === undefined || (scope.thread !== undefined && scope.capabilities.has("background-wait"))
   );
+};
+
+/** `hiddenFromOutsideClients`, and hidden while ego lite is not installed here. */
+export const hiddenWithoutBrowser = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope === undefined || (scope.thread !== undefined && scope.browserTools === true);
 };
 
 /** `McpSchema.EnabledWhen` for tools only a client outside a thread drives, such as the CLI. */

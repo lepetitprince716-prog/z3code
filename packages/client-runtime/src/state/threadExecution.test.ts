@@ -18,6 +18,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { v2Projection } from "./orchestrationV2TestFixtures.ts";
 import {
+  browserWaitsOnUser,
   canResumeThread,
   deriveLatestThreadRun,
   deriveResumableRunId,
@@ -67,6 +68,110 @@ function run(id: string, ordinal: number, status: OrchestrationV2RunStatus) {
     contextHandoffId: null,
   };
 }
+
+describe("browserWaitsOnUser", () => {
+  const base = (id: string, ordinal: number) => ({
+    id: TurnItemId.make(id),
+    threadId: v2Projection.thread.id,
+    runId: RunId.make("run-browser"),
+    nodeId: null,
+    providerThreadId: null,
+    providerTurnId: null,
+    nativeItemRef: null,
+    parentItemId: null,
+    ordinal,
+    status: "completed" as const,
+    title: null,
+    startedAt: now,
+    completedAt: now,
+    updatedAt: now,
+  });
+  const tool = (
+    id: string,
+    ordinal: number,
+    output: unknown,
+    overrides: { readonly toolName?: string; readonly status?: "running" | "failed" } = {},
+  ) => ({
+    ...base(id, ordinal),
+    type: "dynamic_tool" as const,
+    toolName: "mcp__t3-code__browser",
+    input: { script: "await task.handOff();" },
+    output,
+    outputOmitted: true,
+    ...overrides,
+  });
+  const message = (id: string, ordinal: number) => ({
+    ...base(id, ordinal),
+    type: "user_message" as const,
+    createdBy: "user" as const,
+    creationSource: "web" as const,
+    messageId: MessageId.make(id),
+    inputIntent: "turn_start" as const,
+    text: "I'm done in ego lite. Take the task space back and continue.",
+    attachments: [],
+  });
+  // What the wire carries for a hand-off, and the raw result a detail fetch returns.
+  const heldOnWire = { taskSpaceHeldByUser: true };
+  const heldRaw = [
+    { type: "text", text: 'The user has control of this thread\'s task space, "z3code-0".' },
+    { type: "image", mimeType: "image/png" },
+  ];
+
+  it.each([
+    { name: "no browser call", items: [], waits: false },
+    { name: "a hand-off on the wire", items: [tool("held", 1, heldOnWire)], waits: true },
+    { name: "a hand-off in full", items: [tool("held", 1, heldRaw)], waits: true },
+    {
+      name: "a hand-off followed by other tools",
+      items: [
+        tool("held", 1, heldOnWire),
+        tool("note", 2, {}, { toolName: "t3-code.send_to_user" }),
+      ],
+      waits: true,
+    },
+    {
+      name: "a hand-off answered by the user",
+      items: [tool("held", 1, heldOnWire), message("continue", 2)],
+      waits: false,
+    },
+    {
+      name: "a hand-off while the agent's next script runs",
+      items: [tool("held", 1, heldOnWire), tool("next", 2, undefined, { status: "running" })],
+      waits: false,
+    },
+    {
+      name: "a space taken back",
+      items: [tool("held", 1, heldOnWire), message("continue", 2), tool("back", 3, {})],
+      waits: false,
+    },
+    {
+      name: "a space handed over again after it was taken back",
+      items: [tool("held", 1, heldOnWire), tool("back", 2, {}), tool("again", 3, heldOnWire)],
+      waits: true,
+    },
+    {
+      name: "a failed call",
+      items: [tool("held", 1, heldOnWire, { status: "failed" })],
+      waits: false,
+    },
+    {
+      name: "the same text from another tool",
+      items: [tool("other", 1, heldRaw, { toolName: "t3-code.browser_guide" })],
+      waits: false,
+    },
+  ])("$name: waits $waits", ({ items, waits }) => {
+    expect(browserWaitsOnUser(items)).toBe(waits);
+  });
+
+  it("only a browser call, not a guide lookup, can take the space back", () => {
+    const items = [
+      tool("held", 1, heldOnWire),
+      tool("guide", 2, {}, { toolName: "browser_guide" }),
+    ];
+    expect(browserWaitsOnUser(items)).toBe(true);
+    expect(browserWaitsOnUser([...items, tool("run", 3, {})])).toBe(false);
+  });
+});
 
 describe("thread execution presentation", () => {
   it("derives the current root failure without inheriting errors from children or previous runs", () => {

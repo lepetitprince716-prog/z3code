@@ -14,6 +14,11 @@ export const THREAD_DETAILS_ITEMS = [
     label: msg({ context: "thread details item: running dev servers" })`Servers`,
     defaultVisible: true,
   },
+  {
+    id: "browser",
+    label: msg({ context: "thread details item: the agent's ego lite pages" })`Browser pages`,
+    defaultVisible: true,
+  },
   { id: "automations", label: msg("Automations"), defaultVisible: true },
   {
     id: "lineage",
@@ -85,6 +90,11 @@ export const THREAD_DETAILS_BLOCKS = [
     id: "servers",
     group: null,
     label: msg({ context: "thread details item: running dev servers" })`Servers`,
+  },
+  {
+    id: "browser",
+    group: null,
+    label: msg({ context: "thread details item: the agent's ego lite pages" })`Browser pages`,
   },
   { id: "automations", group: null, label: msg("Automations") },
   { id: "relationships", group: null, label: msg("Lineage and side chats") },

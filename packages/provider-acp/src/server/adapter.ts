@@ -2,6 +2,8 @@
 
 import {
   type ChatAttachment,
+  type ChatImageAttachment,
+  PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   type MessageId,
   type ModelSelection,
   type OrchestrationV2ConversationMessage,
@@ -1786,6 +1788,7 @@ interface ActiveTextSegment {
   readonly startedAt: DateTime.Utc;
   sourceMessageId: string | null;
   text: string;
+  attachments?: ReadonlyArray<ChatImageAttachment>;
   // The running node and first text have been emitted.
   emitted: boolean;
   // Text changed since the last emission; a delayed flush is scheduled.
@@ -3877,6 +3880,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           // appending while this emission yields; each one marks the segment
           // dirty again and reaches the next flush or the close.
           const text = segment.text;
+          const attachments = segment.attachments;
           const now = yield* DateTime.now;
           const ordinal = yield* resolveItemOrdinal(context, segment.nativeItemId);
           const nodeId = providerNodeId(segment.nativeItemId);
@@ -3921,7 +3925,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               nodeId: messageNodeId,
               role: kind,
               text,
-              attachments: [],
+              attachments: attachments ?? [],
               streaming: !completed,
               createdAt: segment.startedAt,
               updatedAt: now,
@@ -3978,6 +3982,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                       ...(segment.finalAnswer === true ? { phase: "final_answer" as const } : {}),
                       messageId,
                       text,
+                      ...(attachments ? { attachments } : {}),
                       streaming: !completed,
                     },
                   },
@@ -4279,8 +4284,9 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           kind: "user" | "assistant" | "reasoning",
           text: string,
           messageId?: string | null,
+          image?: ChatImageAttachment,
         ) {
-          if (text.length === 0) return;
+          if (text.length === 0 && !image) return;
           for (const other of ["user", "reasoning", "assistant"] as const) {
             if (other !== kind) yield* closeTextStream(context, other);
           }
@@ -4302,6 +4308,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             segment.sourceMessageId = sourceMessageId;
           }
           segment.text += text;
+          if (image) segment.attachments = [...(segment.attachments ?? []), image];
           yield* publishTextSegment(context, kind);
         });
 
@@ -7720,7 +7727,17 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               break;
             }
             case "agent_message_chunk": {
-              const text = acpContentBlockDisplayText(update.content);
+              const content = update.content;
+              const image =
+                content.type === "image" &&
+                content.data.length <= Math.ceil(PROVIDER_SEND_TURN_MAX_IMAGE_BYTES / 3) * 4 &&
+                host.saveAssistantImage
+                  ? yield* host.saveAssistantImage(
+                      context.input.threadId,
+                      Buffer.from(content.data, "base64"),
+                    )
+                  : undefined;
+              const text = image ? "" : acpContentBlockDisplayText(content);
               if (text !== undefined) {
                 const startsNewAssistantSegment = context.assistant.current === null;
                 if (context.pendingInjectedReport.size > 0) {
@@ -7734,7 +7751,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 ) {
                   context.earlyInjectedReportObserved = true;
                 }
-                yield* appendText(context, "assistant", text, update.messageId);
+                yield* appendText(context, "assistant", text, update.messageId, image);
               }
               break;
             }

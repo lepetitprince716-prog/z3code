@@ -12,6 +12,7 @@ import {
   RuntimeMode,
   ThreadId,
 } from "@t3tools/contracts";
+import { BROWSER_USER_CONTROL_NOTE, compactT3McpToolOutput } from "@t3tools/shared/toolOutput";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -47,6 +48,10 @@ import * as ServerHttp from "../http.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { advertisedJsonSchema } from "./advertisedJsonSchema.ts";
 import * as McpHttpServer from "./McpHttpServer.ts";
+import * as BrowserBackendTestkit from "../browser/BrowserBackend.testkit.ts";
+import * as BrowserBackend from "../browser/BrowserBackend.ts";
+import * as BrowserHandlers from "./toolkits/browser/handlers.ts";
+import { BrowserToolkit, browserContent } from "./toolkits/browser/tools.ts";
 import * as McpToolAccess from "./McpToolAccess.ts";
 import * as McpToolAccessTestkit from "./McpToolAccess.testkit.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
@@ -300,6 +305,7 @@ it.effect("answers 2026-07-28 discovery and keeps 2025-06-18 as the initialize f
           }),
         ),
       ).pipe(
+        Layer.provide(BrowserBackendTestkit.layerUnavailable),
         Layer.provide(ServerSettings.layerTest()),
         Layer.provide(
           Layer.mock(McpSessionRegistry.McpSessionRegistry)({
@@ -467,6 +473,7 @@ it.effect("admits provider and OAuth client credentials and points only clients 
           }),
         ),
       ).pipe(
+        Layer.provide(BrowserBackendTestkit.layerUnavailable),
         Layer.provide(ServerSettings.layerTest()),
         Layer.provide(
           Layer.mock(McpSessionRegistry.McpSessionRegistry)({
@@ -646,6 +653,7 @@ it.effect("accepts case-insensitive MCP bearer schemes and diagnoses rejected cr
       );
       yield* HttpRouter.serve(
         McpHttpServer.layerMcpTransport(Layer.empty).pipe(
+          Layer.provide(BrowserBackendTestkit.layerUnavailable),
           Layer.provide(McpOAuth.layerMcpClientAuthenticator),
           Layer.provide(ServerSettings.layerTest()),
         ),
@@ -728,6 +736,7 @@ it.effect("gives outside clients an upload URL on the origin their request reach
       const serverLayer = McpHttpServer.layerMcpTransport(
         McpHttpServer.layerAttachmentToolkit,
       ).pipe(
+        Layer.provide(BrowserBackendTestkit.layerUnavailable),
         Layer.provide(ServerSettings.layerTest()),
         Layer.provide(McpToolAccessTestkit.liveThreadsLayer),
         Layer.provide(
@@ -856,6 +865,7 @@ it.effect("hides tools for links and refuses another environment while the beta 
           }),
         ),
       ).pipe(
+        Layer.provide(BrowserBackendTestkit.layerUnavailable),
         Layer.provide(Layer.succeedContext(settingsContext)),
         Layer.provide(McpToolAccessTestkit.liveThreadsLayer),
         Layer.provide(
@@ -980,6 +990,7 @@ it.effect(
             }),
           ),
         ).pipe(
+          Layer.provide(BrowserBackendTestkit.layerUnavailable),
           Layer.provide(ServerSettings.layerTest()),
           Layer.provide(McpToolAccessTestkit.liveThreadsLayer),
           Layer.provide(
@@ -1156,6 +1167,7 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
           McpHttpServer.layerToolSearch,
         ),
       ).pipe(
+        Layer.provide(BrowserBackendTestkit.layerUnavailable),
         Layer.provide(ServerSettings.layerTest()),
         Layer.provide(McpToolAccessTestkit.liveThreadsLayer),
         Layer.provide(Layer.mock(ProjectService.ProjectService)({})),
@@ -1345,4 +1357,126 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
       ]);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect(
+  "offers the browser tools only with ego lite and returns screenshots as image blocks",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const token = "browserThreadToken";
+        const scope: McpInvocationContext.McpThreadInvocationScope = {
+          environmentId,
+          requestNamespace: "browser-session",
+          thread: {
+            threadId: ThreadId.make("thread-browser"),
+            providerSessionId: "browser-session",
+            providerInstanceId: ProviderInstanceId.make("codex"),
+          },
+          client: undefined,
+          capabilities: new Set(["orchestration"]),
+          issuedAt: 1,
+        };
+        let available = false;
+        const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+        let scriptResult: BrowserBackend.BrowserScriptResult = {
+          _tag: "Completed",
+          output: "loaded\n",
+          screenshots: [png],
+        };
+        const serverLayer = McpHttpServer.layerMcpTransport(
+          McpHttpServer.toolkitRegistration(BrowserToolkit, BrowserHandlers.layer, browserContent),
+        ).pipe(
+          Layer.provide(
+            Layer.mock(BrowserBackend.BrowserBackend)({
+              availability: Effect.sync(() => ({ available })),
+              runScript: () => Effect.sync(() => scriptResult),
+            }),
+          ),
+          Layer.provide(ServerSettings.layerTest()),
+          Layer.provide(McpToolAccessTestkit.liveThreadsLayer),
+          Layer.provide(
+            Layer.mock(McpSessionRegistry.McpSessionRegistry)({
+              resolve: (presented) => Effect.succeed(presented === token ? scope : undefined),
+            }),
+          ),
+        );
+        yield* HttpRouter.serve(serverLayer, { disableListenLog: true, disableLogger: true }).pipe(
+          Layer.build,
+        );
+        const httpClient = yield* HttpClient.HttpClient;
+        const headers = {
+          accept: "application/json, text/event-stream",
+          authorization: `Bearer ${token}`,
+        };
+        const initialize = yield* httpClient.post("/mcp", {
+          headers,
+          body: HttpBody.text(
+            `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"probe","version":"1.0.0"}}}`,
+            "application/json",
+          ),
+        });
+        const send = (body: string) =>
+          httpClient
+            .post("/mcp", {
+              headers: {
+                ...headers,
+                "mcp-session-id": initialize.headers["mcp-session-id"]!,
+                "mcp-protocol-version": "2025-06-18",
+              },
+              body: HttpBody.text(body, "application/json"),
+            })
+            .pipe(Effect.flatMap((response) => response.json));
+        const listed = () =>
+          send(`{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`).pipe(
+            Effect.map((body) =>
+              (body as { result: { tools: ReadonlyArray<{ name: string }> } }).result.tools.map(
+                (tool) => tool.name,
+              ),
+            ),
+          );
+
+        expect(yield* listed()).toEqual([]);
+        available = true;
+        expect(yield* listed()).toEqual(["browser", "browser_guide"]);
+
+        const called = (yield* send(
+          `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"browser","arguments":{"script":"await task.page(\\"p1\\").screenshot({ path: SHOTS + \\"/a.png\\" });"}}}`,
+        )) as { result: Record<string, unknown> };
+        expect(called.result).toEqual({
+          isError: false,
+          content: [
+            { type: "text", text: "loaded\n" },
+            { type: "image", data: Buffer.from(png).toString("base64"), mimeType: "image/png" },
+          ],
+        });
+        expect(compactT3McpToolOutput("browser", called.result)).toBeUndefined();
+
+        // A hand-off pauses the thread: the result says so, keeps its screenshot, and the stored
+        // result carries the mark the thread's waiting line reads.
+        scriptResult = {
+          _tag: "UserInControl",
+          spaceName: "z3code-0123456789abcdef",
+          output: '[4 "z3code-0123456789abcdef" user_control: p1 "Sign in"]\n',
+          screenshots: [png],
+        };
+        const handedOff = (yield* send(
+          `{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"browser","arguments":{"script":"await task.handOff();"}}}`,
+        )) as { result: { isError: boolean; content: ReadonlyArray<Record<string, unknown>> } };
+        expect(handedOff.result.isError).toBe(false);
+        const [text, image] = handedOff.result.content;
+        expect(String(text?.text)).toMatch(
+          new RegExp(`^${BROWSER_USER_CONTROL_NOTE}, "z3code-0123456789abcdef", in ego lite\\.`),
+        );
+        expect(String(text?.text)).toContain('takeOverTaskSpace("z3code-0123456789abcdef")');
+        expect(image).toEqual({
+          type: "image",
+          data: Buffer.from(png).toString("base64"),
+          mimeType: "image/png",
+        });
+        expect(compactT3McpToolOutput("browser", handedOff.result)).toEqual({
+          taskSpaceHeldByUser: true,
+        });
+      }),
+    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
