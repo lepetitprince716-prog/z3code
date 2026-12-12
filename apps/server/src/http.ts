@@ -1,3 +1,4 @@
+import { withOtlpCredentials } from "./serverHttpClient.ts";
 import * as Mime from "effect/http/Mime";
 import {
   AuthOrchestrationOperateScope,
@@ -566,6 +567,7 @@ export const layerOtlpTracesProxyRoute = HttpRouter.add(
         headers: otlpHeaders,
       })
       .pipe(
+        withOtlpCredentials,
         Effect.flatMap(HttpClientResponse.filterStatusOk),
         Effect.as(HttpServerResponse.empty({ status: 204 })),
         Effect.tapError((cause) =>

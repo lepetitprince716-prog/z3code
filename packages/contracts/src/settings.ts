@@ -762,10 +762,37 @@ export class TextGeneratorError extends Schema.TaggedError<TextGeneratorError>()
   }
 }
 
+// Collectors can accept credentials under any query name. Only references may be saved.
+export function isOtlpEndpointSetting(value: string): boolean {
+  if (!value) return true;
+  const url = URL.parse(value);
+  return (
+    !!url &&
+    (url.protocol === "https:" || url.protocol === "http:") &&
+    !url.username &&
+    !url.password &&
+    !url.hash &&
+    Array.from(url.searchParams.values()).every((v) => /^\$[A-Za-z_][A-Za-z_0-9]{0,127}$/.test(v))
+  );
+}
+
+const StoredOtlpEndpoint = TrimmedString.pipe(
+  Schema.decodeTo(
+    Schema.String,
+    SchemaTransformation.transform({
+      decode: (value) => (isOtlpEndpointSetting(value) ? value : ""),
+      encode: (value) => value,
+    }),
+  ),
+  Schema.withDecodingDefault(Effect.succeed("")),
+);
+
+const OtlpEndpointSetting = TrimmedString.check(Schema.makeFilter(isOtlpEndpointSetting));
+
 export const ObservabilitySettings = Schema.Struct({
-  otlpTracesUrl: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  otlpMetricsUrl: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  otlpLogsUrl: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  otlpTracesUrl: StoredOtlpEndpoint,
+  otlpMetricsUrl: StoredOtlpEndpoint,
+  otlpLogsUrl: StoredOtlpEndpoint,
 });
 export type ObservabilitySettings = typeof ObservabilitySettings.Type;
 
@@ -1697,9 +1724,9 @@ export const ServerSettingsPatch = Schema.Struct({
   ),
   observability: Schema.optionalKey(
     Schema.Struct({
-      otlpTracesUrl: Schema.optionalKey(TrimmedString),
-      otlpMetricsUrl: Schema.optionalKey(TrimmedString),
-      otlpLogsUrl: Schema.optionalKey(TrimmedString),
+      otlpTracesUrl: Schema.optionalKey(OtlpEndpointSetting),
+      otlpMetricsUrl: Schema.optionalKey(OtlpEndpointSetting),
+      otlpLogsUrl: Schema.optionalKey(OtlpEndpointSetting),
     }),
   ),
   // Replace whole maps to avoid half-merged driver configs.
@@ -1741,7 +1768,7 @@ function carriesProjectScripts(patch: ServerSettingsPatch): boolean {
 export function requiredScopesForServerSettingsPatch(
   patch: ServerSettingsPatch,
 ): ReadonlyArray<AuthEnvironmentScope> {
-  let changesProviders = false;
+  let changesProviders = Object.values(patch.observability ?? {}).some((url) => url?.includes("?"));
   let changesSettings = false;
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue;

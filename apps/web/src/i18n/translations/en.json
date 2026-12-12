@@ -9754,6 +9754,7 @@
   "1471c1a627424816": "Timed out",
   "ae8232a856c7a755": "OpenTelemetry export",
   "56658a30ce5e5c0a": "Choose one environment to configure its telemetry exports.",
+  "83a0bdedc40cd485": "Use an HTTP or HTTPS URL without embedded credentials. Query values must be environment variable references.",
   "94c6908fba9b107a": "Saved. Restart the server to apply.",
   "9025be40db4cc87f": [
     "This connection lacks permission to change settings on ",
@@ -9763,7 +9764,7 @@
   "cf24fc99165c6b36": "Enter an HTTP or HTTPS endpoint, or leave empty to disable export.",
   "87fb0a5eaba4f3c3": ["Running: ", ["url"]],
   "e5de18ea241cee1e": "Running: Disabled",
-  "bb654981cfcbc36d": "Send traces, metrics, and logs to an OTLP HTTP receiver. Restart the server to apply.",
+  "1dae57731ff3ce36": "Send traces, metrics, and logs to an OTLP HTTP receiver. Use environment variable names for query values, for example ?api_key=$OTLP_KEY. Restart the server to apply.",
   "f7c3ae7a79ede728": "Test",
   "9d751177d2dfe094": "Connect",
   "1be0173cb31a7f78": "Use it",

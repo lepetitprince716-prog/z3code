@@ -1,4 +1,5 @@
 import {
+  isOtlpEndpointSetting,
   DEFAULT_SERVER_SETTINGS,
   ModelSelection,
   ProjectId,
@@ -16,6 +17,7 @@ import {
   ServerSettings,
   ServerSettingsError,
   type ServerSettingsPatch,
+  type TextGeneratorConfig,
   globalIdleCompaction,
   withIdleCompaction,
 } from "@t3tools/contracts";
@@ -139,7 +141,7 @@ const normalizeServerSettings = (
 export function redactServerSettingsForClient(settings: ServerSettings): ServerSettings {
   return {
     ...settings,
-    observability: mapObservabilityUrls(settings.observability, redactConfiguredUrl),
+    observability: mapObservabilityUrls(settings.observability, clientOtlpUrl),
   };
 }
 
@@ -152,18 +154,25 @@ const mapObservabilityUrls = (
   otlpLogsUrl: f(observability.otlpLogsUrl, "otlpLogsUrl"),
 });
 
-/** A client shown a saved OTLP URL redacted can send that form back; it keeps the saved URL. */
-function withEchoedObservabilityUrls(
-  current: ServerSettings,
-  next: ServerSettings,
-): ServerSettings {
-  return {
-    ...next,
-    observability: mapObservabilityUrls(next.observability, (url, key) => {
-      const saved = current.observability[key];
-      return url !== saved && url === redactConfiguredUrl(saved) ? saved : url;
-    }),
-  };
+export const clientOtlpUrl = (url: string) =>
+  isOtlpEndpointSetting(url) ? url : redactConfiguredUrl(url);
+
+function destination(baseUrl: string) {
+  const url = new URL(baseUrl);
+  url.pathname = url.pathname.replace(/\/+$/, "");
+  return url.href;
+}
+
+export function bindTextGeneratorKey(
+  saved: TextGeneratorConfig | undefined,
+  next: TextGeneratorConfig,
+): TextGeneratorConfig {
+  return saved &&
+    next.apiKeyEnv &&
+    saved.apiKeyEnv === next.apiKeyEnv &&
+    destination(saved.baseUrl) !== destination(next.baseUrl)
+    ? { ...next, apiKeyEnv: "" }
+    : next;
 }
 
 export function applyProviderInstanceMutation(
@@ -792,19 +801,12 @@ const make = Effect.gen(function* () {
             cause: parseFailure.value,
           });
         }
-        const updated = withEchoedObservabilityUrls(current, yield* update(current));
+        const updated = yield* update(current);
         const normalized = yield* normalizeServerSettings(updated);
         const textGenerators = { ...normalized.textGenerators };
         for (const [id, generator] of Object.entries(textGenerators)) {
           const key = ProviderInstanceId.make(id);
-          const saved = current.textGenerators[key];
-          if (
-            saved &&
-            saved.baseUrl !== generator.baseUrl &&
-            saved.apiKeyEnv === generator.apiKeyEnv
-          ) {
-            textGenerators[key] = { ...generator, apiKeyEnv: "" };
-          }
+          textGenerators[key] = bindTextGeneratorKey(current.textGenerators[key], generator);
         }
         const next = { ...normalized, textGenerators };
         yield* Effect.uninterruptible(
@@ -966,7 +968,7 @@ const make = Effect.gen(function* () {
   return {
     start,
     ready: Deferred.await(startedDeferred),
-    getSettings: getSettings,
+    getSettings,
     updateSettings: (patch) =>
       updateAndPersistSettings((current) =>
         Effect.succeed(applyServerSettingsPatch(current, patch)),

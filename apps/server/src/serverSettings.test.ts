@@ -199,11 +199,27 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
   );
 
   it.effect(
-    "shows clients saved OTLP URLs redacted and keeps them when the redacted form is saved back",
+    "never writes embedded OTLP credentials and preserves environment references on save",
     () =>
       Effect.gen(function* () {
         const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
-        const tracesUrl = "https://user:otlp-password@otel.example/v1/traces?api_key=otlp-key";
+        const tracesUrl = "https://otel.example/v1/traces?api_key=$OTLP_KEY";
+        const raw = "https://user:otlp-password@example.com/v1/traces?api_key=otlp-key";
+        const rejected = yield* serverSettings.updateSettings({
+          observability: { otlpTracesUrl: raw },
+        });
+        assert.equal(rejected.observability.otlpTracesUrl, "");
+        const fs = yield* FileSystem.FileSystem;
+        const disk = yield* fs.readFileString((yield* ServerConfig.ServerConfig).settingsPath);
+        assert.notInclude(disk, "otlp-password");
+        assert.notInclude(disk, "otlp-key");
+        const legacy = ServerSettingsModule.redactServerSettingsForClient({
+          ...rejected,
+          observability: { ...rejected.observability, otlpTracesUrl: raw },
+        });
+        assert.equal(legacy.observability.otlpTracesUrl, redactConfiguredUrl(raw));
+        assert.notInclude(JSON.stringify(legacy), "otlp-password");
+        assert.notInclude(JSON.stringify(legacy), "otlp-key");
         const metricsUrl = "http://localhost:4318/v1/metrics";
         const saved = yield* serverSettings.updateSettings({
           observability: { otlpTracesUrl: tracesUrl, otlpMetricsUrl: metricsUrl },
@@ -214,7 +230,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         assert.notInclude(JSON.stringify(client), "otlp-key");
         assert.equal(client.observability.otlpMetricsUrl, metricsUrl);
         // The same form the server config reports for a running endpoint, so Settings can compare them.
-        assert.equal(client.observability.otlpTracesUrl, redactConfiguredUrl(tracesUrl));
+        assert.equal(client.observability.otlpTracesUrl, tracesUrl);
 
         const echoed = yield* serverSettings.updateSettings({
           observability: client.observability,
@@ -518,12 +534,32 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         config.settingsPath,
         JSON.stringify({
           providerInstances: {
-            antigravity: { driver: "antigravity", config: { apiKey: "legacy-api-key" } },
+            antigravity: {
+              driver: "antigravity",
+              config: { apiKey: "legacy-api-key", binaryPath: "custom-agy" },
+              environment: [
+                { name: "PROFILE", value: "work", sensitive: false },
+                { name: "PRIVATE", value: "legacy-api-key", sensitive: true },
+                { name: "GOOGLE_API_KEY", value: "legacy-api-key", sensitive: false },
+              ],
+            },
+          },
+          observability: { otlpLogsUrl: "https://example.test/logs?key=legacy-api-key" },
+          textGenerators: {
+            local: {
+              kind: "openaiCompatible",
+              baseUrl: "https://example.test/v1",
+              apiKey: "legacy-api-key",
+            },
           },
         }),
       );
       const saved = yield* service.getSettings;
       assert.notInclude(JSON.stringify(saved), "legacy-api-key");
+      const agy = saved.providerInstances[ProviderInstanceId.make("antigravity")];
+      assert.deepEqual(agy?.config, { binaryPath: "custom-agy" });
+      assert.deepEqual(agy?.environment, [{ name: "PROFILE", value: "work" }]);
+      assert.equal(saved.textGenerators[ProviderInstanceId.make("local")]?.apiKeyEnv, "");
       yield* service.updateSettings({});
       const client = ServerSettingsModule.redactServerSettingsForClient(saved);
       assert.notInclude(yield* fs.readFileString(config.settingsPath), "legacy-api-key");
@@ -544,6 +580,21 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       assert.strictEqual(changed.textGenerators[id]?.apiKeyEnv, "");
       const replaced = yield* save("https://router.test/v1", "OTHER_KEY");
       assert.strictEqual(replaced.textGenerators[id]?.apiKeyEnv, "OTHER_KEY");
+      for (const [address, expected] of [
+        ["https://router.test/v1/", "ROUTER_KEY"],
+        ["https://Router.test/v1//", "ROUTER_KEY"],
+        ["https://router.test:8443/v1", ""],
+        ["http://router.test/v1", ""],
+        ["https://router.test/V1", ""],
+        ["https://router.test/v1/v1/", ""],
+      ] as const) {
+        yield* save("https://router.test/v1", "ROUTER_KEY");
+        assert.strictEqual(
+          (yield* save(address, "ROUTER_KEY")).textGenerators[id]?.apiKeyEnv,
+          expected,
+          address,
+        );
+      }
     }).pipe(Effect.provide(layerServerSettings())),
   );
   it.effect("folds legacy project overrides into projectSettingsOverrides once", () =>

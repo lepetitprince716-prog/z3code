@@ -198,6 +198,11 @@ describe("settings mutation authorization", () => {
           },
         }).pipe(Effect.flip),
       ).toMatchObject({ requiredPermission: AuthProvidersManageScope });
+      expect(
+        yield* client[WS_METHODS.serverUpdateSettings]({
+          patch: { observability: { otlpLogsUrl: "https://example.test/logs?key=$TEST_KEY" } },
+        }).pipe(Effect.flip),
+      ).toMatchObject({ requiredPermission: AuthProvidersManageScope });
       expect(handled).toBe(false);
     }),
   );

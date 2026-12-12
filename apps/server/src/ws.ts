@@ -4,7 +4,6 @@ import {
   OrchestrationDispatchCommandError,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as HttpObservability from "@t3tools/shared/httpObservability";
 import {
   KEYBINDINGS_DEFAULTS_DIGEST,
   extractKeybindingOverrides,
@@ -1972,19 +1971,19 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession)
             },
             ...(config.otlpTracesUrl !== undefined
               ? {
-                  otlpTracesUrl: HttpObservability.redactConfiguredUrl(config.otlpTracesUrl),
+                  otlpTracesUrl: ServerSettings.clientOtlpUrl(config.otlpTracesUrl),
                 }
               : {}),
             otlpTracesEnabled: config.otlpTracesUrl !== undefined,
             ...(config.otlpMetricsUrl !== undefined
               ? {
-                  otlpMetricsUrl: HttpObservability.redactConfiguredUrl(config.otlpMetricsUrl),
+                  otlpMetricsUrl: ServerSettings.clientOtlpUrl(config.otlpMetricsUrl),
                 }
               : {}),
             otlpMetricsEnabled: config.otlpMetricsUrl !== undefined,
             ...(config.otlpLogsUrl !== undefined
               ? {
-                  otlpLogsUrl: HttpObservability.redactConfiguredUrl(config.otlpLogsUrl),
+                  otlpLogsUrl: ServerSettings.clientOtlpUrl(config.otlpLogsUrl),
                 }
               : {}),
             otlpLogsEnabled: config.otlpLogsUrl !== undefined,

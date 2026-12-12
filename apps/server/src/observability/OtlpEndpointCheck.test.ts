@@ -4,6 +4,8 @@ import { assert, it } from "@effect/vitest";
 import type { ObservabilitySettings } from "@t3tools/contracts";
 import { DEFAULT_SIGNAL_EXPORT } from "@t3tools/shared/observability";
 import * as OtelEnvironment from "@t3tools/shared/otelEnvironment";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Tracer from "effect/Tracer";
@@ -152,8 +154,13 @@ describe("OtlpEndpointCheck", () => {
   });
 
   it.effect("keeps endpoint URLs and credentials out of traces", () => {
-    const url = "https://collector.example.com/v1/logs?api_key=query-secret";
-    const { requests, layer } = checkWith(
+    const url = "https://collector.example.com/v1/logs?api_key=$TEST_KEY";
+    const requests: Array<{ url: string; headers: Headers }> = [];
+    const send: typeof fetch = async (input, init) => {
+      requests.push({ url: String(input), headers: new Headers(init?.headers) });
+      return new Response(null, { status: 200 });
+    };
+    const { layer } = checkWith(
       200,
       {
         otlpLogsUrl: url,
@@ -163,7 +170,7 @@ describe("OtlpEndpointCheck", () => {
         },
         otelEnvironment: OtelEnvironment.none,
       },
-      undefined,
+      ServerHttpClient.layer,
       { otlpLogsUrl: url },
     );
     const recorded: Array<unknown> = [];
@@ -181,10 +188,17 @@ describe("OtlpEndpointCheck", () => {
     return Effect.gen(function* () {
       yield* check({ signal: "logs" }).pipe(Effect.withTracer(tracer));
 
-      assert.strictEqual(requests[0]?.url, url);
-      assert.strictEqual(requests[0]?.headers["x-honeycomb-team"], "header-secret");
+      assert.strictEqual(
+        requests[0]?.url,
+        "https://collector.example.com/v1/logs?api_key=query-secret",
+      );
+      assert.strictEqual(requests[0]?.headers.get("x-honeycomb-team"), "header-secret");
       assert.notInclude(JSON.stringify(recorded), "secret");
-    }).pipe(Effect.provide(layer));
+    }).pipe(
+      Effect.provide(layer),
+      Effect.provideService(FetchHttpClient.Fetch, send),
+      Effect.provideService(HostProcess.Environment, { TEST_KEY: "query-secret" }),
+    );
   });
 
   it.effect("does not forward credentials through a receiver redirect", () =>

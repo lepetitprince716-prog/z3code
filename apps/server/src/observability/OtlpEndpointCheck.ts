@@ -1,3 +1,4 @@
+import { withOtlpCredentials } from "../serverHttpClient.ts";
 import type {
   OtlpEndpointCheckInput,
   OtlpEndpointCheckResult,
@@ -75,6 +76,7 @@ const make = Effect.gen(function* () {
     const response = yield* HttpClient.withScope(httpClient)
       .post(target, { body, headers })
       .pipe(
+        withOtlpCredentials,
         Effect.map(({ status }) => ({ status })),
         Effect.scoped,
         Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),

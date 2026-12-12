@@ -124,13 +124,9 @@ export const make = Effect.gen(function* () {
   const listModels = Effect.fn("TextGenerators.listModels")(
     function* (input: ListTextGeneratorModelsInput) {
       const saved = yield* readConfig(input.id);
-      const config =
-        input.config &&
-        saved &&
-        saved.baseUrl !== input.config.baseUrl &&
-        saved.apiKeyEnv === input.config.apiKeyEnv
-          ? { ...input.config, apiKeyEnv: "" }
-          : (input.config ?? saved);
+      const config = input.config
+        ? ServerSettings.bindTextGeneratorKey(saved, input.config)
+        : saved;
       if (config === undefined) {
         return yield* new TextGeneratorRequestError({
           detail: "That text generator no longer exists.",
