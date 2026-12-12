@@ -51,6 +51,12 @@ it.effect("generates structured text with an OpenAI-compatible API", () =>
     );
     const run = yield* generators.runner(ID);
     expect(run).toBeDefined();
+    vi.stubEnv("TEST_TEXT_KEY", undefined);
+    const missing = yield* Effect.flip(
+      run!(request).pipe(Effect.provideService(FetchHttpClient.Fetch, upstream)),
+    );
+    expect(missing.detail).toMatch(/environment variable is not set/);
+    expect(upstream).not.toHaveBeenCalled();
     vi.stubEnv("TEST_TEXT_KEY", "secret");
     const result = yield* run!(request).pipe(
       Effect.provideService(FetchHttpClient.Fetch, upstream),

@@ -63,7 +63,6 @@ export const ProviderInstanceEnvironment = Schema.Array(StoredVariable).pipe(
   ),
 );
 export type ProviderInstanceEnvironment = typeof ProviderInstanceEnvironment.Type;
-export type ResolvedProviderInstanceEnvironment = ProviderInstanceEnvironment;
 
 /** Whether T3 may read this provider's local usage files and sign-in. Unset means not asked yet. */
 export const ProviderUsageAccess = Schema.Literals(["allowed", "denied"]);

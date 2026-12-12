@@ -44,7 +44,7 @@ import {
   OrchestrationV2ProviderThread,
   ProjectId,
   ProviderInstanceId,
-  type ResolvedProviderInstanceEnvironment,
+  type ProviderInstanceEnvironment,
   ProviderDriverKind,
   ProviderSessionId,
   ProviderTurnId,
@@ -1240,7 +1240,7 @@ describe("ClaudeAdapterV2 MCP elicitation acceptance", () => {
 
 const captureSdkExecutablePaths = Effect.fn("captureSdkExecutablePaths")(function* (
   binaryPath: string,
-  environment: ResolvedProviderInstanceEnvironment = [],
+  environment: ProviderInstanceEnvironment = [],
 ) {
   const executablePaths: Array<string | undefined> = [];
   const taskToolEnvironment: Array<string | undefined> = [];

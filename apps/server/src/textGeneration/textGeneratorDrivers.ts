@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http";
 
-/** Where a text generator is reached, with its key already read from wherever settings keep it. */
+/** Connection details for a single request, never persisted. */
 export interface TextGeneratorConnection {
   readonly baseUrl: string;
   readonly apiKey: string;

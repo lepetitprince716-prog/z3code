@@ -298,6 +298,7 @@ export function ProviderEnvironmentSection(props: {
                     size="sm"
                     font="mono"
                     className="min-w-0 flex-1"
+                    disabled={isCredentialVariable(variable.name)}
                     value={variable.value}
                     onCommit={(value) => updateVariable(variable.id, { value })}
                     autoComplete="off"
@@ -306,8 +307,8 @@ export function ProviderEnvironmentSection(props: {
                     })`value`}
                     spellCheck={false}
                     aria-label={gt`Environment variable value ${{ number: index + 1 }}`}
-                  />{" "}
-                </div>{" "}
+                  />
+                </div>
               </div>
             );
           })}
