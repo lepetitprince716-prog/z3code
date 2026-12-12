@@ -244,9 +244,11 @@ const boxProjects: ReadonlyArray<Project> = [
   },
 ];
 
-const serveBox = (thread: BoxThread) => {
-  return servePeer(box, boxToolkitLayer(thread));
-};
+// The box serves in-memory projects, not checkouts on this machine.
+const serveBox = (thread: BoxThread, descriptor = box) =>
+  servePeer(descriptor, boxToolkitLayer(thread)).pipe(
+    Effect.tap((peer) => peer.settings.updateSettings({ defaultThreadEnvMode: "local" })),
+  );
 
 const boxRunId = RunId.make("run:box");
 const boxLaterRunId = RunId.make("run:box-later");
@@ -1264,9 +1266,9 @@ it.effect(
     Effect.scoped(
       Effect.gen(function* () {
         const thread = yield* makeBoxThread;
-        const b = yield* servePeer(
+        const b = yield* serveBox(
+          thread,
           descriptorOf(box.environmentId, "Box", { workstationHandoffs: true }),
-          boxToolkitLayer(thread),
         );
         yield* b.settings.updateSettings({
           defaultModelSelection: { instanceId: boxClaude.instanceId, model: "claude-sonnet-4-6" },
