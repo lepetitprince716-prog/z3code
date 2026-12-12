@@ -9003,8 +9003,8 @@
   "541e21fa1e96b792": "Scheduled task is incomplete",
   "e27927a14d0cbb8a": "Add a title, prompt, project, and model.",
   "a401b88ac0ef40f3": "Invalid filter",
-  "c41d78e668dd462a": "Signing secret is required",
-  "7d244941d6f1de30": "Enter the signature header and secret.",
+  "10fb1bbcb825bb02": "Signature settings are incomplete",
+  "727026ef6f20df8c": "Enter the signature header and a valid environment variable name.",
   "4f24fa4f183c947d": "Invalid interval",
   "20ff7cde5d7004c3": "Enter an interval of at least one minute.",
   "5e234c337a1af33b": "Once is not available here",
@@ -9042,9 +9042,7 @@
   "9db33b41d0c1c895": "Header",
   "4d1ce2c25d0cde77": "Prefix",
   "cfee91ca237c457d": "Encoding",
-  "d8506254b2ca66a2": "Secret",
-  "0f9749e966e8230f": "Unchanged",
-  "b0ffaf688e9721b9": "Shared secret",
+  "36dde6d53a52306b": "Signing key environment variable",
   "62d0df8d35434fb6": "Days to run",
   "637537952d2b1f0a": [
     [

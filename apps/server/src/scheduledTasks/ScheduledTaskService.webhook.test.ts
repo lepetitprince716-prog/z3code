@@ -1,3 +1,4 @@
+import * as HostProcess from "@t3tools/shared/HostProcess";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- Effect's Crypto has no createHmac.
 import * as NodeCrypto from "node:crypto";
 
@@ -171,6 +172,7 @@ const withService = <A, E>(
       ),
     );
   }).pipe(
+    Effect.provideService(HostProcess.Environment, { TEST_SIGNING_KEY: "s3cret" }),
     Effect.provide(
       options.sql === undefined
         ? SqlitePersistence.layerMemory
@@ -252,8 +254,8 @@ it.effect("rotating the token retires the old URL and saving keeps it", () =>
   ),
 );
 
-it.effect("checks the configured signature and keeps the secret write-only", () =>
-  withService(({ service }) =>
+it.effect("verifies webhook signatures without storing the signing key", () =>
+  withService(({ service, sql }) =>
     Effect.gen(function* () {
       const { task } = yield* service.upsert(
         yield* webhookTaskInput({
@@ -263,16 +265,28 @@ it.effect("checks the configured signature and keeps the secret write-only", () 
               header: "X-Hub-Signature-256",
               encoding: "hex",
               prefix: "sha256=",
-              secret: "s3cret",
+              secretEnv: "TEST_SIGNING_KEY",
             },
           },
         }),
       );
       assert.deepEqual(task.schedule, {
         type: "webhook",
-        signature: { header: "x-hub-signature-256", encoding: "hex", prefix: "sha256=" },
+        signature: {
+          header: "x-hub-signature-256",
+          encoding: "hex",
+          prefix: "sha256=",
+          secretEnv: "TEST_SIGNING_KEY",
+        },
       });
       assert.isTrue(task.webhook?.hasSecret);
+      assert.notInclude(JSON.stringify(task), "s3cret");
+      const rows = yield* sql<{
+        webhook_secret: string | null;
+        schedule_json: string;
+      }>`SELECT webhook_secret, schedule_json FROM scheduled_tasks`;
+      assert.isNull(rows[0]?.webhook_secret);
+      assert.notInclude(rows[0]!.schedule_json, "s3cret");
 
       const unsigned = yield* service.triggerWebhook(requestFor(task));
       assert.equal(unsigned._tag, "rejected_signature");
@@ -303,6 +317,14 @@ it.effect("checks the configured signature and keeps the secret write-only", () 
         ["accepted", true],
         ["rejected_signature", false],
       ]);
+      // A pre-existing signed task must not fall back to token-only authentication.
+      yield* sql`UPDATE scheduled_tasks SET schedule_json = json_remove(schedule_json, '$.signature.secretEnv'), webhook_secret = 's3cret' WHERE task_id = ${task.id}`;
+      const legacy = yield* service.triggerWebhook(
+        requestFor(task, {
+          headers: { "content-type": "application/json", "x-hub-signature-256": signature },
+        }),
+      );
+      assert.equal(legacy._tag, "rejected_signature");
     }),
   ),
 );
@@ -592,7 +614,12 @@ it.effect("guards bad-signature floods separately from valid run admission", () 
         yield* webhookTaskInput({
           schedule: {
             type: "webhook",
-            signature: { header: "signature", encoding: "hex", prefix: "", secret: "secret" },
+            signature: {
+              header: "signature",
+              encoding: "hex",
+              prefix: "",
+              secretEnv: "TEST_SIGNING_KEY",
+            },
           },
         }),
       );
@@ -676,7 +703,7 @@ it.effect("checks filters after the signature, and runs only matching deliveries
               header: "x-hub-signature-256",
               encoding: "hex",
               prefix: "sha256=",
-              secret: "s3cret",
+              secretEnv: "TEST_SIGNING_KEY",
             },
             filters: [
               { path: "headers.x-github-event", op: "equals", value: "pull_request" },

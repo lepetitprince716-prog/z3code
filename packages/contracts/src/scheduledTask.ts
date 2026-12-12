@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-
+import { ProviderInstanceEnvironmentVariableName } from "./providerInstance.ts";
 import {
   CommandId,
   ForwardCompatibleArray,
@@ -73,6 +73,9 @@ const ScheduledTaskOnceSchedule = Schema.Struct({
 });
 
 const ScheduledTaskWebhookSignatureFields = {
+  secretEnv: Schema.optional(ProviderInstanceEnvironmentVariableName).annotate({
+    description: "Server environment variable holding the HMAC key. Omit to keep the current name.",
+  }),
   header: TrimmedNonEmptyString.annotate({
     description: "Header with the signature, such as x-hub-signature-256.",
   }),
@@ -169,16 +172,7 @@ const ScheduledTaskWebhookSchedule = Schema.Struct({
 
 const ScheduledTaskUpsertWebhookSchedule = Schema.Struct({
   type: Schema.Literal("webhook"),
-  signature: Schema.optional(
-    Schema.NullOr(
-      Schema.Struct({
-        ...ScheduledTaskWebhookSignatureFields,
-        secret: Schema.optional(TrimmedNonEmptyString).annotate({
-          description: "Default: stored secret.",
-        }),
-      }),
-    ),
-  ).annotate({
+  signature: Schema.optional(Schema.NullOr(ScheduledTaskWebhookSignature)).annotate({
     description: "Omit for URL token only.",
   }),
   dedupe: Schema.optional(ScheduledTaskWebhookDedupe),
