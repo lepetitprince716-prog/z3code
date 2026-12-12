@@ -321,27 +321,20 @@ describe("source file scroll", () => {
 
       const scroller = screen.container.querySelector<HTMLElement>(".file-preview-virtualizer")!;
       if (initialScrollLine !== null) {
-        if (direction === "up") {
-          await vi.waitFor(() => expect(scroller.scrollHeight).toBeGreaterThan(5000));
-          scroller.scrollTop = scroller.scrollHeight;
-          await vi.waitFor(() =>
-            expect(
-              [...rows()].some((row) => row.getAttribute("data-line") === String(startLine)),
-            ).toBe(true),
-          );
-        }
-        if (direction === "down") {
-          scroller.scrollTop = (initialScrollLine - 1) * rows()[0]!.getBoundingClientRect().height;
-          await vi.waitFor(() =>
-            expect(shadowRoot()?.querySelector(`[data-line="${initialScrollLine}"]`)).toBeTruthy(),
-          );
-        }
-        const target = [...rows()].find(
-          (row) => row.getAttribute("data-line") === String(initialScrollLine),
-        );
-        expect(target).toBeDefined();
-        target!.scrollIntoView({ block: direction === "up" ? "end" : "start" });
-        await vi.waitFor(() => expect(scroller.scrollTop).toBeGreaterThan(0));
+        await vi.waitFor(() => expect(scroller.scrollHeight).toBeGreaterThan(5000));
+        const height = rows()[0]!.getBoundingClientRect().height;
+        const targetTop =
+          (initialScrollLine - 1) * height -
+          (direction === "up" ? scroller.clientHeight - 2 * height : 0);
+        scroller.scrollTop = targetTop;
+        await vi.waitFor(() => {
+          const row = shadowRoot()!.querySelector(`[data-line="${initialScrollLine}"]`);
+          expect(row).toBeDefined();
+          const bounds = scroller.getBoundingClientRect();
+          const rect = row!.getBoundingClientRect();
+          expect(rect.top).toBeGreaterThanOrEqual(bounds.top - 1);
+          expect(rect.bottom).toBeLessThanOrEqual(bounds.bottom + 1);
+        });
       }
 
       const startRow = [...rows()].find(
@@ -370,6 +363,10 @@ describe("source file scroll", () => {
       );
       await mouse("mousePressed", startX, startRect.top + 5);
       await anchored;
+      const caret = document
+        .getSelection()!
+        .getComposedRanges({ shadowRoots: [shadowRoot()!] })[0]!;
+      expect(startRow!.contains(caret.startContainer)).toBe(true);
       await mouse("mouseMoved", startRect.left + 80, nearEdgeY);
       // Native drag autoscroll moves one step per frame, so a slow runner can take seconds to
       // cross a window. Scroll a few rows at a time instead, extending the drag after each step.

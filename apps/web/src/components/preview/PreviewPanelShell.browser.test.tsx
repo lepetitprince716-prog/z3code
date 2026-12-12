@@ -57,18 +57,14 @@ describe("PreviewPanelShell resize", () => {
     document.head.append(styles);
     const panel = (open: boolean) => (
       <div style={{ width: 1000 }}>
-        <PreviewPanelShell
-          mode="inline"
-          defaultWidth={400}
-          widthStorageKey={storageKey}
-          open={open}
-        >
+        <PreviewPanelShell mode="inline" widthStorageKey={storageKey} open={open}>
           <div role="region" aria-label="Panel content" />
         </PreviewPanelShell>
       </div>
     );
     try {
       using _width = stubGlobal("innerWidth", 1000);
+      localStorage.setItem(storageKey, "400");
       await using screen = await render(panel(true));
       const handle = screen.getByRole("separator").element();
       const host = handle.parentElement!;

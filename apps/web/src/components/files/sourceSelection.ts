@@ -169,12 +169,23 @@ export class SourceSelection {
       return this.#mounted(root);
     }
     if (parked?.clippedByRender) this.#parked = undefined;
+    const mounted = this.#mounted(root);
+    if (!mounted) return undefined;
     if (range && !(root.contains(range.startContainer) && root.contains(range.endContainer))) {
+      // Dragging above the source can move the native focus into the panel header.
+      if (this.#pressed && this.#ends && root.contains(range.endContainer)) {
+        const top = root.host.closest(".file-preview-virtualizer")!.getBoundingClientRect().top;
+        const first = [...mounted.rows].find((row) => row.getBoundingClientRect().bottom > top);
+        if (first)
+          this.#ends = {
+            anchor: this.#ends.anchor,
+            focus: this.#starts[Number(first.dataset.line) - 1]!,
+          };
+        return mounted;
+      }
       this.#ends = undefined;
       return undefined;
     }
-    const mounted = this.#mounted(root);
-    if (!mounted) return undefined;
     if (!afterRender && this.#parked && sameRange(range, this.#parked.range)) return mounted;
     if (!selection || !range) {
       if (!afterRender) this.#ends = undefined;
@@ -211,7 +222,9 @@ export class SourceSelection {
         : afterRender);
     const anchor = backward ? end : start;
     const focus = backward ? start : end;
-    const keepsAnchor = keeps(anchor, previous?.anchor);
+    const keepsAnchor =
+      (this.#pressed && previous !== undefined && previous.anchor !== previous.focus) ||
+      keeps(anchor, previous?.anchor);
     const keepsFocus = keeps(focus, previous?.focus);
     // A click collapses the selection, and it is a new one unless both ends were already there.
     const collapsed = start.offset === end.offset && start.inRow && end.inRow;

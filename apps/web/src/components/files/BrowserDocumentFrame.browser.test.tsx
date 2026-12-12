@@ -6,8 +6,6 @@ import { render } from "../../../test/render";
 
 import { BrowserDocumentFrame } from "./BrowserDocumentFrame";
 
-vi.mock("~/browser/useOpenLink", () => ({ useOpenLink: () => vi.fn(async () => undefined) }));
-
 describe("BrowserDocumentFrame", () => {
   it("opens the next revision where the reader left the page", async () => {
     // The first page scrolls itself, as a reader would; the second is served without scrolling.

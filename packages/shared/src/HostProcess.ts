@@ -111,8 +111,4 @@ export const Addresses = Context.Reference<Effect.Effect<ReadonlySet<string>>>(
   },
 );
 
-export const UserId = Context.Reference<number | undefined>("@t3tools/shared/HostProcess/UserId", {
-  defaultValue: () => process.getuid?.(),
-});
-
 export const isWindows = Effect.map(Platform, (platform) => platform === "win32");

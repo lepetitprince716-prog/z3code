@@ -563,6 +563,7 @@ apps/web/src/browser/recordingCompositor.ts
 apps/web/src/browser/serverPictureInPicture.ts
 apps/web/src/browser/useBrowserLayoutZoomFactor.ts
 apps/web/src/browser/useBrowserViewportResize.ts
+apps/web/src/browser/useOpenLink.ts
 apps/web/src/browser/webUrl.ts
 apps/web/src/browser/webviewCrashRecovery.ts
 apps/web/src/browserFaviconLogic.test.ts
@@ -620,6 +621,7 @@ apps/web/src/components/ProviderUpdatesAction.tsx
 apps/web/src/components/PullRequestContextDetails.tsx
 apps/web/src/components/PullRequestThreadDialog.tsx
 apps/web/src/components/ReopenClosedViewShortcut.browser.test.tsx
+apps/web/src/components/RightPanelResizeHandle.tsx
 apps/web/src/components/SavedViewsMenu.browser.test.tsx
 apps/web/src/components/SavedViewsMenu.tsx
 apps/web/src/components/ServerUpdateAction.browser.test.tsx
@@ -671,6 +673,8 @@ apps/web/src/components/chat/VoiceInputErrorPill.tsx
 apps/web/src/components/chat/VoiceInputPill.tsx
 apps/web/src/components/chat/VoiceInputSetup.browser.test.tsx
 apps/web/src/components/chat/VoiceInputSetup.tsx
+apps/web/src/components/chat/composerMentionDrag.test.ts
+apps/web/src/components/chat/composerMentionDrag.ts
 apps/web/src/components/chat/guestShareAvailability.ts
 apps/web/src/components/chat/guestShareDialogState.ts
 apps/web/src/components/chat/mcpAppDocumentLink.ts
@@ -1051,6 +1055,7 @@ apps/web/src/onboarding/welcomeSetup.logic.ts
 apps/web/src/openVsxThemes.browser.test.ts
 apps/web/src/openVsxThemes.test.ts
 apps/web/src/openVsxThemes.ts
+apps/web/src/pierre-tree-theme.ts
 apps/web/src/previewMiniPlayerStore.ts
 apps/web/src/previewStateStore.test.ts
 apps/web/src/previewStateStore.ts
