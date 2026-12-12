@@ -12,67 +12,16 @@ import * as NodeUtil from "node:util";
 import * as NodeWorkerThreads from "node:worker_threads";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { installDirectHttpAgents } from "../outboundHttp.ts";
 import {
-  installNetworkGuard,
   NETWORK_REFUSED,
   readAllowedHosts,
   readBytesSent,
   readRefusals,
   setAllowedHosts,
 } from "./networkGuard.ts";
+import { codeOf, failure, installGuardForTests, resolvedNames } from "./networkGuard.testkit.ts";
 
-// Stands in for the system resolver, so no test sends a DNS query: names under .test resolve to
-// loopback, rogue.localhost to an address that is not loopback but never leaves the machine,
-// and every other name fails.
-const resolvedNames: Array<string> = [];
-const fakeAddress = (hostname: string) =>
-  hostname === "localhost" || hostname.endsWith(".test")
-    ? "127.0.0.1"
-    : hostname === "rogue.localhost"
-      ? "0.0.0.0"
-      : undefined;
-process.getBuiltinModule("node:dns").lookup = ((hostname: string, ...rest: Array<any>) => {
-  const callback = rest.at(-1);
-  const all = typeof rest[0] === "object" && rest[0]?.all === true;
-  if (NodeNet.isIP(hostname) === 0) resolvedNames.push(hostname);
-  const address = NodeNet.isIP(hostname) === 0 ? fakeAddress(hostname) : hostname;
-  process.nextTick(() => {
-    if (address === undefined) {
-      callback(
-        Object.assign(new Error(`getaddrinfo ENOTFOUND ${hostname}`), { code: "ENOTFOUND" }),
-      );
-    } else {
-      const family = NodeNet.isIP(address);
-      if (all) callback(null, [{ address, family }]);
-      else callback(null, address, family);
-    }
-  });
-  return {};
-}) as unknown as typeof NodeDns.lookup;
-// As at server start: a proxy named in the environment would carry requests past the guard.
-installDirectHttpAgents();
-// Should a query slip past the guard, it goes to a closed loopback port instead of the network.
-NodeDns.setServers(["127.0.0.1:9"]);
-NodeDns.promises.setServers(["127.0.0.1:9"]);
-installNetworkGuard();
-
-const codeOf = (error: unknown): unknown => {
-  for (let current = error, depth = 0; current && depth < 5; depth += 1) {
-    const value = current as { code?: unknown; cause?: unknown; errors?: Array<unknown> };
-    if (value.code !== undefined) return value.code;
-    current = value.cause ?? value.errors?.[0];
-  }
-  return undefined;
-};
-
-const failure = (start: () => Promise<unknown>) =>
-  start().then(
-    () => {
-      throw new Error("expected the attempt to fail");
-    },
-    (error: unknown) => error,
-  );
+installGuardForTests();
 
 // The guard judges a connection when it opens, so no test may reuse a kept-alive one.
 const server = NodeHttp.createServer((_request, response) =>

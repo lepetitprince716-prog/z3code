@@ -38,6 +38,7 @@ import { isLocalLoopbackHost, isTailnetHost } from "@t3tools/shared/hostClassifi
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import { setAllowedHosts } from "../networkGuard/networkGuard.ts";
 import * as ServerSettings from "../serverSettings.ts";
 
 const PeerHttpApi = HttpApi.make(EnvironmentHttpApi.identifier)
@@ -310,6 +311,24 @@ const make = Effect.gen(function* () {
   const readRows = sql<PeerLinkRow>`
     SELECT * FROM peer_environment_links ORDER BY label, environment_id
   `.pipe(NodeSqliteClient.readOnly, Effect.catch(failStorage));
+
+  /** The network guard lets the server reach the addresses of its links and no others. */
+  const allowLinkedHosts = readRows.pipe(
+    Effect.flatMap((rows) =>
+      Effect.forEach(rows, (row) =>
+        decodeUrls(row.urls_json).pipe(
+          Effect.catch(failStorage),
+          Effect.map((urls) =>
+            urls.map((url) => ({
+              host: new URL(url).hostname,
+              source: `link:${row.environment_id}`,
+            })),
+          ),
+        ),
+      ),
+    ),
+    Effect.map((entries) => setAllowedHosts("links", entries.flat())),
+  );
 
   const readRow = (environmentId: EnvironmentId) =>
     sql<PeerLinkRow>`
@@ -599,6 +618,7 @@ const make = Effect.gen(function* () {
     if (Option.isSome(previous) && previous.value.secret_name !== secretName) {
       yield* secrets.remove(previous.value.secret_name).pipe(Effect.ignore);
     }
+    yield* allowLinkedHosts;
     return { link: linked, alreadyLinked: false };
   });
 
@@ -716,6 +736,8 @@ const make = Effect.gen(function* () {
           );
         }
       }
+      // After the revocation, which still has to reach the peer.
+      yield* allowLinkedHosts;
       return { removed: deleted.length > 0, endedThere };
     },
   );
@@ -805,6 +827,8 @@ const make = Effect.gen(function* () {
       UPDATE peer_environment_links SET expires_at = ${DateTime.formatIso(expiresAt)}
       WHERE environment_id = ${environmentId} AND expires_at < ${DateTime.formatIso(expiresAt)}
     `.pipe(Effect.asVoid, Effect.ignoreCause({ log: true }));
+
+  yield* allowLinkedHosts.pipe(Effect.ignoreCause({ log: true }));
 
   return PeerLinks.of({
     enabled,
