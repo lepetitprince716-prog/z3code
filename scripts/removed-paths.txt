@@ -1783,6 +1783,7 @@ scripts/scenarios/closing-untouched-browser-panel-floats-nothing.e2e.ts
 scripts/scenarios/commit-keeps-result-after-disconnect.e2e.ts
 scripts/scenarios/confirmed-push-keeps-its-branch.e2e.ts
 scripts/scenarios/confirmed-push-uses-its-branch-divergence.e2e.ts
+scripts/scenarios/corrected-telemetry-url-can-be-tested.e2e.ts
 scripts/scenarios/create-mr-keeps-starting-branch.e2e.ts
 scripts/scenarios/device-host-test-keeps-pending-status.e2e.ts
 scripts/scenarios/diff-comment-escape-from-button-keeps-sheet.e2e.ts

@@ -3,7 +3,6 @@ import type {
   OtlpEndpointCheckResult,
   OtlpSignal,
 } from "@t3tools/contracts";
-import { redactConfiguredUrl } from "@t3tools/shared/httpObservability";
 import { layerOtlpSerialization } from "@t3tools/shared/observability";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -57,26 +56,16 @@ const make = Effect.gen(function* () {
 
   const check = Effect.fn("OtlpEndpointCheck.check")(function* ({
     signal,
-    url,
   }: OtlpEndpointCheckInput) {
     const { url: runningUrl, export: signalExport } = running[signal];
-    const saved =
-      runningUrl !== undefined && url === runningUrl
-        ? undefined
-        : yield* serverSettings.getSettings.pipe(
-            Effect.map((settings) => settings.observability[savedKey[signal]]),
-            Effect.orElseSucceed(() => undefined),
-          );
-    // Clients see saved and running endpoints redacted. A saved endpoint whose credentials changed
-    // since startup can share the running one's redacted form; the saved one is what is shown, so
-    // it is checked, without running headers, as at startup.
-    const isSaved = saved !== undefined && url === redactConfiguredUrl(saved);
-    const isRunning =
-      runningUrl !== undefined &&
-      (url === runningUrl ||
-        (isSaved ? saved === runningUrl : url === redactConfiguredUrl(runningUrl)));
-    const target = isRunning ? runningUrl : isSaved ? saved : url;
-    const headers = isRunning ? signalExport.headers : undefined;
+    const target = yield* serverSettings.getSettings.pipe(
+      Effect.map((settings) => settings.observability[savedKey[signal]]),
+      Effect.orElseSucceed(() => ""),
+    );
+    if (target === "") {
+      return { _tag: "Unreachable", timedOut: false } as const;
+    }
+    const headers = target === runningUrl ? signalExport.headers : undefined;
     const body = yield* Effect.gen(function* () {
       const serialization = yield* OtlpSerialization.OtlpSerialization;
       return emptyExport(serialization, signal);

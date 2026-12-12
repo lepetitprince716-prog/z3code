@@ -9,7 +9,6 @@ import * as Layer from "effect/Layer";
 import * as Tracer from "effect/Tracer";
 import * as NetAddress from "effect/net/NetAddress";
 import {
-  FetchHttpClient,
   HttpClient,
   HttpClientError,
   HttpClientResponse,
@@ -20,6 +19,7 @@ import {
 import { describe } from "vite-plus/test";
 
 import * as ServerConfig from "../config.ts";
+import * as ServerHttpClient from "../serverHttpClient.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as OtlpEndpointCheck from "./OtlpEndpointCheck.ts";
 
@@ -74,92 +74,98 @@ const check = (input: Parameters<OtlpEndpointCheck.OtlpEndpointCheck["Service"][
     return yield* service.check(input);
   });
 
+const loopbackOrigin = Effect.gen(function* () {
+  const server = yield* HttpServer.HttpServer;
+  if (!NetAddress.isInetAddress(server.address)) {
+    return yield* Effect.die(new Error("Expected a TCP address"));
+  }
+  return `http://127.0.0.1:${server.address.port}`;
+});
+
 describe("OtlpEndpointCheck", () => {
-  it.effect("keeps T3 credentials paired with each running signal endpoint", () => {
+  it.effect("sends each signal's check to its saved endpoint and nowhere else", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const received: Array<string> = [];
+        const server = yield* HttpServer.HttpServer;
+        yield* server.serve(
+          Effect.gen(function* () {
+            const request = yield* HttpServerRequest.HttpServerRequest;
+            yield* request.text;
+            received.push(request.url);
+            return HttpServerResponse.empty({ status: 200 });
+          }),
+        );
+        const origin = yield* loopbackOrigin;
+        const { layer } = checkWith(
+          200,
+          {
+            otlpTracesUrl: `${origin}/running/traces`,
+            otlpMetricsUrl: `${origin}/running/metrics`,
+            otlpLogsUrl: `${origin}/running/logs`,
+          },
+          ServerHttpClient.layer,
+          { otlpTracesUrl: `${origin}/saved/traces`, otlpMetricsUrl: `${origin}/running/metrics` },
+        );
+        const results = yield* Effect.forEach(["traces", "metrics", "logs"] as const, (signal) =>
+          check({ signal }),
+        ).pipe(Effect.provide(layer));
+
+        assert.deepStrictEqual(
+          results.map((result) => result._tag),
+          ["Accepted", "Accepted", "Unreachable"],
+        );
+        assert.deepStrictEqual(received, ["/saved/traces", "/running/metrics"]);
+      }),
+    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+  );
+
+  it.effect("sends the running headers only when the saved endpoint is the running one", () => {
     const signalExport = { ...DEFAULT_SIGNAL_EXPORT, headers: { "x-api-key": "secret" } };
-    const { requests, layer } = checkWith(200, {
-      otlpTracesUrl: "https://collector.example.com/v1/traces",
-      otlpMetricsUrl: "https://collector.example.com/v1/metrics",
-      otlpLogsUrl: "https://collector.example.com/v1/logs",
-      otlpTracesExport: signalExport,
-      otlpMetricsExport: signalExport,
-      otlpLogsExport: signalExport,
-      otelEnvironment: OtelEnvironment.none,
-    });
-    return Effect.gen(function* () {
-      for (const signal of ["traces", "metrics", "logs"] as const) {
-        const runningUrl = `https://collector.example.com/v1/${signal}`;
-        yield* check({ signal, url: runningUrl });
-        yield* check({ signal, url: "https://elsewhere.example.com/collect" });
-        yield* check({ signal, url: `${runningUrl}/other` });
-        yield* check({ signal, url: `${runningUrl}?tenant=other` });
-      }
-
-      assert.lengthOf(requests, 12);
-      requests.forEach((request, index) => {
-        if (index % 4 === 0) assert.strictEqual(request.headers["x-api-key"], "secret");
-        else assert.isUndefined(request.headers["x-api-key"]);
-      });
-    }).pipe(Effect.provide(layer));
-  });
-
-  it.effect("checks the saved endpoint when it shares the running endpoint's redacted form", () => {
-    const runningUrl = "https://collector.example.com/v1/logs?api_key=running-secret";
-    const savedUrl = "https://collector.example.com/v1/logs?api_key=saved-secret";
-    const redactedUrl = "https://collector.example.com/v1/logs?api_key=REDACTED";
     const { requests, layer } = checkWith(
       200,
       {
-        otlpLogsUrl: runningUrl,
-        otlpLogsExport: { ...DEFAULT_SIGNAL_EXPORT, headers: { authorization: "Bearer t3" } },
+        otlpTracesUrl: "https://collector.example.com/v1/traces",
+        otlpMetricsUrl: "https://collector.example.com/v1/metrics",
+        otlpTracesExport: signalExport,
+        otlpMetricsExport: signalExport,
         otelEnvironment: OtelEnvironment.none,
       },
       undefined,
-      { otlpLogsUrl: savedUrl },
-    );
-    return Effect.gen(function* () {
-      yield* check({ signal: "logs", url: redactedUrl });
-      assert.strictEqual(requests[0]?.url, savedUrl);
-      assert.isUndefined(requests[0]?.headers.authorization);
-
-      yield* check({ signal: "logs", url: runningUrl });
-      assert.strictEqual(requests[1]?.url, runningUrl);
-      assert.strictEqual(requests[1]?.headers.authorization, "Bearer t3");
-    }).pipe(Effect.provide(layer));
-  });
-
-  it.effect("checks the running endpoint when the saved endpoint is the running one", () => {
-    const url = "https://collector.example.com/v1/logs?api_key=secret";
-    const { requests, layer } = checkWith(
-      200,
       {
-        otlpLogsUrl: url,
-        otlpLogsExport: { ...DEFAULT_SIGNAL_EXPORT, headers: { authorization: "Bearer t3" } },
-        otelEnvironment: OtelEnvironment.none,
+        otlpTracesUrl: "https://collector.example.com/v1/traces",
+        otlpMetricsUrl: "https://elsewhere.example.com/v1/metrics",
       },
-      undefined,
-      { otlpLogsUrl: url },
     );
     return Effect.gen(function* () {
-      yield* check({
-        signal: "logs",
-        url: "https://collector.example.com/v1/logs?api_key=REDACTED",
-      });
-      assert.strictEqual(requests[0]?.url, url);
-      assert.strictEqual(requests[0]?.headers.authorization, "Bearer t3");
+      yield* check({ signal: "traces" });
+      yield* check({ signal: "metrics" });
+
+      assert.deepStrictEqual(
+        requests.map((request) => [request.url, request.headers["x-api-key"]]),
+        [
+          ["https://collector.example.com/v1/traces", "secret"],
+          ["https://elsewhere.example.com/v1/metrics", undefined],
+        ],
+      );
     }).pipe(Effect.provide(layer));
   });
 
   it.effect("keeps endpoint URLs and credentials out of traces", () => {
     const url = "https://collector.example.com/v1/logs?api_key=query-secret";
-    const { requests, layer } = checkWith(200, {
-      otlpLogsUrl: url,
-      otlpLogsExport: {
-        ...DEFAULT_SIGNAL_EXPORT,
-        headers: { "x-honeycomb-team": "header-secret" },
+    const { requests, layer } = checkWith(
+      200,
+      {
+        otlpLogsUrl: url,
+        otlpLogsExport: {
+          ...DEFAULT_SIGNAL_EXPORT,
+          headers: { "x-honeycomb-team": "header-secret" },
+        },
+        otelEnvironment: OtelEnvironment.none,
       },
-      otelEnvironment: OtelEnvironment.none,
-    });
+      undefined,
+      { otlpLogsUrl: url },
+    );
     const recorded: Array<unknown> = [];
     const tracer = Tracer.make({
       span: (options) => {
@@ -173,18 +179,11 @@ describe("OtlpEndpointCheck", () => {
       },
     });
     return Effect.gen(function* () {
-      yield* check({ signal: "logs", url }).pipe(Effect.withTracer(tracer));
+      yield* check({ signal: "logs" }).pipe(Effect.withTracer(tracer));
 
+      assert.strictEqual(requests[0]?.url, url);
       assert.strictEqual(requests[0]?.headers["x-honeycomb-team"], "header-secret");
       assert.notInclude(JSON.stringify(recorded), "secret");
-
-      // Clients only see the redacted running URL; checking it checks the running endpoint.
-      yield* check({
-        signal: "logs",
-        url: "https://collector.example.com/v1/logs?api_key=REDACTED",
-      });
-      assert.strictEqual(requests[1]?.url, url);
-      assert.strictEqual(requests[1]?.headers["x-honeycomb-team"], "header-secret");
     }).pipe(Effect.provide(layer));
   });
 
@@ -203,19 +202,17 @@ describe("OtlpEndpointCheck", () => {
               : HttpServerResponse.empty({ status: 200 });
           }),
         );
-        if (!NetAddress.isInetAddress(server.address)) {
-          return yield* Effect.die(new Error("Expected a TCP address"));
-        }
-        const url = `http://127.0.0.1:${server.address.port}/v1/traces`;
+        const url = `${yield* loopbackOrigin}/v1/traces`;
         const { layer } = checkWith(
           200,
           {
             otlpTracesUrl: url,
             otlpTracesExport: { ...DEFAULT_SIGNAL_EXPORT, headers: { "x-api-key": "secret" } },
           },
-          FetchHttpClient.layer,
+          ServerHttpClient.layer,
+          { otlpTracesUrl: url },
         );
-        const result = yield* check({ signal: "traces", url }).pipe(Effect.provide(layer));
+        const result = yield* check({ signal: "traces" }).pipe(Effect.provide(layer));
 
         assert.deepStrictEqual(result, { _tag: "Rejected", status: 307 });
         assert.deepStrictEqual(requests, [{ url: "/v1/traces", apiKey: "secret" }]);
