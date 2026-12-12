@@ -1,0 +1,74 @@
+# Hosts that z3code's own source names, each with the reason it is there.
+#
+# `node scripts/check-hosts.ts` reads the source that ships or takes part in a build (the scope is
+# in scripts/lib/egress-scan-scope.ts) and fails when it finds a host that is not listed here, or
+# when an entry here no longer matches anything. It finds hosts in URLs of any scheme, in `//host`
+# addresses inside quotes and in HTML and CSS, in string literals that are a host name and nothing
+# else, and in IPv4 and bracketed IPv6 literals.
+#
+# One entry per line: the host, or `*.` and a domain to cover its subdomains, then one line saying
+# what uses it and whether z3code connects to it. Add the entry in the change that introduces the
+# host and delete it in the change that removes its last use. Loopback addresses, 0.0.0.0, ::,
+# localhost, names under .localhost, .test, .example and .invalid, and example.com, example.net and
+# example.org with their subdomains are never reported and are not listed.
+#
+# A host written without a scheme is recognised only when its last label is one of the common
+# endings in scripts/check-hosts.ts, so one with a rarer ending is not found here; the network guard
+# and the run-time test catch it if z3code connects to it.
+192.0.2.1 Documentation address of the isolated test interface.
+192.0.2.24 Sample network address in the terminal font preview; never contacted.
+198.51.100.1 Packet counter self-test target inside the isolated network namespace.
+a.dev Example URL in a comment about counting two spellings of one page once; never contacted.
+agent-plugins.org Prefix of the schema URL that Antigravity plugin manifests declare, compared as text; never fetched.
+agentclientprotocol.com Documentation links in the generated Agent Client Protocol schema, and the URL-shaped mode ids some ACP agents send; never fetched.
+altssh.bitbucket.org Recognises Bitbucket clone remotes to name a repository's host; never contacted.
+altssh.gitlab.com Recognises GitLab clone remotes to name a repository's host; never contacted.
+antigravity.app The `Antigravity.app` bundle name in a comment on editor discovery; a file name, not a host.
+api.anthropic.com Compared with ANTHROPIC_BASE_URL to tell whether Claude Code uses a custom endpoint; z3code never connects to it.
+api.github.com The Codex app-server binding generator lists the protocol sources through GitHub's API when a developer regenerates the bindings; nothing at run time.
+api.openai.com Compared with the base URL in Codex's configuration to tell a custom endpoint from OpenAI's own; z3code never connects to it.
+bitbucket.org Recognises Bitbucket remotes and links, also in the migration that rewrites stored pull request keys; never contacted.
+c The `http://c` in a comment's example of several URLs in one run; never contacted.
+chatgpt.com Compared with the base URL in Codex's configuration like api.openai.com, and the ChatGPT usage page a settings button opens in the user's browser; z3code never connects to it.
+cloudcode-pa.googleapis.com The error domain Antigravity reports for a quota error, matched in its turn result; never contacted.
+codeberg.org Recognises Codeberg remotes and links; never contacted.
+cognition.ai Prefix of the metadata keys that Devin's ACP agent sends; a key name, not a host.
+cursor.com Recognises Cursor Origin links; never contacted.
+dev.azure.com Recognises Azure DevOps remotes and links, also in the migration that rewrites stored pull request keys; never contacted.
+developers.openai.com Documentation link in a comment on image token costs; never fetched.
+fetch.spec.whatwg.org Specification link in a comment on blocked ports; never fetched.
+fsf.org The Free Software Foundation's address in the libatomic licence text kept for the notices; never contacted.
+gateway The `<scheme>://gateway/ssh/...` link that asks a JetBrains editor to open a folder over SSH; the editor handles it, z3code never connects.
+gist.github.com Example in a comment on telling which host a link is on; never contacted.
+github.com Links to upstream issues and sources in comments, upstream's issue page on the boot error screen and in a settings note, a repository host recognised in remotes and links, a fake fetched page in the ACP mock agent, and where the developer scripts that build the terminal's WebAssembly, generate the ACP bindings and write licence notices clone or download from; z3code never connects to it at run time.
+gitlab The `https://gitlab/` in a comment on dotless remote hosts; never contacted.
+gitlab.com Recognises GitLab remotes and links; never contacted.
+html.spec.whatwg.org Specification link in a comment; never fetched.
+json-schema.org The `$schema` URL in the project file's JSON schema; z3code never fetches it.
+my.1password.com Placeholder text for the 1Password account field; never contacted.
+openoffice.org XML namespace that the document text extractor matches; never fetched.
+origin.cursor.com Recognises Cursor Origin git remotes; never contacted.
+platform.claude.com Documentation link in a comment on image token costs; never fetched.
+platform.openai.com Documentation link in the generated Codex app-server schema; never fetched.
+purl.oclc.org XML namespaces of strict Office Open XML that the document text extractor matches; never fetched.
+raw.githubusercontent.com Developer scripts download the Codex app-server protocol sources when regenerating its bindings and SPDX licence texts when refreshing third-party notices; nothing at run time.
+schemas.openxmlformats.org XML namespaces of Office Open XML that the document text extractor matches; never fetched.
+source.tanstack.com Recognises TanStack Source remotes; never contacted.
+ssh The `<scheme>://ssh/...` link that asks Zed to open a folder over SSH; the editor handles it, z3code never connects.
+ssh.bitbucket.org Recognises Bitbucket SSH clone remotes; never contacted.
+ssh.dev.azure.com Recognises Azure DevOps SSH clone remotes; never contacted.
+t3.codes Upstream's site: its download page on the boot error screen, the line written into a new managed project's README, the project file's schema URL and description, and a fake fetched page in the ACP mock agent; never fetched.
+type.googleapis.com The protobuf type URL of the error detail Antigravity reports, matched as text; never contacted.
+v The `t3-thread://v` prefix of thread links, a custom scheme the web UI handles itself; not a host.
+v1 The `t3-thread://v1/` prefix of thread links, a custom scheme the web UI handles itself; not a host.
+v2 The `t3-thread://v2/` prefix of thread links, a custom scheme the web UI handles itself; not a host.
+vertexaisearch.cloud.google.com A grounding source link inside the ACP mock agent's recorded reply; never contacted.
+vs-ssh.visualstudio.com Recognises legacy Azure DevOps SSH remotes; never contacted.
+vscode-remote The `<scheme>://vscode-remote/ssh-remote+...` link that asks VS Code or a fork to open a folder over SSH; the editor handles it, z3code never connects.
+webkit.org Bug link in a CSS comment; never fetched.
+www.cursor.com Recognises Cursor Origin links; never contacted.
+www.gnu.org Licence links in the libatomic licence text kept for the notices; never fetched.
+www.jsonrpc.org Specification link in the generated ACP schema; never fetched.
+www.nayuki.io Credit link in a comment for the QR code generator; never fetched.
+www.w3.org The SVG, XLink and XML namespaces in inline SVG markup and in the document text extractor; never fetched.
+ziglang.org The terminal's WebAssembly build script downloads the Zig compiler when a developer runs it; nothing at run time.
