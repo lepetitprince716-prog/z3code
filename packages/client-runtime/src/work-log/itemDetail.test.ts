@@ -58,6 +58,21 @@ it("highlights JSON scalars inline and keeps structured JSON in blocks", () => {
   ]);
 });
 
+it("shows a Claude Code Mode call's code as code and its description as plain text", () => {
+  const { args } = toolCallLines({
+    args: { code: "const n = 1;\nconsole.log(n);", description: "Count threads" },
+  });
+  expect(
+    args?.map((arg) => [
+      arg.key,
+      toolArgumentLanguage(arg, { toolName: "REPL", nativeItemRef: null }),
+    ]),
+  ).toEqual([
+    ["code", "typescript"],
+    ["description", null],
+  ]);
+});
+
 function toolItem(output: unknown): Extract<OrchestrationV2TurnItem, { type: "dynamic_tool" }> {
   return {
     id: TurnItemId.make("images"),
