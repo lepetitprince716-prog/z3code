@@ -21,7 +21,7 @@
         "scenarios/*.ts",
         "setup-worktree.ts",
         // CI runs the egress check by path, and it starts its probes and driver by path.
-        "egress-check/{run,drive,dns-sink,proxy-sink,self-test-client}.ts",
+        "egress-check/{run,drive,dns-sink,proxy-sink,self-test-client,workstations}.ts",
       ],
     },
     "apps/server": {
@@ -42,9 +42,13 @@
       "ignoreDependencies": ["@effect/platform-node-shared", "@t3tools/web", "ffi-rs"],
     },
     "apps/web": {
-      // Worktree setup (scripts/setup-worktree.ts) runs this directly, and evidence
-      // fixtures run under node.
-      "entry": ["src/epubPreviewMain.tsx!", "scripts/warm-dep-cache.ts", "test/fixtures/**/*.mjs"],
+      // Worktree setup warms the cache, CI checks the built app, and fixtures run under Node.
+      "entry": [
+        "src/epubPreviewMain.tsx!",
+        "scripts/warm-dep-cache.ts",
+        "scripts/verify-built-boot.ts",
+        "test/fixtures/**/*.mjs",
+      ],
       // UI component modules are copied and adapted as cohesive sets. Keep their
       // named subcomponents even before they have callers; the file audit still
       // reports an entire component module when nothing imports it.

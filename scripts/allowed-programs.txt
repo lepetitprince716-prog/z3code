@@ -157,6 +157,7 @@ packages/shared/src/shell.ts#shell.readEnvironmentFromWindowsShell The user's Wi
 scripts/check-changed.ts#vp vp or another tool the changed-files check runs for a developer.
 scripts/dev-runner.ts#dev-runner.runDevRunnerWithInput The dev runner's own command for a developer.
 scripts/dev-runner.ts#dev-runner.runRepoScript Node running a repository script for a developer.
+scripts/egress-check/workstations.ts#workstations.start Node running a built server for the Chromium workstation pairing test.
 scripts/metrics/footprint.ts#footprint.sample Node running the built server to measure its idle footprint.
 scripts/metrics/server/server-metrics.ts#cli Node running the built server's CLI.
 scripts/metrics/server/server-metrics.ts#serverMetrics.metaFor Node printing its version for the run's metadata.

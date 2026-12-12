@@ -229,6 +229,41 @@ jobs:
       - name: Boot the built web client
         run: node apps/web/scripts/verify-built-boot.ts
 
+      - name: Install network namespace tools
+        run: |
+          if ! command -v nft || ! command -v ip; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends iproute2 nftables
+          fi
+
+      - name: Check outbound traffic and direct dispatch
+        run: node scripts/egress-check/run.ts
+
+      - name: Pair a local Chromium page with an HTTP workstation
+        run: |
+          sudo unshare --net bash -eu -c '
+            ip link set lo up
+            ip address add 192.0.2.2/32 dev lo
+            exec setpriv --reuid="$SUDO_UID" --regid="$SUDO_GID" --clear-groups \
+              env -i HOME="$1" PATH="$2" node scripts/egress-check/workstations.ts 192.0.2.2
+          ' bash "$HOME" "$PATH"
+
+      # Build both revisions here so architecture and runner load affect both measurements.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f870e0e825db8431cc310c07a73764853070dd57
+          path: footprint-reference
+          persist-credentials: false
+
+      - name: Build the footprint reference
+        working-directory: footprint-reference
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec vp run build
+
+      - name: Compare startup time, idle memory and build size
+        run: vp run report:footprint --reference footprint-reference
+
   # The runner image ships a Rust toolchain; the crate's lockfile pins its dependencies.
   rust:
     name: Test Resource Monitor
