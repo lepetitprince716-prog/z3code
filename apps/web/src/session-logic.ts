@@ -460,7 +460,12 @@ function projectedWorkEntry(
     case "checkpoint":
       return {
         ...common,
-        label: title ?? resolve(msg("Checkpoint captured")),
+        label:
+          item.status === "failed"
+            ? resolve(
+                msg("Checkpoint timed out. For large projects, turn on Thin mode in Settings."),
+              )
+            : (title ?? resolve(msg("Checkpoint captured"))),
         changedFiles: item.files.map((file) => file.path),
         toolData: item,
       };
@@ -602,7 +607,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
   for (const row of input.visibleTurnItems) {
     const { item } = row;
     if (turnItemIsWorkspacePreparation(item) && !item.deferredWork) continue;
-    if (item.type === "checkpoint") continue;
+    if (item.type === "checkpoint" && item.status !== "failed") continue;
     if (turnItemIsWithdrawnReply(item)) continue;
     if (
       item.type === "user_message" &&

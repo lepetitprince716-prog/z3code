@@ -40,6 +40,7 @@ import * as CheckoutCloner from "./CheckoutCloner.ts";
 import * as CheckpointCaptureIndex from "./checkpointCaptureIndex.ts";
 import * as VcsDriver from "./VcsDriver.ts";
 import * as VcsProcess from "./VcsProcess.ts";
+import { isThinWorkspace } from "../workspace/ThinWorkspace.ts";
 
 export interface ExecuteGitInput {
   readonly operation: string;
@@ -423,6 +424,7 @@ const gitSupportsRemergeDiff = (versionOutput: string): boolean => {
 };
 
 export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* () {
+  const isThin = yield* isThinWorkspace;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const vcsProcess = yield* VcsProcess.VcsProcess;
@@ -562,8 +564,11 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
     };
   });
 
-  const listWorkspaceFiles: VcsDriver.VcsDriver["Service"]["listWorkspaceFiles"] = (cwd) =>
-    gitCommand(
+  const listWorkspaceFiles: VcsDriver.VcsDriver["Service"]["listWorkspaceFiles"] = Effect.fn(
+    "GitVcsDriver.listWorkspaceFiles",
+  )(function* (cwd) {
+    const trackedOnly = yield* isThin(cwd);
+    return yield* gitCommand(
       vcsProcess,
       "GitVcsDriver.listWorkspaceFiles",
       cwd,
@@ -571,8 +576,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
         ...VcsProcess.WORKSPACE_GIT_HARDENED_CONFIG_ARGS,
         "ls-files",
         "--cached",
-        "--others",
-        "--exclude-standard",
+        ...(trackedOnly ? [] : ["--others", "--exclude-standard"]),
         "-z",
       ],
       {
@@ -603,6 +607,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
             ),
       ),
     );
+  });
 
   const listRemotes: VcsDriver.VcsDriver["Service"]["listRemotes"] = Effect.fn("listRemotes")(
     function* (cwd) {
@@ -1032,6 +1037,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
   } = {
     once: Effect.fn("GitVcsDriver.checkpoints.captureCheckpoint")(function* (input: CaptureInput) {
       const operation = VcsProcess.CHECKPOINT_CAPTURE_OPERATION;
+      const trackedOnly = yield* isThin(input.cwd);
       // git add rejects a pathspec naming an ignored folder, and skips that folder anyway.
       const exclusionPathspecs = excludedPathspecs(
         input.excludePaths === undefined || input.excludePaths.length === 0
@@ -1194,7 +1200,11 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
           sparseCheckout = /--(?:\[no-\])?sparse\b/.test(`${help.stdout}${help.stderr}`);
         }
         const captureIndex =
-          head === undefined || topLevel === undefined || sparseCheckout || workspaceIgnored
+          head === undefined ||
+          topLevel === undefined ||
+          sparseCheckout ||
+          workspaceIgnored ||
+          trackedOnly
             ? undefined
             : {
                 location: captureIndexes.locate({
@@ -1373,10 +1383,10 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
           }
         }
 
-        if (workspaceIgnored) {
-          // HEAD omits staged-only paths. Seed just this workspace's additions, keeping
-          // unrelated staged changes and the scratch index's sparse flags untouched.
-          const additions = yield* execute({
+        if (workspaceIgnored || trackedOnly) {
+          // Seed the scratch index without disturbing sparse flags. In thin mode a path
+          // removed from the user's index is untracked even if HEAD still has it.
+          const indexChanges = yield* execute({
             operation,
             cwd: input.cwd,
             args: [
@@ -1393,21 +1403,21 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
               "--no-ext-diff",
               "--no-textconv",
               "--ita-visible-in-index",
-              "--diff-filter=A",
+              trackedOnly ? "--diff-filter=AD" : "--diff-filter=A",
               "--",
               ".",
             ],
             maxOutputBytes: WORKSPACE_FILES_MAX_OUTPUT_BYTES,
             outputMode: "error",
           });
-          if (additions.stdout.length > 0) {
+          if (indexChanges.stdout.length > 0) {
             // Git's quoted paths round-trip through index-info, including non-UTF-8 names.
             yield* execute({
               operation,
               cwd: input.cwd,
               args: [...indexConfig, "-c", "index.sparse=false", "update-index", "--index-info"],
-              stdin: additions.stdout.replace(
-                /^:000000 ([0-7]{6}) 0+ ([0-9a-f]+) A\t/gm,
+              stdin: indexChanges.stdout.replace(
+                /^:[0-7]{6} ([0-7]{6}) [0-9a-f]+ ([0-9a-f]+) [AD]\t/gm,
                 "$1 $2\t",
               ),
               env: commitEnv,
@@ -1421,7 +1431,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
             maxOutputBytes: 1,
             outputMode: "truncate",
           });
-          if (tracked.stdout.length === 0) {
+          if (workspaceIgnored && tracked.stdout.length === 0) {
             return yield* new VcsUnsupportedOperationError({
               operation,
               kind: "git",
@@ -1446,7 +1456,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
               ...(ignoreErrors ? ["--ignore-errors"] : []),
               ...(sparseCheckout ? ["--sparse"] : []),
               // add -A rejects ignored directories even when they contain tracked files.
-              workspaceIgnored ? "-u" : "-A",
+              workspaceIgnored || trackedOnly ? "-u" : "-A",
               "--",
               ".",
               ...exclusionPathspecs,
@@ -1469,6 +1479,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
                 if (previousTree !== undefined) {
                   return yield* new CheckpointCaptureIndex.StaleCaptureIndex();
                 }
+                if (trackedOnly) return yield* stageFiles([], true);
                 // Git cannot stage uncommitted embedded repos; scan for them only after staging fails.
                 const untracked = yield* execute({
                   operation,
@@ -1904,6 +1915,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
       ),
 
     resolveCleanHead: Effect.fn("GitVcsDriver.checkpoints.resolveCleanHead")(function* (cwd) {
+      const trackedOnly = yield* isThin(cwd);
       // One status reads both, so a moving HEAD cannot pair one commit with another's cleanliness.
       const status = yield* execute({
         operation: "GitVcsDriver.checkpoints.resolveCleanHead",
@@ -1914,8 +1926,8 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
           "status",
           "--porcelain=v2",
           "--branch",
-          "--untracked-files=normal",
-          "--ignore-submodules=none",
+          trackedOnly ? "--untracked-files=no" : "--untracked-files=normal",
+          trackedOnly ? "--ignore-submodules=untracked" : "--ignore-submodules=none",
         ],
         // A status that refreshes the index would take the lock a user's Git command needs.
         env: { GIT_OPTIONAL_LOCKS: "0" },
@@ -1997,6 +2009,8 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
     copyCheckpointRefIfUnchanged: Effect.fn(
       "GitVcsDriver.checkpoints.copyCheckpointRefIfUnchanged",
     )(function* (input) {
+      // The saved index can predate thin mode. Checking it would enumerate untracked files.
+      if (yield* isThin(input.cwd)) return false;
       const operation = VcsProcess.CHECKPOINT_CAPTURE_OPERATION;
       const from = input.fromCheckpointRef;
       // A checkpoint's first parent is the HEAD it was captured on; one without has no kept index.
@@ -2236,61 +2250,63 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
         }
       }
       yield* recreateWorkspace;
-      const clean = execute({
-        operation,
-        cwd: input.cwd,
-        args: [...longPaths, "clean", "-fd", "--", ...scope],
-        env: { LC_ALL: "C" },
-        allowNonZeroExit: true,
-        onSpawn,
-      });
-      let cleaned = yield* clean;
-      // Removing a new .gitignore exposes the files it hid; clean again until nothing is left.
-      for (
-        let pass = 1;
-        pass < 4 && cleaned.exitCode === 0 && /^Removing /m.test(cleaned.stdout);
-        pass++
-      ) {
-        yield* recreateWorkspace;
-        cleaned = yield* clean;
-      }
-      if (cleaned.exitCode === 0 && /^Removing /m.test(cleaned.stdout)) {
-        yield* recreateWorkspace;
-        const remaining = yield* execute({
+      if (!(yield* isThin(input.cwd))) {
+        const clean = execute({
           operation,
           cwd: input.cwd,
-          args: [...longPaths, "clean", "-dn", "--", ...scope],
+          args: [...longPaths, "clean", "-fd", "--", ...scope],
           env: { LC_ALL: "C" },
+          allowNonZeroExit: true,
+          onSpawn,
         });
-        if (/^Would remove /m.test(remaining.stdout)) {
-          yield* resetIndex;
-          return yield* new VcsProcessExitError({
-            operation,
-            command: "git clean",
-            cwd: input.cwd,
-            exitCode: 0,
-            detail: "Could not clean the checkpoint workspace: untracked files remain.",
-          });
+        let cleaned = yield* clean;
+        // Removing a new .gitignore exposes the files it hid; clean again until nothing is left.
+        for (
+          let pass = 1;
+          pass < 4 && cleaned.exitCode === 0 && /^Removing /m.test(cleaned.stdout);
+          pass++
+        ) {
+          yield* recreateWorkspace;
+          cleaned = yield* clean;
         }
-      }
-      if (cleaned.exitCode !== 0) {
-        // Git can remove every child, then fail trying to remove './' itself.
-        const emptiedWorkspace =
-          cleaned.exitCode === 1 &&
-          /^warning: failed to remove \.\/: [^\n]+$/.test(cleaned.stderr.trim()) &&
-          (yield* fileSystem.readDirectory(input.cwd).pipe(
-            Effect.map((entries) => entries.length === 0),
-            Effect.orElseSucceed(() => false),
-          ));
-        if (!emptiedWorkspace) {
-          yield* resetIndex;
-          return yield* new VcsProcessExitError({
+        if (cleaned.exitCode === 0 && /^Removing /m.test(cleaned.stdout)) {
+          yield* recreateWorkspace;
+          const remaining = yield* execute({
             operation,
-            command: "git clean",
             cwd: input.cwd,
-            exitCode: cleaned.exitCode,
-            detail: cleaned.stderr.trim() || "Could not clean the checkpoint workspace.",
+            args: [...longPaths, "clean", "-dn", "--", ...scope],
+            env: { LC_ALL: "C" },
           });
+          if (/^Would remove /m.test(remaining.stdout)) {
+            yield* resetIndex;
+            return yield* new VcsProcessExitError({
+              operation,
+              command: "git clean",
+              cwd: input.cwd,
+              exitCode: 0,
+              detail: "Could not clean the checkpoint workspace: untracked files remain.",
+            });
+          }
+        }
+        if (cleaned.exitCode !== 0) {
+          // Git can remove every child, then fail trying to remove './' itself.
+          const emptiedWorkspace =
+            cleaned.exitCode === 1 &&
+            /^warning: failed to remove \.\/: [^\n]+$/.test(cleaned.stderr.trim()) &&
+            (yield* fileSystem.readDirectory(input.cwd).pipe(
+              Effect.map((entries) => entries.length === 0),
+              Effect.orElseSucceed(() => false),
+            ));
+          if (!emptiedWorkspace) {
+            yield* resetIndex;
+            return yield* new VcsProcessExitError({
+              operation,
+              command: "git clean",
+              cwd: input.cwd,
+              exitCode: cleaned.exitCode,
+              detail: cleaned.stderr.trim() || "Could not clean the checkpoint workspace.",
+            });
+          }
         }
       }
       yield* resetIndex;

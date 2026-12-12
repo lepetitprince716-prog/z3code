@@ -73,6 +73,7 @@ import * as Keybindings from "./keybindings.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
 import * as ServerOwnership from "./serverOwnership.ts";
 import * as ServerSettings from "./serverSettings.ts";
+import * as ThinWorkspace from "./workspace/ThinWorkspace.ts";
 import * as ProjectEnrichmentService from "./project/ProjectEnrichmentService.ts";
 import * as NativeAppIconResolver from "./assets/NativeAppIconResolver.ts";
 import * as AntigravityInstallation from "./provider/AntigravityInstallation.ts";
@@ -468,8 +469,9 @@ const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   Layer.provideMerge(RemoteOpenTargets.layer),
   Layer.provideMerge(DirectEndpoints.layer.pipe(Layer.provide(layerServerEnvironment))),
   Layer.provideMerge(ServerLifecycleEvents.layer),
-  // GitVcsDriver.layer is memoized and some of its build sites live outside this file, so the
-  // fetch interval goes in context here, before the first build captures it.
+  Layer.provide(
+    ThinWorkspace.layer.pipe(Layer.provide(ProjectStore.layer), Layer.provide(layerServerSettings)),
+  ),
   Layer.provide(NetService.layer),
 );
 

@@ -350,6 +350,7 @@ function makeCheckpoint(input: {
   readonly appRunOrdinal: number | null;
   readonly ref: CheckpointRef;
   readonly status: OrchestrationV2Checkpoint["status"];
+  readonly timedOut?: boolean;
   readonly files: OrchestrationV2Checkpoint["files"];
   readonly capturedAt: DateTime.Utc;
 }): OrchestrationV2Checkpoint {
@@ -364,6 +365,7 @@ function makeCheckpoint(input: {
     appRunOrdinal: input.appRunOrdinal,
     ref: input.ref,
     status: input.status,
+    ...(input.timedOut ? { timedOut: true as const } : {}),
     files: input.files,
     capturedAt: input.capturedAt,
   };
@@ -719,6 +721,7 @@ export const layer: Layer.Layer<
           // `range` is undefined when the capture did not read the previous checkpoint itself.
           type Captured = {
             readonly status: "ready" | "missing" | "error";
+            readonly timedOut?: boolean;
             readonly range?: CheckpointStore.CheckpointRange | null;
           };
           const snapshot: Effect.Effect<Captured, CheckpointStoreError | Cause.TimeoutError> =
@@ -740,7 +743,7 @@ export const layer: Layer.Layer<
             ? yield* Effect.logWarning(
                 "orchestration V2 checkpoint capture skipped after a capture timed out in its folder",
                 { scopeId: input.scope.id, checkpointRef },
-              ).pipe(Effect.as({ status: "error" as const }))
+              ).pipe(Effect.as({ status: "error" as const, timedOut: true }))
             : yield* snapshot.pipe(
                 Effect.catchTags({
                   VcsUnsupportedOperationError: () =>
@@ -751,7 +754,13 @@ export const layer: Layer.Layer<
                     scopeId: input.scope.id,
                     checkpointRef,
                     cause: String(cause),
-                  }).pipe(Effect.as({ status: "error" as const })),
+                  }).pipe(
+                    Effect.as({
+                      status: "error" as const,
+                      timedOut:
+                        cause._tag === "VcsProcessTimeoutError" || cause._tag === "TimeoutError",
+                    }),
+                  ),
                 ),
               );
 
@@ -767,6 +776,7 @@ export const layer: Layer.Layer<
                 appRunOrdinal: input.appRunOrdinal,
                 ref: checkpointRef,
                 status: captured.status,
+                timedOut: captured.timedOut === true,
                 files: [],
                 capturedAt: input.capturedAt,
               }),

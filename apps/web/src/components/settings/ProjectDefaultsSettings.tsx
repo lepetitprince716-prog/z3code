@@ -17,6 +17,7 @@ import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { runtimeModeConfig, runtimeModeOptions } from "../chat/runtimeModeConfig";
 import { TraitsPicker } from "../chat/TraitsPicker";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { Switch } from "../ui/switch";
 import { toastManager } from "../ui/toast";
 import { resolveDefaultModelSettingsPresentation } from "./ProjectDefaultsSettings.logic";
 import type { ProjectSettingsCategory } from "./ProjectSettingsPanel";
@@ -95,6 +96,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
   const mixedPermissions = useScopedSettingsMixed(["defaultRuntimeMode"]);
   const PermissionIcon = runtimeModeConfig[settings.defaultRuntimeMode].icon;
   const mixedWorkspace = useScopedSettingsMixed(["defaultThreadEnvMode"]);
+  const mixedThin = useScopedSettingsMixed(["thinMode"]);
   const modelSource = useScopedSettingSource(["defaultModelSelection"]);
   const isProjectScope = scope.kind === "project" || scope.kind === "checkout";
   const unavailable = connectedEnvironments.length === 0;
@@ -203,6 +205,23 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       }
     />
   );
+  const thinModeRow = (
+    <SettingsRow
+      serverScoped
+      settingKeys={["thinMode"]}
+      mixed={mixedThin}
+      id={searchableSetting("thin-mode").id}
+      title={gt`Thin mode`}
+      description={gt`Start threads in the current checkout. Checkpoints, Git status and @ searches skip untracked files.`}
+      control={
+        <Switch
+          aria-label={gt`Thin mode`}
+          checked={settings.thinMode}
+          onCheckedChange={(thinMode) => updateSettings({ thinMode })}
+        />
+      }
+    />
+  );
   const workspaceRow = (
     <SettingsRow
       serverScoped
@@ -225,7 +244,14 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       }
       control={
         <Select
-          value={mixedWorkspace ? null : (effective?.defaultThreadEnvMode ?? null)}
+          disabled={settings.thinMode && !mixedThin}
+          value={
+            mixedWorkspace || mixedThin
+              ? null
+              : settings.thinMode
+                ? "local"
+                : (effective?.defaultThreadEnvMode ?? null)
+          }
           onValueChange={(value) => {
             if (value === "local" || value === "worktree")
               updateSettings({ defaultThreadEnvMode: value });
@@ -339,6 +365,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
           {modelRow}
           {fallbackRow}
           {workspaceRow}
+          {thinModeRow}
         </>
       ) : (
         <>
@@ -406,6 +433,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             }
           />
           {workspaceRow}
+          {thinModeRow}
         </>
       )}
     </SettingsSection>

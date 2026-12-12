@@ -233,6 +233,22 @@ describe("resolveNewThreadEnvMode", () => {
     );
     expect(resolveNewThreadEnvMode({ ...newProject, newProjectsRoot: undefined })).toBe("worktree");
   });
+
+  it("keeps a thin project in its own checkout without changing the environment default", () => {
+    const settings = {
+      ...DEFAULT_SERVER_SETTINGS,
+      defaultThreadEnvMode: "worktree" as const,
+      projectSettingsOverrides: { [projectId]: { thinMode: true } },
+    };
+    const mode = (id: typeof projectId | null) =>
+      resolveNewThreadEnvMode({
+        ...newProject,
+        projectHasThreads: true,
+        projectSettings: resolveProjectSettings(settings, id, null, null),
+      });
+    expect(mode(projectId)).toBe("local");
+    expect(mode(null)).toBe("worktree");
+  });
 });
 
 describe("projectSettingsOverrides patches", () => {

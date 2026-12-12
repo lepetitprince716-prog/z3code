@@ -247,6 +247,7 @@ export function resolveNewThreadEnvMode(input: {
   readonly newProjectsRoot: string | null | undefined;
   readonly projectHasThreads: boolean;
 }): ThreadEnvMode {
+  if (input.projectSettings.settings.thinMode) return "local";
   const configured = input.projectSettings.settings.defaultThreadEnvMode;
   if (
     configured === "local" ||

@@ -28,6 +28,7 @@ import { ChildProcess, ChildProcessSpawner, CommandLine } from "effect/process";
 import { GitCommandError, VcsRef, VcsListRefsResult } from "@t3tools/contracts";
 import * as ServerConfig from "../config.ts";
 import { isNonRepositoryGitStderr, makeGitVcsDriverCore } from "./GitVcsDriverCore.ts";
+import { isThinWorkspace } from "../workspace/ThinWorkspace.ts";
 import * as GitVcsDriver from "./GitVcsDriver.ts";
 
 const encodeGitCommandError = Schema.encodeEffect(Schema.fromJsonString(GitCommandError));
@@ -465,6 +466,22 @@ it.effect.each(["root", "nested", "worktree"] as const)(
       assert.isFalse(status.hasWorkingTreeChanges);
       assert.include(yield* fs.readFileString(runsPath), "clean");
     }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("thin mode status ignores new files but still sees tracked edits", () =>
+  Effect.gen(function* () {
+    const driver = yield* GitVcsDriver.GitVcsDriver;
+    const cwd = yield* makeTmpDir();
+    yield* initRepoWithCommit(cwd);
+    yield* git(cwd, ["config", "status.showUntrackedFiles", "all"]);
+    yield* writeTextFile(cwd, "local.bin", "untracked\n");
+    assert.isFalse((yield* driver.statusDetailsLocal(cwd)).hasWorkingTreeChanges);
+    yield* writeTextFile(cwd, "README.md", "# changed\n");
+    assert.isTrue((yield* driver.statusDetailsLocal(cwd)).hasWorkingTreeChanges);
+  }).pipe(
+    Effect.provide(layerTest),
+    Effect.provideService(isThinWorkspace, () => Effect.succeed(true)),
+  ),
 );
 
 it.effect.each(["origin"] as const)(

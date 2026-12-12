@@ -221,7 +221,8 @@ export const layer: Layer.Layer<
           occurredAt: capturedAt,
           payload,
         }));
-      const repositoryEvents = yield* Effect.forEach(repositoryCaptures.flat(), (capture) =>
+      const capturedRepositories = repositoryCaptures.flat();
+      const repositoryEvents = yield* Effect.forEach(capturedRepositories, (capture) =>
         Effect.gen(function* () {
           return [
             ...(capture.scope === null
@@ -345,6 +346,13 @@ export const layer: Layer.Layer<
                   rootNode,
                   providerThread,
                   checkpoint,
+                  timedOut:
+                    checkpoint.timedOut === true ||
+                    baselineCheckpoint?.timedOut === true ||
+                    threadStartCheckpoint?.timedOut === true ||
+                    capturedRepositories.some(
+                      ({ baseline, checkpoint }) => baseline?.timedOut || checkpoint.timedOut,
+                    ),
                   completedAt: capturedAt,
                 }),
               },
@@ -431,6 +439,7 @@ function makeCheckpointTurnItem(input: {
   readonly rootNode: OrchestrationV2ExecutionNode;
   readonly providerThread: OrchestrationV2ProviderThread;
   readonly checkpoint: OrchestrationV2Checkpoint;
+  readonly timedOut: boolean;
   readonly completedAt: DateTime.Utc;
 }): OrchestrationV2TurnItem {
   return {
@@ -446,7 +455,7 @@ function makeCheckpointTurnItem(input: {
     nativeItemRef: null,
     parentItemId: null,
     ordinal: input.run.ordinal * 100 + 99,
-    status: "completed",
+    status: input.timedOut ? "failed" : "completed",
     title: null,
     startedAt: input.completedAt,
     completedAt: input.completedAt,

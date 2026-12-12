@@ -604,6 +604,7 @@ function itemIcon(item: OrchestrationV2TurnItem): ThreadFeedActivity["icon"] {
           : "warning"
         : "alert";
     case "checkpoint":
+      return item.status === "failed" ? "alert" : "check";
     case "proposed_plan":
     case "todo_list":
       return "check";
@@ -679,7 +680,9 @@ function itemSummary(
     case "user_input_request":
       return resolve(msg("Input requested"));
     case "checkpoint":
-      return resolve(msg("Checkpoint captured"));
+      return item.status === "failed"
+        ? resolve(msg("Checkpoint timed out. For large projects, turn on Thin mode in Settings."))
+        : resolve(msg("Checkpoint captured"));
     case "run_interrupt_request":
       return resolve(msg("Interrupt requested"));
     case "run_interrupt_result":
@@ -748,6 +751,7 @@ function itemPreview(item: OrchestrationV2TurnItem, resolve: M): string | null {
     case "user_input_request":
       return item.questions.map((question) => question.question).join(" · ") || null;
     case "checkpoint": {
+      if (item.status === "failed") return null;
       const count = item.filesTotal?.count ?? item.files.length;
       return item.files.length === 1 && count === 1
         ? (item.files[0]?.path ?? null)
@@ -2964,7 +2968,8 @@ export function buildThreadFeed(
     const row = visibleTurnItems[index]!;
     const item = row.item;
     if (turnItemIsWorkspacePreparation(item) && !item.deferredWork) continue;
-    if (item.type === "todo_list" || item.type === "checkpoint") continue;
+    if (item.type === "todo_list" || (item.type === "checkpoint" && item.status !== "failed"))
+      continue;
     if (turnItemIsWithdrawnReply(item)) continue;
     if (
       item.type === "user_message" &&

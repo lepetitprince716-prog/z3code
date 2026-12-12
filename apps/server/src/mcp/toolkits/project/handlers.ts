@@ -388,6 +388,7 @@ const launchesThread = McpToolAccess.startsThreads(
         caller === undefined &&
         project !== undefined &&
         projectSettings !== undefined &&
+        !projectSettings.thinMode &&
         (projectSettings.defaultThreadEnvMode ??
           (yield* projectFileThreadEnvMode(project.workspaceRoot))) === "worktree"
           ? yield* defaultWorktreeStrategy(project.workspaceRoot)

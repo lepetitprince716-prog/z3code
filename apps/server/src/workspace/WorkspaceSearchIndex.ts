@@ -868,6 +868,39 @@ function matchGlobTokens(
   return reach;
 }
 
+export function searchTrackedPaths(
+  paths: string,
+  query: string,
+  limit: number,
+  kind?: ProjectEntryKind,
+  imageOnly?: boolean,
+): ProjectSearchEntriesResult {
+  const { fuzzy, matches } = parseGlobQuery(query.replace(/^(?:\.\/)+/, ""));
+  const candidates: Array<{ entry: ProjectEntry; score: number }> = [];
+  const add = (path: string, entryKind: ProjectEntryKind) => {
+    if (!matches(path)) return;
+    const score = scoreSubsequenceMatch(path.toLowerCase(), fuzzy);
+    if (score !== null) candidates.push({ entry: { path, kind: entryKind }, score });
+  };
+  const folders = new Set<string>();
+  for (const path of paths.split("\0")) {
+    if (!path) continue;
+    if (kind !== "directory" && (!imageOnly || isProjectFaviconPath(path))) add(path, "file");
+    if (kind === "file" || imageOnly) continue;
+    for (let slash = path.lastIndexOf("/"); slash > 0; slash = path.lastIndexOf("/", slash - 1)) {
+      const folder = path.slice(0, slash);
+      if (folders.has(folder)) break;
+      folders.add(folder);
+      add(folder, "directory");
+    }
+  }
+  candidates.sort((left, right) => left.score - right.score);
+  return {
+    entries: candidates.slice(0, limit).map(({ entry }) => entry),
+    truncated: candidates.length > limit,
+  };
+}
+
 /** Places each symlink before the first index result that matches the query less closely. */
 function mergeSymlinkMatches(
   indexed: ProjectSearchEntriesResult,
