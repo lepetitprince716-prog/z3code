@@ -35,6 +35,13 @@ export const ThreadToolOverrides = Schema.Struct({
 });
 export type ThreadToolOverrides = typeof ThreadToolOverrides.Type;
 
+/**
+ * Names of the MCP servers from an agent CLI's own configuration that a thread starts, besides
+ * z3code's own. Absent or null starts every configured server; empty starts none of them.
+ */
+export const McpServerAllowlist = Schema.Array(TrimmedNonEmptyString);
+export type McpServerAllowlist = typeof McpServerAllowlist.Type;
+
 // ── Listing ──────────────────────────────────────────────────────────
 
 export const AgentToolsListInput = Schema.Struct({

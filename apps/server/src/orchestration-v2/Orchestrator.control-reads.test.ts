@@ -412,6 +412,130 @@ it.effect(
     }).pipe(Effect.provide(layerTest)),
 );
 
+it.effect("a thread's MCP server allowlist waits for its work and replaces its session", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const outbox = yield* EffectOutbox.EffectOutboxV2;
+    const threadId = ThreadId.make("thread:mcp-allowlist");
+    const sessionId = ProviderSessionId.make("session:mcp-allowlist");
+    const now = yield* DateTime.now;
+    yield* orchestrator.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make("create-mcp-allowlist"),
+      threadId,
+      projectId: ProjectId.make("project:mcp-allowlist"),
+      title: "Light thread",
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      mcpServerAllowlist: [],
+      createdBy: "user",
+      creationSource: "web",
+    });
+    assert.deepEqual(
+      (yield* projections.getThreadProjection(threadId)).thread.mcpServerAllowlist,
+      [],
+    );
+    const attachSession = (eventId: string) =>
+      projections.apply({
+        id: EventId.make(eventId),
+        type: "provider-session.attached",
+        threadId,
+        occurredAt: now,
+        payload: {
+          id: sessionId,
+          driver: adapter.driver,
+          providerInstanceId: instanceId,
+          status: "ready",
+          cwd: "/repo",
+          model: modelSelection.model,
+          capabilities: CodexProviderCapabilitiesV2,
+          createdAt: now,
+          updatedAt: now,
+          lastError: null,
+        },
+      });
+    yield* attachSession("session:mcp-allowlist");
+    const request = (status: "pending" | "resolved") =>
+      projections.apply({
+        id: EventId.make(`request:mcp-allowlist:${status}`),
+        type: "runtime-request.updated",
+        threadId,
+        occurredAt: now,
+        payload: {
+          id: RuntimeRequestId.make("mcp-allowlist"),
+          nodeId: NodeId.make("node:mcp-allowlist"),
+          providerTurnId: null,
+          nativeRequestRef: null,
+          kind: "command",
+          status,
+          responseCapability: {
+            type: "live",
+            providerSessionId: sessionId,
+            supportsFeedback: false,
+          },
+          createdAt: now,
+          resolvedAt: status === "resolved" ? now : null,
+        },
+      });
+    const setAllowlist = (commandId: CommandId, mcpServerAllowlist: ReadonlyArray<string> | null) =>
+      orchestrator.dispatch({
+        type: "thread.mcp-server-allowlist.set",
+        commandId,
+        threadId,
+        mcpServerAllowlist,
+      });
+    const detach = [
+      {
+        type: "provider-session.detach" as const,
+        providerSessionId: sessionId,
+        detail: "MCP servers changed.",
+      },
+    ];
+
+    yield* request("pending");
+    const busy = CommandId.make("mcp-allowlist:busy");
+    assert.isTrue(Result.isFailure(yield* setAllowlist(busy, ["notes"]).pipe(Effect.result)));
+    assert.deepEqual(yield* outbox.listByCommandId(busy), []);
+
+    yield* request("resolved");
+    const changed = CommandId.make("mcp-allowlist:changed");
+    yield* setAllowlist(changed, ["notes", "tracker"]);
+    assert.deepEqual((yield* projections.getThreadProjection(threadId)).thread.mcpServerAllowlist, [
+      "notes",
+      "tracker",
+    ]);
+    assert.deepEqual(
+      (yield* outbox.listByCommandId(changed)).map((effect) => effect.request),
+      detach,
+    );
+    // The next turn attached a session with these servers. The same names in another order, or
+    // repeated, leave it alone; a repeat that drops a name replaces it.
+    yield* attachSession("session:mcp-allowlist:reattached");
+    const unchanged = CommandId.make("mcp-allowlist:unchanged");
+    yield* setAllowlist(unchanged, ["tracker", "notes", "notes"]);
+    assert.deepEqual(yield* outbox.listByCommandId(unchanged), []);
+    const narrowed = CommandId.make("mcp-allowlist:narrowed");
+    yield* setAllowlist(narrowed, ["notes", "notes", "notes"]);
+    assert.deepEqual(
+      (yield* outbox.listByCommandId(narrowed)).map((effect) => effect.request),
+      detach,
+    );
+
+    yield* attachSession("session:mcp-allowlist:reattached-again");
+    const restored = CommandId.make("mcp-allowlist:restored");
+    yield* setAllowlist(restored, null);
+    assert.isNull((yield* projections.getThreadProjection(threadId)).thread.mcpServerAllowlist);
+    assert.deepEqual(
+      (yield* outbox.listByCommandId(restored)).map((effect) => effect.request),
+      detach,
+    );
+  }).pipe(Effect.provide(layerTest)),
+);
+
 it.effect("marks a never-visited thread's first completion unread", () =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;

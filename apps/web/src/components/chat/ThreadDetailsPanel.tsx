@@ -24,6 +24,7 @@ import { ThreadDetailsMachineLoad } from "./ThreadDetailsMachineLoad";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
 import { ThreadRepositorySections } from "./ThreadRepositorySections";
+import { ThreadMcpServersPanel } from "./ThreadMcpServersPanel";
 import { ThreadServersPanel } from "./ThreadServersPanel";
 import { ThreadBrowserPanel } from "./ThreadBrowserPanel";
 import { ThreadJobsPanel } from "./ThreadJobsPanel";
@@ -253,6 +254,13 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             density === "full" && !props.draftId && visible.jobs ? (
               <ThreadJobsPanel
                 key={`${props.environmentId}:${props.threadId}`}
+                environmentId={props.environmentId}
+                threadId={props.threadId}
+              />
+            ) : null,
+          mcpServers:
+            density !== "essential" && !props.draftId && visible.mcpServers ? (
+              <ThreadMcpServersPanel
                 environmentId={props.environmentId}
                 threadId={props.threadId}
               />

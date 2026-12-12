@@ -641,10 +641,13 @@ export const layerWithOptions = (
                 if (Option.getOrElse(backgroundWait, () => false)) {
                   capabilities.add("background-wait");
                 }
-                const subagent = yield* projectionStore.getThread(threadId).pipe(
-                  Effect.map((thread) => thread.lineage.relationshipToParent === "subagent"),
-                  Effect.orElseSucceed(() => false),
-                );
+                const thread = yield* projectionStore.getThread(threadId).pipe(Effect.option);
+                const subagent =
+                  Option.isSome(thread) && thread.value.lineage.relationshipToParent === "subagent";
+                const mcpServerAllowlist = Option.isSome(thread)
+                  ? thread.value.mcpServerAllowlist
+                  : undefined;
+                const allowlist = mcpServerAllowlist == null ? {} : { mcpServerAllowlist };
                 const existing = yield* mcpSessions.read(threadId);
                 if (existing !== undefined) {
                   // Reserve before async validation so release cannot revoke between validation and reservation.
@@ -670,6 +673,17 @@ export const layerWithOptions = (
                     // A credential issued while the lineage read failed is replaced once it works.
                     (resolved.thread.subagent === true) === subagent
                   ) {
+                    // Reuse the credential with the thread's current allowlist.
+                    const { mcpServerAllowlist: _previous, ...reused } = existing;
+                    yield* mcpSessions
+                      .set({ ...reused, ...allowlist })
+                      .pipe(
+                        Effect.onInterrupt(() =>
+                          Effect.sync(() =>
+                            dropMcpCredentialReservation(threadId, existing.providerSessionId),
+                          ),
+                        ),
+                      );
                     return { mcpCredentialId: existing.providerSessionId, issued: false };
                   }
                   dropMcpCredentialReservation(threadId, existing.providerSessionId);
@@ -683,6 +697,7 @@ export const layerWithOptions = (
                 });
                 yield* mcpSessions.set({
                   ...credential.config,
+                  ...allowlist,
                   hasPendingWake: projectionStore
                     .getThreadRecords(threadId, ["runs", "subagents"])
                     .pipe(

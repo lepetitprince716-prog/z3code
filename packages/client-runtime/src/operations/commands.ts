@@ -9,6 +9,7 @@ import {
   OrchestrationV2CheckpointUnavailableError,
   WS_METHODS,
   type ChatAttachment,
+  type McpServerAllowlist,
   MessageId,
   type ModelSelection,
   type NodeId,
@@ -171,6 +172,10 @@ export interface SetThreadGroupInput extends ThreadCommandInput {
   readonly group: ThreadGroup | null;
   /** The group the caller saw. A thread that changed group since then rejects the edit. */
   readonly expectedGroup?: ThreadGroup | null;
+}
+
+export interface SetThreadMcpServerAllowlistInput extends ThreadCommandInput {
+  readonly mcpServerAllowlist: McpServerAllowlist | null;
 }
 
 interface StartThreadBootstrap {
@@ -782,6 +787,17 @@ export const setThreadGroup = Effect.fn("EnvironmentCommands.setThreadGroup")(fu
     threadId: input.threadId,
     group: input.group,
     ...(input.expectedGroup === undefined ? {} : { expectedGroup: input.expectedGroup }),
+  });
+});
+
+export const setThreadMcpServerAllowlist = Effect.fn(
+  "EnvironmentCommands.setThreadMcpServerAllowlist",
+)(function* (input: SetThreadMcpServerAllowlistInput) {
+  return yield* dispatch({
+    type: "thread.mcp-server-allowlist.set",
+    commandId: yield* allocateCommandId(input),
+    threadId: input.threadId,
+    mcpServerAllowlist: input.mcpServerAllowlist,
   });
 });
 

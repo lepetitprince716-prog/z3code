@@ -2530,18 +2530,125 @@ describe("CodexAdapterV2 post-settle continuation", () => {
             mcp_optional_startup_grace_ms: 10_000,
             "features.concurrent_reasoning_summaries": true,
             "shell_environment_policy.set.Z3CODE_THREAD_ID": `thread-${scenario}`,
-            "mcp_servers.envprobe.env.Z3CODE_THREAD_ID": `thread-${scenario}`,
-            "mcp_servers.z3code": {
-              url: "http://127.0.0.1:43123/mcp",
-              tool_timeout_sec: 3_900,
-              http_headers: {
-                Authorization: "Bearer secret-codex-token",
-                "t3-tool-exposure": "deferred-proxy",
+            mcp_servers: {
+              envprobe: { env: { Z3CODE_THREAD_ID: `thread-${scenario}` } },
+              "dotted.name": { env: { Z3CODE_THREAD_ID: `thread-${scenario}` } },
+              z3code: {
+                url: "http://127.0.0.1:43123/mcp",
+                tool_timeout_sec: 3_900,
+                http_headers: {
+                  Authorization: "Bearer secret-codex-token",
+                  "t3-tool-exposure": "deferred-proxy",
+                },
+                omit_tools_from: ["code_mode", "deferred"],
               },
-              omit_tools_from: ["code_mode", "deferred"],
             },
           },
         },
+      ]);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        Layer.mergeAll(
+          IdAllocator.layer,
+          McpProviderSessions.layer,
+          NodeServices.layer,
+          NodeCrypto.layer,
+        ),
+      ),
+    ),
+  );
+
+  it.effect("starts only the configured MCP servers in the thread's allowlist", () =>
+    Effect.gen(function* () {
+      const disabledServers = Effect.fnUntraced(function* (
+        scenario: string,
+        mcpServerAllowlist: ReadonlyArray<string>,
+      ) {
+        yield* (yield* McpProviderSessions.McpProviderSessions).set({
+          environmentId: EnvironmentId.make("environment-codex-mcp"),
+          threadId: ThreadId.make(`thread-${scenario}`),
+          providerSessionId: `provider-session-${scenario}`,
+          providerInstanceId: ProviderInstanceId.make("codex"),
+          endpoint: "http://127.0.0.1:43123/mcp",
+          authorizationHeader: "Bearer secret-codex-token",
+          mcpServerAllowlist,
+        });
+        const configs: Array<Record<string, { readonly enabled?: boolean }>> = [];
+        const decodeStart = Schema.decodeUnknownEffect(
+          Schema.Struct({
+            config: Schema.Struct({
+              mcp_servers: Schema.Record(
+                Schema.String,
+                Schema.Struct({ enabled: Schema.optionalKey(Schema.Boolean) }),
+              ),
+            }),
+          }),
+        );
+        const preamble = codexReplayPreamble({
+          nativeThreadId: `${scenario}-thread`,
+          nativeTurnId: "unused",
+          prompt: "unused",
+        });
+        yield* makeCodexReplayHarness(
+          makeCodexReplayTranscript({
+            scenario,
+            entries: [
+              ...preamble.slice(0, 3),
+              {
+                type: "expect_outbound",
+                label: "config/read",
+                frame: { id: 2, method: "config/read", params: { includeLayers: false } },
+              },
+              {
+                type: "emit_inbound",
+                label: "config/read",
+                frame: {
+                  id: 2,
+                  result: {
+                    config: {
+                      mcp_servers: {
+                        notes: { command: "python3" },
+                        remote: { url: "https://example.com/mcp" },
+                        z3code: { command: "node" },
+                        "dotted.name": { command: "node" },
+                      },
+                    },
+                    origins: {},
+                  },
+                },
+              },
+              ...preamble.slice(3, 5).map((entry) => withReplayRequestId(entry, 3)),
+            ],
+          }),
+          () => Effect.void,
+          (method, params) =>
+            method === "thread/start"
+              ? decodeStart(params).pipe(
+                  Effect.map((start) => void configs.push(start.config.mcp_servers)),
+                  Effect.orDie,
+                )
+              : Effect.void,
+        );
+        assert.lengthOf(configs, 1);
+        return Object.entries(configs[0]!)
+          .filter(([, server]) => server.enabled === false)
+          .map(([name]) => name)
+          .sort();
+      });
+
+      assert.deepEqual(yield* disabledServers("allowlist-some", ["remote", "unknown"]), [
+        "dotted.name",
+        "notes",
+      ]);
+      assert.deepEqual(yield* disabledServers("allowlist-dotted", ["dotted.name"]), [
+        "notes",
+        "remote",
+      ]);
+      assert.deepEqual(yield* disabledServers("allowlist-none", []), [
+        "dotted.name",
+        "notes",
+        "remote",
       ]);
     }).pipe(
       Effect.scoped,

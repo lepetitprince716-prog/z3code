@@ -607,6 +607,16 @@ export function threadHasUnfinishedWork(records: {
   );
 }
 
+/** Null and absent both start every configured server; order and repeats do not matter. */
+function sameMcpServerAllowlist(
+  left: ReadonlyArray<string> | null | undefined,
+  right: ReadonlyArray<string> | null | undefined,
+): boolean {
+  if (left == null || right == null) return left == right;
+  const names = new Set(right);
+  return new Set(left).size === names.size && left.every((name) => names.has(name));
+}
+
 function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
   switch (command.type) {
     case "thread.create":
@@ -625,6 +635,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.active.reorder":
     case "thread.tag.set":
     case "thread.group.set":
+    case "thread.mcp-server-allowlist.set":
     case "thread.visit":
     case "thread.mark-unread":
     case "thread.metadata.update":
@@ -4036,6 +4047,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       branch: command.branch,
       worktreePath: command.worktreePath,
       ...(group === undefined ? {} : { group }),
+      ...(command.mcpServerAllowlist === undefined
+        ? {}
+        : { mcpServerAllowlist: command.mcpServerAllowlist }),
       activeProviderThreadId: null,
       pullRequests: [],
       ...(command.linkOrigin === undefined ? {} : { linkOrigin: command.linkOrigin }),
@@ -4186,6 +4200,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           | "thread.pin.reorder"
           | "thread.tag.set"
           | "thread.group.set"
+          | "thread.mcp-server-allowlist.set"
           | "thread.active.reorder"
           | "thread.mark-unread"
           | "thread.metadata.update"
@@ -4503,7 +4518,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
     // A repaired project folder keeps the thread's path fields, but live sessions still run in the old folder.
     const workspaceSessionsDetach = workspaceChanged || command.type === "thread.workspace.move";
+    const mcpServerAllowlistChanged =
+      command.type === "thread.mcp-server-allowlist.set" &&
+      !sameMcpServerAllowlist(command.mcpServerAllowlist, thread.mcpServerAllowlist);
     const needsProviderState =
+      mcpServerAllowlistChanged ||
       command.type === "thread.runtime-mode.set" ||
       command.type === "thread.model-selection.set" ||
       command.type === "provider.switch" ||
@@ -4559,7 +4578,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const detachSessionIds = new Set(
       command.type === "thread.archive" || command.type === "thread.settle"
         ? (providerContext?.providerSessions ?? []).map((session) => session.id)
-        : workspaceSessionsDetach
+        : workspaceSessionsDetach || mcpServerAllowlistChanged
           ? (providerContext?.providerSessions ?? []).map((session) => session.id)
           : command.type === "thread.runtime-mode.set"
             ? (providerContext?.providerSessions ?? [])
@@ -4615,6 +4634,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
     }
 
+    if (mcpServerAllowlistChanged) {
+      const projection = yield* loadProjectionForCommand(command, ["runs", "runtimeRequests"], {
+        turnItemTypes: [],
+      });
+      // A session's MCP servers start with it, and replacing it would end the run.
+      if (threadHasUnfinishedWork(projection)) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "MCP servers can change once the thread's current work finishes.",
+        });
+      }
+    }
     const now = yield* DateTime.now;
     if (command.type === "thread.metadata.update" && command.limitRecovery != null) {
       const projection = yield* loadProjectionForCommand(
@@ -4881,6 +4913,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         }
         case "thread.group.set":
           return { ...thread, group: command.group };
+        case "thread.mcp-server-allowlist.set":
+          return { ...thread, mcpServerAllowlist: command.mcpServerAllowlist };
         case "thread.tag.set": {
           const current = thread.tags ?? [];
           return {
@@ -5022,6 +5056,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         // Like a tag, a group is organization and not activity. Older clients decode this event.
         case "thread.group.set":
           return "thread.tags-updated" as const;
+        // The event of the removed per-thread tool switches carries the whole thread, so it fits.
+        case "thread.mcp-server-allowlist.set":
+          return "thread.tool-overrides-updated" as const;
         case "thread.mark-unread":
           return "thread.marked-unread" as const;
         case "thread.workspace.move":
@@ -5242,7 +5279,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                         ? "Workspace changed."
                         : command.type === "thread.runtime-mode.set"
                           ? "Runtime mode changed."
-                          : "Provider or model selection changed.",
+                          : mcpServerAllowlistChanged
+                            ? "MCP servers changed."
+                            : "Provider or model selection changed.",
               },
             });
             const pendingEffect = {
@@ -5261,7 +5300,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                         ? "Workspace changed."
                         : command.type === "thread.runtime-mode.set"
                           ? "Runtime mode changed."
-                          : "Provider or model selection changed.",
+                          : mcpServerAllowlistChanged
+                            ? "MCP servers changed."
+                            : "Provider or model selection changed.",
                 // Terminal detaches revoke MCP credentials; reattachments need other detach reasons to preserve them.
                 ...(command.type === "thread.archive" ? { revokeMcpCredential: true } : {}),
               },
@@ -16066,6 +16107,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.active.reorder":
       case "thread.tag.set":
       case "thread.group.set":
+      case "thread.mcp-server-allowlist.set":
       case "thread.mark-unread":
       case "thread.title.regeneration.complete":
       case "thread.workspace.move":
