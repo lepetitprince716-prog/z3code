@@ -24,7 +24,7 @@ Repository and package scripts are written in TypeScript with Effect and `effect
 
 Thin bootstrap scripts that run before dependencies exist (such as `scripts/setup-worktree.ts`) and e2e test files under `scripts/scenarios/` (which run under the `e2e` runner) do not use `effect/cli`.
 
-The one-shot source checks (`scripts/check-removed-paths.ts`, `check-hosts.ts`, `check-programs.ts` and `check-dependencies.ts`) take no arguments, read files with synchronous Node APIs and print one line per problem. `check-hosts.ts` needs no installed dependencies; `check-programs.ts` needs the scripts package's `typescript-legacy`.
+The one-shot source checks (`scripts/check-removed-paths.ts`, `check-hosts.ts`, `check-programs.ts` and `check-dependencies.ts`) take no arguments, read files with synchronous Node APIs and print one line per problem. `check-hosts.ts` needs no installed dependencies; `check-programs.ts` needs the scripts package's `typescript-legacy`, and `check-dependencies.ts` reads the installed packages, so both run after `vp i`.
 
 ## When a source check is red
 

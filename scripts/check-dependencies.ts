@@ -281,6 +281,8 @@ export interface RuntimePackage {
   readonly name: string;
   // Each feature with where it shows: a file and line in the installed package, or the lockfile.
   readonly features: ReadonlyMap<string, string>;
+  // Lockfile keys of versions that are not installed, whose files therefore could not be read.
+  readonly missing: ReadonlyArray<string>;
 }
 
 // Each run-time package by name with the union of its versions' features. A platform package is
@@ -305,21 +307,25 @@ export function collectRuntimePackages(lock: Lockfile): ReadonlyArray<RuntimePac
     const key = packageKey(snapshot);
     dirsByPackage.set(key, (dirsByPackage.get(key) ?? new Set()).add(dir));
   }
-  const byName = new Map<string, Map<string, string>>();
+  const byName = new Map<string, { features: Map<string, string>; missing: Array<string> }>();
   for (const pkg of closure) {
-    const features = byName.get(pkg.name) ?? new Map<string, string>();
-    byName.set(pkg.name, features);
+    const found = byName.get(pkg.name) ?? { features: new Map<string, string>(), missing: [] };
+    byName.set(pkg.name, found);
     if (pkg.platform) {
-      features.set("platform", `pnpm-lock.yaml (${pkg.key})`);
+      found.features.set("platform", `pnpm-lock.yaml (${pkg.key})`);
       continue;
     }
-    for (const dir of dirsByPackage.get(pkg.key) ?? []) {
+    const dirs = dirsByPackage.get(pkg.key);
+    if (dirs === undefined) found.missing.push(pkg.key);
+    for (const dir of dirs ?? []) {
       for (const [feature, where] of featuresOfFiles(readPackageFiles(dir))) {
-        if (!features.has(feature)) features.set(feature, NodePath.relative(repoRoot, where));
+        if (!found.features.has(feature)) {
+          found.features.set(feature, NodePath.relative(repoRoot, where));
+        }
       }
     }
   }
-  return [...byName].map(([name, features]) => ({ name, features }));
+  return [...byName].map(([name, found]) => ({ name, ...found }));
 }
 
 export function checkDependencies(
@@ -361,6 +367,13 @@ export function checkDependencies(
   );
   const flagged = new Set<string>();
   for (const pkg of packages) {
+    for (const key of pkg.missing) {
+      problems.push({
+        location: "pnpm-lock.yaml",
+        found: `run-time dependency "${key}" is not installed, so its files could not be read`,
+        action: "install dependencies with `vp i` before running this check",
+      });
+    }
     if (pkg.features.size === 0) continue;
     flagged.add(pkg.name);
     const entry = npmEntries.get(pkg.name);

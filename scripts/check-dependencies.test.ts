@@ -203,15 +203,28 @@ describe("check-dependencies", () => {
         ["http", "ws/a.js:1"],
         ["net", "ws/b.js:2"],
       ]),
+      missing: [],
     };
 
     it("passes when every feature is listed", () => {
       expect(checkDependencies([ws], ["serde"], entries)).toEqual([]);
     });
 
+    it("fails on a run-time dependency that is not installed", () => {
+      const absent = { name: "beacon", features: new Map(), missing: ["beacon@1.0.0"] };
+      expect(checkDependencies([ws, absent], ["serde"], entries)).toEqual([
+        {
+          location: "pnpm-lock.yaml",
+          found:
+            'run-time dependency "beacon@1.0.0" is not installed, so its files could not be read',
+          action: "install dependencies with `vp i` before running this check",
+        },
+      ]);
+    });
+
     it("fails on a new run-time dependency that shows a feature", () => {
       const problems = checkDependencies(
-        [ws, { name: "beacon", features: new Map([["https", "beacon/index.js:4"]]) }],
+        [ws, { name: "beacon", features: new Map([["https", "beacon/index.js:4"]]), missing: [] }],
         ["serde"],
         entries,
       );
@@ -228,6 +241,7 @@ describe("check-dependencies", () => {
       const grown = {
         name: "ws",
         features: new Map([...ws.features, ["child_process", "ws/c.js:9"]]),
+        missing: [],
       };
       expect(checkDependencies([grown], ["serde"], entries).map((p) => p.found)).toEqual([
         '"ws" now also shows child_process',
@@ -255,7 +269,7 @@ describe("check-dependencies", () => {
       );
       expect(
         checkDependencies(
-          [ws, { name: "quiet", features: new Map([["http", "q.js:1"]]) }],
+          [ws, { name: "quiet", features: new Map([["http", "q.js:1"]]), missing: [] }],
           ["serde"],
           stale,
         ).map((problem) => `${problem.location} ${problem.found}`),

@@ -93,16 +93,16 @@ apps/server/src/background/KeepAwake.ts#<module> The keep-awake command for this
 apps/server/src/cli/automaticPort.ts#<module> netstat.exe in WSL, at the path wslpath returns.
 apps/server/src/mcp/AgentMcpServers.ts#jsonEntry Reads an MCP server definition from a CLI's configuration for display; the CLI starts it, z3code does not.
 apps/server/src/mcp/AgentMcpServers.ts#parseCodexToml Reads an MCP server definition from Codex's configuration for display; Codex starts it, z3code does not.
-apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts#<module> The Claude Code CLI path from the provider settings, wrapped in its agent scope.
+apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts#<module> The Claude Code CLI path from the provider settings, wrapped in its agent scope, and on Windows started through the spawn worker pool with the command the Claude agent SDK gives.
 apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts#runClaudeWorker z3code's own runtime running its Claude history worker.
 apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts#CodexAdapterV2.makeCodexAppServerSpawnCommand The Codex CLI path from the provider settings, wrapped in its agent scope, for `codex app-server`.
 apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts#CodexAdapterV2.open The Codex CLI path from the provider settings.
-apps/server/src/os-jank.ts#readLoginShellOutput The user's login shell, to read PATH and other variables the CLIs need.
-apps/server/src/os-jank.ts#readSlowLoginShellEnvironment The user's login shell when the first read timed out.
+apps/server/src/os-jank.ts#hydratePosixPath The user's login shell from SHELL, then the system's usual shells, to read PATH at startup.
+apps/server/src/os-jank.ts#readLoginShellVariables The user's login shell from SHELL, to read variables a CLI needs.
+apps/server/src/os-jank.ts#refreshPathFromLoginShell The user's login shell from SHELL, to read PATH again.
 apps/server/src/process/NonBlockingSpawner.ts#<module> The spawner behind every Effect command: it runs the command it is given, through /usr/bin/env or /bin/sh when the command asks for that.
 apps/server/src/process/PortScanner.ts#PortDiscovery.withWindowsProcessNames tasklist.exe from System32.
 apps/server/src/process/SpawnWorker.ts#<module> The inline worker that runs child_process.spawn for the commands the spawn worker pool is given.
-apps/server/src/process/SpawnWorker.ts#SpawnWorker.spawn Hands a command to the spawn worker; the command comes from its caller.
 apps/server/src/process/agentScope.ts#<module> systemctl at the path resolved from PATH.
 apps/server/src/process/agentScope.ts#AgentScope.kill systemctl at the path resolved from PATH.
 apps/server/src/process/agentScope.ts#AgentScope.stop systemctl at the path resolved from PATH.
@@ -116,11 +116,9 @@ apps/server/src/process/externalLauncher.ts#externalLauncher.launchEditorProcess
 apps/server/src/process/externalLauncher.ts#externalLauncher.launchProcess The opener chosen for the platform (open, xdg-open, explorer.exe, PowerShell or the default browser) or the user's editor.
 apps/server/src/process/externalLauncher.ts#externalLauncher.queryWindowsRegistryValue reg.exe from System32.
 apps/server/src/process/launchedChild.ts#makeLaunch The Claude Code CLI that the Claude agent SDK asks z3code's spawn hook to start.
-apps/server/src/process/launchedChild.ts#spawnNative The Claude Code CLI that the Claude agent SDK asks to start, when no spawner is given.
 apps/server/src/process/windowsProcessEnvironment.ts#windowsProcessEnvironment.query PowerShell from System32, to read a process's parent and command line.
 apps/server/src/process/windowsShellOpen.ts#makeWorkerOpener z3code's own runtime running its `__shell-open` helper.
 apps/server/src/process/windowsShellOpen.ts#start z3code's own runtime running its `__shell-open` helper.
-apps/server/src/process/windowsVerbatimSpawn.ts#spawnDetachedVerbatim The Windows opener or editor externalLauncher chose, started with its arguments as given.
 apps/server/src/processRunner.ts#processRunner.runProcessCore The program in its caller's `{ command, args }`, which the check reads at each caller.
 apps/server/src/provider/AntigravityInstallation.ts#AntigravityInstallation.runExternalProbeCommand The Antigravity CLI path, to print its version.
 apps/server/src/provider/ClaudeProvider.ts#runClaudeCommand The Claude Code CLI path from the provider settings, to print its version.
@@ -152,8 +150,6 @@ packages/provider-pi/src/server/status.ts#PiProviderStatus.runPiVersionCommand T
 packages/provider-pi/src/server/textGeneration.ts#PiTextGeneration.runPiJson The Pi CLI path from the provider settings, for an optional generated title.
 packages/secret-provider-onepassword/src/server/driver.ts#OnePasswordDriver.runOnePassword The 1Password CLI `op`, to read a secret reference the user configured; this secret provider is still to be removed.
 packages/shared/src/AgentScope.ts#wrap The default agent scope returns the program its caller names unchanged.
-packages/shared/src/shell.ts#execWindowsEnvironmentProbe The Windows shell its caller names, to read environment variables.
-packages/shared/src/shell.ts#readEnvironmentFromLoginShell The user's login shell, to read PATH and other variables.
 packages/shared/src/shell.ts#shell.readEnvironmentFromWindowsShell The user's Windows shell, to read PATH and other variables.
 scripts/check-changed.ts#vp vp or another tool the changed-files check runs for a developer.
 scripts/dev-runner.ts#dev-runner.runDevRunnerWithInput The dev runner's own command for a developer.
@@ -204,7 +200,14 @@ apps/server/src/assets/NativeAppIconResolver.ts#NativeAppIconResolver.commandOut
 apps/server/src/environment/ServerEnvironmentLabel.ts#runFriendlyLabelCommand runFriendlyLabelCommand 0.command Runs a tool that reads the machine's friendly name.
 apps/server/src/environment/ServerEnvironmentMachine.ts#runMachineProbe runProbe 0.command Runs a tool that reads the machine's model.
 apps/server/src/noCopyOnWrite.ts#run run 0 Runs the btrfs attribute tool.
+apps/server/src/os-jank.ts#readLoginShellOutput readLoginShellOutput 0 Runs a login shell to read PATH and other variables the CLIs need.
+apps/server/src/os-jank.ts#readSlowLoginShellEnvironment readSlowLoginShellEnvironment 0 Runs a login shell again, with a longer timeout, when the first read timed out.
+apps/server/src/process/SpawnWorker.ts#SpawnWorker.spawn spawnPiped 0 Starts a Windows program with piped output through the spawn worker pool.
 apps/server/src/process/agentScope.ts#run run 0 Runs systemctl or systemd-run with a short timeout.
+apps/server/src/process/launchedChild.ts#spawnNative spawnNative 0 Starts the Claude Code CLI that the Claude agent SDK asks for when no spawner is given; the adapter passes it as a value, so its calls go by another name.
+apps/server/src/process/windowsVerbatimSpawn.ts#spawnDetachedVerbatim spawnDetachedVerbatim 0 Starts the Windows opener or editor externalLauncher chose with its arguments as given; it is reached through a service reference.
+packages/shared/src/shell.ts#execWindowsEnvironmentProbe execWindowsEnvironmentProbe 0 Runs a Windows shell to read environment variables; it is the default runner of readEnvironmentFromWindowsShell.
+packages/shared/src/shell.ts#readEnvironmentFromLoginShell readEnvironmentFromLoginShell 0 Runs a login shell to read PATH and other variables.
 apps/server/src/process/windowsTcpListeners.ts#runNetstat queryWindowsTcpListeners 1 Runs netstat to list listening ports on Windows.
 scripts/metrics/core/run.ts#output output 0 The metrics scripts' helper that runs a tool and returns its output.
 scripts/scenarios/shell.ts#scenario.run run 0 The helper the scenario and metrics scripts use to start a program.

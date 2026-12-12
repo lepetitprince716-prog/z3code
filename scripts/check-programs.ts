@@ -112,6 +112,28 @@ function collectBindings(source: ts.SourceFile): Bindings {
   >();
   const importedNames = new Map<string, string>();
   const namespaceImports = new Map<string, string>();
+  // A value that is a start function under another name: `Proc.spawn`, `spawn`, `promisify(execFile)`
+  // or `spawn.bind(null)`.
+  const functionAlias = (node: ts.Expression): { module: ModuleKind; name: string } | undefined => {
+    const expression = stripExpression(node);
+    if (ts.isIdentifier(expression)) return functions.get(expression.text);
+    if (ts.isPropertyAccessExpression(expression)) {
+      const owner = stripExpression(expression.expression);
+      const module = ts.isIdentifier(owner) ? namespaces.get(owner.text) : undefined;
+      if (module !== undefined && apiNames(module).has(expression.name.text)) {
+        return { module, name: expression.name.text };
+      }
+      return undefined;
+    }
+    if (ts.isCallExpression(expression) && expression.arguments[0] !== undefined) {
+      const callee = stripExpression(expression.expression);
+      if (/(^|\.)promisify$/.test(callee.getText())) return functionAlias(expression.arguments[0]);
+      if (ts.isPropertyAccessExpression(callee) && callee.name.text === "bind") {
+        return functionAlias(callee.expression);
+      }
+    }
+    return undefined;
+  };
   const bindPattern = (pattern: ts.ObjectBindingPattern, module: ModuleKind) => {
     for (const element of pattern.elements) {
       if (!ts.isIdentifier(element.name)) continue;
@@ -176,15 +198,9 @@ function collectBindings(source: ts.SourceFile): Bindings {
       if (module !== undefined) {
         if (ts.isIdentifier(node.name)) namespaces.set(node.name.text, module);
         else if (ts.isObjectBindingPattern(node.name)) bindPattern(node.name, module);
-      } else if (
-        ts.isIdentifier(node.name) &&
-        ts.isPropertyAccessExpression(initializer) &&
-        ts.isIdentifier(initializer.expression)
-      ) {
-        const owner = namespaces.get(initializer.expression.text);
-        if (owner !== undefined && apiNames(owner).has(initializer.name.text)) {
-          functions.set(node.name.text, { module: owner, name: initializer.name.text });
-        }
+      } else if (ts.isIdentifier(node.name)) {
+        const alias = functionAlias(initializer);
+        if (alias !== undefined) functions.set(node.name.text, alias);
       }
     }
     if (
@@ -383,8 +399,8 @@ function runsScript(
   return variable || names.some((name) => shellProgram.test(name));
 }
 
-function hasShellOption(call: ts.CallExpression): boolean {
-  return call.arguments.some((argument) => {
+function hasShellOption(args: ReadonlyArray<ts.Expression>): boolean {
+  return args.some((argument) => {
     const object = stripExpression(argument);
     return (
       ts.isObjectLiteralExpression(object) &&
@@ -459,6 +475,23 @@ function findInScript(file: SourceFile, wrappers: ReadonlyArray<Wrapper>): Array
       }
     }
     return undefined;
+  };
+  // `spawn(...)`, or the same function through `.call(thisArg, ...)` or `.apply(thisArg, [...])`.
+  const startCall = (call: ts.CallExpression) => {
+    const direct = apiOf(call.expression);
+    if (direct !== undefined) return { api: direct, args: call.arguments };
+    const callee = stripExpression(call.expression);
+    if (!ts.isPropertyAccessExpression(callee) || !/^(?:call|apply)$/.test(callee.name.text)) {
+      return undefined;
+    }
+    const api = apiOf(callee.expression);
+    if (api === undefined) return undefined;
+    if (callee.name.text === "call") return { api, args: call.arguments.slice(1) };
+    const list = call.arguments[1] === undefined ? undefined : stripExpression(call.arguments[1]);
+    return {
+      api,
+      args: list !== undefined && ts.isArrayLiteralExpression(list) ? list.elements : [],
+    };
   };
   // A wrapper is called by name in its own file, or through an import of its module, matched by
   // the module's file name because the scan does not resolve package paths.
@@ -547,22 +580,23 @@ function findInScript(file: SourceFile, wrappers: ReadonlyArray<Wrapper>): Array
         );
       }
     } else if (ts.isCallExpression(node)) {
-      const api = apiOf(node.expression);
-      if (api !== undefined) {
+      const start = startCall(node);
+      if (start !== undefined) {
+        const { api, args } = start;
         if (api.module === "child_process" && api.name === "fork") {
-          record(node, ts.factory.createStringLiteral("process.execPath"), hasShellOption(node));
+          record(node, ts.factory.createStringLiteral("process.execPath"), hasShellOption(args));
         } else if (
           api.module === "effect" &&
-          node.arguments[0] !== undefined &&
-          ts.isObjectLiteralExpression(stripExpression(node.arguments[0]))
+          args[0] !== undefined &&
+          ts.isObjectLiteralExpression(stripExpression(args[0]))
         ) {
           // `make(options)` returns a template tag; the tagged template is the start point.
         } else {
           const shell =
             (api.module === "child_process" && shellFunctions.has(api.name)) ||
-            hasShellOption(node) ||
-            runsScript(node.arguments[0], node.arguments[1], bindings.constants);
-          record(node, node.arguments[0], shell);
+            hasShellOption(args) ||
+            runsScript(args[0], args[1], bindings.constants);
+          record(node, args[0], shell);
         }
       } else {
         const name = calleeName(node.expression);
@@ -575,7 +609,7 @@ function findInScript(file: SourceFile, wrappers: ReadonlyArray<Wrapper>): Array
             wrapper.argument.length === 1 &&
             program !== undefined &&
             runsScript(program, node.arguments[position + 1], bindings.constants);
-          record(node, program, hasShellOption(node) || script);
+          record(node, program, hasShellOption(node.arguments) || script);
         }
       }
     }

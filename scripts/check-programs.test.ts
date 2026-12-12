@@ -66,6 +66,14 @@ describe("check-programs", () => {
       "a property alias",
       'import * as Proc from "node:child_process";\nconst go = Proc.spawn;\ngo("curl");',
     ],
+    ["a function alias", `${childProcess}const go = spawn;\ngo("curl");`],
+    [
+      "promisify",
+      'import { execFile } from "node:child_process";\nconst run = NodeUtil.promisify(execFile);\nrun("curl", []);',
+    ],
+    ["bind", `${childProcess}const go = spawn.bind(null);\ngo("curl");`],
+    ["call", `${childProcess}spawn.call(null, "curl", []);`],
+    ["apply", `${childProcess}spawn.apply(null, ["curl", []]);`],
     [
       "a createRequire result",
       'const load = createRequire(import.meta.url);\nconst cp = load("node:child_process");\ncp.spawn("curl");',
