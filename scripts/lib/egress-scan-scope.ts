@@ -31,7 +31,11 @@ const scopeExcludes: ReadonlyArray<ScopeRule> = [
   },
   { pattern: /\.fixture\.[a-z]+$|\.testFixtures\.ts$/, reason: "test fixtures" },
   { pattern: /^packages\/provider-testing\//, reason: "the provider test harness package" },
-  { pattern: /^scripts\/scenarios\//, reason: "end-to-end scenarios run by their own runner" },
+  {
+    // shell.ts stays in: the metrics and scenario scripts start their programs through it.
+    pattern: /^scripts\/scenarios\/(?!shell\.ts$)/,
+    reason: "end-to-end scenarios run by their own runner",
+  },
   { pattern: /\.ndjson$/, reason: "recorded provider transcripts" },
   {
     pattern: /^scripts\/allowed-(hosts|programs|dependencies)\.txt$/,
