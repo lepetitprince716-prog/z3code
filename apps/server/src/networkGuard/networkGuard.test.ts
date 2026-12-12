@@ -9,6 +9,7 @@ import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
+import * as NodeWorkerThreads from "node:worker_threads";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { installDirectHttpAgents } from "../outboundHttp.ts";
@@ -243,5 +244,64 @@ describe("connections the guard lets through", () => {
     expect(codeOf(await failure(() => fetch(`http://peer.test:${port}/again`)))).toBe(
       NETWORK_REFUSED,
     );
+  });
+});
+
+// Knows nothing of the guard. 0.0.0.0 is not loopback, yet without a guard the connection would
+// stay on this machine and reach the test server.
+const WORKER_BODY = `
+const attempt = (host) =>
+  new Promise((resolve) => {
+    const socket = connect(workerData.port, host);
+    socket.on("connect", () => {
+      socket.destroy();
+      resolve("connected");
+    });
+    socket.on("error", (error) => resolve(error.code));
+  });
+(async () => {
+  parentPort.postMessage({
+    elsewhere: await attempt("0.0.0.0"),
+    loopback: await attempt("127.0.0.1"),
+    execArgv: process.execArgv,
+  });
+})();
+`;
+
+describe("worker threads started after the guard", () => {
+  const workerFile = NodePath.join(socketDirectory, "worker.mjs");
+  NodeFS.writeFileSync(
+    workerFile,
+    `import { connect } from "node:net";\nimport { parentPort, workerData } from "node:worker_threads";\n${WORKER_BODY}`,
+  );
+  const evalSource = `const { connect } = require("node:net");\nconst { parentPort, workerData } = require("node:worker_threads");\n${WORKER_BODY}`;
+  const run = (worker: NodeWorkerThreads.Worker) =>
+    new Promise<{ elsewhere: unknown; loopback: unknown; execArgv: Array<string> }>(
+      (resolve, reject) => {
+        worker.once("message", resolve).once("error", reject);
+      },
+    ).finally(() => worker.terminate());
+
+  it.each([
+    ["a file worker", () => new NodeWorkerThreads.Worker(workerFile, { workerData: { port } })],
+    [
+      "an inline worker",
+      () => new NodeWorkerThreads.Worker(evalSource, { eval: true, workerData: { port } }),
+    ],
+  ])("%s refuses what is not loopback and still reaches loopback", async (_name, start) => {
+    const result = await run(start());
+    expect(result.elsewhere).toBe(NETWORK_REFUSED);
+    expect(result.loopback).toBe("connected");
+  });
+
+  it("a file worker keeps the execArgv its caller passed", async () => {
+    const result = await run(
+      new NodeWorkerThreads.Worker(workerFile, {
+        workerData: { port },
+        execArgv: ["--no-warnings"],
+      }),
+    );
+    expect(result.execArgv[0]).toBe("--no-warnings");
+    expect(result.elsewhere).toBe(NETWORK_REFUSED);
   });
 });
