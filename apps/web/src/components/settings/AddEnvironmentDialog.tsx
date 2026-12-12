@@ -106,13 +106,26 @@ export function AddEnvironmentDialog({
     setIsAddingSavedBackend(true);
     onErrorChange(null);
     const session = savedBackendSessionRef.current;
+    const reportError = (message: string) => {
+      onErrorChange(message);
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`Could not add backend`,
+          description: message,
+        }),
+      );
+      setIsAddingSavedBackend(false);
+    };
     let fields: ReturnType<typeof parseRemotePairingFields>;
     try {
       fields = parseRemotePairingFields(draft);
       const origin = new URL(resolveRemotePairingTarget(fields).httpBaseUrl).origin;
       if (!directory.includes(origin)) {
         if (!(await directory.add(origin))) {
-          throw new Error(gt`Could not allow this address on the workstation serving this page.`);
+          return reportError(
+            gt`Could not allow this address on the workstation serving this page.`,
+          );
         }
         if (session !== savedBackendSessionRef.current) {
           setIsAddingSavedBackend(false);
@@ -124,20 +137,11 @@ export function AddEnvironmentDialog({
         return;
       }
     } catch (error) {
-      const message =
+      return reportError(
         error instanceof Error
           ? (thrownErrorMessage(error, m) ?? error.message)
-          : gt`Failed to add backend.`;
-      onErrorChange(message);
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: gt`Could not add backend`,
-          description: message,
-        }),
+          : gt`Failed to add backend.`,
       );
-      setIsAddingSavedBackend(false);
-      return;
     }
 
     await finishPairing({ ...draft, ...fields }, false);

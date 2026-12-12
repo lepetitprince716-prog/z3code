@@ -1,59 +1,13 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import {
-  ForwardCompatibleArray,
-  ProjectId,
-  ThreadId,
-  TrimmedNonEmptyString,
-} from "./baseSchemas.ts";
+import { ProjectId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 
-/**
- * MCP servers and skill switches that T3 applies to every provider session.
- *
- * A server here is injected into each session next to the built-in `t3-code`
- * server; T3 never writes a provider's own config files. Servers a provider
- * already loads from its own config keep working untouched.
- */
-
-/**
- * Lowercase letters, digits, `-` and `_`, starting with a letter: the subset
- * every provider accepts as a server key and tool prefix (Claude names tools
- * `mcp__<server>__<tool>`, OpenCode `<server>_<tool>`).
- */
-const MCP_SERVER_NAME_PATTERN = /^[a-z][a-z0-9_-]*$/;
-const MCP_SERVER_NAME_MAX_CHARS = 48;
-/** T3's own server, which every session already gets. */
-const T3_MCP_SERVER_NAME = "t3-code";
-/** Reserved for T3's own servers: Codex also gets a direct-only `t3-code-direct`. */
-const RESERVED_MCP_SERVER_NAMES: ReadonlySet<string> = new Set([
-  T3_MCP_SERVER_NAME,
-  "t3-code-direct",
-]);
-
-export const McpServerName = TrimmedNonEmptyString.check(
-  Schema.isMaxLength(MCP_SERVER_NAME_MAX_CHARS),
-  Schema.isPattern(MCP_SERVER_NAME_PATTERN),
-  Schema.makeFilter((name: string) =>
-    RESERVED_MCP_SERVER_NAMES.has(name) ? `"${name}" is reserved for T3 Code.` : true,
-  ),
-);
-export type McpServerName = typeof McpServerName.Type;
-
-/**
- * An environment variable or HTTP header. A `sensitive` value moves to the secret store;
- * clients see it empty with `valueRedacted`, and sending that back keeps it. After a rename
- * the client sends `storedAs`, the names it was saved under, so the save moves the secret.
- */
 export const McpServerVariable = Schema.Struct({
   name: TrimmedNonEmptyString,
   value: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   sensitive: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  valueRedacted: Schema.optionalKey(Schema.Boolean),
-  storedAs: Schema.optionalKey(
-    Schema.Struct({ server: TrimmedNonEmptyString, variable: TrimmedNonEmptyString }),
-  ),
 });
 export type McpServerVariable = typeof McpServerVariable.Type;
 
@@ -65,114 +19,21 @@ export const McpStdioTransport = Schema.Struct({
 });
 export type McpStdioTransport = typeof McpStdioTransport.Type;
 
-/**
- * A client the user registered with the server's OAuth provider, for servers such as Google's
- * that don't let a client register itself. Its secret is kept like a variable's value.
- */
-export const McpServerOAuth = Schema.Struct({
-  clientId: TrimmedNonEmptyString,
-  /**
-   * The authorization server this client belongs to. Without it, a client with a secret signs in
-   * only at the MCP server's own origin, so a discovery document can't send the secret elsewhere.
-   */
-  issuer: Schema.optionalKey(TrimmedNonEmptyString),
-  /**
-   * The token endpoint, when it isn't on the issuer's origin. A client secret set here goes only
-   * to the issuer's origin or to this exact address.
-   */
-  tokenEndpoint: Schema.optionalKey(TrimmedNonEmptyString),
-  clientSecret: Schema.optionalKey(
-    Schema.Struct({
-      value: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-      sensitive: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-      valueRedacted: Schema.optionalKey(Schema.Boolean),
-      /** The server it was saved under, after a rename. */
-      storedAs: Schema.optionalKey(Schema.Struct({ server: TrimmedNonEmptyString })),
-    }),
-  ),
-});
-export type McpServerOAuth = typeof McpServerOAuth.Type;
-
 export const McpHttpTransport = Schema.Struct({
   type: Schema.Literal("http"),
   url: TrimmedNonEmptyString,
   headers: Schema.Array(McpServerVariable).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
-  oauth: Schema.optionalKey(McpServerOAuth),
 });
 export type McpHttpTransport = typeof McpHttpTransport.Type;
 
 export const McpServerTransport = Schema.Union([McpStdioTransport, McpHttpTransport]);
 export type McpServerTransport = typeof McpServerTransport.Type;
 
-export const McpServerConfig = Schema.Struct({
-  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  transport: McpServerTransport,
-});
-export type McpServerConfig = typeof McpServerConfig.Type;
-
-/**
- * One server in a project's overrides. With a transport it adds a server to
- * the project, or replaces the environment's server of the same name. Without
- * one it only switches the inherited server on or off for the project.
- */
-export const McpServerProjectOverride = Schema.Struct({
-  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  transport: Schema.optionalKey(McpServerTransport),
-});
-export type McpServerProjectOverride = typeof McpServerProjectOverride.Type;
-
-export const McpServers = Schema.Record(McpServerName, McpServerConfig);
-export type McpServers = typeof McpServers.Type;
-
-export const McpServerProjectOverrides = Schema.Record(McpServerName, McpServerProjectOverride);
-export type McpServerProjectOverrides = typeof McpServerProjectOverrides.Type;
-
-/**
- * Skills switched off on the environment, by the name agents invoke them
- * with. A name rather than a path: the same skill is reached through several
- * folders (symlinked into each provider's directory, or a worktree's copy of
- * the repo), and a provider only ever sees one of them.
- */
-export const DisabledSkills = ForwardCompatibleArray(TrimmedNonEmptyString);
-export type DisabledSkills = typeof DisabledSkills.Type;
-
-/**
- * A project's per-skill switches, keyed by skill name. `true` turns a skill
- * off for the project; `false` turns one the environment disabled back on.
- * An absent name inherits.
- */
-export const DisabledSkillsProjectOverride = Schema.Record(TrimmedNonEmptyString, Schema.Boolean);
-export type DisabledSkillsProjectOverride = typeof DisabledSkillsProjectOverride.Type;
-
-/**
- * A thread's own switches, by name. `true` turns a server or skill on for the
- * thread even where settings have it off; `false` turns it off. An absent
- * name follows settings, and a name this environment doesn't define is
- * skipped: a thread switches servers, it never defines one.
- */
+/** Historical thread events may carry these switches. */
 export const ThreadToolOverrides = Schema.Struct({
   mcpServers: Schema.optionalKey(Schema.Record(TrimmedNonEmptyString, Schema.Boolean)),
-  skills: Schema.optionalKey(Schema.Record(TrimmedNonEmptyString, Schema.Boolean)),
 });
 export type ThreadToolOverrides = typeof ThreadToolOverrides.Type;
-
-/** An MCP server as a provider session receives it: secrets materialized, enabled only. */
-export interface ResolvedMcpServer {
-  readonly name: McpServerName;
-  readonly transport: McpServerTransport;
-}
-
-/** Variables as a provider needs them; a redacted value that never materialized is dropped. */
-export function mcpServerVariableRecord(
-  variables: ReadonlyArray<McpServerVariable>,
-): Record<string, string> {
-  const record: Record<string, string> = {};
-  for (const variable of variables) {
-    if (variable.valueRedacted === true && variable.value.length === 0) continue;
-    record[variable.name] = variable.value;
-  }
-  return record;
-}
 
 /** What a row shows for a server: its command line or URL, never a secret. */
 export function mcpServerTransportSummary(transport: McpServerTransport): string {
@@ -184,37 +45,22 @@ export function mcpServerTransportSummary(transport: McpServerTransport): string
 // ── Listing ──────────────────────────────────────────────────────────
 
 export const AgentToolsListInput = Schema.Struct({
-  /** Report what this thread's sessions get, its overrides included. */
+  /** Use this thread's workspace for skill discovery. */
   threadId: Schema.optional(ThreadId),
   /** Without a thread: what a new thread in this project gets. */
   projectId: Schema.optional(ProjectId),
 });
 export type AgentToolsListInput = typeof AgentToolsListInput.Type;
 
-export const AgentToolsMcpServer = Schema.Struct({
-  name: McpServerName,
-  /** Its command line or URL, never a secret. */
-  summary: Schema.String,
-  definedBy: Schema.Literals(["settings", "project"]),
-  /** On before the thread's overrides apply. */
-  settingsEnabled: Schema.Boolean,
-  /** On for the thread's sessions. */
-  enabled: Schema.Boolean,
-});
-export type AgentToolsMcpServer = typeof AgentToolsMcpServer.Type;
-
 export const AgentToolsSkill = Schema.Struct({
   name: Schema.String,
   description: Schema.optionalKey(Schema.String),
   /** The provider instances whose agents can load it. */
   providers: Schema.Array(ProviderInstanceId),
-  settingsEnabled: Schema.Boolean,
-  enabled: Schema.Boolean,
 });
 export type AgentToolsSkill = typeof AgentToolsSkill.Type;
 
 export const AgentToolsList = Schema.Struct({
-  mcpServers: Schema.Array(AgentToolsMcpServer),
   skills: Schema.Array(AgentToolsSkill),
 });
 export type AgentToolsList = typeof AgentToolsList.Type;
@@ -244,20 +90,15 @@ export const AgentMcpServerSource = Schema.Struct({
 });
 export type AgentMcpServerSource = typeof AgentMcpServerSource.Type;
 
-/**
- * A server an agent loads from its own config, as T3 would save it. Written environment and
- * header values stay behind: they are left empty and sensitive for the user to enter, while
- * `${NAME}` references come along as they are.
- */
 export const AgentMcpServer = Schema.Struct({
-  /** The agent's name for it, which T3 may not accept as is. */
+  /** The server name in the agent configuration. */
   name: Schema.String,
-  /** Absent when T3 can't run it: `sse` servers predate the HTTP transport T3 speaks. */
+  /** Legacy SSE entries have no transport summary. */
   transport: Schema.optionalKey(McpServerTransport),
   unsupported: Schema.optionalKey(Schema.Literal("sse")),
-  /** Variables and headers whose written values the user enters again. */
+  /** Variables and headers with redacted values. */
   valuesToEnter: Schema.Array(Schema.String),
-  /** Settings T3 keeps no place for, such as a working folder or timeouts. */
+  /** Settings omitted from the summary. */
   dropped: Schema.Array(Schema.String),
   sources: Schema.Array(AgentMcpServerSource),
 });
@@ -265,21 +106,3 @@ export type AgentMcpServer = typeof AgentMcpServer.Type;
 
 export const AgentMcpServers = Schema.Struct({ servers: Schema.Array(AgentMcpServer) });
 export type AgentMcpServers = typeof AgentMcpServers.Type;
-
-/** A name T3 accepts for a server an agent named `name`, unused among `taken`. */
-export function suggestMcpServerName(name: string, taken: ReadonlySet<string>): string {
-  const base =
-    name
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]+/g, "-")
-      .replace(/^[^a-z]+/, "")
-      .replace(/-+$/, "")
-      .slice(0, MCP_SERVER_NAME_MAX_CHARS) || "server";
-  const free = (candidate: string) =>
-    !taken.has(candidate) && !RESERVED_MCP_SERVER_NAMES.has(candidate);
-  if (free(base)) return base;
-  for (let suffix = 2; ; suffix += 1) {
-    const candidate = `${base.slice(0, MCP_SERVER_NAME_MAX_CHARS - String(suffix).length - 1)}-${suffix}`;
-    if (free(candidate)) return candidate;
-  }
-}

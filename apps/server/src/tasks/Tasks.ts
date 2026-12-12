@@ -3,7 +3,6 @@ import {
   DEFAULT_PROVIDER_INTERACTION_MODE,
   ThreadId,
   TasksError,
-  type BeadsTaskAssignment,
   type BeadsTaskDeferResult,
   type OrchestrationV2DomainEvent,
   type Project,
@@ -57,7 +56,7 @@ export class Tasks extends Context.Service<
     /** The claim a thread was assigned, for notes on the task's home workstation; its writes stay guarded on the actor. */
     readonly findAssignment: (
       threadId: ThreadId,
-    ) => Effect.Effect<Option.Option<BeadsTaskAssignment>>;
+    ) => Effect.Effect<Option.Option<TaskAssignments.TaskAssignmentRecord>>;
     /** Follows the assigned thread: a question blocks the task, a failure or stop releases it. */
     readonly handle: (event: OrchestrationV2DomainEvent) => Effect.Effect<void>;
     readonly start: <E>(
@@ -351,6 +350,29 @@ const make = Effect.gen(function* () {
     if (Option.isNone(found)) return;
     const record = found.value;
     if (record.state === "ended") return;
+
+    if (event.type === "turn-item.updated" && event.payload.type === "workstation_handoff") {
+      const { card, direction, targetThreadId, updates } = event.payload.handoff;
+      if (
+        direction !== "outgoing" ||
+        !targetThreadId ||
+        card.task?.id !== record.taskId ||
+        card.task.home !== card.from.environmentId
+      )
+        return;
+      const last = updates.at(-1);
+      if (last && last.status !== "returned") return;
+      const target = `${card.to.environmentId}, thread ${targetThreadId}`;
+      yield* beads.appendNote({
+        directory: record.directory,
+        taskId: record.taskId,
+        actor: record.actor,
+        text: last
+          ? `Returned from ${target}: ${BeadsTasks.firstLine(last.note)}`
+          : `Sent to ${target}`,
+      });
+      return;
+    }
 
     if (event.type === "runtime-request.updated") {
       if (event.payload.kind !== "user_input") return;

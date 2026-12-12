@@ -256,7 +256,7 @@ const makeHarness = Effect.fn("makeAntigravityDriverHarness")(function* (
       { name: "GEMINI_HOME", value: "/must-not-be-used" },
       { name: "BROWSER", value: "must-not-run" },
       ...(options.environment ?? []),
-    ].map((variable) => ({ ...variable, sensitive: false })),
+    ].map((variable) => ({ ...variable })),
   }).pipe(
     Effect.provide(layerInstallation),
     Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, observedSpawner),

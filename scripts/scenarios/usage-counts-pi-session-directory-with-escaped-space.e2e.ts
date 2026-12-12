@@ -60,9 +60,7 @@ test(
                 binaryPath: path.join(T3_HOME, "bin", "no-model"),
                 launchArgs: "--session-dir " + sessionDir.replaceAll(" ", "\\ "),
               },
-              environment: [
-                { name: "PI_CODING_AGENT_SESSION_DIR", value: controlDir, sensitive: false },
-              ],
+              environment: [{ name: "PI_CODING_AGENT_SESSION_DIR", value: controlDir }],
             },
           },
         });

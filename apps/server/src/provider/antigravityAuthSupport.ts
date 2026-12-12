@@ -89,14 +89,12 @@ export interface AntigravityProfile {
 
 export interface AntigravityAuthConfig {
   readonly authMethod: AntigravityAuthMethod;
-  readonly apiKey: string;
   readonly gcpProject: string;
   readonly gcpLocation: string;
 }
 
 const ANTIGRAVITY_PERSONAL_AUTH: AntigravityAuthConfig = {
   authMethod: "oauth-personal",
-  apiKey: "",
   gcpProject: "",
   gcpLocation: "",
 };
@@ -114,7 +112,10 @@ export function antigravityAuthLabel(authMethod: AntigravityAuthMethod): string 
   }
 }
 
-export function antigravityAuthConfigIssue(auth: AntigravityAuthConfig): string | null {
+export function antigravityAuthConfigIssue(
+  auth: AntigravityAuthConfig,
+  env: NodeJS.ProcessEnv,
+): string | null {
   switch (auth.authMethod) {
     case "oauth-personal":
       return null;
@@ -123,11 +124,11 @@ export function antigravityAuthConfigIssue(auth: AntigravityAuthConfig): string 
         ? null
         : "Gemini Enterprise needs a GCP project and location in the Antigravity provider settings.";
     case "gemini-api-key":
-      return auth.apiKey ? null : "Enter a Gemini API key in the Antigravity provider settings.";
+      return env.GEMINI_API_KEY ? null : "Set GEMINI_API_KEY in the server environment.";
     case "agent-platform":
-      return auth.apiKey || (auth.gcpProject && auth.gcpLocation)
+      return env.GOOGLE_API_KEY || (auth.gcpProject && auth.gcpLocation)
         ? null
-        : "Agent Platform needs an API key, or a GCP project and location, in the Antigravity provider settings.";
+        : "Set GOOGLE_API_KEY or configure a GCP project and location.";
   }
 }
 
@@ -197,10 +198,10 @@ function antigravityEnvironment(
   }
   // Put the GCP pair in settings.json because GOOGLE_API_KEY takes precedence in the environment.
   const credential =
-    auth.authMethod === "gemini-api-key" && auth.apiKey
-      ? { GEMINI_API_KEY: auth.apiKey }
-      : auth.authMethod === "agent-platform" && auth.apiKey
-        ? { GOOGLE_API_KEY: auth.apiKey }
+    auth.authMethod === "gemini-api-key" && baseEnv.GEMINI_API_KEY
+      ? { GEMINI_API_KEY: baseEnv.GEMINI_API_KEY }
+      : auth.authMethod === "agent-platform" && baseEnv.GOOGLE_API_KEY
+        ? { GOOGLE_API_KEY: baseEnv.GOOGLE_API_KEY }
         : {};
   return {
     ...environment,

@@ -595,7 +595,7 @@ export function LinkEnvironmentDialog({
                     // Machines found after typing began must not hide the address being typed.
                     if (choice === null) setChoice(ANOTHER_ADDRESS);
                   }}
-                  placeholder="https://box.example.ts.net"
+                  placeholder="https://workstation.example"
                   disabled={busy}
                   autoFocus={machines.length === 0}
                   nativeInput

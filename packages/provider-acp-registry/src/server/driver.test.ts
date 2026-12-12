@@ -13,6 +13,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 
 import * as AcpRegistryRuntimeCoordinator from "./AcpRegistryRuntimeCoordinator.ts";
 import * as AcpRegistrySupport from "./AcpRegistrySupport.ts";
@@ -472,8 +473,22 @@ it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) =
       );
       expect(yield* instance.snapshot.getSnapshot).toMatchObject({
         installed: false,
-        message: "Checking ACP Registry agent readiness...",
+        message: "This ACP agent has not been checked yet.",
       });
+      const live = yield* Stream.toPull(
+        instance.snapshot.streamChanges.pipe(
+          Stream.filter((snapshot) => snapshot.models.some((model) => model.slug === "live")),
+        ),
+      );
+      const coordinator = yield* AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator;
+      yield* coordinator.publishLiveConfiguration(
+        identity.instanceId,
+        normalizeAcpRegistryLiveConfiguration([], undefined, {
+          currentModelId: "live",
+          availableModels: [{ modelId: "live", name: "Live" }],
+        }),
+      );
+      expect((yield* live)[0]).toMatchObject({ installed: true, status: "ready" });
     }),
   );
 

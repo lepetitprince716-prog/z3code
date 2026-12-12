@@ -23,7 +23,6 @@ import {
   connectionRouteId,
   connectionRouteLabelText,
   connectionRoutes,
-  isLearned,
   pendingRouteOrder,
 } from "@t3tools/client-runtime/connection";
 import { GripVerticalIcon, PlusIcon, XIcon } from "lucide-react";
@@ -192,10 +191,7 @@ function SortableRouteRow({
           ) : null}
         </p>
         {address !== null ? (
-          <p className="truncate text-2xs text-muted-foreground">
-            {address}
-            {isLearned(route) ? ` · ${gt`found automatically`}` : ""}
-          </p>
+          <p className="truncate text-2xs text-muted-foreground">{address}</p>
         ) : null}
         {refused && address !== null ? (
           <p className="text-2xs text-muted-foreground">

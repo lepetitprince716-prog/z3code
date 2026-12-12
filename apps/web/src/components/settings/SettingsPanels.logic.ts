@@ -18,7 +18,6 @@ import {
   normalizeServerBackgroundActivitySettings,
   resolveServerBackgroundActivitySettings,
 } from "@t3tools/shared/backgroundActivitySettings";
-import * as Duration from "effect/Duration";
 import * as Equal from "effect/Equal";
 import { msg } from "gt-react";
 
@@ -56,18 +55,11 @@ export function rememberEnabledProjectGroupingMode(mode: SidebarProjectGroupingM
 }
 
 export function hasChangedBackgroundActivitySettings(
-  settings: Pick<
-    UnifiedSettings,
-    "backgroundActivity" | "backgroundActivityProfile" | "providerHealthRefreshInterval"
-  >,
+  settings: Pick<UnifiedSettings, "backgroundActivity" | "backgroundActivityProfile">,
 ): boolean {
   return (
     !Equal.equals(settings.backgroundActivity, DEFAULT_UNIFIED_SETTINGS.backgroundActivity) ||
-    settings.backgroundActivityProfile !== DEFAULT_UNIFIED_SETTINGS.backgroundActivityProfile ||
-    !Equal.equals(
-      settings.providerHealthRefreshInterval,
-      DEFAULT_UNIFIED_SETTINGS.providerHealthRefreshInterval,
-    )
+    settings.backgroundActivityProfile !== DEFAULT_UNIFIED_SETTINGS.backgroundActivityProfile
   );
 }
 
@@ -120,7 +112,6 @@ export function resolveBackgroundActivityProfileOption(
     profile: "custom",
     baseProfile: resolved.profile,
     overrides: {
-      providerHealthRefreshInterval: resolved.providerHealthRefreshInterval,
       pauseWhenClientLowPower: resolved.pauseWhenClientLowPower,
     },
   });
@@ -159,46 +150,16 @@ export function buildProviderInstanceUpdatePatch(input: {
   };
 }
 
-export const PROVIDER_HEALTH_INTERVAL_STEP_SECONDS = 30;
-
-type BackgroundActivityOverridePatch = Partial<{
-  [K in keyof BackgroundActivitySettings["overrides"]]:
-    | BackgroundActivitySettings["overrides"][K]
-    | undefined;
-}>;
-
-export function durationToSeconds(duration: Duration.Duration): number {
-  return Math.round(Duration.toMillis(duration) / 1_000);
-}
-
-export function normalizeIntervalSeconds(value: number | null, minimum = 0): number {
-  if (value === null || !Number.isFinite(value)) {
-    return minimum;
-  }
-  return Math.max(minimum, Math.round(value));
-}
-
 export function backgroundActivityOverrideSettings(
   current: BackgroundActivitySettings,
-  resolved: ReturnType<typeof resolveServerBackgroundActivitySettings>,
-  overrides: BackgroundActivityOverridePatch,
+  pauseWhenClientLowPower: boolean,
 ) {
-  const nextOverrides: BackgroundActivityOverridePatch = {
-    providerHealthRefreshInterval: resolved.providerHealthRefreshInterval,
-    pauseWhenClientLowPower: resolved.pauseWhenClientLowPower,
-    ...overrides,
-  };
-  for (const [key, value] of Object.entries(nextOverrides)) {
-    if (value === undefined) {
-      delete nextOverrides[key as keyof typeof nextOverrides];
-    }
-  }
   return {
     backgroundActivity: {
       schemaVersion: 1 as const,
       profile: "custom" as const,
       baseProfile: getBackgroundActivityBaseProfile(current),
-      overrides: nextOverrides as BackgroundActivitySettings["overrides"],
+      overrides: { pauseWhenClientLowPower },
     },
   };
 }

@@ -100,7 +100,7 @@ const toTask = ({ updated_at, labels, ...issue }: typeof BdIssue.Type): BeadsTas
 
 export const firstLine = (text: string): string => text.trim().split(/\r?\n/, 1)[0] ?? "";
 
-export const renderActor = (
+const renderActor = (
   template: string,
   input: { readonly provider: string; readonly model: string; readonly threadId: ThreadId },
 ): string => {

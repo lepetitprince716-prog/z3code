@@ -82,25 +82,20 @@ describe("searchSettings", () => {
     }
   });
 
-  it("shows the Tools page in nav and search with or without secret providers", () => {
-    for (const hasSecretProvidersEnvironment of [false, true]) {
-      const navPaths = settingsNavGroups(hasSecretProvidersEnvironment).flatMap(
-        (group) => group.paths,
-      );
-      const searchPaths = searchSettings(
-        "mcp",
-        filterAvailableSettingsSearchItems({
-          hasEnvironment: true,
-          hasProviderSettingsEnvironment: true,
-          canManageLocalBackend: false,
-          isWslSettingsRowVisible: false,
-          hasThreadAutoSettlement: false,
-          hasSecretProvidersEnvironment,
-        }),
-      ).map((item) => item.to);
-      expect(navPaths).toContain("/settings/tools");
-      expect(searchPaths).toContain("/settings/tools");
-    }
+  it("shows the Tools page in nav and search", () => {
+    const navPaths = settingsNavGroups.flatMap((group) => group.paths);
+    const searchPaths = searchSettings(
+      "mcp",
+      filterAvailableSettingsSearchItems({
+        hasEnvironment: true,
+        hasProviderSettingsEnvironment: true,
+        canManageLocalBackend: false,
+        isWslSettingsRowVisible: false,
+        hasThreadAutoSettlement: false,
+      }),
+    ).map((item) => item.to);
+    expect(navPaths).toContain("/settings/tools");
+    expect(searchPaths).toContain("/settings/tools");
   });
 
   it("matches query words across fields and ranks the strongest result first", () => {
@@ -126,7 +121,6 @@ describe("searchSettings", () => {
     const gatedIds = new Set<string>([
       "follow-change-request-templates",
       "network-access",
-      "provider-health-check-interval",
       "review-guide-model",
       "review-guide-instructions",
       "source-control-writing-style",
@@ -160,7 +154,6 @@ describe("searchSettings", () => {
       hasPeerLinkHost: true,
       hasFastWorktreeCheckoutEnvironment: true,
       hasTextGeneratorsEnvironment: true,
-      hasSecretProvidersEnvironment: true,
     }).filter((item) => item.to === "/settings/labs");
 
     const blockedInAllScope = labsItems

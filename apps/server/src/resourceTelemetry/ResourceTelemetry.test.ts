@@ -2,7 +2,11 @@ import type {
   ResourceMonitorProcessSample,
   ResourceMonitorSnapshotEvent,
 } from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -13,7 +17,38 @@ import * as Stream from "effect/Stream";
 
 import * as NativeTelemetryClient from "./NativeTelemetryClient.ts";
 import * as ResourceAttribution from "./ResourceAttribution.ts";
+import * as ResourceMonitorBinary from "./ResourceMonitorBinary.ts";
 import * as ResourceTelemetry from "./ResourceTelemetry.ts";
+
+it.effect(
+  "resolves the packaged monitor even when the environment points to another executable",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped();
+      const bundled = path.join(root, "resource-monitor", "darwin-arm64", "t3-resource-monitor");
+      const override = path.join(root, "other");
+      yield* fs.makeDirectory(path.dirname(bundled), { recursive: true });
+      for (const file of [override, bundled]) {
+        yield* fs.writeFileString(file, "#!/bin/sh\nexit 1\n");
+        yield* fs.chmod(file, 0o755);
+      }
+      const resolved = yield* ResourceMonitorBinary.ResourceMonitorBinary.use(
+        (binary) => binary.resolve,
+      ).pipe(
+        Effect.provide(ResourceMonitorBinary.layer),
+        Effect.provideService(HostProcess.Platform, "darwin"),
+        Effect.provideService(HostProcess.Architecture, "arm64"),
+        Effect.provideService(HostProcess.Environment, { T3CODE_RESOURCE_MONITOR_PATH: override }),
+        Effect.provideService(Path.Path, {
+          ...path,
+          resolve: (_, ...parts) => path.resolve(root, ...parts),
+        }),
+      );
+      expect(resolved).toBe(bundled);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
 
 // ResourceTelemetry classifies process.pid as the server, so fixture PIDs are
 // offsets from it. Fixed PIDs collide whenever the test worker is assigned one.

@@ -16,7 +16,6 @@ function setup(items: ReadonlyArray<SettingsSearchItem> = [THEME_ITEM]) {
 
 vi.mock("./useAvailableSettingsSearchItems", () => ({
   useAvailableSettingsSearchItems: () => settingsSearch.items,
-  useHasSecretProvidersEnvironment: () => false,
 }));
 
 it("ignores composing keys in the search", async () => {

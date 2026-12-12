@@ -1,3 +1,4 @@
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   CommandId,
   MessageId,
@@ -52,7 +53,6 @@ import * as Metrics from "../observability/Metrics.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { OrchestratorDispatchError } from "../orchestration-v2/Orchestrator.ts";
 import { userFacingDispatchErrorMessage } from "../orchestration-v2/UserFacingErrors.ts";
-import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as DueHint from "../scheduling/DueHint.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
@@ -220,7 +220,6 @@ interface ScheduledTaskRow {
   readonly last_run_error: string | null;
   readonly run_count: number;
   readonly webhook_token: string | null;
-  readonly webhook_secret: string | null;
 }
 
 interface WebhookDeliveryRow {
@@ -377,12 +376,13 @@ function webhookPath(taskId: string, token: string): string {
 }
 
 function webhookEndpoint(
-  row: Pick<ScheduledTaskRow, "task_id" | "webhook_token" | "webhook_secret">,
+  row: Pick<ScheduledTaskRow, "task_id" | "webhook_token">,
+  hasSecret: boolean,
 ): ScheduledTask["webhook"] {
   if (row.webhook_token === null) return undefined;
   return {
     path: webhookPath(row.task_id, row.webhook_token),
-    hasSecret: row.webhook_secret !== null,
+    hasSecret,
   };
 }
 
@@ -390,7 +390,10 @@ function webhookEndpoint(
 const decodeRow = Effect.fnUntraced(
   function* (row: ScheduledTaskRow) {
     const schedule = yield* decodeScheduleJson(row.schedule_json);
-    const webhook = schedule.type === "webhook" ? webhookEndpoint(row) : undefined;
+    const webhook =
+      schedule.type === "webhook"
+        ? webhookEndpoint(row, !!schedule.signature?.secretEnv)
+        : undefined;
     const workspaceStrategy = yield* decodeWorkspaceStrategyJson(row.workspace_strategy_json);
     const modelSelection = yield* decodeModelSelectionJson(row.model_selection_json);
     return yield* decodeTask({
@@ -430,12 +433,16 @@ const decodeRow = Effect.fnUntraced(
     ),
 );
 
+const taskColumns = `task_id, title, prompt, enabled, schedule_json, project_id, thread_id,
+  thread_mode, workspace_strategy_json, model_selection_json, runtime_mode, interaction_mode,
+  created_by, creation_source, created_at, updated_at, next_run_at, last_run_at, last_run_status,
+  last_run_error, run_count, webhook_token`;
 export const listDueTasks = Effect.fn("ScheduledTaskService.listDueTasks")(function* (
   now: DateTime.DateTime,
 ) {
   const sql = yield* SqlClient.SqlClient;
   const rows = yield* sql<ScheduledTaskRow>`
-    SELECT * FROM scheduled_tasks
+    SELECT ${sql.literal(taskColumns)} FROM scheduled_tasks
     WHERE enabled = 1 AND next_run_at IS NOT NULL
       AND next_run_at <= ${iso(now)} AND last_run_status <> 'running'
     ORDER BY next_run_at ASC, task_id ASC
@@ -474,7 +481,6 @@ export const layer = Layer.effect(
     const threadManagement = yield* ThreadManagementService.ThreadManagementService;
     const serviceScope = yield* Effect.scope;
     const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
-    const secretRequests = yield* SecretRequests.SecretRequests;
     const scheduler = yield* Scheduler.Scheduler;
     // A folder that is not a Git repository, Scratch included, cannot hold a worktree.
     // Checked at fire time too: rows saved before this fallback, or whose folder has
@@ -519,30 +525,7 @@ export const layer = Layer.effect(
 
     const selectAllRows = () =>
       sql<ScheduledTaskRow>`
-      SELECT
-        task_id,
-        title,
-        prompt,
-        enabled,
-        schedule_json,
-        project_id,
-        thread_id,
-        thread_mode,
-        workspace_strategy_json,
-        model_selection_json,
-        runtime_mode,
-        interaction_mode,
-        created_by,
-        creation_source,
-        created_at,
-        updated_at,
-        next_run_at,
-        last_run_at,
-        last_run_status,
-        last_run_error,
-        run_count,
-        webhook_token,
-        webhook_secret
+      SELECT ${sql.literal(taskColumns)}
       FROM scheduled_tasks
       -- Not updated_at: toggles, runs and edits rewrite it, and clients render
       -- this order as-is, so rows would move under the pointer.
@@ -558,30 +541,7 @@ export const layer = Layer.effect(
 
     const getRows = (id: ScheduledTaskId) =>
       sql<ScheduledTaskRow>`
-      SELECT
-        task_id,
-        title,
-        prompt,
-        enabled,
-        schedule_json,
-        project_id,
-        thread_id,
-        thread_mode,
-        workspace_strategy_json,
-        model_selection_json,
-        runtime_mode,
-        interaction_mode,
-        created_by,
-        creation_source,
-        created_at,
-        updated_at,
-        next_run_at,
-        last_run_at,
-        last_run_status,
-        last_run_error,
-        run_count,
-        webhook_token,
-        webhook_secret
+      SELECT ${sql.literal(taskColumns)}
       FROM scheduled_tasks
       WHERE task_id = ${id}
     `.pipe(NodeSqliteClient.readOnly);
@@ -596,18 +556,6 @@ export const layer = Layer.effect(
       if (row === undefined) return null;
       return yield* decodeRow(row);
     });
-
-    const findWebhookCredentials = (id: ScheduledTaskId) =>
-      getRows(id).pipe(
-        Effect.map((rows) =>
-          rows[0] === undefined
-            ? null
-            : { token: rows[0].webhook_token, secret: rows[0].webhook_secret },
-        ),
-        Effect.mapError((cause) =>
-          taskError("Could not load schedule task.", { taskId: id, cause }),
-        ),
-      );
 
     const newWebhookToken = random.randomBytes(32).pipe(
       Effect.map((bytes) => Buffer.from(bytes).toString("base64url")),
@@ -631,11 +579,7 @@ export const layer = Layer.effect(
       keptSchedule: ScheduledTask["schedule"] | null,
       /** The thread this save unbinds; any other stored thread is kept. */
       unboundThreadId: ThreadId | null,
-      webhook: {
-        readonly token: string | null;
-        readonly secret: string | null;
-        readonly secretChanged: boolean;
-      },
+      webhookToken: string | null,
     ) =>
       sql<{ task_id: string }>`
         INSERT INTO scheduled_tasks (
@@ -660,8 +604,7 @@ export const layer = Layer.effect(
           last_run_status,
           last_run_error,
           run_count,
-          webhook_token,
-          webhook_secret
+          webhook_token
         )
         SELECT
           ${task.id},
@@ -685,8 +628,7 @@ export const layer = Layer.effect(
           ${task.lastRunStatus},
           ${task.lastRunError},
           ${task.runCount},
-          ${webhook.token},
-          ${webhook.secret}
+          ${webhookToken}
         WHERE ${requireExisting ? 0 : 1} = 1
            OR EXISTS (SELECT 1 FROM scheduled_tasks WHERE task_id = ${task.id})
         ON CONFLICT (task_id)
@@ -726,10 +668,6 @@ export const layer = Layer.effect(
           webhook_token = CASE
             WHEN excluded.webhook_token IS NULL THEN NULL
             ELSE COALESCE(scheduled_tasks.webhook_token, excluded.webhook_token)
-          END,
-          webhook_secret = CASE
-            WHEN ${webhook.secretChanged ? 1 : 0} = 1 THEN excluded.webhook_secret
-            ELSE scheduled_tasks.webhook_secret
           END
         RETURNING task_id
       `.pipe(
@@ -1635,6 +1573,11 @@ export const layer = Layer.effect(
                       header: input.schedule.signature.header.toLowerCase(),
                       encoding: input.schedule.signature.encoding,
                       prefix: input.schedule.signature.prefix,
+                      secretEnv:
+                        input.schedule.signature.secretEnv ??
+                        (existingTask?.schedule.type === "webhook"
+                          ? existingTask.schedule.signature?.secretEnv
+                          : undefined),
                     },
               ...(input.schedule.dedupe === undefined
                 ? existingTask?.schedule.type === "webhook" &&
@@ -1654,42 +1597,13 @@ export const layer = Layer.effect(
           : input.schedule.type === "once"
             ? { type: "once", runAt: iso(DateTime.makeUnsafe(input.schedule.runAt)) }
             : input.schedule;
-      const webhook =
-        input.schedule.type === "webhook"
-          ? yield* Effect.gen(function* () {
-              const existing = existingTask === null ? null : yield* findWebhookCredentials(id);
-              const token = existing?.token ?? (yield* newWebhookToken);
-              const signature = input.schedule.type === "webhook" ? input.schedule.signature : null;
-              // A secretRef is a value the user entered for an agent; this
-              // save consumes it, so it cannot be used again. A replay of a
-              // save that already used it keeps the secret that save stored.
-              const replay = input.commandId !== undefined && existing?.secret != null;
-              const fromRef =
-                signature?.secretRef === undefined
-                  ? undefined
-                  : yield* secretRequests
-                      .consume({ ref: signature.secretRef, projectId: input.projectId })
-                      .pipe(
-                        Effect.catch((error) =>
-                          replay
-                            ? Effect.void
-                            : Effect.fail(taskError(error.message, { taskId: id })),
-                        ),
-                      );
-              // A ref, when given, is the only source: a plain secret sent
-              // alongside it must not replace what a replayed save stored.
-              const provided = signature?.secretRef === undefined ? signature?.secret : fromRef;
-              const secret = signature == null ? null : (provided ?? existing?.secret ?? null);
-              const secretChanged =
-                signature == null || provided !== undefined || existing === null;
-              if (signature != null && secret === null) {
-                return yield* taskError("A webhook signature check needs a signing secret.", {
-                  taskId: id,
-                });
-              }
-              return { token, secret, secretChanged };
-            })
-          : { token: null, secret: null, secretChanged: true };
+      if (schedule.type === "webhook" && schedule.signature && !schedule.signature.secretEnv) {
+        return yield* taskError(
+          "A webhook signature check needs a signing key environment variable.",
+          { taskId: id },
+        );
+      }
+      const webhookToken = schedule.type === "webhook" ? yield* newWebhookToken : null;
       const workspaceStrategy = yield* resolveWorkspaceStrategy(
         input.projectId,
         input.workspaceStrategy,
@@ -1730,7 +1644,7 @@ export const layer = Layer.effect(
         input.requireExisting === true,
         scheduleUnchanged ? existingTask.schedule : null,
         threadId === null && input.unbindThread === true ? (existingTask?.threadId ?? null) : null,
-        webhook,
+        webhookToken,
       );
       yield* notifyChanged;
       return { task: (yield* findTask(id)) ?? task };
@@ -2322,11 +2236,14 @@ export const layer = Layer.effect(
           }
           const signature = schedule.signature;
           if (signature !== null) {
+            const secret = signature.secretEnv
+              ? (yield* HostProcess.Environment)[signature.secretEnv]
+              : undefined;
             const verified =
-              row.webhook_secret !== null &&
+              !!secret &&
               (yield* verifyWebhookSignature({
                 signature,
-                secret: row.webhook_secret,
+                secret,
                 headers: request.headers,
                 body: request.body,
               }).pipe(Effect.provideService(Mac.Mac, mac)));

@@ -8,10 +8,7 @@ import {
   ProjectScript,
   ProviderDriverKind,
   ProviderInstanceId,
-  SecretProviderId,
   ServerSettings,
-  ServerSettingsPatch,
-  type SettingsSecretValue,
 } from "@t3tools/contracts";
 import { createModelSelection } from "@t3tools/shared/model";
 import { assert, it } from "@effect/vitest";
@@ -21,83 +18,21 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as SchemaAST from "effect/SchemaAST";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
-import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as ServerConfig from "./config.ts";
 import * as SqlitePersistence from "./persistence/Sqlite.ts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { redactConfiguredUrl } from "@t3tools/shared/httpObservability";
 import * as ServerSettingsModule from "./serverSettings.ts";
-import { invalidateSettingsSecrets, SECRET_REDACTED } from "./settingsSecrets.ts";
-import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 
 const decodeServerSettings = Schema.decodeUnknownEffect(ServerSettings);
 const decodeServerSettingsJson = Schema.decodeUnknownEffect(Schema.fromJsonString(ServerSettings));
-const decodeServerSettingsPatch = Schema.decodeUnknownEffect(ServerSettingsPatch);
-
-it.effect(
-  "rereads configured secret references and clears the cache when settings cannot be read",
-  () =>
-    Effect.gen(function* () {
-      const provider = SecretProviderId.make("example");
-      const second = { provider, reference: "op://Example/Second/key" };
-      const generator = { provider, reference: "op://Example/Generator/key" };
-      const other = { provider, reference: "op://Example/Other/key" };
-      const references = [second, generator, other];
-      const cache = new Map<string, string>();
-      let current = "before";
-      const resolver = SecretResolver.SecretResolver.of({
-        label: (id) => Effect.succeed(id),
-        read: (sources) =>
-          Effect.sync(() =>
-            sources.map(({ reference }) => {
-              const value = cache.get(reference) ?? current;
-              cache.set(reference, value);
-              return value;
-            }),
-          ),
-        invalidate: (sources) =>
-          Effect.sync(() => {
-            if (sources === undefined) cache.clear();
-            else for (const { reference } of sources) cache.delete(reference);
-          }),
-      });
-      assert.deepEqual(yield* resolver.read(references), ["before", "before", "before"]);
-      current = "rotated";
-      yield* invalidateSettingsSecrets(
-        resolver,
-        Effect.succeed({
-          textGenerators: {
-            [ProviderInstanceId.make("second")]: {
-              kind: "openaiCompatible",
-              baseUrl: "https://second.example.test/v1",
-              apiKey: second,
-              enabled: true,
-            },
-            [ProviderInstanceId.make("writer")]: {
-              kind: "openaiCompatible",
-              baseUrl: "https://writer.example.test/v1",
-              apiKey: generator,
-              enabled: true,
-            },
-          },
-        }),
-      );
-      assert.deepEqual(yield* resolver.read(references), ["rotated", "rotated", "before"]);
-      current = "after failed read";
-      yield* invalidateSettingsSecrets(resolver, Effect.fail("settings unreadable"));
-      assert.deepEqual(yield* resolver.read(references), [current, current, current]);
-    }),
-);
 
 const layerServerSettings = () =>
   ServerSettingsModule.layer.pipe(
-    Layer.provide(ServerSecretStore.layer),
     Layer.provideMerge(Layer.fresh(SqlitePersistence.layerMemory)),
     Layer.provideMerge(
       Layer.fresh(
@@ -107,49 +42,6 @@ const layerServerSettings = () =>
       ),
     ),
   );
-
-const layerServerSettingsWithSecrets = () =>
-  ServerSettingsModule.layer.pipe(
-    Layer.provideMerge(ServerSecretStore.layer),
-    Layer.provideMerge(Layer.fresh(SqlitePersistence.layerMemory)),
-    Layer.provideMerge(
-      Layer.fresh(
-        ServerConfig.layerTest(process.cwd(), {
-          prefix: "t3code-server-settings-test-",
-        }),
-      ),
-    ),
-  );
-
-/** Paths of fields typed `SettingsSecretValue` that clients decode with the settings schema itself. */
-function strictSecretReferencePaths(
-  ast: SchemaAST.AST,
-  path = "",
-  seen = new Set<SchemaAST.AST>(),
-): ReadonlyArray<string> {
-  if (seen.has(ast)) return [];
-  seen.add(ast);
-  const walk = (type: SchemaAST.AST, at: string): ReadonlyArray<string> =>
-    type.context?.annotations?.settingsSecretReference === true
-      ? [at]
-      : strictSecretReferencePaths(type, `${at}.`, seen);
-  if (SchemaAST.isObjects(ast)) {
-    return [
-      ...ast.propertySignatures.flatMap((property) =>
-        walk(property.type, `${path}${String(property.name)}`),
-      ),
-      ...ast.indexSignatures.flatMap((signature) => walk(signature.type, `${path}*`)),
-    ];
-  }
-  if (SchemaAST.isArrays(ast)) {
-    return [...ast.elements, ...ast.rest].flatMap((element) => walk(element, `${path}[]`));
-  }
-  if (SchemaAST.isUnion(ast)) {
-    return ast.types.flatMap((member) => strictSecretReferencePaths(member, path, seen));
-  }
-  if (SchemaAST.isSuspend(ast)) return strictSecretReferencePaths(ast.thunk(), path, seen);
-  return [];
-}
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings", (it) => {
   it.effect("persists and broadcasts model preferences to other connected clients", () =>
@@ -241,25 +133,6 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
-  it.effect("stores no secret provider of an unloaded kind or with a config its kind rejects", () =>
-    Effect.gen(function* () {
-      const service = yield* ServerSettingsModule.ServerSettingsService;
-      const write = (entry: unknown) =>
-        decodeServerSettingsPatch({ secretProviders: { personal: entry } }).pipe(
-          Effect.flatMap(service.updateSettings),
-          Effect.flip,
-        );
-      for (const entry of [
-        { kind: "one_password", label: "Personal", config: { account: "--help" } },
-        { kind: "one_password", label: "Personal" },
-        { kind: "openbao", label: "Vault", config: { address: "https://x" } },
-      ]) {
-        assert.deepInclude(yield* write(entry), { operation: "write-secret-provider" });
-      }
-      assert.deepStrictEqual((yield* service.getSettings).secretProviders, {});
-    }).pipe(Effect.provide(layerServerSettings())),
-  );
-
   it.effect("saves through a symlinked settings file without replacing the link", () =>
     Effect.gen(function* () {
       const config = yield* ServerConfig.ServerConfig;
@@ -326,24 +199,38 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
   );
 
   it.effect(
-    "shows clients saved OTLP URLs redacted and keeps them when the redacted form is saved back",
+    "never writes embedded OTLP credentials and preserves environment references on save",
     () =>
       Effect.gen(function* () {
         const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
-        const tracesUrl = "https://user:otlp-password@otel.example/v1/traces?api_key=otlp-key";
+        const tracesUrl = "https://otel.example/v1/traces?api_key=$OTLP_KEY";
+        const raw = "https://user:otlp-password@example.com/v1/traces?api_key=otlp-key";
+        const rejected = yield* serverSettings.updateSettings({
+          observability: { otlpTracesUrl: raw },
+        });
+        assert.equal(rejected.observability.otlpTracesUrl, "");
+        const fs = yield* FileSystem.FileSystem;
+        const disk = yield* fs.readFileString((yield* ServerConfig.ServerConfig).settingsPath);
+        assert.notInclude(disk, "otlp-password");
+        assert.notInclude(disk, "otlp-key");
+        const legacy = ServerSettingsModule.redactServerSettingsForClient({
+          ...rejected,
+          observability: { ...rejected.observability, otlpTracesUrl: raw },
+        });
+        assert.equal(legacy.observability.otlpTracesUrl, redactConfiguredUrl(raw));
+        assert.notInclude(JSON.stringify(legacy), "otlp-password");
+        assert.notInclude(JSON.stringify(legacy), "otlp-key");
         const metricsUrl = "http://localhost:4318/v1/metrics";
         const saved = yield* serverSettings.updateSettings({
           observability: { otlpTracesUrl: tracesUrl, otlpMetricsUrl: metricsUrl },
         });
 
-        const client = ServerSettingsModule.redactServerSettingsForClient(saved, {
-          secretReferences: true,
-        });
+        const client = ServerSettingsModule.redactServerSettingsForClient(saved);
         assert.notInclude(JSON.stringify(client), "otlp-password");
         assert.notInclude(JSON.stringify(client), "otlp-key");
         assert.equal(client.observability.otlpMetricsUrl, metricsUrl);
         // The same form the server config reports for a running endpoint, so Settings can compare them.
-        assert.equal(client.observability.otlpTracesUrl, redactConfiguredUrl(tracesUrl));
+        assert.equal(client.observability.otlpTracesUrl, tracesUrl);
 
         const echoed = yield* serverSettings.updateSettings({
           observability: client.observability,
@@ -548,220 +435,6 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
-  it.effect("reads settings secrets once per settings change", () => {
-    let reads = 0;
-    const layerSecret = Layer.effect(
-      ServerSecretStore.ServerSecretStore,
-      Effect.map(ServerSecretStore.ServerSecretStore, (store) => ({
-        ...store,
-        get: (name: string) =>
-          Effect.suspend(() => {
-            reads++;
-            return store.get(name);
-          }),
-      })),
-    ).pipe(Layer.provide(ServerSecretStore.layer));
-    const layerSettings = ServerSettingsModule.layer.pipe(
-      Layer.provide(layerSecret),
-      Layer.provideMerge(Layer.fresh(SqlitePersistence.layerMemory)),
-      Layer.provideMerge(
-        Layer.fresh(
-          ServerConfig.layerTest(process.cwd(), { prefix: "t3code-settings-secret-cache-test-" }),
-        ),
-      ),
-    );
-    return Effect.gen(function* () {
-      const instanceId = ProviderInstanceId.make("codex_cached");
-      const service = yield* ServerSettingsModule.ServerSettingsService;
-      const save = (value: string) =>
-        service.updateSettings({
-          providerInstances: {
-            [instanceId]: {
-              driver: ProviderDriverKind.make("codex"),
-              environment: [{ name: "API_TOKEN", value, sensitive: true }],
-              config: {},
-            },
-          },
-        });
-      const token = service.getSettings.pipe(
-        Effect.map((settings) => settings.providerInstances[instanceId]?.environment?.[0]?.value),
-      );
-      yield* save("sk-first");
-      reads = 0;
-      assert.equal(yield* token, "sk-first");
-      assert.equal(yield* token, "sk-first");
-      assert.equal(reads, 0);
-      yield* save("sk-second");
-      assert.equal(yield* token, "sk-second");
-    }).pipe(Effect.provide(layerSettings));
-  });
-
-  it.effect.each(
-    [
-      {
-        label: "preserves an inline secret on a redacted settings save",
-        variable: { name: "API_TOKEN", value: "", sensitive: true, valueRedacted: true },
-        expected: "inline-test-token",
-      },
-      {
-        label: "preserves the effective last inline secret when names are duplicated",
-        variable: { name: "API_TOKEN", value: "", sensitive: true, valueRedacted: true },
-        expected: "last-inline-test-token",
-        duplicate: true,
-      },
-      {
-        label: "replaces an inline secret with an explicit value",
-        variable: { name: "API_TOKEN", value: "replacement-test-token", sensitive: true },
-        expected: "replacement-test-token",
-      },
-      {
-        label: "clears an inline secret with an explicit empty value",
-        variable: { name: "API_TOKEN", value: "", sensitive: true },
-        expected: "",
-      },
-    ].map((testCase) => [testCase.label, testCase] as const),
-  )("%s", ([, { variable, expected, duplicate }]) =>
-    Effect.gen(function* () {
-      const instanceId = ProviderInstanceId.make("codex_personal");
-      const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
-      const serverConfig = yield* ServerConfig.ServerConfig;
-      const fileSystem = yield* FileSystem.FileSystem;
-      yield* fileSystem.writeFileString(
-        serverConfig.settingsPath,
-        duplicate
-          ? '{"providerInstances":{"codex_personal":{"driver":"codex","environment":[{"name":"API_TOKEN","value":"inline-test-token","sensitive":true},{"name":"API_TOKEN","value":"last-inline-test-token","sensitive":true}],"config":{}}}}'
-          : '{"providerInstances":{"codex_personal":{"driver":"codex","environment":[{"name":"API_TOKEN","value":"inline-test-token","sensitive":true}],"config":{}}}}',
-      );
-      const initial = yield* serverSettings.getSettings;
-      assert.equal(
-        initial.providerInstances[instanceId]?.environment?.[0]?.value,
-        "inline-test-token",
-      );
-
-      const next = yield* serverSettings.updateSettings({
-        providerInstances: {
-          [instanceId]: {
-            driver: ProviderDriverKind.make("codex"),
-            displayName: "Renamed provider",
-            environment: duplicate ? [variable, variable] : [variable],
-            config: {},
-          },
-        },
-      });
-      assert.equal(next.providerInstances[instanceId]?.environment?.[0]?.value, expected);
-      const raw = yield* fileSystem.readFileString(serverConfig.settingsPath);
-      assert.notInclude(raw, "inline-test-token");
-      assert.notInclude(raw, "replacement-test-token");
-
-      const reloaded = yield* Effect.gen(function* () {
-        const fresh = yield* ServerSettingsModule.ServerSettingsService;
-        return yield* fresh.getSettings;
-      }).pipe(
-        Effect.provide(
-          Layer.fresh(ServerSettingsModule.layer).pipe(Layer.provide(ServerSecretStore.layer)),
-        ),
-      );
-      assert.equal(reloaded.providerInstances[instanceId]?.environment?.[0]?.value, expected);
-    }).pipe(Effect.provide(layerServerSettings())),
-  );
-
-  it.effect("uses the same secret lifecycle for provider config and environment", () =>
-    Effect.gen(function* () {
-      const service = yield* ServerSettingsModule.ServerSettingsService;
-      const config = yield* ServerConfig.ServerConfig;
-      const fs = yield* FileSystem.FileSystem;
-      const store = yield* ServerSecretStore.ServerSecretStore;
-      const instanceId = ProviderInstanceId.make("antigravity_secrets");
-      const saved = yield* service.updateSettings({
-        providerInstances: {
-          [instanceId]: {
-            driver: ProviderDriverKind.make("antigravity"),
-            config: { apiKey: "config-secret" },
-            environment: [
-              { name: "API_TOKEN", value: "env-secret", sensitive: true },
-              { name: "BASE_URL", value: "https://example.test", sensitive: false },
-            ],
-          },
-        },
-      });
-      const values = ["config-secret", "env-secret"];
-      const client = ServerSettingsModule.redactServerSettingsForClient(saved, {
-        secretReferences: true,
-      });
-      const disk = yield* fs.readFileString(config.settingsPath);
-      for (const value of values) {
-        assert.include(JSON.stringify(saved), value);
-        assert.notInclude(JSON.stringify(client), value);
-        assert.notInclude(disk, value);
-      }
-      assert.include(JSON.stringify(client), "https://example.test");
-      const echoed = yield* service.updateSettings({
-        providerInstances: client.providerInstances,
-      });
-      for (const value of values) assert.include(JSON.stringify(echoed), value);
-      const renamed = yield* service.updateProviderInstance({
-        operation: "upsert",
-        instanceId,
-        instance: { ...client.providerInstances[instanceId]!, displayName: "Renamed" },
-      });
-      assert.propertyVal(renamed.providerInstances[instanceId]?.config, "apiKey", "config-secret");
-
-      for (const apiKey of ["replacement-secret", ""]) {
-        const changed = yield* service.updateProviderInstance({
-          operation: "upsert",
-          instanceId,
-          instance: { ...client.providerInstances[instanceId]!, config: { apiKey } },
-        });
-        assert.propertyVal(changed.providerInstances[instanceId]?.config, "apiKey", apiKey);
-        const redacted = ServerSettingsModule.redactServerSettingsForClient(changed, {
-          secretReferences: true,
-        });
-        assert.propertyVal(
-          redacted.providerInstances[instanceId]?.config,
-          "apiKey",
-          apiKey ? "••••••" : "",
-        );
-      }
-
-      yield* service.updateProviderInstance({
-        operation: "upsert",
-        instanceId,
-        instance: saved.providerInstances[instanceId]!,
-      });
-
-      const secretNames = [
-        "provider-config-YW50aWdyYXZpdHlfc2VjcmV0cw-YW50aWdyYXZpdHk-YXBpS2V5",
-        "provider-env-YW50aWdyYXZpdHlfc2VjcmV0cw-QVBJX1RPS0VO",
-      ];
-      for (const name of secretNames) {
-        assert.isTrue(Option.isSome(yield* store.get(name)), name);
-      }
-      const secret = {
-        provider: SecretProviderId.make("personal"),
-        reference: "op://Private/Antigravity/token",
-      };
-      const referenced = yield* service.updateProviderInstance({
-        operation: "upsert",
-        instanceId,
-        instance: {
-          ...client.providerInstances[instanceId]!,
-          environment: [{ name: "API_TOKEN", value: secret, sensitive: true, valueRedacted: true }],
-        },
-      });
-      assert.isTrue(Option.isNone(yield* store.get(secretNames[1]!)));
-      assert.deepEqual(
-        ServerSettingsModule.redactServerSettingsForClient(referenced, { secretReferences: true })
-          .providerInstances[instanceId]?.environment,
-        [{ name: "API_TOKEN", value: secret, sensitive: true }],
-      );
-      yield* service.updateSettings({
-        providerInstances: {},
-      });
-      for (const name of secretNames) {
-        assert.isTrue(Option.isNone(yield* store.get(name)));
-      }
-    }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
-  );
   it.effect("ignores removed usage limit sources while loading saved settings", () =>
     Effect.gen(function* () {
       const config = yield* ServerConfig.ServerConfig;
@@ -812,9 +485,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         assert.deepEqual(saved.providerInstances[instanceId]?.config, {
           binaryPath: "opencode-custom",
         });
-        const client = ServerSettingsModule.redactServerSettingsForClient(saved, {
-          secretReferences: true,
-        });
+        const client = ServerSettingsModule.redactServerSettingsForClient(saved);
         assert.notInclude(JSON.stringify(client), retiredCredential);
       }).pipe(Effect.provide(layerServerSettings())),
   );
@@ -854,7 +525,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
-  it.effect("moves saved provider credentials to the secret store when settings load", () =>
+  it.effect("discards old provider keys on load and on the next save", () =>
     Effect.gen(function* () {
       const service = yield* ServerSettingsModule.ServerSettingsService;
       const config = yield* ServerConfig.ServerConfig;
@@ -863,600 +534,69 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         config.settingsPath,
         JSON.stringify({
           providerInstances: {
-            antigravity: { driver: "antigravity", config: { apiKey: "legacy-api-key" } },
+            antigravity: {
+              driver: "antigravity",
+              config: { apiKey: "legacy-api-key", binaryPath: "custom-agy" },
+              environment: [
+                { name: "PROFILE", value: "work", sensitive: false },
+                { name: "PRIVATE", value: "legacy-api-key", sensitive: true },
+                { name: "GOOGLE_API_KEY", value: "legacy-api-key", sensitive: false },
+              ],
+            },
+          },
+          observability: { otlpLogsUrl: "https://example.test/logs?key=legacy-api-key" },
+          textGenerators: {
+            local: {
+              kind: "openaiCompatible",
+              baseUrl: "https://example.test/v1",
+              apiKey: "legacy-api-key",
+            },
           },
         }),
       );
       const saved = yield* service.getSettings;
-      assert.propertyVal(
-        saved.providerInstances[ProviderInstanceId.make("antigravity")]?.config,
-        "apiKey",
-        "legacy-api-key",
-      );
-      const client = ServerSettingsModule.redactServerSettingsForClient(saved, {
-        secretReferences: true,
-      });
+      assert.notInclude(JSON.stringify(saved), "legacy-api-key");
+      const agy = saved.providerInstances[ProviderInstanceId.make("antigravity")];
+      assert.deepEqual(agy?.config, { binaryPath: "custom-agy" });
+      assert.deepEqual(agy?.environment, [{ name: "PROFILE", value: "work" }]);
+      assert.equal(saved.textGenerators[ProviderInstanceId.make("local")]?.apiKeyEnv, "");
+      yield* service.updateSettings({});
+      const client = ServerSettingsModule.redactServerSettingsForClient(saved);
       assert.notInclude(yield* fs.readFileString(config.settingsPath), "legacy-api-key");
       assert.notInclude(JSON.stringify(client), "legacy-api-key");
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
-  it.effect("keeps saved secret references when an older client writes redacted settings", () =>
-    Effect.gen(function* () {
-      const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
-      const usageReference = {
-        provider: SecretProviderId.make("personal"),
-        reference: "op://Private/Hub/key",
-      };
-      const antigravityReference = {
-        provider: SecretProviderId.make("personal"),
-        reference: "op://Private/Gemini/key",
-      };
-      const antigravity = ProviderInstanceId.make("antigravity");
-      const router = ProviderInstanceId.make("openrouter");
-      const withUsage = yield* serverSettings.updateSettings({
-        textGenerators: {
-          [router]: {
-            kind: "openaiCompatible",
-            baseUrl: "https://openrouter.ai/api/v1",
-            apiKey: usageReference,
-            enabled: true,
-          },
-        },
-        providerInstances: {
-          [antigravity]: {
-            driver: ProviderDriverKind.make("antigravity"),
-            config: { authMethod: "gemini-api-key", apiKey: antigravityReference },
-          },
-        },
-      });
-      const legacy = ServerSettingsModule.redactServerSettingsForClient(withUsage, {
-        secretReferences: false,
-      });
-      assert.notInclude(JSON.stringify(legacy), "op://");
-      assert.equal(legacy.textGenerators[router]?.apiKey, SECRET_REDACTED);
-      const configOf = (settings: ServerSettings, id: ProviderInstanceId) =>
-        settings.providerInstances[id]?.config as Record<string, unknown> | undefined;
-      assert.equal(configOf(legacy, antigravity)?.apiKey, SECRET_REDACTED);
-      const echoed = yield* serverSettings.updateSettings({
-        textGenerators: legacy.textGenerators,
-        providerInstances: legacy.providerInstances,
-      });
-      assert.deepEqual(echoed.textGenerators[router]?.apiKey, usageReference);
-      assert.deepEqual(configOf(echoed, antigravity)?.apiKey, antigravityReference);
-    }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
-  );
-  it.effect("a kept secret is dropped when the address it is sent to changes", () =>
+  it.effect("drops a retained key reference when the endpoint changes", () =>
     Effect.gen(function* () {
       const service = yield* ServerSettingsModule.ServerSettingsService;
-      const router = ProviderInstanceId.make("openrouter");
-      const reference = {
-        provider: SecretProviderId.make("personal"),
-        reference: "op://Private/Hub/key",
-      };
-      const patch = (input: {
-        readonly baseUrl: string;
-        readonly secret: SettingsSecretValue;
-      }) => ({
-        textGenerators: {
-          [router]: {
-            kind: "openaiCompatible" as const,
-            baseUrl: input.baseUrl,
-            apiKey: input.secret,
-            enabled: true,
-          },
-        },
-      });
-      const saved = {
-        baseUrl: "https://router.test/v1",
-      };
-      const elsewhere = {
-        baseUrl: "https://elsewhere.test/v1",
-      };
-      const secrets = (settings: ServerSettings) => [settings.textGenerators[router]?.apiKey];
-      const kept = (secret: SettingsSecretValue) => [secret];
-      yield* decodeServerSettingsPatch({
-        secretProviders: {
-          personal: { kind: "one_password", label: "Personal", config: { account: "my" } },
-        },
-      }).pipe(Effect.flatMap(service.updateSettings));
-
-      yield* service.updateSettings(patch({ ...saved, secret: "saved-fixture" }));
-      assert.deepEqual(
-        secrets(yield* service.updateSettings(patch({ ...saved, secret: SECRET_REDACTED }))),
-        kept("saved-fixture"),
-      );
-      assert.deepEqual(
-        secrets(yield* service.updateSettings(patch({ ...elsewhere, secret: SECRET_REDACTED }))),
-        kept(""),
-      );
-      assert.deepEqual(
-        secrets(yield* service.updateSettings(patch({ ...saved, secret: "typed-fixture" }))),
-        kept("typed-fixture"),
-      );
-
-      yield* service.updateSettings(patch({ ...saved, secret: reference }));
-      assert.deepEqual(
-        secrets(yield* service.updateSettings(patch({ ...elsewhere, secret: reference }))),
-        kept(""),
-      );
-
-      const sameAddress = [
-        {
-          baseUrl: "https://router.test/v1/",
-        },
-        {
-          baseUrl: "https://Router.test/v1//",
-        },
-      ];
-      const otherAddress = [
-        {
-          baseUrl: "https://router.test:8443/v1",
-        },
-        {
-          baseUrl: "http://router.test/v1",
-        },
-        {
-          baseUrl: "https://router.test/V1",
-        },
-        {
-          baseUrl: "https://router.test/v1/v1/",
-        },
-      ];
-      for (const [addresses, expected] of [
-        [sameAddress, kept("saved-fixture")],
-        [otherAddress, kept("")],
+      const id = ProviderInstanceId.make("router");
+      const save = (baseUrl: string, apiKeyEnv: string) =>
+        service.updateSettings({
+          textGenerators: { [id]: { kind: "openaiCompatible", baseUrl, apiKeyEnv, enabled: true } },
+        });
+      yield* save("https://router.test/v1", "ROUTER_KEY");
+      const changed = yield* save("https://elsewhere.test/v1", "ROUTER_KEY");
+      assert.strictEqual(changed.textGenerators[id]?.apiKeyEnv, "");
+      const replaced = yield* save("https://router.test/v1", "OTHER_KEY");
+      assert.strictEqual(replaced.textGenerators[id]?.apiKeyEnv, "OTHER_KEY");
+      for (const [address, expected] of [
+        ["https://router.test/v1/", "ROUTER_KEY"],
+        ["https://Router.test/v1//", "ROUTER_KEY"],
+        ["https://router.test:8443/v1", ""],
+        ["http://router.test/v1", ""],
+        ["https://router.test/V1", ""],
+        ["https://router.test/v1/v1/", ""],
       ] as const) {
-        for (const address of addresses) {
-          yield* service.updateSettings(patch({ ...saved, secret: "saved-fixture" }));
-          assert.deepEqual(
-            secrets(yield* service.updateSettings(patch({ ...address, secret: SECRET_REDACTED }))),
-            expected,
-            JSON.stringify(address),
-          );
-        }
+        yield* save("https://router.test/v1", "ROUTER_KEY");
+        assert.strictEqual(
+          (yield* save(address, "ROUTER_KEY")).textGenerators[id]?.apiKeyEnv,
+          expected,
+          address,
+        );
       }
-    }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
+    }).pipe(Effect.provide(layerServerSettings())),
   );
-
-  it.effect("removing a secret provider unsets every field that read from it", () =>
-    Effect.gen(function* () {
-      const service = yield* ServerSettingsModule.ServerSettingsService;
-      const personal = (reference: string) => ({
-        provider: SecretProviderId.make("personal"),
-        reference: `op://Private/${reference}`,
-      });
-      const work = { provider: SecretProviderId.make("work"), reference: "op://Work/token" };
-      const instanceId = ProviderInstanceId.make("antigravity_refs");
-      yield* decodeServerSettingsPatch({
-        secretProviders: {
-          personal: { kind: "one_password", label: "Personal", config: { account: "my" } },
-          work: { kind: "one_password", label: "Work", config: { account: "work" } },
-        },
-      }).pipe(Effect.flatMap(service.updateSettings));
-      yield* service.updateSettings({
-        providerInstances: {
-          [instanceId]: {
-            driver: ProviderDriverKind.make("antigravity"),
-            environment: [
-              { name: "API_TOKEN", value: personal("Antigravity/env"), sensitive: true },
-              { name: "WORK_TOKEN", value: work, sensitive: true },
-              { name: "PLAIN", value: "kept", sensitive: false },
-            ],
-          },
-        },
-      });
-
-      // An older client's save echoes a reference it cannot decode as the redacted marker.
-      const removed = yield* service.updateSettings({
-        secretProviders: { [SecretProviderId.make("personal")]: null },
-      });
-      assert.notInclude(JSON.stringify(removed), "op://Private");
-      assert.deepEqual(removed.providerInstances[instanceId]?.environment, [
-        { name: "WORK_TOKEN", value: work, sensitive: true },
-        { name: "PLAIN", value: "kept", sensitive: false },
-      ]);
-      assert.deepEqual(Object.keys(removed.secretProviders), ["work"]);
-    }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
-  );
-
-  it.effect("knows every strictly decoded field that can hold a secret reference", () =>
-    Effect.sync(() => {
-      // Shipped clients decode these as strings. Each must be covered by the older-client case above.
-      assert.deepEqual(strictSecretReferencePaths(ServerSettings.ast), ["textGenerators.*.apiKey"]);
-    }),
-  );
-
-  it.effect(
-    "keeps MCP server secrets in the secret store for the environment and each project",
-    () =>
-      Effect.gen(function* () {
-        const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
-        const serverConfig = yield* ServerConfig.ServerConfig;
-        const fileSystem = yield* FileSystem.FileSystem;
-        const projectId = ProjectId.make("project-mcp");
-        const stdio = (token: string) => ({
-          enabled: true,
-          transport: {
-            type: "stdio" as const,
-            command: "npx",
-            args: ["-y", "@supabase/mcp-server-supabase"],
-            env: [
-              { name: "SUPABASE_ACCESS_TOKEN", value: token, sensitive: true },
-              { name: "READ_ONLY", value: "true", sensitive: false },
-            ],
-          },
-        });
-
-        const saved = yield* serverSettings.updateSettings({
-          mcpServers: { supabase: stdio("env-token") },
-          projectSettingsOverrides: {
-            [projectId]: { mcpServers: { supabase: stdio("project-token") } },
-          },
-        });
-        // The server reads real values.
-        const envVars = (settings: typeof saved, scope: "env" | "project") => {
-          const server =
-            scope === "env"
-              ? settings.mcpServers.supabase
-              : settings.projectSettingsOverrides[projectId]?.mcpServers?.supabase;
-          return server?.transport?.type === "stdio" ? server.transport.env : [];
-        };
-        assert.equal(envVars(saved, "env")[0]?.value, "env-token");
-        assert.equal(envVars(saved, "project")[0]?.value, "project-token");
-
-        // Neither the file nor a client sees them; plain values stay readable.
-        const raw = yield* fileSystem.readFileString(serverConfig.settingsPath);
-        assert.notInclude(raw, "env-token");
-        assert.notInclude(raw, "project-token");
-        const forClient = ServerSettingsModule.redactServerSettingsForClient(saved, {
-          secretReferences: true,
-        });
-        assert.deepEqual(envVars(forClient, "env"), [
-          { name: "SUPABASE_ACCESS_TOKEN", value: "", sensitive: true, valueRedacted: true },
-          { name: "READ_ONLY", value: "true", sensitive: false },
-        ]);
-        assert.equal(envVars(forClient, "project")[0]?.value, "");
-
-        // Echoing the redacted server back (an edit that changed only args) keeps its secret.
-        const echoed = forClient.mcpServers.supabase!;
-        yield* serverSettings.updateSettings({
-          mcpServers: {
-            supabase: {
-              ...echoed,
-              transport: { ...echoed.transport, args: ["--read-only"] } as never,
-            },
-          },
-        });
-        assert.equal(envVars(yield* serverSettings.getSettings, "env")[0]?.value, "env-token");
-
-        // Removing the environment server drops its secret, not the project's.
-        const removed = yield* serverSettings.updateSettings({ mcpServers: { supabase: null } });
-        assert.isUndefined(removed.mcpServers.supabase);
-        assert.equal(envVars(removed, "project")[0]?.value, "project-token");
-      }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
-  );
-
-  it.effect("keeps an MCP server's OAuth client secret in the secret store", () =>
-    Effect.gen(function* () {
-      const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
-      const serverConfig = yield* ServerConfig.ServerConfig;
-      const fileSystem = yield* FileSystem.FileSystem;
-      const gmail = (clientSecret: {
-        value: string;
-        sensitive: boolean;
-        valueRedacted?: boolean;
-      }) => ({
-        enabled: true,
-        transport: {
-          type: "http" as const,
-          url: "https://gmailmcp.googleapis.com/mcp/v1",
-          headers: [],
-          oauth: { clientId: "client-id", clientSecret },
-        },
-      });
-      const secretOf = (settings: { mcpServers: Record<string, unknown> }) =>
-        (settings.mcpServers.gmail as ReturnType<typeof gmail>).transport.oauth.clientSecret;
-
-      const saved = yield* serverSettings.updateSettings({
-        mcpServers: { gmail: gmail({ value: "oauth-secret", sensitive: true }) },
-      });
-      assert.equal(secretOf(saved).value, "oauth-secret");
-      assert.notInclude(
-        yield* fileSystem.readFileString(serverConfig.settingsPath),
-        "oauth-secret",
-      );
-      const forClient = ServerSettingsModule.redactServerSettingsForClient(saved, {
-        secretReferences: true,
-      });
-      assert.deepEqual(secretOf(forClient), { value: "", sensitive: true, valueRedacted: true });
-
-      // Sending the redacted server back keeps the secret.
-      yield* serverSettings.updateSettings({ mcpServers: { gmail: gmail(secretOf(forClient)) } });
-      assert.equal(secretOf(yield* serverSettings.getSettings).value, "oauth-secret");
-    }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
-  );
-
-  it.effect("moves an MCP secret when its server or variable is renamed", () =>
-    Effect.gen(function* () {
-      const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
-      const secrets = yield* ServerSecretStore.ServerSecretStore;
-      yield* serverSettings.updateSettings({
-        mcpServers: {
-          supabase: {
-            enabled: true,
-            transport: {
-              type: "stdio",
-              command: "npx",
-              args: [],
-              env: [{ name: "SUPABASE_TOKEN", value: "token", sensitive: true }],
-            },
-          },
-        },
-      });
-
-      // The client renames both and sends the secret back redacted.
-      const renamed = yield* serverSettings.updateSettings({
-        mcpServers: {
-          supabase: null,
-          db: {
-            enabled: true,
-            transport: {
-              type: "stdio",
-              command: "npx",
-              args: [],
-              env: [
-                {
-                  name: "SUPABASE_ACCESS_TOKEN",
-                  value: "",
-                  sensitive: true,
-                  valueRedacted: true,
-                  storedAs: { server: "supabase", variable: "SUPABASE_TOKEN" },
-                },
-              ],
-            },
-          },
-        },
-      });
-
-      const db = renamed.mcpServers.db?.transport;
-      assert.equal(db?.type === "stdio" ? db.env[0]?.value : undefined, "token");
-      // Only the new name holds it, and storedAs is not saved.
-      const secretName = (server: string, variable: string) =>
-        `mcp-env-${Buffer.from(server).toString("base64url")}-env-${Buffer.from(variable).toString("base64url")}`;
-      assert.isTrue(Option.isNone(yield* secrets.get(secretName("supabase", "SUPABASE_TOKEN"))));
-      assert.isTrue(Option.isSome(yield* secrets.get(secretName("db", "SUPABASE_ACCESS_TOKEN"))));
-      const forClient = ServerSettingsModule.redactServerSettingsForClient(renamed, {
-        secretReferences: true,
-      });
-      const echoed = forClient.mcpServers.db?.transport;
-      assert.notProperty(echoed?.type === "stdio" ? echoed.env[0] : {}, "storedAs");
-    }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
-  );
-
-  it.effect("sets one MCP server in a project's overrides and keeps the rest of the entry", () =>
-    Effect.gen(function* () {
-      const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
-      const project = ProjectId.make("project-app");
-      const linear = {
-        enabled: true,
-        transport: {
-          type: "http" as const,
-          url: "https://mcp.linear.app/mcp",
-          headers: [{ name: "Authorization", value: "Bearer lin-secret", sensitive: true }],
-        },
-      };
-      yield* serverSettings.updateSettings({
-        projectSettingsOverrides: {
-          [project]: { continueThreadsAfterServerUpdate: true, mcpServers: { linear } },
-        },
-      });
-
-      const saved = yield* serverSettings.updateProjectMcpServer(project, "docs", {
-        enabled: false,
-      });
-
-      assert.deepStrictEqual(saved.projectSettingsOverrides[project], {
-        continueThreadsAfterServerUpdate: true,
-        mcpServers: {
-          // The stored secret is kept.
-          linear: {
-            ...linear,
-            transport: {
-              ...linear.transport,
-              headers: [{ ...linear.transport.headers[0]!, valueRedacted: true }],
-            },
-          },
-          docs: { enabled: false },
-        },
-      });
-    }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
-  );
-
-  it.effect(
-    "reads MCP servers pasted into settings.json as written, showing their secrets redacted",
-    () =>
-      Effect.gen(function* () {
-        const serverConfig = yield* ServerConfig.ServerConfig;
-        const fileSystem = yield* FileSystem.FileSystem;
-        const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
-        // The shape servers' docs and other agents' configs use.
-        const file = JSON.stringify({
-          defaultRuntimeMode: "full-access",
-          mcpServers: {
-            linear: {
-              url: "https://mcp.linear.app/mcp",
-              headers: { Authorization: "Bearer hand-edited" },
-            },
-            gmail: {
-              serverUrl: "https://gmailmcp.googleapis.com/mcp/v1",
-              oauth: { clientId: "client-id", clientSecret: "hand-edited-secret" },
-            },
-            docs: {
-              command: "npx",
-              args: ["-y", "docs-mcp"],
-              env: { DOCS_TOKEN: "${DOCS_TOKEN}" },
-            },
-          },
-          projectSettingsOverrides: {
-            "project-a": { mcpServers: { tracker: { command: "tracker-mcp" } } },
-          },
-        });
-        yield* fileSystem.writeFileString(serverConfig.settingsPath, file);
-
-        const settings = yield* serverSettings.getSettings;
-
-        // The rest of the file still counts.
-        assert.equal(settings.defaultRuntimeMode, "full-access");
-        assert.deepEqual(settings.mcpServers, {
-          linear: {
-            enabled: true,
-            transport: {
-              type: "http",
-              url: "https://mcp.linear.app/mcp",
-              headers: [{ name: "Authorization", value: "Bearer hand-edited", sensitive: true }],
-            },
-          },
-          gmail: {
-            enabled: true,
-            transport: {
-              type: "http",
-              url: "https://gmailmcp.googleapis.com/mcp/v1",
-              headers: [],
-              oauth: {
-                clientId: "client-id",
-                clientSecret: { value: "hand-edited-secret", sensitive: true },
-              },
-            },
-          },
-          docs: {
-            enabled: true,
-            transport: {
-              type: "stdio",
-              command: "npx",
-              args: ["-y", "docs-mcp"],
-              env: [{ name: "DOCS_TOKEN", value: "${DOCS_TOKEN}", sensitive: false }],
-            },
-          },
-        });
-        // A project's server is added, not read as a switch for one it lacks.
-        assert.deepEqual(
-          settings.projectSettingsOverrides[ProjectId.make("project-a")]?.mcpServers?.tracker,
-          {
-            enabled: true,
-            transport: { type: "stdio", command: "tracker-mcp", args: [], env: [] },
-          },
-        );
-        // Even a key typed into the file is left where it is.
-        assert.equal(yield* fileSystem.readFileString(serverConfig.settingsPath), file);
-
-        // A client sees the header and client secret redacted; saving that view keeps their values.
-        const forClient = ServerSettingsModule.redactServerSettingsForClient(settings, {
-          secretReferences: true,
-        });
-        const headers = (server: (typeof settings.mcpServers)[string] | undefined) =>
-          server?.transport.type === "http" ? server.transport.headers : [];
-        const clientSecret = (server: (typeof settings.mcpServers)[string] | undefined) =>
-          server?.transport.type === "http" ? server.transport.oauth?.clientSecret : undefined;
-        assert.deepEqual(headers(forClient.mcpServers.linear), [
-          { name: "Authorization", value: "", sensitive: true, valueRedacted: true },
-        ]);
-        assert.deepEqual(clientSecret(forClient.mcpServers.gmail), {
-          value: "",
-          sensitive: true,
-          valueRedacted: true,
-        });
-        yield* serverSettings.updateSettings({
-          mcpServers: { linear: forClient.mcpServers.linear!, gmail: forClient.mcpServers.gmail! },
-        });
-        const saved = yield* serverSettings.getSettings;
-        assert.equal(headers(saved.mcpServers.linear)[0]?.value, "Bearer hand-edited");
-        assert.equal(clientSecret(saved.mcpServers.gmail)?.value, "hand-edited-secret");
-        const savedFile = yield* fileSystem.readFileString(serverConfig.settingsPath);
-        assert.notInclude(savedFile, "Bearer hand-edited");
-        assert.notInclude(savedFile, "hand-edited-secret");
-      }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
-  );
-  it.effect("rolls back provider secret changes when the settings file commit fails", () =>
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      let failRename = false;
-      let settingsPathToFail: string | undefined;
-      let readDuringWrite: Effect.Effect<void> = Effect.void;
-      const writeFailure = PlatformError.systemError({
-        _tag: "PermissionDenied",
-        module: "FileSystem",
-        method: "rename",
-        description: "Forced settings write failure.",
-      });
-      const failingFileSystem = FileSystem.FileSystem.of({
-        ...fileSystem,
-        rename: (fromPath, toPath) =>
-          failRename && toPath === settingsPathToFail
-            ? readDuringWrite.pipe(Effect.andThen(Effect.fail(writeFailure)))
-            : fileSystem.rename(fromPath, toPath),
-      });
-      const instanceId = ProviderInstanceId.make("antigravity_write_failure");
-      const layerSettings = layerServerSettings().pipe(
-        Layer.provideMerge(Layer.succeed(FileSystem.FileSystem, failingFileSystem)),
-      );
-
-      yield* Effect.gen(function* () {
-        const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
-        settingsPathToFail = (yield* ServerConfig.ServerConfig).settingsPath;
-        yield* serverSettings.updateProviderInstance({
-          operation: "upsert",
-          instanceId,
-          instance: {
-            driver: ProviderDriverKind.make("antigravity"),
-            environment: [{ name: "OPENROUTER_API_KEY", value: "sk-kept", sensitive: true }],
-            config: { apiKey: "config-kept" },
-          },
-        });
-
-        failRename = true;
-        readDuringWrite = Effect.ignore(serverSettings.getSettings);
-        const failedUpdate = yield* serverSettings
-          .updateProviderInstance({
-            operation: "upsert",
-            instanceId,
-            instance: {
-              driver: ProviderDriverKind.make("antigravity"),
-              environment: [{ name: "OPENROUTER_API_KEY", value: "sk-new", sensitive: true }],
-              config: { apiKey: "config-new" },
-            },
-          })
-          .pipe(Effect.result);
-        assert.equal(failedUpdate._tag, "Failure");
-        assert.equal(
-          (yield* serverSettings.getSettings).providerInstances[instanceId]?.environment?.[0]
-            ?.value,
-          "sk-kept",
-        );
-        assert.propertyVal(
-          (yield* serverSettings.getSettings).providerInstances[instanceId]?.config,
-          "apiKey",
-          "config-kept",
-        );
-
-        const failed = yield* serverSettings
-          .updateProviderInstance({ operation: "remove", instanceId })
-          .pipe(Effect.result);
-        assert.equal(failed._tag, "Failure");
-        assert.equal(
-          (yield* serverSettings.getSettings).providerInstances[instanceId]?.environment?.[0]
-            ?.value,
-          "sk-kept",
-        );
-        assert.propertyVal(
-          (yield* serverSettings.getSettings).providerInstances[instanceId]?.config,
-          "apiKey",
-          "config-kept",
-        );
-      }).pipe(Effect.provide(layerSettings));
-    }),
-  );
-
   it.effect("folds legacy project overrides into projectSettingsOverrides once", () =>
     Effect.gen(function* () {
       const serverConfig = yield* ServerConfig.ServerConfig;

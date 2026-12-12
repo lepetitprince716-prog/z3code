@@ -3,7 +3,6 @@ import {
   ProviderDriverKind,
   type ProviderInstanceId,
   type ProviderRuntimeModeLimit,
-  type SecretReference,
   type ServerProvider,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
@@ -58,22 +57,6 @@ export class ProviderRegistry extends Context.Service<
     /** Unknown instance ids return the cached list without error. */
     readonly refreshInstance: (
       instanceId: ProviderInstanceId,
-    ) => Effect.Effect<ReadonlyArray<ServerProvider>>;
-
-    /** Re-reads secret-backed environments first, so a fixed secret applies without a restart. */
-    readonly reloadSecretsAndRefresh: (
-      instanceId?: ProviderInstanceId,
-    ) => Effect.Effect<ReadonlyArray<ServerProvider>>;
-
-    /**
-     * Rebuilds and re-checks enabled instances not yet found installed after the host environment
-     * changed. Drivers copy the environment when built, so only a rebuild sees a later PATH.
-     */
-
-    /** Rebuilds and refreshes only the instances that read a secret, with the value the caller just read. */
-    readonly applySecretAndRefresh: (
-      reference: SecretReference,
-      value: string,
     ) => Effect.Effect<ReadonlyArray<ServerProvider>>;
 
     /**
@@ -700,22 +683,6 @@ export const layer = Layer.effect(
       return yield* refreshOneSource(instance);
     });
 
-    const reloadSecretsAndRefresh = Effect.fn("reloadSecretsAndRefresh")(function* (
-      instanceId?: ProviderInstanceId,
-    ) {
-      yield* instanceRegistryMutator.reloadSecrets(instanceId);
-      return yield* instanceId === undefined ? refresh() : refreshInstance(instanceId);
-    });
-
-    const applySecretAndRefresh = Effect.fn("applySecretAndRefresh")(function* (
-      reference: SecretReference,
-      value: string,
-    ) {
-      const instanceIds = yield* instanceRegistryMutator.applySecret(reference, value);
-      yield* Effect.forEach(instanceIds, refreshInstance, { discard: true });
-      return yield* Ref.get(providersRef);
-    });
-
     const syncLiveSources = syncSemaphore.withPermits(1)(
       Effect.gen(function* () {
         const instances = yield* instanceRegistry.listInstances;
@@ -910,10 +877,6 @@ export const layer = Layer.effect(
         refresh(provider).pipe(Effect.catchCause(recoverRefreshFailure)),
       refreshInstance: (instanceId: ProviderInstanceId) =>
         refreshInstance(instanceId).pipe(Effect.catchCause(recoverRefreshFailure)),
-      reloadSecretsAndRefresh: (instanceId?: ProviderInstanceId) =>
-        reloadSecretsAndRefresh(instanceId).pipe(Effect.catchCause(recoverRefreshFailure)),
-      applySecretAndRefresh: (reference: SecretReference, value: string) =>
-        applySecretAndRefresh(reference, value).pipe(Effect.catchCause(recoverRefreshFailure)),
       runtimeModeLimits,
       invalidateModelCaches,
       get streamChanges() {

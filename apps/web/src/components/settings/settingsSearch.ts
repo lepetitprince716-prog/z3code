@@ -28,7 +28,6 @@ export type SettingsPath =
   | "/settings/network"
   | "/settings/connections"
   | "/settings/access"
-  | "/settings/secrets"
   | "/settings/maintenance"
   | "/settings/labs"
   | "/settings/about"
@@ -52,7 +51,6 @@ export interface SettingsSearchItem {
   readonly desktopOnly?: boolean;
   readonly macOnly?: boolean;
   readonly windowsOnly?: boolean;
-  readonly secretProvidersOnly?: boolean;
   readonly environmentOnly?: boolean;
   readonly providerSettingsOnly?: boolean;
   readonly localBackendManagementOnly?: boolean;
@@ -78,7 +76,6 @@ export interface SettingsSearchAvailability {
   /** An environment without a provider allow-list, which hides text generators. */
   readonly hasTextGeneratorsEnvironment?: boolean;
   readonly hasPrimaryEnvironment?: boolean;
-  readonly hasSecretProvidersEnvironment?: boolean;
 }
 
 export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
@@ -97,7 +94,6 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/network": msg("Network"),
   "/settings/connections": msg("Workstations"),
   "/settings/access": msg("Sharing & access"),
-  "/settings/secrets": msg("Secrets"),
   "/settings/maintenance": msg("Maintenance"),
   "/settings/labs": msg("Labs"),
   "/settings/about": msg("About"),
@@ -117,7 +113,7 @@ type SettingsNavGroup = {
 };
 
 /** Sidebar order. A group with a hidden heading is set apart on screen by space alone. */
-const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
+export const settingsNavGroups: ReadonlyArray<SettingsNavGroup> = [
   {
     heading: msg("Preferences"),
     headingHidden: true,
@@ -139,7 +135,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
   },
   {
     heading: msg("Connections"),
-    paths: ["/settings/network", "/settings/connections", "/settings/access", "/settings/secrets"],
+    paths: ["/settings/network", "/settings/connections", "/settings/access"],
   },
   {
     heading: msg("More"),
@@ -147,16 +143,6 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     paths: ["/settings/maintenance", "/settings/labs", "/settings/about", "/settings/archived"],
   },
 ];
-
-/** Secrets is visible only when an environment enables secret providers. */
-export function settingsNavGroups(hasSecretProvidersEnvironment: boolean) {
-  return hasSecretProvidersEnvironment ? ALL_SETTINGS_NAV_GROUPS : NAV_GROUPS_WITHOUT_SECRETS;
-}
-
-const NAV_GROUPS_WITHOUT_SECRETS = ALL_SETTINGS_NAV_GROUPS.map((group) => ({
-  ...group,
-  paths: group.paths.filter((path) => path !== "/settings/secrets"),
-}));
 
 export function keybindingSearchAnchorId<Command extends KeybindingCommand>(command: Command) {
   return `keybinding-${command}` as const;
@@ -654,9 +640,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/maintenance",
     scope: "environment-defaults",
     searchTerms: [
-      msg(
-        "balanced performance battery saver advanced provider health refresh host power monitor idle policy",
-      ),
+      msg("balanced performance battery saver advanced host power monitor idle policy"),
     ],
   },
   {
@@ -802,15 +786,6 @@ const SETTINGS_SEARCH_ITEMS = [
     textGeneratorsOnly: true,
   },
   {
-    id: "provider-health-check-interval",
-    title: msg("Health check interval"),
-    to: "/settings/providers",
-    searchTerms: [
-      msg("refresh availability versions auth state models background probes seconds off"),
-    ],
-    providerSettingsOnly: true,
-  },
-  {
     id: "scheduled-tasks",
     title: msg("Scheduled tasks"),
     to: "/settings/scheduled-tasks",
@@ -841,11 +816,6 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("MCP servers"),
     to: "/settings/tools",
     scope: "environment",
-    // One entry: Found in your agents is hidden from connections that can't add servers.
-    searchTerms: [
-      msg("tools mcp server add edit remove oauth"),
-      msg("import mcp servers claude codex antigravity config"),
-    ],
   },
   {
     id: "worktree-branch-naming",
@@ -957,21 +927,6 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("z3connect add pair workstation host code device sessions environments")],
   },
   {
-    id: "secret-providers",
-    title: msg("Secret providers"),
-    to: "/settings/secrets",
-    searchTerms: [msg("1password vault credentials api key")],
-    secretProvidersOnly: true,
-  },
-  {
-    id: "secret-providers-add",
-    title: msg("Add secret provider"),
-    to: "/settings/secrets",
-    targetId: "secret-providers",
-    searchTerms: [msg("new 1password vault op cli account")],
-    secretProvidersOnly: true,
-  },
-  {
     id: "archive",
     title: msg("Archived threads"),
     to: "/settings/archived",
@@ -996,7 +951,6 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/network": "environment",
   "/settings/connections": "connections",
   "/settings/access": "connections",
-  "/settings/secrets": null,
   "/settings/scheduled-tasks": null,
   "/settings/tasks": "environment",
   "/settings/tools": null,
@@ -1135,8 +1089,7 @@ export function filterAvailableSettingsSearchItems(
       (!item.peerLinksOnly || availability.hasPeerLinkHost === true) &&
       (!item.fastWorktreeCheckoutOnly ||
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
-      (!item.textGeneratorsOnly || availability.hasTextGeneratorsEnvironment === true) &&
-      (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true),
+      (!item.textGeneratorsOnly || availability.hasTextGeneratorsEnvironment === true),
   );
 }
 

@@ -43,11 +43,6 @@ import {
 } from "@t3tools/provider-core/server/driver";
 import { withInstanceIdentity } from "@t3tools/provider-core/server/instanceIdentity";
 import {
-  haveProviderSnapshotSettingsChanged,
-  makeProviderSnapshotSettingsSource,
-  type ProviderSnapshotSettings,
-} from "@t3tools/provider-core/server/snapshotSettings";
-import {
   makeClaudeContinuationGroupKey,
   mergeClaudeProcessEnvironment,
   resolveClaudeHomePath,
@@ -151,24 +146,26 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       },
       {
         onUsageLimits: (update) => snapshot.applyUsageLimits(update),
-        onSessionInit: Effect.fn("ClaudeDriver.onSessionInit")(function* (cwd, capabilities) {
-          if (capabilities === undefined) return;
-          yield* modelRoutes.record(cwd, capabilities.models ?? []);
-          yield* Ref.set(sessionCapabilities, capabilities);
-          const skills = yield* discoverClaudeSkills(effectiveConfig, cwd, processEnv).pipe(
-            Effect.provideService(FileSystem.FileSystem, fileSystem),
-            Effect.provideService(Path.Path, path),
-            Effect.provideService(HostProcess.HomeDirectory, homeDirectory),
-          );
-          const checkedAt = DateTime.formatIso(yield* DateTime.now);
-          yield* Ref.update(workspaceSnapshots, (previous) =>
-            [
-              ...previous.filter((entry) => entry.cwd !== cwd),
-              { cwd, checkedAt, slashCommands: capabilities.slashCommands, skills },
-            ].slice(-16),
-          );
-          yield* snapshot.refresh;
-        }),
+        onSessionInit: Effect.fn("ClaudeDriver.onSessionInit")(
+          function* (cwd, capabilities, version) {
+            if (capabilities === undefined) return;
+            yield* modelRoutes.record(cwd, capabilities.models ?? []);
+            yield* Ref.set(sessionCapabilities, capabilities);
+            const skills = yield* discoverClaudeSkills(effectiveConfig, cwd, processEnv).pipe(
+              Effect.provideService(FileSystem.FileSystem, fileSystem),
+              Effect.provideService(Path.Path, path),
+              Effect.provideService(HostProcess.HomeDirectory, homeDirectory),
+            );
+            const checkedAt = DateTime.formatIso(yield* DateTime.now);
+            yield* Ref.update(workspaceSnapshots, (previous) =>
+              [
+                ...previous.filter((entry) => entry.cwd !== cwd),
+                { cwd, checkedAt, slashCommands: capabilities.slashCommands, skills },
+              ].slice(-16),
+            );
+            yield* snapshot.applySession(readProvider(version));
+          },
+        ),
         modelCatalog,
         routeModelCatalog: modelRoutes.route,
       },
@@ -190,45 +187,35 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       modelRoutes.route,
     );
 
-    const checkProvider = Effect.gen(function* () {
-      const catalog = yield* modelCatalog;
-      const provider = yield* checkClaudeProviderStatus(
-        effectiveConfig,
-        yield* Ref.get(sessionCapabilities),
-        processEnv,
-        stateDir,
-        catalog,
-      );
-      return stampIdentity({ ...provider, workspaceSnapshots: yield* Ref.get(workspaceSnapshots) });
-    }).pipe(
+    const readProvider = Effect.fn("ClaudeDriver.readProvider")(
+      function* (sessionVersion: string | null | undefined) {
+        const catalog = yield* modelCatalog;
+        const provider = yield* checkClaudeProviderStatus(
+          effectiveConfig,
+          yield* Ref.get(sessionCapabilities),
+          processEnv,
+          stateDir,
+          catalog,
+          sessionVersion,
+        );
+        return stampIdentity({
+          ...provider,
+          workspaceSnapshots: yield* Ref.get(workspaceSnapshots),
+        });
+      },
       Effect.ensuring(modelRoutes.settle),
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, path),
     );
 
-    const snapshotSettings = yield* makeProviderSnapshotSettingsSource(effectiveConfig);
-    const snapshot = yield* makeManagedServerProvider<ProviderSnapshotSettings<ClaudeSettings>>({
-      getSettings: snapshotSettings.getSettings,
-      streamSettings: snapshotSettings.streamSettings,
-      haveSettingsChanged: haveProviderSnapshotSettingsChanged,
-      initialSnapshot: (settings) =>
-        modelCatalog.pipe(
-          Effect.flatMap((catalog) => makePendingClaudeProvider(settings.provider, catalog)),
-          Effect.map(stampIdentity),
-        ),
-      checkProvider,
-    }).pipe(
-      Effect.mapError(
-        (cause) =>
-          new ProviderDriverError({
-            driver: DRIVER_KIND,
-            instanceId,
-            detail: `Failed to build Claude snapshot: ${cause.message ?? String(cause)}`,
-            cause,
-          }),
+    const snapshot = yield* makeManagedServerProvider({
+      initialSnapshot: modelCatalog.pipe(
+        Effect.flatMap((catalog) => makePendingClaudeProvider(effectiveConfig, catalog)),
+        Effect.map(stampIdentity),
       ),
-    );
+      checkProvider: readProvider(undefined),
+    });
 
     return {
       instanceId,

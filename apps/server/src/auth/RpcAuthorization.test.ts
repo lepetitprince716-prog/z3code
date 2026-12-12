@@ -8,9 +8,7 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   ProjectId,
-  SecretProviderId,
   ThreadId,
-  TurnItemId,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthTerminalReadScope,
@@ -146,12 +144,8 @@ describe("settings mutation authorization", () => {
             driver: ProviderDriverKind.make("codex"),
             environment: [
               {
-                name: "OPENAI_API_KEY",
-                sensitive: true,
-                value: {
-                  provider: SecretProviderId.make("personal"),
-                  reference: "op://Private/OpenAI/credential",
-                },
+                name: "PROFILE",
+                value: "work",
               },
             ],
           },
@@ -162,12 +156,6 @@ describe("settings mutation authorization", () => {
         yield* client[WS_METHODS.serverUpdateSettings]({
           patch: { defaultRuntimeMode: "full-access" },
           providerInstanceMutation,
-        }).pipe(Effect.flip),
-      ).toMatchObject({ requiredPermission: AuthSettingsWriteScope });
-      // Removing a secret provider clears settings fields that read from it.
-      expect(
-        yield* client[WS_METHODS.serverUpdateSettings]({
-          patch: { secretProviders: { [SecretProviderId.make("personal")]: null } },
         }).pipe(Effect.flip),
       ).toMatchObject({ requiredPermission: AuthSettingsWriteScope });
       expect(handled).toBe(2);
@@ -198,25 +186,21 @@ describe("settings mutation authorization", () => {
       ).toMatchObject({ requiredPermission: AuthProvidersManageScope });
       expect(
         yield* client[WS_METHODS.serverUpdateSettings]({
-          patch: { secretProviders: { [SecretProviderId.make("personal")]: null } },
-        }).pipe(Effect.flip),
-      ).toMatchObject({ requiredPermission: AuthProvidersManageScope });
-      // A reference names any secret the store holds, so choosing where one goes is provider authority.
-      expect(
-        yield* client[WS_METHODS.serverUpdateSettings]({
           patch: {
             textGenerators: {
               [ProviderInstanceId.make("example")]: {
                 kind: "openaiCompatible",
                 baseUrl: "https://example.test/v1",
                 enabled: true,
-                apiKey: {
-                  provider: SecretProviderId.make("personal"),
-                  reference: "op://Private/OpenAI/credential",
-                },
+                apiKeyEnv: "TEST_KEY",
               },
             },
           },
+        }).pipe(Effect.flip),
+      ).toMatchObject({ requiredPermission: AuthProvidersManageScope });
+      expect(
+        yield* client[WS_METHODS.serverUpdateSettings]({
+          patch: { observability: { otlpLogsUrl: "https://example.test/logs?key=$TEST_KEY" } },
         }).pipe(Effect.flip),
       ).toMatchObject({ requiredPermission: AuthProvidersManageScope });
       expect(handled).toBe(false);
@@ -283,67 +267,6 @@ describe("settings mutation authorization", () => {
     }),
   );
 });
-
-it.effect("answering a secret request with a reference needs provider management", () =>
-  Effect.gen(function* () {
-    const group = WsRpcGroup.omit(
-      ...[...WsRpcGroup.requests.keys()].filter(
-        (
-          tag,
-        ): tag is Exclude<
-          keyof typeof RPC_REQUIRED_SCOPES,
-          typeof WS_METHODS.secretsAnswerRequest
-        > => tag !== WS_METHODS.secretsAnswerRequest,
-      ),
-    );
-    const handled: string[] = [];
-    const handler = group.toLayerHandler(WS_METHODS.secretsAnswerRequest, ({ answer }) =>
-      Effect.sync(() => {
-        handled.push(answer.type);
-      }),
-    );
-    const clientWith = (...scopes: Parameters<typeof RpcAuthorization.layer>[0]) =>
-      RpcTest.makeClient(group).pipe(
-        Effect.provide(Layer.merge(handler, RpcAuthorization.layer(scopes))),
-      );
-    const request = { threadId: ThreadId.make("thread"), turnItemId: TurnItemId.make("item") };
-    const reference = {
-      type: "reference" as const,
-      reference: {
-        provider: SecretProviderId.make("personal"),
-        reference: "op://Private/OpenAI/credential",
-      },
-    };
-
-    const operate = yield* clientWith(AuthOrchestrationOperateScope);
-    expect(
-      yield* operate[WS_METHODS.secretsAnswerRequest]({ ...request, answer: reference }).pipe(
-        Effect.flip,
-      ),
-    ).toMatchObject({ requiredPermission: AuthProvidersManageScope });
-    expect(handled).toEqual([]);
-    // Typed values stay with the scope that runs the thread, whatever the fields are called.
-    yield* operate[WS_METHODS.secretsAnswerRequest]({
-      ...request,
-      answer: { type: "save", secret: "typed-value" },
-    });
-    yield* operate[WS_METHODS.secretsAnswerRequest]({
-      ...request,
-      answer: { type: "save", values: { provider: "personal", reference: "typed-value" } },
-    });
-    expect(handled).toEqual(["save", "save"]);
-
-    const manage = yield* clientWith(AuthOrchestrationOperateScope, AuthProvidersManageScope);
-    yield* manage[WS_METHODS.secretsAnswerRequest]({ ...request, answer: reference });
-    expect(handled).toEqual(["save", "save", "reference"]);
-    const manageOnly = yield* clientWith(AuthProvidersManageScope);
-    expect(
-      yield* manageOnly[WS_METHODS.secretsAnswerRequest]({ ...request, answer: reference }).pipe(
-        Effect.flip,
-      ),
-    ).toMatchObject({ requiredPermission: AuthOrchestrationOperateScope });
-  }),
-);
 
 it.effect("separates host file URLs from readable attachment URLs", () =>
   Effect.gen(function* () {

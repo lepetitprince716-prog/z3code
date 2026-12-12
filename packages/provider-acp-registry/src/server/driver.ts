@@ -32,11 +32,6 @@ import {
 } from "@t3tools/provider-core/server/driver";
 import { providerModelsFromSettings } from "@t3tools/provider-core/server/snapshotProbe";
 import {
-  haveProviderSnapshotSettingsChanged,
-  makeProviderSnapshotSettingsSource,
-  type ProviderSnapshotSettings,
-} from "@t3tools/provider-core/server/snapshotSettings";
-import {
   type AcpRegistryAvailableCommands,
   type AcpRegistryLiveConfiguration,
   deleteAcpRegistrySession,
@@ -250,6 +245,7 @@ export function applyAcpRegistryLiveConfiguration(
       };
   return {
     ...snapshot,
+    installed: provider.enabled || provider.installed,
     status: provider.enabled ? "ready" : provider.status,
     models:
       !useLiveCatalog && configuration.configOptions.length === 0
@@ -290,7 +286,7 @@ const buildInitialAcpRegistrySnapshot = Effect.fn("AcpRegistryDriver.buildInitia
       status: "warning",
       auth: { status: "unknown" },
       message: input.settings.enabled
-        ? "Checking ACP Registry agent readiness..."
+        ? "This ACP agent has not been checked yet."
         : "ACP Registry is disabled in T3 Code settings.",
     });
   },
@@ -524,21 +520,11 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
       Effect.flatMap(withLiveRuntimeState),
     );
     const liveSnapshotSemaphore = yield* Semaphore.make(1);
-    const snapshotSettings = yield* makeProviderSnapshotSettingsSource(effectiveConfig);
-    const snapshot = yield* makeManagedServerProvider<
-      ProviderSnapshotSettings<AcpRegistrySettings>
-    >({
-      getSettings: snapshotSettings.getSettings,
-      streamSettings: snapshotSettings.streamSettings,
-      haveSettingsChanged: haveProviderSnapshotSettingsChanged,
-      initialSnapshot: () => buildInitialAcpRegistrySnapshot(readinessInput),
+    const snapshot = yield* makeManagedServerProvider({
+      initialSnapshot: buildInitialAcpRegistrySnapshot(readinessInput),
       checkProvider,
-      enrichSnapshot: Effect.fn("enrichSnapshot")(function* ({
-        snapshot,
-        getSnapshot,
-        publishSnapshot,
-      }) {
-        if (!snapshot.installed || Option.isNone(runtimeCoordinator)) return;
+      enrichSnapshot: Effect.fn("enrichSnapshot")(function* ({ getSnapshot, publishSnapshot }) {
+        if (Option.isNone(runtimeCoordinator)) return;
         const publishLiveCommands = runtimeCoordinator.value.watchAvailableCommands(
           instanceId,
           ({ slashCommands, skills }) =>
@@ -589,17 +575,7 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
           discard: true,
         });
       }),
-    }).pipe(
-      Effect.mapError(
-        (cause) =>
-          new ProviderDriverError({
-            driver: DRIVER_KIND,
-            instanceId,
-            detail: "Failed to build the ACP Registry provider snapshot.",
-            cause,
-          }),
-      ),
-    );
+    });
 
     const sessionPages = yield* makeAcpRegistrySessionPages.pipe(
       Effect.provideService(SecureRandom.SecureRandom, random),

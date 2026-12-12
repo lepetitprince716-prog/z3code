@@ -25,7 +25,6 @@ import { deepMerge } from "./Struct.ts";
 import { fromLenientJson } from "./schemaJson.ts";
 import { createModelSelection, readCustomModelEntries } from "./model.ts";
 import {
-  getBackgroundActivityBaseProfile,
   normalizeBackgroundActivitySettings,
   normalizeServerBackgroundActivitySettings,
   resolveBackgroundActivitySettings,
@@ -299,16 +298,13 @@ export function applyServerSettingsPatch(
     setModelsHidden,
     setProviderModelOrder,
     providerModelPreferences,
-    providerHealthRefreshInterval,
     backgroundActivityProfile,
     backgroundActivity,
     worktreeCleanup: worktreeCleanupPatch,
     // Merged per entry below; its `null` removals must not reach deepMerge.
     textGenerators: textGeneratorsPatch,
-    secretProviders: secretProvidersPatch,
     usagePriceOverrides: usagePriceOverridesPatch,
     usageModelAliases: usageModelAliasesPatch,
-    mcpServers: mcpServersPatch,
     // Entry replacement: deepMerge would keep keys the client meant to clear.
     projectSettingsOverrides: projectSettingsOverridesPatch,
     projectScriptOverrides: _legacyScripts,
@@ -316,32 +312,13 @@ export function applyServerSettingsPatch(
   } = patch;
   const currentBackgroundActivity = normalizeServerBackgroundActivitySettings(current);
   const backgroundActivityPatch =
-    backgroundActivityProfile !== undefined
-      ? {
+    backgroundActivityProfile === undefined
+      ? undefined
+      : {
           schemaVersion: 1 as const,
-          profile:
-            providerHealthRefreshInterval !== undefined
-              ? ("custom" as const)
-              : backgroundActivityProfile,
-          ...(providerHealthRefreshInterval !== undefined
-            ? { baseProfile: backgroundActivityProfile }
-            : {}),
-          overrides:
-            providerHealthRefreshInterval !== undefined ? { providerHealthRefreshInterval } : {},
-        }
-      : providerHealthRefreshInterval !== undefined
-        ? {
-            schemaVersion: 1 as const,
-            profile: "custom" as const,
-            baseProfile: getBackgroundActivityBaseProfile(currentBackgroundActivity),
-            overrides: {
-              ...(currentBackgroundActivity.profile === "custom"
-                ? currentBackgroundActivity.overrides
-                : {}),
-              providerHealthRefreshInterval,
-            },
-          }
-        : undefined;
+          profile: backgroundActivityProfile,
+          overrides: {},
+        };
   const initialFavorites =
     patch.favorites ?? current.favorites ?? migrateModelPreferences?.favorites ?? null;
   const favorites =
@@ -476,9 +453,6 @@ export function applyServerSettingsPatch(
     ...(textGeneratorsPatch !== undefined
       ? { textGenerators: mergeSettingsEntries(current.textGenerators, textGeneratorsPatch) }
       : {}),
-    ...(secretProvidersPatch !== undefined
-      ? { secretProviders: mergeSettingsEntries(current.secretProviders, secretProvidersPatch) }
-      : {}),
     ...(usagePriceOverridesPatch !== undefined
       ? {
           usagePriceOverrides: mergeSettingsEntries(
@@ -497,11 +471,6 @@ export function applyServerSettingsPatch(
       : {}),
     // Each server is replaced whole: deepMerge would mix a stdio and an http
     // transport, or keep a variable the client removed.
-    ...(mcpServersPatch !== undefined
-      ? { mcpServers: mergeSettingsEntries(current.mcpServers, mcpServersPatch) }
-      : {}),
-    ...(patch.disabledSkills !== undefined ? { disabledSkills: patch.disabledSkills } : {}),
-    ...(providerHealthRefreshInterval !== undefined ? { providerHealthRefreshInterval } : {}),
   };
   const normalizedBackgroundActivity = normalizeBackgroundActivitySettings(
     nextWithReplacementsBase.backgroundActivity,
@@ -513,7 +482,6 @@ export function applyServerSettingsPatch(
     ...withIdleCompaction(nextWithReplacementsBase, patchedIdleCompaction(current, patch)),
     ...deriveLegacyProjectOverrides(nextWithReplacementsBase),
     backgroundActivity: normalizedBackgroundActivity,
-    providerHealthRefreshInterval: resolvedBackgroundActivity.providerHealthRefreshInterval,
     backgroundActivityProfile: resolvedBackgroundActivity.profile,
   };
   if (!selectionPatch) {

@@ -235,12 +235,8 @@ describe("Tasks", () => {
         "in_progress",
         "--if-assignee",
       ]);
-      assert.deepStrictEqual(
-        Option.map(yield* tasks.findAssignment(threadId), (claim) =>
-          "state" in claim ? claim.state : undefined,
-        ),
-        Option.some("ended"),
-      );
+      const ended = Option.getOrThrow(yield* tasks.findAssignment(threadId));
+      assert.strictEqual("state" in ended ? ended.state : undefined, "ended");
     }).pipe(Effect.provide(withTasks(world, DIR)));
   });
 
@@ -299,6 +295,60 @@ describe("Tasks", () => {
       }).pipe(Effect.provide(SqlitePersistence.layerMemory));
     },
   );
+
+  it.effect("notes only the departure and final result of an outgoing task at home", () => {
+    const world = makeWorld();
+    return Effect.gen(function* () {
+      const tasks = yield* Tasks.Tasks;
+      const { threadId } = yield* assignOnce;
+      const actor = actorOf(threadId);
+      const card = {
+        id: "handoff-1",
+        task: { id: taskId, home: "desk" },
+        from: { environmentId: "desk" },
+        to: { environmentId: "lab" },
+      };
+      const record = (direction: string, targetThreadId?: string, status?: string) =>
+        tasks.handle(
+          event(threadId, "turn-item.updated", {
+            type: "workstation_handoff",
+            handoff: {
+              direction,
+              card,
+              targetThreadId,
+              updates: status ? [{ status, note: "Build passed.\nMore detail." }] : [],
+            },
+          }),
+        );
+      world.calls.length = 0;
+      yield* record("draft");
+      yield* record("outgoing");
+      yield* record("incoming", "other");
+      yield* record("outgoing", "child");
+      yield* record("outgoing", "child", "running");
+      yield* record("outgoing", "child", "returned");
+      assert.deepStrictEqual(world.calls, [
+        [
+          "update",
+          taskId,
+          "--if-assignee",
+          actor,
+          "--append-notes=Sent to lab, thread child",
+          "--assignee",
+          actor,
+        ],
+        [
+          "update",
+          taskId,
+          "--if-assignee",
+          actor,
+          "--append-notes=Returned from lab, thread child: Build passed.",
+          "--assignee",
+          actor,
+        ],
+      ]);
+    }).pipe(Effect.provide(withTasks(world, DIR)));
+  });
 
   it.effect("leaves a task alone once bd shows that the agent changed it", () => {
     const world = makeWorld();
@@ -362,12 +412,8 @@ describe("Tasks", () => {
       const beforeCompletion = world.calls.length;
       yield* tasks.handle(runStatus(second.threadId, "completed"));
       assert.deepStrictEqual(world.calls.slice(beforeCompletion), [["show", "demo-a1"]]);
-      assert.deepStrictEqual(
-        Option.map(yield* tasks.findAssignment(second.threadId), (claim) =>
-          "state" in claim ? claim.state : undefined,
-        ),
-        Option.some("ended"),
-      );
+      const ended = Option.getOrThrow(yield* tasks.findAssignment(second.threadId));
+      assert.strictEqual("state" in ended ? ended.state : undefined, "ended");
     }).pipe(Effect.provide(withTasks(world, DIR)));
   });
 });

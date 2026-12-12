@@ -6,7 +6,6 @@ import {
   ProviderDriverKind,
   ProviderSetupError,
   RuntimeMode,
-  settingsSecretLiteral,
   signInCommandMessage,
 } from "@t3tools/contracts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
@@ -133,15 +132,13 @@ export const AntigravityDriver: ProviderDriver<
     const settings = { ...config, enabled } satisfies AntigravitySettings;
     const auth: AntigravityAuthConfig = {
       authMethod: settings.authMethod,
-      // The instance registry has already read a referenced key from its secret provider.
-      apiKey: settingsSecretLiteral(settings.apiKey),
       gcpProject: settings.gcpProject,
       gcpLocation: settings.gcpLocation,
     };
-    const authConfigIssue = antigravityAuthConfigIssue(auth);
     const usesBrowser =
       auth.authMethod === "oauth-personal" || auth.authMethod === "oauth-business";
     const processEnvironment = yield* mergeProviderInstanceEnvironment(environment);
+    const authConfigIssue = antigravityAuthConfigIssue(auth, processEnvironment);
     const hostPlatform = yield* HostProcess.Platform;
     const userHome = resolveAntigravityUserHome(
       hostPlatform,

@@ -252,7 +252,7 @@ const STANDALONE_V2_ITEM_TYPES = new Set<OrchestrationV2ProjectedTurnItem["item"
 const PERSISTENT_RESOURCE_V2_ITEM_TYPES = new Set<OrchestrationV2TurnItem["type"]>([
   "fork",
   "thread_created",
-  // Still answerable after a steer supersedes the attempt that asked.
+  // Keep historical cards visible after the asking attempt is replaced.
   "secret_request",
   "feedback_request",
   // Historical requests stay visible even after the asking attempt is replaced.

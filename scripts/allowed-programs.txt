@@ -1,0 +1,212 @@
+# Programs that z3code's own source can start, each with the reason it does.
+#
+# `node scripts/check-programs.ts` parses the source that ships or takes part in a build (the scope
+# is in scripts/lib/egress-scan-scope.ts) and finds every call that starts a process: the
+# node:child_process functions, node-pty's spawn, Effect's ChildProcess.make and prefix, the
+# wrappers listed below, objects of the form `{ command, args }` that describe a program for a
+# wrapper, process code inside strings run by an inline worker or `node -e`, and in Rust, C and Zig
+# sources the calls that start a process. A shell script counts as one entry. The check fails on a
+# start that is not listed and on an entry that no longer matches. The network guard cannot see
+# what a child process sends, so this list is where each program is reviewed.
+#
+# Sections, one entry per line, each followed by a one-line reason:
+#   [programs]  a program name exactly as the source writes it (`process.execPath` is z3code's own
+#               runtime). A name inside a path helper or a template, such as
+#               windowsSystem32Path(env, "taskkill.exe"), counts as its name.
+#   [variable]  path/to/file.ts#function, a place that starts a program whose name is not a
+#               literal; the reason says where the name comes from. The function is the span name
+#               of an `Effect.fn("name")`, else the nearest named function or method, else
+#               `<module>`, as the check prints it.
+#   [shell]     path/to/file.ts#function, a place that hands a shell a command line: exec, a
+#               `shell` option, or `sh -c`, `-ilc` or `cmd /c` with a script.
+#   [wrappers]  path/to/file.ts#function, then the name callers use, then where the program is in
+#               the call (`0` for the first argument, `0.command` for its `command` property). The
+#               entry covers the wrapper's own start, and the check reads each call to it as a start
+#               of the program it passes. A wrapper is matched in its own file and where its module
+#               is imported, by file name.
+# Add the entry in the change that adds the start and delete it in the change that removes it.
+
+[programs]
+bd Reads and assigns local tasks in a configured beads database. The server passes --sandbox to keep changes local.
+ego-browser Opens and controls the thread's ego lite task space at the user's or the agent's request.
+pgrep Checks whether ego lite is running before reading the thread's pages, without starting the browser.
+plutil Reads the installed version of ego lite on macOS.
+sudo The isolated Linux egress test creates its own network namespace and reads its packet counters.
+/bin/launchctl Reads the login session's PATH on macOS when the server was not started from a terminal, so it finds the CLIs the user installed.
+/bin/ps Checks that a recorded `opencode serve` process is still the one z3code started before stopping it.
+/bin/sh Wraps commands that ask for a shell, probes whether a terminal shell can run, and wraps ACP agents in their scope; it only runs the programs listed here or what the user or an agent asked for.
+/sbin/mount Lists mounted file systems on macOS for the disk and memory readout.
+/usr/bin/env `env -C` starts a program in its working directory without the server waiting on a slow mount.
+/usr/bin/mdfind Finds an installed application with Spotlight on macOS to show its icon.
+/usr/bin/mdls Reads when an installed application was last used on macOS, to pick its icon.
+/usr/bin/plutil Reads an installed application's Info.plist on macOS to find its icon.
+/usr/bin/sips Converts an installed application's icon to PNG on macOS.
+/usr/bin/vm_stat Reads memory statistics on macOS.
+/usr/bin/xcrun `xcrun --find git` locates the real git on macOS.
+busctl Asks systemd over D-Bus for the file manager on Linux when the user opens a folder.
+cargo The dev runner builds the bundled resource monitor from source for a developer.
+cat Reads a git file in a child process so a FIFO or a privacy prompt cannot block the server.
+chattr Turns off copy-on-write for the database directory on btrfs.
+claude The server metrics script prints the Claude Code CLI's version to label a measured run.
+cmd.exe Runs the user's worktree layout command on Windows.
+codex The Codex CLI when no path is set in the provider settings, for agent sessions.
+date A unit test of the resource monitor compares a start time with `date`; not part of the built program.
+explorer.exe Opens folders on Windows and in WSL when the user asks.
+gdbus Asks the Linux desktop which file manager handles folders.
+getconf The metrics scripts read the number of CPUs.
+git Local repository work: status, worktrees, branches, checkpoints and ignored files, and developer scripts. The server runs no fetch, push, pull or clone; the metrics scripts clone, push and fetch only between local directories.
+hostnamectl Reads the machine's friendly name on Linux.
+ioreg Reads the Mac's product name.
+kill The metrics scripts stop the processes they started, by process id.
+lsof Lists listening ports so a thread can show the servers it started.
+netstat.exe Lists listening ports on Windows.
+node The knip check runs Node on its own script.
+node_modules/.bin/e2e The scenario prover runs the end-to-end runner.
+node_modules/.bin/vp The cached test runner runs Vite+.
+open Opens files, folders and links on macOS when the user asks.
+openssl The server metrics script makes a throwaway self-signed certificate for its local stand-in forge.
+pi The Pi CLI when no path is set in the provider settings, for agent sessions and text generation.
+pnpm The ACP binding generator formats the files it wrote.
+powershell.exe Keeps a Windows machine awake; the metrics scripts read process tables with it.
+process.execPath Developer scripts run the server, its checks and other scripts with the Node that runs them.
+ps Lists processes for terminals, listening ports and the Claude Code processes an agent session leaves behind, checks whether the server recorded as the state directory's owner is still that process, and serves the resource monitor's unit test and the metrics scripts. On macOS `ps -E` reads the launch environment of those Claude Code processes to find the ones z3code marked.
+reg.exe Reads the Windows registry for the default browser.
+scutil Reads the Mac's computer name.
+sh Runs `caffeinate` to keep a Mac awake, runs the user's worktree layout command, and lets the metrics script ask whether systemd-run exists.
+sleep A test helper for ACP thread spawning; the server never runs it.
+stty Reads the settings of a user terminal's device.
+sysctl Reads the Mac's model; the metrics scripts read the load average.
+systemctl Manages the systemd scopes z3code places agent sessions and jobs in on Linux, and stops leftover agent scopes from a previous server.
+systemd-inhibit Keeps a Linux machine awake while work runs.
+systemd-run Places agent sessions and jobs in their own systemd scopes on Linux.
+taskkill The server metrics script stops the server it started on Windows.
+taskkill.exe Stops the process trees z3code started, on Windows.
+tasklist.exe Names the processes behind listening ports on Windows.
+vp Developer scripts run Vite+ tasks.
+wslpath Converts paths between Windows and WSL when opening files.
+xdg-mime Reads the default folder handler on Linux.
+xdg-open Opens files, folders and links on Linux when the user asks.
+
+[variable]
+apps/server/scripts/record-codex-app-server-replay-fixture.ts#layerCodex The Codex CLI path the developer recording a replay fixture passes.
+apps/server/scripts/record-pi-rpc-replay-fixture.ts#<module> The Pi CLI path the developer recording a replay fixture passes.
+apps/server/src/background/KeepAwake.ts#<module> The keep-awake command for this platform: caffeinate through sh, systemd-inhibit or PowerShell, all listed above.
+apps/server/src/cli/automaticPort.ts#<module> netstat.exe in WSL, at the path wslpath returns.
+apps/server/src/mcp/AgentMcpServers.ts#jsonEntry Reads an MCP server definition from a CLI's configuration for display; the CLI starts it, z3code does not.
+apps/server/src/mcp/AgentMcpServers.ts#parseCodexToml Reads an MCP server definition from Codex's configuration for display; Codex starts it, z3code does not.
+apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts#<module> The Claude Code CLI path from the provider settings, wrapped in its agent scope, and on Windows started through the spawn worker pool with the command the Claude agent SDK gives.
+apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts#runClaudeWorker z3code's own runtime running its Claude history worker.
+apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts#CodexAdapterV2.makeCodexAppServerSpawnCommand The Codex CLI path from the provider settings, wrapped in its agent scope, for `codex app-server`.
+apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts#CodexAdapterV2.open The Codex CLI path from the provider settings.
+apps/server/src/os-jank.ts#hydratePosixPath The user's login shell from SHELL, then the system's usual shells, to read PATH at startup.
+apps/server/src/os-jank.ts#readLoginShellVariables The user's login shell from SHELL, to read variables a CLI needs.
+apps/server/src/os-jank.ts#refreshPathFromLoginShell The user's login shell from SHELL, to read PATH again.
+apps/server/src/process/NonBlockingSpawner.ts#<module> The spawner behind every Effect command: it runs the command it is given, through /usr/bin/env or /bin/sh when the command asks for that.
+apps/server/src/process/PortScanner.ts#PortDiscovery.withWindowsProcessNames tasklist.exe from System32.
+apps/server/src/process/SpawnWorker.ts#<module> The inline worker that runs child_process.spawn for the commands the spawn worker pool is given.
+apps/server/src/process/agentScope.ts#<module> systemctl at the path resolved from PATH.
+apps/server/src/process/agentScope.ts#AgentScope.kill systemctl at the path resolved from PATH.
+apps/server/src/process/agentScope.ts#AgentScope.stop systemctl at the path resolved from PATH.
+apps/server/src/process/agentScope.ts#AgentScope.wrap Wraps the program its caller names in systemd-run, or returns it unchanged.
+apps/server/src/process/agentScope.ts#agentScope.clearFailed systemctl at the path resolved from PATH.
+apps/server/src/process/agentScope.ts#agentScope.readScope systemctl at the path resolved from PATH.
+apps/server/src/process/agentScope.ts#agentScope.setProperties systemctl at the path resolved from PATH.
+apps/server/src/process/agentScope.ts#agentScope.stopLeftoverAgents systemctl at the path resolved from PATH.
+apps/server/src/process/agentScope.ts#probe systemd-run at the path resolved from PATH, to test whether scopes work.
+apps/server/src/process/externalLauncher.ts#externalLauncher.launchEditorProcess The user's editor (the commands in packages/contracts/src/editor.ts), when the user opens a file or folder in it.
+apps/server/src/process/externalLauncher.ts#externalLauncher.launchProcess The opener chosen for the platform (open, xdg-open, explorer.exe, PowerShell or the default browser) or the user's editor.
+apps/server/src/process/externalLauncher.ts#externalLauncher.queryWindowsRegistryValue reg.exe from System32.
+apps/server/src/process/launchedChild.ts#makeLaunch The Claude Code CLI that the Claude agent SDK asks z3code's spawn hook to start.
+apps/server/src/process/windowsProcessEnvironment.ts#windowsProcessEnvironment.query PowerShell from System32, to read a process's parent and command line.
+apps/server/src/process/windowsShellOpen.ts#makeWorkerOpener z3code's own runtime running its `__shell-open` helper.
+apps/server/src/process/windowsShellOpen.ts#start z3code's own runtime running its `__shell-open` helper.
+apps/server/src/processRunner.ts#processRunner.runProcessCore The program in its caller's `{ command, args }`, which the check reads at each caller.
+apps/server/src/provider/AntigravityInstallation.ts#AntigravityInstallation.runExternalProbeCommand The Antigravity CLI path, to print its version.
+apps/server/src/provider/ClaudeProvider.ts#runClaudeCommand The Claude Code CLI path from the provider settings, to print its version.
+apps/server/src/provider/CodexProvider.ts#runCodexVersionCommand The Codex CLI path from the provider settings, to print its version.
+apps/server/src/provider/DocumentText.ts#try z3code's own runtime running its `__document-text` helper.
+apps/server/src/provider/antigravityAuthSupport.ts#prepareAntigravityProfile z3code's own runtime running a script that checks the helper which stops the Antigravity CLI from opening a browser.
+apps/server/src/resourceTelemetry/HostResources.ts#HostResources.discoverMounts PowerShell from System32, to list volumes on Windows.
+apps/server/src/resourceTelemetry/NativeTelemetryClient.ts#resourceTelemetry.nativeTelemetryClient.make The bundled resource monitor, from the application bundle or a local build.
+apps/server/src/terminal/Manager.ts#TerminalManager.makeWithOptions ps at a path found on PATH, to read a terminal's foreground process group.
+apps/server/src/terminal/Manager.ts#terminal.posixProcessTableSnapshot ps at a path found on PATH, to list a terminal's processes.
+apps/server/src/terminal/Manager.ts#terminal.trySpawn The user's shell for a terminal, from the settings or the system default.
+apps/server/src/terminal/Manager.ts#terminal.windowsProcessTableSnapshot PowerShell from System32, to list a terminal's processes on Windows.
+apps/server/src/textGeneration/ClaudeTextGeneration.ts#runClaudeJson.runClaudeCommand The Claude Code CLI path from the provider settings, for an optional generated title.
+apps/server/src/textGeneration/CodexTextGeneration.ts#listEnabledMcpServers The Codex CLI path from the provider settings, to list the MCP servers a title run turns off.
+apps/server/src/textGeneration/CodexTextGeneration.ts#runCodexJson.runCodexCommand The Codex CLI path from the provider settings, for an optional generated title.
+apps/server/src/vcs/GitVcsDriverCore.ts#runGitCommand git at the path found for this machine.
+apps/server/src/vcs/VcsProcess.ts#VcsProcess.spawn The git command in its caller's `{ command, args }`, which the check reads at each caller.
+apps/server/src/workspace/TaskFolders.ts#runLayoutCommand cmd.exe from System32 on Windows, sh elsewhere, running the layout command the user wrote in the settings.
+apps/web/src/components/chat/V2ItemInspector.tsx#ToolCallBody Formats a tool call an agent made for display; nothing is started.
+packages/provider-acp/src/server/AcpSessionRuntime.ts#AcpSessionRuntime.make The ACP agent command from the provider settings (Antigravity, Cursor and agents defined by a local command), wrapped in its agent scope.
+packages/provider-acp/src/server/AcpSessionRuntime.ts#terminateWindowsProcessTreeWithTaskkill taskkill.exe from System32.
+packages/provider-acp/src/server/clientTerminals.ts#acpTerminalCommand The terminal command an ACP agent asked to run.
+packages/provider-core/src/server/snapshotProbe.ts#withProbeForceKill The agent CLI a provider probe runs to print its version.
+packages/provider-opencode/src/server/OpenCodeRuntime.ts#OpenCodeRuntime.runOpenCodeCommand The OpenCode CLI path from the provider settings, to print its version.
+packages/provider-opencode/src/server/OpenCodeRuntime.ts#OpenCodeRuntime.startServerAttempt The OpenCode CLI path from the provider settings, for `opencode serve` on loopback, wrapped in its agent scope.
+packages/provider-pi/src/server/adapter.ts#PiAdapterV2.openSession The Pi CLI path from the provider settings, wrapped in its agent scope.
+packages/provider-pi/src/server/rpc.ts#<module> The Pi CLI command its caller resolved, and taskkill.exe from System32 to stop it on Windows.
+packages/provider-pi/src/server/status.ts#PiProviderStatus.runPiVersionCommand The Pi CLI path from the provider settings, to print its version.
+packages/provider-pi/src/server/textGeneration.ts#PiTextGeneration.runPiJson The Pi CLI path from the provider settings, for an optional generated title.
+packages/shared/src/AgentScope.ts#wrap The default agent scope returns the program its caller names unchanged.
+packages/shared/src/shell.ts#shell.readEnvironmentFromWindowsShell The user's Windows shell, to read PATH and other variables.
+scripts/check-changed.ts#vp vp or another tool the changed-files check runs for a developer.
+scripts/dev-runner.ts#dev-runner.runDevRunnerWithInput The dev runner's own command for a developer.
+scripts/dev-runner.ts#dev-runner.runRepoScript Node running a repository script for a developer.
+scripts/metrics/server/server-metrics.ts#cli Node running the built server's CLI.
+scripts/metrics/server/server-metrics.ts#serverMetrics.metaFor Node printing its version for the run's metadata.
+scripts/metrics/server/server-metrics.ts#serverMetrics.prepareSeed Node running the seed script.
+scripts/metrics/server/server-metrics.ts#serverMetrics.seedBaseDir Node running the seed script.
+scripts/metrics/server/server-metrics.ts#serverMetrics.startServer Node running the built server on loopback.
+scripts/metrics/web/client-metrics.ts#cli Node running the built server's CLI.
+scripts/metrics/web/client-metrics.ts#clientMetrics.metaFor Node printing its version for the run's metadata.
+scripts/metrics/web/client-metrics.ts#clientMetrics.startSeededApp Node running the built server on loopback.
+scripts/prove-scenario.ts#prove.runSide The end-to-end runner under scripts/node_modules/.bin.
+scripts/prove-scenario.ts#prove.upload The upload command a developer passes to the scenario prover.
+scripts/test-cached.ts#<module> vp under node_modules/.bin.
+
+[shell]
+apps/server/scripts/record-codex-app-server-replay-fixture.ts#layerCodex On Windows, runs the Codex CLI's .cmd shim through cmd.exe.
+apps/server/src/background/KeepAwake.ts#inhibitorCommand `sh -c` runs `caffeinate -i -w <server pid>` on macOS.
+apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts#CodexAdapterV2.makeCodexAppServerSpawnCommand On Windows, runs the Codex CLI's .cmd shim through cmd.exe.
+apps/server/src/os-jank.ts#readLoginShellOutput The login shell runs a fixed script with `-ilc` that prints environment variables.
+apps/server/src/process/NonBlockingSpawner.ts#<module> Runs a command through /bin/sh when the command asks for a shell.
+apps/server/src/processRunner.ts#processRunner.runProcessCore On Windows, runs a .cmd shim through cmd.exe when the resolved command needs it.
+apps/server/src/provider/AntigravityInstallation.ts#AntigravityInstallation.runExternalProbeCommand On Windows, runs the Antigravity CLI's .cmd shim through cmd.exe.
+apps/server/src/provider/ClaudeProvider.ts#runClaudeCommand On Windows, runs the Claude Code CLI's .cmd shim through cmd.exe.
+apps/server/src/provider/CodexProvider.ts#runCodexVersionCommand On Windows, runs the Codex CLI's .cmd shim through cmd.exe.
+apps/server/src/terminal/Manager.ts#probeShellExecutable `/bin/sh -c` checks whether a shell for a terminal can be executed.
+apps/server/src/textGeneration/ClaudeTextGeneration.ts#runClaudeJson.runClaudeCommand On Windows, runs the Claude Code CLI's .cmd shim through cmd.exe.
+apps/server/src/textGeneration/CodexTextGeneration.ts#listEnabledMcpServers On Windows, runs the Codex CLI's .cmd shim through cmd.exe.
+apps/server/src/textGeneration/CodexTextGeneration.ts#runCodexJson.runCodexCommand On Windows, runs the Codex CLI's .cmd shim through cmd.exe.
+apps/web/scripts/build-libghostty-wasm.sh#<script> Builds the terminal's WebAssembly for a developer; it downloads Zig and clones Ghostty (see scripts/allowed-hosts.txt).
+packages/provider-acp/src/server/AcpSessionRuntime.ts#AcpSessionRuntime.make On Windows, runs an ACP agent's .cmd shim through cmd.exe.
+packages/provider-acp/src/server/AcpSessionRuntime.ts#wrapCommandForLinuxCgroup `/bin/sh -c` moves an ACP agent into its cgroup before it execs the agent.
+packages/provider-acp/src/server/clientTerminals.ts#acpTerminalCommand Runs the terminal command line an ACP agent asked for in the user's shell.
+packages/provider-opencode/src/server/OpenCodeRuntime.ts#OpenCodeRuntime.runOpenCodeCommand On Windows, runs the OpenCode CLI's .cmd shim through cmd.exe.
+packages/provider-opencode/src/server/OpenCodeRuntime.ts#OpenCodeRuntime.startServerAttempt On Windows, runs the OpenCode CLI's .cmd shim through cmd.exe.
+packages/provider-pi/src/server/rpc.ts#<module> On Windows, runs the Pi CLI's .cmd shim through cmd.exe.
+packages/provider-pi/src/server/status.ts#PiProviderStatus.runPiVersionCommand On Windows, runs the Pi CLI's .cmd shim through cmd.exe.
+packages/shared/src/AgentScope.ts#agentScopeCommand `sh -c` starts a program inside its systemd scope.
+packages/shared/src/shell.ts#readEnvironmentFromLoginShell The login shell runs a fixed script with `-ilc` that prints environment variables.
+scripts/dev-runner.ts#dev-runner.runDevRunnerWithInput On Windows, runs the dev runner's command through cmd.exe.
+scripts/metrics/server/server-metrics.ts#serverMetrics.metaFor `sh -c "command -v systemd-run"` records whether systemd-run exists.
+scripts/setup-worktree.ts#<module> Worktree setup runs `vp i --frozen-lockfile` through the shell before dependencies exist.
+
+[wrappers]
+apps/server/src/assets/NativeAppIconResolver.ts#NativeAppIconResolver.commandOutput commandOutput 0 Runs a macOS tool that reads an application's icon and returns its output.
+apps/server/src/environment/ServerEnvironmentLabel.ts#runFriendlyLabelCommand runFriendlyLabelCommand 0.command Runs a tool that reads the machine's friendly name.
+apps/server/src/environment/ServerEnvironmentMachine.ts#runMachineProbe runProbe 0.command Runs a tool that reads the machine's model.
+apps/server/src/noCopyOnWrite.ts#run run 0 Runs the btrfs attribute tool.
+apps/server/src/os-jank.ts#readLoginShellOutput readLoginShellOutput 0 Runs a login shell to read PATH and other variables the CLIs need.
+apps/server/src/os-jank.ts#readSlowLoginShellEnvironment readSlowLoginShellEnvironment 0 Runs a login shell again, with a longer timeout, when the first read timed out.
+apps/server/src/process/SpawnWorker.ts#SpawnWorker.spawn spawnPiped 0 Starts a Windows program with piped output through the spawn worker pool.
+apps/server/src/process/agentScope.ts#run run 0 Runs systemctl or systemd-run with a short timeout.
+apps/server/src/process/launchedChild.ts#spawnNative spawnNative 0 Starts the Claude Code CLI that the Claude agent SDK asks for when no spawner is given; the adapter passes it as a value, so its calls go by another name.
+apps/server/src/process/windowsVerbatimSpawn.ts#spawnDetachedVerbatim spawnDetachedVerbatim 0 Starts the Windows opener or editor externalLauncher chose with its arguments as given; it is reached through a service reference.
+packages/shared/src/shell.ts#execWindowsEnvironmentProbe execWindowsEnvironmentProbe 0 Runs a Windows shell to read environment variables; it is the default runner of readEnvironmentFromWindowsShell.
+packages/shared/src/shell.ts#readEnvironmentFromLoginShell readEnvironmentFromLoginShell 0 Runs a login shell to read PATH and other variables.
+apps/server/src/process/windowsTcpListeners.ts#runNetstat queryWindowsTcpListeners 1 Runs netstat to list listening ports on Windows.
+scripts/metrics/core/run.ts#output output 0 The metrics scripts' helper that runs a tool and returns its output.
+scripts/scenarios/shell.ts#scenario.run run 0 The helper the scenario and metrics scripts use to start a program.

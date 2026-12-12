@@ -17,7 +17,6 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   retainedTerminalHistory,
-  SecretProviderId,
   terminalSequenceEnd,
   terminalSequenceStateAfter,
   TerminalProviderInstanceNotFoundError,
@@ -2126,7 +2125,6 @@ it.layer(
               PROVIDER_SECRET: requestedId === providerInstanceId ? "secret-value" : "wrong",
               CODEX_HOME: "/accounts/codex-work",
             },
-            unset: [],
           }),
       });
 
@@ -2141,49 +2139,6 @@ it.layer(
       expect(snapshot).not.toHaveProperty("env");
       expect(snapshot).not.toHaveProperty("providerInstanceId");
     }),
-  );
-
-  it.effect("keeps an inherited value out of a provider secret that did not resolve", () =>
-    Effect.gen(function* () {
-      const path = yield* Path.Path;
-      const serverSettings = yield* ServerSettings.ServerSettingsService;
-      const { manager, ptyAdapter } = yield* createManager(5, {
-        env: { OPENAI_API_KEY: "host-value", TEST_TERMINAL_KEEP: "keep-me" },
-        resolveProviderInstanceEnvironment: (rawProviderInstanceId, env) =>
-          TerminalManager.resolveProviderInstanceTerminalEnvironment({
-            deriveProviderInstanceConfigMap,
-            serverSettings,
-            path,
-            rawProviderInstanceId,
-            env,
-          }),
-      });
-
-      yield* manager.open(openInput({ providerInstanceId: ProviderInstanceId.make("codex_work") }));
-
-      expect(ptyAdapter.spawnInputs[0]?.env).not.toHaveProperty("OPENAI_API_KEY");
-      expect(ptyAdapter.spawnInputs[0]?.env.TEST_TERMINAL_KEEP).toBe("keep-me");
-    }).pipe(
-      Effect.provide(
-        ServerSettings.layerTest({
-          providerInstances: {
-            [ProviderInstanceId.make("codex_work")]: {
-              driver: ProviderDriverKind.make("codex"),
-              environment: [
-                {
-                  name: "OPENAI_API_KEY",
-                  value: {
-                    provider: SecretProviderId.make("personal"),
-                    reference: "op://Private/OpenAI/credential",
-                  },
-                  sensitive: true,
-                },
-              ],
-            },
-          },
-        }),
-      ),
-    ),
   );
 
   it.effect("fails closed when a provider instance is missing", () =>
@@ -2242,7 +2197,7 @@ it.layer(
           providerInstances: {
             [ProviderInstanceId.make("configured_home")]: {
               driver: ProviderDriverKind.make(driver),
-              environment: [{ name: variable, value: "~/.environment-account", sensitive: false }],
+              environment: [{ name: variable, value: "~/.environment-account" }],
               config,
             },
           },
@@ -2251,23 +2206,21 @@ it.layer(
     ),
   );
 
-  it.effect(
-    "keeps a running terminal when only the order of unset provider variables changes",
-    () =>
-      Effect.gen(function* () {
-        const providerInstanceId = ProviderInstanceId.make("codex_work");
-        let unset = ["OPENAI_API_KEY", "ANTHROPIC_API_KEY"];
-        const { manager, ptyAdapter } = yield* createManager(5, {
-          resolveProviderInstanceEnvironment: () => Effect.succeed({ env: {}, unset }),
-        });
+  it.effect("keeps a running terminal when only the order of provider variables changes", () =>
+    Effect.gen(function* () {
+      const providerInstanceId = ProviderInstanceId.make("codex_work");
+      let env = { PROFILE: "work", COLOR: "1" };
+      const { manager, ptyAdapter } = yield* createManager(5, {
+        resolveProviderInstanceEnvironment: () => Effect.succeed({ env }),
+      });
 
-        yield* manager.open(openInput({ providerInstanceId }));
-        unset = ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"];
-        yield* manager.open(openInput({ providerInstanceId }));
+      yield* manager.open(openInput({ providerInstanceId }));
+      env = { COLOR: "1", PROFILE: "work" };
+      yield* manager.open(openInput({ providerInstanceId }));
 
-        expect(ptyAdapter.processes[0]?.killed).toBe(false);
-        expect(ptyAdapter.spawnInputs).toHaveLength(1);
-      }),
+      expect(ptyAdapter.processes[0]?.killed).toBe(false);
+      expect(ptyAdapter.spawnInputs).toHaveLength(1);
+    }),
   );
 
   it.effect("force-kills a closed terminal that ignores SIGTERM when the manager shuts down", () =>

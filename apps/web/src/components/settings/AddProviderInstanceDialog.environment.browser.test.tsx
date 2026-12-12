@@ -134,13 +134,6 @@ describe("AddProviderInstanceDialog environment routing", () => {
     }
     await click("Add variable");
     await type('input[aria-label="Environment variable name 1"]', "DSH_PROFILE");
-    await act(async () =>
-      document
-        .querySelector<HTMLButtonElement>(
-          'button[aria-label="Mark environment variable DSH_PROFILE as sensitive"]',
-        )!
-        .click(),
-    );
     await type('input[aria-label="Environment variable value 1"]', "work");
     await userEvent.click(screen.getByRole("radio", { name: "Cursor" }));
     expect(input("#add-provider-acpRegistry-manual-commandPath").value).toBe("cursor-agent");
@@ -159,9 +152,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
         enabled: true,
         displayName: "Deepseek Harness",
         config: { commandPath: "dsh", commandArgs },
-        environment: [
-          expect.objectContaining({ name: "DSH_PROFILE", value: "work", sensitive: false }),
-        ],
+        environment: [expect.objectContaining({ name: "DSH_PROFILE", value: "work" })],
       },
     });
     expect(actions.onOpenChange).toHaveBeenCalledWith(false);

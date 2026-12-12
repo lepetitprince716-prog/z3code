@@ -299,7 +299,6 @@ function makeMutableServerSettingsService(
           yield* PubSub.publish(changes, next);
           return next;
         }),
-      updateProjectMcpServer: () => Effect.die("Unexpected MCP server update"),
       withSettingsSnapshot: (use) => Ref.get(settingsRef).pipe(Effect.flatMap(use)),
       get streamChanges() {
         return Stream.fromPubSub(changes);
@@ -2180,9 +2179,10 @@ it.layer(
       }),
     );
 
-    it.effect("re-probes when settings change the codex binaryPath", () =>
+    it.effect("checks the current codex binaryPath only on demand, including after a change", () =>
       Effect.gen(function* () {
         const firstMissing = `t3code_codex_first_`;
+        const codexInstanceId = ProviderInstanceId.make("codex");
         const secondMissing = `t3code_codex_second_`;
         const spawnedCommands: Array<string> = [];
         const secondProbeStarted = yield* Deferred.make<void>();
@@ -2243,7 +2243,8 @@ it.layer(
           Layer.updateService(ChildProcessSpawner.ChildProcessSpawner, (spawner) =>
             ChildProcessSpawner.make((command) => {
               if (command._tag !== "StandardCommand") return spawner.spawn(command);
-              spawnedCommands.push(command.command);
+              // Explicit refresh reads PATH from the fixture login shell first.
+              if (command.command !== "/usr/bin/true") spawnedCommands.push(command.command);
               const beforeSpawn =
                 command.command === secondMissing
                   ? Deferred.succeed(secondProbeStarted, undefined).pipe(
@@ -2268,14 +2269,14 @@ it.layer(
             ),
             Stream.filter((provider): provider is ServerProvider => provider !== undefined),
           );
-          const firstError = yield* Stream.toPull(
-            codexSnapshots.pipe(Stream.filter((provider) => provider.status === "error")),
-          );
           const currentCodex = (yield* registry.getProviders).find(
             (provider) => provider.instanceId === "codex",
           );
-          const initialCodex =
-            currentCodex?.status === "error" ? currentCodex : (yield* firstError)[0];
+          assert.strictEqual(currentCodex?.status, "warning");
+          assert.deepStrictEqual(spawnedCommands, []);
+          const initialCodex = (yield* registry.refreshInstance(codexInstanceId)).find(
+            (provider) => provider.instanceId === codexInstanceId,
+          );
           assert.strictEqual(initialCodex?.status, "error");
           assert.strictEqual(initialCodex?.installed, false);
           assert.deepStrictEqual(spawnedCommands, [firstMissing]);
@@ -2297,13 +2298,16 @@ it.layer(
           });
           yield* Deferred.succeed(allowLazySettingsStream, undefined);
 
-          yield* Deferred.await(secondProbeStarted);
           yield* pendingRebuild;
+          assert.deepStrictEqual(spawnedCommands, [firstMissing]);
+          const refresh = yield* registry.refreshInstance(codexInstanceId).pipe(Effect.forkChild);
+          yield* Deferred.await(secondProbeStarted);
           const rebuiltError = yield* Stream.toPull(
             codexSnapshots.pipe(Stream.filter((provider) => provider.status === "error")),
           );
           yield* Deferred.succeed(releaseSecondProbe, undefined);
           const [reprobedCodex] = yield* rebuiltError;
+          yield* Fiber.join(refresh);
           assert.deepStrictEqual(spawnedCommands, [firstMissing, secondMissing]);
           assert.strictEqual(reprobedCodex?.status, "error");
           assert.strictEqual(reprobedCodex?.installed, false);
@@ -2313,6 +2317,37 @@ it.layer(
   });
 
   describe("checkClaudeProviderStatus", () => {
+    it.effect("uses the handshake version when a running CLI reports its capabilities", () => {
+      const calls: string[][] = [];
+      return Effect.gen(function* () {
+        const codex = yield* checkCodexProviderStatus(
+          defaultCodexSettings,
+          undefined,
+          undefined,
+          makeCodexSessionCatalog(),
+          "0.170.0",
+        );
+        const claude = yield* checkClaudeProviderStatus(
+          defaultClaudeSettings,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          "2.1.219",
+        );
+        assert.equal(codex.version, "0.170.0");
+        assert.equal(claude.version, "2.1.219");
+        assert.deepStrictEqual(calls, []);
+      }).pipe(
+        Effect.provide(
+          layerMockSpawner((args) => {
+            calls.push([...args]);
+            return { stdout: "", stderr: "", code: 1 };
+          }),
+        ),
+      );
+    });
+
     it.effect("checks Claude with only --version and offers bundled models", () => {
       const calls: string[][] = [];
       return Effect.gen(function* () {
@@ -2454,9 +2489,7 @@ it.layer(
       {
         source: "instance HTTP endpoint overriding Anthropic",
         baseUrl: "https://api.anthropic.com",
-        overrides: [
-          { name: "ANTHROPIC_BASE_URL", value: "http://localhost:8080", sensitive: false },
-        ],
+        overrides: [{ name: "ANTHROPIC_BASE_URL", value: "http://localhost:8080" }],
       },
     ])("keeps Claude ready with an empty first-party account: $source", ({ baseUrl, overrides }) =>
       Effect.gen(function* () {
@@ -2543,7 +2576,7 @@ it.layer(
       (baseUrl) =>
         Effect.gen(function* () {
           const environment = yield* mergeProviderInstanceEnvironment(
-            [{ name: "ANTHROPIC_BASE_URL", value: baseUrl, sensitive: false }],
+            [{ name: "ANTHROPIC_BASE_URL", value: baseUrl }],
             { ANTHROPIC_BASE_URL: "https://proxy.example/api" },
           );
           const status = yield* checkClaudeProviderStatus(
