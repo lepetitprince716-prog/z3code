@@ -72,6 +72,7 @@ import * as PeerMcpClient from "./peer/PeerMcpClient.ts";
 import * as McpSessionRegistry from "./mcp/McpSessionRegistry.ts";
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
 import * as PortScanner from "./process/PortScanner.ts";
+import * as SessionProcessGroups from "./process/SessionProcessGroups.ts";
 import * as ProcessRunner from "./processRunner.ts";
 import * as GitManager from "./git/GitManager.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
@@ -454,6 +455,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   // Provider hydration builds the Claude runner, which reports agents to the same scanner the
   // terminal layer uses.
   Layer.provideMerge(layerPortScanner),
+  // One record of the process groups providers start, shared by their adapters and the session manager.
+  Layer.provideMerge(SessionProcessGroups.layer),
   Layer.provideMerge(AntigravityInstallation.AntigravityInstallation.layer),
 );
 

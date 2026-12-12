@@ -1,0 +1,315 @@
+// @effect-diagnostics nodeBuiltinImport:off -- /proc is read synchronously, as the ACP process controller does.
+import * as NodeFS from "node:fs";
+
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Semaphore from "effect/Semaphore";
+
+import * as ProcessRunner from "../processRunner.ts";
+
+export interface ProcessRow {
+  readonly pid: number;
+  readonly pgid: number;
+  /** Comparable only with rows from the same reader: clock ticks since boot on Linux, epoch seconds on macOS. */
+  readonly startTime: number;
+  readonly residentBytes: number | null;
+}
+
+/** Undefined where this platform's process table cannot be read. */
+export type ReadProcessTable = (options: {
+  readonly memory: boolean;
+}) => Effect.Effect<ReadonlyArray<ProcessRow> | undefined>;
+
+export interface GroupUsage {
+  readonly processCount: number;
+  readonly residentBytes: number | null;
+}
+
+export interface GroupOrphan {
+  readonly pid: number;
+  readonly owner: string;
+}
+
+export interface SessionProcessGroupsShape {
+  /** Records the group a session's CLI leads, right after it was spawned as a group leader. */
+  readonly record: (owner: string, pid: number) => Effect.Effect<void>;
+  /**
+   * Process count and memory of each owner that has a live recorded group; undefined where the
+   * process table cannot be read.
+   */
+  readonly usage: (
+    owners: ReadonlyArray<string>,
+  ) => Effect.Effect<ReadonlyMap<string, GroupUsage> | undefined>;
+  /** Stops what is left in the owner's groups. */
+  readonly stop: (owner: string) => Effect.Effect<void>;
+  /** Processes left in the groups of owners that are no longer live. */
+  readonly orphans: (liveOwners: ReadonlySet<string>) => Effect.Effect<ReadonlyArray<GroupOrphan>>;
+  /** Stops the named orphans that are still the processes they were; succeeds with how many. */
+  readonly stopOrphans: (input: {
+    readonly pids: ReadonlyArray<number>;
+    readonly liveOwners: ReadonlySet<string>;
+  }) => Effect.Effect<number>;
+}
+
+export const SessionProcessGroups = Context.Reference<SessionProcessGroupsShape>(
+  "t3/process/SessionProcessGroups",
+  {
+    defaultValue: () => ({
+      record: () => Effect.void,
+      usage: () => Effect.undefined,
+      stop: () => Effect.void,
+      orphans: () => Effect.succeed([]),
+      stopOrphans: () => Effect.succeed(0),
+    }),
+  },
+);
+
+interface Group {
+  readonly owner: string;
+  readonly pgid: number;
+  readonly leaderStartTime: number;
+  /** Members by pid and start time, as last observed. */
+  members: ReadonlyMap<number, number>;
+}
+
+const STOP_GRACE = Duration.seconds(2);
+
+// A group is ours while its leader or an observed member is still the same process (pid, start
+// time) in it; a group id is not reused while any member lives. Members start no earlier than
+// the leader, and a process that left the group is never one.
+function observe(group: Group, table: ReadonlyArray<ProcessRow>): ReadonlyArray<ProcessRow> {
+  const byPid = new Map(table.map((row) => [row.pid, row] as const));
+  const verified = [[group.pgid, group.leaderStartTime] as const, ...group.members].some(
+    ([pid, startTime]) => {
+      const row = byPid.get(pid);
+      return row !== undefined && row.startTime === startTime && row.pgid === group.pgid;
+    },
+  );
+  if (!verified) return [];
+  return table.filter((row) => row.pgid === group.pgid && row.startTime >= group.leaderStartTime);
+}
+
+export function makeSessionProcessGroups(input: {
+  readonly readTable: ReadProcessTable;
+  readonly signal: (pid: number, signal: NodeJS.Signals) => void;
+  /** How long a stopped process has between SIGTERM and SIGKILL. */
+  readonly grace?: Duration.Input;
+}): SessionProcessGroupsShape {
+  const grace = input.grace ?? STOP_GRACE;
+  let groups: ReadonlyArray<Group> = [];
+  // One reader at a time, so each observation is newer than the ones recorded before it.
+  const reading = Semaphore.makeUnsafe(1);
+
+  /** Reads the table once, refreshes every group's members and forgets groups that are gone. */
+  const refresh = (memory: boolean) =>
+    reading.withPermits(1)(
+      Effect.gen(function* () {
+        const table = yield* input.readTable({ memory });
+        if (table === undefined) return undefined;
+        const live = new Map<Group, ReadonlyArray<ProcessRow>>();
+        for (const group of groups) {
+          const members = observe(group, table);
+          if (members.length === 0) continue;
+          group.members = new Map(members.map((row) => [row.pid, row.startTime] as const));
+          live.set(group, members);
+        }
+        groups = [...live.keys()];
+        return live;
+      }),
+    );
+
+  // A process that exited since the read is no longer there to signal.
+  const signalAll = (pids: ReadonlySet<number>, signal: NodeJS.Signals) => {
+    for (const pid of pids) {
+      try {
+        input.signal(pid, signal);
+      } catch {}
+    }
+  };
+
+  /**
+   * Signals the selected members of the groups recorded when it starts, so a group a reopened
+   * session records meanwhile is left alone. Each pass reads the table again, so a process is
+   * signalled only while it is still the same one, and SIGKILL goes only to what got SIGTERM.
+   */
+  const signalMembers = Effect.fn("SessionProcessGroups.signalMembers")(function* (
+    selectGroup: (group: Group) => boolean,
+    selectRow: (row: ProcessRow) => boolean,
+  ) {
+    const selected = new Set(groups.filter(selectGroup));
+    let signalled = new Set<number>();
+    for (const signal of ["SIGTERM", "SIGKILL"] as const) {
+      if (signal === "SIGKILL") {
+        if (signalled.size === 0) break;
+        yield* Effect.sleep(grace);
+      }
+      const live = yield* refresh(false);
+      if (live === undefined) break;
+      const targets = new Set<number>();
+      for (const [group, members] of live) {
+        if (!selected.has(group)) continue;
+        for (const row of members) {
+          if (selectRow(row) && (signal === "SIGTERM" || signalled.has(row.pid))) {
+            targets.add(row.pid);
+          }
+        }
+      }
+      signalAll(targets, signal);
+      if (signal === "SIGTERM") signalled = targets;
+    }
+    return signalled.size;
+  });
+
+  const record = Effect.fn("SessionProcessGroups.record")(function* (owner: string, pid: number) {
+    const table = yield* input.readTable({ memory: false });
+    const leader = table?.find((row) => row.pid === pid);
+    // A leader that already exited, or that leads no group of its own, is never recorded.
+    if (leader === undefined || leader.pgid !== pid) return;
+    yield* reading.withPermits(1)(
+      Effect.sync(() => {
+        groups = [
+          ...groups,
+          { owner, pgid: pid, leaderStartTime: leader.startTime, members: new Map() },
+        ];
+      }),
+    );
+  });
+
+  const usage = Effect.fn("SessionProcessGroups.usage")(function* (owners: ReadonlyArray<string>) {
+    const live = yield* refresh(true);
+    if (live === undefined) return undefined;
+    const wanted = new Set(owners);
+    const usage = new Map<string, GroupUsage>();
+    for (const [group, members] of live) {
+      if (!wanted.has(group.owner)) continue;
+      const current = usage.get(group.owner) ?? { processCount: 0, residentBytes: 0 };
+      let residentBytes = current.residentBytes;
+      for (const row of members) {
+        residentBytes =
+          residentBytes === null || row.residentBytes === null
+            ? null
+            : residentBytes + row.residentBytes;
+      }
+      usage.set(group.owner, {
+        processCount: current.processCount + members.length,
+        residentBytes,
+      });
+    }
+    return usage;
+  });
+
+  return {
+    record,
+    usage,
+    stop: (owner) =>
+      signalMembers(
+        (group) => group.owner === owner,
+        () => true,
+      ).pipe(Effect.asVoid),
+    orphans: (liveOwners) =>
+      refresh(false).pipe(
+        Effect.map((live) =>
+          live === undefined
+            ? []
+            : [...live].flatMap(([group, members]) =>
+                liveOwners.has(group.owner)
+                  ? []
+                  : members.map((row) => ({ pid: row.pid, owner: group.owner })),
+              ),
+        ),
+      ),
+    stopOrphans: ({ pids, liveOwners }) => {
+      const named = new Set(pids);
+      return signalMembers(
+        (group) => !liveOwners.has(group.owner),
+        (row) => named.has(row.pid),
+      );
+    },
+  };
+}
+
+// After comm: state, ppid, pgrp, session, … starttime (field 22), and rss in pages (field 24).
+function readLinuxRow(pid: number, memory: boolean): ProcessRow | undefined {
+  try {
+    const stat = NodeFS.readFileSync(`/proc/${pid}/stat`, "utf8");
+    const fields = stat
+      .slice(stat.lastIndexOf(")") + 2)
+      .trim()
+      .split(/\s+/);
+    const pgid = Number(fields[2]);
+    const startTime = Number(fields[19]);
+    if (fields[0] === "Z" || !Number.isSafeInteger(pgid) || !Number.isSafeInteger(startTime)) {
+      return undefined;
+    }
+    let residentBytes: number | null = null;
+    if (memory) {
+      const kib = /^VmRSS:\s+(\d+) kB$/m.exec(
+        NodeFS.readFileSync(`/proc/${pid}/status`, "utf8"),
+      )?.[1];
+      residentBytes = kib === undefined ? 0 : Number(kib) * 1024;
+    }
+    return { pid, pgid, startTime, residentBytes };
+  } catch {
+    return undefined;
+  }
+}
+
+const readLinuxTable: ReadProcessTable = ({ memory }) =>
+  Effect.sync(() =>
+    // By name only: withFileTypes lstats entries, which throws when a process exits mid-scan.
+    NodeFS.readdirSync("/proc").flatMap((entry) => {
+      if (!/^[1-9][0-9]*$/.test(entry)) return [];
+      const row = readLinuxRow(Number(entry), memory);
+      return row === undefined ? [] : [row];
+    }),
+  ).pipe(Effect.orElseSucceed(() => undefined));
+
+/** Parses the C-locale, UTC output of `ps -A -o pid=,pgid=,rss=,lstart=`; lstart has 1 s resolution. */
+export function parsePsTable(output: string): ReadonlyArray<ProcessRow> {
+  return output.split("\n").flatMap((line) => {
+    const [pid, pgid, rss, ...started] = line.trim().split(/\s+/);
+    const start = DateTime.make(`${started.join(" ")} GMT`);
+    const row = {
+      pid: Number(pid),
+      pgid: Number(pgid),
+      residentBytes: Number(rss) * 1024,
+    };
+    return Option.isNone(start) ||
+      !Number.isSafeInteger(row.pid) ||
+      row.pid <= 0 ||
+      !Number.isSafeInteger(row.pgid) ||
+      !Number.isSafeInteger(row.residentBytes)
+      ? []
+      : [{ ...row, startTime: DateTime.toEpochSeconds(start.value) }];
+  });
+}
+
+const makeLayer = Effect.gen(function* () {
+  const platform = yield* HostProcess.Platform;
+  const signal = (pid: number, name: NodeJS.Signals) => process.kill(pid, name);
+  if (platform === "linux") return makeSessionProcessGroups({ readTable: readLinuxTable, signal });
+  if (platform !== "darwin") return SessionProcessGroups.defaultValue();
+  const runner = yield* ProcessRunner.ProcessRunner;
+  const readTable: ReadProcessTable = () =>
+    runner
+      .run({
+        command: "ps",
+        args: ["-A", "-o", "pid=,pgid=,rss=,lstart="],
+        env: { LC_ALL: "C", TZ: "UTC0" },
+        timeout: "5 seconds",
+      })
+      .pipe(
+        Effect.map((result) => (result.code === 0 ? parsePsTable(result.stdout) : undefined)),
+        Effect.orElseSucceed(() => undefined),
+      );
+  return makeSessionProcessGroups({ readTable, signal });
+});
+
+export const layer = Layer.effect(SessionProcessGroups, makeLayer).pipe(
+  Layer.provide(ProcessRunner.layer),
+);

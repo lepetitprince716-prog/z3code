@@ -123,6 +123,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { resolveAttachmentPath } from "../../attachmentStore.ts";
 import * as PortScanner from "../../process/PortScanner.ts";
+import * as SessionProcessGroups from "../../process/SessionProcessGroups.ts";
 import { getCodexServiceTierOptionValue } from "../../codexModelOptions.ts";
 import { ServerConfig } from "../../config.ts";
 import * as ServerHttpClient from "../../serverHttpClient.ts";
@@ -2058,6 +2059,7 @@ export const layerAppServerClientFactory: Layer.Layer<
     const { native: nativeEventLogger } = yield* ProviderEventLoggers.ProviderEventLoggers;
     const agentScope = yield* AgentScope;
     const portDiscovery = yield* PortScanner.PortDiscovery;
+    const processGroups = yield* SessionProcessGroups.SessionProcessGroups;
 
     return CodexAppServerClientFactory.of({
       open: Effect.fn("CodexAdapterV2.open")(function* (input) {
@@ -2092,6 +2094,10 @@ export const layerAppServerClientFactory: Layer.Layer<
               }),
           ),
         );
+        // The spawner starts the app-server as the leader of its own process group.
+        yield* processGroups
+          .record(String(input.providerSessionId), Number(handle.pid))
+          .pipe(Effect.forkDetach);
         // Its shells carry each thread's T3CODE_THREAD_ID, so port discovery reads listeners' threads.
         yield* Effect.acquireRelease(Effect.sync(portDiscovery.trackAgent), (release) =>
           Effect.sync(release),
