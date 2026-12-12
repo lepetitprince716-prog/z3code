@@ -140,7 +140,7 @@ describe("resolveWorkEntryToolPresentation", () => {
       id: "create",
       createdAt: "2026-09-19T00:00:00.000Z",
       tone: "tool",
-      label: "T3-code.t3_project_create",
+      label: "T3-code.project_create",
       toolLifecycleStatus: "inProgress",
       itemType: "dynamic_tool",
       toolData: { output: { isError: true } },

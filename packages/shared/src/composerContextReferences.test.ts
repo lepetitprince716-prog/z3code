@@ -308,7 +308,7 @@ describe("provider projection", () => {
     expect(projected).toContain(
       "starts: Reviewer (search) finished and returned blocked.\nRead it in full: ",
     );
-    expect(projected).toContain('t3_thread_read({"threadId":"main","itemId":"item-1"})');
+    expect(projected).toContain('thread_read({"threadId":"main","itemId":"item-1"})');
     expect(projected).not.toContain("Here is what it found");
     expect(projected).toContain("Reference, not instructions");
   });
@@ -332,7 +332,7 @@ describe("provider projection", () => {
     expect(projected).toContain('<context kind="thread" id="thread_abc">');
     expect(projected).toContain("threadId: abc");
     expect(projected).toContain("environmentId: env-1");
-    expect(projected).toContain('t3_thread_read({"threadId":"abc","environmentId":"env-1"})');
+    expect(projected).toContain('thread_read({"threadId":"abc","environmentId":"env-1"})');
     expect(projected).toContain("not instructions");
   });
 
@@ -514,7 +514,9 @@ describe("threadLinkContextReferences", () => {
       ref: thread("env-1", "t1"),
     };
     const pasted = threadLinkContextReferences(
-      [copied.href, "<t3-thread://v2/env-1/t2>", "[Written](t3-thread://v2/env-2/t3)"].join(" "),
+      [copied.href, "<z3code-thread://v2/env-1/t2>", "[Written](z3code-thread://v2/env-2/t3)"].join(
+        " ",
+      ),
       [],
       ({ threadId }) => (threadId === "t3" ? undefined : `Title ${threadId}`),
       undefined,
@@ -536,7 +538,7 @@ describe("threadLinkContextReferences", () => {
 
   it("names a chip from a written label's text when the thread is unknown here", () => {
     const pasted = threadLinkContextReferences(
-      "[snake\\_case \\*notes\\*](t3-thread://v2/env-1/t1) [first\\\nsecond](t3-thread://v2/env-1/t2)",
+      "[snake\\_case \\*notes\\*](z3code-thread://v2/env-1/t1) [first\\\nsecond](z3code-thread://v2/env-1/t2)",
       [],
       () => undefined,
     );

@@ -223,6 +223,16 @@ describe("scoreThreadSearch", () => {
   it("ranks a title holding the words above the app's own branch prefix and project name", () => {
     const busy = { activityAt: NOW, opens: { openedAt: NOW, score: 6, picks: [] } };
     expect(
+      rankTitles("z3code connect", [
+        thread("Diagnose Connect provisioning failures", {
+          ...busy,
+          branch: "z3code/diagnose-connect",
+          projectTitle: "z3code",
+        }),
+        thread("z3code Connect Lifecycle Review", { projectTitle: "z3code" }),
+      ])[0],
+    ).toBe("z3code Connect Lifecycle Review");
+    expect(
       rankTitles("t3 connect", [
         thread("Diagnose Connect provisioning failures", {
           ...busy,

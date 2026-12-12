@@ -165,7 +165,7 @@ export function compactDynamicToolOutput(
   toolName?: string | null,
 ): CompactToolOutput | undefined {
   const toolId = resolveT3McpToolId(toolName);
-  const readsThread = toolId === "t3_thread_read";
+  const readsThread = toolId === "thread_read";
   const budget: ResultReadBudget = {
     // Thread-read pages can exceed the generic envelope budget before JSON escaping.
     remainingBytes: readsThread ? 128 * 1024 : MAX_PARSED_BYTES,
@@ -265,7 +265,7 @@ export function compactDynamicToolOutput(
   return Object.keys(output).length === 0 ? undefined : output;
 }
 
-// OpenCode 2 Code Mode reports a script's nested T3 tool calls as one item with the script's result.
+// OpenCode 2 Code Mode reports a script's nested z3code tool calls as one item with the script's result.
 const OPENCODE_CODE_MODE_TOOL_NAME = "execute";
 
 /** The text `send_to_user` showed the user, which clients render as the agent's own words. */
@@ -284,7 +284,7 @@ export function sentMessageFromToolItem(item: {
 }
 
 /**
- * Compact structured result a T3 MCP tool carries on its turn item.
+ * Compact structured result a z3code MCP tool carries on its turn item.
  * Preserves every metadata field clients, summaries, and attachment retention read.
  */
 export function compactT3McpToolOutput(

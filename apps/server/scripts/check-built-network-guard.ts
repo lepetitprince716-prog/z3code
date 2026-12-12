@@ -59,7 +59,11 @@ const call = await new Promise<string>((resolve) => {
     process.execPath,
     ["--import", preload, bin, "acp-mcp-call", "any_tool", "{}"],
     {
-      env: { ...env, T3_ACP_MCP_ENDPOINT: "http://x.invalid/mcp", T3_ACP_MCP_AUTHORIZATION: "x" },
+      env: {
+        ...env,
+        Z3CODE_ACP_MCP_ENDPOINT: "http://x.invalid/mcp",
+        Z3CODE_ACP_MCP_AUTHORIZATION: "x",
+      },
       encoding: "utf8",
       timeout: 60_000,
     },

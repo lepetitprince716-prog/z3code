@@ -118,9 +118,9 @@ describe("applyOrchestrationV2ProjectionEvent", () => {
   it("leaves the client projection unchanged on a stored pull request link update", () => {
     const link = (number: number): ThreadPullRequestLink => ({
       host: "github.com",
-      repository: "pingdotgg/t3code",
+      repository: "example/workspace",
       number,
-      url: `https://github.com/pingdotgg/t3code/pull/${number}`,
+      url: `https://github.com/example/workspace/pull/${number}`,
       source: "manual",
       linkedAt: DateTime.formatIso(now),
       snapshot: null,

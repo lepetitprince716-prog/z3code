@@ -27,7 +27,7 @@ export function BranchNamingSettings() {
       serverScoped
       settingKeys={["branchNamePrefix"]}
       {...searchableSetting("worktree-branch-naming")}
-      description={gt`New worktrees use this prefix followed by eight random hexadecimal characters, such as t3/4a1b2c3d. Leave empty for no prefix.`}
+      description={gt`New worktrees use this prefix followed by eight random hexadecimal characters, such as z3code/4a1b2c3d. Leave empty for no prefix.`}
       resetAction={
         prefixMixed || settings.branchNamePrefix !== DEFAULT_SERVER_SETTINGS.branchNamePrefix ? (
           <SettingResetButton

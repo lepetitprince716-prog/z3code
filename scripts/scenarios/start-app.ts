@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The app command of e2e.config.ts: starts the dev stack of the checkout it runs in on a fresh
-// T3 home. e2e stops it with a signal, which ends the scope and the processes it started.
+// z3code home. e2e stops it with a signal, which ends the scope and the processes it started.
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -203,7 +203,7 @@ const startApp = Effect.fn("startApp")(function* (input: {
 const command = Command.make(
   "start-app",
   {
-    home: Argument.String("t3-home").pipe(Argument.withDescription("T3 home to recreate.")),
+    home: Argument.String("t3-home").pipe(Argument.withDescription("z3code home to recreate.")),
     ports: Argument.String("port").pipe(
       Argument.withDescription("<host> <web-port>."),
       Argument.variadic(),

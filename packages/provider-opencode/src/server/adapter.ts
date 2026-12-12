@@ -408,7 +408,7 @@ interface OpenCodeSubagentContext {
   launch: ToolPart | null;
 }
 
-/** Root work OpenCode began with no T3 turn, such as a background task's result; held until a run admits it. */
+/** Root work OpenCode began with no z3code turn, such as a background task's result; held until a run admits it. */
 interface OpenCodeWake {
   readonly events: Array<OpenCodeEvent>;
   // A user message alone can be a late update; only a busy root is work worth a run.
@@ -770,7 +770,7 @@ function permissionRuleEquals(
 }
 
 /**
- * Separates the parent rules T3 writes into a child from the child's own rules, so a restarted
+ * Separates the parent rules z3code writes into a child from the child's own rules, so a restarted
  * server can drop stale parent rules. OpenCode names tools with `[A-Za-z0-9_-]` only, so no tool
  * has this permission, and an `ask` is neither forwarded to grandchildren nor an allow config adds.
  */
@@ -780,7 +780,7 @@ const OPENCODE_CHILD_RULES_MARKER = {
   action: "ask",
 } as const;
 
-/** The denies T3 writes for any policy below full access; in a child they came from its parent. */
+/** The denies z3code writes for any policy below full access; in a child they came from its parent. */
 const OPENCODE_POLICY_DENIES: PermissionRuleset = [
   { permission: "*", pattern: "*", action: "deny" },
   ...OPENCODE_RESTRICTED_PERMISSIONS.map((permission) => ({
@@ -794,7 +794,7 @@ const OPENCODE_POLICY_DENIES: PermissionRuleset = [
 
 /**
  * Children inherit only deny/external-directory rules; restore parent policy while retaining agent restrictions.
- * `previousParentRules` are the parent rules already written into `childRules` by a T3 that wrote no marker.
+ * `previousParentRules` are the parent rules already written into `childRules` by a z3code that wrote no marker.
  * The last matching rule wins, so a child keeps only its own denies: anything else could widen the parent policy.
  */
 export function openCodeChildPermissionRules(
@@ -1136,7 +1136,7 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
         if (hasT3Mcp) {
           yield* OpenCodeRuntime.runOpenCodeSdk("mcp.add", () =>
             client.mcp.add({
-              name: "t3-code",
+              name: "z3code",
               config: {
                 type: "remote",
                 url: mcpSession.endpoint,
@@ -1599,7 +1599,7 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
             const resumedChild = knownChild?.parentSubagent == null ? undefined : knownChild;
             const resumingUnknownChild =
               resumedChild === undefined && recordString(input, "task_id") === childSessionId;
-            // A child T3 wrote before the marker existed holds parent rules T3 no longer knows.
+            // A child z3code wrote before the marker existed holds parent rules z3code no longer knows.
             const childPermission = openCodeChildPermissionRules(
               parentRules,
               nativeChildSession.permission ?? [],
@@ -2948,7 +2948,7 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
             onRunEndedWithoutStarting: () => stopWake(state, wake),
           });
 
-        // Callers hold eventPermit. A root user message with no T3 turn starts a wake; its work stays
+        // Callers hold eventPermit. A root user message with no z3code turn starts a wake; its work stays
         // held, with that of children no turn has claimed yet, until startTurn takes it.
         const acceptEvent = Effect.fnUntraced(function* (event: OpenCodeEvent) {
           const sessionId = sessionWorkEventSessionId(event);

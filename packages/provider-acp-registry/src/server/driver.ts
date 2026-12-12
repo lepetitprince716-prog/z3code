@@ -287,7 +287,7 @@ const buildInitialAcpRegistrySnapshot = Effect.fn("AcpRegistryDriver.buildInitia
       auth: { status: "unknown" },
       message: input.settings.enabled
         ? "This ACP agent has not been checked yet."
-        : "ACP Registry is disabled in T3 Code settings.",
+        : "ACP Registry is disabled in z3code settings.",
     });
   },
 );

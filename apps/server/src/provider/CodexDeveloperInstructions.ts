@@ -21,11 +21,11 @@ export function buildCodexAdditionalContext(
   return {
     ...Object.fromEntries(
       t3CodeOrchestrationSections(options.nativeSubagents).map((section, index) => [
-        `t3_code_orchestration_${String(index + 1).padStart(2, "0")}`,
+        `z3code_orchestration_${String(index + 1).padStart(2, "0")}`,
         { kind: "application" as const, value: section },
       ]),
     ),
-    t3_code_runtime: {
+    z3code_runtime: {
       kind: "application",
       value: buildRuntimeInstructions({ harness: "Codex", ...runtime }),
     },

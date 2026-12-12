@@ -316,7 +316,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         const issue = (peerLink: boolean) =>
           serverAuth
             .issueMcpClientSession({
-              label: peerLink ? "T3 Code · A" : "ChatGPT",
+              label: peerLink ? "z3code · A" : "ChatGPT",
               access: "auto",
               peerLink,
               ...(peerLink ? { proofKeyThumbprint: key.thumbprint } : {}),

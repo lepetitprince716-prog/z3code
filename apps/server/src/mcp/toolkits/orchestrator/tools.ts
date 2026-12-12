@@ -126,9 +126,9 @@ const TaskCancelTool = Tool.make("task_cancel", {
   .annotate(Tool.Destructive, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
-const WorkflowStopTool = Tool.make("t3_workflow_stop", {
+const WorkflowStopTool = Tool.make("workflow_stop", {
   description:
-    "Stop a running Claude workflow in a thread. `subagentId`: coordinator from `t3_thread_read` 'activity'. Stops only the workflow, not the thread.",
+    "Stop a running Claude workflow in a thread. `subagentId`: coordinator from `thread_read` 'activity'. Stops only the workflow, not the thread.",
   parameters: Schema.Struct({
     ...OrchestrationV2StopWorkflowInput.fields,
   }),
@@ -140,7 +140,7 @@ const WorkflowStopTool = Tool.make("t3_workflow_stop", {
   .annotate(Tool.Title, "Stop a workflow")
   .annotate(Tool.Destructive, true);
 
-const BackgroundWaitTool = Tool.make("t3_background_wait", {
+const BackgroundWaitTool = Tool.make("background_wait", {
   description:
     "Keep thread Working for background shells/Monitors (not subagents, dev servers). `waiting=false` clears.",
   parameters: Schema.Struct({
@@ -208,19 +208,19 @@ const DeleteScheduledTaskTool = Tool.make("delete_scheduled_task", {
 
 const CreateThreadsTool = Tool.make("create_threads", {
   description:
-    "Create new top-level threads in this checkout. Not delegation. One thread or its own worktree: `t3_thread_launch`. Project, branch, and worktree inherit.",
+    "Create new top-level threads in this checkout. Not delegation. One thread or its own worktree: `thread_launch`. Project, branch, and worktree inherit.",
   parameters: OrchestratorMcpCreateThreadsInput,
   success: OrchestratorMcpCreateThreadsResult,
   failure: OrchestratorMcpFailure,
   failureMode: "return",
   dependencies,
 })
-  .annotate(Tool.Title, "Create T3 threads")
+  .annotate(Tool.Title, "Create z3code threads")
   .annotate(Tool.Destructive, true)
   .annotate(Tool.OpenWorld, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
-const ThreadListTool = Tool.make("t3_thread_list", {
+const ThreadListTool = Tool.make("thread_list", {
   description:
     "List threads newest first, in one project or with `allProjects`. Page with `cursor`.",
   parameters: OrchestratorMcpThreadListInput,
@@ -229,12 +229,12 @@ const ThreadListTool = Tool.make("t3_thread_list", {
   failureMode: "return",
   dependencies,
 })
-  .annotate(Tool.Title, "List T3 threads")
+  .annotate(Tool.Title, "List z3code threads")
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true);
 
-const ThreadReadTool = Tool.make("t3_thread_read", {
+const ThreadReadTool = Tool.make("thread_read", {
   description:
     "Read any thread by id. View `messages` (default) or `activity` (all items). Newest first; older: `beforePosition=earlierPosition`; from the start: `afterPosition=-1`, then `nextPosition`. Cut-off text: `itemId`, `textOffset=nextTextOffset`. Reading a child's final result marks it delivered. In your reply, name it as its `link` verbatim.",
   parameters: OrchestratorMcpThreadReadInput,
@@ -243,13 +243,13 @@ const ThreadReadTool = Tool.make("t3_thread_read", {
   failureMode: "return",
   dependencies,
 })
-  .annotate(Tool.Title, "Read a T3 thread")
+  .annotate(Tool.Title, "Read a z3code thread")
   .annotate(Tool.Strict, true)
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true);
 
-const ThreadUpdateTool = Tool.make("t3_thread_update", {
+const ThreadUpdateTool = Tool.make("thread_update", {
   description:
     "Rename a thread (`action:'rename'` with `title`) or regenerate its title. Omit `threadId` for this thread. Workspace and branch cannot change here.",
   parameters: ThreadMetadataMcpUpdateInput,
@@ -258,11 +258,11 @@ const ThreadUpdateTool = Tool.make("t3_thread_update", {
   failureMode: "return",
   dependencies: threadMetadataDependencies,
 })
-  .annotate(Tool.Title, "Update T3 thread metadata")
+  .annotate(Tool.Title, "Update z3code thread metadata")
   .annotate(Tool.Destructive, true)
   .annotate(Tool.Idempotent, false);
 
-const ThreadSendTool = Tool.make("t3_thread_send", {
+const ThreadSendTool = Tool.make("thread_send", {
   description:
     "Send a message to any thread. The target cannot run with broader modes than yours. `mode:'auto'` starts an idle thread, steers a running turn, or queues. `queue`: new turn. `steer`: mid-turn update. `restart`: interrupt and restart. A send to a finished child thread starts a fresh task and returns its `taskId`. In your reply, name it as its `link` verbatim.",
   parameters: OrchestratorMcpThreadSendInput,
@@ -271,11 +271,11 @@ const ThreadSendTool = Tool.make("t3_thread_send", {
   failureMode: "return",
   dependencies: sendDependencies,
 })
-  .annotate(Tool.Title, "Send to a T3 thread")
+  .annotate(Tool.Title, "Send to a z3code thread")
   .annotate(Tool.Destructive, true)
   .annotate(Tool.OpenWorld, true);
 
-const ThreadWaitTool = Tool.make("t3_thread_wait", {
+const ThreadWaitTool = Tool.make("thread_wait", {
   description:
     "Wait for a thread's run. No `runId`: latest. Idle: at once. On timeout, with `next` end your turn; without, call again.",
   parameters: OrchestratorMcpThreadWaitInput,
@@ -284,12 +284,12 @@ const ThreadWaitTool = Tool.make("t3_thread_wait", {
   failureMode: "return",
   dependencies,
 })
-  .annotate(Tool.Title, "Wait for a T3 thread")
+  .annotate(Tool.Title, "Wait for a z3code thread")
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true);
 
-const ThreadInterruptTool = Tool.make("t3_thread_interrupt", {
+const ThreadInterruptTool = Tool.make("thread_interrupt", {
   description:
     "Interrupt a top-level thread's running turn. No `runId`: newest running turn. No effect when idle. For a delegate, use `task_cancel`.",
   parameters: OrchestratorMcpThreadInterruptInput,
@@ -298,10 +298,10 @@ const ThreadInterruptTool = Tool.make("t3_thread_interrupt", {
   failureMode: "return",
   dependencies,
 })
-  .annotate(Tool.Title, "Interrupt a T3 thread")
+  .annotate(Tool.Title, "Interrupt a z3code thread")
   .annotate(Tool.Destructive, true);
 
-const ThreadForceStopTool = Tool.make("t3_thread_force_stop", {
+const ThreadForceStopTool = Tool.make("thread_force_stop", {
   description:
     "Force stop a thread's specified run after it ignores Stop. Can kill the thread's agent process. Use only when the user asks to force stop. For a delegate, use `task_cancel`.",
   parameters: OrchestratorMcpThreadForceStopInput,
@@ -310,11 +310,11 @@ const ThreadForceStopTool = Tool.make("t3_thread_force_stop", {
   failureMode: "return",
   dependencies,
 })
-  .annotate(Tool.Title, "Force stop a T3 thread")
+  .annotate(Tool.Title, "Force stop a z3code thread")
   .annotate(Tool.Destructive, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromThreads);
 
-const EnvironmentLinksTool = Tool.make("t3_environment_links", {
+const EnvironmentLinksTool = Tool.make("environment_links", {
   description:
     "List linked environments (the user's other machines) and whether each answers now. Pass one's `environmentId` to a tool to act there; `delegate_task` takes `target.environmentId`. Renew expired links in Settings → Connections.",
   success: OrchestratorMcpEnvironmentLinksResult,

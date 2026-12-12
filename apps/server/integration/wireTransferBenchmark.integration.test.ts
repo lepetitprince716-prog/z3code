@@ -286,7 +286,7 @@ const FOLDED_THREAD_ID = ThreadId.make("bench-folded-thread");
 const RUNNING_THREAD_ID = ThreadId.make("bench-running-thread");
 const STREAM_THREAD_ID = ThreadId.make("bench-stream-thread");
 const TERMINAL_THREAD_ID = ThreadId.make("bench-terminal-thread");
-const BENCH_WORKSPACE_ROOT = "/workspace/t3code-bench";
+const BENCH_WORKSPACE_ROOT = "/workspace/z3code-bench";
 const FIXED_ISO: IsoDateTime = "2026-06-01T12:00:00.000Z";
 const FIXED_TIME = DateTime.makeUnsafe("2026-06-01T12:00:00.000Z");
 const REFRESHED_ISO_A: IsoDateTime = "2026-06-01T12:01:00.000Z";
@@ -1393,7 +1393,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         payload: {
           environment: lifecycleEnvironment,
           cwd: BENCH_WORKSPACE_ROOT,
-          projectName: "t3code",
+          projectName: "z3code",
           bootstrapStatus: "complete",
           bootstrapProjectId: BENCH_PROJECT_ID,
           bootstrapThreadId: STREAM_THREAD_ID,

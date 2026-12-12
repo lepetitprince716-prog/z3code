@@ -25,7 +25,7 @@ const layerCliRuntime = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, Net
 
 export const cli = Command.make("z3code", { ...sharedServerCommandFlags }).pipe(
   Command.withDescription(
-    "Run T3 Code in this terminal and open it in your browser. To use it from your other devices, start it with `--lan` or `--host`.",
+    "Run z3code in this terminal and open it in your browser. To use it from your other devices, start it with `--lan` or `--host`.",
   ),
   Command.withHandler(runDefaultServerCommand),
   Command.withSubcommands([

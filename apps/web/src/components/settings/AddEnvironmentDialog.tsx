@@ -368,7 +368,7 @@ export function AddEnvironmentDialog({
             {routeTarget
               ? gt`Pair this machine again over another address, such as its LAN address. It joins the existing routes instead of adding a second machine.`
               : prefill
-                ? gt`Create a pairing code on ${{ environment: prefill.label }}, in its Settings → Sharing & access or with \`t3 auth pairing create\`, and enter it here.`
+                ? gt`Create a pairing code on ${{ environment: prefill.label }}, in its Settings → Sharing & access or with \`z3code pair\`, and enter it here.`
                 : gt`Paste a pairing link from the other workstation, or enter its address and pairing code. z3connect connects directly without a relay.`}
           </DialogDescription>
         </DialogHeader>

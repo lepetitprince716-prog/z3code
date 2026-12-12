@@ -166,7 +166,7 @@ export class AcpRegistryOperationError extends Schema.TaggedError<AcpRegistryOpe
     authMethods: Schema.optionalKey(
       Schema.Array(AcpRegistryProbeAuthMethod).check(Schema.isMaxLength(32)),
     ),
-    /** The T3 thread that owns the native session when only its history copy failed. */
+    /** The z3code thread that owns the native session when only its history copy failed. */
     threadId: Schema.optionalKey(ThreadId),
     cause: Schema.optionalKey(Schema.Defect()),
   },

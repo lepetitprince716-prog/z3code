@@ -32,7 +32,7 @@ export interface McpClientCaller {
   readonly label: string;
   readonly access: AuthMcpClientAccess;
   /**
-   * Another T3 Code environment's peer link. What it starts here carries its
+   * Another z3code environment's peer link. What it starts here carries its
    * session as `linkOrigin`, and it changes only that work (`linkOrigin.ts`).
    */
   readonly linked?: boolean | undefined;
@@ -132,12 +132,12 @@ export interface McpInvocationScope {
   readonly browserTools?: boolean;
   /** The request origin. Unset for in-process calls. */
   readonly origin?: string | undefined;
-  /** Set from `t3-tool-exposure` when an ACP client defers optional T3 MCP tools. */
+  /** Set from `t3-tool-exposure` when an ACP client defers optional z3code MCP tools. */
   readonly toolExposure?: McpToolExposureMode | undefined;
 }
 
 /**
- * T3 Code renders `t3-thread://` links as thread chips. Other MCP clients cannot open them, so
+ * z3code renders `z3code-thread://` links as thread chips. Other MCP clients cannot open them, so
  * they get a browser link that opens at the origin they used to reach the server.
  * A known `title` labels the chip for clients that cannot load this environment's threads.
  */
@@ -240,7 +240,7 @@ export const requireMcpCapability = (
 const threadCallerRequired = (operation: string) =>
   new OrchestratorMcpFailure({
     code: "thread_credential_required",
-    message: `${operation} acts as the calling T3 thread, so it needs an agent running inside T3 Code. This MCP client signed in from outside a thread.`,
+    message: `${operation} acts as the calling z3code thread, so it needs an agent running inside z3code. This MCP client signed in from outside a thread.`,
   });
 
 export type McpThreadInvocationScope = McpInvocationScope & { readonly thread: McpThreadCaller };

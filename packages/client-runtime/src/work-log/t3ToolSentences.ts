@@ -1,7 +1,7 @@
 import { msg, select, type Msg } from "gt-i18n";
 
 /**
- * Whole sentences for each T3 MCP tool row, keyed by the tool's labels from
+ * Whole sentences for each z3code MCP tool row, keyed by the tool's labels from
  * `@t3tools/shared/t3McpToolPresentation`.
  */
 export interface T3ToolSentence {
@@ -173,29 +173,29 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
         msg`${select(
           { status },
           {
-            inProgress: "Creating T3 threads",
-            completed: "Created T3 threads",
-            failed: "Failed to create T3 threads",
-            declined: "Declined to create T3 threads",
-            stopped: "Stopped creating T3 threads",
-            other: "Creating T3 threads",
+            inProgress: "Creating z3code threads",
+            completed: "Created z3code threads",
+            failed: "Failed to create z3code threads",
+            declined: "Declined to create z3code threads",
+            stopped: "Stopped creating z3code threads",
+            other: "Creating z3code threads",
           },
         )}`,
     },
   ],
   [
-    "Start\nStarting\nStarted\na T3 thread",
+    "Start\nStarting\nStarted\na z3code thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Starting a T3 thread",
-            completed: "Started a T3 thread",
-            failed: "Failed to start a T3 thread",
-            declined: "Declined to start a T3 thread",
-            stopped: "Stopped starting a T3 thread",
-            other: "Starting a T3 thread",
+            inProgress: "Starting a z3code thread",
+            completed: "Started a z3code thread",
+            failed: "Failed to start a z3code thread",
+            declined: "Declined to start a z3code thread",
+            stopped: "Stopped starting a z3code thread",
+            other: "Starting a z3code thread",
           },
         )}`,
     },
@@ -207,63 +207,63 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
         msg`${select(
           { status },
           {
-            inProgress: "Listing T3 threads",
-            completed: "Listed T3 threads",
-            failed: "Failed to list T3 threads",
-            declined: "Declined to list T3 threads",
-            stopped: "Stopped listing T3 threads",
-            other: "Listing T3 threads",
+            inProgress: "Listing z3code threads",
+            completed: "Listed z3code threads",
+            failed: "Failed to list z3code threads",
+            declined: "Declined to list z3code threads",
+            stopped: "Stopped listing z3code threads",
+            other: "Listing z3code threads",
           },
         )}`,
     },
   ],
   [
-    "Read\nReading\nRead\na T3 thread",
+    "Read\nReading\nRead\na z3code thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Reading a T3 thread",
-            completed: "Read a T3 thread",
-            failed: "Failed to read a T3 thread",
-            declined: "Declined to read a T3 thread",
-            stopped: "Stopped reading a T3 thread",
-            other: "Reading a T3 thread",
+            inProgress: "Reading a z3code thread",
+            completed: "Read a z3code thread",
+            failed: "Failed to read a z3code thread",
+            declined: "Declined to read a z3code thread",
+            stopped: "Stopped reading a z3code thread",
+            other: "Reading a z3code thread",
           },
         )}`,
     },
   ],
   [
-    "Send\nSending\nSent\nto a T3 thread",
+    "Send\nSending\nSent\nto a z3code thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Sending to a T3 thread",
-            completed: "Sent to a T3 thread",
-            failed: "Failed to send to a T3 thread",
-            declined: "Declined to send to a T3 thread",
-            stopped: "Stopped sending to a T3 thread",
-            other: "Sending to a T3 thread",
+            inProgress: "Sending to a z3code thread",
+            completed: "Sent to a z3code thread",
+            failed: "Failed to send to a z3code thread",
+            declined: "Declined to send to a z3code thread",
+            stopped: "Stopped sending to a z3code thread",
+            other: "Sending to a z3code thread",
           },
         )}`,
     },
   ],
   [
-    "Wait\nWaiting\nWaited\nfor a T3 thread",
+    "Wait\nWaiting\nWaited\nfor a z3code thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Waiting for a T3 thread",
-            completed: "Waited for a T3 thread",
-            failed: "Failed to wait for a T3 thread",
-            declined: "Declined to wait for a T3 thread",
-            stopped: "Stopped waiting for a T3 thread",
-            other: "Waiting for a T3 thread",
+            inProgress: "Waiting for a z3code thread",
+            completed: "Waited for a z3code thread",
+            failed: "Failed to wait for a z3code thread",
+            declined: "Declined to wait for a z3code thread",
+            stopped: "Stopped waiting for a z3code thread",
+            other: "Waiting for a z3code thread",
           },
         )}`,
     },
@@ -303,18 +303,18 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Interrupt\nInterrupting\nRequested an interrupt of\na T3 thread",
+    "Interrupt\nInterrupting\nRequested an interrupt of\na z3code thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Interrupting a T3 thread",
-            completed: "Requested an interrupt of a T3 thread",
-            failed: "Failed to interrupt a T3 thread",
-            declined: "Declined to interrupt a T3 thread",
-            stopped: "Stopped interrupting a T3 thread",
-            other: "Interrupting a T3 thread",
+            inProgress: "Interrupting a z3code thread",
+            completed: "Requested an interrupt of a z3code thread",
+            failed: "Failed to interrupt a z3code thread",
+            declined: "Declined to interrupt a z3code thread",
+            stopped: "Stopped interrupting a z3code thread",
+            other: "Interrupting a z3code thread",
           },
         )}`,
     },
@@ -700,12 +700,12 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
         msg`${select(
           { status },
           {
-            inProgress: "Updating T3 thread metadata",
-            completed: "Updated T3 thread metadata",
-            failed: "Failed to update T3 thread metadata",
-            declined: "Declined to update T3 thread metadata",
-            stopped: "Stopped updating T3 thread metadata",
-            other: "Updating T3 thread metadata",
+            inProgress: "Updating z3code thread metadata",
+            completed: "Updated z3code thread metadata",
+            failed: "Failed to update z3code thread metadata",
+            declined: "Declined to update z3code thread metadata",
+            stopped: "Stopped updating z3code thread metadata",
+            other: "Updating z3code thread metadata",
           },
         )}`,
     },

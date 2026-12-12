@@ -272,7 +272,7 @@ export type ProjectCommands = "permitted" | "request-not-permitted" | "agent-bel
 export type ProjectCommandsNow = ProjectCommands | Effect.Effect<ProjectCommands>;
 
 /**
- * A layout command is the project owner's own code. A link paired below full access grants T3's
+ * A layout command is the project owner's own code. A link paired below full access grants z3code's
  * tools only (see `mcp/linkOrigin.ts`), so work it started never runs one.
  */
 export const projectCommandsForLink = (
@@ -517,6 +517,13 @@ const make = Effect.gen(function* () {
               ...hostEnvironment,
               // A `GIT_DIR` the server inherited would point the command's Git at another repository.
               ...VcsProcess.unsetInheritedRepositoryEnv(hostEnvironment, hostPlatform),
+              Z3CODE_PROJECT_ROOT: taskFolder.projectRoot,
+              Z3CODE_WORKTREE_ROOT: taskFolder.root,
+              Z3CODE_WORKTREE_PROJECT_PATH: taskFolder.projectPath,
+              Z3CODE_WORKTREE_BRANCH: branch,
+              Z3CODE_WORKTREE_BASE: baseBranch ?? "",
+              Z3CODE_WORKTREE_REPOSITORIES: repositories.join("\n"),
+              // Layout commands in an existing t3.json still use the old variable names.
               T3_PROJECT_ROOT: taskFolder.projectRoot,
               T3_WORKTREE_ROOT: taskFolder.root,
               T3_WORKTREE_PROJECT_PATH: taskFolder.projectPath,

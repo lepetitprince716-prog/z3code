@@ -380,7 +380,7 @@ export const makeAcpRegistryManagementRuntime = Effect.fn("AcpRegistryProbe.make
           fs: { readTextFile: false, writeTextFile: false },
           terminal: false,
         },
-        clientInfo: { name: "t3-code-session-manager", version: "0.0.0" },
+        clientInfo: { name: "z3code-session-manager", version: "0.0.0" },
         authenticateOnAuthRequired: false,
       }).pipe(
         Layer.provide(

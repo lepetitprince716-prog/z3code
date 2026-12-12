@@ -856,7 +856,7 @@ const devRunnerCli = Command.make("dev-runner", {
   ),
   t3Home: Flag.String("home-dir").pipe(
     Flag.withDescription(
-      "Explicit T3 Code data directory; runtime state is stored under userdata (equivalent to Z3CODE_HOME). Inside a git worktree this defaults to that worktree's own .z3code so dev state stays off the shared home.",
+      "Explicit z3code data directory; runtime state is stored under userdata (equivalent to Z3CODE_HOME). Inside a git worktree this defaults to that worktree's own .z3code so dev state stays off the shared home.",
     ),
     Flag.optional,
     Flag.map(Option.getOrUndefined),
@@ -886,7 +886,7 @@ const devRunnerCli = Command.make("dev-runner", {
   port: Flag.Int("port").pipe(
     Flag.withSchema(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65535 }))),
     Flag.withDescription(
-      "Server port override (forwards to Z3CODE_PORT). Ambient Z3CODE_PORT is ignored: agent shells inherit it from the T3 server that spawned them.",
+      "Server port override (forwards to Z3CODE_PORT). Ambient Z3CODE_PORT is ignored: agent shells inherit it from the z3code server that spawned them.",
     ),
     Flag.optional,
     Flag.map(Option.getOrUndefined),

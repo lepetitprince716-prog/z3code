@@ -74,9 +74,9 @@ export const startCommand = Command.make("start", { ...sharedServerCommandFlags 
 const { autoBootstrapProjectFromCwd: _, ...serveCommandFlags } = sharedServerCommandFlags;
 
 export const serveCommand = Command.make("serve", serveCommandFlags).pipe(
-  Command.withShortDescription("Run T3 Code in this terminal, with no browser."),
+  Command.withShortDescription("Run z3code in this terminal, with no browser."),
   Command.withDescription(
-    "Run T3 Code in this terminal without opening a browser, and print pairing details. To accept connections from other devices, start with `--lan` or `--host`.",
+    "Run z3code in this terminal without opening a browser, and print pairing details. To accept connections from other devices, start with `--lan` or `--host`.",
   ),
   Command.withHandler((flags) =>
     runServerCommand(

@@ -1,0 +1,4 @@
+interface:
+  display_name: "z3code App Testing"
+  short_description: "Test the web app in a browser"
+  default_prompt: "Use $test-z3code-app to verify the affected web flow in a browser."

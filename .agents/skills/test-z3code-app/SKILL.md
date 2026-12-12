@@ -1,12 +1,12 @@
 ---
-name: test-t3-app
-description: Test T3 Code's web UI in a browser against isolated development state. Use for browser verification, pairing recovery, and test fixtures.
+name: test-z3code-app
+description: Test z3code's web UI in a browser against isolated development state. Use for browser verification, pairing recovery, and test fixtures.
 ---
 
-# Test T3 web
+# Test z3code web
 
 Verify in a real browser, driven with the browser tools of your own harness.
-T3 Code has no browser of its own.
+z3code has no browser of its own.
 
 ## Start the app
 

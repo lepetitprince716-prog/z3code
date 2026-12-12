@@ -268,7 +268,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
         auth: { status: "unknown", ...(options.auth ? { type: options.auth.type } : {}) },
         message: settings.enabled
           ? "Antigravity has not been checked yet."
-          : "Antigravity is disabled in T3 Code settings.",
+          : "Antigravity is disabled in z3code settings.",
       },
     }),
     supportsConversationRollback: true,

@@ -1,6 +1,6 @@
 import { formatAppDisplayName, resolveWebAppStageLabel } from "./branding.logic";
 
-export const APP_BASE_NAME = "T3 Code";
+export const APP_BASE_NAME = "z3code";
 export const APP_STAGE_LABEL = resolveWebAppStageLabel({
   development: import.meta.env.DEV,
 });

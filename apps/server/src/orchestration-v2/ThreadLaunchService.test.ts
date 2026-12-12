@@ -2423,7 +2423,7 @@ const withLayoutProject = <A, E>(
       path.join(shop, "z3code.json"),
       JSON.stringify({
         worktreeLayout: {
-          create: `echo create >> "${ran}" && git worktree add -q -b "$T3_WORKTREE_BRANCH" "$T3_WORKTREE_PROJECT_PATH"`,
+          create: `echo create >> "${ran}" && git worktree add -q -b "$Z3CODE_WORKTREE_BRANCH" "$Z3CODE_WORKTREE_PROJECT_PATH"`,
         },
       }),
     );

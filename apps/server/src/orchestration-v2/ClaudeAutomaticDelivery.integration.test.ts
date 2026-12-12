@@ -79,7 +79,7 @@ const batch = frame({
       ...statusIds.map((id) => ({
         type: "tool_use",
         id,
-        name: "mcp__t3-code__task_status",
+        name: "mcp__z3code__task_status",
         input: { taskId: id },
       })),
     ],
@@ -1259,7 +1259,7 @@ const exitWhileIdle = (options: {
               : [emptyRoster, notification, killed],
           );
         }
-        // The CLI exits while the thread is idle, after its last frames; the T3 server keeps running.
+        // The CLI exits while the thread is idle, after its last frames; the z3code server keeps running.
         yield* Queue.end(firstProcess);
         yield* Fiber.join(recorded);
         yield* worker.drain();

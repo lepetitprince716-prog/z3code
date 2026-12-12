@@ -187,7 +187,7 @@ it.effect(
       ).pipe(Effect.flip);
       assert.equal(
         refused.message,
-        `Stop T3 Code server process ${state.pid} before repairing the database.`,
+        `Stop z3code server process ${state.pid} before repairing the database.`,
       );
       assert.deepEqual(calls, []);
     }).pipe(Effect.provide(layerHost)),
