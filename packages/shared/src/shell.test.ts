@@ -225,7 +225,7 @@ describe("mergePathValues", () => {
     expect(
       mergePathValues(
         'C:\\Users\\user\\AppData\\Roaming\\npm;"C:\\Program Files\\nodejs"',
-        "c:\\users\\testuser\\appdata\\roaming\\npm;C:\\Windows\\System32",
+        "c:\\users\\user\\appdata\\roaming\\npm;C:\\Windows\\System32",
         "win32",
       ),
     ).toBe(
@@ -637,7 +637,7 @@ effectIt.layer(NodeServices.layer)("resolveWindowsEnvironment", (it) => {
             PATH: "C:\\Windows\\System32",
             APPDATA: "C:\\Users\\user\\AppData\\Roaming",
             LOCALAPPDATA: "C:\\Users\\user\\AppData\\Local",
-            USERPROFILE: "C:\\Users\\testuser",
+            USERPROFILE: "C:\\Users\\user",
           }),
           readEnvironment,
           commandAvailable,
@@ -684,7 +684,7 @@ effectIt.layer(NodeServices.layer)("resolveWindowsEnvironment", (it) => {
             PATH: "C:\\Windows\\System32",
             APPDATA: "C:\\Users\\user\\AppData\\Roaming",
             LOCALAPPDATA: "C:\\Users\\user\\AppData\\Local",
-            USERPROFILE: "C:\\Users\\testuser",
+            USERPROFILE: "C:\\Users\\user",
           }),
           readEnvironment,
           commandAvailable,
@@ -743,6 +743,6 @@ describe("pathSetupCommand", () => {
     ["C:\\Users\\theo\\.local\\bin", "pwsh", "win32", undefined],
     ["/Users/user/it's here", "/bin/zsh", "darwin", undefined],
   ] as const)("%s with %s on %s", (directory, shell, platform, expected) => {
-    expect(pathSetupCommand({ directory, home: "/Users/theo", shell, platform })).toBe(expected);
+    expect(pathSetupCommand({ directory, home: "/Users/user", shell, platform })).toBe(expected);
   });
 });
