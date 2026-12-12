@@ -32,6 +32,7 @@ import {
   ProviderOptionSelections,
 } from "./model.ts";
 import { ModelSelection } from "./modelSelection.ts";
+import { ThinkingTranslationMode } from "./thinkingTranslation.ts";
 import { ProjectScript, type ProjectMutation } from "./project.ts";
 import { DEFAULT_RUNTIME_MODE, RuntimeMode } from "./providerPolicy.ts";
 import {
@@ -1188,6 +1189,9 @@ export const ServerSettings = Schema.Struct({
     ),
   ),
   threadTitleInstructions: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  thinkingTranslation: ThinkingTranslationMode.pipe(
+    Schema.withDecodingDefault(Effect.succeed("off" as const)),
+  ),
   branchNamePrefix: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed("t3"))),
   sourceControlWritingStyle: SourceControlWritingStyleSetting.pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
@@ -1501,6 +1505,21 @@ export const textGeneratorForSelection = (
     ? settings.textGenerators[instanceId]
     : undefined;
 
+/** The text endpoint thinking translation uses: the text generation model, when translation is on and that model is an enabled text generator. */
+export const thinkingTranslationGenerator = (
+  settings: Pick<
+    ServerSettings,
+    "thinkingTranslation" | "textGenerationModelSelection" | "textGenerators"
+  >,
+): TextGeneratorConfig | undefined => {
+  if (settings.thinkingTranslation === "off") return undefined;
+  const generator = textGeneratorForSelection(
+    settings,
+    settings.textGenerationModelSelection.instanceId,
+  );
+  return generator?.enabled ? generator : undefined;
+};
+
 /** Whether a text generation selection can run: an enabled text generator or provider instance. */
 export const resolveTextGenerationSelectionEnabled = (
   settings: Pick<
@@ -1694,6 +1713,7 @@ export const ServerSettingsPatch = Schema.Struct({
   dispatchWithoutAskingTo: Schema.optionalKey(Schema.Array(EnvironmentId)),
   threadGroupsEnabled: Schema.optionalKey(Schema.Boolean),
   promptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),
+  thinkingTranslation: Schema.optionalKey(ThinkingTranslationMode),
   backgroundActivity: Schema.optionalKey(
     Schema.Struct({
       schemaVersion: Schema.optionalKey(Schema.Literal(1)),

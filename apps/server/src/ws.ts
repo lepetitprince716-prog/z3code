@@ -2,6 +2,7 @@ import {
   AgentToolsListError,
   GitCommandError,
   OrchestrationDispatchCommandError,
+  TranslateReasoningError,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
@@ -233,6 +234,7 @@ import * as TraceDiagnostics from "./diagnostics/TraceDiagnostics.ts";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as OtlpEndpointCheck from "./observability/OtlpEndpointCheck.ts";
 import * as TextGenerators from "./textGeneration/TextGenerators.ts";
+import * as ThinkingTranslation from "./textGeneration/ThinkingTranslation.ts";
 import * as PairingGrantStore from "./auth/PairingGrantStore.ts";
 import * as SessionStore from "./auth/SessionStore.ts";
 import { failEnvironmentAuthInvalid, failEnvironmentInternal } from "./auth/http.ts";
@@ -1769,6 +1771,7 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession)
       const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
       const otlpEndpointCheck = yield* OtlpEndpointCheck.OtlpEndpointCheck;
       const textGenerators = yield* TextGenerators.TextGenerators;
+      const thinkingTranslation = yield* ThinkingTranslation.ThinkingTranslation;
       const bootstrapCredentials = yield* PairingGrantStore.PairingGrantStore;
       const sessions = yield* SessionStore.SessionStore;
       const processDiagnostics = yield* ProcessDiagnostics.ProcessDiagnostics;
@@ -2171,6 +2174,14 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession)
                   cause,
                 }),
             ),
+          ),
+        // Reads the item as the timeline does, so only a thinking block the caller can see is sent.
+        [ORCHESTRATION_V2_WS_METHODS.translateReasoning]: ({ threadId, itemId, ...request }) =>
+          threadManagement.getTurnItem({ threadId, itemId }).pipe(
+            Effect.mapError(
+              () => new TranslateReasoningError({ detail: "Couldn't read this thinking block." }),
+            ),
+            Effect.flatMap(({ item }) => thinkingTranslation.translate({ ...request, item })),
           ),
         [ORCHESTRATION_V2_WS_METHODS.searchThread]: (input) =>
           resolveSearchThreadInput(input).pipe(
