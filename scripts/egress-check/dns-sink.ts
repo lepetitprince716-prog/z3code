@@ -109,7 +109,10 @@ if (import.meta.main) {
   const sink = await startDnsSink({
     host: "127.0.0.1",
     port: Number(port),
-    onQuery: (query) => appendRecord(file, query),
+    onQuery: (query) => {
+      appendRecord(file, query);
+      console.error(`dns-sink: received a ${query.transport.toUpperCase()} query`);
+    },
   });
   process.stdin.on("end", () => void sink.close());
   process.stdin.resume();
