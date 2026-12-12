@@ -10963,7 +10963,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
     ) {
       const projection = yield* projectionStore
-        .getRunCardRecords(command.threadId, command.runId, command.nodeId, "link_request")
+        .getRunCardRecords(command.threadId, command.runId, command.nodeId)
         .pipe(
           Effect.mapError(
             (cause) => new OrchestratorProjectionError({ threadId: command.threadId, cause }),
