@@ -178,7 +178,7 @@ const runInNamespace = async () => {
     sudo("ip", "-n", NAMESPACE, "link", "set", "lo", "up");
     sudo("ip", "-n", NAMESPACE, "link", "add", INTERFACE, "type", "dummy");
     // Before the interface comes up, so the kernel's first ICMPv6 lands in its own counter.
-    sudo("ip", "netns", "exec", NAMESPACE, "nft", "--numeric", "-f", rules);
+    sudo("ip", "netns", "exec", NAMESPACE, "nft", "-f", rules);
     // Documentation ranges that leave the self-test's targets outside the interface's own subnets.
     sudo("ip", "-n", NAMESPACE, "addr", "add", "192.0.2.1/24", "dev", INTERFACE);
     sudo("ip", "-n", NAMESPACE, "addr", "add", "2001:db8:ffff::1/64", "dev", INTERFACE, "nodad");
@@ -227,8 +227,7 @@ const runInNamespace = async () => {
     console.log("egress-check: self-test passed; clearing the probes' records");
     NodeFS.writeFileSync(dnsRecords, "");
     NodeFS.writeFileSync(proxyRecords, "");
-    sudo("ip", "netns", "exec", NAMESPACE, "nft", "--numeric", "-f", rules);
-    console.log("egress-check: packet counters reset; starting the driver");
+    sudo("ip", "netns", "exec", NAMESPACE, "nft", "-f", rules);
 
     const runWork = NodePath.join(work, "run");
     // Above the sum of the driver's own step deadlines.
