@@ -13,7 +13,7 @@ clients read declared capabilities, never provider names.
   ambient credentials the instance did not configure.
 - **Strict ACP compliance for non-first-party agents.** Generic
   [local ACP commands](../user/providers-acp.md) follow the ACP specification
-  strictly—never deviate from the spec or add agent-id checks, vendor extensions, or
+  strictly. Never deviate from the spec or add agent-id checks, vendor extensions, or
   driver-specific workarounds in the shared ACP adapter for non-first-party agents. If an upstream
   ACP agent deviates from or lacks part of the spec, let orchestration degrade through capabilities
   rather than special-casing it here. Dedicated ACP flavors (over `packages/provider-acp`) are
@@ -35,7 +35,7 @@ Decline workarounds for agents that violate the ACP spec and ask the author to f
 the agent's maintainer, including a minimal protocol transcript and the relevant spec section.
 Missing portable capabilities belong upstream in ACP. Vendor-neutral primitives are welcome.
 
-A misleading permission guarantee in T3 is a T3 bug. Correct the shared behavior so the capability
+A misleading permission guarantee in z3code is a bug. Correct the shared behavior so the capability
 and permission claims match what the protocol can enforce.
 
 ## Honest capabilities and permissions
@@ -44,7 +44,7 @@ and permission claims match what the protocol can enforce.
   subagent capabilities the provider lacks so orchestration degrades cleanly (for example, portable
   context handoff for forks). A capability left enabled that fails at runtime is a bug.
 - **Never emulate missing permission modes.** Expose only modes the provider enforces natively; do
-  not fake a mode by auto-answering approvals in T3. Unoffered stored modes fall back to Supervised.
+  not fake a mode by auto-answering approvals in z3code. Unoffered stored modes fall back to Supervised.
   Pass native approval and question option IDs through unchanged, and ensure every request can be
   declined.
 - **Offer text generation only from an isolated helper run.** A title helper cannot change files
@@ -69,12 +69,12 @@ and permission claims match what the protocol can enforce.
 
 ## Process, setup, and security boundaries
 
-- **Health checks must stay passive.** Background status and model probes must never open a session
-  or run a provider CLI command other than `--version`. Users install, update and sign in to
+- **Status is on demand.** Reading the provider list at startup must not launch an agent.
+  Reserve live checks for an explicit refresh or a session that needs them. Users install and sign in to
   provider CLIs in a terminal.
 - **Attachments stay outside the project workspace.** Never copy uploads into the project tree to
   bypass a provider's sandbox or approval rules.
-- **T3 MCP tools.** Inject the thread's authenticated MCP server so agents can reach T3 tools, and
+- **z3code MCP tools.** Inject the thread's authenticated MCP server for agent work, and
   keep turns working if that server is unreachable.
 
 ## Model manifest
@@ -101,7 +101,7 @@ Traps that have broken multiple adapters:
 - **Early Stop.** Cancelling before the provider registers the prompt can be ignored or strand a
   session. Gate cancellation on the provider's turn-started signal.
 - **Work outliving a turn.** Background tasks, subagents, and provider-initiated continuations can
-  report after T3's turn settles. Route subagent updates by subagent (not active run), request
+  report after z3code's turn settles. Route subagent updates by subagent (not active run), request
   continuations when needed, and report pending background work so the warm session limit and
   memory pressure skip the session and an idle thread unload keeps that thread. Only the idle
   threshold hibernates a session regardless.

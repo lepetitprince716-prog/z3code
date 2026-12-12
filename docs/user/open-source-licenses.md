@@ -1,8 +1,5 @@
 # Open source licenses
 
-View third-party license and attribution notices (including optional on-demand device tools) inside T3 Code:
+Open **Settings → About → Legal → View licenses** to search the third-party notices bundled with z3code.
 
-- **Web and desktop**: **Settings → About → Legal → Open source licenses → View licenses**.
-- **Mobile**: **Settings → About T3 Code → Open source licenses**.
-
-Search by package name, version, license, or component, and select any entry to read its full notice.
+The [MIT licence](../../LICENSE) covers the project's source code. See [trademarks](../../TRADEMARK.md) for the upstream branding terms.

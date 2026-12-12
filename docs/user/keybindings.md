@@ -1,6 +1,6 @@
 # Keybindings
 
-Customize keyboard shortcuts in **Settings → Keybindings** on web and desktop. That page lists every available command ID and default binding.
+Customize keyboard shortcuts in **Settings → Keybindings**. That page lists every available command ID and default binding.
 
 To free a default shortcut, choose **Unassign** from its row menu (**Reset to default** restores it).
 
@@ -33,17 +33,11 @@ Remap **Thread: Copy Reference** in **Settings → Keybindings**.
 
 ## Find
 
-- **Current thread** (`chat.find`, default `mod+f` outside terminals/previews): Searches all messages and plans in the thread (requires an up-to-date server). Use `Enter` / `Shift+Enter` to step through matches and `Esc` to close.
-- **PDF** (`preview.find`, default `mod+f`): Search the loaded document with the PDF pane focused. Press Esc to close Find.
-
-## Hardware keyboards on iPad and Android
-
-- **iPad**: `Cmd+1`–`Cmd+9` open the first nine visible threads; `Cmd+K` opens the command palette (prefix with `>` for actions only); `Cmd+Shift+H` cycles host on a new thread. `Return` sends (`Shift+Return` for newline; `Cmd+Return` for opposite follow-up). Change Return behavior in **Settings → Keyboard**.
-- **Android**: Same composer Return behavior using `Ctrl` instead of `Cmd`. The on-screen keyboard's Return always inserts a newline.
+- **Current thread** (`chat.find`, default `mod+f` outside terminals): Searches all messages and plans in the thread (requires an up-to-date server). Use `Enter` / `Shift+Enter` to step through matches and `Esc` to close.
 
 ## Edit the configuration file
 
-Keybindings are stored on the environment's machine at `~/.t3/userdata/keybindings.json` as a JSON array:
+Keybindings are stored on the environment's machine at `~/.z3code/userdata/keybindings.json` as a JSON array:
 
 ```json
 [
@@ -62,15 +56,13 @@ Join modifiers and keys with `+` (`mod`, `cmd`/`meta`, `ctrl`/`control`, `alt`/`
 
 ### When conditions
 
-Available context keys: `terminalFocus`, `terminalOpen`, `previewFocus`, `rightPanelOpen`, `modelPickerOpen`, `usagePageOpen`, `composerFocus`, `draftThreadRoute`, `turnRunning`, `composerEmpty`, `editableFocus`, `isMac`, `isWeb`, `isDesktop`. Unknown keys evaluate to `false`.
+Available context keys: `terminalFocus`, `terminalOpen`, `previewFocus`, `rightPanelOpen`, `modelPickerOpen`, `usagePageOpen`, `composerFocus`, `draftThreadRoute`, `turnRunning`, `composerEmpty`, `editableFocus`, `isMac`, `isWeb`. Unknown keys evaluate to `false`.
 
-Combine with `!`, `&&`, `||`, and parentheses:
+Combine conditions with logical negation, `&&`, `||` and parentheses. In this example the shortcut works only when the terminal is open but not focused:
 
 ```json
 { "key": "mod+j", "command": "terminal.toggle", "when": "terminalOpen && !terminalFocus" }
 ```
-
-> Tip: `mod+1`–`mod+9` default to `isDesktop` so they don't hijack browser tabs. Remove that condition in Settings if you want thread jumps on web.
 
 ## Precedence
 
@@ -86,10 +78,6 @@ The last matching rule in `keybindings.json` wins, even across different command
 
 ## Reserved and platform shortcuts
 
-- `mod+w` (desktop) closes the focused terminal, the selected range of right-panel tabs, or the active tab if there is no range. On web, browsers intercept `mod+w`. Rebind `rightPanel.close` and `terminal.close` to a shortcut such as `alt+w`.
-- `mod+shift+t`: Reopens the last closed view, including file tabs. Rebind on web if your browser intercepts it.
-- Keep `!terminalFocus` when remapping shortcuts that shouldn't intercept terminal input. `sidebar.toggle` ignores `Ctrl+B` inside terminals so `tmux` keeps its prefix (`Cmd+B` still works on macOS).
-
-## Desktop quit shortcut
-
-`Cmd+Q` (macOS) or `Ctrl+Q` (Windows/Linux) defaults to **Hold** mode: hold for 1.2 seconds or press twice within 500 ms. Change this in **Settings → General → Confirmations → Quit shortcut** to **Direct** or **Double press**. Quitting from the application menu always exits immediately.
+- Your browser may reserve `mod+w` for closing the current tab. Rebind the terminal and panel close commands if necessary.
+- `mod+shift+t`: Reopens the last closed view. Rebind if your browser intercepts it.
+- Keep the focus condition above for shortcuts that shouldn't intercept terminal input. `sidebar.toggle` ignores `Ctrl+B` inside terminals so `tmux` keeps its prefix (`Cmd+B` still works on macOS).

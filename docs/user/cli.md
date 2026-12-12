@@ -1,41 +1,29 @@
-# CLI reference (`t3`)
+# Command line
 
-The `t3` command runs and manages T3 Code servers, background services, remote access, threads, and diagnostics. Run `t3 --help` or `t3 <command> --help` for full flags.
+The examples use `z3code` for the [built command](./install.md). Run commands on the workstation whose projects you want to manage.
 
-See [Install T3 Code](./install.md#command-line) for installation (`curl -fsSL https://t3.codes/install.sh | sh`, `irm https://t3.codes/install.ps1 | iex`, or `npx t3@latest`).
+## Run a server
 
-## Running and connecting
+- `z3code` opens the browser. `z3code serve` prints pairing details and stays in the foreground.
+- `z3code pair --label "Work browser"` creates a one-time link for another browser. The default lifetime is five minutes.
+- `z3code auth pairing --help` and `z3code auth session --help` show how to manage links and active sessions.
+- `z3code environment name` shows the workstation name. `z3code environment list` checks the machines linked for [dispatch](./remote-access.md#send-work).
 
-| Command                  | Description                                                                             |
-| ------------------------ | --------------------------------------------------------------------------------------- |
-| `t3 [path]` / `t3 start` | Start a foreground server and open the web app (optionally in a project directory).     |
-| `t3 serve`               | Start the server without opening a browser (`--lan`, `--host`, `--port`, `--base-dir`). |
-| `t3 pair`                | Generate a one-time pairing URL / QR code (`--scope <scope>`).                          |
+If you run multiple servers, give each a separate `--base-dir` and `--port`. Specify the matching base directory for client commands.
 
-## Background service and updates
+## Start a thread from a script
 
-| Command | Description |
-| ------- | ----------- |
+Start the server first. From a project directory:
 
-## Threads and projects
+```sh
+z3code project add .
+id=$(z3code thread start --title "Test failures" . "Explain why the tests are failing")
+z3code thread show "$id"
+z3code thread send "$id" "Suggest a fix without changing files" --wait
+```
 
-| Command      | Description                                                                                                                                                                                                   |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `t3 thread`  | Script threads on the host (`start`, `send`, `show`, `list`; supports `--wait`, `--json`, `--worktree`, `--provider`, `--model`, `--option`). See [Host scripts](./outside-agents.md#host-scripts-t3-thread). |
-| `t3 project` | Manage projects on the host (e.g. `t3 project add <path> --track <folder>`).                                                                                                                                  |
+The project only needs to be added once. Without `--wait`, `thread start` prints the thread ID. Sending a message to a busy thread queues it for the next turn.
 
-## Environments, auth, and themes
+Use `--provider` with `--model` to override the project default, or `--worktree <branch>` to run in a separate checkout. Pass `-` instead of the message to read it from standard input. Use `--wait --json` for a machine-readable result. A failed run exits with status 1. A run waiting for your input exits with status 2.
 
-| Command          | Description                                                                                                                                                                           |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `t3 environment` | Name this environment on every device (`t3 environment name "Big Box"`, `--reset`), or link peer environments (`link <addr> --pairing-code <code> --access <mode>`, `--from <file>`). |
-| `t3 auth`        | Manage pairing codes and sessions (`pairing create`, `session list/revoke/issue`).                                                                                                    |
-| `t3 theme`       | Manage server-published themes (`set <id>`, `clear`, `show`). See [Appearance](./appearance.md#environment-themes).                                                                   |
-
-## Diagnostics and maintenance
-
-| Command            | Description                                                                                                |
-| ------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `t3 doctor`        | Inspect database size and reclaim disk space (`--dry-run`, `--fix`); names a settings file it cannot read. |
-| `t3 trace summary` | Summarize local server trace latency and errors (`--since 30m`, `--limit 50`).                             |
-| `t3 feedback`      | Send or inspect agent feedback reports (`list [--json]`, `--kind`, `--subject`, `--expected`, `--actual`). |
+Run `z3code thread start --help` for output schemas and model options, or `z3code --help` for the full command list.

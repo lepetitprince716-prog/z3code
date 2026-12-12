@@ -1,6 +1,6 @@
 # Text generation models
 
-T3 Code uses an LLM to generate thread titles. Configure the default in **Settings → Threads → Text generation model**.
+Thread titles come from the first message, on the workstation. To generate them instead, turn on **Generate thread titles** in **Settings → Threads** and choose the text generation model. You can override the setting for a project.
 
 A dedicated **text generator** can write titles without starting a coding agent for each request.
 

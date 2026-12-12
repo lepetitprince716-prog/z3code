@@ -2,7 +2,7 @@
 
 z3code is a small GUI for coding agents that runs on the user's own machines, with no hosted service. It is an unofficial fork based on the [T3 Code](https://github.com/pingdotgg/t3code) source code (MIT). It keeps the multi-provider chat, terminal and orchestration core and removes the rest. z3code is not affiliated with, endorsed by, or maintained by T3 Tools, Inc. This document defines what the fork is, what it removes, what it adds, and how each claim is checked. Where it disagrees with older text elsewhere in the repository, this document wins.
 
-This document describes the goal. Until the packages under [Work packages](#work-packages) land, the code in this repository is still upstream's and behaves like upstream.
+The [work packages](#work-packages) define the acceptance criteria. For installation and features available in the current build, see the [user guide](../user/README.md).
 
 Two reference documents sit next to it:
 
@@ -94,7 +94,7 @@ Details and code locations are in [removal-map.md](removal-map.md).
 | Work package | Removed | Why |
 |---|---|---|
 | WP1 | Electron shell, mobile clients, marketing site, hosted-service infrastructure, vendored reference repositories, release and install scripts, what is left of upstream's CI configuration, UI locales other than English and Simplified Chinese | Not part of a local server with a web UI |
-| WP2 | Telemetry and feedback; the cloud account, relay, tunnels, guest links and prompt links; moving a thread between workstations, reading another workstation's thread through a link, and agents asking to link a machine; the service launcher and the SSH and Tailscale helpers; self-update and release lookups; provider version checks, including those run through package managers, the remote model manifest and CLI installers; every path where the server uses a vendor credential, asks a CLI for usage or drives a sign-in, and the MCP gateway that depends on one; the option to use an OpenCode server at another address; the Cursor SDK, Muse, fx and Kiro providers and the ACP registry; cloud metadata probe; favicon services; remote media; theme marketplace; every `git` command that contacts a remote; managed policy | The network guarantee |
+| WP2 | Telemetry and feedback; the cloud account, relay, tunnels, guest links and prompt links; moving a thread between workstations, reading another workstation's thread through a link, and agents asking to link a machine; the service launcher and the helpers for Tailscale and SSH; self-update and release lookups; provider version checks, including those run through package managers, the remote model manifest and CLI installers; every path where the server uses a vendor credential, asks a CLI for usage or drives a sign-in, and the MCP gateway that depends on one; the option to use an OpenCode server at another address; the Cursor SDK, Muse, fx and Kiro providers and the ACP registry; cloud metadata probe; favicon services; remote media; theme marketplace; every `git` command that contacts a remote; managed policy | The network guarantee |
 | WP3 | Pull requests and their background discovery and sync, issues, source-control host integrations, review, triage, milestones, workflows, the diff panel, git action buttons; rich document viewers, the file tree and the editor | Heavy code tools the agents already cover from the command line |
 | WP4 | Speech, including read-aloud through the browser's own voices; device simulators; the built-in browser with its automation and downloads; HTML render; frames that show an MCP server's own interface; window snapshots | Replaced by ego lite or not needed |
 
@@ -376,7 +376,7 @@ The fork started by adding the privacy guard and these documents and by removing
 
 | Package | Scope | Depends on | Done when |
 |---|---|---|---|
-| WP1 | Whole-directory removals; upstream's logos, wordmark and icons replaced by a neutral mark; workspace, catalog and patch cleanup; a lean CI on GitHub-hosted runners (install, typecheck, lint, tests, build); a script that fails when a removed path reappears | — | CI is green on what remains; no upstream logo or icon is left in the tree |
+| WP1 | Whole-directory removals; upstream's logos, wordmark and icons replaced by a neutral mark; workspace, catalog and patch cleanup; a lean CI on GitHub-hosted runners (install, typecheck, lint, tests, build); a script that fails when a removed path reappears | None | CI is green on what remains; no upstream logo or icon is left in the tree |
 | WP2 | Zero egress and no accounts; the guard, with the addresses of the user's links on its list; the policy header, the host, program and dependency lists, the run-time test; the key-bound session signer moved out of the removed cloud and relay code; loopback unless `--host` or `--lan` is given | WP1 | The four checks pass, the run-time test with its first case; the audit document marks every row; a direct pairing still yields a key-bound session; a server started without `--host` or `--lan` listens on loopback only |
 | WP3 | Code tools | WP1 | Routes, tools and prompts for them are gone; checkpoints still restore |
 | WP4 | Speech, devices, built-in browser | WP1 | No browser or model download path remains |

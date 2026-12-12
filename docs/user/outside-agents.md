@@ -1,51 +1,16 @@
 # Outside agents
 
-Connect external agents (Claude Code or Codex in your terminal, ChatGPT, or any OAuth-capable MCP client) to your T3 Code environment over MCP to read projects/threads, launch and message threads, and monitor events.
+An MCP client running outside z3code can connect to the workstation's `/mcp` endpoint. This is separate from [the MCP servers an agent starts](./tools.md).
 
-## Quick setup
+## Connect a client
 
-- To also reach other machines through the same connection, enable **Settings → Labs → Linked environments** and [link them](./remote-access.md#link-another-environment).
-- To copy the raw MCP endpoint (`https://<environment-address>/mcp`) of the machine you are on, use **MCP URL** in **Settings → Sharing & access**. For a saved remote environment, open its menu in **Settings → Environments → Copy MCP URL**. OAuth requires `https://` or `localhost` (plain `http://` LAN/Tailscale addresses cannot complete OAuth).
+1. Use a workstation address the client can reach. For a saved workstation, choose **Copy MCP URL** in **Settings → Workstations**.
+2. Add the URL as an HTTP MCP server in your client and start its OAuth sign-in.
+3. On the workstation's approval page, check the client and requested access. Choose read-only access to inspect projects and threads, or grant the access needed to run work.
+4. Revoke the connection in **Settings → Workstations → Authorized clients** when you no longer need it.
 
-### CLI clients and ChatGPT
+A client with permission to start threads can run work on this machine. Grant only the access you intend. For scripts on the workstation itself, use the [command line](./cli.md#start-a-thread-from-a-script).
 
-- **Claude Code**:
-  ```sh
-  claude mcp add --transport http t3 https://<environment-address>/mcp
-  claude mcp login t3   # add --no-browser on headless hosts
-  ```
-- **Codex**:
-  ```sh
-  codex mcp add t3 --url https://<environment-address>/mcp
-  codex mcp login t3    # add --no-browser on headless hosts
-  ```
-- **ChatGPT / other OAuth MCP clients**: Add a custom remote MCP server pointing to `https://<environment-address>/mcp` with **OAuth** authentication (no client ID or secret needed).
+## Use the tools
 
-## Approve access and permissions
-
-The first time an outside agent connects, approve its sign-in page (with an already-authorized browser, or a one-time pairing code from **Settings → Sharing & access** / `t3 auth pairing create`).
-
-- **Read only**: Inspect projects, threads, providers, and models.
-- **Supervised → Full access**: Also launch, message, and stop threads up to the granted permission mode. Using approval-skipping agent modes requires **Full access** (or your policy's maximum mode).
-- Sign-ins last **30 days**; revoke anytime in **Settings → Sharing & access**.
-
-## Available tools and limits
-
-Tools that act as a running T3 thread (`delegate_task`, `create_threads`, `t3_worktree_handoff`) only work for agents running **inside** T3 Code.
-
-- Use `t3_thread_launch` + `t3_thread_wait` / `t3_thread_read` to run and follow work.
-- Pass `projectId` or `threadId` explicitly (or `allProjects: true` on `t3_thread_list`).
-
-## Host scripts (`t3 thread`)
-
-On the server machine itself, drive threads directly without OAuth:
-
-```sh
-id=$(t3 thread start . "Find why the tests are slow")
-t3 thread send "$id" "Now fix it" --wait
-t3 thread show "$id"
-t3 thread list
-```
-
-- Pass `--worktree <base-branch>`, `--title` / `--generate-title`, `--provider <id> --model <slug>`, `--option id=value` (e.g. `reasoningEffort=high` for Codex, `effort=high` for Claude), or `-` to read the prompt from stdin.
-- `--wait` prints the reply and exits `1` on failure/stop or `2` when waiting for user input. Add `--json` for structured output including the thread ID.
+Call `orchestrator_capabilities` to see what is available. Name a project or thread explicitly. Use `thread_launch` to start work and `thread_wait` or `thread_read` to follow it. Operations that need a parent thread, such as `delegate_task`, require an agent running inside z3code.

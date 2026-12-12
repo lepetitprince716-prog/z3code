@@ -2,61 +2,36 @@
 
 ## First checkout
 
-Install [Vite+](https://viteplus.dev/guide/) (`vp` provides the pinned Node version from `package.json`):
+Use the Node.js and pnpm versions pinned in [package.json](../../package.json). Install the workspace dependencies from the repository root. The workspace includes Vite+ (`vp`).
 
 ```sh
-curl -fsSL https://vite.plus | bash
-# Windows PowerShell: irm https://vite.plus/ps1 | iex
+pnpm install --frozen-lockfile
+pnpm exec vp run dev --no-seed --home-dir .z3code
 ```
 
-From the repository root:
+Open the pairing URL printed by the dev runner. The bare origin doesn't authenticate a new browser. Keep pairing links private. For a production build, follow [Install and run](../user/install.md).
 
-```sh
-vp i
-vp run dev
-```
-
-Open the pairing URL printed by the dev runner (the bare origin does not authenticate a new browser).
-
-## Forge mirror (optional)
-
-GitHub is the source of truth; [source.tanstack.com/@pingdotgg/t3code](https://source.tanstack.com/@pingdotgg/t3code) is a two-way mirror for parallel agent work:
-
-```sh
-git remote set-url origin https://source.tanstack.com/@pingdotgg/t3code.git
-git remote add github https://github.com/pingdotgg/t3code.git
-src auth login --web && src auth setup-git
-```
-
-With `origin` on the mirror, use `src` instead of `gh`. PRs into `main` still merge on GitHub, and numbers can differ between forges—use the GitHub number in text that reaches GitHub.
+The examples below assume `node_modules/.bin` is on your path. Otherwise, use `pnpm exec vp` in place of `vp`.
 
 ## Running dev servers
 
-- `vp run dev` (server + web), `vp run dev:server`, `vp run dev:web`.
-- Pass flags directly after the task name (e.g. `vp run dev --home-dir /tmp/t3code-dev`, `--browser`).
-- **State and ports:** Linked worktrees default to `<worktree>/.t3/userdata` (outranking `T3CODE_HOME`) and seed on first start from a read-only snapshot of `~/.t3/userdata/statev2.sqlite` when it is at most 500 MiB (`--no-seed` or `T3CODE_DEV_SEED=0` skips; `vp run migrate-dev-db` refreshes manually). Plain clones and the main checkout default to `~/.t3/dev`. Never point a dev server at `~/.t3/userdata`. Read actual ports from `[dev-runner]` output (`T3CODE_PORT_OFFSET` / `T3CODE_DEV_INSTANCE` override).
-- **Resource monitor:** First start builds `native/resource-monitor` via Cargo when missing; without Rust, dev starts without process telemetry.
-- **Origins:** 
-- **Startup profiling:** `vp run profile:startup` captures the first 20 s of Node processes under `.t3/startup-profiles/<timestamp>`.
+- `vp run dev` starts the server and web app together. `dev:server` and `dev:web` run them separately. Read the actual ports from the dev runner. `Z3CODE_PORT_OFFSET` or `Z3CODE_DEV_INSTANCE` selects a different pair of ports.
+- Use `--home-dir` to select a data directory. The server writes state under `userdata` there. Never point a dev server at your live data directory. With no explicit directory, a linked worktree defaults to `<worktree>/.z3code` even if `Z3CODE_HOME` is set. In a plain clone the default state directory is `~/.z3code/dev`.
+- A linked worktree can seed its empty database from a read-only snapshot of `~/.z3code/userdata/statev2.sqlite` on first start if the source is at most 500 MiB. Use `--no-seed` or `Z3CODE_DEV_SEED=0` for an empty workspace. Use `vp run migrate-dev-db` for a manual refresh.
+- Keep development on one origin. Vite proxies the API, WebSocket and authorization routes. Don't set `VITE_HTTP_URL` or `VITE_WS_URL`.
+- The first start builds the optional process monitor with Cargo if available. Without Rust, development can continue without process metrics.
+- `vp run profile:startup` records Node.js startup profiles in `.z3code/startup-profiles`.
 
 ### Replay provider
 
-`vp run dev` registers `Replay (dev)` ([dev-replay-agent.ts](../../apps/server/scripts/dev-replay-agent.ts)), a local ACP agent that streams recorded transcripts without calling a paid model. Add scenarios under `SCENARIOS` pointing at a generic ACP fixture (`registry_transcript.ndjson`) or a file in `apps/server/scripts/dev-replay`.
+Choose **Replay (dev)** to test a turn without a model account. Its `showcase` scenario streams a plan, tool calls, an approval and a reply. Press Ctrl+Alt+Shift+R to open the picker. See [dev-replay-agent.ts](../../apps/server/scripts/dev-replay-agent.ts) to add a fixture.
 
 ### Reusable dev credential
 
-Only use this on a hostname where you trust every service (browsers share cookies across ports on the same hostname). Generate one secret once and put it in the main checkout's gitignored `.env` (which `t3.json` links into worktrees):
-
-```sh
-openssl rand -hex 32
-# Add to .env: T3CODE_DEV_AUTH_TOKEN=<value>
-```
-
-Restart `vp run dev` and open a pairing URL from `t3 pair` once per browser profile. Never commit or publish the token or startup URLs. Non-dev servers ignore it; see [environment auth](../internals/04_environment-auth.md#reusable-dev-credential).
+Only use a reusable credential on a hostname where you trust every service. Cookies are shared across ports. Generate a random value with `openssl rand -hex 32` and set `Z3CODE_DEV_AUTH_TOKEN` in the checkout's ignored `.env` file. Restart the dev server and pair each browser profile once. Non-development servers ignore the setting. See [Environment authentication](../internals/04_environment-auth.md#reusable-dev-credential).
 
 ## Checks
 
-- `vp run check:changed` — CI's fast checks for your branch (format, lint, knip, i18n catalogs, affected typechecks, nearby tests, and React Compiler coverage).
-- Focused iteration: `vp test run <files>`, `vp lint <files>`, `vp run --filter <pkg> typecheck`, `vp run knip:check`.
-- `apps/web` uses real Chromium (`*.browser.test.{ts,tsx}`) for DOM/React tests (no jsdom) and Node for `*.test.ts`.
-- Typechecking uses `effect-tsgo tsrs --noEmit` (`@effect/tsgo`), not `typescript`. On Windows, open the workspace through WSL for VS Code's `.vscode/tsdk/tsgo`.
+- Run `vp run check:changed` before pushing. For a removal, run the entire suite of each affected app as well.
+- Iterate with `vp test run <files>`, `vp lint <files>` or `vp run --filter <package> typecheck`. Typechecking uses `effect-tsgo tsrs --noEmit`.
+- Web tests named `*.browser.test.ts` or `*.browser.test.tsx` use Chromium. Unit tests run in Node.js. See the [testing guide](../internals/15_testing.md).

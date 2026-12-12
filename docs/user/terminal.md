@@ -1,15 +1,15 @@
 # Terminal
 
-T3 Code includes integrated terminals running on the environment's host machine, with persistent scrollback across reconnects.
+z3code includes integrated terminals running on the environment's host machine, with persistent scrollback across reconnects.
 
 ## Choose a shell
 
-Set `T3CODE_TERMINAL_SHELL` in the T3 server's environment to an executable name or full path (no quotes or arguments) to override the platform default shell for new terminals. This does not affect agent commands or project setup/settle scripts.
+Set `Z3CODE_TERMINAL_SHELL` in the z3code server's environment to an executable name or full path (no quotes or arguments) to override the platform default shell for new terminals. This does not affect agent commands or project setup/settle scripts.
 
-Example for Git Bash on Windows (PowerShell, then fully quit and reopen T3 Code):
+Example for Git Bash on Windows (PowerShell, then restart the z3code server):
 
 ```powershell
-[Environment]::SetEnvironmentVariable('T3CODE_TERMINAL_SHELL', 'C:\Program Files\Git\bin\bash.exe', 'User')
+[Environment]::SetEnvironmentVariable('Z3CODE_TERMINAL_SHELL', 'C:\Program Files\Git\bin\bash.exe', 'User')
 ```
 
 > Note: Use `bin\bash.exe`, not `git-bash.exe`. Remove with `$null` to restore the default.
@@ -25,8 +25,6 @@ Each terminal retains up to **5,000 lines** and **8 MiB** of scrollback on the s
 | Select all retained output | `Cmd+A`                            | `Ctrl+Shift+A` (`Ctrl+A` stays shell home) |
 | Next / previous terminal   | `Cmd+Shift+]` / `Cmd+Shift+[`      | `Ctrl+Alt+]` / `Ctrl+Alt+[`                |
 
-On iOS/iPadOS, long-press the terminal to paste or choose **Select Text**.
-
 ## fish shell
 
-T3 Code launches `fish` with `no-query-term` to avoid startup delays, which overrides universal `fish_features`. To keep custom flags or re-enable `query-term`, export `fish_features` in the environment that launches T3 Code.
+z3code launches `fish` with `no-query-term` to avoid startup delays, which overrides universal `fish_features`. To keep custom flags or re-enable `query-term`, export `fish_features` in the environment that launches z3code.

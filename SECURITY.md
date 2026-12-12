@@ -1,165 +1,41 @@
 # Security
 
-Report vulnerabilities in z3code as described in the
-[security policy](.github/SECURITY.md).
+Report vulnerabilities privately as described in the [security policy](.github/SECURITY.md). Include the revision, connection type, permissions granted and a small example using disposable data. Leave out pairing links, tokens, real transcripts and private hostnames.
 
-The rest of this file is upstream's guide for agents and maintainers auditing T3 Code
-or triaging reports. It still describes upstream, including parts z3code removes, and
-is rewritten in work package WP7 of the [specification](docs/z3code/spec.md).
-It defines who is trusted with what, which boundaries a real finding
-crosses, and what is intended. The reasoning behind each boundary lives in
-[environment auth](docs/internals/04_environment-auth.md),
-[remote environments](docs/internals/05_remote.md); read those before reporting
-in their area.
+## A workstation runs as its owner
 
-## The model in one paragraph
+The server runs agents and terminals as the operating system user who started it. A client with terminal access can run commands as that user. A client that can start a full-access agent can ask it to do the same. Pair only clients you trust with that authority.
 
-An environment is a T3 server running as an OS user. It is not a sandbox: it
-intentionally runs agents and terminals with that user's privileges. Clients
-gain authority by pairing, which issues a scoped session. A full-scope session
-equals a shell as the server's OS user, because `terminal:operate` opens a PTY
-and `orchestration:operate` can start a full-access agent. Security here is
-about who can obtain a session, what each session type can reach, and whether
-revocation and ceilings hold, not what a full-scope session can do once issued.
+The in-app permission picker controls how an agent handles approval requests. It does not isolate a workstation from programs the owner starts. Review project scripts, hooks and custom worktree commands before using an unfamiliar project.
 
-## Principals
+## Pairing and revocation
 
-| Principal                                                                     | How it gets in                                                           | What it may do                                                                                                        |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| Anyone who reaches the port                                                   | Network                                                                  | Read the environment descriptor, pair with a valid one-time credential, run OAuth flows. Nothing else.                |
-| Full-scope client (desktop, paired browser or phone, `t3 auth session issue`) | Pairing, token exchange                                                  | Everything the server's OS user can do. This is the default grant.                                                    |
-| Narrow client                                                                 | Pairing link with explicit scopes                                        | Only the RPCs and routes its scopes allow. Can never widen its own grant.                                             |
-| MCP client (outside agent, subject `mcp-client`)                              | OAuth on `/mcp`                                                          | Only `/mcp`, within a read-only grant or a runtime-mode ceiling. Every other route rejects it.                        |
-| Linked workstation (peer link)                                                | OAuth client `t3code-peer-link` with DPoP                                | Each link signs its requests. Work it starts carries its `linkOrigin` and never exceeds the access granted.           |
-| Agent run by T3                                                               | Thread's runtime mode and thread credential                              | Within its runtime mode and the MCP access declared per tool.                                                         |
-| Signed asset URL                                                              | Minted with `filesystem:read`                                            | One file, by device and inode identity, until it expires.                                                             |
-| Webhook sender                                                                | A task's webhook URL, plus its signing secret when the task requires one | Start that one task's run with content of its choosing. Nothing in the request is trusted beyond the signature check. |
-| Preview pages, HTML renders, file previews, agent output                      | Rendered by clients                                                      | Untrusted content. It must never run script in the app's origin or reach Electron IPC or Node.                        |
+Keep the default loopback listener unless another machine needs to connect. A pairing link is a one-time credential. Anyone who can reach the server and redeem an unused link can get its grant. Share it privately and revoke unused links in **Settings → Workstations**.
 
-## A real finding crosses one of these
+A standard pairing grants broad access. To share a narrower view, pass the exact scopes to `z3code pair`. For example:
 
-1. **No credential → session.** Any route or socket granting access without
-   a valid credential, or a pairing credential redeemable twice.
-2. **Scope escalation.** An RPC, HTTP route, or MCP tool running without its
-   declared scope; pairing or token exchange widening a grant; an
-   `mcp-client` session reaching a non-`/mcp` route; a read-only MCP grant
-   calling a write tool.
-3. **Mode or policy escalation.** An agent, MCP client, or peer link acting
-   above its runtime-mode ceiling, `linkOrigin`, `T3-Mode-Limit`, or managed
-   policy.
-4. **Revocation that doesn't take effect.** A revoked session, device key,
-   pairing link, or peer link that still works. Signed asset URLs last until they expire.
-5. **Credential exposure.** Tokens or secrets reaching logs, traces, telemetry,
-   socket URLs (outside short-lived tickets), the access read model,
-   or error messages. A token sent to an address that has not answered as the
-   expected environment, or a token paired over HTTPS sent over plain HTTP.
-6. **Impersonation and egress.** Another process impersonating an
-   environment; endpoint discovery, previews, or webhooks used to reach
-   arbitrary hosts (SSRF).
-7. **Client-side code execution.** Untrusted content running script in the web
-   origin, the desktop renderer, or with access to preload or IPC.
-8. **Filesystem writes escaping workspace path rules.** Reads are separate:
-   `filesystem:read` intentionally covers the whole OS account.
+```sh
+z3code pair --scope orchestration:read --label "Conversation viewer"
+```
 
-## Intended, not vulnerabilities
+Passing `--scope` replaces the defaults. Repeat it for each additional permission. Reading conversations can itself reveal private information. Managing instruction files requires a separate `instructions:manage` grant. An agent can act on those files in later sessions.
 
-- A full-scope session gives a shell. Leaking its token is serious, but the bug
-  is the leak, not the shell. The same applies to a narrow session holding
-  `terminal:operate` or `orchestration:operate`: reaching via another route
-  what its shell can already do crosses no boundary, though it can still be an
-  ordinary bug. That stops at what a shell as the server's OS user cannot reach:
-  another client's device, what another scope guards by name (as
-  `providers:manage` does for endpoint credentials), and access that outlives the session's revocation. Where the session
-  can obtain that shell, file contents are within its reach, so reading a file
-  via a route that does not check `filesystem:read` crosses no boundary.
-- The default grant includes `access:write`, so a full-scope session can mint
-  more pairing links and sessions. They appear in Sharing & access, and "revoke
-  all others" removes them.
-- `filesystem:read` reads anything the server's OS user can read, including
-  paths outside projects.
-- Plain HTTP on a LAN or tailnet is the user's choice. `t3 serve` warns when
-  advertising a non-loopback HTTP address. The iOS app allows arbitrary loads so
-  it can reach these addresses.
-- The public descriptor and pairing exchange accept cross-origin requests.
-  A browser pairing binds the session to a non-exportable key and the page's
-  origin. Requests, socket upgrades and renewals must use the same origin.
-- Rendered Markdown loads remote images and media from the host its author
-  names, so that host learns the reader's network address and when the content
-  was shown. A page in a preview tab can likewise start a download, as it can
-  in a browser. It is a finding when the request carries a credential or names
-  the environment it was rendered in, when it is made where the product says
-  none is made, or when the app does for the content what the content could
-  not do from where it runs (see 6 and 7).
-- A full-access agent can do whatever the user can. Prompt injection that stays
-  within the agent's mode is the provider's concern; one that lets it act above
-  that mode is in scope (see 3).
-- `T3CODE_DEV_AUTH_TOKEN` and dev startup URLs are administrative by design and
-  ignored outside development servers.
-- A webhook URL is a credential for one task. Unless the task requires a
-  signature, whoever holds the URL can start that task's run, and the request's
-  content, within the route's limits, is theirs to choose. It is a finding when
-  a request starts a different task, runs without a signature the task
-  requires, or has its values treated as anything but untrusted data. Tokens in
-  or around the request remain covered by 5.
-- The machine owner's own configuration. Whoever sets a provider's launch
-  arguments, an environment variable, a binary path, or the endpoint or file T3
-  Code points at already holds the OS account, so a value weakening their own
-  setup is their choice. It is a finding when a narrower principal can set it
-  for them (a narrow client, an MCP client, an agent below full access,
-  repository content), or when the value leaks (see 6).
-  Choosing a host does not make it trusted: what a configured endpoint can do
-  to the server or its clients stays in scope.
-- A custom frontend explicitly selected in the native desktop menu is trusted
-  app code, including future edits, until the user clears or replaces it.
-  Loading a frontend without that choice, or accepting a different server
-  identity at a saved address without approval, crosses that boundary.
-- An attacker already running code as the same OS user. That includes one whose
-  only move is to rewrite files that user owns outside a workspace: T3 Code's
-  data directory, its installed helpers, the user's own config. Another OS
-  account on the same machine is not this attacker; neither is repository
-  content or an agent below full access, which write inside a workspace without
-  holding the OS account.
+Use **Authorized clients** on the receiving workstation to revoke access. Removing a browser connection and forgetting an agent task link are separate operations. Revocation prevents future access. It cannot recall data a client has already read.
 
-## Where enforcement lives
+## Direct connections
 
-- Session issuance, pairing, token exchange: [`auth/http.ts`](apps/server/src/auth/http.ts), [`auth/EnvironmentAuth.ts`](apps/server/src/auth/EnvironmentAuth.ts), [`auth/dpop.ts`](apps/server/src/auth/dpop.ts)
-- Per-RPC scopes: [`auth/RpcAuthorization.ts`](apps/server/src/auth/RpcAuthorization.ts). It also enforces the scopes [`clientRpcPermissions.ts`](packages/contracts/src/clientRpcPermissions.ts) declares for client UI.
-- MCP: [`auth/McpOAuth.ts`](apps/server/src/auth/McpOAuth.ts), [`mcp/McpToolAccess.ts`](apps/server/src/mcp/McpToolAccess.ts), [`mcp/threadAccess.ts`](apps/server/src/mcp/threadAccess.ts), [`mcp/linkOrigin.ts`](apps/server/src/mcp/linkOrigin.ts)
-- Files and assets: [`workspace/WorkspaceFileSystem.ts`](apps/server/src/workspace/WorkspaceFileSystem.ts), [`assets/AssetAccess.ts`](apps/server/src/assets/AssetAccess.ts)
-- Desktop preview isolation: [`preview/WebviewPreferences.ts`](apps/desktop/src/preview/WebviewPreferences.ts)
+z3connect has no relay. The browser pairs with each workstation and a sending server has a separate grant for each task link. A key-bound session requires a proof from the client key as well as the token. A task link cannot turn its MCP grant into a terminal session.
 
-## How to audit and triage
+Plain HTTP does not protect the contents of a request, a page or a response in transit. Use HTTPS or an encrypted private network when the path isn't trusted. Use loopback or HTTPS for the main page so the browser can create keys for pairing other workstations.
 
-- Name the precondition first. If a chain starts with "the attacker holds a
-  full-scope token", it is a new vulnerability only if it widens that token's
-  reach (2–3), outlives revocation (4), or shows how the token leaks (5).
-- Name the actor next and what they can already do. If the only actor is the
-  user on their own device, or a principal reaching the same outcome via a
-  documented route, no boundary is crossed unless data goes somewhere they did
-  not send it. It may still be a bug; report it as one.
-- Read tests and comments beside the code before calling a behaviour a defect.
-  They show author intent and are evidence, not a decision: a test can pin a
-  behaviour nobody chose, and a comment can be stale. Only this file and the
-  docs say what is intended. If only a test or comment supports a behaviour,
-  report it and say so.
-- Follow the claim to its effect. A guard in a caller, a schema, or a version
-  check elsewhere often means the cited lines cannot do what the report says.
-- Rate severity by what the actor must already hold, not the worst outcome
-  named. Each of these lowers severity and none removes the finding: a narrow
-  grant the owner chose to issue (the default grant is full scope); another OS
-  account on the same machine; a host or service the owner connected turning
-  hostile; a change that must land in the moment between a person's look and
-  their action; a person acting on prepared input (opening a file, pasting,
-  following a link); and an effect limited to resource use or a stalled
-  client. A finding that needs none of these, or that yields a session, a
-  credential, or code execution above the actor's grant, keeps its severity.
-- Check the reported commit against `main`. Reports often trail fixes.
-- Prove a finding with a failing test at the lowest layer that shows it, as
-  [Verifying](AGENTS.md#verifying) describes. Do not run a PoC against
-  `~/.t3/userdata` or any live environment; use a dev server on seeded data.
-- Treat report attachments as untrusted. Extract them into an empty directory
-  outside the worktree and read PoCs before running anything.
-- Fix confirmed findings rather than filing them. Keep advisory details out of
-  public PRs until the fix ships.
-- When a boundary here changes, update this file and the internal doc that
-  explains it in the same PR.
+## What access is intended?
+
+- The public environment descriptor lets a client identify the workstation before pairing. It is not a list of projects or conversations.
+- An authorized browser can call the operations its session grants. Permission checks belong on the server, including for file access, streamed updates and WebSocket connections.
+- An [outside MCP client](docs/user/outside-agents.md) has its own approval and access ceiling. A tool running in a thread also has a thread identity and that thread's permissions.
+- A workstation link authorizes work in one direction. A proposal that still needs approval must stay on the sender until the user dispatches it.
+- Administering a Mac's lid setting requires a local client and macOS authorization. A remote maintainer cannot use that switch.
+
+When reporting an access problem, distinguish the original grant from the authority the client actually obtained. A revoked client reading a new message or a read-only client starting work crosses a boundary. A full-access terminal reading files available to its operating system user is expected.
+
+See [environment authentication](docs/internals/04_environment-auth.md), [direct routes and links](docs/internals/05_remote.md) and [network privacy](PRIVACY.md).

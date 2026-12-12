@@ -1,22 +1,22 @@
 # Welcome page
 
-The Welcome page runs on a fresh local installation to help you verify an agent, optionally import existing projects and conversations, and connect the mobile app. Only one ready agent is required to start.
+Use the Welcome page to check a provider or import projects and conversations. You can open the app without an agent.
 
 - Reopen it anytime from **Settings → About → Welcome page → Open**.
 - To import more projects later, open **Settings → Projects → Import projects and their threads**. It scans the environment shown there and opens the full project list; pick another environment in Settings to import from it.
 
 ## Agents
 
-Install and sign in to at least one [provider CLI](./install.md#providers) in a terminal on the workstation. The welcome page lists available agents and their current status. Open **Details** to adjust the settings for an agent, or **Add more agents** to choose a local ACP command.
+Install and sign in to a [provider CLI](./README.md#agents) on the workstation. Select **Check now** to check it. Open **Details** to adjust the settings for an agent, or **Add more agents** to choose a local ACP command.
 
 Click **Start** when an agent is ready, or **Start without an agent** to enter the app immediately.
 
 ## Projects and conversation import
 
-T3 Code scans directories used by Claude Code, Codex, and Pi (turn on Pi under **Add more agents** to include Pi sessions).
+z3code scans directories used by Claude Code, Codex, and Pi (turn on Pi under **Add more agents** to include Pi sessions).
 
 - Git repositories active in the last 30 days with at least three conversations are pre-selected (excluding already-added projects, Codex scratch directories, and `Downloads`). Use **Review all** to customize the selection.
-- Conversations active in the last 30 days are imported so you can continue them in T3 Code.
+- Conversations active in the last 30 days are imported so you can continue them in z3code.
 
 ### Import limits
 

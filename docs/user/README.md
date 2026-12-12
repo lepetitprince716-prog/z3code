@@ -1,97 +1,33 @@
----
-# Publishes this page at t3.codes/docs.
-slug: index
----
+# Use z3code
 
-# T3 Code User Guide
+[Build and start the server](./install.md), then [open a project](./welcome-page.md). You can work in the browser on that machine or [connect several workstations](./remote-access.md).
 
-Welcome to T3 Code. This guide explains how T3 Code works, what you need before starting, what to expect, and where to find documentation for every feature.
+## Agents
 
-## How T3 Code works
+Sign in with the CLI on the workstation where the agent runs. Open **Settings → Providers** to choose its executable, check its status or add another instance.
 
-T3 Code is an open-source control plane for coding agents. It gives the coding agents already installed on your computer (or server) one fast, unified interface across **desktop**, **web**, and **mobile** (iOS and Android).
+- [Claude Code](./providers-claude.md), including [Code Mode](./providers-claude.md#code-mode)
+- [Codex](./providers-codex.md), including per-thread MCP selection
+- [Cursor and other local ACP agents](./providers-acp.md)
+- [OpenCode](./providers-opencode.md)
+- [Pi](./providers-pi.md)
+- [Antigravity](./providers-antigravity.md)
 
-![Desktop, web, and phone clients connect to the T3 Code server on your host, which drives the coding agents installed there; agents talk directly to your provider](./images/how-it-works.svg)
+[Compare instructions](./instructions.md) · [MCP servers and skills](./tools.md) · [Permission modes](./permission-modes.md) · [Outside agents](./outside-agents.md)
 
-### Core concepts
+## Working in a thread
 
-- **Host (Environment) vs. Clients**: A T3 Code **server** runs on the machine that holds your code and provider CLIs (your laptop, desktop, workstation, or VPS). Your desktop app, browser, and phone are **clients** connected to one or more environments.
-- **T3 Code is not a harness on its own**: It drives the agent harnesses you already have—Claude Code, Codex, Google Antigravity, OpenCode, Pi, or any [ACP](./providers-acp.md) agent. You can switch providers or models mid-thread and even let one agent delegate tasks to another.
-- **Projects**: A project points to a folder on an environment (a single Git repo, a [multi-repo folder](./multi-repo-projects.md), or a plain folder). You can also start scratch threads [without a project](./thread-sidebar.md#start-without-a-project).
-- **Threads & Worktrees**: Each task gets its own **thread**. Run a thread in the project's main checkout, or choose **New worktree** to give it an isolated Git branch and working directory so multiple agents can work in parallel without stepping on each other.
-- **Permission modes**: Control per thread whether an agent asks before acting (**Supervised**), auto-approves file edits (**Auto-accept edits**), uses provider auto-review (**Auto**), or runs without prompts (**Full access**).
+- [Start and organize threads](./thread-sidebar.md), [write a message](./composer.md) and [answer with attachments](./question-attachments.md).
+- [Inspect tool calls](./activity-log.md), [work with subagents](./subagents.md) and [switch models](./portable-handoffs.md).
+- [Open pages in ego lite](./browser.md) and [assign tasks from beads](./tasks.md).
+- [Keep long jobs running](./sessions.md), [check usage](./usage.md) and [translate thinking](./text-generation.md).
 
-## Prerequisites and expectations
+## Projects
 
-- **Bring your own subscription or API keys**: T3 Code does not resell tokens. You need at least **one installed, authenticated provider** on the host machine before starting a thread. Install and sign in to the provider CLI in a terminal on the host.
-- **Code stays on your machine**: Your code and prompts go directly from your host machine to your chosen provider—never through T3 Code servers.
-- **Your host must stay awake**: If the host machine sleeps or shuts down, agents pause until it wakes.
-- **Git is optional but unlocks the best features**: Branching, isolated worktrees, and per-turn change counts require a Git repository.
-- **No local-model focus**: T3 Code is designed for frontier coding agents (though OpenAI-compatible local endpoints like Ollama can be used for lightweight [text generation](./text-generation.md) like thread titles).
-- **Device vs. server settings**: Appearance and keybinding preferences live per device; provider configs, thread rules, worktree cleanup, and scheduled tasks live on each server environment (with per-project overrides).
+- [Project settings](./project-settings.md) and [z3code.json](./z3code-json.md)
+- [Git and worktrees](./source-control.md), [multiple repositories](./multi-repo-projects.md) and [checkpoints](./diffs.md)
+- [Terminal](./terminal.md) and [command line](./cli.md)
 
-## Quickstart
+## Preferences and troubleshooting
 
-1. **Install T3 Code** on the machine where your agents will run ([Install T3 Code](./install.md)).
-2. **Set up at least one agent** via the [Welcome page](./welcome-page.md) or **Settings → Providers** (for example, `claude auth login` or `codex login`).
-3. **Open a project** and start a thread ([Working with threads](./thread-sidebar.md)).
-4. **Optional — connect your phone or another computer**: Run `t3 serve --lan` on the host and open a one-time pairing link ([Remote access](./remote-access.md)).
-
----
-
-## Documentation index
-
-### Getting started
-
-- [Install T3 Code](./install.md) — Desktop app, `t3` CLI, mobile app, WSL, and provider setup.
-- [Welcome page](./welcome-page.md) — First-run setup and importing existing Claude, Codex, and Pi sessions.
-- [FAQ](./faq.md) — Common questions on pricing, subscriptions, privacy, limits, and troubleshooting.
-- [Threads from older T3 Code versions](./thread-migration.md) — V1 → V2 database migration and recovery backups.
-
-### Everyday workflow
-
-- [Working with threads](./thread-sidebar.md) — Starting threads, scratch threads, pinning, settling, snoozing, archiving, and side chats.
-- [Messages and context](./composer.md) — Composer formatting, attachments, queueing/steering, `@` threads/models, `/goal`, stash, and rewind.
-- [Permission modes](./permission-modes.md) — Supervised, Auto-accept edits, Auto, Full access, and provider differences.
-- [Changed files and workspace files](./diffs.md) — See what changed in a turn and open files beside the conversation.
-- [Git projects](./source-control.md) — Start a project, clone a Git URL, and configure branch names and commit messages.
-- [Activity log](./activity-log.md) — Inspecting tool calls, hiding work logs / Zen mode, and screen reader announcements.
-- [Subagents and delegation](./subagents.md) — Parallel T3-delegated and provider-native subagents.
-- [Context in portable handoffs](./portable-handoffs.md) — How conversation context transfers across provider switches and forks.
-- [Files in question answers](./question-attachments.md) — Attaching files and images when answering agent questions.
-- [Terminal](./terminal.md) — Integrated host terminals, scrollback limits, custom shells, and fish config.
-
-### Workspace tools & media
-
-### Projects, automation & customization
-
-- [Settings and project overrides](./project-settings.md) — Scope inheritance, pinning/archiving projects, worktree cleanup, scheduled tasks, and webhooks.
-- [Project configuration (`t3.json`) and actions](./t3-json.md) — Checked-in repo config, setup/dev/settle scripts, and schema reference.
-- [Projects with several repositories](./multi-repo-projects.md) — Multi-repo folders, external folders, submodules, and custom worktree layouts.
-- [Text generation models](./text-generation.md) — Fast/cheap API models for thread titles and branch names.
-- [MCP servers and skills](./tools.md) — Adding MCP servers to agent sessions and hiding skills, in `settings.json`.
-- [Appearance and themes](./appearance.md) — Built-in themes, custom palettes/CSS, background images, LaTeX math, and environment themes.
-- [Keybindings](./keybindings.md) — Shortcuts, `keybindings.json` syntax, `when` conditions, and hardware keyboards.
-- [Keyboard focus](./keyboard-focus.md) — Full keyboard workspace navigation (`F6`, sidebar, and settings).
-
-### Providers
-
-- [Codex](./providers-codex.md) — CLI sign-in, shadow-home multi-account, image generation, async questions, Daybreak.
-- [Claude](./providers-claude.md) — Multi-account `CLAUDE_CONFIG_DIR`, idle compaction, skills, MCP OAuth, Claude in Chrome, OpenRouter.
-- [Antigravity](./providers-antigravity.md) — Local CLI, Google/Vertex sign-in methods, and skills.
-- [OpenCode](./providers-opencode.md) — OpenCode 1.x/2.x, local server, compaction, and approvals.
-- [Pi](./providers-pi.md) — Pi setup, extensions, thinking/speed tiers, and folder trust.
-- [ACP providers](./providers-acp.md) — Run local ACP commands.
-
-### Remote, mobile & integrations
-
-- [Remote access](./remote-access.md) — LAN or private-network pairing, multi-route failover, and linked environments.
-- [Outside agents](./outside-agents.md) — Connecting Claude Code, Codex, ChatGPT, or bots to T3 Code over MCP, plus `t3 thread` host scripting.
-
-### Operations, monitoring & admin
-
-- [Usage and limits](./usage.md) — Token/cost tracking, custom model pricing, and session-reported rate limits.
-- [Maintenance, power, and diagnostics](./diagnostics.md) — Background activity profiles, keep awake, Diagnostics UI, and `t3 trace`.
-- [CLI reference (`t3`)](./cli.md) — Complete overview of `t3` subcommands.
-- [Product usage data and diagnostics](./telemetry.md) — Telemetry opt-outs, agent feedback, mobile diagnostics, and OTLP export.
-- [Open source licenses](./open-source-licenses.md) — Viewing third-party license notices in the app.
+[Appearance](./appearance.md) · [Shortcuts](./keybindings.md) · [Keyboard navigation](./keyboard-focus.md) · [Diagnostics](./diagnostics.md) · [Older databases](./thread-migration.md) · [Frequently asked questions](./faq.md) · [Licenses](./open-source-licenses.md)
