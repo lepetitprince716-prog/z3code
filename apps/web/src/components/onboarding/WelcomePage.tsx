@@ -408,11 +408,8 @@ function AgentsSection({
   const [checking, setChecking] = useState(false);
   const checkInstalledAgents = async () => {
     setChecking(true);
-    try {
-      await refreshProviders({ environmentId, input: {} });
-    } finally {
-      setChecking(false);
-    }
+    await refreshProviders({ environmentId, input: {} });
+    setChecking(false);
   };
 
   if (moreOpen === null && providers != null && found.length === 0 && firstClass.length === 0) {
