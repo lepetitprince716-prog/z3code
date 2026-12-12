@@ -60,3 +60,17 @@ vp run scenarios:prove scripts/scenarios/<name>.e2e.ts --base main --upload-comm
 - The app starts with a minimal env (`PATH`, `HOME`, temp dir); pass extra env vars via `T3_SCENARIO_INHERIT_ENV='VAR,PREFIX_*'`. Run one scenario run at a time per checkout.
 - `scenarios:prove` exits `0` only when the test fails on base and passes on head (`1` = did not prove, `2` = app failed to start, `3` = scenario failed before its assertion). iOS scenarios lease a Simlock simulator and require `SIMLOCK_AGENT_DEVICE_URL` and `AGENT_DEVICE_DAEMON_AUTH_TOKEN`.
 - Scenarios cannot cover desktop shell/IPC, Android, provider-specific protocol behavior (replay speaks generic ACP), or timing/perf regressions.
+
+## Run-time egress check
+
+[`scripts/egress-check/run.ts`](../../scripts/egress-check/run.ts) is the run-time test from the [specification](../z3code/spec.md#how-it-is-enforced). It starts the built server in a Linux network namespace whose only way out drops and counts every packet, with a DNS receiver and a proxy listener on the namespace's loopback. It then drives the server over HTTP and WebSocket: a project, a thread in a new worktree, one replay turn and a minute of idle. It fails on any counted packet, DNS query, proxy connection, guard refusal, error-level server log record, failed step or abnormal exit.
+
+```sh
+vp run build
+node scripts/egress-check/run.ts                 # Linux with passwordless sudo, iproute2 and nftables
+node scripts/egress-check/run.ts --no-namespace  # any system: only the driver and the guard's refusals
+```
+
+- A red run lists each failed condition with its records: the address, protocol and port of a counted packet, the name a query asked for, the first lines of a proxy connection, or the guard's refusal with its call site. The end of the server log follows. Each system command is printed with a `+ sudo` prefix.
+- A failed self-test means a probe is broken, not the server; until it passes, a green run proves nothing.
+- Fix the code that sent the traffic. Never exclude a destination, packet type or process to make the check pass. The one exception is built in: the IPv6 neighbour discovery and multicast listener reports the kernel sends when the interface comes up are counted and printed, not judged.
