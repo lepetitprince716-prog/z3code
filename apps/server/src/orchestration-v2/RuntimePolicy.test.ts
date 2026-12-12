@@ -1,6 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
+  DEFAULT_SERVER_SETTINGS,
   type ModelSelection,
   type OrchestrationV2AppThread,
   ProjectId,
@@ -17,6 +18,8 @@ import * as Stream from "effect/Stream";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
+import { ServerEnvironment } from "../environment/ServerEnvironment.ts";
+import { ServerSettingsService } from "../serverSettings.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as RuntimePolicy from "./RuntimePolicy.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
@@ -99,6 +102,16 @@ const layerWithPolicy = (
   layerWorkspaceFolders: Layer.Layer<WorkspaceFolders.WorkspaceFolders> = layerWorkspaceFoldersTest,
 ) =>
   RuntimePolicy.layerFromProjectStore.pipe(
+    Layer.provide(Layer.mock(ServerEnvironment)({})),
+    Layer.provide(
+      Layer.mock(ServerSettingsService)({
+        getSettings: Effect.succeed({
+          ...DEFAULT_SERVER_SETTINGS,
+          environmentName: "Workshop",
+          workstationNote: "Use the local display.",
+        }),
+      }),
+    ),
     Layer.provide(layerWorkspaceFolders),
     Layer.provide(
       Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
@@ -204,11 +217,12 @@ it.layer(layerTaskFolderPolicy)("RuntimePolicyV2 in a task folder", (it) => {
         ],
       });
 
-      const { workspace } = yield* policy.resolve({
+      const { workspace, workstation } = yield* policy.resolve({
         thread: makeThread({ now: yield* DateTime.now, worktreePath }),
         modelSelection,
       });
 
+      assert.deepEqual(workstation, { name: "Workshop", note: "Use the local display." });
       assert.deepEqual(
         { folders: workspace?.folders.map((folder) => folder.path), roots: workspace?.extraRoots },
         { folders: ["/worktrees/task/tracked/api"], roots: ["/worktrees/task/tracked/api"] },

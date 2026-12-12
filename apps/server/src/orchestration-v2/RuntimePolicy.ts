@@ -1,4 +1,5 @@
 import {
+  ENVIRONMENT_NAME_MAX_LENGTH,
   ModelSelection,
   OrchestrationV2AppThread,
   ProjectId,
@@ -12,6 +13,8 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
+import { ServerEnvironment } from "../environment/ServerEnvironment.ts";
+import { ServerSettingsService } from "../serverSettings.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
@@ -64,12 +67,16 @@ export const layerFromProjectStore: Layer.Layer<
   RuntimePolicyV2,
   never,
   | ProjectStore.ProjectStoreV2
+  | ServerEnvironment
+  | ServerSettingsService
   | ProviderInstanceRegistry.ProviderInstanceRegistry
   | WorkspaceFolders.WorkspaceFolders
 > = Layer.effect(
   RuntimePolicyV2,
   Effect.gen(function* () {
     const projects = yield* ProjectStore.ProjectStoreV2;
+    const settings = yield* ServerSettingsService;
+    const environment = yield* ServerEnvironment;
     const workspaceFolders = yield* WorkspaceFolders.WorkspaceFolders;
     const providerInstances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
     return RuntimePolicyV2.of({
@@ -117,8 +124,29 @@ export const layerFromProjectStore: Layer.Layer<
               ),
             ),
           );
+        const { environmentName, workstationNote } = yield* settings.getSettings.pipe(
+          Effect.mapError(
+            (cause) =>
+              new RuntimePolicyResolveError({
+                projectId: input.thread.projectId,
+                providerInstanceId: input.modelSelection.instanceId,
+                cause,
+              }),
+          ),
+        );
+        const note = workstationNote.trim();
+        const workstation = note
+          ? {
+              name: (environmentName || (yield* environment.getDescriptor).label).slice(
+                0,
+                ENVIRONMENT_NAME_MAX_LENGTH,
+              ),
+              note,
+            }
+          : undefined;
         return ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
           runtimeMode: providerRuntimeMode(input.thread.runtimeMode, supportedRuntimeModes),
+          ...(workstation ? { workstation } : {}),
           interactionMode: input.thread.interactionMode,
           cwd,
           ...(workspace === undefined || workspace.folders.length === 0 ? {} : { workspace }),

@@ -2,9 +2,14 @@ import {
   AuthEnvironmentMaintainScope,
   AuthDiagnosticsReadScope,
   AuthFilesystemReadScope,
+  AuthInstructionsManageScope,
+  AuthOwnerScopes,
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
+  AuthStandardClientScopes,
   DEFAULT_SERVER_SETTINGS,
+  mcpClientScopes,
+  requiredScopesForServerSettingsPatch,
   ProviderDriverKind,
   ProviderInstanceId,
   ProjectId,
@@ -59,6 +64,27 @@ describe("RPC authorization scopes", () => {
     ]) {
       expect(requiredScopeForRpcMethod(method)).toBe(AuthTerminalOperateScope);
     }
+  });
+
+  it("keeps instruction files, user-level ones included, out of every default client grant", () => {
+    for (const method of [
+      WS_METHODS.instructionsList,
+      WS_METHODS.instructionsRead,
+      WS_METHODS.instructionsWrite,
+      WS_METHODS.instructionsUndo,
+      WS_METHODS.instructionsShare,
+      WS_METHODS.instructionsAcceptStyle,
+      WS_METHODS.instructionsInventory,
+    ]) {
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthInstructionsManageScope);
+    }
+    expect(AuthStandardClientScopes).not.toContain(AuthInstructionsManageScope);
+    expect(mcpClientScopes("full-access")).not.toContain(AuthInstructionsManageScope);
+    expect(AuthOwnerScopes).toContain(AuthInstructionsManageScope);
+    expect(requiredScopesForServerSettingsPatch({ workstationNote: "" })).toEqual([
+      AuthSettingsWriteScope,
+      AuthInstructionsManageScope,
+    ]);
   });
 
   it("still lets readers load settings the way installed Swift clients ask", () => {

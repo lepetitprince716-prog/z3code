@@ -3988,7 +3988,19 @@ export default function ChatView(props: ChatViewProps) {
                   projectId={detailsProjectId}
                   worktreePath={detailsWorktreePath}
                   isServerThread={isServerThread}
-                  {...(draftId ? { draftId } : {})}
+                  {...(draftId
+                    ? {
+                        draftId,
+                        draftUsesCodex:
+                          multipleModelSelections?.some((selection) =>
+                            providerInstanceEntries.some(
+                              (entry) =>
+                                entry.instanceId === selection.instanceId &&
+                                entry.driverKind === "codex",
+                            ),
+                          ) ?? selectedProvider === "codex",
+                      }
+                    : {})}
                   composerDraftTarget={composerDraftTarget}
                   activeProjectName={activeProject?.title}
                   activeProjectScripts={activeProject ? activeProjectScripts : undefined}

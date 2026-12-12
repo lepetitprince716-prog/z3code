@@ -88,6 +88,8 @@ const toolHandlerServices = Layer.mergeAll(
 
 const utf8Bytes = (text: string) => Buffer.byteLength(text, "utf8");
 
+const workstation = { name: "台".repeat(64), note: "a".repeat(512) };
+
 const claudeSystemAppend = () => {
   const { systemPrompt } = makeClaudeQueryOptions({
     modelSelection: {
@@ -95,6 +97,7 @@ const claudeSystemAppend = () => {
       model: "claude-opus-5-5",
     },
     nativeThreadId: "context-budget",
+    workstation,
     resume: false,
     cwd: null,
     mcpServers: { z3code: { type: "http", url: "http://127.0.0.1/mcp" } },
@@ -105,6 +108,7 @@ const claudeSystemAppend = () => {
 const codexAdditionalContext = () =>
   Object.values(
     buildCodexAdditionalContext({
+      workstation,
       model: "gpt-6.1-sol",
       modelName: "GPT-6.1 Sol",
       reasoningEffort: "high",

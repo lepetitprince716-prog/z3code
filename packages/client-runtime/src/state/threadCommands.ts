@@ -50,6 +50,7 @@ import {
   setThreadInteractionMode,
   setThreadRuntimeMode,
   setThreadGroup,
+  setThreadMcpServerAllowlist,
   pinThread,
   reorderPinnedThread,
   reorderActiveThread,
@@ -350,6 +351,12 @@ export function createThreadEnvironmentAtoms<R, E>(
     setGroup: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:set-group",
       execute: setThreadGroup,
+      scheduler,
+      concurrency,
+    }),
+    setMcpServerAllowlist: createEnvironmentCommand(runtime, {
+      label: "environment-data:commands:thread:set-mcp-server-allowlist",
+      execute: setThreadMcpServerAllowlist,
       scheduler,
       concurrency,
     }),

@@ -2515,6 +2515,53 @@ it.effect(
     }),
 );
 
+it.effect(
+  "ProviderSessionManagerV2 hands the thread's current MCP server allowlist to each attach",
+  () =>
+    Effect.gen(function* () {
+      const state = yield* Ref.make(emptyState);
+      const effect = Effect.gen(function* () {
+        const eventSink = yield* EventSink.EventSinkV2;
+        const idAllocator = yield* IdAllocator.IdAllocatorV2;
+        const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+        const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+        const now = yield* DateTime.now;
+        const threadId = ThreadId.make("thread-provider-session-manager-mcp-allowlist");
+        const providerSessionId = yield* idAllocator.allocate.providerSession({
+          providerInstanceId: modelSelection.instanceId,
+          threadId,
+        });
+        const created = yield* makeThreadCreatedEvent({ idAllocator, threadId, now });
+        yield* eventSink.write({
+          events: [{ ...created, payload: { ...created.payload, mcpServerAllowlist: ["notes"] } }],
+        });
+        yield* manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
+        const issued = yield* mcpSessions.read(threadId);
+        assert.deepEqual(issued?.mcpServerAllowlist, ["notes"]);
+
+        yield* manager.detach({ providerSessionId, threadId, detail: "MCP servers changed." });
+        yield* eventSink.write({
+          events: [
+            {
+              id: yield* idAllocator.allocate.event({ threadId }),
+              type: "thread.tool-overrides-updated" as const,
+              threadId,
+              occurredAt: now,
+              payload: { ...created.payload, mcpServerAllowlist: null },
+            },
+          ],
+        });
+        yield* manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
+        const reused = yield* mcpSessions.read(threadId);
+        assert.equal(reused?.providerSessionId, issued?.providerSessionId);
+        assert.isUndefined(reused?.mcpServerAllowlist);
+        yield* manager.close(providerSessionId);
+      });
+
+      yield* effect.pipe(Effect.provide(layerTest({ state, idleTimeoutMs: 1_000 })));
+    }),
+);
+
 it.effect("ProviderSessionManagerV2 terminal detach revokes the thread's MCP credential", () =>
   Effect.gen(function* () {
     const state = yield* Ref.make(emptyState);

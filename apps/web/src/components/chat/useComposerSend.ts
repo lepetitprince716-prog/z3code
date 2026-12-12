@@ -1001,6 +1001,7 @@ export function useComposerSend(input: ComposerSendInput) {
     for (const resolved of resolveMultipleModelTargets({
       selections: multipleModelSelections ?? [],
       providerInstanceEntries,
+      mcpServerAllowlist: draftThread?.mcpServerAllowlist,
       messageText: messageTextForSend,
     })) {
       if ("error" in resolved) {
@@ -1421,6 +1422,10 @@ export function useComposerSend(input: ComposerSendInput) {
                       projectId: activeProject.id,
                       title,
                       modelSelection: threadCreateModelSelection,
+                      ...(ctxSelectedProvider === "codex" &&
+                        draftThread?.mcpServerAllowlist && {
+                          mcpServerAllowlist: draftThread.mcpServerAllowlist,
+                        }),
                       runtimeMode,
                       interactionMode: DEFAULT_INTERACTION_MODE,
                       branch: activeThreadBranch,

@@ -1,6 +1,7 @@
 import {
   AuthAccessWriteScope,
   AuthEnvironmentMaintainScope,
+  AuthInstructionsManageScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
@@ -55,6 +56,11 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: AuthOrchestrationOperateScope,
   // Force stop kills agent processes, as Stop on a terminal does.
   [ORCHESTRATION_V2_WS_METHODS.forceStopThread]: AuthOrchestrationOperateScope,
+  // Instruction files reach every session of a tool, user-level ones included.
+  [WS_METHODS.instructionsWrite]: AuthInstructionsManageScope,
+  [WS_METHODS.instructionsUndo]: AuthInstructionsManageScope,
+  [WS_METHODS.instructionsShare]: AuthInstructionsManageScope,
+  [WS_METHODS.instructionsAcceptStyle]: AuthInstructionsManageScope,
   [WS_METHODS.peerLinksLink]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksUnlink]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksDecideHandoff]: AuthOrchestrationOperateScope,

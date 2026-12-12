@@ -49,6 +49,31 @@ function fakeTable(initial: ReadonlyArray<SessionProcessGroups.ProcessRow>) {
 }
 
 describe("session process groups", () => {
+  it.effect("counts MCP subprocess groups in the session but never signals them", () =>
+    Effect.gen(function* () {
+      const fake = fakeTable([
+        row(100, 100, 50),
+        { ...row(102, 101, 52), parentInSession: 101 },
+        { ...row(101, 101, 51), parentInSession: 100 },
+        row(103, 103, 53),
+        { ...row(104, 103, 54), parentInSession: 103 },
+      ]);
+      yield* fake.groups.record("thread", 100, running);
+      const usage = (yield* fake.groups.usage(["thread"]))?.get("thread");
+      assert.equal(usage?.processCount, 3);
+      assert.equal(usage?.residentBytes, 3072);
+      assert.deepEqual(
+        usage?.processes.filter((row) => row.outsideGroup).map((row) => row.pid),
+        [101, 102],
+      );
+      assert.isFalse(
+        yield* fake.groups.stopChild(new Set(["thread"]), { pid: 102, startTime: 52 }),
+      );
+      yield* fake.groups.stop(yield* fake.groups.recorded("thread"));
+      assert.deepEqual(fake.signals, [[100, "SIGTERM"]]);
+    }),
+  );
+
   it.effect("counts only the same live processes at both ends of a network sample", () =>
     Effect.gen(function* () {
       let table = [row(100, 100, 50), row(101, 100, 51), row(102, 102, 52)];
@@ -256,13 +281,14 @@ describe("session process groups", () => {
   it("parses the process table that ps prints", () => {
     assert.deepEqual(
       SessionProcessGroups.parsePsTable(
-        "  412   412  20480 Fri Dec 11 23:05:09 2026   agent\n  413   412    512 Fri Dec 11 23:05:10 2026 test worker\nbad line\n",
+        "  412   412   1 Ss 20480 Fri Dec 11 23:05:09 2026   agent\n  413   412   412 S 512 Fri Dec 11 23:05:10 2026 test worker\nbad line\n",
       ),
       [
         { pid: 412, pgid: 412, name: "agent", residentBytes: 20480 * 1024, startTime: 1797030309 },
         {
           pid: 413,
           pgid: 412,
+          parentInSession: 412,
           name: "test worker",
           residentBytes: 512 * 1024,
           startTime: 1797030310,

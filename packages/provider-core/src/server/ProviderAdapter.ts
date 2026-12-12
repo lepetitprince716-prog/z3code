@@ -67,6 +67,7 @@ export const ProviderAdapterV2RuntimePolicy = Schema.Struct({
   approvalPolicy: Schema.optional(Schema.Unknown),
   sandboxPolicy: Schema.optional(Schema.Unknown),
   workspace: Schema.optional(ProviderAdapterV2RuntimeWorkspace),
+  workstation: Schema.optional(Schema.Struct({ name: Schema.String, note: Schema.String })),
 });
 export type ProviderAdapterV2RuntimePolicy = typeof ProviderAdapterV2RuntimePolicy.Type;
 

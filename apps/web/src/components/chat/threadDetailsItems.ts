@@ -20,6 +20,11 @@ export const THREAD_DETAILS_ITEMS = [
     defaultVisible: true,
   },
   {
+    id: "mcpServers",
+    label: msg({ context: "thread details item: MCP servers the agent starts" })`MCP servers`,
+    defaultVisible: true,
+  },
+  {
     id: "browser",
     label: msg({ context: "thread details item: the agent's ego lite pages" })`Browser pages`,
     defaultVisible: true,
@@ -101,6 +106,11 @@ export const THREAD_DETAILS_BLOCKS = [
     id: "jobs",
     group: null,
     label: msg({ context: "thread details item: long commands the agent started" })`Jobs`,
+  },
+  {
+    id: "mcpServers",
+    group: null,
+    label: msg({ context: "thread details item: MCP servers the agent starts" })`MCP servers`,
   },
   {
     id: "browser",
