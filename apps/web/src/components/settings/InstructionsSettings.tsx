@@ -386,7 +386,7 @@ function InstructionsOverviewView({ target }: { readonly target: Target }) {
       {editing === null ? null : (
         <InstructionFileEditor
           target={target}
-          file={editing.file}
+          file={overview.files.find((file) => file.id === editing.file.id) ?? editing.file}
           styleBlock={editing.styleBlock}
           peers={peers}
           onClose={() => setEditing(null)}
