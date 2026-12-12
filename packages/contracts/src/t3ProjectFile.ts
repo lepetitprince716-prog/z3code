@@ -8,7 +8,7 @@ import type { ProjectScopedServerSettingKey, ServerSettings } from "./settings.t
 export const T3_PROJECT_FILE_NAME = "z3code.json";
 export const LEGACY_PROJECT_FILE_NAME = "t3.json";
 
-export const T3_PROJECT_FILE_SCHEMA_URL = "urn:z3code:project";
+const T3_PROJECT_FILE_SCHEMA_URL = "urn:z3code:project";
 
 const T3_PROJECT_FILE_PATH_MAX_LENGTH = 512;
 const T3_PROJECT_FILE_COMMAND_MAX_LENGTH = 4096;

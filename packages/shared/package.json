@@ -11,10 +11,6 @@
       "types": "./src/messageTimestamp.ts",
       "import": "./src/messageTimestamp.ts"
     },
-    "./markdownFileIcon": {
-      "types": "./src/markdownFileIcon.ts",
-      "import": "./src/markdownFileIcon.ts"
-    },
     "./authScopeOptions": {
       "types": "./src/authScopeOptions.ts",
       "import": "./src/authScopeOptions.ts"
@@ -39,10 +35,6 @@
       "types": "./src/themeCss.ts",
       "import": "./src/themeCss.ts"
     },
-    "./mobileTheme": {
-      "types": "./src/mobileTheme.ts",
-      "import": "./src/mobileTheme.ts"
-    },
     "./themePreview": {
       "types": "./src/themePreview.ts",
       "import": "./src/themePreview.ts"
@@ -62,10 +54,6 @@
     "./projectMonogram": {
       "types": "./src/projectMonogram.ts",
       "import": "./src/projectMonogram.ts"
-    },
-    "./mobileSourceMaps": {
-      "types": "./src/mobileSourceMaps.ts",
-      "import": "./src/mobileSourceMaps.ts"
     },
     "./model": {
       "types": "./src/model.ts",
@@ -158,10 +146,6 @@
     "./schemaJson": {
       "types": "./src/schemaJson.ts",
       "import": "./src/schemaJson.ts"
-    },
-    "./schemaYaml": {
-      "types": "./src/schemaYaml.ts",
-      "import": "./src/schemaYaml.ts"
     },
     "./grepOutput": {
       "types": "./src/grepOutput.ts",
@@ -298,10 +282,6 @@
     "./composerContextReferences": {
       "types": "./src/composerContextReferences.ts",
       "import": "./src/composerContextReferences.ts"
-    },
-    "./diffExcerpt": {
-      "types": "./src/diffExcerpt.ts",
-      "import": "./src/diffExcerpt.ts"
     },
     "./reviewCommentFormat": {
       "types": "./src/reviewCommentFormat.ts",
@@ -627,8 +607,7 @@
     "remark-math": "6.0.0",
     "remark-parse": "catalog:",
     "remark-rehype": "catalog:",
-    "unified": "catalog:",
-    "yaml": "catalog:"
+    "unified": "catalog:"
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",

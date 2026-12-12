@@ -112,10 +112,6 @@ export interface ThreadGroupRow {
   readonly differences: GroupDifferences;
 }
 
-export function groupRowsEqual(a: ThreadGroupRow | undefined, b: ThreadGroupRow | undefined) {
-  return a === b || (a?.heading === b?.heading && a?.differences === b?.differences);
-}
-
 // Native virtual lists render a heading with the first row so that shelf offsets
 // and swipe targets still refer to individual threads. `loaded` is every loaded thread of the
 // shelf when `threads` is one page of it: a group with members below the page counts as "3+".

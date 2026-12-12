@@ -1112,9 +1112,6 @@ importers:
       unified:
         specifier: 'catalog:'
         version: 11.0.5
-      yaml:
-        specifier: ^2.9.0
-        version: 2.9.0
     devDependencies:
       '@effect/platform-node':
         specifier: 4.2.0

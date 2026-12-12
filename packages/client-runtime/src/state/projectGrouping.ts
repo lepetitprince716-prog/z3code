@@ -75,7 +75,7 @@ function deriveRepositoryRelativeProjectPath(
 }
 
 /** The project's workspace root is its repository's git top-level, not a sub-folder. */
-export function isRepositoryRootProject(
+function isRepositoryRootProject(
   project: Pick<EnvironmentProject, "workspaceRoot" | "repositoryIdentity">,
 ): boolean {
   return deriveRepositoryRelativeProjectPath(project) === "";

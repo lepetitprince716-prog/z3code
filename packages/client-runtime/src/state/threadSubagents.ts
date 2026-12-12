@@ -10,8 +10,6 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { copySorted } from "@t3tools/shared/Array";
-
-import { resolveLinkedThreadOpen } from "../linkedThread.ts";
 import { sideThreadKindOf } from "../sideThread.ts";
 import {
   deriveWorkflowGroups,
@@ -156,26 +154,6 @@ export function resolveSubagentPillSegment(
 export interface SubagentThreadTarget {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
-}
-
-/** A local thread or a thread on a workstation saved in this client. */
-export function subagentThreadTarget(
-  subagent: Pick<Subagent, "childThreadId" | "remoteChild">,
-  environmentId: EnvironmentId,
-  ownConnection: (environmentId: EnvironmentId) => { readonly connected: boolean } | undefined,
-): SubagentThreadTarget | null {
-  if (subagent.childThreadId !== null) {
-    return { environmentId, threadId: subagent.childThreadId };
-  }
-  const remote = subagent.remoteChild;
-  if (remote === undefined) return null;
-  const target = { environmentId: remote.environmentId, threadId: remote.threadId };
-  const open = resolveLinkedThreadOpen({
-    environmentId: remote.environmentId,
-    viaEnvironmentId: environmentId,
-    saved: ownConnection(remote.environmentId) !== undefined,
-  });
-  return open === "direct" ? target : null;
 }
 
 /** How an agent row's Stop reaches the agent, or null when it offers none. */

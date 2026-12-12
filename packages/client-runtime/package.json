@@ -347,10 +347,6 @@
       "types": "./src/state/threadInbox.ts",
       "default": "./src/state/threadInbox.ts"
     },
-    "./state/workspace": {
-      "types": "./src/state/workspace.ts",
-      "default": "./src/state/workspace.ts"
-    },
     "./state/thread-groups": {
       "types": "./src/state/threadGroups.ts",
       "default": "./src/state/threadGroups.ts"
@@ -359,10 +355,6 @@
       "types": "./src/state/threadList.ts",
       "default": "./src/state/threadList.ts"
     },
-    "./state/thread-selection": {
-      "types": "./src/state/threadSelection.ts",
-      "default": "./src/state/threadSelection.ts"
-    },
     "./state/thread-status": {
       "types": "./src/state/threadStatus.ts",
       "default": "./src/state/threadStatus.ts"
@@ -370,22 +362,6 @@
     "./state/thread-list-environments": {
       "types": "./src/state/threadListEnvironments.ts",
       "default": "./src/state/threadListEnvironments.ts"
-    },
-    "./state/thread-outbox": {
-      "types": "./src/state/threadOutbox.ts",
-      "default": "./src/state/threadOutbox.ts"
-    },
-    "./state/home-project-scopes": {
-      "types": "./src/state/homeProjectScopes.ts",
-      "default": "./src/state/homeProjectScopes.ts"
-    },
-    "./state/thread-order-hold": {
-      "types": "./src/state/threadOrderHold.ts",
-      "default": "./src/state/threadOrderHold.ts"
-    },
-    "./state/thread-provider-instance": {
-      "types": "./src/state/threadProviderInstance.ts",
-      "default": "./src/state/threadProviderInstance.ts"
     },
     "./state/thread-order": {
       "types": "./src/state/threadOrder.ts",
