@@ -806,6 +806,27 @@ const isClaudeCodeModeRefusal = Schema.is(
   }),
 );
 
+// A hook's deny ranks above the user's allow rules and, unlike a tool option, keeps Code Mode on.
+// MCP tools are left to the permission mode, as they are when the tool list is narrowed.
+function claudeBuiltInToolLimit(allowed: ReadonlyArray<string>): HookCallback {
+  const deny = {
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse" as const,
+      permissionDecision: "deny" as const,
+      permissionDecisionReason: `This thread is read-only. Of the built-in tools, only ${allowed.join(", ")} can run.`,
+    },
+  };
+  return (input) =>
+    Promise.resolve(
+      input.hook_event_name !== "PreToolUse" ||
+        allowed.includes(input.tool_name) ||
+        CLAUDE_CODE_MODE_TOOLS.has(input.tool_name) ||
+        input.tool_name.startsWith("mcp__")
+        ? {}
+        : deny,
+    );
+}
+
 /** Whether a query asks Claude Code for Code Mode, which it reads from its flag settings' env. */
 export function claudeQueryRequestsCodeMode(options: ClaudeAgentSdkQueryOptions): boolean {
   const settings = options.settings;
@@ -813,7 +834,7 @@ export function claudeQueryRequestsCodeMode(options: ClaudeAgentSdkQueryOptions)
 }
 
 /** What a session's first init says about Code Mode, given any refusal Claude Code sent before it. */
-export function claudeCodeModeStatus(
+function claudeCodeModeStatus(
   init: Extract<SDKMessage, { readonly type: "system"; readonly subtype: "init" }>,
   refusal: string | undefined,
 ): OrchestrationV2CodeModeStatus {
@@ -2482,6 +2503,7 @@ export function makeClaudeQueryOptions(input: {
   readonly environment?: NodeJS.ProcessEnv;
   readonly mcpServers?: ClaudeQueryOptions["mcpServers"];
   readonly tools?: ClaudeAgentSdkQueryTools;
+  readonly builtInTools?: ReadonlyArray<string>;
   readonly allowedTools?: ReadonlyArray<string>;
   readonly disallowedTools?: ReadonlyArray<string>;
   readonly permissionMode?: PermissionMode;
@@ -2653,7 +2675,16 @@ export function makeClaudeQueryOptions(input: {
         ...launchAppendSystemPrompt,
       ].join("\n\n"),
     },
-    ...(input.onStop === undefined ? {} : { hooks: { Stop: [{ hooks: [input.onStop] }] } }),
+    ...(input.onStop === undefined && input.builtInTools === undefined
+      ? {}
+      : {
+          hooks: {
+            ...(input.onStop === undefined ? {} : { Stop: [{ hooks: [input.onStop] }] }),
+            ...(input.builtInTools === undefined
+              ? {}
+              : { PreToolUse: [{ hooks: [claudeBuiltInToolLimit(input.builtInTools)] }] }),
+          },
+        }),
     ...(pluginDirectories.length === 0
       ? {}
       : { plugins: pluginDirectories.map((path) => ({ type: "local" as const, path })) }),
@@ -3686,6 +3717,8 @@ function permissionModeForClaudeRuntimePolicy(
 export interface ClaudeRuntimeQueryPolicy {
   readonly permissionMode: PermissionMode;
   readonly tools?: ClaudeAgentSdkQueryTools;
+  /** The only built-in tools that may run, enforced by a hook while `tools` stays whole. */
+  readonly builtInTools?: ReadonlyArray<string>;
   readonly allowedTools?: ReadonlyArray<string>;
   readonly allowDangerouslySkipPermissions?: true;
   readonly installPermissionCallback: boolean;
@@ -3704,9 +3737,8 @@ const CLAUDE_BYPASS_FULLY_AVAILABLE: ClaudeBypassAvailability = {
 };
 
 /**
- * With `codeMode` the built-in tools stay whole, because Claude Code refuses Code Mode to a launch
- * whose tool list leaves its code tool out; a read-only thread keeps its permission mode and
- * pre-approvals.
+ * With `codeMode` the tool list stays whole, because Claude Code refuses Code Mode to a launch whose
+ * tool options leave its code tool out. A read-only thread then limits its built-in tools by hook.
  */
 export function claudeRuntimeQueryPolicyForRuntimePolicy(
   runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy,
@@ -3720,11 +3752,19 @@ export function claudeRuntimeQueryPolicyForRuntimePolicy(
       ? "default"
       : "auto"
     : requestedMode;
-  const readOnly = sandboxPolicyKindForClaudeRuntimePolicy(runtimePolicy) === "readOnly";
-  const readOnlyTools = readOnly && !codeMode ? CLAUDE_READ_ONLY_ALLOWED_TOOLS : undefined;
-  const allowedTools =
-    readOnly && readOnlyPolicyAllowsGlobalReads(runtimePolicy)
+  const readOnlyTools =
+    sandboxPolicyKindForClaudeRuntimePolicy(runtimePolicy) === "readOnly"
       ? CLAUDE_READ_ONLY_ALLOWED_TOOLS
+      : undefined;
+  const toolLimit =
+    readOnlyTools === undefined
+      ? {}
+      : codeMode
+        ? { builtInTools: readOnlyTools }
+        : { tools: readOnlyTools };
+  const allowedTools =
+    readOnlyTools !== undefined && readOnlyPolicyAllowsGlobalReads(runtimePolicy)
+      ? readOnlyTools
       : undefined;
   // acceptEdits approves edits before the callback; the callback must ask for everything else.
   // Auto sends back what its review leaves open, and every tool where Claude cannot run in Auto.
@@ -3739,7 +3779,7 @@ export function claudeRuntimeQueryPolicyForRuntimePolicy(
   if (permissionMode === "plan") {
     return {
       permissionMode,
-      ...(readOnlyTools === undefined ? {} : { tools: readOnlyTools }),
+      ...toolLimit,
       ...(allowedTools === undefined ? {} : { allowedTools }),
       // Claude routes Plan-mode writes to the callback even in Auto or Full access.
       installPermissionCallback: true,
@@ -3748,7 +3788,7 @@ export function claudeRuntimeQueryPolicyForRuntimePolicy(
 
   return {
     permissionMode,
-    ...(readOnlyTools === undefined ? {} : { tools: readOnlyTools }),
+    ...toolLimit,
     ...(allowedTools === undefined ? {} : { allowedTools }),
     ...(permissionMode === "bypassPermissions" ? { allowDangerouslySkipPermissions: true } : {}),
     installPermissionCallback,
@@ -3970,6 +4010,7 @@ function claudeRuntimeQueryPolicyKey(policy: ClaudeRuntimeQueryPolicy): string {
   return JSON.stringify({
     permissionMode: policy.permissionMode,
     tools: policy.tools,
+    builtInTools: policy.builtInTools,
     allowedTools: policy.allowedTools,
     allowDangerouslySkipPermissions: policy.allowDangerouslySkipPermissions,
     installPermissionCallback: policy.installPermissionCallback,
@@ -5650,6 +5691,8 @@ interface ClaudeLiveQueryContext {
   readonly requestedCodeMode: boolean;
   // Claude Code's explanation when it refused Code Mode, which can arrive before init.
   codeModeRefusal: string | undefined;
+  // Set from the first init; shown to the turn that is attached then or attaches later.
+  codeModeStatus: OrchestrationV2CodeModeStatus | undefined;
   // Init listed a server still connecting or needing a sign-in; a result checks which it was.
   claudeCodeVersion: string | undefined;
   permissionMode: PermissionMode;
@@ -6549,11 +6592,12 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           });
         });
         const announceCodeMode = Effect.fnUntraced(function* (
+          turn: ActiveClaudeTurnContext | null,
           live: ClaudeLiveQueryContext,
-          status: OrchestrationV2CodeModeStatus,
         ) {
-          const turn = yield* Ref.get(activeTurn);
+          const status = live.codeModeStatus;
           if (
+            status === undefined ||
             turn === null ||
             turn.nativeThreadId !== live.nativeThreadId ||
             announcedCodeModes.get(live.nativeThreadId) === status.state
@@ -14545,6 +14589,9 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               shouldResume,
             ),
             tools: queryPolicy.tools ?? CLAUDE_CODE_PRESET_TOOLS,
+            ...(queryPolicy.builtInTools === undefined
+              ? {}
+              : { builtInTools: queryPolicy.builtInTools }),
             ...(mcpOverrides.allowedTools === undefined
               ? {}
               : { allowedTools: mcpOverrides.allowedTools }),
@@ -14641,6 +14688,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             receivedInit: false,
             requestedCodeMode: claudeQueryRequestsCodeMode(queryOptions),
             codeModeRefusal: undefined,
+            codeModeStatus: undefined,
             claudeCodeVersion: undefined,
             permissionMode: queryOptions.permissionMode,
             stopping: false,
@@ -14771,15 +14819,14 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                     message.subtype === "init" &&
                     (context.requestedCodeMode || context.codeModeRefusal !== undefined)
                   ) {
-                    yield* announceCodeMode(
-                      context,
-                      claudeCodeModeStatus(message, context.codeModeRefusal),
-                    );
+                    context.codeModeStatus = claudeCodeModeStatus(message, context.codeModeRefusal);
+                    yield* announceCodeMode(yield* Ref.get(activeTurn), context);
                   }
                   if (!context.stopping && isClaudeCodeModeRefusal(message)) {
                     context.codeModeRefusal = message.text;
                     if (context.receivedInit) {
-                      yield* announceCodeMode(context, { state: "refused", reason: message.text });
+                      context.codeModeStatus = { state: "refused", reason: message.text };
+                      yield* announceCodeMode(yield* Ref.get(activeTurn), context);
                     }
                   }
                 }),
@@ -15133,6 +15180,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               }
               // An init that arrived before this turn attached, as on a reused session.
               yield* announceAutoFallback(context, querySession);
+              yield* announceCodeMode(context, querySession);
               yield* emitProviderEvent({
                 type: "provider_turn.updated",
                 driver: CLAUDE_PROVIDER,

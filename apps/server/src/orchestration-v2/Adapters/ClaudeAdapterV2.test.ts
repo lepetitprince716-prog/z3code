@@ -10,6 +10,7 @@ import { beforeEach, vi } from "vite-plus/test";
 import type {
   ElicitationRequest,
   ElicitationResult,
+  HookCallback,
   Query as ClaudeQuery,
   SDKMessage,
   SDKResultMessage,
@@ -472,7 +473,7 @@ describe("ClaudeAdapterV2 runtime query policy", () => {
   });
 
   it.each(["default", "plan"] as const)(
-    "keeps a read-only %s thread's permission mode and pre-approvals in Code Mode without narrowing its tools",
+    "keeps a read-only %s thread's permission mode and pre-approvals in Code Mode, limiting built-in tools without narrowing the tool list",
     (interactionMode) => {
       const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
         runtimeMode: "full-access",
@@ -486,10 +487,67 @@ describe("ClaudeAdapterV2 runtime query policy", () => {
       assert.deepEqual(tools, ClaudeAdapterV2.CLAUDE_READ_ONLY_ALLOWED_TOOLS);
       assert.deepEqual(
         ClaudeAdapterV2.claudeRuntimeQueryPolicyForRuntimePolicy(runtimePolicy, undefined, true),
-        narrowed,
+        { ...narrowed, builtInTools: ClaudeAdapterV2.CLAUDE_READ_ONLY_ALLOWED_TOOLS },
       );
     },
   );
+
+  it("denies other built-in tools by hook, ahead of allow rules, and keeps the Stop hook", async () => {
+    const onStop: HookCallback = () => Promise.resolve({});
+    const options = ClaudeAdapterV2.makeClaudeQueryOptions({
+      modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+      nativeThreadId: "native-code-mode-read-only",
+      resume: false,
+      cwd: "/workspace",
+      settings: { ...DEFAULT_CLAUDE_SETTINGS, codeMode: true },
+      builtInTools: ClaudeAdapterV2.CLAUDE_READ_ONLY_ALLOWED_TOOLS,
+      onStop,
+    });
+    assert.deepEqual(options.tools, { type: "preset", preset: "claude_code" });
+    assert.deepEqual(options.hooks?.Stop, [{ hooks: [onStop] }]);
+    const [limit] = options.hooks?.PreToolUse?.[0]?.hooks ?? [];
+    assert.isDefined(limit);
+    const decide = (toolName: string) =>
+      limit!(
+        {
+          hook_event_name: "PreToolUse",
+          tool_name: toolName,
+          tool_input: {},
+          tool_use_id: `toolu_${toolName}`,
+          session_id: "native-code-mode-read-only",
+          transcript_path: "/tmp/transcript.jsonl",
+          cwd: "/workspace",
+        },
+        `toolu_${toolName}`,
+        { signal: new AbortController().signal },
+      );
+    for (const allowed of [
+      "Read",
+      "Glob",
+      "Grep",
+      "REPL",
+      "Eval",
+      "mcp__t3-code__t3_thread_list",
+    ]) {
+      assert.deepEqual(await decide(allowed), {}, allowed);
+    }
+    for (const denied of ["Bash", "Edit", "Write", "NotebookEdit", "WebFetch", "Agent"]) {
+      assert.deepNestedInclude(
+        await decide(denied),
+        { "hookSpecificOutput.permissionDecision": "deny" },
+        denied,
+      );
+    }
+    assert.isUndefined(
+      ClaudeAdapterV2.makeClaudeQueryOptions({
+        modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+        nativeThreadId: "native-no-limit",
+        resume: false,
+        cwd: "/workspace",
+        onStop,
+      }).hooks?.PreToolUse,
+    );
+  });
 
   it("keeps approval-required mode interactive with danger-full-access sandboxing", () => {
     const queryPolicy = ClaudeAdapterV2.claudeRuntimeQueryPolicyForRuntimePolicy(
@@ -3550,6 +3608,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
             ...ClaudeAdapterV2.CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS,
           ]);
           assert.containsAllKeys(options.mcpServers ?? {}, ["t3-code"]);
+          assert.lengthOf(options.hooks?.PreToolUse ?? [], 1);
 
           yield* harness.offerAndWait(
             init("code-mode-init", ["REPL", "mcp__t3-code__t3_thread_list"]),
@@ -3680,6 +3739,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         const options = harness.getOpenedOptions()!;
         assert.isFalse(ClaudeAdapterV2.claudeQueryRequestsCodeMode(options));
         assert.deepEqual(options.tools, [...ClaudeAdapterV2.CLAUDE_READ_ONLY_ALLOWED_TOOLS]);
+        assert.isUndefined(options.hooks?.PreToolUse);
         yield* harness.offerAndWait(init("code-mode-off-init", ["Read", "Glob", "Grep"]));
         yield* Queue.offer(
           harness.sdkMessages,
