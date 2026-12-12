@@ -166,6 +166,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
    */
   shellThreadFamilies: Schema.optionalKey(Schema.Boolean),
   shellOlderSettled: Schema.optionalKey(Schema.Boolean),
+  /** Serves `tasks.*`. Whether a project has tasks is answered by `tasks.board`, never by the descriptor. */
+  tasks: Schema.optionalKey(Schema.Boolean),
   /** Publishes a pull request refresh when linked-thread answers change; older servers need polling. */
   linkedThreadRefreshes: Schema.optionalKey(Schema.Boolean),
   /** Max count-windowed stream chunks a single WebSocket Ack releases when `?ackWindow=<n>` is set. */

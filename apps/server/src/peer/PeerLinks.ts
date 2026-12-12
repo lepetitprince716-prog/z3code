@@ -171,9 +171,19 @@ const failStorage = (cause: unknown) =>
     ),
   );
 
-const peerOrigin = (url: string) => {
+const peerAddress = (url: string) => {
   const parsed = URL.parse(url);
-  if (parsed === null || (parsed.protocol !== "https:" && parsed.protocol !== "http:")) {
+  return parsed &&
+    (parsed.protocol === "https:" || parsed.protocol === "http:") &&
+    !parsed.username &&
+    !parsed.password
+    ? parsed
+    : null;
+};
+
+const peerOrigin = (url: string) => {
+  const parsed = peerAddress(url);
+  if (parsed === null) {
     return Effect.fail(
       new PeerLinkError({
         reason: "unreachable",
@@ -520,7 +530,32 @@ const make = Effect.gen(function* () {
     if (!(yield* enabled)) {
       return yield* new PeerLinkError({ reason: "disabled", message: LINKED_ENVIRONMENTS_OFF });
     }
+    if (keepLinked && input.expectedEnvironmentId === undefined) {
+      // A repeat batch may contain a spent code or an offline peer. Neither needs a probe.
+      const origin = URL.parse(input.url)?.origin;
+      const now = yield* DateTime.now;
+      for (const row of yield* readRows) {
+        const link = yield* toLink(row);
+        if (origin && link.urls.includes(origin) && DateTime.isGreaterThan(link.expiresAt, now)) {
+          return { link, alreadyLinked: true };
+        }
+      }
+    }
     const urls = [input.url, ...(input.alternateUrls ?? [])];
+    // A new peer has no stored link yet. Allow only the user's addresses for this exchange.
+    const secretName = yield* newSecretName;
+    yield* Effect.acquireRelease(
+      Effect.sync(() =>
+        setAllowedHosts(
+          secretName,
+          urls.flatMap((url) => {
+            const address = peerAddress(url);
+            return address ? [{ host: address.hostname, source: "link:pairing" }] : [];
+          }),
+        ),
+      ),
+      () => Effect.sync(() => setAllowedHosts(secretName, [])),
+    );
     // The user picked a machine: link through the addresses that answer as
     // it, so one that now answers as another never receives the pairing code.
     const { primary, peer, origins } =
@@ -577,7 +612,6 @@ const make = Effect.gen(function* () {
     };
     // The token goes under a name of its own before the row points at it,
     // so the row and its token are replaced together.
-    const secretName = yield* newSecretName;
     yield* secrets.set(secretName, issued.secret).pipe(Effect.catch(failStorage));
     // A token no row names could never be removed.
     const previous = yield* Effect.gen(function* () {
@@ -612,7 +646,7 @@ const make = Effect.gen(function* () {
     }
     yield* allowLinkedHosts;
     return { link: linked, alreadyLinked: false };
-  });
+  }, Effect.scoped);
 
   const link: PeerLinks["Service"]["link"] = (input) =>
     linkWith(input, false).pipe(Effect.map((result) => result.link));

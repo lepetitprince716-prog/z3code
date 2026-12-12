@@ -2,6 +2,7 @@ import {
   AgentToolsListError,
   GitCommandError,
   OrchestrationDispatchCommandError,
+  TasksError,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
@@ -119,6 +120,7 @@ import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts"
 import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
+import * as Tasks from "./tasks/Tasks.ts";
 import {
   applyShellStreamWireOptions,
   bufferShellLiveStream,
@@ -1707,6 +1709,7 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession)
       const threadViewers = yield* ThreadViewers.ThreadViewers;
       const providerSessionManager = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const scheduledTasks = yield* ScheduledTasks.ScheduledTaskService;
+      const tasks = yield* Tasks.Tasks;
       const random = yield* SecureRandom.SecureRandom;
       // RPC client ids are only unique within one socket; terminals share viewers across sockets.
       const terminalViewerPrefix = yield* random.uuidV4();
@@ -2544,6 +2547,31 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession)
           Effect.annotateCurrentSpan({ "scheduled_task.id": input.id }).pipe(
             Effect.andThen(scheduledTasks.rotateWebhookToken(input)),
           ),
+        [WS_METHODS.tasksBoard]: (input) =>
+          Effect.annotateCurrentSpan({ "project.id": input.projectId }).pipe(
+            Effect.andThen(tasks.board(input)),
+          ),
+        [WS_METHODS.tasksAssign]: (input) =>
+          Effect.annotateCurrentSpan({ "project.id": input.projectId }).pipe(
+            Effect.andThen(startup.enqueueCommand(tasks.assign(input))),
+            Effect.catchTags({
+              ServerRuntimeStartupError: (cause) =>
+                new TasksError({ reason: "launch-failed", message: cause.message, cause }),
+            }),
+          ),
+        [WS_METHODS.tasksClose]: (input) =>
+          Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
+            Effect.andThen(tasks.close(input.threadId)),
+          ),
+        [WS_METHODS.tasksRelease]: (input) =>
+          Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
+            Effect.andThen(tasks.release(input.threadId)),
+          ),
+        [WS_METHODS.tasksDeferStale]: (input) =>
+          Effect.annotateCurrentSpan({ "project.id": input.projectId }).pipe(
+            Effect.andThen(tasks.deferStale(input)),
+          ),
+        [WS_METHODS.tasksSubscribeAssignments]: (_input) => tasks.assignments,
         [WS_METHODS.scheduledTasksListWebhookDeliveries]: (input) =>
           Effect.annotateCurrentSpan({ "scheduled_task.id": input.id }).pipe(
             Effect.andThen(scheduledTasks.listWebhookDeliveries(input)),

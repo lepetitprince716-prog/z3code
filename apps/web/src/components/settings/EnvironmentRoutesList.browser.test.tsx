@@ -3,7 +3,6 @@ import {
   BearerConnectionTarget,
   type ConnectionCatalogEntry,
   type ConnectionRoute,
-  mergeLearnedRoutes,
 } from "@t3tools/client-runtime/connection";
 import { EnvironmentId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
@@ -67,21 +66,8 @@ function routesList(routes: ReadonlyArray<ConnectionRoute>) {
   return <EnvironmentRoutesList environment={environment} onAddRoute={() => undefined} />;
 }
 
-it("does not offer to remove the only route a found-automatically route depends on", async () => {
-  const paired: ConnectionCatalogEntry = {
-    target: LAN.target,
-    profile: LAN.profile,
-    alternateRoutes: [],
-    enabled: true,
-  };
-  const learned = mergeLearnedRoutes({
-    entry: paired,
-    activeRoute: LAN,
-    reported: [{ httpBaseUrl: "https://desk.tail1234.ts.net/", kind: "tailnet" }],
-    allowInsecure: true,
-  })!;
-  await using screen = await render(routesList(learned));
-  await expect.element(screen.getByText(/found automatically/)).toBeVisible();
+it("does not offer to remove the only paired route", async () => {
+  await using screen = await render(routesList([LAN]));
 
   expect(screen.getByRole("button", { name: "Remove LAN route" }).elements()).toHaveLength(0);
 });

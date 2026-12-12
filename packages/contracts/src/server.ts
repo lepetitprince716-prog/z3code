@@ -26,6 +26,7 @@ import { ServerProviderUsageLimits } from "./providerUsageLimits.ts";
 import {
   ServerSettings,
   ServerSettingsWirePatch,
+  Workstations,
   SparseServerSettings,
   decodeSparseServerSettings,
 } from "./settings.ts";
@@ -560,6 +561,7 @@ export const OtlpEndpointCheckResult = Schema.Union([
 export type OtlpEndpointCheckResult = typeof OtlpEndpointCheckResult.Type;
 
 export const ServerNetworkDiagnosticsResult = Schema.Struct({
+  workstations: Workstations,
   destinations: Schema.Array(
     Schema.Struct({
       host: Schema.String,

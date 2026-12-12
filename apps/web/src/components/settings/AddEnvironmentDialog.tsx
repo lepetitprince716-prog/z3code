@@ -4,7 +4,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
 
 import { PlusIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { T, useGT } from "gt-react";
 
 import {
@@ -40,11 +40,22 @@ import { useAtomCommand } from "../../state/use-atom-command";
 
 import { parsePairingUrlFields, parseRemotePairingFields } from "./ConnectionsSettings.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { useWorkstationDirectory } from "./useWorkstationDirectory";
+
+const pendingPairingKey = "z3connect:pair";
+interface PairingDraft {
+  host: string;
+  pairingCode: string;
+  localName: string;
+  sendTasks: boolean;
+  route: Pick<EnvironmentPresentation, "environmentId" | "label"> | null;
+  prefill: AddEnvironmentPrefill | null;
+}
 
 export function AddEnvironmentDialog({
   open,
-  prefill = null,
-  routeTarget,
+  prefill: initialPrefill = null,
+  routeTarget: initialRoute,
   error,
   onOpenChange,
   onErrorChange,
@@ -60,35 +71,58 @@ export function AddEnvironmentDialog({
   readonly onLink?: (environmentId: EnvironmentId, address: string) => Promise<boolean>;
 }) {
   const gt = useGT();
+  const directory = useWorkstationDirectory();
+  const [restored, setRestored] = useState<PairingDraft | null>(() => {
+    const value = sessionStorage.getItem(pendingPairingKey);
+    return value ? JSON.parse(value) : null;
+  });
+  const routeTarget = initialRoute ?? restored?.route;
+  const prefill = initialPrefill ?? restored?.prefill;
   const canPair =
     window.isSecureContext && !!window.crypto.subtle && typeof indexedDB !== "undefined";
   const connectPairing = useAtomCommand(connectPairingAtom, { reportFailure: false });
-  const [savedBackendHost, setSavedBackendHost] = useState(prefill?.host ?? "");
-  const [localName, setLocalName] = useState("");
-  const [sendTasks, setSendTasks] = useState(true);
-  const [savedBackendPairingCode, setSavedBackendPairingCode] = useState("");
-  const [isAddingSavedBackend, setIsAddingSavedBackend] = useState(false);
+  const [savedBackendHost, setSavedBackendHost] = useState(restored?.host ?? prefill?.host ?? "");
+  const [localName, setLocalName] = useState(restored?.localName ?? "");
+  const [sendTasks, setSendTasks] = useState(restored?.sendTasks ?? true);
+  const [savedBackendPairingCode, setSavedBackendPairingCode] = useState(
+    restored?.pairingCode ?? "",
+  );
+  const [isAddingSavedBackend, setIsAddingSavedBackend] = useState(restored !== null);
   const savedBackendSessionRef = useRef(0);
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
       savedBackendSessionRef.current += 1;
-      setSavedBackendHost(prefill?.host ?? "");
+      if (restored) sessionStorage.removeItem(pendingPairingKey);
+      setRestored(null);
+      setIsAddingSavedBackend(false);
+      setSavedBackendHost(initialPrefill?.host ?? "");
       setLocalName("");
       setSendTasks(true);
       setSavedBackendPairingCode("");
     }
     onOpenChange(nextOpen);
   };
-  const handleAddSavedBackend = async () => {
+  const handleAddSavedBackend = async (draft: PairingDraft) => {
     setIsAddingSavedBackend(true);
     onErrorChange(null);
     const session = savedBackendSessionRef.current;
-    let remotePairingInput: ReturnType<typeof parseRemotePairingFields>;
+    let fields: ReturnType<typeof parseRemotePairingFields>;
     try {
-      remotePairingInput = parseRemotePairingFields({
-        host: savedBackendHost,
-        pairingCode: savedBackendPairingCode,
-      });
+      fields = parseRemotePairingFields(draft);
+      const origin = new URL(resolveRemotePairingTarget(fields).httpBaseUrl).origin;
+      if (!directory.includes(origin)) {
+        if (!(await directory.add(origin))) {
+          throw new Error(gt`Could not allow this address on the workstation serving this page.`);
+        }
+        if (session !== savedBackendSessionRef.current) {
+          setIsAddingSavedBackend(false);
+          return;
+        }
+        // A response header sets the page policy. The code crosses one reload in this tab only.
+        sessionStorage.setItem(pendingPairingKey, JSON.stringify({ ...draft, ...fields }));
+        window.location.reload();
+        return;
+      }
     } catch (error) {
       const message =
         error instanceof Error
@@ -106,13 +140,21 @@ export function AddEnvironmentDialog({
       return;
     }
 
-    const expected = routeTarget ?? prefill;
+    await finishPairing({ ...draft, ...fields }, false);
+  };
+
+  const finishPairing = async (draft: PairingDraft, resumed: boolean) => {
+    const session = savedBackendSessionRef.current;
+    const address = resolveRemotePairingTarget(draft).httpBaseUrl;
+    const expected = draft.route ?? draft.prefill;
     const result = await connectPairing({
-      ...remotePairingInput,
-      ...(!routeTarget && localName.trim() ? { localName: localName.trim() } : {}),
+      host: draft.host,
+      pairingCode: draft.pairingCode,
+      ...(!draft.route && draft.localName.trim() ? { localName: draft.localName.trim() } : {}),
       ...(expected ? { expectedEnvironmentId: expected.environmentId } : {}),
     });
     if (result._tag === "Failure") {
+      if (resumed) await directory.remove([new URL(address).origin]);
       if (!isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
         const message =
@@ -137,16 +179,14 @@ export function AddEnvironmentDialog({
       return;
     }
     const linked =
-      !routeTarget && sendTasks && onLink
-        ? await onLink(result.value, resolveRemotePairingTarget(remotePairingInput).httpBaseUrl)
-        : null;
+      !draft.route && draft.sendTasks && onLink ? await onLink(result.value, address) : null;
     handleOpenChange(false);
     toastManager.add(
-      routeTarget
+      draft.route
         ? {
             type: "success",
             title: gt`Route added`,
-            description: gt`${{ environment: routeTarget.label }} now has another way to connect.`,
+            description: gt`${{ environment: draft.route.label }} now has another way to connect.`,
           }
         : linked === false
           ? {
@@ -164,6 +204,18 @@ export function AddEnvironmentDialog({
     );
     setIsAddingSavedBackend(false);
   };
+
+  const resumePairing = useEffectEvent((draft: PairingDraft) => {
+    void finishPairing(draft, true);
+  });
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- consume the one-time code only once the new policy and session are ready
+  useEffect(() => {
+    if (!restored || !canPair || !directory.ready || !sessionStorage.getItem(pendingPairingKey))
+      return;
+    sessionStorage.removeItem(pendingPairingKey);
+    resumePairing(restored);
+  }, [canPair, directory.ready, restored]);
 
   const handleSavedBackendHostChange = (value: string) => {
     const parsedPairingUrl = parsePairingUrlFields(value);
@@ -259,8 +311,19 @@ export function AddEnvironmentDialog({
       <Button
         variant="outline"
         className="w-full"
-        disabled={!canPair || isAddingSavedBackend}
-        onClick={() => void handleAddSavedBackend()}
+        disabled={!canPair || !directory.ready || isAddingSavedBackend}
+        onClick={() =>
+          void handleAddSavedBackend({
+            host: savedBackendHost,
+            pairingCode: savedBackendPairingCode,
+            localName,
+            sendTasks: sendTasks && !!onLink,
+            route: routeTarget
+              ? { environmentId: routeTarget.environmentId, label: routeTarget.label }
+              : null,
+            prefill: prefill ?? null,
+          })
+        }
       >
         <PlusIcon className="size-3.5" />
         {isAddingSavedBackend ? gt`Adding…` : routeTarget ? gt`Add route` : gt`Add workstation`}
@@ -268,7 +331,7 @@ export function AddEnvironmentDialog({
     </div>
   );
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open || restored !== null} onOpenChange={handleOpenChange}>
       <SharedTooltipTrigger
         render={
           <DialogTrigger

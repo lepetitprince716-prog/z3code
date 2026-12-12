@@ -23,7 +23,6 @@ import {
   connectionRouteId,
   connectionRouteLabelText,
   connectionRoutes,
-  isLearned,
   pendingRouteOrder,
 } from "@t3tools/client-runtime/connection";
 import { GripVerticalIcon, PlusIcon, XIcon } from "lucide-react";
@@ -39,6 +38,7 @@ import { usePreparedConnection } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { routeOrigins, useWorkstationDirectory } from "./useWorkstationDirectory";
 
 export function EnvironmentRoutesList({
   environment,
@@ -66,6 +66,7 @@ export function EnvironmentRoutesList({
       : null;
   const reorder = useAtomCommand(environmentCatalog.reorderRoutes, "Reorder routes");
   const removeRoute = useAtomCommand(environmentCatalog.removeRoute, "Remove route");
+  const directory = useWorkstationDirectory();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -81,6 +82,8 @@ ${{ address }}`,
       { variant: "destructive" },
     );
     if (confirmed !== true) return;
+    const remaining = routeOrigins(saved.filter((item) => item !== route));
+    await directory.remove(routeOrigins([route]).filter((origin) => !remaining.includes(origin)));
     await removeRoute({
       environmentId: environment.environmentId,
       routeId: connectionRouteId(route.target),
@@ -188,10 +191,7 @@ function SortableRouteRow({
           ) : null}
         </p>
         {address !== null ? (
-          <p className="truncate text-2xs text-muted-foreground">
-            {address}
-            {isLearned(route) ? ` · ${gt`found automatically`}` : ""}
-          </p>
+          <p className="truncate text-2xs text-muted-foreground">{address}</p>
         ) : null}
         {refused && address !== null ? (
           <p className="text-2xs text-muted-foreground">

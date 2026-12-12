@@ -15,6 +15,9 @@ import * as Effect from "effect/Effect";
 import { afterAll, beforeAll, describe } from "vite-plus/test";
 
 import { readNetworkDiagnostics } from "../diagnostics/NetworkDiagnostics.ts";
+import { PeerLinks } from "../peer/PeerLinks.ts";
+import { descriptorOf, layerLinkingEnvironment } from "../peer/PeerLinks.testkit.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import {
   NETWORK_REFUSED,
   readAllowedHosts,
@@ -198,9 +201,23 @@ describe("connections the guard lets through", () => {
     );
   });
 
+  it.live("permits an explicit link attempt only until pairing fails", () =>
+    Effect.gen(function* () {
+      const links = yield* PeerLinks;
+      const host = "new-workstation.test";
+      const url = `http://${host}:${port}`;
+      yield* links.link({ url, pairingCode: "wrong", access: "auto" }).pipe(Effect.flip);
+      expect(resolvedNames).toContain(host);
+      expect(readAllowedHosts().some((entry) => entry.host === host)).toBe(false);
+      const blocked = yield* Effect.promise(() => failure(() => text(url)));
+      expect(codeOf(blocked)).toBe(NETWORK_REFUSED);
+    }).pipe(Effect.provide(layerLinkingEnvironment(descriptorOf("home", "Home")))),
+  );
+
   it.live("reports the current settings and links alongside the guard's traffic and refusals", () =>
     Effect.gen(function* () {
       const before = yield* readNetworkDiagnostics();
+      expect(before.workstations).toEqual([{ origin: "https://workstation.test", name: "Lab" }]);
       const source = "textGenerators.notes.baseUrl";
       setAllowedHosts("test", [
         { host: "notes.test", source },
@@ -227,7 +244,13 @@ describe("connections the guard lets through", () => {
       } finally {
         setAllowedHosts("test", []);
       }
-    }),
+    }).pipe(
+      Effect.provide(
+        ServerSettings.layerTest({
+          workstations: [{ origin: "https://workstation.test", name: "Lab" }],
+        }),
+      ),
+    ),
   );
 });
 

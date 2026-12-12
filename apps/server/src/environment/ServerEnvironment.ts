@@ -271,6 +271,7 @@ export const make = Effect.gen(function* () {
       peerLinkPairingCodes: true,
       shellThreadFamilies: true,
       shellOlderSettled: true,
+      tasks: true,
       wsAckWindow: MAX_SOCKET_ACK_WINDOW,
     },
   };

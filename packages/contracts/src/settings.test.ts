@@ -29,6 +29,24 @@ const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const encodeServerSettingsPatch = Schema.encodeSync(ServerSettingsPatch);
 const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
 
+it("stores only canonical HTTP and HTTPS workstation origins in the page policy", () => {
+  expect(decodeServerSettings({}).workstations).toEqual([]);
+  const workstations = [
+    { origin: "http://lab.test:8000", name: "Lab" },
+    { origin: "https://desk.test" },
+  ];
+  expect(decodeServerSettingsPatch({ workstations }).workstations).toEqual(workstations);
+  for (const origin of [
+    "https://*.test",
+    "https://user@example.com",
+    "https://desk.test/pair#code",
+    "ws://desk.test",
+    "https://desk.test;script-src",
+  ]) {
+    expect(() => decodeServerSettingsPatch({ workstations: [{ origin }] })).toThrow();
+  }
+});
+
 it("ignores the former guest sharing setting", () => {
   expect(decodeServerSettings({ guestSharingEnabled: true })).toEqual(decodeServerSettings({}));
 });

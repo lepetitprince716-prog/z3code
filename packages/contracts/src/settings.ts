@@ -33,6 +33,7 @@ import {
 } from "./model.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import { ProjectScript, type ProjectMutation } from "./project.ts";
+import { DEFAULT_TASK_SETTINGS, TaskSettings } from "./tasks/beadsTasks.ts";
 import { DEFAULT_RUNTIME_MODE, RuntimeMode } from "./providerPolicy.ts";
 import {
   ProviderInstanceEnvironmentVariableName,
@@ -1053,7 +1054,28 @@ const UsageHistoryRetentionDays = Schema.Union([
   Schema.Literal("unlimited"),
 ]);
 
+const WorkstationOrigin = TrimmedNonEmptyString.check(
+  Schema.makeFilter((value) => {
+    const url = URL.parse(value);
+    return (
+      url !== null &&
+      (url.protocol === "https:" || url.protocol === "http:") &&
+      url.origin === value &&
+      !/[*;,]/.test(value)
+    );
+  }),
+);
+
+/** These origins enter the page's content policy. Browser session keys stay on the client. */
+export const Workstations = Schema.Array(
+  Schema.Struct({
+    origin: WorkstationOrigin,
+    name: Schema.optionalKey(TrimmedNonEmptyString),
+  }),
+);
+
 export const ServerSettings = Schema.Struct({
+  workstations: Workstations.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   providerModelPreferences: Schema.NullOr(ProviderModelPreferences).pipe(
@@ -1216,6 +1238,7 @@ export const ServerSettings = Schema.Struct({
 
   /** Sent by the Usage tab with each summary request to this environment; edit in settings.json. Invalid values are ignored. */
   usageModelFilter: ForwardCompatibleOptional(UsageModelFilter),
+  tasks: TaskSettings.pipe(Schema.withDecodingDefault(Effect.succeed(DEFAULT_TASK_SETTINGS))),
 });
 export type ServerSettings = typeof ServerSettings.Type;
 
@@ -1608,6 +1631,7 @@ const ModelSelectionPatch = Schema.Struct({
 });
 
 export const ServerSettingsPatch = Schema.Struct({
+  workstations: Schema.optionalKey(Workstations),
   setModelFavorites: Schema.optionalKey(
     Schema.Array(Schema.Struct({ ...ModelFavorite.fields, favorite: Schema.Boolean })),
   ),
@@ -1745,6 +1769,13 @@ export const ServerSettingsPatch = Schema.Struct({
 
   usageModelAliases: Schema.optionalKey(
     Schema.Record(TrimmedNonEmptyString, Schema.NullOr(TrimmedNonEmptyString)),
+  ),
+  tasks: Schema.optionalKey(
+    Schema.Struct({
+      directory: Schema.optionalKey(TrimmedString),
+      actorTemplate: Schema.optionalKey(TrimmedString),
+      waitingLabelPattern: Schema.optionalKey(TrimmedString),
+    }),
   ),
 });
 export type ServerSettingsPatch = typeof ServerSettingsPatch.Type;
