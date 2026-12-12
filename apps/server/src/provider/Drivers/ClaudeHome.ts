@@ -66,9 +66,10 @@ const CLAUDE_HOST_SESSION_VARIABLES = [
 /**
  * Base env for the Claude processes T3 Code runs, before `makeClaudeEnvironment`.
  * Claude Code reads its entrypoint from the process env, not its settings `env`, so T3 Code applies that override itself.
+ * Code Mode is offered only to the entrypoint the Agent SDK sets, so with it on the SDK sets it.
  */
 export const mergeClaudeProcessEnvironment = Effect.fn("mergeClaudeProcessEnvironment")(function* (
-  config: Pick<ClaudeSettings, "homePath" | "enabled">,
+  config: Pick<ClaudeSettings, "homePath" | "enabled" | "codeMode">,
   instanceEnvironment: ProviderInstanceEnvironment | undefined,
   hostEnvironment: NodeJS.ProcessEnv,
 ) {
@@ -77,12 +78,13 @@ export const mergeClaudeProcessEnvironment = Effect.fn("mergeClaudeProcessEnviro
     CLAUDE_CODE_ENTRYPOINT: "t3-code",
   };
   for (const name of CLAUDE_HOST_SESSION_VARIABLES) delete baseEnvironment[name];
+  if (config.codeMode) delete baseEnvironment.CLAUDE_CODE_ENTRYPOINT;
   // The desktop runs the server as Node through Electron. Commands Claude runs inherit its env, so
   // an Electron app they start (T3 Code itself, VS Code) would run as Node and exit.
   delete baseEnvironment.ELECTRON_RUN_AS_NODE;
   const environment = yield* mergeProviderInstanceEnvironment(instanceEnvironment, baseEnvironment);
   // A turned-off Claude never runs, so its settings stay unread.
-  if (!config.enabled) return environment;
+  if (!config.enabled || config.codeMode) return environment;
   const settingsEntrypoint = (yield* readClaudeSettingsEnv(config, undefined, environment))
     .CLAUDE_CODE_ENTRYPOINT;
   return settingsEntrypoint

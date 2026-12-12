@@ -68,13 +68,21 @@ it.layer(NodeServices.layer)("ClaudeHome", (it) => {
         ];
 
         expect(
-          yield* mergeClaudeProcessEnvironment({ homePath, enabled: true }, undefined, host),
+          yield* mergeClaudeProcessEnvironment(
+            { homePath, enabled: true, codeMode: false },
+            undefined,
+            host,
+          ),
         ).toEqual({
           CLAUDE_CODE_ENTRYPOINT: "t3-code",
           KEEP: "1",
         });
         expect(
-          yield* mergeClaudeProcessEnvironment({ homePath, enabled: true }, instance, host),
+          yield* mergeClaudeProcessEnvironment(
+            { homePath, enabled: true, codeMode: false },
+            instance,
+            host,
+          ),
         ).toEqual({
           CLAUDE_CODE_ENTRYPOINT: "instance",
           CLAUDE_EFFORT: "low",
@@ -86,12 +94,45 @@ it.layer(NodeServices.layer)("ClaudeHome", (it) => {
           JSON.stringify({ env: { CLAUDE_CODE_ENTRYPOINT: "custom" } }),
         );
         expect(
-          (yield* mergeClaudeProcessEnvironment({ homePath, enabled: true }, instance, host))
-            .CLAUDE_CODE_ENTRYPOINT,
+          (yield* mergeClaudeProcessEnvironment(
+            { homePath, enabled: true, codeMode: false },
+            instance,
+            host,
+          )).CLAUDE_CODE_ENTRYPOINT,
         ).toBe("custom");
         expect(
-          (yield* mergeClaudeProcessEnvironment({ homePath, enabled: false }, instance, host))
-            .CLAUDE_CODE_ENTRYPOINT,
+          (yield* mergeClaudeProcessEnvironment(
+            { homePath, enabled: false, codeMode: false },
+            instance,
+            host,
+          )).CLAUDE_CODE_ENTRYPOINT,
+        ).toBe("instance");
+      }),
+  );
+
+  it.effect(
+    "leaves the entrypoint to the Agent SDK in Code Mode unless the instance sets one",
+    () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const homePath = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-home-" });
+        yield* fileSystem.writeFileString(
+          path.join(homePath, "settings.json"),
+          JSON.stringify({ env: { CLAUDE_CODE_ENTRYPOINT: "custom" } }),
+        );
+        const host = { CLAUDE_CODE_ENTRYPOINT: "claude-desktop", KEEP: "1" };
+        const config = { homePath, enabled: true, codeMode: true };
+
+        expect(yield* mergeClaudeProcessEnvironment(config, undefined, host)).toEqual({
+          KEEP: "1",
+        });
+        expect(
+          (yield* mergeClaudeProcessEnvironment(
+            config,
+            [{ name: "CLAUDE_CODE_ENTRYPOINT", value: "instance" }],
+            host,
+          )).CLAUDE_CODE_ENTRYPOINT,
         ).toBe("instance");
       }),
   );

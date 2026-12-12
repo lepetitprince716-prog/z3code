@@ -609,9 +609,25 @@ export const ClaudeSettings = makeProviderSettingsSchema(
         },
       }),
     ),
+    codeMode: Schema.Boolean.pipe(
+      Schema.withDecodingDefault(Effect.succeed(false)),
+      Schema.annotateKey({
+        title: "Code Mode",
+        description:
+          "Experimental. Claude writes code that calls its tools instead of calling them one at a time, where Claude Code allows it. A thread started with it on needs it on to continue.",
+        providerSettingsForm: { control: "switch", clearWhenEmpty: "omit" },
+      }),
+    ),
   },
   {
-    order: ["binaryPath", "homePath", "autoCompactWindow", "idleCompaction", "launchArgs"],
+    order: [
+      "binaryPath",
+      "homePath",
+      "autoCompactWindow",
+      "idleCompaction",
+      "codeMode",
+      "launchArgs",
+    ],
   },
 );
 export type ClaudeSettings = typeof ClaudeSettings.Type;

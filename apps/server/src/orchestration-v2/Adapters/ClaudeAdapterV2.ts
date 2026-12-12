@@ -111,6 +111,7 @@ import {
   type OrchestrationV2ProviderFailure,
   OrchestrationV2ProviderGoal,
   type OrchestrationV2PlanArtifact,
+  type OrchestrationV2CodeModeStatus,
   type OrchestrationV2PlanStep,
   type OrchestrationV2PendingBackgroundTask,
   type OrchestrationV2ProviderRetry,
@@ -790,6 +791,40 @@ const CLAUDE_CODE_PRESET_TOOLS = {
   type: "preset",
   preset: "claude_code",
 } satisfies NonNullable<ClaudeQueryOptions["tools"]>;
+
+const CLAUDE_CODE_MODE_ENV = "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE";
+// The names Claude Code gives the tool a Code Mode session writes its code in.
+const CLAUDE_CODE_MODE_TOOLS: ReadonlySet<string> = new Set(["REPL", "Eval"]);
+
+// Claude Code sends this only when the opt-in came through flag settings, as it does here.
+const isClaudeCodeModeRefusal = Schema.is(
+  Schema.Struct({
+    type: Schema.Literal("system"),
+    subtype: Schema.Literal("notification"),
+    key: Schema.Literal("code-mode-opt-in"),
+    text: Schema.String,
+  }),
+);
+
+/** Whether a query asks Claude Code for Code Mode, which it reads from its flag settings' env. */
+export function claudeQueryRequestsCodeMode(options: ClaudeAgentSdkQueryOptions): boolean {
+  const settings = options.settings;
+  return typeof settings === "object" && settings.env?.[CLAUDE_CODE_MODE_ENV] === "1";
+}
+
+/** What a session's first init says about Code Mode, given any refusal Claude Code sent before it. */
+export function claudeCodeModeStatus(
+  init: Extract<SDKMessage, { readonly type: "system"; readonly subtype: "init" }>,
+  refusal: string | undefined,
+): OrchestrationV2CodeModeStatus {
+  if (
+    Reflect.get(init, "code_mode") === true ||
+    init.tools.some((tool) => CLAUDE_CODE_MODE_TOOLS.has(tool))
+  ) {
+    return { state: "active" };
+  }
+  return refusal === undefined ? { state: "unconfirmed" } : { state: "refused", reason: refusal };
+}
 
 export type ClaudeAgentSdkQueryToolList = ReadonlyArray<string>;
 export interface ClaudeAgentSdkQueryPresetTools {
@@ -2527,11 +2562,13 @@ export function makeClaudeQueryOptions(input: {
           [`ANTHROPIC_DEFAULT_${compiledSelection.pinnedAlias.toUpperCase()}_MODEL`]:
             compiledSelection.pinnedAlias,
         };
+  const codeMode = input.settings?.codeMode === true;
   // A settings file path cannot take extra keys, so it goes through unchanged.
   const effectiveQuerySettings =
     (input.toolSearchOverride === undefined &&
       aliasOverrideEnv === undefined &&
-      autoCompactWindow === undefined) ||
+      autoCompactWindow === undefined &&
+      !codeMode) ||
     typeof compactQuerySettings === "string"
       ? compactQuerySettings
       : ({
@@ -2546,6 +2583,8 @@ export function makeClaudeQueryOptions(input: {
             ...(input.toolSearchOverride === undefined
               ? {}
               : { ENABLE_TOOL_SEARCH: input.toolSearchOverride }),
+            // Claude Code takes the opt-in of an SDK session only from flag settings.
+            ...(codeMode ? { [CLAUDE_CODE_MODE_ENV]: "1" } : {}),
           },
         } as ClaudeSdkSettings);
   const options: ClaudeAgentSdkQueryOptions = {
@@ -3664,9 +3703,15 @@ const CLAUDE_BYPASS_FULLY_AVAILABLE: ClaudeBypassAvailability = {
   autoDisabled: false,
 };
 
+/**
+ * With `codeMode` the built-in tools stay whole, because Claude Code refuses Code Mode to a launch
+ * whose tool list leaves its code tool out; a read-only thread keeps its permission mode and
+ * pre-approvals.
+ */
 export function claudeRuntimeQueryPolicyForRuntimePolicy(
   runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy,
   availability: ClaudeBypassAvailability = CLAUDE_BYPASS_FULLY_AVAILABLE,
+  codeMode = false,
 ): ClaudeRuntimeQueryPolicy {
   const requestedMode = permissionModeForClaudeRuntimePolicy(runtimePolicy);
   const downgraded = requestedMode === "bypassPermissions" && availability.bypassDisabled;
@@ -3675,13 +3720,11 @@ export function claudeRuntimeQueryPolicyForRuntimePolicy(
       ? "default"
       : "auto"
     : requestedMode;
-  const readOnlyTools =
-    sandboxPolicyKindForClaudeRuntimePolicy(runtimePolicy) === "readOnly"
-      ? CLAUDE_READ_ONLY_ALLOWED_TOOLS
-      : undefined;
+  const readOnly = sandboxPolicyKindForClaudeRuntimePolicy(runtimePolicy) === "readOnly";
+  const readOnlyTools = readOnly && !codeMode ? CLAUDE_READ_ONLY_ALLOWED_TOOLS : undefined;
   const allowedTools =
-    readOnlyTools !== undefined && readOnlyPolicyAllowsGlobalReads(runtimePolicy)
-      ? readOnlyTools
+    readOnly && readOnlyPolicyAllowsGlobalReads(runtimePolicy)
+      ? CLAUDE_READ_ONLY_ALLOWED_TOOLS
       : undefined;
   // acceptEdits approves edits before the callback; the callback must ask for everything else.
   // Auto sends back what its review leaves open, and every tool where Claude cannot run in Auto.
@@ -5604,6 +5647,9 @@ interface ClaudeLiveQueryContext {
   openedPermissionMode: PermissionMode;
   readonly resumed: boolean;
   receivedInit: boolean;
+  readonly requestedCodeMode: boolean;
+  // Claude Code's explanation when it refused Code Mode, which can arrive before init.
+  codeModeRefusal: string | undefined;
   // Init listed a server still connecting or needing a sign-in; a result checks which it was.
   claudeCodeVersion: string | undefined;
   permissionMode: PermissionMode;
@@ -6126,6 +6172,8 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
   const announcedBypassDowngrades = new Set<ThreadId>();
   // Native session ids, so a resumed session does not repeat its notice.
   const announcedAutoFallbacks = new Set<string>();
+  // The Code Mode state last shown per native session; a resume shows only a change.
+  const announcedCodeModes = new Map<string, OrchestrationV2CodeModeStatus["state"]>();
   // Sessions Claude Code reported gone on resume; resumeThread fails them into a fresh session.
   // Adapter-wide because an idle provider session closes before the user resends.
   const missingNativeThreads = new Set<string>();
@@ -6409,28 +6457,35 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
         // A worktree handoff changes the project settings even within one session.
         let bypassCache: { cwd: string | null; availability: ClaudeBypassAvailability } | null =
           null;
+        const codeMode = adapterOptions.settings.codeMode;
         const queryPolicyForTurn = Effect.fnUntraced(function* (
           turnInput: ProviderAdapter.ProviderAdapterV2TurnInput,
         ) {
           if (
             permissionModeForClaudeRuntimePolicy(turnInput.runtimePolicy) !== "bypassPermissions"
           ) {
-            return claudeRuntimeQueryPolicyForRuntimePolicy(turnInput.runtimePolicy);
+            return claudeRuntimeQueryPolicyForRuntimePolicy(
+              turnInput.runtimePolicy,
+              undefined,
+              codeMode,
+            );
           }
           const cwd = turnInput.runtimePolicy.cwd;
           if (bypassCache === null || bypassCache.cwd !== cwd) {
             const resolved = yield* resolveBypassAvailability(cwd).pipe(Effect.option);
             if (Option.isNone(resolved)) {
-              return claudeRuntimeQueryPolicyForRuntimePolicy(turnInput.runtimePolicy, {
-                bypassDisabled: true,
-                autoDisabled: false,
-              });
+              return claudeRuntimeQueryPolicyForRuntimePolicy(
+                turnInput.runtimePolicy,
+                { bypassDisabled: true, autoDisabled: false },
+                codeMode,
+              );
             }
             bypassCache = { cwd, availability: resolved.value };
           }
           return claudeRuntimeQueryPolicyForRuntimePolicy(
             turnInput.runtimePolicy,
             bypassCache.availability,
+            codeMode,
           );
         });
         // Claude says at init whether it runs in auto mode; settings are only one of its reasons.
@@ -6487,6 +6542,64 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               status: "completed",
               title: notice,
               message: notice,
+              startedAt: now,
+              completedAt: now,
+              updatedAt: now,
+            },
+          });
+        });
+        const announceCodeMode = Effect.fnUntraced(function* (
+          live: ClaudeLiveQueryContext,
+          status: OrchestrationV2CodeModeStatus,
+        ) {
+          const turn = yield* Ref.get(activeTurn);
+          if (
+            turn === null ||
+            turn.nativeThreadId !== live.nativeThreadId ||
+            announcedCodeModes.get(live.nativeThreadId) === status.state
+          ) {
+            return;
+          }
+          announcedCodeModes.set(live.nativeThreadId, status.state);
+          if (announcedCodeModes.size > 1000) {
+            const oldest = announcedCodeModes.keys().next().value;
+            if (oldest !== undefined) announcedCodeModes.delete(oldest);
+          }
+          // Clients show their own translation of the same text from `codeMode`.
+          const message =
+            status.state === "refused"
+              ? `Code Mode is off. Claude Code says: ${status.reason}`
+              : status.state === "active"
+                ? "Code Mode is on: Claude can write code that calls its tools."
+                : "Claude Code did not confirm Code Mode for this session.";
+          const nativeItemId = `code-mode:${turn.providerTurnId}`;
+          const now = yield* DateTime.now;
+          yield* emitProviderEvent({
+            type: "turn_item.updated",
+            driver: CLAUDE_PROVIDER,
+            turnItem: {
+              id: idAllocator.derive.turnItemFromProviderItem({
+                driver: CLAUDE_PROVIDER,
+                nativeItemId,
+              }),
+              threadId: turn.input.threadId,
+              runId: turn.input.runId,
+              nodeId: turn.input.rootNodeId,
+              providerThreadId: turn.input.providerThread.id,
+              providerTurnId: turn.providerTurnId,
+              nativeItemRef: {
+                driver: CLAUDE_PROVIDER,
+                nativeId: nativeItemId,
+                strength: "weak",
+              },
+              parentItemId: null,
+              ordinal: yield* resolveItemOrdinal(turn, nativeItemId),
+              type: "system_notice",
+              status: "completed",
+              title: message,
+              message,
+              level: status.state === "active" ? "info" : "warning",
+              codeMode: status,
               startedAt: now,
               completedAt: now,
               updatedAt: now,
@@ -14526,6 +14639,8 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             openedPermissionMode: queryOptions.permissionMode,
             resumed: shouldResume,
             receivedInit: false,
+            requestedCodeMode: claudeQueryRequestsCodeMode(queryOptions),
+            codeModeRefusal: undefined,
             claudeCodeVersion: undefined,
             permissionMode: queryOptions.permissionMode,
             stopping: false,
@@ -14649,6 +14764,23 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                   if (isInit) {
                     const turn = yield* Ref.get(activeTurn);
                     if (turn !== null) yield* announceAutoFallback(turn, context);
+                  }
+                  if (
+                    firstInit &&
+                    message.type === "system" &&
+                    message.subtype === "init" &&
+                    (context.requestedCodeMode || context.codeModeRefusal !== undefined)
+                  ) {
+                    yield* announceCodeMode(
+                      context,
+                      claudeCodeModeStatus(message, context.codeModeRefusal),
+                    );
+                  }
+                  if (!context.stopping && isClaudeCodeModeRefusal(message)) {
+                    context.codeModeRefusal = message.text;
+                    if (context.receivedInit) {
+                      yield* announceCodeMode(context, { state: "refused", reason: message.text });
+                    }
                   }
                 }),
               ),

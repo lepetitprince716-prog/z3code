@@ -1171,7 +1171,8 @@ function sanitizeSdkMessageForReplay(input: {
       ...(message.betas === undefined ? {} : { betas: message.betas }),
       claude_code_version: message.claude_code_version,
       cwd: sanitizedReplayCwd(input.scenario),
-      tools: [],
+      // Code Mode's tool shows whether the session runs in it; the rest is account configuration.
+      tools: message.tools.filter((tool) => tool === "REPL" || tool === "Eval"),
       mcp_servers: [],
       model: message.model,
       permissionMode: message.permissionMode,

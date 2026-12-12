@@ -445,6 +445,52 @@ describe("ClaudeAdapterV2 runtime query policy", () => {
     );
   });
 
+  it("asks for Code Mode in the flag settings' env over the user's --settings, and only when on", () => {
+    const sdkSettings = {
+      env: { KEEP: "1", CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: "0" },
+      permissions: { allow: ["Read"] },
+    };
+    const options = (codeMode: boolean) =>
+      ClaudeAdapterV2.makeClaudeQueryOptions({
+        modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+        nativeThreadId: "native-code-mode",
+        resume: false,
+        cwd: "/workspace",
+        settings: { ...DEFAULT_CLAUDE_SETTINGS, codeMode },
+        sdkSettings,
+      });
+    const on = options(true);
+    assert.deepInclude(on.settings, {
+      permissions: { allow: ["Read"] },
+      env: { KEEP: "1", CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: "1" },
+    });
+    assert.deepEqual(on.tools, { type: "preset", preset: "claude_code" });
+    assert.isTrue(ClaudeAdapterV2.claudeQueryRequestsCodeMode(on));
+    const off = options(false);
+    assert.deepInclude(off.settings, { env: sdkSettings.env });
+    assert.isFalse(ClaudeAdapterV2.claudeQueryRequestsCodeMode(off));
+  });
+
+  it.each(["default", "plan"] as const)(
+    "keeps a read-only %s thread's permission mode and pre-approvals in Code Mode without narrowing its tools",
+    (interactionMode) => {
+      const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+        runtimeMode: "full-access",
+        interactionMode,
+        cwd: "/workspace",
+        approvalPolicy: "never",
+        sandboxPolicy: { type: "readOnly", access: { type: "fullAccess" }, networkAccess: false },
+      });
+      const { tools, ...narrowed } =
+        ClaudeAdapterV2.claudeRuntimeQueryPolicyForRuntimePolicy(runtimePolicy);
+      assert.deepEqual(tools, ClaudeAdapterV2.CLAUDE_READ_ONLY_ALLOWED_TOOLS);
+      assert.deepEqual(
+        ClaudeAdapterV2.claudeRuntimeQueryPolicyForRuntimePolicy(runtimePolicy, undefined, true),
+        narrowed,
+      );
+    },
+  );
+
   it("keeps approval-required mode interactive with danger-full-access sandboxing", () => {
     const queryPolicy = ClaudeAdapterV2.claudeRuntimeQueryPolicyForRuntimePolicy(
       ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
@@ -3406,6 +3452,280 @@ describe("ClaudeAdapterV2 background wake turns", () => {
             ),
           ),
         ),
+    );
+  });
+
+  // Frames follow the shapes Claude Code 2.1.337 writes for Code Mode; no recorded session yet.
+  describe("ClaudeAdapterV2 Code Mode sessions", () => {
+    const codeModeSettings = { ...DEFAULT_CLAUDE_SETTINGS, codeMode: true };
+    const readOnlyPolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      cwd: "/workspace",
+      approvalPolicy: "never",
+      sandboxPolicy: { type: "readOnly", access: { type: "fullAccess" }, networkAccess: false },
+    });
+    const init = (uuid: string, tools: ReadonlyArray<string>) =>
+      claudeSdkFrame({
+        type: "system",
+        subtype: "init",
+        apiKeySource: "none",
+        claude_code_version: "2.1.337",
+        cwd: "/workspace",
+        tools,
+        mcp_servers: [{ name: "t3-code", status: "connected" }],
+        model: "claude-opus-5-5",
+        permissionMode: "dontAsk",
+        slash_commands: [],
+        output_style: "default",
+        skills: [],
+        plugins: [],
+        uuid,
+        session_id: WAKE_NATIVE_SESSION,
+      });
+    const refusal = (text: string) =>
+      claudeSdkFrame({
+        type: "system",
+        subtype: "notification",
+        key: "code-mode-opt-in",
+        text,
+        code_mode_refusal: "model",
+        priority: "high",
+        color: "warning",
+        uuid: "code-mode-refusal",
+        session_id: WAKE_NATIVE_SESSION,
+      });
+    const startTurn = Effect.fnUntraced(function* (
+      harness: Effect.Success<ReturnType<typeof makeWakeHarnessWithOptions>>,
+      attempt: string,
+    ) {
+      yield* harness.runtime.startTurn(
+        makeClaudeTestTurnInput({
+          threadId: harness.threadId,
+          providerThread: harness.providerThread,
+          now: yield* DateTime.now,
+          attemptId: RunAttemptId.make(attempt),
+          text: "How many threads are open?",
+          attachments: [],
+          runtimePolicy: readOnlyPolicy,
+        }),
+      );
+    });
+    const codeModeNotices = (events: ReadonlyArray<ProviderAdapter.ProviderAdapterV2Event>) =>
+      events.flatMap((event) =>
+        event.type === "turn_item.updated" &&
+        event.turnItem.type === "system_notice" &&
+        event.turnItem.codeMode !== undefined
+          ? [event.turnItem]
+          : [],
+      );
+    const layers = Layer.mergeAll(
+      IdAllocator.layer,
+      McpProviderSessions.layer,
+      NodeServices.layer,
+      NodeCrypto.layer,
+    );
+
+    it.effect(
+      "runs a read-only thread in Code Mode with its tools whole and its permissions read-only, and shows a Code call to a z3code tool as its code and result",
+      () =>
+        Effect.gen(function* () {
+          const harness = yield* makeWakeHarnessWithOptions({ settings: codeModeSettings });
+          yield* (yield* McpProviderSessions.McpProviderSessions).set({
+            environmentId: EnvironmentId.make("environment-code-mode"),
+            threadId: harness.threadId,
+            providerSessionId: "mcp-session-code-mode",
+            providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+            endpoint: "http://127.0.0.1:43123/mcp",
+            authorizationHeader: "Bearer code-mode-token",
+          });
+          yield* startTurn(harness, "attempt-code-mode-on");
+          const options = harness.getOpenedOptions()!;
+          assert.isTrue(ClaudeAdapterV2.claudeQueryRequestsCodeMode(options));
+          assert.deepEqual(options.tools, { type: "preset", preset: "claude_code" });
+          assert.equal(options.permissionMode, "dontAsk");
+          assert.isUndefined(options.allowDangerouslySkipPermissions);
+          assert.deepEqual(options.allowedTools, [
+            ...ClaudeAdapterV2.CLAUDE_READ_ONLY_ALLOWED_TOOLS,
+            ...ClaudeAdapterV2.CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS,
+          ]);
+          assert.containsAllKeys(options.mcpServers ?? {}, ["t3-code"]);
+
+          yield* harness.offerAndWait(
+            init("code-mode-init", ["REPL", "mcp__t3-code__t3_thread_list"]),
+          );
+          const code =
+            "const { threads } = await mcp__t3_code__t3_thread_list({});\nconsole.log(threads.length);";
+          yield* harness.offerAndWait(
+            claudeSdkFrame({
+              type: "assistant",
+              message: {
+                model: "claude-opus-5-5",
+                id: "msg_code_call",
+                type: "message",
+                role: "assistant",
+                content: [
+                  {
+                    type: "tool_use",
+                    id: "toolu_code_call",
+                    name: "REPL",
+                    input: { code, description: "Count open threads" },
+                  },
+                ],
+                stop_reason: "tool_use",
+                stop_sequence: null,
+                usage: {
+                  input_tokens: 1,
+                  output_tokens: 1,
+                  cache_creation_input_tokens: 0,
+                  cache_read_input_tokens: 0,
+                },
+              },
+              parent_tool_use_id: null,
+              uuid: "code-call",
+              session_id: WAKE_NATIVE_SESSION,
+            }),
+          );
+          yield* harness.offerAndWait(
+            claudeSdkFrame({
+              type: "user",
+              uuid: "code-call-result",
+              session_id: WAKE_NATIVE_SESSION,
+              parent_tool_use_id: null,
+              message: {
+                role: "user",
+                content: [
+                  {
+                    type: "tool_result",
+                    tool_use_id: "toolu_code_call",
+                    is_error: false,
+                    content: "2",
+                  },
+                ],
+              },
+            }),
+          );
+          yield* Queue.offer(
+            harness.sdkMessages,
+            makeResultFrame({ uuid: "code-mode-result", result: "Two threads are open." }),
+          );
+          yield* Queue.take(harness.terminalReceipts);
+
+          const [notice, ...more] = codeModeNotices(harness.events);
+          assert.deepEqual(notice?.codeMode, { state: "active" });
+          assert.equal(notice?.level, "info");
+          assert.lengthOf(more, 0);
+          const call = harness.events.findLast(
+            (event) =>
+              event.type === "turn_item.updated" &&
+              event.turnItem.type === "dynamic_tool" &&
+              event.turnItem.nativeItemRef?.nativeId === "toolu_code_call",
+          );
+          assert.equal(call?.type, "turn_item.updated");
+          if (call?.type !== "turn_item.updated" || call.turnItem.type !== "dynamic_tool") return;
+          assert.equal(call.turnItem.toolName, "REPL");
+          assert.equal(call.turnItem.title, "Count open threads");
+          assert.deepEqual(call.turnItem.input, { code, description: "Count open threads" });
+          assert.include(JSON.stringify(call.turnItem.output), "2");
+          assert.equal(call.turnItem.status, "completed");
+        }).pipe(Effect.scoped, Effect.provide(layers)),
+    );
+
+    it.effect("shows Claude Code's reason when it refuses Code Mode before init", () =>
+      Effect.gen(function* () {
+        const harness = yield* makeWakeHarnessWithOptions({ settings: codeModeSettings });
+        yield* startTurn(harness, "attempt-code-mode-refused");
+        const reason =
+          "Code Mode isn't available: for now it only works with Opus 5.5, Sonnet 5.5 and later models. Starting with the ordinary tools.";
+        yield* harness.offerAndWait(refusal(reason));
+        yield* harness.offerAndWait(init("code-mode-refused-init", ["Read", "Bash"]));
+        yield* Queue.offer(
+          harness.sdkMessages,
+          makeResultFrame({ uuid: "code-mode-refused-result", result: "Done." }),
+        );
+        yield* Queue.take(harness.terminalReceipts);
+
+        const notices = codeModeNotices(harness.events);
+        assert.deepEqual(
+          notices.map((notice) => notice.codeMode),
+          [{ state: "refused", reason }],
+        );
+        assert.equal(notices[0]?.level, "warning");
+        assert.equal(notices[0]?.message, `Code Mode is off. Claude Code says: ${reason}`);
+      }).pipe(Effect.scoped, Effect.provide(layers)),
+    );
+
+    it.effect("does not call Code Mode on when init does not show it", () =>
+      Effect.gen(function* () {
+        const harness = yield* makeWakeHarnessWithOptions({ settings: codeModeSettings });
+        yield* startTurn(harness, "attempt-code-mode-unconfirmed");
+        yield* harness.offerAndWait(init("code-mode-unconfirmed-init", ["Read", "Bash"]));
+        yield* Queue.offer(
+          harness.sdkMessages,
+          makeResultFrame({ uuid: "code-mode-unconfirmed-result", result: "Done." }),
+        );
+        yield* Queue.take(harness.terminalReceipts);
+
+        assert.deepEqual(
+          codeModeNotices(harness.events).map((notice) => notice.codeMode),
+          [{ state: "unconfirmed" }],
+        );
+      }).pipe(Effect.scoped, Effect.provide(layers)),
+    );
+
+    it.effect("leaves sessions without the switch untouched", () =>
+      Effect.gen(function* () {
+        const harness = yield* makeWakeHarnessWithOptions();
+        yield* startTurn(harness, "attempt-code-mode-off");
+        const options = harness.getOpenedOptions()!;
+        assert.isFalse(ClaudeAdapterV2.claudeQueryRequestsCodeMode(options));
+        assert.deepEqual(options.tools, [...ClaudeAdapterV2.CLAUDE_READ_ONLY_ALLOWED_TOOLS]);
+        yield* harness.offerAndWait(init("code-mode-off-init", ["Read", "Glob", "Grep"]));
+        yield* Queue.offer(
+          harness.sdkMessages,
+          makeResultFrame({ uuid: "code-mode-off-result", result: "Done." }),
+        );
+        yield* Queue.take(harness.terminalReceipts);
+        assert.lengthOf(codeModeNotices(harness.events), 0);
+      }).pipe(Effect.scoped, Effect.provide(layers)),
+    );
+
+    it.effect("fails a resume Claude Code refuses for Code Mode with its own explanation", () =>
+      Effect.gen(function* () {
+        const harness = yield* makeWakeHarnessWithOptions();
+        yield* startTurn(harness, "attempt-code-mode-resume");
+        const explanation =
+          "This session is in Code Mode, so it can be resumed only with CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 set.";
+        yield* Queue.offer(
+          harness.sdkMessages,
+          claudeSdkFrame({
+            type: "result",
+            subtype: "error_during_execution",
+            duration_ms: 0,
+            duration_api_ms: 0,
+            is_error: true,
+            num_turns: 0,
+            stop_reason: null,
+            total_cost_usd: 0,
+            usage: {
+              input_tokens: 0,
+              output_tokens: 0,
+              cache_creation_input_tokens: 0,
+              cache_read_input_tokens: 0,
+            },
+            modelUsage: {},
+            permission_denials: [],
+            errors: [explanation],
+            code_mode_refusal: "not_asked_headless",
+            uuid: "code-mode-resume-refused",
+            session_id: WAKE_NATIVE_SESSION,
+          }),
+        );
+        const terminal = yield* Queue.take(harness.terminalReceipts);
+        assert.equal(terminal.status, "failed");
+        if (terminal.status !== "failed") return;
+        assert.equal(terminal.failure.message, explanation);
+      }).pipe(Effect.scoped, Effect.provide(layers)),
     );
   });
 
