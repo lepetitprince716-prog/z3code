@@ -4,6 +4,7 @@ import {
   ORCHESTRATION_V2_WS_METHODS,
   WS_METHODS,
   type EnvironmentId,
+  type ScopedThreadRef,
   type ThreadId,
   type ThreadMetersInput,
   type OrchestrationV2ThreadLinkMetadata,
@@ -36,6 +37,7 @@ import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import { ManagedRelayDpopSigner } from "../authorization/dpopSigner.ts";
 import { EnvironmentRpcUnavailableError, request } from "../rpc/client.ts";
 import type { EnvironmentShellState } from "./shell.ts";
+import type { EnvironmentThreadStructure } from "./models.ts";
 import { fetchEnvironmentThreadTranscript } from "./threadTranscriptHttp.ts";
 
 export function createOrchestrationEnvironmentAtoms<R, E>(
@@ -45,6 +47,9 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
     readonly shellState?: (
       environmentId: EnvironmentId,
     ) => Atom.Atom<Pick<EnvironmentShellState, "removedAt" | "snapshot">>;
+    readonly threadStructure?: (
+      ref: ScopedThreadRef,
+    ) => Atom.Atom<EnvironmentThreadStructure | null>;
   } = {},
 ) {
   const shellState = options.shellState;
@@ -202,7 +207,20 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
     threadProcesses: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:thread-processes",
       tag: WS_METHODS.sessionProcesses,
-      refreshTrigger: refreshOnRunEnd,
+      refreshTrigger: (target) => {
+        const detail = options.threadStructure?.({
+          environmentId: target.environmentId,
+          threadId: target.input.threadId,
+        });
+        const runEnd = refreshOnRunEnd(target);
+        if (!detail) return runEnd;
+        // Hibernation changes the provider session long after the run ended.
+        return Atom.make((get) => {
+          const sessions = get(detail)?.projection.providerSessions;
+          const statuses = sessions?.map((session) => session.status).join(",");
+          return `${runEnd ? get(runEnd) : ""}:${statuses ?? ""}`;
+        });
+      },
       idleTtlMs: 0,
     }),
     threadMeters: createEnvironmentRpcQueryAtomFamily(runtime, {
