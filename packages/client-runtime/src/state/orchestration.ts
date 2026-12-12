@@ -192,6 +192,13 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
       label: "environment-data:orchestration:force-stop-thread",
       tag: ORCHESTRATION_V2_WS_METHODS.forceStopThread,
     }),
+    // Not cached here: each mount asks again, and the server answers repeats from its own cache.
+    reasoningTranslation: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:orchestration:reasoning-translation",
+      tag: ORCHESTRATION_V2_WS_METHODS.translateReasoning,
+      staleTimeMs: 0,
+      idleTtlMs: 0,
+    }),
     turnItem: (target: {
       readonly environmentId: EnvironmentId;
       readonly input: OrchestrationV2GetTurnItemInput;

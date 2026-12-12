@@ -709,6 +709,14 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("generated thread titles prompt custom style naming rename regenerate")],
   },
   {
+    id: "thinking-translation",
+    title: msg("Thinking translation"),
+    to: "/settings/threads",
+    searchTerms: [msg("translate reasoning thoughts language chinese english text endpoint")],
+    environmentOnly: true,
+    scope: "environment-defaults",
+  },
+  {
     id: "app-version",
     title: msg("Version"),
     to: "/settings/about",
