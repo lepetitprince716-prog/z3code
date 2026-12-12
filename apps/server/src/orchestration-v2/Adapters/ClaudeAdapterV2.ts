@@ -56,6 +56,7 @@ import {
   type PermissionMode,
   type PermissionResult,
   type PermissionUpdate,
+  type PostToolUseHookInput,
   type Query as ClaudeQuery,
   type Settings as ClaudeSdkSettings,
   type SpawnOptions as ClaudeSpawnOptions,
@@ -2167,6 +2168,7 @@ export function makeClaudeQueryOptions(input: {
   readonly onUserDialog?: ClaudeQueryOptions["onUserDialog"];
   readonly onElicitation?: ClaudeQueryOptions["onElicitation"];
   readonly onStop?: HookCallback;
+  readonly onCodeExecution?: HookCallback;
   readonly onInstructionsLoaded?: HookCallback;
   readonly supportedDialogKinds?: ClaudeQueryOptions["supportedDialogKinds"];
   readonly allowDangerouslySkipPermissions?: boolean;
@@ -2338,11 +2340,15 @@ export function makeClaudeQueryOptions(input: {
     },
     ...(input.onStop === undefined &&
     input.builtInTools === undefined &&
+    input.onCodeExecution === undefined &&
     input.onInstructionsLoaded === undefined
       ? {}
       : {
           hooks: {
             ...(input.onStop === undefined ? {} : { Stop: [{ hooks: [input.onStop] }] }),
+            ...(input.onCodeExecution === undefined
+              ? {}
+              : { PostToolUse: [{ matcher: "^(REPL|Eval)$", hooks: [input.onCodeExecution] }] }),
             ...(input.onInstructionsLoaded === undefined
               ? {}
               : {
@@ -7937,6 +7943,60 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           });
         });
 
+        // Claude Code 2.1.337 streams the inner tools, but exposes the script and its output
+        // only to PostToolUse. Other versions can also send a normal tool_use with the same ID.
+        const recordCodeExecution = Effect.fnUntraced(function* (entry: PostToolUseHookInput) {
+          const live = yield* Ref.get(queryContext);
+          const turn = yield* Ref.get(activeTurn);
+          if (
+            live === null ||
+            live.stopping ||
+            turn === null ||
+            entry.session_id !== live.nativeThreadId ||
+            turn.nativeThreadId !== live.nativeThreadId ||
+            entry.agent_id !== undefined ||
+            !CLAUDE_CODE_MODE_TOOLS.has(entry.tool_name)
+          )
+            return;
+          live.codeModeStatus = { state: "active" };
+          yield* announceCodeMode(turn, live);
+          const nativeItemId = entry.tool_use_id;
+          if (turn.itemOrdinals.has(nativeItemId)) return;
+          const response = entry.tool_response;
+          const parts = isClaudeNativeToolInputRecord(response)
+            ? [response.stdout, response.stderr, response.result, response.error]
+            : [response];
+          const output = parts
+            .filter((part) => part !== undefined && part !== null && part !== "")
+            .map((part) => (typeof part === "string" ? part : jsonStringifyForTool(part)))
+            .join("\n");
+          const now = yield* DateTime.now;
+          yield* emitToolCallArtifacts(
+            buildToolCallArtifacts({
+              context: turn,
+              nativeItemId,
+              toolName: entry.tool_name,
+              classification: classifyClaudeNativeTool(entry.tool_name),
+              toolInput: claudeNativeToolInputFromUnknown(entry.tool_input),
+              threadId: turn.input.threadId,
+              runId: turn.input.runId,
+              rootNodeId: turn.input.rootNodeId,
+              parentNodeId: turn.input.rootNodeId,
+              ordinal: yield* resolveItemOrdinal(turn, nativeItemId),
+              output: { type: "content_block", value: output },
+              status:
+                isClaudeNativeToolInputRecord(response) && response.error ? "failed" : "completed",
+              startedAt: DateTime.subtract(now, { milliseconds: entry.duration_ms ?? 0 }),
+              updatedAt: now,
+              presentation: undefined,
+            }),
+          );
+        });
+        const onCodeExecution: HookCallback = (entry) =>
+          entry.hook_event_name === "PostToolUse"
+            ? runPromise(sdkMessageLock.withPermits(1)(recordCodeExecution(entry))).then(() => ({}))
+            : Promise.resolve({});
+
         // A `context: fork` skill, or a foreground subagent whose replies were never streamed,
         // leaves no model on any frame; only its transcript records it, written once it finishes.
         const transcriptModel = Effect.fnUntraced(function* (
@@ -12549,6 +12609,13 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
 
           const toolPresentations = claudeToolPresentationsFromAssistantMessage(message);
           for (const toolUse of claudeToolUseBlocksFromAssistantMessage(message)) {
+            if (
+              liveQuery.codeModeStatus?.state === "unconfirmed" &&
+              (CLAUDE_CODE_MODE_TOOLS.has(toolUse.name) || /^(?:repl_|toolu_cc_)/u.test(toolUse.id))
+            ) {
+              liveQuery.codeModeStatus = { state: "active" };
+              yield* announceCodeMode(context, liveQuery);
+            }
             const nativeToolInput = claudeNativeToolInputFromUnknown(toolUse.input);
             if (toolUse.name === "Agent") {
               rememberClaudeSubagentLaunch(
@@ -14294,6 +14361,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             onUserDialog,
             onElicitation,
             onStop,
+            ...(adapterOptions.settings.codeMode ? { onCodeExecution } : {}),
             ...(adapterOptions.onInstructionSources === undefined ? {} : { onInstructionsLoaded }),
             supportedDialogKinds: ["resume_return"],
             ...(appendSystemPromptFileText === undefined ? {} : { appendSystemPromptFileText }),
