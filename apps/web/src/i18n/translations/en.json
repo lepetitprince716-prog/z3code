@@ -8043,7 +8043,18 @@
   "0157f2ca0b063755": "Skill",
   "4eb369bdc08b8895": "Plugin",
   "4bbcf45a5431af18": "MCP server",
-  "ae64abaab476060d": [["size"], " in ", ["count"], " files"],
+  "ace590c9eff50293": [
+    ["size"],
+    " in ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " file"],
+        "other": [["count"], " files"]
+      }
+    ]
+  ],
   "5ba0d1364e021e21": ["It also reaches ", ["others"], ", which you accepted."],
   "91b6427af49cae3f": "fallback",
   "ca40f38983a83fbc": "import",

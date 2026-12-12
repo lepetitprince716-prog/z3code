@@ -17,7 +17,7 @@ import {
   type ProjectId,
 } from "@t3tools/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { T, Var, useGT, useMessages } from "gt-react";
+import { T, Var, part, plural, useGT, useMessages } from "gt-react";
 import { useContext, useRef, useState } from "react";
 
 import { useEnvironments } from "../../state/environments";
@@ -667,7 +667,13 @@ function ToolSection({
       }
       headerAction={
         <span className="text-xs text-muted-foreground">
-          {gt`${{ size: formatBytes(tool.totalBytes) }} in ${{ count: tool.loads.length }} files`}
+          {gt`${{ size: formatBytes(tool.totalBytes) }} in ${plural(
+            { count: tool.loads.length },
+            {
+              one: part`${{ count: tool.loads.length }} file`,
+              other: part`${{ count: tool.loads.length }} files`,
+            },
+          )}`}
         </span>
       }
     >
@@ -690,7 +696,7 @@ function ToolSection({
         }
       />
       {own
-        .filter((file) => file.id !== styleFileId)
+        .filter((file) => tool.style.kind !== "output-style" || file.id !== styleFileId)
         .map((file) => (
           <FileRow key={file.id} file={file} overview={overview} actions={actions} />
         ))}
@@ -829,7 +835,9 @@ function StyleRow({
       description={
         <>
           {description}
-          {styleFile === undefined ? null : <Copies file={styleFile} actions={actions} />}
+          {style.kind === "output-style" && styleFile !== undefined ? (
+            <Copies file={styleFile} actions={actions} />
+          ) : null}
         </>
       }
       control={
