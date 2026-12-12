@@ -1,10 +1,5 @@
 import type { ClosedView, ClosedViewEntry } from "./closedViewStore";
-import {
-  rightPanelHostRef,
-  selectThreadRightPanelState,
-  type ThreadRightPanelState,
-  useRightPanelStore,
-} from "./rightPanelStore";
+import { type ThreadRightPanelState, useRightPanelStore } from "./rightPanelStore";
 
 export interface ReopenOwnerState {
   environmentKnown: boolean;
@@ -50,32 +45,14 @@ export function reopenClosedView(
   const panels = useRightPanelStore.getState();
   const ref = view.threadRef;
   const surface = view.surface;
-  if (
-    !options.workspaceAvailable &&
-    (surface.kind === "files" || (surface.kind === "file" && !surface.attachment))
-  )
-    return false;
+  if (!options.workspaceAvailable && surface.kind === "file" && !surface.attachment) return false;
   switch (surface.kind) {
     case "file":
       if (surface.attachment) panels.openAttachment(ref, surface.attachment);
       else {
         panels.openFile(ref, surface.relativePath, surface.revealLine ?? undefined);
-        if (typeof surface.folderTrail === "string") {
-          panels.navigateFolder(ref, surface.id, surface.relativePath, surface.folderTrail);
-        }
       }
       break;
-    case "files": {
-      const rootAlreadyExists = selectThreadRightPanelState(
-        panels.byThreadKey,
-        rightPanelHostRef(ref),
-      ).surfaces.some((current) => current.kind === "files");
-      panels.open(ref, "files");
-      if (!rootAlreadyExists && typeof surface.folderTrail === "string") {
-        panels.navigateFolder(ref, surface.id, "", surface.folderTrail);
-      }
-      break;
-    }
     case "thread":
       panels.openThread(ref, surface.threadId);
       break;

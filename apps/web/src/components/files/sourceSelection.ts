@@ -190,8 +190,12 @@ export class SourceSelection {
       "end",
       mounted,
     );
-    const backward = selection.direction === "backward";
     const previous = this.#ends;
+    // A shadow selection can report no direction. The press still fixes the drag anchor.
+    const backward =
+      this.#pressed && previous && start.offset !== end.offset
+        ? previous.anchor >= end.offset
+        : selection.direction === "backward";
     // Select All spans the shadow tree, so it holds every mounted row from outside them.
     const holdsEveryRow =
       !start.inRow && !end.inRow && start.offset === mounted.start && end.offset === mounted.end;
@@ -245,7 +249,7 @@ export class SourceSelection {
       this.#parked = { range, clippedByRender: false };
       return;
     }
-    const [start, end] = selection?.direction === "backward" ? [focus, anchor] : [anchor, focus];
+    const [start, end] = anchorOffset > focusOffset ? [focus, anchor] : [anchor, focus];
     if (
       range?.startContainer === start.node &&
       range.startOffset === start.offset &&

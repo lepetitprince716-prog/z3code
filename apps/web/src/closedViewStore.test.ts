@@ -6,7 +6,17 @@ import { type ClosedViewEntry, useClosedViewStore } from "./closedViewStore";
 
 const refA = scopeThreadRef("env-1" as EnvironmentId, ThreadId.make("thread-A"));
 const files = (threadRef: typeof refA) =>
-  ({ kind: "panel-tab", threadRef, surface: { kind: "files", id: "files" } }) as const;
+  ({
+    kind: "panel-tab",
+    threadRef,
+    surface: {
+      kind: "file",
+      id: "file:notes.md",
+      relativePath: "notes.md",
+      revealLine: null,
+      revealRequestId: 1,
+    },
+  }) as const;
 
 beforeEach(() => {
   useClosedViewStore.setState({ entries: [] });

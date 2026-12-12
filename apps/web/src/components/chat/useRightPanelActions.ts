@@ -1,7 +1,6 @@
 import { msg } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 import { useStableCallback } from "../../hooks/useStableCallback";
@@ -12,7 +11,6 @@ import { readThreadShell } from "../../state/entities";
 import { type ThreadPanelPresentation } from "../../rightPanelLayout";
 import {
   selectThreadPanelOpen,
-  type FileTabMode,
   type RightPanelSurface,
   useRightPanelStore,
 } from "../../rightPanelStore";
@@ -22,7 +20,6 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import type { ChatShortcutCommands } from "./useChatShortcuts";
 interface RightPanelActionsInput {
   readonly activeThreadRef: ScopedThreadRef | null;
-  readonly activeProject: EnvironmentProject | null;
   readonly threadPanelPresentation: ThreadPanelPresentation;
   readonly rightPanelOpen: boolean;
   readonly canMaximizeRightPanel: boolean;
@@ -38,7 +35,6 @@ interface RightPanelActionsInput {
 export function useRightPanelActions(input: RightPanelActionsInput) {
   const {
     activeThreadRef,
-    activeProject,
     threadPanelPresentation,
     rightPanelOpen,
     canMaximizeRightPanel,
@@ -48,21 +44,11 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     activeProjectCwd,
   } = input;
 
-  const addFilesSurface = () => {
-    if (!activeThreadRef || !activeProject) return;
-    useRightPanelStore.getState().open(activeThreadRef, "files");
-  };
-  const addFilesSurfaceStable = useStableCallback(addFilesSurface);
   const addSubagentsSurface = () => {
     if (!activeThreadRef || !subagentsSurfaceAvailable) return;
     useRightPanelStore.getState().open(activeThreadRef, "subagents");
   };
   const addSubagentsSurfaceStable = useStableCallback(addSubagentsSurface);
-  const openFileSurface = (relativePath: string, tabMode?: FileTabMode) => {
-    if (!activeThreadRef || !activeProject) return;
-    useRightPanelStore.getState().openFile(activeThreadRef, relativePath, undefined, tabMode);
-  };
-  const openFileSurfaceStable = useStableCallback(openFileSurface);
   const keepFileSurface = (relativePath: string) => {
     if (!activeThreadRef) return;
     useRightPanelStore.getState().keepFile(activeThreadRef, relativePath);
@@ -180,13 +166,11 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   return {
     shortcuts,
     activateRightPanelSurfaceStable,
-    addFilesSurfaceStable,
     addSubagentsSurfaceStable,
     closeRightPanelStable,
     copyRightPanelFilePathStable,
     keepFileSurfaceStable,
     moveRightPanelSurfacesStable,
-    openFileSurfaceStable,
     toggleRightPanelMaximizedStable,
     toggleRightPanelStable,
     toggleThreadPanelStable,

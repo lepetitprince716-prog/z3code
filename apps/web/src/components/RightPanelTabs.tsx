@@ -31,15 +31,7 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import {
-  Bot,
-  ChevronLeft,
-  ChevronRight,
-  Files,
-  MessagesSquare,
-  Plus,
-  TerminalSquare,
-} from "lucide-react";
+import { Bot, ChevronLeft, ChevronRight, MessagesSquare, Plus, TerminalSquare } from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -96,7 +88,6 @@ export interface RightPanelTabsProps {
   surfaces: readonly RightPanelSurface[];
   environmentId: EnvironmentId | null;
   activeSurfaceId: string | null;
-  pendingSurfaceIds: ReadonlySet<string>;
   terminalLabelsById: ReadonlyMap<string, string>;
   onActivate: (surface: RightPanelSurface) => void;
   onKeepFile?: (relativePath: string) => void;
@@ -110,13 +101,11 @@ export interface RightPanelTabsProps {
   onMoveSurfaces?: (surfaceIds: readonly string[], targetId: string) => void;
   onCopyFilePath: (relativePath: string) => void;
   onAddTerminal: () => void;
-  onAddFiles: () => void;
   /** Absent where subagents are not offered (e.g. non-thread pages). */
   onAddSubagents?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
   terminalAvailable: boolean;
-  filesAvailable: boolean;
   subagentsAvailable?: boolean;
   subagentsStatus?: "approval" | "user_input" | "running" | null | undefined;
   sideChatAvailable?: boolean;
@@ -127,7 +116,6 @@ export interface RightPanelTabsProps {
 
 const SURFACE_DISABLED_REASONS = {
   terminal: msg("Terminal surfaces are only available from a project thread."),
-  files: msg("Files are only available when a project is open."),
   subagents: msg("This thread has no subagents yet."),
   sideChat: msg("Side chats start after the first message."),
 } as const;
@@ -149,7 +137,6 @@ const LAUNCHER_SHORTCUT_BLOCKING_LAYERS = [
 
 const SURFACE_UNAVAILABLE_HINTS = {
   terminal: msg("Available when a project is open."),
-  files: msg("Available when a project is open."),
   subagents: msg("No subagents in this thread yet."),
   sideChat: msg("Available after the first message."),
 } as const;
@@ -227,13 +214,11 @@ function SurfaceMenuItem(props: {
 function RightPanelEmptyState(props: {
   open: boolean;
   onAddTerminal: () => void;
-  onAddFiles: () => void;
   /** Absent where subagents are not offered. */
   onAddSubagents?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
   terminalAvailable: boolean;
-  filesAvailable: boolean;
   subagentsAvailable: boolean;
   sideChatAvailable: boolean;
   sideChatDisabledReason: string | null;
@@ -250,14 +235,6 @@ function RightPanelEmptyState(props: {
       available: props.terminalAvailable,
       disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.terminal),
       onClick: props.onAddTerminal,
-    },
-    {
-      label: msg("Files"),
-      icon: Files,
-      shortcut: "F",
-      available: props.filesAvailable,
-      disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.files),
-      onClick: props.onAddFiles,
     },
     ...(props.onAddSubagents
       ? [
@@ -424,8 +401,6 @@ function surfaceTitle(
   resolve: MessageResolver = m,
 ): string {
   switch (surface.kind) {
-    case "files":
-      return resolve(msg("Files"));
     case "file":
       return surface.relativePath.slice(
         Math.max(surface.relativePath.lastIndexOf("/"), surface.relativePath.lastIndexOf("\\")) + 1,
@@ -455,8 +430,6 @@ function SurfaceIcon({
   subagentsStatus?: "approval" | "user_input" | "running" | null | undefined;
 }) {
   switch (surface.kind) {
-    case "files":
-      return <Files className="size-3 shrink-0" />;
     case "file":
       return (
         <PierreEntryIcon
@@ -620,7 +593,6 @@ function RightPanelTab(
     active: boolean;
     selected: boolean;
     tabListRef: RefObject<HTMLDivElement | null>;
-    pending: boolean;
     title: string;
     theme: "light" | "dark";
     environmentId: EnvironmentId | null;
@@ -682,12 +654,6 @@ function RightPanelTab(
           environmentId={props.environmentId}
           subagentsStatus={props.subagentsStatus}
         />
-        {props.pending ? (
-          <span
-            className="absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full bg-current"
-            aria-hidden
-          />
-        ) : null}
       </PanelTabCloseButton>
       <SharedTooltipTrigger
         render={
@@ -832,14 +798,6 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       available: props.terminalAvailable,
       disabledReason: messages(SURFACE_DISABLED_REASONS.terminal),
       onClick: props.onAddTerminal,
-    },
-    {
-      label: msg("Files"),
-      icon: Files,
-      shortcut: "F",
-      available: props.filesAvailable,
-      disabledReason: messages(SURFACE_DISABLED_REASONS.files),
-      onClick: props.onAddFiles,
     },
     ...(props.onAddSubagents
       ? [
@@ -1132,7 +1090,6 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                       active={surface.id === props.activeSurfaceId}
                       selected={selectedIds.includes(surface.id)}
                       tabListRef={tabListRef}
-                      pending={props.pendingSurfaceIds.has(surface.id)}
                       title={surfaceTitle(surface, props.terminalLabelsById, messages)}
                       theme={resolvedTheme}
                       environmentId={props.environmentId}
@@ -1253,11 +1210,9 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           <RightPanelEmptyState
             open={props.open ?? true}
             onAddTerminal={props.onAddTerminal}
-            onAddFiles={props.onAddFiles}
             onAddSubagents={props.onAddSubagents}
             onAddSideChat={props.onAddSideChat}
             terminalAvailable={props.terminalAvailable}
-            filesAvailable={props.filesAvailable}
             subagentsAvailable={props.subagentsAvailable === true}
             sideChatAvailable={props.sideChatAvailable === true}
             sideChatDisabledReason={props.sideChatDisabledReason ?? null}

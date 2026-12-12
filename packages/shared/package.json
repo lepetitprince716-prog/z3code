@@ -487,10 +487,6 @@
       "types": "./src/markdownFrontmatter.ts",
       "import": "./src/markdownFrontmatter.ts"
     },
-    "./markdownTaskList": {
-      "types": "./src/markdownTaskList.ts",
-      "import": "./src/markdownTaskList.ts"
-    },
     "./markdownListIndentation": {
       "types": "./src/markdownListIndentation.ts",
       "import": "./src/markdownListIndentation.ts"
@@ -598,10 +594,6 @@
     "./paletteSearchCopy": {
       "types": "./src/paletteSearchCopy.ts",
       "import": "./src/paletteSearchCopy.ts"
-    },
-    "./markdownTaskEdits": {
-      "types": "./src/markdownTaskEdits.ts",
-      "import": "./src/markdownTaskEdits.ts"
     },
     "./threadFindBlockTags": {
       "types": "./src/threadFindBlockTags.ts",

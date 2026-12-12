@@ -26,8 +26,6 @@ vi.mock("~/state/presentation", () => ({
 }));
 
 const projectMocks = vi.hoisted(() => ({
-  listEntries: vi.fn(),
-  optimisticFile: vi.fn(),
   readFile: vi.fn(),
 }));
 
@@ -92,7 +90,7 @@ vi.mock("~/state/projects", () => ({
 vi.mock("~/state/queries", () => ({
   useProjectPathSearch: vi.fn(),
 }));
-import { useProjectEntriesQuery, useProjectFileQuery } from "./projectFilesQueryState";
+import { useProjectFileQuery } from "./projectFilesQueryState";
 
 const environmentId = EnvironmentId.make("environment-1");
 
@@ -111,59 +109,23 @@ describe("project query refresh", () => {
       AsyncResult.success({ authenticated: true, scopes: [AuthFilesystemReadScope] }),
     );
     authorizationMocks.phase = "connected";
-    projectMocks.listEntries.mockReset();
-    projectMocks.optimisticFile.mockReset();
     projectMocks.readFile.mockReset();
     reactHooks.reset();
   });
 
-  it("does not query or expose optimistic file contents without read permission", () => {
+  it("does not query or expose cached file contents without read permission", () => {
     authorizationMocks.sessionAtom = Atom.make(
       AsyncResult.success({ authenticated: true, scopes: [] }),
     );
     const registry = AtomRegistry.make();
     atomHooks.registry = registry;
-    projectMocks.optimisticFile.mockReturnValue(Atom.make({ data: file("cached contents") }));
+    projectMocks.readFile.mockReturnValue(Atom.make(AsyncResult.success(file("cached contents"))));
     try {
       const query = useProjectFileQuery(environmentId, "/repo", "src/preview.ts");
       expect(projectMocks.readFile).not.toHaveBeenCalled();
       expect(query.data).toBeNull();
       expect(query.error).toBe("This connection cannot read host files.");
       expect(query.isPending).toBe(false);
-      const entries = useProjectEntriesQuery(environmentId, "/repo");
-      expect(projectMocks.listEntries).not.toHaveBeenCalled();
-      expect(entries.data).toBeNull();
-      expect(entries.error).toBe("This connection cannot read host files.");
-      expect(entries.isPending).toBe(false);
-    } finally {
-      registry.dispose();
-      atomHooks.registry = null;
-    }
-  });
-
-  it("refetches a listing when the workspace mutation changes, not when it is first read", async () => {
-    let fetches = 0;
-    const listing = Atom.make(() => {
-      fetches += 1;
-      return AsyncResult.success({ entries: [], truncated: false });
-    }).pipe(Atom.keepAlive);
-    projectMocks.listEntries.mockReturnValue(listing);
-    const registry = AtomRegistry.make();
-    atomHooks.registry = registry;
-    const read = (mutationId: string | null) =>
-      useProjectEntriesQuery(environmentId, "/repo", "src", mutationId);
-
-    try {
-      read("mutation-1");
-      read("mutation-1");
-      expect(fetches).toBe(1);
-
-      read("mutation-2");
-      // The refetch runs after the render that read the new revision; a reader that is not
-      // subscribed sees it on its next read.
-      await Promise.resolve();
-      read("mutation-2");
-      expect(fetches).toBe(2);
     } finally {
       registry.dispose();
       atomHooks.registry = null;
