@@ -60,10 +60,10 @@ describe("filesystem read access", () => {
 
 describe("filesystem browse model", () => {
   it("derives the browse target and navigation state", () => {
-    expect(getFilesystemBrowsePath("~/projects/t3")).toEqual({
+    expect(getFilesystemBrowsePath("~/projects/zi")).toEqual({
       isBrowsing: true,
       directoryPath: "~/projects/",
-      filterQuery: "t3",
+      filterQuery: "zi",
       parentPath: "~/",
       canBrowseUp: true,
     });
@@ -104,17 +104,19 @@ describe("filesystem browse model", () => {
     });
     expect(getFilesystemBrowseTabCompletion([], "x")).toBeNull();
     // The list also shows substring and fuzzy matches; Tab completes only the typed name.
-    expect(getFilesystemBrowseTabCompletion([entry("z3code"), entry("my-z3code")], "t3")).toEqual({
-      name: "z3code",
-      isComplete: true,
-    });
+    expect(getFilesystemBrowseTabCompletion([entry("zipcode"), entry("my-zipcode")], "zi")).toEqual(
+      {
+        name: "zipcode",
+        isComplete: true,
+      },
+    );
     expect(
       getFilesystemBrowseTabCompletion(
         [entry("OpenSourced"), entry("OpenAI"), entry("reopen"), entry("photos")],
         "op",
       ),
     ).toEqual({ name: "Open", isComplete: false });
-    expect(getFilesystemBrowseTabCompletion([entry("z3code")], "tcd")).toBeNull();
+    expect(getFilesystemBrowseTabCompletion([entry("zipcode")], "zcd")).toBeNull();
     // A decomposed and a composed name share their composed prefix.
     expect(
       getFilesystemBrowseTabCompletion([entry("e\u0301clair"), entry("\u00e9cole")], "\u00e9"),
@@ -186,7 +188,7 @@ describe("browse navigation", () => {
 });
 
 describe("browse entry filtering", () => {
-  const entries = ["my-z3code", "z3code", "cotton", "z3code-old", ".z3code", "docs"].map(
+  const entries = ["my-zipcode", "zipcode", "cotton", "zipcode-old", ".zipcode", "docs"].map(
     (name) => ({
       name,
       fullPath: `~/code/${name}`,
@@ -196,9 +198,9 @@ describe("browse entry filtering", () => {
     filterFilesystemBrowseEntries(entries, query).visibleEntries.map((entry) => entry.name);
 
   it("matches substrings and subsequences, best match first", () => {
-    expect(names("code")).toEqual(["z3code", "z3code-old", "my-z3code"]);
-    expect(names("t3c")).toEqual(["z3code", "z3code-old", "my-z3code"]);
-    expect(names("tcd")).toEqual(["z3code", "z3code-old", "my-z3code"]);
+    expect(names("code")).toEqual(["zipcode", "zipcode-old", "my-zipcode"]);
+    expect(names("zip")).toEqual(["zipcode", "zipcode-old", "my-zipcode"]);
+    expect(names("zcd")).toEqual(["zipcode", "zipcode-old", "my-zipcode"]);
     expect(names("xyz")).toEqual([]);
   });
 });
