@@ -277,15 +277,12 @@ describe("runUpdateEverything", () => {
     const calls: string[] = [];
     const result = await runUpdateEverything({
       downloadLocal: async () => false,
-      updateProviders: async () => {
-        calls.push("providers");
-      },
       updateServers: async () => {
         calls.push("servers");
       },
     });
 
-    expect(calls).toEqual(["providers", "servers"]);
+    expect(calls).toEqual(["servers"]);
     expect(result.localReady).toBe(false);
   });
 });
@@ -295,13 +292,11 @@ describe("resolveRestoredRetry", () => {
   const restored = (id: string): UpdateRunMachine => ({
     environmentId: EnvironmentId.make(id),
     label: id,
-    updatesProviders: false,
     server: null,
     handedOffVersion: "0.1.12",
     startedAt: 0,
     result: "failed",
     failure: "Not back after 32 minutes",
-    providerFailure: null,
   });
 
   it("rebuilds the target from the server as it is now, so the capsule offers Retry", () => {

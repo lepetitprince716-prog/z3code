@@ -875,7 +875,6 @@ it.live("removes a task folder's clean worktrees and keeps the one with uncommit
         plan: plan!,
         branch: "task",
         projectStart: { refName: "main", baseRefName: "main" },
-        startFromOrigin: false,
         projectCommands: "permitted",
       });
       const root = taskFolder.root;
@@ -993,7 +992,7 @@ it.live.each([
       });
       const remote = yield* fs.makeTempDirectoryScoped({ prefix: "cleanup-remote-" });
       yield* command(remote, ["init", "--bare", "-b", "main"]);
-      yield* command(repo, ["remote", "add", "origin", remote]);
+      yield* command(repo, ["remote", "add", "-m", "main", "origin", remote]);
       yield* command(repo, ["push", "origin", "main"]);
       const folder = `${repo}/dist/api`;
       yield* fs.makeDirectory(folder, { recursive: true });
@@ -1016,7 +1015,6 @@ it.live.each([
         plan: plan!,
         branch: "task",
         projectStart: { refName: "main", baseRefName: "main" },
-        startFromOrigin: false,
         projectCommands: "permitted",
       });
       const root = taskFolder.root;
@@ -1072,7 +1070,7 @@ const mergedTaskFolderWithNestedCheckout = (
         });
       const remote = yield* fs.makeTempDirectoryScoped({ prefix: "cleanup-remote-" });
       yield* command(remote, ["init", "--bare", "-b", "main"]);
-      yield* command(repo, ["remote", "add", "origin", remote]);
+      yield* command(repo, ["remote", "add", "-m", "main", "origin", remote]);
       const folder = `${repo}/nested`;
       yield* fs.makeDirectory(folder, { recursive: true });
       yield* command(folder, ["init", "-b", "main"]);
@@ -1138,7 +1136,6 @@ if (operation === "create") {
         plan: plan!,
         branch: "task",
         projectStart: { refName: "main", baseRefName: "main" },
-        startFromOrigin: false,
         projectCommands: "permitted",
       });
       const root = taskFolder.root;
@@ -1508,7 +1505,7 @@ describe("subagent worktree ownership", () => {
       const { repo, worktree, command, fs } = fixture;
       const remote = yield* fs.makeTempDirectoryScoped({ prefix: "cleanup-remote-" });
       yield* command(remote, ["init", "--bare", "-b", "main"]);
-      yield* command(repo, ["remote", "add", "origin", remote]);
+      yield* command(repo, ["remote", "add", "-m", "main", "origin", remote]);
       yield* command(repo, ["push", "origin", "main"]);
       yield* fs.writeFileString(`${worktree}/tracked.txt`, "subagent work\n");
       yield* command(worktree, ["commit", "-am", "subagent work"]);
@@ -2786,7 +2783,7 @@ describe("storage cleanup reports and local file policies", () => {
           const { repo, worktree, command, fs } = fixture;
           const remote = yield* fs.makeTempDirectoryScoped({ prefix: "cleanup-remote-" });
           yield* command(remote, ["init", "--bare", "-b", "main"]);
-          yield* command(repo, ["remote", "add", "origin", remote]);
+          yield* command(repo, ["remote", "add", "-m", "main", "origin", remote]);
           yield* fs.writeFileString(`${repo}/other.txt`, "someone else's work\n");
           yield* command(repo, ["add", "other.txt"]);
           yield* command(repo, ["commit", "-m", "other work"]);
@@ -2795,6 +2792,7 @@ describe("storage cleanup reports and local file policies", () => {
           yield* command(worktree, ["commit", "-am", "landed work"]);
           yield* command(repo, ["cherry-pick", "feature"]);
           yield* command(repo, ["push", "origin", "main"]);
+          yield* command(repo, ["remote", "set-url", "origin", `${remote}/unavailable`]);
           expect((yield* command(worktree, ["cherry", "origin/main", "HEAD"])).stdout).toMatch(
             /^- /,
           );

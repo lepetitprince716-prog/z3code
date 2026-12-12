@@ -3,7 +3,6 @@ import {
   type ProviderInstanceId,
   type ServerProvider,
   type ServerProviderModel,
-  type ServerSettings,
 } from "@t3tools/contracts";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import * as Digest from "effect/crypto/Digest";
@@ -71,11 +70,8 @@ export const makeAcpRegistryLearnedModelOptionsStore = Effect.fn(
     `acp-model-options-${yield* hash(input.instanceId)}.json`,
   );
   const binding = yield* hash({
-    source: input.settings.source,
-    agentId: input.settings.agentId,
     commandPath: input.settings.commandPath,
     commandArgs: input.settings.commandArgs,
-    distribution: input.settings.distribution,
   });
   const saved = yield* fs.readFileString(filePath).pipe(
     Effect.flatMap(decodeStored),
@@ -185,47 +181,4 @@ export function withAcpRegistryLearnedModelOptions(
     };
   });
   return changed ? { ...provider, models } : provider;
-}
-
-/**
- * Visible models whose options no session has reported yet: favorites first, then the
- * user's model order, then the agent's. Models that advertise their levels are skipped.
- */
-export function acpRegistryModelsToDiscover(input: {
-  readonly provider: Pick<ServerProvider, "instanceId" | "models">;
-  readonly settings: Pick<ServerSettings, "favorites" | "providerModelPreferences">;
-  readonly learned: AcpRegistryLearnedModelOptions;
-}): ReadonlyArray<string> {
-  const { provider, settings, learned } = input;
-  const preferences = settings.providerModelPreferences?.[provider.instanceId];
-  const hidden = new Set(preferences?.hiddenModels ?? []);
-  const rank = (slugs: ReadonlyArray<string>) =>
-    new Map(slugs.map((slug, index) => [slug, index] as const));
-  const favoriteRank = rank(
-    (settings.favorites ?? [])
-      .filter((favorite) => favorite.provider === provider.instanceId)
-      .map((favorite) => favorite.model),
-  );
-  const orderRank = rank(preferences?.modelOrder ?? []);
-  const catalogRank = rank(provider.models.map((model) => model.slug));
-  const ranked = (ranks: ReadonlyMap<string, number>, slug: string) =>
-    ranks.get(slug) ?? Number.POSITIVE_INFINITY;
-  return provider.models
-    .filter(
-      (model) =>
-        !model.isCustom &&
-        model.isDefault !== true &&
-        !hidden.has(model.slug) &&
-        !learned.has(model.slug) &&
-        !(model.capabilities?.optionDescriptors ?? []).some(
-          (option) => option.type === "select" && option.role === "reasoning",
-        ),
-    )
-    .map((model) => model.slug)
-    .toSorted(
-      (a, b) =>
-        ranked(favoriteRank, a) - ranked(favoriteRank, b) ||
-        ranked(orderRank, a) - ranked(orderRank, b) ||
-        ranked(catalogRank, a) - ranked(catalogRank, b),
-    );
 }

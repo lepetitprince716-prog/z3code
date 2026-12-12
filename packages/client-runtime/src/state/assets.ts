@@ -4,7 +4,6 @@ import {
   type AssetImageDimensions,
   AssetResource,
   EnvironmentId,
-  type ProjectCloneSnapshot,
   WS_METHODS,
 } from "@t3tools/contracts";
 import { mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
@@ -337,36 +336,18 @@ export function createProjectFaviconUrlAtomFamily(input: {
   readonly preparedConnection: (
     environmentId: EnvironmentId,
   ) => Atom.Atom<Option.Option<{ readonly httpBaseUrl: string }>>;
-  readonly projectClones?: (
-    environmentId: EnvironmentId,
-  ) => Atom.Atom<ReadonlyArray<ProjectCloneSnapshot>>;
 }) {
   const decodeKey = Schema.decodeUnknownSync(
     Schema.Tuple([EnvironmentId, Schema.String, Schema.NullOr(Schema.String)]),
   );
-  const projectClones = input.projectClones;
   const family = Atom.family((key: string) => {
     const [environmentId, cwd, path] = decodeKey(JSON.parse(key));
     const query = input.createUrl({
       environmentId,
       input: { resource: projectFaviconResource(cwd, path) },
     });
-    // A cloned project exists before its files do, and the server reports its
-    // icon missing until the clone lands. Ask again whenever the clone's phase
-    // changes: the first list a client sees may already say done.
-    const request = projectClones
-      ? query.pipe(
-          Atom.makeRefreshOnSignal(
-            Atom.make(
-              (get) =>
-                get(projectClones(environmentId)).find((clone) => clone.destinationPath === cwd)
-                  ?.phase ?? null,
-            ),
-          ),
-        )
-      : query;
     const resolvedUrl = Atom.make((get): string | null => {
-      const result = get(request);
+      const result = get(query);
       const connection = get(input.preparedConnection(environmentId));
       const state = assetUrlStateFromResult(
         result,
@@ -379,7 +360,7 @@ export function createProjectFaviconUrlAtomFamily(input: {
 
     const target = { environmentId, cwd, faviconPath: path };
     const image = Atom.make((get) => {
-      get(request);
+      get(query);
       const url = get(resolvedUrl);
       return Effect.promise((signal) => cache.resolve(target, url, signal));
     }).pipe(Atom.setIdleTTL(ASSET_URL_IDLE_TTL_MS));

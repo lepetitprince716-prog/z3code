@@ -114,12 +114,6 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string | Msg> = new Map([
   ["API key", msg("API key")],
   ["GCP project", msg("GCP project")],
   ["GCP location", msg("GCP location")],
-  ["ACP source", msg("ACP source")],
-  ["Registry agent ID", msg("Registry agent ID")],
-  ["Executable override", msg("Executable override")],
-  ["Authentication method", msg("Authentication method")],
-  ["Server URL", msg("Server URL")],
-  ["Server password", msg("Server password")],
   ["Access token", msg("Access token")],
   ["API token", msg("API token")],
   ["Token", msg({ context: "settings field, an access token" })`Token`],
@@ -178,41 +172,7 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string | Msg> = new Map([
     "Region for Gemini Enterprise or Agent Platform.",
     msg("Region for Gemini Enterprise or Agent Platform."),
   ],
-  [
-    "Custom ACP executable. Leave empty to select automatically.",
-    msg("Custom ACP executable. Leave empty to select automatically."),
-  ],
-  [
-    "Agent identifier from the official ACP Registry, for example 'devin'.",
-    msg("Agent identifier from the official ACP Registry, for example 'devin'."),
-  ],
-  [
-    "Executable on this environment. For registry agents, this overrides the distribution executable while keeping its arguments and environment.",
-    msg(
-      "Executable on this environment. For registry agents, this overrides the distribution executable while keeping its arguments and environment.",
-    ),
-  ],
-  [
-    "Optional ACP authentication method ID. By default, the first agent-managed method is selected.",
-    msg(
-      "Optional ACP authentication method ID. By default, the first agent-managed method is selected.",
-    ),
-  ],
-  [
-    "Path to the fx binary. All fx instances on this machine share its fx login.",
-    msg("Path to the fx binary. All fx instances on this machine share its fx login."),
-  ],
-  ["Path to the Kiro CLI binary.", msg("Path to the Kiro CLI binary.")],
-  [
-    "Path to the Muse Code binary on this environment. Sign in with muse login on that host.",
-    msg("Path to the Muse Code binary on this environment. Sign in with muse login on that host."),
-  ],
   ["Path to the OpenCode binary.", msg("Path to the OpenCode binary.")],
-  [
-    "Leave blank to let T3 Code spawn the server when needed.",
-    msg("Leave blank to let T3 Code spawn the server when needed."),
-  ],
-  ["Stored separately on the host.", msg("Stored separately on the host.")],
   ["Path to the Pi coding agent binary.", msg("Path to the Pi coding agent binary.")],
   [
     "Additional CLI arguments passed to pi --mode rpc on session start.",
@@ -222,7 +182,6 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string | Msg> = new Map([
   ["e.g. 300000", msg("e.g. 300000")],
   ["Optional", msg({ context: "placeholder of an optional settings field" })`Optional`],
   ["Automatic", msg({ context: "placeholder, chosen automatically when empty" })`Automatic`],
-  ["Registry default", msg("Registry default")],
   ["When you return", msg("When you return")],
   ["Before the cache expires (beta)", msg("Before the cache expires (beta)")],
   ["Never", msg({ context: "option, never compact idle threads" })`Never`],
@@ -261,9 +220,7 @@ export function deriveProviderSettingsFields(
   value?: unknown,
   resolve: MessageResolver = m,
 ): ReadonlyArray<ProviderSettingsFieldModel> {
-  const isLocalAcp =
-    definition.driverKind === "acpRegistry" &&
-    readProviderConfigString(value, "source") === "local";
+  const isLocalAcp = definition.driverKind === "acpRegistry";
   const schemaAnnotation = readProviderSettingsFormSchemaAnnotation(definition);
   const orderedKeys = new Map(
     (schemaAnnotation.order ?? []).map((key, index) => [key, index] as const),
@@ -299,8 +256,6 @@ export function deriveProviderSettingsFields(
       ) {
         return [];
       }
-      if (isLocalAcp && key !== "source" && key !== "commandPath") return [];
-
       const annotatedTitle = readFieldAnnotationString(fieldSchema, "title");
       const annotatedDescription = readFieldAnnotationString(fieldSchema, "description");
       return [
@@ -925,9 +880,6 @@ export function ProviderSettingsForm({
 }: ProviderSettingsFormProps) {
   const resolve = useMessages();
   const fields = deriveProviderSettingsFields(definition, value ?? {}, resolve);
-  const isLocalAcp =
-    definition.driverKind === "acpRegistry" &&
-    readProviderConfigString(value, "source") === "local";
 
   if (fields.length === 0) {
     return null;
@@ -947,7 +899,7 @@ export function ProviderSettingsForm({
           environmentId={environmentId}
         />
       ))}
-      {isLocalAcp ? (
+      {definition.driverKind === "acpRegistry" ? (
         <ProviderCommandArguments
           value={value}
           onChange={onChange}

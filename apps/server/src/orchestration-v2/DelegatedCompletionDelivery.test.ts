@@ -102,7 +102,7 @@ const providerInstance = {
 } satisfies ProviderInstance;
 
 const layerTestProviderInstanceRegistry = Layer.merge(
-  ModelManifest.layerTest,
+  ModelManifest.layerModelCatalog,
   Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
     getInstance: (instanceId) =>
       Effect.succeed(instanceId === providerInstance.instanceId ? providerInstance : undefined),

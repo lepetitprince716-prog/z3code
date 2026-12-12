@@ -35,7 +35,6 @@ import {
 import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
-import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
 import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUpdatePill";
 import { observeResize } from "~/lib/observeResize";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -291,7 +290,6 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter() {
       {/* Half the footer's gap: the icon buttons below already have space above their icons. */}
       <div className="-mb-1 flex flex-col gap-2 empty:hidden">
         <SidebarHostPressureWarning />
-        <SidebarProviderUpdatePill />
         <SidebarUpdateArchitectureWarning />
       </div>
       <SidebarUtilityMenu />

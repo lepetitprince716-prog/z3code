@@ -1,11 +1,7 @@
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  AcpRegistryOperationError,
-  DEFAULT_SERVER_SETTINGS,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
@@ -13,13 +9,10 @@ import * as TestProviderHost from "@t3tools/provider-testing/TestProviderHost";
 import { AcpRegistrySettings } from "../settings.ts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
 
 import * as AcpRegistryRuntimeCoordinator from "./AcpRegistryRuntimeCoordinator.ts";
 import * as AcpRegistrySupport from "./AcpRegistrySupport.ts";
@@ -27,8 +20,6 @@ import {
   AcpRegistryDriver,
   applyAcpRegistryLiveConfiguration,
   buildCheckedAcpRegistrySnapshot,
-  isAcpRegistryCacheValid,
-  updateAcpRegistryEnrichmentCache,
 } from "./driver.ts";
 import { normalizeAcpRegistryLiveConfiguration } from "./probe.ts";
 
@@ -43,22 +34,15 @@ const noSessionManagement = {
   canList: false,
   canLoad: false,
   canResume: false,
-  canLogout: false,
   canDelete: false,
-  canConfigureProviders: false,
 } as const;
 
 function catalogWithInspection(
   inspection: AcpRegistrySupport.AcpRegistryInspection,
 ): AcpRegistrySupport.AcpRegistryCatalog["Service"] {
   return {
-    search: () => Effect.die("unused search"),
-    prepare: () => Effect.die("unused prepare"),
-    refreshIndex: () => Effect.succeed(false),
-    invalidateIndex: () => Effect.void,
     inspect: () => Effect.succeed(inspection),
     resolve: () => Effect.die("unused resolve"),
-    uninstallManagedBinary: () => Effect.die("unused uninstall"),
   };
 }
 
@@ -72,13 +56,10 @@ function providerWithModels(
 ): ReturnType<typeof buildCheckedAcpRegistrySnapshot> {
   return buildCheckedAcpRegistrySnapshot({
     ...identity,
-    settings: decodeSettings({ agentId: "test-agent" }),
+    settings: decodeSettings({ commandPath: "test-agent" }),
     checkedAt: "2026-08-13T10:00:00.000Z",
     inspection: {
       status: "ready",
-      agentId: "test-agent",
-      version: "1.0.0",
-      distribution: "npx",
     },
     probe: {
       probe: {
@@ -101,13 +82,10 @@ describe("acpRegistrySnapshotReadiness", () => {
   it("keeps authentication unknown when an agent permits a discovery session before sign-in", () => {
     const snapshot = buildCheckedAcpRegistrySnapshot({
       ...identity,
-      settings: decodeSettings({ agentId: "test-agent" }),
+      settings: decodeSettings({ commandPath: "test-agent" }),
       checkedAt: "2026-08-13T10:00:00.000Z",
       inspection: {
         status: "ready",
-        agentId: "test-agent",
-        version: "1.0.0",
-        distribution: "binary",
       },
       probe: {
         probe: {
@@ -125,7 +103,6 @@ describe("acpRegistrySnapshotReadiness", () => {
       },
     });
     expect(snapshot.auth.status).toBe("unknown");
-    expect(snapshot.setup?.canAuthenticate).toBe(true);
     expect(
       applyAcpRegistryLiveConfiguration(
         snapshot,
@@ -138,13 +115,10 @@ describe("acpRegistrySnapshotReadiness", () => {
   it("overlays live configuration without dropping probe-owned session capabilities", () => {
     const provider = buildCheckedAcpRegistrySnapshot({
       ...identity,
-      settings: decodeSettings({ agentId: "test-agent" }),
+      settings: decodeSettings({ commandPath: "test-agent" }),
       checkedAt: "2026-08-13T10:00:00.000Z",
       inspection: {
         status: "ready",
-        agentId: "test-agent",
-        version: "1.0.0",
-        distribution: "npx",
       },
       probe: {
         probe: {
@@ -159,9 +133,7 @@ describe("acpRegistrySnapshotReadiness", () => {
             canList: true,
             canLoad: true,
             canResume: true,
-            canLogout: true,
             canDelete: true,
-            canConfigureProviders: true,
           },
         },
         slashCommands: [],
@@ -181,7 +153,7 @@ describe("acpRegistrySnapshotReadiness", () => {
         [],
       ),
     ).toMatchObject({
-      auth: { status: "unknown", canLogout: true },
+      auth: { status: "unknown" },
       nativeSessions: { canList: true, canLoad: true, canResume: true },
       models: [{ slug: "live-model", isDefault: true }],
     });
@@ -312,15 +284,11 @@ describe("acpRegistrySnapshotReadiness", () => {
     const snapshot = buildCheckedAcpRegistrySnapshot({
       ...identity,
       settings: decodeSettings({
-        agentId: "test-agent",
         customModels: [" custom-model ", "gpt-discovered"],
       }),
       checkedAt: "2026-08-13T10:00:00.000Z",
       inspection: {
         status: "ready",
-        agentId: "test-agent",
-        version: "1.0.0",
-        distribution: "npx",
       },
       probe: {
         probe: {
@@ -338,7 +306,7 @@ describe("acpRegistrySnapshotReadiness", () => {
       },
     });
 
-    expect(snapshot.auth).toEqual({ status: "unknown", canLogout: false });
+    expect(snapshot.auth).toEqual({ status: "unknown" });
     expect(snapshot.supportsTextGeneration).toBeUndefined();
     expect(
       snapshot.models.map(({ slug, name, isCustom, isDefault }) => ({
@@ -372,13 +340,10 @@ describe("acpRegistrySnapshotReadiness", () => {
   it("keeps a default model only when the agent advertises none", () => {
     const snapshot = buildCheckedAcpRegistrySnapshot({
       ...identity,
-      settings: decodeSettings({ agentId: "test-agent" }),
+      settings: decodeSettings({ commandPath: "test-agent" }),
       checkedAt: "2026-08-13T10:00:00.000Z",
       inspection: {
         status: "ready",
-        agentId: "test-agent",
-        version: "1.0.0",
-        distribution: "uvx",
       },
       probe: {
         probe: {
@@ -399,58 +364,6 @@ describe("acpRegistrySnapshotReadiness", () => {
     expect(snapshot.models.map((model) => model.slug)).toEqual(["default"]);
     expect(snapshot.models[0]?.isDefault).toBe(true);
   });
-
-  it.each(["registry", "local"] as const)(
-    "reports failed authentication after successful %s inspection",
-    (source) => {
-      const snapshot = buildCheckedAcpRegistrySnapshot({
-        ...identity,
-        settings: decodeSettings({
-          source,
-          ...(source === "local" ? { commandPath: "test-agent" } : { agentId: "test-agent" }),
-          authMethodId: "grok-login",
-        }),
-        checkedAt: "2026-08-13T10:00:00.000Z",
-        inspection: {
-          status: "ready",
-          agentId: "test-agent",
-          version: source === "local" ? null : "1.0.0",
-          distribution: source === "local" ? "local" : "binary",
-        },
-        probeError: new AcpRegistryOperationError({
-          reason: "authentication_failed",
-          message: "Login required.",
-          authMethods: [
-            {
-              id: "api-key",
-              name: "API key",
-              description: null,
-              type: "env_var",
-            },
-            {
-              id: "grok-login",
-              name: "Log in with Grok",
-              description: null,
-              type: "agent",
-            },
-          ],
-        }),
-      });
-
-      expect(snapshot).toMatchObject({
-        installed: true,
-        version: source === "local" ? null : "1.0.0",
-        status: "warning",
-        setup: { canAuthenticate: true },
-        auth: {
-          status: "unauthenticated",
-          type: "agent",
-          label: "Log in with Grok",
-        },
-        message: 'Sign in in provider settings using "Log in with Grok".',
-      });
-    },
-  );
 
   it("keeps a richer probed catalog when a live session reports one provisional model", () => {
     const provider = providerWithModels(
@@ -488,45 +401,6 @@ describe("acpRegistrySnapshotReadiness", () => {
     expect(liveSelected.models.map((m) => m.slug)).toEqual(["auto", "qmodel", "kmodel"]);
     expect(liveSelected.models.find((m) => m.slug === "qmodel")?.isDefault).toBe(true);
     expect(liveSelected.models.find((m) => m.slug === "auto")?.isDefault).not.toBe(true);
-  });
-});
-
-describe("acpRegistryEnrichmentCache", () => {
-  it("reuses a local probe until expiry even when inspection has no version", () => {
-    const entry = { provider: providerWithModels([], null), expiresAt: 1_000 };
-    expect(isAcpRegistryCacheValid(entry, null, true, 999)).toBe(true);
-    expect(isAcpRegistryCacheValid(entry, null, true, 1_000)).toBe(false);
-    expect(isAcpRegistryCacheValid(entry, "2.0.0", false, 999)).toBe(false);
-    expect(isAcpRegistryCacheValid(entry, "1.0.0", false, 999)).toBe(true);
-  });
-  const settledConfiguration = {
-    models: [
-      { id: "auto", name: "Auto", description: null },
-      { id: "qmodel", name: "Qwen", description: null },
-      { id: "kmodel", name: "Kimi", description: null },
-    ],
-    currentModelId: "auto",
-    configOptions: [],
-    modelsFromModelSelect: true,
-  };
-
-  it("updates the cache and promotes the expiry when live configuration discovers a catalog", () => {
-    const provider = providerWithModels(
-      [{ id: "smodel", name: "Default", description: null }],
-      "smodel",
-    );
-    const cache = { generation: 1, entry: { provider, expiresAt: 1_000 } };
-
-    const updated = updateAcpRegistryEnrichmentCache({
-      cache,
-      configuration: settledConfiguration,
-      customModels: [],
-      now: 5_000,
-    });
-
-    expect(updated.entry?.provider.models.map((m) => m.slug)).toEqual(["auto", "qmodel", "kmodel"]);
-    expect((updated.entry?.expiresAt ?? 0) - 5_000).toBe(15 * 60 * 1_000);
-    expect(updated.generation).toBe(2);
   });
 });
 
@@ -568,60 +442,6 @@ createInterface({ input: process.stdin }).on("line", (line) => {
 `;
 
 // Reports `effort` levels for its current model only and logs each model switch.
-const perModelEffortAgentSource = `
-import { appendFileSync, readFileSync } from "node:fs";
-import { createInterface } from "node:readline";
-const [logPath, modelsPath] = process.argv.slice(2);
-const levels = JSON.parse(readFileSync(modelsPath, "utf8"));
-const modelIds = Object.keys(levels);
-let current = modelIds[0];
-const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\\n");
-const configOptions = () => [
-  {
-    id: "model",
-    name: "Model",
-    category: "model",
-    type: "select",
-    currentValue: current,
-    options: modelIds.map((value) => ({ value, name: value })),
-  },
-  ...(levels[current] === null
-    ? []
-    : [
-        {
-          id: "effort",
-          name: "Effort",
-          category: "thought_level",
-          type: "select",
-          currentValue: levels[current][0],
-          options: levels[current].map((value) => ({ value, name: value })),
-        },
-      ]),
-];
-createInterface({ input: process.stdin }).on("line", (line) => {
-  const { id, method, params } = JSON.parse(line);
-  if (id === undefined) return;
-  if (method === "initialize") {
-    send({ id, result: { protocolVersion: 1, agentCapabilities: {}, authMethods: [] } });
-  } else if (method === "session/new") {
-    send({ id, result: { sessionId: "probe-session", configOptions: configOptions() } });
-    send({
-      method: "session/update",
-      params: {
-        sessionId: "probe-session",
-        update: { sessionUpdate: "available_commands_update", availableCommands: [] },
-      },
-    });
-  } else if (method === "session/set_config_option" && params.configId === "model") {
-    appendFileSync(logPath, params.value + "\\n");
-    current = params.value;
-    send({ id, result: { configOptions: configOptions() } });
-  } else {
-    send({ id, result: {} });
-  }
-});
-`;
-
 const driverLayer = TestProviderHost.layer({ runBackgroundWork: false }).pipe(
   Layer.provideMerge(AcpRegistryRuntimeCoordinator.layer),
   Layer.provideMerge(IdAllocator.layer),
@@ -636,14 +456,14 @@ const driverLayer = TestProviderHost.layer({ runBackgroundWork: false }).pipe(
 );
 
 it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) => {
-  it.effect("creates without inspecting the agent, which may fetch the registry", () =>
+  it.effect("creates without inspecting the local command", () =>
     Effect.gen(function* () {
       const instance = yield* AcpRegistryDriver.create({
         instanceId: identity.instanceId,
         displayName: identity.displayName,
         enabled: true,
         environment: [],
-        config: decodeSettings({ agentId: "test-agent" }),
+        config: decodeSettings({ commandPath: "test-agent" }),
       }).pipe(
         Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, {
           ...catalogWithInspection({ status: "unconfigured" }),
@@ -654,6 +474,39 @@ it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) =
         installed: false,
         message: "Checking ACP Registry agent readiness...",
       });
+    }),
+  );
+
+  it.effect("does not launch a local ACP agent during its health check", () =>
+    Effect.gen(function* () {
+      const launched: unknown[] = [];
+      const instance = yield* AcpRegistryDriver.create({
+        instanceId: identity.instanceId,
+        displayName: identity.displayName,
+        enabled: true,
+        environment: [],
+        config: decodeSettings({ commandPath: "test-agent" }),
+      }).pipe(
+        Effect.provideService(
+          AcpRegistrySupport.AcpRegistryCatalog,
+          catalogWithInspection({ status: "ready" }),
+        ),
+        Effect.provideService(
+          ChildProcessSpawner.ChildProcessSpawner,
+          ChildProcessSpawner.make((command) => {
+            launched.push(command);
+            return Effect.die("Health check unexpectedly launched a process");
+          }),
+        ),
+      );
+      expect(yield* instance.snapshot.refresh).toMatchObject({
+        status: "ready",
+        installed: true,
+        version: null,
+        auth: { status: "unknown" },
+        models: [expect.objectContaining({ slug: "default" })],
+      });
+      expect(launched).toEqual([]);
     }),
   );
 
@@ -673,36 +526,19 @@ it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) =
         displayName: identity.displayName,
         enabled: true,
         environment: [],
-        config: decodeSettings({ agentId: "test-agent" }),
+        config: decodeSettings({ commandPath: "test-agent" }),
       }).pipe(
         Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, {
           ...catalogWithInspection({
             status: "ready",
-            agentId: "test-agent",
-            version: "1.0.0",
-            distribution: "npx",
           }),
           resolve: () =>
             Effect.succeed({
-              distribution: "npx" as const,
               spawn: { command: process.execPath, args: [agentPath, modelsPath] },
             }),
         }),
       );
-      const modelSlugs = instance.snapshot.streamChanges.pipe(
-        Stream.map((snapshot) => snapshot.models.map((model) => model.slug)),
-      );
-      const waitForModels = (expected: ReadonlyArray<string>) =>
-        modelSlugs.pipe(
-          Stream.filter((slugs) => slugs.join() === expected.join()),
-          Stream.runHead,
-        );
-
-      const probed = yield* waitForModels(["old-model", "other-model"]).pipe(
-        Effect.forkScoped({ startImmediately: true }),
-      );
       yield* instance.snapshot.refresh;
-      yield* Fiber.join(probed);
       yield* coordinator.publishLiveConfiguration(
         identity.instanceId,
         normalizeAcpRegistryLiveConfiguration([], undefined, {
@@ -713,14 +549,14 @@ it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) =
           ],
         }),
       );
-      yield* fileSystem.writeFileString(modelsPath, JSON.stringify(["old-model", "new-model"]));
-
-      const refreshed = yield* waitForModels(["old-model", "new-model"]).pipe(
-        Effect.forkScoped({ startImmediately: true }),
-      );
+      expect((yield* instance.snapshot.refresh).models.map(({ slug }) => slug)).toEqual([
+        "old-model",
+        "session-model",
+      ]);
       yield* instance.invalidateCaches ?? Effect.void;
-      yield* instance.snapshot.refresh;
-      expect(Option.isSome(yield* Fiber.join(refreshed))).toBe(true);
+      expect((yield* instance.snapshot.refresh).models.map(({ slug }) => slug)).toEqual([
+        "default",
+      ]);
     }),
   );
 
@@ -740,18 +576,14 @@ it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) =
         displayName: identity.displayName,
         enabled: true,
         environment: [],
-        config: decodeSettings({ agentId: "test-agent" }),
+        config: decodeSettings({ commandPath: "test-agent" }),
       }).pipe(
         Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, {
           ...catalogWithInspection({
             status: "ready",
-            agentId: "test-agent",
-            version: "1.0.0",
-            distribution: "npx",
           }),
           resolve: () =>
             Effect.succeed({
-              distribution: "npx" as const,
               spawn: { command: process.execPath, args: [agentPath, modelsPath] },
             }),
         }),
@@ -763,11 +595,6 @@ it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) =
               `${model.slug}:${(model.capabilities?.optionDescriptors ?? []).map((option) => option.id).join("+")}`,
           )
           .join();
-      const waitFor = (expected: string) =>
-        instance.snapshot.streamChanges.pipe(
-          Stream.filter((snapshot) => effortBySlug(snapshot) === expected),
-          Stream.runHead,
-        );
       const session = (currentModelId: string) =>
         normalizeAcpRegistryLiveConfiguration(
           [
@@ -793,256 +620,14 @@ it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) =
           },
         );
 
-      const probed = yield* waitFor("model-a:,model-b:").pipe(
-        Effect.forkScoped({ startImmediately: true }),
-      );
       yield* instance.snapshot.refresh;
-      yield* Fiber.join(probed);
-      const learned = yield* waitFor("model-a:effort,model-b:effort").pipe(
-        Effect.forkScoped({ startImmediately: true }),
-      );
       yield* coordinator.publishLiveConfiguration(identity.instanceId, session("model-b"));
+      yield* instance.snapshot.refresh;
       yield* coordinator.publishLiveConfiguration(identity.instanceId, session("model-a"));
-      yield* Fiber.join(learned);
-
       yield* instance.snapshot.refresh;
       expect(effortBySlug(yield* instance.snapshot.getSnapshot)).toBe(
         "model-a:effort,model-b:effort",
       );
     }),
-  );
-
-  const makePerModelEffortAgent = Effect.fn("makePerModelEffortAgent")(function* (
-    levels: Readonly<Record<string, ReadonlyArray<string> | null>>,
-  ) {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "acp-driver-" });
-    const agentPath = path.join(directory, "agent.mjs");
-    const logPath = path.join(directory, "switches.log");
-    const modelsPath = path.join(directory, "models.json");
-    yield* fileSystem.writeFileString(agentPath, perModelEffortAgentSource);
-    yield* fileSystem.writeFileString(logPath, "");
-    yield* fileSystem.writeFileString(modelsPath, JSON.stringify(levels));
-    return {
-      spawn: { command: process.execPath, args: [agentPath, logPath, modelsPath] },
-      modelSwitches: fileSystem
-        .readFileString(logPath)
-        .pipe(Effect.map((log) => log.split("\n").filter((line) => line.length > 0))),
-    };
-  });
-  const createRegistryInstance = (
-    instanceId: ProviderInstanceId,
-    spawn: { readonly command: string; readonly args: ReadonlyArray<string> },
-    version: string,
-  ) =>
-    AcpRegistryDriver.create({
-      instanceId,
-      displayName: identity.displayName,
-      enabled: true,
-      environment: [],
-      config: decodeSettings({ agentId: "test-agent" }),
-    }).pipe(
-      Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, {
-        ...catalogWithInspection({
-          status: "ready",
-          agentId: "test-agent",
-          version,
-          distribution: "npx",
-        }),
-        resolve: () => Effect.succeed({ distribution: "npx" as const, spawn }),
-      }),
-    );
-  const effortLevels = (snapshot: ServerProvider) =>
-    snapshot.models
-      .map((model) => {
-        const effort = model.capabilities?.optionDescriptors?.find(
-          (option) => option.id === "effort",
-        );
-        const levels = effort?.type === "select" ? effort.options.map((option) => option.id) : [];
-        return `${model.slug}:${levels.join("+")}`;
-      })
-      .join();
-  const refreshUntilEffortLevels = (
-    instance: Effect.Success<ReturnType<typeof createRegistryInstance>>,
-    expected: string,
-  ) =>
-    Effect.gen(function* () {
-      const reached = yield* instance.snapshot.streamChanges.pipe(
-        Stream.filter((snapshot) => effortLevels(snapshot) === expected),
-        Stream.runHead,
-        Effect.forkScoped({ startImmediately: true }),
-      );
-      yield* instance.snapshot.refresh;
-      yield* Fiber.join(reached);
-    });
-
-  // A session's report: the model select plus the current model's own effort levels.
-  const liveSession = (
-    models: ReadonlyArray<string>,
-    model: string,
-    levels: ReadonlyArray<string>,
-  ) =>
-    normalizeAcpRegistryLiveConfiguration([
-      {
-        id: "model",
-        name: "Model",
-        category: "model",
-        type: "select",
-        currentValue: model,
-        options: models.map((value) => ({ value, name: value })),
-      },
-      {
-        id: "effort",
-        name: "Effort",
-        category: "thought_level",
-        type: "select",
-        currentValue: levels[0]!,
-        options: levels.map((value) => ({ value, name: value })),
-      },
-    ]);
-
-  it.effect("reads each visible model's own reasoning levels before its first session", () =>
-    Effect.gen(function* () {
-      const instanceId = ProviderInstanceId.make("acpRegistry_discovery");
-      yield* (yield* TestProviderHost.TestProviderHostSettings).set({
-        ...DEFAULT_SERVER_SETTINGS,
-        favorites: [{ provider: instanceId, model: "fav" }],
-        providerModelPreferences: { [instanceId]: { hiddenModels: ["hidden"], modelOrder: [] } },
-      });
-      const agent = yield* makePerModelEffortAgent({
-        default: ["medium", "high"],
-        plain: null,
-        other: ["low", "high"],
-        hidden: ["low"],
-        fav: ["none", "max"],
-      });
-      const instance = yield* createRegistryInstance(instanceId, agent.spawn, "1.0.0");
-
-      yield* refreshUntilEffortLevels(
-        instance,
-        "default:medium+high,plain:,other:low+high,hidden:,fav:none+max",
-      );
-      // Favorites first, hidden models skipped, then the agent's own model restored.
-      expect(yield* agent.modelSwitches).toEqual(["fav", "plain", "other", "default"]);
-
-      // What a live session reports for a model outranks what discovery read for it.
-      const coordinator = yield* AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator;
-      const models = ["default", "plain", "other", "hidden", "fav"];
-      const live = yield* instance.snapshot.streamChanges.pipe(
-        Stream.filter(
-          (snapshot) =>
-            effortLevels(snapshot) === "default:high,plain:,other:xhigh,hidden:,fav:none+max",
-        ),
-        Stream.runHead,
-        Effect.forkScoped({ startImmediately: true }),
-      );
-      yield* coordinator.publishLiveConfiguration(
-        instanceId,
-        liveSession(models, "other", ["xhigh"]),
-      );
-      yield* coordinator.publishLiveConfiguration(
-        instanceId,
-        liveSession(models, "default", ["high"]),
-      );
-      expect(Option.isSome(yield* Fiber.join(live))).toBe(true);
-    }),
-  );
-
-  it.effect(
-    "refreshes stale registry indexes in the background for installed and uninstalled agents",
-    () =>
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "acp-driver-upd-" });
-        const agentPath = path.join(directory, "agent.mjs");
-        const modelsPath = path.join(directory, "models.json");
-        yield* fileSystem.writeFileString(agentPath, fakeAgentSource);
-        yield* fileSystem.writeFileString(modelsPath, JSON.stringify(["model-v1", "other-model"]));
-
-        let inspection: AcpRegistrySupport.AcpRegistryInspection = {
-          status: "unsupported",
-          agentId: "test-agent",
-          version: "1.0.0",
-        };
-        let invalidations = 0;
-        let refreshes = 0;
-
-        const instance = yield* AcpRegistryDriver.create({
-          instanceId: ProviderInstanceId.make("acpRegistry_refresh_index"),
-          displayName: identity.displayName,
-          enabled: true,
-          environment: [],
-          config: decodeSettings({ agentId: "test-agent" }),
-        }).pipe(
-          Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, {
-            ...catalogWithInspection(inspection),
-            inspect: () => Effect.sync(() => inspection),
-            invalidateIndex: () =>
-              Effect.sync(() => {
-                invalidations += 1;
-              }),
-            refreshIndex: () =>
-              Effect.sync(() => {
-                refreshes += 1;
-                if (inspection.status === "unsupported") {
-                  inspection = {
-                    status: "ready",
-                    agentId: "test-agent",
-                    version: "1.0.0",
-                    distribution: "npx",
-                    launchIdentity: "v1",
-                  };
-                  return true;
-                }
-                if (
-                  invalidations > 0 &&
-                  inspection.status === "ready" &&
-                  inspection.version === "1.0.0"
-                ) {
-                  inspection = {
-                    status: "ready",
-                    agentId: "test-agent",
-                    version: "2.0.0",
-                    distribution: "npx",
-                    launchIdentity: "v2",
-                  };
-                  return true;
-                }
-                return false;
-              }),
-            resolve: () =>
-              Effect.succeed({
-                distribution: "npx" as const,
-                spawn: { command: process.execPath, args: [agentPath, modelsPath] },
-              }),
-          }),
-        );
-
-        const waitForVersion = (version: string) =>
-          instance.snapshot.streamChanges.pipe(
-            Stream.filter(
-              (snapshot) =>
-                snapshot.installed &&
-                snapshot.version === version &&
-                snapshot.models.some((model) => model.slug === `model-v${version[0]}`),
-            ),
-            Stream.runHead,
-            Effect.forkScoped({ startImmediately: true }),
-          );
-
-        const recovered = yield* waitForVersion("1.0.0");
-        yield* instance.snapshot.refresh;
-        expect(Option.isSome(yield* Fiber.join(recovered))).toBe(true);
-        expect(refreshes).toBeGreaterThanOrEqual(1);
-
-        yield* fileSystem.writeFileString(modelsPath, JSON.stringify(["model-v2", "other-model"]));
-        const upgraded = yield* waitForVersion("2.0.0");
-        yield* instance.invalidateCaches ?? Effect.void;
-        expect(invalidations).toBe(1);
-        yield* instance.snapshot.refresh;
-        expect(Option.isSome(yield* Fiber.join(upgraded))).toBe(true);
-      }),
   );
 });

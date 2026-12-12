@@ -46,7 +46,7 @@ const setup = (deniedScope?: string, sourceControl?: unknown, isBrowsePending = 
   scopes.openDraft.mockReset().mockResolvedValue(undefined);
   scopes.addProject.mockReset().mockResolvedValue({
     _tag: "Success",
-    value: { id: ProjectId.make("project-cloned") },
+    value: { id: ProjectId.make("project-added") },
   });
   scopes.isBrowsePending = isBrowsePending;
   scopes.waitForProject.mockReset().mockResolvedValue(undefined);
@@ -83,7 +83,6 @@ vi.mock("../hooks/useHandleNewThread", () => ({
 vi.mock("../hooks/useOpenPanelPullRequestUrl", () => ({ useOpenPanelPullRequestUrl: () => null }));
 vi.mock("../connection/useDesktopLocalBootstraps", () => ({ useDesktopLocalBootstraps: () => [] }));
 vi.mock("../state/use-atom-command", () => ({
-  // The add-project destination step starts a clone and follows its project id.
   useAtomCommand: (command: unknown) =>
     command === projectEnvironment.createNew
       ? scopes.createNewProject
@@ -91,7 +90,7 @@ vi.mock("../state/use-atom-command", () => ({
         ? scopes.addProject
         : command === projectEnvironment.moveThreadWorkspace
           ? scopes.moveWorkspace
-          : async () => ({ _tag: "Success", value: { projectId: "project-cloned" } }),
+          : undefined,
 }));
 vi.mock("../state/use-atom-query-runner", () => ({
   // Doubles as the add-project folder scan, which finds nothing to track.
@@ -107,7 +106,7 @@ vi.mock("../state/environments", async (original) => ({
         connection: { phase: "connected" },
         entry: { target: { _tag: "PrimaryConnectionTarget" } },
         serverConfig: {
-          environment: { platform: { os: "linux" }, capabilities: { projectCloneTracking: true } },
+          environment: { platform: { os: "linux" } },
           settings: { addProjectBaseDirectory: "/workspace/" },
           newProjectsRoot: "/workspace/",
         },

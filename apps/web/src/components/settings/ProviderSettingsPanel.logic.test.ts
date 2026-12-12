@@ -22,7 +22,7 @@ describe("buildProviderInstanceOverridePatch", () => {
     const siblingId = ProjectId.make("project-a-worktree");
     const settings: Pick<ServerSettings, "projectSettingsOverrides"> = {
       projectSettingsOverrides: {
-        [siblingId]: { newWorktreesStartFromOrigin: true },
+        [siblingId]: { continueThreadsAfterServerUpdate: true },
       },
     };
 
@@ -31,7 +31,7 @@ describe("buildProviderInstanceOverridePatch", () => {
     ).toEqual({
       [projectId]: { providerInstances: { [instanceId]: { enabled: false } } },
       [siblingId]: {
-        newWorktreesStartFromOrigin: true,
+        continueThreadsAfterServerUpdate: true,
         providerInstances: { [instanceId]: { enabled: false } },
       },
     });
@@ -41,7 +41,7 @@ describe("buildProviderInstanceOverridePatch", () => {
     const settings: Pick<ServerSettings, "projectSettingsOverrides"> = {
       projectSettingsOverrides: {
         [projectId]: {
-          newWorktreesStartFromOrigin: true,
+          continueThreadsAfterServerUpdate: true,
           providerInstances: { [instanceId]: { enabled: true } },
         },
       },
@@ -50,7 +50,7 @@ describe("buildProviderInstanceOverridePatch", () => {
     expect(
       buildProviderInstanceOverridePatch(settings, [projectId], instanceId, undefined),
     ).toEqual({
-      [projectId]: { newWorktreesStartFromOrigin: true, providerInstances: {} },
+      [projectId]: { continueThreadsAfterServerUpdate: true, providerInstances: {} },
     });
   });
 });

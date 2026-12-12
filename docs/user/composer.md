@@ -89,7 +89,7 @@ Enable **Settings → Labs → Suggest next prompt** (web and desktop) to show a
 
 - Press `Tab` or `Right Arrow` to accept or `Escape` to dismiss.
 - Each suggestion uses one cached request against your plan's usage. Claude skips suggestions on the first turn and near usage limits.
-- Codex requires CLI version 0.165+ (update in **Settings → Providers**). Open Claude threads pick up the setting after restarting.
+- Codex requires CLI version 0.165+ (update the CLI in a terminal). Open Claude threads pick up the setting after restarting.
 
 ## Edit an earlier prompt
 

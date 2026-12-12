@@ -5,7 +5,7 @@ import { ChevronDownIcon, GitBranchIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import { usePaginatedBranches } from "../state/queries";
-import { useEnvironmentQuery, useEnvironmentQuerySelector } from "../state/query";
+import { useEnvironmentQuerySelector } from "../state/query";
 import { useAtomCommand } from "../state/use-atom-command";
 import { vcsEnvironment } from "../state/vcs";
 import { BranchPicker, BranchPickerRefItem } from "./BranchPicker";
@@ -26,8 +26,6 @@ export function WorktreeBaseBranchPicker({
   cwd,
   value,
   onValueChange,
-  startFromOrigin,
-  onStartFromOriginChange,
   disabled = false,
   id,
 }: {
@@ -35,8 +33,6 @@ export function WorktreeBaseBranchPicker({
   cwd: string | null;
   value: string;
   onValueChange: (branch: string) => void;
-  startFromOrigin: boolean;
-  onStartFromOriginChange: (checked: boolean) => void;
   disabled?: boolean;
   id?: string;
 }) {
@@ -71,26 +67,11 @@ export function WorktreeBaseBranchPicker({
     },
     messages,
   );
-  const listedSelectedRef = value
-    ? branches.refs.find((branch) => branch.name === value)
-    : undefined;
-  const selectedRefQuery = useEnvironmentQuery(
-    cwd && value && startFromOrigin && listedSelectedRef === undefined
-      ? vcsEnvironment.listRefs({
-          environmentId,
-          input: { cwd, query: value, limit: 10 },
-        })
-      : null,
-  );
-  const selectedRef =
-    listedSelectedRef ?? selectedRefQuery.data?.refs.find((branch) => branch.name === value);
   const label = resolveBranchTriggerLabel(
     {
       activeWorktreePath: null,
       effectiveEnvMode: "worktree",
       resolvedActiveBranch: value || null,
-      resolvedActiveBranchIsRemote: selectedRef ? selectedRef.isRemote === true : null,
-      startFromOrigin,
     },
     messages,
   );
@@ -144,7 +125,6 @@ export function WorktreeBaseBranchPicker({
       onLoadNext={branches.loadNext}
       statusText={statusText}
       isLoadingRefs={branches.isLoadingFirstPage}
-      originControl={{ checked: startFromOrigin, onCheckedChange: onStartFromOriginChange }}
       popupProps={{ align: "start", side: "bottom", className: "flex w-80 flex-col" }}
       renderItem={(name, index) => {
         const branch = branchByName.get(name);

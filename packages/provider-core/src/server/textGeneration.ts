@@ -1,29 +1,12 @@
 import type {
-  BranchNamingOptions,
   ChatAttachment,
   ModelSelection,
   ProjectId,
   TextGenerationError,
 } from "@t3tools/contracts";
-import type * as Duration from "effect/Duration";
 import type * as Effect from "effect/Effect";
 
 import type { ThreadTitleForkSource } from "./textGenerationPrompts.ts";
-
-export interface BranchNameGenerationInput {
-  naming?: BranchNamingOptions | undefined;
-  cwd: string;
-  message: string;
-  attachments?: ReadonlyArray<ChatAttachment> | undefined;
-  modelSelection: ModelSelection;
-  projectId?: ProjectId | null | undefined;
-  /** How long to wait for the model's answer once the provider is ready, not for it to start. */
-  responseTimeout?: `${number} ${Duration.Unit}` | undefined;
-}
-
-export interface BranchNameGenerationResult {
-  branch: string;
-}
 
 export interface ThreadTitleGenerationInput {
   cwd: string;
@@ -43,10 +26,6 @@ export interface ThreadTitleGenerationResult {
 }
 
 export interface ProviderTextGeneration {
-  readonly generateBranchName: (
-    input: BranchNameGenerationInput,
-  ) => Effect.Effect<BranchNameGenerationResult, TextGenerationError>;
-
   readonly generateThreadTitle: (
     input: ThreadTitleGenerationInput,
   ) => Effect.Effect<ThreadTitleGenerationResult, TextGenerationError>;

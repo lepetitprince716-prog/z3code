@@ -1,7 +1,11 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { DEFAULT_SERVER_SETTINGS, ProviderInstanceId } from "@t3tools/contracts";
-import * as Deferred from "effect/Deferred";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  ProviderInstanceId,
+  ProviderSessionId,
+  ThreadId,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
@@ -12,8 +16,8 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as TestProviderHost from "@t3tools/provider-testing/TestProviderHost";
 import type { PiSettings } from "../settings.ts";
@@ -22,12 +26,12 @@ import { PiDriver } from "./driver.ts";
 const layerTest = Layer.mergeAll(
   TestProviderHost.layer({
     cwd: "/machine",
-    settings: { ...DEFAULT_SERVER_SETTINGS, enableProviderUpdateChecks: false },
+    settings: DEFAULT_SERVER_SETTINGS,
     runBackgroundWork: false,
   }),
   IdAllocator.layer,
   McpProviderSessions.layer,
-  ProviderLatestVersions.layer,
+  ProviderContinuationRequests.layer,
   Layer.succeed(
     HttpClient.HttpClient,
     HttpClient.make(() => Effect.die("Unexpected HTTP")),
@@ -44,10 +48,9 @@ const personalSkill = {
   sourceInfo: { scope: "user", path: "/home/.pi/agent/skills/personal/SKILL.md" },
 };
 
-const makePiSpawner = Effect.fnUntraced(function* (
+const makePiSpawner = (
   discovery: { readonly state?: unknown; readonly models?: ReadonlyArray<unknown> } = {},
-) {
-  const pendingCommand = yield* Deferred.make<void>();
+) => {
   const launches: Array<ChildProcess.StandardCommand> = [];
   const spawner = ChildProcessSpawner.make((command) =>
     Effect.gen(function* () {
@@ -69,10 +72,6 @@ const makePiSpawner = Effect.fnUntraced(function* (
         unref: Effect.succeed(Effect.void),
         stdin: Sink.forEach((chunk: Uint8Array) => {
           const request = decodeRequest(new TextDecoder().decode(chunk).trim());
-          if (cwd === "/pending" && request.type === "get_commands") {
-            return Deferred.succeed(pendingCommand, undefined).pipe(Effect.asVoid);
-          }
-          const failed = cwd === "/failed" && request.type === "get_commands";
           const data =
             request.type === "get_commands"
               ? {
@@ -101,7 +100,7 @@ const makePiSpawner = Effect.fnUntraced(function* (
           return Queue.offer(
             stdout,
             encoder.encode(
-              `${JSON.stringify({ type: "response", id: request.id, success: !failed, data, ...(failed ? { error: "commands unavailable" } : {}) })}\n`,
+              `${JSON.stringify({ type: "response", id: request.id, success: true, data })}\n`,
             ),
           ).pipe(Effect.asVoid);
         }),
@@ -113,8 +112,8 @@ const makePiSpawner = Effect.fnUntraced(function* (
       });
     }),
   );
-  return { spawner, launches, pendingCommand };
-});
+  return { spawner, launches };
+};
 
 const create = (config: Partial<PiSettings> = {}, enabled = true) =>
   PiDriver.create({
@@ -126,76 +125,14 @@ const create = (config: Partial<PiSettings> = {}, enabled = true) =>
     config: { ...PiDriver.defaultConfig(), binaryPath: "custom-pi", ...config },
   });
 
-it.layer(layerTest)("PiDriver workspace discovery", (it) => {
-  it.effect("keeps each workspace's skills and commands separate from the machine catalog", () =>
-    Effect.gen(function* () {
-      const { spawner, launches } = yield* makePiSpawner();
-      const instance = yield* create({ launchArgs: '--approve --skill "extra skill"' }).pipe(
-        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-      );
-      yield* instance.snapshot.refresh;
-      assert.isDefined(instance.snapshotForCwd);
-      const [first, second] = yield* Effect.all(
-        [instance.snapshotForCwd!("/first"), instance.snapshotForCwd!("/second")],
-        { concurrency: "unbounded" },
-      );
-      assert.deepEqual(
-        first.skills.map((skill) => skill.name),
-        ["personal", "first"],
-      );
-      assert.deepEqual(
-        second.skills.map((skill) => skill.name),
-        ["personal", "second"],
-      );
-      assert.deepEqual(
-        first.slashCommands.map((command) => command.name),
-        ["compact", "prompt-first"],
-      );
-      const machine = yield* instance.snapshot.getSnapshot;
-      assert.deepEqual(
-        machine.skills.map((skill) => skill.name),
-        ["personal"],
-      );
-      assert.deepEqual(
-        machine.slashCommands.map((command) => command.name),
-        ["compact"],
-      );
-      assert.equal(first.instanceId, instance.instanceId);
-      assert.equal(first.displayName, "My Pi");
-      assert.equal(first.accentColor, "#abcdef");
-      assert.deepEqual(first.models, machine.models);
-      const workspaceLaunch = launches.find((launch) => launch.options.cwd === "/first");
-      assert.isDefined(workspaceLaunch);
-      assert.equal(workspaceLaunch!.command, "custom-pi");
-      assert.includeMembers(
-        [...workspaceLaunch!.args],
-        ["--approve", "--skill", "extra skill", "--no-session"],
-      );
-      assert.equal(workspaceLaunch!.options.env?.PI_CODING_AGENT_DIR, "/isolated-pi");
-      // Discovery processes are stopped as soon as they answer, so neither may start Pi's
-      // network refresh at launch.
-      assert.isFalse(launches.some((launch) => launch.options.cwd === "/machine"));
-      for (const isLaunch of [
-        (cwd: string | undefined) => cwd?.endsWith("/pi-status-probe") === true,
-        (cwd: string | undefined) => cwd === "/first",
-      ]) {
-        const discovery = launches.find(
-          (launch) => isLaunch(launch.options.cwd) && launch.args.includes("--mode"),
-        );
-        assert.deepEqual(
-          discovery?.args.filter((arg) => arg === "--offline"),
-          ["--offline"],
-        );
-      }
-    }),
-  );
-
+it.layer(layerTest)("PiDriver session inventory", (it) => {
   it.effect.each([true])(
-    "limits discovered thinking defaults to the known active model, known=%s",
+    "records Pi's workspace catalog and limits thinking defaults to the active model, known=%s",
     (known) =>
       Effect.gen(function* () {
-        const { spawner } = yield* makePiSpawner({
+        const { spawner, launches } = makePiSpawner({
           state: {
+            sessionFile: "/project/pi-session.jsonl",
             thinkingLevel: "high",
             ...(known ? { model: { provider: "test", id: "model" } } : {}),
           },
@@ -209,7 +146,44 @@ it.layer(layerTest)("PiDriver workspace discovery", (it) => {
           Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
         );
         yield* instance.snapshot.refresh;
+        const checked = yield* instance.snapshot.getSnapshot;
+        assert.isNotEmpty(launches);
+        for (const launch of launches) assert.deepEqual(launch.args, ["--version"]);
+        assert.deepEqual(
+          checked.models.map((model) => model.slug),
+          ["default"],
+        );
+        const threadId = ThreadId.make("pi-inventory");
+        const modelSelection = { instanceId: instance.instanceId, model: "default" };
+        const runtimePolicy = {
+          cwd: "/project",
+          runtimeMode: "full-access",
+          interactionMode: "default",
+        } as const;
+        const session = yield* instance.orchestrationAdapter.openSession({
+          threadId,
+          providerSessionId: ProviderSessionId.make("pi-inventory"),
+          modelSelection,
+          runtimePolicy,
+        });
+        yield* session.ensureThread({ threadId, modelSelection, runtimePolicy });
         const snapshot = yield* instance.snapshot.getSnapshot;
+        assert.isTrue(checked.modelsIncomplete);
+        assert.notProperty(snapshot, "modelsIncomplete");
+        const scoped = snapshot.workspaceSnapshots?.find((entry) => entry.cwd === "/project");
+        assert.deepEqual(scoped?.models, snapshot.models);
+        assert.deepEqual(scoped?.slashCommands, snapshot.slashCommands);
+        assert.deepEqual(scoped?.skills, snapshot.skills);
+        assert.include(
+          snapshot.slashCommands.map((command) => command.name),
+          "prompt-project",
+        );
+        assert.include(
+          snapshot.skills.map((skill) => skill.name),
+          "project",
+        );
+        yield* instance.snapshot.refresh;
+        assert.deepEqual((yield* instance.snapshot.getSnapshot).models, snapshot.models);
         assert.deepEqual(
           snapshot.models.map((model) => [
             model.slug,

@@ -7,7 +7,6 @@ import {
   SecretProviderKind,
   ServerSettings,
   ServerSettingsPatch,
-  type ServerProvider,
 } from "@t3tools/contracts";
 import * as Duration from "effect/Duration";
 import * as Schema from "effect/Schema";
@@ -23,7 +22,6 @@ import {
   resolveModelFavoriteSlug,
   resolveModelPreferences,
   isModelSelectionProviderEnabled,
-  resolveSourceControlWriterModelSelection,
 } from "./serverSettings.ts";
 
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
@@ -66,12 +64,6 @@ describe("fallbackTextGenerationModelSelection", () => {
       (instanceId) => instanceId === configured,
     );
     expect(fallback).toEqual({ instanceId: configured, model: "claude-haiku-5-5" });
-  });
-  // Cursor retired Composer 2; its runs now fail with "Composer 2 is retired".
-  it("uses Composer 2.5 when only Cursor is enabled", () => {
-    expect(
-      fallbackTextGenerationModelSelection({}, (instanceId) => instanceId === "cursor"),
-    ).toEqual({ instanceId: "cursor", model: "composer-2.5" });
   });
 });
 
@@ -237,9 +229,9 @@ describe("serverSettings helpers", () => {
     });
   });
 
-  it("falls back from a disabled source control writer provider without clearing its selection", () => {
+  it("recognizes a disabled model provider", () => {
     const instanceId = ProviderInstanceId.make("codex_writer");
-    const sourceControlWriterModelSelection = createModelSelection(instanceId, "gpt-5.4-mini");
+    const textGenerationModelSelection = createModelSelection(instanceId, "gpt-5.4-mini");
     const settings = {
       ...DEFAULT_SERVER_SETTINGS,
       providerInstances: {
@@ -249,77 +241,10 @@ describe("serverSettings helpers", () => {
           config: {},
         },
       },
-      sourceControlWriterModelSelection,
+      textGenerationModelSelection,
     };
 
-    expect(isModelSelectionProviderEnabled(settings, sourceControlWriterModelSelection)).toBe(
-      false,
-    );
-    expect(resolveSourceControlWriterModelSelection(settings, undefined, null)).toBe(
-      settings.textGenerationModelSelection,
-    );
-    expect(settings.sourceControlWriterModelSelection).toBe(sourceControlWriterModelSelection);
-  });
-
-  it("routes every text task but review guides to a text generator, until it is turned off", () => {
-    const generatorId = ProviderInstanceId.make("openrouter");
-    const selection = createModelSelection(generatorId, "openai/gpt-5-mini");
-    const settings = (enabled: boolean) => ({
-      ...DEFAULT_SERVER_SETTINGS,
-      textGenerators: {
-        [generatorId]: {
-          kind: "openaiCompatible" as const,
-          baseUrl: "https://openrouter.ai/api/v1",
-          apiKey: "",
-          enabled,
-        },
-      },
-      sourceControlWriterModelSelection: selection,
-    });
-    // A text generator has no provider snapshot; an empty list must not read as unusable.
-    const on = settings(true);
-    expect(resolveSourceControlWriterModelSelection(on, [], null)).toBe(selection);
-    const off = settings(false);
-    expect(resolveSourceControlWriterModelSelection(off, [], null)).toBe(
-      off.textGenerationModelSelection,
-    );
-  });
-
-  it("falls back from a writer provider a project turned off, keeping it for other projects", () => {
-    const instanceId = ProviderInstanceId.make("codex_writer");
-    const projectId = ProjectId.make("project-a");
-    const sourceControlWriterModelSelection = createModelSelection(instanceId, "gpt-5.4-mini");
-    const settings = {
-      ...DEFAULT_SERVER_SETTINGS,
-      providerInstances: {
-        [instanceId]: { driver: ProviderDriverKind.make("codex"), enabled: true, config: {} },
-      },
-      projectSettingsOverrides: {
-        [projectId]: { providerInstances: { [instanceId]: { enabled: false } } },
-      },
-      sourceControlWriterModelSelection,
-    };
-    const provider = {
-      instanceId,
-      driver: ProviderDriverKind.make("codex"),
-      enabled: true,
-      installed: true,
-      version: null,
-      status: "ready",
-      auth: { status: "authenticated" },
-      checkedAt: "2026-07-27T00:00:00.000Z",
-      availability: "available",
-      models: [],
-      slashCommands: [],
-      skills: [],
-    } satisfies ServerProvider;
-
-    expect(resolveSourceControlWriterModelSelection(settings, [provider], projectId)).toBe(
-      settings.textGenerationModelSelection,
-    );
-    expect(resolveSourceControlWriterModelSelection(settings, [provider], null)).toBe(
-      sourceControlWriterModelSelection,
-    );
+    expect(isModelSelectionProviderEnabled(settings, textGenerationModelSelection)).toBe(false);
   });
 
   it("replaces providerInstances maps so omitted instance fields are cleared", () => {
@@ -363,7 +288,7 @@ describe("serverSettings helpers", () => {
       ...DEFAULT_SERVER_SETTINGS,
       projectSettingsOverrides: {
         [projectId]: {
-          newWorktreesStartFromOrigin: true,
+          continueThreadsAfterServerUpdate: true,
           providerInstances: { [instanceId]: { enabled: false } },
         },
       },
@@ -371,12 +296,12 @@ describe("serverSettings helpers", () => {
 
     const patched = applyServerSettingsPatch(current, {
       projectSettingsOverrides: {
-        [projectId]: { newWorktreesStartFromOrigin: false },
+        [projectId]: { continueThreadsAfterServerUpdate: false },
       },
     });
 
     expect(patched.projectSettingsOverrides[projectId]).toEqual({
-      newWorktreesStartFromOrigin: false,
+      continueThreadsAfterServerUpdate: false,
       providerInstances: { [instanceId]: { enabled: false } },
     });
   });
@@ -387,18 +312,22 @@ describe("serverSettings helpers", () => {
     const current = decodeServerSettings({
       projectSettingsFolded: true,
       projectSettingsOverrides: {
-        [projectId]: { defaultAutoPull: true, addedByNewerServer: 3 },
+        [projectId]: { continueThreadsAfterServerUpdate: false, addedByNewerServer: 3 },
       },
     });
     const patch = decodeServerSettingsPatch({
       projectSettingsOverrides: {
-        [projectId]: { defaultAutoPull: false, addedByNewerServer: 4, addedByNewerClient: "x" },
+        [projectId]: {
+          continueThreadsAfterServerUpdate: true,
+          addedByNewerServer: 4,
+          addedByNewerClient: "x",
+        },
       },
     });
 
     const updated = applyServerSettingsPatch(current, patch);
     expect(updated.projectSettingsOverrides[projectId]).toEqual({
-      defaultAutoPull: false,
+      continueThreadsAfterServerUpdate: true,
       addedByNewerServer: 3,
     });
     const reset = applyServerSettingsPatch(updated, {
@@ -449,7 +378,6 @@ describe("serverSettings helpers", () => {
       overrides: {},
     });
     expect(next.backgroundActivityProfile).toBe("battery-saver");
-    expect(Duration.toMillis(next.automaticGitFetchInterval)).toBe(0);
     expect(Duration.toMillis(next.providerHealthRefreshInterval)).toBe(
       Duration.toMillis(Duration.minutes(15)),
     );
@@ -457,7 +385,7 @@ describe("serverSettings helpers", () => {
 
   it("turns legacy interval patches into custom background activity overrides", () => {
     const next = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-      automaticGitFetchInterval: Duration.seconds(15),
+      providerHealthRefreshInterval: Duration.seconds(15),
     });
 
     expect(next.backgroundActivity).toEqual({
@@ -465,12 +393,14 @@ describe("serverSettings helpers", () => {
       profile: "custom",
       baseProfile: "balanced",
       overrides: {
-        automaticGitFetchInterval: Duration.seconds(15),
+        providerHealthRefreshInterval: Duration.seconds(15),
       },
     });
     expect(resolveServerBackgroundActivitySettings(next).profile).toBe("balanced");
     expect(
-      Duration.toMillis(resolveServerBackgroundActivitySettings(next).automaticGitFetchInterval),
+      Duration.toMillis(
+        resolveServerBackgroundActivitySettings(next).providerHealthRefreshInterval,
+      ),
     ).toBe(15_000);
   });
 
@@ -478,12 +408,11 @@ describe("serverSettings helpers", () => {
     const current = {
       ...DEFAULT_SERVER_SETTINGS,
       backgroundActivityProfile: "performance" as const,
-      automaticGitFetchInterval: Duration.seconds(7),
       providerHealthRefreshInterval: Duration.minutes(4),
     };
 
     const next = applyServerSettingsPatch(current, {
-      sourceControlWriterModelSelection: createModelSelection(
+      textGenerationModelSelection: createModelSelection(
         ProviderInstanceId.make("codex"),
         "gpt-5.4-mini",
       ),
@@ -494,12 +423,10 @@ describe("serverSettings helpers", () => {
       profile: "custom",
       baseProfile: "performance",
       overrides: {
-        automaticGitFetchInterval: Duration.seconds(7),
         providerHealthRefreshInterval: Duration.minutes(4),
       },
     });
     expect(next.backgroundActivityProfile).toBe("performance");
-    expect(Duration.toMillis(next.automaticGitFetchInterval)).toBe(7_000);
     expect(Duration.toMillis(next.providerHealthRefreshInterval)).toBe(240_000);
   });
 });

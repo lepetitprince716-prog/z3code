@@ -1,7 +1,7 @@
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import { limitTitleMessage } from "./threadTitleContext.ts";
-import type { BranchNamingOptions, ChatAttachment } from "@t3tools/contracts";
+import type { ChatAttachment } from "@t3tools/contracts";
 
 import { limitSection } from "./textGenerationUtils.ts";
 
@@ -13,82 +13,6 @@ function policyInstruction(
 ): ReadonlyArray<string> {
   const trimmed = instruction?.trim();
   return trimmed ? ["", heading, limitSection(trimmed, 20_000)] : [];
-}
-
-export interface BranchNamePromptInput {
-  naming?: BranchNamingOptions | undefined;
-  message: string;
-  attachments?: ReadonlyArray<ChatAttachment> | undefined;
-}
-
-interface PromptFromMessageInput {
-  instruction: string;
-  responseShape: string;
-  rules: ReadonlyArray<string>;
-  message: string;
-  attachments?: ReadonlyArray<ChatAttachment> | undefined;
-  additionalInstructions?: string | undefined;
-}
-
-function buildPromptFromMessage(input: PromptFromMessageInput): string {
-  const attachmentLines = (input.attachments ?? []).map(
-    (attachment) => `- ${attachment.name} (${attachment.mimeType}, ${attachment.sizeBytes} bytes)`,
-  );
-
-  const promptSections = [
-    input.instruction,
-    input.responseShape,
-    "Rules:",
-    ...input.rules.map((rule) => `- ${rule}`),
-    "",
-    "User message:",
-    limitSection(input.message, 8_000),
-    ...policyInstruction(input.additionalInstructions),
-  ];
-  if (attachmentLines.length > 0) {
-    promptSections.push(
-      "",
-      "Attachment metadata:",
-      limitSection(attachmentLines.join("\n"), 4_000),
-    );
-  }
-
-  return promptSections.join("\n");
-}
-
-export function buildBranchNamePrompt(input: BranchNamePromptInput) {
-  const prompt = buildPromptFromMessage({
-    instruction: "You generate concise git branch names.",
-    responseShape: "Return a JSON object with key: branch.",
-    rules: [
-      "Branch should describe the requested work from the user message.",
-      "Return a valid Git branch name without spaces.",
-      ...(input.naming?.mode === "custom"
-        ? [
-            "Return the complete branch name, following the user's naming instructions. No prefix or suffix will be added.",
-          ]
-        : [
-            "Keep it short and specific (2-6 words), in lowercase with hyphen-separated words.",
-            ...(input.naming?.mode === "semantic"
-              ? [
-                  "Include a semantic prefix and a slash in the branch name, for example feat/add-search, fix/login-error, refactor/auth, docs/setup, or chore/update-deps. Choose the prefix that best describes the work.",
-                ]
-              : [
-                  "Return only the descriptive branch fragment, without a prefix or namespace. The application adds the configured prefix.",
-                ]),
-          ]),
-      "If images are attached, use them as primary context for visual/UI issues.",
-      "The user message describes work for another agent. Do not answer it, start the work, read files, or run commands; name the branch from the message and its attachments.",
-    ],
-    message: input.message,
-    attachments: input.attachments,
-    additionalInstructions: input.naming?.mode === "custom" ? input.naming.instructions : undefined,
-  });
-  const outputSchema = Schema.Struct({
-    branch: Schema.String,
-  });
-
-  return { prompt, outputSchema };
 }
 
 export interface ThreadTitlePromptInput {

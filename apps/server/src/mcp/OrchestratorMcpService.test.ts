@@ -1256,6 +1256,24 @@ describe("OrchestratorMcpService provider resolution", () => {
       refreshInstance: () => Effect.succeed(providers),
     });
 
+  it.effect("lets the CLI validate a model when the catalog is incomplete", () =>
+    Effect.gen(function* () {
+      const checked = providerSnapshot({
+        instanceId: ProviderInstanceId.make("opencode"),
+        driver: ProviderDriverKind.make("opencode"),
+        model: "default",
+      });
+      yield* OrchestratorMcpService.requireAdvertisedModel(
+        { ...checked, modelsIncomplete: true },
+        "example/local",
+      );
+      const error = yield* Effect.flip(
+        OrchestratorMcpService.requireAdvertisedModel(checked, "example/local"),
+      );
+      assert.equal(error.code, "model_unavailable");
+    }),
+  );
+
   const adapterRegistryLayer = (instanceIds: ReadonlyArray<ProviderInstanceId>) =>
     Layer.succeed(
       ProviderAdapterRegistry.ProviderAdapterRegistryV2,
@@ -3653,9 +3671,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           Effect.provide(service(masterRepository, saved)),
         );
         yield* mcp.scheduleTask(client, { projectId, prompt: "Check the build", schedule });
-        assert.deepEqual(yield* Ref.get(saved), [
-          { type: "worktree", baseRef: "origin/master", startFromOrigin: true },
-        ]);
+        assert.deepEqual(yield* Ref.get(saved), [{ type: "worktree", baseRef: "origin/master" }]);
       }),
     );
 
@@ -3738,9 +3754,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           ),
         );
         yield* mcp.scheduleTask(client, { projectId, prompt: "Check the build", schedule });
-        assert.deepEqual(yield* Ref.get(saved), [
-          { type: "worktree", baseRef, startFromOrigin: true },
-        ]);
+        assert.deepEqual(yield* Ref.get(saved), [{ type: "worktree", baseRef }]);
       }),
     );
   });

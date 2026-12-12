@@ -1000,23 +1000,6 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Clone\nCloning\nCloned\na repository",
-    {
-      detail: ({ status }: { status: string }) =>
-        msg`${select(
-          { status },
-          {
-            inProgress: "Cloning a repository",
-            completed: "Cloned a repository",
-            failed: "Failed to clone a repository",
-            declined: "Declined to clone a repository",
-            stopped: "Stopped cloning a repository",
-            other: "Cloning a repository",
-          },
-        )}`,
-    },
-  ],
-  [
     "Prepare\nPreparing\nPrepared\nan attachment upload",
     {
       detail: ({ status }: { status: string }) =>

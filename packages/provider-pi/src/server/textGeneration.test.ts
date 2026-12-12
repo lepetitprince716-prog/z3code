@@ -85,7 +85,7 @@ const makeFakePi = (
 
 it.effect("runs Pi offline, since the process is stopped as soon as it answers", () =>
   Effect.gen(function* () {
-    const pi = yield* makeFakePi(JSON.stringify({ branch: "update-readme" }));
+    const pi = yield* makeFakePi(JSON.stringify({ title: "update-readme" }));
     const launches: Array<ReadonlyArray<string>> = [];
     const spawner = ChildProcessSpawner.make((command) => {
       if (ChildProcess.isStandardCommand(command)) launches.push(command.args.map(String));
@@ -96,13 +96,13 @@ it.effect("runs Pi offline, since the process is stopped as soon as it answers",
       {},
     ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
 
-    const result = yield* textGeneration.generateBranchName({
+    const result = yield* textGeneration.generateThreadTitle({
       cwd: process.cwd(),
       message: "Update project files",
       modelSelection: createModelSelection(ProviderInstanceId.make("pi"), "default"),
     });
 
-    assert.equal(result.branch, "update-readme");
+    assert.equal(result.title, "update-readme");
     assert.deepEqual(
       launches.map((args) => args.filter((arg) => arg === "--offline")),
       [["--offline"]],
@@ -119,14 +119,14 @@ const failedTurn = failedTurnWith(
   '401: {"error":{"message":"Incorrect API key provided: sk-test-SECRET123"}}',
 );
 
-const generateBranchName = (turnEvents: ReadonlyArray<Record<string, unknown>>, reply = "") =>
+const generateThreadTitle = (turnEvents: ReadonlyArray<Record<string, unknown>>, reply = "") =>
   Effect.gen(function* () {
     const pi = yield* makeFakePi(reply, undefined, turnEvents);
     const textGeneration = yield* makePiTextGeneration(
       { enabled: true, binaryPath: "pi", launchArgs: "", customModels: [] },
       {},
     ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, pi.spawner));
-    return yield* textGeneration.generateBranchName({
+    return yield* textGeneration.generateThreadTitle({
       cwd: process.cwd(),
       message: "Update project files",
       modelSelection: createModelSelection(ProviderInstanceId.make("pi"), "default"),
@@ -135,7 +135,7 @@ const generateBranchName = (turnEvents: ReadonlyArray<Record<string, unknown>>, 
 
 it.effect("keeps Pi's raw error text out of the error", () =>
   Effect.gen(function* () {
-    const error = yield* generateBranchName([
+    const error = yield* generateThreadTitle([
       failedTurnWith("Invalid API key sk-test-SECRET123"),
     ]).pipe(Effect.flip);
 
@@ -146,12 +146,12 @@ it.effect("keeps Pi's raw error text out of the error", () =>
 
 it.effect("keeps the reply when Pi answers after a failed attempt", () =>
   Effect.gen(function* () {
-    const result = yield* generateBranchName(
+    const result = yield* generateThreadTitle(
       [failedTurn, { type: "message_end", message: { role: "assistant", stopReason: "stop" } }],
-      JSON.stringify({ branch: "update-readme" }),
+      JSON.stringify({ title: "update-readme" }),
     );
 
-    assert.equal(result.branch, "update-readme");
+    assert.equal(result.title, "update-readme");
   }),
 );
 
@@ -163,7 +163,7 @@ it.effect.each([
   ({ model, thinking, expected, version }) =>
     Effect.gen(function* () {
       const pi = yield* makeFakePi(
-        JSON.stringify({ branch: "update-readme" }),
+        JSON.stringify({ title: "update-readme" }),
         undefined,
         [],
         undefined,
@@ -185,7 +185,7 @@ it.effect.each([
           ),
       ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, pi.spawner));
 
-      const generation = textGeneration.generateBranchName({
+      const generation = textGeneration.generateThreadTitle({
         cwd: process.cwd(),
         message: "Update project files",
         modelSelection: createModelSelection(
@@ -202,7 +202,7 @@ it.effect.each([
       }
       const result = yield* generation;
 
-      assert.equal(result.branch, "update-readme");
+      assert.equal(result.title, "update-readme");
       assert.deepEqual(
         pi.received.map((record) => record["type"]),
         [

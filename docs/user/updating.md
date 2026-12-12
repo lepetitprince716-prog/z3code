@@ -1,10 +1,10 @@
 # Updating T3 Code
 
-T3 Code clients and servers can run on different machines and must share a compatible orchestration protocol. When a server or provider is behind, the sidebar update button and **Settings → Environments** handle updates.
+T3 Code clients and servers can run on different machines and must share a compatible orchestration protocol. When a server is behind, the sidebar update button and **Settings → Environments** handle updates.
 
 ## Update everything at once
 
-Click the **Update** button at the bottom of the sidebar (web or desktop) to update outdated providers, behind servers, and the desktop app in one step.
+Click the **Update** button at the bottom of the sidebar (web or desktop) to update connected servers and the desktop app in one step.
 
 - Hover to preview what will update; click while running to view per-machine progress or retry failures.
 - Confirmation dialogs show which machines are skipped (offline or manual-only) and how many active threads will pause/resume.
@@ -38,11 +38,11 @@ Each server checks npm/Homebrew/pnpm using its own local registry and proxy sett
 
 ## Update providers
 
-Open **Settings → Providers** and click **Update now** on individual providers or **Update all** across connected environments. Running chats keep using their current CLI until they end; new sessions and model catalogs refresh automatically. (Provider update checks in **Settings → Maintenance** must be enabled to fetch model catalog updates.)
+Update each provider CLI on the workstation where it runs, using that CLI’s updater or the package manager that installed it. Then use **Refresh provider status** in **Settings → Providers** to check the installed version.
 
 ## Mobile updates
 
-- Update connected environments and providers from **Settings → Environments** on mobile.
+- Update connected environments from **Settings → Environments** on mobile.
 - Update the mobile app via the App Store or Google Play (background over-the-air updates apply on next app switch and preserve drafts/queued messages).
 
 ## Troubleshooting

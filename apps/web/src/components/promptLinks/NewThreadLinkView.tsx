@@ -1,21 +1,9 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { m } from "~/i18n/messages";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import {
-  canCreateProjectInEnvironment,
-  getAddProjectInitialQuery,
-  getCloneDestinationPath,
-  getCloneDirectoryName,
-  getCloneDirectoryPath,
-} from "@t3tools/client-runtime/operations/projects";
+import { allReachableShellsLiveAtom } from "~/state/shell";
 import {
   findPromptLinkProjects,
   resolvePromptLinkModelSelection,
 } from "@t3tools/client-runtime/prompt-links";
-import {
-  isAtomCommandInterrupted,
-  squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import {
   type NewThreadLink,
@@ -31,20 +19,15 @@ import { useComposerDraftStore } from "~/composerDraftStore";
 import { isElectron } from "~/env";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useScratchProject } from "~/hooks/useScratchProject";
-import { newProjectId } from "~/lib/utils";
-import { useProjects, useThreadShells, waitForProject } from "~/state/entities";
+import { useProjects, useThreadShells } from "~/state/entities";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
+import { usePrimaryEnvironmentId } from "~/state/environments";
 import { environmentPresentations } from "~/state/presentation";
-import { allReachableShellsLiveAtom } from "~/state/shell";
-import { projectCloneEnvironment } from "~/state/projectClone";
-import { useAtomCommand } from "~/state/use-atom-command";
 
 import { sortScopedProjectsForSidebar } from "../Sidebar.logic";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
 import { SidebarInset } from "../ui/sidebar";
-import { stackedThreadToast, toastManager } from "../ui/toast";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { placeLinkedPrompt } from "./linkedPrompt";
 
@@ -67,13 +50,9 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
   const ready = useAtomValue(allReachableShellsLiveAtom);
   const projects = useProjects();
   const threads = useThreadShells();
-  const { environments } = useEnvironments();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const handleNewThread = useNewThreadHandler();
   const { scratchEnvironmentId, openScratchProject } = useScratchProject();
-  const startProjectClone = useAtomCommand(projectCloneEnvironment.startProjectClone, {
-    reportFailure: false,
-  });
   const [state, setState] = useState<LinkState>(() =>
     openedLinkKeys.has(locationKey) ? { status: "opened" } : { status: "opening" },
   );
@@ -149,77 +128,6 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
     setState({ status: "opening" });
     void openScratchDraft();
   };
-
-  const cloneRepository = async (repository: PromptLinkRepository) => {
-    const canClone = (entry: (typeof environments)[number]) =>
-      canCreateProjectInEnvironment(entry.connection.phase) &&
-      entry.serverConfig?.newProjectsRoot != null;
-    const lastActiveId = lastActiveEnvironmentId();
-    const lastActive = environments.find((entry) => entry.environmentId === lastActiveId);
-    // Without thread history or a local server, the only machine that can clone is the clear choice.
-    const cloneable = environments.filter(canClone);
-    const environment =
-      lastActive !== undefined && canClone(lastActive)
-        ? lastActive
-        : cloneable.length === 1
-          ? cloneable[0]
-          : undefined;
-    const environmentId = environment?.environmentId ?? null;
-    const serverConfig = environment?.serverConfig ?? null;
-    const newProjectsRoot = serverConfig?.newProjectsRoot ?? null;
-    if (environmentId === null || serverConfig === null || newProjectsRoot === null) {
-      setState({
-        status: "failed",
-        message: gt`This machine cannot clone from a link. Update T3 Code on it, or clone the repository from the command palette.`,
-      });
-      return;
-    }
-    setState({ status: "opening" });
-    const remoteUrl = repository.url;
-    const settings = serverConfig.settings;
-    const result = await startProjectClone({
-      environmentId,
-      input: {
-        projectId: newProjectId(),
-        title: getCloneDirectoryName(remoteUrl),
-        createdAt: new Date().toISOString(),
-        remoteUrl,
-        destinationPath: getCloneDestinationPath(
-          settings.ghqCloneLayout
-            ? getAddProjectInitialQuery(settings.addProjectBaseDirectory)
-            : newProjectsRoot,
-          getCloneDirectoryPath(remoteUrl, settings.ghqCloneLayout === true),
-        ),
-      },
-    });
-    if (result._tag === "Failure") {
-      if (!isAtomCommandInterrupted(result)) {
-        const error = squashAtomCommandFailure(result);
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: gt`Clone failed`,
-            description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
-          }),
-        );
-      }
-      setState({ status: "missing-repository", repository });
-      return;
-    }
-    const project = await waitForProject(
-      scopeProjectRef(environmentId, result.value.projectId),
-      5_000,
-    ).catch(() => null);
-    if (project === null) {
-      setState({
-        status: "failed",
-        message: gt`The clone started, but its project did not appear.`,
-      });
-      return;
-    }
-    await openDraft(project);
-  };
-
   if (ready && state.status === "opening" && !started) {
     setStarted(true);
     const repository = link.repository;
@@ -283,11 +191,8 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
       return (
         <LinkPage
           title={gt`You don't have ${{ repository: name }}`}
-          description={gt`Clone it to work on it here, or start without a project.`}
+          description={gt`Add a local checkout to work on it here, or start without a project.`}
         >
-          <Button size="sm" onClick={() => void cloneRepository(state.repository)}>
-            {gt`Clone ${{ repository: name }}`}
-          </Button>
           <Button size="sm" variant="outline" onClick={openWithoutProject}>
             <T>Use without project</T>
           </Button>

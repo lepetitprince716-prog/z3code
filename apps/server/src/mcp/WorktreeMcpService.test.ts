@@ -98,8 +98,6 @@ interface HarnessOptions {
   readonly capabilities?: ReadonlySet<McpInvocationContext.McpCapability>;
   readonly currentBranch?: string | null;
   readonly notARepo?: boolean;
-  readonly newWorktreesStartFromOrigin?: boolean;
-  readonly projectNewWorktreesStartFromOrigin?: boolean;
   readonly setupScript?: "started" | "no-script" | "fails" | "dies";
   readonly dispatchFails?: boolean;
   readonly dispatchDies?: boolean;
@@ -112,8 +110,6 @@ interface HarnessOptions {
   readonly projectReadFails?: boolean;
   readonly existingBranchWorktreePath?: string | null;
   readonly createWorktreeFails?: boolean;
-  readonly fetchWorktreeBaseFails?: boolean;
-  readonly worktreeBaseMissing?: boolean;
   readonly removeWorktreeFails?: boolean;
   readonly deleteLocalBranchFails?: boolean;
   readonly createWorktreeGate?: Effect.Effect<void>;
@@ -199,13 +195,6 @@ const makeHarness = (options: HarnessOptions = {}) => {
       ? (Effect.fail("simulated local branch deletion failure") as never)
       : Effect.void,
   );
-  const fetchWorktreeBaseCommit = vi.fn((_: unknown) =>
-    options.fetchWorktreeBaseFails
-      ? (Effect.fail("simulated fetch failure") as never)
-      : options.worktreeBaseMissing
-        ? Effect.succeed(null)
-        : Effect.succeed({ commitSha: "abc123", remoteRefName: "origin/dev" }),
-  );
   const createWorktree = vi.fn(
     (input: { readonly newRefName?: string | undefined; readonly path: string | null }) =>
       options.createWorktreeFails
@@ -288,23 +277,11 @@ const makeHarness = (options: HarnessOptions = {}) => {
         Layer.mock(ProjectService.ProjectService)({
           getById,
         } satisfies Partial<ProjectService.ProjectService["Service"]>),
-        ServerSettings.layerTest({
-          newWorktreesStartFromOrigin: options.newWorktreesStartFromOrigin ?? false,
-          ...(options.projectNewWorktreesStartFromOrigin === undefined
-            ? {}
-            : {
-                projectSettingsOverrides: {
-                  [projectId]: {
-                    newWorktreesStartFromOrigin: options.projectNewWorktreesStartFromOrigin,
-                  },
-                },
-              }),
-        }),
+        ServerSettings.layerTest(),
         Layer.mock(GitWorkflowService.GitWorkflowService)({
           listRefs,
           listLocalBranchNames,
           localStatus,
-          fetchWorktreeBaseCommit,
           createWorktree,
           removeWorktree,
           deleteLocalBranch,
@@ -346,7 +323,6 @@ const makeHarness = (options: HarnessOptions = {}) => {
     listRefs,
     dispatch,
     refreshAfterCheckout,
-    fetchWorktreeBaseCommit,
     createWorktree,
     removeWorktree,
     deleteLocalBranch,
@@ -427,7 +403,6 @@ describe("t3_worktree_handoff", () => {
       expect(error.message).toContain("already exists");
       expect(error.message).toContain("/elsewhere/checkout");
       expect(harness.createWorktree).not.toHaveBeenCalled();
-      expect(harness.fetchWorktreeBaseCommit).not.toHaveBeenCalled();
     });
   });
 
@@ -443,27 +418,16 @@ describe("t3_worktree_handoff", () => {
     });
   });
 
-  it.effect("falls back to the local base when no remote holds it", () => {
-    const harness = makeHarness({ worktreeBaseMissing: true });
+  it.effect("creates the worktree from the local base", () => {
+    const harness = makeHarness({});
     return Effect.gen(function* () {
-      const result = yield* runHandoff(harness, {
+      yield* runHandoff(harness, {
         branch: "feature/local-fallback",
         baseRef: "dev",
-        startFromOrigin: true,
       });
       expect(harness.createWorktree).toHaveBeenCalledWith(
         expect.objectContaining({ refName: "dev", baseRefName: "dev" }),
       );
-      expect(result.startedFromOrigin).toBe(false);
-    });
-  });
-
-  it.effect("defaults startFromOrigin to the project's override", () => {
-    const harness = makeHarness({ projectNewWorktreesStartFromOrigin: true });
-    return Effect.gen(function* () {
-      const result = yield* runHandoff(harness, { branch: "feature/project-origin" });
-      expect(harness.fetchWorktreeBaseCommit).toHaveBeenCalled();
-      expect(result.startedFromOrigin).toBe(true);
     });
   });
 

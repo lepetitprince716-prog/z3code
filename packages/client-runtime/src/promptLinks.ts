@@ -63,7 +63,6 @@ function readRepository(value: string): PromptLinkRepository | null {
   }
   if (url.protocol !== "https:" && url.protocol !== "http:") return null;
   if (url.hostname.toLowerCase() === "www.github.com") url.hostname = "github.com";
-  // A link may only clone from a host T3 Code knows.
   const kind = sourceControlClients.recognizeRemote(url.href)?.kind ?? "unknown";
   if (kind === "unknown") return null;
   const written = url.pathname.replace(/\/+$/u, "").replace(/^\/+/u, "");
@@ -75,7 +74,6 @@ function readRepository(value: string): PromptLinkRepository | null {
   const segments = path.split("/");
   if (segments.length < 2 || segments.some((segment) => /^(?:\.+)?$/u.test(segment))) return null;
   const host = url.hostname.toLowerCase();
-  // A link may say http, but the clone it offers always goes over https.
   const webUrl = `https://${url.host}/${path}`;
   return isRepositoryRoot(kind, host, path, webUrl) ? { host, path, url: webUrl } : null;
 }

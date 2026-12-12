@@ -43,8 +43,6 @@ export function useMcpServerDialog(options: {
   readonly environmentId: EnvironmentId;
   /** The environment's server names. */
   readonly names: ReadonlySet<string>;
-  /** After a server is added, by hand or from an agent's config. */
-  readonly onAdded?: (name: string, config: McpServerConfig) => void;
 }) {
   const [session, setSession] = useState<{ readonly mode: Mode; readonly id: number } | null>(null);
   // Never reset, so a save that finishes late can't match a dialog opened after it.
@@ -64,7 +62,6 @@ export function useMcpServerDialog(options: {
             mode={session.mode}
             environmentId={options.environmentId}
             names={options.names}
-            {...(options.onAdded === undefined ? {} : { onAdded: options.onAdded })}
             // A save that finishes after this dialog was replaced leaves the new one open.
             onClose={() => setSession((current) => (current?.id === session.id ? null : current))}
           />
@@ -95,20 +92,17 @@ function McpServerForm({
   mode,
   environmentId,
   names,
-  onAdded,
   onClose,
 }: {
   readonly mode: Mode;
   readonly environmentId: EnvironmentId;
   readonly names: ReadonlySet<string>;
-  readonly onAdded?: (name: string, config: McpServerConfig) => void;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
   const formId = useId();
   const save = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
-  const signOut = useAtomCommand(serverEnvironment.mcpGatewaySignOut, { reportFailure: false });
   const [draft, setDraft] = useState(() => initialDraft(mode));
   const [attempted, setAttempted] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -132,27 +126,16 @@ function McpServerForm({
     const config = configOf(draft, mode.kind === "edit" ? mode.config : undefined);
     setSaving(true);
     setFailure(null);
-    // T3's sign-in belongs to the server's address: a new one would strand the old grant, out of
-    // reach of Sign out and Remove, and moving back would revive it. So it goes first.
-    const previous = mode.kind === "edit" ? mode.config.transport : undefined;
-    const moved =
-      previous?.type === "http" &&
-      (config.transport.type !== "http" || config.transport.url !== previous.url);
-    const signedOut = moved ? await signOut({ environmentId, input: { server: name } }) : undefined;
-    const result =
-      signedOut?._tag === "Failure"
-        ? signedOut
-        : await save({
-            environmentId,
-            input: { patch: { mcpServers: { [name]: config } } },
-          });
+    const result = await save({
+      environmentId,
+      input: { patch: { mcpServers: { [name]: config } } },
+    });
     setSaving(false);
     if (result._tag === "Failure") {
       setFailure(formatEnvironmentQueryError(result.cause, m));
       return;
     }
     onClose();
-    if (mode.kind !== "edit") onAdded?.(name, config);
     toastManager.add({
       type: "success",
       title: mode.kind === "edit" ? gt`Saved ${{ server: name }}` : gt`Added ${{ server: name }}`,
@@ -316,12 +299,12 @@ function McpServerForm({
                 {draft.oauth.manual ? (
                   <T>
                     Use a client you registered with the server, for servers such as Google's that
-                    don't let T3 Code register one.
+                    don't let the agent register one.
                   </T>
                 ) : (
                   <T>
-                    T3 Code registers a client itself when the server signs in with OAuth and allows
-                    it.
+                    The agent registers a client itself when the server signs in with OAuth and
+                    allows it.
                   </T>
                 )}
               </p>

@@ -87,7 +87,6 @@ function Picker(props: {
     draftThread: null,
     activeThread: props.thread,
     activeRuntime: props.runtime,
-    activeProjectSettings: { settings: { newWorktreesStartFromOrigin: false } },
     settings: DEFAULT_UNIFIED_SETTINGS,
     providerStatuses: providers,
     lockedProvider: null,
@@ -97,7 +96,6 @@ function Picker(props: {
     isLocalDraftThread: false,
     canOverrideServerThreadEnvMode: false,
     setPendingServerThreadEnvModeEntry: () => {},
-    setPendingServerThreadStartFromOriginByThreadId: () => {},
     scheduleComposerFocus: () => {},
   });
   return (

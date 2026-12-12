@@ -552,7 +552,6 @@ it.effect.each([
               workspacePreparation: {
                 type: "worktree",
                 baseRef: "parent-local-commit",
-                startFromOrigin: false,
               },
             }
           : {}),

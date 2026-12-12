@@ -236,7 +236,10 @@ describe("readManagedPolicy", () => {
               // Registry names ignore case.
               text("maxRuntimeMode", "auto-accept-edits"),
               dword("Telemetry", 0),
-              text("Settings", '{"defaultAutoPull": {"value": false, "locked": true}}'),
+              text(
+                "Settings",
+                '{"continueThreadsAfterServerUpdate": {"value": false, "locked": true}}',
+              ),
               text("UpdatesMode", "off"),
               dword("AllowNightly", 1),
               dword("Updates", 1),
@@ -253,7 +256,7 @@ describe("readManagedPolicy", () => {
         {
           schemaVersion: 1,
           organization: "Société 日本 ✓",
-          settings: { defaultAutoPull: { value: false, locked: true } },
+          settings: { continueThreadsAfterServerUpdate: { value: false, locked: true } },
           limits: {
             maxRuntimeMode: "auto-accept-edits",
             telemetry: false,

@@ -9,7 +9,7 @@ export interface PromptLinkRepository {
   readonly host: string;
   /** The repository's path below the host, as written in the link: `owner/name`. */
   readonly path: string;
-  /** The repository's browser URL, which also clones it. */
+  /** The repository's browser URL. */
   readonly url: string;
 }
 

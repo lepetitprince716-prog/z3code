@@ -1,3 +1,11 @@
+import {
+  openCode2CommandsToServerProviderSlashCommands,
+  openCode2ProviderModels,
+  openCode2SkillsToServerProviderSkills,
+  openCodePrice,
+  type OpenCodeSessionInventory,
+} from "../status.ts";
+import type { OpenCodeSettings } from "../../settings.ts";
 import * as Path from "effect/Path";
 import * as Option from "effect/Option";
 import * as NodeURL from "node:url";
@@ -694,7 +702,6 @@ const INTERRUPT_TIMEOUT = 10_000;
 const INSTRUCTIONS_KEY = "t3-code";
 const RECONNECT_ATTEMPTS = 5;
 const RECONNECT_DELAY = "2 seconds";
-const RECONCILE_TIMEOUT = "15 seconds";
 const RECONNECT_WAIT = "30 seconds";
 const OWNED_RECONNECT_SCHEDULE = Schedule.exponential(RECONNECT_DELAY).pipe(
   Schedule.modifyDelay(({ duration }) =>
@@ -731,18 +738,13 @@ const OWNED_RECOVERY_RETRY = {
   while: (error: unknown) => !isPermanentRecoveryError(error),
 };
 // Retries an owned server's request until it answers or the process exits.
-const whileAlive = <A, E, R>(
-  processExit: Effect.Effect<unknown> | undefined,
-  effect: Effect.Effect<A, E, R>,
-) =>
-  processExit === undefined
-    ? effect
-    : effect.pipe(
-        Effect.retry(OWNED_RECOVERY_RETRY),
-        Effect.raceFirst(
-          processExit.pipe(Effect.andThen(Effect.fail(new OpenCode2ServerExitedError()))),
-        ),
-      );
+const whileAlive = <A, E, R>(processExit: Effect.Effect<unknown>, effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(
+    Effect.retry(OWNED_RECOVERY_RETRY),
+    Effect.raceFirst(
+      processExit.pipe(Effect.andThen(Effect.fail(new OpenCode2ServerExitedError()))),
+    ),
+  );
 class OpenCode2ServerExitedError extends Schema.TaggedError<OpenCode2ServerExitedError>()(
   "OpenCode2ServerExitedError",
   {},
@@ -859,7 +861,11 @@ const turnTokenUsage = (turn: ActiveTurn, status: OrchestrationV2ProviderTurn["s
       };
 };
 
-export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: ProviderInstanceId) {
+export const make = Effect.fn("OpenCode2Adapter.make")(function* (
+  instanceId: ProviderInstanceId,
+  customModels: OpenCodeSettings["customModels"] = [],
+  onSessionInventory?: (cwd: string, inventory: OpenCodeSessionInventory) => Effect.Effect<void>,
+) {
   const server = yield* OpenCode2Server.OpenCode2Server;
   const idAllocator = yield* IdAllocator.IdAllocatorV2;
   const host = yield* ProviderHost.ProviderHost;
@@ -3204,27 +3210,23 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       const files: Array<{ uri: string; mime: string }> = [];
       yield* Effect.gen(function* () {
         if (outcome !== "completed" || previewPath === undefined) return;
-        const image = yield* (
-          connection.external
-            ? connection.readImage(previewPath, state.directory)
-            : Effect.gen(function* () {
-                const mime = OpenCode2Client.imagePreviewMime(paths.extname(previewPath));
-                const info = yield* fileSystem.stat(previewPath);
-                if (mime === undefined || info.size > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES)
-                  return yield* new OpenCode2Client.OpenCode2ImageError({
-                    cause: "Unsupported image preview",
-                  });
-                const bytes = yield* fileSystem.readFile(previewPath);
-                if (bytes.byteLength > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES)
-                  return yield* new OpenCode2Client.OpenCode2ImageError({
-                    cause: "Image exceeds preview limit",
-                  });
-                return {
-                  uri: `data:${mime};base64,${Buffer.from(bytes).toString("base64")}`,
-                  mime,
-                };
-              })
-        ).pipe(Effect.timeout(INVENTORY_TIMEOUT), Effect.option);
+        const image = yield* Effect.gen(function* () {
+          const mime = OpenCode2Client.imagePreviewMime(paths.extname(previewPath));
+          const info = yield* fileSystem.stat(previewPath);
+          if (mime === undefined || info.size > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES)
+            return yield* new OpenCode2Client.OpenCode2ImageError({
+              cause: "Unsupported image preview",
+            });
+          const bytes = yield* fileSystem.readFile(previewPath);
+          if (bytes.byteLength > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES)
+            return yield* new OpenCode2Client.OpenCode2ImageError({
+              cause: "Image exceeds preview limit",
+            });
+          return {
+            uri: `data:${mime};base64,${Buffer.from(bytes).toString("base64")}`,
+            mime,
+          };
+        }).pipe(Effect.timeout(INVENTORY_TIMEOUT), Effect.option);
         if (Option.isSome(image)) files.push(image.value);
       }).pipe(
         Effect.ensuring(
@@ -4007,18 +4009,14 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       }
       // An owned process's exit, rather than a read deadline, bounds recovery; the bounded retry
       // below then borrows a restarted server. HTTP waits stay outside the event lock so Stop can still settle.
-      yield* next.processExit === undefined
-        ? reconcile().pipe(Effect.timeout(RECONCILE_TIMEOUT))
-        : whileAlive(next.processExit, reconcile());
+      yield* whileAlive(next.processExit, reconcile());
       return stream;
     }).pipe(
       // Borrows and process exits stay bounded; only a live owned process is waited on above.
       Effect.retry({
         times: RECONNECT_ATTEMPTS - 1,
         schedule: Schedule.spaced(RECONNECT_DELAY),
-        ...(connection.processExit === undefined
-          ? {}
-          : { while: (error: unknown) => !isPermanentRecoveryError(error) }),
+        while: (error: unknown) => !isPermanentRecoveryError(error),
       }),
     );
 
@@ -4124,20 +4122,6 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       );
     }).pipe(Effect.repeat(Schedule.spaced("2 seconds")), Effect.forkScoped);
 
-    // External servers outlive T3; stop their turns before losing observation.
-    if (connection.external) {
-      yield* Effect.addFinalizer(() =>
-        Effect.forEach(
-          [...threads].filter(([, state]) => state.active !== undefined),
-          ([sessionId]) =>
-            client.session
-              .interrupt({ sessionID: Session.ID.make(sessionId) })
-              .pipe(Effect.timeout("1 second"), Effect.ignore({ log: true })),
-          { concurrency: 8, discard: true },
-        ),
-      );
-    }
-
     const readModels = (directory: string) =>
       Effect.suspend(() => {
         const windows = contextWindows.get(directory) ?? new Map<string, number>();
@@ -4147,12 +4131,51 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
         return client.model.list({ location: { directory } }).pipe(
           Effect.timeout("5 seconds"),
           Effect.tap((models) =>
-            Effect.sync(() => {
+            Effect.gen(function* () {
               for (const model of models.data) {
                 const slug = `${model.providerID}/${model.id}`;
                 windows.set(slug, model.limit.input ?? model.limit.context);
                 variants.set(slug, new Set(model.variants.map((variant) => variant.id)));
               }
+              if (onSessionInventory === undefined) return;
+              const location = { directory };
+              const { commands, skills, providers } = yield* Effect.all(
+                {
+                  commands: client.command.list({ location }).pipe(Effect.map((list) => list.data)),
+                  skills: client.skill.list({ location }).pipe(Effect.map((list) => list.data)),
+                  providers: client.provider.list({ location }).pipe(
+                    Effect.map((list) => list.data),
+                    Effect.timeout("3 seconds"),
+                    Effect.orElseSucceed(() => []),
+                  ),
+                },
+                { concurrency: "unbounded" },
+              ).pipe(Effect.timeout(INVENTORY_TIMEOUT));
+              const providerNames = new Map(
+                providers.map((provider) => [provider.id, provider.name]),
+              );
+              yield* onSessionInventory(directory, {
+                models: openCode2ProviderModels(
+                  { customModels },
+                  models.data.map((model) => {
+                    const baseCost = model.cost.find((cost) => cost.tier === undefined);
+                    const providerName = providerNames.get(model.providerID);
+                    return {
+                      providerID: model.providerID,
+                      ...(providerName ? { providerName } : {}),
+                      id: model.id,
+                      name: model.name,
+                      variants: model.variants,
+                      family: model.family,
+                      released: model.time.released,
+                      deprecated: model.status === "deprecated",
+                      ...(baseCost ? { price: openCodePrice(baseCost) } : {}),
+                    };
+                  }),
+                ),
+                slashCommands: openCode2CommandsToServerProviderSlashCommands(commands),
+                skills: openCode2SkillsToServerProviderSkills(skills),
+              });
             }),
           ),
           Effect.ignore({ log: true }),
@@ -4539,8 +4562,6 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
 
     const promptFiles = Effect.fnUntraced(function* (attachments: ReadonlyArray<ChatAttachment>) {
       const files: Array<{ uri: string; name: string }> = [];
-      // An external server may not share T3's attachment directory.
-      if (connection.external) return files;
       for (const attachment of attachments) {
         if (!isProviderNativeImageAttachment(attachment)) continue;
         const path = host.resolveAttachmentPath(attachment);
@@ -4598,7 +4619,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       mcpSession: McpProviderSession.McpProviderSessionConfig | undefined,
     ) {
       // Unlike T3's own endpoint, the user's servers do not depend on reaching
-      // T3, so an external OpenCode server gets them too.
+      // T3.
       const servers = mcpSession?.tools?.servers ?? [];
       if (servers.length === 0 && state.userMcp.length === 0) return;
       const prefix = yield* userMcpPrefixFor(threadId);
@@ -4663,9 +4684,8 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       const mcpSession = yield* mcpSessions.read(turnInput.threadId);
       const directory = turnInput.runtimePolicy.cwd ?? host.paths.cwd;
       const name = yield* mcpServerNameFor(turnInput.threadId);
-      // An external server may not reach T3's MCP endpoint, as with 1.x.
       const wanted =
-        mcpSession === undefined || connection.external
+        mcpSession === undefined
           ? undefined
           : { name, directory, credential: mcpSession.authorizationHeader };
       if (
@@ -5161,7 +5181,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           }
           yield* readModelsOnce(threadInput.runtimePolicy.cwd);
           const model = listedModelRef(threadInput.modelSelection, threadInput.runtimePolicy.cwd);
-          if (model === undefined) {
+          if (model === undefined && threadInput.modelSelection.model !== "default") {
             return yield* new ProviderAdapter.ProviderAdapterProtocolError({
               driver: OPENCODE_PROVIDER,
               detail: malformedModel(threadInput.modelSelection.model),
@@ -5177,7 +5197,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           // A session created with a title is never titled by OpenCode's own model, so leave it unset.
           const created = yield* client.session.create({
             location: Location.PublicRef.make({ directory: AbsolutePath.make(directory) }),
-            model,
+            ...(model === undefined ? {} : { model }),
             permissions,
           });
           const createdAt = yield* DateTime.now;
@@ -5337,7 +5357,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
                 });
               }
               const model = listedModelRef(turnInput.modelSelection, turnInput.runtimePolicy.cwd);
-              if (model === undefined) {
+              if (model === undefined && turnInput.modelSelection.model !== "default") {
                 yield* begin;
                 return yield* finishTurn(state, {
                   status: "failed",
@@ -5375,7 +5395,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
                   Effect.ignore({ log: true }),
                 );
               }
-              if (!sameModel(model, state.model)) {
+              if (model !== undefined && !sameModel(model, state.model)) {
                 yield* client.session.switchModel({ sessionID: Session.ID.make(sessionId), model });
                 state.model = model;
               }

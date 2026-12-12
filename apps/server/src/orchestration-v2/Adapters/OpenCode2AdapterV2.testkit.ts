@@ -11,7 +11,6 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
@@ -57,8 +56,6 @@ const operationOf = (
 ) => {
   if (method === "GET" && path === "/api/experimental/job" && query.kind === "image")
     return { type: "imageJobs", input: query };
-  if (method === "GET" && path.startsWith("/api/fs/read/"))
-    return { type: "image.read", input: { path, ...query } };
   const rpc = /^\/api\/rpc\/([^/]+)\/([^/]+)$/.exec(path);
   if (method === "POST" && rpc !== null)
     return {
@@ -157,7 +154,8 @@ const operationOf = (
 const replayHttpClient = (
   controller: OpenCodeReplayController,
   replayGate: ProviderReplayGate | undefined,
-  onPrompt: ((input: unknown) => void) | undefined,
+  onPrompt: ((input: unknown, requestBody: unknown) => void) | undefined,
+  onSessionCreate: ((input: unknown) => void) | undefined,
   beforeResponse: ((path: string) => Effect.Effect<void>) | undefined,
 ) =>
   HttpClient.make((request, url) =>
@@ -171,15 +169,12 @@ const replayHttpClient = (
             ? new TextDecoder().decode(request.body.body)
             : undefined;
         const query = UrlParams.toRecord(UrlParams.fromInput(url.searchParams));
-        const operation = operationOf(
-          request.method,
-          url.pathname,
-          query,
-          raw === undefined ? undefined : decodeJson(raw),
-        );
+        const requestBody = raw === undefined ? undefined : decodeJson(raw);
+        const operation = operationOf(request.method, url.pathname, query, requestBody);
         // HTTP streams and requests use separate connections; deliver prior recorded inbound data before matching requests.
         if (operation.type !== "event.subscribe") await controller.untilInboundDelivered();
-        if (operation.type === "session.prompt") onPrompt?.(operation.input);
+        if (operation.type === "session.prompt") onPrompt?.(operation.input, requestBody);
+        if (operation.type === "session.create") onSessionCreate?.(operation.input);
         await controller.expectOutbound(operation);
         if (operation.type === "event.subscribe") {
           controller.exited = false;
@@ -226,10 +221,10 @@ const replayHttpClient = (
 export const replayServer = (
   transcript: ProviderReplayTranscript,
   options?: {
-    readonly external?: boolean;
     readonly processExit?: Effect.Effect<void>;
     readonly beforeResponse?: (path: string) => Effect.Effect<void>;
-    readonly onPrompt?: (input: unknown) => void;
+    readonly onPrompt?: (input: unknown, requestBody: unknown) => void;
+    readonly onSessionCreate?: (input: unknown) => void;
     readonly replayGate?: ProviderReplayGate;
     readonly borrowers?: { current: number };
   },
@@ -249,6 +244,7 @@ export const replayServer = (
           controller,
           options?.replayGate,
           options?.onPrompt,
+          options?.onSessionCreate,
           options?.beforeResponse,
         ),
       ),
@@ -257,8 +253,7 @@ export const replayServer = (
       ...(yield* opencode.connect({ baseUrl: BASE_URL, password: "replay" })),
       url: BASE_URL,
       version: transcript.version,
-      external: options?.external ?? false,
-      ...(options?.external ? {} : { processExit: options?.processExit ?? Effect.never }),
+      processExit: options?.processExit ?? Effect.never,
     };
     const borrowers = options?.borrowers;
     return OpenCode2Server.OpenCode2Server.of({
@@ -275,19 +270,16 @@ export const replayServer = (
                   borrowers.current -= 1;
                 }),
             ),
-      forget: Effect.void,
-      closeIdle: Effect.void,
-      connections: Stream.never,
     });
   });
 
 const makeReplayAdapter = (
   transcript: ProviderReplayTranscript,
   options?: {
-    readonly external?: boolean;
     readonly processExit?: Effect.Effect<void>;
     readonly beforeResponse?: (path: string) => Effect.Effect<void>;
-    readonly onPrompt?: (input: unknown) => void;
+    readonly onPrompt?: (input: unknown, requestBody: unknown) => void;
+    readonly onSessionCreate?: (input: unknown) => void;
     readonly replayGate?: ProviderReplayGate;
     readonly borrowers?: { current: number };
   },
@@ -326,7 +318,7 @@ function layerRegistry(
   options?: { readonly replayGate?: ProviderReplayGate },
 ) {
   return Layer.unwrap(
-    makeReplayAdapter(transcript, { external: true, ...options }).pipe(
+    makeReplayAdapter(transcript, options).pipe(
       Effect.map((adapter) => ProviderAdapterRegistry.layerFromAdapters([adapter])),
     ),
   ).pipe(
@@ -339,11 +331,11 @@ function layerRegistry(
 export const openCode2ReplayRuntime = (
   entries: ReadonlyArray<ProviderReplayEntry>,
   options?: {
-    readonly external?: boolean;
     readonly processExit?: Effect.Effect<void>;
     readonly beforeResponse?: (path: string) => Effect.Effect<void>;
     readonly version?: string;
-    readonly onPrompt?: (input: unknown) => void;
+    readonly onPrompt?: (input: unknown, requestBody: unknown) => void;
+    readonly onSessionCreate?: (input: unknown) => void;
     readonly borrowers?: { current: number };
     readonly replayGate?: ProviderReplayGate;
     readonly attachmentsDir?: string;

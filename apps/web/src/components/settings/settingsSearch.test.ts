@@ -82,9 +82,11 @@ describe("searchSettings", () => {
     }
   });
 
-  it("shows the Tools page in nav and search only when an environment has the Labs MCP gateway on", () => {
-    for (const enabled of [false, true]) {
-      const navPaths = settingsNavGroups(false, enabled).flatMap((group) => group.paths);
+  it("shows the Tools page in nav and search with or without secret providers", () => {
+    for (const hasSecretProvidersEnvironment of [false, true]) {
+      const navPaths = settingsNavGroups(hasSecretProvidersEnvironment).flatMap(
+        (group) => group.paths,
+      );
       const searchPaths = searchSettings(
         "mcp",
         filterAvailableSettingsSearchItems({
@@ -94,11 +96,11 @@ describe("searchSettings", () => {
           canManageLocalBackend: false,
           isWslSettingsRowVisible: false,
           hasThreadAutoSettlement: false,
-          hasMcpGatewayEnvironment: enabled,
+          hasSecretProvidersEnvironment,
         }),
       ).map((item) => item.to);
-      expect(navPaths.includes("/settings/tools")).toBe(enabled);
-      expect(searchPaths.includes("/settings/tools")).toBe(enabled);
+      expect(navPaths).toContain("/settings/tools");
+      expect(searchPaths).toContain("/settings/tools");
     }
   });
 
@@ -125,11 +127,9 @@ describe("searchSettings", () => {
 
     const gatedIds = new Set<string>([
       "follow-change-request-templates",
-      "git-fetch-interval",
       "network-access",
       "publish-agent-activity",
       "provider-health-check-interval",
-      "source-control-writer-model",
       "review-guide-model",
       "review-guide-instructions",
       "source-control-writing-style",
@@ -171,7 +171,6 @@ describe("searchSettings", () => {
       hasAgentFeedbackEnvironment: true,
       hasTextGeneratorsEnvironment: true,
       hasSecretProvidersEnvironment: true,
-      hasMcpGatewayEnvironment: true,
     }).filter((item) => item.to === "/settings/labs");
 
     const blockedInAllScope = labsItems
@@ -185,10 +184,8 @@ describe("searchSettings", () => {
   });
 
   it("opens commit writing targets from project and checkout scopes", () => {
-    for (const id of ["source-control-writing-style", "source-control-writer-model"]) {
-      const scope = getSettingsSearchTargetScope(id)!.scope;
-      expect(isSettingsSearchScopeAvailable(scope, "project")).toBe(true);
-      expect(isSettingsSearchScopeAvailable(scope, "checkout")).toBe(true);
-    }
+    const scope = getSettingsSearchTargetScope("source-control-writing-style")!.scope;
+    expect(isSettingsSearchScopeAvailable(scope, "project")).toBe(true);
+    expect(isSettingsSearchScopeAvailable(scope, "checkout")).toBe(true);
   });
 });

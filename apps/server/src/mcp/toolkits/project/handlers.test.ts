@@ -32,7 +32,6 @@ import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementSer
 import * as ServerConfig from "../../../config.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import * as Project from "../../../project/ProjectService.ts";
-import * as ProjectCloneTracker from "../../../project/ProjectCloneTracker.ts";
 import * as ManagedProjectFolders from "../../../project/ManagedProjectFolders.ts";
 import * as HandoffImport from "../../../peer/handoff/HandoffImport.ts";
 import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
@@ -47,7 +46,6 @@ const clientLaunchHarness = (input: {
   readonly runtimeModeCeiling: RuntimeMode;
   readonly linked?: boolean;
   readonly defaultRuntimeMode?: RuntimeMode;
-  readonly newWorktreesStartFromOrigin?: boolean;
   readonly defaultThreadEnvMode?: "local" | "worktree";
   readonly fallbackModel?: ModelSelection;
   readonly providers?: readonly ServerProvider[];
@@ -75,16 +73,12 @@ const clientLaunchHarness = (input: {
   const layerDependencies = Layer.mergeAll(
     Layer.mock(ProviderRegistry.ProviderRegistry)({
       getProviders: Effect.succeed(input.providers ?? []),
-      refreshWorkspaceSnapshot: () => Effect.succeed(input.providers ?? []),
     }),
     ServerSettings.layerTest({
       fallbackModelSelection: input.fallbackModel ?? null,
       ...(input.defaultRuntimeMode === undefined
         ? {}
         : { defaultRuntimeMode: input.defaultRuntimeMode }),
-      ...(input.newWorktreesStartFromOrigin === undefined
-        ? {}
-        : { newWorktreesStartFromOrigin: input.newWorktreesStartFromOrigin }),
       ...(input.defaultThreadEnvMode === undefined
         ? {}
         : { defaultThreadEnvMode: input.defaultThreadEnvMode }),
@@ -800,7 +794,6 @@ it.effect("a launch into a new worktree creates nothing when its base ref has no
             type: "worktree",
             baseRef,
             ...(branch === undefined ? {} : { branch }),
-            startFromOrigin: false,
           },
         })
         .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies));
@@ -1030,7 +1023,6 @@ const deletedProject = (id: ProjectId) => ({
   faviconPath: null,
   defaultModelSelection: null,
   defaultThreadEnvMode: null,
-  autoPull: false,
   projectIcon: null,
   scripts: [],
   createdAt: "2026-01-01T00:00:00.000Z",
@@ -1056,7 +1048,6 @@ it.effect("an agent cannot delete the built-in scratch project, even with force"
               return deletedProject(input.projectId);
             }),
         }),
-        Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({ discard: () => Effect.void }),
       ),
     );
     const toolkit = yield* ProjectToolkit.pipe(

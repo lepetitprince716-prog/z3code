@@ -463,7 +463,7 @@ it("takes the destination's default workspace when the draft switches machine by
       : project,
   );
   // The source's own default, never picked by the user.
-  store.setDraftThreadContext(draftId, { envMode: "local", startFromOrigin: false });
+  store.setDraftThreadContext(draftId, { envMode: "local" });
   await using screen = await render(
     <Harness
       input={{ ...input, automaticEnvironment: false, draftThread: store.getDraftSession(draftId) }}
@@ -484,7 +484,6 @@ it("keeps a workspace the user picked when the draft switches machine by hand", 
   // Picked by hand, even though it is also the source's default.
   store.setDraftThreadContext(draftId, {
     envMode: "local",
-    startFromOrigin: false,
     workspaceExplicit: true,
   });
   await using screen = await render(

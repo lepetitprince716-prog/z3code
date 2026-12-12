@@ -377,6 +377,22 @@ describe("CodexAdapterV2 native protocol logging", () => {
           },
         },
       });
+
+      writes.length = 0;
+      yield* protocolLogger({
+        direction: "outgoing",
+        stage: "decoded",
+        payload: { id: 5, method: "account/read", params: {} },
+      });
+      yield* protocolLogger({
+        direction: "incoming",
+        stage: "decoded",
+        payload: { id: 5, result: { account: { type: "chatgpt", email: "reader@example.com" } } },
+      });
+      assert.lengthOf(writes, 2);
+      const accountReply = JSON.stringify(writes[1]?.event);
+      assert.notInclude(accountReply, "reader@example.com");
+      assert.include(accountReply, '"email":"[REDACTED]"');
     }),
   );
 });

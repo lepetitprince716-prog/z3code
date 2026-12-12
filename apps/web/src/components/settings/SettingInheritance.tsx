@@ -1,3 +1,4 @@
+import { resolveEnvModeLabel } from "../BranchToolbar.logic";
 import { idleCompactionModeLabel } from "@t3tools/client-runtime/contract-labels";
 import {
   DEFAULT_SERVER_SETTINGS,
@@ -7,7 +8,6 @@ import {
   type ProjectFileBackedSettingKey,
   resolveEnvironmentMachineKind,
   type ServerSettings,
-  type WorktreeSubmodules,
 } from "@t3tools/contracts";
 import { CheckIcon, ChevronRightIcon, LayersIcon } from "lucide-react";
 import * as Equal from "effect/Equal";
@@ -17,7 +17,6 @@ import { m, type MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
 import type { EnvironmentPresentation } from "../../state/environments";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
-import { resolveEnvModeLabel, WORKTREE_SUBMODULES_LABELS } from "../BranchToolbar.logic";
 import { Button, InlineButton } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -65,11 +64,9 @@ function formatValue(
       ? resolve(msg("Never"))
       : key === "defaultModelSelection"
         ? resolve(msg("Automatic"))
-        : key === "sourceControlWriterModelSelection"
-          ? resolve(msg("Text generation model"))
-          : key === "defaultThreadEnvMode" || key === "worktreeSubmodules"
-            ? resolve(msg("Inherit"))
-            : resolve(msg("Not set"));
+        : key === "defaultThreadEnvMode" || key === "worktreeSubmodules"
+          ? resolve(msg("Inherit"))
+          : resolve(msg("Not set"));
   }
   if (typeof value === "boolean") {
     return value
@@ -92,9 +89,6 @@ function formatValue(
   if (typeof value === "string") {
     if (key === "defaultThreadEnvMode" && (value === "local" || value === "worktree")) {
       return resolveEnvModeLabel(value, resolve);
-    }
-    if (key === "worktreeSubmodules" && value in WORKTREE_SUBMODULES_LABELS) {
-      return resolve(WORKTREE_SUBMODULES_LABELS[value as WorktreeSubmodules]);
     }
     if (key === "idleCompaction" || key === "compactIdleThreads") {
       const mode = IdleCompactionMode.literals.find((candidate) => candidate === value);

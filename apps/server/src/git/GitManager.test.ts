@@ -8,8 +8,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import { expect } from "vite-plus/test";
 import * as ServerConfig from "../config.ts";
-import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
-import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
@@ -18,8 +16,6 @@ import * as GitManager from "./GitManager.ts";
 const layer = GitManager.layer.pipe(
   Layer.provideMerge(
     Layer.mergeAll(
-      Layer.mock(ProjectionStore.ProjectionStoreV2)({}),
-      Layer.mock(ProjectStore.ProjectStoreV2)({}),
       ServerSettings.ServerSettingsService.layerTest(),
       GitVcsDriver.layer.pipe(
         Layer.provide(VcsProcess.layer),

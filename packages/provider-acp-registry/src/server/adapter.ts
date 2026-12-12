@@ -45,7 +45,6 @@ import {
   acpRegistryLiveCatalogKey,
   normalizeAcpRegistryCommands,
   normalizeAcpRegistryLiveConfiguration,
-  normalizeAcpRegistryWebUrl,
 } from "./probe.ts";
 import * as AcpRegistrySupport from "./AcpRegistrySupport.ts";
 import * as AcpRegistryRuntimeCoordinator from "./AcpRegistryRuntimeCoordinator.ts";
@@ -88,6 +87,9 @@ export interface AcpRegistryAdapterV2Options {
     ChildProcessSpawner.ChildProcessSpawner | SecureRandom.SecureRandom | Scope.Scope
   >;
   readonly continuationRequests?: Parameters<typeof makeAcpAdapterV2>[0]["continuationRequests"];
+  readonly onSessionStarted?: (
+    started: AcpSessionRuntime.AcpSessionRuntimeStartResult,
+  ) => Effect.Effect<void>;
   readonly assertComplete?: Effect.Effect<void, EffectAcpErrors.AcpError>;
 }
 
@@ -157,7 +159,7 @@ function makeAcpRegistryRuntime(
           Effect.mapError(
             (cause) =>
               new EffectAcpErrors.AcpSpawnError({
-                command: options.settings.agentId || ACP_REGISTRY_PROVIDER,
+                command: options.settings.commandPath || ACP_REGISTRY_PROVIDER,
                 cause,
               }),
           ),
@@ -172,15 +174,22 @@ function makeAcpRegistryRuntime(
                   ...resolved.spawn,
                   env: { ...resolved.spawn.env, ...processEnvironment },
                 },
-          ...(options.settings.authMethodId ? { authMethodId: options.settings.authMethodId } : {}),
+          authenticateOnAuthRequired: false,
           customModels: readCustomModelEntries(options.settings.customModels).map(
             (entry) => entry.slug,
           ),
         }),
       );
-      return yield* Effect.service(AcpSessionRuntime.AcpSessionRuntime).pipe(
+      const runtime = yield* Effect.service(AcpSessionRuntime.AcpSessionRuntime).pipe(
         Effect.provide(context),
       );
+      return {
+        ...runtime,
+        start: () =>
+          runtime
+            .start()
+            .pipe(Effect.tap((started) => options.onSessionStarted?.(started) ?? Effect.void)),
+      };
     });
 }
 
@@ -195,58 +204,17 @@ export const makeAcpRegistryAdapterV2 = Effect.fn("makeAcpRegistryAdapterV2")(fu
   const runtimeCoordinator = Option.getOrUndefined(
     yield* Effect.serviceOption(AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator),
   );
-  const registryAgentId = options.settings.source === "local" ? "" : options.settings.agentId;
-  const startupKey =
-    options.settings.source === "local" ? `local:${options.instanceId}` : registryAgentId;
-  const isDevin = registryAgentId === "devin";
-  const isAntigravityCli =
-    options.settings.source === "local" &&
-    /^(?:agy|antigravity)(?:\.(?:exe|cmd|bat))?$/i.test(
-      options.settings.commandPath.split(/[\\/]/).pop() ?? "",
-    );
-  const isOmp =
-    options.settings.source === "local" &&
-    /^omp(\.exe|\.cmd)?$/i.test(options.settings.commandPath.split(/[\\/]/).pop() ?? "");
-  const isOpenCode =
-    registryAgentId === "opencode" ||
-    registryAgentId === "opencode-v2" ||
-    (options.settings.source === "local" &&
-      /^opencode(?:-v2)?(\.exe|\.cmd)?$/i.test(
-        options.settings.commandPath.split(/[\\/]/).pop() ?? "",
-      ));
-  // Local installs launch the `copilot` binary directly with no registry id.
-  const isCopilot =
-    registryAgentId === "github-copilot-cli" ||
-    (options.settings.source === "local" &&
-      /^copilot(\.exe|\.cmd)?$/i.test(options.settings.commandPath.split(/[\\/]/).pop() ?? ""));
-  const isKimi =
-    registryAgentId === "kimi-code" ||
-    (options.settings.source === "local" &&
-      /^kimi(\.exe|\.cmd)?$/i.test(options.settings.commandPath.split(/[\\/]/).pop() ?? ""));
-  const isClaude =
-    registryAgentId === "claude-acp" ||
-    (options.settings.source === "local" &&
-      /^claude-agent-acp(\.exe|\.cmd)?$/i.test(
-        options.settings.commandPath.split(/[\\/]/).pop() ?? "",
-      ));
-  const isDroid =
-    registryAgentId === "factory-droid" ||
-    (options.settings.source === "local" &&
-      /^(?:factory-)?droid(\.exe|\.cmd)?$/i.test(
-        options.settings.commandPath.split(/[\\/]/).pop() ?? "",
-      ));
-  const isGlm =
-    registryAgentId === "glm-acp-agent" ||
-    (options.settings.source === "local" &&
-      /^glm(?:-acp-agent)?(\.exe|\.cmd)?$/i.test(
-        options.settings.commandPath.split(/[\\/]/).pop() ?? "",
-      ));
-  const isVibe =
-    registryAgentId === "mistral-vibe" ||
-    (options.settings.source === "local" &&
-      /^(?:mistral-)?vibe(?:-acp)?(\.exe|\.cmd)?$/i.test(
-        options.settings.commandPath.split(/[\\/]/).pop() ?? "",
-      ));
+  const executable = options.settings.commandPath.split(/[\\/]/).pop() ?? "";
+  const isDevin = /^devin(?:-acp)?(?:\.(?:exe|cmd|bat))?$/i.test(executable);
+  const isAntigravityCli = /^(?:agy|antigravity)(?:\.(?:exe|cmd|bat))?$/i.test(executable);
+  const isOmp = /^omp(\.exe|\.cmd)?$/i.test(executable);
+  const isOpenCode = /^opencode(?:-v2)?(\.exe|\.cmd)?$/i.test(executable);
+  const isCopilot = /^copilot(\.exe|\.cmd)?$/i.test(executable);
+  const isKimi = /^kimi(\.exe|\.cmd)?$/i.test(executable);
+  const isClaude = /^claude-agent-acp(\.exe|\.cmd)?$/i.test(executable);
+  const isDroid = /^(?:factory-)?droid(\.exe|\.cmd)?$/i.test(executable);
+  const isGlm = /^glm(?:-acp-agent)?(\.exe|\.cmd)?$/i.test(executable);
+  const isVibe = /^(?:mistral-)?vibe(?:-acp)?(\.exe|\.cmd)?$/i.test(executable);
   const runtimeOptions = isClaude
     ? {
         ...options,
@@ -280,8 +248,7 @@ export const makeAcpRegistryAdapterV2 = Effect.fn("makeAcpRegistryAdapterV2")(fu
     ...(isAntigravityCli
       ? { wakeOnDetachedRequest: true, replyEndsWithUsageUpdate: true, deferMcpTools: "proxy" }
       : {}),
-    promptFailure: (cause) =>
-      acpRegistryPromptFailure(isVibe ? "mistral-vibe" : registryAgentId, cause),
+    promptFailure: (cause) => acpRegistryPromptFailure(isVibe ? "mistral-vibe" : "", cause),
     ...(isDroid
       ? { extractElicitationForm: extractDroidElicitationForm }
       : isOmp
@@ -415,19 +382,6 @@ export const makeAcpRegistryAdapterV2 = Effect.fn("makeAcpRegistryAdapterV2")(fu
               .publishLiveConfiguration(options.instanceId, published)
               .pipe(Effect.as(catalogKey.length > 0 ? catalogKey : null));
           },
-          onUrlElicitation: ({ elicitationId, url, message }) => {
-            const normalizedUrl = normalizeAcpRegistryWebUrl(url);
-            if (normalizedUrl === undefined || elicitationId.trim().length === 0) {
-              return Effect.succeed(false);
-            }
-            return runtimeCoordinator.requestUrlAuthentication(options.instanceId, {
-              elicitationId: elicitationId.trim().slice(0, 256),
-              url: normalizedUrl,
-              message: message.trim().slice(0, 1_024),
-            });
-          },
-          withRuntimeStartup: <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-            runtimeCoordinator.withForegroundStartup(startupKey, effect),
         }),
     ...(options.assertComplete === undefined ? {} : { assertComplete: options.assertComplete }),
   };
@@ -462,15 +416,15 @@ export type AcpRegistryAdapterV2DriverEnv =
   | ProviderEventLoggers.ProviderEventLoggers
   | ProviderHost.ProviderHost;
 
-export const AcpRegistryAdapterV2Driver: ProviderAdapterDriver<
-  AcpRegistrySettings,
-  AcpRegistryAdapterV2DriverEnv
-> = {
+export const AcpRegistryAdapterV2Driver = {
   driverKind: ACP_REGISTRY_PROVIDER,
   configSchema: AcpRegistrySettings,
   defaultConfig: (): AcpRegistrySettings => DEFAULT_ACP_REGISTRY_SETTINGS,
   create: Effect.fn("AcpRegistryAdapterV2Driver.create")(
-    function* (input: ProviderAdapterDriverCreateInput<AcpRegistrySettings>) {
+    function* (
+      input: ProviderAdapterDriverCreateInput<AcpRegistrySettings> &
+        Pick<AcpRegistryAdapterV2Options, "onSessionStarted">,
+    ) {
       const hostEnvironment = yield* HostProcess.Environment;
       const selfInvocation = yield* resolveSelfInvocation();
       const providerEventLoggers = yield* ProviderEventLoggers.ProviderEventLoggers;
@@ -480,6 +434,9 @@ export const AcpRegistryAdapterV2Driver: ProviderAdapterDriver<
         settings: { ...input.config, enabled: input.enabled },
         environment: yield* mergeProviderInstanceEnvironment(input.environment, hostEnvironment),
         selfInvocation,
+        ...(input.onSessionStarted === undefined
+          ? {}
+          : { onSessionStarted: input.onSessionStarted }),
         continuationRequests: yield* ProviderContinuationRequests.ProviderContinuationRequests,
         nativeLogging: (threadId) =>
           makeNativeLogger({
@@ -502,4 +459,4 @@ export const AcpRegistryAdapterV2Driver: ProviderAdapterDriver<
         ),
       ),
   ),
-};
+} satisfies ProviderAdapterDriver<AcpRegistrySettings, AcpRegistryAdapterV2DriverEnv>;

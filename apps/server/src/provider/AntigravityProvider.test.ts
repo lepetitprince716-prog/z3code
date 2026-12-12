@@ -8,11 +8,9 @@ import {
   ProviderInstanceId,
   ProviderSetupError,
   type RuntimeMode,
-  type ServerProviderUsageLimits,
 } from "@t3tools/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
@@ -139,8 +137,6 @@ const makeHarness = Effect.fn("makeAntigravityProviderHarness")(function* (
     readonly auth?: { readonly type: string; readonly label: string };
     readonly enabled?: boolean;
     readonly safe?: boolean;
-    readonly probeUsage?: Effect.Effect<ServerProviderUsageLimits>;
-    readonly usageAccess?: Effect.Effect<boolean>;
     readonly rememberedRuntimeModes?: ReadonlyArray<RuntimeMode>;
   } = {},
 ) {
@@ -157,8 +153,6 @@ const makeHarness = Effect.fn("makeAntigravityProviderHarness")(function* (
     {
       stampIdentity: (snapshot) => Effect.succeed({ ...snapshot, instanceId, driver }),
       ...(options.auth ? { auth: options.auth } : {}),
-      ...(options.probeUsage ? { probeUsage: options.probeUsage } : {}),
-      usageAccess: options.usageAccess ?? Effect.succeed(true),
       ...(options.rememberedRuntimeModes
         ? { rememberedRuntimeModes: options.rememberedRuntimeModes }
         : {}),
@@ -281,7 +275,6 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
         status: "disabled",
         auth: { status: "unknown" },
         models: [],
-        setup: { canAuthenticate: true, canInstall: true },
         showInteractionModeToggle: false,
         supportsConversationRollback: true,
         supportsTextGeneration: false,
@@ -311,13 +304,9 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
         const snapshot = yield* harness.provider.snapshot.getSnapshot;
         expect(snapshot).toMatchObject({
           installed: true,
-          status: "warning",
+          status: "ready",
           version: "1.5.12",
           auth: { status: "unknown", ...(auth ? { type: auth.type } : {}) },
-          message:
-            auth?.type === "gemini-api-key" || auth?.type === "agent-platform"
-              ? `Antigravity is installed. Connect with ${auth.label} to load models.`
-              : "Antigravity is installed. Google account access is not checked yet.",
           models: [],
         });
         expect(yield* Ref.get(harness.probeCalls)).toBe(1);
@@ -357,7 +346,7 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
       yield* harness.provider.onSessionStarted(started);
       expect(yield* supportedModes).toEqual(withoutAuto);
       yield* harness.provider.onSessionStarted(startedWithAuto);
-      yield* harness.provider.onSignedOut;
+      yield* harness.provider.onAuthRequired();
       expect(yield* supportedModes).toEqual(withoutAuto);
       const withAuto: ReadonlyArray<RuntimeMode> = [
         "approval-required",
@@ -403,38 +392,36 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
       });
       expect(snapshot.models).toEqual(buildAntigravityModelsFromSession(sessionSetupResult));
       expect(snapshot.slashCommands).toEqual(expectedCommands);
-      expect((yield* harness.provider.snapshotForCwd("/workspace")).slashCommands).toEqual(
-        expectedCommands,
-      );
+      expect(
+        snapshot.workspaceSnapshots?.find(({ cwd }) => cwd === "/workspace")?.slashCommands,
+      ).toEqual(expectedCommands);
       expect(yield* Ref.get(harness.probeCalls)).toBe(1);
     }),
   );
 
-  it.effect("clears all account metadata on sign-out and authentication failure", () =>
+  it.effect("clears all account metadata on authentication failure", () =>
     Effect.gen(function* () {
       const auth = { type: "gemini-api-key", label: "Gemini API key" };
       const harness = yield* makeHarness({ auth });
       yield* harness.initialize;
-      for (const clear of [harness.provider.onSignedOut, harness.provider.onAuthRequired]) {
-        yield* harness.provider.onSessionStarted(started, "/workspace");
-        yield* harness.provider.onAvailableCommands(commands, "/workspace");
-        yield* clear;
-        expect(yield* harness.provider.snapshot.getSnapshot).toMatchObject({
-          installed: true,
-          status: "warning",
-          auth: { status: "unauthenticated", type: auth.type, label: auth.label },
-          message: "Connect with Gemini API key to use Antigravity and load models.",
-          models: [],
-          slashCommands: [],
-          skills: [],
-          workspaceSnapshots: [],
-          supportsTextGeneration: false,
-        });
-        yield* harness.provider.onAvailableCommands(commands, "/workspace");
-        yield* harness.provider.onConfigOptionsUpdated([modelConfig]);
-        expect((yield* harness.provider.snapshotForCwd("/workspace")).slashCommands).toEqual([]);
-        expect((yield* harness.provider.snapshot.getSnapshot).models).toEqual([]);
-      }
+      yield* harness.provider.onSessionStarted(started, "/workspace");
+      yield* harness.provider.onAvailableCommands(commands, "/workspace");
+      yield* harness.provider.onAuthRequired();
+      expect(yield* harness.provider.snapshot.getSnapshot).toMatchObject({
+        installed: true,
+        status: "warning",
+        auth: { status: "unauthenticated", type: auth.type, label: auth.label },
+        message: "Connect with Gemini API key to use Antigravity and load models.",
+        models: [],
+        slashCommands: [],
+        skills: [],
+        workspaceSnapshots: [],
+        supportsTextGeneration: false,
+      });
+      yield* harness.provider.onAvailableCommands(commands, "/workspace");
+      yield* harness.provider.onConfigOptionsUpdated([modelConfig]);
+      expect((yield* harness.provider.snapshot.getSnapshot).workspaceSnapshots).toEqual([]);
+      expect((yield* harness.provider.snapshot.getSnapshot).models).toEqual([]);
       const refreshed = yield* harness.provider.snapshot.refresh;
       expect(refreshed.auth).toEqual({
         status: "unauthenticated",
@@ -587,18 +574,12 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
           options: [{ id: "low" }, { id: "medium" }],
         });
 
-        // A catalog probe records each model's default level and keeps the default model intact.
-        yield* harness.provider.onConfigOptionsUpdated(
-          [switchedToCarbon, thinking("medium", ["low", "medium", "high"])],
-          { fromCatalogProbe: true },
-        );
-        const probed = yield* harness.provider.snapshot.getSnapshot;
-        expect(probed.models.find((model) => model.slug === "neon")?.isDefault).toBe(true);
-        expect(
-          probed.models.find((model) => model.slug === "carbon")?.capabilities
-            ?.optionDescriptors?.[0],
-        ).toMatchObject({ id: "thought_level", currentValue: "medium" });
-
+        yield* harness.provider.onConfigOptionsUpdated([
+          switchedToCarbon,
+          thinking("medium", ["low", "medium", "high"]),
+        ]);
+        const reported = yield* harness.provider.snapshot.getSnapshot;
+        expect(reported.models.find((model) => model.slug === "neon")?.isDefault).toBe(true);
         // After a restart, resuming a session on another model at xhigh leaves unobserved
         // models and default identity unset so the registry retains the cached defaults.
         const restarted = yield* makeHarness();
@@ -615,7 +596,7 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
           { resumed: true },
         );
         const merged = mergeProviderSnapshot(
-          probed,
+          reported,
           yield* restarted.provider.snapshot.getSnapshot,
         );
         const mergedNeon = merged.models.find((model) => model.slug === "neon");
@@ -630,7 +611,6 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
         expect(mergedCarbon?.aliases).toBeUndefined();
         expect(mergedCarbon?.capabilities?.optionDescriptors?.[0]).toMatchObject({
           id: "thought_level",
-          currentValue: "medium",
         });
 
         // A later authoritative session start replaces the cached default model.
@@ -731,7 +711,7 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
     }),
   );
 
-  it.effect("keeps discovered workspace skills through session and command updates", () =>
+  it.effect("keeps workspace skills reported at session start through command updates", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness();
       yield* harness.initialize;
@@ -743,268 +723,24 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
           enabled: true,
         },
       ];
-      const discovered = yield* harness.provider.snapshotForCwd("/workspace", skills);
-      expect(discovered.skills).toEqual(skills);
-      yield* harness.provider.onSessionStarted(started, "/workspace");
+      yield* harness.provider.onSessionStarted(started, "/workspace", { skills });
       yield* harness.provider.onAvailableCommands(commands, "/workspace");
       const after = yield* harness.provider.snapshot.getSnapshot;
       expect(after.workspaceSnapshots?.find((entry) => entry.cwd === "/workspace")?.skills).toEqual(
         skills,
       );
-      expect((yield* harness.provider.snapshotForCwd("/workspace")).skills).toEqual(skills);
 
       const rescanned = [
         ...skills,
         { name: "review", path: "/workspace/.agent/skills/review", enabled: true },
       ];
-      yield* harness.provider.snapshotForCwd("/workspace", rescanned);
-      yield* harness.provider.onSessionStarted(started, "/workspace");
+      yield* harness.provider.onSessionStarted(started, "/workspace", { skills: rescanned });
       expect(
         (yield* harness.provider.snapshot.getSnapshot).workspaceSnapshots?.find(
           (entry) => entry.cwd === "/workspace",
         )?.skills,
       ).toEqual(rescanned);
     }),
-  );
-
-  it.effect(
-    "publishes limits, retains a successful read on failure, and clears them on sign-out",
-    () =>
-      Effect.gen(function* () {
-        const limits: ServerProviderUsageLimits = {
-          checkedAt: "2026-10-09T12:00:00.000Z",
-          windows: [
-            {
-              id: "3p-weekly",
-              kind: "weekly",
-              label: "Claude & GPT (shared) · Weekly",
-              usedPercent: 75,
-            },
-          ],
-        };
-        const usage = yield* Ref.make(limits);
-        const reads = yield* Ref.make(0);
-        const harness = yield* makeHarness({
-          probeUsage: Ref.update(reads, (count) => count + 1).pipe(Effect.andThen(Ref.get(usage))),
-        });
-        const published = yield* harness.nextPublish((snapshot) => !!snapshot.usageLimits);
-        yield* harness.initialize;
-        expect((yield* published)?.usageLimits).toEqual(limits);
-        // A health check inside the refresh interval does not launch agy again.
-        yield* Ref.set(harness.probe, Effect.succeed(initializeResult));
-        yield* harness.provider.snapshot.refresh;
-        expect(yield* Ref.get(reads)).toBe(1);
-        yield* TestClock.adjust("5 minutes");
-        // The second health check is the one the failed background read triggers.
-        const checks = yield* Ref.make(0);
-        const failedReadApplied = yield* Deferred.make<void>();
-        yield* Ref.set(
-          harness.probe,
-          Ref.updateAndGet(checks, (count) => count + 1).pipe(
-            Effect.tap((count) =>
-              count === 2 ? Deferred.succeed(failedReadApplied, undefined) : Effect.void,
-            ),
-            Effect.as(initializeResult),
-          ),
-        );
-
-        yield* Ref.set(usage, {
-          checkedAt: "2026-10-09T12:01:00.000Z",
-          windows: [],
-          unavailable: { reason: "probeFailed" },
-        });
-        yield* harness.provider.snapshot.refresh;
-        yield* Deferred.await(failedReadApplied);
-        expect((yield* harness.provider.snapshot.getSnapshot).usageLimits).toEqual(limits);
-        // Refreshes are serialized: this one waits out the failed read's republish, so only
-        // sign-out itself can clear the published limits below.
-        yield* harness.provider.snapshot.refresh;
-        const cleared = yield* harness.nextPublish((snapshot) => !snapshot.usageLimits);
-        yield* harness.provider.onSignedOut;
-        expect((yield* harness.provider.snapshot.getSnapshot).usageLimits).toBeUndefined();
-        // Subscribers see the old account's limits removed too, not only getSnapshot.
-        expect((yield* cleared)?.usageLimits).toBeUndefined();
-        yield* Ref.set(usage, {
-          checkedAt: "2026-10-09T12:02:00.000Z",
-          windows: [],
-          unavailable: { reason: "unsupported" },
-        });
-        const unsupported = yield* harness.nextPublish(
-          (snapshot) => snapshot.usageLimits?.unavailable?.reason === "unsupported",
-        );
-        yield* harness.provider.snapshot.refresh;
-        expect((yield* unsupported)?.usageLimits?.windows).toEqual([]);
-      }),
-  );
-
-  it.effect("only a user's limits refresh starts a quota read inside the interval", () =>
-    Effect.gen(function* () {
-      const limits = (usedPercent: number) =>
-        ({
-          checkedAt: "2026-10-09T12:00:00.000Z",
-          windows: [{ id: "gemini-weekly", kind: "weekly", label: "Gemini · Weekly", usedPercent }],
-        }) satisfies ServerProviderUsageLimits;
-      const reads = yield* Ref.make(0);
-      const usage = yield* Ref.make<Effect.Effect<ServerProviderUsageLimits>>(
-        Effect.succeed(limits(99)),
-      );
-      const harness = yield* makeHarness({
-        probeUsage: Ref.update(reads, (count) => count + 1).pipe(
-          Effect.andThen(Ref.get(usage)),
-          Effect.flatten,
-        ),
-      });
-      const published = yield* harness.nextPublish((snapshot) => !!snapshot.usageLimits);
-      yield* harness.initialize;
-      expect((yield* published)?.usageLimits).toEqual(limits(99));
-      yield* Ref.set(harness.probe, Effect.succeed(initializeResult));
-      const refreshUsage = harness.provider.snapshot.refreshUsage!;
-      // A read is forked, so each check yields to let one start.
-      const expectReads = (count: number) =>
-        Effect.yieldNow.pipe(
-          Effect.andThen(Ref.get(reads)),
-          Effect.map((actual) => expect(actual).toBe(count)),
-        );
-
-      // Each failed turn over quota asks again. After a completed read, none launches agy.
-      yield* refreshUsage();
-      yield* expectReads(1);
-      yield* refreshUsage();
-      yield* expectReads(1);
-
-      const readStarted = yield* Deferred.make<void>();
-      const readResult = yield* Deferred.make<ServerProviderUsageLimits>();
-      yield* Ref.set(
-        usage,
-        Deferred.succeed(readStarted, undefined).pipe(Effect.andThen(Deferred.await(readResult))),
-      );
-      const refreshed = yield* harness.nextPublish(
-        (snapshot) => snapshot.usageLimits?.windows[0]?.usedPercent === 100,
-      );
-      // Concurrent user refreshes share one read, and a later one joins it while it runs.
-      yield* Effect.all([refreshUsage({ fresh: true }), refreshUsage({ fresh: true })], {
-        concurrency: "unbounded",
-      });
-      yield* Deferred.await(readStarted);
-      yield* refreshUsage({ fresh: true });
-      yield* expectReads(2);
-      yield* Deferred.succeed(readResult, limits(100));
-      expect((yield* refreshed)?.usageLimits).toEqual(limits(100));
-      // Failed turns and health checks keep the interval after the user's read.
-      yield* refreshUsage();
-      yield* harness.provider.snapshot.refresh;
-      yield* expectReads(2);
-    }),
-  );
-
-  it.effect("reports ready and starts sessions while one shared quota read is pending", () =>
-    Effect.gen(function* () {
-      const reads = yield* Ref.make(0);
-      const readStarted = yield* Deferred.make<void>();
-      const readResult = yield* Deferred.make<ServerProviderUsageLimits>();
-      const harness = yield* makeHarness({
-        probeUsage: Ref.update(reads, (count) => count + 1).pipe(
-          Effect.andThen(Deferred.succeed(readStarted, undefined)),
-          Effect.andThen(Deferred.await(readResult)),
-        ),
-      });
-      const published = yield* harness.nextPublish((snapshot) => !!snapshot.usageLimits);
-      yield* harness.initialize;
-      yield* Deferred.await(readStarted);
-      yield* harness.provider.onSessionStarted(started, "/workspace");
-      yield* harness.provider.onSessionStarted(started, "/other");
-      const ready = yield* harness.provider.snapshot.getSnapshot;
-      expect(ready).toMatchObject({ status: "ready", auth: { status: "authenticated" } });
-      expect(ready.usageLimits).toBeUndefined();
-      expect(yield* Ref.get(reads)).toBe(1);
-      const limits = {
-        checkedAt: "2026-10-09T12:00:00.000Z",
-        windows: [{ id: "gemini-5h", kind: "session", label: "Gemini · 5-hour", usedPercent: 10 }],
-      } satisfies ServerProviderUsageLimits;
-      yield* Deferred.succeed(readResult, limits);
-      expect((yield* published)?.usageLimits).toEqual(limits);
-    }),
-  );
-
-  it.effect(
-    "revoked usage access blocks user refreshes and clears limits while a check hangs; a grant reads",
-    () =>
-      Effect.gen(function* () {
-        const limits = (usedPercent: number) =>
-          ({
-            checkedAt: "2026-10-09T12:00:00.000Z",
-            windows: [
-              { id: "gemini-weekly", kind: "weekly", label: "Gemini · Weekly", usedPercent },
-            ],
-          }) satisfies ServerProviderUsageLimits;
-        let allowed = true;
-        const reads = yield* Ref.make(0);
-        const usage = yield* Ref.make<Effect.Effect<ServerProviderUsageLimits>>(
-          Effect.succeed(limits(10)),
-        );
-        const harness = yield* makeHarness({
-          usageAccess: Effect.sync(() => allowed),
-          probeUsage: Ref.update(reads, (count) => count + 1).pipe(
-            Effect.andThen(Ref.get(usage)),
-            Effect.flatten,
-          ),
-        });
-        const published = yield* harness.nextPublish((snapshot) => !!snapshot.usageLimits);
-        yield* harness.initialize;
-        expect((yield* published)?.usageLimits).toEqual(limits(10));
-
-        // Past the throttle, a health check starts a read that is still running at revocation.
-        yield* TestClock.adjust("5 minutes");
-        const readStarted = yield* Deferred.make<void>();
-        const readResult = yield* Deferred.make<ServerProviderUsageLimits>();
-        yield* Ref.set(
-          usage,
-          Deferred.succeed(readStarted, undefined).pipe(Effect.andThen(Deferred.await(readResult))),
-        );
-        yield* Ref.set(harness.probe, Effect.succeed(initializeResult));
-        yield* harness.provider.snapshot.refresh;
-        yield* Deferred.await(readStarted);
-        // The next health check hangs and holds the refresh lock.
-        const hungCheck = yield* Deferred.make<EffectAcpSchema.InitializeResponse, ProbeError>();
-        yield* Ref.set(harness.probe, Deferred.await(hungCheck));
-        const hungRefresh = yield* harness.provider.snapshot.refresh.pipe(Effect.forkChild);
-        yield* Effect.yieldNow;
-
-        allowed = false;
-        const denied = yield* harness.nextPublish(
-          (snapshot) => snapshot.usageLimits?.needsUsageAccess === true,
-        );
-        const refreshUsage = harness.provider.snapshot.refreshUsage!;
-        // Forked and fresh, as the registry runs it when the permission changes.
-        yield* refreshUsage({ fresh: true }).pipe(Effect.forkChild);
-        expect((yield* denied)?.usageLimits?.windows).toEqual([]);
-        // Neither the read nor the check from before the revocation can restore limits.
-        yield* Deferred.succeed(readResult, limits(20));
-        yield* Deferred.succeed(hungCheck, initializeResult);
-        expect((yield* Fiber.join(hungRefresh)).usageLimits).toMatchObject({
-          windows: [],
-          needsUsageAccess: true,
-        });
-        expect(yield* Ref.get(reads)).toBe(2);
-        // A user's refresh cannot read while access is denied.
-        yield* refreshUsage({ fresh: true });
-        yield* Effect.yieldNow;
-        expect(yield* Ref.get(reads)).toBe(2);
-
-        // Still inside the throttle of the last read, a new grant reads again.
-        allowed = true;
-        yield* Ref.set(usage, Effect.succeed(limits(30)));
-        const fresh = yield* harness.nextPublish(
-          (snapshot) => snapshot.usageLimits?.windows[0]?.usedPercent === 30,
-        );
-        yield* refreshUsage({ fresh: true });
-        expect((yield* fresh)?.usageLimits).toEqual(limits(30));
-        expect(yield* Ref.get(reads)).toBe(3);
-        // Automatic refreshes keep the interval again.
-        yield* refreshUsage();
-        yield* Effect.yieldNow;
-        expect(yield* Ref.get(reads)).toBe(3);
-      }),
   );
 });
 
@@ -1043,7 +779,7 @@ it.layer(makeLayerTest(true))("Antigravity periodic health checks", (it) => {
         ),
       );
       yield* TestClock.adjust("5 minutes");
-      yield* harness.provider.onSignedOut;
+      yield* harness.provider.onAuthRequired();
       yield* Deferred.succeed(failProbe, undefined);
       yield* TestClock.adjust("30 seconds");
 

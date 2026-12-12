@@ -51,7 +51,6 @@ export function useComposerMenuItems({
   selectedProviderSkills,
   selectedProviderSlashCommands,
   showSkillsInSlashMenu,
-  workspaceSkillsScanning,
   questionAttachmentTarget,
   modelMentions,
 }: {
@@ -68,7 +67,6 @@ export function useComposerMenuItems({
   readonly selectedProviderSkills: ServerProvider["skills"];
   readonly selectedProviderSlashCommands: ServerProvider["slashCommands"];
   readonly showSkillsInSlashMenu: boolean;
-  readonly workspaceSkillsScanning: boolean;
   readonly questionAttachmentTarget: DraftId | null;
   readonly modelMentions: {
     readonly instanceEntries: ReadonlyArray<ProviderInstanceEntry>;
@@ -255,10 +253,7 @@ export function useComposerMenuItems({
     }
     return [];
   })();
-  const isLoading =
-    (composerTriggerKind === "path" && workspaceEntries.isPending) ||
-    ((composerTriggerKind === "skill" || composerTriggerKind === "slash-command") &&
-      workspaceSkillsScanning);
+  const isLoading = composerTriggerKind === "path" && workspaceEntries.isPending;
   const emptyState = (() => {
     if (composerTriggerKind === "skill") {
       return gt`No skills found. Try / to browse provider commands.`;

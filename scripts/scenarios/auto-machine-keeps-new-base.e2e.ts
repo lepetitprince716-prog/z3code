@@ -1,8 +1,6 @@
 import { expect } from "e2e";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 
-import { T3_HOME } from "../e2e.config.ts";
 import { SECOND_HOME, startSecondServer } from "./second-server.ts";
 import { run } from "./shell.ts";
 import { makeState, rpcClient, runPromise, test, WEB } from "./t3.ts";
@@ -16,26 +14,10 @@ test(
       "t3.json": JSON.stringify({ defaultThreadEnvMode: "worktree" }),
     };
     await t3.project("demo", repository);
-    const configure = (home: string, origin: string) =>
-      runPromise(
-        Effect.scoped(
-          Effect.gen(function* () {
-            const client = yield* rpcClient(home, origin);
-            yield* client["server.updateSettings"]({
-              patch: {
-                newWorktreesStartFromOrigin: false,
-                automaticGitFetchInterval: Duration.zero,
-              },
-            });
-          }),
-        ),
-      );
-    await configure(T3_HOME, app.baseUrl ?? "");
     const second = makeState(SECOND_HOME);
     const server = startSecondServer(app.baseUrl ?? "");
     try {
       const { host, token } = await server.ready;
-      await configure(SECOND_HOME, host);
       const destination = await second.state.project("demo", repository);
       const git = (...args: string[]) => runPromise(run("git", args, { cwd: destination }));
       await git("branch", "-m", "destination-base");

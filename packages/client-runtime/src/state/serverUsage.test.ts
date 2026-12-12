@@ -36,7 +36,6 @@ import * as Persistence from "../platform/persistence.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import type { RpcSession } from "../rpc/session.ts";
 import { EnvironmentQueryStore } from "./queryPersistence.ts";
-import { runAtomCommand } from "./runtime.ts";
 import { createServerEnvironmentAtoms } from "./server.ts";
 
 const TARGET = new PrimaryConnectionTarget({
@@ -57,8 +56,6 @@ const CONFIG = {
   environment: { serverVersion: "0.0.1", capabilities: {} },
   providers: [] as ServerConfig["providers"],
 } as ServerConfig;
-
-const PRICING = { status: "unavailable" as const, source: "test", fetchedAt: null, knownModels: 0 };
 
 const cursorSource = (refreshing: boolean): UsageSource => ({
   fingerprint: {
@@ -91,7 +88,6 @@ const makeHarness = Effect.fn("ServerUsageTest.makeHarness")(function* (
   let requests = 0;
   const inputs: UsageSummaryInput[] = [];
   const client = {
-    [WS_METHODS.serverRefreshUsageRates]: () => Effect.succeed(PRICING),
     [WS_METHODS.subscribeServerConfig]: () =>
       Stream.concat(
         Stream.make({ version: 1 as const, type: "snapshot" as const, config: CONFIG }),
@@ -128,7 +124,6 @@ const makeHarness = Effect.fn("ServerUsageTest.makeHarness")(function* (
             },
           ],
           sources: sources(input),
-          pricing: PRICING,
           scanDurationMs: 0,
         } satisfies UsageSummary;
       }),
@@ -378,22 +373,6 @@ it.effect(
       yield* Deferred.succeed(releaseLive, undefined);
       yield* settledSummary(second.registry, secondSummary);
 
-      // Explicit refresh via refreshUsageRates forces the next read to omit maxStaleMs.
-      yield* Effect.promise(() =>
-        runAtomCommand(second.registry, second.atoms.refreshUsageRates, {
-          environmentId: TARGET.environmentId,
-          input: {},
-        }),
-      );
-      second.registry.refresh(secondSummary);
-      yield* AtomRegistry.toStream(second.registry, secondSummary).pipe(
-        Stream.filter(
-          (result) =>
-            AsyncResult.isSuccess(result) && !result.waiting && second.inputs().length >= 2,
-        ),
-        Stream.runHead,
-      );
-      expect(second.inputs()[1]?.maxStaleMs).toBeUndefined();
       unmountSecond();
 
       // Hourly windows are not persisted to EnvironmentQueryStore.
@@ -409,36 +388,5 @@ it.effect(
       yield* Effect.yieldNow;
       expect(saved.size).toBe(savedBeforeHourly);
       unmountHourly();
-
-      // Forced refresh disables maxStaleMs on both the initial read and any refreshing follow-up.
-      const forcedHarness = yield* makeRefreshingHarness(Effect.void);
-      const forcedSummary = forcedHarness.summary({ ...INPUT, maxStaleMs: 30_000 });
-      const unmountForced = forcedHarness.registry.mount(forcedSummary);
-      yield* settledSummary(forcedHarness.registry, forcedSummary);
-      const countBeforeForced = forcedHarness.inputs().length;
-      yield* Effect.promise(() =>
-        runAtomCommand(forcedHarness.registry, forcedHarness.atoms.refreshUsageRates, {
-          environmentId: TARGET.environmentId,
-          input: {},
-        }),
-      );
-      forcedHarness.registry.refresh(forcedSummary);
-      yield* AtomRegistry.toStream(forcedHarness.registry, forcedSummary).pipe(
-        Stream.filter(
-          (result) =>
-            AsyncResult.isSuccess(result) &&
-            !result.waiting &&
-            forcedHarness.inputs().length >= countBeforeForced + 2,
-        ),
-        Stream.runHead,
-      );
-      const forcedCalls = forcedHarness.inputs().slice(countBeforeForced);
-      expect(
-        forcedCalls.map(({ awaitRefresh, maxStaleMs }) => ({ awaitRefresh, maxStaleMs })),
-      ).toEqual([
-        { awaitRefresh: undefined, maxStaleMs: undefined },
-        { awaitRefresh: true, maxStaleMs: undefined },
-      ]);
-      unmountForced();
     }),
 );

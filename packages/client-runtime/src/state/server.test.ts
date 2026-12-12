@@ -2,7 +2,9 @@ import {
   EnvironmentId,
   ServerSelfUpdateError,
   ProviderInstanceId,
+  ProviderDriverKind,
   UsageDay,
+  USAGE_CONTRACT_VERSION,
   type ServerConfig,
   type ServerConfigStreamEvent,
   type ServerLifecycleLegacyThreadMigrationPayload,
@@ -50,14 +52,11 @@ import type { RpcSession } from "../rpc/session.ts";
 import {
   createServerEnvironmentAtoms,
   diagnosticsHistorySinceTimestamp,
-  type FetchedMachineCatalog,
   hydrateUsageSummary,
   makeEnvironmentServerWelcomeState,
   makeEnvironmentServerConfigState,
   mergeIncrementalDiagnosticsBuckets,
   isLegacyUpdateHandoffLoss,
-  recordFetchedWorkspaceSnapshot,
-  withFetchedWorkspaceSnapshots,
   matchesServerUpdateReadyEvent,
   nudgeReconnectDuringUpdateRestart,
   resolveServerConfigValue,
@@ -69,7 +68,6 @@ import {
   waitForDesktopUpdateTarget,
 } from "./server.ts";
 import { errorDisplayMessage, errorI18nMessage } from "../errors/translatable.ts";
-import { bumpMcpGatewayRevision } from "./mcpGatewayRevision.ts";
 import { runAtomCommand } from "./runtime.ts";
 
 const CONFIG = {
@@ -379,145 +377,7 @@ it("keeps a running server update after the screen showing it closes", () => {
   registry.dispose();
 });
 
-const makeConfigPersistenceHarness = Effect.fn("test.makeConfigPersistenceHarness")(function* (
-  saveServerConfig: Persistence.EnvironmentCacheStore["Service"]["saveServerConfig"],
-  machineCatalogs?: Stream.Stream<ReadonlyArray<FetchedMachineCatalog>>,
-) {
-  const events = yield* Queue.unbounded<ServerConfigStreamEvent>();
-  const client = {
-    [WS_METHODS.subscribeServerConfig]: () => Stream.fromQueue(events),
-  } as unknown as WsRpcProtocolClient;
-  const supervisor = EnvironmentSupervisor.EnvironmentSupervisor.of({
-    target: TARGET,
-    state: yield* SubscriptionRef.make(AVAILABLE_CONNECTION_STATE),
-    session: yield* SubscriptionRef.make(Option.some(session(client))),
-    prepared: yield* SubscriptionRef.make(Option.none<PreparedConnection>()),
-    connect: Effect.void,
-    disconnect: Effect.void,
-    retryNow: Effect.void,
-  });
-  const cache = Persistence.EnvironmentCacheStore.of({
-    loadShell: () => Effect.succeedNone,
-    saveShell: () => Effect.void,
-    loadThread: () => Effect.succeedNone,
-    saveThread: () => Effect.void,
-    removeThread: () => Effect.void,
-    loadServerConfig: () =>
-      Effect.succeedSome({ ...CONFIG, keybindingsConfigPath: "/cached/keybindings.json" }),
-    saveServerConfig,
-    loadVcsRefs: () => Effect.succeedNone,
-    saveVcsRefs: () => Effect.void,
-    removeVcsRefs: () => Effect.void,
-    clearVcsRefs: () => Effect.void,
-    clear: () => Effect.void,
-  });
-  const state = yield* makeEnvironmentServerConfigState(
-    { environmentThemes: true, usageLimitSources: true },
-    machineCatalogs,
-  ).pipe(
-    Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
-    Effect.provideService(Persistence.EnvironmentCacheStore, cache),
-  );
-  const send = Effect.fn("test.sendConfigEvent")(function* (event: ServerConfigStreamEvent) {
-    yield* Queue.offer(events, event);
-    return yield* SubscriptionRef.changes(state).pipe(
-      Stream.filter(Option.isSome),
-      Stream.map((value) => value.value),
-      Stream.filter((projection) => projection.latestEvent === event),
-      Stream.runHead,
-      Effect.map(Option.getOrThrow),
-    );
-  });
-  return { send, state };
-});
-
 describe("server state projection", () => {
-  it.effect("caches the lists a cwd snapshot loaded for a catalog digest", () =>
-    Effect.gen(function* () {
-      const saved = yield* Ref.make<ReadonlyArray<ServerConfig>>([]);
-      const catalogs = yield* Queue.unbounded<ReadonlyArray<FetchedMachineCatalog>>();
-      const instanceId = ProviderInstanceId.make("claudeAgent");
-      const otherInstanceId = ProviderInstanceId.make("codex");
-      const thirdInstanceId = ProviderInstanceId.make("cursor");
-      const slashCommands = [{ name: "compact" }];
-      // What the server sends: a digest in place of the two lists.
-      const snapshot = (catalogDigest = "d1") =>
-        snapshotEvent({
-          ...CONFIG,
-          providers: [
-            { instanceId, slashCommands: [], skills: [], catalogDigest },
-            { instanceId: otherInstanceId, slashCommands: [], skills: [], catalogDigest: "c1" },
-            { instanceId: thirdInstanceId, slashCommands: [], skills: [], catalogDigest: "t1" },
-          ],
-        } as unknown as ServerConfig);
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          const h = yield* makeConfigPersistenceHarness(
-            (_id, config) => Ref.update(saved, (values) => [...values, config]),
-            Stream.fromQueue(catalogs),
-          );
-          yield* h.send(snapshot());
-          yield* Queue.offer(catalogs, [{ instanceId, digest: "d1", slashCommands, skills: [] }]);
-          const loaded = yield* SubscriptionRef.changes(h.state).pipe(
-            Stream.map((value) => Option.getOrThrow(value).config.providers[0]),
-            Stream.filter((provider) => provider?.loadedCatalogDigest === "d1"),
-            Stream.runHead,
-          );
-          expect(Option.getOrThrow(loaded)?.slashCommands).toEqual(slashCommands);
-
-          yield* TestClock.adjust("10 seconds");
-          expect((yield* Ref.get(saved)).at(-1)?.providers[0]).toMatchObject({
-            slashCommands,
-            loadedCatalogDigest: "d1",
-          });
-
-          // A reconnect sends the digest again, and the loaded lists stay.
-          const reconnected = yield* h.send(snapshot());
-          expect(reconnected.config.providers[0]).toMatchObject({
-            slashCommands,
-            loadedCatalogDigest: "d1",
-          });
-
-          // A reply for an older catalog that lands late does not replace the current lists.
-          const late = { instanceId, digest: "d0", slashCommands: [{ name: "old" }], skills: [] };
-          yield* Queue.offer(catalogs, [late]);
-          yield* Queue.offer(catalogs, [
-            late,
-            { instanceId: otherInstanceId, digest: "c1", slashCommands: [], skills: [] },
-          ]);
-          const settled = yield* SubscriptionRef.changes(h.state).pipe(
-            Stream.map((value) => Option.getOrThrow(value).config.providers),
-            Stream.filter((providers) => providers[1]?.loadedCatalogDigest === "c1"),
-            Stream.runHead,
-          );
-          expect(Option.getOrThrow(settled)[0]).toMatchObject({
-            slashCommands,
-            loadedCatalogDigest: "d1",
-          });
-
-          // A reply for a newer catalog can land before the config names its digest. It is
-          // kept, and applies when the config does.
-          const newer = { instanceId, digest: "d2", slashCommands: [{ name: "new" }], skills: [] };
-          yield* Queue.offer(catalogs, [
-            newer,
-            { instanceId: thirdInstanceId, digest: "t1", slashCommands: [], skills: [] },
-          ]);
-          const kept = yield* SubscriptionRef.changes(h.state).pipe(
-            Stream.map((value) => Option.getOrThrow(value).config.providers),
-            Stream.filter((providers) => providers[2]?.loadedCatalogDigest === "t1"),
-            Stream.runHead,
-          );
-          expect(Option.getOrThrow(kept)[0]).toMatchObject({ loadedCatalogDigest: "d1" });
-          const advanced = yield* h.send(snapshot("d2"));
-          expect(advanced.config.providers[0]).toMatchObject({
-            slashCommands: newer.slashCommands,
-            loadedCatalogDigest: "d2",
-          });
-        }),
-      );
-    }),
-  );
-
   it("only treats a legacy transport interruption as an unacknowledged handoff", () => {
     expect(isLegacyUpdateHandoffLoss(Cause.interrupt(1))).toBe(true);
     expect(
@@ -742,114 +602,6 @@ describe("server state projection", () => {
     ).toBe(live);
   });
 
-  it("merges fetched workspace snapshots only from servers that omit them", () => {
-    const claude = ProviderInstanceId.make("claudeAgent");
-    const codex = ProviderInstanceId.make("codex");
-    const snapshot = (cwd: string, command: string) => ({
-      cwd,
-      checkedAt: "2026-10-25T00:00:00.000Z",
-      slashCommands: [{ name: command }],
-      skills: [],
-    });
-    const provider = (
-      instanceId: ProviderInstanceId,
-      workspaceSnapshots?: ReadonlyArray<ReturnType<typeof snapshot>>,
-      slashCommands: ReadonlyArray<{ readonly name: string }> = [],
-    ) =>
-      ({
-        instanceId,
-        enabled: true,
-        slashCommands,
-        skills: [],
-        ...(workspaceSnapshots ? { workspaceSnapshots } : {}),
-      }) as unknown as ServerConfig["providers"][number];
-    const configWith = (onDemand: boolean, providers: ServerConfig["providers"]) =>
-      ({
-        ...CONFIG,
-        environment: { capabilities: { providerWorkspaceSnapshotsOnDemand: onDemand } },
-        providers,
-      }) as unknown as ServerConfig;
-    const claudeA = snapshot("/a", "claude");
-    const record = (
-      current: Parameters<typeof recordFetchedWorkspaceSnapshot>[0],
-      instanceId: ProviderInstanceId,
-      fresh: boolean,
-      reply: ServerConfig["providers"],
-    ) =>
-      recordFetchedWorkspaceSnapshot(
-        current,
-        { instanceId, cwd: "/a", fresh },
-        reply,
-        provider(instanceId),
-      );
-
-    let fetched = record([], claude, false, [provider(claude, [claudeA])]);
-    fetched = record(fetched, codex, false, [provider(codex, [snapshot("/a", "codex")])]);
-    const merged = withFetchedWorkspaceSnapshots(
-      configWith(true, [provider(claude), provider(codex)]),
-      fetched,
-    );
-    expect(merged.providers[0]?.workspaceSnapshots).toEqual([claudeA]);
-    // An unchanged answer keeps the cache, so config readers do not re-render.
-    expect(
-      record(fetched, claude, false, [
-        provider(claude, [JSON.parse(JSON.stringify(claudeA)) as typeof claudeA]),
-      ]),
-    ).toBe(fetched);
-
-    // Health checks and usage updates leave the snapshot in place.
-    expect(
-      withFetchedWorkspaceSnapshots(
-        configWith(true, [
-          { ...provider(claude), checkedAt: "2026-10-25T00:09:00.000Z", usageLimits: {} },
-        ] as unknown as ServerConfig["providers"]),
-        fetched,
-      ).providers[0]?.workspaceSnapshots,
-    ).toEqual([claudeA]);
-
-    // New provider-wide commands, such as a live session's, retire the old snapshot.
-    expect(
-      withFetchedWorkspaceSnapshots(
-        configWith(true, [provider(claude, undefined, [{ name: "live" }])]),
-        fetched,
-      ).providers[0]?.workspaceSnapshots,
-    ).toBeUndefined();
-
-    // A server rescan that changed the skills retires the snapshot fetched before it.
-    expect(
-      withFetchedWorkspaceSnapshots(
-        configWith(true, [
-          { ...provider(claude), workspaceRescannedAt: "2026-10-25T00:09:00.000Z" },
-        ] as unknown as ServerConfig["providers"]),
-        fetched,
-      ).providers[0]?.workspaceSnapshots,
-    ).toBeUndefined();
-
-    // A catalog digest stands for the lists: loading them keeps the snapshot, a new digest retires it.
-    const digested = (catalogDigest: string, slashCommands: ReadonlyArray<{ name: string }> = []) =>
-      ({ ...provider(claude, undefined, slashCommands), catalogDigest }) as ReturnType<
-        typeof provider
-      >;
-    const fetchedByDigest = recordFetchedWorkspaceSnapshot(
-      [],
-      { instanceId: claude, cwd: "/a", fresh: false },
-      [provider(claude, [claudeA])],
-      digested("d1"),
-    );
-    const snapshotsFor = (current: ReturnType<typeof provider>) =>
-      withFetchedWorkspaceSnapshots(configWith(true, [current]), fetchedByDigest).providers[0]
-        ?.workspaceSnapshots;
-    expect(snapshotsFor(digested("d1", [{ name: "loaded" }]))).toEqual([claudeA]);
-    expect(snapshotsFor(digested("d2"))).toBeUndefined();
-
-    // Older servers send every snapshot and every drop; their config stands.
-    const legacy = configWith(false, [provider(claude)]);
-    expect(withFetchedWorkspaceSnapshots(legacy, fetched)).toBe(legacy);
-
-    // A fresh scan drops the cwd's other provider snapshots, as the server does.
-    expect(record(fetched, claude, true, [])).toEqual([]);
-  });
-
   it.effect.each([true, false])(
     "starts from cached configuration and writes only a changed live projection (changed: %s)",
     (changed) =>
@@ -892,7 +644,30 @@ describe("server state projection", () => {
             expect(Option.getOrThrow(yield* SubscriptionRef.get(state)).config).toBe(CONFIG);
 
             const live = changed
-              ? { ...CONFIG, keybindingsConfigPath: "/live/keybindings.json" }
+              ? {
+                  ...CONFIG,
+                  keybindingsConfigPath: "/live/keybindings.json",
+                  providers: [
+                    {
+                      instanceId: ProviderInstanceId.make("codex"),
+                      driver: ProviderDriverKind.make("codex"),
+                      enabled: true,
+                      installed: true,
+                      version: "1.0.0",
+                      status: "ready" as const,
+                      auth: {
+                        status: "authenticated" as const,
+                        type: "chatgpt",
+                        email: "reader@example.com",
+                        label: "Pro",
+                      },
+                      checkedAt: "2026-04-11T00:00:00.000Z",
+                      models: [],
+                      slashCommands: [],
+                      skills: [],
+                    },
+                  ],
+                }
               : CONFIG;
             yield* Queue.offer(events, snapshotEvent(live));
             const projected = yield* SubscriptionRef.changes(state).pipe(
@@ -911,6 +686,7 @@ describe("server state projection", () => {
         const saved = yield* Queue.poll(savedConfigs);
         if (changed) {
           expect(Option.getOrThrow(saved).keybindingsConfigPath).toBe("/live/keybindings.json");
+          expect(Option.getOrThrow(saved).providers[0]?.auth).toEqual({ status: "authenticated" });
         } else {
           expect(Option.isNone(saved)).toBe(true);
         }
@@ -1403,144 +1179,6 @@ describe("live host resources", () => {
   );
 });
 
-describe("MCP gateway query inputs", () => {
-  it.effect(
-    "refreshes the MCP gateway listing on configuration and sign-in changes using one lifecycle subscription",
-    () =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          let lifecycleCalls = 0;
-          let gatewayCalls = 0;
-          const client = {
-            [WS_METHODS.subscribeServerConfig]: () => Stream.never,
-            [WS_METHODS.subscribeServerLifecycle]: () => {
-              lifecycleCalls += 1;
-              return Stream.never;
-            },
-            [WS_METHODS.mcpGatewayServers]: () =>
-              Effect.sync(() => {
-                gatewayCalls += 1;
-                return { enabled: true, servers: [] };
-              }),
-            [WS_METHODS.mcpGatewaySignInComplete]: () => Effect.succeed({ signedIn: true }),
-          } as unknown as WsRpcProtocolClient;
-          const supervisor = EnvironmentSupervisor.EnvironmentSupervisor.of({
-            target: TARGET,
-            state: yield* SubscriptionRef.make<SupervisorConnectionState>({
-              ...AVAILABLE_CONNECTION_STATE,
-              phase: "connected",
-            }),
-            session: yield* SubscriptionRef.make(Option.some(session(client))),
-            prepared: yield* SubscriptionRef.make(Option.none<PreparedConnection>()),
-            connect: Effect.void,
-            disconnect: Effect.void,
-            retryNow: Effect.void,
-          });
-          const run: EnvironmentRegistry.EnvironmentRegistry["Service"]["run"] = (_id, effect) =>
-            Effect.provideService(effect, EnvironmentSupervisor.EnvironmentSupervisor, supervisor);
-          const runStream: EnvironmentRegistry.EnvironmentRegistry["Service"]["runStream"] = (
-            _id,
-            stream,
-          ) =>
-            Stream.provideService(stream, EnvironmentSupervisor.EnvironmentSupervisor, supervisor);
-          const environments = EnvironmentRegistry.EnvironmentRegistry.of({
-            run,
-            runStream,
-            followStream: runStream,
-            stateChanges: () => Stream.never,
-            retryNow: () => Effect.void,
-          } as unknown as EnvironmentRegistry.EnvironmentRegistry["Service"]);
-          const runtime = Atom.runtime(
-            Layer.mergeAll(
-              Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environments),
-              Layer.succeed(RpcPermissionGuard, { authorize: () => Effect.void }),
-              Layer.succeed(Persistence.EnvironmentCacheStore, {
-                loadServerConfig: () => Effect.succeedNone,
-              } as unknown as Persistence.EnvironmentCacheStore["Service"]),
-            ),
-          );
-          const baseConfig = {
-            ...CONFIG,
-            settings: {
-              defaultAutoPull: false,
-              mcpGatewayEnabled: true,
-              mcpServers: {
-                linear: {
-                  enabled: true,
-                  transport: { type: "http", url: "https://mcp.linear.app/v1" },
-                },
-              },
-            },
-          } as unknown as ServerConfig;
-          const configAtom = Atom.make<ServerConfig | null>(baseConfig).pipe(Atom.keepAlive);
-          const atoms = createServerEnvironmentAtoms(runtime, {
-            initialConfigValueAtom: () => configAtom,
-          });
-          const registry = yield* Effect.acquireRelease(Effect.sync(AtomRegistry.make), (value) =>
-            Effect.sync(() => value.dispose()),
-          );
-
-          const gatewayAtom = atoms.mcpGatewayServers({
-            environmentId: TARGET.environmentId,
-            input: {},
-          });
-          const unmounts = [
-            registry.mount(atoms.welcome({ environmentId: TARGET.environmentId, input: {} })),
-            registry.mount(atoms.updateOutcome({ environmentId: TARGET.environmentId, input: {} })),
-            registry.mount(
-              atoms.legacyThreadMigration({ environmentId: TARGET.environmentId, input: {} }),
-            ),
-            registry.mount(gatewayAtom),
-          ];
-          yield* Effect.addFinalizer(() => Effect.sync(() => unmounts.forEach((u) => u())));
-
-          yield* AtomRegistry.getResult(registry, gatewayAtom, { suspendOnWaiting: true });
-          expect(lifecycleCalls).toBe(1);
-          expect(gatewayCalls).toBe(1);
-
-          // Changing an MCP HTTP server URL refreshes gateway servers.
-          registry.set(configAtom, {
-            ...baseConfig,
-            settings: {
-              ...baseConfig.settings,
-              mcpServers: {
-                linear: {
-                  enabled: true,
-                  transport: { type: "http", url: "https://mcp.linear.app/v2" },
-                },
-              },
-            },
-          } as unknown as ServerConfig);
-          yield* AtomRegistry.getResult(registry, gatewayAtom, { suspendOnWaiting: true });
-          expect(gatewayCalls).toBe(2);
-
-          // Unrelated settings changes leave mcpGatewayServers untouched.
-          registry.set(configAtom, {
-            ...baseConfig,
-            settings: {
-              ...baseConfig.settings,
-              defaultAutoPull: true,
-              mcpServers: {
-                linear: {
-                  enabled: true,
-                  transport: { type: "http", url: "https://mcp.linear.app/v2" },
-                },
-              },
-            },
-          } as unknown as ServerConfig);
-          yield* AtomRegistry.getResult(registry, gatewayAtom, { suspendOnWaiting: true });
-          expect(gatewayCalls).toBe(2);
-
-          // Bumping mcpGatewayRevision (as sign-in completion / sign-out does) refreshes the query.
-          bumpMcpGatewayRevision(registry, TARGET.environmentId);
-          yield* AtomRegistry.getResult(registry, gatewayAtom, { suspendOnWaiting: true });
-          expect(gatewayCalls).toBe(3);
-          expect(lifecycleCalls).toBe(1);
-        }),
-      ),
-  );
-});
-
 describe("resource telemetry history", () => {
   it.effect.each([
     ["resourceTelemetryHistory", WS_METHODS.serverGetResourceTelemetryHistory],
@@ -1837,24 +1475,18 @@ describe("usage summary revision deduplication", () => {
             message: null,
           };
           const baseSummary: UsageSummary = {
-            contractVersion: 6,
+            contractVersion: USAGE_CONTRACT_VERSION,
             readAt: "2026-08-01T10:00:00.000Z",
             timeZone: "UTC",
             sinceDay: UsageDay.make("2026-08-01"),
             untilDay: UsageDay.make("2026-08-01"),
             buckets: [bucket],
             sources: [{ ...baseSource, refreshing: true }],
-            pricing: {
-              status: "fresh",
-              source: "litellm",
-              fetchedAt: "2026-08-01T09:00:00.000Z",
-              knownModels: 1,
-            },
+
             scanDurationMs: 12,
             revision: "rev-1",
           };
           const client = {
-            [WS_METHODS.serverRefreshUsageRates]: () => Effect.succeed(baseSummary.pricing),
             [WS_METHODS.serverGetUsageSummary]: (input: UsageSummaryInput) =>
               Effect.sync((): UsageSummary => {
                 requests.push(input);
@@ -1974,24 +1606,6 @@ describe("usage summary revision deduplication", () => {
           expect(refreshed.revision).toBe("rev-2");
           expect(refreshed.buckets).toEqual([{ ...bucket, records: 2 }]);
 
-          // Explicit refresh via refreshUsageRates omits maxStaleMs while keeping ifRevision hydration.
-          yield* Effect.promise(() =>
-            runAtomCommand(registry, atoms.refreshUsageRates, {
-              environmentId: TARGET.environmentId,
-              input: {},
-            }),
-          );
-          registry.refresh(query);
-          const forced = yield* AtomRegistry.getResult(registry, query, {
-            suspendOnWaiting: true,
-          });
-          expect(requests[4]).toEqual({
-            ...queryInput,
-            ifRevision: "rev-2",
-          });
-          expect(forced.revision).toBe("rev-2");
-          expect(forced.notModified).toBeUndefined();
-          expect(forced.buckets).toEqual([{ ...bucket, records: 2 }]);
           unmount();
         }),
       ),
@@ -2017,19 +1631,14 @@ describe("usage summary revision deduplication", () => {
       sessions: 1,
     };
     const base: UsageSummary = {
-      contractVersion: 6,
+      contractVersion: USAGE_CONTRACT_VERSION,
       readAt: "2026-08-01T10:00:00.000Z",
       timeZone: "UTC",
       sinceDay: UsageDay.make("2026-08-01"),
       untilDay: UsageDay.make("2026-08-01"),
       buckets: [bucket],
       sources: [],
-      pricing: {
-        status: "fresh",
-        source: "litellm",
-        fetchedAt: "2026-08-01T09:00:00.000Z",
-        knownModels: 1,
-      },
+
       scanDurationMs: 10,
       revision: "rev-2",
     };
@@ -2066,21 +1675,15 @@ describe("usage summary revision deduplication", () => {
 });
 
 describe("derived server query triggers", () => {
-  it.effect("keeps toolsList and mcpGatewayServers stable across unrelated config updates", () =>
+  it.effect("keeps toolsList stable across unrelated config updates", () =>
     Effect.scoped(
       Effect.gen(function* () {
         let toolsCalls = 0;
-        let gatewayCalls = 0;
         const client = {
           [WS_METHODS.toolsList]: () =>
             Effect.sync(() => {
               toolsCalls += 1;
               return { tools: [], mcpServers: [] };
-            }),
-          [WS_METHODS.mcpGatewayServers]: () =>
-            Effect.sync(() => {
-              gatewayCalls += 1;
-              return { enabled: false, servers: [] };
             }),
         } as unknown as WsRpcProtocolClient;
         const supervisor = EnvironmentSupervisor.EnvironmentSupervisor.of({
@@ -2138,11 +1741,10 @@ describe("derived server query triggers", () => {
             },
           ],
           settings: {
-            defaultAutoPull: false,
+            continueThreadsAfterServerUpdate: true,
             disabledSkills: [],
             mcpServers: {},
             projectSettingsOverrides: {},
-            mcpGatewayEnabled: false,
             secretProviders: [],
           },
         } as unknown as ServerConfig;
@@ -2167,28 +1769,15 @@ describe("derived server query triggers", () => {
           (value) => Effect.sync(() => value.dispose()),
         );
         const toolsAtom = atoms.toolsList({ environmentId: TARGET.environmentId, input: {} });
-        const gatewayAtom = atoms.mcpGatewayServers({
-          environmentId: TARGET.environmentId,
-          input: {},
-        });
         const unmountTools = registry.mount(toolsAtom);
-        const unmountGateway = registry.mount(gatewayAtom);
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            unmountTools();
-            unmountGateway();
-          }),
-        );
+        yield* Effect.addFinalizer(() => Effect.sync(unmountTools));
 
         yield* AtomRegistry.getResult(registry, toolsAtom, { suspendOnWaiting: true });
-        yield* AtomRegistry.getResult(registry, gatewayAtom, { suspendOnWaiting: true });
         expect(toolsCalls).toBe(1);
-        expect(gatewayCalls).toBe(1);
 
-        // Unrelated updates (usage limit polls, checkedAt/slashCommands, unrelated settings) must not refetch either query.
+        // Unrelated updates (checkedAt/slashCommands, unrelated settings) must not refetch toolsList.
         registry.set(configAtom, {
           ...baseConfig,
-          usageLimitSources: [{ id: "usage-1" }],
           providers: [
             {
               ...baseConfig.providers[0]!,
@@ -2203,59 +1792,18 @@ describe("derived server query triggers", () => {
               ],
             },
           ],
-          settings: { ...baseConfig.settings, defaultAutoPull: true },
+          settings: { ...baseConfig.settings, continueThreadsAfterServerUpdate: false },
         } as unknown as ServerConfig);
         yield* Effect.yieldNow;
         expect(toolsCalls).toBe(1);
-        expect(gatewayCalls).toBe(1);
 
-        // A skill toggle refetches only toolsList.
+        // A skill toggle refetches toolsList.
         registry.set(configAtom, {
           ...baseConfig,
           settings: { ...baseConfig.settings, disabledSkills: ["skill-a"] },
         } as unknown as ServerConfig);
         yield* AtomRegistry.getResult(registry, toolsAtom, { suspendOnWaiting: true });
         expect(toolsCalls).toBe(2);
-        expect(gatewayCalls).toBe(1);
-
-        // Toggling the MCP gateway refetches only mcpGatewayServers.
-        registry.set(configAtom, {
-          ...baseConfig,
-          settings: {
-            ...baseConfig.settings,
-            disabledSkills: ["skill-a"],
-            mcpGatewayEnabled: true,
-          },
-        } as unknown as ServerConfig);
-        yield* AtomRegistry.getResult(registry, gatewayAtom, { suspendOnWaiting: true });
-        expect(toolsCalls).toBe(2);
-        expect(gatewayCalls).toBe(2);
-
-        // Remounting while fresh after the projected trigger atom was disposed must not refetch.
-        unmountGateway();
-        yield* Effect.promise(() => Promise.resolve().then(() => Promise.resolve()));
-        const remountGateway = registry.mount(gatewayAtom);
-        yield* AtomRegistry.getResult(registry, gatewayAtom, { suspendOnWaiting: true });
-        expect(gatewayCalls).toBe(2);
-
-        // Changing a relevant field while unmounted stays silent until remount, then refetches once.
-        remountGateway();
-        yield* Effect.promise(() => Promise.resolve().then(() => Promise.resolve()));
-        registry.set(configAtom, {
-          ...baseConfig,
-          settings: {
-            ...baseConfig.settings,
-            disabledSkills: ["skill-a"],
-            mcpGatewayEnabled: false,
-          },
-        } as unknown as ServerConfig);
-        yield* Effect.yieldNow;
-        expect(gatewayCalls).toBe(2);
-
-        const remountAfterChange = registry.mount(gatewayAtom);
-        yield* Effect.addFinalizer(() => Effect.sync(remountAfterChange));
-        yield* AtomRegistry.getResult(registry, gatewayAtom, { suspendOnWaiting: true });
-        expect(gatewayCalls).toBe(3);
       }),
     ),
   );

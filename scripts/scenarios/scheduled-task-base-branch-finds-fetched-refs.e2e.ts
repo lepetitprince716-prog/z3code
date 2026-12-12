@@ -42,7 +42,7 @@ test(
     await search.fill("review-target");
     await screen.getByText("No refs found.", { exact: true }).waitFor();
 
-    // A second client viewing this project owns the server's background fetch.
+    // A second client viewing this project observes the updated tracking refs.
     await runPromise(
       Effect.gen(function* () {
         const client = yield* rpcClient(T3_HOME, app.baseUrl);
@@ -63,6 +63,7 @@ test(
               if (event._tag === "localUpdated" || !event.remote?.hasUpstream) return false;
               if (!pushed) {
                 yield* git("-C", updater, "push", "origin", "HEAD:main", "HEAD:review-target");
+                yield* git("fetch", "origin");
                 pushed = true;
                 return false;
               }
@@ -79,7 +80,7 @@ test(
     try {
       await expect(screen.getByRole("option", /^origin\/\s*review-target/)).toBeVisible();
     } finally {
-      await app.screenshot("scheduled-task-after-background-fetch");
+      await app.screenshot("scheduled-task-after-external-fetch");
     }
   },
 );

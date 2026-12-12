@@ -66,7 +66,7 @@ describe("t3 theme", () => {
     Effect.gen(function* () {
       const baseDir = makeBaseDir();
       writeSettings(baseDir, {
-        enableProviderUpdateChecks: false,
+        promptSuggestionsEnabled: true,
         somethingFromANewerBuild: { nested: true },
       });
 
@@ -74,7 +74,7 @@ describe("t3 theme", () => {
 
       const settings = readSettings(baseDir);
       assert.equal(settings.defaultTheme, "ocean");
-      assert.equal(settings.enableProviderUpdateChecks, false);
+      assert.equal(settings.promptSuggestionsEnabled, true);
       assert.deepEqual(settings.somethingFromANewerBuild, { nested: true });
     }),
   );

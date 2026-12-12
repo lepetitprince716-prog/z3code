@@ -666,29 +666,6 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
-    case "project-clone": {
-      const count = countEntities(entityIds("cwd"));
-      label = done
-        ? resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Cloned ${{ count }} repository`,
-                other: part`Cloned ${{ count }} repositories`,
-              },
-            )}`,
-          )
-        : resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Tried to clone ${{ count }} repository`,
-                other: part`Tried to clone ${{ count }} repositories`,
-              },
-            )}`,
-          );
-      break;
-    }
     case "environment-link": {
       const count = selected.length;
       label = done

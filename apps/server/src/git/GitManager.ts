@@ -5,7 +5,6 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import {
   GitCommandError,
@@ -13,20 +12,12 @@ import {
   type VcsStatusLocalResult,
   type VcsStatusRemoteResult,
   VcsStatusResult,
-  type ProjectId,
-  type ThreadId,
   type VcsCreateWorktreeInput,
   type VcsCreateWorktreeResult,
 } from "@t3tools/contracts";
-import {
-  hasProjectSettingsOverrides,
-  resolveProjectSettings,
-} from "@t3tools/shared/projectSettings";
 import { mergeGitStatusParts } from "@t3tools/shared/git";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 
-import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
-import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { GitManagerServiceError } from "@t3tools/contracts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
@@ -44,11 +35,6 @@ export class GitManager extends Context.Service<
       input: VcsCreateWorktreeInput,
       options?: GitVcsDriver.CreateWorktreeOptions,
     ) => Effect.Effect<VcsCreateWorktreeResult, GitCommandError>;
-    /** Checks out the submodules of a worktree of the repository at `cwd`, as creating it does. */
-    readonly updateWorktreeSubmodules: (input: {
-      readonly cwd: string;
-      readonly worktreePath: string;
-    }) => Effect.Effect<void>;
     readonly status: (
       input: VcsStatusInput,
     ) => Effect.Effect<VcsStatusResult, GitManagerServiceError>;
@@ -76,32 +62,6 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
 
   const serverSettingsService = yield* ServerSettings.ServerSettingsService;
-  const threads = yield* ProjectionStore.ProjectionStoreV2;
-  const projects = yield* ProjectStore.ProjectStoreV2;
-  const projectSettingsFor = Effect.fnUntraced(function* (input: {
-    readonly cwd: string;
-    readonly threadId?: ThreadId | undefined;
-    readonly projectId?: ProjectId | undefined;
-  }) {
-    const settings = yield* serverSettingsService.getSettings;
-    if (!hasProjectSettingsOverrides(settings))
-      return { settings, projectId: null as ProjectId | null };
-    const threadProjectId =
-      input.threadId === undefined
-        ? null
-        : yield* threads.getThreadShell(input.threadId).pipe(
-            Effect.map((thread) => thread?.projectId ?? null),
-            Effect.orElseSucceed(() => null),
-          );
-    const projectId =
-      threadProjectId ??
-      input.projectId ??
-      (yield* projects.findActiveByWorkspaceRoot(input.cwd).pipe(
-        Effect.map((project) => Option.getOrNull(project)?.projectId ?? null),
-        Effect.orElseSucceed(() => null),
-      ));
-    return { settings: resolveProjectSettings(settings, projectId).settings, projectId };
-  });
   const readWorktreeCreationSettings = serverSettingsService.getSettings.pipe(
     Effect.map((settings) => ({
       worktreesDirectory: settings.worktreesDirectory,
@@ -120,29 +80,11 @@ const make = Effect.gen(function* () {
   const createWorktree: GitManager["Service"]["createWorktree"] = Effect.fn(
     "GitManager.createWorktree",
   )(function* (input, options) {
-    const submodules =
-      options?.submodules !== undefined
-        ? options.submodules
-        : yield* projectSettingsFor(input).pipe(
-            Effect.map(({ settings }) => settings.worktreeSubmodules),
-            Effect.orElseSucceed(() => null),
-          );
     const result = yield* gitCore.createWorktree(input, {
       ...(yield* readWorktreeCreationSettings),
       ...options,
-      submodules,
     });
     return result;
-  });
-
-  const updateWorktreeSubmodules: GitManager["Service"]["updateWorktreeSubmodules"] = Effect.fn(
-    "GitManager.updateWorktreeSubmodules",
-  )(function* (input) {
-    const submodules = yield* projectSettingsFor(input).pipe(
-      Effect.map(({ settings }) => settings.worktreeSubmodules),
-      Effect.orElseSucceed(() => null),
-    );
-    yield* gitCore.updateWorktreeSubmodules(input.worktreePath, { submodules });
   });
 
   const canonicalizeExistingPath = (value: string) =>
@@ -251,7 +193,7 @@ const make = Effect.gen(function* () {
   const remoteStatus: GitManager["Service"]["remoteStatus"] = Effect.fn("remoteStatus")(
     function* (input, options) {
       const cacheKey = yield* normalizeStatusCacheKey(input.cwd);
-      if (options?.refreshUpstream === false) {
+      if (options?.statusDetails !== undefined) {
         return yield* readRemoteStatus(cacheKey, options);
       }
       return yield* Cache.get(remoteStatusResultCache, cacheKey);
@@ -282,7 +224,6 @@ const make = Effect.gen(function* () {
 
   return GitManager.of({
     createWorktree,
-    updateWorktreeSubmodules,
     localStatus,
     remoteStatus,
     status,

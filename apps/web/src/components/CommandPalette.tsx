@@ -10,14 +10,8 @@ import {
 } from "@t3tools/client-runtime/environment";
 import {
   canCreateProjectInEnvironment,
-  getCloneDestinationBrowsePath,
-  getCloneDestinationForPickedFolder,
-  getCloneDestinationPath,
-  getCloneDirectoryLeafName,
-  getCloneDirectoryPath,
   getNewProjectPathPreview,
   getAddProjectInitialQuery,
-  normalizePastedCloneUrl,
 } from "@t3tools/client-runtime/operations/projects";
 import { connectionStatusText } from "@t3tools/client-runtime/connection";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
@@ -35,7 +29,6 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import {
   AuthOrchestrationOperateScope,
-  AuthSourceControlWriteScope,
   AuthFilesystemReadScope,
   type DesktopWslState,
   type EnvironmentId,
@@ -111,7 +104,7 @@ import { useEnvironmentQuery } from "../state/query";
 import { serverEnvironment } from "../state/server";
 import { threadEnvironment } from "../state/threads";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
-import { projectCloneEnvironment } from "../state/projectClone";
+
 import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
@@ -194,7 +187,6 @@ import {
   type CommandPaletteView,
   filterCommandPaletteGroups,
   buildNestedSearchItems,
-  filterPinnedBrowseEntries,
   getCommandPaletteInputPlaceholder,
   getCommandPaletteMode,
   ITEM_ICON_CLASS,
@@ -202,11 +194,8 @@ import {
   createCommandPaletteSearchState,
   type CommandPaletteGroup,
   resolveAddProjectEntry,
-  type AddProjectCloneFlow,
   type AddProjectEnvironmentOption,
-  errorMessage,
   getEnvironmentBrowsePlatform,
-  remoteProjectInputPlaceholder,
   reduceCommandPaletteSearchState,
   type SearchOverlayMode,
 } from "./CommandPalette.logic";
@@ -222,11 +211,7 @@ import {
   buildNewThreadInProjectItems,
   buildProjectSearchItems,
 } from "./CommandPaletteProjectItems";
-import {
-  CommandPaletteSubmitButton,
-  NewProjectSummary,
-  RemoteRepositorySummary,
-} from "./CommandPaletteAddProject";
+import { CommandPaletteSubmitButton, NewProjectSummary } from "./CommandPaletteAddProject";
 import { useCommandPaletteThreadActions } from "./CommandPaletteThreadActions";
 import { useCommandPaletteThreadItems } from "./CommandPaletteThreadItems";
 import { useCommandPaletteSettingsItems } from "./CommandPaletteSettingsItems";
@@ -474,9 +459,6 @@ function OpenCommandPaletteDialog(props: {
     reportFailure: false,
     reportDefect: false,
   });
-  const startProjectClone = useAtomCommand(projectCloneEnvironment.startProjectClone, {
-    reportFailure: false,
-  });
   const stopThreadSession = useAtomCommand(threadEnvironment.stopSession, {
     reportFailure: false,
   });
@@ -535,7 +517,6 @@ function OpenCommandPaletteDialog(props: {
     null,
   );
   const [isPickingProjectFolder, setIsPickingProjectFolder] = useState(false);
-  const [addProjectCloneFlow, setAddProjectCloneFlow] = useState<AddProjectCloneFlow | null>(null);
   const [newProjectFlow, setNewProjectFlow] = useState<{
     readonly environmentId: EnvironmentId;
     readonly sourcesEnvironmentId: EnvironmentId | null;
@@ -624,8 +605,6 @@ function OpenCommandPaletteDialog(props: {
     await openSyncedProject(projectRef, project, projectOpen);
   };
   const createNewProject = useNewProject();
-  const cloneLookupGeneration = useRef(0);
-  const [isRemoteProjectCloning, setIsRemoteProjectCloning] = useState(false);
   const { environmentLabelById, projectEnvironmentLocationById } = useEnvironmentLookups();
   const projectGroups = useSortedProjectGroups(environmentLabelById);
   const contextualProjectRef = resolveThreadActionProjectRef({
@@ -753,19 +732,7 @@ function OpenCommandPaletteDialog(props: {
   const browseEnvironmentPlatform = getEnvironmentBrowsePlatform(
     browseEnvironment?.serverConfig?.environment.platform.os,
   );
-  const isRemoteProjectCloneFlow = addProjectCloneFlow !== null;
-  const isRemoteProjectRepositoryStep = addProjectCloneFlow?.step === "repository";
-  const pinnedCloneDirectoryName =
-    addProjectCloneFlow?.step === "confirm"
-      ? getCloneDirectoryLeafName(
-          addProjectCloneFlow.remoteUrl,
-          environments.find(
-            (candidate) => candidate.environmentId === addProjectCloneFlow.environmentId,
-          )?.serverConfig?.settings.ghqCloneLayout === true,
-        )
-      : "";
-  const canBrowsePaths =
-    browseEnvironmentId !== null && !isRemoteProjectRepositoryStep && newProjectFlow === null;
+  const canBrowsePaths = browseEnvironmentId !== null && newProjectFlow === null;
   const browsePath = getFilesystemBrowsePath(query, browseEnvironmentPlatform, canBrowsePaths);
   const isBrowsing = browsePath.isBrowsing;
   const browseDirectoryPath = browsePath.directoryPath;
@@ -832,14 +799,7 @@ function OpenCommandPaletteDialog(props: {
       : null;
   const browseEntries = browseResult?.entries ?? EMPTY_BROWSE_ENTRIES;
   const { visibleEntries: visibleBrowseEntries, exactEntry: exactBrowseEntry } =
-    pinnedCloneDirectoryName
-      ? filterPinnedBrowseEntries({
-          browseEntries,
-          filterQuery: browsePath.filterQuery,
-          pinnedDirectoryName: pinnedCloneDirectoryName,
-          caseSensitive: !isWindowsPlatform(browseEnvironmentPlatform),
-        })
-      : filterFilesystemBrowseEntries(browseEntries, browsePath.filterQuery);
+    filterFilesystemBrowseEntries(browseEntries, browsePath.filterQuery);
 
   const prefetchBrowsePath = async (
     partialPath: string,
@@ -866,12 +826,10 @@ function OpenCommandPaletteDialog(props: {
     });
   };
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- invalidates the browse navigation coordinator and in-flight clone lookups when the palette session unmounts
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- invalidates the browse navigation coordinator when the palette session unmounts
   useEffect(
     () => () => {
       browseNavigation.invalidate();
-      // A replaced or closed session must not report its in-flight lookup or clone start.
-      cloneLookupGeneration.current += 1;
     },
     [browseNavigation],
   );
@@ -1039,8 +997,6 @@ function OpenCommandPaletteDialog(props: {
   const popView = useStableCallback((): void => {
     viewGeneration.current += 1;
     browseNavigation.invalidate();
-    cloneLookupGeneration.current += 1;
-    setAddProjectCloneFlow(null);
     setNewProjectFlow(null);
     if (viewStack.length <= 1) {
       setAddProjectEnvironmentId(null);
@@ -1054,9 +1010,6 @@ function OpenCommandPaletteDialog(props: {
   function handleQueryChange(nextQuery: string, source: EventTarget | null): void {
     browseNavigation.invalidate();
     clearTypedHighlight();
-    if (isRemoteProjectRepositoryStep && nextQuery !== query) {
-      cloneLookupGeneration.current += 1;
-    }
     const resolvedQuery = canBrowsePaths ? resolvePastedPath(query, nextQuery) : nextQuery;
     // A rewritten paste has no matching offsets, so its caret lands at the end.
     if (
@@ -1095,20 +1048,9 @@ function OpenCommandPaletteDialog(props: {
           : Promise.resolve(),
       () => {
         setAddProjectEnvironmentId(environmentId);
-        setAddProjectCloneFlow(null);
         pushPaletteView(view);
       },
     );
-  };
-
-  const startAddProjectClone = (environmentId: EnvironmentId): void => {
-    setAddProjectEnvironmentId(environmentId);
-    setAddProjectCloneFlow({ step: "repository", environmentId });
-    pushPaletteView({
-      addonIcon: <LinkIcon className={ADDON_ICON_CLASS} />,
-      groups: [],
-      initialQuery: "",
-    });
   };
 
   const newProjectsRootFor = (environmentId: EnvironmentId | null): string | null =>
@@ -1120,7 +1062,6 @@ function OpenCommandPaletteDialog(props: {
     sourcesEnvironmentId: EnvironmentId | null,
   ): void => {
     setAddProjectEnvironmentId(environmentId);
-    setAddProjectCloneFlow(null);
     setNewProjectFlow({ environmentId, sourcesEnvironmentId });
     pushPaletteView({
       addonIcon: <FolderGit2Icon className={ADDON_ICON_CLASS} />,
@@ -1161,19 +1102,6 @@ function OpenCommandPaletteDialog(props: {
       });
     }
 
-    sourceItems.push({
-      kind: "action",
-      value: `action:add-project:${environmentId}:url`,
-      searchTerms: ["clone", "remote", "repository", "repo", "git", "url"],
-      title: gt`Git URL`,
-      description: gt`Clone from a remote URL`,
-      icon: <LinkIcon className={ITEM_ICON_CLASS} />,
-      keepOpen: true,
-      run: async () => {
-        startAddProjectClone(environmentId);
-      },
-    });
-
     return [{ value: `sources:${environmentId}`, label: gt`Sources`, items: sourceItems }];
   };
 
@@ -1192,7 +1120,6 @@ function OpenCommandPaletteDialog(props: {
       return;
     }
     setAddProjectEnvironmentId(environmentId);
-    setAddProjectCloneFlow(null);
     pushPaletteView({
       addonIcon: <FolderPlusIcon className={ADDON_ICON_CLASS} />,
       groups: buildAddProjectSourceGroups(environmentId),
@@ -1573,7 +1500,6 @@ function OpenCommandPaletteDialog(props: {
       "folder",
       "directory",
       "browse",
-      "clone",
       "remote",
       "repository",
       "repo",
@@ -2108,176 +2034,8 @@ function OpenCommandPaletteDialog(props: {
     if (created.value) closeProjectView();
   }
 
-  function getDefaultCloneDestination(
-    environmentId: EnvironmentId,
-    remoteUrl: string,
-    repository?: string,
-  ): string {
-    const environment = environments.find((candidate) => candidate.environmentId === environmentId);
-    return getCloneDestinationPath(
-      getAddProjectInitialQueryForEnvironment(environmentId),
-      getCloneDirectoryPath(
-        remoteUrl,
-        environment?.serverConfig?.settings.ghqCloneLayout === true,
-        repository,
-      ),
-    );
-  }
-
-  async function submitAddProjectCloneFlow(destinationPathInput?: string): Promise<void> {
-    if (!addProjectCloneFlow) {
-      return;
-    }
-    if (!canCreateProjectInEnvironment(browseEnvironment?.connection.phase)) {
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: gt`Environment unavailable`,
-          description: browseEnvironment
-            ? gt`${{ environment: browseEnvironment.label }} is not connected.`
-            : gt`The selected environment is not connected.`,
-        }),
-      );
-      return;
-    }
-
-    if (addProjectCloneFlow.step === "repository") {
-      const rawRepository = query.trim();
-      if (rawRepository.length === 0) return;
-      const remoteUrl = normalizePastedCloneUrl(rawRepository);
-      const destinationPath = getDefaultCloneDestination(
-        addProjectCloneFlow.environmentId,
-        remoteUrl,
-      );
-      setAddProjectCloneFlow({
-        step: "confirm",
-        environmentId: addProjectCloneFlow.environmentId,
-        repositoryInput: rawRepository,
-        remoteUrl,
-      });
-      setHighlightedItemValue(null);
-      setQuery(destinationPath);
-      setBrowseGeneration((generation) => generation + 1);
-      return;
-    }
-
-    const rawDestination = (destinationPathInput ?? query).trim();
-    if (
-      !readEnvironmentScope(addProjectCloneFlow.environmentId, AuthSourceControlWriteScope) ||
-      !readEnvironmentScope(addProjectCloneFlow.environmentId, AuthOrchestrationOperateScope)
-    ) {
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: gt`Clone unavailable`,
-          description: gt`This connection needs permission to write source control and add projects.`,
-        }),
-      );
-      return;
-    }
-    if (rawDestination.length === 0 || isRemoteProjectCloning) return;
-
-    if (isUnsupportedWindowsProjectPath(rawDestination, browseEnvironmentPlatform)) {
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: gt`Clone failed`,
-          description: gt`Windows-style paths are only supported on Windows.`,
-        }),
-      );
-      return;
-    }
-
-    if (isExplicitRelativeProjectPath(rawDestination) && !currentProjectCwdForBrowse) {
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: gt`Clone failed`,
-          description: gt`Relative paths require an active project.`,
-        }),
-      );
-      return;
-    }
-
-    const destinationPath = resolveProjectPathForDispatch(
-      rawDestination,
-      currentProjectCwdForBrowse,
-      browseEnvironmentPlatform,
-    );
-    if (destinationPath.length === 0) {
-      return;
-    }
-
-    const paletteAtStart = useCommandPaletteStore.getState();
-    const flowGeneration = cloneLookupGeneration.current;
-    using projectOpen = captureProjectOpen();
-    setIsRemoteProjectCloning(true);
-    const startResult = await startProjectClone({
-      environmentId: addProjectCloneFlow.environmentId,
-      input: {
-        projectId: newProjectId(),
-        title: inferProjectTitleFromPath(destinationPath),
-        createdAt: new Date().toISOString(),
-        remoteUrl: addProjectCloneFlow.remoteUrl,
-        destinationPath,
-      },
-    });
-    setIsRemoteProjectCloning(false);
-    if (startResult._tag === "Failure") {
-      if (!isAtomCommandInterrupted(startResult)) {
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: gt`Clone failed`,
-            description: errorMessage(squashAtomCommandFailure(startResult), m),
-          }),
-        );
-      }
-      return;
-    }
-    const palette = useCommandPaletteStore.getState();
-    if (
-      palette.session !== paletteAtStart.session ||
-      (palette.open &&
-        (palette !== paletteAtStart || cloneLookupGeneration.current !== flowGeneration))
-    ) {
-      return;
-    }
-    if (palette.open) setOpen(false);
-    const projectRef = scopeProjectRef(
-      addProjectCloneFlow.environmentId,
-      startResult.value.projectId,
-    );
-    const project = await waitForProject(
-      projectRef,
-      addProjectDraftId === null ? 3_000 : 6_000,
-    ).catch(() => null);
-    const paletteAfterSync = useCommandPaletteStore.getState();
-    if (paletteAfterSync.open || paletteAfterSync.session !== paletteAtStart.session) return;
-    const navigationResult = await settlePromise(() =>
-      openSyncedProject(projectRef, project, projectOpen),
-    );
-    if (navigationResult._tag === "Failure") {
-      const error = squashAtomCommandFailure(navigationResult);
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: gt`Failed to open project`,
-          description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
-        }),
-      );
-    }
-  }
-
   const browseTo = async (name: string): Promise<void> => {
-    const nextQuery = pinnedCloneDirectoryName
-      ? getCloneDestinationBrowsePath({
-          browseDirectoryPath: browsePath.directoryPath,
-          selectedDirectoryName: name,
-          cloneDirectoryName: pinnedCloneDirectoryName,
-          caseSensitive: !isWindowsPlatform(browseEnvironmentPlatform),
-        })
-      : appendBrowsePathSegment(browsePath.directoryPath, name);
+    const nextQuery = appendBrowsePathSegment(browsePath.directoryPath, name);
     await browseNavigation.run(
       () => prefetchBrowsePath(getBrowseDirectoryPath(nextQuery)),
       () => {
@@ -2294,7 +2052,7 @@ function OpenCommandPaletteDialog(props: {
       return;
     }
 
-    const nextQuery = getCloneDestinationPath(parentPath, pinnedCloneDirectoryName);
+    const nextQuery = parentPath;
     await browseNavigation.run(
       () => prefetchBrowsePath(parentPath),
       () => {
@@ -2323,10 +2081,6 @@ function OpenCommandPaletteDialog(props: {
     },
     messages,
   );
-  const cloneDestinationBrowseGroups = browseGroups.map((group) =>
-    group.value === "directories" ? { ...group, label: gt`Select where to clone` } : group,
-  );
-
   const newProjectsRoot = newProjectFlow ? newProjectsRootFor(newProjectFlow.environmentId) : null;
   const newProjectPathPreview =
     newProjectsRoot === null ? null : getNewProjectPathPreview(newProjectsRoot, newProjectName);
@@ -2395,7 +2149,7 @@ function OpenCommandPaletteDialog(props: {
               value: "new-project:existing",
               searchTerms: [],
               title: gt`Add existing project`,
-              description: gt`Open a folder or clone a repository`,
+              description: gt`Open a folder on disk`,
               icon: <FolderPlusIcon className={ITEM_ICON_CLASS} />,
               titleTrailingContent: (
                 <ChevronRightIcon className="-me-0.5 ms-auto size-4 shrink-0 text-muted-foreground/70" />
@@ -2413,42 +2167,25 @@ function OpenCommandPaletteDialog(props: {
       ...(newProjectMachineGroup ? [newProjectMachineGroup] : []),
       ...(newProjectExistingGroup ? [newProjectExistingGroup] : []),
     ];
-  } else if (addProjectCloneFlow?.step === "repository") {
-    displayedGroups = [];
-  } else if (addProjectCloneFlow?.step === "confirm") {
-    displayedGroups = relativePathNeedsActiveProject ? [] : cloneDestinationBrowseGroups;
   } else if (isBrowsing || workspaceFolder !== null) {
     displayedGroups = isBrowsing && !relativePathNeedsActiveProject ? browseGroups : [];
   }
   const resultRows = buildCommandPaletteRows(displayedGroups);
-  const autoHighlightsFirstRow =
-    !isBrowsing && !isRemoteProjectCloneFlow && newProjectFlow === null;
+  const autoHighlightsFirstRow = !isBrowsing && newProjectFlow === null;
 
   const inputPlaceholder =
     workspaceFolder !== null
       ? gt`Choose a workspace folder`
       : newProjectFlow !== null
         ? gt`Project name`
-        : (remoteProjectInputPlaceholder(addProjectCloneFlow, messages) ??
-          getCommandPaletteInputPlaceholder(paletteMode, messages));
+        : getCommandPaletteInputPlaceholder(paletteMode, messages);
   const isSubmenu = paletteMode === "submenu" || paletteMode === "submenu-browse";
   const hasHighlightedBrowseItem = highlightedItemValue?.startsWith("browse:") ?? false;
-  const canWriteSourceControl = useEnvironmentScope(
-    addProjectCloneFlow?.environmentId ?? null,
-    AuthSourceControlWriteScope,
-  );
-  const canCreateClonedProject = useEnvironmentScope(
-    addProjectCloneFlow?.environmentId ?? null,
-    AuthOrchestrationOperateScope,
-  );
-  const canCloneProject = canWriteSourceControl && canCreateClonedProject;
-  const isCloneDestinationStep = addProjectCloneFlow?.step === "confirm";
   const canSubmitBrowsePath =
     isBrowsing &&
     !relativePathNeedsActiveProject &&
     canCreateProject &&
     (workspaceFolder === null || (!workspaceFolderPending && query.trim().length > 0)) &&
-    (!isCloneDestinationStep || canCloneProject) &&
     canCreateProjectInEnvironment(browseEnvironment?.connection.phase);
   const willCreateProjectPath =
     workspaceFolder === null &&
@@ -2461,25 +2198,12 @@ function OpenCommandPaletteDialog(props: {
   const useMetaForMod = isMacPlatform(navigator.platform);
   const submitModifierLabel = useMetaForMod ? "\u2318" : "Ctrl";
   const submitActionLabel =
-    workspaceFolder !== null
-      ? gt`Use folder`
-      : isCloneDestinationStep
-        ? willCreateProjectPath
-          ? gt`Create & Clone`
-          : gt`Clone`
-        : willCreateProjectPath
-          ? gt`Create & Add`
-          : gt`Add`;
+    workspaceFolder !== null ? gt`Use folder` : willCreateProjectPath ? gt`Create & Add` : gt`Add`;
   const addShortcutLabel = hasHighlightedBrowseItem ? `${submitModifierLabel} Enter` : "Enter";
   const hasHighlightedNewProjectItem = newProjectFlow !== null && highlightedItemValue !== null;
   const createShortcutLabel = hasHighlightedNewProjectItem
     ? `${submitModifierLabel} Enter`
     : "Enter";
-  const canSubmitRemoteProjectFlow =
-    addProjectCloneFlow?.step === "repository" &&
-    query.trim().length > 0 &&
-    canCreateProjectInEnvironment(browseEnvironment?.connection.phase) &&
-    !isRemoteProjectCloning;
   const fileManagerName = getLocalFileManagerName(navigator.platform, messages);
   // The native WSL picker can strip the distro name when it converts a UNC path.
   const workspaceCanUseFileManager =
@@ -2591,12 +2315,6 @@ function OpenCommandPaletteDialog(props: {
       return;
     }
 
-    if (addProjectCloneFlow?.step === "repository" && event.key === "Enter") {
-      event.preventDefault();
-      void submitAddProjectCloneFlow();
-      return;
-    }
-
     if (
       newProjectFlow !== null &&
       event.key === "Enter" &&
@@ -2619,11 +2337,7 @@ function OpenCommandPaletteDialog(props: {
 
     if (shouldSubmitBrowsePath) {
       event.preventDefault();
-      if (isCloneDestinationStep) {
-        void submitAddProjectCloneFlow(resolvedAddProjectPath);
-      } else {
-        void submitBrowseFolder(resolvedAddProjectPath);
-      }
+      void submitBrowseFolder(resolvedAddProjectPath);
       return;
     }
 
@@ -2662,7 +2376,7 @@ function OpenCommandPaletteDialog(props: {
       if (completion?.isComplete) {
         claimTab();
         void browseTo(completion.name);
-      } else if (completion && !pinnedCloneDirectoryName) {
+      } else if (completion) {
         claimTab();
         setHighlightedItemValue(null);
         setQuery(`${browsePath.directoryPath}${completion.name}`);
@@ -2746,11 +2460,11 @@ function OpenCommandPaletteDialog(props: {
 
     const closeProjectView = captureProjectViewClose();
     const paletteAtPick = useCommandPaletteStore.getState();
-    const flowGeneration = cloneLookupGeneration.current;
+    const flowGeneration = viewGeneration.current;
     const folderSelectionIsStale = () =>
-      (addProjectCloneFlow?.step === "confirm" || workspaceFolder !== null) &&
+      workspaceFolder !== null &&
       (useCommandPaletteStore.getState() !== paletteAtPick ||
-        cloneLookupGeneration.current !== flowGeneration);
+        viewGeneration.current !== flowGeneration);
 
     setIsPickingProjectFolder(true);
     let pickedPath: string | null = null;
@@ -2840,26 +2554,6 @@ function OpenCommandPaletteDialog(props: {
         }
         return;
       }
-      if (addProjectCloneFlow?.step === "confirm") {
-        if (selection.environmentId !== addProjectCloneFlow.environmentId) {
-          toastManager.add(
-            stackedThreadToast({
-              type: "error",
-              title: gt`Clone failed`,
-              description: gt`Choose a folder in the environment the repository is cloned into.`,
-            }),
-          );
-          return;
-        }
-        await submitAddProjectCloneFlow(
-          getCloneDestinationForPickedFolder({
-            pickedPath: selection.linuxPath,
-            cloneDirectoryName: pinnedCloneDirectoryName,
-            caseSensitive: true,
-          }),
-        );
-        return;
-      }
       await handleAddProjectForEnvironment(
         {
           environmentId: selection.environmentId,
@@ -2871,28 +2565,15 @@ function OpenCommandPaletteDialog(props: {
       );
       return;
     }
-    if (addProjectCloneFlow?.step === "confirm") {
-      await submitAddProjectCloneFlow(
-        getCloneDestinationForPickedFolder({
-          pickedPath,
-          cloneDirectoryName: pinnedCloneDirectoryName,
-          caseSensitive: !isWindowsPlatform(browseEnvironmentPlatform),
-        }),
-      );
-      return;
-    }
     await submitBrowseFolder(pickedPath, closeProjectView);
   };
 
   const submitButtonId = useId();
-  const browseSubmitLabel =
-    isCloneDestinationStep && !canCloneProject
-      ? gt`This connection needs permission to write source control and add projects.`
-      : canCreateProject
-        ? `${submitActionLabel} (${addShortcutLabel})`
-        : workspaceFolder !== null
-          ? gt`This connection cannot change threads.`
-          : gt`This connection cannot add projects.`;
+  const browseSubmitLabel = canCreateProject
+    ? `${submitActionLabel} (${addShortcutLabel})`
+    : workspaceFolder !== null
+      ? gt`This connection cannot change threads.`
+      : gt`This connection cannot add projects.`;
   const inputAccessory =
     newProjectFlow !== null ? (
       <CommandPaletteSubmitButton
@@ -2906,28 +2587,10 @@ function OpenCommandPaletteDialog(props: {
           void submitNewProject();
         }}
       />
-    ) : addProjectCloneFlow?.step === "repository" ? (
-      <CommandPaletteSubmitButton
-        id={submitButtonId}
-        label={isRemoteProjectCloning ? gt`Working` : gt`Continue`}
-        shortcutLabel="Enter"
-        ariaLabel={gt`${{ action: gt`Continue` }} (Enter)`}
-        tooltip={gt`${{ action: gt`Continue` }} (Enter)`}
-        disabled={!canSubmitRemoteProjectFlow}
-        onSubmit={() => {
-          void submitAddProjectCloneFlow();
-        }}
-      />
     ) : isBrowsing ? (
       <CommandPaletteSubmitButton
         id={submitButtonId}
-        label={
-          workspaceFolderPending
-            ? gt`Saving…`
-            : isCloneDestinationStep && isRemoteProjectCloning
-              ? gt`Cloning`
-              : submitActionLabel
-        }
+        label={workspaceFolderPending ? gt`Saving…` : submitActionLabel}
         shortcutLabel={addShortcutLabel}
         ariaLabel={browseSubmitLabel}
         tooltip={browseSubmitLabel}
@@ -2935,18 +2598,13 @@ function OpenCommandPaletteDialog(props: {
           !canCreateProject ||
           !canCreateProjectInEnvironment(browseEnvironment?.connection.phase) ||
           relativePathNeedsActiveProject ||
-          (isCloneDestinationStep && (!canCloneProject || isRemoteProjectCloning)) ||
           (workspaceFolder !== null && !canSubmitBrowsePath)
         }
         onSubmit={() => {
           if (relativePathNeedsActiveProject) {
             return;
           }
-          if (isCloneDestinationStep) {
-            void submitAddProjectCloneFlow(resolvedAddProjectPath);
-          } else {
-            void submitBrowseFolder(resolvedAddProjectPath);
-          }
+          void submitBrowseFolder(resolvedAddProjectPath);
         }}
       />
     ) : null;
@@ -2956,11 +2614,9 @@ function OpenCommandPaletteDialog(props: {
       ? highlightedItemValue === null
         ? gt`Create`
         : gt`Select`
-      : addProjectCloneFlow?.step === "repository"
-        ? gt`Continue`
-        : !canSubmitBrowsePath || hasHighlightedBrowseItem
-          ? gt`Select`
-          : undefined;
+      : !canSubmitBrowsePath || hasHighlightedBrowseItem
+        ? gt`Select`
+        : undefined;
 
   const footerTrailing = canOpenProjectFromFileManager ? (
     <CommandFooterAction
@@ -2981,7 +2637,7 @@ function OpenCommandPaletteDialog(props: {
 
   return (
     <CommandPaletteContent
-      key={`${viewStack.length}-${browseGeneration}-${isBrowsing}-${newProjectFlow ? "new-project" : (addProjectCloneFlow?.step ?? "none")}`}
+      key={`${viewStack.length}-${browseGeneration}-${isBrowsing}-${newProjectFlow ? "new-project" : "none"}`}
       aria-label={gt`Command palette`}
       autoHighlight={autoHighlightsFirstRow ? "always" : false}
       footerActionLabel={footerActionLabel}
@@ -2991,7 +2647,7 @@ function OpenCommandPaletteDialog(props: {
         className:
           hasHighlightedNewProjectItem || workspaceFolder !== null
             ? "*:data-[slot=autocomplete-input]:pe-38!"
-            : addProjectCloneFlow?.step === "repository" || newProjectFlow !== null
+            : newProjectFlow !== null
               ? "*:data-[slot=autocomplete-input]:pe-32!"
               : isBrowsing
                 ? browseInputEndPaddingClass({
@@ -3054,12 +2710,6 @@ function OpenCommandPaletteDialog(props: {
           environmentLabel={newProjectEnvironmentLabel}
         />
       ) : null}
-      {addProjectCloneFlow?.step === "confirm" ? (
-        <RemoteRepositorySummary
-          title={addProjectCloneFlow.repositoryInput}
-          description={addProjectCloneFlow.remoteUrl}
-        />
-      ) : null}
       {workspaceFolderError ? (
         <div role="alert" className="px-4 py-3 text-sm text-destructive">
           {workspaceFolderError}
@@ -3074,6 +2724,7 @@ function OpenCommandPaletteDialog(props: {
           <T>Loading folders...</T>
         </div>
       ) : null}
+
       <CommandPaletteVirtualizedResults
         rows={resultRows.rows}
         listRef={resultListRef}
@@ -3081,23 +2732,17 @@ function OpenCommandPaletteDialog(props: {
         isActionsOnly={isActionsOnly}
         keybindings={keybindings}
         onExecuteItem={executeItem}
-        {...(addProjectCloneFlow?.step === "repository"
-          ? {
-              emptyStateMessage: gt`Enter a Git clone URL and press Enter to continue.`,
-            }
-          : addProjectCloneFlow?.step === "confirm"
-            ? { emptyStateMessage: gt`Choose a destination path and press Enter to clone.` }
-            : relativePathNeedsActiveProject
-              ? { emptyStateMessage: gt`Relative paths require an active project.` }
-              : willCreateProjectPath
-                ? {
-                    emptyStateMessage: gt`Press Enter to create this folder and add it as a project.`,
-                  }
-                : isThreadSearchPending
-                  ? { emptyStateMessage: gt`Searching thread messages…` }
-                  : isThreadSearchFailed
-                    ? { emptyStateMessage: gt`Couldn't search thread messages.` }
-                    : {})}
+        {...(relativePathNeedsActiveProject
+          ? { emptyStateMessage: gt`Relative paths require an active project.` }
+          : willCreateProjectPath
+            ? {
+                emptyStateMessage: gt`Press Enter to create this folder and add it as a project.`,
+              }
+            : isThreadSearchPending
+              ? { emptyStateMessage: gt`Searching thread messages…` }
+              : isThreadSearchFailed
+                ? { emptyStateMessage: gt`Couldn't search thread messages.` }
+                : {})}
       />
     </CommandPaletteContent>
   );

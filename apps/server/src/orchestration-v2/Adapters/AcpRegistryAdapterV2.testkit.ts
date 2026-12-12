@@ -29,8 +29,7 @@ import {
 import * as AcpRegistrySupport from "@t3tools/provider-acp-registry/server/AcpRegistrySupport";
 
 const REPLAY_SETTINGS = Schema.decodeSync(AcpRegistrySettings)({
-  agentId: "replay-agent",
-  authMethodId: "replay",
+  commandPath: "replay-agent",
 });
 
 function layerAcpRegistryProviderAdapterRegistryReplay(

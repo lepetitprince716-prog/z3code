@@ -21,7 +21,7 @@ T3 Code automatically discovers every Git repository inside the project folderâ€
 }
 ```
 
-- **Submodules**: Checked out automatically when creating a worktree. If checkout fails, run `git submodule update --init` in the thread folder.
+- **Submodules**: To initialize submodules, run `git submodule update --init` in the thread folder.
 
 ## Changed files
 

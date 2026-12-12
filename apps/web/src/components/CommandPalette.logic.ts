@@ -1,4 +1,3 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   foldSearchQuery,
   isMessagePhraseMatch,
@@ -27,7 +26,6 @@ import {
   type KeybindingCommand,
   THREAD_JUMP_KEYBINDING_COMMANDS,
 } from "@t3tools/contracts";
-import { filterFilesystemBrowseEntries } from "@t3tools/client-runtime/state/filesystem";
 import { type ReactNode } from "react";
 import { msg } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
@@ -784,30 +782,6 @@ export function buildBrowseGroups(
   return [{ value: "directories", label: resolve(msg("Directories")), items }];
 }
 
-export function filterPinnedBrowseEntries(input: {
-  browseEntries: ReadonlyArray<FilesystemBrowseEntry>;
-  filterQuery: string;
-  pinnedDirectoryName: string;
-  caseSensitive: boolean;
-}): ReturnType<typeof filterFilesystemBrowseEntries> {
-  const namesMatch = (left: string, right: string) =>
-    input.caseSensitive ? left === right : left.toLowerCase() === right.toLowerCase();
-  const visibleFilterQuery = namesMatch(input.filterQuery, input.pinnedDirectoryName)
-    ? ""
-    : input.filterQuery;
-  const { visibleEntries } = filterFilesystemBrowseEntries(input.browseEntries, visibleFilterQuery);
-  const normalizedFilterQuery = input.filterQuery.normalize("NFC");
-  const normalizedMatches = input.browseEntries.filter((entry) =>
-    namesMatch(entry.name.normalize("NFC"), normalizedFilterQuery),
-  );
-  const exactEntry =
-    input.filterQuery.length > 0
-      ? (input.browseEntries.find((entry) => namesMatch(entry.name, input.filterQuery)) ??
-        (normalizedMatches.length === 1 ? normalizedMatches[0] : null))
-      : null;
-  return { visibleEntries, exactEntry };
-}
-
 export function getCommandPaletteMode(input: {
   currentView: CommandPaletteView | null;
   isBrowsing: boolean;
@@ -876,32 +850,6 @@ export interface AddProjectEnvironmentOption {
   readonly pinned?: boolean;
   readonly isConnected: boolean;
   readonly status: string;
-}
-
-export type AddProjectCloneFlow =
-  | {
-      readonly step: "repository";
-      readonly environmentId: EnvironmentId;
-    }
-  | {
-      readonly step: "confirm";
-      readonly environmentId: EnvironmentId;
-      readonly repositoryInput: string;
-      readonly remoteUrl: string;
-    };
-
-export function remoteProjectInputPlaceholder(
-  flow: AddProjectCloneFlow | null,
-  resolve: MessageResolver = m,
-): string | null {
-  return flow?.step === "repository" ? resolve(msg("Enter Git clone URL")) : null;
-}
-
-export function errorMessage(error: unknown, resolve: MessageResolver = m): string {
-  return (
-    (error instanceof Error ? errorDisplayMessage(error, resolve) : null) ??
-    resolve(msg("An error occurred."))
-  );
 }
 
 const OVERLAY_MODE_BY_COMMAND = {

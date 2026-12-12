@@ -2,12 +2,10 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   AcpRegistryOperationError,
   AuthOrchestrationOperateScope,
-  AuthProvidersManageScope,
   AuthOrchestrationReadScope,
 } from "@t3tools/contracts";
 import { useEnvironmentScope, readEnvironmentScope } from "~/state/session";
 import type {
-  AcpRegistryConfigurableProvider,
   AcpRegistrySession,
   EnvironmentId,
   ProjectId,
@@ -21,14 +19,13 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import * as Schema from "effect/Schema";
 import { useLayoutEffect, useRef, useState } from "react";
-import { msg, T, useGT } from "gt-react";
+import { msg, useGT } from "gt-react";
 import { m } from "../../i18n/messages";
 
 import { ensureLocalApi } from "../../localApi";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
-import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { toastManager } from "../ui/toast";
 import { SettingsRow } from "./settingsLayout";
@@ -58,35 +55,6 @@ function reportFailure(title: string, result: AtomCommandResult<unknown, unknown
         ? (thrownErrorMessage(error, m) ?? error.message)
         : m(msg("The ACP operation failed.")),
   });
-}
-
-function parseProviderHeaders(
-  text: string,
-):
-  | { readonly ok: true; readonly headers: Record<string, string> | undefined }
-  | { readonly ok: false; readonly error: string } {
-  if (text.trim().length === 0) return { ok: true, headers: undefined };
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch (error) {
-    return {
-      ok: false,
-      error:
-        error instanceof Error
-          ? (thrownErrorMessage(error, m) ?? error.message)
-          : m(msg("Headers must be valid JSON.")),
-    };
-  }
-  if (
-    typeof parsed !== "object" ||
-    parsed === null ||
-    Array.isArray(parsed) ||
-    !Object.values(parsed).every((value) => typeof value === "string")
-  ) {
-    return { ok: false, error: m(msg("Headers must be a JSON object with string values.")) };
-  }
-  return { ok: true, headers: parsed as Record<string, string> };
 }
 
 interface AcpSessionManagementProps {
@@ -142,13 +110,6 @@ function InstanceSessionManagement(
   const [loading, setLoading] = useState(false);
   const [importingSessionId, setImportingSessionId] = useState<string | null>(null);
   const [deletingSessionId, setDeletingSessionId] = useState<string | null>(null);
-  const [loggingOut, setLoggingOut] = useState(false);
-  const [providers, setProviders] = useState<ReadonlyArray<AcpRegistryConfigurableProvider>>([]);
-  const [loadingProviders, setLoadingProviders] = useState(false);
-  const [savingProviderId, setSavingProviderId] = useState<string | null>(null);
-  const [providerDrafts, setProviderDrafts] = useState<
-    Readonly<Record<string, { apiType: string; baseUrl: string; headers: string }>>
-  >({});
   const [previousProjectId, setPreviousProjectId] = useState(projectId);
   if (previousProjectId !== projectId) {
     setPreviousProjectId(projectId);
@@ -157,10 +118,6 @@ function InstanceSessionManagement(
     setLoading(false);
     setImportingSessionId(null);
     setDeletingSessionId(null);
-    setProviders([]);
-    setLoadingProviders(false);
-    setSavingProviderId(null);
-    setProviderDrafts({});
   }
   const listSessions = useAtomCommand(serverEnvironment.listAcpRegistrySessions, {
     reportFailure: false,
@@ -171,32 +128,15 @@ function InstanceSessionManagement(
   const deleteSession = useAtomCommand(serverEnvironment.deleteAcpRegistrySession, {
     reportFailure: false,
   });
-  const listProviders = useAtomCommand(serverEnvironment.listAcpRegistryProviders, {
-    reportFailure: false,
-  });
-  const setProvider = useAtomCommand(serverEnvironment.setAcpRegistryProvider, {
-    reportFailure: false,
-  });
-  const disableProvider = useAtomCommand(serverEnvironment.disableAcpRegistryProvider, {
-    reportFailure: false,
-  });
-  const logout = useAtomCommand(serverEnvironment.logoutAcpRegistry, { reportFailure: false });
   const canList = props.provider.nativeSessions?.canList === true;
   const canImport =
     props.provider.nativeSessions?.canLoad === true ||
     props.provider.nativeSessions?.canResume === true;
-  const canLogout =
-    props.provider.auth.canLogout === true && !props.provider.setup?.canAuthenticate;
   const canDelete = props.provider.nativeSessions?.canDelete === true;
-  const canConfigureProviders = props.provider.configurableProviders === true;
   const projectOperationPending =
-    loading ||
-    importingSessionId !== null ||
-    deletingSessionId !== null ||
-    loadingProviders ||
-    savingProviderId !== null;
+    loading || importingSessionId !== null || deletingSessionId !== null;
 
-  if (!canList && !canLogout && !canConfigureProviders) return null;
+  if (!canList) return null;
 
   const loadSessions = async (cursor?: string) => {
     const generation = projectGeneration.current;
@@ -319,123 +259,6 @@ function InstanceSessionManagement(
     reportFailure(gt`Could not delete ACP session`, result);
   };
 
-  const loadProviders = async (resetProviderId?: string) => {
-    const generation = projectGeneration.current;
-    if (projectId === null || loadingProviders) return;
-    setLoadingProviders(true);
-    const result = await listProviders({
-      environmentId: props.environmentId,
-      input: { instanceId: props.instanceId, projectId },
-    });
-    if (generation !== projectGeneration.current) return;
-    setLoadingProviders(false);
-    if (result._tag === "Success") {
-      setProviders(result.value.providers);
-      setProviderDrafts((current) =>
-        Object.fromEntries(
-          result.value.providers.map((provider) => [
-            provider.providerId,
-            (resetProviderId !== undefined && provider.providerId !== resetProviderId
-              ? current[provider.providerId]
-              : undefined) ?? {
-              apiType: provider.current?.apiType ?? provider.supported[0] ?? "",
-              baseUrl: provider.current?.baseUrl ?? "",
-              headers: "",
-            },
-          ]),
-        ),
-      );
-      return;
-    }
-    reportFailure(gt`Could not list ACP providers`, result);
-  };
-
-  const saveProvider = async (provider: AcpRegistryConfigurableProvider) => {
-    const generation = projectGeneration.current;
-    if (
-      !readEnvironmentScope(props.environmentId, AuthProvidersManageScope) ||
-      projectId === null ||
-      savingProviderId !== null ||
-      loadingProviders
-    )
-      return;
-    const draft = providerDrafts[provider.providerId];
-    if (draft === undefined || draft.apiType.length === 0 || draft.baseUrl.length === 0) return;
-    const parsedHeaders = parseProviderHeaders(draft.headers);
-    if (!parsedHeaders.ok) {
-      toastManager.add({
-        type: "error",
-        title: gt`Invalid provider headers`,
-        description: parsedHeaders.error,
-      });
-      return;
-    }
-    const headers = parsedHeaders.headers;
-    setSavingProviderId(provider.providerId);
-    const result = await setProvider({
-      environmentId: props.environmentId,
-      input: {
-        instanceId: props.instanceId,
-        projectId,
-        providerId: provider.providerId,
-        apiType: draft.apiType,
-        baseUrl: draft.baseUrl,
-        ...(headers === undefined ? {} : { headers }),
-      },
-    });
-    if (generation !== projectGeneration.current) return;
-    setSavingProviderId(null);
-    if (result._tag === "Success") {
-      await loadProviders(provider.providerId);
-      return;
-    }
-    reportFailure(gt`Could not configure ACP provider`, result);
-  };
-
-  const disableConfiguredProvider = async (provider: AcpRegistryConfigurableProvider) => {
-    const generation = projectGeneration.current;
-    if (projectId === null || savingProviderId !== null || loadingProviders || provider.required)
-      return;
-    const confirmed = await ensureLocalApi().dialogs.confirm(
-      gt`Disable ACP provider "${{ provider: provider.providerId }}"?`,
-      { variant: "destructive" },
-    );
-    if (
-      generation !== projectGeneration.current ||
-      !confirmed ||
-      !readEnvironmentScope(props.environmentId, AuthProvidersManageScope)
-    )
-      return;
-    setSavingProviderId(provider.providerId);
-    const result = await disableProvider({
-      environmentId: props.environmentId,
-      input: { instanceId: props.instanceId, projectId, providerId: provider.providerId },
-    });
-    if (generation !== projectGeneration.current) return;
-    setSavingProviderId(null);
-    if (result._tag === "Success") {
-      await loadProviders(provider.providerId);
-      return;
-    }
-    reportFailure(gt`Could not disable ACP provider`, result);
-  };
-
-  const logoutProvider = async () => {
-    if (loggingOut || !readEnvironmentScope(props.environmentId, AuthProvidersManageScope)) return;
-    setLoggingOut(true);
-    const result = await logout({
-      environmentId: props.environmentId,
-      input: { instanceId: props.instanceId },
-    });
-    setLoggingOut(false);
-    if (result._tag === "Success") {
-      setSessions([]);
-      setNextCursor(null);
-      return;
-    }
-    reportFailure(gt`Could not log out of ACP agent`, result);
-  };
-
   return (
     <div className="grid gap-3">
       <SettingsRow
@@ -448,17 +271,6 @@ function InstanceSessionManagement(
         }
         control={
           <div className="flex flex-wrap items-center gap-2">
-            {canLogout ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={props.readOnly || loggingOut}
-                onClick={() => void logoutProvider()}
-              >
-                {loggingOut ? gt`Logging out` : gt`Log out`}
-              </Button>
-            ) : null}
             {canList && props.projects.length > 0 ? (
               <>
                 <Select
@@ -574,171 +386,6 @@ function InstanceSessionManagement(
           </>
         ) : null}
       </SettingsRow>
-
-      {canConfigureProviders ? (
-        <div className="grid gap-3 border-t border-border/60 px-3 py-3 sm:px-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-xs font-medium text-foreground">
-                <T>Agent providers</T>
-              </p>
-              <p className="text-xs text-muted-foreground">
-                <T>Configure non-secret routing. Headers are write-only.</T>
-              </p>
-            </div>
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              disabled={
-                !canRead || loadingProviders || savingProviderId !== null || projectId === null
-              }
-              onClick={() => void loadProviders()}
-            >
-              {loadingProviders
-                ? gt`Loading`
-                : providers.length === 0
-                  ? gt`List providers`
-                  : gt`Refresh`}
-            </Button>
-          </div>
-
-          {!canList && props.projects.length > 1 ? (
-            <Select
-              value={projectId ?? ""}
-              disabled={!canRead || projectOperationPending}
-              onValueChange={(value) => {
-                if (value === null) return;
-                props.onProjectChange(value as ProjectId);
-              }}
-            >
-              <SelectTrigger
-                aria-label={gt`Project for ACP providers`}
-                className="min-w-48"
-                size="xs"
-              >
-                <SelectValue>
-                  {props.projects.find((project) => project.id === projectId)?.title}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectPopup>
-                {props.projects.map((project) => (
-                  <SelectItem key={project.id} value={project.id}>
-                    {project.title}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
-          ) : null}
-
-          {providers.length > 0 ? (
-            <div className="divide-y divide-border/60 border-y border-border/60">
-              {providers.map((provider) => {
-                const draft = providerDrafts[provider.providerId] ?? {
-                  apiType: provider.current?.apiType ?? provider.supported[0] ?? "",
-                  baseUrl: provider.current?.baseUrl ?? "",
-                  headers: "",
-                };
-                const updateDraft = (update: Partial<typeof draft>) =>
-                  setProviderDrafts((current) => ({
-                    ...current,
-                    [provider.providerId]: { ...draft, ...update },
-                  }));
-                return (
-                  <div key={provider.providerId} className="grid gap-2 py-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-medium text-foreground">
-                          {provider.providerId}
-                        </p>
-                        <p className="text-3xs text-muted-foreground">
-                          {provider.current === null
-                            ? gt({ context: "ACP provider status" })`Disabled`
-                            : gt`Configured`}
-                          {provider.required ? ` · ${gt`Required`}` : ""}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant="outline"
-                          disabled={
-                            props.readOnly ||
-                            savingProviderId !== null ||
-                            loadingProviders ||
-                            draft.apiType.length === 0 ||
-                            draft.baseUrl.length === 0
-                          }
-                          onClick={() => void saveProvider(provider)}
-                        >
-                          {savingProviderId === provider.providerId
-                            ? gt`Saving`
-                            : gt({ context: "verb" })`Save`}
-                        </Button>
-                        {!provider.required && provider.current !== null ? (
-                          <Button
-                            type="button"
-                            size="xs"
-                            variant="ghost-muted"
-                            disabled={
-                              props.readOnly || savingProviderId !== null || loadingProviders
-                            }
-                            onClick={() => void disableConfiguredProvider(provider)}
-                          >
-                            <T>Disable</T>
-                          </Button>
-                        ) : null}
-                      </div>
-                    </div>
-                    <div className="grid gap-2 sm:grid-cols-[9rem_minmax(0,1fr)]">
-                      <Select
-                        value={draft.apiType}
-                        disabled={props.readOnly || savingProviderId !== null}
-                        onValueChange={(value) => {
-                          if (value !== null) updateDraft({ apiType: value });
-                        }}
-                      >
-                        <SelectTrigger
-                          aria-label={gt`${{ provider: provider.providerId }} protocol`}
-                          size="sm"
-                        >
-                          <SelectValue>{draft.apiType}</SelectValue>
-                        </SelectTrigger>
-                        <SelectPopup>
-                          {provider.supported.map((protocol) => (
-                            <SelectItem key={protocol} value={protocol}>
-                              {protocol}
-                            </SelectItem>
-                          ))}
-                        </SelectPopup>
-                      </Select>
-                      <Input
-                        size="sm"
-                        type="url"
-                        aria-label={gt`${{ provider: provider.providerId }} base URL`}
-                        placeholder="https://api.example.com"
-                        value={draft.baseUrl}
-                        disabled={props.readOnly || savingProviderId !== null}
-                        onValueChange={(value) => updateDraft({ baseUrl: value })}
-                      />
-                    </div>
-                    <Input
-                      size="sm"
-                      type="password"
-                      aria-label={gt`${{ provider: provider.providerId }} write-only headers JSON`}
-                      placeholder={gt`Write-only headers JSON, e.g. ${{ example: '{"Authorization":"Bearer …"}' }}`}
-                      value={draft.headers}
-                      disabled={props.readOnly || savingProviderId !== null}
-                      onValueChange={(value) => updateDraft({ headers: value })}
-                    />
-                  </div>
-                );
-              })}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
     </div>
   );
 }

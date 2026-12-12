@@ -794,7 +794,6 @@ describe("composerDraftStore project draft thread mapping", () => {
       worktreePath: null,
       createdAt: "2026-01-01T00:00:00.000Z",
       envMode: "worktree",
-      startFromOrigin: true,
       runtimeMode: "approval-required",
       interactionMode: "plan",
     });
@@ -812,7 +811,6 @@ describe("composerDraftStore project draft thread mapping", () => {
       worktreePath: null,
       createdAt: "2026-01-01T00:01:00.000Z",
       envMode: "worktree",
-      startFromOrigin: true,
       runtimeMode: "approval-required",
       interactionMode: "plan",
       promotedTo: null,
@@ -874,7 +872,6 @@ describe("composerDraftStore project draft thread mapping", () => {
       branch: "feature/local-only",
       worktreePath: "/tmp/local-worktree",
       envMode: "worktree",
-      startFromOrigin: true,
     });
 
     store.setLogicalProjectDraftThreadId(scopedProjectKey(projectRef), remoteProjectRef, draftId, {
@@ -887,7 +884,6 @@ describe("composerDraftStore project draft thread mapping", () => {
       branch: null,
       worktreePath: null,
       envMode: "worktree",
-      startFromOrigin: true,
     });
   });
 
@@ -1550,7 +1546,6 @@ describe("composerDraftStore model seed migration", () => {
     branch: null,
     worktreePath: null,
     envMode: "local",
-    startFromOrigin: false,
     promotedTo: null,
   });
 

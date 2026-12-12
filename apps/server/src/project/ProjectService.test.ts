@@ -341,14 +341,12 @@ it.layer(layerTest)("ProjectService", (it) => {
         commandId: CommandId.make("command:project:update"),
         projectId,
         title: "Renamed",
-        autoPull: true,
         projectIcon: { kind: "emoji", emoji: "🦊" },
         faviconPath: "/work/project/custom.svg",
         defaultThreadEnvMode: "worktree",
       });
       assert.equal(updated.title, "Renamed");
       assert.equal(updated.createdAt, created.createdAt);
-      assert.isTrue(updated.autoPull);
       assert.deepEqual(updated.projectIcon, { kind: "emoji", emoji: "🦊" });
       assert.equal(updated.faviconPath, "/work/project/custom.svg");
       assert.equal(updated.defaultThreadEnvMode, "worktree");
@@ -358,19 +356,16 @@ it.layer(layerTest)("ProjectService", (it) => {
       assert.isTrue(Option.isSome(byId));
       assert.isTrue(Option.isSome(byWorkspace));
       assert.equal(Option.getOrThrow(byWorkspace).id, projectId);
-      assert.isTrue(Option.getOrThrow(byId).autoPull);
       assert.deepEqual(Option.getOrThrow(byId).projectIcon, updated.projectIcon);
       assert.equal(Option.getOrThrow(byId).faviconPath, updated.faviconPath);
       assert.equal(Option.getOrThrow(byId).defaultThreadEnvMode, "worktree");
       const reset = yield* service.update({
         commandId: CommandId.make("command:project:reset-appearance"),
         projectId,
-        autoPull: false,
         projectIcon: null,
         faviconPath: null,
         defaultThreadEnvMode: null,
       });
-      assert.isFalse(reset.autoPull);
       assert.isNull(reset.projectIcon);
       assert.equal(
         (yield* waitForProject(
@@ -540,7 +535,7 @@ it.layer(layerTest)("ProjectService", (it) => {
       const updateInput = {
         commandId: CommandId.make("command:retry:update"),
         projectId,
-        autoPull: true,
+        title: "Retried",
       };
       yield* service.update(updateInput);
       yield* service.update(updateInput);
@@ -567,7 +562,7 @@ it.layer(layerTest)("ProjectService", (it) => {
         ],
       );
       for (const row of committed) assert.equal(row.receipt_sequence, row.sequence);
-      assert.isTrue(Option.getOrThrow(yield* service.getById(projectId)).autoPull);
+      assert.equal(Option.getOrThrow(yield* service.getById(projectId)).title, "Retried");
     }),
   );
 

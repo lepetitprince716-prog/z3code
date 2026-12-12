@@ -3,7 +3,6 @@ import {
   secretReferencesInSettings,
   type ServerSettings,
   TextGeneratorConfig,
-  UsageLimitSourceConfig,
 } from "@t3tools/contracts";
 import { getProviderClient } from "@t3tools/client-runtime/provider-clients";
 
@@ -11,10 +10,7 @@ import { m, type MessageResolver } from "../../i18n/messages";
 
 import { deriveProviderSettingsFields, type SettingsFormDefinition } from "./ProviderSettingsForm";
 
-type SecretUseSettings = Pick<
-  ServerSettings,
-  "providerInstances" | "usageLimitSources" | "textGenerators"
->;
+type SecretUseSettings = Pick<ServerSettings, "providerInstances" | "textGenerators">;
 
 interface SecretProviderUse {
   readonly id: string;
@@ -69,14 +65,6 @@ export function secretProviderUses(
         ),
       ];
     }),
-    ...Object.entries(settings.usageLimitSources).flatMap(([id, source]) =>
-      uses(
-        { settingsSchema: UsageLimitSourceConfig },
-        `usage-limit:${id}`,
-        source.label ?? source.url,
-        source,
-      ),
-    ),
     ...Object.entries(settings.textGenerators).flatMap(([id, generator]) =>
       uses(
         { settingsSchema: TextGeneratorConfig },

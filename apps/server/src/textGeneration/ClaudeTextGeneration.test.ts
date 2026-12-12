@@ -164,7 +164,7 @@ it.layer(layerClaudeTextGenerationTest)("ClaudeTextGeneration", (it) => {
       const imageAttemptLog = path.join(logDir, "image-attempts.log");
       return yield* withFakeClaudeEnv(
         {
-          output: JSON.stringify({ structured_output: { branch: "fix/login-button" } }),
+          output: JSON.stringify({ structured_output: { title: "Fix login button" } }),
           imageRejection: rejection,
           imageAttemptLog,
         },
@@ -175,7 +175,7 @@ it.layer(layerClaudeTextGenerationTest)("ClaudeTextGeneration", (it) => {
             const imagePath = path.join(attachmentsDir, `${attachmentId}.png`);
             yield* fs.makeDirectory(attachmentsDir, { recursive: true });
             yield* fs.writeFile(imagePath, Buffer.from("hello"));
-            const generate = textGeneration.generateBranchName({
+            const generate = textGeneration.generateThreadTitle({
               cwd: process.cwd(),
               message: "fix this",
               attachments: [
@@ -197,8 +197,8 @@ it.layer(layerClaudeTextGenerationTest)("ClaudeTextGeneration", (it) => {
               Effect.ensuring(fs.remove(imagePath).pipe(Effect.ignore)),
             );
 
-            expect(first.branch).toBe("fix/login-button");
-            expect(second.branch).toBe("fix/login-button");
+            expect(first.title).toBe("Fix login button");
+            expect(second.title).toBe("Fix login button");
             const attempts = yield* fs.readFileString(imageAttemptLog);
             expect(attempts.trim().split("\n")).toHaveLength(imageAttempts);
           }),

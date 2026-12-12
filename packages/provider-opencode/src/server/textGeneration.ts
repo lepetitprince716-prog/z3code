@@ -2,14 +2,8 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 
-import {
-  NonNegativeInt,
-  ProviderDriverKind,
-  settingsSecretLiteral,
-  TextGenerationError,
-} from "@t3tools/contracts";
+import { NonNegativeInt, ProviderDriverKind, TextGenerationError } from "@t3tools/contracts";
 import { brokenVersionDetail } from "@t3tools/provider-core/server/compatibility";
-import type { OpenCodeSettings } from "../settings.ts";
 import { getModelSelectionStringOptionValue } from "@t3tools/shared/model";
 
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
@@ -19,10 +13,7 @@ import * as OpenCodeServerOwner from "./OpenCodeServerOwner.ts";
 
 const GENERATION_TIMEOUT = "3 minutes";
 
-const OpenCodeTextGenerationOperation = Schema.Literals([
-  "generateBranchName",
-  "generateThreadTitle",
-]);
+const OpenCodeTextGenerationOperation = Schema.Literals(["generateThreadTitle"]);
 
 const openCodeTextGenerationErrorContext = {
   operation: OpenCodeTextGenerationOperation,
@@ -176,9 +167,7 @@ function getOpenCodeTextResponse(parts: ReadonlyArray<unknown> | undefined): str
     .trim();
 }
 
-export const makeOpenCodeTextGeneration = Effect.fn("makeOpenCodeTextGeneration")(function* (
-  openCodeSettings: OpenCodeSettings,
-) {
+export const makeOpenCodeTextGeneration = Effect.fn("makeOpenCodeTextGeneration")(function* () {
   const host = yield* ProviderHost.ProviderHost;
   const fileSystem = yield* FileSystem.FileSystem;
   const openCodeRuntime = yield* OpenCodeRuntime.OpenCodeRuntime;
@@ -203,10 +192,7 @@ export const makeOpenCodeTextGeneration = Effect.fn("makeOpenCodeTextGeneration"
 
     const runAgainstServer = Effect.fn("runOpenCodeJson.runAgainstServer")(
       function* (
-        server: Pick<
-          OpenCodeRuntime.OpenCodeServerConnection,
-          "url" | "serverPassword" | "version"
-        >,
+        server: Pick<OpenCodeRuntime.OpenCodeServerProcess, "url" | "serverPassword" | "version">,
       ) {
         // Text generation does not open a session, so the shared session check never sees it.
         const broken = brokenVersionDetail({
@@ -285,7 +271,7 @@ export const makeOpenCodeTextGeneration = Effect.fn("makeOpenCodeTextGeneration"
               cause,
             }),
         }).pipe(
-          // Disconnecting the HTTP request does not stop work in a shared or external server.
+          // Disconnecting the HTTP request does not stop work in the shared server.
           Effect.onInterrupt(() =>
             OpenCodeRuntime.runOpenCodeSdk("session.abort", (signal) =>
               client.session.abort({ sessionID: session.data.id }, { signal }),
@@ -370,20 +356,7 @@ export const makeOpenCodeTextGeneration = Effect.fn("makeOpenCodeTextGeneration"
       }),
     );
 
-    const serverOutput =
-      openCodeSettings.serverUrl.length > 0
-        ? openCodeRuntime
-            .connectToOpenCodeServer({
-              binaryPath: openCodeSettings.binaryPath,
-              directory: input.cwd,
-              serverUrl: openCodeSettings.serverUrl,
-              ...(settingsSecretLiteral(openCodeSettings.serverPassword)
-                ? { serverPassword: settingsSecretLiteral(openCodeSettings.serverPassword) }
-                : {}),
-            })
-            .pipe(Effect.flatMap(runAgainstServer), Effect.scoped)
-        : serverOwner.withServer(runAgainstServer);
-    const rawOutput = yield* serverOutput.pipe(
+    const rawOutput = yield* serverOwner.withServer(runAgainstServer).pipe(
       Effect.timeoutOrElse({
         duration: GENERATION_TIMEOUT,
         orElse: () =>

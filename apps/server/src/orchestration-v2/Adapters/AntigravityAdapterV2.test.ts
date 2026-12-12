@@ -75,7 +75,6 @@ const flavor = makeAntigravityAcpAdapterFlavor({
   host: undefined as never,
   selfInvocation: undefined as never,
   makeRuntime: () => Effect.die("not spawned in this test"),
-  withProcess: (_stop, task) => task,
   defaultModel: Effect.undefined,
 });
 
@@ -219,7 +218,6 @@ describe("AntigravityAdapterV2 compaction", () => {
                 ),
               })),
             ),
-          withProcess: (_stop, task) => task,
           defaultModel: Effect.undefined,
           supportsNativeGoals: Ref.get(goalSupport).pipe(
             Effect.tap(() => Deferred.succeed(startupMilestone, undefined)),
@@ -407,7 +405,6 @@ describe("AntigravityAdapterV2 profile MCP wait", () => {
               );
               return inner;
             }).pipe(Effect.orDie),
-          withProcess: (_stop, task) => task,
           defaultModel: Effect.undefined,
           profileDirectory,
         });
@@ -567,7 +564,6 @@ describe("AntigravityAdapterV2 plugin MCP wait", () => {
             );
             return inner;
           }).pipe(Effect.orDie),
-        withProcess: (_stop, task) => task,
         defaultModel: Effect.undefined,
         profileDirectory,
       });
@@ -620,7 +616,6 @@ describe("AntigravityAdapterV2 session open", () => {
         instanceId,
         selfInvocation: yield* resolveSelfInvocation(),
         makeRuntime: () => Effect.fail(cause),
-        withProcess: (_stop, task) => task,
         defaultModel: Effect.undefined,
       });
       const threadId = ThreadId.make("thread-antigravity-sign-in");
@@ -691,7 +686,6 @@ describe("AntigravityAdapterV2 client file system", () => {
                 }).pipe(Effect.andThen(runtime.handleWriteTextFile(handler))),
             })),
           ),
-        withProcess: (_stop, task) => task,
         defaultModel: Effect.undefined,
       });
       const workspace = yield* fileSystem.makeTempDirectoryScoped({
@@ -882,7 +876,6 @@ describe("AntigravityAdapterV2 workspace changes", () => {
                 }).pipe(Effect.andThen(runtime.handleReadTextFile(handler))),
             })),
           ),
-        withProcess: (_stop, task) => task,
         defaultModel: Effect.undefined,
       });
       const workspaceA = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-ag-a-" });
@@ -1026,7 +1019,6 @@ describe("AntigravityAdapterV2 workspace changes", () => {
                 }).pipe(Effect.andThen(runtime.handleReadTextFile(handler))),
             })),
           ),
-        withProcess: (_stop, task) => task,
         defaultModel: Effect.undefined,
       });
       const folderWith = Effect.fn(function* (name: string) {
@@ -1221,7 +1213,6 @@ describe("AntigravityAdapterV2 silent prompts", () => {
                 }),
             })),
           ),
-        withProcess: (_stop, task) => task,
         defaultModel: Effect.undefined,
       });
       const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
@@ -1479,7 +1470,6 @@ describe("AntigravityAdapterV2 T3 tool results", () => {
                   }),
               })),
             ),
-          withProcess: (_stop, task) => task,
           defaultModel: Effect.undefined,
         });
         const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
@@ -1746,7 +1736,6 @@ const openSessionWithRunningCommand = Effect.fn("openSessionWithRunningCommand")
         })),
       );
     },
-    withProcess: (_stop, task) => task,
     defaultModel: Effect.undefined,
     ...(profileDirectory === undefined ? {} : { profileDirectory }),
   };
@@ -3879,7 +3868,6 @@ describe("AntigravityAdapterV2 runtime mode ceiling", () => {
                 }).pipe(Effect.andThen(runtime.setMode(modeId))),
             })),
           ),
-        withProcess: (_stop, task) => task,
         defaultModel: Effect.undefined,
       });
       const threadId = ThreadId.make("thread-antigravity-ceiling");
@@ -3951,7 +3939,6 @@ describe("AntigravityAdapterV2 runtime mode ceiling", () => {
               }),
             ),
           ),
-        withProcess: (_stop, task) => task,
         defaultModel: Effect.undefined,
       });
       const threadId = ThreadId.make("thread-antigravity-plan-exit");
@@ -4045,7 +4032,6 @@ describe("AntigravityAdapterV2 runtime restart", () => {
             })),
           );
         },
-        withProcess: (_stop, task) => task,
         defaultModel: Effect.undefined,
       });
       const threadId = ThreadId.make("thread-antigravity-restart");
@@ -4192,7 +4178,6 @@ describe("AntigravityAdapterV2 update_steps checklist", () => {
                 }),
             })),
           ),
-        withProcess: (_stop, task) => task,
         defaultModel: Effect.undefined,
       });
       const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({

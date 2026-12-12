@@ -319,8 +319,6 @@ function Panel({
         {...(onMachines ? { onEnvironmentChange: noop } : {})}
         onEnvModeChange={noop}
         envMode={draftEnvMode ?? "local"}
-        startFromOrigin={false}
-        onStartFromOriginChange={noop}
         onComposerFocusRequest={noop}
         onRunProjectScript={noop}
         onAddProjectScript={scriptResult}

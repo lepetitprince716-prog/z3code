@@ -63,7 +63,6 @@ const DISPLAY_NAMES: ReadonlyMap<string, string> = new Map([
   ["Register a project", msg("Register a project")],
   ["Update a project", msg("Update a project")],
   ["Delete a project", msg("Delete a project")],
-  ["Clone a repository", msg("Clone a repository")],
   ["Prepare an attachment upload", msg("Prepare an attachment upload")],
   ["Discard a pending attachment", msg("Discard a pending attachment")],
   ["Send attachments", msg("Send attachments")],
