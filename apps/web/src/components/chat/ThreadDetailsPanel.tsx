@@ -70,6 +70,7 @@ interface ThreadDetailsPanelProps extends Pick<
   worktreePath: string | null;
   isServerThread: boolean;
   draftId?: DraftId;
+  draftUsesCodex?: boolean;
   composerDraftTarget: ComposerThreadTarget;
   activeProjectName: string | undefined;
   activeProjectScripts: ReadonlyArray<ProjectScript> | undefined;
@@ -259,10 +260,13 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               />
             ) : null,
           mcpServers:
-            density !== "essential" && !props.draftId && visible.mcpServers ? (
+            density !== "essential" &&
+            (!props.draftId || props.draftUsesCodex) &&
+            visible.mcpServers ? (
               <ThreadMcpServersPanel
                 environmentId={props.environmentId}
                 threadId={props.threadId}
+                {...(props.draftId && { draftId: props.draftId })}
               />
             ) : null,
           browser:

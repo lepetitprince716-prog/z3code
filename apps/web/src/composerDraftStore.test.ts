@@ -750,6 +750,24 @@ describe("composerDraftStore project draft thread mapping", () => {
     }
   });
 
+  it("keeps a draft's MCP choice through a reload until cleared", () => {
+    const store = useComposerDraftStore.getState();
+    store.setProjectDraftThreadId(projectRef, draftId, { threadId });
+    store.setDraftThreadContext(draftId, { mcpServerAllowlist: [] });
+    store.setDraftThreadContext(draftId, { branch: "review" });
+    const restored = useComposerDraftStore.persist.getOptions().merge!(
+      JSON.parse(
+        JSON.stringify(partializeComposerDraftStoreState(useComposerDraftStore.getState())),
+      ),
+      useComposerDraftStore.getInitialState(),
+    );
+    expect(restored.draftThreadsByThreadKey[draftId]?.mcpServerAllowlist).toEqual([]);
+    store.setDraftThreadContext(draftId, { mcpServerAllowlist: ["notes"] });
+    expect(store.getDraftSession(draftId)?.mcpServerAllowlist).toEqual(["notes"]);
+    store.setDraftThreadContext(draftId, { mcpServerAllowlist: null });
+    expect(store.getDraftSession(draftId)?.mcpServerAllowlist).toBeUndefined();
+  });
+
   it("keeps a group draft apart from the project's ordinary draft, through a reload", () => {
     const store = useComposerDraftStore.getState();
     const group = { id: "group-1", name: "Launch" };

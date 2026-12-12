@@ -2564,6 +2564,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
       const disabledServers = Effect.fnUntraced(function* (
         scenario: string,
         mcpServerAllowlist: ReadonlyArray<string>,
+        readable = true,
       ) {
         yield* (yield* McpProviderSessions.McpProviderSessions).set({
           environmentId: EnvironmentId.make("environment-codex-mcp"),
@@ -2590,7 +2591,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           nativeTurnId: "unused",
           prompt: "unused",
         });
-        yield* makeCodexReplayHarness(
+        const start = makeCodexReplayHarness(
           makeCodexReplayTranscript({
             scenario,
             entries: [
@@ -2603,20 +2604,22 @@ describe("CodexAdapterV2 post-settle continuation", () => {
               {
                 type: "emit_inbound",
                 label: "config/read",
-                frame: {
-                  id: 2,
-                  result: {
-                    config: {
-                      mcp_servers: {
-                        notes: { command: "python3" },
-                        remote: { url: "https://example.com/mcp" },
-                        z3code: { command: "node" },
-                        "dotted.name": { command: "node" },
+                frame: !readable
+                  ? { id: 2, error: { code: -32603, message: "Cannot read config" } }
+                  : {
+                      id: 2,
+                      result: {
+                        config: {
+                          mcp_servers: {
+                            notes: { command: "python3" },
+                            remote: { url: "https://example.com/mcp" },
+                            z3code: { command: "node" },
+                            "dotted.name": { command: "node" },
+                          },
+                        },
+                        origins: {},
                       },
                     },
-                    origins: {},
-                  },
-                },
               },
               ...preamble.slice(3, 5).map((entry) => withReplayRequestId(entry, 3)),
             ],
@@ -2630,6 +2633,15 @@ describe("CodexAdapterV2 post-settle continuation", () => {
                 )
               : Effect.void,
         );
+        if (!readable) {
+          const error = yield* Effect.flip(start);
+          assert.instanceOf(error, ProviderAdapter.ProviderAdapterEnsureThreadError);
+          assert.instanceOf(error.cause, ProviderAdapter.ProviderAdapterProtocolError);
+          assert.include(error.cause.detail, "Could not read the Codex MCP configuration");
+          assert.isEmpty(configs);
+          return [];
+        }
+        yield* start;
         assert.lengthOf(configs, 1);
         return Object.entries(configs[0]!)
           .filter(([, server]) => server.enabled === false)
@@ -2637,6 +2649,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           .sort();
       });
 
+      yield* disabledServers("allowlist-unreadable", [], false);
       assert.deepEqual(yield* disabledServers("allowlist-some", ["remote", "unknown"]), [
         "dotted.name",
         "notes",

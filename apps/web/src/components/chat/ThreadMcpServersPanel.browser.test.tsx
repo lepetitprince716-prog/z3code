@@ -1,4 +1,5 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
@@ -7,6 +8,19 @@ const state = vi.hoisted(() => ({
   instanceId: "codex",
   allowlist: null as ReadonlyArray<string> | null,
   sent: [] as Array<ReadonlyArray<string> | null>,
+}));
+
+vi.mock(import("~/state/query"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useEnvironmentQuery: (() => ({
+    data: {
+      servers: [
+        { name: "with.dot", sources: [{ driver: "codex" }] },
+        { name: "disabled", sources: [{ driver: "codex", disabled: true }] },
+        { name: "unrelated", sources: [{ driver: "claudeAgent" }] },
+      ],
+    },
+  })) as never,
 }));
 
 vi.mock(import("~/state/threads"), async (importOriginal) => {
@@ -46,6 +60,7 @@ vi.mock(import("~/state/use-orchestration-command"), async (importOriginal) => (
 }));
 
 import { render } from "../../../test/render";
+import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { ThreadMcpServersPanel } from "./ThreadMcpServersPanel";
 
 const panel = (
@@ -54,6 +69,31 @@ const panel = (
     threadId={ThreadId.make("thread")}
   />
 );
+
+it("selects a configured server before sending without touching a live session", async () => {
+  const environmentId = EnvironmentId.make("environment");
+  const draftId = DraftId.make("light");
+  const threadId = ThreadId.make("light-thread");
+  const store = useComposerDraftStore.getState();
+  store.setProjectDraftThreadId(
+    scopeProjectRef(environmentId, ProjectId.make("project")),
+    draftId,
+    { threadId },
+  );
+  state.sent = [];
+  await using screen = await render(
+    <ThreadMcpServersPanel environmentId={environmentId} threadId={threadId} draftId={draftId} />,
+  );
+  await screen.getByRole("button", { name: "Only" }).click();
+  await expect.element(screen.getByText("disabled")).not.toBeInTheDocument();
+  await expect.element(screen.getByText("unrelated")).not.toBeInTheDocument();
+  await screen.getByText("with.dot").click();
+  await expect.element(screen.getByRole("checkbox", { name: "with.dot" })).toBeChecked();
+  expect(store.getDraftSession(draftId)?.mcpServerAllowlist).toEqual(["with.dot"]);
+  await screen.getByRole("button", { name: "None" }).click();
+  expect(store.getDraftSession(draftId)?.mcpServerAllowlist).toEqual([]);
+  expect(state.sent).toEqual([]);
+});
 
 it("offers no MCP server choice for a provider that cannot filter them", async () => {
   state.instanceId = "claude";

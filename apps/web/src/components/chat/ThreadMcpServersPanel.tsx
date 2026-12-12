@@ -9,9 +9,12 @@ import type { EnvironmentId, McpServerAllowlist, ThreadId } from "@t3tools/contr
 import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
+import { type DraftId, useComposerDraftStore } from "../../composerDraftStore";
+import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { environmentThreadShells, threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
+import { Checkbox } from "../ui/checkbox";
 import { Input } from "../ui/input";
 import { toastManager } from "../ui/toast";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
@@ -33,10 +36,29 @@ function parseMcpServerNames(text: string): McpServerAllowlist {
 interface ThreadMcpServersPanelProps {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
+  readonly draftId?: DraftId;
 }
 
 /** Which MCP servers from the agent CLI's own configuration a thread starts. Codex only. */
 export function ThreadMcpServersPanel(props: ThreadMcpServersPanelProps) {
+  if (props.draftId) return <DraftMcpServers {...props} draftId={props.draftId} />;
+  return <ExistingThreadMcpServers {...props} />;
+}
+
+function DraftMcpServers(props: ThreadMcpServersPanelProps & { readonly draftId: DraftId }) {
+  const allowlist = useComposerDraftStore(
+    (store) => store.getDraftSession(props.draftId)?.mcpServerAllowlist ?? null,
+  );
+  return (
+    <ThreadMcpServersControl
+      key={allowlist === null ? "all" : allowlist.join(",")}
+      {...props}
+      allowlist={allowlist}
+    />
+  );
+}
+
+function ExistingThreadMcpServers(props: ThreadMcpServersPanelProps) {
   // Two fields, so streaming shell updates do not re-render the block.
   const shellAtom = environmentThreadShells.threadShellAtom(
     scopeThreadRef(props.environmentId, props.threadId),
@@ -58,6 +80,46 @@ export function ThreadMcpServersPanel(props: ThreadMcpServersPanelProps) {
   );
 }
 
+function ConfiguredServers(props: {
+  readonly environmentId: EnvironmentId;
+  readonly selected: McpServerAllowlist;
+  readonly onChange: (names: McpServerAllowlist) => void;
+}) {
+  const inventory = useEnvironmentQuery(
+    serverEnvironment.agentMcpServers({ environmentId: props.environmentId, input: {} }),
+    useMessages(),
+  );
+  const names = new Set(
+    inventory.data?.servers
+      .filter(
+        (server) =>
+          server.name !== "z3code" &&
+          server.sources.some((source) => source.driver === "codex" && !source.disabled),
+      )
+      .map((server) => server.name),
+  );
+  if (!names.size) return null;
+  return (
+    <div className="flex max-h-36 flex-col gap-1 overflow-y-auto">
+      {[...names].sort().map((name) => (
+        <label key={name} className="flex items-center gap-2 py-1 text-xs">
+          <Checkbox
+            checked={props.selected.includes(name)}
+            onCheckedChange={(checked) =>
+              props.onChange(
+                checked
+                  ? [...props.selected, name]
+                  : props.selected.filter((item) => item !== name),
+              )
+            }
+          />
+          <span className="break-all">{name}</span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
 function ThreadMcpServersControl(
   props: ThreadMcpServersPanelProps & { readonly allowlist: McpServerAllowlist | null },
 ) {
@@ -72,6 +134,10 @@ function ThreadMcpServersControl(
   });
 
   const save = async (mcpServerAllowlist: McpServerAllowlist | null) => {
+    if (props.draftId) {
+      useComposerDraftStore.getState().setDraftThreadContext(props.draftId, { mcpServerAllowlist });
+      return;
+    }
     const result = await setAllowlist({
       environmentId: props.environmentId,
       input: { threadId: props.threadId, mcpServerAllowlist },
@@ -124,17 +190,27 @@ function ThreadMcpServersControl(
           </Toggle>
         </ToggleGroup>
         {mode === "only" ? (
-          <Input
-            size="sm"
-            aria-label={gt`MCP server names, separated by commas`}
-            placeholder={gt`Names, separated by commas`}
-            value={names}
-            onChange={(event) => setNames(event.target.value)}
-            onBlur={saveNames}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") saveNames();
-            }}
-          />
+          <>
+            <ConfiguredServers
+              environmentId={props.environmentId}
+              selected={parseMcpServerNames(names)}
+              onChange={(selected) => {
+                setNames(selected.join(", "));
+                void save(selected);
+              }}
+            />
+            <Input
+              size="sm"
+              aria-label={gt`MCP server names, separated by commas`}
+              placeholder={gt`Names, separated by commas`}
+              value={names}
+              onChange={(event) => setNames(event.target.value)}
+              onBlur={saveNames}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") saveNames();
+              }}
+            />
+          </>
         ) : null}
         <p className="text-2xs text-muted-foreground">
           <T>

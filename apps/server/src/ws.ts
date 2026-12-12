@@ -2430,6 +2430,9 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession,
                         interactionMode: input.interactionMode,
                         workspaceStrategy,
                         ...(input.group === undefined ? {} : { group: input.group }),
+                        ...(input.mcpServerAllowlist && {
+                          mcpServerAllowlist: input.mcpServerAllowlist,
+                        }),
                         ...(input.initialMessage === undefined
                           ? {}
                           : {
