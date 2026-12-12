@@ -56,9 +56,13 @@ test(
               driver: ProviderDriverKind.make("opencode"),
               displayName: "Scenario OpenCode",
               enabled: false,
-              config: {
-                serverPassword: { provider: PROVIDER, reference: REFERENCE_A },
-              },
+              environment: [
+                {
+                  name: "SAMPLE_KEY",
+                  sensitive: true,
+                  value: { provider: PROVIDER, reference: REFERENCE_A },
+                },
+              ],
             },
           },
         });
@@ -111,8 +115,10 @@ test(
 
     await t3.open(`/settings/providers?machine=${encodeURIComponent(environment)}`);
     await screen.getByRole("button", "Select Scenario OpenCode", { exact: true }).tap();
-    const input = screen.getByRole("textbox", "Server password reference", { exact: true });
-    const check = screen.getByRole("button", "Check Server password", { exact: true });
+    const input = screen.getByRole("textbox", "Environment variable value 1 reference", {
+      exact: true,
+    });
+    const check = screen.getByRole("button", "Check Environment variable value 1", { exact: true });
     const startCheck = async (count: number) => {
       await check.tap();
       await browser.evaluate(async (count) => {
@@ -137,8 +143,9 @@ test(
         await new Promise<number>((resolve) => requestAnimationFrame(resolve));
       }
       return (
-        document.querySelector<HTMLButtonElement>('button[aria-label="Check Server password"]')
-          ?.disabled === true
+        document.querySelector<HTMLButtonElement>(
+          'button[aria-label="Check Environment variable value 1"]',
+        )?.disabled === true
       );
     });
     await app.screenshot("new-secret-check-after-old-reply");
