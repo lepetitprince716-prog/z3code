@@ -462,6 +462,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
           ...ignored,
           T3CODE_OTLP_PROTOCOL: "http/protobuf",
           T3CODE_OTLP_EXPORT_INTERVAL_MS: "5000",
+          T3CODE_OTEL_SDK_DISABLED: "false",
         };
         const restoreEnvironment = setProcessEnvironment(env);
 
@@ -473,7 +474,11 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
             resolved,
             childEnvironment: NodeChildProcess.execFileSync(
               process.execPath,
-              ["--print", "JSON.stringify(process.env)"],
+              [
+                "--print",
+                "JSON.stringify(Object.fromEntries(process.argv.slice(1).map((key) => [key, process.env[key]])))",
+                ...Object.keys(ignored),
+              ],
               { encoding: "utf8" },
             ),
           })),
@@ -491,7 +496,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
           protocol: "http/protobuf",
           exportIntervalMs: 5_000,
         });
-        expect(JSON.parse(childEnvironment)).toMatchObject(ignored);
+        expect(JSON.parse(childEnvironment)).toEqual(ignored);
       }),
   );
 
