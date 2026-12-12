@@ -1042,6 +1042,17 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:scheduled-tasks:live",
       tag: WS_METHODS.scheduledTasksSubscribe,
     }),
+    // bd can take seconds, so a board stays cached; it refreshes when the panel opens, after a
+    // write and on request, never on a timer.
+    tasksBoard: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:tasks:board",
+      tag: WS_METHODS.tasksBoard,
+      staleTimeMs: 30_000,
+    }),
+    tasksAssignments: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:server:tasks:assignments",
+      tag: WS_METHODS.tasksSubscribeAssignments,
+    }),
     // A cold transcript scan is measured in seconds, so persist settled daily summaries
     // locally and keep results warm across window switches and revisits. Automatic reads
     // allow the server to reuse a recent superset scan.
@@ -1277,6 +1288,40 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.scheduledTasksRotateWebhookToken,
       scheduler: configScheduler,
       concurrency: configConcurrency,
+    }),
+    // One write per task or thread at a time; a second click joins the first.
+    assignTask: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:tasks:assign",
+      tag: WS_METHODS.tasksAssign,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) =>
+          JSON.stringify([environmentId, input.projectId, input.taskId]),
+      },
+    }),
+    closeTask: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:tasks:close",
+      tag: WS_METHODS.tasksClose,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) => JSON.stringify([environmentId, input.threadId]),
+      },
+    }),
+    releaseTask: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:tasks:release",
+      tag: WS_METHODS.tasksRelease,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) => JSON.stringify([environmentId, input.threadId]),
+      },
+    }),
+    deferStaleTasks: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:tasks:defer-stale",
+      tag: WS_METHODS.tasksDeferStale,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) => JSON.stringify([environmentId, input.projectId]),
+      },
     }),
     // Off the config lane: answering a card must not queue behind settings
     // edits. One answer per card at a time.

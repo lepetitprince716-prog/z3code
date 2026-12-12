@@ -1,4 +1,10 @@
-import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ChartNoAxesColumnIcon,
+  ListTodoIcon,
+  SettingsIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { useGT } from "gt-react";
 import { memo } from "react";
@@ -14,6 +20,7 @@ import {
   type HistoryDirection,
 } from "../../navigationHistory";
 import { primaryServerKeybindingsAtom } from "../../state/server";
+import { openTasksDialog, useTasksEntryTarget } from "../tasks/TasksDialog";
 import { cn } from "../../lib/utils";
 import { AppMark } from "../AppMark";
 import {
@@ -218,6 +225,22 @@ function SidebarUtilityItem({
   );
 }
 
+function SidebarTasksItem({ onOpen }: { onOpen: () => void }) {
+  const gt = useGT();
+  const target = useTasksEntryTarget();
+  if (target === null) return null;
+  return (
+    <SidebarUtilityItem
+      icon={<ListTodoIcon />}
+      label={gt`Tasks`}
+      onClick={() => {
+        onOpen();
+        openTasksDialog(target);
+      }}
+    />
+  );
+}
+
 const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const navigate = useNavigate();
   const gt = useGT();
@@ -254,6 +277,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
           onClick={handleUsageClick}
         />
       ) : null}
+      <SidebarTasksItem onOpen={closeMobileSidebar} />
       <SidebarThreadUndoNotice />
     </SidebarMenu>
   );

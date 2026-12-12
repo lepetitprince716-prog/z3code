@@ -5,6 +5,10 @@ import * as WorkspacePreviewRevisions from "./assets/WorkspacePreviewRevisions.t
 import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
 import * as DelegatedTaskQuestionReactor from "./orchestration-v2/DelegatedTaskQuestionReactor.ts";
+import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
+import * as BeadsTasks from "./tasks/BeadsTasks.ts";
+import * as TaskAssignments from "./tasks/TaskAssignments.ts";
+import * as Tasks from "./tasks/Tasks.ts";
 // Effect wraps this raw Node HTTP server after its startup and write-error guards attach.
 // @effect-diagnostics nodeBuiltinImport:off
 import * as NodeHttp from "node:http";
@@ -400,6 +404,25 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       yield* service.start();
     }),
   ).pipe(Layer.provide(DelegatedTaskQuestionReactor.layer), Layer.provide(ProjectionStoreV2.layer)),
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      const tasks = yield* Tasks.Tasks;
+      const engine = yield* Orchestrator.OrchestratorV2;
+      yield* tasks.start(engine.streamDomainEvents);
+    }),
+  ).pipe(
+    Layer.provideMerge(
+      Tasks.layer.pipe(
+        Layer.provide(
+          Layer.mergeAll(
+            BeadsTasks.layer.pipe(Layer.provide(ProcessRunner.layer)),
+            TaskAssignments.layer,
+            ProjectionStoreV2.layer,
+          ),
+        ),
+      ),
+    ),
+  ),
   ProviderUsageLimitsIngestion.layer,
   ReplayMarkers.layer,
   Layer.effectDiscard(ProjectSettingsOverrideSweep.sweep),

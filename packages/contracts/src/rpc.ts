@@ -251,6 +251,18 @@ import {
 import { SecretRequestAnswerInput, SecretRequestError } from "./secretRequest.ts";
 import { VcsError } from "./vcs.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
+import {
+  BeadsTaskDeferResult,
+  TasksAssignInput,
+  TasksAssignResult,
+  TasksAssignmentsSnapshot,
+  TasksBoardInput,
+  TasksBoardResult,
+  TasksDeferStaleInput,
+  TasksError,
+  TasksThreadActionInput,
+  TasksThreadActionResult,
+} from "./tasks/beadsTasks.ts";
 
 export const WS_METHODS = {
   projectsListEntries: "projects.listEntries",
@@ -351,6 +363,13 @@ export const WS_METHODS = {
   secretsAnswerRequest: "secrets.answerRequest",
   scheduledTasksListWebhookDeliveries: "scheduledTasks.listWebhookDeliveries",
   scheduledTasksGetWebhookDelivery: "scheduledTasks.getWebhookDelivery",
+
+  tasksBoard: "tasks.board",
+  tasksAssign: "tasks.assign",
+  tasksClose: "tasks.close",
+  tasksRelease: "tasks.release",
+  tasksDeferStale: "tasks.deferStale",
+  tasksSubscribeAssignments: "tasks.subscribeAssignments",
 
   subscribeVcsStatus: "subscribeVcsStatus",
   subscribeVcsBranch: "subscribeVcsBranch",
@@ -1221,6 +1240,45 @@ const WsScheduledTasksGetWebhookDeliveryRpc = Rpc.make(
   },
 );
 
+const TasksRpcError = Schema.Union([TasksError, EnvironmentAuthorizationError]);
+
+const WsTasksBoardRpc = Rpc.make(WS_METHODS.tasksBoard, {
+  payload: TasksBoardInput,
+  success: TasksBoardResult,
+  error: TasksRpcError,
+});
+
+const WsTasksAssignRpc = Rpc.make(WS_METHODS.tasksAssign, {
+  payload: TasksAssignInput,
+  success: TasksAssignResult,
+  error: TasksRpcError,
+});
+
+const WsTasksCloseRpc = Rpc.make(WS_METHODS.tasksClose, {
+  payload: TasksThreadActionInput,
+  success: TasksThreadActionResult,
+  error: TasksRpcError,
+});
+
+const WsTasksReleaseRpc = Rpc.make(WS_METHODS.tasksRelease, {
+  payload: TasksThreadActionInput,
+  success: TasksThreadActionResult,
+  error: TasksRpcError,
+});
+
+const WsTasksDeferStaleRpc = Rpc.make(WS_METHODS.tasksDeferStale, {
+  payload: TasksDeferStaleInput,
+  success: BeadsTaskDeferResult,
+  error: TasksRpcError,
+});
+
+const WsTasksSubscribeAssignmentsRpc = Rpc.make(WS_METHODS.tasksSubscribeAssignments, {
+  payload: Schema.Struct({}),
+  success: TasksAssignmentsSnapshot,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
 const WsSubscribeAuthAccessRpc = Rpc.make(WS_METHODS.subscribeAuthAccess, {
   payload: Schema.Struct({}),
   success: AuthAccessStreamEvent,
@@ -1287,6 +1345,12 @@ export const WsRpcGroup = RpcGroup.make(
   WsSecretsAnswerRequestRpc,
   WsScheduledTasksListWebhookDeliveriesRpc,
   WsScheduledTasksGetWebhookDeliveryRpc,
+  WsTasksBoardRpc,
+  WsTasksAssignRpc,
+  WsTasksCloseRpc,
+  WsTasksReleaseRpc,
+  WsTasksDeferStaleRpc,
+  WsTasksSubscribeAssignmentsRpc,
   WsServerReportClientActivityRpc,
   WsProjectsListEntriesRpc,
   WsProjectsListIgnoredFilesRpc,
