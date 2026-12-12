@@ -15,10 +15,11 @@ import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
-import { FetchHttpClient, HttpClient } from "effect/http";
+import { HttpClient } from "effect/http";
 
 import * as SecretResolverLayer from "../secrets/SecretResolver.ts";
 import { requireSettingsSecret } from "../secrets/settingsSecretValue.ts";
+import * as ServerHttpClient from "../serverHttpClient.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { SECRET_REDACTED } from "../settingsSecrets.ts";
 import {
@@ -180,5 +181,5 @@ export const make = Effect.gen(function* () {
 });
 
 export const layer = Layer.effect(TextGenerators, make).pipe(
-  Layer.provide([SecretResolverLayer.layer, FetchHttpClient.layer]),
+  Layer.provide([SecretResolverLayer.layer, ServerHttpClient.layer]),
 );

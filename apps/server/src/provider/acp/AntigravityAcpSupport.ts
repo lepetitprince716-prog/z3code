@@ -8,7 +8,7 @@ import {
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import { FetchHttpClient, HttpBody, HttpClient, HttpClientResponse } from "effect/http";
+import { HttpBody, HttpClient, HttpClientResponse } from "effect/http";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
@@ -35,6 +35,7 @@ import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
 import { T3_MCP_TOOL_NAMES } from "@t3tools/shared/t3McpToolPresentation";
 import packageJson from "../../../package.json" with { type: "json" };
 import { TOOL_CALL, TOOL_SEARCH } from "../../mcp/McpToolExposure.ts";
+import * as ServerHttpClient from "../../serverHttpClient.ts";
 import { ANTIGRAVITY_PLUGIN_MANIFEST_PATHS } from "../Drivers/AntigravitySkills.ts";
 import { normalizeAntigravitySessionUpdate } from "./AntigravityProtocol.ts";
 
@@ -711,9 +712,7 @@ export const waitForAntigravityProfileMcpServers = Effect.fn("waitForAntigravity
     yield* settled.pipe(
       Effect.repeat({ schedule: Schedule.spaced("250 millis"), while: (ready) => !ready }),
       Effect.timeoutOption("10 seconds"),
-      Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
-      Effect.provideService(HttpClient.TracerPropagationEnabled, false),
-      Effect.provide(FetchHttpClient.layer),
+      Effect.provide(ServerHttpClient.layer),
     );
   },
 );

@@ -12,10 +12,14 @@ export async function runCliCommand() {
     return;
   }
   // Install the socket guards before importing code that can open outbound connections.
-  const { extendConnectionAttemptTimeout, ignoreMacosTypeOfServiceEinval } =
-    await import("./outboundHttp.ts");
+  const {
+    extendConnectionAttemptTimeout,
+    ignoreMacosTypeOfServiceEinval,
+    installDirectHttpAgents,
+  } = await import("./outboundHttp.ts");
   ignoreMacosTypeOfServiceEinval();
   extendConnectionAttemptTimeout();
+  installDirectHttpAgents();
   if (command === "__document-text") {
     const { extractDocumentText } = await import("./provider/documentTextWorker.ts");
     try {

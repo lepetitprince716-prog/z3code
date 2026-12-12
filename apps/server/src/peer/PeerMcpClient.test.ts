@@ -1,3 +1,6 @@
+// @effect-diagnostics nodeBuiltinImport:off -- raw loopback listeners count what reaches them.
+import * as NodeHttp from "node:http";
+import * as NodeNet from "node:net";
 import { NodeHttpServer } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import { OrchestratorMcpFailure } from "@t3tools/contracts";
@@ -21,6 +24,7 @@ import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as McpToolAccess from "../mcp/McpToolAccess.ts";
 import * as PeerLinks from "./PeerLinks.ts";
+import * as ServerHttpClient from "../serverHttpClient.ts";
 import * as PeerMcpClient from "./PeerMcpClient.ts";
 import { descriptorOf, layerLinkingEnvironment, linkTo, servePeer } from "./PeerLinks.testkit.ts";
 
@@ -53,6 +57,7 @@ const layerHere = Layer.mock(ServerEnvironment.ServerEnvironment)({
 const probeThrough = Effect.fn(function* (
   http: HttpClient.HttpClient,
   links: Partial<PeerLinks.PeerLinks["Service"]> = {},
+  url = "https://peer.example",
 ) {
   const box = descriptorOf("environment-box", "Box");
   const context = yield* Layer.build(
@@ -67,14 +72,14 @@ const probeThrough = Effect.fn(function* (
                 link: {
                   environmentId: box.environmentId,
                   label: box.label,
-                  urls: ["https://peer.example"],
+                  urls: [url],
                   access: "auto",
                   linkedAt: DateTime.makeUnsafe(0),
                   expiresAt: DateTime.makeUnsafe(1),
                   lastReachedAt: null,
                   lastError: null,
                 },
-                url: "https://peer.example",
+                url,
                 token: "fixture",
                 capabilities: box.capabilities,
               }),
@@ -424,3 +429,43 @@ it.effect.each([
     expect(outcomes).toEqual([]);
   }),
 );
+
+it.effect("never follows a peer's redirect with the link's token", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      let connectionsElsewhere = 0;
+      const elsewhere = NodeNet.createServer((socket) => {
+        connectionsElsewhere += 1;
+        socket.destroy();
+      });
+      let requestsToPeer = 0;
+      const peer = NodeHttp.createServer((_request, response) => {
+        requestsToPeer += 1;
+        response.writeHead(302, { location: `${originOf(elsewhere)}/mcp` }).end();
+      });
+      yield* listenOnLoopback(elsewhere);
+      yield* listenOnLoopback(peer);
+      const http = yield* HttpClient.HttpClient.pipe(Effect.provide(ServerHttpClient.layer));
+
+      yield* Effect.flip(yield* probeThrough(http, {}, originOf(peer)));
+
+      expect(requestsToPeer).toBe(1);
+      expect(connectionsElsewhere).toBe(0);
+    }),
+  ),
+);
+
+const listenOnLoopback = (server: NodeNet.Server) =>
+  Effect.acquireRelease(
+    Effect.callback<void>((resume) => {
+      server.listen(0, "127.0.0.1", () => resume(Effect.void));
+    }),
+    () =>
+      Effect.callback<void>((resume) => {
+        server.close(() => resume(Effect.void));
+        if (server instanceof NodeHttp.Server) server.closeAllConnections();
+      }),
+  );
+
+const originOf = (server: NodeNet.Server) =>
+  `http://127.0.0.1:${(server.address() as NodeNet.AddressInfo).port}`;
