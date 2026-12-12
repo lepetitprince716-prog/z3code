@@ -136,6 +136,7 @@ import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
 import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
 import * as PendingSettleScripts from "./orchestration-v2/PendingSettleScripts.ts";
 import * as TextGeneration from "./textGeneration/TextGeneration.ts";
+import * as ThinkingTranslation from "./textGeneration/ThinkingTranslation.ts";
 import * as ThreadSettlementService from "./orchestration-v2/ThreadSettlementService.ts";
 import * as IdleCompactionService from "./orchestration-v2/IdleCompactionService.ts";
 import * as RunFinalizationService from "./orchestration-v2/RunFinalizationService.ts";
@@ -395,6 +396,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   DatabaseStorage.layer.pipe(Layer.provide(ProjectionMaintenance.layer)),
   KeepAwake.layer,
   NetworkGuardSettings.layer,
+  // One per server, so its cache outlives each client connection.
+  ThinkingTranslation.layer,
   Layer.effectDiscard(
     Effect.gen(function* () {
       const service = yield* DelegatedTaskQuestionReactor.DelegatedTaskQuestionReactor;

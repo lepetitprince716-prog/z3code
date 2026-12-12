@@ -117,6 +117,11 @@ import {
   VcsStatusStreamEvent,
 } from "./git.ts";
 import { KeybindingsConfigError } from "./keybindings.ts";
+import {
+  TranslateReasoningError,
+  TranslateReasoningInput,
+  TranslateReasoningResult,
+} from "./thinkingTranslation.ts";
 import { OrchestrationSearchThreadsError } from "./threadSearch.ts";
 import { ProviderInstanceId, ProviderInstanceMutation } from "./providerInstance.ts";
 import {
@@ -1075,6 +1080,15 @@ const WsOrchestrationV2GetTurnItemRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.get
   error: Schema.Union([OrchestrationV2GetThreadProjectionError, EnvironmentAuthorizationError]),
 });
 
+const WsOrchestrationV2TranslateReasoningRpc = Rpc.make(
+  ORCHESTRATION_V2_WS_METHODS.translateReasoning,
+  {
+    payload: TranslateReasoningInput,
+    success: TranslateReasoningResult,
+    error: Schema.Union([TranslateReasoningError, EnvironmentAuthorizationError]),
+  },
+);
+
 const WsOrchestrationV2LaunchThreadRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.launchThread, {
   payload: OrchestrationV2RpcSchemas.launchThread.input,
   success: OrchestrationV2RpcSchemas.launchThread.output,
@@ -1394,6 +1408,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsOrchestrationV2StopWorkflowRpc,
   WsOrchestrationV2ForceStopThreadRpc,
   WsOrchestrationV2GetTurnItemRpc,
+  WsOrchestrationV2TranslateReasoningRpc,
   WsOrchestrationV2SearchThreadsRpc,
   WsOrchestrationV2SearchThreadRpc,
   WsOrchestrationV2SearchThreadStreamRpc,

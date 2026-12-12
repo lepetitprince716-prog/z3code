@@ -153,6 +153,7 @@ import * as ServerSettings from "../src/serverSettings.ts";
 import * as StorageCleanup from "../src/storageCleanup.ts";
 import * as TerminalManager from "../src/terminal/Manager.ts";
 import * as TextGenerators from "../src/textGeneration/TextGenerators.ts";
+import * as ThinkingTranslation from "../src/textGeneration/ThinkingTranslation.ts";
 import * as UsageService from "../src/usage/UsageService.ts";
 import * as TurnMeters from "../src/meters/TurnMeters.ts";
 import * as VcsProcess from "../src/vcs/VcsProcess.ts";
@@ -1176,6 +1177,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(WorkspacePaths.WorkspacePaths)({}),
         Layer.mock(TraceDiagnostics.TraceDiagnostics)({}),
         Layer.mock(TextGenerators.TextGenerators)({}),
+        Layer.mock(ThinkingTranslation.ThinkingTranslation)({}),
         Layer.mock(ProjectFaviconResolver.ProjectFaviconResolver)({}),
         Layer.mock(AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator)({}),
         Layer.mock(AcpRegistrySupport.AcpRegistryCatalog)({}),
