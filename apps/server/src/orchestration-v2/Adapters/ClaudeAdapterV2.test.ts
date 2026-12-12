@@ -859,10 +859,6 @@ describe("ClaudeAdapterV2 Auto-accept edits", () => {
                 setPermissionMode: () => Effect.void,
                 renameSession: () => Effect.void,
                 backgroundTasks: () => Effect.succeed(false),
-                mcpServerStatus: Effect.succeed([]),
-                mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
-                mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
-                reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
                 stopTask: () => Effect.void,
                 interrupt: Effect.void,
                 close: Effect.void,
@@ -982,10 +978,6 @@ describe("ClaudeAdapterV2 append-system-prompt-file launch argument", () => {
               setPermissionMode: () => Effect.void,
               renameSession: () => Effect.void,
               backgroundTasks: () => Effect.succeed(false),
-              mcpServerStatus: Effect.succeed([]),
-              mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
-              mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
-              reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
               stopTask: () => Effect.void,
               interrupt: Effect.void,
               close: Effect.void,
@@ -1200,10 +1192,6 @@ describe("ClaudeAdapterV2 startup phases", () => {
                 setPermissionMode: () => Effect.void,
                 renameSession: () => Effect.void,
                 backgroundTasks: () => Effect.succeed(false),
-                mcpServerStatus: Effect.succeed([]),
-                mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
-                mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
-                reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
                 stopTask: () => Effect.void,
                 interrupt: Effect.void,
                 close: Effect.void,
@@ -1314,10 +1302,6 @@ describe("ClaudeAdapterV2 user tools", () => {
                   setPermissionMode: () => Effect.void,
                   renameSession: () => Effect.void,
                   backgroundTasks: () => Effect.succeed(false),
-                  mcpServerStatus: Effect.succeed([]),
-                  mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
-                  mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
-                  reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
                   stopTask: () => Effect.void,
                   interrupt: Effect.void,
                   close: Effect.void,
@@ -1467,10 +1451,6 @@ const captureSdkExecutablePaths = Effect.fn("captureSdkExecutablePaths")(functio
             setPermissionMode: () => Effect.void,
             renameSession: () => Effect.void,
             backgroundTasks: () => Effect.succeed(false),
-            mcpServerStatus: Effect.succeed([]),
-            mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
-            mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
-            reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
             stopTask: () => Effect.void,
             interrupt: Effect.void,
             close: Effect.void,
@@ -1669,10 +1649,6 @@ describe("ClaudeAdapterV2 resume compaction", () => {
                 setPermissionMode: () => Effect.void,
                 renameSession: () => Effect.void,
                 backgroundTasks: () => Effect.succeed(false),
-                mcpServerStatus: Effect.succeed([]),
-                mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
-                mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
-                reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
                 stopTask: () => Effect.void,
                 interrupt: Effect.void,
                 close: Effect.void,
@@ -2032,10 +2008,6 @@ describe("ClaudeAdapterV2 attachments", () => {
                   setPermissionMode: () => Effect.void,
                   renameSession: () => Effect.void,
                   backgroundTasks: () => Effect.succeed(false),
-                  mcpServerStatus: Effect.succeed([]),
-                  mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
-                  mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
-                  reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
                   stopTask: () => Effect.void,
                   interrupt: Effect.void,
                   close: Queue.shutdown(messages),
@@ -2581,10 +2553,6 @@ describe("ClaudeAdapterV2 native fork", () => {
                 setPermissionMode: () => Effect.void,
                 renameSession: () => Effect.void,
                 backgroundTasks: () => Effect.succeed(false),
-                mcpServerStatus: Effect.succeed([]),
-                mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
-                mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
-                reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
                 stopTask: () => Effect.void,
                 interrupt: Effect.void,
                 close: Effect.void,
@@ -2904,10 +2872,6 @@ describe("ClaudeAdapterV2 native session identity", () => {
                   setPermissionMode: () => Effect.void,
                   renameSession: () => Effect.void,
                   backgroundTasks: () => Effect.succeed(false),
-                  mcpServerStatus: Effect.succeed([]),
-                  mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
-                  mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
-                  reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
                   stopTask: () => Effect.void,
                   interrupt: Effect.void,
                   close: Effect.void,
@@ -3247,7 +3211,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     readonly backgroundTasks?: (
       toolUseId: string,
     ) => Effect.Effect<boolean, ClaudeAdapterV2.ClaudeAgentSdkQueryRunnerError>;
-    readonly mcp?: Pick<ClaudeAdapterV2.ClaudeAgentSdkQuerySession, "mcpServerStatus">;
     readonly environment?: NodeJS.ProcessEnv;
     readonly onSessionInit?: (cwd: string) => Effect.Effect<void>;
     readonly subagentLaunchToolUseId?: string;
@@ -3384,10 +3347,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
                       renameCalls.push(title);
                     }).pipe(Effect.andThen(() => options?.renameSession?.(title) ?? Effect.void)),
                   backgroundTasks: options?.backgroundTasks ?? (() => Effect.succeed(false)),
-                  mcpServerStatus: options?.mcp?.mcpServerStatus ?? Effect.succeed([]),
-                  mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
-                  mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
-                  reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
                   stopTask: options?.stopTask ?? (() => Effect.void),
                   interrupt: Effect.void,
                   close: Queue.shutdown(processMessages),
@@ -3424,10 +3383,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
                     renameCalls.push(title);
                   }).pipe(Effect.andThen(() => options?.renameSession?.(title) ?? Effect.void)),
                 backgroundTasks: options?.backgroundTasks ?? (() => Effect.succeed(false)),
-                mcpServerStatus: options?.mcp?.mcpServerStatus ?? Effect.succeed([]),
-                mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
-                mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
-                reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
                 stopTask: options?.stopTask ?? (() => Effect.void),
                 interrupt: options?.interrupt ?? Effect.void,
                 close: options?.close?.(sdkMessages) ?? Effect.void,
@@ -5446,167 +5401,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         assert.deepEqual(toolOutputImages(items.at(-1)?.output), [
           { mimeType: "image/png", data: "iVBORw0KGgo=" },
         ]);
-      }).pipe(
-        Effect.scoped,
-        Effect.provide(
-          Layer.mergeAll(
-            IdAllocator.layer,
-            McpProviderSessions.layer,
-            NodeServices.layer,
-            NodeCrypto.layer,
-          ),
-        ),
-      ),
-  );
-
-  it.effect("asks to sign in to a configured MCP server, but not to a claude.ai connector", () =>
-    Effect.gen(function* () {
-      const harness = yield* makeWakeHarnessWithOptions({
-        mcp: {
-          mcpServerStatus: Effect.succeed([
-            { name: "linear", status: "needs-auth" },
-            { name: "claude.ai Gmail", status: "needs-auth", scope: "claudeai" },
-            { name: "docs", status: "connected" },
-          ]),
-        },
-      });
-      yield* harness.runtime.startTurn(
-        makeClaudeTestTurnInput({
-          threadId: harness.threadId,
-          providerThread: harness.providerThread,
-          now: yield* DateTime.now,
-          attemptId: RunAttemptId.make("mcp-sign-in"),
-          text: "Plan the sprint",
-          attachments: [],
-        }),
-      );
-      // Remote servers are still connecting at init; whether they need a sign-in settles later.
-      yield* harness.offerAndWait(
-        claudeSdkFrame({
-          type: "system",
-          subtype: "init",
-          uuid: "mcp-sign-in-init",
-          session_id: WAKE_NATIVE_SESSION,
-          mcp_servers: [
-            { name: "linear", status: "pending" },
-            { name: "claude.ai Gmail", status: "needs-auth" },
-            { name: "docs", status: "connected" },
-          ],
-        }),
-      );
-      yield* Queue.offer(
-        harness.sdkMessages,
-        makeResultFrame({ uuid: "mcp-sign-in-result", result: "Planned" }),
-      );
-      yield* Queue.take(harness.terminalReceipts);
-      const signIns = harness.events.flatMap((event) =>
-        event.type === "turn_item.updated" &&
-        event.turnItem.type === "system_notice" &&
-        event.turnItem.mcpSignIn !== undefined
-          ? [event.turnItem.mcpSignIn.server]
-          : [],
-      );
-      assert.deepEqual(signIns, ["linear"]);
-    }).pipe(
-      Effect.scoped,
-      Effect.provide(
-        Layer.mergeAll(
-          IdAllocator.layer,
-          McpProviderSessions.layer,
-          NodeServices.layer,
-          NodeCrypto.layer,
-        ),
-      ),
-    ),
-  );
-
-  it.effect(
-    "asks to sign in to an MCP server once per lost sign-in, even after an idle release reopens Claude",
-    () =>
-      Effect.gen(function* () {
-        let linearStatus: "needs-auth" | "connected" = "needs-auth";
-        const noticesAfterTurn: Array<number> = [];
-        const harness = yield* makeWakeHarnessWithOptions({
-          freshQueueOnReopen: true,
-          mcp: {
-            mcpServerStatus: Effect.sync(() => [{ name: "linear", status: linearStatus }]),
-          },
-        });
-        const runTurn = Effect.fnUntraced(function* (
-          runtime: typeof harness.runtime,
-          providerThread: OrchestrationV2ProviderThread,
-          ordinal: number,
-        ) {
-          yield* runtime.startTurn(
-            makeClaudeTestTurnInput({
-              threadId: harness.threadId,
-              providerThread,
-              now: yield* DateTime.now,
-              attemptId: RunAttemptId.make(`mcp-sign-in-once-${ordinal}`),
-              providerTurnOrdinal: ordinal,
-              nativeThreadHasTurns: ordinal > 1,
-              text: "Plan the sprint",
-              attachments: [],
-            }),
-          );
-          yield* harness.offerAndWait(
-            claudeSdkFrame({
-              type: "system",
-              subtype: "init",
-              uuid: `mcp-sign-in-once-init-${ordinal}`,
-              session_id: WAKE_NATIVE_SESSION,
-              mcp_servers: [{ name: "linear", status: linearStatus }],
-            }),
-          );
-          yield* harness.offerAndWait(
-            makeResultFrame({ uuid: `mcp-sign-in-once-result-${ordinal}`, result: "Planned" }),
-          );
-          yield* Queue.take(harness.terminalReceipts);
-          noticesAfterTurn.push(
-            harness.events.filter(
-              (event) =>
-                event.type === "turn_item.updated" &&
-                event.turnItem.type === "system_notice" &&
-                event.turnItem.mcpSignIn !== undefined,
-            ).length,
-          );
-        });
-
-        yield* runTurn(harness.runtime, harness.providerThread, 1);
-        const providerThread = harness.events.findLast(
-          (
-            event,
-          ): event is Extract<
-            ProviderAdapter.ProviderAdapterV2Event,
-            { type: "provider_thread.updated" }
-          > => event.type === "provider_thread.updated",
-        )!.providerThread;
-
-        const reopened = yield* harness.adapter.openSession({
-          threadId: harness.threadId,
-          providerSessionId: ProviderSessionId.make("provider-session-claude-wake-2"),
-          modelSelection: CLAUDE_TEST_MODEL_SELECTION,
-          runtimePolicy: CLAUDE_TEST_RUNTIME_POLICY,
-        });
-        yield* reopened.events.pipe(
-          Stream.runForEach((event) =>
-            Effect.gen(function* () {
-              harness.events.push(event);
-              if (event.type === "turn.terminal") {
-                yield* Queue.offer(harness.terminalReceipts, event);
-              }
-            }),
-          ),
-          Effect.forkScoped,
-        );
-        const resumed = yield* reopened.resumeThread({ providerThread });
-        yield* runTurn(reopened, resumed, 2);
-        linearStatus = "connected";
-        yield* runTurn(reopened, resumed, 3);
-        linearStatus = "needs-auth";
-        yield* runTurn(reopened, resumed, 4);
-
-        assert.deepEqual(noticesAfterTurn, [1, 1, 1, 2]);
       }).pipe(
         Effect.scoped,
         Effect.provide(
@@ -12585,10 +12379,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
               setPermissionMode: () => Effect.void,
               renameSession: () => Effect.void,
               backgroundTasks: () => Effect.succeed(false),
-              mcpServerStatus: Effect.succeed([]),
-              mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
-              mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
-              reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
               stopTask: () => Effect.void,
               interrupt: Effect.void,
               close: Queue.shutdown(sdkMessages),
@@ -12808,10 +12598,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
               setPermissionMode: () => Effect.void,
               renameSession: () => Effect.void,
               backgroundTasks: () => Effect.succeed(false),
-              mcpServerStatus: Effect.succeed([]),
-              mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
-              mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
-              reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
               stopTask: () => Effect.void,
               interrupt: Effect.void,
               close: options?.holdStreamOnClose === true ? Effect.void : Queue.shutdown(queue),
@@ -14795,10 +14581,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
                 renameSession: () => Effect.void,
                 backgroundTasks: () => Effect.succeed(false),
                 stopTask: () => Effect.void,
-                mcpServerStatus: Effect.die("unexpected MCP server status"),
-                mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
-                mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
-                reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
                 interrupt: Effect.void,
                 close:
                   closeSignal === undefined
@@ -16983,10 +16765,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
                 setPermissionMode: () => Effect.void,
                 renameSession: () => Effect.void,
                 backgroundTasks: () => Effect.succeed(false),
-                mcpServerStatus: Effect.succeed([]),
-                mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
-                mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
-                reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
                 stopTask: () => Effect.void,
                 interrupt: Effect.void,
                 close: Queue.shutdown(sdkMessages),

@@ -14,9 +14,6 @@ import { WS_METHODS } from "./rpc.ts";
 
 /** Incremental client enforcement; the server still authorizes every request. */
 export const CLIENT_GUARDED_RPC_SCOPES = {
-  // An MCP sign-in stores a credential for the agent, as an account sign-in does.
-  [WS_METHODS.providerMcpSignInStart]: AuthProvidersManageScope,
-  [WS_METHODS.providerMcpSignInComplete]: AuthProvidersManageScope,
   // Stopping a server signals its processes, as closing a terminal does.
   [WS_METHODS.previewStopLocalServer]: AuthTerminalOperateScope,
   // Opens a page in the thread's task space, which the thread's agent then works with.

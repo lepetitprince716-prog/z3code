@@ -459,10 +459,6 @@
       "types": "./src/gitPatchPath.ts",
       "import": "./src/gitPatchPath.ts"
     },
-    "./oauthCallback": {
-      "types": "./src/oauthCallback.ts",
-      "import": "./src/oauthCallback.ts"
-    },
     "./codexArtifactTemplates": {
       "types": "./src/codexArtifactTemplates.ts",
       "import": "./src/codexArtifactTemplates.ts"
