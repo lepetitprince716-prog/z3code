@@ -6,6 +6,11 @@ import {
 } from "@t3tools/contracts";
 import { isDevProxiedPath } from "@t3tools/shared/devProxy";
 import {
+  appContentSecurityPolicy,
+  attachmentContentSecurityPolicy,
+  scriptHashes,
+} from "@t3tools/shared/contentSecurityPolicy";
+import {
   FILE_PREVIEW_HTML_MAX_BYTES,
   FILE_PREVIEW_SCROLL_SCRIPT,
 } from "@t3tools/shared/htmlRender";
@@ -67,10 +72,9 @@ import { requestUrl } from "./requestUrl.ts";
 const OTLP_TRACES_PROXY_PATH = "/api/observability/v1/traces";
 const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "::1", "localhost"]);
 const SVG_CONTENT_SECURITY_POLICY = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
-// Opaque origin blocks cookies, storage and API access while allowing scripts.
-// Agent HTML can open without a click, so disallow blocking modals.
-const HTML_CONTENT_SECURITY_POLICY =
-  "sandbox allow-scripts allow-forms allow-popups allow-downloads";
+const HTML_CONTENT_SECURITY_POLICY = attachmentContentSecurityPolicy(
+  scriptHashes(FILE_PREVIEW_SCROLL_SCRIPT),
+);
 
 const XML_DOCUMENT_MIME_TYPE_PATTERN = /(?:\/xml(?:$|-)|\+xml$)/i;
 // Proxies may strip disposition; force document-capable downloads to octet-stream.
@@ -779,14 +783,8 @@ const streamStaticFile = (file: FileSystem.File, size: bigint) =>
     }),
   );
 
-// The app can approve agents and start threads in one click, so no other site may frame it.
-const SPA_FRAME_HEADERS = {
-  "Content-Security-Policy": "frame-ancestors 'none'",
-  "X-Frame-Options": "DENY",
-};
-
 const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
-  function* (immutableBuildAssets: ReadonlySet<string>) {
+  function* (immutableBuildAssets: ReadonlySet<string>, shell: { hashes?: string[] }) {
     const request = yield* HttpServerRequest.HttpServerRequest;
     const url = requestUrl(request);
 
@@ -868,6 +866,21 @@ const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
 
     // A hash-like name is not enough: custom static files can use the same naming pattern.
     const relativePath = path.relative(staticRoot, filePath).replaceAll("\\", "/");
+    const fileSystem = yield* FileSystem.FileSystem;
+    // Hash the bytes we actually serve, even when an upgrade preserves index.html's size and mtime.
+    const index = relativePath === "index.html" ? yield* fileSystem.readFile(filePath) : undefined;
+    if (index) {
+      shell.hashes = scriptHashes(new TextDecoder().decode(index));
+    } else if (!shell.hashes) {
+      // A worker may ask for its script before this process has served the app shell.
+      shell.hashes = yield* fileSystem.readFileString(path.join(staticRoot, "index.html")).pipe(
+        Effect.map(scriptHashes),
+        Effect.catchIf(
+          (error) => error.reason._tag === "NotFound",
+          () => Effect.succeed([]),
+        ),
+      );
+    }
     const immutable =
       !isHtml &&
       /^assets\/.+-[\w-]{8}\.[^/]+$/.test(relativePath) &&
@@ -885,7 +898,8 @@ const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
     };
     const headers: Record<string, string> = {
       "Cache-Control": cacheControl,
-      ...(isHtml ? SPA_FRAME_HEADERS : {}),
+      "Content-Security-Policy": appContentSecurityPolicy(shell.hashes, []),
+      "X-Frame-Options": "DENY",
       ...validators(fileInfo),
     };
     const etag = headers.ETag;
@@ -906,15 +920,14 @@ const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
     }
 
     const contentType = isHtml ? "text/html; charset=utf-8" : mimeType;
+    if (index) return HttpServerResponse.uint8Array(index, { headers, contentType });
     if (opened.file === null && request.method !== "HEAD") {
-      const fileSystem = yield* FileSystem.FileSystem;
       // Complete fallback reads before success headers; stream errors arrive too late for a 500.
       const bytes = yield* fileSystem.readFile(filePath);
       const info = yield* fileSystem.stat(filePath);
       return HttpServerResponse.uint8Array(bytes, {
         headers: {
-          "Cache-Control": cacheControl,
-          ...(isHtml ? SPA_FRAME_HEADERS : {}),
+          ...headers,
           ...validators({ ...info, size: ByteSize.bytes(bytes.byteLength) }),
         },
         contentType,
@@ -939,6 +952,6 @@ const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
 
 export const layerStaticAndDevRoute = Layer.unwrap(
   loadImmutableBuildAssets.pipe(
-    Effect.map((assets) => HttpRouter.add("GET", "*", handleStaticAndDevRequest(assets))),
+    Effect.map((assets) => HttpRouter.add("GET", "*", handleStaticAndDevRequest(assets, {}))),
   ),
 );

@@ -383,6 +383,10 @@
       "types": "./src/devHome.ts",
       "import": "./src/devHome.ts"
     },
+    "./contentSecurityPolicy": {
+      "types": "./src/contentSecurityPolicy.ts",
+      "import": "./src/contentSecurityPolicy.ts"
+    },
     "./devProxy": {
       "types": "./src/devProxy.ts",
       "import": "./src/devProxy.ts"

@@ -1,6 +1,11 @@
 import { expect, it } from "@effect/vitest";
 import { describe } from "vite-plus/test";
 import * as NodeUtil from "node:util";
+import {
+  appContentSecurityPolicy,
+  attachmentContentSecurityPolicy,
+  scriptHashes,
+} from "@t3tools/shared/contentSecurityPolicy";
 import * as NodeZlib from "node:zlib";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform";
@@ -453,13 +458,21 @@ it.layer(
       const staticDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-static-html-" });
       const indexPath = path.join(staticDir, "index.html");
       const modifiedAt = DateTime.toDateUtc(DateTime.makeUnsafe("1985-10-26T08:15:00.000Z"));
-      yield* fs.writeFileString(indexPath, "<html>old build</html>");
+      const initialHtml = "<html><script>boot(1)</script></html>";
+      yield* fs.writeFileString(indexPath, initialHtml);
+      yield* fs.writeFileString(path.join(staticDir, "app.js"), "boot(1)");
       yield* fs.utimes(indexPath, modifiedAt, modifiedAt);
       const request = yield* makeStaticRequest(staticDir);
+      const policy = (script: string) =>
+        appContentSecurityPolicy(scriptHashes(`<script>${script}</script>`), []);
+      const asset = yield* request("/app.js");
+      expect(asset.headers["content-security-policy"]).toBe(policy("boot(1)"));
+      expect(yield* asset.text).toBe("boot(1)");
       const initial = yield* request("/");
-      expect(yield* initial.text).toBe("<html>old build</html>");
+      expect(yield* initial.text).toBe(initialHtml);
+      expect(initial.headers["content-security-policy"]).toBe(policy("boot(1)"));
       const previousEtag = initial.headers["etag"] ?? '"previous-html"';
-      const nextHtml = "<html>new build</html>";
+      const nextHtml = "<html><script>boot(2)</script></html>";
       yield* fs.writeFileString(indexPath, nextHtml);
       yield* fs.utimes(indexPath, modifiedAt, modifiedAt);
 
@@ -472,11 +485,16 @@ it.layer(
         expect(response.status).toBe(200);
         expect(yield* response.text).toBe(nextHtml);
         expect(response.headers["cache-control"]).toBe("no-cache");
-        expect(response.headers["content-security-policy"]).toBe("frame-ancestors 'none'");
+        expect(response.headers["content-security-policy"]).toBe(policy("boot(2)"));
         expect(response.headers["x-frame-options"]).toBe("DENY");
         expect(response.headers["etag"]).toBeUndefined();
         expect(response.headers["last-modified"]).toBeUndefined();
       }
+      const cached = yield* request("/app.js", {
+        headers: { "if-none-match": asset.headers.etag! },
+      });
+      expect(cached.status).toBe(304);
+      expect(cached.headers["content-security-policy"]).toBe(policy("boot(2)"));
       const head = yield* request("/", {
         method: "HEAD",
         headers: { "if-none-match": previousEtag, "accept-encoding": "identity" },
@@ -1342,11 +1360,13 @@ describe("assetResponseHeaders", () => {
     );
   });
 
+  const previewPolicy = attachmentContentSecurityPolicy(scriptHashes(FILE_PREVIEW_SCROLL_SCRIPT));
+
   it("chooses the sandbox from the same type it serves", () => {
     for (const name of ["page.html", "page.HTM", "page.shtml"]) {
       expect(assetResponseHeaders(`/workspace/${name}`)).toMatchObject({
         "Content-Type": "text/html; charset=utf-8",
-        "Content-Security-Policy": "sandbox allow-scripts allow-forms allow-popups allow-downloads",
+        "Content-Security-Policy": previewPolicy,
       });
     }
     expect(assetResponseHeaders("/workspace/page.xhtml")).toMatchObject({
@@ -1372,7 +1392,7 @@ describe("assetResponseHeaders", () => {
       assetResponseHeaders("/attachments/upload.bin", { mimeType: "text/html" }),
     ).toMatchObject({
       "Content-Type": "text/html; charset=utf-8",
-      "Content-Security-Policy": "sandbox allow-scripts allow-forms allow-popups allow-downloads",
+      "Content-Security-Policy": previewPolicy,
     });
   });
 
