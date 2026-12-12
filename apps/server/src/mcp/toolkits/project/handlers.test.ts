@@ -370,42 +370,6 @@ it.effect("a launch steps an inherited mode down to the provider's, and refuses 
   }),
 );
 
-it.effect("a worker launched by a thread starts with that thread's tool overrides", () =>
-  Effect.gen(function* () {
-    const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
-    const toolOverrides = { mcpServers: { github: true } };
-    const { projectId, modelSelection, dependencies } = clientLaunchHarness({
-      runtimeModeCeiling: "full-access",
-      launched,
-      callerThread: {
-        id: ThreadId.make("thread:bot"),
-        projectId: ProjectId.make("project:client-target"),
-        modelSelection: {
-          instanceId: ProviderInstanceId.make("claudeAgent"),
-          model: "claude-opus",
-        },
-        runtimeMode: "full-access",
-        interactionMode: "default",
-        toolOverrides,
-        providerInstanceId: ProviderInstanceId.make("claudeAgent"),
-        activeRunId: "run:bot",
-        archivedAt: null,
-        deletedAt: null,
-      } as unknown as OrchestrationV2ThreadShell,
-    });
-    const toolkit = yield* ProjectToolkit.pipe(
-      Effect.provide(
-        McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(Layer.provide(dependencies)),
-      ),
-    );
-    yield* toolkit
-      .handle("t3_thread_launch", { projectId, title: "Worker", modelSelection })
-      .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies));
-
-    expect(launched[0]?.toolOverrides).toEqual(toolOverrides);
-  }),
-);
-
 it.effect("a launch with a model its provider does not advertise creates no thread", () =>
   Effect.gen(function* () {
     const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];

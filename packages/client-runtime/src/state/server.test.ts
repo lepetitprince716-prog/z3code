@@ -1077,7 +1077,7 @@ describe("derived server query triggers", () => {
           [WS_METHODS.toolsList]: () =>
             Effect.sync(() => {
               toolsCalls += 1;
-              return { tools: [], mcpServers: [] };
+              return { skills: [] };
             }),
         } as unknown as WsRpcProtocolClient;
         const supervisor = EnvironmentSupervisor.EnvironmentSupervisor.of({
@@ -1136,7 +1136,6 @@ describe("derived server query triggers", () => {
           ],
           settings: {
             continueThreadsAfterServerUpdate: true,
-            mcpServers: {},
             projectSettingsOverrides: {},
             secretProviders: [],
           },

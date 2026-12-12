@@ -794,30 +794,10 @@ export function createServerEnvironmentAtoms<R, E>(
       Atom.withLabel(`environment-data:server:providers:${environmentId}`),
     ),
   );
-  // Changes only when what `tools.list` reads does: MCP/skill settings or providers' skill scans.
   const toolsListInputs = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get) => {
-      const settings = get(settingsValueAtom(environmentId));
       const providers = get(providersValueAtom(environmentId));
       return {
-        mcpServers: settings?.mcpServers ?? null,
-        projectToolOverrides:
-          settings === null
-            ? null
-            : Object.fromEntries(
-                Object.entries(settings.projectSettingsOverrides).flatMap(([projectId, override]) =>
-                  override.mcpServers === undefined
-                    ? []
-                    : [
-                        [
-                          projectId,
-                          {
-                            mcpServers: override.mcpServers,
-                          },
-                        ],
-                      ],
-                ),
-              ),
         providers:
           providers?.map((provider) => ({
             instanceId: provider.instanceId,
@@ -942,7 +922,6 @@ export function createServerEnvironmentAtoms<R, E>(
     threadGroupsEnabledAtom,
     usageModelFilterAtom,
     providersValueAtom,
-    /** A thread's MCP servers and skills; `enabled` reads its overrides as of the last fetch. */
     toolsList: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:tools-list",
       tag: WS_METHODS.toolsList,

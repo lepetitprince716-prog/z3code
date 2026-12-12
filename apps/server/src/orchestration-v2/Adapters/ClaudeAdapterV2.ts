@@ -104,7 +104,6 @@ import {
   isCompactionCommandMessage,
   parseGoalCommand,
   type MessageId,
-  mcpServerVariableRecord,
   type ModelSelection,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ExecutionNode,
@@ -136,7 +135,6 @@ import {
   type ProviderUserInputAnswers,
   type ProviderThreadId,
   type RunId,
-  type ResolvedMcpServer,
   type ThreadId,
   resolveIdleCompaction,
   isDelegatedAppThread,
@@ -2755,16 +2753,12 @@ export function claudeMcpQueryOverrides(input: {
   if (session === undefined) {
     return input.allowedTools === undefined ? {} : { allowedTools: input.allowedTools };
   }
-  const tools = session.tools ?? McpProviderSession.EMPTY_MCP_PROVIDER_SESSION_TOOLS;
   const mcpAllowedTools = input.readOnlySandbox
     ? CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS
     : [CLAUDE_T3_MCP_TOOL_WILDCARD];
-  // The user's servers are not pre-approved: full access already skips the
-  // prompt, so an allow rule would only bypass the modes that ask to approve.
   return {
     allowedTools: Array.from(new Set([...(input.allowedTools ?? []), ...mcpAllowedTools])),
     mcpServers: {
-      ...claudeUserMcpServers(tools.servers),
       [CLAUDE_T3_MCP_SERVER]: {
         type: "http",
         url: session.endpoint,
@@ -2775,50 +2769,6 @@ export function claudeMcpQueryOverrides(input: {
       },
     },
   };
-}
-
-function claudeUserMcpServers(
-  servers: ReadonlyArray<ResolvedMcpServer>,
-): NonNullable<ClaudeQueryOptions["mcpServers"]> {
-  return Object.fromEntries(
-    servers.map((server) => [
-      server.name,
-      server.transport.type === "stdio"
-        ? {
-            type: "stdio" as const,
-            command: server.transport.command,
-            args: [...server.transport.args],
-            env: mcpServerVariableRecord(server.transport.env),
-          }
-        : claudeHttpMcpServer(server.transport),
-    ]),
-  );
-}
-
-type ClaudeHttpMcpServer = Extract<
-  NonNullable<ClaudeQueryOptions["mcpServers"]>[string],
-  { type: "http" }
->;
-
-/**
- * The CLI reads a pre-registered OAuth client from `oauth` (`claude mcp add --client-id` writes
- * the same shape), though the SDK's config type does not list it yet.
- */
-function claudeHttpMcpServer(transport: Extract<ResolvedMcpServer["transport"], { type: "http" }>) {
-  const { oauth } = transport;
-  return {
-    type: "http" as const,
-    url: transport.url,
-    headers: mcpServerVariableRecord(transport.headers),
-    ...(oauth === undefined
-      ? {}
-      : {
-          oauth: {
-            clientId: oauth.clientId,
-            ...(oauth.clientSecret?.value ? { clientSecret: oauth.clientSecret.value } : {}),
-          },
-        }),
-  } as ClaudeHttpMcpServer;
 }
 
 function providerSession(input: {

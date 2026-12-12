@@ -1,7 +1,4 @@
-/**
- * Reads the MCP servers agents load from their own config files, so Settings → Tools can offer
- * to add them to T3's list. Read-only: T3 never writes a provider's config.
- */
+/** Reads agent configuration for the read-only MCP inventory in Settings. */
 import {
   ProviderDriverKind,
   type AgentMcpServer,
@@ -40,7 +37,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const stringOf = (value: unknown) => (typeof value === "string" ? value : undefined);
 
-/** Written values stay behind for the user to enter again; a plain reference comes along. */
+/** Only plain references can be displayed. */
 function variables(record: unknown, valuesToEnter: Array<string>, label = (name: string) => name) {
   if (!isRecord(record)) return [];
   return Object.entries(record).flatMap(([name, value]) => {

@@ -73,7 +73,6 @@ const mcpRules = (name: string) => [
     resource: "*",
     effect: "allow",
   },
-  { action: "t3u-*", resource: "*", effect: "deny" },
 ];
 const FULL_ACCESS = [{ action: "*", resource: "*", effect: "allow" }];
 

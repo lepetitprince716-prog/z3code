@@ -2689,9 +2689,6 @@ export const layerWsRpc = (
                   ),
                 ));
           return listAgentTools({
-            settings: yield* serverSettings.getSettings,
-            projectId,
-            overrides: thread?.toolOverrides,
             providers: yield* providerRegistry.getProviders,
             cwd,
           });

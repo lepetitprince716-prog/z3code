@@ -1,7 +1,4 @@
 import {
-  type McpServerConfig,
-  type McpServerProjectOverrides,
-  type McpServers,
   type ModelSelection,
   PROJECT_FILE_BACKED_SETTINGS,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
@@ -143,11 +140,6 @@ function resolveProjectOverrides(
     // Sparse per-name overrides: the project adds to and switches the
     // environment's entries instead of replacing the whole value, so a server
     // or skill added to the environment later still reaches the project.
-    if (key === "mcpServers") {
-      effective[key] = mergeProjectMcpServers(settings.mcpServers, overrides.mcpServers);
-      sources[key] = "project";
-      continue;
-    }
     if (
       (key === "textGenerationModelSelection" || key === "defaultModelSelection") &&
       value !== undefined &&
@@ -188,29 +180,6 @@ function resolveProjectOverrides(
     if (fallback !== null) effective.textGenerationModelSelection = fallback;
   }
   return { settings: effective as ServerSettings, sources, overrides };
-}
-
-/**
- * The environment's servers with a project's entries applied by name: an
- * entry with a transport adds or replaces a server, one without only switches
- * the inherited server. A switch for a server the environment no longer has
- * is dropped.
- */
-function mergeProjectMcpServers(
-  environment: McpServers,
-  project: McpServerProjectOverrides | undefined,
-): McpServers {
-  if (project === undefined) return environment;
-  const merged: Record<string, McpServerConfig> = { ...environment };
-  for (const [name, entry] of Object.entries(project)) {
-    if (entry.transport !== undefined) {
-      merged[name] = { enabled: entry.enabled, transport: entry.transport };
-      continue;
-    }
-    const inherited = Object.hasOwn(environment, name) ? environment[name] : undefined;
-    if (inherited !== undefined) merged[name] = { ...inherited, enabled: entry.enabled };
-  }
-  return merged as McpServers;
 }
 
 /** New name-only projects use their checkout until the first thread, even when the default is worktree. */

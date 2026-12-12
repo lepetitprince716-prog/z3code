@@ -817,11 +817,6 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("MCP servers"),
     to: "/settings/tools",
     scope: "environment",
-    // One entry: Found in your agents is hidden from connections that can't add servers.
-    searchTerms: [
-      msg("tools mcp server add edit remove oauth"),
-      msg("import mcp servers claude codex antigravity config"),
-    ],
   },
   {
     id: "worktree-branch-naming",

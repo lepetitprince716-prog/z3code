@@ -1,15 +1,8 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  ProjectId,
-  ProviderInstanceId,
-  type ServerProvider,
-  type ServerSettings,
-} from "@t3tools/contracts";
+import { ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { listAgentTools, resolveAgentTools } from "./resolveAgentTools.ts";
+import { listAgentTools } from "./resolveAgentTools.ts";
 
-const projectId = ProjectId.make("project-a");
 const claude = ProviderInstanceId.make("claudeAgent");
 const codex = ProviderInstanceId.make("codex");
 
@@ -19,74 +12,18 @@ const provider = (
   skills: ReturnType<typeof skill>[],
 ): ServerProvider => ({ instanceId, skills }) as unknown as ServerProvider;
 
-const settings = {
-  ...DEFAULT_SERVER_SETTINGS,
-  mcpServers: {
-    github: {
-      enabled: false,
-      transport: { type: "http", url: "https://api.example.com/mcp", headers: [] },
-    },
-    docs: {
-      enabled: true,
-      transport: { type: "stdio", command: "node", args: ["docs.mjs"], env: [] },
-    },
-  },
-  projectSettingsOverrides: {
-    [projectId]: {
-      mcpServers: {
-        tracker: {
-          enabled: true,
-          transport: { type: "stdio", command: "tracker-mcp", args: [], env: [] },
-        },
-      },
-    },
-  },
-} satisfies ServerSettings;
-
 describe("listAgentTools", () => {
-  it("shows the thread's switches next to what settings give", () => {
-    const overrides = { mcpServers: { github: true, docs: false } };
+  it("lists enabled skills across providers", () => {
     const listed = listAgentTools({
-      settings,
-      projectId,
-      overrides,
       providers: [
         provider(claude, [skill("grill-me"), skill("Review"), skill("off-in-provider", false)]),
         provider(codex, [skill("review")]),
       ],
     });
 
-    expect(listed.mcpServers).toEqual([
-      {
-        name: "docs",
-        summary: "node docs.mjs",
-        definedBy: "settings",
-        settingsEnabled: true,
-        enabled: false,
-      },
-      {
-        name: "github",
-        summary: "https://api.example.com/mcp",
-        definedBy: "settings",
-        settingsEnabled: false,
-        enabled: true,
-      },
-      {
-        name: "tracker",
-        summary: "tracker-mcp",
-        definedBy: "project",
-        settingsEnabled: true,
-        enabled: true,
-      },
-    ]);
-    // Skills are one row per name across providers; one a provider turned off is not offered.
     expect(listed.skills).toEqual([
       { name: "grill-me", providers: [claude] },
       { name: "Review", providers: [claude, codex] },
     ]);
-    // Sessions get the same answer the list shows.
-    expect(
-      resolveAgentTools(settings, projectId, overrides).servers.map((server) => server.name),
-    ).toEqual(["github", "tracker"]);
   });
 });
