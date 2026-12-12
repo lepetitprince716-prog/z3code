@@ -109,7 +109,6 @@ export const OpenInPicker = memo(function OpenInPicker({
   const remoteCapableEditors = useRemoteCapableEditors();
   const [remoteHintSeen, markRemoteHintSeen] = useRemoteOpenHint();
   const environmentLabel = useEnvironment(environmentId)?.label ?? null;
-  // Remote editors run on the viewing machine; only desktop can probe that PATH.
   const effectiveEditors = remote.mode === "local-exec" ? availableEditors : remoteCapableEditors;
   const [preferredEditor, setPreferredEditor] = usePreferredEditor(effectiveEditors);
   const isEditorUnavailable = (editor: EditorId | null) =>
@@ -128,10 +127,7 @@ export const OpenInPicker = memo(function OpenInPicker({
         isFile: openInCwdIsFile,
       });
       if (url === undefined) return false;
-      // Only record hint-seen/preferred when the shell actually accepted
-      // the URL (an older desktop build can refuse the editor scheme).
-      const opened = await openRemoteEditorUrl(url);
-      if (!opened) return false;
+      openRemoteEditorUrl(url);
       markRemoteHintSeen();
       setPreferredEditor(editor);
       return true;

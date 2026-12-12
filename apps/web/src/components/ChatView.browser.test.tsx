@@ -13,7 +13,7 @@ import { AppRoot } from "~/AppRoot";
 // The route loads ChatView lazily, and its first transform (React Compiler over ~4k lines)
 // takes 6-11s; importing it here keeps that out of the test's timeout.
 import "~/components/ChatView";
-import { DraftId, readComposerDraftPrompt, useComposerDraftStore } from "~/composerDraftStore";
+import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { getRouter } from "~/router";
 import {
@@ -26,7 +26,7 @@ import {
   threadWithHistory,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
-import { act, render, stubGlobal } from "../../test/render";
+import { act, render } from "../../test/render";
 
 const PNG = Uint8Array.from(
   atob(
@@ -614,8 +614,8 @@ it("shows and accepts a suggested prompt on touch-only iPad and collapsed phone 
   await expect.element(editor).toHaveTextContent("Check the touch composer tests");
 });
 
-it("pastes oversized local files as path chips in full access and keeps the limit error otherwise", async () => {
-  const thread = threadWithHistory("oversized-local-paste", 1);
+it("shows the attachment limit when pasting an oversized file", async () => {
+  const thread = threadWithHistory("oversized-paste", 1);
   using _environment = installFakeEnvironment([thread], { acceptCommands: true });
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
@@ -632,11 +632,6 @@ it("pastes oversized local files as path chips in full access and keeps the limi
   await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
   const editor = page.getByRole("textbox", { name: `Message ${thread.title}`, exact: true });
   await userEvent.click(editor);
-  await insertText("extract this OLD please");
-  await userEvent.keyboard(
-    "{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{Shift>}{ArrowLeft}{ArrowLeft}{ArrowLeft}{/Shift}",
-  );
-
   const archive = new File(["x"], "Fight Night Round 3 (USA).7z", {
     type: "application/x-7z-compressed",
   });
@@ -660,101 +655,14 @@ it("pastes oversized local files as path chips in full access and keeps the limi
     editor.element().dispatchEvent(event);
   };
 
-  {
-    using _bridge = stubGlobal("desktopBridge", {
-      getLocalEnvironmentEnabled: () => true,
-      getLocalEnvironmentBootstraps: () => [],
-      getPathForFile: (file: File) => `/tmp/${file.name}`,
-      getWindowZoomFactor: () => 1,
-    });
-    await act(() => {
-      dispatchFilePaste([archive]);
-    });
-  }
-
-  await expect
-    .element(page.getByRole("button", { name: "Preview /tmp/Fight Night Round 3 (USA).7z" }))
-    .toBeVisible();
-  await userEvent.keyboard("{Enter}");
-  await vi.waitFor(() =>
-    expect(dispatchedCommands()).toContainEqual(
-      expect.objectContaining({
-        type: "message.dispatch",
-        text: "extract this [Fight Night Round 3 (USA).7z](/tmp/Fight%20Night%20Round%203%20%28USA%29.7z) please",
-      }),
-    ),
-  );
-
-  // Mixed ordinary-file + oversized local paste mid-prompt keeps both chips together at the caret.
   const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
-  await userEvent.click(editor);
-  await insertText("check this please");
-  await userEvent.keyboard("{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}");
-  const note = new File(["hello"], "note.txt", { type: "text/plain" });
-  {
-    using _bridge = stubGlobal("desktopBridge", {
-      getLocalEnvironmentEnabled: () => true,
-      getLocalEnvironmentBootstraps: () => [],
-      getPathForFile: (file: File) => `/tmp/${file.name}`,
-      getWindowZoomFactor: () => 1,
-    });
-    await act(() => {
-      dispatchFilePaste([note, archive]);
-    });
-  }
-  await vi.waitFor(() =>
-    expect(readComposerDraftPrompt(threadRef)).toMatch(
-      /^check this \[note\.txt\]\(t3-context:\/\/v1\/file\/[^)]+\) \[Fight Night Round 3 \(USA\)\.7z\]\(\/tmp\/Fight%20Night%20Round%203%20%28USA%29\.7z\) please$/,
-    ),
-  );
-  await act(() => {
-    useComposerDraftStore.getState().clearComposerContent(threadRef);
-  });
-
-  // On a WSL local backend, Windows paths convert before insertion.
-  {
-    const toLocalBackendPath = vi.fn(async (_backendId: string, windowsPath: string) =>
-      windowsPath.replace(/^C:\\Users\\test\\/, "/mnt/c/Users/test/").replaceAll("\\", "/"),
-    );
-    using _bridge = stubGlobal("desktopBridge", {
-      getLocalEnvironmentEnabled: () => true,
-      getLocalEnvironmentBootstraps: () => [{ id: "primary", runningDistro: "Ubuntu" }],
-      getPathForFile: (file: File) => `C:\\Users\\test\\${file.name}`,
-      toLocalBackendPath,
-      getWindowZoomFactor: () => 1,
-    });
-    await act(() => {
-      dispatchFilePaste([archive]);
-    });
-    expect(toLocalBackendPath).toHaveBeenCalledWith(
-      "primary",
-      "C:\\Users\\test\\Fight Night Round 3 (USA).7z",
-    );
-    await expect
-      .element(
-        page.getByRole("button", {
-          name: "Preview /mnt/c/Users/test/Fight Night Round 3 (USA).7z",
-        }),
-      )
-      .toBeVisible();
-  }
-
-  // Outside full access, the same local file still hits the attachment size limit error.
   await act(() => {
     useComposerDraftStore.getState().clearComposerContent(threadRef);
     useComposerDraftStore.getState().setRuntimeMode(threadRef, "approval-required");
   });
-  {
-    using _bridge = stubGlobal("desktopBridge", {
-      getLocalEnvironmentEnabled: () => true,
-      getLocalEnvironmentBootstraps: () => [],
-      getPathForFile: (file: File) => `/tmp/${file.name}`,
-      getWindowZoomFactor: () => 1,
-    });
-    await act(() => {
-      dispatchFilePaste([archive]);
-    });
-  }
+  await act(() => {
+    dispatchFilePaste([archive]);
+  });
   await expect.element(page.getByText(/exceeds the .* attachment limit\./)).toBeVisible();
   await expect
     .element(page.getByRole("button", { name: "Preview /tmp/Fight Night Round 3 (USA).7z" }))

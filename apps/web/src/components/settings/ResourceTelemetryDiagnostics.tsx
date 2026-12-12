@@ -5,7 +5,6 @@ import { RefreshIcon } from "~/components/ui/refresh-icon";
 import {
   ActivityIcon,
   AlertTriangleIcon,
-  BatteryIcon,
   CpuIcon,
   DatabaseIcon,
   GaugeIcon,
@@ -15,7 +14,6 @@ import {
   ChevronRightIcon,
 } from "lucide-react";
 import type {
-  BackgroundBooleanState,
   EnvironmentId,
   ResourceAttributionEntry,
   ResourceTelemetryAggregate,
@@ -143,16 +141,6 @@ function ioSemanticsLabel(
   }
 }
 
-function booleanStateLabel(
-  value: BackgroundBooleanState,
-  labels: { readonly true: string; readonly false: string },
-  resolve: MessageResolver = m,
-): string {
-  if (value === "true") return labels.true;
-  if (value === "false") return labels.false;
-  return resolve(msg("Unknown"));
-}
-
 function sourceStatusTone(status: ResourceTelemetrySourceStatus): "default" | "warning" | "danger" {
   if (status === "healthy") return "default";
   if (status === "starting" || status === "degraded") return "warning";
@@ -162,23 +150,15 @@ function sourceStatusTone(status: ResourceTelemetrySourceStatus): "default" | "w
 function SourceStatusBadge({
   label,
   status,
-  presentation,
 }: {
   label: string;
   status: ResourceTelemetrySourceStatus;
-  presentation?:
-    | {
-        readonly label: string;
-        readonly tone: "neutral";
-      }
-    | undefined;
 }) {
-  const tone = presentation?.tone ?? sourceStatusTone(status);
+  const tone = sourceStatusTone(status);
   return (
     <span
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-3xs font-semibold uppercase tracking-widest",
-        tone === "neutral" && "border-border/70 bg-muted/45 text-muted-foreground",
         tone === "default" && "border-success/25 bg-success/10 text-success-foreground",
         tone === "warning" && "border-warning/30 bg-warning/10 text-warning-foreground",
         tone === "danger" && "border-destructive/30 bg-destructive/10 text-destructive",
@@ -187,13 +167,12 @@ function SourceStatusBadge({
       <span
         className={cn(
           "size-1.5 rounded-full",
-          tone === "neutral" && "bg-muted-foreground/55",
           tone === "default" && "bg-success",
           tone === "warning" && "bg-warning",
           tone === "danger" && "bg-destructive",
         )}
       />
-      {label} {presentation?.label ?? status}
+      {label} {status}
     </span>
   );
 }
@@ -318,34 +297,18 @@ function MetricPair({ label, value }: { label: string; value: string }) {
 
 function HealthSource({ label, health }: { label: string; health: ResourceTelemetrySourceHealth }) {
   const gt = useGT();
-  const expectedInBrowser =
-    health.status === "unavailable" &&
-    Option.exists(health.lastError, (error) => error.includes("'web' mode"));
   return (
     <div className="flex items-start justify-between gap-4 border-t border-border/50 py-3 first:border-t-0">
       <div className="min-w-0">
         <div className="text-sm font-medium text-foreground">{label}</div>
         <div className="mt-1 text-2xs leading-relaxed text-muted-foreground/65">
-          {expectedInBrowser
-            ? gt`Available when this page runs inside the desktop app.`
-            : Option.match(health.lastError, {
-                onNone: () => gt`No reported errors`,
-                onSome: (error) => error,
-              })}
+          {Option.match(health.lastError, {
+            onNone: () => gt`No reported errors`,
+            onSome: (error) => error,
+          })}
         </div>
       </div>
-      <SourceStatusBadge
-        label=""
-        status={health.status}
-        presentation={
-          expectedInBrowser
-            ? {
-                label: gt`Desktop only`,
-                tone: "neutral",
-              }
-            : undefined
-        }
-      />
+      <SourceStatusBadge label="" status={health.status} />
     </div>
   );
 }
@@ -1041,18 +1004,10 @@ function ResourceTelemetryDiagnosticsBody({
       });
   };
 
-  const speedLimit = snapshot ? Option.getOrNull(snapshot.speedLimitPercent) : null;
   const collectorNeedsRetry = shouldShowResourceMonitorRetry({
     nativeStatus: snapshot?.health.native.status ?? null,
     error: telemetry.error,
   });
-  const hasHostPowerSignal =
-    snapshot !== null &&
-    (snapshot.power.onBattery !== "unknown" ||
-      snapshot.power.lowPowerMode !== "unknown" ||
-      snapshot.power.idle !== "unknown" ||
-      snapshot.power.locked !== "unknown" ||
-      snapshot.power.thermalState !== "unknown");
 
   return (
     <>
@@ -1094,8 +1049,7 @@ function ResourceTelemetryDiagnosticsBody({
               </div>
               <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted-foreground">
                 <T>
-                  Live native counters for the server, providers, terminals, desktop processes, and
-                  the monitor itself.
+                  Live native counters for the server, providers, terminals, and the monitor itself.
                 </T>
               </p>
             </div>
@@ -1177,19 +1131,6 @@ function ResourceTelemetryDiagnosticsBody({
                     : "default"
               }
             />
-            <IconStat
-              icon={<GaugeIcon className="size-3.5" />}
-              label={gt`CPU speed limit`}
-              value={
-                snapshot ? (speedLimit === null ? gt`Unknown` : `${speedLimit.toFixed(0)}%`) : "..."
-              }
-              detail={
-                snapshot
-                  ? gt`${{ thermalState: snapshot.power.thermalState }} thermal state`
-                  : undefined
-              }
-              tone={speedLimit !== null && speedLimit < 80 ? "warning" : "default"}
-            />
           </div>
           {telemetry.error ? (
             <div className="flex items-start gap-2 border-t border-destructive/20 bg-destructive/5 px-4 py-3 text-xs text-destructive sm:px-5">
@@ -1198,16 +1139,11 @@ function ResourceTelemetryDiagnosticsBody({
             </div>
           ) : null}
           {snapshot ? (
-            <div className="grid border-t border-border/60 bg-muted/10 md:grid-cols-3">
+            <div className="grid border-t border-border/60 bg-muted/10 md:grid-cols-2">
               <AggregateCard
                 label={gt`Backend + agents`}
                 accentClass="bg-success/80"
                 aggregate={snapshot.groups.backend}
-              />
-              <AggregateCard
-                label={gt`Desktop`}
-                accentClass="bg-info/80"
-                aggregate={snapshot.groups.electron}
               />
               <AggregateCard
                 label={gt`Monitor overhead`}
@@ -1220,7 +1156,7 @@ function ResourceTelemetryDiagnosticsBody({
       </SettingsSection>
 
       <SettingsSection
-        title={gt`Host & collection`}
+        title={gt`Collection`}
         icon={<GaugeIcon className="size-4 text-muted-foreground" />}
         headerAction={
           collectorNeedsRetry ? (
@@ -1231,130 +1167,51 @@ function ResourceTelemetryDiagnosticsBody({
           ) : null
         }
       >
-        <div className="grid overflow-hidden rounded-[inherit] md:grid-cols-2 md:divide-x md:divide-border/60">
-          <div className="px-4 py-4 sm:px-5">
-            <div className="mb-3 flex items-center gap-2 text-3xs font-semibold uppercase tracking-widest text-muted-foreground/70">
-              <span className="flex size-6 items-center justify-center rounded-md bg-muted/60">
-                <BatteryIcon className="size-3.5" />
-              </span>
-              <T>Host state</T>
-            </div>
-            {hasHostPowerSignal && snapshot ? (
-              <>
-                <DetailRow
-                  label={gt`Power source`}
-                  value={booleanStateLabel(
-                    snapshot.power.onBattery,
-                    { true: gt`Battery`, false: gt`External power` },
-                    messages,
-                  )}
-                />
-                <DetailRow
-                  label={gt`Low power mode`}
-                  value={booleanStateLabel(
-                    snapshot.power.lowPowerMode,
-                    { true: gt`Enabled`, false: gt`Disabled` },
-                    messages,
-                  )}
-                />
-                <DetailRow
-                  label={gt`Idle`}
-                  value={`${booleanStateLabel(
-                    snapshot.power.idle,
-                    {
-                      true: gt({ context: "host power state" })`Idle`,
-                      false: gt({ context: "host power state" })`Active`,
-                    },
-                    messages,
-                  )}${
-                    snapshot.power.idleSeconds === null
-                      ? ""
-                      : ` · ${Math.round(snapshot.power.idleSeconds)}s`
-                  }`}
-                />
-                <DetailRow
-                  label={gt`Session`}
-                  value={
-                    snapshot.power.suspended
-                      ? gt`Suspended`
-                      : booleanStateLabel(
-                          snapshot.power.locked,
-                          { true: gt`Locked`, false: gt`Unlocked` },
-                          messages,
-                        )
-                  }
-                />
-                <DetailRow
-                  label={gt`Thermal`}
-                  value={snapshot.power.thermalState}
-                  valueClassName={
-                    snapshot.power.thermalState === "serious" ||
-                    snapshot.power.thermalState === "critical"
-                      ? "text-destructive"
-                      : undefined
-                  }
-                />
-              </>
-            ) : (
-              <div className="rounded-xl border border-dashed border-border/70 bg-muted/20 px-4 py-5">
-                <div className="text-sm font-medium text-foreground">
-                  <T>Desktop host signals not connected</T>
-                </div>
-                <p className="mt-1.5 max-w-sm text-2xs leading-relaxed text-muted-foreground/70">
-                  <T>
-                    Power, idle, lock, and thermal state are supplied by the desktop host. Process
-                    telemetry remains fully active in this browser session.
-                  </T>
-                </p>
-              </div>
-            )}
+        <div className="px-4 py-4 sm:px-5">
+          <div className="mb-3 flex items-center gap-2 text-3xs font-semibold uppercase tracking-widest text-muted-foreground/70">
+            <span className="flex size-6 items-center justify-center rounded-md bg-muted/60">
+              <GaugeIcon className="size-3.5" />
+            </span>
+            <T>Collection health</T>
           </div>
-          <div className="border-t border-border/60 px-4 py-4 md:border-t-0 sm:px-5">
-            <div className="mb-3 flex items-center gap-2 text-3xs font-semibold uppercase tracking-widest text-muted-foreground/70">
-              <span className="flex size-6 items-center justify-center rounded-md bg-muted/60">
-                <GaugeIcon className="size-3.5" />
-              </span>
-              <T>Collection health</T>
+          {snapshot ? (
+            <>
+              <HealthSource label={gt`Native process monitor`} health={snapshot.health.native} />
+              <DetailRow
+                label={gt`Collection time`}
+                value={formatDurationMicros(snapshot.health.collectionDurationMicros)}
+              />
+              <DetailRow
+                label={gt`Process scan`}
+                value={gt`${{ retained: snapshot.health.retainedProcessCount }}/${{ scanned: snapshot.health.scannedProcessCount }} retained`}
+              />
+              <DetailRow
+                label={gt`Inaccessible`}
+                value={String(snapshot.health.inaccessibleProcessCount)}
+                valueClassName={
+                  snapshot.health.inaccessibleProcessCount > 0
+                    ? "text-warning-foreground"
+                    : undefined
+                }
+              />
+              <DetailRow
+                label={gt`Sidecar`}
+                value={Option.match(snapshot.health.sidecarVersion, {
+                  onNone: () => gt`Unavailable`,
+                  onSome: (version) =>
+                    `${version}${Option.match(snapshot.health.sidecarPid, {
+                      onNone: () => "",
+                      onSome: (pid) => ` · PID ${pid}`,
+                    })}`,
+                })}
+              />
+              <DetailRow label={gt`Restarts`} value={String(snapshot.health.restartCount)} />
+            </>
+          ) : (
+            <div className="py-4 text-xs text-muted-foreground">
+              <T>Waiting for collector health.</T>
             </div>
-            {snapshot ? (
-              <>
-                <HealthSource label={gt`Native process monitor`} health={snapshot.health.native} />
-                <DetailRow
-                  label={gt`Collection time`}
-                  value={formatDurationMicros(snapshot.health.collectionDurationMicros)}
-                />
-                <DetailRow
-                  label={gt`Process scan`}
-                  value={gt`${{ retained: snapshot.health.retainedProcessCount }}/${{ scanned: snapshot.health.scannedProcessCount }} retained`}
-                />
-                <DetailRow
-                  label={gt`Inaccessible`}
-                  value={String(snapshot.health.inaccessibleProcessCount)}
-                  valueClassName={
-                    snapshot.health.inaccessibleProcessCount > 0
-                      ? "text-warning-foreground"
-                      : undefined
-                  }
-                />
-                <DetailRow
-                  label={gt`Sidecar`}
-                  value={Option.match(snapshot.health.sidecarVersion, {
-                    onNone: () => gt`Unavailable`,
-                    onSome: (version) =>
-                      `${version}${Option.match(snapshot.health.sidecarPid, {
-                        onNone: () => "",
-                        onSome: (pid) => ` · PID ${pid}`,
-                      })}`,
-                  })}
-                />
-                <DetailRow label={gt`Restarts`} value={String(snapshot.health.restartCount)} />
-              </>
-            ) : (
-              <div className="py-4 text-xs text-muted-foreground">
-                <T>Waiting for collector health.</T>
-              </div>
-            )}
-          </div>
+          )}
         </div>
       </SettingsSection>
 

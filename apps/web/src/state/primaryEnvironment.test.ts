@@ -4,37 +4,12 @@ import {
   BearerConnectionTarget,
 } from "@t3tools/client-runtime/connection";
 import { EnvironmentId } from "@t3tools/contracts";
-import { Atom, AtomRegistry } from "effect/reactivity";
-import { describe, expect, it } from "vite-plus/test";
-
-import { createLocalEnvironmentIdAtom } from "./primaryEnvironment";
+import { expect, it } from "vite-plus/test";
 
 const PRIMARY = EnvironmentId.make("primary");
-const SERVICE = EnvironmentId.make("service");
 const REMOTE = EnvironmentId.make("remote");
 
-function localEnvironmentId(input: {
-  primary: EnvironmentId | null;
-  host: string | null;
-  catalog: ReadonlyArray<EnvironmentId>;
-}) {
-  const atom = createLocalEnvironmentIdAtom({
-    primaryEnvironmentIdAtom: Atom.make(input.primary),
-    hostEnvironmentIdAtom: Atom.make(input.host),
-    catalogValueAtom: Atom.make({ entries: new Map(input.catalog.map((id) => [id, null])) }),
-  });
-  return AtomRegistry.make().get(atom);
-}
-
-describe("localEnvironmentIdAtom", () => {
-  it("uses the connected background service sharing the app's z3code home when there is no primary", () => {
-    expect(localEnvironmentId({ primary: null, host: "service", catalog: [REMOTE, SERVICE] })).toBe(
-      SERVICE,
-    );
-  });
-});
-
-it("recognizes the desktop host service and direct browser loopback, excluding remote primaries", () => {
+it("recognizes direct browser loopback, excluding remote primaries", () => {
   const target = (httpBaseUrl: string) =>
     new PrimaryConnectionTarget({
       environmentId: PRIMARY,
@@ -42,20 +17,12 @@ it("recognizes the desktop host service and direct browser loopback, excluding r
       httpBaseUrl,
       wsBaseUrl: "ws://localhost/ws",
     });
-  expect(isClientHostEnvironment(SERVICE, "service", null, true)).toBe(true);
-  expect(isClientHostEnvironment(REMOTE, "service", target("https://remote.example"), false)).toBe(
-    false,
-  );
-  expect(isClientHostEnvironment(PRIMARY, null, target("http://localhost:3000"), false)).toBe(true);
-  expect(isClientHostEnvironment(PRIMARY, null, target("https://work.localhost"), false)).toBe(
-    true,
-  );
-  expect(
-    isClientHostEnvironment(PRIMARY, null, target("https://work.localhost.example"), false),
-  ).toBe(false);
-  expect(isClientHostEnvironment(PRIMARY, null, target("http://127.0.0.1:3000"), false)).toBe(true);
-  expect(isClientHostEnvironment(PRIMARY, null, target("https://remote.example"), true)).toBe(true);
-  expect(isClientHostEnvironment(REMOTE, null, null, true)).toBe(false);
+  expect(isClientHostEnvironment(target("https://remote.example"))).toBe(false);
+  expect(isClientHostEnvironment(target("http://localhost:3000"))).toBe(true);
+  expect(isClientHostEnvironment(target("https://work.localhost"))).toBe(true);
+  expect(isClientHostEnvironment(target("https://work.localhost.example"))).toBe(false);
+  expect(isClientHostEnvironment(target("http://127.0.0.1:3000"))).toBe(true);
+  expect(isClientHostEnvironment(null)).toBe(false);
   for (const target of [
     new BearerConnectionTarget({
       environmentId: REMOTE,
@@ -63,6 +30,6 @@ it("recognizes the desktop host service and direct browser loopback, excluding r
       connectionId: "direct-1",
     }),
   ]) {
-    expect(isClientHostEnvironment(REMOTE, "service", target, true)).toBe(false);
+    expect(isClientHostEnvironment(target)).toBe(false);
   }
 });

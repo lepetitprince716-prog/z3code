@@ -30,10 +30,8 @@ import {
 import {
   AuthOrchestrationOperateScope,
   AuthFilesystemReadScope,
-  type DesktopWslState,
   type EnvironmentId,
   type FilesystemBrowseResult,
-  PRIMARY_LOCAL_ENVIRONMENT_ID,
   type Project,
   resolveEnvironmentMachineKind,
   type ScopedProjectRef,
@@ -78,8 +76,6 @@ import type { LegendListRef } from "@legendapp/list/react";
 import { useAtomValue } from "@effect/atom-react";
 
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
-import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
-import { useDesktopLocalBootstraps } from "../connection/useDesktopLocalBootstraps";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { openTasksDialog, useTasksEntryTarget } from "./tasks/TasksDialog";
 import { copyThreadReference } from "../lib/copyThreadReference";
@@ -90,8 +86,6 @@ import {
 } from "../lib/workspaceFocus";
 import { useClientSettings } from "../hooks/useSettings";
 import { useStableCallback } from "../hooks/useStableCallback";
-import { readLocalApi } from "../localApi";
-import { desktopLocalBackendId } from "../connection/desktopLocal";
 import { filesystemEnvironment, useFilesystemReadAccess } from "../state/filesystem";
 import { projectEnvironment } from "../state/projects";
 import { useEnvironmentQuery } from "../state/query";
@@ -107,7 +101,7 @@ import { useNewProject } from "../hooks/useNewProject";
 import { useSetEnvironmentPinned } from "../hooks/useEnvironmentPin";
 import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
 import { reportProjectFailure, useProjectPin } from "../hooks/useProjectGroupUpdate";
-import { useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
+import { useEnvironments } from "../state/environments";
 import {
   useDescendantSubagentShells,
   useProjects,
@@ -141,20 +135,8 @@ import {
 import { useRightPanelStore } from "../rightPanelStore";
 import { getLatestThreadForProject, sortThreads } from "@t3tools/client-runtime/state/thread-sort";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
-import {
-  cn,
-  getLocalFileManagerName,
-  isMacPlatform,
-  isWindowsPlatform,
-  newProjectId,
-} from "../lib/utils";
+import { cn, isMacPlatform, newProjectId } from "../lib/utils";
 import { buildThreadRouteParams } from "../threadRoutes";
-import {
-  applyWslEnvironmentConfiguration,
-  parseWslUncPath,
-  resolveProjectPickerTarget,
-  resolveWslProjectSelection,
-} from "../wslPaths";
 import {
   resolveCommandPaletteProject,
   ADDON_ICON_CLASS,
@@ -211,7 +193,7 @@ import { ProjectFilePicker } from "./files/ProjectFilePicker";
 import { ProjectContentSearchDialog } from "./search/ProjectContentSearchDialog";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { resolveShortcutCommand, threadJumpIndexFromCommand } from "../keybindings";
-import { CommandDialog, CommandDialogPopup, CommandFooterAction } from "./ui/command";
+import { CommandDialog, CommandDialogPopup } from "./ui/command";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { ComposerHandleContext, useComposerHandleContext } from "../composerHandleContext";
 import type { ChatComposerHandle } from "./chat/ChatComposer";
@@ -448,8 +430,6 @@ function OpenCommandPaletteDialog(props: {
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     reportFailure: false,
   });
-  const desktopLocalBootstraps = useDesktopLocalBootstraps();
-  const primaryEnvironmentId = usePrimaryEnvironmentId();
   const settingsSearchItems = useCommandPaletteSettingsItems(deferredQuery.trim().length > 0);
   const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
     useHandleNewThread();
@@ -494,7 +474,6 @@ function OpenCommandPaletteDialog(props: {
   const [addProjectEnvironmentId, setAddProjectEnvironmentId] = useState<EnvironmentId | null>(
     null,
   );
-  const [isPickingProjectFolder, setIsPickingProjectFolder] = useState(false);
   const [newProjectFlow, setNewProjectFlow] = useState<{
     readonly environmentId: EnvironmentId;
     readonly sourcesEnvironmentId: EnvironmentId | null;
@@ -671,20 +650,6 @@ function OpenCommandPaletteDialog(props: {
     addProjectEnvironmentOptions
       .filter((option) => option.isConnected)
       .toSorted(compareAddProjectEnvironmentBaseOrder)[0]?.environmentId ?? null;
-  const wslAddProjectEnvironmentOption =
-    addProjectEnvironmentOptions
-      .filter((option) => {
-        if (!option.isConnected) {
-          return false;
-        }
-        const environment = environments.find(
-          (candidate) => candidate.environmentId === option.environmentId,
-        );
-        return environment
-          ? desktopLocalBackendId(environment.entry.target)?.startsWith("wsl:") === true
-          : false;
-      })
-      .toSorted(compareAddProjectEnvironmentBaseOrder)[0] ?? null;
   const browseEnvironmentId =
     workspaceFolder?.thread.environmentId ??
     addProjectEnvironmentId ??
@@ -692,28 +657,12 @@ function OpenCommandPaletteDialog(props: {
   const canCreateProject = useEnvironmentScope(browseEnvironmentId, AuthOrchestrationOperateScope);
   const browseEnvironment =
     environments.find((environment) => environment.environmentId === browseEnvironmentId) ?? null;
-  const browseEnvironmentIsDesktopLocal =
-    browseEnvironment !== null && isDesktopLocalConnectionTarget(browseEnvironment.entry.target);
-  // pickFolder routes desktop-local environments by pool id, not catalog environmentId.
-  const browseDesktopInstanceId = (() => {
-    if (!browseEnvironmentIsDesktopLocal || browseEnvironment === null) {
-      return null;
-    }
-    const displayUrl = browseEnvironment.displayUrl;
-    if (displayUrl === null) {
-      return null;
-    }
-    return (
-      desktopLocalBootstraps.find((bootstrap) => bootstrap.httpBaseUrl === displayUrl)?.id ?? null
-    );
-  })();
   const browseEnvironmentPlatform = getEnvironmentBrowsePlatform(
     browseEnvironment?.serverConfig?.environment.platform.os,
   );
   const canBrowsePaths = browseEnvironmentId !== null && newProjectFlow === null;
   const browsePath = getFilesystemBrowsePath(query, browseEnvironmentPlatform, canBrowsePaths);
   const isBrowsing = browsePath.isBrowsing;
-  const browseDirectoryPath = browsePath.directoryPath;
   const paletteMode = getCommandPaletteMode({ currentView, isBrowsing });
   const getAddProjectInitialQueryForEnvironment = (environmentId: EnvironmentId | null): string => {
     const environment = environments.find((candidate) => candidate.environmentId === environmentId);
@@ -1430,21 +1379,6 @@ function OpenCommandPaletteDialog(props: {
   };
   actionItems.push(addProjectAction);
 
-  if (wslAddProjectEnvironmentOption) {
-    actionItems.push({
-      kind: "action",
-      value: "action:add-project:wsl-folder",
-      searchTerms: ["add project", "open", "wsl", "linux", "folder", "directory"],
-      title: gt`Open WSL folder`,
-      description: wslAddProjectEnvironmentOption.label,
-      icon: <FolderPlusIcon className={ITEM_ICON_CLASS} />,
-      keepOpen: true,
-      run: async () => {
-        await startAddProjectBrowse(wslAddProjectEnvironmentOption.environmentId);
-      },
-    });
-  }
-
   actionItems.push(changeThemeItem);
   actionItems.push(changeAppearanceItem);
 
@@ -2103,42 +2037,6 @@ function OpenCommandPaletteDialog(props: {
   const createShortcutLabel = hasHighlightedNewProjectItem
     ? `${submitModifierLabel} Enter`
     : "Enter";
-  const fileManagerName = getLocalFileManagerName(navigator.platform, messages);
-  // The native WSL picker can strip the distro name when it converts a UNC path.
-  const workspaceCanUseFileManager =
-    browseEnvironmentIsDesktopLocal &&
-    !(isWindowsPlatform(navigator.platform) && browseEnvironmentPlatform === "Linux") &&
-    (browseEnvironmentId === primaryEnvironmentId || browseDesktopInstanceId !== null);
-  const canOpenProjectFromFileManager =
-    isBrowsing &&
-    browseEnvironmentId !== null &&
-    (workspaceFolder === null
-      ? browseEnvironmentId === primaryEnvironmentId ||
-        (browseEnvironmentIsDesktopLocal && browseDesktopInstanceId !== null)
-      : workspaceCanUseFileManager) &&
-    typeof window !== "undefined" &&
-    window.desktopBridge !== undefined;
-  const fileManagerInitialPath = (() => {
-    if (!canOpenProjectFromFileManager) {
-      return undefined;
-    }
-
-    const trimmedQuery = query.trim();
-    if (trimmedQuery.length === 0) {
-      return undefined;
-    }
-
-    const initialPath = hasTrailingPathSeparator(query)
-      ? (browseResult?.parentPath ?? trimmedQuery)
-      : browseDirectoryPath || trimmedQuery;
-
-    const resolvedPath = resolveProjectPathForDispatch(
-      initialPath,
-      currentProjectCwdForBrowse,
-      browseEnvironmentPlatform,
-    );
-    return resolvedPath.length > 0 ? resolvedPath : undefined;
-  })();
 
   function isPrimaryModifierPressed(event: KeyboardEvent<HTMLInputElement>): boolean {
     return useMetaForMod ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
@@ -2348,125 +2246,6 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  const handleOpenProjectFromFileManager = async () => {
-    if (!canOpenProjectFromFileManager || isPickingProjectFolder) {
-      return;
-    }
-    const api = readLocalApi();
-    if (!api) {
-      return;
-    }
-
-    const closeProjectView = captureProjectViewClose();
-    const paletteAtPick = useCommandPaletteStore.getState();
-    const flowGeneration = viewGeneration.current;
-    const folderSelectionIsStale = () =>
-      workspaceFolder !== null &&
-      (useCommandPaletteStore.getState() !== paletteAtPick ||
-        viewGeneration.current !== flowGeneration);
-
-    setIsPickingProjectFolder(true);
-    let pickedPath: string | null = null;
-    let desktopWslState: DesktopWslState | null = null;
-    try {
-      desktopWslState =
-        browseEnvironmentId === primaryEnvironmentId && browseEnvironmentPlatform === "Linux"
-          ? ((await window.desktopBridge?.getWslState().catch(() => null)) ?? null)
-          : null;
-      // WSL-only primaries need their pool id from desktop settings; the native picker converts WSL UNC
-      // paths.
-      const pickerTargetEnvironmentId = resolveProjectPickerTarget({
-        browseEnvironmentId,
-        primaryEnvironmentId,
-        desktopInstanceId: browseDesktopInstanceId,
-        wslConfiguration: desktopWslState,
-      });
-      const pickerOptions = {
-        ...(fileManagerInitialPath ? { initialPath: fileManagerInitialPath } : {}),
-        ...(pickerTargetEnvironmentId ? { targetEnvironmentId: pickerTargetEnvironmentId } : {}),
-      };
-      if (!folderSelectionIsStale()) {
-        pickedPath = await api.dialogs.pickFolder(
-          Object.keys(pickerOptions).length > 0 ? pickerOptions : undefined,
-        );
-      }
-    } catch {
-      setIsPickingProjectFolder(false);
-      return;
-    }
-    setIsPickingProjectFolder(false);
-    if (!pickedPath || folderSelectionIsStale()) {
-      return;
-    }
-    if (parseWslUncPath(pickedPath)) {
-      if (desktopWslState === null) {
-        desktopWslState = (await window.desktopBridge?.getWslState().catch(() => null)) ?? null;
-        if (folderSelectionIsStale()) return;
-      }
-      let primaryRunningDistro: string | null = null;
-      try {
-        primaryRunningDistro =
-          window.desktopBridge
-            ?.getLocalEnvironmentBootstraps()
-            .find((bootstrap) => bootstrap.id === PRIMARY_LOCAL_ENVIRONMENT_ID)?.runningDistro ??
-          null;
-      } catch {}
-      const selection = resolveWslProjectSelection(
-        pickedPath,
-        applyWslEnvironmentConfiguration(
-          environments.flatMap((environment) => {
-            const backendId = desktopLocalBackendId(environment.entry.target);
-            if (!backendId) {
-              return [];
-            }
-
-            const bootstrap = desktopLocalBootstraps.find(
-              (candidate) => candidate.httpBaseUrl === environment.displayUrl,
-            );
-            const runningDistro = bootstrap?.runningDistro ?? null;
-            return [{ environmentId: environment.environmentId, backendId, runningDistro }];
-          }),
-          primaryEnvironmentId,
-          desktopWslState ?? null,
-          primaryRunningDistro,
-        ),
-      );
-      if (!selection) {
-        if (workspaceFolder !== null) {
-          setWorkspaceFolderError(gt`Choose a folder on the thread's machine.`);
-          return;
-        }
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: gt`Could not add WSL project`,
-            description: gt`Start the matching WSL backend, then choose the folder again.`,
-          }),
-        );
-        return;
-      }
-      if (workspaceFolder !== null) {
-        if (selection.environmentId !== workspaceFolder.thread.environmentId) {
-          setWorkspaceFolderError(gt`Choose a folder on the thread's machine.`);
-        } else {
-          await submitBrowseFolder(selection.linuxPath, closeProjectView);
-        }
-        return;
-      }
-      await handleAddProjectForEnvironment(
-        {
-          environmentId: selection.environmentId,
-          rawCwd: selection.linuxPath,
-          platform: "Linux",
-          currentProjectCwd: null,
-        },
-        closeProjectView,
-      );
-      return;
-    }
-    await submitBrowseFolder(pickedPath, closeProjectView);
-  };
-
   const submitButtonId = useId();
   const browseSubmitLabel = canCreateProject
     ? `${submitActionLabel} (${addShortcutLabel})`
@@ -2517,22 +2296,14 @@ function OpenCommandPaletteDialog(props: {
         ? gt`Select`
         : undefined;
 
-  const footerTrailing = canOpenProjectFromFileManager ? (
-    <CommandFooterAction
-      disabled={isPickingProjectFolder || workspaceFolderPending}
-      onClick={() => {
-        void handleOpenProjectFromFileManager();
-      }}
-    >
-      {gt`Open in ${{ app: fileManagerName }}`}
-    </CommandFooterAction>
-  ) : isThreadSearchPending && !isBrowsing ? (
-    // In the footer, so the list keeps its height while message results may
-    // still arrive below it.
-    <span className="text-muted-foreground text-xs">
-      <T>Searching messages…</T>
-    </span>
-  ) : null;
+  const footerTrailing =
+    isThreadSearchPending && !isBrowsing ? (
+      // In the footer, so the list keeps its height while message results may
+      // still arrive below it.
+      <span className="text-muted-foreground text-xs">
+        <T>Searching messages…</T>
+      </span>
+    ) : null;
 
   return (
     <CommandPaletteContent

@@ -1,4 +1,3 @@
-import { useNativeFileDrag } from "../../useNativeFileDrag";
 import { useFileMetadata } from "../../hooks/useFileMetadata";
 import { useAssetUrlState } from "../../assets/assetUrls";
 import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
@@ -25,7 +24,6 @@ import { FileTagChipContent } from "./FileTagChip";
 import { markdownFileCopyMenuItems } from "./MarkdownFileLink.logic";
 import { reportMarkdownActionFailure } from "./markdownActionFailure";
 import { WorkspaceEntryTooltip } from "./WorkspaceEntryIcon";
-import { focusedClipboard } from "../../threadPopoutStore";
 
 interface MarkdownFileLinkProps {
   environmentId: EnvironmentId | null;
@@ -42,7 +40,6 @@ interface MarkdownFileLinkProps {
   threadRef?: ScopedThreadRef | undefined;
   onOpen?: (() => Promise<AtomCommandResult<unknown, unknown>>) | undefined;
   onOpenInPanel: (panelPath: string, line: number | undefined) => void;
-  resolveDragPath: () => Promise<string>;
   resolveCopyPaths: () => Promise<ReturnType<typeof markdownFileCopyPaths>>;
   openInEditorMenuLabel: string;
   onOpenMedia?: (() => void) | undefined;
@@ -74,10 +71,8 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   revealLabel,
   onDownload,
   resolveCopyPaths,
-  resolveDragPath,
 }: MarkdownFileLinkProps) {
   const gt = useGT();
-  const nativeDrag = useNativeFileDrag(environmentId, resolveDragPath);
   const isDirectory = useFileMetadata(environmentId, iconPath)?.kind === "directory";
   const handleOpenInEditor = () => {
     if (!onOpen) {
@@ -170,7 +165,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   const handleCopy = (resolveValue: () => Promise<string>, title: string) => {
     const failureTitle =
       title === "Relative path" ? gt`Failed to copy relative path` : gt`Failed to copy full path`;
-    if (typeof window === "undefined" || !focusedClipboard()?.writeText) {
+    if (typeof window === "undefined" || !navigator.clipboard?.writeText) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
@@ -184,13 +179,13 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
     const value = resolveValue().then((text) => formatFilePathForClipboard(text, targetPath));
     // Start the write before workspace lookup finishes so Safari retains the user gesture.
     const write =
-      typeof focusedClipboard().write === "function" && typeof ClipboardItem !== "undefined"
-        ? focusedClipboard().write([
+      typeof navigator.clipboard.write === "function" && typeof ClipboardItem !== "undefined"
+        ? navigator.clipboard.write([
             new ClipboardItem({
               "text/plain": value.then((text) => new Blob([text], { type: "text/plain" })),
             }),
           ])
-        : value.then((text) => focusedClipboard().writeText(text));
+        : value.then((text) => navigator.clipboard.writeText(text));
     void Promise.all([write, value]).catch((error) => {
       reportMarkdownActionFailure(
         { operation: "copy-file-path", target: targetPath, copyTarget: title },
@@ -292,7 +287,6 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   });
   const chip = hasPrimaryAction ? (
     <ContextChip
-      {...nativeDrag}
       kind={chipKind}
       dir="ltr"
       render={<a href={href} />}
@@ -326,7 +320,6 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
     </ContextChip>
   ) : (
     <ContextChip
-      {...nativeDrag}
       kind={chipKind}
       dir="ltr"
       render={<button type="button" />}
@@ -383,7 +376,6 @@ function areMarkdownFileLinkPropsEqual(
     previous.onOpenMedia === next.onOpenMedia &&
     previous.onReveal === next.onReveal &&
     previous.resolveCopyPaths === next.resolveCopyPaths &&
-    previous.resolveDragPath === next.resolveDragPath &&
     previous.revealLabel === next.revealLabel &&
     previous.onDownload === next.onDownload
   );

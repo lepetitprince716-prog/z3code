@@ -112,10 +112,6 @@ function getClientId(): string {
   }
 }
 
-function resolveClientKind(): ClientActivityReportInput["clientKind"] {
-  return window.desktopBridge ? "desktop-renderer" : "web";
-}
-
 function wasRecentlyInteracted(lastInteractionAtMs: number, observedAtMs: number): boolean {
   return (
     lastInteractionAtMs <= observedAtMs &&
@@ -145,7 +141,7 @@ function createActivityReport(
   return {
     environmentId,
     clientId: getClientId(),
-    clientKind: resolveClientKind(),
+    clientKind: "web",
     visible: document.visibilityState === "visible",
     focused: document.hasFocus(),
     recentlyInteracted: wasRecentlyInteracted(lastInteractionAtMs, observedAtMs),

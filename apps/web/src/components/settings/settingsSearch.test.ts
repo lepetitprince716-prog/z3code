@@ -90,7 +90,6 @@ describe("searchSettings", () => {
         hasEnvironment: true,
         hasProviderSettingsEnvironment: true,
         canManageLocalBackend: false,
-        isWslSettingsRowVisible: false,
         hasThreadAutoSettlement: false,
       }),
     ).map((item) => item.to);
@@ -114,7 +113,6 @@ describe("searchSettings", () => {
       hasEnvironment: false,
       hasProviderSettingsEnvironment: false,
       canManageLocalBackend: false,
-      isWslSettingsRowVisible: false,
       hasThreadAutoSettlement: false,
     });
 
@@ -124,7 +122,6 @@ describe("searchSettings", () => {
       "review-guide-model",
       "review-guide-instructions",
       "source-control-writing-style",
-      "wsl-backend",
       "auto-settle-inactive-threads",
       "auto-settle-merged-threads",
       "days-before-auto-settle",
@@ -148,7 +145,6 @@ describe("searchSettings", () => {
       hasEnvironment: true,
       hasProviderSettingsEnvironment: true,
       canManageLocalBackend: true,
-      isWslSettingsRowVisible: true,
       hasThreadAutoSettlement: true,
       hasPrimaryEnvironment: true,
       hasPeerLinkHost: true,

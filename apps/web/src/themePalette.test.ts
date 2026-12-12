@@ -8,7 +8,6 @@ import {
   installCustomTheme,
   parseThemeFile,
   removeCustomTheme,
-  resolveDesktopTheme,
   resolveThemeAppearance,
   serializeThemeFile,
   T3_CHAT_THEME,
@@ -141,9 +140,7 @@ describe("theme files", () => {
     });
     expect(getThemeModes(T3_CHAT_THEME)).toEqual(["light", "dark"]);
     expect(resolveThemeAppearance(T3_CHAT_THEME.id, true, true)).toBe("dark");
-    expect(resolveDesktopTheme(T3_CHAT_THEME.id, true)).toBe("system");
     expect(resolveThemeAppearance(T3_CHAT_THEME.id, false, false, "dark")).toBe("dark");
-    expect(resolveDesktopTheme(T3_CHAT_THEME.id, false, "dark")).toBe("dark");
     expect(JSON.parse(serializeThemeFile(theme)).variants.dark).toMatchObject({
       canvas: canonical("#101827"),
       text: canonical("#eef5ff"),

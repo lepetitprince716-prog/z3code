@@ -990,12 +990,12 @@ function DiagnosticsSettingsBody() {
           <StatBlock
             label={gt`CPU`}
             value={processData ? `${formatCpuPercent(processData.totalCpuPercent)}%` : "..."}
-            tooltip={gt`Total CPU across live child processes of the current server process. The desktop shell and other parent processes are not included.`}
+            tooltip={gt`Total CPU across live child processes of the current server process.`}
           />
           <StatBlock
             label={gt`Memory`}
             value={processData ? formatBytes(processData.totalRssBytes) : "..."}
-            tooltip={gt`Total resident memory across live child processes of the current server process. The desktop shell and other parent processes are not included.`}
+            tooltip={gt`Total resident memory across live child processes of the current server process.`}
           />
           <StatBlock
             label={gt`Server PID`}

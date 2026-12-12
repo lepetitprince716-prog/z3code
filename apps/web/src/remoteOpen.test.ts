@@ -23,9 +23,7 @@ describe("resolveRemoteOpenState", () => {
     expect(
       resolveRemoteOpenState({
         target: primaryTarget("http://127.0.0.1:8000"),
-        isDesktopRenderer: false,
         remoteOpenTargets: EDITOR_TARGETS,
-        hostEnvironmentId: null,
       }),
     ).toEqual({ mode: "local-exec" });
   });
@@ -34,9 +32,7 @@ describe("resolveRemoteOpenState", () => {
     expect(
       resolveRemoteOpenState({
         target: primaryTarget("https://workstation.example.test"),
-        isDesktopRenderer: false,
         remoteOpenTargets: EDITOR_TARGETS,
-        hostEnvironmentId: null,
       }),
     ).toEqual({
       mode: "remote-links",
@@ -53,9 +49,7 @@ describe("resolveRemoteOpenState", () => {
             label: "Remote",
             connectionId: "bearer:remote",
           }),
-          isDesktopRenderer: false,
           remoteOpenTargets,
-          hostEnvironmentId: null,
         }),
       ).toEqual({ mode: "remote-unavailable" });
     }

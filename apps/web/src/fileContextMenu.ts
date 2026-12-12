@@ -170,7 +170,7 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
         absolutePath,
         isFile: target.isDirectory !== true,
       });
-      if (url !== undefined && (await openRemoteEditorUrl(url))) return;
+      if (url !== undefined) return openRemoteEditorUrl(url);
       toastManager.add({
         type: "error",
         title: editorFailureTitle(editor),

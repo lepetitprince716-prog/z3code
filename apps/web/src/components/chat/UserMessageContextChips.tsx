@@ -1,8 +1,6 @@
 import { msg, T, useGT, useMessages } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
-import { useNativeFileDrag } from "../../useNativeFileDrag";
 import { parseUrl } from "@t3tools/shared/url";
-import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 import { documentChipKindForFileName } from "~/pierre-icons";
 import { isSvgAttachment } from "@t3tools/shared/image";
 import { ReadOnlySourcePreview } from "../files/AttachmentFilePreview";
@@ -54,14 +52,10 @@ function UserMessageMentionChip(props: {
 }) {
   const gt = useGT();
   const ctx = use(TimelineRowCtx);
-  const nativeDrag = useNativeFileDrag(ctx.activeThreadEnvironmentId, () =>
-    resolvePathLinkTarget(props.record.path, ctx.workspaceRoot ?? ""),
-  );
   return (
     <SharedTooltipTrigger
       render={
         <ContextChip
-          {...nativeDrag}
           kind={documentChipKindForFileName(props.record.path) ?? "mention"}
           render={<button type="button" />}
           aria-label={gt`Preview ${{ name: props.record.path }}`}

@@ -94,7 +94,6 @@ vi.mock(import("../hooks/useFileMetadata"), async (original) => ({
       : { kind: path.includes("src") ? "directory" : "file" }) as never,
 }));
 vi.mock(import("./files/useFileDownload"), () => ({ useFileDownload: () => state.download }));
-vi.mock(import("../env"), async (original) => ({ ...(await original()), isElectron: true }));
 vi.mock(import("../state/environments"), async (original) => ({
   ...(await original()),
   useEnvironment: (() => ({

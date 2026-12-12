@@ -1,9 +1,5 @@
 import * as Schema from "effect/Schema";
 
-import { isLocalEnvironmentDisabled } from "../../localEnvironment";
-import { msg } from "gt-react";
-import { m } from "../../i18n/messages";
-
 const PrimaryEnvironmentTargetSource = Schema.Literals(["configured", "window-origin"]);
 type PrimaryEnvironmentTargetSource = typeof PrimaryEnvironmentTargetSource.Type;
 
@@ -37,15 +33,6 @@ export class PrimaryEnvironmentProtocolUnsupportedError extends Schema.TaggedErr
 ) {
   override get message(): string {
     return `The ${this.source} primary environment target uses unsupported protocol ${this.protocol}.`;
-  }
-}
-
-export class PrimaryEnvironmentDisabledError extends Schema.TaggedError<PrimaryEnvironmentDisabledError>()(
-  "PrimaryEnvironmentDisabledError",
-  {},
-) {
-  override get message(): string {
-    return m(msg("The local environment is disabled."));
   }
 }
 
@@ -217,10 +204,6 @@ export function resolvePrimaryEnvironmentHttpUrl(
   searchParams?: Record<string, string>,
 ): string {
   const primaryTarget = readPrimaryEnvironmentTarget();
-  if (!primaryTarget) {
-    throw new PrimaryEnvironmentDisabledError();
-  }
-
   const url = parseTargetUrl({
     rawValue: resolveHttpRequestBaseUrl(primaryTarget),
     source: primaryTarget.source,
@@ -233,10 +216,6 @@ export function resolvePrimaryEnvironmentHttpUrl(
   return url.toString();
 }
 
-/** Null only for desktop with its local environment disabled; other hosts fall back to page origin. */
-export function readPrimaryEnvironmentTarget(): PrimaryEnvironmentTarget | null {
-  if (isLocalEnvironmentDisabled()) {
-    return null;
-  }
+export function readPrimaryEnvironmentTarget(): PrimaryEnvironmentTarget {
   return resolveConfiguredPrimaryTarget() ?? resolveWindowOriginPrimaryTarget();
 }

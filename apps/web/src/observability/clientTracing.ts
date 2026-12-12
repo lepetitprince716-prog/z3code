@@ -14,7 +14,6 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
 import { makeBrowserTraceExporter } from "./browserTraceExporter";
 import * as ClientTracer from "./clientTracer";
 import * as PrimaryEnvironmentHttpLayer from "../environments/primary/httpLayer";
-import { isElectron } from "../env";
 import { APP_VERSION } from "~/branding";
 
 const DEFAULT_EXPORT_INTERVAL_MS = 1_000;
@@ -26,8 +25,7 @@ interface NavigatorUserAgentData {
 
 /**
  * The `browser.*` and `user_agent.original` attributes the OpenTelemetry browser
- * resource detector reports. `userAgentData` exists only in Chromium, which
- * includes the desktop app.
+ * resource detector reports. `userAgentData` exists only in Chromium.
  */
 const browserResourceAttributes = (): Record<string, unknown> => {
   if (typeof navigator === "undefined") return {};
@@ -58,7 +56,7 @@ const CLIENT_TRACING_RESOURCE = {
     "service.instance.id": ClientTracer.serviceInstanceId,
     ...releaseResourceAttributes(RELEASE_CHANNEL),
     "service.runtime": "t3-web",
-    "z3code.client.surface": isElectron ? "desktop" : "web",
+    "z3code.client.surface": "web",
     "service.version": APP_VERSION,
     ...browserResourceAttributes(),
   },

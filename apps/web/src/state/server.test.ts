@@ -11,7 +11,7 @@ import {
   extractKeybindingOverrides,
 } from "@t3tools/shared/keybindings";
 import { Atom, AtomRegistry } from "effect/reactivity";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import {
   shouldSubscribeEnvironmentThemes,
@@ -273,7 +273,7 @@ describe("createShortcutKeybindingsAtom", () => {
 });
 
 describe("web server config subscription options", () => {
-  it("enables on-demand provider catalogs, digests, and status deltas for web and desktop", () => {
+  it("enables on-demand provider catalogs, digests, and status deltas for web", () => {
     expect(WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS).toMatchObject({
       hostPressure: true,
       usageLimitsCommand: true,
@@ -281,7 +281,7 @@ describe("web server config subscription options", () => {
     });
   });
 
-  it("subscribes to environmentThemes only for the primary target unless desktop local env is disabled", () => {
+  it("subscribes to environmentThemes only for the primary target", () => {
     const primaryTarget = new PrimaryConnectionTarget({
       environmentId: PRIMARY,
       label: "Local",
@@ -295,16 +295,6 @@ describe("web server config subscription options", () => {
     });
     expect(shouldSubscribeEnvironmentThemes(primaryTarget)).toBe(true);
     expect(shouldSubscribeEnvironmentThemes(bearerTarget)).toBe(false);
-
-    vi.stubGlobal("window", {
-      desktopBridge: { getLocalEnvironmentEnabled: () => false },
-    });
-    try {
-      expect(shouldSubscribeEnvironmentThemes(primaryTarget)).toBe(true);
-      expect(shouldSubscribeEnvironmentThemes(bearerTarget)).toBe(true);
-    } finally {
-      vi.unstubAllGlobals();
-    }
   });
 });
 

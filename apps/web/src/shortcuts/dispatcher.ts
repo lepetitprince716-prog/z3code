@@ -15,8 +15,7 @@ export type CommandHandlers = Partial<Record<KeybindingCommand, CommandHandler>>
 
 export interface CommandScopeOptions {
   /**
-   * The window whose keys the scope hears, this page's by default. A thread pop-out's chat is
-   * drawn in another window, which gets its own keys.
+   * The window whose keys the scope hears, this page's by default.
    */
   readonly view?: Window;
   /** Read at event time; a scope whose guard fails is skipped. */
@@ -160,33 +159,4 @@ export function registerCommands(
 ): () => void {
   const scopes = options.observe ? observerScopes : options.capture ? captureScopes : globalScopes;
   return pushScope(scopes, { commands, options });
-}
-
-type MenuActionHandler = () => void;
-const menuActionHandlers = new Map<string, MenuActionHandler[]>();
-let menuActionInstalled = false;
-
-export function dispatchMenuAction(action: string): void {
-  const handlers = menuActionHandlers.get(action);
-  handlers?.at(-1)?.();
-}
-
-function ensureMenuActionListener() {
-  if (menuActionInstalled || typeof window === "undefined") return;
-  const bridge = window.desktopBridge;
-  if (typeof bridge?.onMenuAction !== "function") return;
-  menuActionInstalled = true;
-  bridge.onMenuAction(dispatchMenuAction);
-}
-
-/** Desktop menu actions; the newest handler for an action wins. */
-export function registerMenuAction(action: string, handler: MenuActionHandler): () => void {
-  ensureMenuActionListener();
-  const handlers = menuActionHandlers.get(action) ?? [];
-  handlers.push(handler);
-  menuActionHandlers.set(action, handlers);
-  return () => {
-    const index = handlers.lastIndexOf(handler);
-    if (index !== -1) handlers.splice(index, 1);
-  };
 }

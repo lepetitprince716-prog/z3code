@@ -13,7 +13,6 @@ import {
 import { create } from "zustand";
 import type { ThemeAppearance } from "~/themePalette";
 import { rightPanelHostRef } from "../../rightPanelStore";
-import { isThreadPoppedOut } from "../../threadPopoutStore";
 import type { ThreadFindPositionReader, ThreadFindStart } from "./threadFind";
 
 export interface ThreadFindLocalSelection {
@@ -174,7 +173,6 @@ export function retainThreadFindForRoute(route: {
   if (threadKey === null) return;
   const shownKey = route.threadRef ? scopedThreadKey(route.threadRef) : null;
   const findRef = parseScopedThreadKey(threadKey);
-  if (findRef && isThreadPoppedOut(findRef)) return;
   const hostKey = findRef ? scopedThreadKey(rightPanelHostRef(findRef)) : threadKey;
   if (threadKey !== shownKey && hostKey !== shownKey) closeThreadFind();
 }
