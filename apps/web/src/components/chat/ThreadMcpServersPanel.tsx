@@ -5,7 +5,13 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, McpServerAllowlist, ThreadId } from "@t3tools/contracts";
+import type {
+  AgentToolsListInput,
+  EnvironmentId,
+  McpServerAllowlist,
+  ProjectId,
+  ThreadId,
+} from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
@@ -36,6 +42,7 @@ function parseMcpServerNames(text: string): McpServerAllowlist {
 interface ThreadMcpServersPanelProps {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
+  readonly projectId: ProjectId;
   readonly draftId?: DraftId;
 }
 
@@ -75,11 +82,12 @@ function ExistingThreadMcpServers(props: ThreadMcpServersPanelProps) {
 
 function ConfiguredServers(props: {
   readonly environmentId: EnvironmentId;
+  readonly input: AgentToolsListInput;
   readonly selected: McpServerAllowlist;
   readonly onChange: (names: McpServerAllowlist) => void;
 }) {
   const inventory = useEnvironmentQuery(
-    serverEnvironment.agentMcpServers({ environmentId: props.environmentId, input: {} }),
+    serverEnvironment.agentMcpServers({ environmentId: props.environmentId, input: props.input }),
     useMessages(),
   );
   const names = new Set(
@@ -194,6 +202,7 @@ function ThreadMcpServersControl(
           <>
             <ConfiguredServers
               environmentId={props.environmentId}
+              input={props.draftId ? { projectId: props.projectId } : { threadId: props.threadId }}
               selected={parseMcpServerNames(names)}
               onChange={choose}
             />

@@ -1,5 +1,6 @@
 import {
   AgentToolsListError,
+  type AgentToolsListInput,
   GitCommandError,
   OrchestrationDispatchCommandError,
   TasksError,
@@ -2124,6 +2125,28 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession,
         },
       );
 
+      const toolsCwd = Effect.fn("ws.toolsCwd")(function* (input: AgentToolsListInput) {
+        const thread =
+          input.threadId === undefined
+            ? undefined
+            : (yield* threadManagement.getThreadRecords(input.threadId, []).pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new AgentToolsListError({
+                      message: `Couldn't read thread ${input.threadId}.`,
+                      cause,
+                    }),
+                ),
+              )).thread;
+        if (thread?.worktreePath != null) return thread.worktreePath;
+        const projectId = thread?.projectId ?? input.projectId;
+        if (projectId === undefined) return undefined;
+        const project = yield* projectService
+          .getById(projectId)
+          .pipe(Effect.orElseSucceed(() => Option.none()));
+        return Option.getOrUndefined(project)?.workspaceRoot;
+      });
+
       const handlers = ServerWsRpcGroup.of({
         [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command) =>
           Effect.annotateCurrentSpan({
@@ -2691,38 +2714,14 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession,
         [WS_METHODS.peerLinksLink]: (input) => peerLinks.link(input),
         [WS_METHODS.peerLinksUnlink]: ({ environmentId }) => peerLinks.unlink(environmentId),
         [WS_METHODS.peerLinksDecideHandoff]: (input) => remoteDelegation.decideHandoff(input),
-        [WS_METHODS.toolsAgentMcpServers]: () =>
-          agentMcpServers.list.pipe(Effect.map(AgentMcpServers.clientInventory)),
+        [WS_METHODS.toolsAgentMcpServers]: Effect.fnUntraced(function* (input) {
+          const cwd = yield* toolsCwd(input);
+          return AgentMcpServers.clientInventory(yield* agentMcpServers.list(cwd));
+        }),
         [WS_METHODS.toolsList]: Effect.fnUntraced(function* (input) {
-          const thread =
-            input.threadId === undefined
-              ? undefined
-              : (yield* threadManagement.getThreadRecords(input.threadId, []).pipe(
-                  Effect.mapError(
-                    (cause) =>
-                      new AgentToolsListError({
-                        message: `Couldn't read thread ${input.threadId}.`,
-                        cause,
-                      }),
-                  ),
-                )).thread;
-          const projectId = thread?.projectId ?? input.projectId ?? null;
-          // Some providers (Claude) scan skills per folder: the thread's worktree or project root.
-          const cwd =
-            thread?.worktreePath ??
-            (projectId === null
-              ? undefined
-              : Option.getOrUndefined(
-                  Option.map(
-                    yield* projectService
-                      .getById(projectId)
-                      .pipe(Effect.orElseSucceed(() => Option.none())),
-                    (project) => project.workspaceRoot,
-                  ),
-                ));
           return listAgentTools({
             providers: yield* providerRegistry.getProviders,
-            cwd,
+            cwd: yield* toolsCwd(input),
           });
         }),
         [WS_METHODS.serverGetSettings]: (_input) =>

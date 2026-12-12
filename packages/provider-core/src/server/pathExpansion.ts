@@ -11,6 +11,21 @@ export function expandHomePath(value: string, home: string): string {
   return value;
 }
 
+/** Settings compares the same home-relative locations on Windows and Unix. */
+export function displayHomePath(value: string, home: string): string {
+  if (!NodePath.isAbsolute(value)) return value;
+  const relative = NodePath.relative(home, value);
+  if (relative === "") return "~";
+  if (
+    relative === ".." ||
+    relative.startsWith(`..${NodePath.sep}`) ||
+    NodePath.isAbsolute(relative)
+  ) {
+    return value;
+  }
+  return `~/${relative.split(NodePath.sep).join("/")}`;
+}
+
 const HOME_PATH_VARIABLES = new Set(["CODEX_HOME", "CLAUDE_CONFIG_DIR", "GROK_HOME"]);
 
 export function expandHomeVariable(name: string, value: string, home: string): string {

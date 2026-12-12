@@ -5,6 +5,7 @@ import type {
   ConfigInventory as ConfigInventoryValue,
   ConfigInventoryItem,
 } from "@t3tools/contracts";
+import { displayHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -82,8 +83,6 @@ const make = Effect.gen(function* () {
 
   const list = Effect.fn("ConfigInventory.list")(function* () {
     const home = yield* HostProcess.HomeDirectory;
-    const tilde = (file: string) =>
-      file === home || file.startsWith(`${home}${path.sep}`) ? `~${file.slice(home.length)}` : file;
     const skills = new Map<string, { item: ConfigInventoryItem; tools: Array<string> }>();
     for (const provider of yield* providers.getProviders) {
       if (!provider.enabled) continue;
@@ -110,7 +109,7 @@ const make = Effect.gen(function* () {
           item: {
             kind: "skill",
             name: skill.name,
-            location: tilde(folder),
+            location: displayHomePath(folder, home),
             tools,
             hash: hash.value,
           },
@@ -133,11 +132,11 @@ const make = Effect.gen(function* () {
         if (Option.isNone(record) || record.value.scope !== "user") continue;
         const hash = yield* hashLocation(record.value.installPath);
         if (Option.isNone(hash)) continue;
-        const location = tilde(record.value.installPath);
+        const location = displayHomePath(record.value.installPath, home);
         plugins.push({ kind: "plugin", name, location, tools: ["Claude"], hash: hash.value });
       }
     }
-    const servers = (yield* mcpServers.list).servers.flatMap(
+    const servers = (yield* mcpServers.list()).servers.flatMap(
       (server): Array<ConfigInventoryItem> => {
         const hash = NodeCrypto.createHash("sha256")
           .update(AgentMcpServers.sameServerKey(server))
