@@ -24,6 +24,7 @@ import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import * as DateTime from "effect/DateTime";
 import { msg, T, Var } from "gt-react";
 import {
+  AppWindowIcon,
   CircleDashedIcon,
   CircleStopIcon,
   GitBranchIcon,
@@ -118,6 +119,49 @@ export function childInputNowItem(
         {first.hasPendingApprovals ? <T>Open approval</T> : <T>Open question</T>}
       </InlineButton>
     ),
+  };
+}
+
+/**
+ * The agent left the thread's ego lite task space with the user. On another machine the line only
+ * says where it waits: the user takes over at that workstation, and Continue belongs there too.
+ */
+export function browserWaitNowItem(
+  input: {
+    readonly threadId: ThreadId;
+    /** Null on the workstation the thread runs on. */
+    readonly remoteWorkstation: string | null;
+    readonly continueDisabled: boolean;
+    readonly onSendCommand: (text: string, failureMessage: string) => Promise<void>;
+  },
+  resolve: MessageResolver = m,
+): ThreadNowItem {
+  const { remoteWorkstation, onSendCommand } = input;
+  return {
+    id: `browser-wait:${input.threadId}`,
+    icon: <AppWindowIcon className="text-info-foreground" />,
+    title:
+      remoteWorkstation === null ? (
+        <T>Waiting for you in ego lite</T>
+      ) : (
+        <T>
+          Waiting for you in ego lite on <Var>{remoteWorkstation}</Var>
+        </T>
+      ),
+    actions:
+      remoteWorkstation === null ? (
+        <InlineButton
+          disabled={input.continueDisabled}
+          onClick={() =>
+            void onSendCommand(
+              resolve(msg("I'm done in ego lite. Take the task space back and continue.")),
+              resolve(msg("Failed to tell the agent to continue.")),
+            )
+          }
+        >
+          <T context="verb, tells the agent the user is done in the browser">Continue</T>
+        </InlineButton>
+      ) : undefined,
   };
 }
 

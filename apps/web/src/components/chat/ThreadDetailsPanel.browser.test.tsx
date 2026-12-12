@@ -331,6 +331,7 @@ function Panel({
         onDeleteProjectScript={scriptResult}
         usage={{} as never}
         taskList={null}
+        usedBrowser={false}
       />
     </ChatCanvasContext>
   );

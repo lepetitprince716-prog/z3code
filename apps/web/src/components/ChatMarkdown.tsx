@@ -54,6 +54,7 @@ import {
   type ThreadPullRequestKey,
 } from "@t3tools/contracts";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type {
   CodexArtifactTemplate,
   CodexArtifactTemplateKind,
@@ -145,7 +146,7 @@ import { cn } from "../lib/utils";
 import { resolveRemoteOpenState, useRemoteOpenResolution } from "../remoteOpen";
 import { rightPanelHostRef, useRightPanelStore } from "../rightPanelStore";
 import { preloadPullRequestDetailPanel } from "./chat/rightPanelSurfacePreload";
-import { readThreadShell, useProjects } from "../state/entities";
+import { readEnvironmentOffersBrowserTools, readThreadShell, useProjects } from "../state/entities";
 import { serverEnvironment } from "../state/server";
 import { shellEnvironment } from "../state/shell";
 import { assetEnvironment } from "../state/assets";
@@ -751,6 +752,38 @@ function useChatMarkdownState(
         }),
       );
     });
+  const browserOpenUrl = useAtomCommand(serverEnvironment.browserOpenUrl, {
+    reportFailure: false,
+  });
+  // Only the user's choice opens a link there, in the thread's own task space on this machine.
+  const openInEgoLite =
+    threadRef !== undefined &&
+    isClientHost &&
+    canOperateHost &&
+    readEnvironmentOffersBrowserTools(threadRef.environmentId)
+      ? async (href: string) => {
+          const result = await browserOpenUrl({
+            environmentId: threadRef.environmentId,
+            input: { threadId: threadRef.threadId, url: href },
+          });
+          if (result._tag === "Failure") throw squashAtomCommandFailure(result);
+          toastManager.add(
+            stackedThreadToast(
+              result.value === "Opened"
+                ? {
+                    type: "success",
+                    title: gt`Opened in ego lite`,
+                    description: gt`It is a new page in this thread's task space.`,
+                  }
+                : {
+                    type: "info",
+                    title: gt`Not opened in ego lite`,
+                    description: gt`This thread's task space is with you there, so open the link in it yourself.`,
+                  },
+            ),
+          );
+        }
+      : undefined;
   const mathEnabled = useClientSettings((settings) => settings.mathRenderingEnabled);
   // Keyed by the file links found, not the text, so streamed text that adds none keeps the
   // renderer context, and every block reading it, unchanged.
@@ -1019,6 +1052,7 @@ function useChatMarkdownState(
     startDeferredLinkOpen,
     openDeferredMarkdownLink,
     openExternalLink,
+    openInEgoLite,
     projects,
     linkedThreadPullRequestFor,
     resolveThreadPullRequest,
@@ -1230,6 +1264,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
       startDeferredLinkOpen,
       openDeferredMarkdownLink,
       openExternalLink,
+      openInEgoLite,
       projects,
       linkedThreadPullRequestFor,
       resolveThreadPullRequest,
@@ -1408,6 +1443,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
               position: { x: event.clientX, y: event.clientY },
               showContextMenu: (items, position) => api.contextMenu.show(items, position, source),
               openExternal: (target) => openExternalLink(target),
+              openInEgoLite,
               copyLink: (target) =>
                 writeTextToClipboard(target, {
                   target: "link",
@@ -1417,7 +1453,15 @@ const CHAT_MARKDOWN_COMPONENTS = {
               updateThreadLink: updateThreadPullRequestLink,
               reportFailure: (operation, cause) => {
                 reportMarkdownActionFailure({ operation, target: href }, cause);
-                if (
+                if (operation === "open-link-in-ego-lite") {
+                  toastManager.add(
+                    stackedThreadToast({
+                      type: "error",
+                      title: gt`Unable to open in ego lite`,
+                      description: thrownErrorMessage(cause, m) ?? gt`The request failed.`,
+                    }),
+                  );
+                } else if (
                   operation === "link-pull-request-to-thread" ||
                   operation === "unlink-pull-request-from-thread"
                 ) {
