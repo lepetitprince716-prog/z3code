@@ -27,6 +27,10 @@
 # Add the entry in the change that adds the start and delete it in the change that removes it.
 
 [programs]
+ego-browser Opens and controls the thread's ego lite task space at the user's or the agent's request.
+pgrep Checks whether ego lite is running before reading the thread's pages, without starting the browser.
+plutil Reads the installed version of ego lite on macOS.
+sudo The isolated Linux egress test creates its own network namespace and reads its packet counters.
 /bin/launchctl Reads the login session's PATH on macOS when the server was not started from a terminal, so it finds the CLIs the user installed.
 /bin/ps Checks that a recorded `opencode serve` process is still the one z3code started before stopping it.
 /bin/sh Wraps commands that ask for a shell, probes whether a terminal shell can run, and wraps ACP agents in their scope; it only runs the programs listed here or what the user or an agent asked for.

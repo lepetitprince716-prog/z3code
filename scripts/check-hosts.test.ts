@@ -38,6 +38,12 @@ describe("check-hosts", () => {
     expect(unlistedHosts("apps/server/src/feature.ts", line)).toHaveLength(1);
   });
 
+  it("distinguishes decimal coordinates from an address beside an SVG path", () => {
+    expect(hostsIn("icon.tsx", '<path d="M0 0l192.0.2.1" data-host="192.0.2.3" />')).toEqual([
+      "192.0.2.3",
+    ]);
+  });
+
   it("reports protocol-relative addresses in HTML and CSS", () => {
     expect(
       hostsIn("apps/web/index.html", "<script src=//cdn.vendor.net/a.js async></script>"),

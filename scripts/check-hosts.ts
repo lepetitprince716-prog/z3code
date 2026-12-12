@@ -114,7 +114,9 @@ export function findHosts(path: string, content: string): ReadonlyArray<HostFind
     for (const match of text.matchAll(bareHostPattern)) {
       if (bareHostSuffixes.has(match[3]!.toLowerCase())) add(match[2]!.toLowerCase(), "bare");
     }
-    for (const match of text.matchAll(ipv4Pattern)) {
+    // SVG allows the next decimal coordinate to begin without a separator.
+    const outsidePaths = text.replace(/\sd=(["'])[Mm][MmZzLlHhVvCcSsQqTtAaEe\d+.,\s-]+\1/g, " ");
+    for (const match of outsidePaths.matchAll(ipv4Pattern)) {
       const octets = match.slice(1, 5).map(Number);
       if (octets.every((octet) => octet <= 255)) add(octets.join("."), "ipv4");
     }

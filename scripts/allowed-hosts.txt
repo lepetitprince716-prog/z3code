@@ -14,8 +14,10 @@
 #
 # A host written without a scheme is recognised only when its last label is one of the common
 # endings in scripts/check-hosts.ts, so one with a rarer ending is not found here; the network guard
-# and the run-time test catch it if z3code connects to it. Runs of numbers that read as an IPv4
-# address, as in SVG path data, are listed here rather than exempted by the rules.
+# and the run-time test catch it if z3code connects to it.
+192.0.2.1 Documentation address of the isolated test interface.
+192.0.2.24 Sample network address in the terminal font preview; never contacted.
+198.51.100.1 Packet counter self-test target inside the isolated network namespace.
 a.dev Example URL in a comment about counting two spellings of one page once; never contacted.
 agent-plugins.org Prefix of the schema URL that Antigravity plugin manifests declare, compared as text; never fetched.
 agentclientprotocol.com Documentation links in the generated Agent Client Protocol schema, and the URL-shaped mode ids some ACP agents send; never fetched.
