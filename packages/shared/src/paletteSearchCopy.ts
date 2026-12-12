@@ -4,7 +4,6 @@ import type { M } from "gt-i18n";
 import type { SearchMatchHintField } from "./paletteSearch.ts";
 
 const MATCH_HINT_LABELS: Readonly<Record<SearchMatchHintField, string | Msg>> = {
-  "pull-request": msg({ context: "abbreviation of pull request" })`PR`,
   branch: msg("Branch"),
   project: msg("Project"),
   environment: msg("Environment"),

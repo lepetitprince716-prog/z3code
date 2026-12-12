@@ -1,6 +1,7 @@
 import {
   type EnvironmentId,
   isSecretReference,
+  ProviderDriverKind,
   type ProviderInstanceId,
   type SecretReference,
   type ServerProvider,
@@ -11,7 +12,7 @@ import { pickModelSelection } from "@t3tools/shared/model";
 import { AsyncResult } from "effect/reactivity";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { CheckIcon, MoreVertical, PlusIcon, ServerIcon } from "lucide-react";
+import { CheckIcon, MoreVertical, PlusIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 
@@ -24,9 +25,6 @@ import {
   testTextGeneratorModel,
   useTextGenerationTargets,
   useTextGeneratorModels,
-  TEXT_GENERATOR_PRESETS,
-  type TextGeneratorPreset,
-  textGeneratorBrand,
   textGeneratorDisplayName,
 } from "../../textGenerators";
 import { getTextGenerationModelOptionsByInstance } from "../../modelSelection";
@@ -82,7 +80,6 @@ export function TextGeneratorsSettings({
 }) {
   const setting = useSearchableSetting();
   const gt = useGT();
-  const messages = useMessages();
   const settings = useEnvironmentSettings(environmentId);
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -109,18 +106,18 @@ export function TextGeneratorsSettings({
         {generators.length === 0 ? (
           <SettingsRow
             title={gt`No text generators yet`}
-            description={gt`Add a model API to write thread titles, commit messages, and other short text without starting a coding agent.`}
+            description={gt`Add a model API to write thread titles without starting a coding agent.`}
           />
         ) : null}
         {generators.map(([id, config]) => {
-          const name = textGeneratorDisplayName(config, messages);
+          const name = textGeneratorDisplayName(config);
           return (
             <SettingsRow
               key={id}
               title={
                 <span className="inline-flex items-center gap-2.5">
                   <ProviderInstanceIcon
-                    driverKind={textGeneratorBrand(config)}
+                    driverKind={ProviderDriverKind.make(config.kind)}
                     displayName={name}
                     badgeContent="none"
                   />
@@ -190,7 +187,7 @@ export function TextGeneratorsSettings({
               { onSaved: () => rereadTextGeneratorModels(environmentId, id) },
             )
           }
-          newId={(preset) => nextTextGeneratorId(preset.id, settings, providers)}
+          newId={() => nextTextGeneratorId("custom", settings, providers)}
         />
       ) : null}
       {viewing !== null ? (
@@ -210,11 +207,7 @@ export function TextGeneratorsSettings({
           <AlertDialogHeader>
             <AlertDialogTitle>
               <T>
-                Remove{" "}
-                <Var>
-                  {removingConfig ? textGeneratorDisplayName(removingConfig, messages) : ""}
-                </Var>
-                ?
+                Remove <Var>{removingConfig ? textGeneratorDisplayName(removingConfig) : ""}</Var>?
               </T>
             </AlertDialogTitle>
             <AlertDialogDescription>
@@ -247,13 +240,7 @@ export function TextGeneratorsSettings({
 const STEPS = [msg({ context: "wizard step" })`Connect`, msg("Use it")] as const;
 
 /** Text tasks a generator can write, in the order the settings pages show them. */
-const TASKS = [
-  { key: "textGenerationModelSelection", label: msg("Thread titles and other generated text") },
-  {
-    key: "sourceControlWriterModelSelection",
-    label: msg("Commit messages, pull requests, and branch names"),
-  },
-] as const;
+const TASKS = [{ key: "textGenerationModelSelection", label: msg("Thread titles") }] as const;
 
 /**
  * Connect checks the settings by listing the service's models and saves the generator; Use it then
@@ -273,15 +260,14 @@ function TextGeneratorWizard({
   readonly providers: ReadonlyArray<ServerProvider>;
   readonly onClose: () => void;
   readonly onSave: (id: ProviderInstanceId, config: TextGeneratorConfig) => void;
-  readonly newId: (preset: TextGeneratorPreset) => ProviderInstanceId;
+  readonly newId: () => ProviderInstanceId;
 }) {
   const messages = useMessages();
   const gt = useGT();
   const formId = useId();
   const existing = editing === "new" ? null : editing.config;
   const [step, setStep] = useState(0);
-  const [preset, setPreset] = useState(TEXT_GENERATOR_PRESETS[0]!);
-  const [baseUrl, setBaseUrl] = useState(existing?.baseUrl ?? preset.baseUrl);
+  const [baseUrl, setBaseUrl] = useState(existing?.baseUrl ?? "");
   const [label, setLabel] = useState(existing?.label ?? "");
   const secretSources = useSecretSources(environmentId);
   const [keyDraft, setKeyDraft] = useState<string | SecretReference>(
@@ -299,28 +285,21 @@ function TextGeneratorWizard({
   // A saved literal key arrives redacted; sending the marker back keeps it.
   const storedKey = typeof existing?.apiKey === "string" ? existing.apiKey : "";
   const apiKey = typeof keyDraft === "string" ? keyDraft.trim() || storedKey : keyDraft;
-  const kind = existing?.kind ?? preset.kind;
   const config = decodeTextGenerator({
-    kind,
+    kind: "openaiCompatible",
     ...(label.trim() ? { label: label.trim() } : {}),
     baseUrl: baseUrl.trim(),
     apiKey,
     enabled: existing?.enabled ?? true,
   });
-  const keyRequired = existing === null && preset.id !== "custom";
-  // Presets know their URL; only a custom endpoint, or one already saved as such, asks for it.
-  const showBaseUrl =
-    existing === null
-      ? preset.id === "custom"
-      : !["openai", "anthropic", "openrouter"].includes(textGeneratorBrand(existing));
-  const canConnect = keyValid && Option.isSome(config) && (!keyRequired || apiKey !== "");
+  const canConnect = keyValid && Option.isSome(config);
   const name = Option.isSome(config)
-    ? textGeneratorDisplayName(config.value, messages)
-    : messages(preset.label);
+    ? textGeneratorDisplayName(config.value)
+    : gt`OpenAI-compatible endpoint`;
 
   const connect = async () => {
     if (!canConnect || checking) return;
-    const id = savedId ?? newId(preset);
+    const id = savedId ?? newId();
     setChecking(true);
     setCheckError(null);
     // The form is disabled while this runs, so the checked config is the one saved below.
@@ -347,10 +326,10 @@ function TextGeneratorWizard({
         <WizardHeader
           title={
             existing
-              ? gt`Edit ${{ name: textGeneratorDisplayName(existing, messages) }}`
+              ? gt`Edit ${{ name: textGeneratorDisplayName(existing) }}`
               : gt`Add a text generator`
           }
-          description={gt`Writes thread titles, commit messages, and other short text without starting a coding agent. Your API key is stored on this environment.`}
+          description={gt`Writes thread titles without starting a coding agent. Your API key is stored on this environment.`}
         >
           <WizardSteps
             steps={STEPS.map((step) => messages(step))}
@@ -370,72 +349,25 @@ function TextGeneratorWizard({
               }}
             >
               <fieldset disabled={checking} className="contents">
-                {existing === null ? (
-                  <div className="grid gap-1.5">
-                    <span className="text-sm font-medium">
-                      <T>Service</T>
-                    </span>
-                    <div
-                      role="radiogroup"
-                      aria-label={gt`Service`}
-                      className="grid grid-cols-2 gap-2 sm:grid-cols-4"
-                    >
-                      {TEXT_GENERATOR_PRESETS.map((candidate) => {
-                        const selected = candidate.id === preset.id;
-                        return (
-                          <button
-                            key={candidate.id}
-                            type="button"
-                            role="radio"
-                            aria-checked={selected}
-                            className={
-                              selected
-                                ? "flex flex-col items-center gap-2 rounded-lg border border-primary bg-primary/5 px-2 py-3 text-sm font-medium text-foreground ring-1 ring-primary ring-inset outline-none focus-visible:ring-2 focus-visible:ring-inset"
-                                : "flex flex-col items-center gap-2 rounded-lg border bg-background px-2 py-3 text-sm text-muted-foreground outline-none hover:bg-accent/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-                            }
-                            onClick={() => {
-                              setPreset(candidate);
-                              setBaseUrl(candidate.baseUrl);
-                              setCheckError(null);
-                            }}
-                          >
-                            {candidate.id === "custom" ? (
-                              <ServerIcon className="size-5" aria-hidden />
-                            ) : (
-                              <ProviderInstanceIcon
-                                driverKind={textGeneratorBrand(candidate)}
-                                displayName={candidate.label}
-                                badgeContent="none"
-                              />
-                            )}
-                            {candidate.id === "custom" ? gt`Custom` : candidate.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ) : null}
-                {showBaseUrl ? (
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="text-generator-url">
-                      <T>Base URL</T>
-                    </Label>
-                    <Input
-                      id="text-generator-url"
-                      placeholder="http://localhost:11434/v1"
-                      value={baseUrl}
-                      onChange={(event) => {
-                        setBaseUrl(event.target.value);
-                        setCheckError(null);
-                      }}
-                      spellCheck={false}
-                      autoFocus={existing === null && preset.id === "custom"}
-                    />
-                  </div>
-                ) : null}
+                <div className="grid gap-1.5">
+                  <Label htmlFor="text-generator-url">
+                    <T>Base URL</T>
+                  </Label>
+                  <Input
+                    id="text-generator-url"
+                    placeholder="http://localhost:11434/v1"
+                    value={baseUrl}
+                    onChange={(event) => {
+                      setBaseUrl(event.target.value);
+                      setCheckError(null);
+                    }}
+                    spellCheck={false}
+                    autoFocus={existing === null}
+                  />
+                </div>
                 <div className="grid gap-1.5">
                   <Label htmlFor="text-generator-key">
-                    {keyRequired ? gt`API key` : gt`API key (optional)`}
+                    <T>API key (optional)</T>
                   </Label>
                   <SecretSourceInput
                     id="text-generator-key"
@@ -448,7 +380,6 @@ function TextGeneratorWizard({
                       setCheckError(null);
                     }}
                     onSecretChange={(secret) => setKeyDraft(secret ?? "")}
-                    autoFocus={existing === null && preset.id !== "custom"}
                     onValidityChange={setKeyValid}
                   />
                 </div>
@@ -459,11 +390,7 @@ function TextGeneratorWizard({
                   <Input
                     id="text-generator-label"
                     placeholder={
-                      existing !== null
-                        ? textGeneratorDisplayName(existing, messages)
-                        : preset.id === "custom"
-                          ? gt`e.g. My local model`
-                          : messages(preset.label)
+                      existing ? textGeneratorDisplayName(existing) : gt`e.g. My local model`
                     }
                     value={label}
                     onChange={(event) => setLabel(event.target.value)}
@@ -744,8 +671,7 @@ function TextGeneratorModelsDialog({
   readonly onClose: () => void;
 }) {
   const gt = useGT();
-  const messages = useMessages();
-  const name = textGeneratorDisplayName(saved.config, messages);
+  const name = textGeneratorDisplayName(saved.config);
   const result = useTextGeneratorModels(environmentId, saved.id, saved.config);
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => {

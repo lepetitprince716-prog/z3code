@@ -2,17 +2,13 @@ import { useAtomValue } from "@effect/atom-react";
 import { clientHostEnvironmentAtom } from "~/state/clientHostEnvironment";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { filePreviewDelimiter } from "@t3tools/shared/delimitedPreview";
-import type { AssetResource, EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import type { AssetResource, EnvironmentId } from "@t3tools/contracts";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
 import { readFilePreviewResponse } from "@t3tools/client-runtime/file-preview";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
-import {
-  filePreviewKind,
-  officePreviewKind,
-  FILE_TEXT_PREVIEW_MAX_BYTES,
-} from "@t3tools/shared/filePreview";
+import { filePreviewKind, FILE_TEXT_PREVIEW_MAX_BYTES } from "@t3tools/shared/filePreview";
 import {
   ChevronRightIcon,
   DownloadIcon,
@@ -29,7 +25,6 @@ import {
 } from "lucide-react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { m, type MessageResolver } from "~/i18n/messages";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 
@@ -46,7 +41,6 @@ import { cn } from "~/lib/utils";
 
 import type { AttachPreviewFile } from "../media/mediaContent";
 import { localFileUrl } from "./archiveImageUrl";
-import { BinaryFilePreview } from "./BinaryFilePreview";
 import { PreviewImage } from "./PreviewImage";
 import { AudioPreview, browserCanPlayAudio } from "./AudioPreview";
 import { BrowserDocumentFrame } from "./BrowserDocumentFrame";
@@ -63,14 +57,6 @@ import { RenderedMarkdownFind } from "./RenderedMarkdownFind";
 
 const LargeTextViewer = lazy(() => import("./LargeTextViewer"));
 
-const OfficeFilePreview = lazy(() =>
-  import("./OfficeFilePreview").then((module) => ({ default: module.OfficeFilePreview })),
-);
-
-const FontFilePreview = lazy(() =>
-  import("./FontFilePreview").then((module) => ({ default: module.FontFilePreview })),
-);
-
 const MermaidFilePreview = lazy(() =>
   import("./MermaidFilePreview").then((module) => ({ default: module.MermaidFilePreview })),
 );
@@ -78,15 +64,6 @@ const MermaidFilePreview = lazy(() =>
 const SourcePreview = lazy(() => import("./ReadOnlySourcePreview"));
 
 const STALE_URL_MS = 5 * 60_000;
-
-const blobKeys = new WeakMap<Blob, string>();
-let nextBlobKey = 0;
-
-function blobKey(blob: Blob) {
-  const key = blobKeys.get(blob) ?? `blob:${nextBlobKey++}`;
-  blobKeys.set(blob, key);
-  return key;
-}
 
 export function ReadOnlySourcePreview(props: { name: string; text: string; wordWrap?: boolean }) {
   return (
@@ -120,28 +97,17 @@ export function AttachmentFilePreview(props: {
         environmentId: EnvironmentId;
         resource: Extract<AssetResource, { _tag: "media-file" | "draft-workspace-file" }>;
       };
-  /** Shows the source only, for a host that owns the rendered view and its toggle. */
-  sourceOnly?: boolean;
-  threadRef?: ScopedThreadRef;
   origin?: string;
   onAttachFile?: AttachPreviewFile | undefined;
   onRemove?: () => void;
   onClose?: () => void;
-  /**
-   * Set when a host header already names the file: the preview drops its own breadcrumb row and
-   * renders its actions into this element. `null` while the host's slot is mounting.
-   */
-  actionsTarget?: HTMLElement | null | undefined;
 }) {
   const isClientHost = useAtomValue(clientHostEnvironmentAtom(props.asset?.environmentId ?? null));
   const isLocalFile = !!props.file || isClientHost;
-  const embedded = props.actionsTarget !== undefined;
   const kind = filePreviewKind(props);
-  const officeKind = officePreviewKind(props);
   const delimiter = filePreviewDelimiter(props);
-  const renderedMode = props.sourceOnly
-    ? null
-    : kind === "mermaid"
+  const renderedMode =
+    kind === "mermaid"
       ? "mermaid"
       : kind === "markdown"
         ? "markdown"
@@ -211,7 +177,7 @@ export function AttachmentFilePreview(props: {
   const [localUrl, setLocalUrl] = useState<{ file: Blob; url: string } | null>(null);
   const [remoteUrl, setRemoteUrl] = useState<string | null>(null);
   const [renderedPreferred, setRendered] = useState(true);
-  const rendered = renderedPreferred && props.sourceOnly !== true;
+  const rendered = renderedPreferred;
   const [revision, setRevision] = useState(0);
   const [content, setContent] = useState<{ text: string; truncated: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -411,48 +377,8 @@ export function AttachmentFilePreview(props: {
     ) : (
       <ReadOnlySourcePreview name={props.name} text={content.text} wordWrap={wordWrap} />
     )
-  ) : kind === "archive" || kind === "sqlite" ? (
-    <BinaryFilePreview
-      key={revision}
-      src={url}
-      name={props.name}
-      kind={kind}
-      isLocalFile={isLocalFile}
-      onRetry={() => setRevision((value) => value + 1)}
-    />
-  ) : kind === "font" ? (
-    <Suspense fallback={<FileSurfaceLoading />}>
-      <FontFilePreview src={url} name={props.name} />
-    </Suspense>
-  ) : officeKind ? (
-    <Suspense fallback={<FileSurfaceLoading />}>
-      <OfficeFilePreview
-        src={url}
-        name={props.name}
-        kind={officeKind}
-        sizeBytes={props.sizeBytes}
-        isLocalFile={isLocalFile}
-      />
-    </Suspense>
-  ) : kind === "pdf" || kind === "html" ? (
-    <BrowserDocumentFrame
-      src={url}
-      title={props.name}
-      pdf={kind === "pdf"}
-      isLocalFile={isLocalFile}
-      threadRef={props.threadRef}
-      // Each mount signs or creates a new URL, so the URL cannot identify the file across visits.
-      // A draft keeps its Blob key after upload, so finishing the upload does not reload the PDF.
-      documentKey={
-        kind !== "pdf"
-          ? undefined
-          : props.file
-            ? blobKey(props.file)
-            : props.asset && "attachmentId" in props.asset
-              ? `${props.asset.environmentId}:${props.asset.attachmentId}`
-              : undefined
-      }
-    />
+  ) : kind === "html" ? (
+    <BrowserDocumentFrame src={url} title={props.name} />
   ) : kind === "audio" && browserCanPlayAudio(props) ? (
     <AudioPreview src={url} name={props.name} onError={() => setError(gt`Unable to load audio.`)} />
   ) : kind === "video" ? (
@@ -472,7 +398,6 @@ export function AttachmentFilePreview(props: {
       src={url}
       name={props.name}
       mimeType={props.mimeType}
-      isLocalFile={isLocalFile}
       onError={setError}
     />
   ) : (
@@ -573,7 +498,7 @@ export function AttachmentFilePreview(props: {
           {isCopied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
         </FileSurfaceAction>
       ) : null}
-      {revealLabel && !embedded ? (
+      {revealLabel ? (
         <FileSurfaceAction label={revealLabel} onPress={reveal}>
           <FolderOpenIcon className="size-3.5" />
         </FileSurfaceAction>
@@ -622,16 +547,10 @@ export function AttachmentFilePreview(props: {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
-      {embedded ? (
-        props.actionsTarget ? (
-          createPortal(actions, props.actionsTarget)
-        ) : null
-      ) : (
-        <div className={cn(FILE_SURFACE_SUBHEADER_CLASS)} data-surface-subheader>
-          {breadcrumb}
-          {actions}
-        </div>
-      )}
+      <div className={cn(FILE_SURFACE_SUBHEADER_CLASS)} data-surface-subheader>
+        {breadcrumb}
+        {actions}
+      </div>
       {visibleContent?.truncated ? (
         <FileSurfaceNotice>
           {props.sizeBytes > 0

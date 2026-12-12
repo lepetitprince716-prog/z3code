@@ -44,10 +44,6 @@ export function welcomeAgentState(
 
 /** Claude Code, Codex, and Antigravity head the Welcome page in this order, whatever their state. */
 const FIRST_CLASS_AGENT_DRIVERS = ["claudeAgent", "codex", "antigravity"] as const;
-export type FirstClassAgentDriver = (typeof FIRST_CLASS_AGENT_DRIVERS)[number];
-export const isFirstClassAgentDriver = (driver: string): driver is FirstClassAgentDriver =>
-  (FIRST_CLASS_AGENT_DRIVERS as ReadonlyArray<string>).includes(driver);
-
 const firstClassAgents = (allowed: ReadonlyArray<ServerProvider>) =>
   FIRST_CLASS_AGENT_DRIVERS.flatMap((driver) => {
     const pick =
@@ -57,16 +53,7 @@ const firstClassAgents = (allowed: ReadonlyArray<ServerProvider>) =>
   });
 
 /**
- * Whether the Welcome page guides this instance's setup. It guides only the first-class rows, so
- * a second account of the same agent, such as `codex-work`, is set up in Settings instead.
- */
-export const welcomeGuidesInstance = (
-  allowed: ReadonlyArray<ServerProvider>,
-  instanceId: ProviderInstanceId,
-) => firstClassAgents(allowed).some((provider) => provider.instanceId === instanceId);
-
-/**
- * Splits allowed providers into first-class agents (each driver's default instance, else its
+ * Splits providers into first-class agents (each driver's default instance, else its
  * first), other agents already on the computer, and agents to add. Other groups sort by state,
  * then name. Agents still being checked go with the ones to add, so a slow check drops none.
  * `readyCount` leaves out the dev-only replay agent, which goes with the ones to add.
@@ -75,11 +62,10 @@ export function groupWelcomeAgents(
   providers: ReadonlyArray<ServerProvider> | null | undefined,
   settings: ComputerSettings | null | undefined,
   nameOf: (provider: ServerProvider) => string,
-  isAllowed: (provider: ServerProvider) => boolean,
 ) {
   const found: Array<{ readonly provider: ServerProvider; readonly state: FoundState }> = [];
   const available: ServerProvider[] = [];
-  const allowed = (providers ?? []).filter(isAllowed);
+  const allowed = providers ?? [];
   const firstClass = firstClassAgents(allowed);
   let checking = providers == null;
   let readyCount = 0;

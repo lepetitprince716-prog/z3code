@@ -9,9 +9,6 @@ import { decodeHTML, decodeHTMLAttribute } from "entities";
 import { find, html as htmlSchema, svg as svgSchema } from "property-information";
 import { resolveCodexArtifactTemplate } from "@t3tools/shared/codexArtifactTemplates";
 import { resolveCodexFileCitationLink } from "@t3tools/shared/codexFileCitations";
-import type { ReferenceAutolink } from "@t3tools/client-runtime/source-control-clients";
-import { expandGithubEmojiAliases } from "@t3tools/client-runtime/pull-request-markdown";
-import { resolveChangeRequestMediaUrl } from "@t3tools/client-runtime/pull-request-references";
 import { expandIndentedCodeTabs } from "@t3tools/shared/markdownListIndentation";
 import { GITHUB_ALERT_MARKER } from "@t3tools/shared/markdownGithubAlerts";
 import { absoluteFilePathMatches } from "@t3tools/shared/markdownLinks";
@@ -45,13 +42,6 @@ export interface MarkdownExtensions {
     readonly maxLength: number;
     readonly html?: "text";
   };
-  /** A change request's body: root-relative media resolve on its host, and references link. */
-  readonly changeRequest?: {
-    readonly repositoryUrl: string;
-    readonly autolinks: ((text: string) => ReadonlyArray<ReferenceAutolink>) | null;
-  };
-  /** Expand GitHub `:alias:` emoji shortcodes in prose outside code. */
-  readonly githubEmoji?: boolean;
   /**
    * Chunked Markdown footnote rendering mode:
    * - `"omit"` hides the per-chunk `<section data-footnotes>`.
@@ -701,16 +691,16 @@ function keepListNumbers(list: Element, source: string) {
 }
 
 /** What the chat's remark plugins add that Words does not. */
-const link = (href: string, label: string, properties: Element["properties"] = {}): Element => ({
+const link = (href: string, label: string): Element => ({
   type: "element",
   tagName: "a",
-  properties: { href, ...properties },
+  properties: { href },
   children: [{ type: "text", value: label }],
 });
 
-/** Links in text: absolute file paths (remarkLinkAbsoluteFilePaths), then a change request's references. */
-function linkText(value: string, walk: Walk): ElementContent[] | null {
-  let parts: ElementContent[] = [];
+/** Links absolute file paths in text (remarkLinkAbsoluteFilePaths). */
+function linkText(value: string): ElementContent[] | null {
+  const parts: ElementContent[] = [];
   let offset = 0;
   for (const { index, path } of absoluteFilePathMatches(value)) {
     if (index > offset) parts.push({ type: "text", value: value.slice(offset, index) });
@@ -718,27 +708,6 @@ function linkText(value: string, walk: Walk): ElementContent[] | null {
     offset = index + path.length;
   }
   if (offset < value.length) parts.push({ type: "text", value: value.slice(offset) });
-  const autolinks = walk.options.extensions.changeRequest?.autolinks;
-  if (autolinks) {
-    parts = parts.flatMap((part) => {
-      if (part.type !== "text") return [part];
-      const found = autolinks(part.value);
-      if (found.length === 0) return [part];
-      const linked: ElementContent[] = [];
-      let start = 0;
-      for (const reference of found) {
-        if (start < reference.index) {
-          linked.push({ type: "text", value: part.value.slice(start, reference.index) });
-        }
-        linked.push(
-          link(reference.url, reference.label, { dataPullRequestAutolink: reference.kind }),
-        );
-        start = reference.index + reference.text.length;
-      }
-      if (start < part.value.length) linked.push({ type: "text", value: part.value.slice(start) });
-      return linked;
-    });
-  }
   return parts.length === 1 && parts[0]!.type === "text" ? null : parts;
 }
 
@@ -748,11 +717,8 @@ function transform(node: Root | Element, walk: Walk, inLink: boolean, inCode: bo
     const child = children[index]!;
     if (child.type === "text") {
       if (inCode) continue;
-      if (walk.options.extensions.githubEmoji && child.value.includes(":")) {
-        child.value = expandGithubEmojiAliases(child.value);
-      }
       if (inLink) continue;
-      const parts = linkText(child.value, walk);
+      const parts = linkText(child.value);
       if (!parts) continue;
       children.splice(index, 1, ...parts);
       index += parts.length - 1;
@@ -809,11 +775,7 @@ function transform(node: Root | Element, walk: Walk, inLink: boolean, inCode: bo
       const path = windowsPath(props.href);
       props.href = path ? `file:///${path.replaceAll("\\", "/")}` : normalizeUri(props.href);
     } else if (tagName === "img" && typeof props.src === "string") {
-      const changeRequest = walk.options.extensions.changeRequest;
-      const src = changeRequest
-        ? resolveChangeRequestMediaUrl(props.src, changeRequest.repositoryUrl)
-        : props.src;
-      props.src = windowsPath(src) ?? normalizeUri(src);
+      props.src = windowsPath(props.src) ?? normalizeUri(props.src);
     } else if (tagName === "code" && isElement(node, "pre")) {
       if (props.dataMeta !== undefined) {
         props.dataCodeMeta = props.dataMeta;

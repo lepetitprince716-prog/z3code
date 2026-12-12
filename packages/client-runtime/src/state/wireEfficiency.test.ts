@@ -12,12 +12,10 @@ import {
   EnvironmentId,
   NodeId,
   ORCHESTRATION_V2_WS_METHODS,
-  ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
   ProviderSessionId,
   ServerConfig,
-  SourceControlProviderKind,
   ThreadId,
   TurnItemId,
   WS_METHODS,
@@ -29,18 +27,11 @@ import {
   type OrchestrationV2ProviderSession,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
-  type PullRequestRef,
-  type PullRequestRefreshSignal,
-  type PullRequestSubscribeRefreshesInput,
-  type PullRequestSummary,
-  type ReviewDiffPreviewInput,
   type ServerConfig as ServerConfigType,
   type ServerLifecycleStreamEvent,
 } from "@t3tools/contracts";
 import { MAX_SOCKET_ACK_WINDOW } from "@t3tools/shared/socketFrameParts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
-import * as DateTime from "effect/DateTime";
-import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
@@ -70,9 +61,7 @@ import * as Persistence from "../platform/persistence.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import * as RpcSession from "../rpc/session.ts";
 import { v2Now, v2Projection, v2ThreadId } from "./orchestrationV2TestFixtures.ts";
-import { createLinkedPullRequestSummaryAtomFamily } from "./pullRequests.ts";
 import { EnvironmentQueryStore } from "./queryPersistence.ts";
-import { createReviewEnvironmentAtoms } from "./review.ts";
 import { createServerEnvironmentAtoms } from "./server.ts";
 import { createThreadVisitTracker } from "./threadVisits.ts";
 
@@ -91,19 +80,16 @@ interface ClientWireEfficiencyResult {
 
 const CLIENT_WIRE_CEILINGS = {
   "lifecycle-subscriptions-on-connect": 3,
-  "diff-patch-refetches-on-unchanged-preview": 5,
   "command-unbounded-projection-prefetches": 2,
   "ws-client-acks-per-50-chunks": 50,
   "ws-client-ack-payload-bytes-per-50-chunks": 1_550,
   "thread-visit-dispatches-per-60s-stream": 7,
-  "pr-unrelated-refresh-refetches": 0,
 } as const;
 
 const CLIENT_WIRE_REPORT_PATH_ENV = "T3CODE_CLIENT_WIRE_BENCHMARK_REPORT_PATH";
 const CLIENT_WIRE_RESULT_PATH_ENV = "T3CODE_CLIENT_WIRE_BENCHMARK_RESULT_PATH";
 
 const ENV_ID = EnvironmentId.make("environment-wire-efficiency");
-const PROJECT_ID = ProjectId.make("project-wire-efficiency");
 const TARGET = new PrimaryConnectionTarget({
   environmentId: ENV_ID,
   label: "Wire efficiency environment",
@@ -294,14 +280,6 @@ const makeRpcRuntime = Effect.fn("WireEfficiency.makeRpcRuntime")(function* (
   return { runtime, registry, supervisor };
 });
 
-const readAtomValue = <A, E>(
-  registry: AtomRegistry.AtomRegistry,
-  atom: Atom.Atom<AsyncResult.AsyncResult<A, E>>,
-) =>
-  AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true }).pipe(
-    Effect.tap(() => Effect.yieldNow),
-  );
-
 const readStreamAtomValue = <A, E>(
   registry: AtomRegistry.AtomRegistry,
   atom: Atom.Atom<AsyncResult.AsyncResult<A, E>>,
@@ -330,12 +308,6 @@ const measureLifecycleSubscriptionsOnConnect = Effect.fn(
       payload: {
         at: "2026-06-20T00:00:00.000Z",
         environment: BASE_SERVER_CONFIG.environment,
-        updateOutcome: {
-          id: "update-1",
-          fromVersion: "0.0.1",
-          targetVersion: "0.0.2",
-          status: "committed",
-        },
       },
     },
     {
@@ -365,114 +337,19 @@ const measureLifecycleSubscriptionsOnConnect = Effect.fn(
   });
 
   const welcomeAtom = serverAtoms.welcome({ environmentId: ENV_ID, input: {} });
-  const updateOutcomeAtom = serverAtoms.updateOutcome({ environmentId: ENV_ID, input: {} });
   const migrationAtom = serverAtoms.legacyThreadMigration({ environmentId: ENV_ID, input: {} });
 
-  const unmounts = [
-    registry.mount(welcomeAtom),
-    registry.mount(updateOutcomeAtom),
-    registry.mount(migrationAtom),
-  ];
+  const unmounts = [registry.mount(welcomeAtom), registry.mount(migrationAtom)];
   yield* Effect.addFinalizer(() => Effect.sync(() => unmounts.forEach((unmount) => unmount())));
 
-  const [welcome, outcome, migration] = yield* Effect.all([
+  const [welcome, migration] = yield* Effect.all([
     readStreamAtomValue(registry, welcomeAtom),
-    readStreamAtomValue(registry, updateOutcomeAtom),
     readStreamAtomValue(registry, migrationAtom),
   ]);
   expect(welcome?.projectName).toBe("wire-efficiency");
-  expect(outcome.id).toBe("update-1");
   expect(migration.status).toBe("complete");
 
   return lifecycleSubscriptions;
-});
-
-// 2. Diff file patch refetches triggered by unchanged preview generatedAt bumps.
-const measureDiffPatchRefetchesOnUnchangedPreview = Effect.fn(
-  "WireEfficiency.measureDiffPatchRefetchesOnUnchangedPreview",
-)(function* () {
-  let now = 0;
-  using _now = vi.spyOn(Date, "now").mockImplementation(() => now);
-  const filePaths = Array.from({ length: 5 }, (_, index) => `src/module-${index}.ts`);
-  let previewReads = 0;
-  let patchReads = 0;
-
-  const client = {
-    [WS_METHODS.reviewGetDiffPreview]: (input: ReviewDiffPreviewInput) =>
-      Effect.sync(() => {
-        if (input.file) {
-          patchReads += 1;
-        } else {
-          previewReads += 1;
-        }
-        return {
-          cwd: input.cwd,
-          generatedAt: DateTime.makeUnsafe(previewReads),
-          sources: [
-            {
-              id: "working-tree",
-              kind: "working-tree" as const,
-              title: "Uncommitted",
-              baseRef: "HEAD",
-              headRef: null,
-              diff: input.file ? `--- a/${input.file.path}\n+++ b/${input.file.path}\n+ok\n` : "",
-              diffHash: "unchanged-working-tree-hash",
-              truncated: false,
-              patchesDeferred: input.file === undefined,
-              files: filePaths.map((path) => ({
-                path,
-                previousPath: null,
-                additions: 1,
-                deletions: 0,
-              })),
-            },
-          ],
-        };
-      }),
-  } as unknown as WsRpcProtocolClient;
-
-  const { runtime, registry } = yield* makeRpcRuntime(client);
-  const review = createReviewEnvironmentAtoms(runtime);
-  const previewInput = {
-    cwd: "/workspace/wire-efficiency",
-    sourceKind: "working-tree",
-    metadataOnly: true,
-  } as const;
-  const previewAtom = review.diffPreview({ environmentId: ENV_ID, input: previewInput });
-  const patchAtoms = filePaths.map((path) =>
-    review.diffFilePatch({
-      environmentId: ENV_ID,
-      input: {
-        request: {
-          cwd: "/workspace/wire-efficiency",
-          sourceKind: "working-tree",
-          file: { sourceKind: "working-tree", path, previousPath: null },
-        },
-        cacheKey: path,
-        preview: previewInput,
-      },
-    }),
-  );
-
-  const unmounts = [registry.mount(previewAtom)];
-  yield* Effect.addFinalizer(() => Effect.sync(() => unmounts.forEach((unmount) => unmount())));
-
-  // Clients list patches from the loaded preview, so they mount once it settles.
-  const initialPreview = yield* readAtomValue(registry, previewAtom);
-  unmounts.push(...patchAtoms.map((atom) => registry.mount(atom)));
-  yield* Effect.forEach(patchAtoms, (atom) => readAtomValue(registry, atom));
-  expect(patchReads).toBe(filePaths.length);
-
-  // Revalidate preview later: diffHash and files are unchanged, only generatedAt advances.
-  now = 1_000;
-  const patchReadsBeforeRefresh = patchReads;
-  registry.refresh(previewAtom);
-  const refreshedPreview = yield* readAtomValue(registry, previewAtom);
-  expect(refreshedPreview.generatedAt).not.toEqual(initialPreview.generatedAt);
-  expect(refreshedPreview.sources[0]?.diffHash).toBe(initialPreview.sources[0]?.diffHash);
-  yield* Effect.forEach(patchAtoms, (atom) => readAtomValue(registry, atom));
-
-  return patchReads - patchReadsBeforeRefresh;
 });
 
 // 3 & 4. Full-projection prefetches issued by stopThreadSession and revertThreadCheckpoint.
@@ -826,14 +703,11 @@ const measureClientStreamAcks = Effect.fn("WireEfficiency.measureClientStreamAck
   yield* Fiber.join(readyFiber);
 
   const received = yield* Queue.unbounded<number>();
-  const streamFiber = yield* session.client[WS_METHODS.pullRequestsSubscribeRefreshes]({}).pipe(
-    Stream.runForEach((value) => Queue.offer(received, value as number)),
+  const streamFiber = yield* session.client[WS_METHODS.subscribeServerLifecycle]({}).pipe(
+    Stream.runForEach((value) => Queue.offer(received, value.sequence)),
     Effect.forkChild,
   );
-  const streamRequest = yield* awaitSocketRequest(
-    socket,
-    WS_METHODS.pullRequestsSubscribeRefreshes,
-  );
+  const streamRequest = yield* awaitSocketRequest(socket, WS_METHODS.subscribeServerLifecycle);
   const sentIndexBeforeChunks = socket.sent.length;
 
   for (let index = 1; index <= 50; index += 1) {
@@ -841,7 +715,14 @@ const measureClientStreamAcks = Effect.fn("WireEfficiency.measureClientStreamAck
       encodeJson({
         _tag: "Chunk",
         requestId: streamRequest.id,
-        values: [index],
+        values: [
+          {
+            version: 1,
+            sequence: index,
+            type: "legacyThreadMigration",
+            payload: { status: "complete", totalThreadCount: 0 },
+          },
+        ],
       }),
     );
     const value = yield* Queue.take(received);
@@ -948,104 +829,15 @@ const measureThreadVisitDispatchesPer60sStream = Effect.fn(
   );
 });
 
-// 7. Unrelated linked PR summaries refetched when a single PR refreshes.
-const measurePullRequestUnrelatedRefreshRefetches = Effect.fn(
-  "WireEfficiency.measurePullRequestUnrelatedRefreshRefetches",
-)(function* () {
-  const prNumbers = [101, 102, 103, 104] as const;
-  const readsByNumber = new Map<number, number>(prNumbers.map((n) => [n, 0]));
-  const pr101Refreshed = yield* Deferred.make<void>();
-  const refreshQueue = yield* Queue.unbounded<PullRequestRefreshSignal>();
-  let subscribedWithScoped = false;
-
-  const makeSummary = (number: number): PullRequestSummary => ({
-    provider: SourceControlProviderKind.make("github"),
-    projectId: PROJECT_ID,
-    repository: "t3tools/t3code",
-    number,
-    title: `PR #${number}`,
-    url: `https://github.com/t3tools/t3code/pull/${number}`,
-    state: "open",
-    headBranch: `feat/pr-${number}`,
-    baseBranch: "main",
-    updatedAt: "2026-06-20T00:00:00.000Z",
-    observedAt: 1_000,
-  });
-
-  const client = {
-    [WS_METHODS.pullRequestsSummary]: (input: PullRequestRef) =>
-      Effect.gen(function* () {
-        const nextCount = (readsByNumber.get(input.number) ?? 0) + 1;
-        readsByNumber.set(input.number, nextCount);
-        if (input.number === 101 && nextCount >= 2) {
-          yield* Deferred.succeed(pr101Refreshed, undefined);
-        }
-        return makeSummary(input.number);
-      }),
-    [WS_METHODS.pullRequestsSubscribeRefreshes]: (input: PullRequestSubscribeRefreshesInput) => {
-      subscribedWithScoped = input.scoped === true;
-      return Stream.fromQueue(refreshQueue);
-    },
-  } as unknown as WsRpcProtocolClient;
-
-  const { runtime, registry } = yield* makeRpcRuntime(client);
-  const linkedSummaries = createLinkedPullRequestSummaryAtomFamily(runtime);
-  const refs = prNumbers.map((number): PullRequestRef => ({
-    projectId: PROJECT_ID,
-    repository: "t3tools/t3code",
-    number,
-  }));
-  const atoms = refs.map((input) => linkedSummaries({ environmentId: ENV_ID, input }));
-  const unmounts = atoms.map((atom) => registry.mount(atom));
-  yield* Effect.addFinalizer(() => Effect.sync(() => unmounts.forEach((unmount) => unmount())));
-
-  yield* Effect.forEach(atoms, (atom) => readAtomValue(registry, atom));
-  for (const number of prNumbers) {
-    expect(readsByNumber.get(number)).toBe(1);
-  }
-
-  // Emit one single-PR mutation refresh signal, scoped when the client opted in and legacy integer otherwise.
-  yield* Queue.offer(
-    refreshQueue,
-    subscribedWithScoped
-      ? {
-          revision: 1,
-          streamId: "wire-efficiency-stream",
-          scope: {
-            projectId: PROJECT_ID,
-            projectIds: [PROJECT_ID],
-            repositories: [{ host: "github.com", repository: "t3tools/t3code" }],
-            reference: refs[0],
-          },
-          reason: "mutation",
-        }
-      : 1,
-  );
-
-  yield* Deferred.await(pr101Refreshed);
-  yield* Effect.yieldNow;
-  yield* Effect.forEach(atoms, (atom) => readAtomValue(registry, atom));
-
-  return (
-    readsByNumber.get(102)! - 1 + (readsByNumber.get(103)! - 1) + (readsByNumber.get(104)! - 1)
-  );
-});
-
 describe("client wire efficiency benchmark", () => {
   it.effect("measures client wire efficiency metrics and enforces regression ceilings", () =>
     Effect.gen(function* () {
       const lifecycleSubscriptions = yield* measureLifecycleSubscriptionsOnConnect().pipe(
         Effect.scoped,
       );
-      const diffPatchRefetches = yield* measureDiffPatchRefetchesOnUnchangedPreview().pipe(
-        Effect.scoped,
-      );
       const unboundedPrefetches = yield* measureCommandProjectionPrefetches().pipe(Effect.scoped);
       const { ackFrames, ackPayloadBytes } = yield* measureClientStreamAcks().pipe(Effect.scoped);
       const visitDispatches = yield* measureThreadVisitDispatchesPer60sStream();
-      const unrelatedPrRefetches = yield* measurePullRequestUnrelatedRefreshRefetches().pipe(
-        Effect.scoped,
-      );
 
       const metrics: ReadonlyArray<ClientWireEfficiencyMetric> = [
         {
@@ -1054,13 +846,6 @@ describe("client wire efficiency benchmark", () => {
           unit: "count",
           observed: lifecycleSubscriptions,
           ceiling: CLIENT_WIRE_CEILINGS["lifecycle-subscriptions-on-connect"],
-        },
-        {
-          id: "diff-patch-refetches-on-unchanged-preview",
-          label: "Diff file patches refetched on unchanged preview",
-          unit: "count",
-          observed: diffPatchRefetches,
-          ceiling: CLIENT_WIRE_CEILINGS["diff-patch-refetches-on-unchanged-preview"],
         },
         {
           id: "command-unbounded-projection-prefetches",
@@ -1089,13 +874,6 @@ describe("client wire efficiency benchmark", () => {
           unit: "count",
           observed: visitDispatches,
           ceiling: CLIENT_WIRE_CEILINGS["thread-visit-dispatches-per-60s-stream"],
-        },
-        {
-          id: "pr-unrelated-refresh-refetches",
-          label: "Unrelated PR summaries refetched on single-PR refresh",
-          unit: "count",
-          observed: unrelatedPrRefetches,
-          ceiling: CLIENT_WIRE_CEILINGS["pr-unrelated-refresh-refetches"],
         },
       ];
 

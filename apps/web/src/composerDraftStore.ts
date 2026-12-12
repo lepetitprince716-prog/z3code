@@ -44,7 +44,6 @@ import {
 } from "@t3tools/client-runtime/environment";
 import * as Schema from "effect/Schema";
 import * as Equal from "effect/Equal";
-import * as Effect from "effect/Effect";
 import { DeepMutable } from "effect/Types";
 import {
   createModelSelection,
@@ -88,8 +87,6 @@ import {
   fileContextReference,
   previewAnnotationContextId,
   previewAnnotationContextReference,
-  reviewCommentContextId,
-  reviewCommentContextReference,
   terminalContextReference,
   threadContextReference,
   environmentContextReference,
@@ -108,10 +105,8 @@ import {
 import { UnifiedSettings } from "@t3tools/contracts/settings";
 
 const isElementContextDetails = Schema.is(ElementContextDetails);
-import { ReviewCommentContextSchema, type ReviewCommentContext } from "./reviewCommentContext";
 const isRuntimeMode = Schema.is(RuntimeMode);
 const isProviderDriverKind = Schema.is(ProviderDriverKind);
-const isReviewCommentContext = Schema.is(ReviewCommentContextSchema);
 const isThreadContextRecord = Schema.is(ThreadContextRecord);
 const isEnvironmentContextRecord = Schema.is(EnvironmentContextRecord);
 const isSnapShotSource = Schema.is(SnapShotSource);
@@ -344,7 +339,6 @@ const PersistedComposerThreadDraftState = Schema.Struct({
   files: Schema.optionalKey(Schema.Array(PersistedComposerDraftFileAttachment)),
   terminalContexts: Schema.optionalKey(Schema.Array(PersistedTerminalContextDraft)),
   previewAnnotations: Schema.optionalKey(Schema.Array(PreviewAnnotationPayloadSchema)),
-  reviewComments: Schema.optionalKey(Schema.Array(ReviewCommentContextSchema)),
   threadContexts: Schema.optionalKey(Schema.Array(ThreadContextRecord)),
   environmentContexts: Schema.optionalKey(Schema.Array(EnvironmentContextRecord)),
   replyTo: Schema.optionalKey(ResponseContextRecord),
@@ -411,18 +405,13 @@ const PersistedDraftThreadState = Schema.Struct({
   projectId: ProjectId,
   logicalProjectKey: Schema.optionalKey(Schema.String),
   environmentSelection: Schema.optionalKey(Schema.Literals(["auto", "manual"])),
-  loadBalancedEnvironmentId: Schema.optionalKey(Schema.NullOr(Schema.String)),
   createdAt: Schema.String,
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
   branch: Schema.NullOr(Schema.String),
   worktreePath: Schema.NullOr(Schema.String),
   envMode: DraftThreadEnvModeSchema,
-  startFromOrigin: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   workspaceExplicit: Schema.optionalKey(Schema.Boolean),
-  checkoutPullRequest: Schema.optionalKey(
-    Schema.Struct({ url: Schema.String, branch: Schema.String }),
-  ),
   worktreeRepositories: Schema.optionalKey(Schema.Array(Schema.String)),
   group: Schema.optionalKey(ThreadGroup),
   promotedTo: Schema.optionalKey(
@@ -475,7 +464,6 @@ export interface ComposerThreadDraftState {
   persistedAttachments: PersistedComposerImageAttachment[];
   terminalContexts: TerminalContextDraft[];
   previewAnnotations: PreviewAnnotationPayload[];
-  reviewComments: ReviewCommentContext[];
   threadContexts: ThreadContextRecord[];
   environmentContexts: EnvironmentContextRecord[];
   /** The response this message replies to. It becomes a context record when the message is sent. */
@@ -500,7 +488,6 @@ export function composerDraftHasUserContent(
     draft.persistedAttachments.length > 0 ||
     draft.terminalContexts.length > 0 ||
     draft.previewAnnotations.length > 0 ||
-    draft.reviewComments.length > 0 ||
     draft.threadContexts.length > 0 ||
     draft.environmentContexts.length > 0 ||
     draft.replyTo !== null
@@ -513,18 +500,14 @@ export interface DraftSessionState {
   projectId: ProjectId;
   logicalProjectKey: string;
   environmentSelection?: "auto" | "manual";
-  loadBalancedEnvironmentId?: EnvironmentId | null;
   createdAt: string;
   runtimeMode: RuntimeMode;
   interactionMode: ProviderInteractionMode;
   branch: string | null;
   worktreePath: string | null;
   envMode: DraftThreadEnvMode;
-  startFromOrigin: boolean;
   /** The user chose the workspace; without it a draft moving machine takes the new project's default. */
   workspaceExplicit?: true;
-  /** Linked to the thread when the draft is sent on this branch. */
-  checkoutPullRequest?: DraftCheckoutPullRequest;
   /**
    * Tracked repositories a new worktree thread gets a worktree for, by tracked path. Absent
    * until the user chooses, which leaves the choice to the server's default.
@@ -539,24 +522,6 @@ export interface DraftSessionState {
 }
 
 export type DraftThreadState = DraftSessionState;
-
-export interface DraftCheckoutPullRequest {
-  readonly url: string;
-  readonly branch: string;
-}
-
-/**
- * The pull request to link when this draft becomes a thread. Matching the branch at send time,
- * rather than clearing on every branch write, matters: right after a local checkout the live
- * branch sync briefly writes the stale pre-checkout branch back onto the draft before the fresh
- * git status lands.
- */
-export function checkoutPullRequestUrlToLink(
-  draft: Pick<DraftSessionState, "branch" | "checkoutPullRequest"> | null | undefined,
-): string | null {
-  const checkout = draft?.checkoutPullRequest;
-  return checkout && draft.branch === checkout.branch ? checkout.url : null;
-}
 
 interface ProjectDraftSession extends DraftSessionState {
   draftId: DraftId;
@@ -605,13 +570,10 @@ interface ComposerDraftStoreState {
       worktreePath?: string | null;
       createdAt?: string;
       envMode?: DraftThreadEnvMode;
-      startFromOrigin?: boolean;
       workspaceExplicit?: boolean;
       runtimeMode?: RuntimeMode;
       interactionMode?: ProviderInteractionMode;
       environmentSelection?: "auto" | "manual";
-      loadBalancedEnvironmentId?: EnvironmentId | null;
-      checkoutPullRequest?: DraftCheckoutPullRequest | null;
       /** Omitted keeps the draft's group. */
       group?: ThreadGroup | null;
     },
@@ -625,13 +587,10 @@ interface ComposerDraftStoreState {
       worktreePath?: string | null;
       createdAt?: string;
       envMode?: DraftThreadEnvMode;
-      startFromOrigin?: boolean;
       workspaceExplicit?: boolean;
       runtimeMode?: RuntimeMode;
       interactionMode?: ProviderInteractionMode;
       environmentSelection?: "auto" | "manual";
-      loadBalancedEnvironmentId?: EnvironmentId | null;
-      checkoutPullRequest?: DraftCheckoutPullRequest | null;
     },
   ) => void;
   setDraftThreadContext: (
@@ -642,13 +601,10 @@ interface ComposerDraftStoreState {
       projectRef?: ScopedProjectRef;
       createdAt?: string;
       envMode?: DraftThreadEnvMode;
-      startFromOrigin?: boolean;
       workspaceExplicit?: boolean;
       runtimeMode?: RuntimeMode;
       interactionMode?: ProviderInteractionMode;
       environmentSelection?: "auto" | "manual";
-      loadBalancedEnvironmentId?: EnvironmentId | null;
-      checkoutPullRequest?: DraftCheckoutPullRequest | null;
       worktreeRepositories?: ReadonlyArray<string> | null;
     },
   ) => void;
@@ -750,20 +706,10 @@ interface ComposerDraftStoreState {
   ) => void;
   removePreviewAnnotation: (threadRef: ComposerThreadTarget, annotationId: string) => void;
   setReplyTo: (threadRef: ComposerThreadTarget, response: ResponseContextRecord | null) => void;
-  addReviewComment: (
-    threadRef: ComposerThreadTarget,
-    comment: ReviewCommentContext,
-    options?: ComposerContextAddOptions,
-  ) => void;
   setContextInsertionHandler: (
     threadRef: ComposerThreadTarget,
     handler: ComposerContextInsertionHandler | null,
   ) => (() => void) | undefined;
-  setReviewComments: (
-    threadRef: ComposerThreadTarget,
-    comments: ReadonlyArray<ReviewCommentContext>,
-  ) => void;
-  removeReviewComment: (threadRef: ComposerThreadTarget, commentId: string) => void;
   addThreadContexts: (
     threadRef: ComposerThreadTarget,
     records: ReadonlyArray<ThreadContextRecord>,
@@ -795,7 +741,7 @@ interface ComposerDraftStoreState {
     attachments: ReadonlyArray<PersistedComposerImageAttachment>,
   ) => Promise<void>;
   clearComposerContent: (threadRef: ComposerThreadTarget) => void;
-  /** Clears text and attachments, preserving terminal/element contexts, preview annotations, and review comments. */
+  /** Clears text and attachments, preserving terminal/element contexts and preview annotations. */
   clearComposerPromptAndImages: (threadRef: ComposerThreadTarget) => void;
   /** Moves all user content into a destination that has none; otherwise leaves both drafts alone. */
   moveComposerContent: (from: ComposerThreadTarget, to: ComposerThreadTarget) => void;
@@ -896,7 +842,6 @@ const EMPTY_IDS: string[] = [];
 const EMPTY_PERSISTED_ATTACHMENTS: PersistedComposerImageAttachment[] = [];
 const EMPTY_TERMINAL_CONTEXTS: TerminalContextDraft[] = [];
 const EMPTY_PREVIEW_ANNOTATIONS: PreviewAnnotationPayload[] = [];
-const EMPTY_REVIEW_COMMENTS: ReviewCommentContext[] = [];
 const EMPTY_THREAD_CONTEXTS: ThreadContextRecord[] = [];
 const EMPTY_ENVIRONMENT_CONTEXTS: EnvironmentContextRecord[] = [];
 Object.freeze(EMPTY_IMAGES);
@@ -904,7 +849,6 @@ Object.freeze(EMPTY_FILES);
 Object.freeze(EMPTY_IDS);
 Object.freeze(EMPTY_PERSISTED_ATTACHMENTS);
 Object.freeze(EMPTY_PREVIEW_ANNOTATIONS);
-Object.freeze(EMPTY_REVIEW_COMMENTS);
 Object.freeze(EMPTY_THREAD_CONTEXTS);
 Object.freeze(EMPTY_ENVIRONMENT_CONTEXTS);
 const EMPTY_MODEL_SELECTION_BY_PROVIDER: Partial<Record<ProviderDriverKind, ModelSelection>> =
@@ -923,7 +867,6 @@ const EMPTY_THREAD_DRAFT = Object.freeze<ComposerThreadDraftState>({
   persistedAttachments: EMPTY_PERSISTED_ATTACHMENTS,
   terminalContexts: EMPTY_TERMINAL_CONTEXTS,
   previewAnnotations: EMPTY_PREVIEW_ANNOTATIONS,
-  reviewComments: EMPTY_REVIEW_COMMENTS,
   threadContexts: EMPTY_THREAD_CONTEXTS,
   environmentContexts: EMPTY_ENVIRONMENT_CONTEXTS,
   replyTo: null,
@@ -942,7 +885,6 @@ function createEmptyThreadDraft(): ComposerThreadDraftState {
     persistedAttachments: [],
     terminalContexts: [],
     previewAnnotations: [],
-    reviewComments: [],
     threadContexts: [],
     environmentContexts: [],
     replyTo: null,
@@ -1056,7 +998,6 @@ function shouldRemoveDraft(draft: ComposerThreadDraftState): boolean {
     draft.persistedAttachments.length === 0 &&
     draft.terminalContexts.length === 0 &&
     draft.previewAnnotations.length === 0 &&
-    draft.reviewComments.length === 0 &&
     draft.threadContexts.length === 0 &&
     draft.environmentContexts.length === 0 &&
     draft.replyTo === null &&
@@ -1071,7 +1012,6 @@ function normalizeProviderDriverKind(value: unknown): ProviderDriverKind | null 
   return isProviderDriverKind(value) ? value : null;
 }
 
-/** The schema owns validation; this permissive pattern keeps Effect Schema off the hot path. */
 const PROVIDER_INSTANCE_ID_PATTERN = /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/;
 
 function normalizeProviderInstanceId(value: unknown): ProviderInstanceId | null {
@@ -1758,13 +1698,10 @@ function createDraftThreadState(
     worktreePath?: string | null;
     createdAt?: string;
     envMode?: DraftThreadEnvMode;
-    startFromOrigin?: boolean;
     workspaceExplicit?: boolean;
     runtimeMode?: RuntimeMode;
     interactionMode?: ProviderInteractionMode;
     environmentSelection?: "auto" | "manual";
-    loadBalancedEnvironmentId?: EnvironmentId | null;
-    checkoutPullRequest?: DraftCheckoutPullRequest | null;
     group?: ThreadGroup | null;
   },
 ): DraftThreadState {
@@ -1784,17 +1721,8 @@ function createDraftThreadState(
         ? null
         : (existingThread?.branch ?? null)
       : (options.branch ?? null);
-  const nextStartFromOrigin =
-    options?.startFromOrigin === undefined
-      ? (existingThread?.startFromOrigin ?? false)
-      : options.startFromOrigin;
   const environmentSelection =
     options?.environmentSelection ?? existingThread?.environmentSelection;
-  const checkoutPullRequest = resolveCheckoutPullRequest(
-    existingThread,
-    options?.checkoutPullRequest,
-    projectChanged,
-  );
   const group = options?.group === undefined ? existingThread?.group : options.group;
   return {
     threadId,
@@ -1802,15 +1730,6 @@ function createDraftThreadState(
     projectId: projectRef.projectId,
     logicalProjectKey,
     ...(environmentSelection ? { environmentSelection } : {}),
-    ...(options?.loadBalancedEnvironmentId !== undefined
-      ? { loadBalancedEnvironmentId: options.loadBalancedEnvironmentId }
-      : existingThread?.loadBalancedEnvironmentId !== undefined
-        ? {
-            loadBalancedEnvironmentId: projectChanged
-              ? null
-              : existingThread.loadBalancedEnvironmentId,
-          }
-        : {}),
     createdAt: options?.createdAt ?? existingThread?.createdAt ?? new Date().toISOString(),
     runtimeMode: options?.runtimeMode ?? existingThread?.runtimeMode ?? DEFAULT_RUNTIME_MODE,
     interactionMode:
@@ -1819,11 +1738,9 @@ function createDraftThreadState(
     worktreePath: nextWorktreePath,
     envMode:
       options?.envMode ?? (nextWorktreePath ? "worktree" : (existingThread?.envMode ?? "local")),
-    startFromOrigin: nextStartFromOrigin,
     ...((options?.workspaceExplicit ?? existingThread?.workspaceExplicit)
       ? { workspaceExplicit: true as const }
       : {}),
-    ...(checkoutPullRequest ? { checkoutPullRequest } : {}),
     ...(!projectChanged && existingThread?.worktreeRepositories !== undefined
       ? { worktreeRepositories: existingThread.worktreeRepositories }
       : {}),
@@ -1839,23 +1756,6 @@ function worktreeRepositoriesEqual(
   if (left === right) return true;
   if (left === undefined || right === undefined || left.length !== right.length) return false;
   return left.every((path, index) => path === right[index]);
-}
-
-/** An explicit value wins; otherwise a checkout's pull request stays with its project. */
-function resolveCheckoutPullRequest(
-  existing: DraftThreadState | undefined,
-  explicit: DraftCheckoutPullRequest | null | undefined,
-  projectChanged: boolean,
-): DraftCheckoutPullRequest | undefined {
-  if (explicit !== undefined) return explicit ?? undefined;
-  return projectChanged ? undefined : existing?.checkoutPullRequest;
-}
-
-function checkoutPullRequestsEqual(
-  left: DraftCheckoutPullRequest | undefined,
-  right: DraftCheckoutPullRequest | undefined,
-): boolean {
-  return left === right || (left?.url === right?.url && left?.branch === right?.branch);
 }
 
 function scopedThreadRefsEqual(
@@ -1880,16 +1780,13 @@ function draftThreadsEqual(left: DraftThreadState | undefined, right: DraftThrea
     left.projectId === right.projectId &&
     left.logicalProjectKey === right.logicalProjectKey &&
     left.environmentSelection === right.environmentSelection &&
-    left.loadBalancedEnvironmentId === right.loadBalancedEnvironmentId &&
     left.createdAt === right.createdAt &&
     left.runtimeMode === right.runtimeMode &&
     left.interactionMode === right.interactionMode &&
     left.branch === right.branch &&
     left.worktreePath === right.worktreePath &&
     left.envMode === right.envMode &&
-    left.startFromOrigin === right.startFromOrigin &&
     left.workspaceExplicit === right.workspaceExplicit &&
-    checkoutPullRequestsEqual(left.checkoutPullRequest, right.checkoutPullRequest) &&
     worktreeRepositoriesEqual(left.worktreeRepositories, right.worktreeRepositories) &&
     left.group?.id === right.group?.id &&
     left.group?.name === right.group?.name &&
@@ -1930,17 +1827,6 @@ function removeDraftThreadReferences(
     draftThreadsByThreadKey: restDraftThreadsByThreadKey,
     logicalProjectDraftThreadKeyByLogicalProjectKey: nextLogicalMappings,
   };
-}
-
-function normalizePersistedCheckoutPullRequest(value: unknown): DraftCheckoutPullRequest | null {
-  if (!value || typeof value !== "object") return null;
-  const { url, branch } = value as Record<string, unknown>;
-  return typeof url === "string" &&
-    url.length > 0 &&
-    typeof branch === "string" &&
-    branch.length > 0
-    ? { url, branch }
-    : null;
 }
 
 function normalizePersistedDraftThreads(
@@ -2003,11 +1889,7 @@ function normalizePersistedDraftThreads(
       const createdAt = candidateDraftThread.createdAt;
       const branch = candidateDraftThread.branch;
       const worktreePath = candidateDraftThread.worktreePath;
-      const startFromOrigin = candidateDraftThread.startFromOrigin === true;
       const normalizedWorktreePath = typeof worktreePath === "string" ? worktreePath : null;
-      const checkoutPullRequest = normalizePersistedCheckoutPullRequest(
-        candidateDraftThread.checkoutPullRequest,
-      );
       const promotedToCandidate = candidateDraftThread.promotedTo;
       const promotedToRecord =
         promotedToCandidate && typeof promotedToCandidate === "object"
@@ -2054,19 +1936,11 @@ function normalizePersistedDraftThreads(
         branch: typeof branch === "string" ? branch : null,
         worktreePath: normalizedWorktreePath,
         envMode: normalizeDraftThreadEnvMode(candidateDraftThread.envMode, normalizedWorktreePath),
-        startFromOrigin,
         ...(candidateDraftThread.workspaceExplicit === true ? { workspaceExplicit: true } : {}),
         ...(candidateDraftThread.environmentSelection === "manual" ||
         candidateDraftThread.environmentSelection === "auto"
           ? { environmentSelection: candidateDraftThread.environmentSelection }
           : {}),
-        ...(typeof candidateDraftThread.loadBalancedEnvironmentId === "string" &&
-        candidateDraftThread.loadBalancedEnvironmentId.length > 0
-          ? { loadBalancedEnvironmentId: candidateDraftThread.loadBalancedEnvironmentId }
-          : candidateDraftThread.loadBalancedEnvironmentId === null
-            ? { loadBalancedEnvironmentId: null }
-            : {}),
-        ...(checkoutPullRequest ? { checkoutPullRequest } : {}),
         ...(Array.isArray(candidateDraftThread.worktreeRepositories)
           ? {
               worktreeRepositories: candidateDraftThread.worktreeRepositories.filter(
@@ -2126,7 +2000,6 @@ function normalizePersistedDraftThreads(
           branch: null,
           worktreePath: null,
           envMode: "local",
-          startFromOrigin: false,
           promotedTo: null,
         };
       } else if (
@@ -2212,9 +2085,6 @@ function normalizePersistedDraftsByThreadId(
           return normalized ? [normalized] : [];
         })
       : [];
-    const reviewComments = Array.isArray(draftCandidate.reviewComments)
-      ? draftCandidate.reviewComments.filter(isReviewCommentContext)
-      : [];
     const threadContexts = Array.isArray(draftCandidate.threadContexts)
       ? draftCandidate.threadContexts.filter(isThreadContextRecord)
       : [];
@@ -2256,7 +2126,6 @@ function normalizePersistedDraftsByThreadId(
       ["image", attachments],
       ["file", files],
       ["terminal", terminalContexts],
-      ["review-comment", reviewComments],
       ["preview-annotation", previewAnnotations],
     ] as const) {
       for (const entry of entries) {
@@ -2336,7 +2205,6 @@ function normalizePersistedDraftsByThreadId(
       files.length === 0 &&
       terminalContexts.length === 0 &&
       previewAnnotations.length === 0 &&
-      reviewComments.length === 0 &&
       threadContexts.length === 0 &&
       environmentContexts.length === 0 &&
       replyTo === null &&
@@ -2364,7 +2232,6 @@ function normalizePersistedDraftsByThreadId(
       ...(files.length > 0 ? { files } : {}),
       ...(terminalContexts.length > 0 ? { terminalContexts } : {}),
       ...(previewAnnotations.length > 0 ? { previewAnnotations } : {}),
-      ...(reviewComments.length > 0 ? { reviewComments } : {}),
       ...(threadContexts.length > 0 ? { threadContexts } : {}),
       ...(environmentContexts.length > 0 ? { environmentContexts } : {}),
       ...(replyTo ? { replyTo: replyTo as DeepMutable<ResponseContextRecord> } : {}),
@@ -2390,7 +2257,6 @@ function persistedComposerDraftHasUserContent(draft: PersistedComposerThreadDraf
     (draft.files?.length ?? 0) > 0 ||
     (draft.terminalContexts?.length ?? 0) > 0 ||
     (draft.previewAnnotations?.length ?? 0) > 0 ||
-    (draft.reviewComments?.length ?? 0) > 0 ||
     (draft.threadContexts?.length ?? 0) > 0 ||
     (draft.environmentContexts?.length ?? 0) > 0 ||
     draft.replyTo !== undefined
@@ -2469,7 +2335,6 @@ export function partializeComposerDraftStoreState(
       draft.files.length === 0 &&
       draft.terminalContexts.length === 0 &&
       draft.previewAnnotations.length === 0 &&
-      draft.reviewComments.length === 0 &&
       draft.threadContexts.length === 0 &&
       draft.environmentContexts.length === 0 &&
       draft.replyTo === null &&
@@ -2518,11 +2383,6 @@ export function partializeComposerDraftStoreState(
             previewAnnotations: draft.previewAnnotations.map(
               (annotation) => ({ ...annotation }) as DeepMutable<PreviewAnnotationPayload>,
             ),
-          }
-        : {}),
-      ...(draft.reviewComments.length > 0
-        ? {
-            reviewComments: draft.reviewComments.map((comment) => ({ ...comment })),
           }
         : {}),
       ...(draft.threadContexts.length > 0
@@ -2797,7 +2657,6 @@ function toHydratedThreadDraft(
 
   return {
     prompt: ensureInlineContextReferences(persistedDraft.prompt, [
-      ...(persistedDraft.reviewComments ?? []).map(reviewCommentContextReference),
       ...(persistedDraft.previewAnnotations ?? []).map(previewAnnotationContextReference),
       ...(persistedDraft.threadContexts ?? []).map(threadContextReference),
       ...(persistedDraft.environmentContexts ?? []).map(environmentContextReference),
@@ -2814,7 +2673,6 @@ function toHydratedThreadDraft(
       })) ?? [],
     previewAnnotations:
       persistedDraft.previewAnnotations?.map((annotation) => ({ ...annotation })) ?? [],
-    reviewComments: persistedDraft.reviewComments?.map((comment) => ({ ...comment })) ?? [],
     threadContexts: persistedDraft.threadContexts?.map((record) => ({ ...record })) ?? [],
     environmentContexts: persistedDraft.environmentContexts?.map((record) => ({ ...record })) ?? [],
     replyTo: persistedDraft.replyTo ?? null,
@@ -2847,19 +2705,9 @@ function toHydratedDraftThreadState(
     branch: persistedDraftThread.branch,
     worktreePath: persistedDraftThread.worktreePath,
     envMode: persistedDraftThread.envMode,
-    startFromOrigin: persistedDraftThread.startFromOrigin,
     ...(persistedDraftThread.workspaceExplicit ? { workspaceExplicit: true } : {}),
     ...(persistedDraftThread.environmentSelection
       ? { environmentSelection: persistedDraftThread.environmentSelection }
-      : {}),
-    ...(persistedDraftThread.loadBalancedEnvironmentId !== undefined
-      ? {
-          loadBalancedEnvironmentId:
-            persistedDraftThread.loadBalancedEnvironmentId as EnvironmentId | null,
-        }
-      : {}),
-    ...(persistedDraftThread.checkoutPullRequest
-      ? { checkoutPullRequest: persistedDraftThread.checkoutPullRequest }
       : {}),
     ...(persistedDraftThread.worktreeRepositories
       ? { worktreeRepositories: persistedDraftThread.worktreeRepositories }
@@ -3115,20 +2963,11 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
                   ? null
                   : existing.branch
                 : (options.branch ?? null);
-            const nextStartFromOrigin =
-              options.startFromOrigin === undefined
-                ? existing.startFromOrigin
-                : options.startFromOrigin;
             const environmentSelection =
               options.environmentSelection ??
               (options.branch != null || options.worktreePath != null
                 ? "manual"
                 : existing.environmentSelection);
-            const checkoutPullRequest = resolveCheckoutPullRequest(
-              existing,
-              options.checkoutPullRequest,
-              projectChanged,
-            );
             const worktreeRepositories =
               options.worktreeRepositories === undefined
                 ? projectChanged
@@ -3141,12 +2980,6 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               projectId: nextProjectRef.projectId,
               logicalProjectKey: existing.logicalProjectKey,
               ...(environmentSelection ? { environmentSelection } : {}),
-              loadBalancedEnvironmentId:
-                options.loadBalancedEnvironmentId === undefined
-                  ? projectChanged
-                    ? null
-                    : (existing.loadBalancedEnvironmentId ?? null)
-                  : options.loadBalancedEnvironmentId,
               createdAt:
                 options.createdAt === undefined
                   ? existing.createdAt
@@ -3157,11 +2990,9 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               worktreePath: nextWorktreePath,
               envMode:
                 options.envMode ?? (nextWorktreePath ? "worktree" : (existing.envMode ?? "local")),
-              startFromOrigin: nextStartFromOrigin,
               ...((options.workspaceExplicit ?? existing.workspaceExplicit)
                 ? { workspaceExplicit: true as const }
                 : {}),
-              ...(checkoutPullRequest ? { checkoutPullRequest } : {}),
               ...(worktreeRepositories ? { worktreeRepositories } : {}),
               ...(existing.group ? { group: existing.group } : {}),
               promotedTo: existing.promotedTo ?? null,
@@ -3171,19 +3002,13 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               nextDraftThread.projectId === existing.projectId &&
               nextDraftThread.logicalProjectKey === existing.logicalProjectKey &&
               nextDraftThread.environmentSelection === existing.environmentSelection &&
-              nextDraftThread.loadBalancedEnvironmentId === existing.loadBalancedEnvironmentId &&
               nextDraftThread.createdAt === existing.createdAt &&
               nextDraftThread.runtimeMode === existing.runtimeMode &&
               nextDraftThread.interactionMode === existing.interactionMode &&
               nextDraftThread.branch === existing.branch &&
               nextDraftThread.worktreePath === existing.worktreePath &&
               nextDraftThread.envMode === existing.envMode &&
-              nextDraftThread.startFromOrigin === existing.startFromOrigin &&
               nextDraftThread.workspaceExplicit === existing.workspaceExplicit &&
-              checkoutPullRequestsEqual(
-                nextDraftThread.checkoutPullRequest,
-                existing.checkoutPullRequest,
-              ) &&
               worktreeRepositoriesEqual(
                 nextDraftThread.worktreeRepositories,
                 existing.worktreeRepositories,
@@ -4267,41 +4092,6 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             return { draftsByThreadKey: nextDraftsByThreadKey };
           });
         },
-        addReviewComment: (threadRef, comment, options) => {
-          const threadKey = resolveComposerDraftKey(get(), threadRef);
-          if (!threadKey || !isReviewCommentContext(comment)) return;
-          const reference = reviewCommentContextReference(comment);
-          const current = get().draftsByThreadKey[threadKey];
-          const alreadyPresent =
-            current?.reviewComments.some((entry) => entry.id === comment.id) ?? false;
-          const shouldPlaceReference =
-            options?.appendReference !== false &&
-            (!alreadyPresent || options?.allowDuplicateReference === true);
-          // Editor insertion must finish before this update reads the draft it extends.
-          const placedAtCaret =
-            shouldPlaceReference &&
-            options?.insertAtCaret !== false &&
-            (contextInsertionHandlers.get(threadKey)?.([reference]) ?? false);
-          set((state) => {
-            const existing = state.draftsByThreadKey[threadKey] ?? createEmptyThreadDraft();
-            const reviewComments = existing.reviewComments.filter(
-              (entry) => entry.id !== comment.id,
-            );
-            return {
-              draftsByThreadKey: {
-                ...state.draftsByThreadKey,
-                [threadKey]: {
-                  ...existing,
-                  prompt:
-                    !shouldPlaceReference || placedAtCaret
-                      ? existing.prompt
-                      : appendInlineContextReference(existing.prompt, reference),
-                  reviewComments: [...reviewComments, { ...comment }],
-                },
-              },
-            };
-          });
-        },
         setContextInsertionHandler: (threadRef, handler) => {
           const threadKey = resolveComposerDraftKey(get(), threadRef);
           if (!threadKey) return;
@@ -4312,44 +4102,6 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               contextInsertionHandlers.delete(threadKey);
             }
           };
-        },
-        setReviewComments: (threadRef, comments) => {
-          const threadKey = resolveComposerDraftKey(get(), threadRef);
-          if (!threadKey) return;
-          const reviewComments = comments
-            .filter(isReviewCommentContext)
-            .map((comment) => ({ ...comment }));
-          set((state) => {
-            const existing = state.draftsByThreadKey[threadKey] ?? createEmptyThreadDraft();
-            const retainedIds = new Set(reviewComments.map((comment) => comment.id));
-            let prompt = existing.prompt;
-            for (const previous of existing.reviewComments) {
-              if (retainedIds.has(previous.id)) continue;
-              prompt = removeInlineContextReference(
-                prompt,
-                reviewCommentContextId(previous.id),
-              ).prompt;
-            }
-            const references = new Map(
-              reviewComments.map((comment) => {
-                const reference = reviewCommentContextReference(comment);
-                return [reference.contextId, reference] as const;
-              }),
-            );
-            // A comment can move to other lines, so its chip label follows the record.
-            prompt = replaceComposerContextReferences(
-              ensureInlineContextReferences(prompt, [...references.values()]),
-              (occurrence) => {
-                const reference = references.get(occurrence.contextId);
-                return reference ? formatInlineContextReference(reference) : occurrence.source;
-              },
-            );
-            const nextDraft = { ...existing, prompt, reviewComments };
-            const nextDraftsByThreadKey = { ...state.draftsByThreadKey };
-            if (shouldRemoveDraft(nextDraft)) delete nextDraftsByThreadKey[threadKey];
-            else nextDraftsByThreadKey[threadKey] = nextDraft;
-            return { draftsByThreadKey: nextDraftsByThreadKey };
-          });
         },
         addThreadContexts: (threadRef, records, options) => {
           const threadKey = resolveComposerDraftKey(get(), threadRef);
@@ -4485,28 +4237,6 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             return { draftsByThreadKey: nextDraftsByThreadKey };
           });
         },
-        removeReviewComment: (threadRef, commentId) => {
-          const threadKey = resolveComposerDraftKey(get(), threadRef);
-          if (!threadKey || !commentId) return;
-          set((state) => {
-            const current = state.draftsByThreadKey[threadKey];
-            if (!current) return state;
-            const reviewComments = current.reviewComments.filter((entry) => entry.id !== commentId);
-            if (reviewComments.length === current.reviewComments.length) return state;
-            const nextDraft = {
-              ...current,
-              prompt: removeInlineContextReference(
-                current.prompt,
-                reviewCommentContextId(commentId),
-              ).prompt,
-              reviewComments,
-            };
-            const nextDraftsByThreadKey = { ...state.draftsByThreadKey };
-            if (shouldRemoveDraft(nextDraft)) delete nextDraftsByThreadKey[threadKey];
-            else nextDraftsByThreadKey[threadKey] = nextDraft;
-            return { draftsByThreadKey: nextDraftsByThreadKey };
-          });
-        },
         clearPersistedAttachments: (threadRef) => {
           const threadKey = resolveComposerDraftKey(get(), threadRef) ?? "";
           if (threadKey.length === 0) {
@@ -4617,7 +4347,6 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               ...current,
               prompt: ensureInlineContextReferences("", [
                 ...current.terminalContexts.map(terminalContextReference),
-                ...current.reviewComments.map(reviewCommentContextReference),
                 ...current.threadContexts.map(threadContextReference),
                 ...current.environmentContexts.map(environmentContextReference),
                 ...current.previewAnnotations.map(previewAnnotationContextReference),

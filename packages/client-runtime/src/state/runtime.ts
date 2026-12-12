@@ -112,22 +112,9 @@ interface EnvironmentQueryAtomOptions<Input, A, E, R> extends Omit<
     query: Atom.Atom<AsyncResult.AsyncResult<A, unknown>>,
   ) => Atom.Atom<unknown> | undefined;
   readonly isFinal?: (value: A) => boolean;
-  /**
-   * Runs where each server answer lands, before readers see it, so derived records (summaries,
-   * snapshots, watches) come from the producer instead of from components watching the data.
-   * Cached and emitted provisional values are not answers.
-   */
-  readonly onAnswer?: QueryAnswerHandler<Input, A>;
 }
 
-export type QueryAnswerHandler<Input, A> = (
-  target: { readonly environmentId: EnvironmentIdType; readonly input: Input },
-  value: A,
-  registry: AtomRegistry.AtomRegistry,
-) => Effect.Effect<void>;
-
 interface EnvironmentSubscriptionAtomOptions<Input, A, E, R> {
-  readonly sensitiveInput?: boolean;
   readonly label: string;
   readonly subscribe: (input: Input, environmentId: EnvironmentIdType) => Stream.Stream<A, E, R>;
   readonly completeWhen?: (value: A) => boolean;
@@ -873,14 +860,7 @@ export function createEnvironmentQueryAtomFamily<R, ER, Input, A, E>(
               );
           }
         };
-        const onAnswer = options.onAnswer;
-        const answer = () =>
-          onAnswer === undefined
-            ? execute().pipe(Effect.map(share))
-            : execute().pipe(
-                Effect.map(share),
-                Effect.tap((value) => onAnswer(target, value, get.registry)),
-              );
+        const answer = () => execute().pipe(Effect.map(share));
         if (!options.persistence) return answer();
         const persistence = options.persistence;
         const cacheKey = queryPersistenceKey(options.label, target.input);
@@ -958,10 +938,7 @@ export function createEnvironmentSubscriptionAtomFamily<R, ER, Input, A, E>(
   >,
 ) {
   const idleTtlMs = options.idleTtlMs ?? 5 * 60_000;
-  const label = (key: string) =>
-    options.sensitiveInput
-      ? `${options.label}:${parseEnvironmentRpcKey<Input>(key).environmentId}`
-      : `${options.label}:${key}`;
+  const label = (key: string) => `${options.label}:${key}`;
   const live = Atom.family((key: string) => {
     const target = parseEnvironmentRpcKey<Input>(key);
     return runtime
@@ -1050,7 +1027,6 @@ export function createEnvironmentRpcQueryAtomFamily<
       readonly input: EnvironmentRpcInput<TTag>;
     }) => Atom.Atom<unknown> | undefined;
     readonly isFinal?: (value: EnvironmentRpcSuccess<TTag>) => boolean;
-    readonly onAnswer?: QueryAnswerHandler<EnvironmentRpcInput<TTag>, EnvironmentRpcSuccess<TTag>>;
   },
 ) {
   return createEnvironmentQueryAtomFamily(runtime, {
@@ -1063,7 +1039,6 @@ export function createEnvironmentRpcQueryAtomFamily<
       : { refreshIntervalMs: options.refreshIntervalMs }),
     ...(options.refreshTrigger === undefined ? {} : { refreshTrigger: options.refreshTrigger }),
     ...(options.isFinal === undefined ? {} : { isFinal: options.isFinal }),
-    ...(options.onAnswer === undefined ? {} : { onAnswer: options.onAnswer }),
     execute: (
       input: EnvironmentRpcInput<TTag>,
       emit: (value: EnvironmentRpcSuccess<TTag>) => Effect.Effect<void>,

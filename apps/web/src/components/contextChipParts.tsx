@@ -1,4 +1,4 @@
-import type { EnvironmentId, ProjectId, PullRequestContextMetadata } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { CircleDashedIcon, FilmIcon, ImageIcon } from "lucide-react";
 import {
@@ -6,32 +6,17 @@ import {
   useState,
   type ComponentProps,
   type CSSProperties,
-  type MouseEvent,
   type ReactNode,
 } from "react";
 import { useAssetUrlState } from "~/assets/assetUrls";
 import { localFileUrl } from "~/components/files/archiveImageUrl";
 import { documentChipKindForFileName } from "~/pierre-icons";
 
-import { PULL_REQUEST_STATE_PRESENTATION } from "~/components/pullRequest/pullRequestIcons";
-import type { PullRequestContextDisplayState } from "~/lib/composerContextRecords";
 import { PierreEntryIcon } from "./chat/PierreEntryIcon";
 import { middleTruncateAttachmentName } from "./composerInlineChip";
-import { PullRequestContextDetails } from "./PullRequestContextDetails";
 import { ContextChip, ContextChipLabel, type ContextChipKind } from "./ContextChip";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "./ui/popover";
-import { PullRequestLinkPreview } from "./pullRequest/PullRequestLinkPreview";
-import { usePullRequestPreviewTarget } from "~/lib/openPullRequestLink";
-import { preloadPullRequestDetailPanel } from "./chat/rightPanelSurfacePreload";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
-
-export const PULL_REQUEST_CHIP_KINDS = {
-  open: "pr-open",
-  draft: "pr-draft",
-  merged: "pr-merged",
-  closed: "pr-closed",
-  unknown: "pull-request",
-} as const satisfies Record<PullRequestContextDisplayState | "unknown", ContextChipKind>;
 
 export function ContextChipShell({
   icon,
@@ -65,7 +50,6 @@ export function ContextChipPopover(props: {
   accessibleLabel: string;
   /** Overrides the kind's accent color. */
   accent?: string | undefined;
-  onPreload?: (() => void) | undefined;
   children: ReactNode;
 }) {
   const gt = useGT();
@@ -83,8 +67,6 @@ export function ContextChipPopover(props: {
             render={<button type="button" />}
             aria-label={gt`${{ label: props.accessibleLabel }}. Show details`}
             data-markdown-copy={props.copyMarkdown}
-            onPointerEnter={props.onPreload}
-            onFocus={props.onPreload}
           />
         }
       >
@@ -96,63 +78,6 @@ export function ContextChipPopover(props: {
         {props.children}
       </PopoverPopup>
     </Popover>
-  );
-}
-
-export function PullRequestChip(props: {
-  metadata: PullRequestContextMetadata;
-  environmentId: EnvironmentId | null;
-  projectId: ProjectId | undefined;
-  label: string;
-  kindLabel: string;
-  kind: ContextChipKind;
-  copyMarkdown?: string;
-  onOpen: (event: MouseEvent<HTMLElement>, url: string) => void;
-}) {
-  const gt = useGT();
-  const previewTarget = usePullRequestPreviewTarget(
-    props.environmentId,
-    props.metadata.url,
-    props.projectId,
-  );
-  const displayState =
-    props.metadata.state === "open" && props.metadata.isDraft ? "draft" : props.metadata.state;
-  const StateIcon = PULL_REQUEST_STATE_PRESENTATION[displayState].Icon;
-  const button = (
-    <ContextChip
-      kind={props.kind}
-      render={<button type="button" />}
-      aria-label={gt`Open ${{ kind: props.kindLabel }} ${{ label: props.label }}: ${{ title: props.metadata.title }}`}
-      data-markdown-copy={props.copyMarkdown}
-      onPointerEnter={preloadPullRequestDetailPanel}
-      onFocus={preloadPullRequestDetailPanel}
-      onClick={(event) => props.onOpen(event, props.metadata.url)}
-      onAuxClick={(event) => props.onOpen(event, props.metadata.url)}
-    >
-      <StateIcon />
-      <ContextChipLabel>{props.label}</ContextChipLabel>
-    </ContextChip>
-  );
-  if (previewTarget !== null) {
-    return (
-      <PullRequestLinkPreview
-        link={button}
-        originalUrl={props.metadata.url}
-        target={previewTarget}
-        confirmBeforeOpen={false}
-        fallback={<PullRequestContextDetails metadata={props.metadata} />}
-      />
-    );
-  }
-  return (
-    <SharedTooltipTrigger
-      render={button}
-      label={
-        <>
-          <PullRequestContextDetails metadata={props.metadata} />
-        </>
-      }
-    />
   );
 }
 

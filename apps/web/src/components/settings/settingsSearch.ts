@@ -1,13 +1,8 @@
-import { HOSTED_APP_CHANNEL } from "~/branding";
 import { isElectron } from "~/env";
 import { isMacPlatform, isWindowsPlatform, normalizeSearchText } from "~/lib/utils";
 import { STATIC_KEYBINDING_COMMANDS, type KeybindingCommand } from "@t3tools/contracts";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
-import {
-  sourceControlClients,
-  type SourceControlDefinition,
-} from "@t3tools/client-runtime/source-control-clients";
 import { DEFAULT_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import * as Schema from "effect/Schema";
 import { mFallback, msg, useMessages, type Msg } from "gt-react";
@@ -23,13 +18,11 @@ export type SettingsPath =
   | "/settings/diagnostics"
   | "/settings/appearance"
   | "/settings/chat"
-  | "/settings/diffs"
   | "/settings/keybindings"
   | "/settings/providers"
   | "/settings/tools"
   | "/settings/threads"
   | "/settings/scheduled-tasks"
-  | "/settings/source-control"
   | "/settings/worktrees"
   | "/settings/connections"
   | "/settings/access"
@@ -57,21 +50,15 @@ export interface SettingsSearchItem {
   readonly desktopOnly?: boolean;
   readonly macOnly?: boolean;
   readonly windowsOnly?: boolean;
-  readonly releaseChannelOnly?: boolean;
   readonly secretProvidersOnly?: boolean;
-  /** Shown only where the Labs MCP gateway is on. */
-  readonly mcpGatewayOnly?: boolean;
-  readonly cloudOnly?: boolean;
   readonly environmentOnly?: boolean;
   readonly providerSettingsOnly?: boolean;
   readonly localBackendManagementOnly?: boolean;
   readonly localEnvironmentOnly?: boolean;
   readonly primaryEnvironmentOnly?: boolean;
   readonly wslAvailableOnly?: boolean;
-  readonly managedTunnelOnly?: boolean;
   readonly peerLinksOnly?: boolean;
   readonly fastWorktreeCheckoutOnly?: boolean;
-  readonly agentFeedbackOnly?: boolean;
   readonly textGeneratorsOnly?: boolean;
   readonly secondary?: boolean;
   readonly requiresThreadAutoSettlement?: boolean;
@@ -79,21 +66,17 @@ export interface SettingsSearchItem {
 
 export interface SettingsSearchAvailability {
   readonly localEnvironmentDisabled?: boolean;
-  readonly hasCloudPublicConfig: boolean;
   readonly hasEnvironment: boolean;
   readonly hasProviderSettingsEnvironment: boolean;
   readonly canManageLocalBackend: boolean;
   readonly isWslSettingsRowVisible: boolean;
   readonly hasThreadAutoSettlement: boolean;
-  readonly managedTunnelActive?: boolean;
   readonly hasPeerLinkHost?: boolean;
   readonly hasFastWorktreeCheckoutEnvironment?: boolean;
-  readonly hasAgentFeedbackEnvironment?: boolean;
   /** An environment without a provider allow-list, which hides text generators. */
   readonly hasTextGeneratorsEnvironment?: boolean;
   readonly hasPrimaryEnvironment?: boolean;
   readonly hasSecretProvidersEnvironment?: boolean;
-  readonly hasMcpGatewayEnvironment?: boolean;
 }
 
 export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
@@ -102,13 +85,11 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/general": msg("General"),
   "/settings/appearance": msg("Appearance"),
   "/settings/chat": msg("Chat"),
-  "/settings/diffs": msg("Diffs & pull requests"),
   "/settings/keybindings": msg("Keybindings"),
   "/settings/providers": msg("Providers"),
   "/settings/threads": msg("Threads"),
   "/settings/scheduled-tasks": msg("Scheduled tasks"),
   "/settings/tools": msg("Tools"),
-  "/settings/source-control": msg("Source control & issues"),
   "/settings/worktrees": msg("Worktrees"),
   "/settings/connections": msg("Environments"),
   "/settings/access": msg("Sharing & access"),
@@ -122,7 +103,6 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
 /** Sidebar labels; an entry of its own lets a translator shorten one below its page title. */
 export const SETTINGS_NAV_LABELS: Readonly<Record<SettingsPath, string | Msg>> = {
   ...SETTINGS_SECTION_LABELS,
-  "/settings/source-control": msg({ context: "settings navigation item" })`Source control & issues`,
   "/settings/access": msg({ context: "settings navigation item" })`Sharing & access`,
 };
 
@@ -137,13 +117,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
   {
     heading: msg("Preferences"),
     headingHidden: true,
-    paths: [
-      "/settings/general",
-      "/settings/appearance",
-      "/settings/chat",
-      "/settings/diffs",
-      "/settings/keybindings",
-    ],
+    paths: ["/settings/general", "/settings/appearance", "/settings/chat", "/settings/keybindings"],
   },
   {
     heading: msg("Agents"),
@@ -156,7 +130,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
   },
   {
     heading: msg("Code"),
-    paths: ["/settings/projects", "/settings/source-control", "/settings/worktrees"],
+    paths: ["/settings/projects", "/settings/worktrees"],
   },
   {
     heading: msg("Connections"),
@@ -169,32 +143,15 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
   },
 ];
 
-/**
- * Sidebar groups. Secrets shows only when some environment's server enables secret providers, and
- * Tools only when some environment has the Labs MCP gateway on.
- */
-export function settingsNavGroups(
-  hasSecretProvidersEnvironment: boolean,
-  hasMcpGatewayEnvironment: boolean,
-) {
-  return NAV_GROUPS_BY_AVAILABILITY[
-    `${hasSecretProvidersEnvironment ? 1 : 0}${hasMcpGatewayEnvironment ? 1 : 0}`
-  ]!;
+/** Secrets is visible only when an environment enables secret providers. */
+export function settingsNavGroups(hasSecretProvidersEnvironment: boolean) {
+  return hasSecretProvidersEnvironment ? ALL_SETTINGS_NAV_GROUPS : NAV_GROUPS_WITHOUT_SECRETS;
 }
 
-const navGroupsWithout = (hidden: ReadonlySet<string>) =>
-  ALL_SETTINGS_NAV_GROUPS.map((group) => ({
-    ...group,
-    paths: group.paths.filter((path) => !hidden.has(path)),
-  }));
-
-/** Built once per combination, so the sidebar gets a stable list. */
-const NAV_GROUPS_BY_AVAILABILITY: Readonly<Record<string, ReturnType<typeof navGroupsWithout>>> = {
-  "11": navGroupsWithout(new Set()),
-  "10": navGroupsWithout(new Set(["/settings/tools"])),
-  "01": navGroupsWithout(new Set(["/settings/secrets"])),
-  "00": navGroupsWithout(new Set(["/settings/secrets", "/settings/tools"])),
-};
+const NAV_GROUPS_WITHOUT_SECRETS = ALL_SETTINGS_NAV_GROUPS.map((group) => ({
+  ...group,
+  paths: group.paths.filter((path) => path !== "/settings/secrets"),
+}));
 
 export function keybindingSearchAnchorId<Command extends KeybindingCommand>(command: Command) {
   return `keybinding-${command}` as const;
@@ -217,47 +174,6 @@ const KEYBINDING_SEARCH_ITEMS = STATIC_KEYBINDING_COMMANDS.toSorted((left, right
     ...(defaultKeys.length === 0 ? { targetId: "keybindings" } : {}),
   };
 });
-
-export function sourceControlHostSettingsSearchId(kind: string) {
-  return `source-control-host-${kind}` as const;
-}
-
-/** Each host's own settings: its accounts and token, or the fields of its settings form. */
-function sourceControlHostSearchItems(
-  definitions: ReadonlyArray<SourceControlDefinition>,
-): ReadonlyArray<
-  SettingsSearchItem & { readonly id: ReturnType<typeof sourceControlHostSettingsSearchId> }
-> {
-  return definitions.flatMap((definition) => {
-    if (!definition.settings) return [];
-    const names = [definition.label, ...(definition.searchKeywords ?? [])].join(" ");
-    const { credentials } = definition;
-    return [
-      {
-        id: sourceControlHostSettingsSearchId(definition.kind),
-        title: credentials
-          ? msg`${{ label: definition.label }} accounts and token`
-          : msg`${{ label: definition.label }} credentials`,
-        to: "/settings/source-control" as const,
-        searchTerms: [
-          credentials
-            ? `${names} ${credentials.cliName} account login user host switch multiple accounts disable sign in token personal access token pat api key credential`
-            : `${names} ${Object.keys(definition.settings.fields).join(" ")} token credentials sign in`,
-        ],
-        environmentOnly: true,
-        scope: "environment-defaults" as const,
-      },
-    ];
-  });
-}
-
-/** For settings that apply to every host. */
-const SOURCE_CONTROL_HOST_LABELS = sourceControlClients.definitions
-  .map((definition) => definition.label)
-  .join(" ");
-const SOURCE_CONTROL_HOST_TERMS = sourceControlClients.definitions
-  .flatMap((definition) => [definition.label, ...(definition.searchKeywords ?? [])])
-  .join(" ");
 
 const SETTINGS_SEARCH_ITEMS = [
   {
@@ -375,12 +291,10 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("transparent transparency solid menus dialogs composer")],
   },
   {
-    id: "diff-color-scheme",
-    title: msg("Diff colors"),
-    to: "/settings/diffs",
-    searchTerms: [
-      msg("red green blue orange additions deletions changes counts palette colorblind"),
-    ],
+    id: "change-count-colors",
+    title: msg("Change count colors"),
+    to: "/settings/appearance",
+    searchTerms: [msg("red green blue orange additions deletions line counts palette colorblind")],
   },
   {
     id: "chat-width",
@@ -394,7 +308,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/appearance",
     searchTerms: [
       msg(
-        "customize show hide panel card environment editor scripts branch pull request git changes servers automations lineage usage limits 5 hour weekly quota tokens context window",
+        "customize show hide panel card environment editor scripts branch git changes servers automations lineage usage limits 5 hour weekly quota tokens context window",
       ),
     ],
   },
@@ -404,7 +318,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/appearance",
     searchTerms: [
       msg(
-        "customize layout sidebar thread row card line branch worktree environment machine project pull request terminals agents hide move",
+        "customize layout sidebar thread row card line branch worktree environment machine project terminals agents hide move",
       ),
     ],
   },
@@ -448,7 +362,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "code-font",
     title: msg("Code font"),
     to: "/settings/appearance",
-    searchTerms: [msg("typography family size monospace code blocks diffs file previews")],
+    searchTerms: [msg("typography family size monospace code blocks and file previews")],
   },
   {
     id: "terminal-font",
@@ -473,7 +387,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "word-wrap",
     title: msg("Word wrap"),
     to: "/settings/appearance",
-    searchTerms: [msg("long lines code blocks diffs file previews")],
+    searchTerms: [msg("long lines code blocks and file previews")],
   },
   {
     id: "composer-context",
@@ -490,7 +404,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "navigation-entries",
     title: msg("Navigation entries"),
     to: "/settings/general",
-    searchTerms: [msg("hide show sidebar tabs pull requests usage")],
+    searchTerms: [msg("hide show sidebar tabs usage")],
   },
   {
     id: "project-order",
@@ -543,7 +457,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/labs",
     // Shown inside the boring sidebar row only while it is on, so search lands on the parent.
     targetId: "boring-sidebar",
-    searchTerms: [msg("beta boring sidebar folder rows multiline branch pull request details")],
+    searchTerms: [msg("beta boring sidebar folder rows multiline branch details")],
   },
   {
     id: "thread-popout-windows",
@@ -584,13 +498,6 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
-    id: "guest-links",
-    title: msg("Guest links"),
-    to: "/settings/labs",
-    scope: "environment-defaults",
-    searchTerms: [msg("beta share guest invite link teammate watch t3 connect tunnel")],
-  },
-  {
     id: "linked-environments-beta",
     title: msg("Linked environments"),
     to: "/settings/labs",
@@ -603,13 +510,6 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/labs",
     scope: "environment-defaults",
     searchTerms: [msg("beta tab autocomplete predict next message claude codex ghost text")],
-  },
-  {
-    id: "mcp-gateway-beta",
-    title: msg("MCP gateway"),
-    to: "/settings/labs",
-    scope: "environment-defaults",
-    searchTerms: [msg("beta mcp server gateway sign in oauth token claude codex connector proxy")],
   },
   {
     id: "worktree-fast-checkout",
@@ -633,23 +533,6 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/providers",
     scope: "environment-defaults",
     searchTerms: [msg("claude context compaction idle cache tokens usage summary resume")],
-  },
-  {
-    id: "auto-settle-merged-threads",
-    title: msg("Auto-settle merged threads"),
-    to: "/settings/threads",
-    searchTerms: [msg("pull request merge closed automatically sidebar")],
-    requiresThreadAutoSettlement: true,
-    scope: "project-defaults",
-  },
-  {
-    id: "keep-threads-with-pull-requests",
-    title: msg("Keep threads with a PR"),
-    to: "/settings/threads",
-    targetId: "auto-settle-inactive-threads",
-    searchTerms: [msg("pull request inactivity auto-settle merge close sidebar")],
-    requiresThreadAutoSettlement: true,
-    scope: "project-defaults",
   },
   {
     id: "days-before-auto-settle",
@@ -704,32 +587,10 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("output token paragraph buffered wait turn legacy")],
   },
   {
-    id: "hide-whitespace-changes",
-    title: msg("Hide whitespace changes"),
-    to: "/settings/diffs",
-    searchTerms: [msg("diff ignore spaces edits default")],
-  },
-  {
-    id: "default-diff-file-state",
-    title: msg("Default diff file state"),
-    to: "/settings/diffs",
-    searchTerms: [msg("collapsed expanded collapse expand files pull request pr code tab")],
-  },
-  {
-    id: "diff-layout",
-    title: msg("Diff layout"),
-    to: "/settings/diffs",
-    searchTerms: [msg("stacked split side by side unified inline view")],
-  },
-  {
     id: "proactive-panels",
-    title: msg("Open subagents, pull requests, and changes panels proactively"),
-    to: "/settings/diffs",
-    searchTerms: [
-      msg(
-        "proactive automatically open subagents agents diff pull request pr right panel agent completion",
-      ),
-    ],
+    title: msg("Open subagents panel proactively"),
+    to: "/settings/appearance",
+    searchTerms: [msg("proactive automatically open subagents agents right panel")],
   },
   {
     id: "skills-in-slash-menu",
@@ -766,15 +627,6 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
-    id: "provider-update-checks",
-    title: msg("Provider update checks"),
-    to: "/settings/maintenance",
-    searchTerms: [
-      msg("installed cli versions newer available codex claude cursor grok fx kiro opencode"),
-    ],
-    scope: "environment-defaults",
-  },
-  {
     id: "continue-threads-after-server-update",
     title: msg("Continue threads after restarts"),
     to: "/settings/maintenance",
@@ -799,7 +651,7 @@ const SETTINGS_SEARCH_ITEMS = [
     scope: "environment-defaults",
     searchTerms: [
       msg(
-        "balanced performance battery saver advanced git fetch provider health refresh host power monitor idle policy",
+        "balanced performance battery saver advanced provider health refresh host power monitor idle policy",
       ),
     ],
   },
@@ -811,32 +663,11 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("default workspace mode draft local worktree")],
   },
   {
-    id: "worktree-submodules",
-    title: msg("Submodules"),
-    to: "/settings/worktrees",
-    scope: "project-defaults",
-    searchTerms: [msg("git submodule init recursive top-level none worktree t3.json")],
-  },
-  {
-    id: "start-from-origin",
-    title: msg("Start from remote"),
-    to: "/settings/worktrees",
-    scope: "project-defaults",
-    searchTerms: [msg("new worktrees start remote origin latest fetched branch local")],
-  },
-  {
     id: "add-project-starts-in",
     title: msg("Add project starts in"),
     to: "/settings/threads",
     scope: "environment-defaults",
     searchTerms: [msg("base directory folder browser path home")],
-  },
-  {
-    id: "ghq-clone-layout",
-    title: msg("Clone into host folders"),
-    to: "/settings/threads",
-    scope: "environment-defaults",
-    searchTerms: [msg("ghq clone destination host owner repository root layout")],
   },
   {
     id: "unpin-confirmation",
@@ -874,7 +705,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Text generation model"),
     to: "/settings/threads",
     scope: "project-defaults",
-    searchTerms: [msg("generated thread titles source control content default provider")],
+    searchTerms: [msg("generated thread titles text default provider")],
   },
   {
     id: "thread-title-instructions",
@@ -887,14 +718,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "app-version",
     title: msg("Version"),
     to: "/settings/about",
-    searchTerms: [msg("about check for updates download install upgrade release")],
-  },
-  {
-    id: "update-track",
-    title: msg("Update track"),
-    to: "/settings/about",
-    searchTerms: [msg("release channel stable latest nightly prerelease")],
-    releaseChannelOnly: true,
+    searchTerms: [msg("about application version")],
   },
   {
     id: "cli-command",
@@ -909,12 +733,6 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/about",
     primaryEnvironmentOnly: true,
     searchTerms: [msg("onboarding setup first run getting started agents import projects")],
-  },
-  {
-    id: "privacy-policy",
-    title: msg("Privacy policy"),
-    to: "/settings/about",
-    searchTerms: [msg("telemetry analytics usage data tracking legal opt out")],
   },
   {
     id: "telemetry-export",
@@ -938,16 +756,6 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
-    id: "agent-feedback",
-    title: msg("Agent feedback"),
-    to: "/settings/labs",
-    scope: "environment-defaults",
-    agentFeedbackOnly: true,
-    searchTerms: [
-      msg("report bug problem t3 team send feedback agents tools automatic when i ask"),
-    ],
-  },
-  {
     id: "open-source-licenses",
     title: msg("Open source licenses"),
     to: "/settings/about",
@@ -965,22 +773,10 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Providers"),
     to: "/settings/providers",
     searchTerms: [
-      msg("ChatGPT account"),
       msg(
-        "agents cli codex claude cursor grok fx kiro opencode antigravity google sign in sign out install subscription instances authentication api key models configuration binary path config directory codex_home shadow home endpoint arguments environment variables display name accent color custom favorite hidden auto compact native sessions import resume",
+        "agents cli codex claude opencode antigravity google pi acp sign in instances authentication api key models configuration binary path config directory codex_home shadow home endpoint arguments environment variables display name accent color custom favorite hidden auto compact native sessions import resume",
       ),
     ],
-  },
-  {
-    id: "usage-providers",
-    title: msg("Usage providers"),
-    to: "/settings/providers",
-    searchTerms: [
-      msg(
-        "usage sources CLIProxyAPI CLI proxy hub quota subscription limits management key add remove",
-      ),
-    ],
-    providerSettingsOnly: true,
   },
   {
     id: "text-generators",
@@ -988,7 +784,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/providers",
     searchTerms: [
       msg(
-        "model api api key openai openrouter anthropic ollama lm studio custom endpoint base url thread titles commit messages",
+        "model api api key openai compatible ollama lm studio custom endpoint base url thread titles",
       ),
     ],
     providerSettingsOnly: true,
@@ -1013,130 +809,29 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("MCP servers"),
     to: "/settings/tools",
     scope: "environment",
-    mcpGatewayOnly: true,
     // One entry: Found in your agents is hidden from connections that can't add servers.
     searchTerms: [
-      msg("tools mcp server add edit remove sign in sign out oauth gateway connector token revoke"),
-      msg("import mcp servers claude codex grok cursor kiro antigravity config"),
+      msg("tools mcp server add edit remove oauth"),
+      msg("import mcp servers claude codex antigravity config"),
     ],
-  },
-  {
-    id: "pull-request-links-open-in-app",
-    title: msg("Open pull requests in T3 Code"),
-    to: "/settings/diffs",
-    searchTerms: [
-      `pr commit links ${SOURCE_CONTROL_HOST_LABELS} browser external click default pull request view panel`,
-    ],
-  },
-  {
-    id: "automatic-pull",
-    title: msg("Automatically pull"),
-    to: "/settings/source-control",
-    scope: "project-defaults",
-    searchTerms: [msg("auto pull default branch current checkout fast forward upstream")],
-  },
-  {
-    id: "remove-agent-credits-on-merge",
-    title: msg("Remove agent credits when merging"),
-    to: "/settings/source-control",
-    scope: "project-defaults",
-    searchTerms: [
-      `pull request ${SOURCE_CONTROL_HOST_LABELS} squash co-authored-by attribution claude codex generated`,
-    ],
-  },
-  {
-    id: "pull-request-merge-method",
-    title: msg("Default merge method"),
-    to: "/settings/source-control",
-    scope: "project-defaults",
-    searchTerms: [msg("pull request merge squash rebase last selected")],
-  },
-  {
-    id: "source-control",
-    title: msg("Source control"),
-    to: "/settings/source-control",
-    scope: "environment-defaults",
-    searchTerms: [
-      msg("Version Control"),
-      msg("Server environment"),
-      `version control git ${SOURCE_CONTROL_HOST_TERMS} hosting integrations credentials scan server environment`,
-    ],
-  },
-  {
-    id: "git-fetch-interval",
-    title: msg("Git fetch interval"),
-    to: "/settings/maintenance",
-    targetId: "background-activity",
-    searchTerms: [
-      msg("automatic remote branch refresh background credentials security keys seconds off"),
-    ],
-    environmentOnly: true,
-    scope: "environment-defaults",
   },
   {
     id: "worktree-branch-naming",
-    title: msg("Worktree branch naming"),
+    title: msg("Worktree branch prefix"),
     to: "/settings/worktrees",
-    searchTerms: [msg("static semantic prefix custom prompt instructions feat fix refactor chore")],
+    searchTerms: [msg("worktree branch prefix random hexadecimal")],
     environmentOnly: true,
     scope: "project-defaults",
   },
-  ...sourceControlHostSearchItems(sourceControlClients.definitions),
   {
     id: "source-control-writing-style",
-    title: msg("Commit and pull request writing"),
-    to: "/settings/source-control",
+    title: msg("Commit message writing"),
+    to: "/settings/worktrees",
     searchTerms: [
       msg(
-        "repository conventions conventional commits custom instructions commit messages change pr pull request merge request titles descriptions body style prompt write my own",
+        "repository conventions conventional commits custom instructions commit messages subjects body style prompt write my own",
       ),
     ],
-    environmentOnly: true,
-    scope: "project-defaults",
-  },
-  {
-    id: "follow-change-request-templates",
-    title: msg("Follow pull request templates"),
-    to: "/settings/source-control",
-    searchTerms: [
-      msg("repository pr pull request merge request change request description structure"),
-    ],
-    environmentOnly: true,
-    scope: "project-defaults",
-  },
-  {
-    id: "source-control-writer-model",
-    title: msg("Source control writer model"),
-    to: "/settings/source-control",
-    searchTerms: [
-      msg("override generated commit change request pr titles descriptions branch bookmark"),
-    ],
-    environmentOnly: true,
-    scope: "project-defaults",
-  },
-  {
-    id: "review-guides",
-    title: msg("Review guides (beta)"),
-    to: "/settings/source-control",
-    searchTerms: [msg("pull request pr guided review guide tour beta experimental")],
-    environmentOnly: true,
-  },
-  {
-    id: "review-guide-model",
-    title: msg("Review guide model"),
-    to: "/settings/source-control",
-    // Hidden until review guides are on, so a search lands on the switch that shows it.
-    targetId: "review-guides",
-    searchTerms: [msg("pull request pr guided review guide brief maintainer")],
-    environmentOnly: true,
-    scope: "project-defaults",
-  },
-  {
-    id: "review-guide-instructions",
-    title: msg("Review guide instructions"),
-    to: "/settings/source-control",
-    targetId: "review-guides",
-    searchTerms: [msg("pull request pr guided review guide preferences taste prompt custom")],
     environmentOnly: true,
     scope: "project-defaults",
   },
@@ -1176,15 +871,6 @@ const SETTINGS_SEARCH_ITEMS = [
     localBackendManagementOnly: true,
   },
   {
-    id: "tailscale-https",
-    title: msg("Tailscale HTTPS"),
-    to: "/settings/access",
-    targetId: "connections-environment",
-    searchTerms: [msg("serve magicdns endpoint remote secure network")],
-    desktopOnly: true,
-    localBackendManagementOnly: true,
-  },
-  {
     id: "wsl-backend",
     title: msg("WSL backend"),
     to: "/settings/access",
@@ -1199,52 +885,12 @@ const SETTINGS_SEARCH_ITEMS = [
     wslAvailableOnly: true,
   },
   {
-    id: "t3-connect",
-    localEnvironmentOnly: true,
-    title: msg("T3 Connect"),
-    to: "/settings/access",
-    targetId: "connections-environment",
-    searchTerms: [msg("managed tunnel cloud other devices remote tunnels limit t3 chat")],
-    desktopOnly: true,
-    cloudOnly: true,
-  },
-  {
     id: "mcp-url",
     localEnvironmentOnly: true,
     title: msg("MCP URL"),
     to: "/settings/access",
     targetId: "connections-environment",
     searchTerms: [msg("outside agents chatgpt claude codex hosted bot oauth server address copy")],
-  },
-  {
-    id: "connect-device-approval",
-    title: msg("Require approval for new devices"),
-    to: "/settings/access",
-    targetId: "connections-environment",
-    searchTerms: [
-      msg("t3 connect devices approve deny trust revoke pairing code security account"),
-    ],
-    cloudOnly: true,
-    managedTunnelOnly: true,
-  },
-  {
-    id: "hold-webhooks-while-offline",
-    localEnvironmentOnly: true,
-    title: msg("Hold webhooks while offline"),
-    to: "/settings/access",
-    targetId: "connections-environment",
-    searchTerms: [msg("webhook automations offline queue mailbox t3 connect")],
-    cloudOnly: true,
-    managedTunnelOnly: true,
-  },
-  {
-    id: "publish-agent-activity",
-    localEnvironmentOnly: true,
-    title: msg("Publish agent activity"),
-    to: "/settings/access",
-    targetId: "connections-environment",
-    searchTerms: [msg("mobile push notifications live activities cloud tunnel")],
-    cloudOnly: true,
   },
   {
     id: "connections-environment",
@@ -1262,31 +908,13 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Linked environments"),
     to: "/settings/connections",
     targetId: "linked-environments",
-    searchTerms: [msg("link peer another machine vps agents work there handoff pairing code")],
+    searchTerms: [msg("link peer another machine vps agents work there pairing code")],
   },
   {
     id: "remote-environments",
     title: msg("Environments"),
     to: "/settings/connections",
-    searchTerms: [msg("add pair backend host code ssh config agent tunnel saved t3 connect")],
-  },
-  {
-    id: "load-balancing",
-    title: msg("Load balancing"),
-    to: "/settings/connections",
-    searchTerms: [
-      msg(
-        "automatic machine environment resources cpu memory capacity preference weight shared projects",
-      ),
-    ],
-  },
-  {
-    id: "pull-request-routing",
-    title: msg("Pull request sharing"),
-    to: "/settings/connections",
-    searchTerms: [
-      `pull request routing trusted environments shared credentials permissions read actions source control ${SOURCE_CONTROL_HOST_LABELS}`,
-    ],
+    searchTerms: [msg("add pair backend host code agent saved")],
   },
   {
     id: "secret-providers",
@@ -1321,11 +949,9 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/general": null,
   "/settings/appearance": null,
   "/settings/chat": null,
-  "/settings/diffs": null,
   "/settings/keybindings": null,
   "/settings/providers": null,
   "/settings/threads": null,
-  "/settings/source-control": "environment-defaults",
   "/settings/worktrees": "project-defaults",
   "/settings/connections": "connections",
   "/settings/access": "connections",
@@ -1345,7 +971,6 @@ const RENAMED_SETTINGS_PATHS: ReadonlyMap<string, SettingsPath> = new Map([
 const SPLIT_SETTINGS_PATHS: ReadonlySet<string> = new Set([
   "/settings/general",
   "/settings/appearance",
-  "/settings/source-control",
   "/settings/connections",
   ...RENAMED_SETTINGS_PATHS.keys(),
 ]);
@@ -1378,7 +1003,6 @@ export function getSettingsSearchTargetScope(targetId: string) {
         title: item.title,
         scope: item.scope ?? SETTINGS_CATEGORY_SCOPES[item.to],
         ...(item.requiresThreadAutoSettlement ? { requiresThreadAutoSettlement: true } : {}),
-        ...(item.agentFeedbackOnly ? { agentFeedbackOnly: true } : {}),
       }
     : null;
 }
@@ -1459,7 +1083,6 @@ export function filterAvailableSettingsSearchItems(
   const items: ReadonlyArray<SettingsSearchItem> = SETTINGS_SEARCH_ITEMS;
   return items.filter(
     (item) =>
-      (!item.cloudOnly || availability.hasCloudPublicConfig) &&
       (!item.environmentOnly || availability.hasEnvironment) &&
       (!item.providerSettingsOnly || availability.hasProviderSettingsEnvironment) &&
       (!item.localBackendManagementOnly || availability.canManageLocalBackend) &&
@@ -1467,14 +1090,11 @@ export function filterAvailableSettingsSearchItems(
       (!item.primaryEnvironmentOnly || availability.hasPrimaryEnvironment === true) &&
       (!item.wslAvailableOnly || availability.isWslSettingsRowVisible) &&
       (!item.requiresThreadAutoSettlement || availability.hasThreadAutoSettlement) &&
-      (!item.managedTunnelOnly || availability.managedTunnelActive === true) &&
       (!item.peerLinksOnly || availability.hasPeerLinkHost === true) &&
       (!item.fastWorktreeCheckoutOnly ||
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
-      (!item.agentFeedbackOnly || availability.hasAgentFeedbackEnvironment === true) &&
       (!item.textGeneratorsOnly || availability.hasTextGeneratorsEnvironment === true) &&
-      (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true) &&
-      (!item.mcpGatewayOnly || availability.hasMcpGatewayEnvironment === true),
+      (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true),
   );
 }
 
@@ -1486,7 +1106,6 @@ export function settingsForThisPlatform(
   return items.filter(
     (item) =>
       (isElectron || item.desktopOnly !== true) &&
-      (!item.releaseChannelOnly || isElectron || HOSTED_APP_CHANNEL !== null) &&
       (!item.macOnly || isMacPlatform(platform)) &&
       (!item.windowsOnly || isWindowsPlatform(platform)),
   );

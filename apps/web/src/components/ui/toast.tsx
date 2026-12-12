@@ -44,10 +44,6 @@ export type ThreadToastData = {
   onClose?: (() => void) | undefined;
   dismissAfterVisibleMs?: number;
   hideCopyButton?: boolean;
-  additionalActions?: ReadonlyArray<{
-    id: string;
-    props: ComponentPropsWithoutRef<"button">;
-  }>;
   secondaryActionProps?: ComponentPropsWithoutRef<"button">;
   secondaryActionVariant?:
     | "default"
@@ -334,13 +330,9 @@ function deriveToastBodyDescriptor(toast: {
     toast.type === "error" && typeof toast.description === "string" && !toast.data?.hideCopyButton
       ? toast.description
       : null;
-  const hasAdditionalActions = (toast.data?.additionalActions?.length ?? 0) > 0;
   const hasSecondaryAction = toast.data?.secondaryActionProps !== undefined;
   const hasTrailingControls =
-    copyErrorText !== null ||
-    hasVisibleToastAction(toast.actionProps) ||
-    hasAdditionalActions ||
-    hasSecondaryAction;
+    copyErrorText !== null || hasVisibleToastAction(toast.actionProps) || hasSecondaryAction;
   const inlineContentEndPad = hasTrailingControls ? "pr-6" : "pr-3.5";
   return {
     Icon,
@@ -372,7 +364,6 @@ function ToastBodyContent({
   toastDescription,
   toastType,
 }: ToastBodyContentProps) {
-  const additionalActions = toastData?.additionalActions ?? [];
   const secondaryActionProps = toastData?.secondaryActionProps;
   const leadingIcon = toastData?.leadingIcon;
   const { className: secondaryActionClassName, ...secondaryActionRest } =
@@ -423,16 +414,6 @@ function ToastBodyContent({
           )}
         >
           {copyErrorText !== null ? <CopyErrorButton text={copyErrorText} /> : null}
-          {additionalActions.map(({ id, props: { className, ...props } }) => (
-            <Button
-              {...props}
-              className={className}
-              key={id}
-              size="xs"
-              type="button"
-              variant={secondaryActionVariant}
-            />
-          ))}
           {secondaryActionProps ? (
             <Button
               {...secondaryActionRest}

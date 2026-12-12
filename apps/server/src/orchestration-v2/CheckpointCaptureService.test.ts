@@ -26,7 +26,6 @@ import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import * as CheckpointDiffQuery from "../checkpointing/CheckpointDiffQuery.ts";
 import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
@@ -38,7 +37,6 @@ import * as EventSink from "./EventSink.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
-import * as ThreadManagement from "./ThreadManagementService.ts";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
 
 // `git -C <cwd> -c <config> log ...` reads as `log`.
@@ -1378,7 +1376,6 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
       readonly commits: Ref.Ref<number>;
       readonly threadId: ThreadId;
       readonly ids: IdAllocator.IdAllocatorV2["Service"];
-      readonly diffs: CheckpointDiffQuery.CheckpointDiffQuery["Service"];
       /** The git commands run since the last call, each as its subcommand and arguments. */
       readonly takeGitCommands: Effect.Effect<ReadonlyArray<ReadonlyArray<string>>>;
     }) => Effect.Effect<A, E, R>,
@@ -1445,18 +1442,6 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
                     Effect.as({ committed: true } as never),
                     Effect.orDie,
                   ),
-              }),
-            ),
-          ),
-        ),
-        CheckpointDiffQuery.layer.pipe(
-          Layer.provide(
-            Layer.mergeAll(
-              layerNode,
-              layerCheckpointStore,
-              Layer.mock(ThreadManagement.ThreadManagementService)({
-                getCheckpointContext: (id) =>
-                  projectionStore.getCheckpointContext(id).pipe(Effect.orDie),
               }),
             ),
           ),
@@ -1672,7 +1657,6 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
           commits,
           threadId: repositoryThreadId,
           ids: yield* IdAllocator.IdAllocatorV2,
-          diffs: yield* CheckpointDiffQuery.CheckpointDiffQuery,
           takeGitCommands: Effect.sync(() => {
             const taken = gitCommands;
             gitCommands = [];
@@ -1833,34 +1817,6 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
             }),
           ),
         );
-
-        const lastTurn = yield* thread.diffs.getTurnDiff({
-          threadId: thread.threadId,
-          fromTurnCount: 1,
-          toTurnCount: 2,
-        });
-        assert.strictEqual(lastTurn.diff, "");
-        assert.deepEqual(
-          lastTurn.repositories?.map(({ diff: _diff, ...repository }) => repository),
-          ["api", "docs"].map((name) => ({
-            name,
-            repositoryPath: `${root}/${name}`,
-            relativePath: name,
-          })),
-        );
-        assert.include(lastTurn.repositories?.[0]?.diff, "b/src/main.ts");
-        assert.notInclude(lastTurn.repositories?.[0]?.diff, "README.md");
-        // The whole thread: both of `api`'s turns, and `docs` from the turn it joined.
-        const wholeThread = yield* thread.diffs.getFullThreadDiff({
-          threadId: thread.threadId,
-          toTurnCount: 2,
-        });
-        assert.deepEqual(
-          wholeThread.repositories?.map((repository) => repository.name),
-          ["api", "docs"],
-        );
-        assert.include(wholeThread.repositories?.[0]?.diff, "b/README.md");
-        assert.include(wholeThread.repositories?.[0]?.diff, "b/src/main.ts");
       }),
     ),
   );
@@ -1891,16 +1847,6 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
             { label: "lib", files: ["README.md"] },
             { label: "root", files: ["README.md"] },
           ],
-        );
-        const turnDiff = yield* thread.diffs.getTurnDiff({
-          threadId: thread.threadId,
-          fromTurnCount: 0,
-          toTurnCount: 1,
-        });
-        assert.notInclude(turnDiff.diff, "vendor/lib");
-        assert.deepEqual(
-          turnDiff.repositories?.map((repository) => repository.relativePath),
-          ["vendor/lib"],
         );
       }),
     ),

@@ -4,13 +4,16 @@ import {
   type EnvironmentMachineKind,
   type VcsRef,
   type ProjectId,
-  type WorktreeSubmodules,
 } from "@t3tools/contracts";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { ThreadStructureRuntime } from "@t3tools/client-runtime/state/shell";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-react";
-import { refSearchMatches, sanitizeNewRefName } from "@t3tools/shared/git";
+import {
+  isTemporaryWorktreeBranch,
+  refSearchMatches,
+  sanitizeNewRefName,
+} from "@t3tools/shared/git";
 import { workspaceRelativeFilePath } from "@t3tools/shared/path";
 import { toSortableTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import { m, type MessageResolver } from "../i18n/messages";
@@ -36,10 +39,6 @@ export interface EnvironmentOption {
   pinned?: boolean;
   machine: EnvironmentMachineKind;
 }
-
-/** "Add to another machine" stays muted until hovered: easy to find, quieter than the machines. */
-export const ADD_TO_MACHINE_LABEL_CLASS =
-  "flex min-w-0 items-center gap-1.5 opacity-55 in-data-highlighted:opacity-100 in-data-popup-open:opacity-100";
 
 export const EnvMode = Schema.Literals(["local", "worktree"]);
 export type EnvMode = typeof EnvMode.Type;
@@ -123,12 +122,6 @@ export function resolveContextStripLabelsCompact(input: {
 export function resolveEnvModeLabel(mode: EnvMode, resolve: MessageResolver = m): string {
   return mode === "worktree" ? resolve(msg("New worktree")) : resolve(msg("Current checkout"));
 }
-
-export const WORKTREE_SUBMODULES_LABELS: Record<WorktreeSubmodules, string> = {
-  recursive: msg("Recursive"),
-  "top-level": msg("Top level only"),
-  none: msg("Skip"),
-};
 
 export function resolveCurrentWorkspaceLabel(
   activeWorktreePath: string | null,
@@ -243,6 +236,24 @@ export function resolveBranchToolbarValue(input: {
   return currentGitBranch === undefined ? activeThreadBranch : currentGitBranch;
 }
 
+export function resolveLiveThreadBranchUpdate(input: {
+  threadBranch: string | null;
+  gitStatus: { readonly refName: string | null } | null;
+}): { branch: string | null } | null {
+  if (!input.gitStatus) return null;
+  if (input.gitStatus.refName === null && input.threadBranch !== null) return null;
+  if (input.threadBranch === input.gitStatus.refName) return null;
+  if (
+    input.threadBranch !== null &&
+    input.gitStatus.refName !== null &&
+    !isTemporaryWorktreeBranch(input.threadBranch) &&
+    isTemporaryWorktreeBranch(input.gitStatus.refName)
+  ) {
+    return null;
+  }
+  return { branch: input.gitStatus.refName };
+}
+
 export interface BranchHold {
   readonly branch: string | null;
   readonly environmentId: EnvironmentId;
@@ -288,35 +299,17 @@ export function resolveBranchTriggerLabel(
     activeWorktreePath: string | null;
     effectiveEnvMode: EnvMode;
     resolvedActiveBranch: string | null;
-    resolvedActiveBranchIsRemote: boolean | null;
-    startFromOrigin: boolean;
   },
   resolve: MessageResolver = m,
 ): string {
-  const {
-    activeWorktreePath,
-    effectiveEnvMode,
-    resolvedActiveBranch,
-    resolvedActiveBranchIsRemote,
-    startFromOrigin,
-  } = input;
+  const { activeWorktreePath, effectiveEnvMode, resolvedActiveBranch } = input;
   if (!resolvedActiveBranch) {
     return resolve(msg("Select ref"));
   }
   if (effectiveEnvMode === "worktree" && !activeWorktreePath) {
-    // Only the server can determine a local branch's configured remote.
-    return startFromOrigin && resolvedActiveBranchIsRemote === false
-      ? resolve(msg`From ${{ branch: resolvedActiveBranch }} (remote)`)
-      : resolve(msg`From ${{ branch: resolvedActiveBranch }}`);
+    return resolve(msg`From ${{ branch: resolvedActiveBranch }}`);
   }
   return resolvedActiveBranch;
-}
-
-export function resolveBranchToolbarPrBranch(input: {
-  activeThreadBranch: string | null;
-  resolvedActiveBranch: string | null;
-}): string | null {
-  return input.activeThreadBranch === input.resolvedActiveBranch ? input.activeThreadBranch : null;
 }
 
 export function resolveLocalCheckoutBranchMismatch(input: {
@@ -404,19 +397,14 @@ export function shouldIncludeBranchPickerItem(input: {
   itemValue: string;
   normalizedQuery: string;
   createBranchItemValue: string | null;
-  checkoutPullRequestItemValue: string | null;
 }): boolean {
-  const { itemValue, normalizedQuery, createBranchItemValue, checkoutPullRequestItemValue } = input;
+  const { itemValue, normalizedQuery, createBranchItemValue } = input;
 
   if (normalizedQuery.length === 0) {
     return true;
   }
 
   if (createBranchItemValue && itemValue === createBranchItemValue) {
-    return true;
-  }
-
-  if (checkoutPullRequestItemValue && itemValue === checkoutPullRequestItemValue) {
     return true;
   }
 

@@ -20,7 +20,14 @@ import * as Logger from "effect/Logger";
 import * as Schema from "effect/Schema";
 import * as Tracer from "effect/Tracer";
 import { McpSchema, McpServer, Tool, Toolkit } from "effect/ai";
-import { HttpBody, HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http";
+import {
+  HttpBody,
+  HttpClient,
+  HttpClientRequest,
+  HttpRouter,
+  HttpServer,
+  HttpServerRequest,
+} from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 
 import * as ProjectService from "../project/ProjectService.ts";
@@ -35,7 +42,6 @@ import * as McpOAuth from "../auth/McpOAuth.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
-import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 
 import * as ServerConfig from "../config.ts";
 import * as ServerHttp from "../http.ts";
@@ -48,14 +54,9 @@ import * as BrowserHandlers from "./toolkits/browser/handlers.ts";
 import { BrowserToolkit, browserContent } from "./toolkits/browser/tools.ts";
 import * as McpToolAccess from "./McpToolAccess.ts";
 import * as McpToolAccessTestkit from "./McpToolAccess.testkit.ts";
-import * as McpClientInput from "./McpClientInput.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as McpSessionRegistry from "./McpSessionRegistry.ts";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
-import { FEEDBACK_CLI_CLIENT_LABEL } from "../feedback/FeedbackReport.ts";
-import * as Feedback from "../feedback/FeedbackService.ts";
-import * as FeedbackHandlers from "./toolkits/feedback/handlers.ts";
-import { FeedbackToolkit } from "./toolkits/feedback/tools.ts";
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
 import { ThreadToolkit } from "./toolkits/thread/tools.ts";
@@ -272,139 +273,6 @@ it.effect(
       ]);
     }).pipe(Effect.provide(layerRecordingTools(calls)));
   },
-);
-
-it.effect(
-  "a tool asks a sessionless client for approval and reads the answer on the next call",
-  () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const token = "providerTokenWithoutDots";
-        const scope: McpInvocationContext.McpInvocationScope = {
-          environmentId,
-          requestNamespace: "provider-session",
-          thread: {
-            threadId: ThreadId.make("thread-provider"),
-            providerSessionId: "provider-session",
-            providerInstanceId: ProviderInstanceId.make("claudeAgent"),
-          },
-          client: undefined,
-          capabilities: new Set(["orchestration"]),
-          issuedAt: 1,
-        };
-        const AskToolkit = Toolkit.make(
-          Tool.make("ask", {
-            description: "Asks for approval.",
-            success: Schema.Struct({ answer: Schema.String }),
-          }),
-        );
-        let runs = 0;
-        const layerServer = McpHttpServer.layerMcpTransport(
-          McpHttpServer.toolkitRegistration(
-            AskToolkit,
-            McpToolAccess.toLayer(AskToolkit, {
-              ask: McpToolAccess.reads(() =>
-                Effect.sync(() => runs++).pipe(
-                  Effect.andThen(
-                    McpClientInput.askApproval({
-                      key: "go",
-                      state: "state-1",
-                      message: "Run it?",
-                    }),
-                  ),
-                  Effect.map((answer) => ({ answer })),
-                ),
-              ),
-            }),
-          ),
-        ).pipe(
-          Layer.provide(BrowserBackendTestkit.layerUnavailable),
-          Layer.provide(ServerSettings.layerTest()),
-          Layer.provide(
-            Layer.mock(McpSessionRegistry.McpSessionRegistry)({
-              resolve: (presented) =>
-                Effect.succeed(
-                  presented === token
-                    ? (scope as McpInvocationContext.McpThreadInvocationScope)
-                    : undefined,
-                ),
-            }),
-          ),
-        );
-        yield* HttpRouter.serve(layerServer, {
-          disableListenLog: true,
-          disableLogger: true,
-        }).pipe(Layer.build);
-        const httpClient = (yield* HttpClient.HttpClient).pipe(
-          HttpClient.mapRequest(HttpClientRequest.bearerToken(token)),
-        );
-        const call = (clientCapabilities: object, continuation: object = {}) =>
-          httpClient
-            .post("/mcp", {
-              headers: {
-                accept: "application/json, text/event-stream",
-                "mcp-method": "tools/call",
-                "mcp-name": "ask",
-                "mcp-protocol-version": "2026-07-28",
-              },
-              body: HttpBody.text(
-                JSON.stringify({
-                  jsonrpc: "2.0",
-                  id: 1,
-                  method: "tools/call",
-                  params: {
-                    name: "ask",
-                    arguments: {},
-                    ...continuation,
-                    _meta: {
-                      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-                      "io.modelcontextprotocol/clientCapabilities": clientCapabilities,
-                      "io.modelcontextprotocol/clientInfo": { name: "mcp-test", version: "1.0.0" },
-                    },
-                  },
-                }),
-                "application/json",
-              ),
-            })
-            .pipe(
-              Effect.flatMap((response) => response.json),
-              Effect.map((body) => (body as { readonly result: Record<string, unknown> }).result),
-            );
-        const canAsk = { elicitation: { form: {} } };
-
-        const asked = yield* call(canAsk);
-        expect(asked).toMatchObject({
-          resultType: "input_required",
-          requestState: "state-1",
-          inputRequests: {
-            go: {
-              method: "elicitation/create",
-              params: {
-                mode: "form",
-                message: "Run it?",
-                requestedSchema: { type: "object", properties: {} },
-              },
-            },
-          },
-        });
-        const answer = (action: string, requestState: string) =>
-          call(canAsk, { inputResponses: { go: { action } }, requestState });
-        expect(yield* answer("accept", "state-1")).toMatchObject({
-          structuredContent: { answer: "accepted" },
-        });
-        expect(yield* answer("decline", "state-1")).toMatchObject({
-          structuredContent: { answer: "declined" },
-        });
-        // An answer given for another state is not an answer to this question.
-        expect(yield* answer("accept", "state-0")).toMatchObject({ resultType: "input_required" });
-        expect(yield* call({})).toMatchObject({ structuredContent: { answer: "unavailable" } });
-        // A client that takes only URL requests cannot show this one.
-        expect(yield* call({ elicitation: { url: {} } })).toMatchObject({
-          structuredContent: { answer: "unavailable" },
-        });
-        expect(runs).toBe(6);
-      }),
-    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
 it.effect("answers 2026-07-28 discovery and keeps 2025-06-18 as the initialize fallback", () =>
@@ -752,7 +620,6 @@ it.effect("accepts case-insensitive MCP bearer schemes and diagnoses rejected cr
     ),
     Layer.provideMerge(Sqlite.layerMemory),
     Layer.provide(ServerSecretStore.layer),
-    Layer.provide(ManagedPolicy.layerTest()),
     Layer.provideMerge(ServerEnvironment.layerIdentity),
     Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-mcp-auth-header-test-" })),
     Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
@@ -772,6 +639,18 @@ it.effect("accepts case-insensitive MCP bearer schemes and diagnoses rejected cr
         peerLink: false,
         client: { deviceType: "bot" },
       });
+      const scope = yield* McpHttpServer.McpClientAuthenticator.use((authenticator) =>
+        authenticator.authenticate(
+          HttpServerRequest.fromWeb(
+            new Request("https://workstation.example.test/mcp", {
+              headers: { host: "workstation.example.test", authorization: `Bearer ${oauth.token}` },
+            }),
+          ),
+        ),
+      ).pipe(Effect.provide(McpOAuth.layerMcpClientAuthenticator));
+      expect(scope && McpInvocationContext.threadLinkFor(scope, threadId)).toMatch(
+        /^https:\/\/workstation\.example\.test\/threads\//,
+      );
       yield* HttpRouter.serve(
         McpHttpServer.layerMcpTransport(Layer.empty).pipe(
           Layer.provide(BrowserBackendTestkit.layerUnavailable),
@@ -1063,136 +942,6 @@ it.effect("hides tools for links and refuses another environment while the beta 
         isError: true,
         content: [{ text: expect.stringContaining("cannot reach linked environments") }],
       });
-    }),
-  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
-);
-
-it.effect("offers agent feedback tools only while the setting is on, to every client", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      const agentScope: McpInvocationContext.McpThreadInvocationScope = {
-        environmentId,
-        requestNamespace: "agentToken",
-        thread: {
-          threadId: ThreadId.make("thread-feedback"),
-          providerSessionId: "agentToken",
-          providerInstanceId: ProviderInstanceId.make("codex"),
-        },
-        client: undefined,
-        capabilities: new Set(["orchestration"]),
-        issuedAt: 1,
-      };
-      // Any OAuth client can register under the label `t3 feedback` signs in with.
-      const cliScope: McpInvocationContext.McpInvocationScope = {
-        environmentId,
-        requestNamespace: "cliToken",
-        thread: undefined,
-        client: { sessionId: "cli", label: FEEDBACK_CLI_CLIENT_LABEL, access: "full-access" },
-        capabilities: new Set(["orchestration"]),
-        issuedAt: 1,
-      };
-      const settingsContext = yield* Layer.build(ServerSettings.layerTest());
-      const settings = Context.get(settingsContext, ServerSettings.ServerSettingsService);
-      const serverLayer = McpHttpServer.layerMcpTransport(
-        Layer.mergeAll(
-          McpHttpServer.toolkitRegistration(FeedbackToolkit, FeedbackHandlers.layer),
-          McpHttpServer.layerToolSearch,
-        ),
-      ).pipe(
-        Layer.provide(BrowserBackendTestkit.layerUnavailable),
-        Layer.provide(Layer.succeedContext(settingsContext)),
-        Layer.provide(McpToolAccessTestkit.liveThreadsLayer),
-        Layer.provide(Layer.mock(Feedback.FeedbackService)({})),
-        Layer.provide(
-          Layer.mock(McpSessionRegistry.McpSessionRegistry)({
-            resolve: (token) => Effect.succeed(token === "agentToken" ? agentScope : undefined),
-          }),
-        ),
-        Layer.provide(
-          Layer.succeed(McpHttpServer.McpClientAuthenticator)({
-            authenticate: (request) =>
-              Effect.succeed(
-                request.headers.authorization === "Bearer cliToken" ? cliScope : undefined,
-              ),
-          }),
-        ),
-      );
-      yield* HttpRouter.serve(serverLayer, { disableListenLog: true, disableLogger: true }).pipe(
-        Layer.build,
-      );
-      const httpClient = yield* HttpClient.HttpClient;
-      const rpc = (token: string, method: string, params: object) =>
-        Effect.gen(function* () {
-          const headers = {
-            accept: "application/json, text/event-stream",
-            authorization: `Bearer ${token}`,
-          };
-          const initialize = yield* httpClient.post("/mcp", {
-            headers,
-            body: HttpBody.text(
-              `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"probe","version":"1.0.0"}}}`,
-              "application/json",
-            ),
-          });
-          const response = yield* httpClient.post("/mcp", {
-            headers: {
-              ...headers,
-              "mcp-session-id": initialize.headers["mcp-session-id"]!,
-              "mcp-protocol-version": "2025-06-18",
-            },
-            body: HttpBody.text(
-              JSON.stringify({ jsonrpc: "2.0", id: 2, method, params }),
-              "application/json",
-            ),
-          });
-          // tool_search answers as a stream, its result after the list_changed notice.
-          const text = yield* response.text;
-          const messages = text.startsWith("data:")
-            ? text
-                .split("\n")
-                .filter((line) => line.startsWith("data:"))
-                .map((line) => JSON.parse(line.slice(5)) as { readonly id?: number })
-            : [JSON.parse(text) as { readonly id?: number }];
-          return messages.find((message) => message.id === 2) as {
-            readonly result?: {
-              readonly tools?: ReadonlyArray<{ readonly name: string }>;
-              readonly structuredContent?: { readonly tools?: ReadonlyArray<{ name: string }> };
-              readonly content?: ReadonlyArray<{ readonly text: string }>;
-            };
-            readonly error?: unknown;
-          };
-        });
-      const listed = (token: string) =>
-        rpc(token, "tools/list", {}).pipe(
-          Effect.map((body) => body.result?.tools?.map((tool) => tool.name)),
-        );
-      // Only provider sessions can search.
-      const found = rpc("agentToken", "tools/call", {
-        name: "tool_search",
-        arguments: { query: "t3_feedback feedback report" },
-      }).pipe(
-        Effect.map((body) => body.result?.structuredContent?.tools?.map((tool) => tool.name)),
-      );
-      const report = (token: string) =>
-        rpc(token, "tools/call", {
-          name: "t3_feedback",
-          arguments: { kind: "bug", subject: "", expected: "a", actual: "b", workaround: "" },
-        });
-
-      expect(yield* found).toEqual([]);
-      for (const token of ["agentToken", "cliToken"]) {
-        expect(yield* listed(token)).toEqual([]);
-        // `t3 feedback` turns exactly this answer into the Labs message.
-        expect(yield* report(token)).toMatchObject({
-          error: { code: -32602, message: "Tool 't3_feedback' not found" },
-        });
-      }
-
-      yield* settings.updateSettings({ agentFeedback: { mode: "on-request" } });
-      expect(yield* found).toEqual(expect.arrayContaining(["t3_feedback"]));
-      for (const token of ["agentToken", "cliToken"]) {
-        expect(yield* listed(token)).toEqual(["t3_feedback"]);
-      }
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

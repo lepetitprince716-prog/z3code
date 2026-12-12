@@ -1,7 +1,6 @@
 import { ProviderSetupError, TextGenerationError } from "@t3tools/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
@@ -62,10 +61,6 @@ export interface AntigravityTextGenerationOptions {
   readonly makeRuntime: (
     cwd: string,
   ) => Effect.Effect<AntigravityTextRuntime, AcpError | ProviderSetupError, Scope.Scope>;
-  readonly withProcess: <A, E, R>(
-    stop: Effect.Effect<void>,
-    task: Effect.Effect<A, E, R>,
-  ) => Effect.Effect<A, E | ProviderSetupError, R | Scope.Scope>;
 }
 
 /** Global hooks and MCP servers can run before a helper can deny a tool request. */
@@ -349,9 +344,7 @@ export const makeAntigravityTextGeneration = Effect.fn("makeAntigravityTextGener
         ),
       );
 
-      return yield* options
-        .withProcess(Scope.close(scope, Exit.void), helper)
-        .pipe(Effect.provideService(Scope.Scope, scope));
+      return yield* helper.pipe(Effect.provideService(Scope.Scope, scope));
     },
     (effect, input) =>
       effect.pipe(
@@ -372,8 +365,5 @@ export const makeAntigravityTextGeneration = Effect.fn("makeAntigravityTextGener
       ),
   );
 
-  return TextGenerationOperations.fromRunner(
-    "AntigravityTextGeneration",
-    TextGenerationOperations.withoutInvestigation("Antigravity", runAntigravityJson),
-  );
+  return TextGenerationOperations.fromRunner("AntigravityTextGeneration", runAntigravityJson);
 });

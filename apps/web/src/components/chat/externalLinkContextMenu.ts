@@ -3,27 +3,18 @@ import { msg } from "gt-react";
 
 import { m } from "../../i18n/messages";
 
-type ExternalLinkContextMenuAction =
-  | "open-external"
-  | "open-in-ego-lite"
-  | "copy-link"
-  | "link-to-thread"
-  | "unlink-from-thread";
+type ExternalLinkContextMenuAction = "open-external" | "open-in-ego-lite" | "copy-link";
 
 type ExternalLinkContextMenuFailureOperation =
   | "show-link-context-menu"
   | "open-link-external"
   | "open-link-in-ego-lite"
-  | "copy-link"
-  | "link-pull-request-to-thread"
-  | "unlink-pull-request-from-thread";
+  | "copy-link";
 
 const FAILURE_OPERATION_BY_ACTION = {
   "open-external": "open-link-external",
   "open-in-ego-lite": "open-link-in-ego-lite",
   "copy-link": "copy-link",
-  "link-to-thread": "link-pull-request-to-thread",
-  "unlink-from-thread": "unlink-pull-request-from-thread",
 } as const satisfies Record<ExternalLinkContextMenuAction, ExternalLinkContextMenuFailureOperation>;
 
 const EXTERNAL_LINK_CONTEXT_MENU_ITEMS = [
@@ -33,32 +24,19 @@ const EXTERNAL_LINK_CONTEXT_MENU_ITEMS = [
 ] as const satisfies readonly ContextMenuItem<ExternalLinkContextMenuAction>[];
 
 function externalLinkContextMenuItems(
-  threadLinkAction: "link-to-thread" | "unlink-from-thread" | undefined,
   offersEgoLite: boolean,
 ): readonly ContextMenuItem<ExternalLinkContextMenuAction>[] {
-  const items = EXTERNAL_LINK_CONTEXT_MENU_ITEMS.filter(
+  return EXTERNAL_LINK_CONTEXT_MENU_ITEMS.filter(
     (item) => offersEgoLite || item.id !== "open-in-ego-lite",
   ).map((item) => ({
     id: item.id,
     label: m(item.label),
   }));
-  if (threadLinkAction === undefined) return items;
-  return [
-    {
-      id: threadLinkAction,
-      label:
-        threadLinkAction === "link-to-thread"
-          ? m(msg("Link to thread"))
-          : m(msg("Unlink from thread")),
-    },
-    ...items,
-  ];
 }
 
 interface ShowExternalLinkContextMenuOptions {
   readonly href: string;
   readonly position: { readonly x: number; readonly y: number };
-  readonly threadLinkAction?: "link-to-thread" | "unlink-from-thread" | undefined;
   readonly showContextMenu: (
     items: readonly ContextMenuItem<ExternalLinkContextMenuAction>[],
     position: { readonly x: number; readonly y: number },
@@ -67,7 +45,6 @@ interface ShowExternalLinkContextMenuOptions {
   /** Offered only when the thread's own machine has ego lite and this page runs on it. */
   readonly openInEgoLite?: ((href: string) => Promise<void>) | undefined;
   readonly copyLink: (href: string) => Promise<unknown>;
-  readonly updateThreadLink?: (href: string, linked: boolean) => Promise<void>;
   readonly reportFailure: (
     operation: ExternalLinkContextMenuFailureOperation,
     cause: unknown,
@@ -96,18 +73,16 @@ export function resolveExternalWebLinkHost(href: string | undefined): string | n
 export async function showExternalLinkContextMenu({
   href,
   position,
-  threadLinkAction,
   showContextMenu,
   openExternal,
   openInEgoLite,
   copyLink,
-  updateThreadLink,
   reportFailure,
 }: ShowExternalLinkContextMenuOptions): Promise<void> {
   let action: ExternalLinkContextMenuAction | null;
   try {
     action = await showContextMenu(
-      externalLinkContextMenuItems(threadLinkAction, openInEgoLite !== undefined),
+      externalLinkContextMenuItems(openInEgoLite !== undefined),
       position,
     );
   } catch (cause) {
@@ -122,8 +97,6 @@ export async function showExternalLinkContextMenu({
       await openInEgoLite?.(href);
     } else if (action === "copy-link") {
       await copyLink(href);
-    } else if (action === "link-to-thread" || action === "unlink-from-thread") {
-      await updateThreadLink?.(href, action === "link-to-thread");
     }
   } catch (cause) {
     if (action) reportFailure(FAILURE_OPERATION_BY_ACTION[action], cause);

@@ -58,19 +58,12 @@ export function rememberEnabledProjectGroupingMode(mode: SidebarProjectGroupingM
 export function hasChangedBackgroundActivitySettings(
   settings: Pick<
     UnifiedSettings,
-    | "backgroundActivity"
-    | "backgroundActivityProfile"
-    | "automaticGitFetchInterval"
-    | "providerHealthRefreshInterval"
+    "backgroundActivity" | "backgroundActivityProfile" | "providerHealthRefreshInterval"
   >,
 ): boolean {
   return (
     !Equal.equals(settings.backgroundActivity, DEFAULT_UNIFIED_SETTINGS.backgroundActivity) ||
     settings.backgroundActivityProfile !== DEFAULT_UNIFIED_SETTINGS.backgroundActivityProfile ||
-    !Equal.equals(
-      settings.automaticGitFetchInterval,
-      DEFAULT_UNIFIED_SETTINGS.automaticGitFetchInterval,
-    ) ||
     !Equal.equals(
       settings.providerHealthRefreshInterval,
       DEFAULT_UNIFIED_SETTINGS.providerHealthRefreshInterval,
@@ -127,14 +120,8 @@ export function resolveBackgroundActivityProfileOption(
     profile: "custom",
     baseProfile: resolved.profile,
     overrides: {
-      automaticGitFetchInterval: resolved.automaticGitFetchInterval,
       providerHealthRefreshInterval: resolved.providerHealthRefreshInterval,
-      hostPowerMonitorActiveInterval: resolved.hostPowerMonitorActiveInterval,
-      hostPowerMonitorIdleInterval: resolved.hostPowerMonitorIdleInterval,
-      pauseWhenHostLocked: resolved.pauseWhenHostLocked,
-      pauseWhenHostLowPower: resolved.pauseWhenHostLowPower,
       pauseWhenClientLowPower: resolved.pauseWhenClientLowPower,
-      pauseWhenOnBattery: resolved.pauseWhenOnBattery,
     },
   });
   return normalized.profile === "custom" ? "advanced" : normalized.profile;
@@ -197,14 +184,8 @@ export function backgroundActivityOverrideSettings(
   overrides: BackgroundActivityOverridePatch,
 ) {
   const nextOverrides: BackgroundActivityOverridePatch = {
-    automaticGitFetchInterval: resolved.automaticGitFetchInterval,
     providerHealthRefreshInterval: resolved.providerHealthRefreshInterval,
-    hostPowerMonitorActiveInterval: resolved.hostPowerMonitorActiveInterval,
-    hostPowerMonitorIdleInterval: resolved.hostPowerMonitorIdleInterval,
-    pauseWhenHostLocked: resolved.pauseWhenHostLocked,
-    pauseWhenHostLowPower: resolved.pauseWhenHostLowPower,
     pauseWhenClientLowPower: resolved.pauseWhenClientLowPower,
-    pauseWhenOnBattery: resolved.pauseWhenOnBattery,
     ...overrides,
   };
   for (const [key, value] of Object.entries(nextOverrides)) {

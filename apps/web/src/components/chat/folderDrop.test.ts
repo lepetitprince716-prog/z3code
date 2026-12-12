@@ -1,4 +1,4 @@
-import { BearerConnectionTarget, SshConnectionTarget } from "@t3tools/client-runtime/connection";
+import { BearerConnectionTarget } from "@t3tools/client-runtime/connection";
 import { EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -70,17 +70,6 @@ describe("folderDropTarget", () => {
       },
       "local",
     ],
-    [
-      "an SSH forward on loopback",
-      {
-        ...thinClient,
-        connection: {
-          target: new SshConnectionTarget({ ...base, connectionId: "ssh-1" }),
-          httpBaseUrl: "http://127.0.0.1:41000",
-        },
-      },
-      "remote",
-    ],
   ] as const)("targets %s", (_name, input, expected) => {
     expect(folderDropTarget(input)).toEqual(expected);
   });
@@ -89,7 +78,6 @@ describe("folderDropTarget", () => {
 describe("canFallbackLocalFileToPath", () => {
   const allowed = {
     runtimeMode: "full-access" as const,
-    runtimeModeCeilingDenial: undefined,
     runtimeModeLimits: [],
     canInsertComposerText: true,
     target: "local" as const,
@@ -102,11 +90,6 @@ describe("canFallbackLocalFileToPath", () => {
     ["auto mode", { ...allowed, runtimeMode: "auto" as const }, false],
     ["supervised mode", { ...allowed, runtimeMode: "approval-required" as const }, false],
     ["auto-accept-edits mode", { ...allowed, runtimeMode: "auto-accept-edits" as const }, false],
-    [
-      "managed ceiling denial",
-      { ...allowed, runtimeModeCeilingDenial: "Org limits threads to Auto." },
-      false,
-    ],
     [
       "provider folder limit on full-access",
       {

@@ -13,14 +13,12 @@
     "@t3tools/contracts": "workspace:*",
     "@t3tools/provider-testing": "workspace:*",
     "@t3tools/shared": "workspace:*",
-    "@t3tools/tailscale": "workspace:*",
     "e2e": "0.24.0",
     "effect": "catalog:",
     "playwright-core": "1.64.1"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
-    "jszip": "3.10.1",
     "typescript-legacy": "npm:typescript@~6.0.3",
     "vite-plus": "catalog:"
   }

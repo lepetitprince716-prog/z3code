@@ -170,7 +170,7 @@ describe("webhook scheduled tasks", () => {
   const webhookTask: ScheduledTask = {
     ...legacyTask,
     schedule: { type: "webhook", signature },
-    webhook: { path: "/api/hooks/legacy-task/token", url: null, hasSecret: true },
+    webhook: { path: "/api/hooks/legacy-task/token", hasSecret: true },
   };
 
   it("keeps a stored secret when the secret field is left blank", () => {
@@ -180,13 +180,11 @@ describe("webhook scheduled tasks", () => {
     expect(scheduleFromDraft(draft)).toEqual({
       type: "webhook",
       signature,
-      maxDeliveryAgeMinutes: null,
       dedupe: {},
     });
     expect(scheduleFromDraft({ ...draft, signatureSecret: " new " })).toEqual({
       type: "webhook",
       signature: { ...signature, secret: "new" },
-      maxDeliveryAgeMinutes: null,
       dedupe: {},
     });
   });

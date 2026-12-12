@@ -35,5 +35,3 @@ node_modules/
 
 # pnpm content-addressable store; never belongs in the repo.
 .pnpm-store/
-
-/packages/ssh/.ssh-launcher-test-*/

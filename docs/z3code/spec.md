@@ -23,7 +23,7 @@ The promises are ranked. When two of them pull apart, the higher one wins.
 - A workstation is a machine the user runs agents on. Each one runs one Node server process, `z3code`, which serves the web UI and a WebSocket API on `127.0.0.1`, or on another address when it is started with `--host` or `--lan`.
 - One page in the browser can connect to several workstations at once. The user pairs each one by hand; there is no relay and no server that stands in for the others.
 - The UI runs in a browser the user already has. It can be installed as an app window. There is no Electron shell and no mobile client in this repository.
-- Agents are the command-line tools the user has installed and signed in to: Claude Code, Codex, OpenCode, Pi and Antigravity, plus any ACP agent defined by a local command.
+- Agents are the command-line tools the user has installed and signed in to: Claude Code, Codex, Cursor, OpenCode, Pi and Antigravity, plus any ACP agent defined by a local command.
 - Each workstation keeps its state in its own `~/.z3code`.
 
 ## Identity
@@ -94,7 +94,7 @@ Details and code locations are in [removal-map.md](removal-map.md).
 | Work package | Removed | Why |
 |---|---|---|
 | WP1 | Electron shell, mobile clients, marketing site, hosted-service infrastructure, vendored reference repositories, release and install scripts, what is left of upstream's CI configuration, UI locales other than English and Simplified Chinese | Not part of a local server with a web UI |
-| WP2 | Telemetry and feedback; the cloud account, relay, tunnels, guest links and prompt links; moving a thread between workstations, reading another workstation's thread through a link, and agents asking to link a machine; the service launcher and the SSH and Tailscale helpers; self-update and release lookups; provider version checks, including those run through package managers, the remote model manifest and CLI installers; every path where the server uses a vendor credential, asks a CLI for usage or drives a sign-in; the option to use an OpenCode server at another address; the Cursor SDK, Muse, fx and Kiro providers and the ACP registry; cloud metadata probe; favicon services; remote media; theme marketplace; every `git` command that contacts a remote; managed policy | The network guarantee |
+| WP2 | Telemetry and feedback; the cloud account, relay, tunnels, guest links and prompt links; moving a thread between workstations, reading another workstation's thread through a link, and agents asking to link a machine; the service launcher and the SSH and Tailscale helpers; self-update and release lookups; provider version checks, including those run through package managers, the remote model manifest and CLI installers; every path where the server uses a vendor credential, asks a CLI for usage or drives a sign-in, and the MCP gateway that depends on one; the option to use an OpenCode server at another address; the Cursor SDK, Muse, fx and Kiro providers and the ACP registry; cloud metadata probe; favicon services; remote media; theme marketplace; every `git` command that contacts a remote; managed policy | The network guarantee |
 | WP3 | Pull requests and their background discovery and sync, issues, source-control host integrations, review, triage, milestones, workflows, the diff panel, git action buttons; rich document viewers, the file tree and the editor | Heavy code tools the agents already cover from the command line |
 | WP4 | Speech, including read-aloud through the browser's own voices; device simulators; the built-in browser with its automation and downloads; HTML render; frames that show an MCP server's own interface; window snapshots | Replaced by ego lite or not needed |
 
@@ -108,7 +108,7 @@ Three things stay on purpose where upstream had more:
 
 - Orchestration: threads, turns, approvals, checkpoints, recovery after restart, delegation between providers and between workstations, context handoff when a thread changes provider.
 - Workstations: one page connected to several servers the user paired, and links the user creates so that an agent on one workstation can dispatch work to another and get the result back.
-- Providers: Claude Code, Codex, OpenCode, Pi, Antigravity. ACP support stays, with agents defined by a local command instead of a network registry.
+- Providers: Claude Code, Codex, OpenCode, Pi and Antigravity. Cursor runs as a local ACP command. Other ACP agents are defined by a local command instead of a network registry.
 - The built-in MCP server, slimmed.
 - Terminal, projects, workspaces, worktrees.
 - Authentication: one-time pairing links, sessions, proof-of-possession for direct remote clients.
@@ -381,7 +381,7 @@ The fork started by adding the privacy guard and these documents and by removing
 | WP5 | Rename: every user-visible name, the MCP server name, the tool names and the environment prefix | WP2–WP4 | A fresh start creates only `~/.z3code`; no upstream mark or name is visible; no `T3CODE_` variable is read |
 | WP6 | Prompt and tool budget: shortening the prompt and tool text that remains after the removals, with the budget test counting all text and tools z3code adds, so the workstation note (WP21), and the card envelope and `handoff_update` (WP18), fall under the same ceilings when they arrive; `environmentId` only on the tools that keep it; local titles | WP5 | The budget test passes under the ceilings; a first message starts no title run unless generated titles are on |
 | WP7 | README, contributor guide, security guide, user documentation, privacy page | WP5 | Documentation describes z3code only |
-| WP8 | One home for configuration: remove the server's own MCP server list, its sign-in gateway and sign-in relay, the secrets stored for it and for providers, the tool that collects a secret from the user, secret providers and the disabled-skills list; keep only the signing keys and the link credentials; load each CLI's own configuration | WP5 | A Claude and a Codex session load the user's own skills and MCP servers with no z3code copy |
+| WP8 | One home for configuration: remove the server's own MCP server list, its sign-in relay, the secrets stored for it and for providers, the tool that collects a secret from the user, secret providers and the disabled-skills list; keep only the signing keys and the link credentials; load each CLI's own configuration | WP5 | A Claude and a Codex session load the user's own skills and MCP servers with no z3code copy |
 | WP9 | Claude Code Mode | WP5 | A session reports Code Mode active and completes a turn that calls a z3code tool from code |
 | WP10 | ego lite bridge; `browser` in the descriptor's capabilities | WP4, WP5 | A thread opens a page, returns a screenshot inline, hands off and resumes |
 | WP11 | Session lifecycle and processes, never stopping a process outside the session's group; provider status on demand | WP5 | A hibernated thread leaves no process behind and resumes with its history; a server with no session and no due task starts no CLI |

@@ -32,8 +32,6 @@ import {
   type InterruptThreadTurnInput,
   type UpdateThreadMetadataInput,
   archiveThread,
-  closeGuestShare,
-  resolveGuestMessage,
   cancelQueuedRun,
   createThread,
   deleteThread,
@@ -46,8 +44,6 @@ import {
   promoteQueuedRun,
   resumeThreadQueue,
   retryWorkspacePreparation,
-  linkThreadPullRequest,
-  linkThreadIssue,
   respondToThreadApproval,
   respondToThreadUserInput,
   dismissThreadUserInput,
@@ -65,21 +61,17 @@ import {
   startThreadTurn,
   stopThreadSession,
   unarchiveThread,
-  unlinkThreadPullRequest,
-  unlinkThreadIssue,
   unpinThread,
   unsettleThread,
   unsnoozeThread,
   updateThreadMetadata,
   withCommandDispatch,
   visitThread,
-  watchThreadPullRequest,
 } from "../operations/commands.ts";
 import { connectionProjectionPhase } from "../connection/model.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as ThreadHistoryController from "./threadHistoryController.ts";
-import { bumpMcpGatewayRevision } from "./mcpGatewayRevision.ts";
 
 export type LoadEarlierThreadHistoryInput = {
   readonly threadId: ThreadId;
@@ -283,18 +275,6 @@ export function createThreadEnvironmentAtoms<R, E>(
       scheduler,
       concurrency,
     }),
-    closeGuestShare: createEnvironmentCommand(runtime, {
-      label: "environment-data:commands:thread:close-guest-share",
-      execute: closeGuestShare,
-      scheduler,
-      concurrency,
-    }),
-    resolveGuestMessage: createEnvironmentCommand(runtime, {
-      label: "environment-data:commands:thread:resolve-guest-message",
-      execute: resolveGuestMessage,
-      scheduler,
-      concurrency,
-    }),
     archive: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:archive",
       execute: archiveThread,
@@ -379,42 +359,12 @@ export function createThreadEnvironmentAtoms<R, E>(
       scheduler,
       concurrency,
     }),
-    linkPullRequest: createEnvironmentCommand(runtime, {
-      label: "environment-data:commands:thread:link-pull-request",
-      execute: linkThreadPullRequest,
-      scheduler,
-      concurrency,
-    }),
-    unlinkPullRequest: createEnvironmentCommand(runtime, {
-      label: "environment-data:commands:thread:unlink-pull-request",
-      execute: unlinkThreadPullRequest,
-      scheduler,
-      concurrency,
-    }),
-    watchPullRequest: createEnvironmentCommand(runtime, {
-      label: "environment-data:commands:thread:watch-pull-request",
-      execute: watchThreadPullRequest,
-      scheduler,
-      concurrency,
-    }),
     setModelSelection: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:set-model-selection",
       execute: withShellReceipt(
         (input: UpdateThreadMetadataInput & { readonly modelSelection: ModelSelection }) =>
           updateThreadMetadata(input),
       ),
-      scheduler,
-      concurrency,
-    }),
-    linkIssue: createEnvironmentCommand(runtime, {
-      label: "environment-data:commands:thread:link-issue",
-      execute: linkThreadIssue,
-      scheduler,
-      concurrency,
-    }),
-    unlinkIssue: createEnvironmentCommand(runtime, {
-      label: "environment-data:commands:thread:unlink-issue",
-      execute: unlinkThreadIssue,
       scheduler,
       concurrency,
     }),
@@ -552,12 +502,6 @@ export function createThreadEnvironmentAtoms<R, E>(
           `history:${JSON.stringify([environmentId, input.threadId])}`,
       },
     }),
-    uploadFeedback: createEnvironmentRpcCommand(runtime, {
-      label: "environment-data:commands:thread:upload-feedback",
-      tag: WS_METHODS.providerUploadFeedback,
-      scheduler,
-      concurrency,
-    }),
     // Outside the thread's queue: finishing can wait on the agent, and messages must not.
     mcpSignInStart: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:commands:thread:mcp-sign-in-start",
@@ -575,8 +519,6 @@ export function createThreadEnvironmentAtoms<R, E>(
       onSuccess: ({ environmentId, input }, registry, result) =>
         Effect.sync(() => {
           markMcpSignedIn(registry, environmentId, input, result.signedInAt);
-          // A gateway sign-in from a thread changes the server's state and icon too.
-          bumpMcpGatewayRevision(registry, environmentId);
         }),
     }),
   };

@@ -1,3 +1,4 @@
+import { parseTurnDiffFilesFromNumstat } from "../checkpointing/Diffs.ts";
 import * as NodeNet from "node:net";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -1429,9 +1430,17 @@ it.effect.each([{ snapshot: "before the switch" }, { snapshot: "after the switch
         previousCheckpointRef: first,
       });
 
-      const patch = yield* driver.checkpoints.diffCheckpoints({ ...refs, ignoreWhitespace: false });
-      assert.notInclude(patch, "a.txt");
-      assert.include(patch, "b/b.txt");
+      const summary = parseTurnDiffFilesFromNumstat(
+        yield* driver.checkpoints.diffCheckpoints(refs),
+      );
+      assert.notInclude(
+        summary.map((file) => file.path),
+        "a.txt",
+      );
+      assert.include(
+        summary.map((file) => file.path),
+        "b.txt",
+      );
       assert.isNull(yield* driver.checkpoints.listAuthoredPaths(refs));
     }).pipe(Effect.scoped, Effect.provide(layerGitContract)),
 );

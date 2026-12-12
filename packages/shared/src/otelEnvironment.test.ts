@@ -186,7 +186,7 @@ describe("OtelEnvironment", () => {
         expected: undefined,
       },
       {
-        name: "an unset signal takes the first non-blank fallback, without the T3CODE_OTLP_HEADERS",
+        name: "an unset signal takes the persisted setting, without the T3CODE_OTLP_HEADERS",
         otel: withLogs(OtelEnvironment.OtelSignal.Unset()),
         t3Url: undefined,
         expected: {
@@ -195,24 +195,13 @@ describe("OtelEnvironment", () => {
           source: "settings" as const,
         },
       },
-      {
-        name: "a desktop bootstrap URL that differs from the setting wins as the desktop's own",
-        otel: withLogs(OtelEnvironment.OtelSignal.Unset()),
-        t3Url: undefined,
-        bootstrapUrl: "http://desktop:4318/v1/logs",
-        expected: {
-          url: "http://desktop:4318/v1/logs",
-          export: t3Export,
-          source: "bootstrap" as const,
-        },
-      },
-    ])("$name", ({ otel, t3Url, bootstrapUrl = "", expected }) => {
+    ])("$name", ({ otel, t3Url, expected }) => {
       assert.deepStrictEqual(
         OtelEnvironment.resolveSignalEndpoint(
           otel,
           "logs",
           { url: t3Url, export: t3Export },
-          { bootstrapUrl, settingsUrl: "http://settings:4318/v1/logs" },
+          { settingsUrl: "http://settings:4318/v1/logs" },
         ),
         expected,
       );
@@ -220,45 +209,14 @@ describe("OtelEnvironment", () => {
   });
 });
 
-describe("isRelayTracingEnabled", () => {
-  it("turns off for DO_NOT_TRACK, even when T3 telemetry is on", () => {
-    assert.isFalse(OtelEnvironment.isRelayTracingEnabled({ DO_NOT_TRACK: "1" }));
-    assert.isFalse(
-      OtelEnvironment.isRelayTracingEnabled({
-        DO_NOT_TRACK: "true",
-        T3CODE_TELEMETRY_ENABLED: "1",
-      }),
-    );
-    assert.isTrue(OtelEnvironment.isRelayTracingEnabled({ DO_NOT_TRACK: "0" }));
-    assert.isTrue(OtelEnvironment.isRelayTracingEnabled({ DO_NOT_TRACK: "" }));
-  });
-
-  it("defaults on and respects the T3CODE SDK override of the standard kill switch", () => {
-    assert.isTrue(OtelEnvironment.isRelayTracingEnabled({}));
-    assert.isFalse(OtelEnvironment.isRelayTracingEnabled({ OTEL_SDK_DISABLED: "true" }));
-    assert.isTrue(
-      OtelEnvironment.isRelayTracingEnabled({
-        OTEL_SDK_DISABLED: "true",
-        T3CODE_OTEL_SDK_DISABLED: "false",
-      }),
-    );
-    assert.isFalse(
-      OtelEnvironment.isRelayTracingEnabled({
-        OTEL_SDK_DISABLED: "false",
-        T3CODE_OTEL_SDK_DISABLED: "true",
-      }),
-    );
-  });
-
-  it.effect("product opt-out beats SDK enable without disabling user-configured tracing", () =>
+describe("telemetry opt-out", () => {
+  it.effect("the local SDK setting overrides the inherited tracing switch", () =>
     Effect.gen(function* () {
       const env = {
-        T3CODE_TELEMETRY_ENABLED: "false",
         T3CODE_OTEL_SDK_DISABLED: "false",
         OTEL_SDK_DISABLED: "true",
         OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "https://user.example.test/v1/traces",
       };
-      assert.isFalse(OtelEnvironment.isRelayTracingEnabled(env));
 
       const otel = yield* load(env);
       assert.isFalse(otel.disabled);

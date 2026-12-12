@@ -135,9 +135,8 @@ const runOnServer = Effect.fn("Opencode2TextGeneration.runOnServer")(function* (
         .pipe(Effect.timeout("5 seconds"), Effect.ignore({ log: true })),
     );
     const images: Array<{ uri: string; name: string }> = [];
-    // As in the adapter: an external server may not share T3's attachment directory, and
     // OpenCode rejects the whole prompt if an attached file is missing.
-    for (const attachment of connection.external ? [] : (input.attachments ?? [])) {
+    for (const attachment of input.attachments ?? []) {
       if (!isProviderNativeImageAttachment(attachment)) continue;
       const path = resolveAttachmentPath(attachment);
       if (path === null) continue;
@@ -205,8 +204,5 @@ export const make = Effect.fn("OpenCode2TextGeneration.make")(function* () {
         ),
         Effect.flatMap((raw) => TextGenerationOperations.decodeJsonReply(input, "OpenCode", raw)),
       );
-  return TextGenerationOperations.fromRunner(
-    "OpenCode2TextGeneration",
-    TextGenerationOperations.withoutInvestigation("OpenCode", run),
-  );
+  return TextGenerationOperations.fromRunner("OpenCode2TextGeneration", run);
 });

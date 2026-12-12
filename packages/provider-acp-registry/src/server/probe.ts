@@ -1,35 +1,24 @@
-import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
 import {
   ACP_REGISTRY_LEGACY_SESSION_CURSOR_MAX_LENGTH,
   ACP_REGISTRY_SESSION_CURSOR_MAX_LENGTH,
-  AcpRegistryListProvidersResult,
   AcpRegistryOperationError,
   type AcpRegistryListSessionsResult,
   AcpRegistryProbeResult,
   type AcpRegistryProbeAuthMethod,
   type AcpRegistryProbeModel,
-  type AcpRegistryUrlAuthAction,
   type ProviderInstanceId,
   type ServerProviderSkill,
   type ServerProviderSlashCommand,
 } from "@t3tools/contracts";
 import { AcpRegistrySettings } from "../settings.ts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
-import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
-import * as Path from "effect/Path";
-import * as Ref from "effect/Ref";
-import * as Result from "effect/Result";
-import * as Schema from "effect/Schema";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import type * as EffectAcpErrors from "effect-acp/errors";
 import type * as EffectAcpSchema from "effect-acp/compat";
 
-import * as PtyAdapter from "@t3tools/shared/PtyAdapter";
 import * as AcpRegistrySupport from "./AcpRegistrySupport.ts";
 import {
   findModelConfigOption,
@@ -40,7 +29,6 @@ import {
   flattenSelectChoices,
   isAcpThoughtLevelOption,
 } from "@t3tools/provider-acp/server/sessionConfig";
-import * as AcpRegistryRuntimeCoordinator from "./AcpRegistryRuntimeCoordinator.ts";
 import * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
 
 const MAX_AUTH_METHODS = 32;
@@ -49,17 +37,10 @@ const MAX_ID_LENGTH = 128;
 const MAX_NAME_LENGTH = 160;
 const MAX_DESCRIPTION_LENGTH = 1_024;
 const MAX_COMMAND_LINE_LENGTH = 2_048;
-const PROBE_TIMEOUT_MS = 60_000;
 // Agents that fetch their catalog after session setup (Qoder CLI, OpenCode) settle it in
 // seconds, and agents that load many skills on startup can advertise commands as late.
 // The probe session is deleted afterwards, so anything later is lost until a turn runs.
-const COMMAND_ADVERTISEMENT_GRACE = "5 seconds";
-const MODEL_ADVERTISEMENT_GRACE = "5 seconds";
-const PROBE_SESSION_DELETE_TIMEOUT = "5 seconds";
-const MODEL_DISCOVERY_BATCH_TIMEOUT = "30 seconds";
 // Large catalogs list well over a hundred models; batches let the picker fill in as they finish.
-const MODEL_DISCOVERY_BATCH_SIZE = 24;
-const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
 const boundedText = (value: string, maximumLength: number): string =>
   value.trim().slice(0, maximumLength);
@@ -103,7 +84,7 @@ function advertisedReasoningEffort(
   );
 }
 
-export function normalizeAcpRegistryWebUrl(value: string): string | undefined {
+function normalizeAcpRegistryWebUrl(value: string): string | undefined {
   if (value.length > 2_048 || !URL.canParse(value)) return undefined;
   const url = new URL(value);
   return url.protocol === "https:" || url.protocol === "http:" ? url.href : undefined;
@@ -288,22 +269,6 @@ export function normalizeAcpRegistryLiveConfiguration(
   };
 }
 
-const emptyAcpRegistryAvailableCommands = (): AcpRegistryAvailableCommands => ({
-  slashCommands: [],
-  skills: [],
-});
-
-function acpRegistryAdvertisesModelCatalog(
-  configOptions: ReadonlyArray<EffectAcpSchema.SessionConfigOption> | null | undefined,
-  modelState?: EffectAcpSchema.SessionModelState | null,
-): boolean {
-  const modelOption = findModelConfigOption(configOptions);
-  return (
-    (modelOption !== undefined && flattenSelectChoices(modelOption.options).length > 1) ||
-    (modelState?.availableModels?.length ?? 0) > 1
-  );
-}
-
 export function normalizeAcpRegistryCommands(
   commands: ReadonlyArray<EffectAcpSchema.AvailableCommand>,
 ): AcpRegistryAvailableCommands {
@@ -366,9 +331,7 @@ export function acpRegistryProbeResult(
       canList: started.initializeResult.agentCapabilities?.sessionCapabilities?.list != null,
       canLoad: started.initializeResult.agentCapabilities?.loadSession === true,
       canResume: started.initializeResult.agentCapabilities?.sessionCapabilities?.resume != null,
-      canLogout: started.initializeResult.agentCapabilities?.auth?.logout != null,
       canDelete: started.initializeResult.agentCapabilities?.sessionCapabilities?.delete != null,
-      canConfigureProviders: started.initializeResult.agentCapabilities?.providers != null,
     },
     ...configuration,
   });
@@ -377,7 +340,6 @@ export function acpRegistryProbeResult(
 export function acpRegistryProbeFailure(
   error: EffectAcpErrors.AcpError,
   authMethods: ReadonlyArray<AcpRegistryProbeAuthMethod> = [],
-  authAction?: AcpRegistryUrlAuthAction,
 ): AcpRegistryOperationError {
   const detail = error._tag === "AcpTransportError" && error.detail ? error.detail : error.message;
   const authenticationFailed =
@@ -390,358 +352,15 @@ export function acpRegistryProbeFailure(
       : "The ACP agent could not create a test session.",
     cause: error,
     ...(authMethods.length > 0 ? { authMethods } : {}),
-    ...(authAction === undefined ? {} : { authAction }),
   });
 }
 
-/**
- * Agents report model-specific options only for the session's current model, so the
- * probe opens each requested model once in its session to read them.
- */
-export interface AcpRegistryModelDiscovery {
-  /**
-   * Publishes the probe result with what discovery has learned so far and answers the models
-   * still to open, in priority order; asked again after each batch until none are left.
-   */
-  readonly onProbed: (
-    result: AcpRegistryConfigurationProbeResult,
-  ) => Effect.Effect<ReadonlyArray<string>>;
-  readonly onDiscovered: (configuration: AcpRegistryLiveConfiguration) => Effect.Effect<void>;
-}
-
-export interface AcpRegistryConfigurationProbeInput {
+export interface AcpRegistryManagementInput {
   readonly instanceId: ProviderInstanceId;
   readonly settings: AcpRegistrySettings;
   readonly cwd: string;
   readonly environment: NodeJS.ProcessEnv;
-  readonly modelDiscovery?: AcpRegistryModelDiscovery;
 }
-
-type AcpRegistryManagementInput = AcpRegistryConfigurationProbeInput;
-
-export interface AcpRegistryConfigurationProbeResult {
-  readonly probe: AcpRegistryProbeResult;
-  readonly slashCommands: ReadonlyArray<ServerProviderSlashCommand>;
-  readonly skills: ReadonlyArray<ServerProviderSkill>;
-  readonly modelsFromModelSelect?: boolean;
-}
-
-export type AcpRegistryConfigurationProbe<Requirements = never> = (
-  input: AcpRegistryConfigurationProbeInput,
-) => Effect.Effect<AcpRegistryConfigurationProbeResult, AcpRegistryOperationError, Requirements>;
-
-const discoverAcpRegistryModelOptions = Effect.fn("AcpRegistryProbe.discoverModelOptions")(
-  function* (
-    runtime: AcpSessionRuntime.AcpSessionRuntime["Service"],
-    originalModelId: string | null,
-    result: AcpRegistryConfigurationProbeResult,
-    discovery: AcpRegistryModelDiscovery,
-  ) {
-    const modelOption = findModelConfigOption(yield* runtime.getConfigOptions);
-    if (modelOption === undefined || originalModelId === null) return;
-    const offered = new Set(flattenSelectChoices(modelOption.options).map(({ value }) => value));
-    const attempted = new Set([originalModelId]);
-    const discoverBatches = Effect.gen(function* () {
-      // Each answer is a bounded batch; asking again after it publishes progress and
-      // continues, and every model is tried at most once per probe.
-      while (true) {
-        const modelIds = (yield* discovery.onProbed(result))
-          .filter((modelId) => !attempted.has(modelId) && offered.has(modelId))
-          .slice(0, MODEL_DISCOVERY_BATCH_SIZE);
-        if (modelIds.length === 0) return;
-        for (const modelId of modelIds) attempted.add(modelId);
-        const finished = yield* Effect.forEach(
-          modelIds,
-          (modelId) =>
-            runtime.setConfigOption(modelOption.id, modelId).pipe(
-              Effect.andThen(Effect.all([runtime.getConfigOptions, runtime.getModeState])),
-              Effect.flatMap(([configOptions, modeState]) => {
-                const configuration = normalizeAcpRegistryLiveConfiguration(
-                  configOptions,
-                  modeState,
-                );
-                return configuration.currentModelId === modelId
-                  ? discovery.onDiscovered(configuration)
-                  : Effect.void;
-              }),
-              // A model the agent refuses keeps no options; the rest still count.
-              Effect.ignore,
-            ),
-          { discard: true },
-        ).pipe(Effect.timeoutOption(MODEL_DISCOVERY_BATCH_TIMEOUT));
-        // An agent too slow for one batch is left for a later probe.
-        if (Option.isNone(finished)) return;
-      }
-    });
-    yield* discoverBatches.pipe(
-      // Some agents save the selected model as the user's default. A switch that timed out
-      // may still have landed while the runtime reports the original, so always resend.
-      Effect.ensuring(
-        Effect.suspend(() =>
-          attempted.size === 1
-            ? Effect.void
-            : runtime
-                .setConfigOption(modelOption.id, originalModelId, { resendCurrentValue: true })
-                .pipe(Effect.timeoutOption(PROBE_SESSION_DELETE_TIMEOUT), Effect.ignore),
-        ),
-      ),
-    );
-  },
-);
-
-const isolateDeepSeekProbeHistory = Effect.fn("AcpRegistryProbe.isolateDeepSeekProbeHistory")(
-  function* (commandPath: string, spawn: AcpSessionRuntime.AcpSpawnInput) {
-    const executable = (commandPath || spawn.command).split(/[\\/]/u).at(-1) ?? "";
-    if (!/^dsh(?:\.cmd|\.exe)?$/iu.test(executable)) return spawn;
-
-    const argumentSeparator = spawn.args.indexOf("--");
-    const launcherArgs =
-      argumentSeparator === -1 ? spawn.args : spawn.args.slice(0, argumentSeparator);
-    const usesAcpProfile =
-      launcherArgs[0] === "acp" ||
-      launcherArgs.includes("--profile=acp") ||
-      launcherArgs.some((arg, index) => arg === "--profile" && launcherArgs[index + 1] === "acp");
-    if (!usesAcpProfile) return spawn;
-
-    // DeepSeek persists session/new before any prompt and does not advertise session/delete.
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-dsh-acp-probe-" });
-    const patchPath = path.join(directory, "probe.json");
-    const patch = yield* encodeJson([
-      { id: "session-persistence-jsonl", config: { root: path.join(directory, "sessions") } },
-      { id: "session-projection-cache", disabled: true },
-    ]);
-    yield* fs.writeFileString(patchPath, patch);
-    return {
-      ...spawn,
-      args: [...launcherArgs, "--patch", patchPath, ...spawn.args.slice(launcherArgs.length)],
-    };
-  },
-);
-
-export const probeAcpRegistryConfiguration = Effect.fn("AcpRegistryProbe.probeConfiguration")(
-  function* (input: AcpRegistryConfigurationProbeInput) {
-    const catalog = yield* AcpRegistrySupport.AcpRegistryCatalog;
-    const probeTimeoutMs = resolveProviderProbeTimeoutMs(
-      "acp_registry",
-      PROBE_TIMEOUT_MS,
-      input.environment,
-    );
-    const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const random = yield* SecureRandom.SecureRandom;
-    const pty = yield* Effect.serviceOption(PtyAdapter.PtyAdapter);
-
-    // Downloads and package installs have their own bounded timeouts inside AcpRegistryCatalog.
-    const resolved = yield* catalog
-      .resolve(input.settings, input.cwd, input.environment)
-      .pipe(Effect.mapError(AcpRegistrySupport.toAcpRegistryOperationError));
-
-    const openSession = Effect.gen(function* () {
-      const spawn = yield* isolateDeepSeekProbeHistory(
-        input.settings.commandPath,
-        resolved.spawn,
-      ).pipe(
-        Effect.mapError(
-          (cause) =>
-            new AcpRegistryOperationError({
-              reason: "probe_failed",
-              message: "Could not prepare temporary history for the DeepSeek Harness probe.",
-              cause,
-            }),
-        ),
-      );
-      const authMethodsRef = yield* Ref.make<ReadonlyArray<AcpRegistryProbeAuthMethod>>([]);
-      const authActionRef = yield* Ref.make<AcpRegistryUrlAuthAction | undefined>(undefined);
-      const runtimeCoordinator = yield* Effect.serviceOption(
-        AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator,
-      );
-      const runtimeContext = yield* Layer.build(
-        AcpSessionRuntime.layer({
-          spawn,
-          cwd: input.cwd,
-          clientCapabilities: {
-            auth: { terminal: Option.isSome(pty) },
-            elicitation: { url: {} },
-            fs: { readTextFile: false, writeTextFile: false },
-            terminal: false,
-          },
-          clientInfo: { name: "t3-code-provider-test", version: "0.0.0" },
-          authenticateOnAuthRequired: false,
-          onInitialized: (initializeResult) =>
-            Ref.set(
-              authMethodsRef,
-              normalizeAcpRegistryAuthMethods(initializeResult.authMethods, {
-                command: resolved.spawn.command,
-                args: resolved.spawn.args,
-              }),
-            ),
-          ...(input.settings.authMethodId ? { authMethodId: input.settings.authMethodId } : {}),
-        }).pipe(
-          Layer.provide(
-            Layer.mergeAll(
-              Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, childProcessSpawner),
-              Layer.succeed(SecureRandom.SecureRandom, random),
-            ),
-          ),
-        ),
-      );
-      const runtime = yield* Effect.service(AcpSessionRuntime.AcpSessionRuntime).pipe(
-        Effect.provide(runtimeContext),
-      );
-      const commandsRef = yield* Ref.make<AcpRegistryAvailableCommands>(
-        emptyAcpRegistryAvailableCommands(),
-      );
-      const commandsAdvertised = yield* Deferred.make<void>();
-      const configOptionsRef = yield* Ref.make<
-        ReadonlyArray<EffectAcpSchema.SessionConfigOption> | undefined
-      >(undefined);
-      const modelsAdvertised = yield* Deferred.make<void>();
-      yield* runtime.handleElicitation((request) =>
-        Effect.gen(function* () {
-          if (
-            request.mode !== "url" ||
-            !("url" in request) ||
-            !("elicitationId" in request) ||
-            typeof request.url !== "string" ||
-            typeof request.elicitationId !== "string"
-          ) {
-            return { action: "decline" } as const;
-          }
-          const url = normalizeAcpRegistryWebUrl(request.url);
-          const elicitationId = boundedOpaqueValue(request.elicitationId, MAX_ID_LENGTH);
-          if (url === undefined || elicitationId === undefined) {
-            return { action: "decline" } as const;
-          }
-          const action: AcpRegistryUrlAuthAction = {
-            elicitationId,
-            url,
-            message: boundedText(request.message, MAX_DESCRIPTION_LENGTH),
-          };
-          yield* Ref.set(authActionRef, action);
-          const accepted = yield* Option.match(runtimeCoordinator, {
-            onNone: () => Effect.succeed(false),
-            onSome: (coordinator) => coordinator.requestUrlAuthentication(input.instanceId, action),
-          });
-          return accepted ? ({ action: "accept" } as const) : ({ action: "decline" } as const);
-        }),
-      );
-      yield* runtime.handleSessionUpdate((notification) => {
-        const update = notification.update;
-        if (update.sessionUpdate === "available_commands_update") {
-          return Ref.set(commandsRef, normalizeAcpRegistryCommands(update.availableCommands)).pipe(
-            Effect.andThen(Deferred.succeed(commandsAdvertised, undefined)),
-            Effect.asVoid,
-          );
-        }
-        if (update.sessionUpdate === "config_option_update") {
-          const hasAdvertisedModels = acpRegistryAdvertisesModelCatalog(update.configOptions);
-          return Ref.set(configOptionsRef, update.configOptions).pipe(
-            Effect.andThen(
-              hasAdvertisedModels
-                ? Deferred.succeed(modelsAdvertised, undefined).pipe(Effect.asVoid)
-                : Effect.void,
-            ),
-          );
-        }
-        return Effect.void;
-      });
-      const startResult = yield* Effect.result(runtime.start());
-      if (Result.isFailure(startResult)) {
-        return yield* acpRegistryProbeFailure(
-          startResult.failure,
-          yield* Ref.get(authMethodsRef),
-          yield* Ref.get(authActionRef),
-        );
-      }
-      const started = startResult.success;
-      // Agents that persist sessions (OpenCode) would otherwise keep one empty session per probe.
-      // The runtime only sends session/delete when the agent advertises it.
-      yield* Effect.addFinalizer(() =>
-        runtime
-          .deleteSession(started.sessionId)
-          .pipe(Effect.timeoutOption(PROBE_SESSION_DELETE_TIMEOUT), Effect.ignore),
-      );
-      const hasInitialModels = acpRegistryAdvertisesModelCatalog(
-        started.sessionSetupResult.configOptions,
-        started.sessionSetupResult.models,
-      );
-
-      yield* Effect.all(
-        [
-          hasInitialModels
-            ? Effect.void
-            : Deferred.await(modelsAdvertised).pipe(
-                Effect.timeoutOption(MODEL_ADVERTISEMENT_GRACE),
-              ),
-          Deferred.await(commandsAdvertised).pipe(
-            Effect.timeoutOption(COMMAND_ADVERTISEMENT_GRACE),
-          ),
-        ],
-        { concurrency: "unbounded" },
-      );
-
-      // config_option_update replaces the full option set, so an empty notice is authoritative.
-      const liveConfiguration = normalizeAcpRegistryLiveConfiguration(
-        (yield* Ref.get(configOptionsRef)) ?? (yield* runtime.getConfigOptions),
-        (yield* runtime.getModeState) ?? parseSessionModeState(started.sessionSetupResult),
-        started.sessionSetupResult.models,
-      );
-
-      return {
-        resolved,
-        started,
-        commands: yield* Ref.get(commandsRef),
-        liveConfiguration,
-        runtime,
-      };
-    }).pipe(
-      Effect.timeoutOrElse({
-        duration: probeTimeoutMs,
-        orElse: () =>
-          Effect.fail(
-            new AcpRegistryOperationError({
-              reason: "probe_failed",
-              message: `The ACP agent did not create a test session within ${probeTimeoutMs / 1_000} seconds. Agent startup may be slow; this check retries on the next provider refresh.`,
-            }),
-          ),
-      }),
-    );
-    return yield* Effect.gen(function* () {
-      const session = yield* openSession;
-      const result: AcpRegistryConfigurationProbeResult = {
-        probe: acpRegistryProbeResult(
-          input.instanceId,
-          session.started,
-          session.resolved.agent?.icon ?? null,
-          {
-            command: session.resolved.spawn.command,
-            args: session.resolved.spawn.args,
-          },
-          session.liveConfiguration,
-        ),
-        slashCommands: session.commands.slashCommands,
-        skills: session.commands.skills,
-        modelsFromModelSelect: session.liveConfiguration.modelsFromModelSelect === true,
-      };
-      // Runs in the probe session before it is deleted, outside the setup deadline.
-      if (input.modelDiscovery !== undefined) {
-        yield* discoverAcpRegistryModelOptions(
-          session.runtime,
-          session.liveConfiguration.currentModelId,
-          result,
-          input.modelDiscovery,
-        );
-      }
-      return result;
-    }).pipe(
-      Effect.mapError((error) =>
-        error._tag === "AcpRegistryOperationError" ? error : acpRegistryProbeFailure(error),
-      ),
-    );
-  },
-  Effect.scoped,
-);
 
 const MANAGEMENT_TIMEOUT = Duration.seconds(60);
 
@@ -750,9 +369,6 @@ export const makeAcpRegistryManagementRuntime = Effect.fn("AcpRegistryProbe.make
     const catalog = yield* AcpRegistrySupport.AcpRegistryCatalog;
     const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const random = yield* SecureRandom.SecureRandom;
-    const runtimeCoordinator = yield* Effect.serviceOption(
-      AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator,
-    );
     const resolved = yield* catalog
       .resolve(input.settings, input.cwd, input.environment)
       .pipe(Effect.mapError(AcpRegistrySupport.toAcpRegistryOperationError));
@@ -761,14 +377,11 @@ export const makeAcpRegistryManagementRuntime = Effect.fn("AcpRegistryProbe.make
         spawn: resolved.spawn,
         cwd: input.cwd,
         clientCapabilities: {
-          auth: { terminal: false },
-          elicitation: { url: {} },
           fs: { readTextFile: false, writeTextFile: false },
           terminal: false,
         },
         clientInfo: { name: "t3-code-session-manager", version: "0.0.0" },
         authenticateOnAuthRequired: false,
-        ...(input.settings.authMethodId ? { authMethodId: input.settings.authMethodId } : {}),
       }).pipe(
         Layer.provide(
           Layer.mergeAll(
@@ -781,46 +394,12 @@ export const makeAcpRegistryManagementRuntime = Effect.fn("AcpRegistryProbe.make
     const runtime = yield* Effect.service(AcpSessionRuntime.AcpSessionRuntime).pipe(
       Effect.provide(runtimeContext),
     );
-    yield* runtime.handleElicitation((request) =>
-      Effect.gen(function* () {
-        if (
-          request.mode !== "url" ||
-          !("url" in request) ||
-          !("elicitationId" in request) ||
-          typeof request.url !== "string" ||
-          typeof request.elicitationId !== "string"
-        ) {
-          return { action: "decline" } as const;
-        }
-        const url = normalizeAcpRegistryWebUrl(request.url);
-        const elicitationId = boundedOpaqueValue(request.elicitationId, MAX_ID_LENGTH);
-        if (url === undefined || elicitationId === undefined) {
-          return { action: "decline" } as const;
-        }
-        const action: AcpRegistryUrlAuthAction = {
-          elicitationId,
-          url,
-          message: boundedText(request.message, MAX_DESCRIPTION_LENGTH),
-        };
-        const accepted = yield* Option.match(runtimeCoordinator, {
-          onNone: () => Effect.succeed(false),
-          onSome: (coordinator) => coordinator.requestUrlAuthentication(input.instanceId, action),
-        });
-        return accepted ? ({ action: "accept" } as const) : ({ action: "decline" } as const);
-      }),
-    );
     return runtime;
   },
 );
 
 function managementFailure(
-  operation:
-    | "list"
-    | "delete"
-    | "providers_list"
-    | "providers_set"
-    | "providers_disable"
-    | "logout",
+  operation: "list" | "delete",
   error: EffectAcpErrors.AcpError | AcpRegistryOperationError,
 ): AcpRegistryOperationError {
   if (error._tag === "AcpRegistryOperationError") return error;
@@ -839,35 +418,16 @@ function managementFailure(
         cause: error,
       });
     }
-    if (operation.startsWith("providers_")) {
-      return new AcpRegistryOperationError({
-        reason: "providers_unsupported",
-        message: "The ACP agent does not advertise provider configuration.",
-        cause: error,
-      });
-    }
-    return new AcpRegistryOperationError({
-      reason: "logout_unsupported",
-      message: "The ACP agent does not advertise logout.",
-      cause: error,
-    });
   }
   const classified = acpRegistryProbeFailure(error);
   if (classified.reason === "authentication_failed") return classified;
-  const failure =
-    operation === "delete"
-      ? { reason: "session_delete_failed" as const, message: "Could not delete the ACP session." }
-      : operation === "providers_list"
-        ? { reason: "providers_list_failed" as const, message: "Could not list ACP providers." }
-        : operation === "providers_set" || operation === "providers_disable"
-          ? {
-              reason: "provider_configuration_failed" as const,
-              message: "Could not update the ACP provider configuration.",
-            }
-          : undefined;
-  return failure === undefined
-    ? classified
-    : new AcpRegistryOperationError({ ...failure, cause: error });
+  return operation === "delete"
+    ? new AcpRegistryOperationError({
+        reason: "session_delete_failed",
+        message: "Could not delete the ACP session.",
+        cause: error,
+      })
+    : classified;
 }
 
 export const listAcpRegistrySessions = Effect.fn("AcpRegistryProbe.listSessions")(
@@ -959,126 +519,5 @@ export const deleteAcpRegistrySession = Effect.fn("AcpRegistryProbe.deleteSessio
           ),
       }),
       Effect.mapError((error) => managementFailure("delete", error)),
-    ),
-);
-
-export const listAcpRegistryProviders = Effect.fn("AcpRegistryProbe.listProviders")(
-  function* (input: AcpRegistryManagementInput) {
-    const runtime = yield* makeAcpRegistryManagementRuntime(input);
-    const listed = yield* runtime.listProviders;
-    return AcpRegistryListProvidersResult.make({
-      providers: listed.providers.slice(0, 64).flatMap((provider) => {
-        const providerId = boundedOpaqueValue(provider.providerId, 256);
-        if (providerId === undefined) return [];
-        const supported = provider.supported
-          .flatMap((protocol) => {
-            const value = boundedOpaqueValue(protocol, 64);
-            return value === undefined ? [] : [value];
-          })
-          .slice(0, 16);
-        const current = provider.current;
-        const currentApiType =
-          current == null ? undefined : boundedOpaqueValue(current.apiType, 64);
-        const currentBaseUrl =
-          current == null ? undefined : normalizeAcpRegistryWebUrl(current.baseUrl);
-        return [
-          {
-            providerId,
-            supported,
-            required: provider.required,
-            current:
-              currentApiType === undefined || currentBaseUrl === undefined
-                ? null
-                : { apiType: currentApiType, baseUrl: currentBaseUrl },
-          },
-        ];
-      }),
-    });
-  },
-  (effect) =>
-    effect.pipe(
-      Effect.scoped,
-      Effect.timeoutOrElse({
-        duration: MANAGEMENT_TIMEOUT,
-        orElse: () =>
-          Effect.fail(
-            new AcpRegistryOperationError({
-              reason: "providers_list_failed",
-              message: "The ACP provider list request timed out.",
-            }),
-          ),
-      }),
-      Effect.mapError((error) => managementFailure("providers_list", error)),
-    ),
-);
-
-export const setAcpRegistryProvider = Effect.fn("AcpRegistryProbe.setProvider")(
-  function* (input: AcpRegistryManagementInput & EffectAcpSchema.SetProviderRequest) {
-    const runtime = yield* makeAcpRegistryManagementRuntime(input);
-    yield* runtime.setProvider({
-      providerId: input.providerId,
-      apiType: input.apiType,
-      baseUrl: input.baseUrl,
-      ...(input.headers === undefined ? {} : { headers: input.headers }),
-    });
-  },
-  (effect) =>
-    effect.pipe(
-      Effect.scoped,
-      Effect.timeoutOrElse({
-        duration: MANAGEMENT_TIMEOUT,
-        orElse: () =>
-          Effect.fail(
-            new AcpRegistryOperationError({
-              reason: "provider_configuration_failed",
-              message: "The ACP provider configuration request timed out.",
-            }),
-          ),
-      }),
-      Effect.mapError((error) => managementFailure("providers_set", error)),
-    ),
-);
-
-export const disableAcpRegistryProvider = Effect.fn("AcpRegistryProbe.disableProvider")(
-  function* (input: AcpRegistryManagementInput & { readonly providerId: string }) {
-    const runtime = yield* makeAcpRegistryManagementRuntime(input);
-    yield* runtime.disableProvider(input.providerId);
-  },
-  (effect) =>
-    effect.pipe(
-      Effect.scoped,
-      Effect.timeoutOrElse({
-        duration: MANAGEMENT_TIMEOUT,
-        orElse: () =>
-          Effect.fail(
-            new AcpRegistryOperationError({
-              reason: "provider_configuration_failed",
-              message: "The ACP provider disable request timed out.",
-            }),
-          ),
-      }),
-      Effect.mapError((error) => managementFailure("providers_disable", error)),
-    ),
-);
-
-export const logoutAcpRegistry = Effect.fn("AcpRegistryProbe.logout")(
-  function* (input: AcpRegistryManagementInput) {
-    const runtime = yield* makeAcpRegistryManagementRuntime(input);
-    yield* runtime.logout;
-  },
-  (effect) =>
-    effect.pipe(
-      Effect.scoped,
-      Effect.timeoutOrElse({
-        duration: MANAGEMENT_TIMEOUT,
-        orElse: () =>
-          Effect.fail(
-            new AcpRegistryOperationError({
-              reason: "probe_failed",
-              message: "The ACP logout request timed out.",
-            }),
-          ),
-      }),
-      Effect.mapError((error) => managementFailure("logout", error)),
     ),
 );

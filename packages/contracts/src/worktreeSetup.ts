@@ -13,13 +13,7 @@ export const WORKTREE_SETUP_DETAIL_MAX_LENGTH = 200;
 export const WORKTREE_SETUP_TAIL_LINE_MAX_LENGTH = 400;
 export const WORKTREE_SETUP_ERROR_MAX_LENGTH = 1000;
 
-export const WorktreeSetupStageId = Schema.Literals([
-  "fetch",
-  "checkout",
-  "submodules",
-  "setup-script",
-  "agent",
-]);
+export const WorktreeSetupStageId = Schema.Literals(["checkout", "setup-script", "agent"]);
 export type WorktreeSetupStageId = typeof WorktreeSetupStageId.Type;
 
 export const WorktreeSetupStageStatus = Schema.Literals([
@@ -88,21 +82,15 @@ export const WorktreeSetupCancelResult = Schema.Struct({
 export type WorktreeSetupCancelResult = typeof WorktreeSetupCancelResult.Type;
 
 export const WORKTREE_SETUP_STAGE_ORDER: ReadonlyArray<WorktreeSetupStageId> = [
-  "fetch",
   "checkout",
-  "submodules",
   "setup-script",
   "agent",
 ];
 
 export function worktreeSetupStageLabel(id: WorktreeSetupStageId): string {
   switch (id) {
-    case "fetch":
-      return "Fetch base branch";
     case "checkout":
       return "Check out files";
-    case "submodules":
-      return "Init submodules";
     case "setup-script":
       return "Run setup script";
     case "agent":

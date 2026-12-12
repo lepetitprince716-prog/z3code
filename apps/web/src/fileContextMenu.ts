@@ -7,9 +7,10 @@ import {
   type EnvironmentId,
   type ContextMenuSource,
 } from "@t3tools/contracts";
-
-import { contextMenuSourceOf } from "./contextMenuSource";
-import { joinDiffFilePath, resolveDiffPathForWorkspace } from "./diffFileActions";
+import {
+  joinWorkspaceFilePath,
+  resolveRepositoryPathForWorkspace,
+} from "./components/files/workspaceFilePaths";
 import {
   revealInFileExplorerLabelForKind,
   revealInFileExplorerLabelForOs,
@@ -48,7 +49,7 @@ export interface FileContextMenuTarget {
 }
 
 function resolveFileContextMenuAbsolutePath(target: FileContextMenuTarget): string | null {
-  const workspaceFilePath = resolveDiffPathForWorkspace({
+  const workspaceFilePath = resolveRepositoryPathForWorkspace({
     filePath: target.filePath,
     workspaceRoot: target.workspaceRoot,
     repositoryRoot: target.repositoryRoot,
@@ -59,7 +60,7 @@ function resolveFileContextMenuAbsolutePath(target: FileContextMenuTarget): stri
       ? workspaceFilePath
       : null;
   }
-  return joinDiffFilePath(target.workspaceRoot, workspaceFilePath);
+  return joinWorkspaceFilePath(target.workspaceRoot, workspaceFilePath);
 }
 
 const EDITOR_LABEL_BY_ID = new Map(EDITORS.map((editor) => [editor.id, editor.label]));
@@ -224,19 +225,5 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
     capabilities,
     activate,
     show,
-  };
-}
-
-export function useFileContextMenuHandler(environmentId: EnvironmentId | null) {
-  const contextMenu = useFileContextMenu(environmentId);
-  return (
-    target: FileContextMenuTarget,
-    event?: Pick<MouseEvent, "type" | "button" | "detail" | "clientX" | "clientY">,
-  ) => {
-    void contextMenu.show(
-      target,
-      event ? { x: event.clientX, y: event.clientY } : undefined,
-      event ? contextMenuSourceOf(event) : undefined,
-    );
   };
 }

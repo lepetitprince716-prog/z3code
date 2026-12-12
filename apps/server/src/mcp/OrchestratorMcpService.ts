@@ -75,12 +75,7 @@ import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2Pe
 import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
-import { threadPullRequestUpdatedAtMs } from "@t3tools/shared/threadPullRequests";
 import { MCP_TOOL_RESULT_MAX_BYTES } from "@t3tools/shared/toolOutput";
-import {
-  normalizeThreadPullRequestKey,
-  visibleThreadPullRequests,
-} from "../sourceControl/threadPullRequests.ts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -138,11 +133,9 @@ import {
 import * as SpawnGroup from "./spawnGroup.ts";
 import * as Metrics from "../observability/Metrics.ts";
 import {
-  interactionModeRank,
   refuseAgentModePick,
   resolveInteractionMode,
   resolveRuntimeMode,
-  runtimeModeRank,
   taskPrompt,
 } from "./delegatedTaskModes.ts";
 import {
@@ -177,7 +170,6 @@ const DEFAULT_THREAD_RUN_LIMIT = 10;
 const DEFAULT_THREAD_ITEM_MAX_CHARS = 500;
 const THREAD_READ_TRUNCATED_NOTE =
   "Some items are cut off (`textTruncated`). For the rest, raise `maxCharsPerItem`, or read again with that `itemId` and `textOffset=nextTextOffset`.";
-const THREAD_PULL_REQUEST_PREVIEW_LIMIT = 5;
 
 const titleGraphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
@@ -319,7 +311,7 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function scheduledTaskSummary(task: ScheduledTask, mayRun: boolean): OrchestratorMcpScheduledTask {
+function scheduledTaskSummary(task: ScheduledTask): OrchestratorMcpScheduledTask {
   return {
     scheduledTaskId: task.id,
     title: task.title,
@@ -331,22 +323,18 @@ function scheduledTaskSummary(task: ScheduledTask, mayRun: boolean): Orchestrato
     schedule: task.schedule,
     nextRunAt: task.nextRunAt,
     lastRunStatus: task.lastRunStatus,
-    ...(task.webhook?.url == null || !mayRun || task.blockedByPolicy !== undefined
-      ? {}
-      : { webhookUrl: task.webhook.url }),
     ...(task.webhook === undefined
       ? {}
       : { webhookSignature: task.webhook.hasSecret ? "set" : "none" }),
-    ...(task.blockedByPolicy === undefined ? {} : { blockedByPolicy: task.blockedByPolicy }),
   };
 }
 
 /**
- * Large catalogs (OpenCode, Cursor, Pi) can list hundreds of models, so agents
+ * Large catalogs (OpenCode and Pi) can list hundreds of models, so agents
  * get a short list by default and search for the rest. These providers have
  * small official catalogs, so all their current models are listed.
  */
-const FULL_CATALOG_DRIVERS: ReadonlySet<string> = new Set(["codex", "claudeAgent", "muse"]);
+const FULL_CATALOG_DRIVERS: ReadonlySet<string> = new Set(["codex", "claudeAgent"]);
 const LISTED_MODEL_LIMIT = 8;
 
 /**
@@ -505,9 +493,13 @@ export const modelCatalogSwitchedByOptions = (
   );
 };
 
-/** A provider that lists no models accepts any slug. */
+/** A provider with no complete list lets its CLI validate the requested model. */
 export const requireAdvertisedModel = (provider: ServerProvider, model: string) => {
-  if (provider.models.length === 0 || advertisedModel(provider, model) !== undefined) {
+  if (
+    provider.modelsIncomplete === true ||
+    provider.models.length === 0 ||
+    advertisedModel(provider, model) !== undefined
+  ) {
     return Effect.void;
   }
   const updateRequired = provider.updateRequiredModels?.find(
@@ -1026,41 +1018,6 @@ function threadBackgroundWork(
   };
 }
 
-function threadPullRequests(
-  links: OrchestrationV2ThreadShell["pullRequests"],
-  includeLinks = true,
-): Pick<
-  OrchestratorMcpThreadListItem,
-  "pullRequests" | "pullRequestCount" | "openPullRequestCount"
-> {
-  const visible = visibleThreadPullRequests(links ?? []);
-  if (!includeLinks) return { pullRequestCount: visible.length };
-  const open = visible.filter(
-    (link) => link.snapshot?.state !== "merged" && link.snapshot?.state !== "closed",
-  );
-  return {
-    pullRequests: open
-      .toSorted(
-        (left, right) =>
-          Number(right.watch !== undefined) - Number(left.watch !== undefined) ||
-          threadPullRequestUpdatedAtMs(right) - threadPullRequestUpdatedAtMs(left),
-      )
-      .slice(0, THREAD_PULL_REQUEST_PREVIEW_LIMIT)
-      .map((link) => ({
-        host: normalizeThreadPullRequestKey(link).host,
-        repository: link.repository,
-        number: link.number,
-        url: link.url,
-        source: link.source,
-        state: link.snapshot?.state ?? null,
-        watching: link.watch !== undefined,
-        watchStartedAt: link.watch?.startedAt ?? null,
-      })),
-    pullRequestCount: visible.length,
-    openPullRequestCount: open.length,
-  };
-}
-
 // Awaited background work keeps a thread live after its turn ends, as auto-settle and the sidebar treat it.
 function threadStatus(shell: OrchestrationV2ThreadShell): OrchestratorMcpThreadListItem["status"] {
   if (shell.activityRunStatus != null) return shell.activityRunStatus;
@@ -1096,8 +1053,6 @@ function listItemFromShell(
     model: shell.modelSelection.model,
     runtimeMode: shell.runtimeMode,
     interactionMode: shell.interactionMode,
-    linkedPullRequest: shell.linkedPullRequest ?? null,
-    ...threadPullRequests(shell.pullRequests),
     ...threadSettlement(shell),
     ...threadSnooze(shell, nowMs),
     pinned: shell.pinnedAt != null,
@@ -1133,7 +1088,6 @@ function threadDetail(
   itemCount: number,
   shell: OrchestrationV2ThreadShell,
   nowMs: number,
-  firstPage: boolean,
 ): OrchestratorMcpThreadDetail {
   return {
     threadId: projection.thread.id,
@@ -1149,8 +1103,6 @@ function threadDetail(
     model: projection.thread.modelSelection.model,
     runtimeMode: projection.thread.runtimeMode,
     interactionMode: projection.thread.interactionMode,
-    linkedPullRequest: projection.thread.linkedPullRequest ?? null,
-    ...threadPullRequests(projection.thread.pullRequests, firstPage),
     titleRegeneration:
       projection.thread.titleRegeneration === undefined ||
       projection.thread.titleRegeneration === null
@@ -1765,15 +1717,6 @@ const make = Effect.gen(function* () {
           Effect.orElseSucceed(() => undefined),
         );
 
-  const scanWorkspace = (instanceId: ServerProvider["instanceId"], cwd: string) =>
-    projects
-      .workspaceScanDirectory(cwd)
-      .pipe(
-        Effect.flatMap((scanCwd) =>
-          providerRegistry.refreshWorkspaceSnapshot({ instanceId, cwd, scanCwd }),
-        ),
-      );
-
   const loadOrchestrationCapableInstanceIds = () =>
     providerAdapters.list().pipe(Effect.map((instanceIds) => new Set(instanceIds)));
 
@@ -1808,16 +1751,13 @@ const make = Effect.gen(function* () {
       Effect.catchIf(
         (error) => error.code === "provider_unavailable" || error.code === "model_unavailable",
         () =>
-          (input.cwd === undefined
-            ? providerRegistry.refreshInstance(instanceId)
-            : providerRegistry
-                .refreshInstance(instanceId)
-                .pipe(Effect.andThen(scanWorkspace(instanceId, input.cwd)))
-          ).pipe(
-            Effect.flatMap((providers) =>
-              resolveTarget({ ...input, providers: withWorkspaceModels(providers, input.cwd) }),
+          providerRegistry
+            .refreshInstance(instanceId)
+            .pipe(
+              Effect.flatMap((providers) =>
+                resolveTarget({ ...input, providers: withWorkspaceModels(providers, input.cwd) }),
+              ),
             ),
-          ),
       ),
     );
   };
@@ -2501,7 +2441,6 @@ const make = Effect.gen(function* () {
     return {
       type: "worktree" as const,
       baseRef: yield* resolveScheduledTaskBaseRef(workspaceRoot),
-      startFromOrigin: true,
     };
   });
 
@@ -2513,46 +2452,6 @@ const make = Effect.gen(function* () {
         .getThreadShell(task.threadId)
         .pipe(Effect.mapError(threadManagementFailure));
       return bound === null || bound.deletedAt !== null ? modes : [...modes, bound];
-    },
-  );
-
-  const withinLimits = (
-    limits: {
-      readonly runtimeMode: RuntimeMode;
-      readonly interactionMode: ProviderInteractionMode;
-    },
-    modes: { readonly runtimeMode: RuntimeMode; readonly interactionMode: ProviderInteractionMode },
-  ) =>
-    runtimeModeRank(modes.runtimeMode) <= runtimeModeRank(limits.runtimeMode) &&
-    interactionModeRank(modes.interactionMode) <= interactionModeRank(limits.interactionMode);
-
-  /**
-   * Creation returns a webhook URL only to callers allowed to start its runs: never a read-only
-   * client, and a thread caller only with a live turn at modes covering every mode the task runs at.
-   */
-  const summarizeScheduledTask = Effect.fn("OrchestratorMcpService.summarizeScheduledTask")(
-    function* (
-      scope: McpInvocationScope,
-      caller: {
-        readonly parent: Pick<OrchestrationV2ThreadProjection, "thread" | "runs"> | undefined;
-        readonly limits: {
-          readonly runtimeMode: RuntimeMode;
-          readonly interactionMode: ProviderInteractionMode;
-        };
-      },
-      task: ScheduledTask,
-    ) {
-      const live =
-        caller.parent === undefined
-          ? scope.client?.access !== "read-only"
-          : Exit.isSuccess(yield* Effect.exit(assertLiveCaller(scope, caller.parent)));
-      const modes = yield* scheduledTaskRunModes(task).pipe(Effect.option);
-      return scheduledTaskSummary(
-        task,
-        live &&
-          Option.isSome(modes) &&
-          modes.value.every((mode) => withinLimits(caller.limits, mode)),
-      );
     },
   );
 
@@ -2671,7 +2570,7 @@ const make = Effect.gen(function* () {
             failure("orchestration_error", `Could not schedule task: ${error.message}`),
           ),
         );
-      return yield* summarizeScheduledTask(scope, { parent, limits }, task);
+      return scheduledTaskSummary(task);
     }),
     listScheduledTasks: Effect.fn("OrchestratorMcpService.listScheduledTasks")(
       function* (scope, input) {
@@ -2691,7 +2590,7 @@ const make = Effect.gen(function* () {
                 (projectId === undefined || task.projectId === projectId) &&
                 (input.scheduledTaskId === undefined || task.id === input.scheduledTaskId),
             )
-            .map((task) => scheduledTaskSummary(task, false)),
+            .map((task) => scheduledTaskSummary(task)),
         };
       },
     ),
@@ -2769,7 +2668,7 @@ const make = Effect.gen(function* () {
               failure("orchestration_error", `Could not update scheduled task: ${error.message}`),
             ),
           );
-        return scheduledTaskSummary(task, false);
+        return scheduledTaskSummary(task);
       },
     ),
     deleteScheduledTask: Effect.fn("OrchestratorMcpService.deleteScheduledTask")(
@@ -2935,7 +2834,7 @@ const make = Effect.gen(function* () {
       );
       if (Option.isSome(answered) && answered.value.kind === "cancelled_in_run") {
         // Let fast steers reach the provider before returning cancelled; bounded so adapters
-        // whose steer waits on tool return (ACP, Cursor) never stall.
+        // whose steer waits on tool return (ACP) never stall.
         yield* threadManagement
           .awaitActiveSteerDelivery(threadId)
           .pipe(Effect.timeoutOption(Duration.millis(SECRET_REQUEST_STEER_DELIVERY_WAIT_MS)));
@@ -3008,24 +2907,7 @@ const make = Effect.gen(function* () {
         { concurrency: "unbounded", discard: true },
       );
       const machineProviders = unhealthy.length > 0 ? yield* loadProviders : cachedProviders;
-      const unscanned =
-        cwd === undefined
-          ? []
-          : machineProviders.filter(
-              (provider) =>
-                provider.enabled &&
-                !provider.workspaceSnapshots?.some((snapshot) => snapshot.cwd === cwd),
-            );
-      if (cwd !== undefined && unscanned.length > 0) {
-        yield* Effect.forEach(unscanned, (provider) => scanWorkspace(provider.instanceId, cwd), {
-          concurrency: "unbounded",
-          discard: true,
-        });
-      }
-      const providers = withWorkspaceModels(
-        unscanned.length > 0 ? yield* loadProviders : machineProviders,
-        cwd,
-      );
+      const providers = withWorkspaceModels(machineProviders, cwd);
       const inherited = parent?.thread.modelSelection;
       const searchTerms =
         input.search?.normalize("NFD").toLowerCase().split(/\s+/).filter(Boolean) ?? [];
@@ -3234,7 +3116,6 @@ const make = Effect.gen(function* () {
         workspaceStrategy = {
           type: "worktree",
           baseRef: branchAtBase ? branch : base.commitSha,
-          startFromOrigin: false,
         };
       }
       const parentNodeId = parentRun.rootNodeId;
@@ -3899,9 +3780,6 @@ const make = Effect.gen(function* () {
         timeline.totalItems,
         shell,
         yield* Clock.currentTimeMillis,
-        input.afterPosition === undefined &&
-          input.itemId === undefined &&
-          (input.beforePosition === undefined || input.beforePosition >= timeline.totalItems),
       );
       const recentRuns = target.runs
         .toSorted((left, right) => right.ordinal - left.ordinal)

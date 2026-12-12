@@ -41,7 +41,6 @@ import { ChatMarkdownAssetImage } from "./ChatMarkdownMedia";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 import { workGroupImageGallery } from "./markdownImageGallery";
 import { McpSignInAction } from "./McpSignInAction";
-import { McpSignInCard } from "./McpSignInCard";
 import * as DateTime from "effect/DateTime";
 import {
   ChevronRightIcon,
@@ -60,7 +59,6 @@ import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { environmentPresentations } from "../../state/presentation";
 import { orchestrationEnvironment } from "../../state/orchestration";
-import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useEnvironmentQuerySelector } from "../../state/query";
 import { useTurnItemDetail } from "../../state/queries";
 import { workEntryDisplayLabel, workEntryReadOutput } from "./MessagesTimeline.logic";
@@ -132,10 +130,8 @@ export function useThreadReadTarget(
   return {
     environmentId,
     threadId,
-    sourceEnvironmentId,
     title,
-    useLinkedRoute: remote && connectionPhase === null,
-    checkLinkedRoute: remote && !connected,
+    canOpen: !remote || connectionPhase !== null,
   };
 }
 
@@ -198,10 +194,6 @@ export function ThreadReadLabel({
   label: NonNullable<ReturnType<typeof threadReadLabel>>;
   linked: boolean;
 }) {
-  const links = useLinkedEnvironments(
-    linked && label.checkLinkedRoute ? label.sourceEnvironmentId : null,
-    linked && label.checkLinkedRoute ? label.environmentId : undefined,
-  );
   const linkProps = {
     className:
       "min-w-0 truncate rounded-sm text-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring",
@@ -209,25 +201,16 @@ export function ThreadReadLabel({
     onKeyDown: stopRowToggle,
     children: label.title,
   };
-  const title = !linked ? (
-    <span className="min-w-0 truncate">{label.title}</span>
-  ) : label.useLinkedRoute || links.has(label.environmentId) ? (
-    <Link
-      {...linkProps}
-      to="/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId"
-      params={{
-        viaEnvironmentId: label.sourceEnvironmentId,
-        linkedEnvironmentId: label.environmentId,
-        linkedThreadId: label.threadId,
-      }}
-    />
-  ) : (
-    <Link
-      {...linkProps}
-      to="/$environmentId/$threadId"
-      params={{ environmentId: label.environmentId, threadId: label.threadId }}
-    />
-  );
+  const title =
+    !linked || !label.canOpen ? (
+      <span className="min-w-0 truncate">{label.title}</span>
+    ) : (
+      <Link
+        {...linkProps}
+        to="/$environmentId/$threadId"
+        params={{ environmentId: label.environmentId, threadId: label.threadId }}
+      />
+    );
   return (
     <span className="flex min-w-0">
       {label.status === "completed" ? (
@@ -292,7 +275,6 @@ function ReasoningTraceEntry({
           revision: turnItemDetailRevision(projected.item),
         }
       : null,
-    ctx.turnItemSource?.detail,
   );
   const fetchedItem = detail.data?.item;
   const fetchedReasoning = fetchedItem?.type === "reasoning" ? fetchedItem : null;
@@ -458,23 +440,6 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   const pendingApproval =
     item?.type === "approval_request" ? ctx.pendingApprovals.get(item.requestId) : undefined;
   if (pendingApproval) return <TimelinePendingApprovalRow approval={pendingApproval} />;
-  const notice = workEntry.structuredPayload;
-  // The sign-in that finishes a server an agent added for the user; other notices stay rows.
-  if (
-    notice?.type === "system_notice" &&
-    notice.mcpSignIn?.requested === true &&
-    notice.providerThreadId !== null
-  ) {
-    return (
-      <McpSignInCard
-        environmentId={ctx.activeThreadEnvironmentId}
-        threadId={notice.threadId}
-        providerThreadId={notice.providerThreadId}
-        server={notice.mcpSignIn.server}
-        noticeAt={DateTime.toEpochMillis(notice.updatedAt)}
-      />
-    );
-  }
   if (item?.type === "error" && item.status === "failed") {
     const warning = item.failure.class === "usage_limit";
     const resetAt = item.failure.resetAt;
@@ -871,9 +836,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               environmentId={ctx.activeThreadEnvironmentId}
               cwd={ctx.markdownCwd}
               workspaceRoot={workspaceRoot}
-              onOpenToolDiff={ctx.onOpenToolDiff}
               onImageExpand={expandImage}
-              source={ctx.turnItemSource}
             />
           ) : showsPlainToolOutput && workEntry.projectedItem ? (
             <FetchedToolOutput
@@ -884,7 +847,6 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               workspaceRoot={workspaceRoot}
               fallbackBody={plainBody}
               onImageExpand={expandImage}
-              source={ctx.turnItemSource}
               showsViewedImage={Boolean(viewedImage)}
             />
           ) : (

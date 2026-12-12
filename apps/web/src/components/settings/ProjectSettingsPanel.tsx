@@ -151,7 +151,7 @@ function CheckoutGroupingSelect({ member }: { member: SidebarProjectGroupMember 
   );
 }
 
-export type ProjectSettingsCategory = "general" | "source-control" | "project";
+export type ProjectSettingsCategory = "general" | "project";
 
 interface ProjectSelection {
   readonly key: string;
@@ -422,7 +422,6 @@ function ProjectDetail({
           draftStore.setDraftThreadContext(DraftId.make(draftId), {
             projectRef: scopeProjectRef(remainingMember.environmentId, remainingMember.id),
             environmentSelection: "manual",
-            loadBalancedEnvironmentId: null,
           });
         }
       }

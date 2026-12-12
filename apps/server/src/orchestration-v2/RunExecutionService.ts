@@ -48,7 +48,6 @@ import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { PROVIDER_STOP_REASON_SIGNAL } from "@t3tools/provider-core/server/subagentProjection";
 import * as ProviderEventIngestor from "./ProviderEventIngestor.ts";
-import * as ProviderUsageAnalytics from "../telemetry/ProviderUsageAnalytics.ts";
 import type { ProjectionStoreV2Error } from "./ProjectionStore.ts";
 import {
   knownProviderFailureMessage,
@@ -56,7 +55,6 @@ import {
   makeProviderFailureTurnItem,
 } from "@t3tools/provider-core/server/failure";
 import { makeInterruptResultTurnItem } from "./runInterruptResult.ts";
-import * as RunFinalizationService from "./RunFinalizationService.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as TurnItemPositionStore from "./TurnItemPositionStore.ts";
 import { userFacingDatabaseErrorMessage } from "./UserFacingErrors.ts";
@@ -103,12 +101,6 @@ function isSettledSubagentStatus(status: OrchestrationV2Subagent["status"]): boo
 }
 
 /** A provider-native subagent's turns arrive on its parent's run, but the parent agent started them. */
-const NATIVE_SUBAGENT_TURN_ORIGIN: ProviderUsageAnalytics.ProviderTurnOrigin = {
-  createdBy: "agent",
-  creationSource: "provider",
-  scheduled: false,
-  subagent: true,
-};
 
 const backgroundCapableTurnItemTypes: ReadonlySet<OrchestrationV2TurnItem["type"]> = new Set([
   "command_execution",
@@ -727,8 +719,6 @@ export const layer: Layer.Layer<
     const providerEventIngestor = yield* ProviderEventIngestor.ProviderEventIngestorV2;
     const serverSettings = yield* ServerSettings.ServerSettingsService;
     const turnItemPositions = yield* TurnItemPositionStore.TurnItemPositionStoreV2;
-    const finalizationObserver = yield* RunFinalizationService.RunFinalizationObserver;
-    const turnAnalytics = yield* ProviderUsageAnalytics.ProviderTurnAnalytics;
     const threadCommands = yield* ThreadCommandExecutor.ThreadCommandExecutor;
 
     const writeFinalRunEvents = Effect.fn("RunExecutionService.writeFinalRunEvents")(
@@ -751,7 +741,6 @@ export const layer: Layer.Layer<
         readonly terminal: ProviderTerminalEvent;
         readonly completedAt?: DateTime.Utc;
         readonly failureItemPersisted: boolean;
-        readonly refreshAfterTurn: Effect.Effect<void>;
         readonly writeIfRunCurrent?: {
           readonly activeAttemptId: RunAttemptId;
           readonly expectedStatus: OrchestrationV2Run["status"];
@@ -819,7 +808,6 @@ export const layer: Layer.Layer<
               effects: [],
               events: earlyEvents,
             });
-            yield* input.refreshAfterTurn;
           }
           return false;
         }
@@ -1071,20 +1059,12 @@ export const layer: Layer.Layer<
                 effects: [],
                 events: restoredHandoffEvents,
               });
-              yield* input.refreshAfterTurn;
             }
             return false;
           }
         } else {
           yield* eventSink.writeWithEffects(finalization);
         }
-        yield* turnAnalytics.runSettled({
-          runId: input.run.id,
-          status: input.terminal.status,
-          completedAt,
-          childrenRunning: hasOpenSubagentProjection && cascadedSubagentEvents.length === 0,
-        });
-        yield* input.refreshAfterTurn;
         return true;
       },
     );
@@ -1120,24 +1100,6 @@ export const layer: Layer.Layer<
           Effect.map(Fiber.join),
         ),
       startRootRun: Effect.fn("RunExecutionService.startRootRun")(function* (input) {
-        const rootTurnOrigin: ProviderUsageAnalytics.ProviderTurnOrigin = {
-          createdBy: input.message.createdBy,
-          creationSource: input.message.creationSource,
-          scheduled: input.message.scheduledTaskId !== undefined,
-          subagent: input.appThread.lineage.relationshipToParent === "subagent",
-        };
-        // Startup failure and stream shutdown can report the same attempt.
-        const refreshAfterTurn = yield* Effect.cached(
-          finalizationObserver.refreshAfterTurn(input.appThread.projectId).pipe(
-            Effect.catchCause((cause) =>
-              Effect.logWarning("failed to refresh pull requests after run termination", {
-                threadId: input.run.threadId,
-                runId: input.run.id,
-                cause,
-              }),
-            ),
-          ),
-        );
         const failedProviderTurnId =
           input.attempt.providerTurnId ??
           idAllocator.derive.providerTurn({
@@ -1199,7 +1161,6 @@ export const layer: Layer.Layer<
                   input.providerTurnOrdinal * 100 + 1,
                 ),
                 failureItemPersisted: false,
-                refreshAfterTurn,
                 writeIfRunCurrent: {
                   activeAttemptId: input.attemptId,
                   expectedStatus: "running",
@@ -1225,24 +1186,6 @@ export const layer: Layer.Layer<
         const latestProviderThread = yield* Ref.make(input.providerThread);
         const latestRootProviderTurn = yield* Ref.make<OrchestrationV2ProviderTurn | null>(null);
         // Later root turns in one attempt are provider continuations, such as Codex goal turns.
-        let firstRootProviderTurnId: ProviderTurnId | undefined;
-        const analyticsContext = {
-          runId: input.run.id,
-          modelSelection: input.modelSelection,
-          runtimeMode: input.runtimePolicy.runtimeMode,
-          interactionMode: input.runtimePolicy.interactionMode,
-          origin: rootTurnOrigin,
-          ...(input.run.restartContinuationOfRunId === undefined
-            ? {}
-            : { restartContinuation: true }),
-        } satisfies ProviderUsageAnalytics.ProviderTurnAnalyticsContext;
-        if (input.attempt.reason === "initial") {
-          yield* turnAnalytics.runStarted({
-            runId: input.run.id,
-            driver: input.providerThread.driver,
-            context: { ...analyticsContext, segment: "initial" },
-          });
-        }
         const routeIdentity: ProviderEventRouteIdentity = {
           threadId: input.run.threadId,
           runId: input.run.id,
@@ -1357,7 +1300,6 @@ export const layer: Layer.Layer<
                 ...(restoredHandoffs === undefined ? {} : { restoredHandoffs }),
                 terminal: settledTerminal,
                 failureItemPersisted: settledTerminal.status === "failed",
-                refreshAfterTurn,
               });
             },
             (effect) =>
@@ -1807,27 +1749,7 @@ export const layer: Layer.Layer<
           const isRootProviderThreadUpdate =
             event.type === "provider_thread.updated" &&
             event.providerThread.id === input.providerThread.id;
-          const nativeChildTurn =
-            event.type === "provider_turn.updated" &&
-            event.providerTurn.providerThreadId !== input.providerThread.id;
-          if (event.type === "provider_turn.updated" && !nativeChildTurn) {
-            firstRootProviderTurnId ??= event.providerTurn.id;
-          }
           const storedEvents = yield* providerEventIngestor.ingestNormalized({
-            analyticsContext: nativeChildTurn
-              ? {
-                  ...analyticsContext,
-                  origin: NATIVE_SUBAGENT_TURN_ORIGIN,
-                  segment: "native_child",
-                }
-              : {
-                  ...analyticsContext,
-                  segment:
-                    event.type === "provider_turn.updated" &&
-                    event.providerTurn.id !== firstRootProviderTurnId
-                      ? "continuation"
-                      : input.attempt.reason,
-                },
             providerSessionId: input.providerSessionId,
             providerInstanceId: input.run.providerInstanceId,
             threadId: input.run.threadId,
@@ -2229,7 +2151,6 @@ export const layer: Layer.Layer<
                       ...(droppedPrompt ? { promptDropped: true as const } : {}),
                     },
                     failureItemPersisted: false,
-                    refreshAfterTurn,
                   }).pipe(
                     // Storage failures can be defects; retry both failure channels.
                     Effect.catchCause((writeCause) =>
@@ -2406,7 +2327,6 @@ export const layer: Layer.Layer<
                             latestItemOrdinal + 1,
                           ),
                           failureItemPersisted: false,
-                          refreshAfterTurn,
                         }),
                       ),
                     ),

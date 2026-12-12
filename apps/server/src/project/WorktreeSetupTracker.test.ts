@@ -18,16 +18,20 @@ describe("WorktreeSetupTracker", () => {
         threadId,
         branch: "feature",
         baseRef: "main",
-        stages: ["checkout", "fetch", "agent"],
+        stages: ["setup-script", "checkout", "agent"],
         fiber: null,
       });
 
       const initial = yield* tracker.get(threadId);
-      expect(initial?.stages.map((stage) => stage.id)).toEqual(["fetch", "checkout", "agent"]);
+      expect(initial?.stages.map((stage) => stage.id)).toEqual([
+        "checkout",
+        "setup-script",
+        "agent",
+      ]);
       expect(initial?.phase).toBe("running");
 
-      yield* tracker.stageStatus(threadId, "fetch", "running");
-      yield* tracker.stageStatus(threadId, "fetch", "done", "origin/main at abc1234");
+      yield* tracker.stageStatus(threadId, "setup-script", "running");
+      yield* tracker.stageStatus(threadId, "setup-script", "done", "install complete");
       yield* tracker.stageStatus(threadId, "checkout", "running");
       yield* tracker.stage(threadId, "checkout", { percent: 42, detail: "42 / 100 files" });
       yield* tracker.finish(threadId, "failed", "boom");
@@ -35,10 +39,10 @@ describe("WorktreeSetupTracker", () => {
       const final = yield* tracker.get(threadId);
       expect(final?.phase).toBe("failed");
       expect(final?.error).toBe("boom");
-      const [fetch, checkout, agent] = final?.stages ?? [];
-      expect(fetch).toMatchObject({ status: "done", detail: "origin/main at abc1234" });
-      expect(fetch?.startedAt).not.toBeNull();
-      expect(fetch?.endedAt).not.toBeNull();
+      const [checkout, setup, agent] = final?.stages ?? [];
+      expect(setup).toMatchObject({ status: "done", detail: "install complete" });
+      expect(setup?.startedAt).not.toBeNull();
+      expect(setup?.endedAt).not.toBeNull();
       expect(checkout).toMatchObject({ status: "failed", percent: 42 });
       expect(agent?.status).toBe("pending");
       expect(final?.sequence).toBeGreaterThan(initial?.sequence ?? 0);

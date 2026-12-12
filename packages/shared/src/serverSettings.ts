@@ -6,15 +6,10 @@ import {
   defaultInstanceIdForDriver,
   globalIdleCompaction,
   type IdleCompactionMode,
-  isProviderAvailable,
   isUnconfiguredDefaultInstanceEnabled,
-  resolveProjectProviderInstanceEnabled,
   resolveProviderInstanceEnabled,
-  resolveTextGenerationSelectionEnabled,
   textGeneratorForSelection,
-  isProviderTextGenerationCapable,
   type ModelSelection,
-  type ProjectId,
   type ProjectScopedServerSettingKey,
   ProjectSettingsOverrides,
   ProviderDriverKind,
@@ -25,7 +20,6 @@ import {
   withIdleCompaction,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
-import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { deepMerge } from "./Struct.ts";
 import { fromLenientJson } from "./schemaJson.ts";
@@ -64,8 +58,6 @@ export function isModelSelectionProviderEnabled(
 const TEXT_GENERATION_FALLBACK_DRIVERS = [
   "codex",
   "claudeAgent",
-  "cursor",
-  "muse",
   "pi",
   "opencode",
   "antigravity",
@@ -115,51 +107,6 @@ function defaultTextGenerationModel(driver: ProviderDriverKind): string {
     DEFAULT_MODEL_BY_PROVIDER[driver] ??
     DEFAULT_TEXT_GENERATION_MODEL
   );
-}
-
-/** A text generator, or a provider whose snapshot can generate text; no snapshots trusts settings. */
-function isTextGenerationTargetUsable(
-  settings: ServerSettings,
-  providers: ReadonlyArray<ServerProvider> | undefined,
-  instanceId: ProviderInstanceId,
-): boolean {
-  if (providers === undefined || textGeneratorForSelection(settings, instanceId) !== undefined) {
-    return true;
-  }
-  const provider = providers.find((candidate) => candidate.instanceId === instanceId);
-  return (
-    provider?.enabled === true &&
-    isProviderAvailable(provider) &&
-    isProviderTextGenerationCapable(provider)
-  );
-}
-
-export function resolveSourceControlWriterModelSelection(
-  settings: ServerSettings,
-  providers: ReadonlyArray<ServerProvider> | undefined,
-  projectId: ProjectId | null,
-): ModelSelection {
-  const selection = settings.sourceControlWriterModelSelection;
-  return selection &&
-    resolveTextGenerationSelectionEnabled(settings, projectId, selection.instanceId) &&
-    isTextGenerationTargetUsable(settings, providers, selection.instanceId)
-    ? selection
-    : settings.textGenerationModelSelection;
-}
-
-export function resolveReviewGuideModelSelection(
-  settings: ServerSettings,
-  providers: ReadonlyArray<ServerProvider> | undefined,
-  projectId: ProjectId | null,
-): ModelSelection {
-  const selection = settings.reviewGuideModelSelection;
-  // Text generators cannot investigate a checkout, so they never write review guides.
-  return selection &&
-    textGeneratorForSelection(settings, selection.instanceId) === undefined &&
-    resolveProjectProviderInstanceEnabled(settings, projectId, selection.instanceId) &&
-    isTextGenerationTargetUsable(settings, providers, selection.instanceId)
-    ? selection
-    : resolveSourceControlWriterModelSelection(settings, providers, projectId);
 }
 
 export interface PersistedServerObservabilitySettings {
@@ -238,15 +185,6 @@ function mergeSettingsEntries<Value>(
   return Object.fromEntries(next);
 }
 
-// Secret persistence keys tokens by trimmed, lowercased host, so merge on the same key.
-const byHost = (tokens: unknown) =>
-  Object.fromEntries(
-    Object.entries(Predicate.isObject(tokens) ? tokens : {}).map(([host, token]) => [
-      host.trim().toLowerCase(),
-      token,
-    ]),
-  );
-
 const knownProjectOverrideKeys = new Set(Object.keys(ProjectSettingsOverrides.fields));
 
 function pickOverrideKeys(entry: ProjectSettingsOverrides | undefined, known: boolean) {
@@ -283,26 +221,22 @@ function mergeProjectSettingsOverridesPatch(
 
 export function deriveLegacyProjectOverrides(
   settings: Pick<ServerSettings, "projectSettingsOverrides">,
-): Pick<ServerSettings, "projectAutoPullOverrides" | "projectScriptOverrides"> {
-  const projectAutoPullOverrides: Record<string, boolean> = {};
+): Pick<ServerSettings, "projectScriptOverrides"> {
   const projectScriptOverrides: Record<string, ServerSettings["defaultProjectScripts"] | null> = {};
   for (const [projectId, entry] of Object.entries(settings.projectSettingsOverrides)) {
-    if (entry.defaultAutoPull !== undefined) {
-      projectAutoPullOverrides[projectId] = entry.defaultAutoPull;
-    }
     if (entry.defaultProjectScripts !== undefined) {
       projectScriptOverrides[projectId] = entry.defaultProjectScripts;
     }
   }
-  return { projectAutoPullOverrides, projectScriptOverrides };
+  return { projectScriptOverrides };
 }
 
 function translateLegacyProjectOverridePatch(
   current: Pick<ServerSettings, "projectSettingsOverrides">,
   patch: ServerSettingsPatch,
 ): ServerSettingsPatch {
-  const { projectAutoPullOverrides, projectScriptOverrides, ...rest } = patch;
-  if (projectAutoPullOverrides === undefined && projectScriptOverrides === undefined) {
+  const { projectScriptOverrides, ...rest } = patch;
+  if (projectScriptOverrides === undefined) {
     return patch;
   }
   const currentEntries: Readonly<Record<string, ProjectSettingsOverrides>> =
@@ -330,7 +264,6 @@ function translateLegacyProjectOverridePatch(
       entries.set(projectId, Object.keys(entry).length === 0 ? null : entry);
     }
   };
-  applyKey(projectAutoPullOverrides, "defaultAutoPull");
   applyKey(projectScriptOverrides, "defaultProjectScripts");
   return {
     ...rest,
@@ -366,22 +299,18 @@ export function applyServerSettingsPatch(
     setModelsHidden,
     setProviderModelOrder,
     providerModelPreferences,
-    automaticGitFetchInterval,
     providerHealthRefreshInterval,
     backgroundActivityProfile,
     backgroundActivity,
     worktreeCleanup: worktreeCleanupPatch,
     // Merged per entry below; its `null` removals must not reach deepMerge.
-    usageLimitSources: usageLimitSourcesPatch,
     textGenerators: textGeneratorsPatch,
     secretProviders: secretProvidersPatch,
-    sourceControlHosts: sourceControlHostsPatch,
     usagePriceOverrides: usagePriceOverridesPatch,
     usageModelAliases: usageModelAliasesPatch,
     mcpServers: mcpServersPatch,
     // Entry replacement: deepMerge would keep keys the client meant to clear.
     projectSettingsOverrides: projectSettingsOverridesPatch,
-    projectAutoPullOverrides: _legacyAutoPull,
     projectScriptOverrides: _legacyScripts,
     ...patchForMerge
   } = patch;
@@ -391,20 +320,16 @@ export function applyServerSettingsPatch(
       ? {
           schemaVersion: 1 as const,
           profile:
-            automaticGitFetchInterval !== undefined || providerHealthRefreshInterval !== undefined
+            providerHealthRefreshInterval !== undefined
               ? ("custom" as const)
               : backgroundActivityProfile,
-          ...(automaticGitFetchInterval !== undefined || providerHealthRefreshInterval !== undefined
+          ...(providerHealthRefreshInterval !== undefined
             ? { baseProfile: backgroundActivityProfile }
             : {}),
-          overrides: {
-            ...(automaticGitFetchInterval !== undefined ? { automaticGitFetchInterval } : {}),
-            ...(providerHealthRefreshInterval !== undefined
-              ? { providerHealthRefreshInterval }
-              : {}),
-          },
+          overrides:
+            providerHealthRefreshInterval !== undefined ? { providerHealthRefreshInterval } : {},
         }
-      : automaticGitFetchInterval !== undefined || providerHealthRefreshInterval !== undefined
+      : providerHealthRefreshInterval !== undefined
         ? {
             schemaVersion: 1 as const,
             profile: "custom" as const,
@@ -413,10 +338,7 @@ export function applyServerSettingsPatch(
               ...(currentBackgroundActivity.profile === "custom"
                 ? currentBackgroundActivity.overrides
                 : {}),
-              ...(automaticGitFetchInterval !== undefined ? { automaticGitFetchInterval } : {}),
-              ...(providerHealthRefreshInterval !== undefined
-                ? { providerHealthRefreshInterval }
-                : {}),
+              providerHealthRefreshInterval,
             },
           }
         : undefined;
@@ -530,35 +452,6 @@ export function applyServerSettingsPatch(
         }
       : {}),
     // Per host, a patched field replaces the saved one: deepMerge would keep a cleared account pin.
-    ...(sourceControlHostsPatch !== undefined
-      ? {
-          sourceControlHosts: {
-            ...current.sourceControlHosts,
-            ...Object.fromEntries(
-              Object.entries(sourceControlHostsPatch).map(([kind, fields]) => {
-                const saved = current.sourceControlHosts[kind];
-                return [
-                  kind,
-                  {
-                    ...saved,
-                    ...fields,
-                    // Older clients send the whole token map; a host missing from it keeps its saved
-                    // token. An empty map still clears them all.
-                    ...(Predicate.isObject(fields.tokens) && Object.keys(fields.tokens).length > 0
-                      ? {
-                          tokens: {
-                            ...byHost(saved?.tokens),
-                            ...byHost(fields.tokens),
-                          },
-                        }
-                      : {}),
-                  },
-                ];
-              }),
-            ),
-          },
-        }
-      : {}),
     ...(projectSettingsOverridesPatch !== undefined
       ? {
           projectSettingsOverrides: Object.fromEntries(
@@ -579,14 +472,6 @@ export function applyServerSettingsPatch(
       : {}),
     ...(patch.defaultProjectScripts !== undefined
       ? { defaultProjectScripts: patch.defaultProjectScripts }
-      : {}),
-    ...(usageLimitSourcesPatch !== undefined
-      ? {
-          usageLimitSources: mergeSettingsEntries(
-            current.usageLimitSources,
-            usageLimitSourcesPatch,
-          ),
-        }
       : {}),
     ...(textGeneratorsPatch !== undefined
       ? { textGenerators: mergeSettingsEntries(current.textGenerators, textGeneratorsPatch) }
@@ -616,13 +501,6 @@ export function applyServerSettingsPatch(
       ? { mcpServers: mergeSettingsEntries(current.mcpServers, mcpServersPatch) }
       : {}),
     ...(patch.disabledSkills !== undefined ? { disabledSkills: patch.disabledSkills } : {}),
-    ...(patch.sourceControlWriterModelSelection !== undefined
-      ? { sourceControlWriterModelSelection: patch.sourceControlWriterModelSelection }
-      : {}),
-    ...(patch.reviewGuideModelSelection !== undefined
-      ? { reviewGuideModelSelection: patch.reviewGuideModelSelection }
-      : {}),
-    ...(automaticGitFetchInterval !== undefined ? { automaticGitFetchInterval } : {}),
     ...(providerHealthRefreshInterval !== undefined ? { providerHealthRefreshInterval } : {}),
   };
   const normalizedBackgroundActivity = normalizeBackgroundActivitySettings(
@@ -635,7 +513,6 @@ export function applyServerSettingsPatch(
     ...withIdleCompaction(nextWithReplacementsBase, patchedIdleCompaction(current, patch)),
     ...deriveLegacyProjectOverrides(nextWithReplacementsBase),
     backgroundActivity: normalizedBackgroundActivity,
-    automaticGitFetchInterval: resolvedBackgroundActivity.automaticGitFetchInterval,
     providerHealthRefreshInterval: resolvedBackgroundActivity.providerHealthRefreshInterval,
     backgroundActivityProfile: resolvedBackgroundActivity.profile,
   };

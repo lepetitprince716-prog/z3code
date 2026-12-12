@@ -13,7 +13,6 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import { getModelSelectionStringOptionValue, trimMessageText } from "@t3tools/shared/model";
 import { causeErrorTag } from "@t3tools/shared/observability";
 import {
-  type AgentFeedbackMode,
   defaultInstanceIdForDriver,
   type ModelSelection,
   type OrchestrationV2AppThread,
@@ -38,7 +37,6 @@ import {
   mcpServerVariableRecord,
   type RuntimeRequestId,
   type ThreadId,
-  settingsSecretLiteral,
 } from "@t3tools/contracts";
 import { OpenCodeSettings } from "../settings.ts";
 import * as Cause from "effect/Cause";
@@ -299,7 +297,6 @@ interface ActiveOpenCodeTurn {
   readonly appThread: OrchestrationV2AppThread;
   readonly modelSelection: ModelSelection;
   readonly runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy;
-  readonly agentFeedback: AgentFeedbackMode;
   readonly providerTurnId: OrchestrationV2ProviderTurn["id"];
   readonly providerThreadId: OrchestrationV2ProviderTurn["providerThreadId"];
   readonly runOrdinal: number;
@@ -477,6 +474,10 @@ export interface OpenCodeAdapterV2Options {
   readonly instanceId: ProviderInstanceId;
   readonly settings: OpenCodeSettings;
   readonly environment: NodeJS.ProcessEnv;
+  readonly onSessionInventory?: (
+    cwd: string,
+    inventory: OpenCodeRuntime.OpenCodeInventory,
+  ) => Effect.Effect<void>;
   readonly nativeEventLogger?: ProviderEventLoggers.EventNdjsonLogger;
 }
 
@@ -1123,13 +1124,9 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
       function* (input: ProviderAdapter.ProviderAdapterV2OpenSessionInput) {
         const scope = yield* Effect.scope;
         const cwd = input.runtimePolicy.cwd ?? host.paths.cwd;
-        const connection = yield* runtime.connectToOpenCodeServer({
+        const connection = yield* runtime.startOpenCodeServerProcess({
           binaryPath: options.settings.binaryPath,
           directory: cwd,
-          serverUrl: options.settings.serverUrl,
-          ...(settingsSecretLiteral(options.settings.serverPassword)
-            ? { serverPassword: settingsSecretLiteral(options.settings.serverPassword) }
-            : {}),
           environment: options.environment,
         });
         const broken = brokenVersionDetail({
@@ -1152,8 +1149,17 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
             : {}),
         });
 
+        const reportInventory = options.onSessionInventory;
+        if (reportInventory !== undefined) {
+          yield* runtime.loadOpenCodeInventory(client).pipe(
+            Effect.tap((inventory) => reportInventory(cwd, inventory)),
+            Effect.timeout("5 seconds"),
+            Effect.ignore({ log: true }),
+            Effect.forkIn(scope),
+          );
+        }
         const mcpSession = yield* mcpSessions.read(input.threadId);
-        const hasT3Mcp = mcpSession !== undefined && !connection.external;
+        const hasT3Mcp = mcpSession !== undefined;
         const orchestrationSystemPrompt = t3OrchestrationSystemPrompt(hasT3Mcp);
         if (hasT3Mcp) {
           yield* OpenCodeRuntime.runOpenCodeSdk("mcp.add", () =>
@@ -1168,11 +1174,7 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
             }),
           );
         }
-        // A server T3 starts serves this session alone. An external one shares
-        // added servers with every client in the directory, including threads
-        // that switched them off, so it gets none, like T3's own. One that fails
-        // to register must not stop the session.
-        for (const server of connection.external ? [] : (mcpSession?.tools?.servers ?? [])) {
+        for (const server of mcpSession?.tools?.servers ?? []) {
           yield* OpenCodeRuntime.runOpenCodeSdk("mcp.add", () =>
             client.mcp.add({
               name: server.name,
@@ -2623,7 +2625,6 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
             appThread: state.appThread,
             modelSelection: state.appThread.modelSelection,
             runtimePolicy: state.parentSubagent.parentTurn.runtimePolicy,
-            agentFeedback: state.parentSubagent.parentTurn.agentFeedback,
             providerTurnId,
             providerThreadId: providerTurn.providerThreadId,
             runOrdinal: state.parentSubagent.parentTurn.runOrdinal,
@@ -3393,60 +3394,33 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
           Effect.forkIn(scope),
         );
 
-        if (!connection.external && connection.exitCode !== null) {
-          yield* connection.exitCode.pipe(
-            Effect.flatMap((code) =>
-              abortController.signal.aborted
-                ? Effect.void
-                : Effect.gen(function* () {
-                    const detail = `OpenCode server exited unexpectedly (${code}).`;
-                    nativeStreamFailure = makeProviderFailure({
-                      message: detail,
-                      class: "transport_error",
-                    });
-                    yield* updateProviderSession("error", detail);
-                    for (const state of threads.values()) {
-                      state.wake = null;
-                      if (state.activeTurn !== null) {
-                        yield* finalizeTurn(state, state.activeTurn, "failed", {
-                          failure: makeProviderFailure({
-                            message: detail,
-                            class: "transport_error",
-                          }),
-                          threadDisposition: "broken",
-                        });
-                      }
+        yield* connection.exitCode.pipe(
+          Effect.flatMap((code) =>
+            abortController.signal.aborted
+              ? Effect.void
+              : Effect.gen(function* () {
+                  const detail = `OpenCode server exited unexpectedly (${code}).`;
+                  nativeStreamFailure = makeProviderFailure({
+                    message: detail,
+                    class: "transport_error",
+                  });
+                  yield* updateProviderSession("error", detail);
+                  for (const state of threads.values()) {
+                    state.wake = null;
+                    if (state.activeTurn !== null) {
+                      yield* finalizeTurn(state, state.activeTurn, "failed", {
+                        failure: makeProviderFailure({
+                          message: detail,
+                          class: "transport_error",
+                        }),
+                        threadDisposition: "broken",
+                      });
                     }
-                  }),
-            ),
-            Effect.forkIn(scope),
-          );
-        }
-
-        if (connection.external) {
-          yield* Scope.addFinalizer(
-            scope,
-            Effect.suspend(() =>
-              Effect.forEach(
-                Array.from(threads.values()).filter((state) => state.parentSubagent === null),
-                (state) =>
-                  sdkCall("session.abort", { sessionID: state.nativeSessionId }, (signal) =>
-                    client.session.abort({ sessionID: state.nativeSessionId }, { signal }),
-                  ).pipe(
-                    Effect.timeout("1 second"),
-                    Effect.ignore({ log: true }),
-                    Effect.andThen(
-                      abortDescendants(state.nativeSessionId).pipe(
-                        Effect.timeout("1 second"),
-                        Effect.ignore({ log: true }),
-                      ),
-                    ),
-                  ),
-                { concurrency: 8, discard: true },
-              ),
-            ),
-          );
-        }
+                  }
+                }),
+          ),
+          Effect.forkIn(scope),
+        );
 
         yield* Scope.addFinalizer(
           scope,
@@ -3629,7 +3603,6 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
               buildRuntimeInstructions({
                 harness: "OpenCode",
                 model: turn.modelSelection.model,
-                agentFeedback: hasT3Mcp ? turn.agentFeedback : "off",
                 runtimePolicy: turn.runtimePolicy,
               }),
             ]
@@ -3890,7 +3863,7 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
               const parsedModel = OpenCodeRuntime.parseOpenCodeModelSlug(
                 turnInput.modelSelection.model,
               );
-              if (parsedModel === null) {
+              if (parsedModel === null && turnInput.modelSelection.model !== "default") {
                 return yield* protocolError(
                   `OpenCode model '${turnInput.modelSelection.model}' must use provider/model format`,
                 );
@@ -3931,7 +3904,6 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
                 appThread: turnInput.appThread,
                 modelSelection: turnInput.modelSelection,
                 runtimePolicy: turnInput.runtimePolicy,
-                agentFeedback: turnInput.agentFeedback ?? "off",
                 providerTurnId,
                 providerThreadId: turnInput.providerThread.id,
                 runOrdinal: turnInput.runOrdinal,
@@ -4066,12 +4038,23 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
                 }
               }
               if (isCompaction) {
+                const compactModel =
+                  parsedModel ??
+                  (yield* sdkCall("session.messages", { sessionID: sessionId }, (signal) =>
+                    client.session.messages({ sessionID: sessionId }, { signal }),
+                  )).data?.findLast((message) => message.info.role === "assistant")?.info;
+                if (compactModel === undefined || !("modelID" in compactModel)) {
+                  return yield* protocolError(
+                    "Start a conversation before compacting with the default model.",
+                  );
+                }
+                const { modelID, providerID } = compactModel;
                 yield* sdkCall(
                   "session.summarize",
-                  { sessionID: sessionId, ...parsedModel, auto: false },
+                  { sessionID: sessionId, providerID, modelID, auto: false },
                   (signal) =>
                     client.session.summarize(
-                      { sessionID: sessionId, ...parsedModel, auto: false },
+                      { sessionID: sessionId, providerID, modelID, auto: false },
                       { signal: AbortSignal.any([signal, admissionAbortController!.signal]) },
                     ),
                 ).pipe(
@@ -4101,7 +4084,7 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
                 {
                   sessionID: sessionId,
                   messageID: turn.admissionMessageId!,
-                  model: parsedModel,
+                  ...(parsedModel === null ? {} : { model: parsedModel }),
                   ...turnPromptOptions(turn),
                   parts,
                 },
@@ -4178,7 +4161,7 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
                 );
               }
               const parsedModel = OpenCodeRuntime.parseOpenCodeModelSlug(turn.modelSelection.model);
-              if (parsedModel === null) {
+              if (parsedModel === null && turn.modelSelection.model !== "default") {
                 return yield* protocolError(
                   `OpenCode model '${turn.modelSelection.model}' must use provider/model format`,
                 );
@@ -4250,7 +4233,7 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
                 {
                   sessionID: sessionId,
                   messageID: turn.admissionMessageId,
-                  model: parsedModel,
+                  ...(parsedModel === null ? {} : { model: parsedModel }),
                   ...turnPromptOptions(turn),
                   parts,
                 },
@@ -4648,21 +4631,24 @@ export type OpenCodeAdapterV2DriverEnv =
   | ProviderEventLoggers.ProviderEventLoggers
   | ProviderHost.ProviderHost;
 
-export const OpenCodeAdapterV2Driver: ProviderAdapterDriver<
-  OpenCodeSettings,
-  OpenCodeAdapterV2DriverEnv
-> = {
+export const OpenCodeAdapterV2Driver = {
   driverKind: OPENCODE_PROVIDER,
   configSchema: OpenCodeSettings,
   defaultConfig: (): OpenCodeSettings => DEFAULT_OPENCODE_SETTINGS,
   create: Effect.fn("OpenCodeAdapterV2Driver.create")(
-    function* (input: ProviderAdapterDriverCreateInput<OpenCodeSettings>) {
+    function* (
+      input: ProviderAdapterDriverCreateInput<OpenCodeSettings> &
+        Pick<OpenCodeAdapterV2Options, "onSessionInventory">,
+    ) {
       const hostEnvironment = yield* HostProcess.Environment;
       const providerEventLoggers = yield* ProviderEventLoggers.ProviderEventLoggers;
       return yield* makeOpenCodeAdapterV2({
         instanceId: input.instanceId,
         settings: { ...input.config, enabled: input.enabled },
         environment: yield* mergeProviderInstanceEnvironment(input.environment, hostEnvironment),
+        ...(input.onSessionInventory === undefined
+          ? {}
+          : { onSessionInventory: input.onSessionInventory }),
         ...(providerEventLoggers.native === undefined
           ? {}
           : { nativeEventLogger: providerEventLoggers.native }),
@@ -4681,4 +4667,4 @@ export const OpenCodeAdapterV2Driver: ProviderAdapterDriver<
         ),
       ),
   ),
-};
+} satisfies ProviderAdapterDriver<OpenCodeSettings, OpenCodeAdapterV2DriverEnv>;

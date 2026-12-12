@@ -120,7 +120,6 @@ function layerExecutorFor(input: {
         get: () => Effect.succeedNone,
         isLive: () => Effect.succeed(false),
         close: () => Effect.void,
-        closeInstance: () => Effect.void,
         release: () => record("release"),
         detach: () => record("detach"),
         otherWorkingThreads: () => Effect.succeed([]),

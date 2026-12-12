@@ -1,10 +1,5 @@
 import { it } from "@effect/vitest";
-import {
-  type ManagedPolicySummary,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  TextGeneratorConfig,
-} from "@t3tools/contracts";
+import { ProviderInstanceId, TextGeneratorConfig } from "@t3tools/contracts";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -18,17 +13,14 @@ import * as TextGenerators from "./TextGenerators.ts";
 
 const ID = ProviderInstanceId.make("router");
 
-const layer = (generator: Partial<TextGeneratorConfig>, policy?: ManagedPolicySummary) =>
+const layer = (generator: Partial<TextGeneratorConfig>) =>
   Layer.effect(TextGenerators.TextGenerators, TextGenerators.make).pipe(
     Layer.provideMerge(
-      ServerSettings.layerTest(
-        {
-          textGenerators: {
-            [ID]: { kind: "openaiCompatible", baseUrl: "https://api.test/v1", ...generator },
-          },
+      ServerSettings.layerTest({
+        textGenerators: {
+          [ID]: { kind: "openaiCompatible", baseUrl: "https://api.test/v1", ...generator },
         },
-        policy,
-      ),
+      }),
     ),
     Layer.provide(FetchHttpClient.layer),
     Layer.provide(Layer.mock(SecretResolver.SecretResolver)({})),
@@ -42,32 +34,19 @@ const request = {
   modelSelection: { instanceId: ID, model: "some/model" },
 } as const;
 
-it.effect.each([
-  {
-    kind: "openaiCompatible",
-    path: "/v1/chat/completions",
-    auth: ["authorization", "Bearer secret"],
-    reply: { choices: [{ message: { content: '{"title":"Fix login"}' } }] },
-  },
-  {
-    kind: "anthropic",
-    path: "/v1/messages",
-    auth: ["x-api-key", "secret"],
-    reply: { content: [{ type: "text", text: '{"title":"Fix login"}' }] },
-  },
-] as const)("$kind generates structured text with its API's request shape", (api) =>
+it.effect("generates structured text with an OpenAI-compatible API", () =>
   Effect.gen(function* () {
     const upstream = vi.fn<typeof fetch>(async (url, init) => {
-      expect(new URL(String(url)).pathname).toBe(api.path);
+      expect(new URL(String(url)).pathname).toBe("/v1/chat/completions");
       expect(init?.redirect).toBe("error");
-      expect(new Headers(init?.headers).get(api.auth[0])).toBe(api.auth[1]);
+      expect(new Headers(init?.headers).get("authorization")).toBe("Bearer secret");
       const body = JSON.parse(String(init?.body));
       expect(body.model).toBe("some/model");
       expect(body.messages).toEqual([{ role: "user", content: "Name this thread." }]);
-      return Response.json(api.reply);
+      return Response.json({ choices: [{ message: { content: '{"title":"Fix login"}' } }] });
     });
     const generators = yield* TextGenerators.TextGenerators.pipe(
-      Effect.provide(layer({ kind: api.kind, apiKey: "secret" })),
+      Effect.provide(layer({ apiKey: "secret" })),
     );
     const run = yield* generators.runner(ID);
     expect(run).toBeDefined();
@@ -152,39 +131,5 @@ it.effect("checks unsaved settings, keeping the saved key behind a redaction mar
       url: "https://api.test/v1/chat/completions",
       auth: "Bearer saved-key",
     });
-
-    // An allow-list names agent drivers only, so no unsaved config may reach an API either.
-    const managed = yield* TextGenerators.TextGenerators.pipe(
-      Effect.provide(
-        layer(
-          { apiKey: "saved-key" },
-          {
-            organization: "Example Corp",
-            lockedSettings: [],
-            limits: {
-              providers: {
-                allowedDrivers: [ProviderDriverKind.make("codex")],
-                lockedInstanceFields: {},
-              },
-            },
-          },
-        ),
-      ),
-    );
-    const requestsBefore = seen.length;
-    const refused = yield* managed
-      .listModels({
-        id: ProviderInstanceId.make("draft"),
-        config: {
-          kind: "openaiCompatible",
-          baseUrl: "https://new.test/v1",
-          apiKey: "k",
-          enabled: true,
-        },
-        test: true,
-      })
-      .pipe(Effect.provideService(FetchHttpClient.Fetch, upstream), Effect.flip);
-    expect(refused.detail).toContain("policy");
-    expect(seen).toHaveLength(requestsBefore);
   }),
 );

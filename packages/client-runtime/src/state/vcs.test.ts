@@ -1,3 +1,5 @@
+import * as Exit from "effect/Exit";
+import { EnvironmentRpcUnavailableError } from "../rpc/client.ts";
 import { vi } from "vite-plus/test";
 import {
   EnvironmentId,
@@ -13,7 +15,6 @@ import {
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -32,12 +33,10 @@ import {
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as Persistence from "../platform/persistence.ts";
-import { EnvironmentRpcUnavailableError } from "../rpc/client.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import type { RpcSession } from "../rpc/session.ts";
-import { createGitEnvironmentAtoms } from "./git.ts";
 
-import { createVcsEnvironmentAtoms, makeCachedVcsRefsChanges, resolveQuickAction } from "./vcs.ts";
+import { createVcsEnvironmentAtoms, makeCachedVcsRefsChanges } from "./vcs.ts";
 import { invalidateVcsRefs, vcsRefsCacheStateAtom } from "./vcsRefInvalidation.ts";
 
 const TARGET = new PrimaryConnectionTarget({
@@ -238,7 +237,6 @@ describe("status subscriptions", () => {
           hasUpstream: true,
           aheadCount: 0,
           behindCount,
-          pr: null,
           ...(refsRevision === undefined ? {} : { refsRevision }),
         },
       });
@@ -447,17 +445,15 @@ describe("cached VCS refs", () => {
       const refsDigest = yield* Ref.make("refs-a");
       const expectedError = new EnvironmentRpcUnavailableError({
         environmentId: TARGET.environmentId,
-        message: "pull failed after fetching refs",
+        message: "branch creation failed",
       });
       let pickerRefreshFails = false;
       const client = {
-        [WS_METHODS.vcsPull]: () => Effect.fail(expectedError),
+        [WS_METHODS.vcsCreateRef]: () => Effect.fail(expectedError),
         [WS_METHODS.vcsRefreshStatus]: (input: { localOnly?: boolean }) =>
           input.localOnly && pickerRefreshFails
             ? Effect.fail(expectedError)
             : Ref.get(refsDigest).pipe(Effect.map((digest) => ({ refsDigest: digest }))),
-        [WS_METHODS.gitPreparePullRequestThread]: () =>
-          Effect.succeed({ branch: "feature/pr", worktreePath: null }),
       } as unknown as WsRpcProtocolClient;
       const supervisor = EnvironmentSupervisor.EnvironmentSupervisor.of({
         target: TARGET,
@@ -493,9 +489,9 @@ describe("cached VCS refs", () => {
       );
 
       const result = yield* Effect.exit(
-        atoms.pull.run(registry, {
+        atoms.createRef.run(registry, {
           environmentId: TARGET.environmentId,
-          input: { cwd: "/repo" },
+          input: { refName: "topic", cwd: "/repo" },
         }),
       );
 
@@ -546,34 +542,15 @@ describe("cached VCS refs", () => {
       expect(yield* Ref.get(clears)).toBe(3);
       expect(registry.get(vcsRefsCacheStateAtom(TARGET)).revision).toBe(3);
 
-      const prepareResult = yield* Effect.exit(
-        createGitEnvironmentAtoms(runtime).preparePullRequestThread.run(registry, {
-          environmentId: TARGET.environmentId,
-          input: { cwd: "/repo", reference: "42", mode: "local" },
-        }),
-      );
-
-      expect(Exit.isSuccess(prepareResult)).toBe(true);
-      expect(yield* Ref.get(clears)).toBe(4);
-      expect(registry.get(vcsRefsCacheStateAtom(TARGET)).revision).toBe(4);
-
-      yield* refreshStatus;
-      expect(yield* Ref.get(clears)).toBe(5);
-      expect(registry.get(vcsRefsCacheStateAtom(TARGET)).revision).toBe(5);
-
-      yield* refreshStatus;
-      expect(yield* Ref.get(clears)).toBe(5);
-      expect(registry.get(vcsRefsCacheStateAtom(TARGET)).revision).toBe(5);
-
       yield* Effect.exit(
-        atoms.pull.run(registry, {
+        atoms.createRef.run(registry, {
           environmentId: TARGET.environmentId,
-          input: { cwd: "/repo-worktree" },
+          input: { refName: "topic", cwd: "/repo-worktree" },
         }),
       );
       yield* refreshStatus;
-      expect(yield* Ref.get(clears)).toBe(7);
-      expect(registry.get(vcsRefsCacheStateAtom(TARGET)).revision).toBe(7);
+      expect(yield* Ref.get(clears)).toBe(5);
+      expect(registry.get(vcsRefsCacheStateAtom(TARGET)).revision).toBe(5);
     }),
   );
 
@@ -891,7 +868,7 @@ describe("shared VCS status streams", () => {
         yield* Queue.offer(fullEvents, {
           _tag: "snapshot",
           local: localSnapshot("feature/full"),
-          remote: { hasUpstream: true, aheadCount: 3, behindCount: 1, pr: null },
+          remote: { hasUpstream: true, aheadCount: 3, behindCount: 1 },
         });
         expect(
           yield* waitForStatus(fullAtom, (value) => value.refName === "feature/full"),
@@ -911,7 +888,7 @@ describe("shared VCS status streams", () => {
         yield* Queue.offer(fullFilesEvents, {
           _tag: "snapshot",
           local: localSnapshot("feature/files", false),
-          remote: { hasUpstream: true, aheadCount: 3, behindCount: 1, pr: null },
+          remote: { hasUpstream: true, aheadCount: 3, behindCount: 1 },
         });
         expect(
           yield* waitForStatus(
@@ -939,7 +916,7 @@ describe("shared VCS status streams", () => {
         yield* Queue.offer(fullEvents, {
           _tag: "snapshot",
           local: localSnapshot("feature/full-after-commit"),
-          remote: { hasUpstream: true, aheadCount: 3, behindCount: 1, pr: null },
+          remote: { hasUpstream: true, aheadCount: 3, behindCount: 1 },
         });
         expect(
           yield* waitForStatus(fullAtom, (value) => value.refName === "feature/full-after-commit"),
@@ -984,7 +961,7 @@ describe("shared VCS status streams", () => {
         yield* Queue.offer(fullEvents, {
           _tag: "snapshot",
           local: localSnapshot("feature/full-again"),
-          remote: { hasUpstream: true, aheadCount: 1, behindCount: 0, pr: null },
+          remote: { hasUpstream: true, aheadCount: 1, behindCount: 0 },
         });
         expect(
           yield* waitForStatus(fullAtom, (value) => value.refName === "feature/full-again"),
@@ -1052,31 +1029,6 @@ function status(overrides: Partial<VcsStatusResult> = {}): VcsStatusResult {
     hasUpstream: true,
     aheadCount: 0,
     behindCount: 0,
-    pr: null,
     ...overrides,
   };
 }
-
-describe("resolveQuickAction", () => {
-  it("commits local changes without pushing when the branch is behind upstream", () => {
-    const behind = status({ hasWorkingTreeChanges: true, behindCount: 2 });
-    const commit = { label: "Commit", disabled: false, kind: "run_action", action: "commit" };
-    expect(resolveQuickAction(behind, false)).toEqual(commit);
-    expect(
-      resolveQuickAction(
-        {
-          ...behind,
-          pr: {
-            number: 13,
-            title: "Open PR",
-            url: "https://example.com/pr/13",
-            baseRef: "main",
-            headRef: "feature/test",
-            state: "open",
-          },
-        },
-        false,
-      ),
-    ).toEqual(commit);
-  });
-});

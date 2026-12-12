@@ -36,7 +36,6 @@ const layerFor = (project?: {
                 hasCustomTitle: false,
                 defaultModelSelection: null,
                 defaultThreadEnvMode: null,
-                autoPull: false,
                 faviconPath: null,
                 projectIcon: null,
                 scripts: [],

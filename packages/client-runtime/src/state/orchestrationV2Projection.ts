@@ -1,4 +1,3 @@
-import { applyThreadPullRequestLinkUpdate } from "../threadPullRequests.ts";
 import {
   applyOrchestrationV2ThreadVisit,
   isQueuedProviderThreadPlaceholder,
@@ -327,10 +326,7 @@ export function applyOrchestrationV2ProjectionEvent(
   const base = { ...projection, updatedAt: event.occurredAt };
   switch (event.type) {
     case "thread.pull-request-link-updated":
-      return {
-        ...projection,
-        thread: applyThreadPullRequestLinkUpdate(projection.thread, event.payload),
-      };
+      return projection;
     case "thread.created":
     case "thread.archived":
     case "thread.unarchived":

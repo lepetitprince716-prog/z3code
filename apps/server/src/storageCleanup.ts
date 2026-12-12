@@ -32,7 +32,6 @@ import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
-import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
@@ -295,30 +294,6 @@ function worktreeSettlementChain(
     current = parent;
   }
   return chain;
-}
-
-/** Squash/rebase merges require the merged PR to name this exact head commit. */
-export function storageCleanupPullRequestMerged(
-  pullRequest: Pick<
-    GitManager.GitBranchPullRequest,
-    "state" | "headRef" | "baseRef" | "headSha"
-  > | null,
-  worktree: {
-    readonly branch: string;
-    readonly defaultBranch: string;
-    readonly headSha: string;
-    readonly integrated: boolean;
-    /** T3 checked this pull request out onto the branch, under a fork-safe name. */
-    readonly checkedOut?: boolean;
-  },
-): boolean {
-  return (
-    pullRequest?.state === "merged" &&
-    (worktree.integrated ||
-      ((pullRequest.headRef === worktree.branch || worktree.checkedOut === true) &&
-        pullRequest.baseRef === worktree.defaultBranch &&
-        pullRequest.headSha === worktree.headSha))
-  );
 }
 
 export class StorageCleanup extends Context.Service<
@@ -764,12 +739,10 @@ const make = Effect.gen(function* () {
 
   // Use two small Git reads: statusDetailsLocal also diffs and counts for every worktree.
   // Task-folder checkouts pass undefined to accept any branch: no thread branch follows them,
-  // and removal keeps branches. "detached" is a detached HEAD on no branch, which only a merged
-  // pull request can hold: `mergedHead` is the commit one was found to hold.
+  // and removal keeps branches.
   const branchChanged = Effect.fn("StorageCleanup.branchChanged")(function* (
     cwd: string,
     branch: string | null | undefined,
-    mergedHead?: string,
   ) {
     const failure = (detail: string) =>
       new GitCommandError({
@@ -841,8 +814,7 @@ const make = Effect.gen(function* () {
       ]);
       if (unreachable === null) return true;
       // The first commit listed is HEAD itself: a reachable HEAD has no unreachable ancestor.
-      const detachedHead = unreachable.stdout.trim();
-      return detachedHead !== "" && detachedHead !== mergedHead && "detached";
+      return unreachable.stdout.trim() !== "";
     }
     const ref = trimAsciiWhitespace(head.stdout);
     const name = ref.startsWith("refs/heads/") ? ref.slice("refs/heads/".length) : null;
@@ -1395,11 +1367,10 @@ const make = Effect.gen(function* () {
         /** Under the merge and unchanged rules, why this checkout's commits would be lost. */
         unshippedReason: Effect.Effect<string | null, GitCommandError>,
         nestedCheckouts: ReadonlySet<string> = new Set(),
-        mergedHead?: string,
       ) {
         const reason =
           (yield* worktreePathReason(checkoutPath)) ??
-          ((yield* branchChanged(checkoutPath, undefined, mergedHead))
+          ((yield* branchChanged(checkoutPath, undefined))
             ? "repository or branch changed"
             : null) ??
           (yield* localChangesReason(checkoutPath, rules, nestedCheckouts)) ??
@@ -1472,8 +1443,6 @@ const make = Effect.gen(function* () {
     );
     const snapshot = yield* readThreads();
     const threadsById = new Map(snapshot.threads.map((thread) => [thread.id, thread]));
-    // Failures are cached too, so one broken repository costs one fetch per sweep.
-    const refreshedDefaultRefs = new Map<string, Map<string, Exit.Exit<void, GitCommandError>>>();
     const defaultBranches = new Map<string, string | null>();
     // A cwd in a deleted folder cannot be resolved, so stored spellings are compared too.
     const occupies = Effect.fnUntraced(function* (
@@ -1625,6 +1594,9 @@ const make = Effect.gen(function* () {
         // A worktree is unchanged before its first commit, so only finished threads qualify.
         const unchangedApplies =
           settings.worktreeUnchanged && (settledThread !== undefined || thread.archivedAt !== null);
+        const mergeApplies =
+          settings.worktreeOnMerge && thread.lineage.relationshipToParent === "subagent";
+        const subagentFinished = mergeApplies && settledThread !== undefined;
         let eligible = deleted || old || settled;
         let removalReason = deleted
           ? "thread was deleted"
@@ -1638,11 +1610,11 @@ const make = Effect.gen(function* () {
               ? settledFor === null
                 ? "not settled"
                 : `settled for ${settledDays} of ${formatDays(settings.worktreeSettledAfterDays)}`
-              : settings.worktreeOnMerge
+              : subagentFinished
                 ? "not merged"
                 : unchangedApplies
                   ? "has commits beyond the default branch"
-                  : settings.worktreeUnchanged
+                  : settings.worktreeUnchanged || mergeApplies
                     ? "not settled"
                     : "no rules apply";
         // The merge and unchanged rules read Git, which a scratch folder does not have.
@@ -1653,7 +1625,7 @@ const make = Effect.gen(function* () {
               : "no rules apply",
           );
         // Only Git-based rules can make a not-yet-due worktree eligible, so skip Git otherwise.
-        if (!eligible && !unchangedApplies && !settings.worktreeOnMerge) return keep(notDueReason);
+        if (!eligible && !unchangedApplies && !subagentFinished) return keep(notDueReason);
         // Re-read this path's threads and sessions so new activity cancels removal; full per-worktree snapshots take seconds.
         const blockedSinceCheck = Effect.fnUntraced(function* () {
           const latestProjects = yield* projectStore.listShells();
@@ -1797,12 +1769,10 @@ const make = Effect.gen(function* () {
           );
         }
         // `projectHead` is the project checkout's commit the merge or unchanged rule passed; null
-        // when age, settling or deletion removes the folder whatever its commits. `mergedHead` is
-        // set when that commit is on no branch and a merged pull request holds it.
+        // when age, settling or deletion removes the folder whatever its commits.
         const removeTaskFolder = Effect.fnUntraced(function* (
           taskFolder: TaskFolder,
           projectHead: string | null,
-          mergedHead?: string,
         ) {
           const blockedTaskFolder = yield* blockedSinceCheck();
           if (blockedTaskFolder !== null) return keep(blockedTaskFolder);
@@ -1844,7 +1814,6 @@ const make = Effect.gen(function* () {
                                 .join("/"),
                             ),
                         ),
-                        checkout.worktreePath === taskFolder.projectPath ? mergedHead : undefined,
                       ),
                     ),
                     Effect.tap(({ bytes }) =>
@@ -1892,17 +1861,11 @@ const make = Effect.gen(function* () {
         if (pathReason !== null) return keep(pathReason);
         if (yield* containsProjectRoot(worktreePaths, [project, ...snapshot.projects]))
           return keep("contains a project checkout");
-        const changed = yield* branchChanged(worktreePath, thread.branch);
-        // Only the merge rule can show that a detached commit on no branch survives removal.
-        const detached = changed === "detached" && !eligible && settings.worktreeOnMerge;
-        const keepChanged = Effect.gen(function* () {
+        if (yield* branchChanged(worktreePath, thread.branch)) {
           // A deleted owner cannot follow, so its remaining subagents stay on its branch.
           if (!deleted) yield* followBranch(worktreePath);
           return keep("repository or branch changed");
-        });
-        if (changed !== false && !detached) return yield* keepChanged;
-        const keepNotDue = (reason: string) =>
-          detached ? keepChanged : Effect.sync(() => keep(reason));
+        }
         const head = yield* git.resolveCommit({ cwd: worktreePath, revision: "HEAD" });
         if (!eligible) {
           const repositoryCwd = path.resolve(project.workspaceRoot);
@@ -1919,19 +1882,14 @@ const make = Effect.gen(function* () {
           let defaultRef: string;
           if (remote === null) {
             if (!unchangedApplies)
-              return yield* keepNotDue(
-                settings.worktreeUnchanged
-                  ? notDueReason
-                  : "no remote is configured for merged-worktree cleanup",
-              );
+              return keep("no remote is configured for merged-worktree cleanup");
             const projectHead = yield* git.execute({
               operation: "StorageCleanup.resolveProjectBranch",
               cwd: repositoryCwd,
               args: ["symbolic-ref", "--quiet", "HEAD"],
               allowNonZeroExit: true,
             });
-            if (projectHead.exitCode !== 0)
-              return yield* keepNotDue("project branch is unavailable");
+            if (projectHead.exitCode !== 0) return keep("project branch is unavailable");
             defaultRef = trimAsciiWhitespace(projectHead.stdout);
             branch = defaultRef.slice("refs/heads/".length);
           } else {
@@ -1939,44 +1897,10 @@ const make = Effect.gen(function* () {
             branch = defaultBranches.get(defaultBranchKey);
             if (branch === undefined) {
               branch = yield* git.resolveDefaultBranchName(repositoryCwd, remote);
-              // Without a local HEAD ref, only the remote can identify its default;
-              // a conventional name may be a feature branch.
-              if (branch === null) {
-                branch = yield* git
-                  .execute({
-                    operation: "StorageCleanup.resolveDefaultBranch",
-                    cwd: repositoryCwd,
-                    args: ["ls-remote", "--symref", "--", remote, "HEAD"],
-                    timeoutMs: 20_000,
-                  })
-                  .pipe(
-                    Effect.map(
-                      (result) =>
-                        /^ref: refs\/heads\/(.+)\tHEAD\r?$/m.exec(result.stdout)?.[1] ?? null,
-                    ),
-                    Effect.orElseSucceed(() => null),
-                  );
-              }
               defaultBranches.set(defaultBranchKey, branch);
             }
-            if (branch === null) return yield* keepNotDue("default branch is unavailable");
+            if (branch === null) return keep("default branch is unavailable");
             defaultRef = `refs/remotes/${remote}/${branch}`;
-            const refreshed =
-              refreshedDefaultRefs.get(repositoryCwd) ??
-              new Map<string, Exit.Exit<void, GitCommandError>>();
-            let refresh = refreshed.get(defaultRef);
-            if (refresh === undefined) {
-              refresh = yield* Effect.exit(
-                git.fetchRemoteTrackingBranch({
-                  cwd: repositoryCwd,
-                  remoteName: remote,
-                  remoteBranch: branch,
-                }),
-              );
-              refreshed.set(defaultRef, refresh);
-              refreshedDefaultRefs.set(repositoryCwd, refreshed);
-            }
-            yield* refresh;
           }
           const base = yield* git.resolveCommit({
             cwd: worktreePath,
@@ -2009,104 +1933,21 @@ const make = Effect.gen(function* () {
                   (result) => result.exitCode === 0 && trimAsciiWhitespace(result.stdout) === "",
                 ),
               ));
-          eligible = !detached && integrated && unchangedApplies;
+          eligible = integrated && unchangedApplies;
           if (eligible)
             removalReason =
               remote === null
                 ? "no commits beyond the project branch"
                 : "no commits beyond the default branch";
-          // A subagent's isolated branch ships through its parent's pull request or a direct
-          // merge, never a pull request of its own, so a finished one counts once on the default.
-          const subagentFinished =
-            settings.worktreeOnMerge &&
-            thread.lineage.relationshipToParent === "subagent" &&
-            settledThread !== undefined;
-          if (!eligible && !detached && integrated && remote !== null && subagentFinished) {
+          if (!eligible && integrated && remote !== null && subagentFinished) {
             eligible = true;
             removalReason = "work is on the default branch";
           }
-          if (detached && remote !== null) {
-            // A review checkout sits on the pull request's head, under a branch name of its own.
-            const pullRequest = yield* gitManager.commitPullRequest({
-              cwd: worktreePath,
-              commit: head.commitSha,
-            });
-            eligible = storageCleanupPullRequestMerged(pullRequest, {
-              branch: pullRequest?.headRef ?? "",
-              defaultBranch: branch,
-              headSha: head.commitSha,
-              integrated: false,
-            });
-            if (eligible) removalReason = "pull request was merged";
-          } else if (
-            !eligible &&
-            remote !== null &&
-            settings.worktreeOnMerge &&
-            thread.branch !== null
-          ) {
-            const pullRequest = yield* gitManager.branchPullRequest(
-              { cwd: worktreePath, branch: thread.branch },
-              { refresh: true, retryFailure: trigger === "manual", includeHeadRepository: true },
-            );
-            const checkedOut =
-              pullRequest?.state === "merged" &&
-              pullRequest.headRef !== thread.branch &&
-              (yield* gitManager.checkedOutPullRequest({
-                cwd: worktreePath,
-                branch: thread.branch,
-                url: pullRequest.url,
-              }));
-            eligible = storageCleanupPullRequestMerged(pullRequest, {
-              branch: thread.branch,
-              defaultBranch: branch,
-              headSha: head.commitSha,
-              integrated,
-              checkedOut,
-            });
-            if (eligible) removalReason = "pull request was merged";
-          }
-          // Squash and rebase merges leave a subagent's commits off the default branch, so
-          // its work counts as shipped when a parent's merged pull request head contains it.
-          if (!eligible && !detached && subagentFinished && remote !== null) {
-            const seen = new Set<string>([thread.id]);
-            let child: Pick<OrchestrationV2ThreadShell, "lineage"> = thread;
-            while (!eligible && child.lineage.relationshipToParent === "subagent") {
-              const parent = threadsById.get(child.lineage.parentThreadId!);
-              if (parent === undefined || seen.has(parent.id)) break;
-              seen.add(parent.id);
-              child = parent;
-              if (parent.branch === null || parent.branch === thread.branch) continue;
-              const pullRequest = yield* gitManager.branchPullRequest(
-                { cwd: worktreePath, branch: parent.branch },
-                { refresh: true, retryFailure: trigger === "manual", includeHeadRepository: true },
-              );
-              const headSha = pullRequest?.headSha;
-              if (
-                pullRequest?.state !== "merged" ||
-                pullRequest.baseRef !== branch ||
-                typeof headSha !== "string" ||
-                !/^[0-9a-f]{40,64}$/i.test(headSha)
-              )
-                continue;
-              const shipped = yield* git.execute({
-                operation: "StorageCleanup.shippedThroughParent",
-                cwd: worktreePath,
-                args: ["merge-base", "--is-ancestor", head.commitSha, headSha],
-                allowNonZeroExit: true,
-              });
-              eligible = shipped.exitCode === 0;
-              if (eligible) removalReason = "parent's pull request was merged";
-            }
-          }
           if (!eligible && remote === null)
-            return yield* keepNotDue(
-              integrated ? notDueReason : "has commits beyond the project branch",
-            );
+            return keep(integrated ? notDueReason : "has commits beyond the project branch");
         }
-        if (!eligible) return yield* keepNotDue(notDueReason);
-        const mergedHead = detached ? head.commitSha : undefined;
-        if (taskFolder !== null)
-          return yield* removeTaskFolder(taskFolder, head.commitSha, mergedHead);
+        if (!eligible) return keep(notDueReason);
+        if (taskFolder !== null) return yield* removeTaskFolder(taskFolder, head.commitSha);
         // A full status walks the whole checkout, so only a removable worktree pays for it.
         const changes = yield* localChangesReason(worktreePath, settings);
         if (changes !== null) return keep(changes);
@@ -2123,7 +1964,7 @@ const make = Effect.gen(function* () {
             if (pathReason !== null) return keep(pathReason);
             const blockedWhileMeasuring = yield* blockedSinceCheck();
             if (blockedWhileMeasuring !== null) return keep(blockedWhileMeasuring);
-            if (yield* branchChanged(worktreePath, thread.branch, mergedHead))
+            if (yield* branchChanged(worktreePath, thread.branch))
               return keep("repository or branch changed since check");
             if (
               (yield* git.resolveCommit({ cwd: worktreePath, revision: "HEAD" })).commitSha !==

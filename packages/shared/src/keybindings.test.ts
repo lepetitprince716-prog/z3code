@@ -48,7 +48,7 @@ describe("extractKeybindingOverrides", () => {
     const customOverrides: KeybindingRule[] = [
       { key: "mod+shift+o", command: "chat.new", when: "!terminalFocus" },
       { key: "mod+alt+y", command: "terminal.toggle" },
-      { key: "mod+d", command: "diff.toggle", when: "false" },
+      { key: "mod+d", command: "rightPanel.toggleMaximized", when: "false" },
       { key: "mod+alt+n", command: "chat.new" },
       { key: "mod+shift+b", command: "script.build.run" },
     ];
@@ -60,7 +60,7 @@ describe("extractKeybindingOverrides", () => {
     expect(overrides.map((rule) => rule.command)).toEqual([
       "chat.new",
       "terminal.toggle",
-      "diff.toggle",
+      "rightPanel.toggleMaximized",
       "chat.new",
       "script.build.run",
     ]);
@@ -100,16 +100,17 @@ describe("extractKeybindingOverrides", () => {
     // Replacing single-rule defaults in place (appending the override to the end) also compacts.
     const singleRuleEdited = compileResolvedKeybindingsConfig([
       ...DEFAULT_KEYBINDINGS.filter(
-        (rule) => rule.command !== "terminal.toggle" && rule.command !== "diff.toggle",
+        (rule) =>
+          rule.command !== "terminal.toggle" && rule.command !== "rightPanel.toggleMaximized",
       ),
       { key: "mod+alt+y", command: "terminal.toggle" },
-      { key: "mod+d", command: "diff.toggle", when: "false" },
+      { key: "mod+d", command: "rightPanel.toggleMaximized", when: "false" },
       { key: "mod+shift+b", command: "script.build.run" },
     ]);
     const singleRuleOverrides = extractKeybindingOverrides(singleRuleEdited);
     expect(singleRuleOverrides.map((rule) => rule.command)).toEqual([
       "terminal.toggle",
-      "diff.toggle",
+      "rightPanel.toggleMaximized",
       "script.build.run",
     ]);
     expect(mergeWithDefaultKeybindings(singleRuleOverrides)).toEqual(singleRuleEdited);

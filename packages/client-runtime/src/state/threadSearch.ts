@@ -18,7 +18,6 @@ import {
   type ThreadSearchSubject,
 } from "@t3tools/shared/paletteSearch";
 import { foldLatinDiacritics } from "@t3tools/shared/path";
-import { threadSearchPullRequests } from "@t3tools/shared/threadPullRequests";
 
 import type { EnvironmentThreadShell } from "./models.ts";
 import { getThreadSortTimestamp } from "./threadSort.ts";
@@ -98,18 +97,16 @@ export function threadTitleMatchesQuery(title: string, query: string): boolean {
 /**
  * Filters a thread list to top-level searchable conversations: excludes archived
  * threads, subagents, remote delegates (`delegatedFrom`), side chats, workflow
- * steps, and departed handoff copies.
+ * steps.
  */
 export function filterSearchableThreads<
   T extends Pick<EnvironmentThreadShell, "archivedAt" | "lineage"> & {
     readonly delegatedFrom?: EnvironmentThreadShell["delegatedFrom"] | undefined;
-    readonly handoff?: EnvironmentThreadShell["handoff"] | undefined;
   },
 >(threads: ReadonlyArray<T>): T[] {
   return threads.filter(
     (thread) =>
       thread.archivedAt === null &&
-      thread.handoff?.state !== "departed" &&
       thread.delegatedFrom == null &&
       isListedThreadLineage(thread.lineage),
   );
@@ -293,17 +290,7 @@ export type ThreadSearchShell = Pick<
   | "latestUserAuthoredMessageAt"
   | "opens"
 > &
-  Partial<
-    Pick<
-      EnvironmentThreadShell,
-      | "projectId"
-      | "settledOverride"
-      | "pinnedAt"
-      | "pullRequests"
-      | "linkedPullRequest"
-      | "branchPullRequest"
-    >
-  >;
+  Partial<Pick<EnvironmentThreadShell, "projectId" | "settledOverride" | "pinnedAt">>;
 
 /**
  * What the web and mobile palettes rank a thread shell by. Pass the
@@ -375,7 +362,6 @@ function buildThreadSearchSubject(
     branch: thread.branch,
     projectTitle: projectTitle ?? null,
     environmentLabel: environmentLabel ?? null,
-    pullRequests: threadSearchPullRequests(thread),
     activityAt: Number.isFinite(activityAt) ? activityAt : null,
     opens,
     ...(untouchedAutomated ? { untouchedAutomated: true } : {}),

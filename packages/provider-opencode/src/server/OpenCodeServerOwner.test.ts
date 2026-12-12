@@ -48,11 +48,9 @@ const makeRuntime = Effect.gen(function* () {
           exitCode: Effect.never,
         };
       }),
-    connectToOpenCodeServer: unusedRuntimeMethod,
     runOpenCodeCommand: unusedRuntimeMethod,
     createOpenCodeSdkClient: () => ({}) as never,
     loadOpenCodeInventory: unusedRuntimeMethod,
-    loadOpenCodeSkills: unusedRuntimeMethod,
   };
   return { runtime, starts, closes, failNextStart, started, closed };
 });
@@ -83,36 +81,6 @@ it.effect("shares concurrent borrowers and closes after the idle TTL", () =>
       }),
     ).pipe(Effect.provideService(OpenCodeRuntime.OpenCodeRuntime, testRuntime.runtime));
   }).pipe(Effect.provide(TestClock.layer())),
-);
-
-it.effect("closeIdle stops an idle server at once but leaves a borrowed one running", () =>
-  Effect.gen(function* () {
-    const testRuntime = yield* makeRuntime;
-    const release = yield* Deferred.make<void>();
-    yield* Effect.scoped(
-      Effect.gen(function* () {
-        const owner = yield* OpenCodeServerOwner.make({
-          binaryPath: "opencode",
-          directory: "/project",
-        });
-        const borrowed = yield* owner
-          .withServer(() => Deferred.await(release))
-          .pipe(Effect.forkChild);
-        yield* Deferred.await(testRuntime.started);
-        yield* owner.closeIdle;
-        expect(yield* Ref.get(testRuntime.closes)).toBe(0);
-
-        yield* Deferred.succeed(release, undefined);
-        yield* Fiber.join(borrowed);
-        yield* owner.closeIdle;
-        expect(yield* Ref.get(testRuntime.closes)).toBe(1);
-
-        expect(yield* owner.withServer((server) => Effect.succeed(server.url))).toBe(
-          "http://127.0.0.1:2",
-        );
-      }),
-    ).pipe(Effect.provideService(OpenCodeRuntime.OpenCodeRuntime, testRuntime.runtime));
-  }),
 );
 
 it.effect("retries a failed start and closes on owner scope shutdown", () =>
@@ -157,11 +125,9 @@ it.effect("replaces a dead cached process before its exit watcher runs", () =>
             exitCode: Effect.never,
           };
         }),
-      connectToOpenCodeServer: unusedRuntimeMethod,
       runOpenCodeCommand: unusedRuntimeMethod,
       createOpenCodeSdkClient: () => ({}) as never,
       loadOpenCodeInventory: unusedRuntimeMethod,
-      loadOpenCodeSkills: unusedRuntimeMethod,
     };
 
     yield* Effect.scoped(
@@ -210,11 +176,9 @@ it.effect("cleans up an interrupted startup and allows a retry", () =>
             exitCode: Effect.never,
           };
         }),
-      connectToOpenCodeServer: unusedRuntimeMethod,
       runOpenCodeCommand: unusedRuntimeMethod,
       createOpenCodeSdkClient: () => ({}) as never,
       loadOpenCodeInventory: unusedRuntimeMethod,
-      loadOpenCodeSkills: unusedRuntimeMethod,
     };
 
     yield* Effect.scoped(

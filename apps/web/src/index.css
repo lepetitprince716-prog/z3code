@@ -1,5 +1,4 @@
-/* Clerk injects its component styles into the clerk layer (clerkAppearance.cssLayerName). */
-@layer theme, base, clerk, components, utilities;
+@layer theme, base, components, utilities;
 @import "tailwindcss";
 
 /* Resizing changes this value every frame. Only width consumers opt into inheriting it. */
@@ -1223,7 +1222,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --destructive-foreground: var(--error-foreground);
   --info: var(--color-blue-500);
   --info-foreground: var(--color-blue-700);
-  /* Messages from a guest link, and the sidebar Request status. */
+  /* Historical messages from guests. */
   --guest: var(--color-fuchsia-500);
   --guest-foreground: var(--color-fuchsia-600);
   --guest-surface: color-mix(in srgb, var(--guest) 14%, var(--message-surface));
@@ -1345,42 +1344,12 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
-/* Modified files get a muted blue so added and deleted files lead. Built from the info token,
-   which themes do not override, so it stays blue in every theme. */
-:root {
-  --diff-modified-icon: color-mix(in srgb, var(--info-foreground) 50%, var(--muted-foreground));
-
-  @variant dark {
-    /* On black a gray mix stays as bright as the blue, so dim with transparency instead. */
-    --diff-modified-icon: color-mix(in srgb, var(--info-foreground) 65%, transparent);
-    --diff-added-icon: var(--success-foreground);
-  }
-}
-
-/* Blue-orange already spends blue on additions. Same specificity as the dark block above and
-   later, so it wins there too. */
-:root[data-diff-color-scheme="blue-orange"] {
-  --diff-modified-icon: var(--muted-foreground);
-  --diff-added-icon: initial;
-
-  @variant dark {
-    --diff-modified-icon: color-mix(in srgb, var(--muted-foreground) 65%, transparent);
-  }
-}
-
 /* Sections in the provider detail pane sit flat in its card instead of nesting cards inside
    it. Headings and row dividers still separate them. */
 [data-provider-detail] [data-slot="settings-group"] {
   border-color: transparent;
   background: transparent;
   box-shadow: none;
-}
-
-/* A diff header's copy button shows on file hover or focus. */
-@media (hover: hover) {
-  diffs-container:not(:hover) [data-diff-copy-path]:not(:focus-within) {
-    opacity: 0;
-  }
 }
 
 /* Theme files are expressed in app color roles and mapped to the existing
@@ -1895,7 +1864,7 @@ code {
   font-size: var(--font-size-code, inherit);
 }
 
-/* @pierre/diffs surfaces (diffs, file previews, annotatable code, search
+/* @pierre/diffs surfaces (file previews, code blocks, search
    lines) render inside shadow roots but consult these hooks with their own
    literal stacks as fallback. Custom properties inherit across the shadow
    boundary, so defining them once here routes every code surface through the
@@ -2497,14 +2466,6 @@ code {
   --diff-deletion: light-dark(var(--color-orange-600), var(--color-orange-400));
   --diff-addition-foreground: var(--diff-addition);
   --diff-deletion-foreground: var(--diff-deletion);
-  --diffs-addition-color-override: var(--diff-addition);
-  --diffs-deletion-color-override: var(--diff-deletion);
-  --trees-status-added-override: var(--diff-addition);
-  --trees-status-deleted-override: var(--diff-deletion);
-  --trees-status-untracked-override: var(--diff-addition);
-  --trees-git-added-color-override: var(--diff-addition);
-  --trees-git-deleted-color-override: var(--diff-deletion);
-  --trees-git-untracked-color-override: var(--diff-addition);
 }
 
 .diff-render-surface diffs-container {
@@ -2521,11 +2482,6 @@ code {
   --diffs-search-panel-fg: var(--popover-foreground);
   --diffs-search-panel-modified: var(--primary);
   --diffs-header-font-fallback: var(--font-sans);
-}
-
-/* The top inset clears the 32px sticky file header and its line counts. */
-.diff-render-surface:not(.file-preview-virtualizer) > [data-search-panel] {
-  --diffs-search-panel-inset-top: 40px;
 }
 
 /* A headerless file preview stays on the code surface, as the editable file view does. */

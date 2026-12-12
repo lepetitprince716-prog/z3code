@@ -4,10 +4,7 @@ import {
   AuthMcpApprovalError,
   AuthMcpClientAccess,
   AuthMcpAuthorizationRequest,
-  isRuntimeModeAbove,
-  parseMcpApprovalCode,
 } from "@t3tools/contracts";
-import { managedRuntimeModeCeilingMessage } from "@t3tools/client-runtime/contract-labels";
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { isLoopbackHost } from "@t3tools/shared/loopbackHost";
 import { EyeIcon, type LucideIcon } from "lucide-react";
@@ -17,7 +14,7 @@ import * as Schema from "effect/Schema";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
 import { type ReactNode, useEffect, useState } from "react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import { m } from "../../i18n/messages";
 
 import { PrimaryEnvironmentHttpClient } from "~/environments/primary/httpClient";
 import { runPrimaryHttp } from "~/lib/runtime";
@@ -120,7 +117,7 @@ const primaryTransport: McpApprovalTransport = {
 const decodeAuthorizationRequest = Schema.decodeSync(AuthMcpAuthorizationRequest);
 
 /** The agent's OAuth request from this page's query; other parameters are ignored. */
-export function readAuthorizationRequest(): AuthMcpAuthorizationRequest {
+function readAuthorizationRequest(): AuthMcpAuthorizationRequest {
   return decodeAuthorizationRequest(Object.fromEntries(new URL(window.location.href).searchParams));
 }
 
@@ -133,7 +130,7 @@ export function ConnectAgentSurface() {
  * The consent screen for one agent sign-in. `acceptsCode` shows the sign-in code field;
  * `requireLevelChoice` starts with no level picked; `footer` sits under the actions.
  */
-export function McpConsent({
+function McpConsent({
   authorization,
   transport,
   acceptsCode = false,
@@ -157,11 +154,7 @@ export function McpConsent({
   const access =
     requireLevelChoice && requestedAccess === null
       ? null
-      : resolveMcpAccess(
-          requestedAccess,
-          loaded.status === "ready" ? loaded.details.runtimeModeCeiling : undefined,
-          pairingCode.trim().length > 0,
-        );
+      : resolveMcpAccess(requestedAccess, pairingCode.trim().length > 0);
   const [errorMessage, setErrorMessage] = useState("");
   const [pending, setPending] = useState<"approve" | "deny" | null>(null);
 
@@ -260,10 +253,6 @@ export function McpConsent({
     pending === null &&
     access !== null &&
     resolveApprovalDecision({ code: pairingCode, access, details }) !== null;
-  // A code from "Use T3 Code in another app" names its level, so the page does not ask again.
-  const codeAccess = parseMcpApprovalCode(pairingCode)?.access;
-  const approveLevel = codeAccess ?? access;
-
   return (
     <StandalonePage>
       <ConnectAgentHeading
@@ -351,47 +340,33 @@ export function McpConsent({
             />
             <p className="text-xs text-muted-foreground">
               <T>
-                Get one from Use T3 Code in another app (MCP), Settings → Sharing & access, or{" "}
-                <code>t3 auth pairing create</code> on this machine.
+                Get one from Settings → Sharing & access, or <code>t3 auth pairing create</code> on
+                this machine.
               </T>
             </p>
           </div>
         ) : null}
 
-        {codeAccess ? (
-          <p className="text-sm">
-            <span className="text-muted-foreground">
-              <T context="access level">Access</T>
-            </span>{" "}
-            <span className="font-medium">{messages(accessConfig[codeAccess].label)}</span>
+        <div className="space-y-2">
+          <span id="connect-agent-access-label" className="text-sm font-medium">
+            <T>What it may do</T>
+          </span>
+          <RadioGroup
+            aria-labelledby="connect-agent-access-label"
+            value={access}
+            onValueChange={(value) => setAccess(value as AuthMcpClientAccess)}
+          >
+            {AuthMcpClientAccess.literals.map((option) => (
+              <AccessOption key={option} access={option} selected={option === access} />
+            ))}
+          </RadioGroup>
+          <p className="text-xs text-muted-foreground">
+            <T>
+              Beyond read only, it can start, message and stop threads, and none of them can run
+              with more than the mode you pick.
+            </T>
           </p>
-        ) : (
-          <div className="space-y-2">
-            <span id="connect-agent-access-label" className="text-sm font-medium">
-              <T>What it may do</T>
-            </span>
-            <RadioGroup
-              aria-labelledby="connect-agent-access-label"
-              value={access}
-              onValueChange={(value) => setAccess(value as AuthMcpClientAccess)}
-            >
-              {AuthMcpClientAccess.literals.map((option) => (
-                <AccessOption
-                  key={option}
-                  access={option}
-                  selected={option === access}
-                  disabledReason={ceilingReason(details, option, messages)}
-                />
-              ))}
-            </RadioGroup>
-            <p className="text-xs text-muted-foreground">
-              <T>
-                Beyond read only, it can start, message and stop threads, and none of them can run
-                with more than the mode you pick.
-              </T>
-            </p>
-          </div>
-        )}
+        </div>
 
         {errorMessage ? (
           <Alert variant="error">
@@ -403,9 +378,9 @@ export function McpConsent({
           <Button disabled={!canApprove} type="submit">
             {pending === "approve"
               ? gt`Approving…`
-              : approveLevel === null
+              : access === null
                 ? gt`Choose what it may do`
-                : gt`Approve ${{ level: messages(accessConfig[approveLevel].label) }}`}
+                : gt`Approve ${{ level: messages(accessConfig[access].label) }}`}
           </Button>
           <Button
             disabled={pending !== null}
@@ -435,41 +410,23 @@ function ConnectAgentHeading({
   );
 }
 
-/** Why a managed policy keeps `access` from being granted, or undefined when it may be. */
-function ceilingReason(
-  details: AuthMcpApprovalDetails,
-  access: AuthMcpClientAccess,
-  resolve: MessageResolver,
-) {
-  const ceiling = details.runtimeModeCeiling;
-  return ceiling === undefined ||
-    access === "read-only" ||
-    !isRuntimeModeAbove(access, ceiling.maxRuntimeMode)
-    ? undefined
-    : managedRuntimeModeCeilingMessage(ceiling.organization, ceiling.maxRuntimeMode, resolve);
-}
-
 /** One access level in a radio group; `description` replaces the level's own, null hides it. */
-export function AccessOption({
+function AccessOption({
   access,
   selected,
-  disabledReason,
   description,
 }: {
   readonly access: AuthMcpClientAccess;
   readonly selected: boolean;
-  readonly disabledReason: string | undefined;
   readonly description?: string | null;
 }) {
   const messages = useMessages();
   const { label, icon: Icon } = accessConfig[access];
   const detail =
-    disabledReason ??
-    (description === undefined ? messages(accessConfig[access].description) : description);
+    description === undefined ? messages(accessConfig[access].description) : description;
   return (
     <RadioPrimitive.Root
       value={access}
-      disabled={disabledReason !== undefined}
       className={cn(
         "flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 text-left outline-none transition-[background-color,border-color,box-shadow]",
         "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",

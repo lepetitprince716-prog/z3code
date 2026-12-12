@@ -4,27 +4,12 @@ The Welcome page runs on a fresh local installation to help you verify an agent,
 
 - Reopen it anytime from **Settings → About → Welcome page → Open**.
 - To import more projects later, open **Settings → Projects → Import projects and their threads**. It scans the environment shown there and opens the full project list; pick another environment in Settings to import from it.
-- Hosted `app.t3.codes` skips this page and prompts you to sign in to T3 Connect and run `t3 connect` on your computer instead.
 
 ## Agents
 
-Claude Code, Codex, and Antigravity are always listed first. Other agents on the computer follow, then **Add more agents** for everything else.
+Install and sign in to at least one [provider CLI](./install.md#providers) in a terminal on the workstation. The welcome page lists available agents and their current status. Open **Details** to adjust the settings for an agent, or **Add more agents** to choose a local ACP command.
 
-**Set up** opens one agent and walks you through numbered steps. Only one agent is open at a time.
-
-1. **Install**: Installs the official CLI with the vendor's own installer. **Show command** shows what runs. Skipped when the CLI is already installed.
-2. **Sign in**: Press **Open** to open the vendor's sign-in page in a new tab. Nothing opens until you press it.
-3. **Paste the code**: When the page shows a code, paste it and press **Finish**. On the same computer the page finishes the sign-in by itself, so there is no third step.
-
-Codex on another device shows a code instead: copy it, then enter it on the page that **Open** shows. **Other ways to sign in** lists other methods, such as an API key, and a terminal. **Cancel** stops the agent's install or sign-in.
-
-- **Set up all**: Installs every agent that is not ready at the same time, then opens them one by one. When one is ready, the next one opens.
-- **Older servers**: When the computer cannot install or sign in for you, the step opens a terminal with the command typed in.
-- **Outdated or other agents**: **Update** or selecting the agent opens its page in **Settings → Providers**. **Browse** opens the ACP Registry.
-- **Desktop CLI**: Click **Add to PATH** if the `t3` command isn't yet on your shell `PATH`.
-- **From a chat**: When an agent is not installed or not signed in, its banner offers **Set up**, which opens this page with that agent's setup started.
-
-Projects open once one agent is ready. Click **Start** then, or **Start without an agent** to enter the app immediately.
+Click **Start** when an agent is ready, or **Start without an agent** to enter the app immediately.
 
 ## Projects and conversation import
 

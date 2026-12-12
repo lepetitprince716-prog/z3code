@@ -36,6 +36,10 @@ const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const encodeServerSettingsPatch = Schema.encodeSync(ServerSettingsPatch);
 const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
 
+it("ignores the former guest sharing setting", () => {
+  expect(decodeServerSettings({ guestSharingEnabled: true })).toEqual(decodeServerSettings({}));
+});
+
 describe("storage cleanup settings", () => {
   it("keeps cleanup disabled for existing installations", () => {
     expect(decodeServerSettings({}).worktreeCleanup).toBeNull();
@@ -217,7 +221,7 @@ describe("ServerSettings.sourceControlWritingStyle", () => {
       customInstructions: "Prefer concise wording.\nKeep issue references.",
     },
   ])("normalizes legacy writing style $legacy in snapshots only", ({ legacy, ...expected }) => {
-    const style = { ...expected, followChangeRequestTemplates: true };
+    const style = expected;
     for (const [input, normalized] of [
       [{ sourceControlWritingStyle: legacy }, { sourceControlWritingStyle: style }],
       [
@@ -235,15 +239,19 @@ describe("ServerSettings.sourceControlWritingStyle", () => {
 
 it("loads settings saved with keys of removed features and drops them", () => {
   const settings = decodeServerSettings({
+    requireConnectDeviceApproval: true,
+    mcpGatewayEnabled: true,
     enableDeviceSupport: true,
     deviceHosts: [{ id: "mini", label: "Mac mini", target: "user@mini", port: 2222 }],
     htmlPreviewWidth: "wide",
-    defaultAutoPull: true,
+    continueThreadsAfterServerUpdate: false,
   });
-  expect(settings.defaultAutoPull).toBe(true);
+  expect(settings.continueThreadsAfterServerUpdate).toBe(false);
+  expect(settings).not.toHaveProperty("mcpGatewayEnabled");
   expect(settings).not.toHaveProperty("deviceHosts");
   expect(settings).not.toHaveProperty("enableDeviceSupport");
   expect(settings).not.toHaveProperty("htmlPreviewWidth");
+  expect(settings).not.toHaveProperty("requireConnectDeviceApproval");
 });
 
 describe("ServerSettings project overrides across versions", () => {
@@ -252,16 +260,21 @@ describe("ServerSettings project overrides across versions", () => {
     // As an older client reads a newer server's settings, with one key it does not know.
     const entry = decodeServerSettings({
       projectSettingsOverrides: {
-        [projectId]: { defaultAutoPull: true, addedByNewerServer: { mode: "kept" } },
+        [projectId]: {
+          continueThreadsAfterServerUpdate: false,
+          addedByNewerServer: { mode: "kept" },
+        },
       },
     }).projectSettingsOverrides[projectId];
 
     const sent = encodeServerSettingsPatch({
-      projectSettingsOverrides: { [projectId]: { ...entry, defaultAutoPull: false } },
+      projectSettingsOverrides: {
+        [projectId]: { ...entry, continueThreadsAfterServerUpdate: true },
+      },
     });
 
     expect(decodeServerSettingsPatch(sent).projectSettingsOverrides?.[projectId]).toEqual({
-      defaultAutoPull: false,
+      continueThreadsAfterServerUpdate: true,
       addedByNewerServer: { mode: "kept" },
     });
   });

@@ -1,6 +1,5 @@
 import {
   trimAsciiWhitespace,
-  type BranchNamingOptions,
   type VcsRef,
   type VcsStatusLocalResult,
   type VcsStatusRemoteResult,
@@ -38,11 +37,8 @@ export function sanitizeBranchFragment(raw: string): string {
   return branchFragment.length > 0 ? branchFragment : "update";
 }
 
-export function formatGeneratedBranchName(raw: string, naming?: BranchNamingOptions): string {
-  if (naming?.mode === "custom") return raw.trim();
-  const branch = sanitizeBranchFragment(raw);
-  if (naming?.mode !== "static") return branch;
-  const prefix = naming.prefix
+export function formatWorktreeBranchName(token: string, configuredPrefix: string): string {
+  const prefix = configuredPrefix
     .split("/")
     .map((part) =>
       part
@@ -52,7 +48,7 @@ export function formatGeneratedBranchName(raw: string, naming?: BranchNamingOpti
     )
     .filter(Boolean)
     .join("/");
-  return prefix ? `${prefix}/${branch}` : branch;
+  return prefix ? `${prefix}/${token}` : token;
 }
 
 export function sanitizeFeatureBranchName(raw: string): string {
@@ -106,16 +102,6 @@ export function deriveLocalBranchNameFromRemoteRef(
     return branchName;
   }
   return branchName.slice(firstSeparatorIndex + 1);
-}
-
-export function buildTemporaryWorktreeBranchName(
-  randomHex: (byteLength: number) => string,
-): string {
-  const token = randomHex(4)
-    .toLowerCase()
-    .replace(/[^0-9a-f]/g, "")
-    .slice(0, 8);
-  return `${WORKTREE_BRANCH_PREFIX}/${token}`;
 }
 
 /** Flatten temporary t3/<hex> refs because an existing t3 branch blocks nested refs. */
@@ -394,7 +380,6 @@ const EMPTY_GIT_STATUS_REMOTE: VcsStatusRemoteResult = {
   aheadCount: 0,
   behindCount: 0,
   aheadOfDefaultCount: 0,
-  pr: null,
 };
 
 export function mergeGitStatusParts(
@@ -415,7 +400,6 @@ function toRemoteStatusPart(status: VcsStatusResult): VcsStatusRemoteResult {
     ...(status.aheadOfDefaultCount === undefined
       ? {}
       : { aheadOfDefaultCount: status.aheadOfDefaultCount }),
-    pr: status.pr,
     ...(status.refsRevision === undefined ? {} : { refsRevision: status.refsRevision }),
   };
 }
@@ -431,7 +415,6 @@ function toLocalStatusPart(status: VcsStatusResult): VcsStatusLocalResult {
     refName: status.refName,
     hasWorkingTreeChanges: status.hasWorkingTreeChanges,
     workingTree: status.workingTree,
-    ...(status.branchChanges ? { branchChanges: status.branchChanges } : {}),
   };
 }
 

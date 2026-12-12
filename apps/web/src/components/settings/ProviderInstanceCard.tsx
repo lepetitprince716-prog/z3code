@@ -1,12 +1,5 @@
-import { Spinner } from "~/components/ui/spinner";
-
 import {
-  AlertTriangleIcon,
   CheckIcon,
-  ArrowUpCircleIcon,
-  CopyIcon,
-  DownloadIcon,
-  ExternalLinkIcon,
   LayersIcon,
   PlusIcon,
   Trash2Icon,
@@ -24,7 +17,6 @@ import {
   type ProviderInstanceConfig,
   type ProviderInstanceEnvironmentVariable,
   type ProviderInstanceId,
-  type AcpRegistryUrlAuthAction,
   type EnvironmentId,
   type ProjectId,
   type ProviderDriverKind,
@@ -39,7 +31,6 @@ import {
   toCustomModelSetting,
 } from "@t3tools/shared/model";
 import { cn } from "../../lib/utils";
-import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { normalizeProviderAccentColor } from "../../providerInstances";
 import { Badge } from "../ui/badge";
@@ -48,14 +39,8 @@ import { DraftInput } from "../ui/draft-input";
 import { SecretSourceInput, type SecretSource } from "./SecretSourceInput";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Switch } from "../ui/switch";
-import { ManagedControl, ManagedNotice } from "../ManagedPolicy";
-import { managedInstanceLocks, useManagedPolicy } from "../../state/managedPolicy";
-import { disallowedProviderMessage, isManagedDriverAllowed } from "@t3tools/contracts";
-import { stackedThreadToast, toastManager } from "../ui/toast";
-import type {
-  ProviderClientDefinition,
-  ProviderEnvironmentField,
-} from "@t3tools/provider-core/client";
+import { signInCommandOf } from "@t3tools/contracts";
+import type { ProviderClientDefinition } from "@t3tools/provider-core/client";
 import {
   deriveProviderSettingsFields,
   ProviderSettingsForm,
@@ -67,21 +52,15 @@ import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { PROVIDER_PRESENTATION } from "../usage/usageProviders";
-import { UsageAccessReads } from "../usage/UsageAccessReads";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import { AcpSessionManagementSection } from "./AcpSessionManagementSection";
-import { FoldedSettingsSection } from "./FoldedSettingsSection";
-import { readCodexSetupMode } from "./CodexSetupSection.logic";
 import {
   type CustomModelSave,
   customModelsKey,
   pendingCustomModelSaves,
   settleCustomModelSave,
 } from "./customModelSaves.logic";
-import { getProviderRestartNotice } from "../ProviderUpdateLaunchNotification.logic";
 import {
-  getProviderReinstallCommand,
-  getProviderVersionAdvisoryPresentation,
   PROVIDER_STATUS_STYLES,
   getProviderStatusKey,
   getProviderSummary,
@@ -170,12 +149,6 @@ function providerEnvironmentsEqual(
   );
 }
 
-function readConfigString(config: unknown, key: string): string | null {
-  if (config === null || typeof config !== "object") return null;
-  const value = (config as Record<string, unknown>)[key];
-  return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
-}
-
 /** Preserve explicit empty arrays/objects; clearing a custom list differs from selecting driver defaults. */
 function nextConfigBlobWithValue(
   config: unknown,
@@ -231,191 +204,9 @@ function ProviderAuthEmail(props: { readonly email: string | undefined }) {
   );
 }
 
-type ProviderVersionAdvisory = NonNullable<
-  ReturnType<typeof getProviderVersionAdvisoryPresentation>
->;
-
-// The popover and the Status row both offer the same update action, so the
-// label, busy state and progress line live in one place.
-function ProviderVersionUpdateAction(props: {
-  readonly advisory: ProviderVersionAdvisory;
-  readonly isReinstall: boolean;
-  readonly isUpdating: boolean;
-  readonly progress: string | null;
-  readonly problem: string | null;
-  readonly stretch: boolean;
-  readonly onRun: () => void;
-}) {
-  const { advisory, isReinstall, isUpdating, progress, problem, stretch, onRun } = props;
-  const gt = useGT();
-  return (
-    <>
-      <Button
-        type="button"
-        size="xs"
-        variant="outline"
-        className={cn(stretch ? "w-full" : "w-fit")}
-        disabled={isUpdating}
-        onClick={onRun}
-      >
-        {isUpdating ? <Spinner /> : <DownloadIcon />}
-        {isUpdating
-          ? gt`Updating`
-          : advisory.targetVersion
-            ? gt`Install ${{ version: getProviderVersionLabel(advisory.targetVersion) }}`
-            : isReinstall
-              ? gt`Reinstall`
-              : gt`Update now`}
-      </Button>
-      {progress || problem ? (
-        <p
-          aria-live="polite"
-          className={cn(
-            "text-xs leading-snug [overflow-wrap:anywhere]",
-            problem ? "text-warning" : "text-muted-foreground",
-          )}
-        >
-          {progress ?? problem}
-        </p>
-      ) : null}
-    </>
-  );
-}
-
-function readProviderEnvironmentVariable(
-  environment: ReadonlyArray<ProviderInstanceEnvironmentVariable> | undefined,
-  name: string,
-): ProviderInstanceEnvironmentVariable | undefined {
-  return environment?.find((variable) => variable.name === name);
-}
-
-function providerEnvironmentWithoutNames(
-  environment: ReadonlyArray<ProviderInstanceEnvironmentVariable> | undefined,
-  names: ReadonlySet<string>,
-): ReadonlyArray<ProviderInstanceEnvironmentVariable> {
-  return (environment ?? []).filter((variable) => !names.has(variable.name));
-}
-
-export function nextProviderEnvironmentWithFieldValue(
-  environment: ReadonlyArray<ProviderInstanceEnvironmentVariable> | undefined,
-  field: ProviderEnvironmentField,
-  value: string,
-): ReadonlyArray<ProviderInstanceEnvironmentVariable> {
-  const trimmed = value.trim();
-  const next: ProviderInstanceEnvironmentVariable[] = [];
-  let found = false;
-
-  for (const variable of environment ?? []) {
-    if (variable.name !== field.name) {
-      next.push(variable);
-      continue;
-    }
-    found = true;
-    if (trimmed.length > 0) {
-      next.push({
-        name: variable.name,
-        value: trimmed,
-        sensitive: field.sensitive ?? true,
-      });
-    }
-  }
-
-  if (!found && trimmed.length > 0) {
-    next.push({
-      name: field.name,
-      value: trimmed,
-      sensitive: field.sensitive ?? true,
-    });
-  }
-
-  return next;
-}
-
-export function nextProviderEnvironmentWithFieldSecret(
-  environment: ReadonlyArray<ProviderInstanceEnvironmentVariable> | undefined,
-  field: ProviderEnvironmentField,
-  secret: SecretReference | undefined,
-): ReadonlyArray<ProviderInstanceEnvironmentVariable> {
-  const others = providerEnvironmentWithoutNames(environment, new Set([field.name]));
-  return secret === undefined
-    ? others
-    : [...others, { name: field.name, value: secret, sensitive: true }];
-}
-
-function ProviderEnvironmentFieldRow(props: {
-  readonly field: ProviderEnvironmentField;
-  readonly variable: ProviderInstanceEnvironmentVariable | undefined;
-  readonly idPrefix: string;
-  readonly onCommit: (field: ProviderEnvironmentField, value: string) => void;
-  readonly onSecretChange: (
-    field: ProviderEnvironmentField,
-    secret: SecretReference | undefined,
-  ) => void;
-  readonly onRemove: (field: ProviderEnvironmentField) => void;
-  readonly managedReason?: string | undefined;
-  readonly secretSources: ReadonlyArray<SecretSource>;
-  readonly environmentId?: EnvironmentId | undefined;
-}) {
-  const gt = useGT();
-  const inputId = `${props.idPrefix}-environment-${props.field.name}`;
-  const value = props.variable?.valueRedacted ? "" : (props.variable?.value ?? "");
-
-  return (
-    <SettingsRow
-      title={<label htmlFor={inputId}>{props.field.label}</label>}
-      description={props.field.description}
-      managed={props.managedReason}
-      control={
-        <div className="flex w-full min-w-0 items-center gap-2 @min-[32rem]/settings-row:w-56">
-          {props.field.sensitive === false ? (
-            <DraftInput
-              id={inputId}
-              size="sm"
-              className="min-w-0 flex-1"
-              autoComplete="off"
-              value={typeof value === "string" ? value : ""}
-              onCommit={(next) => props.onCommit(props.field, next)}
-              placeholder={props.field.placeholder}
-              spellCheck={false}
-            />
-          ) : (
-            <SecretSourceInput
-              id={inputId}
-              size="sm"
-              className="min-w-0 flex-1"
-              value={value}
-              onCommit={(next) => props.onCommit(props.field, next)}
-              placeholder={props.field.placeholder}
-              configured={props.variable?.valueRedacted === true}
-              spellCheck={false}
-              aria-label={props.field.label}
-              sources={props.secretSources}
-              environmentId={props.environmentId}
-              onSecretChange={(secret) => props.onSecretChange(props.field, secret)}
-            />
-          )}
-          {props.variable ? (
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="ghost-destructive"
-              onClick={() => props.onRemove(props.field)}
-              aria-label={gt`Clear ${{ field: props.field.label }}`}
-            >
-              <XIcon className="size-3.5" />
-            </Button>
-          ) : null}
-        </div>
-      }
-    />
-  );
-}
-
 export function ProviderEnvironmentSection(props: {
   readonly environment: ReadonlyArray<ProviderInstanceEnvironmentVariable>;
   readonly onChange: (environment: ReadonlyArray<ProviderInstanceEnvironmentVariable>) => void;
-  /** Variables an administrator's policy pins: listed by name, never editable or removable. */
-  readonly managed?: { readonly names: ReadonlySet<string>; readonly reason: string } | undefined;
   readonly secretSources?: ReadonlyArray<SecretSource>;
   readonly environmentId?: EnvironmentId | undefined;
 }) {
@@ -459,8 +250,6 @@ export function ProviderEnvironmentSection(props: {
   };
 
   const updateVariable = (id: string, patch: Partial<Omit<EnvironmentDraftRow, "id">>) => {
-    // A row named like a pinned variable renders as the policy's, with no way to edit or remove it.
-    if (patch.name !== undefined && props.managed?.names.has(patch.name)) return;
     const nextRows = rows.map((row) =>
       row.id === id
         ? {
@@ -515,16 +304,6 @@ export function ProviderEnvironmentSection(props: {
       {rows.length > 0 ? (
         <div className="mt-3 min-w-0 space-y-2 pb-2">
           {rows.map((variable, index) => {
-            if (props.managed?.names.has(variable.name)) {
-              return (
-                <div key={variable.id} className="flex min-w-0 flex-wrap items-center gap-1.5">
-                  <code className="min-w-0 truncate text-xs sm:w-44 sm:shrink-0">
-                    {variable.name}
-                  </code>
-                  <span className="text-xs text-muted-foreground">{props.managed.reason}</span>
-                </div>
-              );
-            }
             const nameInput = (
               <DraftInput
                 size="sm"
@@ -760,7 +539,6 @@ interface ProviderInstanceCardProps {
   readonly onDelete?: (() => void) | undefined;
   readonly headerAction?: ReactNode | undefined;
   readonly setup?: ReactNode;
-  readonly runtime?: ReactNode;
   readonly hiddenModels: ReadonlyArray<string>;
   readonly favoriteModels: ReadonlyArray<string>;
   readonly modelOrder: ReadonlyArray<string>;
@@ -771,10 +549,6 @@ interface ProviderInstanceCardProps {
   readonly onFavoriteModelsChange: (next: ReadonlyArray<string>) => void;
   readonly onToggleFavorite: (model: string) => void;
   readonly onModelOrderChange: (next: ReadonlyArray<string>) => void;
-  readonly onRunUpdate?: (() => void) | undefined;
-  readonly onInstallRecommended?: (() => void) | undefined;
-  readonly isUpdating?: boolean | undefined;
-  readonly onAcceptUrlAuth?: ((action: AcpRegistryUrlAuthAction) => void) | undefined;
   readonly environmentId?: EnvironmentId | undefined;
   readonly secretSources?: ReadonlyArray<SecretSource>;
   readonly projectOverride?: ProjectOverrideControl | undefined;
@@ -834,7 +608,6 @@ export function ProviderInstanceCard({
   onDelete,
   headerAction,
   setup,
-  runtime,
   hiddenModels,
   favoriteModels,
   modelOrder,
@@ -842,10 +615,6 @@ export function ProviderInstanceCard({
   onFavoriteModelsChange,
   onToggleFavorite,
   onModelOrderChange,
-  onRunUpdate,
-  onInstallRecommended,
-  isUpdating = false,
-  onAcceptUrlAuth,
   environmentId,
   acpProjects = EMPTY_ACP_PROJECTS,
   secretSources = NO_SECRET_SOURCES,
@@ -868,81 +637,9 @@ export function ProviderInstanceCard({
       ? (providerAuthLabel(liveProvider.auth, m) ?? null)
       : null;
   const versionLabel = getProviderVersionLabel(liveProvider?.version);
-  const updateAdvisory = getProviderVersionAdvisoryPresentation(
-    liveProvider?.versionAdvisory,
-    liveProvider?.compatibilityAdvisory,
-    enabled,
-    m,
-  );
-  const reinstallCommand =
-    enabled && !updateAdvisory ? getProviderReinstallCommand(liveProvider) : null;
-  const isReinstall = reinstallCommand !== null;
-  const versionAdvisory =
-    updateAdvisory ??
-    (isReinstall
-      ? {
-          title: gt`Reinstall needed`,
-          detail: gt`This installation is missing files it needs to start. Reinstall it to fix it.`,
-          updateCommand: reinstallCommand,
-          emphasis: "strong" as const,
-          targetVersion: null,
-        }
-      : null);
-  const updateCommand = versionAdvisory?.updateCommand ?? null;
-  const updateState = liveProvider?.updateState;
-  const updateProgress = isUpdating
-    ? ((updateState?.status === "queued" || updateState?.status === "running"
-        ? updateState.message
-        : null) ?? gt`Starting update`)
-    : null;
-  const updateProblem =
-    !isUpdating && (updateState?.status === "failed" || updateState?.status === "unchanged")
-      ? updateState.message
-      : null;
-  const restartNotice =
-    enabled && !isUpdating && liveProvider ? getProviderRestartNotice(liveProvider) : null;
-  const hasCompatibilityWarning =
-    compatibility !== undefined &&
-    compatibility.status !== "supported" &&
-    compatibility.status !== "unknown";
-  const VersionAdvisoryIcon =
-    hasCompatibilityWarning || isReinstall ? AlertTriangleIcon : ArrowUpCircleIcon;
-  const onRunVersionAction = readOnly
-    ? undefined
-    : versionAdvisory?.targetVersion
-      ? onInstallRecommended
-      : onRunUpdate;
-  const urlAuthAction = liveProvider?.auth.action;
   const displayName =
     instance.displayName?.trim() || driverOption?.label || String(instance.driver);
   const accentColor = normalizeProviderAccentColor(instance.accentColor);
-  const managedPolicy = useManagedPolicy(environmentId);
-  const instanceLocks = managedInstanceLocks(managedPolicy, instance.driver, m);
-  const managedDriverReason = isManagedDriverAllowed(managedPolicy, instance.driver)
-    ? undefined
-    : disallowedProviderMessage(
-        managedPolicy?.organization,
-        driverOption?.label ?? String(instance.driver),
-      );
-  const { copyToClipboard } = useCopyToClipboard<{ providerName: string }>({
-    onCopy: ({ providerName }) => {
-      toastManager.add({
-        type: "success",
-        title: gt`${{ provider: providerName }} update command copied`,
-        description: gt`Run it in a terminal when you are ready to update.`,
-      });
-    },
-    onError: (error, { providerName }) => {
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: gt`Could not copy ${{ provider: providerName }} update command`,
-          description: error.message,
-        }),
-      );
-    },
-  });
-
   const driverKind: ProviderDriverKind | null = isProviderDriverKind(instance.driver)
     ? instance.driver
     : null;
@@ -1020,48 +717,11 @@ export function ProviderInstanceCard({
         : (rest as ProviderInstanceConfig),
     );
   };
-  const environmentFields = driverOption?.environmentFields ?? [];
-  const environmentFieldNames = new Set(environmentFields.map((field) => field.name));
-  const genericEnvironment = providerEnvironmentWithoutNames(
-    instance.environment,
-    environmentFieldNames,
-  );
-  const updateGenericEnvironment = (
-    environment: ReadonlyArray<ProviderInstanceEnvironmentVariable>,
-  ) => {
-    const dedicatedEnvironment = (instance.environment ?? []).filter((variable) =>
-      environmentFieldNames.has(variable.name),
-    );
-    updateEnvironment([...dedicatedEnvironment, ...environment]);
-  };
-  const updateEnvironmentField = (field: ProviderEnvironmentField, value: string) => {
-    updateEnvironment(nextProviderEnvironmentWithFieldValue(instance.environment, field, value));
-  };
-  const updateEnvironmentFieldSecret = (
-    field: ProviderEnvironmentField,
-    secret: SecretReference | undefined,
-  ) => {
-    updateEnvironment(nextProviderEnvironmentWithFieldSecret(instance.environment, field, secret));
-  };
-  const removeEnvironmentField = (field: ProviderEnvironmentField) => {
-    updateEnvironment(providerEnvironmentWithoutNames(instance.environment, new Set([field.name])));
-  };
-
   const titleIconNode = (
     <ProviderInstanceIcon
       driverKind={driverKind ?? instance.driver}
       displayName={displayName}
       accentColor={accentColor}
-      acpRegistryAgentId={
-        readConfigString(instance.config, "source") === "local"
-          ? undefined
-          : (readConfigString(instance.config, "agentId") ?? undefined)
-      }
-      acpRegistryIconUrl={
-        readConfigString(instance.config, "source") === "local"
-          ? undefined
-          : (readConfigString(instance.config, "registryIconUrl") ?? undefined)
-      }
       showBadge={Boolean(accentColor)}
       className="size-5"
       iconClassName="size-4 text-foreground/80"
@@ -1082,14 +742,21 @@ export function ProviderInstanceCard({
       <span className={cn("size-1.5 shrink-0 rounded-full", statusStyle.dot)} aria-hidden />
     ) : null;
   const needsAttention = statusKey === "warning" || statusKey === "error";
+  const hasCompatibilityWarning =
+    compatibility !== undefined &&
+    compatibility.status !== "supported" &&
+    compatibility.status !== "unknown";
   const statusDiagnostic = hasCompatibilityWarning && needsAttention ? summary.detail : null;
+  const loginCommand = instance.driver === "antigravity" ? signInCommandOf(summary.detail) : null;
   const inlineStatusDetail = hasCompatibilityWarning
     ? compatibility?.status === "broken"
       ? gt`Incompatible`
       : compatibility?.status === "unsupported"
         ? gt`Unsupported`
         : gt`Limited support`
-    : summary.detail;
+    : loginCommand
+      ? null
+      : summary.detail;
   const editorStatusNode =
     isAuthenticated && authEmail ? (
       <>
@@ -1116,99 +783,6 @@ export function ProviderInstanceCard({
         ) : null}
       </>
     );
-  const versionAdvisoryNode = versionAdvisory ? (
-    <Popover>
-      <SharedTooltipTrigger
-        render={
-          <PopoverTrigger
-            render={
-              <Button
-                type="button"
-                size={mode === "list" ? "icon-micro" : "icon-xs"}
-                variant="ghost-muted"
-                className={mode === "list" ? "pointer-events-auto relative shrink-0" : undefined}
-                aria-label={gt`${{ status: updateProgress ? gt`Updating` : versionAdvisory.title }}, view details`}
-              >
-                {updateProgress ? (
-                  <Spinner tone="muted" {...(mode === "list" ? { size: "sm" as const } : {})} />
-                ) : (
-                  <VersionAdvisoryIcon
-                    className={cn(
-                      mode === "list" && "size-3.5",
-                      (hasCompatibilityWarning || isReinstall) && "text-warning",
-                    )}
-                  />
-                )}
-              </Button>
-            }
-          />
-        }
-        label={updateProgress ? gt`Updating` : versionAdvisory.title}
-      />
-      <PopoverPopup side="bottom" align="end" width="md" aria-label={versionAdvisory.title}>
-        <div className="grid min-w-0 gap-3">
-          <div className="grid gap-0.5">
-            <p className="text-sm font-semibold leading-tight text-foreground">
-              {versionAdvisory.title}
-            </p>
-            <p
-              className={cn(
-                "text-xs leading-snug [overflow-wrap:anywhere]",
-                versionAdvisory.emphasis === "strong" ? "text-warning" : "text-muted-foreground",
-              )}
-            >
-              {versionAdvisory.detail}
-            </p>
-          </div>
-          {onRunVersionAction ? (
-            <ProviderVersionUpdateAction
-              advisory={versionAdvisory}
-              isReinstall={isReinstall}
-              isUpdating={isUpdating}
-              progress={updateProgress}
-              problem={updateProblem}
-              stretch
-              onRun={onRunVersionAction}
-            />
-          ) : null}
-          {onRunVersionAction && updateCommand ? (
-            <div className="flex items-center gap-2 text-3xs font-medium uppercase tracking-wider text-muted-foreground">
-              <span aria-hidden className="h-px flex-1 bg-border" />
-              <T>or, update manually using</T>
-              <span aria-hidden className="h-px flex-1 bg-border" />
-            </div>
-          ) : null}
-          {updateCommand ? (
-            <div className="flex min-w-0 items-center gap-1 rounded-md border border-border/70 bg-muted/40 py-0.5 pr-0.5 pl-2">
-              <code className="min-w-0 flex-1 truncate font-mono text-2xs text-foreground">
-                {updateCommand}
-              </code>
-              <SharedTooltipTrigger
-                render={
-                  <Button
-                    type="button"
-                    size="icon-xs"
-                    variant="ghost-muted"
-                    className="shrink-0"
-                    onClick={() => copyToClipboard(updateCommand, { providerName: displayName })}
-                    aria-label={gt`Copy update command`}
-                  >
-                    <CopyIcon className="size-3" />
-                  </Button>
-                }
-                label={
-                  <>
-                    <T>Copy command</T>
-                  </>
-                }
-              />
-            </div>
-          ) : null}
-        </div>
-      </PopoverPopup>
-    </Popover>
-  ) : null;
-
   if (mode === "list") {
     return (
       <div
@@ -1240,10 +814,9 @@ export function ProviderInstanceCard({
                   {versionLabel}
                 </code>
               ) : null}
-              {versionAdvisoryNode}
             </span>
             <span className="mt-0.5 flex items-start gap-1.5 text-xs leading-normal text-muted-foreground/80">
-              {statusDotNode && !updateProgress ? (
+              {statusDotNode ? (
                 <span className="flex h-[1.45em] shrink-0 items-center">{statusDotNode}</span>
               ) : null}
               <ProviderStatusDiagnostic detail={statusDiagnostic}>
@@ -1252,14 +825,8 @@ export function ProviderInstanceCard({
                   aria-live="polite"
                   className="pointer-events-auto line-clamp-2 [overflow-wrap:anywhere]"
                 >
-                  {updateProgress ? (
-                    gt`Updating · ${{ progress: updateProgress }}`
-                  ) : (
-                    <>
-                      {summary.headline}
-                      {needsAttention && inlineStatusDetail ? ` · ${inlineStatusDetail}` : null}
-                    </>
-                  )}
+                  {summary.headline}
+                  {needsAttention && inlineStatusDetail ? ` · ${inlineStatusDetail}` : null}
                 </span>
               </ProviderStatusDiagnostic>
             </span>
@@ -1280,19 +847,16 @@ export function ProviderInstanceCard({
               />
             </span>
           ) : null}
-          {/* The policy refuses switching it on; switching it off stays the user's call. */}
-          <ManagedControl reason={enabled ? undefined : managedDriverReason}>
-            <Switch
-              checked={enabled}
-              disabled={
-                instance.driver === "grok" ||
-                readOnly ||
-                (projectOverride !== undefined && !canWriteSettings)
-              }
-              onCheckedChange={(checked) => updateEnabled(Boolean(checked))}
-              aria-label={gt`Enable ${{ provider: displayName }}`}
-            />
-          </ManagedControl>
+          <Switch
+            checked={enabled}
+            disabled={
+              instance.driver === "grok" ||
+              readOnly ||
+              (projectOverride !== undefined && !canWriteSettings)
+            }
+            onCheckedChange={(checked) => updateEnabled(Boolean(checked))}
+            aria-label={gt`Enable ${{ provider: displayName }}`}
+          />
         </span>
       </div>
     );
@@ -1306,7 +870,6 @@ export function ProviderInstanceCard({
         </Badge>
       ) : null}
       {versionCodeNode}
-      {versionAdvisoryNode}
       <span
         inert={readOnly}
         aria-disabled={readOnly || undefined}
@@ -1341,46 +904,15 @@ export function ProviderInstanceCard({
           {editorStatusNode}
         </div>
       </ProviderStatusDiagnostic>
-      {restartNotice ? (
-        <p aria-live="polite" className="text-xs leading-snug [overflow-wrap:anywhere]">
-          {restartNotice}
-        </p>
-      ) : null}
-      {versionAdvisory && onRunVersionAction ? (
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <ProviderVersionUpdateAction
-            advisory={versionAdvisory}
-            isReinstall={isReinstall}
-            isUpdating={isUpdating}
-            progress={updateProgress}
-            problem={updateProblem}
-            stretch={false}
-            onRun={onRunVersionAction}
-          />
-        </div>
-      ) : null}
-      {urlAuthAction && onAcceptUrlAuth ? (
-        <div className="grid max-w-xl gap-1.5 pt-1 text-xs">
-          <p>{urlAuthAction.message}</p>
-          <code className="break-all text-2xs">{urlAuthAction.url}</code>
-          <Button
-            render={
-              <a
-                href={urlAuthAction.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => onAcceptUrlAuth(urlAuthAction)}
-              />
-            }
-            size="xs"
-            variant="outline"
-            className="w-fit"
-            disabled={readOnly}
-          >
-            <ExternalLinkIcon />
-            <T>Continue authentication</T>
-          </Button>
-        </div>
+      {loginCommand ? (
+        <SettingsRow
+          title={gt`Sign in`}
+          description={gt`Run this command in a terminal on this workstation.`}
+        >
+          <code className="block min-w-0 select-text whitespace-pre-wrap text-xs [overflow-wrap:anywhere]">
+            {loginCommand}
+          </code>
+        </SettingsRow>
       ) : null}
     </>
   );
@@ -1392,7 +924,6 @@ export function ProviderInstanceCard({
       idPrefix={`provider-instance-${instanceId}`}
       variant="settings"
       onChange={updateConfig}
-      managed={instanceLocks && { keys: instanceLocks.configKeys, reason: instanceLocks.reason }}
       environmentId={environmentId}
     />
   ) : (
@@ -1450,7 +981,7 @@ export function ProviderInstanceCard({
         {readsUsage ? (
           <SettingsRow
             title={gt`Usage access`}
-            description={<UsageAccessReads driver={instance.driver} />}
+            description={gt`Reads local conversation records for the Usage dashboard.`}
             control={
               <Switch
                 checked={instance.usageAccess === "allowed"}
@@ -1463,55 +994,9 @@ export function ProviderInstanceCard({
         ) : null}
       </SettingsSection>
 
-      {setup || environmentFields.length > 0 ? (
-        <SettingsSection title={gt`Setup`}>
-          {setup}
-          {environmentFields.length > 0 ? (
-            <div
-              inert={readOnly}
-              aria-disabled={readOnly || undefined}
-              className={readOnly ? "opacity-50 select-none" : undefined}
-            >
-              {environmentFields.map((field) => (
-                <ProviderEnvironmentFieldRow
-                  key={field.name}
-                  field={field}
-                  variable={readProviderEnvironmentVariable(instance.environment, field.name)}
-                  idPrefix={`provider-instance-${instanceId}`}
-                  onCommit={updateEnvironmentField}
-                  onSecretChange={updateEnvironmentFieldSecret}
-                  onRemove={removeEnvironmentField}
-                  managedReason={
-                    instanceLocks?.wholeEnvironment ||
-                    instanceLocks?.environmentNames.has(field.name)
-                      ? instanceLocks.reason
-                      : undefined
-                  }
-                  secretSources={secretSources}
-                  environmentId={environmentId}
-                />
-              ))}
-            </div>
-          ) : null}
-        </SettingsSection>
-      ) : null}
+      {setup ? <SettingsSection title={gt`Setup`}>{setup}</SettingsSection> : null}
 
-      {instance.driver === "codex" && readCodexSetupMode(instance.config) === "managed" ? (
-        <div
-          inert={readOnly}
-          aria-disabled={readOnly || undefined}
-          className={readOnly ? "opacity-50 select-none" : undefined}
-        >
-          <FoldedSettingsSection
-            key={instanceId}
-            id={`provider-instance-${instanceId}-runtime`}
-            title={gt`Runtime`}
-            headerPlacement="outside"
-          >
-            {runtime ?? runtimeFields}
-          </FoldedSettingsSection>
-        </div>
-      ) : !driverOption || deriveProviderSettingsFields(driverOption, undefined, m).length > 0 ? (
+      {!driverOption || deriveProviderSettingsFields(driverOption, undefined, m).length > 0 ? (
         <SettingsSection
           title={gt`Runtime`}
           inert={readOnly}
@@ -1524,27 +1009,16 @@ export function ProviderInstanceCard({
 
       <SettingsSection
         title={gt`Environment`}
-        inert={readOnly || instanceLocks?.wholeEnvironment}
-        aria-disabled={readOnly || instanceLocks?.wholeEnvironment || undefined}
+        inert={readOnly}
+        aria-disabled={readOnly || undefined}
         className={readOnly ? "opacity-50 select-none" : undefined}
       >
-        {instanceLocks?.wholeEnvironment ? (
-          <ManagedNotice>{instanceLocks.reason}</ManagedNotice>
-        ) : null}
-        <div className={instanceLocks?.wholeEnvironment ? "opacity-50" : undefined}>
-          <ProviderEnvironmentSection
-            environment={genericEnvironment}
-            onChange={updateGenericEnvironment}
-            secretSources={secretSources}
-            environmentId={environmentId}
-            managed={
-              instanceLocks && {
-                names: instanceLocks.environmentNames,
-                reason: instanceLocks.reason,
-              }
-            }
-          />
-        </div>
+        <ProviderEnvironmentSection
+          environment={instance.environment ?? []}
+          onChange={updateEnvironment}
+          secretSources={secretSources}
+          environmentId={environmentId}
+        />
       </SettingsSection>
       {environmentId !== undefined && liveProvider?.driver === "acpRegistry" ? (
         <AcpSessionManagementSection

@@ -36,20 +36,22 @@ describe("resolveSendEnvMode", () => {
 describe("resolveProjectSettings", () => {
   it("applies overrides per key and reports their source", () => {
     const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-      defaultAutoPull: true,
+      continueThreadsAfterServerUpdate: false,
       sidebarAutoSettleAfterDays: 3,
       projectSettingsOverrides: {
-        [projectId]: { defaultAutoPull: false, sidebarAutoSettleAfterDays: null },
+        [projectId]: { continueThreadsAfterServerUpdate: true, sidebarAutoSettleAfterDays: null },
       },
     });
     const resolved = resolveProjectSettings(settings, projectId);
-    expect(resolved.settings.defaultAutoPull).toBe(false);
+    expect(resolved.settings.continueThreadsAfterServerUpdate).toBe(true);
     expect(resolved.settings.sidebarAutoSettleAfterDays).toBeNull();
     expect(resolved.settings.defaultThreadEnvMode).toBe(settings.defaultThreadEnvMode);
-    expect(resolved.sources.defaultAutoPull).toBe("project");
+    expect(resolved.sources.continueThreadsAfterServerUpdate).toBe("project");
     expect(resolved.sources.sidebarAutoSettleAfterDays).toBe("project");
     expect(resolved.sources.defaultThreadEnvMode).toBe("environment");
-    expect(resolveProjectSettings(settings, otherProjectId).settings.defaultAutoPull).toBe(true);
+    expect(
+      resolveProjectSettings(settings, otherProjectId).settings.continueThreadsAfterServerUpdate,
+    ).toBe(false);
   });
 
   it("honours the aggregate's own fields only until the server has folded them", () => {
@@ -237,8 +239,11 @@ describe("projectSettingsOverrides patches", () => {
   it("replaces a project's entry, removes it with null, and drops empty entries", () => {
     const first = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
       projectSettingsOverrides: {
-        [projectId]: { defaultAutoPull: true, defaultRuntimeMode: "approval-required" },
-        [otherProjectId]: { defaultAutoPull: false },
+        [projectId]: {
+          continueThreadsAfterServerUpdate: false,
+          defaultRuntimeMode: "approval-required",
+        },
+        [otherProjectId]: { continueThreadsAfterServerUpdate: true },
       },
     });
     expect(hasProjectSettingsOverrides(first)).toBe(true);
@@ -248,7 +253,9 @@ describe("projectSettingsOverrides patches", () => {
     expect(replaced.projectSettingsOverrides[projectId]).toEqual({
       defaultRuntimeMode: "approval-required",
     });
-    expect(replaced.projectSettingsOverrides[otherProjectId]).toEqual({ defaultAutoPull: false });
+    expect(replaced.projectSettingsOverrides[otherProjectId]).toEqual({
+      continueThreadsAfterServerUpdate: true,
+    });
     const emptied = applyServerSettingsPatch(replaced, {
       projectSettingsOverrides: { [projectId]: {} },
     });
@@ -257,7 +264,7 @@ describe("projectSettingsOverrides patches", () => {
       projectSettingsOverrides: { [projectId]: null },
     });
     expect(removed.projectSettingsOverrides).toEqual({
-      [otherProjectId]: { defaultAutoPull: false },
+      [otherProjectId]: { continueThreadsAfterServerUpdate: true },
     });
     expect(hasProjectSettingsOverrides(DEFAULT_SERVER_SETTINGS)).toBe(false);
   });
@@ -265,27 +272,27 @@ describe("projectSettingsOverrides patches", () => {
   it("derives the legacy per-key maps from the generic record", () => {
     const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
       projectSettingsOverrides: {
-        [projectId]: { defaultAutoPull: true, defaultRuntimeMode: "approval-required" },
+        [projectId]: {
+          continueThreadsAfterServerUpdate: false,
+          defaultRuntimeMode: "approval-required",
+        },
         [otherProjectId]: { defaultProjectScripts: [] },
       },
     });
-    expect(settings.projectAutoPullOverrides).toEqual({ [projectId]: true });
     expect(settings.projectScriptOverrides).toEqual({ [otherProjectId]: [] });
   });
 
   it("translates legacy per-key patches into the generic record", () => {
     const written = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-      projectAutoPullOverrides: { [projectId]: true },
       projectScriptOverrides: { [otherProjectId]: [] },
     });
     expect(written.projectSettingsOverrides).toEqual({
-      [projectId]: { defaultAutoPull: true },
       [otherProjectId]: { defaultProjectScripts: [] },
     });
     const cleared = applyServerSettingsPatch(written, {
       projectScriptOverrides: { [otherProjectId]: null },
     });
-    expect(cleared.projectSettingsOverrides).toEqual({ [projectId]: { defaultAutoPull: true } });
+    expect(cleared.projectSettingsOverrides).toEqual({});
   });
 });
 

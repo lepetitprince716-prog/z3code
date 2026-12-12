@@ -116,40 +116,49 @@ export function threadLinkContextReferences(
   title: (ref: ScopedThreadRef) => string | undefined,
   accept: (record: ThreadContextRecord) => ComposerContextId | undefined = (record) =>
     record.contextId,
+  copiedThreadPage?: { readonly href: string; readonly ref: ScopedThreadRef },
 ): { readonly text: string; readonly records: ReadonlyArray<ThreadContextRecord> } {
   const records = new Map<ComposerContextId, ThreadContextRecord>();
-  const rewritten = replaceThreadLinks(text, (link, label) => {
-    if (link.environmentId === null) return undefined;
-    const candidates = threadLinkCandidates(link, link.environmentId);
-    const found =
-      copied.find(
-        (candidate): candidate is ThreadContextRecord =>
-          candidate.kind === "thread" &&
-          "threadId" in candidate &&
-          candidates.some(
-            (ref) =>
-              ref.environmentId === candidate.environmentId && ref.threadId === candidate.threadId,
-          ),
-      ) ??
-      candidates.flatMap((ref) => {
-        const known = title(ref);
-        return known === undefined ? [] : [threadContextRecord(ref, known)];
-      })[0] ??
-      threadContextRecord(candidates[0]!, (label && threadLinkLabelText(label).trim()) || "Thread");
-    // Threads on two machines can share an id, as an imported provider session does.
-    const owner = `${found.environmentId}/${found.threadId}`;
-    let chipId = found.contextId;
-    for (let attempt = 0; ; attempt += 1) {
-      const taken = records.get(chipId);
-      if (taken === undefined || `${taken.environmentId}/${taken.threadId}` === owner) break;
-      chipId = toKindScopedComposerContextId("thread", `${owner}/${attempt}`);
-    }
-    const record = chipId === found.contextId ? found : { ...found, contextId: chipId };
-    const contextId = accept(record);
-    if (contextId === undefined) return undefined;
-    records.set(record.contextId, record);
-    return formatComposerContextReference({ ...record, contextId });
-  });
+  const rewritten = replaceThreadLinks(
+    text,
+    (link, label) => {
+      if (link.environmentId === null) return undefined;
+      const candidates = threadLinkCandidates(link, link.environmentId);
+      const found =
+        copied.find(
+          (candidate): candidate is ThreadContextRecord =>
+            candidate.kind === "thread" &&
+            "threadId" in candidate &&
+            candidates.some(
+              (ref) =>
+                ref.environmentId === candidate.environmentId &&
+                ref.threadId === candidate.threadId,
+            ),
+        ) ??
+        candidates.flatMap((ref) => {
+          const known = title(ref);
+          return known === undefined ? [] : [threadContextRecord(ref, known)];
+        })[0] ??
+        threadContextRecord(
+          candidates[0]!,
+          (label && threadLinkLabelText(label).trim()) || "Thread",
+        );
+      // Threads on two machines can share an id, as an imported provider session does.
+      const owner = `${found.environmentId}/${found.threadId}`;
+      let chipId = found.contextId;
+      for (let attempt = 0; ; attempt += 1) {
+        const taken = records.get(chipId);
+        if (taken === undefined || `${taken.environmentId}/${taken.threadId}` === owner) break;
+        chipId = toKindScopedComposerContextId("thread", `${owner}/${attempt}`);
+      }
+      const record = chipId === found.contextId ? found : { ...found, contextId: chipId };
+      const contextId = accept(record);
+      if (contextId === undefined) return undefined;
+      records.set(record.contextId, record);
+      return formatComposerContextReference({ ...record, contextId });
+    },
+    copiedThreadPage,
+  );
   return { text: rewritten, records: [...records.values()] };
 }
 
@@ -451,7 +460,7 @@ function formatComposerContextProviderPayload(record: KnownComposerContextRecord
       return [
         `label: ${record.label}`,
         `environmentId: ${record.environmentId}`,
-        "To move this thread, pass this environmentId to t3_thread_handoff. For other work, link it if needed with t3_environment_link. Pass environmentId, or target.environmentId for delegate_task.",
+        "For work on this machine, use target.environmentId in delegate_task. If it is not linked, ask the user to link it in Settings → Connections.",
       ].join("\n");
   }
 }

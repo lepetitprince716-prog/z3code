@@ -186,7 +186,7 @@ describe("ACP registry replay fixtures", () => {
             errors[0]?.failure.message,
             testCase.code === -32602
               ? 'The agent did not accept the model "replay-model-b". Choose another model for this provider, then retry.'
-              : "The provider needs you to sign in. Sign in from its provider settings or with its own CLI or app, then retry the turn.",
+              : "The provider needs you to sign in. Sign in with its own CLI or app, then retry the turn.",
           );
         }).pipe(
           Effect.provide(

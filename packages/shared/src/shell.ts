@@ -12,7 +12,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
-import type { ShellEnvironmentPatch } from "@t3tools/contracts";
 import * as HostProcess from "./HostProcess.ts";
 import * as Context from "effect/Context";
 import { routineSpan } from "./observability.ts";
@@ -1471,18 +1470,6 @@ export const resolveWindowsEnvironment = Effect.fn("shell.resolveWindowsEnvironm
     ? { ...baselinePatch, ...profiledPatch }
     : baselinePatch;
 });
-
-export function applyShellEnvironment(
-  env: NodeJS.ProcessEnv,
-  patch: ShellEnvironmentPatch,
-  platform: NodeJS.Platform,
-): void {
-  for (const [key, value] of Object.entries(patch)) {
-    if (key === "PATH" && platform === "win32") setWindowsPath(env, value);
-    else if (value === null) delete env[key];
-    else env[key] = value;
-  }
-}
 
 interface PathSetupInput {
   readonly directory: string;

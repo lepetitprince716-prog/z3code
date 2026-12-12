@@ -1,10 +1,7 @@
 // Context tags are runtime singletons; drivers need multiple instances.
 import type {
-  ProviderConsumeResetCreditOutcome,
   AcpRegistryListSessionsResult,
-  AcpRegistryListProvidersResult,
   AcpRegistryOperationError,
-  AcpRegistrySetProviderInput,
   ProviderDriverKind,
   ResolvedProviderInstanceEnvironment,
   ProviderInstanceId,
@@ -15,10 +12,8 @@ import type {
 import type * as Effect from "effect/Effect";
 import type * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
-import type * as Stream from "effect/Stream";
 
 import type * as ProviderAdapter from "./ProviderAdapter.ts";
-import type { ProviderAuthController } from "./auth.ts";
 import type { ProviderDriverError } from "./errors.ts";
 import type { ManagedServerProvider } from "./snapshot.ts";
 import type { ProviderTextGeneration } from "./textGeneration.ts";
@@ -49,9 +44,6 @@ export interface ProviderInstance {
   readonly accentColor?: string | undefined;
   readonly enabled: boolean;
   readonly snapshot: ManagedServerProvider;
-  readonly snapshotForCwd?: (
-    cwd: string,
-  ) => Effect.Effect<ProviderWorkspaceSnapshot, ProviderDriverError>;
   /**
    * Modes this instance offers that cannot run in `cwd`. Must stay cheap: clients ask whenever a
    * mode picker opens, so read configuration and never start the provider.
@@ -59,44 +51,17 @@ export interface ProviderInstance {
   readonly runtimeModeLimitsForCwd?: (
     cwd: string,
   ) => Effect.Effect<ReadonlyArray<ProviderRuntimeModeLimit>>;
-  /**
-   * Cwds whose workspace skills or models may have changed. The registry rescans only cwds already
-   * requested. The stream must end when the instance is torn down.
-   */
-  readonly workspaceRescans?: Stream.Stream<string>;
-  readonly refreshModels?: () => Effect.Effect<void, ProviderDriverError>;
   readonly invalidateCaches?: Effect.Effect<void>;
-  /** Stops idle processes T3 keeps running from the binary an update is about to replace. */
-  readonly beforeUpdate?: Effect.Effect<void>;
-  /** Moves a long-lived service onto a newly updated binary before its version is read back. */
-  readonly afterUpdate?: Effect.Effect<void, ProviderDriverError>;
-  readonly consumeResetCredit?: (
-    creditId: string | undefined,
-  ) => Effect.Effect<ProviderConsumeResetCreditOutcome, ProviderDriverError>;
   readonly orchestrationAdapter: ProviderAdapter.ProviderAdapterV2["Service"];
   readonly textGeneration: ProviderTextGeneration;
-  readonly auth?: ProviderAuthController;
   readonly acpSessionManagement?: {
     readonly listSessions: (input: {
       readonly cwd: string;
       readonly cursor?: string;
     }) => Effect.Effect<AcpRegistryListSessionsResult, AcpRegistryOperationError>;
-    readonly logout: (cwd: string) => Effect.Effect<void, AcpRegistryOperationError>;
     readonly deleteSession: (input: {
       readonly cwd: string;
       readonly sessionId: string;
-    }) => Effect.Effect<void, AcpRegistryOperationError>;
-    readonly listProviders: (
-      cwd: string,
-    ) => Effect.Effect<AcpRegistryListProvidersResult, AcpRegistryOperationError>;
-    readonly setProvider: (
-      input: Omit<AcpRegistrySetProviderInput, "instanceId" | "projectId"> & {
-        readonly cwd: string;
-      },
-    ) => Effect.Effect<void, AcpRegistryOperationError>;
-    readonly disableProvider: (input: {
-      readonly cwd: string;
-      readonly providerId: string;
     }) => Effect.Effect<void, AcpRegistryOperationError>;
   };
 }
@@ -122,11 +87,6 @@ export interface ProviderDriverCreateInput<Config> {
   readonly accentColor?: string | undefined;
   readonly environment: ResolvedProviderInstanceEnvironment;
   readonly enabled: boolean;
-  /**
-   * Whether the user lets T3 read this provider's usage files and sign-in. Absent means not
-   * allowed. Read it on each probe: it changes without recreating the instance.
-   */
-  readonly usageAccess?: Effect.Effect<boolean>;
   readonly config: Config;
 }
 

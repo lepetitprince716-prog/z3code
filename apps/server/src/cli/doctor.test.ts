@@ -14,14 +14,12 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 import * as TestConsole from "effect/testing/TestConsole";
 
-import * as BootService from "../cloud/bootService.ts";
 import { doctorCommand, runDoctor } from "./doctor.ts";
 import { DatabaseMaintenance } from "../persistence/DatabaseMaintenance.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { acquireServerOwnership } from "../serverOwnership.ts";
 import { makePersistedServerRuntimeState } from "../serverRuntimeState.ts";
 
-// An empty home, so no boot service unit installed on this machine is read.
 const layerHost = Layer.mergeAll(
   ProcessRunner.layer,
   Layer.effect(
@@ -119,7 +117,7 @@ it.effect("doctor names a settings file the server rejects, and why", () =>
 );
 
 it.effect(
-  "--fix locks the home while the service is paused, names a server that holds it, keeps the V1 database, and --dry-run changes nothing",
+  "--fix locks the home, names a server that holds it, keeps the V1 database, and --dry-run changes nothing",
   () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -144,13 +142,6 @@ it.effect(
         ).pipe(
           Effect.provide(
             Layer.mergeAll(
-              Layer.mock(BootService.BootService)({
-                withStopped: (operation) =>
-                  Effect.sync(() => calls.push("pause")).pipe(
-                    Effect.andThen(operation),
-                    Effect.ensuring(Effect.sync(() => calls.push("resume"))),
-                  ),
-              }),
               Layer.succeed(DatabaseMaintenance, {
                 inspect: () =>
                   Effect.succeed({
@@ -181,17 +172,11 @@ it.effect(
       assert.deepEqual(calls, []);
       yield* doctor(false);
       yield* startServer;
-      assert.deepEqual(calls, [
-        "pause",
-        "ServerAlreadyRunningError",
-        "compact",
-        "resume",
-        "server started",
-      ]);
+      assert.deepEqual(calls, ["ServerAlreadyRunningError", "compact", "server started"]);
 
       calls.length = 0;
       const state = yield* makePersistedServerRuntimeState({
-        config: { host: undefined, devUrl: undefined },
+        config: { host: "127.0.0.1", devUrl: undefined },
         port: 3773,
       });
       const refused = yield* Effect.scoped(
@@ -202,64 +187,55 @@ it.effect(
       ).pipe(Effect.flip);
       assert.equal(
         refused.message,
-        `Stop T3 Code server process ${state.pid}, which the background service did not start, before repairing the database.`,
+        `Stop T3 Code server process ${state.pid} before repairing the database.`,
       );
-      assert.deepEqual(calls, ["pause", "resume"]);
+      assert.deepEqual(calls, []);
     }).pipe(Effect.provide(layerHost)),
 );
 
-it.effect(
-  "--fix refuses to reclaim before pausing the service when free disk space is insufficient",
-  () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const stateDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-doctor-space-" });
-      const calls: string[] = [];
-      const hugeLiveBytes = 1024 ** 5;
-      const refused = yield* runDoctor(
-        {
-          dbPath: path.join(stateDir, "statev2.sqlite"),
-          serverRuntimeStatePath: path.join(stateDir, "server-runtime.json"),
-        },
-        { fix: true, dryRun: false, interactive: false },
-      ).pipe(
-        Effect.provide(
-          Layer.mergeAll(
-            Layer.mock(BootService.BootService)({
-              withStopped: (operation) =>
-                Effect.sync(() => calls.push("pause")).pipe(
-                  Effect.andThen(operation),
-                  Effect.ensuring(Effect.sync(() => calls.push("resume"))),
-                ),
-            }),
-            Layer.succeed(DatabaseMaintenance, {
-              inspect: () =>
-                Effect.succeed({
-                  databaseBytes: hugeLiveBytes,
-                  reclaimableBytes: 0,
-                  incrementalVacuumEnabled: false,
-                  legacyDatabaseBytes: null,
-                  legacyOnlyRecords: null,
-                }),
-              compact: () =>
-                Effect.sync(() => {
-                  calls.push("compact");
-                  return {
-                    beforeBytes: hugeLiveBytes,
-                    afterBytes: hugeLiveBytes,
-                    deletedEventCount: 0,
-                    deletedReceiptCount: 0,
-                  };
-                }),
-              removeLegacyDatabase: () => Effect.void,
-            }),
-          ),
+it.effect("--fix refuses to reclaim when free disk space is insufficient", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const stateDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-doctor-space-" });
+    const calls: string[] = [];
+    const hugeLiveBytes = 1024 ** 5;
+    const refused = yield* runDoctor(
+      {
+        dbPath: path.join(stateDir, "statev2.sqlite"),
+        serverRuntimeStatePath: path.join(stateDir, "server-runtime.json"),
+      },
+      { fix: true, dryRun: false, interactive: false },
+    ).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          Layer.succeed(DatabaseMaintenance, {
+            inspect: () =>
+              Effect.succeed({
+                databaseBytes: hugeLiveBytes,
+                reclaimableBytes: 0,
+                incrementalVacuumEnabled: false,
+                legacyDatabaseBytes: null,
+                legacyOnlyRecords: null,
+              }),
+            compact: () =>
+              Effect.sync(() => {
+                calls.push("compact");
+                return {
+                  beforeBytes: hugeLiveBytes,
+                  afterBytes: hugeLiveBytes,
+                  deletedEventCount: 0,
+                  deletedReceiptCount: 0,
+                };
+              }),
+            removeLegacyDatabase: () => Effect.void,
+          }),
         ),
-        Effect.flip,
-      );
-      assert.equal(refused._tag, "DatabaseInsufficientSpaceError");
-      assert.include(refused.message, "of free disk space in ");
-      assert.deepEqual(calls, []);
-    }).pipe(Effect.provide(layerHost)),
+      ),
+      Effect.flip,
+    );
+    assert.equal(refused._tag, "DatabaseInsufficientSpaceError");
+    assert.include(refused.message, "of free disk space in ");
+    assert.deepEqual(calls, []);
+  }).pipe(Effect.provide(layerHost)),
 );

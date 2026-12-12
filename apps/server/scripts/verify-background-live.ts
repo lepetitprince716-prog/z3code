@@ -197,36 +197,32 @@ NodeAssert.ok(address && typeof address !== "string");
 await new Promise<void>((done) => reservation.close(() => done()));
 const port = address.port;
 const origin = `http://127.0.0.1:${port}`;
-const bootstrap = NodeCrypto.randomUUID();
 function startServer() {
   const server = NodeChildProcess.spawn(
     process.execPath,
-    ["apps/server/src/bin.ts", "start", "--bootstrap-fd", "3", "--log-level", "debug"],
+    [
+      "apps/server/src/bin.ts",
+      "start",
+      "--port",
+      String(port),
+      "--base-dir",
+      home,
+      "--no-browser",
+      "--no-auto-bootstrap-project-from-cwd",
+      "--log-level",
+      "debug",
+    ],
     {
       cwd: root,
       detached: true,
-      stdio: ["ignore", "pipe", "pipe", "pipe"],
+      stdio: ["ignore", "pipe", "pipe"],
     },
-  );
-  const bootstrapPipe = server.stdio[3];
-  NodeAssert.ok(bootstrapPipe && "write" in bootstrapPipe);
-  bootstrapPipe.end(
-    JSON.stringify({
-      mode: "desktop",
-      noBrowser: true,
-      port,
-      t3Home: home,
-      host: "127.0.0.1",
-      desktopBootstrapToken: bootstrap,
-      tailscaleServeEnabled: false,
-      tailscaleServePort: 443,
-    }),
   );
   const ready = Promise.withResolvers<void>();
   let output = "";
   for (const pipe of [server.stdout, server.stderr])
     pipe?.on("data", (data: Buffer) => {
-      const text = data.toString().replaceAll(bootstrap, "[REDACTED]");
+      const text = data.toString();
       NodeFS.appendFileSync(NodePath.join(evidence, "server.log"), text);
       output = (output + text).slice(-8192);
       if (output.includes("startup phase: complete")) ready.resolve();
@@ -247,21 +243,13 @@ process.on("SIGTERM", onSignal);
 let verdict: object = { status: "failed", reason: "verification did not finish" };
 try {
   await ready;
-  const tokenResponse = await fetch(`${origin}/oauth/token`, {
-    method: "POST",
-    body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
-      subject_token: bootstrap,
-      subject_token_type: "urn:t3:params:oauth:token-type:environment-bootstrap",
-      requested_token_type: "urn:ietf:params:oauth:token-type:access_token",
-    }),
-  });
-  NodeAssert.ok(tokenResponse.ok, `Authentication failed: ${tokenResponse.status}`);
-  const token = Schema.decodeUnknownSync(Schema.Struct({ access_token: Schema.String }))(
-    await tokenResponse.json(),
-  );
+  const token = NodeChildProcess.execFileSync(
+    process.execPath,
+    ["apps/server/src/bin.ts", "auth", "session", "issue", "--base-dir", home, "--token-only"],
+    { cwd: root, encoding: "utf8" },
+  ).trim();
   const headers = {
-    Authorization: `Bearer ${token.access_token}`,
+    Authorization: `Bearer ${token}`,
     "Content-Type": "application/json",
     [ORCHESTRATION_PROTOCOL_HEADER]: String(ORCHESTRATION_PROTOCOL_VERSION),
   };
@@ -278,7 +266,7 @@ try {
     }),
   });
   NodeAssert.ok(created.ok, `Project creation failed: ${created.status} ${await created.text()}`);
-  const ticketResponse = await fetch(`${origin}/api/auth/websocket-ticket`, {
+  const ticketResponse = await fetch(`${origin}/api/auth/websocket-ticket/rpc`, {
     method: "POST",
     headers,
   });

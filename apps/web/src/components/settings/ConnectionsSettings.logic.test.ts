@@ -2,7 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   isServerNetworkAccessible,
   resolveCurrentOriginPairingUrl,
-  selectQrEndpointOption,
   togglePairingScopeSelection,
 } from "./ConnectionsSettings.logic";
 
@@ -17,10 +16,10 @@ describe("togglePairingScopeSelection", () => {
     },
     {
       label: "drops terminal:operate when terminal:read is cleared",
-      current: ["terminal:read", "terminal:operate", "relay:read"],
+      current: ["terminal:read", "terminal:operate", "access:read"],
       scope: "terminal:read",
       checked: false,
-      expected: ["relay:read"],
+      expected: ["access:read"],
     },
     {
       label: "toggles unrelated scopes on their own",
@@ -44,44 +43,11 @@ describe("resolveCurrentOriginPairingUrl", () => {
   });
 });
 
-describe("selectQrEndpointOption", () => {
-  const options = [
-    {
-      id: "desktop-loopback:4780",
-      preferenceKey: "desktop-core:loopback:http",
-      qrShareable: false,
-    },
-    {
-      id: "tailscale-ip:http://100.84.12.7:4780",
-      preferenceKey: "tailscale:ip:http",
-      qrShareable: true,
-    },
-    {
-      id: "tailscale-ip:http://100.84.12.8:4780",
-      preferenceKey: "tailscale:ip:http",
-      qrShareable: true,
-    },
-    {
-      id: "desktop-lan:http://192.168.1.42:4780",
-      preferenceKey: "desktop-core:lan:http",
-      qrShareable: true,
-    },
-  ];
-
-  it("skips non-QR-shareable options in the fallback so the panel never opens on loopback", () => {
-    expect(selectQrEndpointOption(options, "tailscale-ip:gone", "nope")?.id).toBe(
-      "tailscale-ip:http://100.84.12.7:4780",
-    );
-  });
-});
-
 describe("isServerNetworkAccessible", () => {
-  const served = [{ kind: "tailnet", httpBaseUrl: "https://host.example.ts.net:8443/" }] as const;
   it.each([
-    { authPolicy: "remote-reachable", directEndpoints: undefined, expected: true },
-    { authPolicy: "loopback-browser", directEndpoints: undefined, expected: false },
-    { authPolicy: "loopback-browser", directEndpoints: served, expected: true },
-  ] as const)("$authPolicy with $directEndpoints.length endpoints", (row) => {
-    expect(isServerNetworkAccessible(row)).toBe(row.expected);
+    { authPolicy: "remote-reachable", expected: true },
+    { authPolicy: "loopback-browser", expected: false },
+  ] as const)("$authPolicy exposes a network listener: $expected", ({ authPolicy, expected }) => {
+    expect(isServerNetworkAccessible(authPolicy)).toBe(expected);
   });
 });

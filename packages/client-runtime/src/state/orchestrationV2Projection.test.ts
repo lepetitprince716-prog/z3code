@@ -115,7 +115,7 @@ const emptyProjection = {
 } as OrchestrationV2ThreadProjection;
 
 describe("applyOrchestrationV2ProjectionEvent", () => {
-  it("applies a compact PR sync without replacing other links or thread metadata", () => {
+  it("leaves the client projection unchanged on a stored pull request link update", () => {
     const link = (number: number): ThreadPullRequestLink => ({
       host: "github.com",
       repository: "pingdotgg/t3code",
@@ -140,8 +140,7 @@ describe("applyOrchestrationV2ProjectionEvent", () => {
       occurredAt: later,
       payload: updated,
     });
-    expect(next?.thread).toEqual({ ...projection.thread, pullRequests: [links[0], updated] });
-    expect(next?.thread.pullRequests?.[0]).toBe(links[0]);
+    expect(next).toBe(projection);
     expect(next?.updatedAt).toEqual(projection.updatedAt);
   });
 

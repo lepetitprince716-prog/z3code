@@ -251,7 +251,7 @@ it.effect("t3_mcp_server_update with projectId switches the environment's server
                 },
               },
               projectSettingsOverrides: {
-                [projectId]: { defaultAutoPull: false, mcpServers: { linear } },
+                [projectId]: { continueThreadsAfterServerUpdate: true, mcpServers: { linear } },
               },
             },
             updateProjectMcpServer: (id, name, server) =>

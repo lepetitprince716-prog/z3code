@@ -10,7 +10,6 @@ import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 import {
   applyServerProviderCheckStamps,
   applyServerProviderDeltas,
-  applyUsageLimitSourceCheckStamps,
   BrowserOpenUrlInput,
   compactProviderModelCapabilities,
   expandCompactServerConfig,
@@ -22,7 +21,6 @@ import {
   serverProviderCheckStamps,
   serverProviderDeltas,
   ServerProviders,
-  usageLimitSourceCheckStamps,
 } from "./server.ts";
 import {
   DEFAULT_SERVER_SETTINGS,
@@ -34,12 +32,9 @@ import {
   diffServerSettingsWire,
   encodeSparseServerSettings,
 } from "./settings.ts";
-import { type UsageLimitSourceSnapshot, UsageLimitSourceSnapshots } from "./providerUsageLimits.ts";
-import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
 
 const decodeServerProvider = Schema.decodeUnknownSync(ServerProvider);
 const decodeServerProviders = Schema.decodeUnknownSync(ServerProviders);
-const decodeUsageLimitSourceSnapshots = Schema.decodeSync(UsageLimitSourceSnapshots);
 const serverConfigStreamEventJson = Schema.toCodecJson(ServerConfigStreamEvent);
 const decodeServerConfigStreamEvent = Schema.decodeUnknownSync(serverConfigStreamEventJson);
 const serverSettingsJson = Schema.toCodecJson(ServerSettings);
@@ -94,22 +89,13 @@ describe("provider status deltas", () => {
     expect(applyServerProviderDeltas([], received)).toEqual([claude]);
   });
 
-  it("extracts, round-trips, and reapplies provider and usage-limit check stamps", () => {
+  it("extracts, round-trips, and reapplies provider check stamps", () => {
     const codex = decodeServerProvider({
       ...baseProviderSnapshot,
       models: [{ slug: "gpt", name: "GPT", isCustom: false, capabilities: null }],
       usageLimits: {
         checkedAt: "2026-04-10T00:00:00.000Z",
         windows: [{ id: "session", kind: "session", label: "Session", usedPercent: 20 }],
-      },
-      versionAdvisory: {
-        status: "current",
-        currentVersion: "1.0.0",
-        latestVersion: "1.0.0",
-        updateCommand: null,
-        canUpdate: false,
-        checkedAt: "2026-04-10T00:00:00.000Z",
-        message: null,
       },
     });
     const claude = decodeServerProvider({ ...baseProviderSnapshot, instanceId: "claudeAgent" });
@@ -130,64 +116,11 @@ describe("provider status deltas", () => {
       },
     ]);
 
-    const sources = decodeUsageLimitSourceSnapshots([
-      {
-        id: "hub",
-        kind: "cliproxy",
-        label: "Hub",
-        checkedAt: "2026-04-10T00:00:00.000Z",
-        accounts: [
-          {
-            id: "acc-1",
-            driver: "codex",
-            models: ["gpt-5"],
-            usageLimits: {
-              checkedAt: "2026-04-10T00:00:00.000Z",
-              windows: [{ id: "weekly", kind: "weekly", label: "Weekly", usedPercent: 35 }],
-            },
-          },
-          {
-            id: "acc-2",
-            driver: "codex",
-            usageLimits: {
-              checkedAt: "2026-04-10T00:00:00.000Z",
-              windows: [{ id: "weekly", kind: "weekly", label: "Weekly", usedPercent: 50 }],
-            },
-          },
-        ],
-      },
-    ]);
-    const nextSources = [
-      {
-        ...sources[0]!,
-        checkedAt: "2026-04-10T00:05:00.000Z",
-        accounts: [
-          {
-            ...sources[0]!.accounts[0]!,
-            usageLimits: {
-              ...sources[0]!.accounts[0]!.usageLimits,
-              checkedAt: "2026-04-10T00:05:00.000Z",
-            },
-          },
-          // A refused read retains its prior checkedAt and must stay omitted from the delta.
-          sources[0]!.accounts[1]!,
-        ],
-      },
-    ];
-    const sourceStamps = usageLimitSourceCheckStamps(sources, nextSources);
-    expect(sourceStamps).toEqual([
-      {
-        id: "hub",
-        checkedAt: "2026-04-10T00:05:00.000Z",
-        accounts: [{ index: 0, id: "acc-1", checkedAt: "2026-04-10T00:05:00.000Z" }],
-      },
-    ]);
-
     const codec = Schema.toCodecJson(ServerConfigStreamEvent);
     const event = {
       version: 1 as const,
       type: "checkStampsUpdated" as const,
-      payload: { providers: providerStamps, usageLimitSources: sourceStamps },
+      payload: { providers: providerStamps },
     };
     const roundTripped = Schema.decodeSync(codec)(Schema.encodeSync(codec)(event));
     expect(roundTripped).toEqual(event);
@@ -196,138 +129,6 @@ describe("provider status deltas", () => {
     expect(rebuiltProviders).toEqual(nextProviders);
     expect(rebuiltProviders[0]?.models).toBe(codex.models);
     expect(rebuiltProviders[1]).toBe(claude);
-
-    const rebuiltSources = applyUsageLimitSourceCheckStamps(sources, sourceStamps);
-    expect(rebuiltSources).toEqual(nextSources);
-    expect(rebuiltSources[0]?.accounts[0]?.models).toBe(sources[0]?.accounts[0]?.models);
-    expect(rebuiltSources[0]?.accounts[1]).toBe(sources[0]?.accounts[1]);
-  });
-
-  it("matches usage-limit account check stamps by unique id even when wire decode drops an empty-id account", () => {
-    const codec = Schema.toCodecJson(ServerConfigStreamEvent);
-    const serverInitialSources: ReadonlyArray<UsageLimitSourceSnapshot> = [
-      {
-        id: UsageLimitSourceId.make("hub"),
-        kind: "cliproxy",
-        label: "Hub",
-        checkedAt: "2026-04-10T00:00:00.000Z",
-        accounts: [
-          {
-            id: "",
-            driver: ProviderDriverKind.make("codex"),
-            usageLimits: {
-              checkedAt: "2026-04-10T00:00:00.000Z",
-              windows: [{ id: "weekly", kind: "weekly", label: "Weekly", usedPercent: 10 }],
-            },
-          },
-          {
-            id: "acc-2",
-            driver: ProviderDriverKind.make("codex"),
-            models: ["gpt-5"],
-            usageLimits: {
-              checkedAt: "2026-04-10T00:00:00.000Z",
-              windows: [{ id: "weekly", kind: "weekly", label: "Weekly", usedPercent: 50 }],
-            },
-          },
-        ],
-      },
-    ];
-    const serverNextSources: ReadonlyArray<UsageLimitSourceSnapshot> = [
-      {
-        ...serverInitialSources[0]!,
-        checkedAt: "2026-04-10T00:05:00.000Z",
-        accounts: serverInitialSources[0]!.accounts.map((account) => ({
-          ...account,
-          usageLimits: { ...account.usageLimits, checkedAt: "2026-04-10T00:05:00.000Z" },
-        })),
-      },
-    ];
-
-    const decodedInitial = Schema.decodeUnknownSync(codec)({
-      version: 1,
-      type: "usageLimitSourcesUpdated",
-      payload: { sources: serverInitialSources },
-    });
-    expect(decodedInitial.type).toBe("usageLimitSourcesUpdated");
-    if (decodedInitial.type !== "usageLimitSourcesUpdated") return;
-    // Empty-id account 0 is dropped on decode, shifting acc-2 from index 1 to index 0.
-    expect(decodedInitial.payload.sources[0]?.accounts.map((account) => account.id)).toEqual([
-      "acc-2",
-    ]);
-
-    const sourceStamps = usageLimitSourceCheckStamps(serverInitialSources, serverNextSources);
-    const decodedStampsEvent = Schema.decodeUnknownSync(codec)(
-      JSON.parse(
-        JSON.stringify(
-          Schema.encodeSync(codec)({
-            version: 1,
-            type: "checkStampsUpdated",
-            payload: { usageLimitSources: sourceStamps },
-          }),
-        ),
-      ),
-    );
-    expect(decodedStampsEvent.type).toBe("checkStampsUpdated");
-    if (decodedStampsEvent.type !== "checkStampsUpdated") return;
-    expect(decodedStampsEvent.payload.usageLimitSources).toEqual([
-      {
-        id: "hub",
-        checkedAt: "2026-04-10T00:05:00.000Z",
-        accounts: [{ index: 1, id: "acc-2", checkedAt: "2026-04-10T00:05:00.000Z" }],
-      },
-    ]);
-
-    const rebuilt = applyUsageLimitSourceCheckStamps(
-      decodedInitial.payload.sources,
-      decodedStampsEvent.payload.usageLimitSources!,
-    );
-    expect(rebuilt[0]?.checkedAt).toBe("2026-04-10T00:05:00.000Z");
-    expect(rebuilt[0]?.accounts).toHaveLength(1);
-    expect(rebuilt[0]?.accounts[0]?.id).toBe("acc-2");
-    expect(rebuilt[0]?.accounts[0]?.usageLimits.checkedAt).toBe("2026-04-10T00:05:00.000Z");
-    expect(rebuilt[0]?.accounts[0]?.models).toBe(
-      decodedInitial.payload.sources[0]?.accounts[0]?.models,
-    );
-
-    // Stamps matching 0 or >1 held accounts are skipped while unique ids still update.
-    const duplicateHeld = decodeUsageLimitSourceSnapshots([
-      {
-        id: "hub",
-        kind: "cliproxy",
-        label: "Hub",
-        checkedAt: "2026-04-10T00:00:00.000Z",
-        accounts: [
-          {
-            id: "dup",
-            driver: "codex",
-            usageLimits: { checkedAt: "2026-04-10T00:00:00.000Z", windows: [] },
-          },
-          {
-            id: "dup",
-            driver: "claudeAgent",
-            usageLimits: { checkedAt: "2026-04-10T00:00:00.000Z", windows: [] },
-          },
-          {
-            id: "unique",
-            driver: "codex",
-            usageLimits: { checkedAt: "2026-04-10T00:00:00.000Z", windows: [] },
-          },
-        ],
-      },
-    ]);
-    const afterAmbiguous = applyUsageLimitSourceCheckStamps(duplicateHeld, [
-      {
-        id: UsageLimitSourceId.make("hub"),
-        accounts: [
-          { index: 0, id: "dup", checkedAt: "2026-04-10T00:05:00.000Z" },
-          { index: 5, id: "missing", checkedAt: "2026-04-10T00:05:00.000Z" },
-          { index: 9, id: "unique", checkedAt: "2026-04-10T00:05:00.000Z" },
-        ],
-      },
-    ]);
-    expect(afterAmbiguous[0]?.accounts[0]).toBe(duplicateHeld[0]?.accounts[0]);
-    expect(afterAmbiguous[0]?.accounts[1]).toBe(duplicateHeld[0]?.accounts[1]);
-    expect(afterAmbiguous[0]?.accounts[2]?.usageLimits.checkedAt).toBe("2026-04-10T00:05:00.000Z");
   });
 });
 
@@ -355,10 +156,6 @@ describe("server config forward compatibility", () => {
           { kind: "mdns", host: "box.local" },
           { kind: "future-kind", host: "ignored" },
         ],
-        directEndpoints: [
-          { kind: "tailnet", httpBaseUrl: "https://box.ts.net/" },
-          { kind: "future-kind", httpBaseUrl: "https://ignored/" },
-        ],
       },
     });
 
@@ -370,7 +167,6 @@ describe("server config forward compatibility", () => {
         shellRevealInFileManager: true,
         shellRevealInFileManagerKind: "finder",
         remoteOpenTargets: [{ kind: "mdns", host: "box.local" }],
-        directEndpoints: [{ kind: "tailnet", httpBaseUrl: "https://box.ts.net/" }],
       },
     });
     expect(Schema.decodeSync(codec)(Schema.encodeSync(codec)(decoded))).toEqual(decoded);
@@ -655,8 +451,8 @@ describe("SERVER_SETTINGS_DEFAULTS_DIGEST", () => {
     >;
     const digestInput = {
       defaults: encodedDefaults,
-      nested: ["agentFeedback", "observability", "sourceControlWritingStyle", "storageCleanup"],
-      legacy: ["projectAutoPullOverrides", "projectScriptOverrides"],
+      nested: ["observability", "sourceControlWritingStyle", "storageCleanup"],
+      legacy: ["projectScriptOverrides"],
     };
     expect(SERVER_SETTINGS_DEFAULTS_DIGEST).toBe(canonicalJsonDigest(digestInput));
     expect(
@@ -664,7 +460,7 @@ describe("SERVER_SETTINGS_DEFAULTS_DIGEST", () => {
         ...digestInput,
         defaults: {
           ...encodedDefaults,
-          defaultAutoPull: true,
+          continueThreadsAfterServerUpdate: false,
         },
       }),
     ).not.toBe(SERVER_SETTINGS_DEFAULTS_DIGEST);
@@ -688,8 +484,7 @@ describe("sparse ServerSettings wire encoding", () => {
     const projectId = ProjectId.make("project-1");
     const customSettings = {
       ...serverNormalizedDefault,
-      defaultAutoPull: true,
-      enableProviderUpdateChecks: false,
+      continueThreadsAfterServerUpdate: false,
       defaultThreadEnvMode: "worktree" as const,
       idleCompaction: "beforeCacheExpires" as const,
       compactIdleThreads: true,
@@ -711,12 +506,11 @@ describe("sparse ServerSettings wire encoding", () => {
         profile: "performance" as const,
         overrides: {},
       },
-      automaticGitFetchInterval: Duration.seconds(15),
       providerHealthRefreshInterval: Duration.minutes(1),
       backgroundActivityProfile: "performance" as const,
       projectSettingsOverrides: {
         [projectId]: {
-          defaultAutoPull: true,
+          continueThreadsAfterServerUpdate: false,
           defaultProjectScripts: [
             {
               id: "build",
@@ -728,7 +522,6 @@ describe("sparse ServerSettings wire encoding", () => {
           ],
         },
       },
-      projectAutoPullOverrides: { [projectId]: true },
       projectScriptOverrides: {
         [projectId]: [
           {
@@ -751,7 +544,6 @@ describe("sparse ServerSettings wire encoding", () => {
 
     const sparseCustom = encodeSparseServerSettings(customSettings);
     // Legacy project override maps mirror `projectSettingsOverrides` and are omitted on the wire.
-    expect(sparseCustom).not.toHaveProperty("projectAutoPullOverrides");
     expect(sparseCustom).not.toHaveProperty("projectScriptOverrides");
     expect(sparseCustom.storageCleanup).toEqual({ worktreeOnMerge: true, logsAfterDays: 14 });
     expect(sparseCustom.observability).toEqual({
@@ -760,15 +552,13 @@ describe("sparse ServerSettings wire encoding", () => {
 
     const roundTripped = decodeSparseServerSettings(JSON.parse(JSON.stringify(sparseCustom)));
     expect(roundTripped).toEqual(customSettings);
-    expect(Duration.toMillis(roundTripped.automaticGitFetchInterval)).toBe(15_000);
     expect(Duration.toMillis(roundTripped.providerHealthRefreshInterval)).toBe(60_000);
-    expect(roundTripped.projectAutoPullOverrides).toEqual({ [projectId]: true });
     expect(roundTripped.projectScriptOverrides).toEqual(customSettings.projectScriptOverrides);
 
     // Non-derived legacy maps are preserved explicitly instead of being overwritten by derivation.
-    const divergentLegacy = { ...customSettings, projectAutoPullOverrides: {} };
+    const divergentLegacy = { ...customSettings, projectScriptOverrides: {} };
     const sparseDivergent = encodeSparseServerSettings(divergentLegacy);
-    expect(sparseDivergent.projectAutoPullOverrides).toEqual({});
+    expect(sparseDivergent.projectScriptOverrides).toEqual({});
     expect(decodeSparseServerSettings(sparseDivergent)).toEqual(divergentLegacy);
   });
 
@@ -783,21 +573,21 @@ describe("sparse ServerSettings wire encoding", () => {
         logsAfterDays: 7,
       },
     };
-    const edited = { ...initial, defaultAutoPull: true };
+    const edited = { ...initial, continueThreadsAfterServerUpdate: false };
     const editPatch = diffServerSettingsWire(initial, edited);
-    expect(editPatch).toEqual({ set: { defaultAutoPull: true } });
+    expect(editPatch).toEqual({ set: { continueThreadsAfterServerUpdate: false } });
     expect(applyServerSettingsWirePatch(initial, editPatch)).toEqual(edited);
 
     const resetBack = {
       ...edited,
-      defaultAutoPull: false,
+      continueThreadsAfterServerUpdate: true,
       worktreesDirectory: "",
       storageCleanup: { ...DEFAULT_SERVER_SETTINGS.storageCleanup },
     };
     const resetPatch = diffServerSettingsWire(edited, resetBack);
     expect(resetPatch.set).toEqual({});
     expect(new Set(resetPatch.reset)).toEqual(
-      new Set(["defaultAutoPull", "worktreesDirectory", "storageCleanup"]),
+      new Set(["continueThreadsAfterServerUpdate", "worktreesDirectory", "storageCleanup"]),
     );
     expect(applyServerSettingsWirePatch(edited, resetPatch)).toEqual(resetBack);
   });
@@ -806,7 +596,7 @@ describe("sparse ServerSettings wire encoding", () => {
     const updated = {
       ...DEFAULT_SERVER_SETTINGS,
       idleCompaction: "onReturn" as const,
-      defaultAutoPull: true,
+      continueThreadsAfterServerUpdate: false,
     };
     const legacyWire = JSON.parse(JSON.stringify(encodeServerSettingsUpdateResult(updated)));
     expect(legacyWire).not.toHaveProperty("_tag");
@@ -817,7 +607,7 @@ describe("sparse ServerSettings wire encoding", () => {
     );
     expect(sparseWire).toEqual({
       _tag: "SparseServerSettings",
-      settings: { idleCompaction: "onReturn", defaultAutoPull: true },
+      settings: { idleCompaction: "onReturn", continueThreadsAfterServerUpdate: false },
     });
     const decodedSparse = decodeServerSettingsUpdateResult(sparseWire);
     expect(decodedSparse).not.toHaveProperty("sparseWire");
@@ -856,10 +646,9 @@ describe("sparse ServerSettings wire encoding", () => {
         otlpMetricsEnabled: false,
         otlpLogsEnabled: false,
       },
-      sparseSettings: { defaultAutoPull: true },
+      sparseSettings: { continueThreadsAfterServerUpdate: false },
     });
-    expect(compact.settings.defaultAutoPull).toBe(true);
-    expect(compact.settings.enableProviderUpdateChecks).toBe(true);
+    expect(compact.settings.continueThreadsAfterServerUpdate).toBe(false);
     expect(compact).not.toHaveProperty("sparseSettings");
   });
 
@@ -924,13 +713,15 @@ describe("sparse ServerSettings wire encoding", () => {
         ...baseCompactConfig,
         settings: encodeServerSettingsJson({
           ...DEFAULT_SERVER_SETTINGS,
-          defaultAutoPull: true,
+          continueThreadsAfterServerUpdate: false,
         }),
       },
     });
     expect(fullSettings.type).toBe("compactSnapshot");
     if (fullSettings.type === "compactSnapshot") {
-      expect(expandCompactServerConfig(fullSettings.config).settings.defaultAutoPull).toBe(true);
+      expect(
+        expandCompactServerConfig(fullSettings.config).settings.continueThreadsAfterServerUpdate,
+      ).toBe(false);
     }
   });
 });

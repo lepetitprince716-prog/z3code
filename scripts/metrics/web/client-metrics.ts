@@ -63,8 +63,7 @@ import {
 } from "./trace.ts";
 import { prepareHome, SCENARIO_MACHINE_ENV } from "../../scenarios/start-app.ts";
 import { run } from "../../scenarios/shell.ts";
-import { DIFF_FILES, pullRequestDetail, sourceFile } from "../core/fixture.ts";
-import { serveFakeGitHub } from "../core/forge.ts";
+import { SOURCE_FILES, sourceFile } from "../core/fixture.ts";
 import { describeFailure, Floors, loadWarnings } from "../core/report.ts";
 import {
   descendantsOf,
@@ -160,8 +159,8 @@ const isMinified = Effect.fn("clientMetrics.isMinified")(function* (checkout: st
   return source.length / Math.max(1, source.split("\n").length) > 400;
 });
 
-/** Threads the seed creates: one per switch case, the hub, and one with two panel surfaces. */
-type ThreadName = SwitchCase | "hub" | "surfaces";
+/** Threads the seed creates: one per switch case and the hub. */
+type ThreadName = SwitchCase | "hub";
 
 interface Seeded {
   readonly origin: string;
@@ -175,7 +174,7 @@ interface Seeded {
 
 /**
  * A server on a fresh base dir under `root`, serving the checkout's built web app, with one git
- * project on a branch that has a large diff and an open PR on a fake GitHub. Stopped, with every
+ * project with sample source files. Stopped, with every
  * process below it, when the scope closes.
  */
 const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
@@ -218,29 +217,17 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
     }),
   );
 
-  const forge = yield* serveFakeGitHub({ detail: pullRequestDetail() });
   const project = path.join(home, "project");
   const git = (args: ReadonlyArray<string>) => run("git", args, { cwd: project });
   const author = ["-c", "user.email=bench@t3.codes", "-c", "user.name=bench"];
   yield* fs.makeDirectory(path.join(project, "src"), { recursive: true });
   yield* fs.writeFileString(path.join(project, "README.md"), "# bench\n");
-  for (let index = 0; index < DIFF_FILES; index++) {
-    yield* fs.writeFileString(
-      path.join(project, `src/module${index}.ts`),
-      sourceFile(index, "before"),
-    );
+  for (let index = 0; index < SOURCE_FILES; index++) {
+    yield* fs.writeFileString(path.join(project, `src/module${index}.ts`), sourceFile(index));
   }
   yield* git(["-c", "init.defaultRefFormat=files", "init", "-q", "-b", "main"]);
   yield* git(["add", "."]);
   yield* git([...author, "commit", "-qm", "init"]);
-  // The feature branch commits these, so its diff against main is the Diff case's weight.
-  for (let index = 0; index < DIFF_FILES; index++) {
-    yield* fs.writeFileString(
-      path.join(project, `src/module${index}.ts`),
-      sourceFile(index, "after"),
-    );
-  }
-  yield* forge.setupProject(project);
 
   const dropped = new Set(["T3CODE_HOME", "XDG_CONFIG_HOME", "VITE_HTTP_URL", "VITE_WS_URL"]);
   const env: Record<string, string> = {
@@ -256,10 +243,9 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
     T3CODE_DEV_SEED: "0",
     T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "0",
     ...SCENARIO_MACHINE_ENV,
-    ...forge.env,
     // The fake GitHub's proxy only tunnels its host; the Browser case's headless shell downloads direct.
-    NO_PROXY: `${forge.env.NO_PROXY},storage.googleapis.com`,
-    no_proxy: `${forge.env.no_proxy},storage.googleapis.com`,
+    NO_PROXY: `${hostEnvironment.NO_PROXY ?? ""},storage.googleapis.com`,
+    no_proxy: `${hostEnvironment.no_proxy ?? ""},storage.googleapis.com`,
   };
   const port = yield* freePort;
   const child = yield* spawner.spawn(
@@ -379,13 +365,10 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
   yield* Console.error("seeding threads through the CLI...");
   const plan: ReadonlyArray<readonly [ThreadName, string, number]> = [
     ["hub", "multi-turn", 1],
-    ["surfaces", "multi-turn", 1],
     ["short", "multi-turn", 1],
     ["long", "bench-heavy", longTurns],
     ["approval", "approval", 1],
     ["medium", "bench-heavy", 3],
-    ["diff", "bench-heavy", 3],
-    ["pull-request", "bench-heavy", 3],
     ["browser", "bench-heavy", 3],
     ["device", "bench-heavy", 3],
   ];
@@ -1056,60 +1039,6 @@ const INTERACTIONS: Record<InteractionCase, { readonly thread: ThreadName; reado
         });
       }),
     },
-    "pr-tabs": {
-      thread: "pull-request",
-      // Ends on Summary, where the pull-request switch case expects the panel.
-      run: Effect.fn("clientMetrics.interaction")(function* (
-        h: Harness,
-        mode: Mode,
-        steps: Step[],
-      ) {
-        for (const tab of ["Timeline", "Code", "Summary"]) {
-          const button = h.page
-            .locator("[data-right-panel-surface-content] button", {
-              hasText: new RegExp(`^${tab}$`),
-            })
-            .first();
-          yield* runStep(
-            h,
-            mode,
-            steps,
-            "pr-tabs",
-            tab.toLowerCase(),
-            () => button.click({ timeout: 10_000 }),
-            1_200,
-          );
-        }
-      }),
-    },
-    surfaces: {
-      thread: "surfaces",
-      run: Effect.fn("clientMetrics.interaction")(function* (
-        h: Harness,
-        mode: Mode,
-        steps: Step[],
-      ) {
-        for (const [step, label] of [
-          ["to-pull-request", "#1"],
-          ["to-diff", "Diff"],
-        ] as const) {
-          const tab = h.page
-            .locator("[data-right-panel-tab-list] button", {
-              hasText: new RegExp(`^${label.replace("#", "\\#")}$`),
-            })
-            .first();
-          yield* runStep(
-            h,
-            mode,
-            steps,
-            "surfaces",
-            step,
-            () => tab.click({ timeout: 10_000 }),
-            1_200,
-          );
-        }
-      }),
-    },
     terminal: {
       thread: "hub",
       run: Effect.fn("clientMetrics.interaction")(function* (
@@ -1161,30 +1090,20 @@ const threadOf = (name: Case): ThreadName =>
   isSwitchCase(name) ? name : INTERACTIONS[name].thread;
 
 const PANEL_LAUNCHERS: Partial<Record<ThreadName, string>> = {
-  diff: "Diff",
-  "pull-request": "Pull request",
   browser: "Browser",
   device: "Device",
-  surfaces: "Pull request",
 };
 
 /** The threads whose right panel a case needs open. */
 const panelThreads = (cases: ReadonlyArray<Case>) => [
   ...new Set(
     cases.flatMap((name): ThreadName[] =>
-      name === "pr-tabs"
-        ? ["pull-request"]
-        : PANEL_LAUNCHERS[threadOf(name)]
-          ? [threadOf(name)]
-          : [],
+      PANEL_LAUNCHERS[threadOf(name)] ? [threadOf(name)] : [],
     ),
   ),
 ];
 
-/**
- * Opens a thread's panel through the right panel launcher, as a person would. The surfaces thread
- * gets a Diff surface beside its pull request.
- */
+/** Opens a thread’s panel through the right panel launcher. */
 const openPanel = Effect.fn("clientMetrics.openPanel")(function* (
   h: Harness,
   name: ThreadName,
@@ -1210,11 +1129,6 @@ const openPanel = Effect.fn("clientMetrics.openPanel")(function* (
       await address.fill(seeded.fixtureUrl, { timeout: 300_000 });
       await address.press("Enter");
       await page.getByText("Bench fixture").first().waitFor({ timeout: 240_000 });
-    }
-    if (name === "surfaces") {
-      await page.waitForTimeout(1_000);
-      await page.getByRole("button", { name: "Add panel surface" }).click();
-      await page.getByRole("menuitem", { name: /^Diff/ }).first().click({ timeout: 10_000 });
     }
     await page.waitForTimeout(3_000);
     if (artifacts !== undefined) {
@@ -1434,8 +1348,7 @@ const measurePass = Effect.fn("clientMetrics.measurePass")(function* (options: M
       ),
     );
     // Outside the catch: a census that cannot be read or saved fails the run.
-    if (opened && thread !== "surfaces")
-      panels.push(yield* panelCensus(h, thread, options.artifacts));
+    if (opened) panels.push(yield* panelCensus(h, thread, options.artifacts));
   }
 
   // A fresh document, so round 0 visits every thread for the first time in this page.
@@ -1905,7 +1818,7 @@ const runCommand = Command.make(
   }),
 ).pipe(
   Command.withDescription(
-    "Build a checkout's web app, seed a server with replayed threads, a large diff, a pull request on a fake GitHub and a local page, and measure thread switches, interactions, memory and renderer CPU in headless Chromium.",
+    "Build a checkout's web app, seed a server with replayed threads and a local page, and measure thread switches, interactions, memory and renderer CPU in headless Chromium.",
   ),
 );
 
@@ -2116,8 +2029,6 @@ Thread switches (each its own thread, switched to from a small hub thread by a s
   working         A thread streaming a long replayed turn while it is switched to.
   approval        A thread waiting on an approval.
   medium          Panel closed, the same timeline as the panel cases: their baseline.
-  diff            Diff panel on a branch changing 40 files.
-  pull-request    Pull request panel with a long body, files, commits and comments (fake GitHub).
   browser         Browser surface on a local page.
   device          Device surface; no device stream exists here, so it shows its empty state (light).
 
@@ -2126,8 +2037,6 @@ Interactions (each a few measured steps inside one thread):
   scroll-long             Wheel up a fixed distance through the long timeline, its history loaded
                           first: missed frames, LoAF. Skipped when the thread is shorter.
   palette                 Open the command palette, type a query.
-  pr-tabs                 Pull request panel: Timeline, Code, then Summary.
-  surfaces                Switch between two right-panel surfaces (pull request and diff).
   terminal                Open and close the terminal drawer.
   settings                Open Settings and go back.
 

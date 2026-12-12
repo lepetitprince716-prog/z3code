@@ -13,16 +13,13 @@ import { findModelConfigOption } from "@t3tools/provider-acp/server/runtimeModel
 import { flattenSelectChoices } from "@t3tools/provider-acp/server/sessionConfig";
 
 import * as AcpRegistrySupport from "./AcpRegistrySupport.ts";
-import {
-  makeAcpRegistryManagementRuntime,
-  type AcpRegistryConfigurationProbeInput,
-} from "./probe.ts";
+import { makeAcpRegistryManagementRuntime, type AcpRegistryManagementInput } from "./probe.ts";
 
 const TIMEOUT = "3 minutes";
 const isTextGenerationError = Schema.is(TextGenerationError);
 
 export const makeAcpRegistryTextGeneration = Effect.fn("AcpRegistryTextGeneration.make")(function* (
-  input: Omit<AcpRegistryConfigurationProbeInput, "cwd">,
+  input: Omit<AcpRegistryManagementInput, "cwd">,
 ) {
   const catalog = yield* AcpRegistrySupport.AcpRegistryCatalog;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -85,10 +82,7 @@ export const makeAcpRegistryTextGeneration = Effect.fn("AcpRegistryTextGeneratio
           yield* runtime.setSessionModel(model);
         }
       }
-      // Agent startup can take as long as the answer on a loaded machine; only the answer is timed.
-      yield* runtime
-        .prompt({ prompt: [{ type: "text", text: request.prompt }] })
-        .pipe(TextGenerationOperations.timeoutResponse(request));
+      yield* runtime.prompt({ prompt: [{ type: "text", text: request.prompt }] });
       const text = [...(yield* Ref.get(messages)).values()].join("").trim();
       if (text.length === 0) {
         return yield* new TextGenerationError({
@@ -128,7 +122,6 @@ export const makeAcpRegistryTextGeneration = Effect.fn("AcpRegistryTextGeneratio
   );
   return TextGenerationOperations.fromRunner(
     "AcpRegistryTextGeneration",
-    TextGenerationOperations.withoutInvestigation("ACP Registry", run),
-    { timesResponse: true },
+    run,
   ) satisfies ProviderTextGeneration;
 });

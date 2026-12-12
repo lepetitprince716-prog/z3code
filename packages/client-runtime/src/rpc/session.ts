@@ -3,12 +3,10 @@ import { translatableDetail } from "../errors/translatable.ts";
 import {
   applyServerProviderCheckStamps,
   applyServerProviderDeltas,
-  applyUsageLimitSourceCheckStamps,
   SERVER_SETTINGS_DEFAULTS_DIGEST,
   type ServerConfig,
   type ServerConfigStreamEvent,
   type ServerProvider,
-  type UsageLimitSourceSnapshot,
   WsSubscribeServerConfigRpc,
   WS_METHODS,
 } from "@t3tools/contracts";
@@ -43,7 +41,7 @@ import * as RpcSerialization from "effect/rpc/RpcSerialization";
 import * as Socket from "effect/socket/Socket";
 
 import { makeWsRpcProtocolClient, PING_TIMEOUT, type WsRpcProtocolClient } from "./protocol.ts";
-import { NETWORK_BLOCKING_HINT, UNRESPONSIVE_HOST_HINT } from "../errors/network.ts";
+import { UNRESPONSIVE_HOST_HINT } from "../errors/network.ts";
 import type {
   ConnectionAttemptError,
   ConnectionTarget,
@@ -183,11 +181,8 @@ export interface RpcSessionOptions {
   readonly keybindingsOverridesOnly?: boolean;
   readonly sparseSettings?: boolean;
   readonly environmentThemes?: boolean | ((target: ConnectionTarget) => boolean);
-  readonly usageLimitSources?: boolean;
   readonly hostPressure?: boolean;
   readonly usageLimitsCommand?: boolean;
-  readonly providerCatalogsOnDemand?: boolean;
-  readonly providerCatalogDigests?: boolean;
   readonly providerStatusDeltas?: boolean;
   readonly modelCapabilityProfiles?: boolean;
   readonly pingInterval?: Duration.Input;
@@ -221,10 +216,6 @@ type EnvironmentThemesUpdatedEvent = Extract<
   ServerConfigStreamEvent,
   { readonly type: "environmentThemesUpdated" }
 >;
-type UsageLimitSourcesUpdatedEvent = Extract<
-  ServerConfigStreamEvent,
-  { readonly type: "usageLimitSourcesUpdated" }
->;
 type HostPressureUpdatedEvent = Extract<
   ServerConfigStreamEvent,
   { readonly type: "hostPressureUpdated" }
@@ -234,7 +225,6 @@ interface ServerConfigReplayState {
   readonly projection: ServerConfigProjection;
   readonly revision: number;
   readonly themesEvent: EnvironmentThemesUpdatedEvent | undefined;
-  readonly sourcesEvent: UsageLimitSourcesUpdatedEvent | undefined;
   readonly pressureEvent: HostPressureUpdatedEvent | undefined;
 }
 
@@ -255,7 +245,6 @@ function serverConfigReplayEvents(
   return [
     snapshot,
     ...(state.themesEvent === undefined ? [] : [state.themesEvent]),
-    ...(state.sourcesEvent === undefined ? [] : [state.sourcesEvent]),
     ...(state.pressureEvent === undefined ? [] : [state.pressureEvent]),
   ];
 }
@@ -266,7 +255,6 @@ const PING_TIMEOUT_SECONDS = Duration.toSeconds(PING_TIMEOUT);
 
 function mapSessionRpcError(
   error: InitialConfigError | ProbeError | ServerConfigSubscriptionError | ConnectionAttemptError,
-  via: "relay" | "direct",
   socketFailure: () => ConnectionTransientError,
 ): ConnectionAttemptError {
   switch (error._tag) {
@@ -278,7 +266,6 @@ function mapSessionRpcError(
         reason: "permission",
         detail: error.message,
         hop: "server",
-        via,
       });
     case "KeybindingsConfigParseError":
     case "ServerSettingsError":
@@ -286,7 +273,6 @@ function mapSessionRpcError(
         reason: "remote-unavailable",
         detail: error.message,
         hop: "server",
-        via,
       });
     case "RpcClientError":
       return isSocketErrorReason(error.reason)
@@ -294,14 +280,9 @@ function mapSessionRpcError(
         : new ConnectionTransientErrorClass({
             reason: "transport",
             detail: error.message,
-            ...socketFailureLocation(via),
+            hop: "server",
           });
   }
-}
-
-/** Over T3 Connect the relay already reached the host, so a socket that drops failed between this device and the tunnel. */
-function socketFailureLocation(via: "relay" | "direct") {
-  return { hop: via === "relay" ? "tunnel" : "server", via } as const;
 }
 
 /** @public */
@@ -321,16 +302,13 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
       ...(keybindingsOverridesOnly ? { keybindingsOverridesOnly: true } : {}),
       ...(options.sparseSettings === true ? { sparseSettings: true } : {}),
       ...(environmentThemes ? { environmentThemes: true } : {}),
-      ...(options.usageLimitSources === true ? { usageLimitSources: true } : {}),
       ...(options.hostPressure === true ? { hostPressure: true } : {}),
       ...(options.usageLimitsCommand === true ? { usageLimitsCommand: true } : {}),
-      ...(options.providerCatalogsOnDemand === true ? { providerCatalogsOnDemand: true } : {}),
-      ...(options.providerCatalogDigests === true ? { providerCatalogDigests: true } : {}),
       ...(options.providerStatusDeltas === true ? { providerStatusDeltas: true } : {}),
       ...(options.modelCapabilityProfiles === true ? { modelCapabilityProfiles: true } : {}),
     };
   };
-  // Config state merges fetched snapshots, discovery deltas, and check-stamp deltas back in,
+  // Config state merges discovery and check-stamp deltas back in,
   // so no subscriber needs them broadcast. An explicit `false` opts a subscriber out.
   const withSessionConfigDefaults = (
     input: ServerConfigSubscriptionInput,
@@ -341,7 +319,6 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
   });
   const withWireSubscriptionDefaults = (input: ServerConfigSubscriptionInput) => ({
     ...input,
-    workspaceSnapshotsOnDemand: true,
     ...(input.omitKeybindings !== true &&
     input.keybindingsOverridesOnly === true &&
     input.keybindingsDefaultsDigest === undefined
@@ -367,7 +344,6 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
   const connect = Effect.fnUntraced(function* (connection: PreparedConnection) {
     const serverConfigInput = serverConfigInputFor(connection.target);
     const sessionWireSubscriptionInput = normalizedSubscriptionInput(serverConfigInput);
-    const via = connection.target._tag === "RelayConnectionTarget" ? "relay" : "direct";
     yield* Effect.annotateCurrentSpan({
       "connection.environment.id": connection.environmentId,
     });
@@ -384,7 +360,6 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
         ...(!Deferred.isDoneUnsafe(connected)
           ? translatableDetail(
               msg`${{ host: connection.label }} could not establish a WebSocket connection.`,
-              ...(via === "relay" ? [NETWORK_BLOCKING_HINT] : []),
             )
           : pingTimedOut
             ? translatableDetail(
@@ -392,10 +367,10 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
                 UNRESPONSIVE_HOST_HINT,
               )
             : translatableDetail(msg`${{ host: connection.label }} disconnected.`)),
-        ...socketFailureLocation(via),
+        hop: "server",
       });
     const mapRpcError = (error: Parameters<typeof mapSessionRpcError>[0]) =>
-      mapSessionRpcError(error, via, socketFailure);
+      mapSessionRpcError(error, socketFailure);
     let effectiveAckWindow = resolveAckWindow(connection.descriptor?.capabilities.wsAckWindow);
     const byteWindowedRequests = new Set<string>();
     const ackedChunksByRequest = new Map<string, number>();
@@ -580,7 +555,6 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
           Effect.sync(() => {
             let wireProviders: ReadonlyArray<ServerProvider> = [];
             let wireSettings: ServerConfig["settings"] | undefined;
-            let wireUsageLimitSources: ReadonlyArray<UsageLimitSourceSnapshot> | undefined;
             let needsFullFallback = false;
             const resolved = protocolClient[WS_METHODS.subscribeServerConfig](
               withWireSubscriptionDefaults(requestInput),
@@ -601,10 +575,6 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
                 }
                 if (expanded.type === "providerStatuses") {
                   wireProviders = expanded.payload.providers;
-                  return expanded;
-                }
-                if (expanded.type === "usageLimitSourcesUpdated") {
-                  wireUsageLimitSources = expanded.payload.sources;
                   return expanded;
                 }
                 if (expanded.type === "providerStatusDeltas") {
@@ -637,27 +607,6 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
                       return null;
                     }
                     wireProviders = applyServerProviderCheckStamps(wireProviders, providerStamps);
-                  }
-                  const sourceStamps = expanded.payload.usageLimitSources;
-                  if (sourceStamps !== undefined && sourceStamps.length > 0) {
-                    const knownSources =
-                      wireUsageLimitSources === undefined
-                        ? null
-                        : new Set(wireUsageLimitSources.map((source) => source.id));
-                    if (
-                      canFallbackToFull &&
-                      (knownSources === null ||
-                        sourceStamps.some((stamp) => !knownSources.has(stamp.id)))
-                    ) {
-                      needsFullFallback = true;
-                      return null;
-                    }
-                    if (wireUsageLimitSources !== undefined) {
-                      wireUsageLimitSources = applyUsageLimitSourceCheckStamps(
-                        wireUsageLimitSources,
-                        sourceStamps,
-                      );
-                    }
                   }
                   return expanded;
                 }
@@ -708,18 +657,6 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
               }),
               themesEvent:
                 event.type === "environmentThemesUpdated" ? event : previous?.themesEvent,
-              sourcesEvent:
-                event.type === "usageLimitSourcesUpdated"
-                  ? event
-                  : event.type === "checkStampsUpdated" &&
-                      event.payload.usageLimitSources !== undefined &&
-                      previous?.sourcesEvent !== undefined
-                    ? {
-                        version: 1 as const,
-                        type: "usageLimitSourcesUpdated" as const,
-                        payload: { sources: projection.value.config.usageLimitSources ?? [] },
-                      }
-                    : previous?.sourcesEvent,
               pressureEvent: event.type === "hostPressureUpdated" ? event : previous?.pressureEvent,
             } satisfies ServerConfigReplayState;
             return [
@@ -763,7 +700,6 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
                           msg`${{ host: connection.label }} sent a server configuration update this client could not read.`,
                         ),
                         hop: "server",
-                        via,
                       })
                     : new ConnectionBlockedError({
                         reason: "unsupported",
@@ -772,7 +708,6 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
                           msg("Update the client and server to compatible versions."),
                         ),
                         hop: "server",
-                        via,
                       }),
                 ),
               ),

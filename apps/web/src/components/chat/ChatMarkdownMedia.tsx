@@ -1,5 +1,5 @@
 import { mediaFileReference } from "@t3tools/client-runtime/media-reference";
-import type { AssetResource, EnvironmentId, SOURCE_CONTROL_MEDIA_ASSET } from "@t3tools/contracts";
+import type { AssetResource, EnvironmentId } from "@t3tools/contracts";
 import { msg, useGT, useMessages } from "gt-react";
 import { TriangleAlertIcon } from "lucide-react";
 import {
@@ -350,7 +350,6 @@ type ChatMarkdownAssetResource = Extract<
       | "workspace-file"
       | "draft-workspace-file"
       | "media-file"
-      | typeof SOURCE_CONTROL_MEDIA_ASSET
       | "tool-output-image";
   }
 >;

@@ -27,7 +27,6 @@ describe("detectComposerTrigger", () => {
   it.each(["\u3000"])("detects completion after Unicode space %j", (space) => {
     for (const [token, kind, query] of [
       ["@src", "path", "src"],
-      ["#123", "pull-request", "123"],
       ["$review", "skill", "review"],
       ["/model", "slash-command", "model"],
     ]) {
@@ -69,19 +68,6 @@ describe("detectComposerTrigger", () => {
 
   it.each(["https://example.com/review"])("does not trigger for %j", (text) =>
     expect(detectComposerTrigger(text, text.length)).toBeNull(),
-  );
-
-  it.each([["Compare ", "8737", ""]])(
-    "keeps brackets outside the PR range after %j",
-    (prefix, query, suffix) => {
-      const text = `${prefix}#${query}`;
-      expect(detectComposerTrigger(`${text}${suffix}`, text.length)).toEqual({
-        kind: "pull-request",
-        query,
-        rangeStart: prefix.length,
-        rangeEnd: text.length,
-      });
-    },
   );
 
   it.each(["# Heading", "https://example.com/#123"])(

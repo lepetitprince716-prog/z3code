@@ -53,24 +53,24 @@ describe("searchSettings", () => {
     const spanish = (message: string | Msg) =>
       message === "Word wrap" ? "Ajuste de línea" : mFallback(message);
     expect(searchSettings("ajuste", ITEMS, spanish).map((item) => item.id)).toEqual(["word-wrap"]);
-    const sourceControlItems: ReadonlyArray<SettingsSearchItem> = [
-      { id: "commit-style", title: "Commit style", to: "/settings/source-control" },
+    const accessItems: ReadonlyArray<SettingsSearchItem> = [
+      { id: "network-access", title: "Network access", to: "/settings/access" },
     ];
     for (const [section, nav] of [
-      ["Versionshantering och ärenden", "Versioner och ärenden"],
+      ["Delning och åtkomst", "Åtkomst"],
       ["Page title", "Navigation: localized suffix"],
     ] as const) {
       const translate = (message: string | Msg) =>
-        message === SETTINGS_NAV_LABELS["/settings/source-control"]
+        message === SETTINGS_NAV_LABELS["/settings/access"]
           ? nav
-          : message === SETTINGS_SECTION_LABELS["/settings/source-control"]
+          : message === SETTINGS_SECTION_LABELS["/settings/access"]
             ? section
             : mFallback(message);
       for (const query of [section, nav]) {
         expect(
-          searchSettings(query, sourceControlItems, translate).map((item) => item.id),
+          searchSettings(query, accessItems, translate).map((item) => item.id),
           query,
-        ).toEqual(["commit-style"]);
+        ).toEqual(["network-access"]);
       }
     }
     for (const query of ["fallback", "fallback agent", "fallback model"]) {
@@ -82,23 +82,24 @@ describe("searchSettings", () => {
     }
   });
 
-  it("shows the Tools page in nav and search only when an environment has the Labs MCP gateway on", () => {
-    for (const enabled of [false, true]) {
-      const navPaths = settingsNavGroups(false, enabled).flatMap((group) => group.paths);
+  it("shows the Tools page in nav and search with or without secret providers", () => {
+    for (const hasSecretProvidersEnvironment of [false, true]) {
+      const navPaths = settingsNavGroups(hasSecretProvidersEnvironment).flatMap(
+        (group) => group.paths,
+      );
       const searchPaths = searchSettings(
         "mcp",
         filterAvailableSettingsSearchItems({
-          hasCloudPublicConfig: false,
           hasEnvironment: true,
           hasProviderSettingsEnvironment: true,
           canManageLocalBackend: false,
           isWslSettingsRowVisible: false,
           hasThreadAutoSettlement: false,
-          hasMcpGatewayEnvironment: enabled,
+          hasSecretProvidersEnvironment,
         }),
       ).map((item) => item.to);
-      expect(navPaths.includes("/settings/tools")).toBe(enabled);
-      expect(searchPaths.includes("/settings/tools")).toBe(enabled);
+      expect(navPaths).toContain("/settings/tools");
+      expect(searchPaths).toContain("/settings/tools");
     }
   });
 
@@ -115,7 +116,6 @@ describe("searchSettings", () => {
 
   it("hides settings whose controls are unavailable", () => {
     const available = filterAvailableSettingsSearchItems({
-      hasCloudPublicConfig: false,
       hasEnvironment: false,
       hasProviderSettingsEnvironment: false,
       canManageLocalBackend: false,
@@ -125,23 +125,16 @@ describe("searchSettings", () => {
 
     const gatedIds = new Set<string>([
       "follow-change-request-templates",
-      "git-fetch-interval",
       "network-access",
-      "publish-agent-activity",
       "provider-health-check-interval",
-      "source-control-writer-model",
       "review-guide-model",
       "review-guide-instructions",
       "source-control-writing-style",
-      "t3-connect",
-      "hold-webhooks-while-offline",
-      "tailscale-https",
       "wsl-backend",
       "auto-settle-inactive-threads",
       "auto-settle-merged-threads",
       "days-before-auto-settle",
       "linked-environments",
-      "agent-feedback",
     ]);
     expect(available.map((item) => item.id).filter((id) => gatedIds.has(id))).toEqual([]);
   });
@@ -150,7 +143,7 @@ describe("searchSettings", () => {
     expect(searchSettings("toggle sidebar")[0]?.id).toBe("keybinding-sidebar.toggle");
     expect(searchSettings("sidebar.toggle")[0]?.id).toBe("keybinding-sidebar.toggle");
     expect(searchSettings("mod+b")[0]?.id).toBe("keybinding-sidebar.toggle");
-    expect(searchSettings("copy link")[0]).toMatchObject({
+    expect(searchSettings("copy reference")[0]).toMatchObject({
       id: "keybinding-thread.copyReference",
       to: "/settings/keybindings",
     });
@@ -158,20 +151,16 @@ describe("searchSettings", () => {
 
   it("opens Labs search results under All environments", () => {
     const labsItems = filterAvailableSettingsSearchItems({
-      hasCloudPublicConfig: true,
       hasEnvironment: true,
       hasProviderSettingsEnvironment: true,
       canManageLocalBackend: true,
       isWslSettingsRowVisible: true,
       hasThreadAutoSettlement: true,
       hasPrimaryEnvironment: true,
-      managedTunnelActive: true,
       hasPeerLinkHost: true,
       hasFastWorktreeCheckoutEnvironment: true,
-      hasAgentFeedbackEnvironment: true,
       hasTextGeneratorsEnvironment: true,
       hasSecretProvidersEnvironment: true,
-      hasMcpGatewayEnvironment: true,
     }).filter((item) => item.to === "/settings/labs");
 
     const blockedInAllScope = labsItems
@@ -184,11 +173,9 @@ describe("searchSettings", () => {
     expect(blockedInAllScope).toEqual(["worktree-fast-checkout"]);
   });
 
-  it("opens commit and pull request writing targets from project and checkout scopes", () => {
-    for (const id of ["source-control-writing-style", "follow-change-request-templates"]) {
-      const scope = getSettingsSearchTargetScope(id)!.scope;
-      expect(isSettingsSearchScopeAvailable(scope, "project")).toBe(true);
-      expect(isSettingsSearchScopeAvailable(scope, "checkout")).toBe(true);
-    }
+  it("opens commit writing targets from project and checkout scopes", () => {
+    const scope = getSettingsSearchTargetScope("source-control-writing-style")!.scope;
+    expect(isSettingsSearchScopeAvailable(scope, "project")).toBe(true);
+    expect(isSettingsSearchScopeAvailable(scope, "checkout")).toBe(true);
   });
 });

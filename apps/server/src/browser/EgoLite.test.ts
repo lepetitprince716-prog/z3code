@@ -196,7 +196,7 @@ describe("EgoLite", () => {
           // One prelude line, so the agent's line numbers stay its own.
           assert.isTrue(stdin.endsWith(` ${SCRIPT}`));
           assert.notInclude(stdin.slice(0, -SCRIPT.length), "\n");
-          assert.deepStrictEqual([...new Set(stdin.match(/z3code-[0-9a-f]+/g))], [SPACE]);
+          assert.deepStrictEqual([...new Set(stdin.match(/z3code-[0-9a-f]{16}\b/g))], [SPACE]);
         }),
     ),
   );

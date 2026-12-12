@@ -7,6 +7,7 @@ import {
   resolveDraftEnvModeAfterBranchChange,
   resolveBranchToolbarValue,
   resolveConfirmedSelectedRef,
+  resolveLiveThreadBranchUpdate,
   resolveLocalCheckoutBranchMismatch,
   sanitizeNewRefName,
   shouldIncludeBranchPickerItem,
@@ -224,7 +225,6 @@ describe("shouldIncludeBranchPickerItem", () => {
           itemValue: "feature/ΟΣΑ",
           normalizedQuery,
           createBranchItemValue: null,
-          checkoutPullRequestItemValue: null,
         }),
       ).toBe(true);
     }
@@ -277,5 +277,20 @@ describe("resolveConfirmedSelectedRef", () => {
     expect(resolveConfirmedSelectedRef(listed, refs === null ? null : { refs }).worktreePath).toBe(
       expected,
     );
+  });
+});
+
+describe("resolveLiveThreadBranchUpdate", () => {
+  it("returns a branch update when live git status differs from stored thread metadata", () => {
+    expect(
+      resolveLiveThreadBranchUpdate({
+        threadBranch: "feature/old-ref",
+        gitStatus: { refName: "effect-atom" },
+      }),
+    ).toEqual({ branch: "effect-atom" });
+  });
+
+  it("keeps the stored branch while the status is unavailable", () => {
+    expect(resolveLiveThreadBranchUpdate({ threadBranch: "main", gitStatus: null })).toBeNull();
   });
 });

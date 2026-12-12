@@ -1,5 +1,4 @@
 import {
-  type AgentFeedbackMode,
   type AuthMcpClientAccess,
   type EnvironmentId,
   McpCapabilityUnavailableError,
@@ -15,7 +14,7 @@ import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import type { McpToolExposureMode } from "@t3tools/provider-core/server/mcpSession";
-import { formatThreadLink, hostedThreadLink } from "@t3tools/shared/threadLinks";
+import { formatThreadLink, threadPageLink } from "@t3tools/shared/threadLinks";
 
 const ALL_MCP_CAPABILITIES = ["orchestration", "worktree", "background-wait"] as const;
 export type McpCapability = (typeof ALL_MCP_CAPABILITIES)[number];
@@ -46,8 +45,8 @@ export interface McpClientCaller {
   readonly narrowedTo?: ClientModes | undefined;
   /** A linked environment's thread this request is made for (`T3-Sender-Thread`). */
   readonly senderThread?: OrchestrationV2LinkedSender | undefined;
-  /** An outside client's thread links go through this hosted app, as Copy thread's do. */
-  readonly hostedAppUrl?: string | undefined;
+  /** The origin this outside client used to reach the server. */
+  readonly threadLinkOrigin?: string | undefined;
 }
 
 /**
@@ -117,33 +116,6 @@ export const clientModeCeiling = (client: McpClientCaller | undefined): ClientMo
   };
 };
 
-/**
- * A client approved above an administrator's runtime-mode ceiling acts as if it had narrowed
- * itself to the ceiling, so what it starts and schedules is not refused for a mode it never chose.
- */
-export const withRuntimeModeCeiling = (
-  scope: McpInvocationScope,
-  ceiling: RuntimeMode | undefined,
-): McpInvocationScope => {
-  if (ceiling === undefined) return scope;
-  if (scope.client === undefined) return { ...scope, runtimeModeCeiling: ceiling };
-  const asked = scope.client.narrowedTo;
-  return {
-    ...scope,
-    runtimeModeCeiling: ceiling,
-    client: {
-      ...scope.client,
-      narrowedTo: {
-        runtimeMode:
-          asked !== undefined && runtimeModeRank[asked.runtimeMode] < runtimeModeRank[ceiling]
-            ? asked.runtimeMode
-            : ceiling,
-        interactionMode: asked?.interactionMode ?? "default",
-      },
-    },
-  };
-};
-
 /** Thread callers default to their own thread; client callers need thread for tools that act as the caller. */
 export interface McpInvocationScope {
   readonly environmentId: EnvironmentId;
@@ -154,18 +126,11 @@ export interface McpInvocationScope {
   readonly client: McpClientCaller | undefined;
   /** False while the Linked environments beta is off here; `/mcp` reads it per request. */
   readonly linkedEnvironments?: boolean;
-  /** The Agent feedback mode here; `/mcp` reads it per request. Unset is off. */
-  readonly agentFeedback?: AgentFeedbackMode;
-  /** The broadest runtime mode an administrator lets a thread run in here. Unset is full access. */
-  readonly runtimeModeCeiling?: RuntimeMode | undefined;
   /** True while Labs → Thread groups is on here; `/mcp` reads it per request. Unset is off. */
   readonly threadGroups?: boolean;
   /** True while ego lite is installed here; `/mcp` reads it per request. Unset is off. */
   readonly browserTools?: boolean;
-  /**
-   * The origin this `/mcp` request reached, e.g. a T3 Connect tunnel. Hosted clients cannot
-   * see the URL they were configured with, so links they must fetch carry it. Unset in-process.
-   */
+  /** The request origin. Unset for in-process calls. */
   readonly origin?: string | undefined;
   /** Set from `t3-tool-exposure` when an ACP client defers optional T3 MCP tools. */
   readonly toolExposure?: McpToolExposureMode | undefined;
@@ -173,7 +138,7 @@ export interface McpInvocationScope {
 
 /**
  * T3 Code renders `t3-thread://` links as thread chips. Other MCP clients cannot open them, so
- * they get the hosted link Copy thread copies, which opens the thread in either app or a browser.
+ * they get a browser link that opens at the origin they used to reach the server.
  * A known `title` labels the chip for clients that cannot load this environment's threads.
  */
 export const threadLinkFor = (
@@ -181,11 +146,11 @@ export const threadLinkFor = (
   threadId: ThreadId,
   title?: string,
 ): string => {
-  const hostedAppUrl = scope.client?.hostedAppUrl;
+  const threadLinkOrigin = scope.client?.threadLinkOrigin;
   const ref = { environmentId: scope.environmentId, threadId };
-  return hostedAppUrl === undefined
+  return threadLinkOrigin === undefined
     ? formatThreadLink(ref, title)
-    : hostedThreadLink(ref, hostedAppUrl);
+    : threadPageLink(ref, threadLinkOrigin);
 };
 
 export class McpInvocationContext extends Context.Service<
@@ -230,16 +195,6 @@ export const hiddenFromThreads = (): boolean => {
   return scope?.thread === undefined;
 };
 
-/**
- * `McpSchema.EnabledWhen` for tools one environment calls on another over a link, which no agent
- * and no other outside client is offered. Discovery only: the handler refuses the call too.
- */
-export const linkedCallersOnly = (): boolean => {
-  const fiber = Fiber.getCurrent();
-  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
-  return scope?.client?.linked === true;
-};
-
 /** `McpSchema.EnabledWhen` for tools that only serve links, hidden while the beta is off. */
 export const hiddenWhileLinksOff = (): boolean => {
   const fiber = Fiber.getCurrent();
@@ -252,13 +207,6 @@ export const hiddenWhileThreadGroupsOff = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
   return scope?.threadGroups === true;
-};
-
-/** `McpSchema.EnabledWhen` for agent feedback tools, for every client including `t3 feedback`. */
-export const hiddenWhileFeedbackOff = (): boolean => {
-  const fiber = Fiber.getCurrent();
-  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
-  return scope?.agentFeedback !== undefined && scope.agentFeedback !== "off";
 };
 
 const missingCapability = (

@@ -1,5 +1,3 @@
-import type { EnvironmentId, PullRequestLinkedThreadsResult } from "@t3tools/contracts";
-
 import type { DraftId } from "./composerDraftStore";
 import {
   dispatchCommandPalette,
@@ -7,17 +5,11 @@ import {
   isCommandPalettePopupMounted,
 } from "./commandPaletteStore";
 
-export interface CommandPaletteLinkedThreads {
-  readonly environmentId: EnvironmentId;
-  readonly threads: PullRequestLinkedThreadsResult["threads"];
-}
-
 export interface CommandPaletteOpenDetail {
   readonly open?: "add-project" | "new-thread-in";
   /** With add-project: the draft the new project is picked for. */
   readonly draftId?: DraftId | null;
   readonly query?: string;
-  readonly linkedThreads?: CommandPaletteLinkedThreads;
 }
 
 export function openCommandPalette(detail: CommandPaletteOpenDetail = {}): void {
@@ -35,7 +27,6 @@ export function openCommandPalette(detail: CommandPaletteOpenDetail = {}): void 
     dispatchCommandPalette({
       _tag: "OpenSearch",
       query: detail.query,
-      ...(detail.linkedThreads ? { linkedThreads: detail.linkedThreads } : {}),
     });
   } else {
     dispatchCommandPalette({ _tag: "SetOpen", open: true });

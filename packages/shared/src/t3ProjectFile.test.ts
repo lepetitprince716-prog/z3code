@@ -10,12 +10,14 @@ describe("T3ProjectFileFromJson", () => {
     const decoded = decodeJson(`{
       // team scripts
       "iconPath": "assets/logo.svg",
+      "worktreeSubmodules": "recursive",
       "scripts": [
         { "name": "Dev", "command": "pnpm dev", "stopOnSettle": true, },
       ],
     }`);
 
     expect(decoded.iconPath).toBe("assets/logo.svg");
+    expect(decoded).not.toHaveProperty("worktreeSubmodules");
     expect(decoded.scripts?.[0]).toEqual({ name: "Dev", command: "pnpm dev", stopOnSettle: true });
   });
 });

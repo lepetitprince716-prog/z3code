@@ -10,7 +10,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Schema from "effect/Schema";
 import { ChildProcessSpawner } from "effect/process";
 
 import {
@@ -26,29 +25,17 @@ import {
   type VcsError,
   type VcsCreateWorktreeInput,
   type VcsCreateWorktreeResult,
-  type ReviewBranchCommitsInput,
-  type ReviewBranchCommitsResult,
-  type ReviewDiffPreviewInput,
-  type ReviewDiffPreviewResult,
-  type ReviewDiffFileContentsInput,
-  type ReviewDiffFileContentsResult,
   type VcsInitInput,
   type VcsListRefsInput,
   type VcsListRefsResult,
-  type VcsPullResult,
   type VcsRemoveWorktreeInput,
   type VcsStatusInput,
   type VcsStatusResult,
-  type WorktreeSubmodules,
 } from "@t3tools/contracts";
 import { isMissingExecutable } from "@t3tools/source-control-core/server/discovery";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { quoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
-import {
-  makeGitVcsDriverCore,
-  PATCH_RENDER_PREFIX_ARGS,
-  splitNullSeparatedGitStdoutPaths,
-} from "./GitVcsDriverCore.ts";
+import { makeGitVcsDriverCore, splitNullSeparatedGitStdoutPaths } from "./GitVcsDriverCore.ts";
 import * as CheckoutCloner from "./CheckoutCloner.ts";
 import * as CheckpointCaptureIndex from "./checkpointCaptureIndex.ts";
 import * as VcsDriver from "./VcsDriver.ts";
@@ -69,8 +56,6 @@ export interface ExecuteGitInput {
   readonly progress?: ExecuteGitProgress;
   /** Writes .git/config, which every worktree shares and Git locks without waiting. */
   readonly writesSharedConfig?: boolean;
-  /** A push: the one command `RepositoryHooks` "approved-push" lets run the repository's hooks. */
-  readonly pushes?: boolean;
 }
 
 export interface ExecuteGitResult {
@@ -79,19 +64,6 @@ export interface ExecuteGitResult {
   readonly stderr: string;
   readonly stdoutTruncated: boolean;
   readonly stderrTruncated: boolean;
-}
-
-export class GitNothingToCommitError extends Schema.TaggedError<GitNothingToCommitError>()(
-  "GitNothingToCommitError",
-  {
-    operation: Schema.String,
-    cwd: Schema.String,
-    detail: Schema.String,
-  },
-) {
-  override get message(): string {
-    return `Nothing to commit in ${this.operation} (${this.cwd}): ${this.detail}`;
-  }
 }
 
 export interface GitStatusDetails {
@@ -103,7 +75,6 @@ export interface GitStatusDetails {
   upstreamRef: string | null;
   hasWorkingTreeChanges: boolean;
   workingTree: VcsStatusResult["workingTree"];
-  branchChanges?: VcsStatusResult["branchChanges"];
   hasUpstream: boolean;
   aheadCount: number;
   behindCount: number;
@@ -112,7 +83,6 @@ export interface GitStatusDetails {
 
 export interface GitLocalStatusOptions {
   readonly includeDivergence?: boolean;
-  readonly includeBranchChanges?: boolean;
 }
 
 export interface GitRemoteStatusDetails {
@@ -128,20 +98,9 @@ export interface GitRemoteStatusDetails {
   aheadOfDefaultCount: number;
 }
 
-export interface GitPreparedCommitContext {
-  stagedSummary: string;
-  stagedPatch: string;
-}
-
 export interface ExecuteGitProgress {
   readonly onStdoutLine?: (line: string) => Effect.Effect<void, never>;
   readonly onStderrLine?: (line: string) => Effect.Effect<void, never>;
-  readonly onHookStarted?: (hookName: string) => Effect.Effect<void, never>;
-  readonly onHookFinished?: (input: {
-    hookName: string;
-    exitCode: number | null;
-    durationMs: number | null;
-  }) => Effect.Effect<void, never>;
 }
 
 export interface CreateWorktreeProgress {
@@ -155,21 +114,10 @@ export interface CreateWorktreeProgress {
     completed: number;
     total: number;
   }) => Effect.Effect<void, never>;
-  readonly onSubmodulesStarted?: () => Effect.Effect<void, never>;
-  readonly onSubmodulesDisabled?: (input: {
-    source: "settings" | "t3.json";
-  }) => Effect.Effect<void, never>;
-  readonly onSubmoduleLine?: (line: string) => Effect.Effect<void, never>;
-  readonly onSubmodulesFinished?: (input: {
-    ok: boolean;
-    detail: string | null;
-  }) => Effect.Effect<void, never>;
 }
 
 export interface CreateWorktreeOptions {
   readonly progress?: CreateWorktreeProgress;
-  /** Null or omitted defers to the checkout's t3.json. */
-  readonly submodules?: WorktreeSubmodules | null;
   readonly worktreesDirectory?: string;
   /** Clone the checkout from the macOS worktree checkout cache. */
   readonly fastCheckout?: boolean;
@@ -180,75 +128,10 @@ export interface CreateWorktreeOptions {
   readonly refreshIndexBeforeReturning?: boolean;
 }
 
-export interface GitCommitProgress {
-  readonly onOutputLine?: (input: {
-    stream: "stdout" | "stderr";
-    text: string;
-  }) => Effect.Effect<void, never>;
-  readonly onHookStarted?: (hookName: string) => Effect.Effect<void, never>;
-  readonly onHookFinished?: (input: {
-    hookName: string;
-    exitCode: number | null;
-    durationMs: number | null;
-  }) => Effect.Effect<void, never>;
-}
-
-export interface GitCommitOptions {
-  readonly timeoutMs?: number;
-  readonly progress?: GitCommitProgress;
-  /** Fails, committing and staging nothing, when the checkout is on another branch. */
-  readonly expectedBranch?: string;
-  readonly stage?: {
-    readonly filePaths?: readonly string[];
-    /** The caller has not run `prepareCommitContext`, so an empty result must keep the index. */
-    readonly unverified?: boolean;
-  };
-}
-
 export interface GitDeleteLocalBranchInput {
   readonly cwd: string;
   readonly refName: string;
   readonly force?: boolean;
-}
-
-export interface GitPushResult {
-  status: "pushed" | "skipped_up_to_date";
-  branch: string;
-  upstreamBranch?: string | undefined;
-  /** Set when `upstreamBranch` is on a configured push remote instead of the tracked upstream. */
-  pushRemote?: string | undefined;
-  setUpstream?: boolean | undefined;
-}
-
-export interface GitPushTarget {
-  remoteName: string;
-  branchName: string;
-  /** The tracked upstream is current, yet pushes go to this configured push remote. */
-  viaPushRemote: boolean;
-}
-
-export interface GitRangeContext {
-  commitSummary: string;
-  diffSummary: string;
-  diffPatch: string;
-}
-
-export interface GitRenameBranchInput {
-  exactName?: boolean;
-  cwd: string;
-  oldBranch: string;
-  newBranch: string;
-}
-
-export interface GitRenameBranchResult {
-  branch: string;
-}
-
-export interface GitFetchRefInput {
-  cwd: string;
-  /** A ref on the primary remote, or on `remoteName`, such as a host's change request head ref. */
-  ref: string;
-  remoteName?: string;
 }
 
 export interface GitResolveCommitInput {
@@ -258,46 +141,6 @@ export interface GitResolveCommitInput {
 
 export interface GitResolveCommitResult {
   commitSha: string;
-}
-
-export interface GitRefreshCheckedOutBranchInput {
-  cwd: string;
-  targetCommit: string;
-  /** Branch the caller expects checked out; another branch switched in meanwhile is left alone. */
-  branch?: string | undefined;
-  /** Pre-fetch upstream commit; resetting away is safe only if HEAD stayed here. */
-  resetWhenHeadCommit?: string | null | undefined;
-}
-
-export interface GitRefreshCheckedOutBranchResult {
-  headCommit: string;
-  moved: boolean;
-  onTarget: boolean;
-}
-
-export interface GitEnsureRemoteInput {
-  cwd: string;
-  preferredName: string;
-  url: string;
-}
-
-export interface GitFetchRemoteBranchInput {
-  cwd: string;
-  remoteName: string;
-  remoteBranch: string;
-  localBranch: string;
-}
-
-export interface GitFetchRemoteTrackingBranchInput {
-  cwd: string;
-  remoteName: string;
-  remoteBranch: string;
-}
-
-export interface GitFetchRemoteInput {
-  cwd: string;
-  remoteName: string;
-  refName?: string;
 }
 
 export interface GitRemoteExistsInput {
@@ -320,11 +163,6 @@ export interface GitResolveRemoteTrackingCommitResult {
   remoteRefName: string;
 }
 
-export interface GitFetchWorktreeBaseCommitInput {
-  cwd: string;
-  refName: string;
-}
-
 export interface GitCreateBranchInput {
   readonly cwd: string;
   readonly branch: string;
@@ -337,80 +175,10 @@ export interface GitWriteConfigValueInput {
   readonly value: string;
 }
 
-export interface GitWorktreeBaseRemote {
-  remoteName: string;
-  branchName: string;
-}
-
-export interface GitSetBranchUpstreamInput {
-  cwd: string;
-  branch: string;
-  remoteName: string;
-  remoteBranch: string;
-}
-
 export interface GitRemoteStatusOptions {
-  readonly refreshUpstream?: boolean;
   /** False skips the base-branch lookup and reports `aheadOfDefaultCount` as 0. */
   readonly includeAheadOfDefault?: boolean;
 }
-
-/**
- * Set by a one-time reader, such as the startup automatic pull, that has no later poll to see a
- * slow status fetch land. Its status read waits for a running fetch instead of using the last
- * fetched references after five seconds. The fetch keeps its own safety limit.
- */
-export const AwaitStatusFetch = Context.Reference<boolean>("t3/vcs/AwaitStatusFetch", {
-  defaultValue: () => false,
-});
-
-/**
- * The hooks Git would run for a push from a checkout, and a digest of what the named files hold.
- * What those files go on to run is not part of it.
- */
-export interface PushHooks {
-  /**
-   * The files the digest covers: each hook file Git starts and, where that is the shim husky 9
-   * and Vite+ install, the runner `h` beside it and the script of the hook's name one directory up.
-   */
-  readonly files: ReadonlyArray<string>;
-  /** The hooks Git's configuration defines for a push (`hook.<name>.command`), which Git 2.54 runs too. */
-  readonly commands: ReadonlyArray<{ readonly name: string; readonly command: string }>;
-  /**
-   * Changes when one of `files` is added, removed, moved or edited, or one of `commands` changes
-   * or is started at another point of the push.
-   */
-  readonly digest: string;
-}
-
-/** A push was about to run hooks other than the ones approved; `hooks` is what would run now. */
-export class PushHooksUnapprovedError extends Schema.TaggedError<PushHooksUnapprovedError>()(
-  "PushHooksUnapprovedError",
-  {
-    files: Schema.Array(Schema.String),
-    commands: Schema.Array(Schema.Struct({ name: Schema.String, command: Schema.String })),
-    digest: Schema.String,
-  },
-) {
-  override get message(): string {
-    return "The repository's push hooks are not the ones that were approved.";
-  }
-}
-
-/**
- * Which repository hooks Git runs for the calling work. "approved-push" runs them for the push
- * alone, while they are what `digest` was taken from (null: none approved): the driver reads them
- * again as its last step before starting that push and lets it start those and no other.
- * Everything else runs with hooks off: no hooks directory and no configured hook.
- */
-export type RepositoryHooksPolicy =
-  | { readonly _tag: "all" }
-  | { readonly _tag: "none" }
-  | { readonly _tag: "approved-push"; readonly digest: string | null };
-
-export const RepositoryHooks = Context.Reference<RepositoryHooksPolicy>("t3/vcs/RepositoryHooks", {
-  defaultValue: () => ({ _tag: "all" }),
-});
 
 /** Set by background discovery so its Git commands run in their own small lane, not the user's. */
 export const BackgroundGitWork = Context.Reference<boolean>("t3/vcs/BackgroundGitWork", {
@@ -422,7 +190,6 @@ export class GitVcsDriver extends Context.Service<
   {
     readonly execute: (input: ExecuteGitInput) => Effect.Effect<ExecuteGitResult, GitCommandError>;
     readonly status: (input: VcsStatusInput) => Effect.Effect<VcsStatusResult, GitCommandError>;
-    readonly readCurrentBranch: (cwd: string) => Effect.Effect<string | null, GitCommandError>;
     readonly statusDetails: (cwd: string) => Effect.Effect<GitStatusDetails, GitCommandError>;
     readonly statusDetailsLocal: (
       cwd: string,
@@ -437,7 +204,6 @@ export class GitVcsDriver extends Context.Service<
     readonly readStatusPoll: (
       cwd: string,
       branch: string | null,
-      refreshUpstream: boolean,
     ) => Effect.Effect<{
       readonly inputStamp: string;
       readonly inputStampAfterLookup: Effect.Effect<string | null>;
@@ -447,64 +213,9 @@ export class GitVcsDriver extends Context.Service<
     } | null>;
     /** Branch-picker digest input, including worktree paths. */
     readonly readRefSnapshot: (cwd: string, refs?: string) => Effect.Effect<string | null>;
-    readonly prepareCommitContext: (
-      cwd: string,
-      filePaths?: readonly string[],
-      options?: { readonly includePatch?: boolean },
-    ) => Effect.Effect<GitPreparedCommitContext | null, GitCommandError>;
-    readonly commit: (
-      cwd: string,
-      subject: string,
-      body: string,
-      options?: GitCommitOptions,
-    ) => Effect.Effect<
-      {
-        commitSha: string;
-        /** Git recorded the commit, but the real index still holds the pre-commit selection. */
-        indexSyncFailed?: boolean;
-      },
-      GitCommandError | GitNothingToCommitError
-    >;
-    readonly pushCurrentBranch: (
-      cwd: string,
-      fallbackBranch: string | null,
-      options?: {
-        readonly remoteName?: string | null;
-        /** Fails, pushing nothing, when the checkout is on another branch. */
-        readonly expectedBranch?: string | undefined;
-      },
-    ) => Effect.Effect<GitPushResult, GitCommandError>;
-    /** The hooks a push from `cwd` would run now; null when it would run none. */
-    readonly pushHooks: (cwd: string) => Effect.Effect<PushHooks | null, GitCommandError>;
-    /** Where `pushCurrentBranch` would push the checked-out branch; null with no remote or when Git picks. */
-    readonly resolvePushTarget: (
-      cwd: string,
-      current: { readonly branch: string; readonly hasUpstream: boolean },
-    ) => Effect.Effect<GitPushTarget | null, GitCommandError>;
-    readonly readRangeContext: (
-      cwd: string,
-      baseRef: string,
-    ) => Effect.Effect<GitRangeContext, GitCommandError>;
-    readonly getReviewBranchCommits: (
-      input: ReviewBranchCommitsInput,
-    ) => Effect.Effect<ReviewBranchCommitsResult, GitCommandError>;
-    readonly getReviewDiffPreview: (
-      input: ReviewDiffPreviewInput,
-    ) => Effect.Effect<ReviewDiffPreviewResult, GitCommandError>;
-    readonly getReviewDiffFileContents: (
-      input: ReviewDiffFileContentsInput,
-    ) => Effect.Effect<ReviewDiffFileContentsResult, GitCommandError>;
     readonly readConfigValue: (
       cwd: string,
       key: string,
-    ) => Effect.Effect<string | null, GitCommandError>;
-    /**
-     * The branch, named as on the host, that T3 recorded `branch` was cut from. Null when none
-     * was recorded.
-     */
-    readonly readBranchBase: (
-      cwd: string,
-      branch: string,
     ) => Effect.Effect<string | null, GitCommandError>;
     readonly resolveBranchName: (
       cwd: string,
@@ -513,35 +224,15 @@ export class GitVcsDriver extends Context.Service<
     readonly listRefs: (
       input: VcsListRefsInput,
     ) => Effect.Effect<VcsListRefsResult, GitCommandError>;
-    readonly pullCurrentBranch: (cwd: string) => Effect.Effect<VcsPullResult, GitCommandError>;
     readonly createWorktree: (
       input: VcsCreateWorktreeInput,
       options?: CreateWorktreeOptions,
     ) => Effect.Effect<VcsCreateWorktreeResult, GitCommandError>;
-    /**
-     * Checks out a worktree's submodules as worktree creation does, honoring the same setting.
-     * Best effort: a failure is logged and leaves them incomplete.
-     */
-    readonly updateWorktreeSubmodules: (
-      worktreePath: string,
-      options?: Pick<CreateWorktreeOptions, "progress" | "submodules">,
-    ) => Effect.Effect<void>;
     /** Deletes the macOS worktree checkout cache in the background. */
     readonly clearWorktreeCheckoutCache: Effect.Effect<void>;
-    /** Force-updates local `branch` to the primary remote's `ref`. */
-    readonly fetchRefIntoBranch: (
-      input: GitFetchRefInput & { readonly branch: string },
-    ) => Effect.Effect<void, GitCommandError>;
-    readonly fetchRefCommit: (
-      input: GitFetchRefInput,
-    ) => Effect.Effect<GitResolveCommitResult, GitCommandError>;
     readonly resolveCommit: (
       input: GitResolveCommitInput,
     ) => Effect.Effect<GitResolveCommitResult, GitCommandError>;
-    readonly refreshCheckedOutBranch: (
-      input: GitRefreshCheckedOutBranchInput,
-    ) => Effect.Effect<GitRefreshCheckedOutBranchResult, GitCommandError>;
-    readonly ensureRemote: (input: GitEnsureRemoteInput) => Effect.Effect<string, GitCommandError>;
     readonly resolvePrimaryRemoteName: (cwd: string) => Effect.Effect<string, GitCommandError>;
     readonly resolvePublishedBranchRef: (
       cwd: string,
@@ -551,7 +242,6 @@ export class GitVcsDriver extends Context.Service<
       cwd: string,
       remoteName: string,
     ) => Effect.Effect<string | null, GitCommandError>;
-    readonly fetchRemote: (input: GitFetchRemoteInput) => Effect.Effect<void, GitCommandError>;
     readonly remoteExists: (input: GitRemoteExistsInput) => Effect.Effect<boolean, GitCommandError>;
     readonly remoteBranchExists: (
       input: GitRemoteBranchExistsInput,
@@ -559,30 +249,8 @@ export class GitVcsDriver extends Context.Service<
     readonly resolveRemoteTrackingCommit: (
       input: GitResolveRemoteTrackingCommitInput,
     ) => Effect.Effect<GitResolveRemoteTrackingCommitResult, GitCommandError>;
-    readonly resolveWorktreeBaseRemote: (
-      input: GitFetchWorktreeBaseCommitInput,
-    ) => Effect.Effect<GitWorktreeBaseRemote | null, GitCommandError>;
-    /**
-     * Fetches the configured upstream, explicit remote ref, or origin; null uses the local base.
-     * A caller that already ran `resolveWorktreeBaseRemote` passes its result as `remote`.
-     */
-    readonly fetchWorktreeBaseCommit: (
-      input: GitFetchWorktreeBaseCommitInput & { readonly remote?: GitWorktreeBaseRemote },
-    ) => Effect.Effect<GitResolveRemoteTrackingCommitResult | null, GitCommandError>;
-    readonly fetchRemoteBranch: (
-      input: GitFetchRemoteBranchInput,
-    ) => Effect.Effect<void, GitCommandError>;
-    readonly fetchRemoteTrackingBranch: (
-      input: GitFetchRemoteTrackingBranchInput,
-    ) => Effect.Effect<void, GitCommandError>;
-    readonly setBranchUpstream: (
-      input: GitSetBranchUpstreamInput,
-    ) => Effect.Effect<void, GitCommandError>;
     /** Tracks the start point like `git branch` does. */
     readonly createBranch: (input: GitCreateBranchInput) => Effect.Effect<void, GitCommandError>;
-    readonly writeConfigValue: (
-      input: GitWriteConfigValueInput,
-    ) => Effect.Effect<void, GitCommandError>;
     readonly removeWorktree: (
       input: VcsRemoveWorktreeInput,
     ) => Effect.Effect<void, GitCommandError>;
@@ -593,9 +261,6 @@ export class GitVcsDriver extends Context.Service<
     readonly deleteLocalBranch: (
       input: GitDeleteLocalBranchInput,
     ) => Effect.Effect<void, GitCommandError>;
-    readonly renameBranch: (
-      input: GitRenameBranchInput,
-    ) => Effect.Effect<GitRenameBranchResult, GitCommandError>;
     readonly createRef: (
       input: VcsCreateRefInput & { readonly startPoint?: string },
     ) => Effect.Effect<VcsCreateRefResult, GitCommandError>;
@@ -2661,38 +2326,14 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
 
     diffCheckpoints: Effect.fn("GitVcsDriver.checkpoints.diffCheckpoints")(function* (input) {
       const operation = "GitVcsDriver.checkpoints.diffCheckpoints";
-      if (input.filePaths?.length === 0) return "";
       yield* Effect.annotateCurrentSpan({
         "checkpoint.cwd": input.cwd,
         "checkpoint.from_ref": input.fromCheckpointRef,
         "checkpoint.to_ref": input.toCheckpointRef,
-        "checkpoint.ignore_whitespace": input.ignoreWhitespace,
-        "checkpoint.format": input.format ?? "patch",
-        "checkpoint.fallback_from_to_head": input.fallbackFromToHead,
       });
 
       const diffExclusions = excludedPathspecs(input.excludePaths);
-      let fromRevision = input.range?.from ?? (yield* resolveTurnStart(input));
-      if (input.fallbackFromToHead === true && input.range === undefined) {
-        const resolvedFromCommit = yield* resolveCheckpointCommit(
-          input.cwd,
-          input.fromCheckpointRef,
-        );
-        if (!resolvedFromCommit) {
-          const headCommit = yield* resolveHeadCommit(input.cwd);
-          if (!headCommit) {
-            return yield* new VcsProcessExitError({
-              operation,
-              command: "git diff",
-              cwd: input.cwd,
-              exitCode: 1,
-              detail: "Checkpoint ref is unavailable for diff operation.",
-            });
-          }
-          fromRevision = headCommit;
-        }
-      }
-
+      const fromRevision = input.range?.from ?? (yield* resolveTurnStart(input));
       const result = yield* execute({
         operation,
         cwd: input.cwd,
@@ -2700,28 +2341,21 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
           // Not --no-relative, which Git before 2.28 rejects.
           "-c",
           "diff.relative=false",
-          "-c",
-          "diff.suppressBlankEmpty=false",
           "diff",
-          ...(input.format === "numstat" ? ["--numstat", "-z"] : ["--patch"]),
+          "--numstat",
+          "-z",
           "--no-color",
           "--no-ext-diff",
           "--no-textconv",
           "--submodule=short",
-          ...PATCH_RENDER_PREFIX_ARGS,
-          ...(input.ignoreWhitespace ? ["--ignore-all-space"] : []),
           `${fromRevision}^{commit}`,
           `${input.range?.to ?? input.toCheckpointRef}^{commit}`,
           // Paths are repository-relative, while cwd can be a subdirectory.
-          ...(input.filePaths
-            ? ["--", ...input.filePaths.map((file) => `:(top,literal)${file}`), ...diffExclusions]
-            : diffExclusions.length > 0
-              ? ["--", ":(top)", ...diffExclusions]
-              : []),
+          ...(diffExclusions.length > 0 ? ["--", ":(top)", ...diffExclusions] : []),
         ],
         allowNonZeroExit: true,
-        maxOutputBytes: input.maxOutputBytes ?? VcsDriver.CHECKPOINT_DIFF_MAX_OUTPUT_BYTES,
-        outputMode: input.format === "numstat" ? "error" : "truncate",
+        maxOutputBytes: VcsDriver.CHECKPOINT_DIFF_MAX_OUTPUT_BYTES,
+        outputMode: "error",
       });
 
       if (result.exitCode !== 0) {
@@ -3045,7 +2679,7 @@ export const makeVcsDriver = Effect.gen(function* () {
   return VcsDriver.VcsDriver.of(driver);
 });
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const git = yield* makeGitVcsDriverCore();
   return GitVcsDriver.of(git);
 });

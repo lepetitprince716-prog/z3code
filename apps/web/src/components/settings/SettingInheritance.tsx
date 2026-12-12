@@ -1,3 +1,4 @@
+import { resolveEnvModeLabel } from "../BranchToolbar.logic";
 import { idleCompactionModeLabel } from "@t3tools/client-runtime/contract-labels";
 import {
   DEFAULT_SERVER_SETTINGS,
@@ -7,7 +8,6 @@ import {
   type ProjectFileBackedSettingKey,
   resolveEnvironmentMachineKind,
   type ServerSettings,
-  type WorktreeSubmodules,
 } from "@t3tools/contracts";
 import { CheckIcon, ChevronRightIcon, LayersIcon } from "lucide-react";
 import * as Equal from "effect/Equal";
@@ -17,8 +17,6 @@ import { m, type MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
 import type { EnvironmentPresentation } from "../../state/environments";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
-import { resolveEnvModeLabel, WORKTREE_SUBMODULES_LABELS } from "../BranchToolbar.logic";
-import { PULL_REQUEST_MERGE_METHOD_LABELS } from "../pullRequest/pullRequestDetail.logic";
 import { Button, InlineButton } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -42,13 +40,6 @@ const WRITING_STYLE_LABELS: Record<string, string> = {
   custom: msg("Custom instructions"),
 };
 
-// Matches the agent feedback picker in LabsSettingsPanel.
-const AGENT_FEEDBACK_MODE_LABELS: Record<string, string> = {
-  off: msg("Off"),
-  "on-request": msg("When I ask"),
-  auto: msg("Automatic"),
-};
-
 const BACKGROUND_ACTIVITY_PROFILE_LABELS: Record<string, string | Msg> = {
   balanced: msg("Balanced"),
   performance: msg("Performance"),
@@ -62,19 +53,13 @@ function formatValue(
   resolve: MessageResolver = m,
 ): string {
   if (value === null || value === undefined) {
-    return key === "pullRequestMergeMethod"
-      ? resolve(msg("Last selected"))
-      : key === "sidebarAutoSettleAfterDays"
-        ? resolve(msg("Never"))
-        : key === "defaultModelSelection"
-          ? resolve(msg("Automatic"))
-          : key === "sourceControlWriterModelSelection"
-            ? resolve(msg("Text generation model"))
-            : key === "reviewGuideModelSelection"
-              ? resolve(msg("Source control writer model"))
-              : key === "defaultThreadEnvMode" || key === "worktreeSubmodules"
-                ? resolve(msg("Inherit"))
-                : resolve(msg("Not set"));
+    return key === "sidebarAutoSettleAfterDays"
+      ? resolve(msg("Never"))
+      : key === "defaultModelSelection"
+        ? resolve(msg("Automatic"))
+        : key === "defaultThreadEnvMode"
+          ? resolve(msg("Inherit"))
+          : resolve(msg("Not set"));
   }
   if (typeof value === "boolean") {
     return value
@@ -97,14 +82,6 @@ function formatValue(
   if (typeof value === "string") {
     if (key === "defaultThreadEnvMode" && (value === "local" || value === "worktree")) {
       return resolveEnvModeLabel(value, resolve);
-    }
-    if (key === "worktreeSubmodules" && value in WORKTREE_SUBMODULES_LABELS) {
-      return resolve(WORKTREE_SUBMODULES_LABELS[value as WorktreeSubmodules]);
-    }
-    if (key === "pullRequestMergeMethod" && value in PULL_REQUEST_MERGE_METHOD_LABELS) {
-      return resolve(
-        PULL_REQUEST_MERGE_METHOD_LABELS[value as keyof typeof PULL_REQUEST_MERGE_METHOD_LABELS],
-      );
     }
     if (key === "idleCompaction" || key === "compactIdleThreads") {
       const mode = IdleCompactionMode.literals.find((candidate) => candidate === value);
@@ -134,10 +111,6 @@ function formatValue(
         return value.mode === "off"
           ? resolve(msg({ context: "setting value" })`Off`)
           : resolve(msg({ context: "setting value" })`Custom`);
-      }
-      if (key === "agentFeedback") {
-        const label = AGENT_FEEDBACK_MODE_LABELS[value.mode];
-        return label ? resolve(label) : value.mode;
       }
       return key === "sourceControlWritingStyle"
         ? (() => {

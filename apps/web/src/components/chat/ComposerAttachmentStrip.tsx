@@ -30,12 +30,10 @@ import {
   type AttachmentUploadState,
 } from "../../lib/attachmentUploadState";
 import { useAttachmentUploadProgress } from "../../hooks/useAttachmentUploadProgress";
-import { isHeicImageFile } from "../../lib/imageCompression";
 import { cn } from "~/lib/utils";
 import { getRestingComposerImagePreviewCounts } from "../composerFooterLayout";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { AttachmentFilePreview } from "../files/AttachmentFilePreview";
-import { AttachmentImage } from "../media/AttachmentImage";
 import { Button } from "../ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
@@ -189,19 +187,7 @@ export function ComposerAttachmentMediaRow({
                   file={image.file}
                   alt={image.name}
                   className="h-full w-full object-cover"
-                  fallback={
-                    ready && isHeicImageFile({ name: ready.name, type: ready.mimeType }) ? (
-                      <AttachmentImage
-                        name={ready.name}
-                        mimeType={ready.mimeType}
-                        src={ready.previewUrl}
-                        alt=""
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <ComposerImageFallback />
-                    )
-                  }
+                  fallback={<ComposerImageFallback />}
                 />
               </button>
             ) : (
@@ -569,22 +555,12 @@ export function ComposerRestingImagePreviews({
               alt=""
               className="size-full object-cover"
               fallback={
-                isHeicImageFile({ name: image.name, type: image.mimeType }) ? (
-                  <AttachmentImage
-                    name={image.name}
-                    mimeType={image.mimeType}
-                    src={image.previewUrl}
-                    alt=""
-                    className="size-full object-cover"
-                  />
-                ) : (
-                  <PierreEntryIcon
-                    pathValue={image.name}
-                    kind="file"
-                    theme={resolvedTheme}
-                    className="m-auto size-3.5"
-                  />
-                )
+                <PierreEntryIcon
+                  pathValue={image.name}
+                  kind="file"
+                  theme={resolvedTheme}
+                  className="m-auto size-3.5"
+                />
               }
             />
           ) : (

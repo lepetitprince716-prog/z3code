@@ -1437,7 +1437,7 @@ describe("v2 run and attempt history", () => {
         message("user-1", "user", "Ship the PR", 0),
         tool("work-edit", 2),
         message("assistant-summary", "assistant", summary, 5),
-        tool("work-watch", 6, "mcp__t3-code__watch_pull_request"),
+        tool("work-watch", 6, "mcp__t3-code__t3_background_wait"),
         message("assistant-final", "assistant", "Watching #25632.", 8),
       ];
       expect(rowIds(entries)).toEqual([

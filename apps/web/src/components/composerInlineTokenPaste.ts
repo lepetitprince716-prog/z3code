@@ -21,6 +21,14 @@ import { readThreadShell } from "~/state/entities";
 
 const threadTitle = (ref: ScopedThreadRef) => readThreadShell(ref)?.title;
 
+function copiedThreadPage(fragment: ComposerContextClipboardFragment | null | undefined) {
+  const href = fragment?.source.threadPageUrl;
+  const [record] = fragment?.records ?? [];
+  return href !== undefined && record?.kind === "thread" && "threadId" in record
+    ? { href, ref: record }
+    : undefined;
+}
+
 // Matches ProseMirror's default clipboard parser, which a custom handlePaste bypasses. A leading
 // BOM is not content, and kept it would stop a first-line fence from opening a code block.
 export function readPastedPlainText(clipboardData: Pick<DataTransfer, "getData">): string {
@@ -41,7 +49,13 @@ export function readPastedComposerClipboard(
   const copied =
     decodeComposerContextFragment(clipboardData.getData(COMPOSER_CONTEXT_CLIPBOARD_MIME)) ??
     decodeComposerContextClipboardHtml(html);
-  const threads = threadLinkContextReferences(text, copied?.records ?? [], threadTitle);
+  const threads = threadLinkContextReferences(
+    text,
+    copied?.records ?? [],
+    threadTitle,
+    undefined,
+    copiedThreadPage(copied),
+  );
   const source =
     copied?.source ??
     (threads.records[0] ? { environmentId: threads.records[0].environmentId } : null);
@@ -95,7 +109,11 @@ export function importPastedComposerText(
       : occurrence.source;
   });
   // A thread the import refused, on a machine this agent cannot read, stays the link it was.
-  return threadLinkContextReferences(text, fragment?.records ?? [], threadTitle, (record) =>
-    nextId(record.contextId),
+  return threadLinkContextReferences(
+    text,
+    fragment?.records ?? [],
+    threadTitle,
+    (record) => nextId(record.contextId),
+    copiedThreadPage(fragment),
   ).text;
 }

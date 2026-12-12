@@ -6,10 +6,8 @@ import {
   type ServerProvider,
 } from "@t3tools/contracts";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
-import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
@@ -210,7 +208,6 @@ function withFakeCodexEnv<A, E, R>(
     models?: ReadonlyArray<string>;
     defaultModel?: string;
     customModels?: ReadonlyArray<string>;
-    managedRuntime?: boolean;
     cliVersion?: string | null;
   },
   effectFn: (textGeneration: TextGeneration.TextGeneration["Service"]) => Effect.Effect<A, E, R>,
@@ -237,13 +234,6 @@ function withFakeCodexEnv<A, E, R>(
           capabilities: null,
         })),
       }),
-      input.managedRuntime
-        ? Effect.succeed({
-            config,
-            environment: input.environment ?? process.env,
-            revision: "test",
-          })
-        : undefined,
     );
     return yield* effectFn(textGeneration);
   }).pipe(Effect.scoped);
@@ -308,13 +298,15 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
       ),
   );
 
-  it.effect("preserves custom PR instructions while allowing checkout inspection", () =>
+  it.effect("preserves custom developer instructions while allowing checkout inspection", () =>
     withFakeCodexEnv(
       {
-        output: JSON.stringify({ title: "Remove default shapes", body: "Removes default shapes." }),
-        launchArgs: "--config 'developer_instructions=\"Use TEAM: as the PR title prefix\"'",
+        output: JSON.stringify({
+          title: "remove-default-shapes",
+        }),
+        launchArgs: "--config 'developer_instructions=\"Use TEAM as the project namespace\"'",
         requiredCwd: process.cwd(),
-        requireInstructions: "Use TEAM: as the PR title prefix",
+        requireInstructions: "Use TEAM as the project namespace",
         forbidArg: "--config features.shell_tool=false",
         mcpServers: [
           { name: "augmenter", enabled: true },
@@ -326,17 +318,12 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
       },
       (textGeneration) =>
         Effect.gen(function* () {
-          const result = yield* textGeneration.generatePrContent({
+          const result = yield* textGeneration.generateThreadTitle({
             cwd: process.cwd(),
-            baseBranch: "main",
-            headBranch: "remove-default-shapes",
-            commitSummary: "Remove default shapes",
-            diffSummary: "shapes.ts | 2 --",
-            diffPatch: "-addDefaultShapes();",
-            threadContext: "user: in a few minutes PR will be up then $babysit-pr",
+            message: "Update project files",
             modelSelection: DEFAULT_TEST_MODEL_SELECTION,
           });
-          expect(result.title).toBe("Remove default shapes");
+          expect(result.title).toBe("remove-default-shapes");
         }),
     ),
   );
@@ -370,13 +357,13 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
   it.effect("does not generate when Codex cannot list its MCP servers", () =>
     withFakeCodexEnv(
       {
-        output: JSON.stringify({ branch: "remove-default-shapes" }),
+        output: JSON.stringify({ title: "Remove default shapes" }),
         mcpServers: 2,
       },
       (textGeneration) =>
         Effect.gen(function* () {
           const error = yield* textGeneration
-            .generateBranchName({
+            .generateThreadTitle({
               cwd: process.cwd(),
               message: "Remove default shapes from characters",
               modelSelection: DEFAULT_TEST_MODEL_SELECTION,
@@ -411,29 +398,26 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
     withFakeCodexEnv(
       {
         output: JSON.stringify({
-          subject: "Add important change",
-          body: "",
+          title: "add-important-change",
         }),
         launchArgs: "--strict-config --oss --local-provider ollama --listen off",
         requireArg: "--strict-config --oss --local-provider ollama",
         forbidArg: "--listen",
       },
       (textGeneration) =>
-        textGeneration.generateCommitMessage({
+        textGeneration.generateThreadTitle({
           cwd: process.cwd(),
-          branch: "feature/codex-effect",
-          stagedSummary: "M README.md",
-          stagedPatch: "diff --git a/README.md b/README.md",
+          message: "Update project files",
           modelSelection: DEFAULT_TEST_MODEL_SELECTION,
         }),
     ),
   );
 
-  it.effect("generates branch names even when the ambient scope is already closed", () =>
+  it.effect("generates thread titles even when the ambient scope is already closed", () =>
     withFakeCodexEnv(
       {
         output: JSON.stringify({
-          branch: "feat/background-generation",
+          title: "Update session handling",
         }),
       },
       (textGeneration) =>
@@ -443,14 +427,14 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
           yield* Scope.close(closedScope, Exit.void);
 
           const generated = yield* textGeneration
-            .generateBranchName({
+            .generateThreadTitle({
               cwd: process.cwd(),
               message: "Please update session handling.",
               modelSelection: DEFAULT_TEST_MODEL_SELECTION,
             })
             .pipe(Effect.provideService(Scope.Scope, closedScope));
 
-          expect(generated.branch).toBe("feat/background-generation");
+          expect(generated.title).toBe("Update session handling");
         }),
     ),
   );
@@ -566,10 +550,6 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
         snapshot: { getSnapshot: Effect.succeed(snapshot) } as ProviderInstance["snapshot"],
         orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
         textGeneration: TextGeneration.TextGeneration.of({
-          generateCommitMessage: () => Effect.die("unused"),
-          generatePrContent: () => Effect.die("unused"),
-          generateBranchName: () => Effect.die("unused"),
-          generateReviewGuide: () => Effect.die("unused"),
           generateThreadTitle: (input) =>
             Effect.sync(() => {
               calls.push(input.modelSelection);
@@ -603,10 +583,6 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
               : {}),
           }),
           Layer.mock(TextGenerators.TextGenerators)({ runner: () => Effect.undefined }),
-          Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
-            resolveLink: () => Effect.die("unused"),
-          }),
-          ProviderInstallationGate.layer,
         ),
       ),
     );
@@ -614,7 +590,6 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
       .generateThreadTitle({
         cwd: "/tmp",
         message: "hello",
-        linkedContext: "",
         modelSelection:
           primaryState === "disabled, thread default model cannot generate text"
             ? threadDefault
@@ -644,92 +619,4 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
           : threadDefault,
     ]);
   }),
-);
-
-it.effect(
-  "a review guide aimed at a text generator falls back to an agent that can read the checkout",
-  () =>
-    Effect.gen(function* () {
-      const claude = ProviderInstanceId.make("claudeAgent");
-      const driver = ProviderDriverKind.make("claudeAgent");
-      const calls: ModelSelection[] = [];
-      const instance = {
-        instanceId: claude,
-        driverKind: driver,
-        continuationIdentity: { driverKind: driver, continuationKey: claude },
-        displayName: undefined,
-        enabled: true,
-        snapshot: {
-          getSnapshot: Effect.succeed<ServerProvider>({
-            instanceId: claude,
-            driver,
-            enabled: true,
-            installed: true,
-            status: "ready",
-            auth: { status: "authenticated" },
-            version: null,
-            checkedAt: "1970-01-01T00:00:00Z",
-            models: [],
-            slashCommands: [],
-            skills: [],
-          }),
-        } as ProviderInstance["snapshot"],
-        orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
-        textGeneration: TextGeneration.TextGeneration.of({
-          generateCommitMessage: () => Effect.die("unused"),
-          generatePrContent: () => Effect.die("unused"),
-          generateBranchName: () => Effect.die("unused"),
-          generateThreadTitle: () => Effect.die("unused"),
-          generateReviewGuide: (input) =>
-            Effect.sync(() => {
-              calls.push(input.modelSelection);
-              return {} as TextGeneration.ReviewGuideGenerationResult;
-            }),
-        }),
-      } satisfies ProviderInstance;
-      const serviceWith = (instances: ReadonlyArray<ProviderInstance>) =>
-        TextGeneration.make.pipe(
-          Effect.provide(
-            Layer.mergeAll(
-              Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
-                listInstances: Effect.succeed(instances),
-                getInstance: (id) =>
-                  Effect.succeed(instances.find((candidate) => candidate.instanceId === id)),
-              }),
-              ServerSettings.layerTest({}),
-              Layer.mock(TextGenerators.TextGenerators)({
-                runner: (id) =>
-                  Effect.succeed(
-                    id === "openrouter"
-                      ? () => Effect.die("a text generator cannot investigate")
-                      : undefined,
-                  ),
-              }),
-              Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
-                resolveLink: () => Effect.die("unused"),
-              }),
-              ProviderInstallationGate.layer,
-            ),
-          ),
-        );
-      const input = {
-        cwd: "/tmp",
-        projectCwd: "/tmp",
-        number: 1,
-        title: "Change",
-        description: "",
-        baseBranch: "main",
-        baseCommit: "abc",
-        settledReview: "",
-        modelSelection: { instanceId: ProviderInstanceId.make("openrouter"), model: "some/model" },
-      };
-      yield* (yield* serviceWith([instance])).generateReviewGuide(input);
-      expect(calls.map((selection) => selection.instanceId)).toEqual([claude]);
-
-      // With no agent ready, it says what is missing instead of looking up a provider by that id.
-      const failure = yield* Effect.flip((yield* serviceWith([])).generateReviewGuide(input));
-      expect(failure.detail).toMatch(
-        /^Review guides need a coding agent that can read the checkout/,
-      );
-    }),
 );

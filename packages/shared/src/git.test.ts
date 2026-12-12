@@ -4,7 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   applyGitStatusStreamEvent,
-  formatGeneratedBranchName,
+  formatWorktreeBranchName,
   isBareGitConfig,
   isTemporaryWorktreeBranch,
   normalizeGitRemoteUrl,
@@ -219,14 +219,12 @@ describe("applyGitStatusStreamEvent", () => {
       hasUpstream: false,
       aheadCount: 0,
       behindCount: 0,
-      pr: null,
     };
 
     const remote: VcsStatusRemoteResult = {
       hasUpstream: true,
       aheadCount: 2,
       behindCount: 1,
-      pr: null,
     };
 
     expect(applyGitStatusStreamEvent(current, { _tag: "remoteUpdated", remote })).toEqual({
@@ -234,7 +232,6 @@ describe("applyGitStatusStreamEvent", () => {
       hasUpstream: true,
       aheadCount: 2,
       behindCount: 1,
-      pr: null,
     });
   });
 });
@@ -274,22 +271,11 @@ describe("resolveAutoFeatureBranchName", () => {
   );
 });
 
-describe("formatGeneratedBranchName", () => {
-  it.each([[" Team / Jules.lock/", "Team/Jules-lock/add-search"]])(
+describe("formatWorktreeBranchName", () => {
+  it.each([[" Team / Jules.lock/", "Team/Jules-lock/a0bcde12"]])(
     "normalizes invalid static prefix %s",
     (prefix, expected) => {
-      expect(
-        formatGeneratedBranchName("Add Search", { mode: "static", prefix, instructions: "" }),
-      ).toBe(expected);
+      expect(formatWorktreeBranchName("a0bcde12", prefix)).toBe(expected);
     },
   );
-  it("uses the model's semantic prefix without the stored static prefix", () => {
-    expect(
-      formatGeneratedBranchName("feat/Add Search", {
-        mode: "semantic",
-        prefix: "t3code",
-        instructions: "",
-      }),
-    ).toBe("feat/add-search");
-  });
 });

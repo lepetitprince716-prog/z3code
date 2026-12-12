@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { OrchestrationV2AppThreadJson, ThreadId } from "@t3tools/contracts";
+import { OrchestrationV2AppThreadJson } from "@t3tools/contracts";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
@@ -11,7 +11,6 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as EventStore from "../../orchestration-v2/EventStore.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProjectionReplay from "../../orchestration-v2/testkit/ProjectionReplay.ts";
-import { listLinkedPullRequestThreads } from "../../pullRequest/linkedThreads.ts";
 import { runMigrations } from "../Migrations.ts";
 
 const decodeThread = Schema.decodeSync(Schema.fromJsonString(OrchestrationV2AppThreadJson));
@@ -192,11 +191,15 @@ layer("064_CanonicalizeThreadPullRequestLinks", (it) => {
         ["forge.example:3000", "acme/web", "forgejo"],
         ["dev.azure.com", "org/project/_git/web", "azure"],
       ] as const) {
-        assert.deepEqual(
-          (yield* listLinkedPullRequestThreads({ host, repository, number: 42 })).threads.map(
-            (value) => value.id,
+        const [row] = yield* sql<{ readonly payload_json: string }>`
+          SELECT payload_json FROM orchestration_v2_projection_threads WHERE thread_id = ${id}
+        `;
+        assert.isDefined(row);
+        const decoded = decodeThread(row!.payload_json);
+        assert.isTrue(
+          decoded.pullRequests?.some(
+            (link) => link.host === host && link.repository === repository && link.number === 42,
           ),
-          [ThreadId.make(id)],
         );
       }
     }),

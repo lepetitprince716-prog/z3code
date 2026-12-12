@@ -35,10 +35,6 @@ import {
 } from "@t3tools/contracts";
 import { layerOtlpSerialization } from "@t3tools/shared/observability";
 import {
-  DESKTOP_READINESS_PROOF_PATH,
-  isValidDesktopReadinessProof,
-} from "@t3tools/shared/desktopReadinessProof";
-import {
   FILE_PREVIEW_HTML_MAX_BYTES,
   FILE_PREVIEW_SCROLL_SCRIPT,
 } from "@t3tools/shared/htmlRender";
@@ -320,61 +316,6 @@ describe("browser trace export", () => {
         ),
       ),
     ),
-  );
-});
-
-describe("desktop readiness proof", () => {
-  // Request handlers read these from the app's own context.
-  const serveRoute = (overrides: Partial<ServerConfig.ServerConfig["Service"]>) =>
-    Effect.acquireRelease(
-      Effect.sync(() =>
-        HttpRouter.toWebHandler(
-          ServerHttp.layerDesktopReadinessProofRoute.pipe(
-            Layer.provideMerge(
-              Layer.effect(
-                ServerConfig.ServerConfig,
-                Effect.map(ServerConfig.ServerConfig, (config) => ({ ...config, ...overrides })),
-              ).pipe(
-                Layer.provide(
-                  ServerConfig.layerTest(process.cwd(), { prefix: "http-readiness-test-" }),
-                ),
-              ),
-            ),
-            Layer.provideMerge(NodeCrypto.layerMac),
-            Layer.provide(NodeServices.layer),
-          ),
-          { disableLogger: true },
-        ),
-      ),
-      ({ dispose }) => Effect.promise(() => dispose()),
-    ).pipe(
-      Effect.map(
-        ({ handler }) =>
-          (query: string) =>
-            Effect.promise(() =>
-              handler(
-                new Request(`http://172.20.84.98:3773${DESKTOP_READINESS_PROOF_PATH}${query}`),
-              ),
-            ),
-      ),
-    );
-
-  it.effect("answers a challenge with a proof bound to the launch's readiness secret", () =>
-    Effect.gen(function* () {
-      const get = yield* serveRoute({ desktopReadinessSecret: "launch-secret" });
-
-      const response = yield* get("?challenge=abc123");
-      const proof = yield* Effect.promise(() => response.text());
-
-      expect(response.status).toBe(200);
-      expect(yield* isValidDesktopReadinessProof("launch-secret", "abc123", proof)).toBe(true);
-      expect(yield* isValidDesktopReadinessProof("launch-secret", "other", proof)).toBe(false);
-      expect(yield* isValidDesktopReadinessProof("another-launch", "abc123", proof)).toBe(false);
-      expect(proof).not.toContain("launch-secret");
-
-      expect((yield* get("")).status).toBe(404);
-      expect((yield* get(`?challenge=${"a".repeat(129)}`)).status).toBe(404);
-    }).pipe(Effect.scoped, Effect.provide(NodeCrypto.layerMac)),
   );
 });
 

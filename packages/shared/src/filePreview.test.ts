@@ -3,93 +3,16 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   filePreviewKind,
   decodeFilePreviewText,
-  epubPreviewRequest,
-  epubPreviewUrl,
   hostPreviewMimeTypeFromExtension,
-  isWorkspaceFontPreviewPath,
   isWorkspaceImagePreviewPath,
   isWorkspacePreviewEntryPath,
   mediaKindFromPath,
-  officePreviewKind,
 } from "./filePreview.ts";
 
 describe("workspace file previews", () => {
-  it("passes only a same-origin signed file to the EPUB reader", () => {
-    const source = "https://code.example/api/assets/signed/Example.epub?version=1";
-    const viewer = new URL(epubPreviewUrl(source, "Example #1.epub")!);
-    expect(viewer.pathname).toBe("/epub-preview.html");
-    expect(viewer.search).toBe("");
-    expect(epubPreviewRequest(viewer)).toEqual({ src: source, name: "Example #1.epub" });
-    expect(epubPreviewUrl("file:///user/Example.epub", "Example.epub")).toBeNull();
-    viewer.hash = new URLSearchParams({ file: "/api/assets/../../admin" }).toString();
-    expect(epubPreviewRequest(viewer)).toBeNull();
-  });
-
-  it.each([
-    ["zip", "archive", "application/zip"],
-    ["sqlite", "sqlite", "application/vnd.sqlite3"],
-  ])("recognizes binary preview %s", (extension, kind, mimeType) => {
-    const name = `files#draft/sample.${extension.toUpperCase()}`;
-    for (const genericMime of [
-      "",
-      "application/octet-stream",
-      "binary/octet-stream",
-      "application/unknown",
-      " APPLICATION/UNKNOWN ; charset=utf-8",
-      "text/plain",
-    ]) {
-      expect(filePreviewKind({ name, mimeType: genericMime })).toBe(kind);
-    }
-    expect(filePreviewKind({ name: "download", mimeType })).toBe(kind);
-    expect(isWorkspacePreviewEntryPath(name)).toBe(true);
-    expect(isWorkspacePreviewEntryPath(`${name}?download=1`)).toBe(false);
-    expect(hostPreviewMimeTypeFromExtension(`.${extension}`)).toBe(mimeType);
-  });
   it("previews a TypeScript file the OS labels as MPEG transport stream as text", () => {
     expect(filePreviewKind({ name: "clamp.ts", mimeType: "video/mp2t" })).toBe("text");
   });
-  it.each(["ttf"])("previews %s fonts through signed host assets", (extension) => {
-    expect(
-      filePreviewKind({ name: `sample.${extension}`, mimeType: "application/octet-stream" }),
-    ).toBe("font");
-    expect(filePreviewKind({ name: "download", mimeType: `font/${extension}` })).toBe("font");
-    expect(isWorkspaceFontPreviewPath(`/tmp/sample.${extension.toUpperCase()}`)).toBe(true);
-    expect(isWorkspacePreviewEntryPath(`sample.${extension}`)).toBe(true);
-    expect(hostPreviewMimeTypeFromExtension(`.${extension}`)).toBe(`font/${extension}`);
-    expect(isWorkspaceFontPreviewPath(`sample.${extension}?download=1`)).toBe(false);
-    expect(filePreviewKind({ name: `sample.${extension}`, mimeType: "application/zip" })).toBe(
-      "archive",
-    );
-  });
-  it.each([
-    [
-      "quarterly-report.DOCX",
-      "docx",
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    ],
-    [
-      "finance#q4/operating-plan.xlsx",
-      "xlsx",
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    ],
-  ])("recognizes Office assets at literal path %s", (name, kind, mimeType) => {
-    expect(officePreviewKind({ name })).toBe(kind);
-    for (const genericMime of [
-      "",
-      "application/octet-stream",
-      "binary/octet-stream",
-      "application/unknown",
-      " APPLICATION/UNKNOWN ; charset=utf-8",
-      "text/plain",
-    ]) {
-      expect(filePreviewKind({ name, mimeType: genericMime })).toBe(kind);
-    }
-    expect(isWorkspacePreviewEntryPath(name)).toBe(true);
-    expect(hostPreviewMimeTypeFromExtension(`.${kind}`)).toBe(mimeType);
-    expect(filePreviewKind({ name: "download", mimeType })).toBe(kind);
-    expect(filePreviewKind({ name, mimeType: "application/zip" })).toBe("archive");
-  });
-
   it.each(["photo.heic", "photo.jfif"])("recognizes image preview path %s", (path) => {
     expect(isWorkspaceImagePreviewPath(path)).toBe(true);
     expect(isWorkspacePreviewEntryPath(path)).toBe(true);
@@ -126,7 +49,7 @@ describe("media path parsing", () => {
 describe("attachment preview classification", () => {
   it.each([
     ["example.json", "application/octet-stream", "text"],
-    ["report.pdf", "application/pdf", "pdf"],
+    ["report.pdf", "application/pdf", "unsupported"],
     ["page.HTML", "", "html"],
     ["diagram.mmd", "", "mermaid"],
     ["deploy.sh", "application/x-shellscript", "text"],
@@ -138,8 +61,8 @@ describe("attachment preview classification", () => {
     ["report.xls", "application/vnd.ms-excel", "unsupported"],
     ["image.bmp", "application/octet-stream", "image"],
     ["recording.mp3", "", "audio"],
-    ["archive.zip", "application/zip", "archive"],
-    ["misleading.json", "application/pdf", "pdf"],
+    ["archive.zip", "application/zip", "unsupported"],
+    ["misleading.json", "application/pdf", "unsupported"],
   ])("classifies %s (%s) as %s", (name, mimeType, expected) => {
     expect(filePreviewKind({ name, mimeType })).toBe(expected);
   });

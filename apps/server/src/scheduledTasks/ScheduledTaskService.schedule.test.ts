@@ -23,7 +23,6 @@ import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ScheduledTaskService from "./ScheduledTaskService.ts";
-import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 
 const decodeUpsertInput = Schema.decodeUnknownEffect(ScheduledTaskUpsertInput);
 
@@ -47,7 +46,6 @@ it.effect("keeps one queued occurrence of a recurring task while its bound threa
     const outcomeDuringLookup = yield* Ref.make(false);
     const layerDependencies = Layer.mergeAll(
       NodeCrypto.layer,
-      ManagedPolicy.layerTest(),
       // Capture the poll pass so the test drives each due interval directly.
       Layer.mock(Scheduler.Scheduler)({
         register: (name, work) =>
@@ -236,7 +234,6 @@ it.effect(
       const layerDependencies = Layer.mergeAll(
         NodeCrypto.layer,
         Scheduler.layer,
-        ManagedPolicy.layerTest(),
         Layer.mock(ThreadLaunchService.ThreadLaunchService)({
           launch: (input) =>
             Deferred.succeed(launched, input.title).pipe(
@@ -301,7 +298,6 @@ it.effect("a fixed-time slot missed while the server was off shows on the task",
     const layerDependencies = Layer.mergeAll(
       NodeCrypto.layer,
       Scheduler.layer,
-      ManagedPolicy.layerTest(),
       Layer.mock(ThreadLaunchService.ThreadLaunchService)({
         launch: () =>
           Ref.update(launches, (count) => count + 1).pipe(
@@ -430,7 +426,6 @@ it.effect(
       const runDueWork = yield* Ref.make<Effect.Effect<void>>(Effect.void);
       const layerDependencies = Layer.mergeAll(
         NodeCrypto.layer,
-        ManagedPolicy.layerTest(),
         Layer.mock(Scheduler.Scheduler)({
           register: (name, work) =>
             name !== "scheduled-tasks"

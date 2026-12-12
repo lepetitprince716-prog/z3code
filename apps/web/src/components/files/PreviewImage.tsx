@@ -9,7 +9,6 @@ export function PreviewImage(props: {
   readonly name: string;
   readonly mimeType?: string;
   readonly onError?: (message: string) => void;
-  readonly isLocalFile?: boolean;
 }) {
   return (
     <Suspense fallback={<FileSurfaceLoading />}>

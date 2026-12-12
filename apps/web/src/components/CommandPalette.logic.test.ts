@@ -222,7 +222,7 @@ describe("buildThreadActionItems", () => {
     ]);
   });
 
-  it("excludes orphan remote delegates and departed handoff copies even outside delegatedUnderParent", () => {
+  it("excludes orphan remote delegates even outside delegatedUnderParent", () => {
     const items = buildThreadActionItems({
       threads: [
         makeThread({ id: ThreadId.make("listed"), title: "Deploy fix" }),
@@ -233,17 +233,6 @@ describe("buildThreadActionItems", () => {
             environmentId: EnvironmentId.make("env-remote"),
             threadId: ThreadId.make("archived-parent"),
             title: "Deploy fix",
-          },
-        }),
-        makeThread({
-          id: ThreadId.make("departed-copy"),
-          title: "Deploy fix",
-          handoff: {
-            handoffId: "h-1",
-            state: "departed",
-            environmentId: EnvironmentId.make("env-remote"),
-            label: "Remote",
-            threadId: ThreadId.make("continued"),
           },
         }),
       ],
@@ -309,45 +298,6 @@ describe("buildThreadActionItems", () => {
     expect(groups).toEqual([]);
   });
 });
-
-it.each(["#10839", "https://github.com/pingdotgg/t3code/pull/10839"])(
-  "finds linked threads from PR query %s",
-  (query) => {
-    const items = buildThreadActionItems({
-      threads: [
-        makeThread({
-          title: "Implementation",
-          pullRequests: [
-            {
-              host: "github.com",
-              repository: "pingdotgg/t3code",
-              number: 10839,
-              url: "https://github.com/pingdotgg/t3code/pull/10839",
-              source: "manual",
-              linkedAt: "2026-09-08T00:00:00Z",
-              snapshot: null,
-              stack: null,
-            },
-          ],
-        }),
-        makeThread({ id: ThreadId.make("unrelated"), title: "Other work" }),
-      ],
-      projectByKey: new Map(),
-      icon: null,
-      runThread: async () => undefined,
-    });
-    const groups = filterCommandPaletteGroups({
-      activeGroups: [],
-      query,
-      isInSubmenu: false,
-      projectSearchItems: [],
-      threadSearchItems: items,
-    });
-    expect(groups.flatMap((group) => group.items.map((item) => item.title))).toEqual([
-      "Implementation",
-    ]);
-  },
-);
 
 describe("command palette search return", () => {
   const picker = { addonIcon: null, groups: [] };

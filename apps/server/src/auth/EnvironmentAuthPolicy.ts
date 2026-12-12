@@ -19,11 +19,11 @@ export class EnvironmentAuthPolicy extends Context.Service<
 >()("t3/auth/EnvironmentAuthPolicy") {}
 
 /** The auth policy a server started with `config` runs under. */
-export function resolveServerAuthPolicy(
-  config: Pick<ServerConfig.ServerConfig["Service"], "mode" | "host">,
+function resolveServerAuthPolicy(
+  config: Pick<ServerConfig.ServerConfig["Service"], "host">,
 ): ServerAuthPolicy {
   if (isRemoteReachableHost(config.host)) return "remote-reachable";
-  return config.mode === "desktop" ? "desktop-managed-local" : "loopback-browser";
+  return "loopback-browser";
 }
 
 /** @public */
@@ -32,20 +32,12 @@ export const make = Effect.gen(function* () {
   const serverEnvironment = yield* ServerEnvironment.ServerEnvironmentIdentity;
   const policy = resolveServerAuthPolicy(config);
 
-  const bootstrapMethods: ServerAuthDescriptor["bootstrapMethods"] =
-    policy === "desktop-managed-local"
-      ? ["desktop-bootstrap"]
-      : config.mode === "desktop" && policy === "remote-reachable"
-        ? ["desktop-bootstrap", "one-time-token"]
-        : ["one-time-token"];
-
   const descriptor: ServerAuthDescriptor = {
     policy,
-    bootstrapMethods,
+    bootstrapMethods: ["one-time-token"],
     sessionMethods: ["browser-session-cookie", "bearer-access-token", "dpop-access-token"],
     serverUpdateScope: AuthEnvironmentMaintainScope,
     sessionCookieName: resolveSessionCookieName({
-      mode: config.mode,
       port: config.port,
       host: config.host,
       instanceKey: config.stateDir,

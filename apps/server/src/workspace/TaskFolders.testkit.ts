@@ -1,5 +1,4 @@
 import {
-  type ManagedPolicyDocument,
   type OrchestrationV2ThreadShell,
   ProjectId,
   type ProjectTrackedFolder,
@@ -14,7 +13,6 @@ import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
@@ -44,10 +42,7 @@ export interface TaskFoldersTestState {
  * The real service and record over real Git, for tests that create and remove worktrees. The
  * workflow service only adds settings lookups on top of the driver, so the driver stands in.
  */
-export const layerTaskFoldersWithGit = (
-  state: TaskFoldersTestState,
-  policy?: ManagedPolicyDocument,
-) => {
+export const layerTaskFoldersWithGit = (state: TaskFoldersTestState) => {
   const layerWorkflow = Layer.unwrap(
     Effect.gen(function* () {
       const git = yield* GitVcsDriver.GitVcsDriver;
@@ -64,8 +59,6 @@ export const layerTaskFoldersWithGit = (
             .listLocalBranchNames(cwd)
             .pipe(Effect.tap(() => Effect.suspend(() => state.onBranchListing ?? Effect.void))),
         pruneWorktrees: git.pruneWorktrees,
-        renameBranch: git.renameBranch,
-        fetchWorktreeBaseCommit: git.fetchWorktreeBaseCommit,
         hasCommit: ({ cwd, refName }) =>
           succeeds(cwd, ["rev-parse", "--verify", "--quiet", `${refName}^{commit}`]).pipe(
             Effect.map((commit) => commit !== null),
@@ -80,7 +73,6 @@ export const layerTaskFoldersWithGit = (
     hasCustomTitle: false,
     defaultModelSelection: null,
     defaultThreadEnvMode: null,
-    autoPull: false,
     faviconPath: null,
     projectIcon: null,
     scripts: [],
@@ -123,7 +115,6 @@ export const layerTaskFoldersWithGit = (
         LayoutCommandApprovalWrites.layer,
       ),
     ),
-    Layer.provide(ManagedPolicy.layerTest(policy)),
     Layer.provide(layerWorkflow),
     Layer.provide(
       Layer.mergeAll(

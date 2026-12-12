@@ -3,7 +3,6 @@ import * as NodeFSP from "node:fs/promises";
 
 import type { AntigravityAuthMethod, ProviderInstanceId } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { resolveNodeExecutable, nodeRuntimeUnavailableMessage } from "@t3tools/shared/nodeRuntime";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
@@ -26,9 +25,8 @@ import {
 
 export const ANTIGRAVITY_AUTH_STDOUT_PREFIX =
   "Open the following link to authenticate the ACP server: ";
-export const ANTIGRAVITY_AUTH_BROWSER_MARKER = "__T3_ANTIGRAVITY_AUTH_URL__";
-export const ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE =
-  "Sign in to Antigravity in Settings before you continue.";
+const ANTIGRAVITY_AUTH_BROWSER_MARKER = "__T3_ANTIGRAVITY_AUTH_URL__";
+export const ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE = "Antigravity requires sign-in.";
 
 const maxAuthorizationUrlLength = 16_384;
 const maxBrowserHelperLineLength =
@@ -37,7 +35,6 @@ const maxBrowserHelperLineLength =
   2;
 const maxStdoutLineBytes = 16 * 1024 * 1024;
 const authPrefixBytes = new TextEncoder().encode(ANTIGRAVITY_AUTH_STDOUT_PREFIX);
-const decodeUrl = Schema.decodeUnknownEffect(Schema.URLFromString);
 const decodeBrowserHelperUrl = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.String));
 const ProfileSettingsFile = Schema.Struct({
   auth: Schema.Struct({ type: Schema.String }),
@@ -104,10 +101,6 @@ const ANTIGRAVITY_PERSONAL_AUTH: AntigravityAuthConfig = {
   gcpLocation: "",
 };
 
-export function antigravityAuthUsesBrowser(authMethod: AntigravityAuthMethod): boolean {
-  return authMethod === "oauth-personal" || authMethod === "oauth-business";
-}
-
 export function antigravityAuthLabel(authMethod: AntigravityAuthMethod): string {
   switch (authMethod) {
     case "oauth-personal":
@@ -139,8 +132,7 @@ export function antigravityAuthConfigIssue(auth: AntigravityAuthConfig): string 
 }
 
 /**
- * `auth.type` names the selected method so a native logout clears only that method's credentials
- * instead of every stored token. Never holds a credential.
+ * The CLI uses `auth.type` to choose the sign-in method.
  */
 function antigravityProfileSettings(auth: AntigravityAuthConfig): string {
   const gcp = {
@@ -151,12 +143,6 @@ function antigravityProfileSettings(auth: AntigravityAuthConfig): string {
     auth: { type: auth.authMethod },
     ...(Object.keys(gcp).length > 0 ? { gcp } : {}),
   })}\n`;
-}
-
-export interface AntigravityAuthorizationUrl {
-  readonly authorizationUrl: string;
-  readonly redirectUri: string;
-  readonly state: string;
 }
 
 function authSupportError(detail: string) {
@@ -199,7 +185,8 @@ function quoteBrowserArgument(value: string): string {
 }
 
 function antigravityEnvironment(
-  profile: AntigravityProfile,
+  profile: Pick<AntigravityProfile, "geminiHome" | "caBundlePath"> &
+    Partial<Pick<AntigravityProfile, "browserCommand">>,
   baseEnv: NodeJS.ProcessEnv,
   auth: AntigravityAuthConfig,
 ) {
@@ -239,7 +226,7 @@ function antigravityEnvironment(
 }
 
 /** Bundled Python may look for certificates at paths absent on this Linux distribution. */
-export const resolveAntigravityCaBundle = Effect.fn("resolveAntigravityCaBundle")(function* (
+const resolveAntigravityCaBundle = Effect.fn("resolveAntigravityCaBundle")(function* (
   platform: NodeJS.Platform,
   baseEnv: NodeJS.ProcessEnv,
 ) {
@@ -264,32 +251,6 @@ export const resolveAntigravityCaBundle = Effect.fn("resolveAntigravityCaBundle"
   }
   return undefined;
 });
-
-/** `agy usage` ignores GEMINI_HOME and reads its sign-in under `$HOME/.gemini`, so it runs with a private home. */
-export function antigravityUsageEnvironment(
-  baseEnv: NodeJS.ProcessEnv,
-  home: string,
-  caBundlePath: string | undefined,
-) {
-  const environment: NodeJS.ProcessEnv = {};
-  for (const [key, value] of Object.entries(baseEnv)) {
-    if (!removedEnvironmentKeys.has(key.toUpperCase())) environment[key] = value;
-  }
-  return {
-    ...environment,
-    ...(caBundlePath !== undefined &&
-    baseEnv.SSL_CERT_FILE === undefined &&
-    baseEnv.SSL_CERT_DIR === undefined
-      ? { SSL_CERT_FILE: caBundlePath }
-      : {}),
-    HOME: home,
-    USERPROFILE: home,
-    // Keeps the CLI on the copied token file instead of the keyring entry every profile shares.
-    SSH_CONNECTION: baseEnv.SSH_CONNECTION || "127.0.0.1 0 127.0.0.1 0",
-    AGY_ACP_FORCE_FILE_STORAGE: "1",
-    AGY_CLI_DISABLE_AUTO_UPDATE: "true",
-  };
-}
 
 class AntigravitySkillLinkError extends Schema.TaggedError<AntigravitySkillLinkError>()(
   "AntigravitySkillLinkError",
@@ -451,7 +412,6 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
   readonly userHome?: string;
 }) {
   const auth = input.auth ?? ANTIGRAVITY_PERSONAL_AUTH;
-  const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const platform = input.platform ?? (yield* HostProcess.Platform);
@@ -462,17 +422,7 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
       input.baseEnv ?? process.env,
       yield* HostProcess.HomeDirectory,
     );
-  const runtimeExecutablePath =
-    input.runtimeExecutablePath ??
-    (yield* resolveNodeExecutable("Antigravity sign-in", input.baseEnv).pipe(
-      Effect.mapError(
-        (cause) =>
-          new AcpErrors.AcpTransportError({
-            detail: nodeRuntimeUnavailableMessage("Antigravity sign-in"),
-            cause,
-          }),
-      ),
-    ));
+  const runtimeExecutablePath = input.runtimeExecutablePath ?? (yield* HostProcess.ExecutablePath);
   const helperExecutable =
     platform === "win32" ? runtimeExecutablePath.replaceAll("\\", "/") : runtimeExecutablePath;
   const browserArguments = [helperExecutable, "-e", browserHelperSource, "--", "%s"];
@@ -540,31 +490,7 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
     ),
   );
 
-  for (const directory of [geminiHome, acpDirectory]) {
-    yield* fs
-      .makeDirectory(directory, { recursive: true, mode: 0o700 })
-      .pipe(
-        Effect.mapError(() =>
-          authSupportError("The Antigravity profile directory could not be created."),
-        ),
-      );
-    if (platform !== "win32") {
-      yield* fs
-        .chmod(directory, 0o700)
-        .pipe(
-          Effect.mapError(() =>
-            authSupportError("The Antigravity profile directory permissions could not be set."),
-          ),
-        );
-    }
-  }
-  yield* fs
-    .writeFileString(path.join(acpDirectory, "settings.json"), antigravityProfileSettings(auth))
-    .pipe(
-      Effect.mapError(() =>
-        authSupportError("The Antigravity profile settings could not be written."),
-      ),
-    );
+  yield* writeAntigravityProfileSettings(geminiHome, auth, platform);
   yield* linkAntigravityUserConfig({ profileDirectory: geminiHome, userHome, platform });
   if (platform === "win32") {
     yield* copyAntigravityUserConfigFiles({ profileDirectory: geminiHome, userHome });
@@ -572,9 +498,42 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
   return profile;
 });
 
+export const writeAntigravityProfileSettings = Effect.fn("writeAntigravityProfileSettings")(
+  function* (geminiHome: string, auth: AntigravityAuthConfig, platform: NodeJS.Platform) {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const acpDirectory = path.join(geminiHome, "antigravity-acp");
+    for (const directory of [geminiHome, acpDirectory]) {
+      yield* fs
+        .makeDirectory(directory, { recursive: true, mode: 0o700 })
+        .pipe(
+          Effect.mapError(() =>
+            authSupportError("The Antigravity profile directory could not be created."),
+          ),
+        );
+      if (platform !== "win32") {
+        yield* fs
+          .chmod(directory, 0o700)
+          .pipe(
+            Effect.mapError(() =>
+              authSupportError("The Antigravity profile directory permissions could not be set."),
+            ),
+          );
+      }
+    }
+    yield* fs
+      .writeFileString(path.join(acpDirectory, "settings.json"), antigravityProfileSettings(auth))
+      .pipe(
+        Effect.mapError(() =>
+          authSupportError("The Antigravity profile settings could not be written."),
+        ),
+      );
+  },
+);
+
 export function buildAntigravityAcpSpawnInput(input: {
   readonly installation: { readonly executablePath: string };
-  readonly profile: AntigravityProfile;
+  readonly profile: Parameters<typeof antigravityEnvironment>[0];
   readonly cwd: string;
   readonly baseEnv?: NodeJS.ProcessEnv;
   readonly auth?: AntigravityAuthConfig;
@@ -601,97 +560,36 @@ export function buildAntigravityAcpSpawnInput(input: {
   };
 }
 
-/** Where `agy acp --login` sends Google; the page shows a code the user pastes back. */
-const ANTIGRAVITY_CODE_REDIRECT_URI = "https://antigravity.google/oauth-callback";
-
-export const parseAntigravityAuthorizationUrl = Effect.fn("parseAntigravityAuthorizationUrl")(
-  function* (
-    authorizationUrl: string,
-    kind: "loopback" | "code" = "loopback",
-  ): Effect.fn.Return<AntigravityAuthorizationUrl, AcpErrors.AcpError> {
-    const invalidUrl = () =>
-      authSupportError("Antigravity returned an invalid Google sign-in URL.");
-    if (authorizationUrl.length > maxAuthorizationUrlLength || /\s/.test(authorizationUrl)) {
-      return yield* invalidUrl();
-    }
-    const url = yield* decodeUrl(authorizationUrl).pipe(Effect.mapError(invalidUrl));
-    const state = url.searchParams.get("state");
-    const redirectUri = url.searchParams.get("redirect_uri");
-    if (
-      url.origin !== "https://accounts.google.com" ||
-      url.pathname !== (kind === "loopback" ? "/o/oauth2/v2/auth" : "/o/oauth2/auth") ||
-      url.username !== "" ||
-      url.password !== "" ||
-      url.hash !== "" ||
-      url.searchParams.getAll("state").length !== 1 ||
-      url.searchParams.getAll("redirect_uri").length !== 1 ||
-      url.searchParams.getAll("response_type").length !== 1 ||
-      url.searchParams.get("response_type") !== "code" ||
-      state === null ||
-      state.length === 0 ||
-      state.length > 512 ||
-      /\s/.test(state) ||
-      redirectUri === null ||
-      (kind === "loopback"
-        ? !/^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}\/$/.test(redirectUri)
-        : redirectUri !== ANTIGRAVITY_CODE_REDIRECT_URI)
-    ) {
-      return yield* invalidUrl();
-    }
-    if (kind === "code") return { authorizationUrl, redirectUri, state };
-    const redirect = yield* decodeUrl(redirectUri).pipe(Effect.mapError(invalidUrl));
-    if (Number(redirect.port) < 1_024) return yield* invalidUrl();
-    return { authorizationUrl, redirectUri, state };
-  },
-);
-
-/**
- * What `agy acp --login` reads after its link: the code the Antigravity page shows, or that page's
- * URL, which must answer this sign-in. Undefined for anything else, including any line break.
- */
-export function antigravityLoginResponse(
-  pending: AntigravityAuthorizationUrl,
-  response: string,
-): string | undefined {
-  const value = response.trim();
-  if (/^[\w./~-]{1,2048}$/.test(value)) return value;
-  if (value.length > maxAuthorizationUrlLength || /\s/.test(value)) return undefined;
-  const url = URL.parse(value);
-  if (
-    url === null ||
-    `${url.origin}${url.pathname}` !== pending.redirectUri ||
-    url.username !== "" ||
-    url.password !== "" ||
-    url.searchParams.getAll("state").length !== 1 ||
-    url.searchParams.get("state") !== pending.state ||
-    url.searchParams.getAll("code").length !== 1 ||
-    !url.searchParams.get("code")
-  ) {
-    return undefined;
-  }
-  return value;
+export function antigravityLoginCommand(
+  spawn: AcpSessionRuntime.AcpSpawnInput,
+  platform: NodeJS.Platform,
+): string {
+  const windows = platform === "win32";
+  const quote = windows
+    ? (value: string) => `'${value.replaceAll("'", "''")}'`
+    : quoteBrowserArgument;
+  const storageKeys = ["GEMINI_HOME", "AGY_ACP_FORCE_FILE_STORAGE", "SSH_CONNECTION"];
+  const assignments = storageKeys.flatMap((key) => {
+    const value = spawn.env?.[key];
+    if (value === undefined) return [];
+    return [windows ? `$env:${key} = ${quote(value)};` : `${key}=${quote(value)}`];
+  });
+  const args = spawn.args.filter(
+    (arg, index) => arg !== "--log-file" && spawn.args[index - 1] !== "--log-file",
+  );
+  return [
+    ...assignments,
+    ...(windows ? ["&"] : []),
+    ...[spawn.command, ...args, "--login"].map(quote),
+  ].join(" ");
 }
 
-export function makeAntigravityStdoutTransform(
-  input: {
-    readonly onAuthorizationUrl?: (
-      authorizationUrl: string,
-    ) => Effect.Effect<void, AcpErrors.AcpError>;
-  } = {},
-) {
+export function makeAntigravityStdoutTransform() {
   const handleLine = Effect.fn("antigravityAuthSupport.handleStdoutLine")(function* (
     line: Uint8Array,
   ) {
     if (!authPrefixBytes.every((byte, index) => line[index] === byte)) return [line];
-    const message = new TextDecoder().decode(line).replace(/\r?\n$/, "");
-    const request = yield* parseAntigravityAuthorizationUrl(
-      message.slice(ANTIGRAVITY_AUTH_STDOUT_PREFIX.length),
-    );
-    if (!input.onAuthorizationUrl) {
-      return yield* authSupportError(ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE);
-    }
-    yield* input.onAuthorizationUrl(request.authorizationUrl);
-    return [];
+    return yield* authSupportError(ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE);
   });
 
   return (
@@ -738,34 +636,21 @@ export function makeAntigravityStdoutTransform(
     });
 }
 
-export function makeAntigravityStderrHandler(
-  input: {
-    readonly onAuthorizationUrl?: (
-      authorizationUrl: string,
-    ) => Effect.Effect<void, AcpErrors.AcpError>;
-  } = {},
-) {
+export function makeAntigravityStderrHandler() {
   let pending = "";
   // Untraced: this runs for every stderr line.
   const handleLine = Effect.fnUntraced(function* (line: string) {
     const message = line.endsWith("\r") ? line.slice(0, -1) : line;
     if (message.length > maxBrowserHelperLineLength) return;
-    const url = message.startsWith(ANTIGRAVITY_AUTH_STDOUT_PREFIX)
-      ? Effect.succeed(message.slice(ANTIGRAVITY_AUTH_STDOUT_PREFIX.length))
-      : message.startsWith(ANTIGRAVITY_AUTH_BROWSER_MARKER)
-        ? decodeBrowserHelperUrl(message.slice(ANTIGRAVITY_AUTH_BROWSER_MARKER.length))
-        : undefined;
-    if (url === undefined) return;
-    yield* url.pipe(
-      Effect.flatMap(parseAntigravityAuthorizationUrl),
-      Effect.matchEffect({
-        onFailure: () => Effect.void,
-        onSuccess: (request) =>
-          input.onAuthorizationUrl
-            ? input.onAuthorizationUrl(request.authorizationUrl)
-            : Effect.fail(authSupportError(ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE)),
-      }),
-    );
+    if (message.startsWith(ANTIGRAVITY_AUTH_STDOUT_PREFIX)) {
+      return yield* authSupportError(ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE);
+    }
+    if (message.startsWith(ANTIGRAVITY_AUTH_BROWSER_MARKER)) {
+      const url = yield* decodeBrowserHelperUrl(
+        message.slice(ANTIGRAVITY_AUTH_BROWSER_MARKER.length),
+      ).pipe(Effect.option);
+      if (Option.isSome(url)) return yield* authSupportError(ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE);
+    }
   });
 
   return Effect.fn("antigravityAuthSupport.handleStderr")(function* (text: string) {

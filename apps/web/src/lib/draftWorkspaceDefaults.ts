@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 
 import { type DraftId, type DraftSessionState, useComposerDraftStore } from "../composerDraftStore";
 
-type DraftWorkspaceDefault = Pick<DraftSessionState, "envMode" | "startFromOrigin">;
+type DraftWorkspaceDefault = Pick<DraftSessionState, "envMode">;
 
 interface PendingWorkspaceDefault {
   readonly projectRef: ScopedProjectRef;
@@ -43,30 +43,6 @@ type CheckoutOutcome = boolean | "moved";
 
 const pendingCheckouts = new Map<DraftId, Promise<CheckoutOutcome>>();
 
-/**
- * A waiting send can resume only after the current checkout has been applied. Moving the draft
- * to another project drops the checkout, even if the draft moves back before it finishes.
- */
-export function trackPendingDraftCheckout(
-  draftId: DraftId,
-  projectRef: ScopedProjectRef,
-  checkoutReady: Promise<boolean>,
-) {
-  const { promise: settled, resolve } = Promise.withResolvers<CheckoutOutcome>();
-  const isCurrent = () => pendingCheckouts.get(draftId) === settled;
-  const release = (outcome: CheckoutOutcome) => {
-    unsubscribe();
-    if (isCurrent()) pendingCheckouts.delete(draftId);
-    resolve(outcome);
-  };
-  const unsubscribe = useComposerDraftStore.subscribe((state) => {
-    if (!isInProject(state.getDraftSession(draftId), projectRef)) release("moved");
-  });
-  pendingCheckouts.set(draftId, settled);
-  checkoutReady.then(release, () => release(false));
-  return isCurrent;
-}
-
 /** "moved" means the send waited on a checkout the draft left by changing projects. */
 export function readPendingWorkspaceDefault(
   draftId: DraftId,
@@ -92,18 +68,11 @@ export function trackPendingWorkspaceDefault(
       const draft = getDraftSession(draftId);
       if (pendingDefaults.get(draftId) !== pending || !acceptsWorkspaceDefault(draft, pending))
         return;
-      if (
-        resolved.envMode === workspace.envMode &&
-        resolved.startFromOrigin === workspace.startFromOrigin
-      )
-        return;
+      if (resolved.envMode === workspace.envMode) return;
       // A send waiting on this promise must see the resolved workspace when it resumes.
       flushSync(() =>
         setDraftThreadContext(draftId, {
           envMode: resolved.envMode,
-          ...(draft.startFromOrigin === workspace.startFromOrigin
-            ? { startFromOrigin: resolved.startFromOrigin }
-            : {}),
         }),
       );
     })

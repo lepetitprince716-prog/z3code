@@ -41,7 +41,7 @@ export function moveDraftToProject(draftId: DraftId, project: EnvironmentProject
     draftId,
   );
   if (session.environmentId !== project.environmentId || session.projectId !== project.id) {
-    const current = { envMode: session.envMode, startFromOrigin: session.startFromOrigin };
+    const current = { envMode: session.envMode };
     // A send waits on this; a read stuck on a reconnecting machine falls back to no project file.
     trackPendingWorkspaceDefault(
       draftId,

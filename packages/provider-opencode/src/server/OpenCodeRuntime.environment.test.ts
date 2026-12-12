@@ -8,17 +8,6 @@ import * as Path from "effect/Path";
 import * as OpenCodeRuntime from "./OpenCodeRuntime.ts";
 import * as OpenCodeServerLedger from "./OpenCodeServerLedger.ts";
 
-describe("resolveOpenCodeServerPassword", () => {
-  it("does not send an inherited local password to an external server", () => {
-    expect(
-      OpenCodeRuntime.resolveOpenCodeServerPassword(
-        { external: true, environment: { OPENCODE_SERVER_PASSWORD: "local-secret" } },
-        { OPENCODE_SERVER_PASSWORD: "inherited-secret" },
-      ),
-    ).toBeUndefined();
-  });
-});
-
 describe("startOpenCodeServerProcess", () => {
   it.effect("gives a server started without a configured password a generated one", () =>
     Effect.gen(function* () {

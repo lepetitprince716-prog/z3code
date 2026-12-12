@@ -114,14 +114,7 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string | Msg> = new Map([
   ["API key", msg("API key")],
   ["GCP project", msg("GCP project")],
   ["GCP location", msg("GCP location")],
-  ["ACP source", msg("ACP source")],
-  ["Registry agent ID", msg("Registry agent ID")],
-  ["Executable override", msg("Executable override")],
-  ["Authentication method", msg("Authentication method")],
-  ["Server URL", msg("Server URL")],
-  ["Server password", msg("Server password")],
   ["Access token", msg("Access token")],
-  ["Atlassian account email", msg("Atlassian account email")],
   ["API token", msg("API token")],
   ["Token", msg({ context: "settings field, an access token" })`Token`],
   [
@@ -179,73 +172,16 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string | Msg> = new Map([
     "Region for Gemini Enterprise or Agent Platform.",
     msg("Region for Gemini Enterprise or Agent Platform."),
   ],
-  [
-    "Custom ACP executable. Leave empty to select automatically.",
-    msg("Custom ACP executable. Leave empty to select automatically."),
-  ],
-  [
-    "Agent identifier from the official ACP Registry, for example 'devin'.",
-    msg("Agent identifier from the official ACP Registry, for example 'devin'."),
-  ],
-  [
-    "Executable on this environment. For registry agents, this overrides the distribution executable while keeping its arguments and environment.",
-    msg(
-      "Executable on this environment. For registry agents, this overrides the distribution executable while keeping its arguments and environment.",
-    ),
-  ],
-  [
-    "Optional ACP authentication method ID. By default, the first agent-managed method is selected.",
-    msg(
-      "Optional ACP authentication method ID. By default, the first agent-managed method is selected.",
-    ),
-  ],
-  [
-    "Path to the fx binary. All fx instances on this machine share its fx login.",
-    msg("Path to the fx binary. All fx instances on this machine share its fx login."),
-  ],
-  ["Path to the Kiro CLI binary.", msg("Path to the Kiro CLI binary.")],
-  [
-    "Path to the Muse Code binary on this environment. Sign in with muse login on that host.",
-    msg("Path to the Muse Code binary on this environment. Sign in with muse login on that host."),
-  ],
   ["Path to the OpenCode binary.", msg("Path to the OpenCode binary.")],
-  [
-    "Leave blank to let T3 Code spawn the server when needed.",
-    msg("Leave blank to let T3 Code spawn the server when needed."),
-  ],
-  ["Stored separately on the host.", msg("Stored separately on the host.")],
   ["Path to the Pi coding agent binary.", msg("Path to the Pi coding agent binary.")],
   [
     "Additional CLI arguments passed to pi --mode rpc on session start.",
     msg("Additional CLI arguments passed to pi --mode rpc on session start."),
   ],
-  [
-    "Scoped to one repository, project, or workspace. Create it in that item's Bitbucket settings.",
-    msg(
-      "Scoped to one repository, project, or workspace. Create it in that item's Bitbucket settings.",
-    ),
-  ],
-  [
-    "With an API token instead of an access token.",
-    msg("With an API token instead of an access token."),
-  ],
-  [
-    "Reaches every repository your Atlassian account can. Give it read and write access to repositories and pull requests, plus read:user:bitbucket and read:workspace:bitbucket.",
-    msg(
-      "Reaches every repository your Atlassian account can. Give it read and write access to repositories and pull requests, plus read:user:bitbucket and read:workspace:bitbucket.",
-    ),
-  ],
-  [
-    "A git.cafe token, used before CAFE_TOKEN and the cafe login, so GitCafe works without the CLI signed in.",
-    msg(
-      "A git.cafe token, used before CAFE_TOKEN and the cafe login, so GitCafe works without the CLI signed in.",
-    ),
-  ],
   ["e.g. --chrome", msg("e.g. --chrome")],
   ["e.g. 300000", msg("e.g. 300000")],
   ["Optional", msg({ context: "placeholder of an optional settings field" })`Optional`],
   ["Automatic", msg({ context: "placeholder, chosen automatically when empty" })`Automatic`],
-  ["Registry default", msg("Registry default")],
   ["When you return", msg("When you return")],
   ["Before the cache expires (beta)", msg("Before the cache expires (beta)")],
   ["Never", msg({ context: "option, never compact idle threads" })`Never`],
@@ -284,9 +220,7 @@ export function deriveProviderSettingsFields(
   value?: unknown,
   resolve: MessageResolver = m,
 ): ReadonlyArray<ProviderSettingsFieldModel> {
-  const isLocalAcp =
-    definition.driverKind === "acpRegistry" &&
-    readProviderConfigString(value, "source") === "local";
+  const isLocalAcp = definition.driverKind === "acpRegistry";
   const schemaAnnotation = readProviderSettingsFormSchemaAnnotation(definition);
   const orderedKeys = new Map(
     (schemaAnnotation.order ?? []).map((key, index) => [key, index] as const),
@@ -322,8 +256,6 @@ export function deriveProviderSettingsFields(
       ) {
         return [];
       }
-      if (isLocalAcp && key !== "source" && key !== "commandPath") return [];
-
       const annotatedTitle = readFieldAnnotationString(fieldSchema, "title");
       const annotatedDescription = readFieldAnnotationString(fieldSchema, "description");
       return [
@@ -422,10 +354,7 @@ function configuredCommandArgs(value: ProviderSettingsFormProps["value"]) {
 function ProviderCommandArguments({
   value,
   onChange,
-  managedReason,
-}: Pick<ProviderSettingsFormProps, "value" | "onChange"> & {
-  readonly managedReason: string | undefined;
-}) {
+}: Pick<ProviderSettingsFormProps, "value" | "onChange">) {
   const gt = useGT();
   const args = configuredCommandArgs(value);
   const [storedDraft, setDraft] = useState(() => seedRowsDraft(args, toCommandArgumentRows));
@@ -445,7 +374,6 @@ function ProviderCommandArguments({
     <SettingsRow
       title={gt`Arguments`}
       description={gt`One literal argument per row, in launch order.`}
-      managed={managedReason}
       control={
         <Button
           type="button"
@@ -460,41 +388,35 @@ function ProviderCommandArguments({
     >
       {rows.length > 0 ? (
         <div className="mt-3 min-w-0 space-y-2 pb-2">
-          {rows.map((argument, index) =>
-            managedReason !== undefined ? (
-              <code key={argument.id} className="block min-w-0 truncate text-xs">
-                {argument.value}
-              </code>
-            ) : (
-              <div key={argument.id} className="flex min-w-0 items-center gap-1.5">
-                <DraftInput
-                  size="sm"
-                  font="mono"
-                  value={argument.value}
-                  onCommit={(next) =>
-                    updateArguments(
-                      rows.map((current) =>
-                        current.id === argument.id ? { ...current, value: next } : current,
-                      ),
-                    )
-                  }
-                  aria-label={gt`Argument ${{ number: index + 1 }}`}
-                  spellCheck={false}
-                />
-                <Button
-                  type="button"
-                  size="icon-micro"
-                  variant="ghost-destructive"
-                  onClick={() =>
-                    updateArguments(rows.filter((current) => current.id !== argument.id))
-                  }
-                  aria-label={gt`Remove argument ${{ number: index + 1 }}`}
-                >
-                  <XIcon />
-                </Button>
-              </div>
-            ),
-          )}
+          {rows.map((argument, index) => (
+            <div key={argument.id} className="flex min-w-0 items-center gap-1.5">
+              <DraftInput
+                size="sm"
+                font="mono"
+                value={argument.value}
+                onCommit={(next) =>
+                  updateArguments(
+                    rows.map((current) =>
+                      current.id === argument.id ? { ...current, value: next } : current,
+                    ),
+                  )
+                }
+                aria-label={gt`Argument ${{ number: index + 1 }}`}
+                spellCheck={false}
+              />
+              <Button
+                type="button"
+                size="icon-micro"
+                variant="ghost-destructive"
+                onClick={() =>
+                  updateArguments(rows.filter((current) => current.id !== argument.id))
+                }
+                aria-label={gt`Remove argument ${{ number: index + 1 }}`}
+              >
+                <XIcon />
+              </Button>
+            </div>
+          ))}
         </div>
       ) : null}
     </SettingsRow>
@@ -551,8 +473,6 @@ interface ProviderSettingsFormProps {
   readonly idPrefix: string;
   readonly variant: "card" | "dialog" | "settings";
   readonly onChange: (nextConfig: Record<string, unknown> | undefined) => void;
-  /** Config keys an administrator's policy pins, shown inert with the reason. */
-  readonly managed?: { readonly keys: ReadonlySet<string>; readonly reason: string } | undefined;
   /** Where the secret providers offered for `SettingsSecretValue` fields are configured. */
   readonly environmentId?: EnvironmentId | undefined;
 }
@@ -724,7 +644,6 @@ interface ProviderSettingsFieldRowProps {
   readonly idPrefix: string;
   readonly variant: ProviderSettingsFormProps["variant"];
   readonly onChange: ProviderSettingsFormProps["onChange"];
-  readonly managedReason?: string | undefined;
   readonly environmentId: EnvironmentId | undefined;
 }
 
@@ -734,7 +653,6 @@ function ProviderSettingsFieldRow({
   idPrefix,
   variant,
   onChange,
-  managedReason,
   environmentId,
 }: ProviderSettingsFieldRowProps) {
   const gt = useGT();
@@ -834,7 +752,6 @@ function ProviderSettingsFieldRow({
           field.description ? <span id={descriptionId}>{field.description}</span> : undefined
         }
         control={control}
-        managed={managedReason}
       />
     );
   }
@@ -943,14 +860,10 @@ export function ProviderSettingsForm({
   idPrefix,
   variant,
   onChange,
-  managed,
   environmentId,
 }: ProviderSettingsFormProps) {
   const resolve = useMessages();
   const fields = deriveProviderSettingsFields(definition, value ?? {}, resolve);
-  const isLocalAcp =
-    definition.driverKind === "acpRegistry" &&
-    readProviderConfigString(value, "source") === "local";
 
   if (fields.length === 0) {
     return null;
@@ -966,16 +879,11 @@ export function ProviderSettingsForm({
           idPrefix={idPrefix}
           variant={variant}
           onChange={onChange}
-          managedReason={managed?.keys.has(field.key) ? managed.reason : undefined}
           environmentId={environmentId}
         />
       ))}
-      {isLocalAcp ? (
-        <ProviderCommandArguments
-          value={value}
-          onChange={onChange}
-          managedReason={managed?.keys.has("commandArgs") ? managed.reason : undefined}
-        />
+      {definition.driverKind === "acpRegistry" ? (
+        <ProviderCommandArguments value={value} onChange={onChange} />
       ) : null}
     </>
   );

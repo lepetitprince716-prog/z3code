@@ -37,7 +37,9 @@ const isWrittenSinceStart = ([path, event]: [string, NodeFS.WatchEventType]) => 
 const start = () => {
   startedAt = Date.now();
   restartPending = false;
-  child = NodeChildProcess.spawn(process.execPath, [entry, ...process.argv.slice(2)], {
+  const host = process.env.T3CODE_DEV_BACKEND_HOST;
+  const hostArgs = host === undefined ? [] : ["--host", host];
+  child = NodeChildProcess.spawn(process.execPath, [entry, ...hostArgs, ...process.argv.slice(2)], {
     cwd: serverDir,
     stdio: "inherit",
   });

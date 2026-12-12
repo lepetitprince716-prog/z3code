@@ -1,5 +1,4 @@
 import { T, Var, useGT } from "gt-react";
-import type { ToolCallDiffTarget } from "../../diffPanelStore";
 import type {
   EnvironmentId,
   OrchestrationV2ProjectedTurnItem,
@@ -25,7 +24,6 @@ import { cn } from "../../lib/utils";
 import { useDiffThemeName } from "../../lib/diffRendering";
 import { getSyntaxHighlighterPromise } from "../../lib/syntaxHighlighting";
 import { useTurnItemDetail } from "../../state/queries";
-import { Button } from "../ui/button";
 import ChatMarkdown from "../ChatMarkdown";
 import { ChatMarkdownAssetImage } from "./ChatMarkdownMedia";
 import { RenderErrorBoundary } from "../RenderErrorBoundary";
@@ -35,7 +33,6 @@ import { CommandOutputPanel, useCommandOutputStreaming } from "./CommandOutputPa
 import { resolveExternalWebLinkHref } from "./externalLinkContextMenu";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 import { ShellCommandBlock } from "./ShellCommandBlock";
-import type { TurnItemSource } from "./timelineRowContext";
 import {
   fileChangeInspectorPaths,
   fileReadNotFoundText,
@@ -47,9 +44,7 @@ interface V2ItemInspectorProps {
   readonly environmentId: EnvironmentId;
   readonly cwd?: string | undefined;
   readonly workspaceRoot?: string | undefined;
-  readonly onOpenToolDiff?: ((target: ToolCallDiffTarget) => void) | undefined;
   readonly onImageExpand?: ((preview: ExpandedImagePreview) => void) | undefined;
-  readonly source?: TurnItemSource | undefined;
 }
 
 function jsonWithWrapPoints(text: string): ReactNode {
@@ -129,7 +124,6 @@ function StructuredValue({
 function useFetchedTurnItem(
   projectedItem: OrchestrationV2ProjectedTurnItem,
   environmentId: EnvironmentId,
-  source: TurnItemSource | undefined,
   skip = false,
 ) {
   const gt = useGT();
@@ -144,7 +138,6 @@ function useFetchedTurnItem(
           revision: turnItemDetailRevision(wireItem),
         }
       : null,
-    source?.detail,
   );
   const fetchedItem = detail.data?.item;
   const item = fetchedItem?.type === wireItem.type ? fetchedItem : wireItem;
@@ -250,14 +243,9 @@ export function FetchedToolOutput(props: {
   readonly workspaceRoot: string | undefined;
   readonly fallbackBody: ReactNode;
   readonly onImageExpand?: ((preview: ExpandedImagePreview) => void) | undefined;
-  readonly source?: TurnItemSource | undefined;
   readonly showsViewedImage?: boolean;
 }) {
-  const { item, output } = useFetchedTurnItem(
-    props.projectedItem,
-    props.environmentId,
-    props.source,
-  );
+  const { item, output } = useFetchedTurnItem(props.projectedItem, props.environmentId);
   const excerpt =
     props.fileRead && !props.showsViewedImage && output.images.length === 0
       ? fileReadExcerpt(item)
@@ -350,16 +338,8 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
   // Command rows stream their output, including the final output, from the server.
   const environmentStreamsOutput = useCommandOutputStreaming(props.environmentId);
   const streamsOutput =
-    (props.source === undefined
-      ? environmentStreamsOutput
-      : props.source.commandOutput !== undefined) &&
-    props.projectedItem.item.type === "command_execution";
-  const fetched = useFetchedTurnItem(
-    props.projectedItem,
-    props.environmentId,
-    props.source,
-    streamsOutput,
-  );
+    environmentStreamsOutput && props.projectedItem.item.type === "command_execution";
+  const fetched = useFetchedTurnItem(props.projectedItem, props.environmentId, streamsOutput);
   const item = fetched.item;
   const filePaths =
     item.type === "file_change" ? fileChangeInspectorPaths(item, props.workspaceRoot) : null;
@@ -402,7 +382,6 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
                 environmentId={props.environmentId}
                 threadId={props.projectedItem.sourceThreadId}
                 itemId={props.projectedItem.sourceItemId}
-                source={props.source?.commandOutput}
               />
             ) : undefined
           }
@@ -423,36 +402,19 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
               {filePaths.filePath}
             </div>
           ) : null}
-          {showFileChangeCounts || props.onOpenToolDiff ? (
+          {showFileChangeCounts ? (
             <div className="flex items-center gap-2">
-              {showFileChangeCounts ? (
-                <span
-                  role="group"
-                  aria-label={gt`${{ additions: item.additions ?? 0 }} additions, ${{ deletions: item.deletions ?? 0 }} deletions`}
-                >
-                  <span aria-hidden="true" className="text-diff-addition">
-                    +{formatDiffCount(item.additions ?? 0)}
-                  </span>{" "}
-                  <span aria-hidden="true" className="text-diff-deletion">
-                    -{formatDiffCount(item.deletions ?? 0)}
-                  </span>
+              <span
+                role="group"
+                aria-label={gt`${{ additions: item.additions ?? 0 }} additions, ${{ deletions: item.deletions ?? 0 }} deletions`}
+              >
+                <span aria-hidden="true" className="text-diff-addition">
+                  +{formatDiffCount(item.additions ?? 0)}
+                </span>{" "}
+                <span aria-hidden="true" className="text-diff-deletion">
+                  -{formatDiffCount(item.deletions ?? 0)}
                 </span>
-              ) : null}
-              {props.onOpenToolDiff ? (
-                <Button
-                  size="xs"
-                  variant="outline"
-                  onClick={() =>
-                    props.onOpenToolDiff?.({
-                      threadId: props.projectedItem.sourceThreadId,
-                      itemId: props.projectedItem.sourceItemId,
-                      revision: turnItemDetailRevision(item),
-                    })
-                  }
-                >
-                  <T>Open diff</T>
-                </Button>
-              ) : null}
+              </span>
             </div>
           ) : null}
           {item.status === "failed" && item.diffStr?.trim() ? (

@@ -30,11 +30,8 @@ const mergeProviderModels = (
 const BUILT_IN_DRIVER_ORDER: ReadonlyArray<string> = [
   "codex",
   "claudeAgent",
-  "cursor",
   "opencode",
   "antigravity",
-  "fx",
-  "kiro",
 ];
 
 const driverRank = (driver: string): number => {
@@ -86,6 +83,9 @@ export const hydrateCachedProvider = (input: {
     checkedAt: input.cachedProvider.checkedAt,
     slashCommands: input.cachedProvider.slashCommands,
     skills: input.cachedProvider.skills,
+    ...(input.cachedProvider.workspaceSnapshots === undefined
+      ? {}
+      : { workspaceSnapshots: input.cachedProvider.workspaceSnapshots }),
   };
 
   return input.cachedProvider.message
@@ -125,7 +125,8 @@ export const readProviderStatusCache = Effect.fn("providerStatusCache.readProvid
             path: filePath,
             errorTag: causeErrorTag(cause),
           }).pipe(Effect.as(undefined)),
-        onSuccess: Effect.succeed,
+        onSuccess: (provider) =>
+          Effect.succeed({ ...provider, auth: { status: provider.auth.status } }),
       }),
     );
   },
@@ -135,9 +136,9 @@ export const writeProviderStatusCache = (input: {
   readonly filePath: string;
   readonly provider: ServerProvider;
 }) => {
-  const { updateState: _updateState, ...cacheableProvider } = input.provider;
+  const auth = { status: input.provider.auth.status };
   return writeFileStringAtomically({
     filePath: input.filePath,
-    contents: `${JSON.stringify(cacheableProvider, null, 2)}\n`,
+    contents: `${JSON.stringify({ ...input.provider, auth }, null, 2)}\n`,
   });
 };

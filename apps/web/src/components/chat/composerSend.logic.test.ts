@@ -35,7 +35,6 @@ it("detects draft edits during upload preparation without treating upload metada
     persistedAttachments: [],
     terminalContexts: [],
     previewAnnotations: [],
-    reviewComments: [],
     threadContexts: [],
     environmentContexts: [],
     replyTo: null,

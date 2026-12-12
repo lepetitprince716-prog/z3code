@@ -12,13 +12,11 @@ import { cdp, userEvent } from "vite-plus/test/browser";
 import { act, fakeTimers, render } from "../../../test/render";
 import appCss from "~/index.css?inline";
 import { isMacPlatform } from "~/lib/utils";
-import { createWorkspaceFocusController, workspaceAreaProps } from "~/lib/workspaceFocus";
 
 const state = vi.hoisted(() => ({
   file: null as ProjectReadFileResult | null,
   readError: null as ProjectReadFileError | null,
   fileRefresh: vi.fn(),
-  optimistic: null as ProjectReadFileResult | null,
   writeFile: vi.fn(),
   assetUrl: { _tag: "Loading" } as import("~/assets/assetUrls").AssetUrlState,
   assetUrlForRevision: null as
@@ -85,31 +83,9 @@ vi.mock(import("~/state/environments"), async (original) => ({
   ...(await original()),
   useEnvironmentHttpBaseUrl: () => "http://environment.test",
 }));
-// The Word engine compiles a large WebAssembly bundle; these tests only need the URL it loads.
-vi.mock(import("./OfficeFilePreview"), () => ({
-  OfficeFilePreview: ({ src }: { src: string }) => <div data-testid="office-preview">{src}</div>,
-}));
-vi.mock(import("./FileBreadcrumbs"), () => ({ FileBreadcrumbs: () => <></> }));
-vi.mock(import("./FileBrowserPanel"), () => ({
-  default: ({ onRefreshSelectedFile }: { onRefreshSelectedFile?: () => void }) => (
-    <div role="tree">
-      {onRefreshSelectedFile ? (
-        <button type="button" onClick={onRefreshSelectedFile}>
-          Refresh workspace files
-        </button>
-      ) : null}
-      <button type="button" role="treeitem" data-item-path="src/">
-        src
-      </button>
-      <button type="button" role="treeitem" data-item-path="server.ts">
-        server.ts
-      </button>
-    </div>
-  ),
-}));
-vi.mock(import("../DiffWorkerPoolProvider"), () => ({
+vi.mock(import("./CodeHighlightWorkerPoolProvider"), () => ({
   // Like the real provider, a pool that is still starting unmounts the viewer it wraps.
-  DiffWorkerPoolProvider: ({ children }: { children?: ReactNode }) => (
+  CodeHighlightWorkerPoolProvider: ({ children }: { children?: ReactNode }) => (
     <>{state.diffWorkersReady ? children : null}</>
   ),
 }));
@@ -124,33 +100,18 @@ vi.mock(import("./projectFilesQueryState"), async (original) => ({
     isFile: true,
     refresh: state.fileRefresh,
   }),
-  getOptimisticProjectFileQueryData: () => state.optimistic,
-  getUnsavedProjectFileQueryData: () => null,
-  setProjectFileQueryData: (
-    _environmentId: EnvironmentId,
-    _cwd: string,
-    relativePath: string,
-    contents: string,
-  ) => {
-    state.optimistic = { relativePath, contents, truncated: false, byteLength: contents.length };
-  },
-  confirmProjectFileQueryData: () => true,
 }));
-
-import { __resetClientSettingsPersistenceForTests } from "~/hooks/useSettings";
 import FilePreviewPanel from "./FilePreviewPanel";
 
 const environmentId = EnvironmentId.make("markdown-preview-test");
 const threadRef = { environmentId, threadId: ThreadId.make("thread") };
 function setup() {
-  const keys = ["t3code.fileExplorerOpen", "t3code.renderMarkdown"];
+  const keys = ["t3code.renderMarkdown"];
   const previous = keys.map((key) => localStorage.getItem(key));
-  localStorage.setItem(keys[0]!, "false");
-  localStorage.setItem(keys[1]!, "true");
+  localStorage.setItem(keys[0]!, "true");
   state.file = null;
   state.readError = null;
   state.fileRefresh.mockReset();
-  state.optimistic = null;
   state.assetUrl = { _tag: "Loading" };
   state.assetUrlForRevision = null;
   state.assetResources = [];
@@ -193,7 +154,6 @@ function filePreview(
     <FilePreviewPanel
       environmentId={environmentId}
       cwd="/workspace"
-      projectName="Project"
       relativePath={relativePath}
       threadRef={thread}
       composerDraftTarget={thread}
@@ -202,170 +162,10 @@ function filePreview(
       openInShortcutEnabled={false}
       revealLine={reveal?.line ?? null}
       revealRequestId={reveal?.requestId ?? 0}
-      onOpenFile={vi.fn()}
-      onNavigateFolder={vi.fn()}
-      folderTrail={undefined}
-      onPendingChange={vi.fn()}
-      selectedFilePending={false}
       workspaceMutationId={workspaceMutationId}
     />
   );
 }
-
-function documentPreview(workspaceMutationId: string, fileRevision: string) {
-  state.file = null;
-  state.assetUrl = {
-    _tag: "Success",
-    url: "/assets/report.docx",
-    expiresAt: Number.MAX_SAFE_INTEGER,
-    fileRevision,
-  };
-  return filePreview("report.docx", workspaceMutationId);
-}
-
-function deepActiveElement() {
-  let active = document.activeElement;
-  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-  return active;
-}
-
-describe("source file focus", () => {
-  it("hands panel focus to the file's editor, which owns mod+f", async () => {
-    using _settings = setup();
-    const style = document.createElement("style");
-    style.textContent = appCss;
-    document.head.append(style);
-    using _style = { [Symbol.dispose]: () => style.remove() };
-    await preloadHighlighter({ themes: Object.values(DEFAULT_THEMES), langs: ["typescript"] });
-    const panel = () => (
-      <div {...workspaceAreaProps("panel", 1, "Workspace panel")}>
-        <div data-right-panel-surface-content>{filePreview("server.ts")}</div>
-      </div>
-    );
-    const editorHasFocus = () => expect(deepActiveElement()?.matches("[data-content]")).toBe(true);
-
-    await using screen = await render(panel());
-    const focus = createWorkspaceFocusController(document);
-    using _focus = { [Symbol.dispose]: focus.dispose };
-    expect(focus.focus("panel")).toBe(true);
-    state.file = {
-      relativePath: "server.ts",
-      contents: "const server = 1;\n",
-      byteLength: 18,
-      truncated: false,
-    };
-    await screen.rerender(panel());
-    await vi.waitFor(editorHasFocus);
-    await userEvent.keyboard("x");
-    await vi.waitFor(() => expect(deepActiveElement()?.textContent).toContain("xconst server"));
-
-    (deepActiveElement() as HTMLElement).blur();
-    expect(focus.focus("panel", false)).toBe(true);
-    await vi.waitFor(editorHasFocus);
-    await userEvent.keyboard(
-      isMacPlatform(navigator.platform) ? "{Meta>}f{/Meta}" : "{Control>}f{/Control}",
-    );
-    await vi.waitFor(() => expect(deepActiveElement()).toBeInstanceOf(HTMLInputElement));
-
-    const findField = deepActiveElement() as HTMLInputElement;
-    await userEvent.keyboard("server");
-    findField.blur();
-    expect(focus.focus("panel", false)).toBe(true);
-    await vi.waitFor(editorHasFocus);
-    const editor = deepActiveElement() as HTMLElement;
-    await userEvent.keyboard("ab");
-    await vi.waitFor(() => expect(editor.textContent).toContain("xabconst server"));
-    expect(findField.value).toBe("server");
-    editorHasFocus();
-  });
-
-  it("does not undo a reload from disk back over the reloaded file", async () => {
-    using _settings = setup();
-    await preloadHighlighter({ themes: Object.values(DEFAULT_THEMES), langs: ["typescript"] });
-    const file = (contents: string) => {
-      state.file = {
-        relativePath: "server.ts",
-        contents,
-        byteLength: contents.length,
-        truncated: false,
-      };
-      return filePreview("server.ts");
-    };
-    const editor = () =>
-      [...document.querySelectorAll("*")]
-        .map((element) => element.shadowRoot?.querySelector<HTMLElement>("[data-content]"))
-        .find((content) => content != null);
-
-    await using screen = await render(file("const server = 1;\n"));
-    await vi.waitFor(() => expect(editor()?.textContent).toContain("server = 1"));
-    await screen.rerender(file("const server = 2;\n"));
-    await vi.waitFor(() => expect(editor()?.textContent).toContain("server = 2"));
-
-    editor()!.focus();
-    await userEvent.keyboard(
-      isMacPlatform(navigator.platform) ? "{Meta>}z{/Meta}" : "{Control>}z{/Control}",
-    );
-    expect(state.optimistic?.contents ?? "const server = 2;\n").toBe("const server = 2;\n");
-    expect(editor()?.textContent).toContain("server = 2");
-  });
-
-  it("does not rewrite a file with mixed line endings reloaded from disk", async () => {
-    using _settings = setup();
-    await preloadHighlighter({ themes: Object.values(DEFAULT_THEMES), langs: ["typescript"] });
-    const file = (contents: string) => {
-      state.file = {
-        relativePath: "server.ts",
-        contents,
-        byteLength: contents.length,
-        truncated: false,
-      };
-      return filePreview("server.ts");
-    };
-    const editor = () =>
-      [...document.querySelectorAll("*")]
-        .map((element) => element.shadowRoot?.querySelector<HTMLElement>("[data-content]"))
-        .find((content) => content != null);
-
-    await using screen = await render(file("const server = 1;\n"));
-    await vi.waitFor(() => expect(editor()?.textContent).toContain("server = 1"));
-    // The editor reports one line ending for the whole file.
-    await screen.rerender(file("const server = 2;\r\nconst port = 3;\n"));
-    await vi.waitFor(() => expect(editor()?.textContent).toContain("port = 3"));
-    expect(state.optimistic).toBeNull();
-  });
-
-  it("drops a comment draft whose line a reload from disk removed, so lines can be commented again", async () => {
-    using _settings = setup();
-    await preloadHighlighter({ themes: Object.values(DEFAULT_THEMES), langs: ["typescript"] });
-    const file = (contents: string) => {
-      state.file = {
-        relativePath: "server.ts",
-        contents,
-        byteLength: contents.length,
-        truncated: false,
-      };
-      return filePreview("server.ts");
-    };
-    const lineNumber = (line: number) =>
-      [...document.querySelectorAll("*")]
-        .map((element) =>
-          element.shadowRoot?.querySelector<HTMLElement>(`[data-column-number="${line}"]`),
-        )
-        .find((cell) => cell != null);
-
-    await using screen = await render(file("const a = 1;\nconst b = 2;\nconst c = 3;\n"));
-    await vi.waitFor(() => expect(lineNumber(3)).toBeDefined());
-    await userEvent.click(lineNumber(3)!);
-    await screen.getByRole("textbox", { name: "Comment on lines L3" }).fill("Unsent note");
-
-    await screen.rerender(file("const a = 1;\n"));
-    await vi.waitFor(() => expect(lineNumber(3)).toBeUndefined());
-    await userEvent.click(lineNumber(1)!);
-    await expect
-      .element(screen.getByRole("textbox", { name: "Comment on lines L1" }))
-      .toBeInTheDocument();
-  });
-});
 
 describe("source file scroll", () => {
   it("returns a file tab to where it was scrolled after another file was shown", async () => {
@@ -515,7 +315,7 @@ describe("source file scroll", () => {
       const rows = () => shadowRoot()?.querySelectorAll<HTMLElement>("[data-line]") ?? [];
       await vi.waitFor(() =>
         expect(
-          shadowRoot()?.querySelector('[data-content][contenteditable="true"]'),
+          shadowRoot()?.querySelector('[data-content]:not([contenteditable="true"])'),
         ).not.toBeNull(),
       );
 
@@ -528,6 +328,12 @@ describe("source file scroll", () => {
             expect(
               [...rows()].some((row) => row.getAttribute("data-line") === String(startLine)),
             ).toBe(true),
+          );
+        }
+        if (direction === "down") {
+          scroller.scrollTop = (initialScrollLine - 1) * rows()[0]!.getBoundingClientRect().height;
+          await vi.waitFor(() =>
+            expect(shadowRoot()?.querySelector(`[data-line="${initialScrollLine}"]`)).toBeTruthy(),
           );
         }
         const target = [...rows()].find(
@@ -558,7 +364,7 @@ describe("source file scroll", () => {
         });
 
       const startX = direction === "up" ? startRect.left + 140 : startRect.left + 2;
-      // The editor records the drag anchor on the press's selectionchange; drag only after it.
+      // The viewer records the drag anchor on the press's selectionchange; drag only after it.
       const anchored = new Promise((resolve) =>
         document.addEventListener("selectionchange", resolve, { once: true }),
       );
@@ -573,8 +379,8 @@ describe("source file scroll", () => {
           ? firstMounted >= targetFirstMounted
           : firstMounted <= targetFirstMounted;
       };
-      for (let step = 0; step < 20 && !reachedTarget(); step++) {
-        scroller.scrollTop += (direction === "down" ? 20 : -20) * startRect.height;
+      for (let step = 0; step < 80 && !reachedTarget(); step++) {
+        scroller.scrollTop += (direction === "down" ? 5 : -5) * startRect.height;
         await vi.waitFor(() => {
           const topLine = String(Math.floor(scroller.scrollTop / startRect.height) + 1);
           expect([...rows()].some((row) => row.getAttribute("data-line") === topLine)).toBe(true);
@@ -584,7 +390,9 @@ describe("source file scroll", () => {
       expect(reachedTarget()).toBe(true);
       await mouse("mouseReleased", startRect.left + 80, outsideEdgeY);
 
-      const overlayRanges = shadowRoot()!.querySelectorAll("[data-selection-range]");
+      const overlayRanges = document
+        .getSelection()!
+        .getComposedRanges({ shadowRoots: [shadowRoot()!] });
       expect(overlayRanges.length).toBeGreaterThan(0);
 
       const clipboardData = new DataTransfer();
@@ -605,7 +413,7 @@ describe("source file scroll", () => {
   );
 });
 
-describe("rendered Markdown task saves", () => {
+describe("read-only Markdown tasks", () => {
   it("renders the whole file of a truncated read, read-only", async () => {
     using _settings = setup();
     state.assetUrl = {
@@ -628,11 +436,10 @@ describe("rendered Markdown task saves", () => {
     const checkbox = screen.container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     expect(checkbox.disabled).toBe(true);
     await act(async () => checkbox.click());
-    expect(state.optimistic).toBeNull();
     expect(state.writeFile).not.toHaveBeenCalled();
   });
 
-  it("still toggles and saves tasks from a complete read", async () => {
+  it("keeps tasks read-only on a complete read", async () => {
     using _settings = setup();
     await using screen = await render(markdownPreview(false));
     // The virtualized list mounts its pieces after measuring the viewport.
@@ -640,43 +447,10 @@ describe("rendered Markdown task saves", () => {
     using _timers = fakeTimers();
     const checkbox = screen.container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     expect(checkbox).not.toBeNull();
-    expect(checkbox.disabled).toBe(false);
+    expect(checkbox.disabled).toBe(true);
     await act(async () => checkbox.click());
     await vi.advanceTimersByTimeAsync(500);
-    expect(state.writeFile).toHaveBeenCalledExactlyOnceWith({
-      environmentId,
-      input: {
-        cwd: "/workspace",
-        relativePath: "tasks.md",
-        contents: "- [x] Keep the rest of this file\n",
-      },
-    });
-  });
-});
-
-describe("workspace document previews", () => {
-  it("keeps an unchanged document loaded when another workspace change lands", async () => {
-    using _settings = setup();
-    await using screen = await render(documentPreview("mutation-1", "revision-1"));
-    const preview = screen.getByTestId("office-preview");
-    await expect.element(preview).toHaveTextContent("/assets/report.docx?mint=1");
-    const loaded = preview.element();
-
-    await screen.rerender(documentPreview("mutation-2", "revision-1"));
-
-    expect(state.mintUrl, "an unchanged document re-minted its URL").toHaveBeenCalledOnce();
-    expect(screen.container.contains(loaded), "an unchanged document was remounted").toBe(true);
-  });
-
-  it("loads the new bytes when the document itself changes", async () => {
-    using _settings = setup();
-    await using screen = await render(documentPreview("mutation-1", "revision-1"));
-    const preview = screen.getByTestId("office-preview");
-    await expect.element(preview).toHaveTextContent("/assets/report.docx?mint=1");
-
-    await screen.rerender(documentPreview("mutation-2", "revision-2"));
-
-    await expect.element(preview).toHaveTextContent("/assets/report.docx?mint=2");
+    expect(state.writeFile).not.toHaveBeenCalled();
   });
 });
 
@@ -690,13 +464,11 @@ describe("workspace browser preview refresh", () => {
     },
   ])("$label", async ({ relativePath, workspaceMutationId, withFileRevision }) => {
     using _settings = setup();
-    using _native = vi.spyOn(navigator, "pdfViewerEnabled", "get").mockReturnValue(true);
-    localStorage.setItem("t3code.fileExplorerOpen", "true");
-    const isPdf = relativePath.endsWith(".pdf");
-    const mediaType = isPdf ? "application/pdf" : "text/html";
+
+    const mediaType = "text/html";
     const v1Url = `data:${mediaType},v1`;
     const v2Url = `data:${mediaType},v2`;
-    if (!isPdf) {
+    {
       state.file = {
         relativePath,
         contents: "<h1>v1</h1>",
@@ -725,8 +497,7 @@ describe("workspace browser preview refresh", () => {
 
     await vi.waitFor(() => expect(shownIframeSrc()?.startsWith(v2Url)).toBe(true));
     expect(seenRevisions.at(-1)).not.toBe(workspaceMutationId);
-    if (isPdf) expect(state.fileRefresh).not.toHaveBeenCalled();
-    else expect(state.fileRefresh).toHaveBeenCalledOnce();
+    expect(state.fileRefresh).toHaveBeenCalledOnce();
   });
 });
 

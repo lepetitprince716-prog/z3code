@@ -21,9 +21,6 @@ export function FileMarkdownPreview(props: {
   readonly workspaceMutationId: string | null;
   readonly className?: string;
   readonly extensions?: MarkdownExtensions | undefined;
-  readonly onTaskListChange?:
-    | ((input: { readonly markerOffset: number; readonly checked: boolean }) => void)
-    | undefined;
 }) {
   const imageBaseDir = fileMarkdownBaseDir(props.cwd, props.relativePath);
 
@@ -36,7 +33,6 @@ export function FileMarkdownPreview(props: {
       workspaceMutationId={props.workspaceMutationId}
       className={props.className ?? "mx-auto max-w-4xl px-6 py-5"}
       {...(props.extensions ? { extensions: props.extensions } : {})}
-      onTaskListChange={props.onTaskListChange}
     />
   );
 }
