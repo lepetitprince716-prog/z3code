@@ -110,14 +110,10 @@ const make = Effect.fn("resourceTelemetry.resourceMonitorBinary.make")(function*
   const path = yield* Path.Path;
   const platform = yield* HostProcess.Platform;
   const architecture = yield* HostProcess.Architecture;
-  const environment = yield* HostProcess.Environment;
   const linuxLibc = platform === "linux" ? yield* HostProcess.LinuxLibc : undefined;
   const executableName = binaryName(platform);
   const platformKey = resourceMonitorPlatformKey(platform, architecture);
   const rustTarget = resourceMonitorRustTarget(platform, architecture, linuxLibc);
-  const overrideCandidates = [environment.T3CODE_RESOURCE_MONITOR_PATH].filter(
-    (candidate): candidate is string => Boolean(candidate),
-  );
   const cargoOutputDirectories =
     rustTarget === undefined
       ? []
@@ -132,7 +128,7 @@ const make = Effect.fn("resourceTelemetry.resourceMonitorBinary.make")(function*
   ].flatMap((crateDirectory) =>
     cargoOutputDirectories.map((directory) => path.join(crateDirectory, directory, executableName)),
   );
-  const bundledCandidates =
+  const candidates =
     platformKey === undefined || rustTarget === undefined
       ? []
       : [
@@ -141,7 +137,7 @@ const make = Effect.fn("resourceTelemetry.resourceMonitorBinary.make")(function*
           path.resolve(import.meta.dirname, "../resource-monitor", executableName),
           ...sourceCandidates,
         ];
-  if (overrideCandidates.length === 0 && bundledCandidates.length === 0) {
+  if (candidates.length === 0) {
     return ResourceMonitorBinary.of({
       resolve: Effect.fail(
         new ResourceMonitorBinaryUnsupported({
@@ -151,8 +147,6 @@ const make = Effect.fn("resourceTelemetry.resourceMonitorBinary.make")(function*
       ),
     });
   }
-
-  const candidates = [...overrideCandidates, ...bundledCandidates];
 
   const resolve: ResourceMonitorBinary["Service"]["resolve"] = Effect.gen(function* () {
     for (const candidate of candidates) {
