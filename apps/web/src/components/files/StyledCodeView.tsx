@@ -1,13 +1,11 @@
 /* oxlint-disable eslint/no-restricted-imports -- This is the single styled adapter around Pierre's raw viewer. */
 import {
   CodeView,
-  type CodeViewHandle,
   type CodeViewProps,
   type ControlledCodeViewProps,
   type UncontrolledCodeViewProps,
 } from "@pierre/diffs/react";
 /* oxlint-enable eslint/no-restricted-imports */
-import type { Ref } from "react";
 
 import { DIFF_SURFACE_THEME_UNSAFE_CSS } from "~/lib/diffRendering";
 import { CodeHighlightWorkerPoolProvider } from "./CodeHighlightWorkerPoolProvider";
@@ -86,13 +84,11 @@ type StyledCodeViewProps<LAnnotation> = (
   | Omit<UncontrolledCodeViewProps<LAnnotation, undefined>, "options">
 ) & {
   readonly options?: StyledCodeViewOptions<LAnnotation>;
-  readonly viewerRef?: Ref<CodeViewHandle<LAnnotation, undefined>>;
   readonly unsafeCSSExtra?: string;
 };
 
 export function StyledCodeView<LAnnotation = undefined>({
   options,
-  viewerRef,
   className,
   unsafeCSSExtra,
   ...props
@@ -101,7 +97,6 @@ export function StyledCodeView<LAnnotation = undefined>({
     <CodeHighlightWorkerPoolProvider>
       <CodeView<LAnnotation>
         {...props}
-        {...(viewerRef ? { ref: viewerRef } : {})}
         className={
           className
             ? `diff-render-surface [--code-background:var(--background)] outline-none ${className}`
