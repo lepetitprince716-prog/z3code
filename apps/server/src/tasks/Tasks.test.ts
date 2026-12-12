@@ -235,12 +235,8 @@ describe("Tasks", () => {
         "in_progress",
         "--if-assignee",
       ]);
-      assert.deepStrictEqual(
-        Option.map(yield* tasks.findAssignment(threadId), (claim) =>
-          "state" in claim ? claim.state : undefined,
-        ),
-        Option.some("ended"),
-      );
+      const ended = Option.getOrThrow(yield* tasks.findAssignment(threadId));
+      assert.strictEqual("state" in ended ? ended.state : undefined, "ended");
     }).pipe(Effect.provide(withTasks(world, DIR)));
   });
 
@@ -416,12 +412,8 @@ describe("Tasks", () => {
       const beforeCompletion = world.calls.length;
       yield* tasks.handle(runStatus(second.threadId, "completed"));
       assert.deepStrictEqual(world.calls.slice(beforeCompletion), [["show", "demo-a1"]]);
-      assert.deepStrictEqual(
-        Option.map(yield* tasks.findAssignment(second.threadId), (claim) =>
-          "state" in claim ? claim.state : undefined,
-        ),
-        Option.some("ended"),
-      );
+      const ended = Option.getOrThrow(yield* tasks.findAssignment(second.threadId));
+      assert.strictEqual("state" in ended ? ended.state : undefined, "ended");
     }).pipe(Effect.provide(withTasks(world, DIR)));
   });
 });
