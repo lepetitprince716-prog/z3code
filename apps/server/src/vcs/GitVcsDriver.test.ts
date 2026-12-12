@@ -274,12 +274,20 @@ it.effect.each(["interrupt", "timeout", "success"] as const)(
           ),
         ),
       );
-      const packs = (yield* fs.readDirectory(path.join(objectDirectory, "pack"))).filter(
-        (name) => name.startsWith("tmp_pack_") && name !== "tmp_pack_other_operation",
+      // With core.fsyncMethod=batch, Git nests pack/ in a temporary bulk-fsync directory.
+      const packs = (yield* fs.readDirectory(objectDirectory, { recursive: true })).filter(
+        (entry) => {
+          const name = path.basename(entry);
+          return (
+            path.basename(path.dirname(entry)) === "pack" &&
+            name.startsWith("tmp_pack_") &&
+            name !== "tmp_pack_other_operation"
+          );
+        },
       );
       assert.strictEqual(packs.length, 1);
       assert.isAbove(
-        Number((yield* fs.stat(path.join(objectDirectory, "pack", packs[0]!))).size),
+        Number((yield* fs.stat(path.join(objectDirectory, packs[0]!))).size),
         1024 * 1024,
       );
       // An overlapping capture publishes the same large blob while the first
