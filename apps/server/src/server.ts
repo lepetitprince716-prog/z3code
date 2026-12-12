@@ -24,6 +24,7 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as KeepAwake from "./background/KeepAwake.ts";
+import * as NetworkGuardSettings from "./networkGuard/settingsHosts.ts";
 import * as ServerConfig from "./config.ts";
 
 import { withRootRequestSpans, withUntracedRequests } from "./http.ts";
@@ -386,6 +387,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   StorageCleanup.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
   DatabaseStorage.layer.pipe(Layer.provide(ProjectionMaintenance.layer)),
   KeepAwake.layer,
+  NetworkGuardSettings.layer,
   Layer.effectDiscard(
     Effect.gen(function* () {
       const service = yield* DelegatedTaskQuestionReactor.DelegatedTaskQuestionReactor;
