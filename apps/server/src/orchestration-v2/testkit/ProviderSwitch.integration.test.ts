@@ -3223,10 +3223,17 @@ describe("orchestration v2 provider switching", () => {
         assert.include(deliveredHistory, originalPrompt);
         assert.include(deliveredHistory, partialResponse);
         assert.include(deliveredHistory, `run-status=${status}`);
+        assert.include(
+          deliveredHistory,
+          `quoted from ${sourceSelection.instanceId}/${sourceSelection.model}`,
+        );
+        assert.include(deliveredHistory, "Keep your own style");
         if (native) {
           assert.equal(delivered.text, "Continue");
           assert.notInclude(deliveredHistory, '"text":"Continue"');
-          assert.include(deliveredHistory, '"role":"assistant"');
+          assert.notInclude(deliveredHistory, '"role":"assistant"');
+          assert.include(deliveredHistory, "[Historical assistant; assistant_message;");
+          assert.notInclude(deliveredHistory, '"type":"output_text"');
           assert.include(deliveredHistory, '"role":"user"');
           assert.equal(handoff?.delivery?.status, "injected");
         } else {
@@ -5240,6 +5247,9 @@ describe("orchestration v2 provider switching", () => {
         // The task belongs to the user's session; the scheduled side session never saw it.
         const wake = turns.find((turn) => turn.text.startsWith(`Delegated task ${taskId}`));
         assert.equal(wake?.nativeThreadId, turnFor("user-first")!.nativeThreadId);
+        assert.include(wake!.text, `Quoted from ${CLAUDE_MODEL_SELECTION.instanceId}`);
+        assert.include(wake!.text, "Keep your own style.");
+        assert.include(wake!.text, "done");
       }).pipe(
         Effect.provide(
           ProviderReplayHarness.layerWithRegistry(

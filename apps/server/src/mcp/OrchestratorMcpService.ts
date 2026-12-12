@@ -1,4 +1,5 @@
 import {
+  agentAuthor,
   CommandId,
   ProviderDriverKind,
   type RunId,
@@ -3291,6 +3292,7 @@ const make = Effect.gen(function* () {
                   ? undefined
                   : {
                       senderThreadId: scope.thread.threadId,
+                      senderModel: agentAuthor(parentRun.modelSelection),
                       messageId: stableMessageId({
                         scope,
                         requestKey: key,
@@ -3684,7 +3686,15 @@ const make = Effect.gen(function* () {
             operation: "thread-send",
           }),
           threadId: input.threadId,
-          ...(parent === undefined ? {} : { senderThreadId: parent.thread.id }),
+          ...(parent === undefined
+            ? {}
+            : {
+                senderThreadId: parent.thread.id,
+                senderModel: agentAuthor(
+                  ThreadManagementService.latestActiveRun(parent)?.modelSelection ??
+                    parent.thread.modelSelection,
+                ),
+              }),
           // A linked environment's agent has no thread here; the link names it.
           ...(parent === undefined && scope.client?.senderThread !== undefined
             ? { linkedSender: scope.client.senderThread }

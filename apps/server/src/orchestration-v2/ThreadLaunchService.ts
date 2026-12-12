@@ -6,6 +6,8 @@ import {
   DEFAULT_SERVER_SETTINGS,
   type ChatAttachment,
   type McpServerAllowlist,
+  type OrchestrationV2ConversationMessage,
+  messageSenderFields,
   type MessageId,
   type ModelSelection,
   type OrchestrationV2ThreadLaunchInput,
@@ -84,6 +86,7 @@ export interface ThreadLaunchInitialMessage {
   readonly messageId?: MessageId;
   readonly scheduledTaskId?: ScheduledTaskId;
   readonly senderThreadId?: ThreadId;
+  readonly senderModel?: OrchestrationV2ConversationMessage["senderModel"];
   readonly text: string;
   readonly attachments: ReadonlyArray<ChatAttachment>;
   readonly context?:
@@ -1260,9 +1263,7 @@ const make = Effect.gen(function* () {
                 ...(input.initialMessage.scheduledTaskId === undefined
                   ? {}
                   : { scheduledTaskId: input.initialMessage.scheduledTaskId }),
-                ...(input.initialMessage.senderThreadId === undefined
-                  ? {}
-                  : { senderThreadId: input.initialMessage.senderThreadId }),
+                ...messageSenderFields(input.initialMessage),
                 attachments: input.initialMessage.attachments,
                 ...(input.initialMessage.context ? { context: input.initialMessage.context } : {}),
                 ...(input.initialMessage.outputSchema === undefined

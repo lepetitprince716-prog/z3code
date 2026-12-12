@@ -215,12 +215,21 @@ const withSenderThread = (
   if (environmentId === undefined || threadId === undefined || title === undefined)
     return invocation;
   if (rest.length > 0) return invocation;
+  const [provider, model] =
+    request.headers[McpInvocationContext.SENDER_MODEL_HEADER]?.split("/") ?? [];
   let decoded: Option.Option<OrchestrationV2LinkedSender>;
   try {
     decoded = decodeSenderThread({
       environmentId: decodeURIComponent(environmentId),
       threadId: decodeURIComponent(threadId),
       title: decodeURIComponent(title),
+      ...(provider &&
+        model && {
+          author: {
+            providerInstanceId: decodeURIComponent(provider),
+            model: decodeURIComponent(model),
+          },
+        }),
     });
   } catch {
     return invocation;
@@ -716,22 +725,7 @@ const registerToolCall = Effect.fn("McpHttpServer.registerToolCall")(function* (
     McpInvocationContext.hiddenFromOutsideClients,
   );
   yield* server.addTool({
-    tool: new McpSchema.Tool({
-      name: McpToolExposure.TOOL_CALL,
-      description: "Call a tool by name. See tool_search for arguments.",
-      inputSchema: {
-        type: "object",
-        properties: {
-          name: { type: "string" },
-          arguments: { type: "object" },
-        },
-        required: ["name"],
-      },
-      annotations: {
-        readOnlyHint: false,
-        openWorldHint: false,
-      },
-    }),
+    tool: new McpSchema.Tool(McpToolExposure.toolCallDescriptor),
     annotations,
     handle: (payload) =>
       Effect.withFiber((fiber) => {

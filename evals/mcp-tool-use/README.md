@@ -39,6 +39,10 @@ Cases are JSON lines in `cases/`, one file per area. The case schema in `run.ts`
 
 Check that the case builds with `--dry-run --case <id>`. Then run it on the text before your fix, where it must fail, and on the text after, where it must pass.
 
+## Handoffs
+
+`cases/handoffs.ndjson` checks that a model keeps its voice after a provider switch, reports a result to the correct workstation, and distinguishes a proposal from a dispatch. Set `setup.handoff` to a transcript (`history`), a received `card`, or a `cardId` and `update`. The runner uses the same formatters as the server. Leave `prompt` empty to deliver the card on its own.
+
 ## Threads vs tasks cases
 
 `cases/threads-vs-tasks.ndjson` covers explicit thread requests, delegated and background work, lifecycle operations, child permissions, and ordinary code requests using words like "thread" and "task". The native-subagent case is Claude-only. All scenarios use authored Acme data.

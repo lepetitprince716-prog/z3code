@@ -130,6 +130,7 @@ it.layer(layerTest)("ContextHandoffService token cap", (it) => {
     Effect.gen(function* () {
       const service = yield* ContextHandoffService.ContextHandoffServiceV2;
       const replyText = "Detailed plan.\n".repeat(1_400);
+      const source = clearRun(RunId.make("run:source"), ThreadId.make("thread:legacy-context"), 1);
       const handoff = yield* service.prepareProviderHandoff({
         threadId: ThreadId.make("thread:legacy-context"),
         targetRunId: RunId.make("run:handoff"),
@@ -141,15 +142,24 @@ it.layer(layerTest)("ContextHandoffService token cap", (it) => {
         coveredRunOrdinals: { from: 1, to: 1 },
         createdAt: DateTime.makeUnsafe("2026-01-02T00:00:00.000Z"),
         strategy: "full_thread_summary",
+        runs: [source],
         items: [
           importedItem({ role: "user", id: "request", text: "Write a plan", ordinal: 1 }),
-          importedItem({ role: "assistant", id: "long-reply", text: replyText, ordinal: 2 }),
+          {
+            ...importedItem({ role: "assistant", id: "long-reply", text: replyText, ordinal: 2 }),
+            runId: source.id,
+          },
         ],
       });
       assert.deepEqual(
         handoff.history?.messages.map((message) => message.text),
         ["Write a plan", replyText],
       );
+      assert.isUndefined(handoff.history?.messages[0]?.author);
+      assert.deepEqual(handoff.history?.messages[1]?.author, {
+        providerInstanceId: source.providerInstanceId,
+        model: source.modelSelection.model,
+      });
       assert.equal(handoff.history?.omittedItems, 0);
     }),
   );

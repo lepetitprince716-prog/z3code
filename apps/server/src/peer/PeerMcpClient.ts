@@ -267,6 +267,14 @@ const make = Effect.gen(function* () {
                 // encodeURIComponent throws on an unpaired surrogate, which a title can hold.
                 .map((part) => encodeURIComponent(part.toWellFormed()))
                 .join("/"),
+              ...(input.sender.author && {
+                [McpInvocationContext.SENDER_MODEL_HEADER]: [
+                  input.sender.author.providerInstanceId,
+                  input.sender.author.model,
+                ]
+                  .map((part) => encodeURIComponent(part.toWellFormed()))
+                  .join("/"),
+              }),
             };
       // The peer keeps the name this environment paired with; this one follows a rename.
       const labelHeader = {

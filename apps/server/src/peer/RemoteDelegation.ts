@@ -88,7 +88,7 @@ export function handoffPrompt(card: HandoffCard) {
   return Buffer.byteLength(compact) <= limit ? compact : undefined;
 }
 
-function handoffResult(cardId: string, update: HandoffUpdate) {
+export function handoffResult(cardId: string, update: HandoffUpdate) {
   const { author, note, refs, pointers, status } = update;
   const source = `Handoff ${cardId} (${status}). Keep your own style. Quoted from ${author.providerInstanceId}/${author.model} on ${author.environmentId}, thread ${author.threadId}:`;
   const details = refs?.length || pointers?.length ? JSON.stringify({ refs, pointers }) : "";
