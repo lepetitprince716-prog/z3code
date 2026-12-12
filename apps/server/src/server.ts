@@ -432,6 +432,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
           Layer.mergeAll(
             BeadsTasks.layer.pipe(Layer.provide(ProcessRunner.layer)),
             TaskAssignments.layer,
+            T3ProjectFileLoader.layer,
             ProjectionStoreV2.layer,
           ),
         ),

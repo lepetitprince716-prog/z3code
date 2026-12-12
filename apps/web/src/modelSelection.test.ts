@@ -11,6 +11,7 @@ import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { deriveEffectiveComposerModelState } from "./composerDraftStore";
 import { getComposerProviderState } from "./components/chat/composerProviderState";
 import { resolveComposerProviderSelection } from "./components/ChatView.logic";
+import { scheduledTaskDefaultModel } from "./components/settings/scheduledTasksSettings.logic";
 import {
   deriveProviderInstanceEntries,
   isProviderInstancePickerReady,
@@ -76,6 +77,27 @@ function settingsWithProviderInstances(): UnifiedSettings {
 }
 
 describe("instance-scoped model selection", () => {
+  it("keeps a task's saved agent before its first check without guessing an unchecked default", () => {
+    const snapshot = {
+      ...provider({
+        instanceId: "studio",
+        provider: ProviderDriverKind.make("acpRegistry"),
+        models: ["default"],
+      }),
+      installed: false,
+      status: "warning",
+      auth: { status: "unknown" },
+    } as const;
+    const saved = createModelSelection(snapshot.instanceId, "studio-mini");
+    const settings = { ...DEFAULT_UNIFIED_SETTINGS, defaultModelSelection: saved };
+    const pending = deriveProviderInstanceEntries([{ ...snapshot, awaitingFirstCheck: true }]);
+    expect(scheduledTaskDefaultModel(settings, null, pending)).toEqual(saved);
+    expect(scheduledTaskDefaultModel(DEFAULT_UNIFIED_SETTINGS, null, pending)).toBeNull();
+    expect(
+      scheduledTaskDefaultModel(settings, null, deriveProviderInstanceEntries([snapshot])),
+    ).toBeNull();
+  });
+
   it("offers the saved model before the CLI reports a complete catalog", () => {
     const snapshot = provider({
       instanceId: "studio",
