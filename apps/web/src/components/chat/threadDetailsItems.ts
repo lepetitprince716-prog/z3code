@@ -15,6 +15,11 @@ export const THREAD_DETAILS_ITEMS = [
     defaultVisible: true,
   },
   {
+    id: "jobs",
+    label: msg({ context: "thread details item: long commands the agent started" })`Jobs`,
+    defaultVisible: true,
+  },
+  {
     id: "browser",
     label: msg({ context: "thread details item: the agent's ego lite pages" })`Browser pages`,
     defaultVisible: true,
@@ -91,6 +96,11 @@ export const THREAD_DETAILS_BLOCKS = [
     id: "servers",
     group: null,
     label: msg({ context: "thread details item: running dev servers" })`Servers`,
+  },
+  {
+    id: "jobs",
+    group: null,
+    label: msg({ context: "thread details item: long commands the agent started" })`Jobs`,
   },
   {
     id: "browser",

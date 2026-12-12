@@ -7,6 +7,7 @@ import {
   liveThoughtLine,
   resolveWorkEntryToolPresentation,
   summarizeToolGroup,
+  systemNoticeText,
   toolItemForDisplay,
   type WorkLogPresentationEntry,
   workEntryIndicatesToolFailure,
@@ -156,6 +157,42 @@ describe("resolveWorkEntryToolPresentation", () => {
       toolData: { output: { taskId: "child", status: "failed", summary: "command not found" } },
     };
     expect(workEntryDisplayIndicatesToolFailure(childFailure)).toBe(false);
+  });
+});
+
+describe("systemNoticeText", () => {
+  const notice = (
+    codeMode?: Extract<OrchestrationV2TurnItem, { type: "system_notice" }>["codeMode"],
+  ): Extract<OrchestrationV2TurnItem, { type: "system_notice" }> => ({
+    id: TurnItemId.make("notice"),
+    threadId: ThreadId.make("thread"),
+    runId: null,
+    nodeId: null,
+    providerThreadId: null,
+    providerTurnId: null,
+    nativeItemRef: null,
+    parentItemId: null,
+    ordinal: 1,
+    status: "completed",
+    title: null,
+    startedAt: null,
+    completedAt: null,
+    updatedAt: DateTime.makeUnsafe("2026-12-01T00:00:00Z"),
+    type: "system_notice",
+    message: "Server text",
+    ...(codeMode === undefined ? {} : { codeMode }),
+  });
+
+  it.each([
+    [undefined, "Server text"],
+    [{ state: "active" as const }, "Code Mode is on: Claude can write code that calls its tools."],
+    [
+      { state: "refused" as const, reason: "Code Mode isn't available." },
+      "Code Mode is off. Claude Code says: Code Mode isn't available.",
+    ],
+    [{ state: "unconfirmed" as const }, "Claude Code did not confirm Code Mode for this session."],
+  ])("writes a Code Mode notice from its state: %j", (codeMode, expected) => {
+    expect(systemNoticeText(notice(codeMode))).toBe(expected);
   });
 });
 

@@ -88,6 +88,23 @@ export function contextCompactionLabel(item: CompactionLabelItem, resolve: M = m
     : resolve(msg("Context compacted"));
 }
 
+/** A notice's text; a Code Mode notice is written here so it follows the user's language. */
+export function systemNoticeText(
+  item: Extract<OrchestrationV2TurnItem, { type: "system_notice" }>,
+  resolve: M = mFallback,
+): string {
+  switch (item.codeMode?.state) {
+    case undefined:
+      return item.message;
+    case "active":
+      return resolve(msg("Code Mode is on: Claude can write code that calls its tools."));
+    case "refused":
+      return resolve(msg`Code Mode is off. Claude Code says: ${{ reason: item.codeMode.reason }}`);
+    case "unconfirmed":
+      return resolve(msg("Claude Code did not confirm Code Mode for this session."));
+  }
+}
+
 export interface WorkLogPresentationEntry {
   readonly questionAnswer?: import("@t3tools/contracts").UserInputAttachmentAnswerPayload;
   readonly id: string;
@@ -659,7 +676,6 @@ function summaryActionPriority(action: ToolGroupAction | T3McpToolSummaryAction)
     case "thread-create":
     case "thread-send":
     case "thread-interrupt":
-    case "workflow-stop":
     case "background-wait":
     case "schedule-create":
     case "schedule-update":
@@ -680,7 +696,6 @@ function summaryActionPriority(action: ToolGroupAction | T3McpToolSummaryAction)
     case "project-update":
     case "project-delete":
     case "environment-update":
-    case "theme-set":
     case "attachment-prepare":
     case "attachment-discard":
     case "attachment-send":

@@ -1425,56 +1425,65 @@ describe("PiAdapterV2", () => {
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
   );
 
-  it.effect.each(["session", "process"] as const)("cleans up detached work on Pi %s exit", (exit) =>
-    Effect.gen(function* () {
-      const fake = yield* makeFakePi;
-      const exited = yield* Deferred.make<ChildProcessSpawner.ExitCode>();
-      const scopeStopped = yield* Deferred.make<void>();
-      let processReleased = false;
-      const stopped: Array<{ unit: string; processReleased: boolean }> = [];
-      yield* Effect.gen(function* () {
-        yield* openRuntime({
-          ...fake,
-          spawner: ChildProcessSpawner.make((command) =>
-            Effect.acquireRelease(
-              fake.spawner
-                .spawn(command)
-                .pipe(
+  it.effect.each(["session", "process"] as const)(
+    "records the Pi leader and releases it on %s exit even with an inherited pipe",
+    (exit) =>
+      Effect.gen(function* () {
+        const fake = yield* makeFakePi;
+        const exited = yield* Deferred.make<ChildProcessSpawner.ExitCode>();
+        const leaders: Array<number> = [];
+        let processReleased = false;
+        yield* Effect.gen(function* () {
+          const adapter = yield* makeAdapter({
+            ...fake,
+            spawner: ChildProcessSpawner.make((command) =>
+              Effect.acquireRelease(
+                fake.spawner.spawn(command).pipe(
                   Effect.map((child) =>
-                    ChildProcessSpawner.makeHandle({ ...child, exitCode: Deferred.await(exited) }),
+                    ChildProcessSpawner.makeHandle({
+                      ...child,
+                      exitCode: Deferred.await(exited),
+                    }),
                   ),
                 ),
-              () =>
-                Effect.sync(() => {
-                  processReleased = true;
-                }),
+                () =>
+                  Effect.sync(() => {
+                    processReleased = true;
+                  }),
+              ),
             ),
-          ),
-        });
-        assert.deepStrictEqual(stopped, []);
-        if (exit === "process") {
-          // Stdout stays open as it would for a child holding the inherited pipe.
-          yield* Deferred.succeed(exited, ChildProcessSpawner.ExitCode(19));
-          yield* Deferred.await(scopeStopped);
-          assert.isFalse(processReleased);
-        }
-      }).pipe(
-        Effect.scoped,
-        Effect.provideService(AgentScope, {
-          ...AgentScope.defaultValue(),
-          wrap: ({ command, args }) =>
-            Effect.succeed({ command, args, unit: "z3code-pi-test.scope" }),
-          stop: (unit) =>
-            Effect.sync(() => void stopped.push({ unit, processReleased })).pipe(
-              Effect.andThen(Deferred.succeed(scopeStopped, undefined)),
-              Effect.asVoid,
-            ),
-        }),
-      );
-      assert.deepStrictEqual(stopped, [
-        { unit: "z3code-pi-test.scope", processReleased: exit === "session" },
-      ]);
-    }).pipe(Effect.provide(layerTest)),
+          });
+          const runtime = yield* adapter.openSession({
+            threadId: THREAD_ID,
+            providerSessionId: SESSION_ID,
+            modelSelection: modelSelection("default"),
+            runtimePolicy,
+            onProcessStarted: (pid) =>
+              Effect.sync(() => {
+                leaders.push(pid);
+              }),
+          });
+          yield* runtime.ensureThread({
+            threadId: THREAD_ID,
+            modelSelection: modelSelection("default"),
+            runtimePolicy,
+          });
+          assert.deepStrictEqual(leaders, [FAKE_PID]);
+          if (exit === "process") {
+            // Stdout stays open as it would for a child holding the inherited pipe.
+            yield* Deferred.succeed(exited, ChildProcessSpawner.ExitCode(19));
+            yield* runtime.events.pipe(Stream.runDrain);
+          }
+        }).pipe(
+          Effect.scoped,
+          Effect.provideService(AgentScope, {
+            ...AgentScope.defaultValue(),
+            wrap: ({ command, args }) =>
+              Effect.succeed({ command, args, unit: "z3code-pi-test.scope" }),
+          }),
+        );
+        assert.isTrue(processReleased);
+      }).pipe(Effect.provide(layerTest)),
   );
 
   it.effect("ends the session as stopped when Pi exits while no turn is running", () =>

@@ -23,7 +23,6 @@ import { EnvironmentToolkit } from "./toolkits/environment/tools.ts";
 import { MessageToolkit } from "./toolkits/message/tools.ts";
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
-import { ThemeToolkit } from "./toolkits/theme/tools.ts";
 import { ThreadToolkit } from "./toolkits/thread/tools.ts";
 import { ToolSearchToolkit } from "./toolkits/toolSearch/tools.ts";
 import { WorktreeToolkit } from "./toolkits/worktree/tools.ts";
@@ -178,7 +177,6 @@ it("only dispatch and its companion tools take workstation targets", () => {
     ...MessageToolkit.tools,
     ...OrchestratorToolkit.tools,
     ...ProjectToolkit.tools,
-    ...ThemeToolkit.tools,
     ...ThreadToolkit.tools,
     ...ToolSearchToolkit.tools,
     ...WorktreeToolkit.tools,

@@ -619,6 +619,39 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("caffeinate sleep prevent stay awake power laptop lid inhibit")],
   },
   {
+    id: "lid-sleep",
+    title: msg("Run with the lid closed"),
+    to: "/settings/maintenance",
+    scope: "environment-defaults",
+    searchTerms: [msg("MacBook closed lid sleep pmset sudo")],
+  },
+  {
+    id: "session-hibernate",
+    title: msg("Hibernate idle agents"),
+    to: "/settings/maintenance",
+    scope: "environment-defaults",
+    searchTerms: [msg("session sleep timeout idle minutes")],
+  },
+  {
+    id: "warm-session-limit",
+    title: msg("Limit warm sessions"),
+    to: "/settings/maintenance",
+    scope: "environment-defaults",
+  },
+  {
+    id: "session-memory-pressure",
+    title: msg("Hibernate under memory pressure"),
+    to: "/settings/maintenance",
+    scope: "environment-defaults",
+  },
+  {
+    id: "free-memory-now",
+    title: msg("Free memory now"),
+    to: "/settings/maintenance",
+    scope: "environment-defaults",
+    searchTerms: [msg("hibernate RAM orphan processes")],
+  },
+  {
     id: "background-activity",
     title: msg("Background activity"),
     to: "/settings/maintenance",
@@ -671,6 +704,13 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Terminal close confirmation"),
     to: "/settings/general",
     searchTerms: ["ask before delete stop process shell console history"],
+  },
+  {
+    id: "generate-thread-titles",
+    title: msg("Generate thread titles"),
+    to: "/settings/threads",
+    scope: "project-defaults",
+    searchTerms: [msg("local first message automatic thread names")],
   },
   {
     id: "text-generation-model",

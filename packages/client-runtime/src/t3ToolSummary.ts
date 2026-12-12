@@ -153,29 +153,6 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
-    case "workflow-stop": {
-      const count = countEntities(entityIds("subagentId"));
-      label = done
-        ? resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Requested stops for ${{ count }} workflow`,
-                other: part`Requested stops for ${{ count }} workflows`,
-              },
-            )}`,
-          )
-        : resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Tried to stop ${{ count }} workflow`,
-                other: part`Tried to stop ${{ count }} workflows`,
-              },
-            )}`,
-          );
-      break;
-    }
     case "task-cancel": {
       const count = countEntities(entityIds("taskId"));
       label = done
@@ -1114,52 +1091,6 @@ export function summarizeT3ToolCalls(
               {
                 one: part`Tried to update environment preferences ${{ count }} time`,
                 other: part`Tried to update environment preferences ${{ count }} times`,
-              },
-            )}`,
-          );
-      break;
-    }
-    case "theme-read": {
-      const count = selected.length;
-      label = done
-        ? resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Checked themes ${{ count }} time`,
-                other: part`Checked themes ${{ count }} times`,
-              },
-            )}`,
-          )
-        : resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Tried to check themes ${{ count }} time`,
-                other: part`Tried to check themes ${{ count }} times`,
-              },
-            )}`,
-          );
-      break;
-    }
-    case "theme-set": {
-      const count = selected.length;
-      label = done
-        ? resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Set the theme ${{ count }} time`,
-                other: part`Set the theme ${{ count }} times`,
-              },
-            )}`,
-          )
-        : resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Tried to set the theme ${{ count }} time`,
-                other: part`Tried to set the theme ${{ count }} times`,
               },
             )}`,
           );

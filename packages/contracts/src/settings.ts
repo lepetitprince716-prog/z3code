@@ -35,6 +35,7 @@ import { ThinkingTranslationMode } from "./thinkingTranslation.ts";
 import { ProjectScript, type ProjectMutation } from "./project.ts";
 import { DEFAULT_TASK_SETTINGS, TaskSettings } from "./tasks/beadsTasks.ts";
 import { DEFAULT_RUNTIME_MODE, RuntimeMode } from "./providerPolicy.ts";
+import { SessionLifecycleSettings, SessionLifecycleSettingsPatch } from "./sessionLifecycle.ts";
 import {
   ProviderInstanceEnvironmentVariableName,
   ProviderInstanceConfig,
@@ -609,9 +610,25 @@ export const ClaudeSettings = makeProviderSettingsSchema(
         },
       }),
     ),
+    codeMode: Schema.Boolean.pipe(
+      Schema.withDecodingDefault(Effect.succeed(false)),
+      Schema.annotateKey({
+        title: "Code Mode",
+        description:
+          "Experimental. Claude writes code that calls its tools instead of calling them one at a time, where Claude Code allows it. A thread started with it on needs it on to continue.",
+        providerSettingsForm: { control: "switch", clearWhenEmpty: "omit" },
+      }),
+    ),
   },
   {
-    order: ["binaryPath", "homePath", "autoCompactWindow", "idleCompaction", "launchArgs"],
+    order: [
+      "binaryPath",
+      "homePath",
+      "autoCompactWindow",
+      "idleCompaction",
+      "codeMode",
+      "launchArgs",
+    ],
   },
 );
 export type ClaudeSettings = typeof ClaudeSettings.Type;
@@ -912,6 +929,7 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
   "thinMode",
   "defaultProjectScripts",
   "textGenerationModelSelection",
+  "generateThreadTitles",
   "threadTitleInstructions",
   "sourceControlWritingStyle",
   "branchNamePrefix",
@@ -936,6 +954,7 @@ export const ProjectSettingsOverrides = Schema.Struct({
   thinMode: Schema.optionalKey(Schema.Boolean),
   defaultProjectScripts: Schema.optionalKey(Schema.Array(ProjectScript)),
   textGenerationModelSelection: Schema.optionalKey(ModelSelection),
+  generateThreadTitles: Schema.optionalKey(Schema.Boolean),
   threadTitleInstructions: Schema.optionalKey(TrimmedString),
   sourceControlWritingStyle: Schema.optionalKey(SourceControlWritingStyleSetting),
   branchNamePrefix: Schema.optionalKey(TrimmedString),
@@ -1201,6 +1220,7 @@ export const ServerSettings = Schema.Struct({
       }),
     ),
   ),
+  generateThreadTitles: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   threadTitleInstructions: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   thinkingTranslation: ThinkingTranslationMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("off" as const)),
@@ -1215,6 +1235,7 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
   observability: ObservabilitySettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+  sessionLifecycle: SessionLifecycleSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   textGenerators: Schema.Record(ProviderInstanceId, TextGeneratorConfig).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
@@ -1258,6 +1279,7 @@ const ENCODED_DEFAULT_SERVER_SETTINGS = encodeServerSettingsJson(
 const SPARSE_NESTED_SETTINGS_KEYS: ReadonlySet<string> = new Set([
   "storageCleanup",
   "observability",
+  "sessionLifecycle",
   "sourceControlWritingStyle",
 ]);
 
@@ -1748,6 +1770,7 @@ export const ServerSettingsPatch = Schema.Struct({
   thinMode: Schema.optionalKey(Schema.Boolean),
   addProjectBaseDirectory: Schema.optionalKey(TrimmedString),
   textGenerationModelSelection: Schema.optionalKey(ModelSelectionPatch),
+  generateThreadTitles: Schema.optionalKey(Schema.Boolean),
   threadTitleInstructions: Schema.optionalKey(TrimmedString),
   branchNamePrefix: Schema.optionalKey(TrimmedString),
   sourceControlWritingStyle: Schema.optionalKey(
@@ -1763,6 +1786,7 @@ export const ServerSettingsPatch = Schema.Struct({
       otlpLogsUrl: Schema.optionalKey(OtlpEndpointSetting),
     }),
   ),
+  sessionLifecycle: Schema.optionalKey(SessionLifecycleSettingsPatch),
   // Replace whole maps to avoid half-merged driver configs.
   providerInstances: Schema.optionalKey(Schema.Record(ProviderInstanceId, ProviderInstanceConfig)),
   // Merge per source to avoid racing other edits; null removes an entry.

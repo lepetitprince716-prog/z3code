@@ -39,12 +39,11 @@ const readRecord = (recordPath: string) => {
 
 export const ProviderProcesses = Context.Reference<{
   readonly register?: (pid: number) => () => void;
-  readonly hasOtherLiveOwner: boolean;
-}>("t3/process/ProviderProcesses", { defaultValue: () => ({ hasOtherLiveOwner: false }) });
+}>("t3/process/ProviderProcesses", { defaultValue: () => ({}) });
 
 const make = Effect.gen(function* () {
   const platform = yield* HostProcess.Platform;
-  if (platform !== "linux") return { hasOtherLiveOwner: false };
+  if (platform !== "linux") return {};
   const { stateDir } = yield* ServerConfig.ServerConfig;
   const processLauncher = yield* ProcessLauncher.ProcessLauncher;
   const runSync = Effect.runSyncWith(yield* Effect.context<never>());
@@ -58,8 +57,13 @@ const make = Effect.gen(function* () {
       return undefined;
     return { ...observed, startTime: `${boot}:${observed.startTime}` };
   };
-  const matches = (expected: typeof ProcessIdentity.Type) =>
-    identity(expected.pid)?.startTime === expected.startTime;
+  const matches = (expected: typeof ProcessIdentity.Type & { readonly pgid?: number }) => {
+    const observed = identity(expected.pid);
+    return (
+      observed?.startTime === expected.startTime &&
+      (expected.pgid === undefined || observed.pgid === expected.pgid)
+    );
+  };
   const kill = (survivor: typeof ProcessIdentity.Type) => {
     try {
       controller.signalProcess(survivor.pid, "SIGKILL");
@@ -87,11 +91,6 @@ const make = Effect.gen(function* () {
     NodeFS.renameSync(pendingPath, recordPath);
     return () => NodeFS.rmSync(recordPath, { force: true });
   };
-  // Publish the server identity even before its first provider. Another server
-  // using this home must not stop the shared systemd slice while we are alive.
-  const forgetOwner = writeRecord([]);
-  yield* Effect.addFinalizer(() => Effect.sync(forgetOwner));
-  let hasOtherLiveOwner = false;
 
   // Only immutable per-launch records are shared between server instances. A
   // live owner's records belong to that server, even when it uses this home.
@@ -101,10 +100,7 @@ const make = Effect.gen(function* () {
     const record = readRecord(recordPath);
     if (record === undefined) continue;
     if (record.hostname !== hostname || record.stateDir !== stateDir) continue;
-    if (matches(record.owner)) {
-      if (record.owner.pid !== process.pid) hasOtherLiveOwner = true;
-      continue;
-    }
+    if (matches(record.owner)) continue;
     let survived = false;
     for (const survivor of record.processes) {
       if (survivor.pid === process.pid || !matches(survivor)) continue;
@@ -117,7 +113,7 @@ const make = Effect.gen(function* () {
         if (!survived) yield* Effect.sleep("10 millis");
       }
     }
-    // Like a failed slice stop, an unkillable CLI must not keep the server down;
+    // An unkillable CLI must not keep the server down;
     // its record stays so the next start retries.
     if (survived) {
       yield* Effect.logWarning("Could not stop a provider left by a previous server", { file });
@@ -132,7 +128,6 @@ const make = Effect.gen(function* () {
     (ppid === runSync(processLauncher.currentPid) && identity(ppid)?.ppid === process.pid);
 
   return {
-    hasOtherLiveOwner,
     register: (pid: number) => {
       const provider = identity(pid);
       if (provider === undefined || !isOwnedParent(provider.ppid)) {

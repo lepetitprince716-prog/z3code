@@ -101,6 +101,8 @@ import { useSearchableSetting } from "./settingsSearch";
 import { nativeLanguageName, SYSTEM_LANGUAGE } from "@t3tools/client-runtime/locales";
 import { SUPPORTED_LOCALES } from "../../i18n/locales";
 import { BackgroundActivitySettingsRow } from "./BackgroundActivitySettings";
+import { SessionLifecycleSettings } from "./SessionLifecycleSettings";
+import { LidSleepSettings } from "./LidSleepSettings";
 import { AdvancedSettings } from "./AdvancedSettings";
 import { StorageCleanupSections } from "./StorageSettings";
 
@@ -276,6 +278,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt`Delete confirmation`]
       : []),
     ...(isTextGenerationModelDirty ? [gt`Text generation model`] : []),
+    ...(settings.generateThreadTitles ? [gt`Generate thread titles`] : []),
     ...(settings.thinkingTranslation !== DEFAULT_UNIFIED_SETTINGS.thinkingTranslation
       ? [gt`Thinking translation`]
       : []),
@@ -379,6 +382,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       confirmThreadDelete: DEFAULT_UNIFIED_SETTINGS.confirmThreadDelete,
       confirmThreadUnpin: DEFAULT_UNIFIED_SETTINGS.confirmThreadUnpin,
       textGenerationModelSelection: DEFAULT_UNIFIED_SETTINGS.textGenerationModelSelection,
+      generateThreadTitles: DEFAULT_UNIFIED_SETTINGS.generateThreadTitles,
       threadTitleInstructions: DEFAULT_UNIFIED_SETTINGS.threadTitleInstructions,
       thinkingTranslation: DEFAULT_UNIFIED_SETTINGS.thinkingTranslation,
       sidebarRowLayout: DEFAULT_UNIFIED_SETTINGS.sidebarRowLayout,
@@ -1453,6 +1457,21 @@ export function ThreadsSettingsPanel() {
       <SettingsSection id="text-generation" title={gt`Text generation`}>
         <SettingsRow
           serverScoped
+          settingKeys={["generateThreadTitles"]}
+          {...setting("generate-thread-titles")}
+          description={gt`Use the text generation model to name new threads. When off, the first message supplies the title locally. You can still regenerate a title on request.`}
+          control={
+            <ScopedSwitch
+              settingKeys={["generateThreadTitles"]}
+              checked={settings.generateThreadTitles}
+              disabled={!hasServerTargets}
+              onCheckedChange={(checked) => updateSettings({ generateThreadTitles: checked })}
+              aria-label={gt`Generate thread titles`}
+            />
+          }
+        />
+        <SettingsRow
+          serverScoped
           settingKeys={["textGenerationModelSelection"]}
           {...setting("text-generation-model")}
           description={gt`For thread titles and thinking translation. Text generators from Providers also appear here.`}
@@ -1637,7 +1656,7 @@ export function MaintenanceSettingsPanel() {
           {...setting("continue-threads-after-server-update")}
           serverScoped
           settingKeys={["continueThreadsAfterServerUpdate"]}
-          description={gt`Automatically resume interrupted threads after an update, crash, or machine restart on the selected environments.`}
+          description={gt`Resume interrupted threads when the selected workstations start again.`}
           status={
             !hasServerTargets
               ? gt`All selected connected environments must support restart continuation.`
@@ -1674,11 +1693,12 @@ export function MaintenanceSettingsPanel() {
 
       <SettingsSection id="background" title={gt`Background activity`}>
         <BackgroundActivitySettingsRow />
+        <SessionLifecycleSettings />
         <SettingsRow
           serverScoped
           settingKeys={["keepAwakeWhileAgentsWork"]}
           {...setting("keep-awake-while-agents-work")}
-          description={gt`Stop the computer from going to sleep while agents are working, and let it sleep once they finish. Closing a laptop lid still puts it to sleep.`}
+          description={gt`Prevent idle sleep while agents work. This does not change what happens when you close the lid.`}
           resetAction={
             settings.keepAwakeWhileAgentsWork !==
             DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork ? (
@@ -1703,6 +1723,7 @@ export function MaintenanceSettingsPanel() {
             />
           }
         />
+        <LidSleepSettings />
       </SettingsSection>
 
       <StorageCleanupSections />

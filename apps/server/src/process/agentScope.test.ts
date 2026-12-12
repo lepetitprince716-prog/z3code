@@ -17,7 +17,6 @@ import { vi } from "vite-plus/test";
 import * as ServerConfig from "../config.ts";
 import { makeCodexAppServerSpawnCommand } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
 import * as ProcessRunner from "../processRunner.ts";
-import * as ProviderProcesses from "./providerProcesses.ts";
 import { make, ownedAgentSlice } from "./agentScope.ts";
 
 const GiB = 1024 ** 3;
@@ -46,17 +45,13 @@ const withFakeSystemd = <A, E>(
   // A user manager older than systemd 253 rejects OOMPolicy on scopes.
   {
     oomPolicy = true,
-    stopFails = false,
     leftovers = false,
-    liveOwner = false,
     noBinSh = false,
     noScopes = false,
     relativePath = false,
   }: {
     readonly oomPolicy?: boolean;
-    readonly stopFails?: boolean;
     readonly leftovers?: boolean;
-    readonly liveOwner?: boolean;
     readonly noBinSh?: boolean;
     readonly noScopes?: boolean;
     readonly relativePath?: boolean;
@@ -91,13 +86,6 @@ const withFakeSystemd = <A, E>(
           }
           const [, verb, unit = ""] = args;
           if (failingVerbs.has(verb!)) return output("", 1);
-          if (stopFails && verb === "stop") {
-            return {
-              ...output(""),
-              stderr: `Failed to stop ${args.at(-1)}: Unit not loaded.`,
-              code: ChildProcessSpawner.ExitCode(5),
-            };
-          }
           if (verb === "reset-failed") units.delete(unit);
           if (verb !== "show") return output("");
           const state = units.get(unit);
@@ -115,7 +103,6 @@ const withFakeSystemd = <A, E>(
       units.set(ownedAgentSlice(stateDir), { activeState: "active", result: "success" });
     }
     const scope = yield* make.pipe(
-      Effect.provideService(ProviderProcesses.ProviderProcesses, { hasOtherLiveOwner: liveOwner }),
       Effect.provideService(ProcessRunner.ProcessRunner, runner),
       Effect.provideService(HostProcess.Platform, "linux"),
       Effect.provideService(
@@ -259,7 +246,7 @@ describe("AgentScope service", () => {
   );
 
   it.effect.each([{ oomPolicy: true }, { oomPolicy: false }])(
-    "Force stop kills a thread's own scope but never a shared Codex scope (OOM policy $oomPolicy)",
+    "clearing a thread preserves independently detached processes (OOM policy $oomPolicy)",
     ({ oomPolicy }) =>
       withFakeSystemd(
         ({ scope, units, calls, cgroupRoot }) =>
@@ -274,11 +261,11 @@ describe("AgentScope service", () => {
             const codex = yield* launchCodex(scope, "b");
             exitedAgent(units, cgroupRoot, unitOf(codex), { populated: true, oomKills: 0 });
 
-            expect(yield* scope.kill("a")).toBe(true);
-            expect(
-              NodeFS.readFileSync(NodePath.join(cgroupRoot, unitOf(agent), "cgroup.kill"), "utf8"),
-            ).toBe("1");
-            expect(yield* scope.kill("b")).toBe(false);
+            yield* scope.clear("a");
+            yield* scope.clear("b");
+            expect(NodeFS.existsSync(NodePath.join(cgroupRoot, unitOf(agent), "cgroup.kill"))).toBe(
+              false,
+            );
             expect(NodeFS.existsSync(NodePath.join(cgroupRoot, unitOf(codex), "cgroup.kill"))).toBe(
               false,
             );
@@ -344,11 +331,11 @@ describe("AgentScope service", () => {
     );
   });
 
-  it.effect("stops agents a killed server left before startup completes", () =>
+  it.effect("leaves surviving scopes intact for per-process recovery", () =>
     withFakeSystemd(
       ({ scope, calls, stateDir }) =>
         Effect.gen(function* () {
-          expect(stopsOf(calls)).toEqual([["--user", "stop", ownedAgentSlice(stateDir)]]);
+          expect(stopsOf(calls)).toEqual([]);
           const agent = yield* scope.wrap({ command: "agent", args: [], name: "t", threadId: "a" });
           expect(sliceOf(agent)).toBe(ownedAgentSlice(stateDir));
           expect(agent.args).toContain("--property=TimeoutStopSec=10s");
@@ -359,41 +346,14 @@ describe("AgentScope service", () => {
             survivesRestart: true,
           });
           expect(sliceOf(terminal)).toBe("app-z3code-agents.slice");
-          expect(stopsOf(calls)).toHaveLength(1);
+          const job = yield* scope.wrapJob({ command: "/bin/sh", args: [], name: "0a1b2c3d4e5f" });
+          expect(sliceOf(job)).toBe("app.slice");
+          expect(job.args).toContain("--unit=z3code-job-0a1b2c3d4e5f.scope");
+          expect(job.args[1]).not.toContain("oom_score_adj");
+          expect(terminal.args[1]).toContain("oom_score_adj");
+          expect(stopsOf(calls)).toEqual([]);
         }),
       { leftovers: true },
-    ),
-  );
-
-  it.effect("leaves the slice to another live server sharing this home", () =>
-    withFakeSystemd(({ calls }) => Effect.sync(() => expect(stopsOf(calls)).toEqual([])), {
-      leftovers: true,
-      liveOwner: true,
-    }),
-  );
-
-  it.effect("stops leftover processes only in an active agent scope", () =>
-    withFakeSystemd(({ scope, units, calls, cgroupRoot }) =>
-      Effect.gen(function* () {
-        const agent = yield* scope.wrap({ command: "agent", args: [], name: "t", threadId: "a" });
-        const unit = unitOf(agent);
-        expect(agent.unit).toBe(unit);
-
-        yield* scope.stop("session-2.scope");
-        expect(calls.some((args) => args.includes("session-2.scope"))).toBe(false);
-        yield* scope.stop(unit);
-        exitedAgent(units, cgroupRoot, unit, { populated: false, oomKills: 0 });
-        yield* scope.stop(unit);
-        exitedAgent(units, cgroupRoot, unit, { populated: true, oomKills: 0 });
-        units.get(unit)!.activeState = "deactivating";
-        yield* scope.stop(unit);
-        expect(stopsOf(calls)).toEqual([]);
-
-        units.get(unit)!.activeState = "active";
-        yield* scope.stop(unit);
-        expect(stopsOf(calls)).toEqual([["--user", "stop", "--no-block", unit]]);
-        expect(yield* scope.oomKilled("a")).toBe(false);
-      }),
     ),
   );
 });

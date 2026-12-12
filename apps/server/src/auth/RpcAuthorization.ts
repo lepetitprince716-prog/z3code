@@ -83,6 +83,10 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.serverReadBrowserAvailability]: AuthOrchestrationReadScope,
   [WS_METHODS.browserReadTaskSpace]: AuthOrchestrationReadScope,
   [WS_METHODS.browserOpenUrl]: AuthOrchestrationOperateScope,
+  [WS_METHODS.serverLidSleep]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.jobsList]: AuthOrchestrationReadScope,
+  [WS_METHODS.jobsReadLog]: AuthTerminalReadScope,
+  [WS_METHODS.jobsStop]: AuthTerminalOperateScope,
   [WS_METHODS.serverGetTraceDiagnostics]: AuthDiagnosticsReadScope,
   [WS_METHODS.serverGetProcessDiagnostics]: AuthDiagnosticsReadScope,
   // Thread load balancing reads host load, so it needs thread scope rather than diagnostics scope.
@@ -95,6 +99,10 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.metersThread]: AuthOrchestrationReadScope,
   [WS_METHODS.metersDaily]: AuthDiagnosticsReadScope,
   [WS_METHODS.serverSignalProcess]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.sessionProcesses]: AuthOrchestrationReadScope,
+  [WS_METHODS.sessionStopProcess]: AuthTerminalOperateScope,
+  [WS_METHODS.sessionPreviewFreeMemory]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.sessionFreeMemory]: AuthEnvironmentMaintainScope,
   [WS_METHODS.serverReportClientActivity]: AuthOrchestrationReadScope,
   [WS_METHODS.scheduledTasksSubscribe]: AuthOrchestrationReadScope,
   // Delivery logs hold request bodies, so they need the same scope as the URL.

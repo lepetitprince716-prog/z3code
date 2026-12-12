@@ -10,7 +10,6 @@ import { assert, describe, it } from "@effect/vitest";
 import { ProviderSessionId, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -19,8 +18,8 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { vi } from "vite-plus/test";
 
-import * as HostProcess from "@t3tools/shared/HostProcess";
 import { AgentScope } from "@t3tools/shared/AgentScope";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { ProviderEventLoggers } from "@t3tools/provider-core/server/ProviderEventLoggers";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import { signalProcessGroup } from "@t3tools/provider-core/server/processGroup";
@@ -29,7 +28,6 @@ import {
   ClaudeAgentSdkQueryRunner,
   type ClaudeAgentSdkQueryOpenInput,
   layerQueryRunner,
-  makeClaudeDescendantPoll,
   spawnClaudeProcessGroup,
 } from "./ClaudeAdapterV2.ts";
 
@@ -339,7 +337,6 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude CLI pro
       const leftoverStopped = new Promise<void>((resolve) => alive.once("close", () => resolve()));
       alive.resume();
 
-      const stopped = yield* Deferred.make<string>();
       const session = yield* openFakeCli(cli).pipe(
         Effect.provide(
           realQueryRunner.pipe(
@@ -348,7 +345,6 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude CLI pro
                 ...AgentScope.defaultValue(),
                 wrap: ({ command, args }) =>
                   Effect.succeed({ command, args, unit: "z3code-claude-test.scope" }),
-                stop: (unit) => Deferred.succeed(stopped, unit).pipe(Effect.asVoid),
               }),
             ),
           ),
@@ -357,152 +353,49 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude CLI pro
       yield* Effect.promise(() => leftoverStarted);
       yield* session.close;
       yield* Effect.promise(() => leftoverStopped);
-      assert.strictEqual(yield* Deferred.await(stopped), "z3code-claude-test.scope");
     }),
   );
 
-  // The default AgentScope is what macOS gets: no systemd scope to catch a job outside the CLI's group.
-  it.effect("stops a job the CLI started in its own process group when the session closes", () =>
+  // The default AgentScope is what macOS gets. A job that leads its own group has left the CLI's
+  // group, as one started with setsid or as a z3code job does, and keeps running.
+  it.effect("stops the CLI's group and leaves a job in its own process group running", () =>
     Effect.gen(function* () {
       const cli = fakeClaudeCli(
         [
           'dir=$(dirname "$0")',
-          `perl -e 'setpgrp(0, 0); exec @ARGV' sleep 600 > "$dir/alive" &`,
-          'echo $! > "$dir/leftover.pid"',
+          `perl -e 'setpgrp(0, 0) or die $!; exec @ARGV' sh -c 'echo ready > "$1/ready"; exec sleep 600' sh "$dir" &`,
+          'echo $! > "$dir/job.pid"',
+          'read ready < "$dir/ready"',
+          'sleep 600 > "$dir/alive" &',
           "cat > /dev/null",
         ].join("\n"),
       );
       const dir = NodePath.dirname(cli);
+      const jobPidFile = NodePath.join(dir, "job.pid");
+      NodeChildProcess.execFileSync("mkfifo", [NodePath.join(dir, "ready")]);
       NodeChildProcess.execFileSync("mkfifo", [NodePath.join(dir, "alive")]);
       yield* Effect.addFinalizer(() =>
         Effect.sync(() => {
           try {
-            process.kill(Number(NodeFS.readFileSync(NodePath.join(dir, "leftover.pid"), "utf8")));
+            process.kill(Number(NodeFS.readFileSync(jobPidFile, "utf8")));
           } catch {}
           NodeFS.rmSync(dir, { recursive: true, force: true });
         }),
       );
       const alive = NodeFS.createReadStream(NodePath.join(dir, "alive"));
-      const leftoverStarted = new Promise<void>((resolve) => alive.once("open", () => resolve()));
-      const leftoverStopped = new Promise<void>((resolve) => alive.once("close", () => resolve()));
+      const childStarted = new Promise<void>((resolve) => alive.once("open", () => resolve()));
+      const childStopped = new Promise<void>((resolve) => alive.once("close", () => resolve()));
       alive.resume();
 
       const session = yield* openFakeCli(cli).pipe(Effect.provide(realQueryRunner));
-      yield* Effect.promise(() => leftoverStarted);
+      // The CLI starts the child only once the job has moved to its own group.
+      yield* Effect.promise(() => childStarted);
       yield* session.close;
-      yield* Effect.promise(() => leftoverStopped);
+      yield* Effect.promise(() => childStopped);
+      // Signal 0 only checks that the job still exists.
+      process.kill(Number(NodeFS.readFileSync(jobPidFile, "utf8")), 0);
     }),
   );
-
-  // A Bash call's shell leads its own group and exits at once, so its `nohup … &` job is
-  // re-parented, in the dead shell's group, before a poll records it.
-  it.effect("stops a job the CLI detached before a poll saw it when the session closes", () =>
-    Effect.gen(function* () {
-      const cli = fakeClaudeCli(
-        [
-          'dir=$(dirname "$0")',
-          `perl -e 'setpgrp(0, 0); exec @ARGV' sh -c 'sleep 600 > "$1/alive" & echo $! > "$1/leftover.pid"' sh "$dir"`,
-          "cat > /dev/null",
-        ].join("\n"),
-      );
-      const dir = NodePath.dirname(cli);
-      NodeChildProcess.execFileSync("mkfifo", [NodePath.join(dir, "alive")]);
-      yield* Effect.addFinalizer(() =>
-        Effect.sync(() => {
-          try {
-            process.kill(Number(NodeFS.readFileSync(NodePath.join(dir, "leftover.pid"), "utf8")));
-          } catch {}
-          NodeFS.rmSync(dir, { recursive: true, force: true });
-        }),
-      );
-      const alive = NodeFS.createReadStream(NodePath.join(dir, "alive"));
-      const leftoverStarted = new Promise<void>((resolve) => alive.once("open", () => resolve()));
-      const leftoverStopped = new Promise<void>((resolve) => alive.once("close", () => resolve()));
-      alive.resume();
-
-      const session = yield* openFakeCli(cli).pipe(Effect.provide(realQueryRunner));
-      yield* Effect.promise(() => leftoverStarted);
-      yield* session.close;
-      yield* Effect.promise(() => leftoverStopped);
-    }),
-  );
-
-  const processRow = (pid: number, ppid: number, startedSecond: number) => ({
-    pid,
-    ppid,
-    pgid: pid,
-    startTimeSeconds: startedSecond,
-  });
-
-  it.effect(
-    "stops at exit only what the CLI left running, never a process that took a job's pid",
-    () => {
-      const orphan = processRow(1300, 1, 1);
-      // Unrelated processes take both finished jobs' pids, one in the second its job started.
-      const unrelated = [processRow(1100, 1, 2), processRow(1200, 1, 1)];
-      const tables = [
-        [
-          processRow(1000, 10, 0),
-          processRow(1001, 1000, 0),
-          processRow(1100, 1001, 1),
-          processRow(1200, 1001, 1),
-          processRow(1300, 1001, 1),
-        ],
-        [processRow(1000, 10, 0), orphan],
-        [processRow(1000, 10, 0), ...unrelated, orphan],
-        [...unrelated, orphan],
-      ];
-      const tracker = makeClaudeDescendantPoll(Effect.sync(() => tables.shift() ?? [])).track(1000);
-      return Effect.gen(function* () {
-        yield* tracker.refresh;
-        yield* tracker.refresh;
-        yield* tracker.refresh;
-        assert.deepStrictEqual(
-          (yield* tracker.leftovers).tracked.map((row) => row.pid),
-          [1300],
-        );
-      });
-    },
-  );
-
-  it.effect("reads the process table once per poll for every working CLI", () => {
-    let reads = 0;
-    const descendantPoll = makeClaudeDescendantPoll(
-      Effect.sync(() => {
-        reads++;
-        return [
-          processRow(1000, 10, 0),
-          processRow(1100, 1000, 1),
-          processRow(2000, 10, 0),
-          processRow(2100, 2000, 1),
-        ];
-      }),
-    );
-    const first = descendantPoll.track(1000);
-    const second = descendantPoll.track(2000);
-    return Effect.gen(function* () {
-      first.work();
-      second.work();
-      yield* descendantPoll.poll;
-      assert.strictEqual(reads, 1);
-      assert.deepStrictEqual(
-        [...first.tracked.values()].map((row) => row.pid),
-        [1100],
-      );
-      assert.deepStrictEqual(
-        [...second.tracked.values()].map((row) => row.pid),
-        [2100],
-      );
-      yield* first.leftovers;
-      assert.isTrue(descendantPoll.hasLive());
-      // A settled turn reads the table once more, then idles out of polls.
-      yield* second.settle;
-      assert.strictEqual(reads, 3);
-      assert.isFalse(descendantPoll.hasLive());
-      yield* descendantPoll.poll;
-      assert.strictEqual(reads, 3);
-    });
-  });
 
   const rootRefusal =
     "--dangerously-skip-permissions cannot be used with root/sudo privileges for security reasons";

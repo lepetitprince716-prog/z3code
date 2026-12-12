@@ -21,7 +21,6 @@ export type T3McpToolSummaryAction =
   | "thread-send"
   | "thread-wait"
   | "thread-interrupt"
-  | "workflow-stop"
   | "background-wait"
   | "thread-configuration"
   | "thread-configure"
@@ -51,8 +50,6 @@ export type T3McpToolSummaryAction =
   | "environment-read"
   | "environment-links"
   | "environment-update"
-  | "theme-read"
-  | "theme-set"
   | "attachment-prepare"
   | "attachment-discard"
   | "attachment-send"
@@ -115,7 +112,6 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
   thread_read: tool(["Read", "Reading", "Read", "a z3code thread"], "thread-read"),
   thread_send: tool(["Send", "Sending", "Sent", "to a z3code thread"], "thread-send"),
   thread_wait: tool(["Wait", "Waiting", "Waited", "for a z3code thread"], "thread-wait"),
-  workflow_stop: tool(["Stop", "Stopping", "Requested a stop for", "a workflow"], "workflow-stop"),
   background_wait: tool(["Update", "Updating", "Updated", "background waits"], "background-wait"),
   thread_interrupt: tool(
     ["Interrupt", "Interrupting", "Requested an interrupt of", "a z3code thread"],
@@ -179,8 +175,6 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
     ["Update", "Updating", "Updated", "environment preferences"],
     "environment-update",
   ),
-  theme_read: tool(["Read", "Reading", "Read", "themes"], "theme-read"),
-  theme_set: tool(["Set", "Setting", "Set", "the theme"], "theme-set"),
   thread_launch: tool(["Launch", "Launching", "Launched", "a project thread"], "thread-create"),
   project_list: tool(["List", "Listing", "Listed", "projects"], "project-list"),
   project_read: tool(["Read", "Reading", "Read", "a project"], "project-read"),

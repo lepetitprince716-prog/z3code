@@ -939,6 +939,21 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:browser-open-url",
       tag: WS_METHODS.browserOpenUrl,
     }),
+    /** A thread's jobs, read only while its details show them. */
+    threadJobs: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:thread-jobs",
+      tag: WS_METHODS.jobsList,
+      idleTtlMs: 0,
+    }),
+    jobLog: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:job-log",
+      tag: WS_METHODS.jobsReadLog,
+      idleTtlMs: 0,
+    }),
+    stopJob: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:stop-job",
+      tag: WS_METHODS.jobsStop,
+    }),
     // Short-lived so opening a mode picker shows a setting changed a moment ago.
     providerRuntimeModeLimits: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:provider-runtime-mode-limits",
@@ -1225,6 +1240,29 @@ export function createServerEnvironmentAtoms<R, E>(
         key: ({ environmentId, input }) =>
           `${environmentId}:${input.instanceId}:${input.projectId}:${input.sessionId}`,
       },
+    }),
+    stopThreadProcess: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:stop-thread-process",
+      tag: WS_METHODS.sessionStopProcess,
+    }),
+    previewFreeMemory: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:preview-free-memory",
+      tag: WS_METHODS.sessionPreviewFreeMemory,
+    }),
+    lidSleep: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:lid-sleep",
+      tag: WS_METHODS.serverLidSleep,
+      idleTtlMs: 0,
+    }),
+    setLidSleep: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:set-lid-sleep",
+      tag: WS_METHODS.serverSetLidSleep,
+      concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
+    }),
+    freeMemory: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:free-memory",
+      tag: WS_METHODS.sessionFreeMemory,
+      concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
     }),
     signalProcess: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:signal-process",

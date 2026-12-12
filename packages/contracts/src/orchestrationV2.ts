@@ -1912,6 +1912,17 @@ const OrchestrationV2McpSignIn = Schema.Struct({
   requested: Schema.optionalKey(Schema.Literal(true)),
 });
 
+/**
+ * Whether a session that asked for Claude Code Mode runs in it. `refused` carries Claude Code's
+ * own explanation; `unconfirmed` means the session started without saying either way.
+ */
+export const OrchestrationV2CodeModeStatus = Schema.Union([
+  Schema.Struct({ state: Schema.Literal("active") }),
+  Schema.Struct({ state: Schema.Literal("refused"), reason: Schema.String }),
+  Schema.Struct({ state: Schema.Literal("unconfirmed") }),
+]);
+export type OrchestrationV2CodeModeStatus = typeof OrchestrationV2CodeModeStatus.Type;
+
 /** A same-harness model or effort change that took effect with this message. */
 export const OrchestrationV2ModelSwitch = Schema.Struct({
   from: ModelSelection,
@@ -2222,6 +2233,7 @@ export const OrchestrationV2TurnItem = Schema.Union([
     message: Schema.String,
     level: Schema.optional(OrchestrationV2SystemNoticeLevel),
     mcpSignIn: Schema.optional(OrchestrationV2McpSignIn),
+    codeMode: Schema.optional(OrchestrationV2CodeModeStatus),
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemBaseFields,
@@ -3276,6 +3288,7 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
     message: Schema.String,
     level: Schema.optional(OrchestrationV2SystemNoticeLevel),
     mcpSignIn: Schema.optional(OrchestrationV2McpSignIn),
+    codeMode: Schema.optional(OrchestrationV2CodeModeStatus),
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemJsonBaseFields,

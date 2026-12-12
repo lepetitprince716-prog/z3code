@@ -26,12 +26,14 @@ import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
 import { ThreadRepositorySections } from "./ThreadRepositorySections";
 import { ThreadServersPanel } from "./ThreadServersPanel";
 import { ThreadBrowserPanel } from "./ThreadBrowserPanel";
+import { ThreadJobsPanel } from "./ThreadJobsPanel";
 import {
   ThreadDetailsContext,
   ThreadDetailsUsage,
   type ThreadDetailsUsageInput,
 } from "./ThreadDetailsUsage";
 import { ThreadMetersSection } from "../meters/ThreadMetersSection";
+import { ThreadProcessesSection } from "./ThreadProcessesSection";
 import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
 import type { TaskListPlan } from "../../session-logic";
 import { ThreadDetailsItemsMenuItems } from "./ThreadDetailsItemsMenu";
@@ -247,6 +249,14 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             density === "full" && !props.draftId && visible.servers ? (
               <ThreadServersPanel environmentId={props.environmentId} threadId={props.threadId} />
             ) : null,
+          jobs:
+            density === "full" && !props.draftId && visible.jobs ? (
+              <ThreadJobsPanel
+                key={`${props.environmentId}:${props.threadId}`}
+                environmentId={props.environmentId}
+                threadId={props.threadId}
+              />
+            ) : null,
           browser:
             density === "full" && !props.draftId && visible.browser && offersBrowserPages ? (
               <ThreadBrowserPanel
@@ -282,7 +292,16 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             ) : null,
           meters:
             visible.meters && !props.draftId ? (
-              <ThreadMetersSection environmentId={props.environmentId} threadId={props.threadId} />
+              <>
+                <ThreadProcessesSection
+                  environmentId={props.environmentId}
+                  threadId={props.threadId}
+                />
+                <ThreadMetersSection
+                  environmentId={props.environmentId}
+                  threadId={props.threadId}
+                />
+              </>
             ) : null,
           machineLoad: visible.machineLoad ? (
             <ThreadDetailsMachineLoad environmentId={props.environmentId} />

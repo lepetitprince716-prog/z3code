@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { deriveAuthClientMetadata, resolveSessionCookieName } from "./utils.ts";
+import { deriveAuthClientMetadata, isLocalClient, resolveSessionCookieName } from "./utils.ts";
+
+it("distinguishes a local workstation from a client behind a loopback proxy", () => {
+  const local = (remoteAddress: string, forwarded?: string) =>
+    isLocalClient({
+      source: { remoteAddress },
+      headers: { "x-forwarded-for": forwarded },
+    } as never);
+  expect(local("::1")).toBe(true);
+  expect(local("127.0.0.1", "127.0.0.1, 192.0.2.1")).toBe(false);
+  expect(local("192.0.2.1", "127.0.0.1")).toBe(false);
+});
 
 describe("deriveAuthClientMetadata", () => {
   it("records the forwarded client address of a request proxied by Tailscale Serve", () => {

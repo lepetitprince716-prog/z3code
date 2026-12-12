@@ -31,16 +31,12 @@ import * as McpToolExposure from "./McpToolExposure.ts";
 import { compactT3McpToolOutput } from "@t3tools/shared/toolOutput";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import {
-  CODEX_DIRECT_ONLY_T3_TOOL_SET,
-  MCP_DIRECT_TOOLS_HEADER,
   MCP_TOOL_EXPOSURE_HEADER,
   parseMcpToolExposureMode,
 } from "@t3tools/provider-core/server/mcpSession";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 import { EnvironmentToolkit } from "./toolkits/environment/tools.ts";
 import * as EnvironmentHandlers from "./toolkits/environment/handlers.ts";
-import { ThemeToolkit } from "./toolkits/theme/tools.ts";
-import * as ThemeHandlers from "./toolkits/theme/handlers.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
 import * as ProjectHandlers from "./toolkits/project/handlers.ts";
 import { AttachmentToolkit } from "./toolkits/attachment/tools.ts";
@@ -60,6 +56,8 @@ import { MessageToolkit } from "./toolkits/message/tools.ts";
 import * as MessageHandlers from "./toolkits/message/handlers.ts";
 import { BrowserToolkit, browserContent } from "./toolkits/browser/tools.ts";
 import * as BrowserHandlers from "./toolkits/browser/handlers.ts";
+import { JobToolkit } from "./toolkits/job/tools.ts";
+import * as JobHandlers from "./toolkits/job/handlers.ts";
 import * as BrowserBackend from "../browser/BrowserBackend.ts";
 import { MCP_HTTP_PATH } from "../httpCors.ts";
 import { requestUrl } from "../requestUrl.ts";
@@ -393,11 +391,11 @@ const isMcpInvalidParams = Schema.is(McpSchema.InvalidParams);
 const MAX_ARGUMENT_NAME_CHARS = 64;
 
 /**
- * Rejects top-level arguments the advertised schema does not list, naming them. Nested objects stay lenient:
+ * Rejects top-level arguments the wire schema does not list, naming them. Nested objects stay lenient:
  * the advertised schema merges tagged unions, so strict decoding would reject keys agents were shown.
  */
-const advertisedArgumentsOnly = (tool: Tool.Any) => {
-  const { properties } = advertisedJsonSchema(tool);
+const knownArgumentsOnly = (tool: Tool.Any) => {
+  const { properties } = Tool.getJsonSchema(tool);
   const accepted = new Set(Predicate.isObject(properties) ? Object.keys(properties) : []);
   const acceptedText = [...accepted].join(", ") || "none";
   return Schema.Record(Schema.String, Schema.Unknown).check(
@@ -421,9 +419,7 @@ const decodeAsAdvertised = <Tools extends Record<string, Tool.Any>>(
   Toolkit.make(
     ...Object.values(toolkit.tools).map((tool) =>
       tool.setParameters(
-        advertisedArgumentsOnly(tool).pipe(
-          Schema.decodeTo(Schema.toCodecJson(tool.parametersSchema)),
-        ),
+        knownArgumentsOnly(tool).pipe(Schema.decodeTo(Schema.toCodecJson(tool.parametersSchema))),
       ),
     ),
   ) as unknown as Toolkit.Toolkit<Tools>;
@@ -609,6 +605,8 @@ const layerBrowserToolkit = toolkitRegistration(
   browserContent,
 );
 
+const layerJobToolkit = toolkitRegistration(JobToolkit, JobHandlers.layer);
+
 const layerWorktreeToolkitRegistration = toolkitRegistration(
   WorktreeToolkit,
   WorktreeHandlers.layer,
@@ -618,10 +616,6 @@ const layerEnvironmentToolkit = toolkitRegistration(
   EnvironmentToolkit,
   EnvironmentHandlers.layer,
 ).pipe(Layer.provide(ThreadCommandExecutor.layer));
-
-const layerThemeToolkit = toolkitRegistration(ThemeToolkit, ThemeHandlers.layer).pipe(
-  Layer.provide(ThreadCommandExecutor.layer),
-);
 
 export const layerProjectRegistration = toolkitRegistration(ProjectToolkit, ProjectHandlers.layer);
 
@@ -666,10 +660,10 @@ export const layerTools = Layer.mergeAll(
   layerAttachmentToolkit,
   layerProjectRegistration,
   layerEnvironmentToolkit,
-  layerThemeToolkit,
   layerWorktreeToolkitRegistration,
   layerMessageToolkit,
   layerBrowserToolkit,
+  layerJobToolkit,
 );
 
 const enabledWhenFallbackClient = {
@@ -724,13 +718,12 @@ const registerToolCall = Effect.fn("McpHttpServer.registerToolCall")(function* (
   yield* server.addTool({
     tool: new McpSchema.Tool({
       name: McpToolExposure.TOOL_CALL,
-      description:
-        "Invoke any z3code MCP tool by exact name (find schemas with tool_search first).",
+      description: "Call a tool by name. See tool_search for arguments.",
       inputSchema: {
         type: "object",
         properties: {
-          name: { type: "string", description: "Exact z3code MCP tool name." },
-          arguments: { type: "object", description: "Arguments object for that tool." },
+          name: { type: "string" },
+          arguments: { type: "object" },
         },
         required: ["name"],
       },
@@ -851,13 +844,6 @@ const layerDeferredListing = McpServer.visibility(
       if (method !== "tools/list") return true;
       const scope = yield* Effect.serviceOption(McpInvocationContext.McpInvocationContext);
       const providerSessionId = Option.getOrUndefined(scope)?.thread?.providerSessionId;
-      if (
-        providerSessionId !== undefined &&
-        headers[MCP_DIRECT_TOOLS_HEADER]?.trim() === "1" &&
-        !CODEX_DIRECT_ONLY_T3_TOOL_SET.has(target)
-      ) {
-        return false;
-      }
       const mode = parseMcpToolExposureMode(headers[MCP_TOOL_EXPOSURE_HEADER]);
       if (mode === undefined || providerSessionId === undefined) {
         return target !== McpToolExposure.TOOL_SEARCH && target !== McpToolExposure.TOOL_CALL;
@@ -868,7 +854,7 @@ const layerDeferredListing = McpServer.visibility(
   { global: true },
 );
 
-/** Outside layerTools: the clients its budget measures never list `tool_search` or `tool_call`. */
+/** Only deferring clients see these two tools. */
 export const layerToolSearch = Layer.mergeAll(
   toolkitRegistration(ToolSearchToolkit, ToolSearchHandlers.layer),
   Layer.effectDiscard(registerToolCall()),

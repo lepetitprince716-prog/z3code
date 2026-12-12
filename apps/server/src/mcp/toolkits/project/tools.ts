@@ -8,7 +8,6 @@ import {
   RunId,
   OrchestrationV2DelegatedFrom,
   HandoffCard,
-  OrchestrationV2WorkflowOrigin,
   OrchestrationV2RunStatus,
   OrchestrationV2ThreadLaunchWorkspaceStrategy,
   RuntimeMode,
@@ -52,7 +51,7 @@ const shared = {
 };
 const ProjectListTool = Tool.make("project_list", {
   ...shared,
-  description: "List projects. Pages can shift.",
+  description: "List projects.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     cursor: Schema.optional(NonNegativeInt),
@@ -67,7 +66,7 @@ const ProjectListTool = Tool.make("project_list", {
   .annotate(Tool.Destructive, false);
 const ProjectReadTool = Tool.make("project_read", {
   ...shared,
-  description: "Read one project: workspace and saved scripts.",
+  description: "Read project settings.",
   parameters: Schema.Struct({
     projectId: ProjectId,
   }),
@@ -76,8 +75,7 @@ const ProjectReadTool = Tool.make("project_read", {
   .annotate(Tool.Destructive, false);
 const ProjectCreateTool = Tool.make("project_create", {
   ...shared,
-  description:
-    "Register a project folder. `createWorkspaceRootIfMissing` creates it; a registered folder is rejected. No `workspaceRoot`: makes a git repo from `title` with README, icon, first commit (`commitError` on failure; project still exists).",
+  description: "Register a folder or create a Git project.",
   parameters: Schema.Struct({
     ...ProjectCreatePayload.fields,
     workspaceRoot: Schema.optional(ProjectCreatePayload.fields.workspaceRoot),
@@ -87,7 +85,7 @@ const ProjectCreateTool = Tool.make("project_create", {
 }).annotate(Tool.Destructive, true);
 const ProjectUpdateTool = Tool.make("project_update", {
   ...shared,
-  description: "Update one project's settings. Omitted fields are unchanged.",
+  description: "Change only the supplied project settings.",
   parameters: Schema.Struct({
     projectId: ProjectId,
     ...ProjectUpdatePayload.fields,
@@ -95,7 +93,7 @@ const ProjectUpdateTool = Tool.make("project_update", {
 }).annotate(Tool.Destructive, true);
 const ProjectDeleteTool = Tool.make("project_delete", {
   ...shared,
-  description: "Delete one project. Nonempty needs `force: true`. Folder on disk stays.",
+  description: "Remove a project, not its files. Nonempty needs force.",
   parameters: Schema.Struct({
     projectId: ProjectId,
     force: Schema.optionalKey(Schema.Boolean),
@@ -104,32 +102,19 @@ const ProjectDeleteTool = Tool.make("project_delete", {
 }).annotate(Tool.Destructive, true);
 const ThreadLaunchTool = Tool.make("thread_launch", {
   ...shared,
-  description:
-    "Create a top-level thread in its workspace before starting. Task in `message`. Omit `projectId`, model and modes to inherit yours (outside a thread, pass `projectId` or `scratch`); modes cannot exceed yours. On error or lost reply, reuse `clientRequestId`. Follow it with `thread_read` or `thread_wait`. Mention it with its `link`.",
+  description: "Start a top-level thread. Omit message for idle. Reuse clientRequestId on retry.",
   parameters: Schema.Struct({
     projectId: Schema.optional(ProjectId),
     scratch: Schema.optional(
-      Schema.Boolean.annotate({
-        description:
-          "No project: a new Scratch folder. Not with `projectId` or `workspaceStrategy`.",
-      }),
+      Schema.Boolean.annotate({ description: "New folder instead of a project." }),
     ),
     title: TrimmedNonEmptyString,
     generateTitle: Schema.optional(Schema.Boolean),
     modelSelection: Schema.optional(ModelSelection),
     runtimeMode: Schema.optional(RuntimeMode),
     interactionMode: Schema.optional(ProviderInteractionMode),
-    workspaceStrategy: Schema.optional(
-      OrchestrationV2ThreadLaunchWorkspaceStrategy.annotate({
-        description:
-          "'worktree': new checkout from `baseRef`. Honor a requested base. Otherwise, use the local default branch for independent work and the local parent branch for dependent work. 'existing_worktree': bind `worktreePath`, a project worktree. 'root': project checkout, the default, not your worktree. Uncommitted edits are not copied.",
-      }),
-    ),
-    message: Schema.optional(
-      Schema.String.check(Schema.isMaxLength(120000)).annotate({
-        description: "First prompt. Omit it and `attachments` for idle.",
-      }),
-    ),
+    workspaceStrategy: Schema.optional(OrchestrationV2ThreadLaunchWorkspaceStrategy),
+    message: Schema.optional(Schema.String.check(Schema.isMaxLength(120000))),
     attachments: Schema.optional(Schema.Array(McpAttachmentInput).check(Schema.isMaxLength(8))),
     outputSchema: Schema.optional(
       Schema.Record(Schema.String, Schema.Json).annotate({
@@ -140,8 +125,6 @@ const ThreadLaunchTool = Tool.make("thread_launch", {
     /** Set by a linked environment launching its agent's delegated task here; ignored otherwise. */
     delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
     workstationCard: Schema.optionalKey(Schema.fromJsonString(HandoffCard)),
-    /** Set by a linked environment whose workflow run this thread is a step of; ignored otherwise. */
-    workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
   }),
   success: Schema.Struct({
     threadId: ThreadId,

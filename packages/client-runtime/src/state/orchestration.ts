@@ -199,6 +199,12 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
       staleTimeMs: 300_000,
       idleTtlMs: 300_000,
     }),
+    threadProcesses: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:thread-processes",
+      tag: WS_METHODS.sessionProcesses,
+      refreshTrigger: refreshOnRunEnd,
+      idleTtlMs: 0,
+    }),
     threadMeters: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:meters:thread",
       tag: WS_METHODS.metersThread,

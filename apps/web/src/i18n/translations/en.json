@@ -128,26 +128,6 @@
       }
     ]
   ],
-  "b86eb469cfb03009": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Requested stops for ", ["count"], " workflow"],
-        "other": ["Requested stops for ", ["count"], " workflows"]
-      }
-    ]
-  ],
-  "6dd742567b09bc91": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to stop ", ["count"], " workflow"],
-        "other": ["Tried to stop ", ["count"], " workflows"]
-      }
-    ]
-  ],
   "328b1e587f408f21": [
     [
       "count",
@@ -965,46 +945,6 @@
       {
         "one": ["Tried to update environment preferences ", ["count"], " time"],
         "other": ["Tried to update environment preferences ", ["count"], " times"]
-      }
-    ]
-  ],
-  "5c1b76d71d997bd9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Checked themes ", ["count"], " time"],
-        "other": ["Checked themes ", ["count"], " times"]
-      }
-    ]
-  ],
-  "1b154eba05367b3e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to check themes ", ["count"], " time"],
-        "other": ["Tried to check themes ", ["count"], " times"]
-      }
-    ]
-  ],
-  "bc21d23c12125114": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Set the theme ", ["count"], " time"],
-        "other": ["Set the theme ", ["count"], " times"]
-      }
-    ]
-  ],
-  "7a12d0cdae17179b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to set the theme ", ["count"], " time"],
-        "other": ["Tried to set the theme ", ["count"], " times"]
       }
     ]
   ],
@@ -2078,6 +2018,9 @@
   "9993eae2878cea04": "Compacting context",
   "652d49a870f94e28": ["Context compacted ", ["before"], " → ", ["after"], " tokens"],
   "16c02d4e869171fd": "Context compacted",
+  "62431ce06e4b6a23": "Code Mode is on: Claude can write code that calls its tools.",
+  "6d570346d0388792": ["Code Mode is off. Claude Code says: ", ["reason"]],
+  "8659e1d13ee8a53a": "Claude Code did not confirm Code Mode for this session.",
   "72161971be7a78f6": "Running command",
   "0ab0a23e9ef2d537": "Failed command",
   "f1a5c9265c6696b0": "Declined command",
@@ -3168,7 +3111,6 @@
   "2203093e72794e4f": "Read a z3code thread",
   "5b22a3020596d26e": "Send to a z3code thread",
   "873b997a8ce6f204": "Wait for a z3code thread",
-  "6c0f36e93d8e8707": "Stop a workflow",
   "ad9eee7524568002": "Update background waits",
   "cfc6c4eb565c2519": "Interrupt a z3code thread",
   "c2df5bdda884d8bc": "Hand off thread to a git worktree",
@@ -3198,8 +3140,6 @@
   "71eba0368e8e3de1": "Read environment preferences",
   "4feb18d51be76d7b": "List linked environments",
   "4dd1e2dd1d52ded5": "Update environment preferences",
-  "ed540e076c53684e": "Read themes",
-  "d2adc348f98c2ee6": "Set the theme",
   "97c5edf5963a188d": "List MCP servers",
   "eb9a5eca00ab1289": "Set up an MCP server",
   "8c543c73a3b7c3f5": "Remove an MCP server",
@@ -5749,6 +5689,30 @@
   "de15a761c845d969": "Previous match",
   "0a64b8e3c2f85eed": "Next match",
   "a5c773ea160bd33a": "Close find",
+  "96f401cf9f2c163b": "Could not stop the job",
+  "030159488b1412e5": "Jobs",
+  "fb17b0f351dd43e2": ["Stop job ", ["command"]],
+  "e35d4fc5b6ea7ecc": [
+    "Running · pid ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "b00b8bfa1004c7f5": "Ended without an exit code",
+  "7cda14a9e8aaefb0": "Stopped",
+  "44595d476f046424": [
+    "Exited with code ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "652d4a6690b60fc0": "Job log",
+  "fc6012fd5e61997a": "No output yet.",
+  "b737d6dde53493df": "Showing the last 64 KiB.",
+  "3a374723d809ce08": "View log",
+  "83406a4d9923a6c5": "Stop job",
   "560be3ec0622a04c": "running",
   "f854bef94bef8739": "failed",
   "5eec9a47686ed263": "stopped",
@@ -5772,6 +5736,25 @@
   ],
   "14172f88d51d8511": "Failed",
   "2a61b633ec5035a5": "No agents yet",
+  "0325345a208bc875": "Active",
+  "f08f8283d845532b": "Warm",
+  "7538105b5926e669": "Hibernated",
+  "0034f83af4767360": "Process data unavailable",
+  "890cdce94f210444": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " process"],
+        "other": [["count"], " processes"]
+      }
+    ]
+  ],
+  "ee153afb8b374cb0": "Could not stop the process",
+  "2ced558fd5bb6fa0": "The process is no longer part of this session.",
+  "cc0942076d2b53b5": "Refresh process list",
+  "2efdd13c29510358": "Agent session",
+  "d55274b971393992": ["Stop ", ["name"], " (pid ", ["pid"], ")"],
   "46a1f59b084a6fbe": "Starting",
   "9d5919ee08628e3e": "Running",
   "e5a415ec6e6134ad": "Queued",
@@ -6271,6 +6254,7 @@
   "6420d1b544e25bc0": "Allow commands and edits without prompts.",
   "cbe29abb29b7b6e7": "Environment and worktree",
   "89b47ad6c14843e3": "Servers",
+  "a48cb78dc65c1801": "Jobs",
   "806b6cf6db66fd6b": "Browser pages",
   "bc3eb65b3b8e1dd9": "Lineage",
   "ae019410a77801db": "Agent tasks",
@@ -6744,8 +6728,8 @@
   "0e6e45444747c00f": "From the first output to the last, tool runs included",
   "f4268528d4a9d039": "Network",
   "1e41297b5a593de2": [["sent"], " sent · ", ["received"], " received"],
-  "157f8f44d1c3dd2b": "This system does not report network use per process.",
-  "ad2df183be1a6a9f": "Sent and received by this thread's agent processes",
+  "9680786ed137936f": "No per-process counters are available for this session.",
+  "dd39f93008f06ebe": "Sent and received by this session's live agent processes since they started.",
   "5cd6a6cec7437809": [["tokens"], " in"],
   "19d90e766fec0f20": [["rate"], " cache hit"],
   "33cac42bbec860d9": [["tokens"], " out"],
@@ -8037,6 +8021,17 @@
   "ab8c13ed56c1c28b": "Suggest next prompt",
   "d9522cb91ca2f946": "On a Mac, clone new worktrees from a checkout cached in the z3code home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
   "eaa192350a5a77de": "Fast worktree checkout",
+  "365bd6aadd8f59e9": "macOS did not confirm the change. Check the sleep setting on this Mac.",
+  "0ff0bf154c2c4820": "Prevents system sleep on this Mac, even on battery and after z3code quits. Turn it off before putting the Mac in a bag.",
+  "05ba06d4b02f3265": "Refresh lid setting",
+  "4f2465812152b80d": "Run with the lid closed",
+  "9b47ce80f698d0eb": "Approve the change in macOS…",
+  "046b12a123a898bb": "Could not read the Mac’s sleep setting.",
+  "b0ed28cdd313dbfd": "Open z3code on this Mac to change it.",
+  "5a506197ceae282b": "Requires administrator approval on this Mac.",
+  "a84b100baeb6604a": "Terminal commands",
+  "d02d3885b7326a98": "On",
+  "8e73b883d41d4102": "Off",
   "3836976622328d61": "What agents here may do there",
   "b20c269e7ad96f42": "An agent never gets more access there than its own mode here. Below full access, it can change only threads this link started, not that machine's own threads, projects or settings.",
   "3aea27773d2ebc38": "Another address…",
@@ -8527,6 +8522,8 @@
   "1133859d617c8eea": "CLAUDE_CONFIG_DIR path",
   "edc61db5a86061b3": "Auto-compact after",
   "7fd508716da071e1": "Compact idle threads",
+  "bc183ecd1d0bcaa1": "Code Mode",
+  "0ccb9ec4d6cc74c2": "Experimental. Claude writes code that calls its tools instead of calling them one at a time, where Claude Code allows it. A thread started with it on needs it on to continue.",
   "50528e41401a698f": "Sign-in method",
   "5c23fb5b38762b09": "GCP project",
   "fddda8ab066bb6b8": "GCP location",
@@ -8634,16 +8631,6 @@
   "addc78bb457301d6": "Storage bytes",
   "dbcb24b060cb8669": "Logical bytes",
   "002cdca641ce0cb6": "All I/O bytes",
-  "890cdce94f210444": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " process"],
-        "other": [["count"], " processes"]
-      }
-    ]
-  ],
   "5fe784fb6801ba4f": "Read",
   "5a79186d58d2f394": "Write",
   "7c2af1631c00a70c": "No reported errors",
@@ -8988,6 +8975,44 @@
   "c252355a8f2e8f2d": "Run every",
   "a64cd4ce499fb678": "Enabled",
   "a8fad08ceff4e04f": "Disabled tasks stay saved but do not run.",
+  "95e2dbc011342486": ["Decrease ", ["label"]],
+  "878dfa56ffa95ed2": ["Increase ", ["label"]],
+  "27741bdda7a8a9c0": ["Memory cleanup on ", ["label"]],
+  "b41a9b2908845dac": [
+    "Hibernated: ",
+    ["sessions"],
+    " · Skipped: ",
+    ["skipped"],
+    " · Orphan processes stopped: ",
+    ["stopped"]
+  ],
+  "f704b84c2611050c": "No sessions or orphan processes are eligible right now.",
+  "c66a4a229a5257ca": "These sessions will hibernate and their servers and background commands will stop. A new message resumes a session. Jobs keep running.",
+  "03e76845ad2f8c51": ["Idle for ", ["minutes"], " min"],
+  "0c51420b4f5f4889": " · Has a server or background work",
+  "bd564016d1fb345c": "Minutes to keep an idle agent running. Hibernation stops its processes, including servers. Active, pinned and waiting threads are protected.",
+  "e51c447fc7c634c6": "Idle minutes",
+  "36cd895e37a0df24": "Above this limit, hibernate the oldest sessions idle for at least 30 minutes. Sessions with servers or background work stay warm.",
+  "b4698e38cc0c3e34": "Warm sessions",
+  "d8443f4682ae08fe": "Limit warm sessions",
+  "a0d834faf188b958": "Use the same 30-minute rule when the workstation runs low on memory, even without a session limit.",
+  "6e73ad271b3ff976": "Hibernate under memory pressure",
+  "472901928a621281": "Review sessions idle for at least 30 minutes and any orphan processes before stopping them. Jobs keep running.",
+  "ab5917dea9b28207": [
+    "Free memory on ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "475afd23cf1ae708": [
+    "Orphan process ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "fb8738563217c44e": "Free memory now",
   "1c683ad0ce1116f0": "Allowed",
   "a7074e485249126d": "Not granted",
   "32659cddbd37d220": "These permissions apply to your active route. Other routes may have different permissions.",
@@ -9103,6 +9128,7 @@
   "ce96b983f10b7034": "Terminal close confirmation",
   "e339939e626a458a": "Delete confirmation",
   "747a2a601e144c99": "Text generation model",
+  "61bff5d05f92355b": "Generate thread titles",
   "e9a411ea650d2db5": "Thinking translation",
   "80689a0dc7d82e6c": "Thread title instructions",
   "3536e53c8aeccfaa": "Restore default settings?",
@@ -9191,15 +9217,16 @@
   "f04a742044ab187f": "Reset auto-settle to default",
   "35529621835469c0": "Any new activity un-settles a thread automatically.",
   "2817cd8f9d90912d": "Text generation",
+  "0dc7f98e2f13f9fa": "Use the text generation model to name new threads. When off, the first message supplies the title locally. You can still regenerate a title on request.",
   "d2923bcc82c152e7": "For thread titles and thinking translation. Text generators from Providers also appear here.",
   "539e8eba01e1978b": "Reset text generation model to default",
   "05747a6c1e5a21d8": "Text generation model not saved",
   "cd3bbca43f9ed096": "The selected targets use different streaming modes.",
   "8875da1dd20012e8": "Reset response streaming to default",
-  "300f34b1fe2a3b6a": "Automatically resume interrupted threads after an update, crash, or machine restart on the selected environments.",
+  "9c3b2b8fc500f495": "Resume interrupted threads when the selected workstations start again.",
   "e65136ce506339f5": "All selected connected environments must support restart continuation.",
   "2bcccc63d8bf9734": "Reset continue threads after restarts to default",
-  "648e1a87627b7bf8": "Stop the computer from going to sleep while agents are working, and let it sleep once they finish. Closing a laptop lid still puts it to sleep.",
+  "8ebe375a9f9a2170": "Prevent idle sleep while agents work. This does not change what happens when you close the lid.",
   "6c79046ad1a11f7d": "Reset keep awake while agents work to default",
   "a468efeb1dea3419": "Inspect processes, resource use, and logs on this environment.",
   "87cd79254ab0a7e9": "Inspect processes, resource use, and logs on one environment at a time.",
@@ -9516,9 +9543,7 @@
   "d8db23c37e3b4683": "Reset worktree location to default",
   "06488e13efb35ebc": "Worktree location",
   "bfe26ebd9eb97d4f": "Default",
-  "95e2dbc011342486": ["Decrease ", ["label"]],
   "d3f2820b22c3cd5c": [["label"], " in days"],
-  "878dfa56ffa95ed2": ["Increase ", ["label"]],
   "643ce90b70e3e880": "Worktrees",
   "6b24800eb19dce6d": "Rotated logs",
   "b1c1e3e9d293a9fe": [
@@ -9607,7 +9632,6 @@
   "594c5908a935e365": "Logs",
   "2c7c50c2fa083703": "Delete old rotated logs",
   "9b4cb2120752a649": "Delete inactive rotated log files after this many days. Current logs are kept.",
-  "8e73b883d41d4102": "Off",
   "de770505be25f1ff": "Folder",
   "ada7b9a4d96959d2": "Thread",
   "3c0300c97b7abfeb": [
@@ -10183,6 +10207,11 @@
   "638e14382e89a758": "subagent side chat linked thread click right panel side panel main view command ctrl middle click",
   "00811a8ca188e655": "resume running active interrupted work restart reboot machine crash automatically",
   "613eaeb9848690c9": "caffeinate sleep prevent stay awake power laptop lid inhibit",
+  "a18ec34b0022c68b": "MacBook closed lid sleep pmset sudo",
+  "260d296023d10fed": "Hibernate idle agents",
+  "96d16ce0599dde5f": "session sleep timeout idle minutes",
+  "346cc761d516eea2": "Free memory now",
+  "aa16a9c37774a236": "hibernate RAM orphan processes",
   "a0743133bd939e33": "balanced performance battery saver advanced host power monitor idle policy",
   "2daed4667c7dad3b": "default workspace mode draft local worktree",
   "7c3d8869879411fe": "large workspace tracked files checkpoint untracked local",
@@ -10191,6 +10220,7 @@
   "346ee1f3b271675a": "ask before thread pinned section",
   "0c4d2d7a98d21e38": "ask before thread second click inline action",
   "897996e9c77ad677": "ask before thread chat history",
+  "f9f3e42547c7af6e": "local first message automatic thread names",
   "7b3af0b67d0b2daf": "generated thread titles text default provider",
   "d503b7b5c884e329": "generated thread titles prompt custom style naming rename regenerate",
   "7e24a06b660dd916": "translate reasoning thoughts language chinese english text endpoint",
