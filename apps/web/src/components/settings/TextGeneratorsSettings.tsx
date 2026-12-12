@@ -1,9 +1,7 @@
 import {
   type EnvironmentId,
-  isSecretReference,
   ProviderDriverKind,
   type ProviderInstanceId,
-  type SecretReference,
   type ServerProvider,
   TextGeneratorConfig,
   type TextGeneratorModel,
@@ -57,7 +55,6 @@ import { Label } from "../ui/label";
 import { Spinner } from "../ui/spinner";
 import { Switch } from "../ui/switch";
 import { WizardFooter, WizardHeader, WizardPanel, WizardPopup, WizardSteps } from "../ui/wizard";
-import { SecretSourceInput, useSecretSources } from "./SecretSourceInput";
 import { useSearchableSetting } from "./settingsSearch";
 import { SETTINGS_PICKER_TRIGGER_CLASSNAME, SettingsRow, SettingsSection } from "./settingsLayout";
 
@@ -212,8 +209,8 @@ export function TextGeneratorsSettings({
             </AlertDialogTitle>
             <AlertDialogDescription>
               <T>
-                This deletes the API key stored on <Var>{environmentLabel}</Var>. Anything set to
-                use this generator falls back to the text generation model.
+                This removes the generator from <Var>{environmentLabel}</Var>. Anything set to use
+                this generator falls back to the text generation model.
               </T>
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -244,8 +241,7 @@ const TASKS = [{ key: "textGenerationModelSelection", label: msg("Thread titles"
 
 /**
  * Connect checks the settings by listing the service's models and saves the generator; Use it then
- * shows each text task's model picker, so any of them can switch to it. The key goes once to the
- * environment's secret storage; settings keep only a redaction marker.
+ * shows each text task's model picker.
  */
 function TextGeneratorWizard({
   environmentId,
@@ -269,11 +265,7 @@ function TextGeneratorWizard({
   const [step, setStep] = useState(0);
   const [baseUrl, setBaseUrl] = useState(existing?.baseUrl ?? "");
   const [label, setLabel] = useState(existing?.label ?? "");
-  const secretSources = useSecretSources(environmentId);
-  const [keyDraft, setKeyDraft] = useState<string | SecretReference>(
-    isSecretReference(existing?.apiKey) ? existing.apiKey : "",
-  );
-  const [keyValid, setKeyValid] = useState(true);
+  const [keyDraft, setKeyDraft] = useState(existing?.apiKeyEnv ?? "");
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<string | null>(null);
   const [modelCount, setModelCount] = useState(0);
@@ -282,17 +274,14 @@ function TextGeneratorWizard({
     editing === "new" ? null : editing.id,
   );
 
-  // A saved literal key arrives redacted; sending the marker back keeps it.
-  const storedKey = typeof existing?.apiKey === "string" ? existing.apiKey : "";
-  const apiKey = typeof keyDraft === "string" ? keyDraft.trim() || storedKey : keyDraft;
   const config = decodeTextGenerator({
     kind: "openaiCompatible",
     ...(label.trim() ? { label: label.trim() } : {}),
     baseUrl: baseUrl.trim(),
-    apiKey,
+    apiKeyEnv: keyDraft.trim(),
     enabled: existing?.enabled ?? true,
   });
-  const canConnect = keyValid && Option.isSome(config);
+  const canConnect = Option.isSome(config);
   const name = Option.isSome(config)
     ? textGeneratorDisplayName(config.value)
     : gt`OpenAI-compatible endpoint`;
@@ -329,7 +318,7 @@ function TextGeneratorWizard({
               ? gt`Edit ${{ name: textGeneratorDisplayName(existing) }}`
               : gt`Add a text generator`
           }
-          description={gt`Writes thread titles without starting a coding agent. Your API key is stored on this environment.`}
+          description={gt`Writes thread titles without starting a coding agent. Set the API key in the server environment.`}
         >
           <WizardSteps
             steps={STEPS.map((step) => messages(step))}
@@ -367,20 +356,16 @@ function TextGeneratorWizard({
                 </div>
                 <div className="grid gap-1.5">
                   <Label htmlFor="text-generator-key">
-                    <T>API key (optional)</T>
+                    <T>API key environment variable (optional)</T>
                   </Label>
-                  <SecretSourceInput
+                  <Input
                     id="text-generator-key"
-                    aria-label={gt`API key`}
+                    spellCheck={false}
                     value={keyDraft}
-                    configured={storedKey !== ""}
-                    sources={secretSources}
                     onChange={(event) => {
                       setKeyDraft(event.target.value);
                       setCheckError(null);
                     }}
-                    onSecretChange={(secret) => setKeyDraft(secret ?? "")}
-                    onValidityChange={setKeyValid}
                   />
                 </div>
                 <div className="grid gap-1.5">

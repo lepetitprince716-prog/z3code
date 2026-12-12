@@ -10,7 +10,7 @@ import {
 import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
 
 import type { EnvironmentPresentation } from "./connection/presentation.ts";
-import { connectionRoutes, isLearned, routeHttpBaseUrl } from "./connection/routes.ts";
+import { connectionRoutes, routeHttpBaseUrl } from "./connection/routes.ts";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -98,7 +98,6 @@ export function linkableMachines(input: {
     .filter((environment) => environment.environmentId !== input.threadEnvironmentId)
     .map((environment) => {
       const routes = connectionRoutes(environment.entry).flatMap((route) => {
-        if (isLearned(route)) return [];
         const url = routeHttpBaseUrl(route);
         return url === null ? [] : [url];
       });

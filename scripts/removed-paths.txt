@@ -475,9 +475,11 @@ apps/server/src/resourceTelemetry/DesktopTelemetryReceiver.ts
 apps/server/src/review/ReviewService.test.ts
 apps/server/src/review/ReviewService.ts
 apps/server/src/scheduledTasks/RelayDeliveryProof.ts
+apps/server/src/secrets/
 apps/server/src/serverRuntimeStartup.autoPull.test.ts
 apps/server/src/serviceLauncher.test.ts
 apps/server/src/serviceLauncher.ts
+apps/server/src/settingsSecrets.ts
 apps/server/src/sourceControl/ServerSourceControlHost.ts
 apps/server/src/sourceControl/SourceControlDiscovery.test.ts
 apps/server/src/sourceControl/SourceControlDiscovery.ts
@@ -938,6 +940,15 @@ apps/web/src/components/settings/PullRequestRoutingSettings.tsx
 apps/web/src/components/settings/ReadAloudKeyDialog.tsx
 apps/web/src/components/settings/ReadAloudSettingsSection.tsx
 apps/web/src/components/settings/RevokeConnectDeviceDialog.tsx
+apps/web/src/components/settings/SecretInput.browser.test.tsx
+apps/web/src/components/settings/SecretInput.tsx
+apps/web/src/components/settings/SecretProviderDialog.logic.test.ts
+apps/web/src/components/settings/SecretProviderDialog.logic.ts
+apps/web/src/components/settings/SecretProviderDialog.tsx
+apps/web/src/components/settings/SecretSourceInput.browser.test.tsx
+apps/web/src/components/settings/SecretSourceInput.tsx
+apps/web/src/components/settings/SecretsSettings.logic.ts
+apps/web/src/components/settings/SecretsSettings.tsx
 apps/web/src/components/settings/SimlockDeviceHostEditor.tsx
 apps/web/src/components/settings/SnapShotSettings.logic.test.ts
 apps/web/src/components/settings/SnapShotSettings.logic.ts
@@ -1071,6 +1082,7 @@ apps/web/src/routes/_chat.settings.browser.tsx
 apps/web/src/routes/_chat.settings.devices.tsx
 apps/web/src/routes/_chat.settings.diffs.tsx
 apps/web/src/routes/_chat.settings.integrations.tsx
+apps/web/src/routes/_chat.settings.secrets.tsx
 apps/web/src/routes/_chat.settings.snap-shot.tsx
 apps/web/src/routes/_chat.settings.source-control.tsx
 apps/web/src/routes/_chat.settings.voice.tsx
@@ -1145,6 +1157,9 @@ docs/user/providers-fx.md
 docs/user/providers-grok.md
 docs/user/providers-kiro.md
 docs/user/providers-muse.md
+docs/user/secrets-1password-connect.md
+docs/user/secrets-1password-service-account.md
+docs/user/secrets.md
 docs/user/snap-shot.md
 docs/user/t3-connect-troubleshooting.md
 docs/user/telemetry.md
@@ -1268,6 +1283,7 @@ packages/client-runtime/src/relay/managedRelayState.test.ts
 packages/client-runtime/src/relay/managedRelayState.ts
 packages/client-runtime/src/reviewGuideTour.test.ts
 packages/client-runtime/src/reviewGuideTour.ts
+packages/client-runtime/src/secretReference.ts
 packages/client-runtime/src/state/checkpointDiff.ts
 packages/client-runtime/src/state/connectMcpApproval.ts
 packages/client-runtime/src/state/device.ts
@@ -1331,6 +1347,7 @@ packages/contracts/src/preview.ts
 packages/contracts/src/previewAutomation.ts
 packages/contracts/src/previewCapture.ts
 packages/contracts/src/projectClone.ts
+packages/contracts/src/providerInstance.test.ts
 packages/contracts/src/pullRequest.test.ts
 packages/contracts/src/pullRequest.ts
 packages/contracts/src/pullRequestReviewGuide.ts
@@ -1339,6 +1356,8 @@ packages/contracts/src/relayClient.ts
 packages/contracts/src/relayHostRequests.ts
 packages/contracts/src/remoteAccess.ts
 packages/contracts/src/review.ts
+packages/contracts/src/secretReference.ts
+packages/contracts/src/settingsSecretValue.ts
 packages/contracts/src/speech.test.ts
 packages/contracts/src/speech.ts
 packages/contracts/src/usageLimitSourceId.ts
@@ -1371,6 +1390,11 @@ packages/provider-opencode/src/server/usageLimits.ts
 packages/provider-opencode/src/server/v2/OpenCode2Service.test.ts
 packages/provider-opencode/src/server/v2/OpenCode2Service.ts
 packages/provider-opencode/src/server/v2/usageLimits.ts
+packages/secret-provider-core/
+packages/secret-provider-definitions/
+packages/secret-provider-onepassword/
+packages/shared/src/FeatureFlags.test.ts
+packages/shared/src/FeatureFlags.ts
 packages/shared/src/advertisedEndpoint.test.ts
 packages/shared/src/agentAwareness.test.ts
 packages/shared/src/changedFileKind.test.ts
@@ -1885,6 +1909,7 @@ scripts/scenarios/rtf-page-break-before-persists.e2e.ts
 scripts/scenarios/rtf-preview-decodes-gb18030.e2e.ts
 scripts/scenarios/rtf-preview-keeps-named-text-characters.e2e.ts
 scripts/scenarios/saved-file-shows-external-edit.e2e.ts
+scripts/scenarios/secret-check-keeps-new-attempt-pending.e2e.ts
 scripts/scenarios/server-preview-app-link-stops-loading.e2e.ts
 scripts/scenarios/sidebar-drag-escape-keeps-pull-requests-open.e2e.ts
 scripts/scenarios/slower-pull-request-reference-keeps-newer-selection.e2e.ts

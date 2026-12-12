@@ -731,15 +731,7 @@ export const make = Effect.gen(function* () {
         for (const variable of instance.environment ?? []) {
           const normalizedName = normalizeEnvName(variable.name);
           if (!SAFE_USAGE_ENV_KEYS.has(normalizedName)) continue;
-          // Like mergeProviderInstanceEnvironment, an unresolved secret reference unsets the name.
-          if (typeof variable.value !== "string") {
-            safeEnvMap.set(normalizedName, null);
-            continue;
-          }
-          const encodedValue = variable.sensitive
-            ? `sha256:${hashCacheDiscriminator(variable.value)}`
-            : variable.value;
-          safeEnvMap.set(normalizedName, encodedValue);
+          safeEnvMap.set(normalizedName, `sha256:${hashCacheDiscriminator(variable.value)}`);
         }
         const safeEnv = [...safeEnvMap.entries()].sort(([a], [b]) => a.localeCompare(b));
         const piSessionDir =

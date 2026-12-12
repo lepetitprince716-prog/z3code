@@ -227,7 +227,6 @@ export const make = Effect.gen(function* () {
       storageCleanupRun: true,
       databaseStorage: true,
       otlpEndpointCheck: true,
-      secretSourceCheck: true,
       projectWorktreeCleanup: true,
       settledWorktreeCleanup: true,
       worktreesDirectory: true,
@@ -272,6 +271,7 @@ export const make = Effect.gen(function* () {
       peerLinkPairingCodes: true,
       shellThreadFamilies: true,
       shellOlderSettled: true,
+      tasks: true,
       wsAckWindow: MAX_SOCKET_ACK_WINDOW,
     },
   };

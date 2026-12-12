@@ -1,5 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { OtlpEndpointCheckResult, OtlpSignal } from "@t3tools/contracts";
+import {
+  isOtlpEndpointSetting,
+  type OtlpEndpointCheckResult,
+  type OtlpSignal,
+} from "@t3tools/contracts";
 import { useEffect, useEffectEvent, useState } from "react";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { m, type MessageResolver } from "../../i18n/messages";
@@ -157,6 +161,12 @@ function TelemetryExportForm() {
         onSubmit={async (event) => {
           event.preventDefault();
           if (!environment || saving) return;
+          if (changedSignals.some(({ key }) => !isOtlpEndpointSetting(values[key].trim()))) {
+            setMessage(
+              gt`Use an HTTP or HTTPS URL without embedded credentials. Query values must be environment variable references.`,
+            );
+            return;
+          }
           setSaving(true);
           setMessage(null);
           const result = await updateSettings({
@@ -178,7 +188,8 @@ function TelemetryExportForm() {
       >
         <p className="text-xs text-muted-foreground">
           <T>
-            Send traces, metrics, and logs to an OTLP HTTP receiver. Restart the server to apply.
+            Send traces, metrics, and logs to an OTLP HTTP receiver. Use environment variable names
+            for query values, for example ?api_key=$OTLP_KEY. Restart the server to apply.
           </T>
         </p>
         {!canEdit && (

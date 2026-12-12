@@ -6,6 +6,7 @@ import { NetworkSettingsPanel } from "./NetworkSettings";
 
 const { data, refresh } = vi.hoisted(() => ({
   data: {
+    workstations: [],
     destinations: [],
     bytesSent: 0,
     refusals: { total: 0, recent: [] },
@@ -37,6 +38,7 @@ it("distinguishes a local-only server from one that blocked requests and refresh
 
 it("links every source of a host and shows the total even when only the latest refusal remains", async () => {
   const snapshot: ServerNetworkDiagnosticsResult = {
+    workstations: [{ origin: "https://lab.test", name: "Lab" }],
     destinations: [
       {
         host: "receiver.test",
@@ -62,6 +64,10 @@ it("links every source of a host and shows the total even when only the latest r
   await using screen = await render(<NetworkSettingsPanel />);
   await expect.element(screen.getByText("512 B")).toBeVisible();
   await expect.element(screen.getByText("receiver.test")).toBeVisible();
+  await expect.element(screen.getByText("https://lab.test")).toBeVisible();
+  await expect
+    .element(screen.getByRole("link", { name: "Lab" }))
+    .toHaveAttribute("href", "/settings/connections#remote-environments");
   for (const [name, target] of [
     ["Metrics endpoint", "/settings/diagnostics?machine=desk#telemetry-export"],
     ["Text generator: local", "/settings/providers?machine=desk#text-generators"],

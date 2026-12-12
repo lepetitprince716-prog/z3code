@@ -28,8 +28,6 @@ import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 import { IsoDateTime, ProjectId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
-import { SecretSourceCheckResult } from "./settingsSecretValue.ts";
-import { SecretReference } from "./secretReference.ts";
 import { ProviderSetupError } from "./providerSetup.ts";
 
 import {
@@ -120,13 +118,6 @@ import {
 } from "./git.ts";
 import { KeybindingsConfigError } from "./keybindings.ts";
 import { OrchestrationSearchThreadsError } from "./threadSearch.ts";
-import {
-  ProviderMcpSignInCompleteInput,
-  ProviderMcpSignInCompleteResult,
-  ProviderMcpSignInError,
-  ProviderMcpSignInStartInput,
-  ProviderMcpSignInStartResult,
-} from "./provider.ts";
 import { ProviderInstanceId, ProviderInstanceMutation } from "./providerInstance.ts";
 import {
   ORCHESTRATION_V2_WS_METHODS,
@@ -248,9 +239,20 @@ import {
   ScheduledTaskUpsertInput,
   ScheduledTaskMutationResult,
 } from "./scheduledTask.ts";
-import { SecretRequestAnswerInput, SecretRequestError } from "./secretRequest.ts";
 import { VcsError } from "./vcs.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
+import {
+  BeadsTaskDeferResult,
+  TasksAssignInput,
+  TasksAssignResult,
+  TasksAssignmentsSnapshot,
+  TasksBoardInput,
+  TasksBoardResult,
+  TasksDeferStaleInput,
+  TasksError,
+  TasksThreadActionInput,
+  TasksThreadActionResult,
+} from "./tasks/beadsTasks.ts";
 
 export const WS_METHODS = {
   projectsListEntries: "projects.listEntries",
@@ -281,9 +283,6 @@ export const WS_METHODS = {
   assetsPersistChatAttachments: "assets.persistChatAttachments",
   attachmentsCreateUploadUrl: "attachments.createUploadUrl",
   attachmentsDelete: "attachments.delete",
-
-  providerMcpSignInStart: "provider.mcpSignIn.start",
-  providerMcpSignInComplete: "provider.mcpSignIn.complete",
 
   vcsRefreshStatus: "vcs.refreshStatus",
   vcsListRefs: "vcs.listRefs",
@@ -325,7 +324,6 @@ export const WS_METHODS = {
   peerLinksDecideHandoff: "peerLinks.decideHandoff",
   serverGetSettings: "server.getSettings",
   serverUpdateSettings: "server.updateSettings",
-  serverCheckSecretSource: "server.checkSecretSource",
   serverListAcpRegistrySessions: "server.listAcpRegistrySessions",
   serverImportAcpRegistrySession: "server.importAcpRegistrySession",
   serverDeleteAcpRegistrySession: "server.deleteAcpRegistrySession",
@@ -348,9 +346,15 @@ export const WS_METHODS = {
   scheduledTasksDelete: "scheduledTasks.delete",
   scheduledTasksRunNow: "scheduledTasks.runNow",
   scheduledTasksRotateWebhookToken: "scheduledTasks.rotateWebhookToken",
-  secretsAnswerRequest: "secrets.answerRequest",
   scheduledTasksListWebhookDeliveries: "scheduledTasks.listWebhookDeliveries",
   scheduledTasksGetWebhookDelivery: "scheduledTasks.getWebhookDelivery",
+
+  tasksBoard: "tasks.board",
+  tasksAssign: "tasks.assign",
+  tasksClose: "tasks.close",
+  tasksRelease: "tasks.release",
+  tasksDeferStale: "tasks.deferStale",
+  tasksSubscribeAssignments: "tasks.subscribeAssignments",
 
   subscribeVcsStatus: "subscribeVcsStatus",
   subscribeVcsBranch: "subscribeVcsBranch",
@@ -398,8 +402,6 @@ export const WsServerRefreshProvidersRpc = Rpc.make(WS_METHODS.serverRefreshProv
     fresh: Schema.optional(Schema.Boolean),
     /** Bypass model caches and refresh installation status. */
     refreshModels: Schema.optional(Schema.Boolean),
-    /** Read secret references again; unlocking a vault can prompt on the host, so only explicit user refreshes ask. */
-    reloadSecrets: Schema.optional(Schema.Boolean),
     /** As on `subscribeServerConfig`: add /usage-limits to the replied snapshot. */
     usageLimitsCommand: Schema.optional(Schema.Boolean),
     /**
@@ -530,12 +532,6 @@ const WsServerUpdateSettingsRpc = Rpc.make(WS_METHODS.serverUpdateSettings, {
   error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
 });
 
-const WsServerCheckSecretSourceRpc = Rpc.make(WS_METHODS.serverCheckSecretSource, {
-  payload: Schema.Struct({ source: SecretReference }),
-  success: SecretSourceCheckResult,
-  error: EnvironmentAuthorizationError,
-});
-
 const WsServerListAcpRegistrySessionsRpc = Rpc.make(WS_METHODS.serverListAcpRegistrySessions, {
   payload: AcpRegistryListSessionsInput,
   success: AcpRegistryListSessionsResult,
@@ -557,7 +553,7 @@ const WsServerDeleteAcpRegistrySessionRpc = Rpc.make(WS_METHODS.serverDeleteAcpR
 const WsServerGetNetworkDiagnosticsRpc = Rpc.make(WS_METHODS.serverGetNetworkDiagnostics, {
   payload: Schema.Struct({}),
   success: ServerNetworkDiagnosticsResult,
-  error: EnvironmentAuthorizationError,
+  error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
 });
 
 const WsServerGetTraceDiagnosticsRpc = Rpc.make(WS_METHODS.serverGetTraceDiagnostics, {
@@ -799,18 +795,6 @@ const WsAttachmentsCreateUploadUrlRpc = Rpc.make(WS_METHODS.attachmentsCreateUpl
 const WsAttachmentsDeleteRpc = Rpc.make(WS_METHODS.attachmentsDelete, {
   payload: AttachmentDeleteInput,
   error: EnvironmentAuthorizationError,
-});
-
-const WsProviderMcpSignInStartRpc = Rpc.make(WS_METHODS.providerMcpSignInStart, {
-  payload: ProviderMcpSignInStartInput,
-  success: ProviderMcpSignInStartResult,
-  error: Schema.Union([ProviderMcpSignInError, EnvironmentAuthorizationError]),
-});
-
-const WsProviderMcpSignInCompleteRpc = Rpc.make(WS_METHODS.providerMcpSignInComplete, {
-  payload: ProviderMcpSignInCompleteInput,
-  success: ProviderMcpSignInCompleteResult,
-  error: Schema.Union([ProviderMcpSignInError, EnvironmentAuthorizationError]),
 });
 
 const WsSubscribeVcsBranchRpc = Rpc.make(WS_METHODS.subscribeVcsBranch, {
@@ -1198,11 +1182,6 @@ const WsScheduledTasksRotateWebhookTokenRpc = Rpc.make(
   },
 );
 
-const WsSecretsAnswerRequestRpc = Rpc.make(WS_METHODS.secretsAnswerRequest, {
-  payload: SecretRequestAnswerInput,
-  error: Schema.Union([SecretRequestError, EnvironmentAuthorizationError]),
-});
-
 const WsScheduledTasksListWebhookDeliveriesRpc = Rpc.make(
   WS_METHODS.scheduledTasksListWebhookDeliveries,
   {
@@ -1220,6 +1199,45 @@ const WsScheduledTasksGetWebhookDeliveryRpc = Rpc.make(
     error: Schema.Union([ScheduledTaskError, EnvironmentAuthorizationError]),
   },
 );
+
+const TasksRpcError = Schema.Union([TasksError, EnvironmentAuthorizationError]);
+
+const WsTasksBoardRpc = Rpc.make(WS_METHODS.tasksBoard, {
+  payload: TasksBoardInput,
+  success: TasksBoardResult,
+  error: TasksRpcError,
+});
+
+const WsTasksAssignRpc = Rpc.make(WS_METHODS.tasksAssign, {
+  payload: TasksAssignInput,
+  success: TasksAssignResult,
+  error: TasksRpcError,
+});
+
+const WsTasksCloseRpc = Rpc.make(WS_METHODS.tasksClose, {
+  payload: TasksThreadActionInput,
+  success: TasksThreadActionResult,
+  error: TasksRpcError,
+});
+
+const WsTasksReleaseRpc = Rpc.make(WS_METHODS.tasksRelease, {
+  payload: TasksThreadActionInput,
+  success: TasksThreadActionResult,
+  error: TasksRpcError,
+});
+
+const WsTasksDeferStaleRpc = Rpc.make(WS_METHODS.tasksDeferStale, {
+  payload: TasksDeferStaleInput,
+  success: BeadsTaskDeferResult,
+  error: TasksRpcError,
+});
+
+const WsTasksSubscribeAssignmentsRpc = Rpc.make(WS_METHODS.tasksSubscribeAssignments, {
+  payload: Schema.Struct({}),
+  success: TasksAssignmentsSnapshot,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
 
 const WsSubscribeAuthAccessRpc = Rpc.make(WS_METHODS.subscribeAuthAccess, {
   payload: Schema.Struct({}),
@@ -1259,15 +1277,14 @@ export const WsRpcGroup = RpcGroup.make(
   WsPeerLinksLinkRpc,
   WsPeerLinksUnlinkRpc,
   WsPeerLinksDecideHandoffRpc,
-  WsServerCheckSecretSourceRpc,
   WsServerListAcpRegistrySessionsRpc,
   WsServerImportAcpRegistrySessionRpc,
   WsServerDeleteAcpRegistrySessionRpc,
   WsServerGetProviderRuntimeModeLimitsRpc,
+  WsServerGetNetworkDiagnosticsRpc,
   WsServerReadBrowserAvailabilityRpc,
   WsBrowserReadTaskSpaceRpc,
   WsBrowserOpenUrlRpc,
-  WsServerGetNetworkDiagnosticsRpc,
   WsServerGetTraceDiagnosticsRpc,
   WsServerGetProcessDiagnosticsRpc,
   WsServerGetHostResourcesRpc,
@@ -1284,9 +1301,14 @@ export const WsRpcGroup = RpcGroup.make(
   WsScheduledTasksDeleteRpc,
   WsScheduledTasksRunNowRpc,
   WsScheduledTasksRotateWebhookTokenRpc,
-  WsSecretsAnswerRequestRpc,
   WsScheduledTasksListWebhookDeliveriesRpc,
   WsScheduledTasksGetWebhookDeliveryRpc,
+  WsTasksBoardRpc,
+  WsTasksAssignRpc,
+  WsTasksCloseRpc,
+  WsTasksReleaseRpc,
+  WsTasksDeferStaleRpc,
+  WsTasksSubscribeAssignmentsRpc,
   WsServerReportClientActivityRpc,
   WsProjectsListEntriesRpc,
   WsProjectsListIgnoredFilesRpc,
@@ -1314,8 +1336,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsAssetsPersistChatAttachmentsRpc,
   WsAttachmentsCreateUploadUrlRpc,
   WsAttachmentsDeleteRpc,
-  WsProviderMcpSignInStartRpc,
-  WsProviderMcpSignInCompleteRpc,
   WsSubscribeVcsStatusRpc,
   WsSubscribeVcsBranchRpc,
   WsVcsRefreshBranchRpc,

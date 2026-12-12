@@ -65,7 +65,7 @@ type ModelsKey = readonly [
   // The connection settings, so editing them asks again instead of reusing a stale list.
   kind: TextGeneratorKind,
   baseUrl: string,
-  apiKey: TextGeneratorConfig["apiKey"],
+  apiKeyEnv: TextGeneratorConfig["apiKeyEnv"],
 ];
 
 const refreshCountAtom = Atom.family((key: string) =>
@@ -169,7 +169,7 @@ export function useTextGeneratorModels(
         id,
         config.kind,
         config.baseUrl,
-        config.apiKey,
+        config.apiKeyEnv,
       ] satisfies ModelsKey),
     ),
   );
@@ -250,7 +250,7 @@ export function useTextGenerationTargets(input: {
               id,
               config.kind,
               config.baseUrl,
-              config.apiKey,
+              config.apiKeyEnv,
             ] satisfies ModelsKey),
           }));
   const results = useAtomValue(

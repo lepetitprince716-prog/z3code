@@ -97,8 +97,8 @@ const makeHarness = Effect.fn("AntigravityRuntimeHealthTest.makeHarness")(functi
       ...(source === "override" ? { binaryPath: executable } : {}),
     },
     environment: [
-      { name: "PATH", value: `${root}:/usr/bin:/bin`, sensitive: false },
-      { name: "T3_ACP_ANTIGRAVITY", value: "1", sensitive: false },
+      { name: "PATH", value: `${root}:/usr/bin:/bin` },
+      { name: "T3_ACP_ANTIGRAVITY", value: "1" },
     ],
   }).pipe(
     Effect.provideService(AntigravityInstallation.AntigravityInstallation, installation),

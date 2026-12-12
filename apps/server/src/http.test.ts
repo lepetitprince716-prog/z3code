@@ -47,6 +47,7 @@ import {
 import { openMediaFile } from "./assets/MediaFile.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import * as ServerConfig from "./config.ts";
+import * as ServerSettings from "./serverSettings.ts";
 import * as BrowserTraceCollector from "./observability/BrowserTraceCollector.ts";
 
 import { assetResponseHeaders, assetFileResponse, downloadContentDisposition } from "./http.ts";
@@ -332,7 +333,10 @@ const layerFileResponse = Layer.mergeAll(
   NodeCrypto.layerDigest,
 );
 
-const makeStaticRequest = Effect.fn("HttpTest.makeStaticRequest")(function* (staticDir: string) {
+const makeStaticRequest = Effect.fn("HttpTest.makeStaticRequest")(function* (
+  staticDir: string,
+  origins: readonly string[] = [],
+) {
   const config = yield* ServerConfig.ServerConfig;
   const fileSystem = yield* FileSystem.FileSystem;
   const layerApp = Layer.merge(
@@ -343,6 +347,9 @@ const makeStaticRequest = Effect.fn("HttpTest.makeStaticRequest")(function* (sta
   const services = yield* Layer.build(
     HttpRouter.serve(layerApp, { disableListenLog: true }).pipe(
       Layer.provideMerge(ServerConfig.layer({ ...config, staticDir })),
+      Layer.provideMerge(
+        ServerSettings.layerTest({ workstations: origins.map((origin) => ({ origin })) }),
+      ),
       Layer.provideMerge(Layer.succeed(FileSystem.FileSystem, fileSystem)),
       Layer.provideMerge(NodeHttpServer.layerTest),
     ),
@@ -502,6 +509,12 @@ it.layer(
       expect(head.status).toBe(200);
       expect(head.headers["content-length"]).toBe(String(Buffer.byteLength(nextHtml)));
       expect(yield* head.text).toBe("");
+      const withWorkstation = yield* makeStaticRequest(staticDir, ["https://lab.test"]);
+      const paired = yield* withWorkstation("/threads/example");
+      expect(paired.headers["content-security-policy"]).toBe(
+        appContentSecurityPolicy(scriptHashes(nextHtml), ["https://lab.test"]),
+      );
+      expect(yield* paired.text).toBe(nextHtml);
     }),
   );
 

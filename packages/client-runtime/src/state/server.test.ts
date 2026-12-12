@@ -1077,7 +1077,7 @@ describe("derived server query triggers", () => {
           [WS_METHODS.toolsList]: () =>
             Effect.sync(() => {
               toolsCalls += 1;
-              return { tools: [], mcpServers: [] };
+              return { skills: [] };
             }),
         } as unknown as WsRpcProtocolClient;
         const supervisor = EnvironmentSupervisor.EnvironmentSupervisor.of({
@@ -1136,10 +1136,7 @@ describe("derived server query triggers", () => {
           ],
           settings: {
             continueThreadsAfterServerUpdate: true,
-            disabledSkills: [],
-            mcpServers: {},
             projectSettingsOverrides: {},
-            secretProviders: [],
           },
         } as unknown as ServerConfig;
         const configAtom = Atom.make<ServerConfig | null>(baseConfig).pipe(Atom.keepAlive);
@@ -1190,14 +1187,6 @@ describe("derived server query triggers", () => {
         } as unknown as ServerConfig);
         yield* Effect.yieldNow;
         expect(toolsCalls).toBe(1);
-
-        // A skill toggle refetches toolsList.
-        registry.set(configAtom, {
-          ...baseConfig,
-          settings: { ...baseConfig.settings, disabledSkills: ["skill-a"] },
-        } as unknown as ServerConfig);
-        yield* AtomRegistry.getResult(registry, toolsAtom, { suspendOnWaiting: true });
-        expect(toolsCalls).toBe(2);
       }),
     ),
   );

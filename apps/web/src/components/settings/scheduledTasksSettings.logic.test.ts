@@ -166,25 +166,30 @@ describe("one-time scheduled tasks", () => {
 });
 
 describe("webhook scheduled tasks", () => {
-  const signature = { header: "x-signature", encoding: "base64", prefix: "" } as const;
+  const signature = {
+    secretEnv: "SIGNING_KEY",
+    header: "x-signature",
+    encoding: "base64",
+    prefix: "",
+  } as const;
   const webhookTask: ScheduledTask = {
     ...legacyTask,
     schedule: { type: "webhook", signature },
     webhook: { path: "/api/hooks/legacy-task/token", hasSecret: true },
   };
 
-  it("keeps a stored secret when the secret field is left blank", () => {
+  it("keeps and edits the signing key variable name", () => {
     const draft = taskToDraft(webhookTask);
     expect(draft.scheduleMode).toBe("webhook");
-    expect(draft.signatureSecret).toBe("");
+    expect(draft.signatureSecretEnv).toBe("SIGNING_KEY");
     expect(scheduleFromDraft(draft)).toEqual({
       type: "webhook",
       signature,
       dedupe: {},
     });
-    expect(scheduleFromDraft({ ...draft, signatureSecret: " new " })).toEqual({
+    expect(scheduleFromDraft({ ...draft, signatureSecretEnv: " new " })).toEqual({
       type: "webhook",
-      signature: { ...signature, secret: "new" },
+      signature: { ...signature, secretEnv: "new" },
       dedupe: {},
     });
   });

@@ -177,7 +177,7 @@ it.layer(layerTest)("CodexDriver", (it) => {
           instanceId: ProviderInstanceId.make(`account-${index}`),
           displayName: account,
           enabled: false,
-          environment: [{ name: "CODEX_HOME", value: codexHome, sensitive: false }],
+          environment: [{ name: "CODEX_HOME", value: codexHome }],
           config: CodexDriver.defaultConfig(),
         });
         expect(instance.continuationIdentity.continuationKey).toBe(`codex:home:${codexHome}`);

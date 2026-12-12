@@ -30,7 +30,6 @@ import {
   appendOrchestrationProtocol,
   orchestrationProtocolCompatibilityError,
 } from "./compatibility.ts";
-import { credentialConnectionId } from "./routes.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
 
 export class ConnectionResolver extends Context.Service<
@@ -120,7 +119,7 @@ const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")
         actual: profile.environmentId,
       });
     }
-    const credential = yield* credentials.get(credentialConnectionId(target.connectionId)).pipe(
+    const credential = yield* credentials.get(target.connectionId).pipe(
       Effect.flatMap(
         Option.match({
           onNone: () => Effect.fail(credentialMissingError(target.connectionId)),
@@ -132,7 +131,7 @@ const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")
       credential._tag === "DpopConnectionCredential"
         ? yield* remote.authorizeDirectDpop({
             expectedEnvironmentId: target.environmentId,
-            connectionId: credentialConnectionId(target.connectionId),
+            connectionId: target.connectionId,
             httpBaseUrl: profile.httpBaseUrl,
             wsBaseUrl: profile.wsBaseUrl,
           })

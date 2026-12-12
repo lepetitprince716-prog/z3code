@@ -43,11 +43,9 @@ import {
   defaultInstanceIdForDriver,
   isOrchestrationV2WorkActive,
   type OrchestrationV2GoalCommand,
-  mcpServerVariableRecord,
   OrchestrationV2ProviderGoal,
   parseGoalCommand,
   ProviderDriverKind,
-  ProviderMcpSignInError,
   type ServerProviderCompatibilityAdvisory,
   type ServerProviderModel,
   isDelegatedAppThread,
@@ -69,7 +67,6 @@ import { parseSemver } from "@t3tools/shared/semver";
 import { quoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import { mcpToolResultOutput } from "@t3tools/shared/toolOutput";
-import { oauthCallbackUrl } from "@t3tools/shared/oauthCallback";
 import type {
   ChatAttachment,
   OrchestrationV2AppThread,
@@ -94,7 +91,6 @@ import type {
   ProviderThreadId,
   ProviderTurnId,
   ProviderInstanceId,
-  ResolvedMcpServer,
   RuntimeMode,
 } from "@t3tools/contracts";
 import * as CodexClient from "effect-codex-app-server/client";
@@ -118,15 +114,12 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
-import { FetchHttpClient, HttpClient } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { resolveAttachmentPath } from "../../attachmentStore.ts";
 import * as PortScanner from "../../process/PortScanner.ts";
 import { getCodexServiceTierOptionValue } from "../../codexModelOptions.ts";
 import { ServerConfig } from "../../config.ts";
-import * as ServerHttpClient from "../../serverHttpClient.ts";
-import * as ServerSettings from "../../serverSettings.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import { buildCodexAdditionalContext } from "../../provider/CodexDeveloperInstructions.ts";
 import {
@@ -844,7 +837,6 @@ const decodeTurnReasoningEffort = Schema.decodeUnknownEffect(
 
 type CodexTurnStartParams = typeof CodexClient.V2TurnStartParams.Type;
 const decodeCodexTurnStartParams = Schema.decodeUnknownEffect(CodexClient.V2TurnStartParams);
-const isProviderMcpSignInError = Schema.is(ProviderMcpSignInError);
 const isProviderAdapterRuntimeRequestResponseError = Schema.is(
   ProviderAdapter.ProviderAdapterRuntimeRequestResponseError,
 );
@@ -1039,25 +1031,7 @@ function providerSession(input: {
 
 interface CodexMcpStartupFailure {
   readonly message: string;
-  readonly signIn: boolean;
 }
-
-/** Codex names an expired sign-in, but a missing one only in text that says to run `codex mcp login`. */
-const codexMcpStartupNeedsSignIn = (payload: {
-  readonly failureReason?: string | null;
-  readonly error?: string | null;
-}) =>
-  payload.failureReason === "reauthenticationRequired" ||
-  (payload.error ?? "").includes("mcp login");
-
-/** A sign-in Codex started, waiting for its callback page on this machine to be opened. */
-interface CodexMcpSignIn {
-  readonly redirectUri: string;
-  readonly state: string;
-  readonly succeeded: Deferred.Deferred<boolean>;
-}
-
-const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 const getNativeThreadId = Effect.fn("CodexAdapterV2.getNativeThreadId")(function* (
   providerThread: OrchestrationV2ProviderThread,
@@ -1694,7 +1668,6 @@ export const CODEX_THREAD_CONFIG = {
   "features.concurrent_reasoning_summaries": true,
 } as const;
 
-// request_secret can wait an hour; keep Codex's MCP timeout above that.
 const CODEX_T3_MCP_TOOL_TIMEOUT_SEC = 65 * 60;
 const CODEX_T3_MCP_SERVER = "t3-code";
 // Holds T3 tools Codex must call directly, never from Code Mode. Calls arrive as
@@ -1738,7 +1711,6 @@ function codexThreadRuntimeParams(input: {
           tool_timeout_sec: CODEX_T3_MCP_TOOL_TIMEOUT_SEC,
           http_headers: { Authorization: mcpSession.authorizationHeader },
         };
-  const tools = mcpSession?.tools ?? McpProviderSession.EMPTY_MCP_PROVIDER_SESSION_TOOLS;
   return {
     ...(input.runtimePolicy?.cwd == null ? {} : { cwd: input.runtimePolicy.cwd }),
     ...(input.modelSelection === undefined ? {} : { model: input.modelSelection.model }),
@@ -1763,9 +1735,7 @@ function codexThreadRuntimeParams(input: {
       ...(t3Server === undefined
         ? {}
         : {
-            // Override only T3's servers so launch-argument MCP servers survive;
-            // the user's servers go in the same way, one key each.
-            ...codexUserMcpServers(tools.servers),
+            // Override only T3's servers so launch-argument MCP servers survive.
             [`mcp_servers.${CODEX_T3_MCP_SERVER}`]: {
               ...t3Server,
               disabled_tools: CODEX_DIRECT_ONLY_T3_TOOLS,
@@ -1782,48 +1752,8 @@ function codexThreadRuntimeParams(input: {
               omit_tools_from: ["code_mode", "deferred"],
             },
           }),
-      // Thread config is Codex's session-flags layer, which its skill rules
-      // read alongside the user's config.toml; a later name rule wins.
-      ...(tools.disabledSkills.length === 0
-        ? {}
-        : {
-            skills: {
-              config: tools.disabledSkills.map((name) => ({ name, enabled: false })),
-            },
-          }),
     },
   };
-}
-
-/** The user's MCP servers as `mcp_servers.<name>` keys, which leave other servers alone. */
-function codexUserMcpServers(
-  servers: ReadonlyArray<ResolvedMcpServer>,
-): Record<string, Schema.Json> {
-  return Object.fromEntries(
-    servers.map((server) => [
-      `mcp_servers.${server.name}`,
-      server.transport.type === "stdio"
-        ? {
-            command: server.transport.command,
-            args: [...server.transport.args],
-            env: mcpServerVariableRecord(server.transport.env),
-          }
-        : {
-            url: server.transport.url,
-            http_headers: mcpServerVariableRecord(server.transport.headers),
-            ...(server.transport.oauth === undefined
-              ? {}
-              : {
-                  oauth: {
-                    client_id: server.transport.oauth.clientId,
-                    ...(server.transport.oauth.clientSecret?.value
-                      ? { client_secret: server.transport.oauth.clientSecret.value }
-                      : {}),
-                  },
-                }),
-          },
-    ]),
-  );
 }
 
 const decodeCodexResumeMetadata = Schema.decodeUnknownEffect(
@@ -2214,7 +2144,6 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
   adapterOptions: CodexAdapterV2Options,
 ) {
   const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
-  const serverSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
   const readMcpSession = (threadId: ThreadId | null) =>
     threadId === null ? Effect.undefined : mcpSessions.read(threadId);
   const { clientFactory, digest, fileSystem, idAllocator, serverConfig } = adapterOptions;
@@ -2437,7 +2366,6 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
         // Codex reports MCP startup on thread start, usually before the turn context exists.
         const mcpStartupFailures = new Map<string, Map<string, CodexMcpStartupFailure>>();
         // By server name: the shared app-server signs a server in for every thread at once.
-        const mcpSignIns = new Map<string, CodexMcpSignIn>();
         const turnTokenUsageByThread = new Map<string, CodexTurnTokenUsageState>();
         const usageStateForThread = (nativeThreadId: string) => {
           let state = turnTokenUsageByThread.get(nativeThreadId);
@@ -2861,13 +2789,6 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             shownMcpStartupFailures.set(nativeThreadId, shown);
             for (const [name, failure] of failures) {
               if (shown.get(name) === failure.message) continue;
-              // Only a sign-in stands between this server and starting: the user turned that off.
-              if (
-                failure.signIn &&
-                (yield* ServerSettings.mcpSignInNoticeDismissed(serverSettings, name))
-              ) {
-                continue;
-              }
               shown.set(name, failure.message);
               const nativeItemId = `mcp-startup-failed:${context.providerTurnId}:${name}`;
               const { ordinal, startedAt } = yield* resolveItemPosition(context, nativeItemId);
@@ -2891,7 +2812,6 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                   status: "completed",
                   title: `MCP server ${name} failed to start`,
                   message: failure.message,
-                  ...(failure.signIn ? { mcpSignIn: { server: name } } : {}),
                   startedAt,
                   completedAt: startedAt,
                   updatedAt: startedAt,
@@ -5553,7 +5473,6 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             if (payload.status === "failed") {
               failures.set(payload.name, {
                 message: payload.error?.trim() || `MCP server ${payload.name} failed to start.`,
-                signIn: codexMcpStartupNeedsSignIn(payload),
               });
               mcpStartupFailures.set(payload.threadId, failures);
             } else {
@@ -5566,15 +5485,6 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             }
             const context = yield* findActiveTurnByNativeThreadId(payload.threadId);
             if (context !== undefined) yield* emitMcpStartupFailures(context);
-          }),
-        );
-
-        yield* client.handleServerNotification("mcpServer/oauthLogin/completed", (payload) =>
-          Effect.suspend(() => {
-            const signIn = mcpSignIns.get(payload.name);
-            return signIn === undefined
-              ? Effect.void
-              : Deferred.succeed(signIn.succeeded, payload.success).pipe(Effect.asVoid);
           }),
         );
 
@@ -8263,7 +8173,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               pinned !== undefined &&
               [...pinned].some((name) => !stdioMcpServers.includes(name))
             ) {
-              // Only a fresh load drops the removed server's override. Like withLoadedThread,
+              // Only a fresh load drops the removed server's override.
               // resume with the thread's saved model and cwd.
               yield* unsubscribeNativeThread(threadId);
               pinnedStdioMcpServers.delete(threadId);
@@ -8508,35 +8418,6 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             ),
         );
 
-        // Codex unloads idle threads; MCP requests against one fail until it is resumed.
-        // The session's model and cwd belong to whichever thread opened this shared
-        // app-server, so leave them out: Codex resumes with the thread's saved settings
-        // and loads that workspace's project MCP servers.
-        const withLoadedThread = <A, E, R>(
-          providerThread: OrchestrationV2ProviderThread,
-          threadId: string,
-          request: Effect.Effect<A, E, R>,
-        ) =>
-          request.pipe(
-            Effect.catchIf(isCodexThreadNotFoundError, () =>
-              Effect.all([
-                readMcpSession(providerThread.appThreadId),
-                readStdioMcpServers(undefined),
-              ]).pipe(
-                Effect.flatMap(([mcpSession, stdioMcpServers]) =>
-                  resumeNativeThread(threadId, stdioMcpServers, {
-                    excludeTurns: true,
-                    ...codexThreadRuntimeParams({
-                      threadId: providerThread.appThreadId,
-                      mcpSession,
-                      stdioMcpServers,
-                    }),
-                  }),
-                ),
-                Effect.andThen(request),
-              ),
-            ),
-          );
         // turn/steer carries no settings, and the turns Codex starts on its own reuse the thread's.
         const applyServiceTier = Effect.fn("CodexAdapterV2.applyServiceTier")(function* (
           threadId: string,
@@ -9504,119 +9385,6 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 ),
               ),
           ),
-          mcpSignIn: {
-            start: Effect.fn("CodexAdapterV2.mcpSignIn.start")(
-              function* ({ providerThread, server }) {
-                const threadId = yield* getNativeThreadId(providerThread);
-                // A notice can outlive its problem, as when another client signed the server in.
-                const status = yield* ensureInitialized.pipe(
-                  Effect.andThen(
-                    withLoadedThread(
-                      providerThread,
-                      threadId,
-                      client.request("mcpServerStatus/list", {
-                        serverName: server,
-                        threadId,
-                        detail: "toolsAndAuthOnly",
-                      }),
-                    ),
-                  ),
-                  Effect.orElseSucceed(() => ({ data: [] })),
-                );
-                if (status.data.some((entry) => entry.runtimeStatus === "connected")) {
-                  return { authorizationUrl: null };
-                }
-                // With the thread, Codex reconnects the server there once the sign-in succeeds.
-                const { authorizationUrl } = yield* ensureInitialized.pipe(
-                  Effect.andThen(
-                    withLoadedThread(
-                      providerThread,
-                      threadId,
-                      client.request("mcpServer/oauth/login", { name: server, threadId }),
-                    ),
-                  ),
-                );
-                const params = yield* Effect.try({
-                  try: () => new URL(authorizationUrl).searchParams,
-                  catch: () =>
-                    new ProviderMcpSignInError({
-                      server,
-                      detail: `Codex returned a sign-in page for ${server} that T3 Code can't open.`,
-                    }),
-                });
-                const redirectUri = params.get("redirect_uri");
-                const state = params.get("state");
-                if (redirectUri !== null && state !== null) {
-                  mcpSignIns.set(server, {
-                    redirectUri,
-                    state,
-                    succeeded: yield* Deferred.make<boolean>(),
-                  });
-                }
-                return { authorizationUrl };
-              },
-              Effect.mapError((cause) =>
-                isProviderMcpSignInError(cause)
-                  ? cause
-                  : new ProviderAdapter.ProviderAdapterProtocolError({
-                      driver: CODEX_PROVIDER,
-                      detail: "Failed to start a Codex MCP sign-in.",
-                      payload: cause,
-                    }),
-              ),
-            ),
-            complete: Effect.fn("CodexAdapterV2.mcpSignIn.complete")(function* ({
-              server,
-              callbackUrl,
-            }) {
-              const fail = (detail: string) => new ProviderMcpSignInError({ server, detail });
-              const signIn = mcpSignIns.get(server);
-              if (signIn === undefined) return yield* fail(`Start the sign-in to ${server} again.`);
-              // A browser on this machine may already have opened Codex's callback page.
-              let delivered = true;
-              if (!(yield* Deferred.isDone(signIn.succeeded))) {
-                const callback = yield* Effect.try({
-                  try: () => oauthCallbackUrl(callbackUrl, signIn.redirectUri, signIn.state),
-                  catch: () =>
-                    fail(
-                      "That address isn't from this sign-in. Paste the address your browser went to after you approved.",
-                    ),
-                });
-                if (!LOOPBACK_HOSTNAMES.has(callback.hostname)) {
-                  return yield* fail(
-                    `Codex takes this sign-in at ${callback.host}. Finish it in a browser that can reach that address.`,
-                  );
-                }
-                // Codex listens on the machine it runs on, which may not be the browser's. Its
-                // listener closes once a browser reached it, so a refused request can still win.
-                delivered = yield* HttpClient.get(callback).pipe(
-                  Effect.provide(ServerHttpClient.layer),
-                  Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
-                  Effect.timeout("10 seconds"),
-                  Effect.as(true),
-                  Effect.orElseSucceed(() => false),
-                );
-              }
-              const succeeded = yield* Deferred.await(signIn.succeeded).pipe(
-                Effect.timeoutOrElse({
-                  duration: delivered ? "30 seconds" : "2 seconds",
-                  orElse: () =>
-                    Effect.fail(
-                      fail(
-                        delivered
-                          ? `Codex didn't finish the sign-in to ${server}. Start again.`
-                          : `Codex didn't take the sign-in to ${server}. Start again.`,
-                      ),
-                    ),
-                }),
-              );
-              // A newer start may have replaced this sign-in while it finished.
-              if (mcpSignIns.get(server) === signIn) mcpSignIns.delete(server);
-              if (!succeeded) {
-                return yield* fail(`${server} didn't accept the sign-in. Start again.`);
-              }
-            }),
-          },
           readThreadSnapshot: Effect.fn("CodexAdapterV2.readThreadSnapshot")(
             function* (threadInput) {
               const threadId = yield* getNativeThreadId(threadInput.providerThread);
@@ -9790,7 +9558,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 });
               }
               // thread/revert requires the thread loaded in this app-server; resume after restart or idle release.
-              // Like withLoadedThread, resume with the thread's saved model and cwd, not the session's.
+              // Resume with the thread's saved model and cwd, not the session's.
               if (!loaded) {
                 const stdioMcpServers = yield* readStdioMcpServers(undefined);
                 yield* resumeNativeThread(threadId, stdioMcpServers, {

@@ -1,3 +1,4 @@
+import { withOtlpCredentials } from "./serverHttpClient.ts";
 import * as Mime from "effect/http/Mime";
 import {
   AuthOrchestrationOperateScope,
@@ -44,6 +45,7 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import { OtlpTracer, OtlpSerialization } from "effect/observability";
 
 import * as ServerConfig from "./config.ts";
+import { ServerSettingsService } from "./serverSettings.ts";
 import { ASSET_ROUTE_PREFIX, readFilePreviewHtml, resolveAsset } from "./assets/AssetAccess.ts";
 import { statMediaFile, streamMediaFile, type OpenMediaFile } from "./assets/MediaFile.ts";
 import {
@@ -566,6 +568,7 @@ export const layerOtlpTracesProxyRoute = HttpRouter.add(
         headers: otlpHeaders,
       })
       .pipe(
+        withOtlpCredentials,
         Effect.flatMap(HttpClientResponse.filterStatusOk),
         Effect.as(HttpServerResponse.empty({ status: 204 })),
         Effect.tapError((cause) =>
@@ -896,9 +899,13 @@ const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
           }
         : {};
     };
+    const settings = yield* (yield* ServerSettingsService).getSettings;
     const headers: Record<string, string> = {
       "Cache-Control": cacheControl,
-      "Content-Security-Policy": appContentSecurityPolicy(shell.hashes, []),
+      "Content-Security-Policy": appContentSecurityPolicy(
+        shell.hashes,
+        settings.workstations.map(({ origin }) => origin),
+      ),
       "X-Frame-Options": "DENY",
       ...validators(fileInfo),
     };
@@ -945,6 +952,10 @@ const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
     );
   },
   Effect.catchTags({
+    ServerSettingsError: () =>
+      Effect.succeed(
+        HttpServerResponse.text("Could not load the workstation list", { status: 500 }),
+      ),
     PlatformError: () =>
       Effect.succeed(HttpServerResponse.text("Internal Server Error", { status: 500 })),
   }),

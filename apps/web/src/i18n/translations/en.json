@@ -88,15 +88,6 @@
     ["number"],
     " needs a path under body, headers or query, and a value."
   ],
-  "56bee13ecd65205d": "Stored securely, never shown to the agent",
-  "8e204ff0a93b163a": "Kept out of chat, in a private file this agent's commands can read for 24 hours",
-  "a378af4be3c2c500": "Kept out of chat, in private files this agent's commands can read for 24 hours",
-  "a5d0450a81e31cfa": "Paste the secret",
-  "3286abe604774ebb": "Waiting for an answer in the original thread",
-  "5b9acf8a434c232e": "Saved securely and kept private",
-  "9438f05ee269d191": "Declined",
-  "008aed57fa05dfe6": "Request ended",
-  "383ec0d25615ca90": ["Use a 1Password reference like ", ["example"], "."],
   "449bdf8b5897d197": [
     [
       "count",
@@ -454,26 +445,6 @@
       {
         "one": ["Tried to answer ", ["count"], " pending question request"],
         "other": ["Tried to answer ", ["count"], " pending question requests"]
-      }
-    ]
-  ],
-  "f3b26c9b5a357a8a": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Asked for ", ["count"], " secret"],
-        "other": ["Asked for ", ["count"], " secrets"]
-      }
-    ]
-  ],
-  "adf26ff82af9d40a": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to ask for ", ["count"], " secret"],
-        "other": ["Tried to ask for ", ["count"], " secrets"]
       }
     ]
   ],
@@ -1034,66 +1005,6 @@
       {
         "one": ["Tried to set the theme ", ["count"], " time"],
         "other": ["Tried to set the theme ", ["count"], " times"]
-      }
-    ]
-  ],
-  "aef5df95b3f3c660": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Checked MCP servers ", ["count"], " time"],
-        "other": ["Checked MCP servers ", ["count"], " times"]
-      }
-    ]
-  ],
-  "888e374f90f72c5c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to check MCP servers ", ["count"], " time"],
-        "other": ["Tried to check MCP servers ", ["count"], " times"]
-      }
-    ]
-  ],
-  "e9b9f9db57cc859f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Set up ", ["count"], " MCP server"],
-        "other": ["Set up ", ["count"], " MCP servers"]
-      }
-    ]
-  ],
-  "f80b4b6d124f8863": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to set up ", ["count"], " MCP server"],
-        "other": ["Tried to set up ", ["count"], " MCP servers"]
-      }
-    ]
-  ],
-  "b4bd920198f2446f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Removed ", ["count"], " MCP server"],
-        "other": ["Removed ", ["count"], " MCP servers"]
-      }
-    ]
-  ],
-  "b9a1b086b2f18ed6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to remove ", ["count"], " MCP server"],
-        "other": ["Tried to remove ", ["count"], " MCP servers"]
       }
     ]
   ],
@@ -3764,6 +3675,7 @@
   "a98430e73239726f": "Add project",
   "5e80a98bcdfca4b7": "Open WSL folder",
   "cb786d50180baabf": "Open usage",
+  "9b6757613d3372b3": "Open tasks",
   "43bf8f748f083289": "Focus Next Workspace Area",
   "b67bb846c01caafa": "Focus Previous Workspace Area",
   "534ca1f3a56c84db": "Open settings",
@@ -5352,18 +5264,6 @@
   "66c4ee40252d9dec": "Copy as HTML",
   "e2e660429c930759": "Copy for chat apps",
   "7b8a7cd89a22d822": "Copy as PNG",
-  "247271111f0b1553": ["Sign in to ", ["server"]],
-  "44217ed844aab32e": ["Don't ask to sign in to ", ["server"], " again"],
-  "83be7aade7ff6360": "Signed in",
-  "ec21b232e0eacd4a": "Sign in",
-  "7833bb766b06f6d4": "Don't ask again",
-  "03266c0790a8be16": ["Signed in to ", ["server"]],
-  "8aecbd38f1facf71": "Approve access in your browser. It then opens a page that may not load: copy that page's address and paste it here.",
-  "2281dc87b05d4a4c": "Starting the sign-in…",
-  "f91296e641fed934": "Open sign-in page",
-  "2d951e0612bc14d6": "Copy link",
-  "880d3e6e7ff86899": "Address of the page your browser opened",
-  "e52585cdfcf317cf": "Finish sign-in",
   "64e950d19d0040cd": "The diagram could not be rendered.",
   "d10c9348f818220f": "The diagram renderer failed to load.",
   "a257fdaf5b8d5def": "Expand diagram",
@@ -5639,9 +5539,6 @@
   "de5c52c3f47ff209": "Sent by T3 Code",
   "ded43a280aed9f20": "Open thread",
   "7635dd64bbbe10ec": "Open automation",
-  "d11234c744676a1e": ["Show ", ["label"]],
-  "993dcd04611f9571": "Save securely",
-  "a5d211c810f56b07": "Decline",
   "37369a29116b293b": "Back to subagents",
   "c4e024a0269050de": ["Delete side chat \"", ["title"], "\"?"],
   "a64b88f40d61fcbb": "This permanently clears its conversation history.",
@@ -6263,6 +6160,7 @@
   "24eea689f67a94a3": "Workflow started",
   "e2409a74e480d0c1": "Blocked",
   "c88195614589a1da": "Returned",
+  "9438f05ee269d191": "Declined",
   "0f5b427987aa98b9": "Draft",
   "3cbc97f9fabbdbea": "Discarded",
   "332943320400df11": "Received",
@@ -7131,6 +7029,7 @@
   "fb985d2dcf1206af": "Deleting",
   "c6ab5df45811c818": "Delete",
   "d39f4427827563b3": "Load more",
+  "bad0f6d7ff083639": "Could not allow this address on the workstation serving this page.",
   "05c20e07375e8110": "Route added",
   "1ccb63be368ad475": [["environment"], " now has another way to connect."],
   "585de151b99ab2d3": "Workstation paired without a task link",
@@ -7315,6 +7214,7 @@
   "13488d9b83ff07dc": "Share",
   "be77eeb30301c795": "Copy code",
   "fb4516dffeebe159": "Done",
+  "2d951e0612bc14d6": "Copy link",
   "8da0cf9e4d783da6": "Copy code only",
   "415be9664d98e332": "This device",
   "fd10d26cf062a1f3": "Create link",
@@ -7758,7 +7658,6 @@
   "95634e58e3d06733": ["Remove ", ["route"], " route?"],
   "3403172ce10beda5": ["Remove ", ["route"], " route?\n", ["address"]],
   "2f45714dd2e114a0": ["Routes to ", ["environment"], ", preferred first"],
-  "e0714695efb14842": "found automatically",
   "e61af87abfb993fc": ["Reorder ", ["route"], ", position ", ["position"]],
   "7b7075fbefa09a51": ["Remove ", ["route"], " route"],
   "ead3fcfb887f845b": "Add route",
@@ -8361,61 +8260,6 @@
   "ad4c0dc7cb149010": "Restart and turn off",
   "6cf55bab5d92fa90": "Restart and turn on",
   "336b538d6e55ed78": "Restarting…",
-  "46d479d1b152442f": ["Saved ", ["server"]],
-  "d4a54e392cc7b9aa": ["Added ", ["server"]],
-  "f59c4eab59b5c8dd": "Add an MCP server",
-  "d3262164682ff1f5": ["Edit ", ["server"]],
-  "66436082d2f0231b": ["Add ", ["server"], " to T3 Code"],
-  "8c7e8e15a62e2dea": "How T3 Code reaches it",
-  "b9c4c7d3dfe7987e": "Client registration",
-  "e97d4e7821636f8b": "Saved. Type to replace it.",
-  "29dd981bf838aad1": "Only if the client has one",
-  "a09e9567c6f08d66": ["T3 Code doesn't keep these settings: ", ["settings"], "."],
-  "be21b2f58d2e4c60": "Header name",
-  "1894118c5ac15892": "Variable name",
-  "3bcdb4aa83c99ebf": "Value",
-  "427ae6ae4b00ea39": ["Value of header ", ["name"]],
-  "9d81377ebcc1ad8c": ["Value of ", ["name"]],
-  "305dbd9eab931373": "Remove header",
-  "a8f1086a51ee475d": "Remove variable",
-  "6c0859dc1af3b156": "Every agent gets it from T3 Code. The agent's own config stays as it is.",
-  "c6441dec648218e1": "Every agent in this environment gets it.",
-  "dc634d8a4725cea7": "URL",
-  "4b38d6d240fa28ea": "Arguments, one per line",
-  "6447d18e36447191": "Headers",
-  "9cdd790f59a62a8e": "Environment variables",
-  "c9ecf66bcd100d79": "Add header",
-  "68a76cecbc1e0b6d": "Add variable",
-  "51084dc8b78ed141": [
-    "Write ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "${NAME}"
-    },
-    " to read a value from the environment's variables instead of saving it here."
-  ],
-  "8bc4b2121710b2ea": "Client registration",
-  "5f35cdb6701a255d": "Automatic",
-  "503855211a14e0ae": "Manual",
-  "d6202808326345b9": "Use a client you registered with the server, for servers such as Google's that don't let the agent register one.",
-  "95d6c4702c01c5d7": "The agent registers a client itself when the server signs in with OAuth and allows it.",
-  "43c1f0f9ff920a00": "Client ID",
-  "c684ff9c409fc8c0": "Client secret",
-  "2645be659a9140fb": "Issuer, if not the server's own",
-  "7cdd2d273988c65d": "Token endpoint, if not on the issuer's address",
-  "9eb2dbf6073def42": "Save",
-  "27b44316eab62b46": "Add server",
-  "47ad995f980033f7": "T3 Code already has a server with this name.",
-  "d5ae1220fef464ca": "Use lowercase letters, digits, - and _, starting with a letter.",
-  "b8f689eb90bde889": "Enter the command that starts the server.",
-  "5997d8db800cf069": "Enter the server's URL.",
-  "eed34bc76fe74838": "Enter an http:// or https:// URL.",
-  "7c9b0b2119661b39": "Enter the client ID you registered.",
-  "c2ac0eee8da337ef": "Give it a name without spaces.",
-  "25a4a012dd886310": "This name is already used above.",
-  "00d8e3b4b0df9b81": "Enter a value, or remove it.",
-  "5528dc2da8d80128": "Secret",
   "3f2d35c74165d3fb": [
     "We do not recommend managing multiple ",
     {
@@ -8439,6 +8283,8 @@
   "753025748cf36df1": "You need permission to view diagnostics.",
   "d5e6146f4f865b16": "Allowed destinations",
   "1389993dc1f87dfd": "This server can only connect to itself.",
+  "a2e576589e61e8b2": "Workstations this page can reach",
+  "13853b48a98b4af7": "Workstations",
   "14f9ffd1b61b8154": "Blocked connections",
   "53493be3e4aab7b2": ["Total: ", ["count"]],
   "5841b0cef592f8f0": "No connections have been blocked.",
@@ -8663,15 +8509,11 @@
   "b7dfcbdfda54b4e4": "Click to reveal email",
   "7d0ec1fcdf687fe3": "Click to hide email",
   "7933b7e2039e7160": "Variables",
-  "105ecbbcd01f2146": "API keys, base URLs, and other per-instance CLI settings.",
+  "aa73ec0a003dd6e8": "Only non-sensitive overrides are saved here. Set API keys in the server environment.",
   "0cb6a967590dccb3": ["Environment variable name ", ["number"]],
   "8b7c490563b1d818": ["Remove environment variable ", ["name"]],
-  "cf7fe486f775ae12": ["Mark environment variable ", ["name"], " as sensitive"],
-  "478a8ec798376936": "Sensitive, stored separately",
   "f8104fd35fd5272a": "value",
   "448ccd6e59d4ea70": ["Environment variable value ", ["number"]],
-  "b41cbbf5a30e12b5": "Sensitive values are stored separately and never returned to the app. Enter a new value to rename a saved one or make it plain text.",
-  "8daf99417e8bf8ee": "Sensitive values are stored separately and never returned to the app.",
   "4bdc66353acfe160": "Project",
   "7362e5585220163d": "Device",
   "d4928279c839faef": "Overridden for this project. Show where this value comes from",
@@ -8698,6 +8540,7 @@
   "35ec87449559ba42": "Setup",
   "7785b9c923092c58": "Runtime",
   "245c4473a9c5c88f": "Models",
+  "68a76cecbc1e0b6d": "Add variable",
   "e141c49816ed7a1f": "Overridden for this project",
   "efdd729d1ffcfa07": [
     "Authenticated as",
@@ -8775,7 +8618,6 @@
   "edc61db5a86061b3": "Auto-compact after",
   "7fd508716da071e1": "Compact idle threads",
   "50528e41401a698f": "Sign-in method",
-  "e1a304bf7c2b8eb1": "API key",
   "5c23fb5b38762b09": "GCP project",
   "fddda8ab066bb6b8": "GCP location",
   "68ef4fc97532f710": "Access token",
@@ -8791,7 +8633,6 @@
   "551d98dc74df638a": "Compact after 100,000 to 1,000,000 tokens. Leave empty to use Claude's default.",
   "82b13c46005c2eab": "When to compact an idle thread over 200,000 tokens: after you return, just before its prompt cache expires, or never. Overrides the default in Providers > Advanced.",
   "64565bcf0b25ff9e": "Google account and Gemini Enterprise use your existing plan. Gemini API key and Agent Platform charge per use to your key or Google Cloud project.",
-  "d7577da004121503": "Gemini or Vertex AI express key. Stored separately on the host.",
   "2dffea5b1668724a": "Required for Gemini Enterprise. Agent Platform uses it when no API key is set.",
   "ffa97dd5c4bd21b8": "Region for Gemini Enterprise or Agent Platform.",
   "55c5e772a15a272b": "Path to the OpenCode binary.",
@@ -8812,7 +8653,6 @@
   "ae7447aa55b1f564": "One literal argument per row, in launch order.",
   "a5da2235db62fa30": ["Argument ", ["number"]],
   "69e76525c4ea77a0": ["Remove argument ", ["number"]],
-  "e02e5f476042e71b": ["Clear ", ["field"]],
   "deb8ed2903a131cd": "Add argument",
   "3b21cf1c0ea2f677": "Enter a valid value. It was not saved.",
   "9d724d24906767b7": "Its saved settings, including any custom binary path, will be removed.",
@@ -9155,8 +8995,8 @@
   "541e21fa1e96b792": "Scheduled task is incomplete",
   "e27927a14d0cbb8a": "Add a title, prompt, project, and model.",
   "a401b88ac0ef40f3": "Invalid filter",
-  "c41d78e668dd462a": "Signing secret is required",
-  "7d244941d6f1de30": "Enter the signature header and secret.",
+  "10fb1bbcb825bb02": "Signature settings are incomplete",
+  "727026ef6f20df8c": "Enter the signature header and a valid environment variable name.",
   "4f24fa4f183c947d": "Invalid interval",
   "20ff7cde5d7004c3": "Enter an interval of at least one minute.",
   "5e234c337a1af33b": "Once is not available here",
@@ -9194,9 +9034,7 @@
   "9db33b41d0c1c895": "Header",
   "4d1ce2c25d0cde77": "Prefix",
   "cfee91ca237c457d": "Encoding",
-  "d8506254b2ca66a2": "Secret",
-  "0f9749e966e8230f": "Unchanged",
-  "b0ffaf688e9721b9": "Shared secret",
+  "36dde6d53a52306b": "Signing key environment variable",
   "62d0df8d35434fb6": "Days to run",
   "637537952d2b1f0a": [
     [
@@ -9262,82 +9100,13 @@
   "c252355a8f2e8f2d": "Run every",
   "a64cd4ce499fb678": "Enabled",
   "a8fad08ceff4e04f": "Disabled tasks stay saved but do not run.",
-  "defe064067aaf23a": "Stored secret, enter a new value to replace",
-  "baae238d32303934": "Not set",
-  "7b421fa00833aeca": "Enter a name.",
-  "ee817488b5716bc0": "Enter the 1Password account.",
-  "75302d75e5939d6a": "A secret provider with this name exists.",
-  "96f46fc6fb6f61f4": ["Edit ", ["label"]],
-  "a6163bffd6001d73": "Add a 1Password provider",
-  "bb3d45845cb2f870": "Personal",
-  "bfea440b9c1f4c9d": "Save changes",
-  "8fce5b783b71ed3f": [
-    "Provider variables on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " can read values from it by name. Values are read with the op CLI on that server when a provider starts."
-  ],
-  "daf8daec701f0863": "Account",
-  "c3d6c8494c7d4b8f": "The account shorthand, sign-in address without https://, or ID that op account list shows.",
-  "455cb08bf8dff9c6": "Value",
-  "d80eb0fbe8db13df": [["label"], " source"],
-  "d9f3b43b0caae8f3": "Could not reach the server",
-  "5e1345a5470b935d": "You cannot check secrets on this environment",
-  "caa8ec64b0e6c62c": "Check that the secret resolves",
-  "30450f0f299c8add": "Checking the secret",
-  "924b88b8cbcda59c": "Secret resolved",
-  "b9142ec18aebf60f": [["label"], " failed: ", ["detail"]],
-  "da2f9537da3bbaf5": [["label"], " resolved"],
-  "efb19324bb4104ae": [["label"], " reference"],
-  "7b4a7b001b62dc5e": ["Check ", ["label"]],
-  "5f6aaaac8ca19fe2": "Enter a valid secret reference.",
-  "f4c41486b4a774b1": "No secret providers configured.",
-  "64f4418aeb64d5dc": "Add a 1Password account, then pick it as the source of a provider variable.",
-  "89f807b5e63060fe": "Toggle account visibility",
-  "c65abbd37077ac5b": ["Unsupported provider (", ["kind"], ")"],
-  "4894cdf29cd39a41": [
-    "Update T3 Code on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " to manage its secret providers."
-  ],
-  "13d4f258e93f1dc1": "Connect an environment to manage the secret providers its provider variables read from.",
-  "88466f5a03be2419": "Environment-wide setting. Select an environment to change it.",
-  "086f5a6d6476d383": [
-    "Remove ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "?"
-  ],
-  "0d5b3b39f92c04e4": "Remove provider",
-  "7702fc857b2ebb7c": [
-    "Nothing reads from ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". The secrets themselves are untouched."
-  ],
-  "e01682f8bd5db19f": [
-    "These read from ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " and will be unset. The secrets themselves are untouched."
-  ],
   "1c683ad0ce1116f0": "Allowed",
   "a7074e485249126d": "Not granted",
   "32659cddbd37d220": "These permissions apply to your active route. Other routes may have different permissions.",
   "26fa470bd81ee396": "These permissions apply to this client’s current connection.",
   "f9f3f5a213e56730": "Never",
   "efc2eb36edee473b": "Inherit",
+  "baae238d32303934": "Not set",
   "2cceb4a0925c8b62": "On",
   "a11352ac52199199": "Off",
   "999562c318a5feab": [
@@ -9971,12 +9740,23 @@
   "a899361f5deb3476": "Any local files",
   "8c92f29a2b29adb5": "Uncommitted changes",
   "deb572d6e83f3818": "Edited tracked files",
+  "6c9ca70d911e6781": "Tasks are set for each machine, not for a project. Choose a machine to change them.",
+  "bda23c2714c5134b": "Task database",
+  "350f7d7414ae10ed": "Task directory",
+  "75261b2e32f306f0": "A project with its own .beads folder always uses it. Other projects show the tasks of this folder; leave it empty to turn tasks off for them.",
+  "c7beb1b37a91b018": "Actor name",
+  "1081dcff5cae6f79": "The name a claimed task is assigned to, built from {provider}, {model} and {thread}. Leave it empty to use the default.",
+  "0e7c2fe6a9e74d8a": "Waiting label filter",
+  "0a65fbae14272919": "Only blocked tasks with a matching label wait on you, for example wait:*. Leave it empty to show every blocked task.",
+  "ab1002902152b817": "All blocked tasks",
+  "ce530f7991eb62ea": ["Reset ", ["setting"]],
   "af08214326726066": "Off",
   "c27287920a7628e6": ["Connected · ", ["ms"], " ms"],
   "a93110dedc086b1c": ["Rejected · HTTP ", ["status"]],
   "1471c1a627424816": "Timed out",
   "ae8232a856c7a755": "OpenTelemetry export",
   "56658a30ce5e5c0a": "Choose one environment to configure its telemetry exports.",
+  "83a0bdedc40cd485": "Use an HTTP or HTTPS URL without embedded credentials. Query values must be environment variable references.",
   "94c6908fba9b107a": "Saved. Restart the server to apply.",
   "9025be40db4cc87f": [
     "This connection lacks permission to change settings on ",
@@ -9986,7 +9766,7 @@
   "cf24fc99165c6b36": "Enter an HTTP or HTTPS endpoint, or leave empty to disable export.",
   "87fb0a5eaba4f3c3": ["Running: ", ["url"]],
   "e5de18ea241cee1e": "Running: Disabled",
-  "bb654981cfcbc36d": "Send traces, metrics, and logs to an OTLP HTTP receiver. Restart the server to apply.",
+  "1dae57731ff3ce36": "Send traces, metrics, and logs to an OTLP HTTP receiver. Use environment variable names for query values, for example ?api_key=$OTLP_KEY. Restart the server to apply.",
   "f7c3ae7a79ede728": "Test",
   "9d751177d2dfe094": "Connect",
   "1be0173cb31a7f78": "Use it",
@@ -9998,7 +9778,7 @@
   "1d487dc5b3bc2704": ["Enable ", ["name"]],
   "d8fd23684b5eb65e": "OpenAI-compatible endpoint",
   "0faf99576edf98ea": "Add a text generator",
-  "c1b2ad9f21dc60b4": "Writes thread titles without starting a coding agent. Your API key is stored on this environment.",
+  "ce952476cd75070a": "Writes thread titles without starting a coding agent. Set the API key in the server environment.",
   "ffbf921b3789f430": "e.g. My local model",
   "bae6d4da2ef6cb25": [
     [
@@ -10039,8 +9819,16 @@
   ],
   "6ea933f0a2f54eea": "Add generator",
   "c38a2b82dbc18e94": "Show models",
-  "8848060105e09176": [
-    "This deletes the API key stored on ",
+  "086f5a6d6476d383": [
+    "Remove ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "f21c87edcebf6db7": [
+    "This removes the generator from ",
     {
       "i": 1,
       "v": "v"
@@ -10048,7 +9836,7 @@
     ". Anything set to use this generator falls back to the text generation model."
   ],
   "c732b08a5fa8c3d7": "Base URL",
-  "a5d2e8fbe9bac047": "API key (optional)",
+  "686f4ded92ba8ef4": "API key environment variable (optional)",
   "3953d1cccd71ab7e": "Name (optional)",
   "9d9bb2b3999c408b": [
     {
@@ -10176,6 +9964,7 @@
   "c73043c3d17a89c8": "Minimize the theme editor",
   "0a6804469217ea0e": "Close the theme editor",
   "b1aab7dd48680521": ["Merge into “", ["label"], "”"],
+  "bfea440b9c1f4c9d": "Save changes",
   "741da9176f6828c5": "Add light palette",
   "4ab1ca1cbcc0fcf8": "Add dark palette",
   "f2ba1c687d850d82": "Theme name",
@@ -10229,6 +10018,7 @@
   "4b88979cfa4d7ef5": ["Use ", ["label"], " theme, currently active"],
   "e05b29979ff43021": ["Use ", ["label"], " theme"],
   "8dbf2dcb39fe9180": ["Duplicate ", ["label"]],
+  "96f46fc6fb6f61f4": ["Edit ", ["label"]],
   "8244be81de37ed4b": ["Export ", ["label"]],
   "e49961fa6e1aa29c": ["Remove themes from ", ["collectionLabel"]],
   "17c9ab9aeaeaba26": ["Remove ", ["label"]],
@@ -10284,34 +10074,17 @@
   "fbda18083a6279a9": "Mixed. Enter instructions to apply to all selected targets.",
   "4a1a459e284d0d3e": "Keep titles to a few words. Lead with the main subject.",
   "66029954dc3532cb": "MCP servers",
-  "c5f83d20a9dc96d6": "MCP servers apply to the whole environment. Select All projects to change them.",
-  "50c4ca8304c74866": ["Couldn't remove ", ["server"]],
-  "e63d54d19bfab6c5": ["Removed ", ["server"]],
-  "4f9386d0bebc066a": ["More for ", ["server"]],
-  "68175de4e6df4d1d": ["Remove ", ["server"], "?"],
-  "87f474254f5564fe": "Turned off in settings.",
-  "62f675cebd956a18": "Turned off",
   "ed16b7112186fcee": "Found in your agents",
   "ac0e43322ffe0fa7": "Show servers from",
-  "79a8700babd53540": "Already in T3 Code.",
-  "4d1ac47e59ac5c68": "Uses SSE, which T3 Code doesn't support.",
-  "91024f68f8908901": "No MCP servers",
-  "cdbde8a55afbeccc": "Add one here, or from the servers your agents use below.",
-  "dd2e77252c30ab9d": "No MCP servers configured on this environment.",
-  "d2186474e9a34805": "Server",
-  "e0f1789c4964d62c": "Address or command",
-  "e1c877654d08f0ac": "Agents stop getting it from T3 Code.",
-  "871c4d2ef9412bb1": "Servers from your agents' own configs. Adding one copies it to T3 Code without changing their files.",
   "7d15dc75ec276b91": "Reading your agents' configs…",
   "14f96c8b70800339": "Couldn't read your agents' configs",
   "afa0931235ed3081": "No MCP servers found",
   "1bdeaa71a210355e": "No configured provider names one in its configuration.",
   "3a47c1420ef44a91": "All agents",
+  "d2186474e9a34805": "Server",
+  "e0f1789c4964d62c": "Address or command",
   "e9f4c03a60bb16e0": "From",
   "1c5d25b5c3efcf91": "SSE transport",
-  "21e94917129d1ec8": "Added",
-  "3b7f35692d960ae2": "Unsupported",
-  "954a6cf2ca4a8afd": "Add",
   "885c3f0f158e54e3": "System monospace",
   "fcb3d30a4941a9ff": "Reset interface font to default",
   "cd06083d34011f56": "Everything outside code blocks and the terminal.",
@@ -10441,9 +10214,7 @@
   "c1d65ff684515b18": "Scheduled tasks",
   "6d094f19f872ffda": "Tools",
   "b82ec43baf55cf6d": "Network",
-  "13853b48a98b4af7": "Workstations",
   "e3c934558953f8ae": "Sharing & access",
-  "cb42df13dee0dc91": "Secrets",
   "bc8eac5a8919c85d": "Maintenance",
   "65be55ab7a5695a0": "Labs",
   "b9048fe222bb7936": "About",
@@ -10544,8 +10315,9 @@
   "44a8309c5168e700": "agents cli codex claude opencode antigravity google pi acp sign in instances authentication api key models configuration binary path config directory codex_home shadow home endpoint arguments environment variables display name accent color custom favorite hidden auto compact native sessions import resume",
   "9064800223f7e641": "Text generators",
   "5ae0d97a04f188e6": "model api api key openai compatible ollama lm studio custom endpoint base url thread titles",
-  "c77b761e0f68cd65": "tools mcp server add edit remove oauth",
-  "6a67b74ddd11b2d1": "import mcp servers claude codex antigravity config",
+  "3279d8873e7645f4": "beads bd tasks issues database folder directory",
+  "5bf5995c11dbccbb": "beads bd tasks assign claim actor assignee template",
+  "188a276fa7f0e3ca": "beads bd tasks blocked waiting label filter pattern",
   "3bca9688718b5015": "Worktree branch prefix",
   "16c65c70519bf509": "worktree branch prefix random hexadecimal",
   "6f925622a2aea2a8": "repository conventions conventional commits custom instructions commit messages subjects body style prompt write my own",
@@ -10564,10 +10336,6 @@
   "36264b51d4fb9ef5": "Outgoing task links",
   "4f067dd188a0fc37": "link peer another machine vps agents work there pairing code",
   "a342b63ed16f2f4b": "z3connect add pair workstation host code device sessions environments",
-  "f820aa6f07a35735": "Secret providers",
-  "59dec694d3e79544": "1password vault credentials api key",
-  "1530004d22f67c92": "Add secret provider",
-  "f1d6eafab620f7a8": "new 1password vault op cli account",
   "3ef2f40a87c9dfca": "Archived threads",
   "bdf0ae3b21ae39bf": "restore reopen deleted history projects",
   "abf442f5d96ccc55": "Failed to save project actions",
@@ -10777,6 +10545,42 @@
       }
     ]
   ],
+  "ce76597f83394625": ["Could not assign ", ["task"]],
+  "de8514dc74e4914c": "Could not defer tasks",
+  "2689cd13ac47dab8": ["Tasks in ", ["project"]],
+  "abbe76c8f221b91c": "Refresh tasks",
+  "26ea1bc60a71e117": "Waiting on you",
+  "b62e8c4aa4753eba": "Unchanged for a week",
+  "71b82b4dfcbccdb1": "Ready to assign",
+  "e531ccfed54ec4c2": "Reading tasks…",
+  "1e51f207d129d141": [
+    "This project has no tasks. Add a beads database to it, or choose a task directory in",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Settings"
+    },
+    "."
+  ],
+  "bfcdcccb2acd4ae6": "Defer the ones nobody holds",
+  "fdf48cebe482c1a7": "No task is ready.",
+  "4238a72ce6b1aa33": "Assign to",
+  "1f103d043f7de0cd": "Assigning…",
+  "5550b55b17dad46c": "Assign",
+  "e586a43f7f1577f2": [["task"], " changed elsewhere"],
+  "cad1d3fb492aadf8": "The task was no longer in progress under this thread, so it was left as it is.",
+  "d55b1aa24be276b2": ["Could not close ", ["task"]],
+  "a1c473ff6cd6a14e": ["Could not release ", ["task"]],
+  "10319fa856870d4e": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " waits on you"
+  ],
+  "6075f25544383f37": "Close task",
+  "328771d51fdf73c8": "Release task",
   "aed147971ae54e39": "Failed to copy",
   "6f1987ad33d55517": [["label"], " saturation and brightness"],
   "7370efcc114209eb": [["label"], " saturation"],

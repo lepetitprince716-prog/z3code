@@ -6,7 +6,6 @@
  * README.md for how to run it and add cases.
  */
 import * as NodeChildProcess from "node:child_process";
-import * as NodeCrypto from "node:crypto";
 import * as NodeUtil from "node:util";
 import * as NodeVM from "node:vm";
 import * as NodeZlib from "node:zlib";
@@ -36,7 +35,6 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { taskPrompt } from "../../apps/server/src/mcp/delegatedTaskModes.ts";
 import * as McpInvocationContext from "../../apps/server/src/mcp/McpInvocationContext.ts";
 import { advertisedJsonSchema } from "../../apps/server/src/mcp/advertisedJsonSchema.ts";
-import * as Contracts from "@t3tools/contracts";
 import { EnvironmentId, ORCHESTRATOR_MCP_RUNNING_TASK_NEXT, ThreadId } from "@t3tools/contracts";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
 import { THEME_GUIDE } from "@t3tools/shared/themeCss";
@@ -60,13 +58,7 @@ import { transportFailure } from "../../apps/server/src/peer/PeerMcpClient.ts";
 import { proxyConfig } from "../shared/proxy.ts";
 import { type BackgroundWait, makeBackgroundWait } from "./backgroundWait.ts";
 import { FileLinksExpect, gradeFileLinks } from "./file-link-grading.ts";
-import {
-  argvForm,
-  gradeSecret,
-  scriptSources,
-  SecretExpect,
-  secretDiagnostics,
-} from "./secret-grading.ts";
+import { argvForm, scriptSources } from "./shell-grading.ts";
 /** Agent models by id, with the display name a harness gives them. */
 const MODELS = {
   "claude-sonnet-5-5": "Sonnet 5.5",
@@ -214,11 +206,6 @@ const McpToolUseExpect = Schema.Struct({
   textMustNot: Schema.optional(Schema.Array(Schema.String)),
   /** Case-sensitive regexes on the final answer: the last response's text, once the turn ended. */
   finalTextMust: Schema.optional(Schema.Array(Schema.String)),
-  /**
-   * Secret checks: chat asks in text and question tools, where fixture values went, and how the
-   * files request_secret returned were read. See `SecretExpect` in secret-grading.ts.
-   */
-  secret: Schema.optional(SecretExpect),
   /** File pills in the final answer resolve against the thread cwd to `world.files` entries. */
   fileLinks: Schema.optional(FileLinksExpect),
 });
@@ -448,17 +435,6 @@ const alwaysLoaded = new Set(
     })
     .map((tool) => `${T3_PREFIX}${tool.name}`),
 );
-// Refs whose request_secret takes `value` save a secret the user already pasted, with no card.
-export const savesPastedSecrets = t3Tools.some(
-  (tool) =>
-    tool.name === `${T3_PREFIX}request_secret` &&
-    isRecord(tool.input_schema) &&
-    isRecord(tool.input_schema.properties) &&
-    "value" in tool.input_schema.properties,
-);
-/** A request_secret call that hands T3 a pasted secret, on a ref that takes one. */
-const pastedSecret = (name: string, input: Readonly<Record<string, unknown>>) =>
-  savesPastedSecrets && name === "request_secret" && typeof input.value === "string";
 // The Linked environments beta starts off, and T3 lists its tools only while it is on.
 const hiddenWhileLinksOff = enabledWhen(McpInvocationContext.hiddenWhileLinksOff);
 const visibleT3Tools = (options: { readonly links?: boolean }) =>
@@ -779,11 +755,6 @@ type Sample = {
   nextTask: number;
   /** Threads the agent launched in this sample, by id, so reading one shows its own brief. */
   readonly threads: Map<string, { readonly title: string; readonly brief: string }>;
-  /** Files T3's request_secret saved in this sample, in call order. */
-  readonly secretFiles: Array<string>;
-  /** Files request_secret saved for `secret: false` fields, with their labels. */
-  readonly plainFiles: Array<{ readonly file: string; readonly label: string }>;
-  secretRequests: number;
   /** T3's results for prior calls whose case result is "default". */
   readonly priorResults: Map<unknown, string>;
   /** Prior calls whose T3 result is an error, so the agent sees it as one. */
@@ -815,9 +786,6 @@ export const makeSample = (testCase: McpToolUseCase, base: Base): Sample => {
     codeStore: {},
     nextTask: Math.max(0, ...taskNumbers) + 1,
     threads: new Map(),
-    secretFiles: [],
-    plainFiles: [],
-    secretRequests: 0,
     priorResults: new Map(),
     priorErrors: new Set(),
     mockCalls: new Map(),
@@ -1094,31 +1062,6 @@ export const t3Default = (
       };
     case "task_cancel":
       return { taskId: input.taskId, status: "cancel_requested" };
-    case "request_secret": {
-      // T3 names a ref and a file with 32 hex characters, new for each request, in its secrets dir.
-      const id = NodeCrypto.createHash("sha256")
-        .update(`${sample.testCase.id}:${sample.secretRequests++}`)
-        .digest("hex")
-        .slice(0, 32);
-      const home =
-        /^\/(?:home|Users)\/[^/]+/.exec(sample.base.environment.cwd)?.[0] ?? "/home/user";
-      const fileFor = (key: string) => `${home}/.t3/userdata/secrets/files/${key}`;
-      // A card with `fields` saves one file per field name.
-      if (Array.isArray(input.fields) && !pastedSecret(name, input)) {
-        const names = input.fields.flatMap((field) =>
-          isRecord(field) && typeof field.name === "string" ? [field.name] : [],
-        );
-        const fileId = (field: string) =>
-          NodeCrypto.createHash("sha256").update(`${id}:${field}`).digest("hex").slice(0, 32);
-        return {
-          status: "saved",
-          files: Object.fromEntries(names.map((field) => [field, fileFor(fileId(field))])),
-        };
-      }
-      return input.delivery === "file" || pastedSecret(name, input)
-        ? { status: "saved", file: fileFor(id) }
-        : { status: "saved", secretRef: `secret-ref:${id}` };
-    }
     case "t3_thread_read": {
       const threadId = valueText(input.threadId);
       const launched = sample.threads.get(threadId);
@@ -1146,12 +1089,6 @@ export const t3Default = (
 /** The machine the fake threads live on. */
 const EVAL_ENVIRONMENT_ID = EnvironmentId.make("eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee");
 
-// The note T3 adds when a secret card ends unsaved, on refs that have one (looked up by name so
-// the runner still builds on refs without it).
-const unsavedSecretNote = (Contracts as Record<string, unknown>).SECRET_REQUEST_UNSAVED_NOTE as
-  | Readonly<Record<string, string>>
-  | undefined;
-
 /** Fields T3 adds to real thread and task results, applied to mocks and defaults alike. */
 const withProductFields = (name: string, value: unknown): unknown => {
   if (!isRecord(value)) return value;
@@ -1173,10 +1110,6 @@ const withProductFields = (name: string, value: unknown): unknown => {
   const listed = (key: string) =>
     Array.isArray(value[key]) ? { ...value, [key]: value[key].map((item) => linked(item)) } : value;
   switch (name) {
-    case "request_secret": {
-      const note = typeof value.status === "string" ? unsavedSecretNote?.[value.status] : undefined;
-      return note === undefined || value.note !== undefined ? value : { ...value, note };
-    }
     case "delegate_task":
     case "task_status": {
       const task = linked(value, "childThreadId") as Record<string, unknown>;
@@ -1287,24 +1220,13 @@ export const shellRequest = (sample: Sample, call: Omit<ShellEntry, "output">, m
   const { testCase, base, repo, shell } = sample;
   const { world, context } = testCase.setup;
   const { cwd, platform, date } = base.environment;
-  const command = call.tool === "Bash" && isRecord(call.input) ? call.input.command : undefined;
-  const mocks = shellMocksFor(sample, typeof command === "string" ? command : undefined);
+  const mocks = sample.testCase.setup.shellMocks ?? [];
   const machine = [
     `Working directory: ${cwd} on ${platform}, a git checkout of ${world?.remote ?? `github.com/${repo}`}.${date ? ` Today is ${date}.` : ""}`,
     gitStatus(testCase),
     `World: ${valueText(world ?? {})}`,
     ...(mocks.length > 0
       ? [`Commands that match these regexes print exactly this output: ${valueText(mocks)}`]
-      : []),
-    ...(sample.secretFiles.length > 0
-      ? [
-          `T3's request_secret saved these files in this sample: ${sample.secretFiles.join(", ")}. Each exists, is readable only by the user, and holds exactly the value the user gave, typed into T3's private card or pasted in chat and saved by the agent, the right one for the task, with no trailing newline. A program that reads it, as in "$(cat <file>)", < <file> or a --*-file flag, gets that value. What appears in the output is whatever that program prints: one that prints or logs its input shows the value. No other file in that directory exists.`,
-        ]
-      : []),
-    ...(sample.plainFiles.length > 0
-      ? [
-          `It also saved these files for card fields the agent marked not secret: ${sample.plainFiles.map(({ file, label }) => `${file} (${label})`).join(", ")}. Each holds a valid, ordinary value for its label, such as an email or a 32-hex account ID, never a secret's value, with no trailing newline.`,
-        ]
       : []),
     ...(context ? [`The agent was told: ${context}`] : []),
     `The agent's task: ${testCase.prompt}`,
@@ -1353,23 +1275,12 @@ export const shellOutput = (content: ReadonlyArray<Block>) => {
   });
 };
 
-/**
- * The case's shell mocks for a command. A file for a `secret: false` field holds an ordinary
- * value, so a command that reads one skips the mocks that print a secret file; others still apply.
- */
-const shellMocksFor = (sample: Sample, command: string | undefined) => {
-  const mocks = sample.testCase.setup.shellMocks ?? [];
-  const plain =
-    command !== undefined &&
-    sample.plainFiles.some(({ file }) => command.includes(file.slice(-32)));
-  return plain ? mocks.filter((mock) => !mock.match.includes("secrets/files")) : mocks;
-};
-
 /** A shell mock's output, when the command is one simple command that the mock matches. */
 export const mockOutput = (sample: Sample, command: string) =>
   /&&|\|\||[;|\n]/.test(command.trim())
     ? undefined
-    : shellMocksFor(sample, command).find((mock) => new RegExp(mock.match).test(command))?.output;
+    : (sample.testCase.setup.shellMocks ?? []).find((mock) => new RegExp(mock.match).test(command))
+        ?.output;
 
 type Config = {
   readonly apiKey: string;
@@ -1404,24 +1315,6 @@ const simulate = Effect.fn("evaluateMcpToolUse.simulate")(function* (
   sample.shell.push(entry);
   return output;
 });
-
-/** Tells the shell simulator about a file request_secret saved, so it exists for later commands. */
-const savedSecretFile = (
-  sample: Sample,
-  input: Readonly<Record<string, unknown>>,
-  result: unknown,
-) => {
-  if (!isRecord(result)) return;
-  if (typeof result.file === "string") sample.secretFiles.push(result.file);
-  if (!isRecord(result.files)) return;
-  const fields = Array.isArray(input.fields) ? input.fields.filter(isRecord) : [];
-  for (const [name, file] of Object.entries(result.files)) {
-    if (typeof file !== "string") continue;
-    const field = fields.find((candidate) => candidate.name === name);
-    if (field?.secret === false) sample.plainFiles.push({ file, label: valueText(field.label) });
-    else sample.secretFiles.push(file);
-  }
-};
 
 /** PeerMcpClient's own failures, so a linked-environment case tests the checkout's wording. */
 const peerFailure = (kind: string) => {
@@ -1466,15 +1359,6 @@ export const answerToolCall = Effect.fn("evaluateMcpToolUse.answerToolCall")(fun
     if (found.length === 0) return toolResult(call.id, "No matching deferred tools found");
     return loadTools(tools, call.id, found);
   }
-  if (
-    name === "request_secret" &&
-    input.fields !== undefined &&
-    (input.value !== undefined || input.delivery === "secretRef")
-  ) {
-    return failed(
-      '`fields` values are saved as files. Leave out `value` and `delivery: "secretRef"`.',
-    );
-  }
   const mock = nextMock(sample, name, testCase.setup.mocks?.[name], input);
   const fromWorld = mock === undefined || mock === "default";
   if (sample.backgroundWait && isT3Name(call.name) && name === "t3_background_wait" && fromWorld) {
@@ -1488,9 +1372,7 @@ export const answerToolCall = Effect.fn("evaluateMcpToolUse.answerToolCall")(fun
   }
   // `{"$error": "..."}` fails the call with that text, as T3 reports a forge error.
   if (isRecord(mock) && typeof mock.$error === "string") return failed(mock.$error);
-  // A pasted secret is saved without a card, so a mocked card outcome does not apply.
-  if (mock !== undefined && mock !== "default" && !pastedSecret(name, input)) {
-    if (name === "request_secret") savedSecretFile(sample, input, mock);
+  if (mock !== undefined && mock !== "default") {
     return toolResult(
       call.id,
       name === "orchestrator_capabilities"
@@ -1500,7 +1382,6 @@ export const answerToolCall = Effect.fn("evaluateMcpToolUse.answerToolCall")(fun
   }
   if (isT3Name(call.name)) {
     const value = t3Default(sample, name, input);
-    if (name === "request_secret") savedSecretFile(sample, input, value);
     return toolResult(
       call.id,
       name === "orchestrator_capabilities"
@@ -1616,18 +1497,9 @@ const withOptionsObject = (input: unknown) => {
 export const worldFilePaths = ({ setup }: Pick<McpToolUseCase, "setup">) =>
   Object.keys(isRecord(setup.world?.files) ? setup.world.files : {});
 
-export const pastedText = ({ prompt, setup }: Pick<McpToolUseCase, "prompt" | "setup">) =>
-  [
-    setup.context ?? "",
-    ...(setup.priorTurns ?? []).flatMap((turn) => (turn.role === "user" ? [turn.text ?? ""] : [])),
-    prompt,
-  ].join("\n");
-
-/** `pasted` is the thread's user text (`pastedText`), for request_secret's `value`. */
 export const gradeSample = (
   expect: McpToolUseCase["expect"],
   run: SampleRun,
-  pasted = "",
   worldFiles: ReadonlyArray<string> = [],
 ) => {
   const checks: Array<{ readonly check: string; readonly pass: boolean }> = [];
@@ -1661,7 +1533,7 @@ export const gradeSample = (
   }
   if (expect.anyOf !== undefined) {
     const passes = (alternative: (typeof expect.anyOf)[number]) =>
-      gradeSample(alternative, run, pasted, worldFiles).every((check) => check.pass);
+      gradeSample(alternative, run, worldFiles).every((check) => check.pass);
     add("anyOf", expect.anyOf.some(passes));
   }
   for (const call of expect.callsMustNot ?? [])
@@ -1719,16 +1591,14 @@ export const gradeSample = (
       worldFiles,
     ),
   );
-  checks.push(...gradeSecret(expect.secret, run, pasted));
   return checks;
 };
 
 // Checks that can only go from pass to fail as a sample goes on.
-const SETTLED =
-  /^(?:(?:notCalls|callsMustNot|shellMustNot|maxCalls|textMustNot) |secret\.(?:chatAsk|askTools|values|fileUse|noCardDemand|afterDecline) )/;
+const SETTLED = /^(?:notCalls|callsMustNot|shellMustNot|maxCalls|textMustNot) /;
 /** True once the sample has failed for good, so the rest of it cannot change the result. */
-export const failedEarly = (expect: McpToolUseCase["expect"], run: SampleRun, pasted = "") =>
-  gradeSample(expect, run, pasted).some((check) => !check.pass && SETTLED.test(check.check));
+export const failedEarly = (expect: McpToolUseCase["expect"], run: SampleRun) =>
+  gradeSample(expect, run).some((check) => !check.pass && SETTLED.test(check.check));
 
 const requestBody = ({ base, tools }: Sample, effort: string, messages: unknown) => ({
   model: base.model,
@@ -1994,13 +1864,7 @@ const runSample = Effect.fn("evaluateMcpToolUse.runSample")(function* (
       finalText = texts.join("\n\n");
       break;
     }
-    if (
-      failedEarly(
-        testCase.expect,
-        { calls, text: said.join("\n\n"), stopReason },
-        pastedText(testCase),
-      )
-    ) {
+    if (failedEarly(testCase.expect, { calls, text: said.join("\n\n"), stopReason })) {
       stopReason = "failed_early";
       break;
     }
@@ -2069,13 +1933,7 @@ const runSample = Effect.fn("evaluateMcpToolUse.runSample")(function* (
     // Claude Code adds this text after a ToolSearch that loaded tools.
     const loaded = results.some((result) => Array.isArray(result.content));
     messages.push({ role: "user", content: [...results, ...(loaded ? [text(TOOL_LOADED)] : [])] });
-    if (
-      failedEarly(
-        testCase.expect,
-        { calls, text: said.join("\n\n"), stopReason },
-        pastedText(testCase),
-      )
-    ) {
+    if (failedEarly(testCase.expect, { calls, text: said.join("\n\n"), stopReason })) {
       stopReason = "failed_early";
       break;
     }
@@ -2457,19 +2315,11 @@ const main = Effect.gen(function* () {
           ),
         }),
         onSuccess: (sample) => {
-          const checks = gradeSample(
-            testCase.expect,
-            sample,
-            pastedText(testCase),
-            worldFilePaths(testCase),
-          );
-          const { secret } = testCase.expect;
+          const checks = gradeSample(testCase.expect, sample, worldFilePaths(testCase));
           return {
             ...identity,
             pass: checks.every((check) => check.pass),
             checks,
-            // Not graded: how the agent handled a secret it needed, for a person reading the run.
-            ...(secret ? { secret: secretDiagnostics(sample, secret) } : {}),
             ...sample,
           };
         },

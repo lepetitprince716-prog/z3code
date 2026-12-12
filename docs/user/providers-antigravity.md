@@ -25,7 +25,7 @@ Choose **Sign-in method** in the Antigravity instance settings:
 | **Gemini API key**             | API key (no browser required)                                           |
 | **Agent Platform / Vertex AI** | API key, or GCP project + location with Application Default Credentials |
 
-API keys are stored outside `settings.json`, and ambient `GEMINI_API_KEY` / Google env vars do not override the instance's configured method.
+Set `GEMINI_API_KEY` for Gemini or `GOOGLE_API_KEY` for Vertex AI in the environment that starts the server. The CLI receives only the key for the selected method.
 
 ## Models, planning, and goals
 

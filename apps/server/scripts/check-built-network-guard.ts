@@ -11,11 +11,26 @@ import * as NodePath from "node:path";
 
 const bin = NodePath.join(import.meta.dirname, "../dist/bin.mjs");
 const work = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "built-guard-"));
-// No proxy variables, a home of its own, and no agent CLIs on PATH.
+// Even a loopback proxy would let an unlisted destination escape the socket guard.
+let connections = 0;
+const proxy = NodeNet.createServer((socket) => {
+  connections++;
+  socket.destroy();
+});
+const proxyAddress = await new Promise<string>((resolve) => {
+  proxy.listen(0, "127.0.0.1", () => {
+    const { port } = proxy.address() as NodeNet.AddressInfo;
+    resolve(`http://127.0.0.1:${port}`);
+  });
+});
 const env = {
   PATH: [NodePath.dirname(process.execPath), "/usr/bin", "/bin"].join(NodePath.delimiter),
   HOME: work,
   TMPDIR: work,
+  NODE_USE_ENV_PROXY: "1",
+  HTTP_PROXY: proxyAddress,
+  HTTPS_PROXY: proxyAddress,
+  OTEL_EXPORTER_OTLP_ENDPOINT: proxyAddress,
 };
 
 const fail = (message: string): never => {
@@ -39,17 +54,20 @@ dns.lookup = (hostname, ...rest) => {
 `,
 );
 
-const call = NodeChildProcess.spawnSync(
-  process.execPath,
-  ["--import", preload, bin, "acp-mcp-call", "any_tool", "{}"],
-  {
-    env: { ...env, T3_ACP_MCP_ENDPOINT: "http://x.invalid/mcp", T3_ACP_MCP_AUTHORIZATION: "x" },
-    encoding: "utf8",
-    timeout: 60_000,
-  },
-);
-if (!`${call.stdout}${call.stderr}`.includes("ERR_NETWORK_REFUSED")) {
-  fail(`acp-mcp-call did not fail with the guard's code:\n${call.stdout}${call.stderr}`);
+const call = await new Promise<string>((resolve) => {
+  NodeChildProcess.execFile(
+    process.execPath,
+    ["--import", preload, bin, "acp-mcp-call", "any_tool", "{}"],
+    {
+      env: { ...env, T3_ACP_MCP_ENDPOINT: "http://x.invalid/mcp", T3_ACP_MCP_AUTHORIZATION: "x" },
+      encoding: "utf8",
+      timeout: 60_000,
+    },
+    (_, stdout, stderr) => resolve(stdout + stderr),
+  );
+});
+if (!call.includes("ERR_NETWORK_REFUSED")) {
+  fail(`acp-mcp-call did not fail with the guard's code:\n${call}`);
 }
 if (NodeFS.existsSync(lookups)) {
   fail(`acp-mcp-call resolved names: ${NodeFS.readFileSync(lookups, "utf8").trim()}`);
@@ -99,5 +117,9 @@ const answered =
 // Stops only the process this script started.
 server.kill("SIGTERM");
 await exited;
+await new Promise<void>((resolve) => proxy.close(() => resolve()));
+if (connections !== 0) fail(`the inherited proxy received ${connections} connections`);
 if (!ready || !answered) fail(`the built server did not start (pid ${server.pid}):\n${output}`);
-console.log(`check-built-network-guard: ok (acp-mcp-call refused, server pid ${server.pid} ready)`);
+console.log(
+  `check-built-network-guard: ok (acp-mcp-call refused, proxy unused, server pid ${server.pid} ready)`,
+);

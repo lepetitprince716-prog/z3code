@@ -11,8 +11,6 @@ import {
   AuthEnvironmentMaintainScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
-  AuthProvidersManageScope,
-  AuthSettingsWriteScope,
   AuthSourceControlWriteScope,
   EnvironmentId,
   WS_METHODS,
@@ -97,7 +95,6 @@ describe("command permissions", () => {
 
   it.effect.each([
     { method: WS_METHODS.serverReclaimDatabaseSpace, scope: AuthEnvironmentMaintainScope },
-    { method: WS_METHODS.providerMcpSignInStart, scope: AuthProvidersManageScope },
   ])("requires the destination $scope grant for $method", ({ method, scope }) =>
     Effect.gen(function* () {
       const registry = yield* setup;
@@ -115,32 +112,6 @@ describe("command permissions", () => {
       yield* command.authorize(registry, env);
       registry.set(sessions(other), AsyncResult.success(grant(false)));
       expect(registry.get(command.permissionAtom(other))).toBe(false);
-    }),
-  );
-
-  it.effect.each([
-    {
-      method: WS_METHODS.serverCheckSecretSource,
-      scopes: [AuthSettingsWriteScope, AuthProvidersManageScope],
-    },
-  ])("requires every destination grant in $scopes for $method", ({ method, scopes }) =>
-    Effect.gen(function* () {
-      const registry = yield* setup;
-      const check = createCommandPermissions(runtime, method);
-      registry.set(sessions(env), AsyncResult.success(grant(true)));
-      expect(registry.get(check.permissionAtom(env))).toBe(false);
-      const hold = (held: typeof scopes) =>
-        registry.set(
-          sessions(env),
-          AsyncResult.success({ ...grant(false), scopes: held, permissions: held }),
-        );
-      for (const missing of scopes) {
-        hold(scopes.filter((scope) => scope !== missing));
-        expect(registry.get(check.permissionAtom(env))).toBe(false);
-      }
-      hold(scopes);
-      expect(registry.get(check.permissionAtom(env))).toBe(true);
-      yield* check.authorize(registry, env);
     }),
   );
 

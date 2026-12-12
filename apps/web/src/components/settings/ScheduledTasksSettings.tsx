@@ -82,7 +82,11 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { WorktreeBaseBranchPicker } from "../WorktreeBaseBranchPicker";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { ConnectionStatusDot, connectionPhaseDotClassName } from "../ConnectionStatusDot";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  ProviderInstanceEnvironmentVariableName,
+} from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 import { resolvePastedPath } from "@t3tools/shared/path";
 import { readEnvironmentScope } from "~/state/session";
 import { useSettingsScope } from "./SettingsScopeContext";
@@ -152,6 +156,7 @@ import {
 } from "./settingsLayout";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
+const isSigningKeyName = Schema.is(ProviderInstanceEnvironmentVariableName);
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 const WEEKDAY_SHORT = [
   msg({ context: "two-letter Sunday" })`Su`,
@@ -207,7 +212,7 @@ const EMPTY_DRAFT: DraftState = {
   interactionMode: "default",
   signatureEnabled: false,
   ...WEBHOOK_SIGNATURE_DEFAULTS,
-  signatureSecret: "",
+  signatureSecretEnv: "",
   replayKey: "",
   coalesceKey: "",
   coalesceWindowSeconds: "",
@@ -1600,11 +1605,12 @@ function ScheduledTaskEditorForm({
     if (
       schedule.type === "webhook" &&
       schedule.signature &&
-      (!schedule.signature.header ||
-        (!schedule.signature.secret &&
-          !(liveTask?.schedule.type === "webhook" && liveTask.webhook?.hasSecret)))
+      (!schedule.signature.header || !isSigningKeyName(schedule.signature.secretEnv))
     ) {
-      reportFailure(gt`Signing secret is required`, gt`Enter the signature header and secret.`);
+      reportFailure(
+        gt`Signature settings are incomplete`,
+        gt`Enter the signature header and a valid environment variable name.`,
+      );
       return;
     }
     if (
@@ -2132,21 +2138,19 @@ function ScheduledTaskEditorForm({
                         </SelectPopup>
                       </Select>
                     </Field>
-                    <Field label={gt`Secret`} htmlFor="scheduled-task-signature-secret">
+                    <Field
+                      label={gt`Signing key environment variable`}
+                      htmlFor="scheduled-task-signature-secret"
+                    >
                       <Input
                         id="scheduled-task-signature-secret"
-                        type="password"
+                        spellCheck={false}
                         autoComplete="off"
-                        value={draft.signatureSecret}
-                        placeholder={
-                          liveTask?.schedule.type === "webhook" && liveTask.webhook?.hasSecret
-                            ? gt`Unchanged`
-                            : gt`Shared secret`
-                        }
+                        value={draft.signatureSecretEnv}
                         onChange={(event) =>
                           setDraft((current) => ({
                             ...current,
-                            signatureSecret: event.target.value,
+                            signatureSecretEnv: event.target.value,
                           }))
                         }
                       />

@@ -1,3 +1,4 @@
+import { withOtlpCredentials } from "../serverHttpClient.ts";
 import type { OtlpSignal } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -36,6 +37,7 @@ export const layer = (signal: OtlpSignal) =>
       return Context.make(
         HttpClient.HttpClient,
         client.pipe(
+          HttpClient.transformResponse(withOtlpCredentials),
           HttpClient.tap((response) =>
             response.status >= 200 && response.status < 300
               ? Effect.void

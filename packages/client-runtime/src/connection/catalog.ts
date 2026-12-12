@@ -19,7 +19,7 @@ export class BearerConnectionProfile extends Schema.TaggedClass<BearerConnection
     learned: Schema.optionalKey(Schema.Literal(true)),
     /**
      * "tailscale" on a learned route the server found on its Tailscale
-     * interface. A bare 100.64.0.0/10 address could belong to any VPN.
+     * interface. A shared address alone could belong to any VPN.
      */
     network: Schema.optionalKey(Schema.Literal("tailscale")),
   },

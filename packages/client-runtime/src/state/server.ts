@@ -3,7 +3,6 @@ import {
   SERVER_SETTINGS_DEFAULTS_DIGEST,
   type ServerConfig,
   type ServerConfigStreamEvent,
-  type ServerFeatureFlags,
   type ServerLifecycleLegacyThreadMigrationPayload,
   type ServerLifecycleWelcomePayload,
   resolveProviderInstanceEnabled,
@@ -587,14 +586,6 @@ function mapLifecycleResult<A, E>(
   });
 }
 
-/** Whether an environment's server turned on a feature flag; unset flags and unloaded configs are off. */
-export function hasFeatureFlag(
-  config: Pick<ServerConfig, "featureFlags"> | null | undefined,
-  flag: keyof ServerFeatureFlags,
-): boolean {
-  return config?.featureFlags?.[flag] === true;
-}
-
 export function resolveServerConfigValue(
   projection: ServerConfigProjection | null,
   initialConfig: ServerConfig | null,
@@ -794,32 +785,10 @@ export function createServerEnvironmentAtoms<R, E>(
       Atom.withLabel(`environment-data:server:providers:${environmentId}`),
     ),
   );
-  // Changes only when what `tools.list` reads does: MCP/skill settings or providers' skill scans.
   const toolsListInputs = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get) => {
-      const settings = get(settingsValueAtom(environmentId));
       const providers = get(providersValueAtom(environmentId));
       return {
-        mcpServers: settings?.mcpServers ?? null,
-        disabledSkills: settings?.disabledSkills ?? null,
-        projectToolOverrides:
-          settings === null
-            ? null
-            : Object.fromEntries(
-                Object.entries(settings.projectSettingsOverrides).flatMap(([projectId, override]) =>
-                  override.mcpServers === undefined && override.disabledSkills === undefined
-                    ? []
-                    : [
-                        [
-                          projectId,
-                          {
-                            mcpServers: override.mcpServers,
-                            disabledSkills: override.disabledSkills,
-                          },
-                        ],
-                      ],
-                ),
-              ),
         providers:
           providers?.map((provider) => ({
             instanceId: provider.instanceId,
@@ -944,7 +913,6 @@ export function createServerEnvironmentAtoms<R, E>(
     threadGroupsEnabledAtom,
     usageModelFilterAtom,
     providersValueAtom,
-    /** A thread's MCP servers and skills; `enabled` reads its overrides as of the last fetch. */
     toolsList: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:tools-list",
       tag: WS_METHODS.toolsList,
@@ -1041,6 +1009,17 @@ export function createServerEnvironmentAtoms<R, E>(
     scheduledTasksLive: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:server:scheduled-tasks:live",
       tag: WS_METHODS.scheduledTasksSubscribe,
+    }),
+    // bd can take seconds, so a board stays cached; it refreshes when the panel opens, after a
+    // write and on request, never on a timer.
+    tasksBoard: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:tasks:board",
+      tag: WS_METHODS.tasksBoard,
+      staleTimeMs: 0,
+    }),
+    tasksAssignments: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:server:tasks:assignments",
+      tag: WS_METHODS.tasksSubscribeAssignments,
     }),
     // A cold transcript scan is measured in seconds, so persist settled daily summaries
     // locally and keep results warm across window switches and revisits. Automatic reads
@@ -1278,24 +1257,43 @@ export function createServerEnvironmentAtoms<R, E>(
       scheduler: configScheduler,
       concurrency: configConcurrency,
     }),
-    // Off the config lane: answering a card must not queue behind settings
-    // edits. One answer per card at a time.
-    answerSecretRequest: createEnvironmentRpcCommand(runtime, {
-      label: "environment-data:server:secrets:answer-request",
-      tag: WS_METHODS.secretsAnswerRequest,
+    // One write per task or thread at a time; a second click joins the first.
+    assignTask: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:tasks:assign",
+      tag: WS_METHODS.tasksAssign,
       concurrency: {
         mode: "singleFlight",
         key: ({ environmentId, input }) =>
-          JSON.stringify([environmentId, input.threadId, input.turnItemId]),
+          JSON.stringify([environmentId, input.projectId, input.taskId]),
+      },
+    }),
+    closeTask: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:tasks:close",
+      tag: WS_METHODS.tasksClose,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) => JSON.stringify([environmentId, input.threadId]),
+      },
+    }),
+    releaseTask: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:tasks:release",
+      tag: WS_METHODS.tasksRelease,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) => JSON.stringify([environmentId, input.threadId]),
+      },
+    }),
+    deferStaleTasks: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:tasks:defer-stale",
+      tag: WS_METHODS.tasksDeferStale,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) => JSON.stringify([environmentId, input.projectId]),
       },
     }),
     checkOtlpEndpoint: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:check-otlp-endpoint",
       tag: WS_METHODS.serverCheckOtlpEndpoint,
-    }),
-    checkSecretSource: createEnvironmentRpcCommand(runtime, {
-      label: "environment-data:server:check-secret-source",
-      tag: WS_METHODS.serverCheckSecretSource,
     }),
     listTextGeneratorModels: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:list-text-generator-models",

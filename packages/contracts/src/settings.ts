@@ -23,8 +23,6 @@ import {
 } from "./baseSchemas.ts";
 import { canonicalJsonDigest } from "./canonicalDigest.ts";
 import { UsageModelFilter } from "./usage.ts";
-import { SecretProviderId, SecretProviderSlug } from "./secretReference.ts";
-import { containsSecretReference, SettingsSecretValue } from "./settingsSecretValue.ts";
 import { EnvironmentMachineKind, EnvironmentName, ThreadEnvMode } from "./environment.ts";
 import {
   CustomModelSetting,
@@ -34,20 +32,14 @@ import {
 } from "./model.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import { ProjectScript, type ProjectMutation } from "./project.ts";
+import { DEFAULT_TASK_SETTINGS, TaskSettings } from "./tasks/beadsTasks.ts";
 import { DEFAULT_RUNTIME_MODE, RuntimeMode } from "./providerPolicy.ts";
 import {
+  ProviderInstanceEnvironmentVariableName,
   ProviderInstanceConfig,
   ProviderInstanceId,
   ProviderDriverKind,
 } from "./providerInstance.ts";
-import {
-  DisabledSkills,
-  DisabledSkillsProjectOverride,
-  McpServerConfig,
-  McpServerName,
-  McpServerProjectOverrides,
-  McpServers,
-} from "./agentTools.ts";
 
 export const TimestampFormat = Schema.Literals(["locale", "12-hour", "24-hour"]);
 export type TimestampFormat = typeof TimestampFormat.Type;
@@ -424,7 +416,7 @@ export const makeBinaryPathSetting = (fallback: string) =>
     Schema.withDecodingDefault(Effect.succeed(fallback)),
   );
 
-export type ProviderSettingsFormControl = "text" | "password" | "textarea" | "switch" | "select";
+export type ProviderSettingsFormControl = "text" | "textarea" | "switch" | "select";
 
 export interface ProviderSettingsFormOption {
   readonly value: string;
@@ -444,14 +436,6 @@ export interface ProviderSettingsFormAnnotation {
     | undefined;
 }
 
-export function secretSettingsFields(schema: {
-  readonly fields: Readonly<Record<string, Schema.Top>>;
-}): ReadonlyArray<string> {
-  return Object.entries(schema.fields).flatMap(([field, fieldSchema]) => {
-    return isSecretSetting(fieldSchema) ? [field] : [];
-  });
-}
-
 export interface ProviderSettingsFormSchemaAnnotation {
   readonly order?: readonly string[] | undefined;
 }
@@ -459,27 +443,10 @@ export interface ProviderSettingsFormSchemaAnnotation {
 declare module "effect/Schema" {
   namespace Annotations {
     interface Annotations {
-      /** Store this credential separately and expose only whether it is configured to clients. */
-      readonly settingsSecret?: boolean | undefined;
-      /** Set by `SettingsSecretValue`: the credential may name a secret provider reference. */
-      readonly settingsSecretReference?: boolean | undefined;
       readonly providerSettingsForm?: ProviderSettingsFormAnnotation | undefined;
       readonly providerSettingsFormSchema?: ProviderSettingsFormSchemaAnnotation | undefined;
     }
   }
-}
-
-function secretSetting<S extends Schema.Top>(schema: S): S["Rebuild"] {
-  return schema.annotateKey({ settingsSecret: true });
-}
-
-/** A masked form field is a credential too, so none is saved or sent to clients as plain text. */
-export function isSecretSetting(schema: Schema.Top): boolean {
-  const annotations = Schema.resolveAnnotationsKey(schema) ?? Schema.resolveAnnotations(schema);
-  return (
-    annotations?.settingsSecret === true ||
-    annotations?.providerSettingsForm?.control === "password"
-  );
 }
 
 export type ProviderSettingsOrder<Fields extends Schema.Struct.Fields> = readonly Extract<
@@ -682,20 +649,6 @@ export const AntigravitySettings = makeProviderSettingsSchema(
         },
       }),
     ),
-    apiKey: SettingsSecretValue.pipe(
-      secretSetting,
-      Schema.withDecodingDefault(Effect.succeed("")),
-      Schema.annotateKey({
-        title: "API key",
-        description: "Gemini or Vertex AI express key. Stored separately on the host.",
-        providerSettingsForm: {
-          control: "password",
-          placeholder: "Optional",
-          clearWhenEmpty: "omit",
-          visibleWhen: { field: "authMethod", values: ["gemini-api-key", "agent-platform"] },
-        },
-      }),
-    ),
     gcpProject: TrimmedString.pipe(
       Schema.withDecodingDefault(Effect.succeed("")),
       Schema.annotateKey({
@@ -734,7 +687,7 @@ export const AntigravitySettings = makeProviderSettingsSchema(
       Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
     ),
   },
-  { order: ["authMethod", "apiKey", "gcpProject", "gcpLocation", "binaryPath"] },
+  { order: ["authMethod", "gcpProject", "gcpLocation", "binaryPath"] },
 );
 export type AntigravitySettings = typeof AntigravitySettings.Type;
 
@@ -764,7 +717,9 @@ export const TextGeneratorConfig = Schema.Struct({
   kind: TextGeneratorKind,
   label: Schema.optional(TrimmedNonEmptyString),
   baseUrl: TextGeneratorBaseUrl,
-  apiKey: SettingsSecretValue.pipe(Schema.withDecodingDefault(Effect.succeed("")), secretSetting),
+  apiKeyEnv: Schema.Union([Schema.Literal(""), ProviderInstanceEnvironmentVariableName]).pipe(
+    Schema.withDecodingDefault(Effect.succeed("")),
+  ),
   enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
 });
 export type TextGeneratorConfig = typeof TextGeneratorConfig.Type;
@@ -807,30 +762,37 @@ export class TextGeneratorError extends Schema.TaggedError<TextGeneratorError>()
   }
 }
 
-export const SecretProviderKind = SecretProviderSlug.pipe(Schema.brand("SecretProviderKind"));
-export type SecretProviderKind = typeof SecretProviderKind.Type;
+// Collectors can accept credentials under any query name. Only references may be saved.
+export function isOtlpEndpointSetting(value: string): boolean {
+  if (!value) return true;
+  const url = URL.parse(value);
+  return (
+    !!url &&
+    (url.protocol === "https:" || url.protocol === "http:") &&
+    !url.username &&
+    !url.password &&
+    !url.hash &&
+    Array.from(url.searchParams.values()).every((v) => /^\$[A-Za-z_][A-Za-z_0-9]{0,127}$/.test(v))
+  );
+}
 
-export const SecretProviderLabel = TrimmedNonEmptyString.check(Schema.isMaxLength(64));
+const StoredOtlpEndpoint = TrimmedString.pipe(
+  Schema.decodeTo(
+    Schema.String,
+    SchemaTransformation.transform({
+      decode: (value) => (isOtlpEndpointSetting(value) ? value : ""),
+      encode: (value) => value,
+    }),
+  ),
+  Schema.withDecodingDefault(Effect.succeed("")),
+);
 
-/** Kinds decode their own config; unknown-kind envelopes round-trip verbatim across versions. */
-export const SecretProviderConfig = Schema.Struct({
-  kind: SecretProviderKind,
-  label: TrimmedNonEmptyString,
-  config: Schema.optionalKey(Schema.Unknown),
-});
-export type SecretProviderConfig = typeof SecretProviderConfig.Type;
-
-// Limits that may change later are enforced on writes only, never on the stored envelope. The
-// server also checks the kind and its config against the secret providers it has loaded.
-const SecretProviderConfigWrite = Schema.Struct({
-  ...SecretProviderConfig.fields,
-  label: SecretProviderLabel,
-});
+const OtlpEndpointSetting = TrimmedString.check(Schema.makeFilter(isOtlpEndpointSetting));
 
 export const ObservabilitySettings = Schema.Struct({
-  otlpTracesUrl: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  otlpMetricsUrl: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  otlpLogsUrl: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  otlpTracesUrl: StoredOtlpEndpoint,
+  otlpMetricsUrl: StoredOtlpEndpoint,
+  otlpLogsUrl: StoredOtlpEndpoint,
 });
 export type ObservabilitySettings = typeof ObservabilitySettings.Type;
 
@@ -955,8 +917,6 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
   "sidebarAutoSettleAfterDays",
   "continueThreadsAfterServerUpdate",
   "responseStreamingMode",
-  "mcpServers",
-  "disabledSkills",
 ] as const;
 export type ProjectScopedServerSettingKey = (typeof PROJECT_SCOPED_SERVER_SETTING_KEYS)[number];
 
@@ -984,9 +944,6 @@ export const ProjectSettingsOverrides = Schema.Struct({
   providerInstances: Schema.optionalKey(
     Schema.Record(ProviderInstanceId, ProjectProviderInstanceOverride),
   ),
-  // Sparse: merged per name over the environment's value, not a replacement.
-  mcpServers: ForwardCompatibleOptional(McpServerProjectOverrides),
-  disabledSkills: ForwardCompatibleOptional(DisabledSkillsProjectOverride),
 } satisfies Record<ProjectScopedServerSettingKey | "providerInstances", unknown>);
 export type ProjectSettingsOverrides = typeof ProjectSettingsOverrides.Type;
 
@@ -1093,7 +1050,28 @@ const UsageHistoryRetentionDays = Schema.Union([
   Schema.Literal("unlimited"),
 ]);
 
+const WorkstationOrigin = TrimmedNonEmptyString.check(
+  Schema.makeFilter((value) => {
+    const url = URL.parse(value);
+    return (
+      url !== null &&
+      (url.protocol === "https:" || url.protocol === "http:") &&
+      url.origin === value &&
+      !/[*;,]/.test(value)
+    );
+  }),
+);
+
+/** These origins enter the page's content policy. Browser session keys stay on the client. */
+export const Workstations = Schema.Array(
+  Schema.Struct({
+    origin: WorkstationOrigin,
+    name: Schema.optionalKey(TrimmedNonEmptyString),
+  }),
+);
+
 export const ServerSettings = Schema.Struct({
+  workstations: Workstations.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   providerModelPreferences: Schema.NullOr(ProviderModelPreferences).pipe(
@@ -1183,10 +1161,6 @@ export const ServerSettings = Schema.Struct({
   threadGroupsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Beta: Claude and Codex predict the next prompt after completed turns. Codex follows a change at once; open Claude threads after they restart. */
   promptSuggestionsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  /** MCP servers whose sign-in notice the user turned off; new threads no longer show it. */
-  dismissedMcpSignIns: Schema.Array(Schema.String).pipe(
-    Schema.withDecodingDefault(Effect.succeed([])),
-  ),
   backgroundActivity: BackgroundActivitySettings,
 
   backgroundActivityProfile: BackgroundActivityProfile.pipe(
@@ -1240,9 +1214,6 @@ export const ServerSettings = Schema.Struct({
   textGenerators: Schema.Record(ProviderInstanceId, TextGeneratorConfig).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
-  secretProviders: Schema.Record(SecretProviderId, SecretProviderConfig).pipe(
-    Schema.withDecodingDefault(Effect.succeed({})),
-  ),
 
   usageHistoryRetentionDays: UsageHistoryRetentionDays.pipe(
     Schema.withDecodingDefault(Effect.succeed(92)),
@@ -1258,10 +1229,7 @@ export const ServerSettings = Schema.Struct({
 
   /** Sent by the Usage tab with each summary request to this environment; edit in settings.json. Invalid values are ignored. */
   usageModelFilter: ForwardCompatibleOptional(UsageModelFilter),
-  /** MCP servers T3 adds to every provider session, keyed by server name. */
-  mcpServers: McpServers.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
-  /** Skill names hidden from every agent on this environment. */
-  disabledSkills: DisabledSkills.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  tasks: TaskSettings.pipe(Schema.withDecodingDefault(Effect.succeed(DEFAULT_TASK_SETTINGS))),
 });
 export type ServerSettings = typeof ServerSettings.Type;
 
@@ -1615,11 +1583,6 @@ export const ServerSettingsOperation = Schema.Literals([
   "read-file",
   "read-provider-history",
   "read-project-settings",
-  "read-secret",
-  "remove-secret",
-  "remove-stale-secret",
-  "write-secret",
-  "write-secret-provider",
   "write-file",
   "prepare-directory",
 ]);
@@ -1659,6 +1622,7 @@ const ModelSelectionPatch = Schema.Struct({
 });
 
 export const ServerSettingsPatch = Schema.Struct({
+  workstations: Schema.optionalKey(Workstations),
   setModelFavorites: Schema.optionalKey(
     Schema.Array(Schema.Struct({ ...ModelFavorite.fields, favorite: Schema.Boolean })),
   ),
@@ -1745,7 +1709,6 @@ export const ServerSettingsPatch = Schema.Struct({
   dispatchWithoutAskingTo: Schema.optionalKey(Schema.Array(EnvironmentId)),
   threadGroupsEnabled: Schema.optionalKey(Schema.Boolean),
   promptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),
-  dismissedMcpSignIns: Schema.optionalKey(Schema.Array(Schema.String)),
   backgroundActivity: Schema.optionalKey(
     Schema.Struct({
       schemaVersion: Schema.optionalKey(Schema.Literal(1)),
@@ -1775,9 +1738,9 @@ export const ServerSettingsPatch = Schema.Struct({
   ),
   observability: Schema.optionalKey(
     Schema.Struct({
-      otlpTracesUrl: Schema.optionalKey(TrimmedString),
-      otlpMetricsUrl: Schema.optionalKey(TrimmedString),
-      otlpLogsUrl: Schema.optionalKey(TrimmedString),
+      otlpTracesUrl: Schema.optionalKey(OtlpEndpointSetting),
+      otlpMetricsUrl: Schema.optionalKey(OtlpEndpointSetting),
+      otlpLogsUrl: Schema.optionalKey(OtlpEndpointSetting),
     }),
   ),
   // Replace whole maps to avoid half-merged driver configs.
@@ -1786,9 +1749,6 @@ export const ServerSettingsPatch = Schema.Struct({
   // Merge per entry; null removes an entry.
   textGenerators: Schema.optionalKey(
     Schema.Record(ProviderInstanceId, Schema.NullOr(TextGeneratorConfig)),
-  ),
-  secretProviders: Schema.optionalKey(
-    Schema.Record(SecretProviderId, Schema.NullOr(SecretProviderConfigWrite)),
   ),
 
   usageHistoryRetentionDays: Schema.optionalKey(UsageHistoryRetentionDays),
@@ -1800,12 +1760,13 @@ export const ServerSettingsPatch = Schema.Struct({
   usageModelAliases: Schema.optionalKey(
     Schema.Record(TrimmedNonEmptyString, Schema.NullOr(TrimmedNonEmptyString)),
   ),
-  /**
-   * Each entry replaces one server; `null` removes it. A sensitive variable
-   * sent back with `valueRedacted` and no value keeps its stored secret.
-   */
-  mcpServers: Schema.optionalKey(Schema.Record(McpServerName, Schema.NullOr(McpServerConfig))),
-  disabledSkills: Schema.optionalKey(DisabledSkills),
+  tasks: Schema.optionalKey(
+    Schema.Struct({
+      directory: Schema.optionalKey(TrimmedString),
+      actorTemplate: Schema.optionalKey(TrimmedString),
+      waitingLabelPattern: Schema.optionalKey(TrimmedString),
+    }),
+  ),
 });
 export type ServerSettingsPatch = typeof ServerSettingsPatch.Type;
 
@@ -1828,36 +1789,15 @@ function carriesProjectScripts(patch: ServerSettingsPatch): boolean {
 export function requiredScopesForServerSettingsPatch(
   patch: ServerSettingsPatch,
 ): ReadonlyArray<AuthEnvironmentScope> {
-  let changesProviders = false;
+  let changesProviders = Object.values(patch.observability ?? {}).some((url) => url?.includes("?"));
   let changesSettings = false;
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue;
-    if (
-      key === "providers" ||
-      key === "providerInstances" ||
-      key === "textGenerators" ||
-      key === "secretProviders" ||
-      // A server is a command T3 runs for every agent, like a provider binary.
-      key === "mcpServers"
-    ) {
+    if (key === "providers" || key === "providerInstances" || key === "textGenerators") {
       changesProviders = true;
     } else {
       changesSettings = true;
     }
-  }
-  // A reference can name any secret the store holds; choosing where one goes is provider authority.
-  if (containsSecretReference(patch)) changesProviders = true;
-  // Removing a secret provider also clears the settings fields that read from it.
-  if (Object.values(patch.secretProviders ?? {}).some((entry) => entry === null)) {
-    changesSettings = true;
-  }
-  // A project's own server is a command too. Switching an inherited one on or off is a setting.
-  if (
-    Object.values(patch.projectSettingsOverrides ?? {}).some((entry) =>
-      Object.values(entry?.mcpServers ?? {}).some((server) => server.transport !== undefined),
-    )
-  ) {
-    changesProviders = true;
   }
   return [
     ...(changesSettings || !changesProviders ? [AuthSettingsWriteScope] : []),

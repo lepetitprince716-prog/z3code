@@ -66,6 +66,8 @@ import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 
 import { authEnvironment } from "~/state/auth";
 import { environmentCatalog } from "~/connection/catalog";
+import { connectionRoutes } from "@t3tools/client-runtime/connection";
+import { routeOrigins, useWorkstationDirectory } from "./useWorkstationDirectory";
 import {
   readEnvironmentScope,
   useEnvironmentScope,
@@ -208,6 +210,7 @@ function ConnectionsSettingsContent({
   const desktopBridge = window.desktopBridge;
   const { environments } = useEnvironments();
   const primaryEnvironment = usePrimaryEnvironment();
+  const directory = useWorkstationDirectory();
   const peerLinkHosts = usePeerLinkHosts();
   const canLinkFromPrimary = useEnvironmentScope(
     primaryEnvironment?.environmentId ?? null,
@@ -469,6 +472,8 @@ function ConnectionsSettingsContent({
     const environmentId = environment.environmentId;
     setRemovingSavedEnvironmentId(environmentId);
     setSavedBackendError(null);
+    // The row disappears as soon as the catalog changes. A reload then needs the new policy.
+    await directory.remove(routeOrigins(connectionRoutes(environment.entry)));
     const result = await removeEnvironment(environmentId);
     setRemovingSavedEnvironmentId(null);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {

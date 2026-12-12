@@ -1,17 +1,18 @@
 import { it } from "@effect/vitest";
 import { ProviderInstanceId, TextGeneratorConfig } from "@t3tools/contracts";
-import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
-import { expect, vi } from "vite-plus/test";
+import { afterEach, expect, vi } from "vite-plus/test";
 
 import * as ServerHttpClient from "../serverHttpClient.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import { SECRET_REDACTED } from "../settingsSecrets.ts";
 import * as TextGenerators from "./TextGenerators.ts";
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 const ID = ProviderInstanceId.make("router");
 
 const layer = (generator: Partial<TextGeneratorConfig>) =>
@@ -24,7 +25,6 @@ const layer = (generator: Partial<TextGeneratorConfig>) =>
       }),
     ),
     Layer.provide(ServerHttpClient.layer),
-    Layer.provide(Layer.mock(SecretResolver.SecretResolver)({})),
   );
 
 const request = {
@@ -47,10 +47,17 @@ it.effect("generates structured text with an OpenAI-compatible API", () =>
       return Response.json({ choices: [{ message: { content: '{"title":"Fix login"}' } }] });
     });
     const generators = yield* TextGenerators.TextGenerators.pipe(
-      Effect.provide(layer({ apiKey: "secret" })),
+      Effect.provide(layer({ apiKeyEnv: "TEST_TEXT_KEY" })),
     );
     const run = yield* generators.runner(ID);
     expect(run).toBeDefined();
+    vi.stubEnv("TEST_TEXT_KEY", undefined);
+    const missing = yield* Effect.flip(
+      run!(request).pipe(Effect.provideService(FetchHttpClient.Fetch, upstream)),
+    );
+    expect(missing.detail).toMatch(/environment variable is not set/);
+    expect(upstream).not.toHaveBeenCalled();
+    vi.stubEnv("TEST_TEXT_KEY", "secret");
     const result = yield* run!(request).pipe(
       Effect.provideService(FetchHttpClient.Fetch, upstream),
     );
@@ -63,6 +70,13 @@ it.effect("generates structured text with an OpenAI-compatible API", () =>
     const failure = yield* Effect.flip(
       run!(request).pipe(Effect.provideService(FetchHttpClient.Fetch, upstream)),
     );
+    upstream.mockResolvedValueOnce(
+      Response.json({ error: { message: "Bad secret" } }, { status: 401 }),
+    );
+    const echo = yield* Effect.flip(
+      run!(request).pipe(Effect.provideService(FetchHttpClient.Fetch, upstream)),
+    );
+    expect(JSON.stringify(echo)).not.toContain("secret");
     expect(failure.detail).toMatch(/rejected the API key: Incorrect API key provided$/);
   }),
 );
@@ -82,7 +96,7 @@ it.effect("a turned-off text generator fails instead of calling its API", () =>
   }),
 );
 
-it.effect("checks unsaved settings, keeping the saved key behind a redaction marker", () =>
+it.effect("checks unsaved settings, without forwarding the saved key to a different URL", () =>
   Effect.gen(function* () {
     const seen: Array<{ url: string; auth: string | null }> = [];
     const upstream = vi.fn<typeof fetch>(async (url, init) => {
@@ -95,7 +109,7 @@ it.effect("checks unsaved settings, keeping the saved key behind a redaction mar
         : Response.json({ data: [{ id: "model-a" }] });
     });
     const generators = yield* TextGenerators.TextGenerators.pipe(
-      Effect.provide(layer({ apiKey: "saved-key" })),
+      Effect.provide(layer({ apiKeyEnv: "TEST_SAVED_KEY" })),
     );
     const list = (id: string, config: Partial<TextGeneratorConfig>) =>
       generators
@@ -104,19 +118,21 @@ it.effect("checks unsaved settings, keeping the saved key behind a redaction mar
           config: {
             kind: "openaiCompatible",
             baseUrl: "https://new.test/v1",
-            apiKey: "",
+            apiKeyEnv: "",
             enabled: true,
             ...config,
           },
         })
         .pipe(Effect.provideService(FetchHttpClient.Fetch, upstream));
 
-    expect((yield* list("draft", { apiKey: "typed-key" })).models).toEqual([
+    vi.stubEnv("TEST_DRAFT_KEY", "typed-key");
+    vi.stubEnv("TEST_SAVED_KEY", "saved-key");
+    expect((yield* list("draft", { apiKeyEnv: "TEST_DRAFT_KEY" })).models).toEqual([
       { id: "model-a", name: "model-a" },
     ]);
-    yield* list(ID, { apiKey: SECRET_REDACTED, baseUrl: "https://api.test/v1" });
+    yield* list(ID, { apiKeyEnv: "TEST_SAVED_KEY", baseUrl: "https://api.test/v1" });
     // The saved key goes only to the endpoint it was saved for.
-    yield* list(ID, { apiKey: SECRET_REDACTED });
+    yield* list(ID, { apiKeyEnv: "TEST_SAVED_KEY" });
     expect(seen).toEqual([
       { url: "https://new.test/v1/models", auth: "Bearer typed-key" },
       { url: "https://api.test/v1/models", auth: "Bearer saved-key" },

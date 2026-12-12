@@ -29,7 +29,6 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
-import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -169,10 +168,6 @@ it.effect.each(deliveries)(
               setPermissionMode: () => Effect.void,
               renameSession: () => Effect.void,
               backgroundTasks: () => Effect.succeed(false),
-              mcpServerStatus: Effect.succeed([]),
-              mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
-              mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
-              reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
               stopTask: () => Effect.void,
               interrupt: Effect.die("automatic delivery must never interrupt"),
               close: Effect.void,
@@ -343,7 +338,6 @@ it.effect.each(deliveries)(
                     isScratchProject: () => Effect.succeed(false),
                   }),
                 ),
-                Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
                 Layer.provide(
                   CommandReceiptStore.layer.pipe(Layer.provide(SqlitePersistence.layerMemory)),
                 ),
@@ -595,10 +589,6 @@ it.effect("offers a continuation for a later wake after a queued continuation is
                 setPermissionMode: () => Effect.void,
                 renameSession: () => Effect.void,
                 backgroundTasks: () => Effect.succeed(false),
-                mcpServerStatus: Effect.succeed([]),
-                mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
-                mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
-                reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
                 stopTask: () => Effect.void,
                 interrupt: Effect.void,
                 close: Effect.void,
@@ -796,10 +786,6 @@ it.effect.each(["Claude cancels it twice", "the Claude process exits"] as const)
               setPermissionMode: () => Effect.void,
               renameSession: () => Effect.void,
               backgroundTasks: () => Effect.succeed(false),
-              mcpServerStatus: Effect.succeed([]),
-              mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
-              mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
-              reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
               stopTask: () => Effect.void,
               interrupt: Queue.shutdown(sdkMessages),
               close: Effect.void,
@@ -1126,10 +1112,6 @@ const exitWhileIdle = (options: {
                     setPermissionMode: () => Effect.void,
                     renameSession: () => Effect.void,
                     backgroundTasks: () => Effect.succeed(false),
-                    mcpServerStatus: Effect.succeed([]),
-                    mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
-                    mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
-                    reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
                     stopTask: () => Effect.void,
                     interrupt: Effect.void,
                     close: Queue.shutdown(sdkMessages),

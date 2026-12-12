@@ -1,13 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
-
-// Environments supply these and clients open them, so a `javascript:` URL would run as the client.
-export const SignInUrl = TrimmedNonEmptyString.check(
-  Schema.isMaxLength(16_384),
-  Schema.isPattern(/^https?:\/\//i),
-);
 
 /** Safe setup failure text. Never include OAuth codes, URLs, or native token data. */
 export class ProviderSetupError extends Schema.TaggedError<ProviderSetupError>()(

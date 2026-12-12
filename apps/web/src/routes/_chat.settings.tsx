@@ -175,7 +175,6 @@ function SettingsRouteLayout() {
       singleEnvironment={
         pathname === "/settings/network" ||
         pathname === "/settings/providers" ||
-        pathname === "/settings/secrets" ||
         pathname === "/settings/tools"
       }
       deviceOnly={SETTINGS_DEVICE_ONLY_PATHS.has(pathname)}

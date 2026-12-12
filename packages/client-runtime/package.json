@@ -79,10 +79,6 @@
       "types": "./src/userMessage.ts",
       "default": "./src/userMessage.ts"
     },
-    "./secret-request": {
-      "types": "./src/secretRequest.ts",
-      "default": "./src/secretRequest.ts"
-    },
     "./link-batch": {
       "types": "./src/linkBatch.ts",
       "default": "./src/linkBatch.ts"
@@ -535,7 +531,6 @@
     "@t3tools/provider-core": "workspace:*",
     "@t3tools/provider-opencode": "workspace:*",
     "@t3tools/provider-pi": "workspace:*",
-    "@t3tools/secret-provider-definitions": "workspace:*",
     "@t3tools/shared": "workspace:*",
     "@t3tools/source-control-core": "workspace:*",
     "@t3tools/source-control-definitions": "workspace:*",
