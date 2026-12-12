@@ -192,7 +192,7 @@ describe("browser API CORS", () => {
       expect(allowed.headers.get("access-control-allow-origin")).toBe("http://127.0.0.1:5733");
       expect(allowed.headers.get("access-control-allow-credentials")).toBe("true");
 
-      for (const origin of ["https://evil.example", "t3code://app"]) {
+      for (const origin of ["https://evil.example", "z3code://app"]) {
         const disallowed = await handler(
           new Request("https://dev.example/api/environment", {
             method: "GET",

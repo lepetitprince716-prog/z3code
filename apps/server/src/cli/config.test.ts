@@ -99,8 +99,8 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
           yield* encodeUnknownJson({
             version: 1,
             pid,
-            port: 3773,
-            origin: "http://127.0.0.1:3773",
+            port: 3737,
+            origin: "http://127.0.0.1:3737",
             startedAt: "2026-10-01T00:00:00.000Z",
           }),
         );
@@ -158,8 +158,8 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
       yield* owner.publish({
         version: 1,
         pid: child.pid,
-        port: 3773,
-        origin: "http://127.0.0.1:3773",
+        port: 3737,
+        origin: "http://127.0.0.1:3737",
         startedAt: "2026-10-01T00:00:00.000Z",
       });
       const cwd = path.join(baseDir, "project");
@@ -188,8 +188,8 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
             version: 1,
             pid: child.pid,
             ownerId: "4ec9f94a-0000-4000-8000-000000000000",
-            port: 3773,
-            origin: "http://127.0.0.1:3773",
+            port: 3737,
+            origin: "http://127.0.0.1:3737",
             startedAt: "2026-10-01T00:00:00.000Z",
           }),
         );
@@ -217,7 +217,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         lan: Option.none<boolean>(),
       };
       const layerConfig = ConfigProvider.layer(
-        ConfigProvider.fromEnv({ env: { T3CODE_DEV_AUTH_TOKEN: secret } }),
+        ConfigProvider.fromEnv({ env: { Z3CODE_DEV_AUTH_TOKEN: secret } }),
       );
       const error = yield* resolveServerConfig(flags, Option.none()).pipe(
         Effect.provide(Layer.mergeAll(layerConfig, NetService.layer)),
@@ -263,11 +263,11 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
             ConfigProvider.layer(
               ConfigProvider.fromEnv({
                 env: {
-                  T3CODE_HOME: baseDir,
-                  T3CODE_PORT: "4888",
-                  T3CODE_NO_BROWSER: "true",
-                  T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "true",
-                  T3CODE_LOG_WS_EVENTS: "true",
+                  Z3CODE_HOME: baseDir,
+                  Z3CODE_PORT: "4888",
+                  Z3CODE_NO_BROWSER: "true",
+                  Z3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "true",
+                  Z3CODE_LOG_WS_EVENTS: "true",
                 },
               }),
             ),
@@ -302,7 +302,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
 
       const resolved = yield* resolveServerConfig(
         {
-          port: Option.some(3773),
+          port: Option.some(3737),
           host: Option.none(),
           baseDir: Option.some(baseDir),
           cwd: Option.none(),
@@ -322,8 +322,8 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
             ConfigProvider.layer(
               ConfigProvider.fromEnv({
                 env: {
-                  T3CODE_NO_BROWSER: "false",
-                  T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "true",
+                  Z3CODE_NO_BROWSER: "false",
+                  Z3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "true",
                 },
               }),
             ),
@@ -335,7 +335,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
       expect(resolved).toEqual({
         logLevel: "Info",
         ...defaultObservabilityConfig,
-        port: 3773,
+        port: 3737,
         cwd: process.cwd(),
         baseDir,
         ...derivedPaths,
@@ -351,7 +351,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
   );
 
   const minimalWebFlags = (baseDir: string) => ({
-    port: Option.some(3773),
+    port: Option.some(3737),
     host: Option.none<string>(),
     baseDir: Option.some(baseDir),
     cwd: Option.none<string>(),
@@ -418,12 +418,12 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         );
 
       expect(yield* resolvePort({ port: Option.none() })).toBe(50_123);
-      expect(yield* resolvePort({ port: Option.none(), host: Option.some("100.64.0.7") })).toBe(
+      expect(yield* resolvePort({ port: Option.none(), host: Option.some("192.0.2.7") })).toBe(
         50_123,
       );
       expect(selected).toEqual([
-        [3773, "127.0.0.1"],
-        [3773, "100.64.0.7"],
+        [3737, "127.0.0.1"],
+        [3737, "192.0.2.7"],
       ]);
       expect(yield* resolvePort({ port: Option.some(8788) })).toBe(8788);
       expect(selected).toHaveLength(2);
@@ -446,10 +446,10 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
           `${JSON.stringify({ observability: { otlpLogsUrl: "http://settings.test:4318/v1/logs" } })}\n`,
         );
         const ignored = {
-          T3CODE_OTLP_TRACES_URL: "http://t3.test:4318/v1/traces",
-          T3CODE_OTLP_METRICS_URL: "http://t3.test:4318/v1/metrics",
-          T3CODE_OTLP_LOGS_URL: "http://t3.test:4318/v1/logs",
-          T3CODE_OTLP_HEADERS: "x-key=secret",
+          Z3CODE_OTLP_TRACES_URL: "http://t3.test:4318/v1/traces",
+          Z3CODE_OTLP_METRICS_URL: "http://t3.test:4318/v1/metrics",
+          Z3CODE_OTLP_LOGS_URL: "http://t3.test:4318/v1/logs",
+          Z3CODE_OTLP_HEADERS: "x-key=secret",
           OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel.test:4318",
           OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "http://otel-traces.test:4318/custom",
           OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: "http://otel-metrics.test:4318/custom",
@@ -460,9 +460,9 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         };
         const env = {
           ...ignored,
-          T3CODE_OTLP_PROTOCOL: "http/protobuf",
-          T3CODE_OTLP_EXPORT_INTERVAL_MS: "5000",
-          T3CODE_OTEL_SDK_DISABLED: "false",
+          Z3CODE_OTLP_PROTOCOL: "http/protobuf",
+          Z3CODE_OTLP_EXPORT_INTERVAL_MS: "5000",
+          Z3CODE_OTEL_SDK_DISABLED: "false",
         };
         const restoreEnvironment = setProcessEnvironment(env);
 
@@ -504,7 +504,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-cli-bind-test-" });
-      const env = { T3CODE_HOST: "0.0.0.0", T3CODE_LAN: "true" };
+      const env = { Z3CODE_HOST: "0.0.0.0", Z3CODE_LAN: "true" };
       const resolveHost = (
         flags: Partial<Pick<ReturnType<typeof minimalWebFlags>, "host" | "lan">>,
       ) =>
@@ -564,9 +564,9 @@ it.live("listens only on loopback when the server starts without arguments", () 
         ["--import", `data:text/javascript,${encodeURIComponent(preloader)}`, entry],
         {
           env: {
-            T3CODE_HOME: baseDir,
-            T3CODE_NO_BROWSER: "true",
-            T3CODE_LOG_LEVEL: "Debug",
+            Z3CODE_HOME: baseDir,
+            Z3CODE_NO_BROWSER: "true",
+            Z3CODE_LOG_LEVEL: "Debug",
           },
           extendEnv: false,
           stderr: "inherit",

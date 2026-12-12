@@ -24,7 +24,7 @@ const COMMAND_TITLES: Record<WorktreeLayoutCommandKind, string> = {
   remove: msg("Remove command"),
 };
 
-/** The `worktreeLayout` commands each checkout's `t3.json` declares, and whether they may run. */
+/** The `worktreeLayout` commands each checkout's `z3code.json` declares, and whether they may run. */
 export function ProjectWorktreeLayoutSettings({
   members,
 }: {
@@ -111,8 +111,8 @@ function CheckoutWorktreeLayout({
     <SettingsSection id="project-worktree-layout" title={gt`Worktree layout`}>
       <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
         <T>
-          This project's <code>t3.json</code> sets up worktree threads with its own commands. They
-          run on this environment's machine with your permissions, and only as approved here: a
+          This project's <code>z3code.json</code> sets up worktree threads with its own commands.
+          They run on this environment's machine with your permissions, and only as approved here: a
           command whose text changes needs approval again.
         </T>
         {showCheckout ? (

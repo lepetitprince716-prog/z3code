@@ -156,7 +156,7 @@ function layerPairingHttp(
             policy: "remote-reachable",
             bootstrapMethods: ["one-time-token"],
             sessionMethods: ["dpop-access-token"],
-            sessionCookieName: "t3_session",
+            sessionCookieName: "z3code_session",
           },
           scopes: sessionScopes,
           sessionMethod: "dpop-access-token",

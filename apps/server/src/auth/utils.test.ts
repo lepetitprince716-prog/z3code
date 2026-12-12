@@ -44,15 +44,15 @@ describe("session cookie isolation", () => {
       development: true,
     });
 
-    expect(first).toMatch(/^t3_session_5775_[a-f0-9]{12}$/);
-    expect(second).toMatch(/^t3_session_5775_[a-f0-9]{12}$/);
+    expect(first).toMatch(/^z3code_session_5775_[a-f0-9]{12}$/);
+    expect(second).toMatch(/^z3code_session_5775_[a-f0-9]{12}$/);
     expect(first).not.toBe(second);
   });
 
   // regression: #8085 isolate remote web session cookies
   it("isolates remote web servers by server state", () => {
     const first = resolveSessionCookieName({
-      port: 3773,
+      port: 3737,
       host: "192.168.1.50",
       instanceKey: "/srv/t3-one",
       environmentId: "environment-one",
@@ -66,8 +66,8 @@ describe("session cookie isolation", () => {
       development: false,
     });
 
-    expect(first).toMatch(/^t3_session_[a-f0-9]{12}$/);
-    expect(second).toMatch(/^t3_session_[a-f0-9]{12}$/);
+    expect(first).toMatch(/^z3code_session_[a-f0-9]{12}$/);
+    expect(second).toMatch(/^z3code_session_[a-f0-9]{12}$/);
     expect(first).not.toBe(second);
   });
 });

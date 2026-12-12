@@ -20,7 +20,7 @@ describe("settings scope axes", () => {
     const devbox = (environmentId: string) => ({
       environmentId: EnvironmentId.make(environmentId),
       label: "devbox",
-      displayUrl: "http://devbox:3773",
+      displayUrl: "http://devbox:3737",
     });
     const environments = [devbox("old"), devbox("new")];
     expect(environments.map((env) => settingsScopeEnvironmentLabels(env, environments))).toEqual([

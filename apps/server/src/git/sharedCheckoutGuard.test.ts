@@ -297,7 +297,7 @@ describe("assertCheckoutIdle", () => {
         yield* fileSystem.makeDirectory(dir, { recursive: true });
       }
       yield* fileSystem.writeFileString(
-        path.join(workspace, "t3.json"),
+        path.join(workspace, "z3code.json"),
         JSON.stringify({ ignoreRepositories: ["ignored-repo"] }),
       );
 

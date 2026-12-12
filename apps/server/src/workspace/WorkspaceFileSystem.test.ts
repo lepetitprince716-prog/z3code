@@ -325,6 +325,22 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
       }),
     );
 
+    it.effect("reads legacy project defaults without redirecting writes", () =>
+      Effect.gen(function* () {
+        const files = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+        const cwd = yield* makeTempDir;
+        const defaults = { cwd, relativePath: "z3code.json", allowMissing: true };
+        expect((yield* files.readFile(defaults)).exists).toBe(false);
+        yield* writeTextFile(cwd, "t3.json", '{"iconPath":"old.svg"}');
+        expect((yield* files.readFile(defaults)).contents).toBe('{"iconPath":"old.svg"}');
+        yield* files.writeFile({ cwd, relativePath: defaults.relativePath, contents: "{}" });
+        expect((yield* files.readFile(defaults)).contents).toBe("{}");
+        expect((yield* files.readFile({ cwd, relativePath: "t3.json" })).contents).toBe(
+          '{"iconPath":"old.svg"}',
+        );
+      }),
+    );
+
     it.effect.skipIf(!symlinksSupported)(
       "reads through symlinks that resolve outside the workspace root as read-only",
       () =>
@@ -353,7 +369,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
 
           const missing = yield* workspaceFileSystem.readFile({
             cwd,
-            relativePath: "_files/missing/t3.json",
+            relativePath: "_files/missing/z3code.json",
             allowMissing: true,
           });
           expect(missing.exists).toBe(false);

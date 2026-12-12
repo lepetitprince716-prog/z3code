@@ -40,7 +40,7 @@ it.effect(
         Effect.provide(ResourceMonitorBinary.layer),
         Effect.provideService(HostProcess.Platform, "darwin"),
         Effect.provideService(HostProcess.Architecture, "arm64"),
-        Effect.provideService(HostProcess.Environment, { T3CODE_RESOURCE_MONITOR_PATH: override }),
+        Effect.provideService(HostProcess.Environment, { Z3CODE_RESOURCE_MONITOR_PATH: override }),
         Effect.provideService(Path.Path, {
           ...path,
           resolve: (_, ...parts) => path.resolve(root, ...parts),

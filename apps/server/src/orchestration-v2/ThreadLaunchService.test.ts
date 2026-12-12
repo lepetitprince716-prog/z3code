@@ -1274,10 +1274,13 @@ it.effect.each(["stable", "upstream/release"])(
           (yield* command(worktreePath, ["rev-parse", "HEAD"])).stdout.trim(),
           baseRef === "stable" ? localHead : remoteHead,
         );
-        const baseBranch = yield* git.readConfigValue(worktreePath, "branch.feature.t3-merge-base");
+        const baseBranch = yield* git.readConfigValue(
+          worktreePath,
+          "branch.feature.z3code-merge-base",
+        );
         const trackingRef = yield* git.readConfigValue(
           worktreePath,
-          "branch.feature.t3-merge-base-ref",
+          "branch.feature.z3code-merge-base-ref",
         );
         assert.equal(baseBranch, baseRef === "stable" ? "stable" : "release");
         assert.equal(trackingRef, baseRef === "stable" ? null : "refs/remotes/upstream/release");
@@ -2417,7 +2420,7 @@ const withLayoutProject = <A, E>(
       yield* git.execute({ operation: "launch-test", cwd: shop, args });
     }
     yield* fileSystem.writeFileString(
-      path.join(shop, "t3.json"),
+      path.join(shop, "z3code.json"),
       JSON.stringify({
         worktreeLayout: {
           create: `echo create >> "${ran}" && git worktree add -q -b "$T3_WORKTREE_BRANCH" "$T3_WORKTREE_PROJECT_PATH"`,

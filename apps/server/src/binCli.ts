@@ -23,7 +23,7 @@ import { traceCommand } from "./cli/trace.ts";
 
 const layerCliRuntime = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer);
 
-export const cli = Command.make("t3", { ...sharedServerCommandFlags }).pipe(
+export const cli = Command.make("z3code", { ...sharedServerCommandFlags }).pipe(
   Command.withDescription(
     "Run T3 Code in this terminal and open it in your browser. To use it from your other devices, start it with `--lan` or `--host`.",
   ),
@@ -32,7 +32,7 @@ export const cli = Command.make("t3", { ...sharedServerCommandFlags }).pipe(
     Command.make("help").pipe(
       Command.withDescription("Show command help."),
       Command.withHandler(() =>
-        Effect.fail(new CliError.ShowHelp({ commandPath: ["t3"], errors: [] })),
+        Effect.fail(new CliError.ShowHelp({ commandPath: ["z3code"], errors: [] })),
       ),
     ),
     acpMcpBridgeCommand,

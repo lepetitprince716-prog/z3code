@@ -138,7 +138,7 @@ const buildWeb = Effect.fn("clientMetrics.buildWeb")(function* (checkout: string
     Object.entries(environment).filter(
       (entry): entry is [string, string] =>
         entry[1] !== undefined &&
-        !["T3CODE_WEB_SOURCEMAP", "VITE_HTTP_URL", "VITE_WS_URL"].includes(entry[0]),
+        !["Z3CODE_WEB_SOURCEMAP", "VITE_HTTP_URL", "VITE_WS_URL"].includes(entry[0]),
     ),
   );
   yield* run("vp", minify ? ["build"] : ["build", "--minify", "false"], { cwd: web, env });
@@ -229,7 +229,7 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
   yield* git(["add", "."]);
   yield* git([...author, "commit", "-qm", "init"]);
 
-  const dropped = new Set(["T3CODE_HOME", "XDG_CONFIG_HOME", "VITE_HTTP_URL", "VITE_WS_URL"]);
+  const dropped = new Set(["Z3CODE_HOME", "XDG_CONFIG_HOME", "VITE_HTTP_URL", "VITE_WS_URL"]);
   const env: Record<string, string> = {
     ...Object.fromEntries(
       Object.entries(hostEnvironment).filter(
@@ -240,8 +240,8 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
     USERPROFILE: home,
     PATH: [path.join(baseDir, "bin"), hostEnvironment.PATH ?? ""].join(":"),
     OTEL_SDK_DISABLED: "true",
-    T3CODE_DEV_SEED: "0",
-    T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "0",
+    Z3CODE_DEV_SEED: "0",
+    Z3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "0",
     ...SCENARIO_MACHINE_ENV,
     // The fake GitHub's proxy only tunnels its host; the Browser case's headless shell downloads direct.
     NO_PROXY: `${hostEnvironment.NO_PROXY ?? ""},storage.googleapis.com`,

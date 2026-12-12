@@ -5646,7 +5646,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           [WAKE_TASK_ID],
         );
 
-        // t3.json now ignores vendor/foo, so discovery returns no folders.
+        // z3code.json now ignores vendor/foo, so discovery returns no folders.
         const sent = yield* harness.runtime.startTurn(turn(2)).pipe(Effect.result);
         assert.notInstanceOf(
           sent._tag === "Failure" ? sent.failure.cause : undefined,

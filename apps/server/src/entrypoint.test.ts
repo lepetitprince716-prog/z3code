@@ -75,7 +75,7 @@ describe("isEntrypoint", () => {
         ].join("\n"),
       );
 
-      const cliArgs = ["serve", "--host", "127.0.0.1", "--port", "3773", "--help"];
+      const cliArgs = ["serve", "--host", "127.0.0.1", "--port", "3737", "--help"];
       const result = NodeChildProcess.spawnSync(
         process.execPath,
         ["--import", NodeURL.pathToFileURL(probePath).href, binPath, ...cliArgs],

@@ -24,10 +24,10 @@ test(
     });
 
     await screen.getByRole("button", "Toggle terminal drawer").tap();
-    const input = browser.locator(".t3-ghostty-input:not([data-workspace-focus-default])");
+    const input = browser.locator(".z3code-ghostty-input:not([data-workspace-focus-default])");
     await expect(input).toHaveAttribute("aria-label", "Terminal input");
     await browser.evaluate(() => {
-      document.querySelector(".t3-ghostty-input")!.setAttribute("data-original-terminal", "");
+      document.querySelector(".z3code-ghostty-input")!.setAttribute("data-original-terminal", "");
       return null;
     });
 
@@ -37,14 +37,14 @@ test(
     await screen.getByLabel("语言", { exact: true }).waitFor();
 
     const originalInput = browser.locator(
-      ".t3-ghostty-input[data-original-terminal]:not([data-workspace-focus-default])",
+      ".z3code-ghostty-input[data-original-terminal]:not([data-workspace-focus-default])",
     );
     await app.screenshot("pending-terminal-input-after-language-change");
     await expect(originalInput).toHaveAttribute("aria-label", "终端输入");
     await browser.evaluate(() => window.dispatchEvent(new Event("release-terminal-font")));
 
     const readyInput = browser.locator(
-      ".t3-ghostty-input[data-original-terminal][data-workspace-focus-default]",
+      ".z3code-ghostty-input[data-original-terminal][data-workspace-focus-default]",
     );
     await expect(readyInput).toHaveAttribute("aria-label", "终端输入");
     await screen.getByLabel("语言", { exact: true }).tap();

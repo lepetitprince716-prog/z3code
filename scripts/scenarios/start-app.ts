@@ -31,8 +31,8 @@ const REAL_PROVIDERS = ["codex", "claudeAgent", "cursor", "muse", "pi", "opencod
 
 /** Captures must not depend on, or show, the machine that made them. */
 export const SCENARIO_MACHINE_ENV = {
-  T3CODE_ENVIRONMENT_LABEL: "Scenario",
-  T3CODE_ENVIRONMENT_MACHINE_KIND: "laptop",
+  Z3CODE_ENVIRONMENT_LABEL: "Scenario",
+  Z3CODE_ENVIRONMENT_MACHINE_KIND: "laptop",
 };
 
 const encodeSettings = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
@@ -136,7 +136,7 @@ const startApp = Effect.fn("startApp")(function* (input: {
       platform === "win32" ? ";" : ":",
     ),
     ...(platform === "darwin" ? { ZDOTDIR: zshProfile } : {}),
-    T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "0",
+    Z3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "0",
     ...SCENARIO_MACHINE_ENV,
   };
   const devRunner = (mode: string, args: ReadonlyArray<string>) => [
@@ -160,15 +160,15 @@ const startApp = Effect.fn("startApp")(function* (input: {
     mode: 0o600,
   });
   const ports = ["--port", serverPort, "--dev-url", origin];
-  const webEnv = { ...env, T3CODE_PORT_OFFSET: String(Number(webPort) - BASE_WEB_PORT) };
+  const webEnv = { ...env, Z3CODE_PORT_OFFSET: String(Number(webPort) - BASE_WEB_PORT) };
   const server = yield* start({
     cwd: checkout,
     command: node,
     args: devRunner("dev:server", ports),
     env: {
       ...webEnv,
-      T3CODE_DEV_ALLOWED_ORIGINS: origin,
-      T3CODE_DEV_AUTH_TOKEN: credential,
+      Z3CODE_DEV_ALLOWED_ORIGINS: origin,
+      Z3CODE_DEV_AUTH_TOKEN: credential,
     },
     onLine: (line) => (line.includes("pairingUrl:") ? Effect.void : Console.log(line)),
   });
