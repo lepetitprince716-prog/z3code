@@ -1097,7 +1097,28 @@ const UsageHistoryRetentionDays = Schema.Union([
   Schema.Literal("unlimited"),
 ]);
 
+const WorkstationOrigin = TrimmedNonEmptyString.check(
+  Schema.makeFilter((value) => {
+    const url = URL.parse(value);
+    return (
+      url !== null &&
+      (url.protocol === "https:" || url.protocol === "http:") &&
+      url.origin === value &&
+      !/[*;,]/.test(value)
+    );
+  }),
+);
+
+/** These origins enter the page's content policy. Browser session keys stay on the client. */
+export const Workstations = Schema.Array(
+  Schema.Struct({
+    origin: WorkstationOrigin,
+    name: Schema.optionalKey(TrimmedNonEmptyString),
+  }),
+);
+
 export const ServerSettings = Schema.Struct({
+  workstations: Workstations.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   providerModelPreferences: Schema.NullOr(ProviderModelPreferences).pipe(
@@ -1668,6 +1689,7 @@ const ModelSelectionPatch = Schema.Struct({
 });
 
 export const ServerSettingsPatch = Schema.Struct({
+  workstations: Schema.optionalKey(Workstations),
   setModelFavorites: Schema.optionalKey(
     Schema.Array(Schema.Struct({ ...ModelFavorite.fields, favorite: Schema.Boolean })),
   ),

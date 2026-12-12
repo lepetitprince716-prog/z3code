@@ -557,7 +557,7 @@ const WsServerDeleteAcpRegistrySessionRpc = Rpc.make(WS_METHODS.serverDeleteAcpR
 const WsServerGetNetworkDiagnosticsRpc = Rpc.make(WS_METHODS.serverGetNetworkDiagnostics, {
   payload: Schema.Struct({}),
   success: ServerNetworkDiagnosticsResult,
-  error: EnvironmentAuthorizationError,
+  error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
 });
 
 const WsServerGetTraceDiagnosticsRpc = Rpc.make(WS_METHODS.serverGetTraceDiagnostics, {

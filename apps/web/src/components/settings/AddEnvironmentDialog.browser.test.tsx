@@ -8,9 +8,22 @@ import { render } from "../../../test/render";
 import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
 
 const mocks = vi.hoisted(() => ({
+  remove: vi.fn(async (_origins: readonly string[]) => {}),
+  includes: vi.fn((_origin: string) => true),
+  add: vi.fn(async (_origin: string) => false),
   connectPairing: vi.fn<(input: unknown) => Promise<AtomCommandResult<EnvironmentId, Error>>>(
     async () => AsyncResult.success(EnvironmentId.make("vm")),
   ),
+}));
+
+vi.mock(import("./useWorkstationDirectory"), async (original) => ({
+  ...(await original()),
+  useWorkstationDirectory: () => ({
+    ready: true,
+    includes: mocks.includes,
+    add: mocks.add,
+    remove: mocks.remove,
+  }),
 }));
 
 vi.mock(import("../../state/use-atom-command"), async (original) => ({
@@ -51,6 +64,52 @@ function Owner({
 }
 
 describe("AddEnvironmentDialog", () => {
+  it("sends only the origin to the page server and never pairs when the update fails", async () => {
+    mocks.includes.mockReturnValueOnce(false);
+    mocks.connectPairing.mockClear();
+    await using _screen = await render(<Owner />);
+    await userEvent.click(page.getByRole("button", { name: "Add workstation" }));
+    const dialog = page.getByRole("dialog");
+    await userEvent.fill(
+      dialog.getByLabelText("Pairing link or host"),
+      "https://desk.example:3737/pair#token=abc",
+    );
+    await userEvent.fill(dialog.getByLabelText("Name on this device"), "Local name");
+    await userEvent.click(dialog.getByRole("button", { name: "Add workstation" }));
+    await expect.element(dialog.getByText(/Could not allow this address/)).toBeVisible();
+    expect(mocks.add).toHaveBeenCalledExactlyOnceWith("https://desk.example:3737");
+    expect(mocks.connectPairing).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem("z3connect:pair")).toBeNull();
+  });
+
+  it("consumes a pairing code once after reload and preserves the route and link choice", async () => {
+    const onLink = vi.fn(async () => true);
+    mocks.add.mockClear();
+    mocks.connectPairing.mockClear();
+    sessionStorage.setItem(
+      "z3connect:pair",
+      JSON.stringify({
+        host: "http://office.test:3737",
+        pairingCode: "abc",
+        localName: "",
+        route: { environmentId: "vm", label: "Workshop" },
+        prefill: null,
+        sendTasks: false,
+      }),
+    );
+    await using _screen = await render(<Owner onLink={onLink} />);
+    await vi.waitFor(() =>
+      expect(mocks.connectPairing).toHaveBeenCalledExactlyOnceWith({
+        host: "http://office.test:3737",
+        pairingCode: "abc",
+        expectedEnvironmentId: EnvironmentId.make("vm"),
+      }),
+    );
+    expect(sessionStorage.getItem("z3connect:pair")).toBeNull();
+    expect(onLink).not.toHaveBeenCalled();
+    expect(mocks.add).not.toHaveBeenCalled();
+  });
+
   it("links a new workstation by default and allows pairing just the browser", async () => {
     const onLink = vi.fn(async () => true);
     await using _screen = await render(<Owner onLink={onLink} />);

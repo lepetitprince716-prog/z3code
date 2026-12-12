@@ -141,7 +141,8 @@ export function installNetworkGuard(): void {
 
   const api = {
     setAllowedHosts(group: string, entries: ReadonlyArray<{ host: string; source: string }>) {
-      groups.set(group, entries);
+      if (entries.length === 0) groups.delete(group);
+      else groups.set(group, entries);
       const next = new Map<string, Array<string>>();
       for (const list of groups.values()) {
         for (const entry of list) {

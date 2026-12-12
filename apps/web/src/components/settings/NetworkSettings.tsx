@@ -115,6 +115,25 @@ export function NetworkSettingsPanel() {
               ))
             )}
           </SettingsSection>
+          {data.workstations.length > 0 ? (
+            <SettingsSection title={gt`Workstations this page can reach`}>
+              {data.workstations.map(({ origin, name }) => (
+                <SettingsRow
+                  key={origin}
+                  title={<span className="break-all font-mono">{origin}</span>}
+                  description={
+                    <Link
+                      to="/settings/connections"
+                      hash="remote-environments"
+                      className="underline underline-offset-2 hover:text-foreground"
+                    >
+                      {name ?? gt`Workstations`}
+                    </Link>
+                  }
+                />
+              ))}
+            </SettingsSection>
+          ) : null}
           <SettingsSection
             title={gt`Blocked connections`}
             headerAction={
