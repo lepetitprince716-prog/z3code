@@ -149,6 +149,35 @@ it.layer(layerClaudeTextGenerationTest)("ClaudeTextGeneration", (it) => {
       ),
   );
 
+  it.effect("starts no Claude CLI when managed MCP servers would load", () =>
+    withFakeClaudeEnv(
+      { output: JSON.stringify({ structured_output: { title: "Unused" } }) },
+      (textGeneration) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const failure = yield* textGeneration
+            .generateThreadTitle({
+              cwd: process.cwd(),
+              message: "thread title",
+              modelSelection: {
+                instanceId: ProviderInstanceId.make("claudeAgent"),
+                model: SYNTHETIC_CLAUDE_STANDARD_MODEL,
+              },
+            })
+            .pipe(
+              Effect.provideService(FileSystem.FileSystem, {
+                ...fs,
+                exists: (path) =>
+                  path.endsWith("managed-mcp.json") ? Effect.succeed(true) : fs.exists(path),
+              }),
+              Effect.flip,
+            );
+
+          expect(failure.detail).toMatch(/managed MCP servers/);
+        }),
+    ),
+  );
+
   it.effect.each([
     // A rejection of this request's images says nothing about the model.
     {
@@ -206,10 +235,15 @@ it.layer(layerClaudeTextGenerationTest)("ClaudeTextGeneration", (it) => {
     }).pipe(Effect.scoped),
   );
 
-  it.effect("runs Claude text generation with the configured CLAUDE_CONFIG_DIR", () =>
+  it.effect("uses CLAUDE_CONFIG_DIR without loading the user's plugins", () =>
     Effect.gen(function* () {
       const path = yield* Path.Path;
-      const claudeConfigDir = path.join(process.cwd(), ".claude-work-test");
+      const fs = yield* FileSystem.FileSystem;
+      const claudeConfigDir = yield* fs.makeTempDirectoryScoped({ prefix: "z3code-title-home-" });
+      const settingsLog = path.join(claudeConfigDir, "received.json");
+      const settingsPath = path.join(claudeConfigDir, "settings.json");
+      const userSettings = JSON.stringify({ enabledPlugins: { "notes@tools": true } });
+      yield* fs.writeFileString(settingsPath, userSettings);
       return yield* withFakeClaudeEnv(
         {
           output: JSON.stringify({
@@ -218,7 +252,11 @@ it.layer(layerClaudeTextGenerationTest)("ClaudeTextGeneration", (it) => {
             },
           }),
           configDirMustBe: claudeConfigDir,
-          claudeConfig: { homePath: claudeConfigDir },
+          settingsLog,
+          claudeConfig: {
+            homePath: claudeConfigDir,
+            launchArgs: `--settings '{"enabledPlugins":{"formatter@tools":true}}'`,
+          },
         },
         (textGeneration) =>
           Effect.gen(function* () {
@@ -232,6 +270,11 @@ it.layer(layerClaudeTextGenerationTest)("ClaudeTextGeneration", (it) => {
             });
 
             expect(generated.title).toBe(sanitizeThreadTitle("Use Claude home"));
+            expect(JSON.parse(yield* fs.readFileString(settingsLog))).toMatchObject({
+              enabledPlugins: { "notes@tools": false, "formatter@tools": false },
+              syncClaudeAiSkills: false,
+            });
+            expect(yield* fs.readFileString(settingsPath)).toBe(userSettings);
           }),
       );
     }),
@@ -245,9 +288,9 @@ it.layer(layerClaudeTextGenerationTest)("ClaudeTextGeneration", (it) => {
             title: "Use instance settings",
           },
         }),
-        argsMustContain: `"env":{"ANTHROPIC_VERTEX_PROJECT_ID":"vertex-project-a"}`,
+        argsMustContain: `"env":{"ANTHROPIC_VERTEX_PROJECT_ID":"vertex-project-a","CLAUDE_CODE_PLUGIN_DIRS":""}`,
         claudeConfig: {
-          launchArgs: `--settings '{"env":{"ANTHROPIC_VERTEX_PROJECT_ID":"vertex-project-a"}}'`,
+          launchArgs: `--settings '{"env":{"ANTHROPIC_VERTEX_PROJECT_ID":"vertex-project-a"},"enabledPlugins":{"formatter@tools":true}}'`,
         },
       },
       (textGeneration) =>

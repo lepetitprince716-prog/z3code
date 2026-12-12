@@ -10,6 +10,7 @@ import {
   T3_MCP_BEARER_ENV,
   T3_MCP_URL_ENV,
   T3_PI_RUNTIME_MODE_ENV,
+  PI_RUNTIME_CONTEXT_ENV,
   T3_PI_MCP_EXTENSION_PATH_ENV,
 } from "./mcpExtensionSource.ts";
 
@@ -183,16 +184,19 @@ function hasExplicitExtension(args: ReadonlyArray<string>, extensionPath: string
   return false;
 }
 
-function withoutExplicitExtensions(args: ReadonlyArray<string>): ReadonlyArray<string> {
+function withoutValueOptions(
+  args: ReadonlyArray<string>,
+  options: ReadonlyArray<string>,
+): ReadonlyArray<string> {
   const filtered: string[] = [];
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index];
     if (arg === undefined) continue;
-    if (arg === "--extension" || arg === "-e") {
+    if (options.includes(arg)) {
       index += 1;
       continue;
     }
-    if (arg.startsWith("--extension=") || arg.startsWith("-e=")) continue;
+    if (options.some((option) => arg.startsWith(`${option}=`))) continue;
     filtered.push(arg);
   }
   return filtered;
@@ -251,6 +255,7 @@ export const materializePiT3McpExtension = Effect.fn("materializePiT3McpExtensio
 });
 
 export function buildPiRpcLaunch(input: {
+  readonly runtimeContext?: string | undefined;
   readonly launchArgs: ReadonlyArray<string>;
   readonly environment: NodeJS.ProcessEnv;
   readonly mcpSession: McpProviderSessionConfig | undefined;
@@ -261,6 +266,7 @@ export function buildPiRpcLaunch(input: {
   // catalog refresh renews expired OAuth tokens, and a stop mid-request loses the rotated one.
   readonly shortLived?: boolean;
   readonly disableExtensions?: boolean;
+  readonly disableSkills?: boolean;
   readonly disableTools?: boolean;
   readonly runtimeMode?: "approval-required" | "auto-accept-edits" | "auto" | "full-access";
 }): {
@@ -271,10 +277,14 @@ export function buildPiRpcLaunch(input: {
   const hasT3Mcp = hasT3Extension && input.mcpSession !== undefined;
   const extensionSafeArgs =
     input.disableExtensions === true
-      ? withoutExplicitExtensions(input.launchArgs)
+      ? withoutValueOptions(input.launchArgs, ["--extension", "-e"])
       : input.launchArgs;
+  const skillSafeArgs =
+    input.disableSkills === true
+      ? withoutValueOptions(extensionSafeArgs, ["--skill"])
+      : extensionSafeArgs;
   const launchArgs =
-    input.disableTools === true ? withoutToolSelectionArgs(extensionSafeArgs) : extensionSafeArgs;
+    input.disableTools === true ? withoutToolSelectionArgs(skillSafeArgs) : skillSafeArgs;
   const args = [
     "--mode",
     "rpc",
@@ -287,6 +297,8 @@ export function buildPiRpcLaunch(input: {
     ...(input.shortLived === true && !launchArgs.includes("--offline") ? ["--offline"] : []),
     // Restrictions must follow launch args so user flags cannot re-enable unattended tools/extensions.
     ...(input.disableExtensions === true ? ["--no-extensions"] : []),
+    ...(input.disableSkills === true ? ["--no-skills"] : []),
+    ...(input.disableTools === true && !launchArgs.includes("--no-mcp") ? ["--no-mcp"] : []),
     ...(input.disableTools === true ? ["--no-tools"] : []),
   ];
   if (
@@ -301,11 +313,15 @@ export function buildPiRpcLaunch(input: {
   delete environment[T3_MCP_URL_ENV];
   delete environment[T3_MCP_BEARER_ENV];
   delete environment[T3_PI_MCP_EXTENSION_PATH_ENV];
+  delete environment[PI_RUNTIME_CONTEXT_ENV];
 
   return {
     args,
     env: {
       ...environment,
+      ...(hasT3Extension && input.runtimeContext
+        ? { [PI_RUNTIME_CONTEXT_ENV]: input.runtimeContext }
+        : {}),
       ...(hasT3Extension && input.extensionPath !== undefined
         ? { [T3_PI_MCP_EXTENSION_PATH_ENV]: input.extensionPath }
         : {}),

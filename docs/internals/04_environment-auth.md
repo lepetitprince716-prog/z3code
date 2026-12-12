@@ -30,6 +30,11 @@ The environment issues its own sessions and enforces their capabilities. See [SE
 - **Endpoint credentials need `providers:manage`.** Testing a draft text generator with an API key
   environment variable requires this grant in addition to `settings:write`. The caller chooses
   where the server sends the key.
+- **Instruction files need `instructions:manage`, which no default grant carries.** The
+  Instructions page reads and writes files in the home folder, so a paired client gets it only
+  when ticked; the startup pairing link and the reusable dev credential carry it. A client with
+  `terminal:operate` can still reach those files through a shell, so the scope keeps the page
+  from being a default path rather than drawing a hard boundary.
 - **Project scripts need `orchestration:operate`.** The host runs a saved project script itself,
   on worktree creation and on settle, so saving one needs `orchestration:operate` on top of
   `settings:write`, whether it arrives in a settings patch or a project update.

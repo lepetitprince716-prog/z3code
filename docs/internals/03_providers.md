@@ -33,7 +33,7 @@ explicit decision to own that integration. Existing exceptions establish no prec
 
 Decline workarounds for agents that violate the ACP spec and ask the author to file an issue with
 the agent's maintainer, including a minimal protocol transcript and the relevant spec section.
-Missing portable capabilities belong upstream in ACP. Vendor-neutral primitives, including shared ACP text generation, are welcome.
+Missing portable capabilities belong upstream in ACP. Vendor-neutral primitives are welcome.
 
 A misleading permission guarantee in T3 is a T3 bug. Correct the shared behavior so the capability
 and permission claims match what the protocol can enforce.
@@ -47,6 +47,12 @@ and permission claims match what the protocol can enforce.
   not fake a mode by auto-answering approvals in T3. Unoffered stored modes fall back to Supervised.
   Pass native approval and question option IDs through unchanged, and ensure every request can be
   declined.
+- **Offer text generation only from an isolated helper run.** A title helper cannot change files
+  and starts no MCP server, hook or account connector from the user's or project's configuration,
+  nor any that a plugin brings; it also leaves out skills where the CLI has a switch for that. A
+  driver whose CLI cannot start that way, such as OpenCode's shared server or a generic ACP agent,
+  leaves `textGeneration` out and reports `supportsTextGeneration: false`; a driver for which it
+  depends on the machine reports false while that is the case.
 - **Hide plan mode unless it produces proposed-plan cards.**
 - **Startup phases come from real signals.** An adapter reports the step a starting turn is on as
   `startupPhase` on its provider session, and only when the protocol says so: a notification or an

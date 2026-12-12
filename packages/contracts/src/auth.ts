@@ -45,6 +45,8 @@ const AuthReviewWriteScope = "review:write" as const;
 const AuthPreviewOperateScope = "preview:operate" as const;
 export const AuthAccessReadScope = "access:read" as const;
 export const AuthAccessWriteScope = "access:write" as const;
+/** Reads and saves agents' instruction files, user-level ones included; not in the default grant. */
+export const AuthInstructionsManageScope = "instructions:manage" as const;
 /** Retained for decoding existing credentials; grants no current RPC access. */
 const AuthRelayReadScope = "relay:read" as const;
 const AuthRelayWriteScope = "relay:write" as const;
@@ -68,6 +70,7 @@ export const AuthEnvironmentScope = Schema.Literals([
   AuthRelayReadScope,
   AuthRelayWriteScope,
   AuthRelayConfigureScope,
+  AuthInstructionsManageScope,
 ]);
 export type AuthEnvironmentScope = typeof AuthEnvironmentScope.Type;
 export const AuthEnvironmentScopes = Schema.Array(AuthEnvironmentScope);
@@ -117,6 +120,7 @@ const legacyParents: Partial<Record<AuthEnvironmentScope, AuthEnvironmentScope>>
   [AuthPreviewOperateScope]: AuthOrchestrationOperateScope,
   [AuthSourceControlWriteScope]: AuthOrchestrationOperateScope,
   [AuthFilesystemWriteScope]: AuthOrchestrationOperateScope,
+  [AuthInstructionsManageScope]: AuthOrchestrationOperateScope,
   [AuthTerminalReadScope]: AuthTerminalOperateScope,
   [AuthRelayConfigureScope]: AuthRelayWriteScope,
 };
@@ -173,6 +177,9 @@ export const AuthStandardClientScopes = [
   AuthAccessReadScope,
   AuthAccessWriteScope,
 ] as const;
+
+/** What the owner's own page gets from the startup link; a paired client gets the standard grant. */
+export const AuthOwnerScopes = [...AuthStandardClientScopes, AuthInstructionsManageScope] as const;
 
 export const AuthTokenExchangeGrantType =
   "urn:ietf:params:oauth:grant-type:token-exchange" as const;

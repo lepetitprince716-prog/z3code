@@ -7,6 +7,7 @@ export const PI_T3_MCP_EXTENSION_FILENAME = "pi-t3-mcp-extension.ts";
 export const T3_MCP_URL_ENV = "Z3CODE_MCP_URL";
 export const T3_MCP_BEARER_ENV = "Z3CODE_MCP_BEARER_TOKEN";
 export const T3_PI_RUNTIME_MODE_ENV = "Z3CODE_PI_RUNTIME_MODE";
+export const PI_RUNTIME_CONTEXT_ENV = "Z3CODE_PI_RUNTIME_CONTEXT";
 export const T3_PI_MCP_EXTENSION_PATH_ENV = "Z3CODE_PI_MCP_EXTENSION_PATH";
 export const PI_T3_SERVICE_TIER_COMMAND = "t3-service-tier";
 
@@ -25,6 +26,7 @@ import { Type } from "typebox";
 const URL_ENV = ${JSON.stringify(T3_MCP_URL_ENV)};
 const TOKEN_ENV = ${JSON.stringify(T3_MCP_BEARER_ENV)};
 const RUNTIME_MODE_ENV = ${JSON.stringify(T3_PI_RUNTIME_MODE_ENV)};
+const RUNTIME_CONTEXT_ENV = ${JSON.stringify(PI_RUNTIME_CONTEXT_ENV)};
 const EXTENSION_PATH_ENV = ${JSON.stringify(T3_PI_MCP_EXTENSION_PATH_ENV)};
 const ORCHESTRATION_INSTRUCTIONS = ${JSON.stringify(T3_CODE_ORCHESTRATION_INSTRUCTIONS.trim())};
 const SERVICE_TIER_COMMAND = ${JSON.stringify(PI_T3_SERVICE_TIER_COMMAND)};
@@ -485,7 +487,11 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
 
   const endpoint = env(URL_ENV);
   const token = env(TOKEN_ENV);
+  const runtime = env(RUNTIME_CONTEXT_ENV);
   if (endpoint === undefined || token === undefined) {
+    if (runtime) {
+      pi.on("before_agent_start", (event) => ({ systemPrompt: event.systemPrompt + "\\n\\n" + runtime }));
+    }
     pi.on("session_start", async (_event, ctx) => {
       ctx.ui.notify(
         "z3code MCP unavailable: Z3CODE_MCP_URL or Z3CODE_MCP_BEARER_TOKEN is missing.",
@@ -616,7 +622,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
   // Keep guidance in the system prompt so leading slash commands still expand.
   pi.on("before_agent_start", (event, ctx) => {
     reconcileDiscovery(ctx);
-    const instructions = ORCHESTRATION_INSTRUCTIONS;
+    const instructions = runtime ? runtime + "\\n\\n" + ORCHESTRATION_INSTRUCTIONS : ORCHESTRATION_INSTRUCTIONS;
     const sections = event.systemPromptOptions?.sections;
     if (sections && typeof sections === "object" && event.systemPromptOptions?.forceSystemPrompt === undefined) {
       // A full prompt override bypasses Pi's later section rendering.

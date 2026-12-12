@@ -2,6 +2,7 @@ import {
   CommandId,
   type EnvironmentId,
   type ModelSelection,
+  type McpServerAllowlist,
   type ScopedThreadRef,
   type ThreadId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
@@ -370,6 +371,7 @@ export function restoreComposerDraft(
 export interface MultipleModelTarget {
   readonly selection: ModelSelection;
   readonly text: string;
+  readonly mcpServerAllowlist?: McpServerAllowlist;
 }
 
 /**
@@ -377,6 +379,7 @@ export interface MultipleModelTarget {
  * selection order, or why that model cannot take the message.
  */
 export function resolveMultipleModelTargets(input: {
+  readonly mcpServerAllowlist?: McpServerAllowlist | undefined;
   readonly selections: ReadonlyArray<ModelSelection>;
   readonly providerInstanceEntries: ReadonlyArray<ProviderInstanceEntry>;
   readonly messageText: string;
@@ -399,6 +402,8 @@ export function resolveMultipleModelTargets(input: {
       promptInjectionState: getComposerPromptInjectionState(messageText),
     });
     return {
+      ...(provider.driverKind === "codex" &&
+        input.mcpServerAllowlist && { mcpServerAllowlist: input.mcpServerAllowlist }),
       selection: createModelSelection(
         selection.instanceId,
         selection.model,

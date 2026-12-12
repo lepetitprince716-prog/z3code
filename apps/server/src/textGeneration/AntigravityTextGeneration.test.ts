@@ -261,6 +261,7 @@ const makeFixture = Effect.fn("makeAntigravityTextGenerationFixture")(function* 
 
   const textGeneration = yield* makeAntigravityTextGeneration({
     profileDirectory,
+    userHome: root,
     makeRuntime,
   });
   const titleInput = { cwd: projectDirectory, message: "Repair Google login", modelSelection };
@@ -281,6 +282,7 @@ const makeFixture = Effect.fn("makeAntigravityTextGenerationFixture")(function* 
   return {
     fs,
     path,
+    userHome: root,
     profileDirectory,
     projectDirectory,
     sessionBase,
@@ -446,13 +448,19 @@ it.layer(NodeServices.layer)("AntigravityTextGeneration", (it) => {
       available: false,
     },
     { name: "hooks.json", value: "{}", available: true },
+    { name: "skills.json", value: '{"entries":[{"path":"review"}]}', available: false },
+    { name: "skills/review/SKILL.md", value: "Review the patch.", available: false },
+    { name: "plugins/review/plugin.json", value: "{}", available: false },
+    { name: "plugins/review/plugin.json", value: '{"disabled":true}', available: true },
   ])("checks $name before starting a helper, available=$available", ({ name, value, available }) =>
     Effect.gen(function* () {
       const fixture = yield* makeFixture();
-      const configDirectory = fixture.path.join(fixture.profileDirectory, "config");
-      yield* fixture.fs.makeDirectory(configDirectory, { recursive: true });
-      yield* fixture.fs.writeFileString(fixture.path.join(configDirectory, name), value);
-      expect(yield* isAntigravityTextGenerationAvailable(fixture.profileDirectory)).toBe(available);
+      const file = fixture.path.join(fixture.profileDirectory, "config", name);
+      yield* fixture.fs.makeDirectory(fixture.path.dirname(file), { recursive: true });
+      yield* fixture.fs.writeFileString(file, value);
+      expect(
+        yield* isAntigravityTextGenerationAvailable(fixture.profileDirectory, fixture.userHome),
+      ).toBe(available);
       const result = yield* fixture.textGeneration
         .generateThreadTitle(fixture.titleInput)
         .pipe(Effect.exit);

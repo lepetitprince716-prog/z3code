@@ -17,7 +17,7 @@ Install the agent and sign in using its CLI in a terminal on the workstation bef
 - **Models & options**: Reported automatically by the agent in the model picker. Add unlisted model IDs under **Custom models**.
 - **Commands & skills**: Agent slash commands appear under **Provider** in `/`; `$`-prefixed commands appear in the `$` skill menu.
 - **Native sessions**: When supported by the agent, expand its provider card, choose a project, and select **List sessions** to import existing sessions into T3 Code threads.
-- **Text generation**: Select an ACP model in **Settings → Threads → Text generation model** to generate thread titles and branch names.
+- **Text generation**: ACP agents start with their own MCP servers and plugins, so they are not offered for generated thread titles. Use a text generator or another provider instead.
 
 ## Permissions and terminals
 

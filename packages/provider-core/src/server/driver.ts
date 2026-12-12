@@ -44,6 +44,8 @@ export interface ProviderInstance {
   readonly accentColor?: string | undefined;
   readonly enabled: boolean;
   readonly snapshot: ManagedServerProvider;
+  /** Paths reported by this instance's most recent session here, not an editing allowlist. */
+  readonly instructionSourcesForCwd?: (cwd: string) => readonly string[] | undefined;
   /**
    * Modes this instance offers that cannot run in `cwd`. Must stay cheap: clients ask whenever a
    * mode picker opens, so read configuration and never start the provider.
@@ -53,7 +55,8 @@ export interface ProviderInstance {
   ) => Effect.Effect<ReadonlyArray<ProviderRuntimeModeLimit>>;
   readonly invalidateCaches?: Effect.Effect<void>;
   readonly orchestrationAdapter: ProviderAdapter.ProviderAdapterV2["Service"];
-  readonly textGeneration: ProviderTextGeneration;
+  /** Absent when the CLI cannot run a helper without its MCP servers, plugins and skills. */
+  readonly textGeneration?: ProviderTextGeneration;
   readonly acpSessionManagement?: {
     readonly listSessions: (input: {
       readonly cwd: string;

@@ -48,7 +48,6 @@ const makeInstance = (
     refresh: Effect.succeed({ version: refreshedVersion }),
   } as unknown as ProviderInstance["snapshot"],
   orchestrationAdapter,
-  textGeneration: {} as ProviderInstance["textGeneration"],
 });
 
 const personalAdapter = makeAdapter(personalId);

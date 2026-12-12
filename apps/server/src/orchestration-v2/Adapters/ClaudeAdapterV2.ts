@@ -2151,6 +2151,7 @@ export function makeClaudeQueryOptions(input: {
   readonly cwd: string | null;
   /** The thread's other folders: listed in the system prompt and granted as directories. */
   readonly workspace?: ProviderAdapter.ProviderAdapterV2RuntimePolicy["workspace"];
+  readonly workstation?: ProviderAdapter.ProviderAdapterV2RuntimePolicy["workstation"];
   readonly attachmentsDir?: string;
   readonly settings?: ClaudeSettings;
   readonly promptSuggestions?: boolean;
@@ -2166,6 +2167,7 @@ export function makeClaudeQueryOptions(input: {
   readonly onUserDialog?: ClaudeQueryOptions["onUserDialog"];
   readonly onElicitation?: ClaudeQueryOptions["onElicitation"];
   readonly onStop?: HookCallback;
+  readonly onInstructionsLoaded?: HookCallback;
   readonly supportedDialogKinds?: ClaudeQueryOptions["supportedDialogKinds"];
   readonly allowDangerouslySkipPermissions?: boolean;
   readonly appendSystemPromptFileText?: string;
@@ -2320,7 +2322,11 @@ export function makeClaudeQueryOptions(input: {
       append: [
         buildRuntimeInstructions({
           harness: "Claude Code",
-          runtimePolicy: { cwd: input.cwd, workspace: input.workspace },
+          runtimePolicy: {
+            cwd: input.cwd,
+            workspace: input.workspace,
+            workstation: input.workstation,
+          },
         }) +
           (input.mcpServers?.[CLAUDE_T3_MCP_SERVER] === undefined
             ? ""
@@ -2330,11 +2336,18 @@ export function makeClaudeQueryOptions(input: {
         ...launchAppendSystemPrompt,
       ].join("\n\n"),
     },
-    ...(input.onStop === undefined && input.builtInTools === undefined
+    ...(input.onStop === undefined &&
+    input.builtInTools === undefined &&
+    input.onInstructionsLoaded === undefined
       ? {}
       : {
           hooks: {
             ...(input.onStop === undefined ? {} : { Stop: [{ hooks: [input.onStop] }] }),
+            ...(input.onInstructionsLoaded === undefined
+              ? {}
+              : {
+                  InstructionsLoaded: [{ hooks: [input.onInstructionsLoaded] }],
+                }),
             ...(input.builtInTools === undefined
               ? {}
               : { PreToolUse: [{ hooks: [claudeBuiltInToolLimit(input.builtInTools)] }] }),
@@ -3680,9 +3693,11 @@ export function claudeEffectiveQueryPolicyKey(
   },
   // Folders are fixed when a query starts, so a changed list needs a new one.
   workspace?: ProviderAdapter.ProviderAdapterV2RuntimePolicy["workspace"],
+  workstation?: ProviderAdapter.ProviderAdapterV2RuntimePolicy["workstation"],
 ): string {
   return JSON.stringify({
     workspace,
+    workstation,
     runtimePolicy: claudeRuntimeQueryPolicyKey({
       ...queryPolicy,
       ...(mcpOverrides.allowedTools === undefined
@@ -5804,6 +5819,7 @@ export interface ClaudeAdapterV2Options {
   readonly idAllocator: IdAllocator.IdAllocatorV2["Service"];
   readonly queryRunner: ClaudeAgentSdkQueryRunnerShape;
   readonly onUsageLimits?: ManagedServerProvider["applyUsageLimits"];
+  readonly onInstructionSources?: (cwd: string, sources: readonly string[]) => void;
   /**
    * Called with the requested cwd on a process's first init message, after its synchronous
    * SessionStart hooks have run, so cwd-keyed workspace scans can be refreshed.
@@ -13992,10 +14008,13 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             queryPolicy,
             mcpOverrides,
             turnInput.runtimePolicy.workspace,
+            turnInput.runtimePolicy.workstation,
           );
           const queryPolicyKeyWithoutWorkspace = claudeEffectiveQueryPolicyKey(
             queryPolicy,
             mcpOverrides,
+            undefined,
+            turnInput.runtimePolicy.workstation,
           );
           const resumeSessionAt = yield* getNativeConversationHeadId(turnInput.providerThread);
           const existing = yield* Ref.get(queryContext);
@@ -14217,6 +14236,18 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             launchArgSettings === undefined
               ? undefined
               : claudeSdkLaunchArgSettings(launchArgSettings);
+          const instructionSources = new Set<string>();
+          const onInstructionsLoaded: HookCallback = (entry) => {
+            if (
+              entry.hook_event_name === "InstructionsLoaded" &&
+              entry.memory_type !== "Managed" &&
+              (entry.load_reason === "session_start" || entry.load_reason === "include")
+            ) {
+              instructionSources.add(entry.file_path);
+              adapterOptions.onInstructionSources?.(entry.cwd, [...instructionSources]);
+            }
+            return Promise.resolve({});
+          };
           const queryOptions = makeClaudeQueryOptions({
             modelSelection: turnInput.modelSelection,
             modelCatalog: catalog,
@@ -14225,6 +14256,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             resume: shouldResume,
             ...(resumeSessionAt === undefined ? {} : { resumeSessionAt }),
             cwd: turnInput.runtimePolicy.cwd,
+            workstation: turnInput.runtimePolicy.workstation,
             ...(turnInput.runtimePolicy.workspace === undefined
               ? {}
               : { workspace: turnInput.runtimePolicy.workspace }),
@@ -14262,6 +14294,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             onUserDialog,
             onElicitation,
             onStop,
+            ...(adapterOptions.onInstructionSources === undefined ? {} : { onInstructionsLoaded }),
             supportedDialogKinds: ["resume_return"],
             ...(appendSystemPromptFileText === undefined ? {} : { appendSystemPromptFileText }),
             ...(toolSearchOverride === undefined ? {} : { toolSearchOverride }),
@@ -16074,7 +16107,11 @@ export const createClaudeAdapterV2 = Effect.fn("ClaudeAdapterV2Driver.create")(
     input: ProviderAdapterDriverCreateInput<ClaudeSettings>,
     hooks: Pick<
       ClaudeAdapterV2Options,
-      "onUsageLimits" | "onSessionInit" | "modelCatalog" | "routeModelCatalog"
+      | "onUsageLimits"
+      | "onSessionInit"
+      | "onInstructionSources"
+      | "modelCatalog"
+      | "routeModelCatalog"
     > = {},
   ) {
     const { instanceId, environment, enabled, config } = input;

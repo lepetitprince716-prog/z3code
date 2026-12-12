@@ -1,6 +1,5 @@
 import {
   AuthProvidersManageScope,
-  mcpServerTransportSummary,
   type AgentMcpServerSource,
   type EnvironmentId,
 } from "@t3tools/contracts";
@@ -56,7 +55,7 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
   );
 }
 
-function ServerAddressText({ summary }: { readonly summary: string }) {
+function ConfigFiles({ summary }: { readonly summary: string }) {
   return (
     <SharedTooltipTrigger
       render={<span className="block truncate font-mono text-xs leading-5 text-muted-foreground" />}
@@ -174,20 +173,17 @@ function AgentMcpServerRows({ environmentId }: { readonly environmentId: Environ
             <T context="table column heading for MCP server name">Server</T>
           </span>
           <span>
-            <T context="table column heading for MCP server URL or command">Address or command</T>
+            <T>Configuration file</T>
           </span>
           <span>
             <T context="table column heading for which agents configure an MCP server">From</T>
           </span>
         </div>
         {servers.map((server, index) => {
-          const quiet = server.transport === undefined;
+          const quiet = server.transportKind === "sse";
           const compactSources = formatAgentSourcesCompact(server.sources);
           const detailSources = formatAgentSourcesDetail(server.sources);
-          const summary =
-            server.transport === undefined
-              ? undefined
-              : mcpServerTransportSummary(server.transport);
+          const summary = [...new Set(server.sources.map((source) => source.file))].join(", ");
           return (
             <div
               key={`${server.name}\n${server.sources.map((source) => `${source.file}:${source.project ?? ""}`).join("\n")}`}
@@ -200,15 +196,14 @@ function AgentMcpServerRows({ environmentId }: { readonly environmentId: Environ
               <div className="min-w-0">
                 <McpServerTitle
                   name={server.name}
-                  command={server.transport?.type === "stdio"}
+                  command={server.transportKind === "stdio"}
                   dimmed={quiet}
                 />
               </div>
 
               <div className="col-start-1 row-start-2 min-w-0 @min-[42rem]/tools-table:col-start-2 @min-[42rem]/tools-table:row-start-1">
-                {summary !== undefined ? (
-                  <ServerAddressText summary={summary} />
-                ) : server.unsupported === "sse" ? (
+                <ConfigFiles summary={summary} />
+                {quiet ? (
                   <span className="block truncate text-xs leading-5 text-muted-foreground">
                     <T>SSE transport</T>
                   </span>

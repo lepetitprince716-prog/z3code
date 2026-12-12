@@ -11,6 +11,7 @@ import {
   DEFAULT_MODEL_BY_PROVIDER,
   defaultInstanceIdForDriver,
   EnvironmentId,
+  McpServerAllowlist,
   ModelSelection,
   ProjectId,
   ProviderInstanceId,
@@ -414,6 +415,7 @@ const PersistedDraftThreadState = Schema.Struct({
   workspaceExplicit: Schema.optionalKey(Schema.Boolean),
   worktreeRepositories: Schema.optionalKey(Schema.Array(Schema.String)),
   group: Schema.optionalKey(ThreadGroup),
+  mcpServerAllowlist: Schema.optionalKey(McpServerAllowlist),
   promotedTo: Schema.optionalKey(
     Schema.NullOr(
       Schema.Struct({
@@ -518,6 +520,7 @@ export interface DraftSessionState {
    * own draft for the project: it is never the one an ordinary New thread opens.
    */
   group?: ThreadGroup;
+  mcpServerAllowlist?: McpServerAllowlist;
   promotedTo?: ScopedThreadRef | null;
 }
 
@@ -606,6 +609,7 @@ interface ComposerDraftStoreState {
       interactionMode?: ProviderInteractionMode;
       environmentSelection?: "auto" | "manual";
       worktreeRepositories?: ReadonlyArray<string> | null;
+      mcpServerAllowlist?: McpServerAllowlist | null;
     },
   ) => void;
   clearProjectDraftThreadId: (projectRef: ScopedProjectRef) => void;
@@ -1745,6 +1749,10 @@ function createDraftThreadState(
       ? { worktreeRepositories: existingThread.worktreeRepositories }
       : {}),
     ...(group ? { group } : {}),
+    ...(!projectChanged &&
+      existingThread?.mcpServerAllowlist && {
+        mcpServerAllowlist: existingThread.mcpServerAllowlist,
+      }),
     promotedTo: null,
   };
 }
@@ -1789,6 +1797,7 @@ function draftThreadsEqual(left: DraftThreadState | undefined, right: DraftThrea
     left.workspaceExplicit === right.workspaceExplicit &&
     worktreeRepositoriesEqual(left.worktreeRepositories, right.worktreeRepositories) &&
     left.group?.id === right.group?.id &&
+    left.mcpServerAllowlist === right.mcpServerAllowlist &&
     left.group?.name === right.group?.name &&
     scopedThreadRefsEqual(left.promotedTo, right.promotedTo)
   );
@@ -1949,6 +1958,9 @@ function normalizePersistedDraftThreads(
             }
           : {}),
         ...(isThreadGroup(candidateDraftThread.group) ? { group: candidateDraftThread.group } : {}),
+        ...(isMcpServerAllowlist(candidateDraftThread.mcpServerAllowlist) && {
+          mcpServerAllowlist: candidateDraftThread.mcpServerAllowlist,
+        }),
         promotedTo,
       };
     }
@@ -2021,6 +2033,7 @@ function normalizePersistedDraftThreads(
 }
 
 const isThreadGroup = Schema.is(ThreadGroup);
+const isMcpServerAllowlist = Schema.is(McpServerAllowlist);
 const decodePersistedModelSelection = Schema.decodeUnknownOption(ModelSelection);
 
 /** Storage v3-v5 wrote `provider` and object-shaped options; the schema upgrades both. */
@@ -2415,9 +2428,10 @@ export function partializeComposerDraftStoreState(
     if (!keptSessionKeys.has(threadKey)) {
       continue;
     }
-    const { worktreeRepositories, ...persistedDraftThread } = draftThread;
+    const { worktreeRepositories, mcpServerAllowlist, ...persistedDraftThread } = draftThread;
     persistedDraftThreadsByThreadKey[threadKey] = {
       ...persistedDraftThread,
+      ...(mcpServerAllowlist && { mcpServerAllowlist: [...mcpServerAllowlist] }),
       ...(worktreeRepositories ? { worktreeRepositories: [...worktreeRepositories] } : {}),
     };
   }
@@ -2713,6 +2727,9 @@ function toHydratedDraftThreadState(
       ? { worktreeRepositories: persistedDraftThread.worktreeRepositories }
       : {}),
     ...(persistedDraftThread.group ? { group: persistedDraftThread.group } : {}),
+    ...(persistedDraftThread.mcpServerAllowlist && {
+      mcpServerAllowlist: persistedDraftThread.mcpServerAllowlist,
+    }),
     promotedTo: persistedDraftThread.promotedTo
       ? scopeThreadRef(
           persistedDraftThread.promotedTo.environmentId as EnvironmentId,
@@ -2974,7 +2991,12 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
                   ? undefined
                   : existing.worktreeRepositories
                 : (options.worktreeRepositories ?? undefined);
+            const mcpServerAllowlist =
+              options.mcpServerAllowlist === undefined && !projectChanged
+                ? existing.mcpServerAllowlist
+                : options.mcpServerAllowlist;
             const nextDraftThread: DraftThreadState = {
+              ...(mcpServerAllowlist && { mcpServerAllowlist }),
               threadId: existing.threadId,
               environmentId: nextProjectRef.environmentId,
               projectId: nextProjectRef.projectId,
@@ -3004,6 +3026,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               nextDraftThread.environmentSelection === existing.environmentSelection &&
               nextDraftThread.createdAt === existing.createdAt &&
               nextDraftThread.runtimeMode === existing.runtimeMode &&
+              nextDraftThread.mcpServerAllowlist === existing.mcpServerAllowlist &&
               nextDraftThread.interactionMode === existing.interactionMode &&
               nextDraftThread.branch === existing.branch &&
               nextDraftThread.worktreePath === existing.worktreePath &&

@@ -81,6 +81,7 @@ export const makePiTextGeneration = Effect.fn("makePiTextGeneration")(function* 
         ephemeral: true,
         shortLived: true,
         disableExtensions: true,
+        disableSkills: true,
         // Background naming/content helpers must never mutate the workspace.
         disableTools: true,
       });

@@ -13,8 +13,10 @@ import { type AcpError, AcpRequestError } from "effect-acp/errors";
 import {
   antigravityThinkingConfig,
   applyAntigravityAcpModelSelection,
+  readLoadedAntigravityPlugins,
 } from "../provider/acp/AntigravityAcpSupport.ts";
 import { removeAntigravitySessionFiles } from "../provider/acp/AntigravitySessionFiles.ts";
+import { antigravityUserSkillDirectories } from "../provider/Drivers/AntigravitySkills.ts";
 import {
   ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE,
   isAntigravitySignInRequiredError,
@@ -57,18 +59,31 @@ type AntigravityTextRuntime = Pick<
 
 export interface AntigravityTextGenerationOptions {
   readonly profileDirectory: string;
+  readonly userHome: string;
   readonly defaultModel?: Effect.Effect<string | undefined>;
   readonly makeRuntime: (
     cwd: string,
   ) => Effect.Effect<AntigravityTextRuntime, AcpError | ProviderSetupError, Scope.Scope>;
 }
 
-/** Global hooks and MCP servers can run before a helper can deny a tool request. */
+/** Global hooks, MCP servers and plugins can run before a helper can deny a tool request. */
 export const isAntigravityTextGenerationAvailable = Effect.fn(
   "isAntigravityTextGenerationAvailable",
-)(function* (profileDirectory: string) {
+)(function* (profileDirectory: string, userHome: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  if ((yield* readLoadedAntigravityPlugins(profileDirectory)).length > 0) {
+    return false;
+  }
+  // ACP loads global skills before the first prompt, even in a new working directory.
+  for (const root of new Set([profileDirectory, path.join(userHome, ".gemini")])) {
+    if (yield* fs.exists(path.join(root, "config", "skills.json"))) return false;
+    for (const directory of antigravityUserSkillDirectories(path, root)) {
+      if ((yield* fs.exists(directory)) && (yield* fs.readDirectory(directory)).length > 0) {
+        return false;
+      }
+    }
+  }
   for (const name of ["hooks.json", "mcp_config.json"]) {
     const configurationPath = path.join(profileDirectory, "config", name);
     if (!(yield* fs.exists(configurationPath))) {
@@ -132,10 +147,10 @@ export const makeAntigravityTextGeneration = Effect.fn("makeAntigravityTextGener
     return true;
   });
 
-  const available = isAntigravityTextGenerationAvailable(options.profileDirectory).pipe(
-    Effect.provideService(FileSystem.FileSystem, fs),
-    Effect.provideService(Path.Path, path),
-  );
+  const available = isAntigravityTextGenerationAvailable(
+    options.profileDirectory,
+    options.userHome,
+  ).pipe(Effect.provideService(FileSystem.FileSystem, fs), Effect.provideService(Path.Path, path));
 
   const runAntigravityJson = Effect.fn("AntigravityTextGeneration.runJson")(
     function* <S extends Schema.Top>(input: TextGenerationOperations.Request<S>) {
@@ -147,7 +162,7 @@ export const makeAntigravityTextGeneration = Effect.fn("makeAntigravityTextGener
           return yield* new TextGenerationError({
             operation,
             detail:
-              "Antigravity text generation is unavailable for profiles with global hooks or MCP configuration. Select another system model.",
+              "Antigravity text generation is unavailable for profiles with global hooks, MCP configuration, skills or plugins. Select another system model.",
           });
         }
 

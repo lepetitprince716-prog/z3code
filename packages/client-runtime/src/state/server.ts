@@ -1040,6 +1040,26 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:tasks:assignments",
       tag: WS_METHODS.tasksSubscribeAssignments,
     }),
+    /** Read when the Instructions page opens and after a save, never on a timer. */
+    instructions: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:instructions:list",
+      tag: WS_METHODS.instructionsList,
+      idleTtlMs: 0,
+      staleTimeMs: 0,
+    }),
+    configInventory: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:instructions:inventory",
+      tag: WS_METHODS.instructionsInventory,
+      idleTtlMs: 0,
+      staleTimeMs: 0,
+    }),
+    /** One file's contents, read while its editor is open. */
+    instructionFile: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:instructions:read",
+      tag: WS_METHODS.instructionsRead,
+      idleTtlMs: 0,
+      staleTimeMs: 0,
+    }),
     // A cold transcript scan is measured in seconds, so persist settled daily summaries
     // locally and keep results warm across window switches and revisits. Automatic reads
     // allow the server to reuse a recent superset scan.
@@ -1308,6 +1328,36 @@ export function createServerEnvironmentAtoms<R, E>(
         key: ({ environmentId, input }) =>
           JSON.stringify([environmentId, input.projectId, input.taskId]),
       },
+    }),
+    // One save per file at a time; a second click joins the first.
+    writeInstructionFile: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:instructions:write",
+      tag: WS_METHODS.instructionsWrite,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) => JSON.stringify([environmentId, input.fileId]),
+      },
+    }),
+    undoInstructionFile: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:instructions:undo",
+      tag: WS_METHODS.instructionsUndo,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) => JSON.stringify([environmentId, input.fileId]),
+      },
+    }),
+    shareInstructionFile: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:instructions:share",
+      tag: WS_METHODS.instructionsShare,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) =>
+          JSON.stringify([environmentId, input.instanceId, input.fileId]),
+      },
+    }),
+    acceptInstructionStyle: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:instructions:accept-style",
+      tag: WS_METHODS.instructionsAcceptStyle,
     }),
     closeTask: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:tasks:close",

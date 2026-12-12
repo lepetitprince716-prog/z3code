@@ -27,29 +27,32 @@ const decodeServerSettingsPatch = Schema.decodeUnknownSync(ServerSettingsPatch);
 const FOLDED_SERVER_SETTINGS = { ...DEFAULT_SERVER_SETTINGS, projectSettingsFolded: true };
 
 describe("fallbackTextGenerationModelSelection", () => {
-  it("uses Big Pickle when only OpenCode is enabled", () => {
-    expect(
-      fallbackTextGenerationModelSelection({}, (instanceId) => instanceId === "opencode"),
-    ).toEqual({ instanceId: "opencode", model: "opencode/big-pickle" });
+  it("prefers the thread default's custom model, then the driver's text model", () => {
     const threadDefault = {
-      instanceId: ProviderInstanceId.make("opencode"),
-      model: "opencode-go/glm-5.3",
+      instanceId: ProviderInstanceId.make("claudeAgent"),
+      model: "z-ai/glm-5.3-flash",
     };
     const providerInstances = {
       [threadDefault.instanceId]: {
-        driver: ProviderDriverKind.make("opencode"),
+        driver: ProviderDriverKind.make("claudeAgent"),
         config: { customModels: [threadDefault.model] },
       },
     };
-    // An exhausted Go quota leaves the custom model unusable but Big Pickle still works.
     expect(
       fallbackTextGenerationModelSelection(
         providerInstances,
-        (instanceId, _driver, model) =>
-          instanceId === "opencode" && !model.startsWith("opencode-go/"),
+        (instanceId) => instanceId === "claudeAgent",
         { defaultModelSelection: threadDefault },
       ),
-    ).toEqual({ instanceId: "opencode", model: "opencode/big-pickle" });
+    ).toEqual(threadDefault);
+    // An exhausted custom model's quota leaves the driver's own text model usable.
+    expect(
+      fallbackTextGenerationModelSelection(
+        providerInstances,
+        (instanceId, _driver, model) => instanceId === "claudeAgent" && !model.startsWith("z-ai/"),
+        { defaultModelSelection: threadDefault },
+      ),
+    ).toEqual({ instanceId: "claudeAgent", model: "claude-haiku-5-5" });
   });
   it.each(["claude_work"])("uses the configured driver's text model for %s", (id) => {
     const configured = ProviderInstanceId.make(id);

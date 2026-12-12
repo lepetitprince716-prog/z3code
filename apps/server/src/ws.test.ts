@@ -123,6 +123,8 @@ import * as HostResources from "./resourceTelemetry/HostResources.ts";
 import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
 import * as ThreadWorkspaceService from "./project/ThreadWorkspaceService.ts";
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
+import * as ConfigInventory from "./instructions/ConfigInventory.ts";
+import * as InstructionFiles from "./instructions/InstructionFiles.ts";
 import * as BrowserBackend from "./browser/BrowserBackend.ts";
 import * as Jobs from "./jobs/Jobs.ts";
 import { LidSleep } from "./background/LidSleep.ts";
@@ -1563,6 +1565,8 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(Jobs.Jobs)({}),
   Layer.mock(LidSleep)({ read: Effect.succeed(false), set: () => Effect.succeed(true) }),
   Layer.mock(AgentMcpServers.AgentMcpServers)({}),
+  Layer.mock(InstructionFiles.InstructionFiles)({}),
+  Layer.mock(ConfigInventory.ConfigInventory)({}),
   Layer.mock(OrchestrationEventStore.OrchestrationEventStore)({}),
   Layer.mock(Orchestrator.OrchestratorV2)({}),
   Layer.mock(OtlpEndpointCheck.OtlpEndpointCheck)({}),

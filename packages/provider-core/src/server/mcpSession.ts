@@ -33,4 +33,6 @@ export interface McpProviderSessionConfig {
   readonly capabilities?: ReadonlySet<string>;
   /** True while a delegated task this thread started will wake it with its result. */
   readonly hasPendingWake?: Effect.Effect<boolean>;
+  /** The thread's MCP server allowlist; absent starts every server the CLI configures. */
+  readonly mcpServerAllowlist?: ReadonlyArray<string>;
 }

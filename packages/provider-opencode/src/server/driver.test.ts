@@ -240,6 +240,8 @@ it.layer(layer)("OpenCodeDriver runtime selection", (it) => {
         runtimePolicy: { cwd, runtimeMode: "full-access", interactionMode: "default" },
       });
       const snapshot = yield* instance.snapshot.getSnapshot;
+      assert.isFalse(snapshot.supportsTextGeneration);
+      assert.isUndefined(instance.textGeneration);
       assert.deepEqual(
         snapshot.models.map((entry) => entry.slug),
         ["default", "example/local"],
@@ -257,21 +259,6 @@ it.layer(layer)("OpenCodeDriver runtime selection", (it) => {
       assert.deepEqual(scoped?.slashCommands, snapshot.slashCommands);
       assert.deepEqual(scoped?.skills, snapshot.skills);
       assert.notProperty(snapshot, "modelsIncomplete");
-    }),
-  );
-
-  it.effect("never starts a 1.x server for an OpenCode 2 instance", () =>
-    Effect.gen(function* () {
-      serverStarts.length = 0;
-      const instance = yield* create({}, noHttp);
-      yield* Effect.flip(
-        instance.textGeneration.generateThreadTitle({
-          cwd: process.cwd(),
-          message: "hello",
-          modelSelection: { instanceId: instance.instanceId, model: "opencode/big-pickle" },
-        }),
-      );
-      assert.deepStrictEqual(serverStarts, ["start-v2"]);
     }),
   );
 

@@ -17,6 +17,8 @@ export interface ProcessRow {
   readonly pid: number;
   readonly name: string;
   readonly pgid: number;
+  readonly parentInSession?: number;
+  readonly outsideGroup?: true;
   /** Comparable only with rows from the same reader: clock ticks since boot on Linux, epoch seconds on macOS. */
   readonly startTime: number;
   readonly residentBytes: number | null;
@@ -121,6 +123,30 @@ function observe(group: Group, table: ReadonlyArray<ProcessRow>): ReadonlyArray<
   return table.filter((row) => row.pgid === group.pgid && row.startTime >= group.leaderStartTime);
 }
 
+// Codex gives each stdio MCP server its own process group. Include it in the
+// readout while it still descends from the session, never in the signal set.
+function descendantsForSampling(table: ReadonlyArray<ProcessRow>) {
+  const children = new Map<number, ProcessRow[]>();
+  for (const row of table) {
+    if (row.parentInSession === undefined) continue;
+    const siblings = children.get(row.parentInSession) ?? [];
+    siblings.push(row);
+    children.set(row.parentInSession, siblings);
+  }
+  return (members: ReadonlyArray<ProcessRow>) => {
+    const result = [...members];
+    const seen = new Set(members.map((row) => row.pid));
+    for (const parent of result) {
+      for (const child of children.get(parent.pid) ?? []) {
+        if (child.startTime < parent.startTime || seen.has(child.pid)) continue;
+        seen.add(child.pid);
+        result.push({ ...child, outsideGroup: true });
+      }
+    }
+    return result;
+  };
+}
+
 export function makeSessionProcessGroups(input: {
   readonly readTable: ReadProcessTable;
   readonly readNetwork?: (pids: ReadonlyArray<number>) => Effect.Effect<string | undefined>;
@@ -134,17 +160,18 @@ export function makeSessionProcessGroups(input: {
   const reading = Semaphore.makeUnsafe(1);
 
   /** Reads the table once, refreshes every group's members and forgets groups that are gone. */
-  const refresh = (memory: boolean) =>
+  const refresh = (mode: "control" | "memory" | "network") =>
     reading.withPermits(1)(
       Effect.gen(function* () {
-        const table = yield* input.readTable({ memory });
+        const table = yield* input.readTable({ memory: mode === "memory" });
         if (table === undefined) return undefined;
+        const sample = mode === "control" ? undefined : descendantsForSampling(table);
         const live = new Map<Group, ReadonlyArray<ProcessRow>>();
         for (const group of groups) {
           const members = observe(group, table);
           if (members.length === 0) continue;
           group.members = new Map(members.map((row) => [row.pid, row.startTime] as const));
-          live.set(group, members);
+          live.set(group, sample ? sample(members) : members);
         }
         groups = [...live.keys()];
         return live;
@@ -176,7 +203,7 @@ export function makeSessionProcessGroups(input: {
         if (signalled.size === 0) break;
         yield* Effect.sleep(grace);
       }
-      const live = yield* refresh(false);
+      const live = yield* refresh("control");
       if (live === undefined) break;
       const targets = new Map<number, number>();
       for (const [group, members] of live) {
@@ -214,7 +241,7 @@ export function makeSessionProcessGroups(input: {
 
   const usage = Effect.fn("SessionProcessGroups.usage")(function* (owners: ReadonlyArray<string>) {
     if (owners.length === 0) return new Map<string, GroupUsage>();
-    const live = yield* refresh(true);
+    const live = yield* refresh("memory");
     if (live === undefined) return undefined;
     const wanted = new Set(owners);
     const usage = new Map<string, GroupUsage>();
@@ -248,7 +275,7 @@ export function makeSessionProcessGroups(input: {
       // Remember the children before closing the CLI: by the next read the leader may be gone.
       return started.length === 0
         ? Effect.succeed(started)
-        : refresh(false).pipe(Effect.as(started));
+        : refresh("control").pipe(Effect.as(started));
     },
     usage,
     network: Effect.fn("SessionProcessGroups.network")(function* (owners: ReadonlySet<string>) {
@@ -259,13 +286,13 @@ export function makeSessionProcessGroups(input: {
             owners.has(group.owner) ? rows.map((row) => [row.pid, row.startTime] as const) : [],
           ),
         );
-      const before = yield* refresh(false);
+      const before = yield* refresh("network");
       if (!before) return null;
       const targets = current(before);
       if (targets.size === 0) return null;
       const output = yield* input.readNetwork([...targets.keys()]);
       if (!output) return null;
-      const after = yield* refresh(false);
+      const after = yield* refresh("network");
       if (!after) return null;
       const live = current(after);
       let found = false;
@@ -292,7 +319,7 @@ export function makeSessionProcessGroups(input: {
       ).pipe(Effect.map((count) => count > 0)),
     forceStop: Effect.fn("SessionProcessGroups.forceStop")(function* (owners: ReadonlySet<string>) {
       if (owners.size === 0) return false;
-      const live = yield* refresh(false);
+      const live = yield* refresh("control");
       if (live === undefined) return false;
       const targets = [...live].flatMap(([group, members]) =>
         owners.has(group.owner) ? members.map((row) => row.pid) : [],
@@ -302,7 +329,7 @@ export function makeSessionProcessGroups(input: {
     }),
     // A group whose leader still runs belongs to a CLI that may still be opening its session.
     orphans: (liveOwners) =>
-      refresh(false).pipe(
+      refresh("control").pipe(
         Effect.map((live) =>
           live === undefined
             ? []
@@ -356,6 +383,7 @@ function readLinuxRow(pid: number, memory: boolean): ProcessRow | undefined {
     return {
       pid,
       pgid,
+      ...(Number(fields[3]) !== pid && { parentInSession: Number(fields[1]) }),
       startTime,
       residentBytes,
       name: stat.slice(stat.indexOf("(") + 1, stat.lastIndexOf(")")),
@@ -378,12 +406,13 @@ const readLinuxTable: ReadProcessTable = ({ memory }) =>
 /** lstart has one-second resolution. ucomm gives the program name without command arguments. */
 export function parsePsTable(output: string): ReadonlyArray<ProcessRow> {
   return output.split("\n").flatMap((line) => {
-    const [pid, pgid, rss, ...fields] = line.trim().split(/\s+/);
+    const [pid, pgid, ppid, state, rss, ...fields] = line.trim().split(/\s+/);
     const start = DateTime.make(`${fields.slice(0, 5).join(" ")} GMT`);
     const row = {
       name: fields.slice(5).join(" "),
       pid: Number(pid),
       pgid: Number(pgid),
+      ...(state && !state.includes("s") && { parentInSession: Number(ppid) }),
       residentBytes: Number(rss) * 1024,
     };
     return Option.isNone(start) ||
@@ -406,7 +435,7 @@ const makeLayer = Effect.gen(function* () {
     runner
       .run({
         command: "ps",
-        args: ["-A", "-o", "pid=,pgid=,rss=,lstart=,ucomm="],
+        args: ["-A", "-o", "pid=,pgid=,ppid=,stat=,rss=,lstart=,ucomm="],
         env: { LC_ALL: "C", TZ: "UTC0" },
         timeout: "5 seconds",
       })

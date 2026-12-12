@@ -6,8 +6,9 @@ export function buildRuntimeInstructions(runtime: {
   readonly model?: string | undefined;
   readonly modelName?: string | undefined;
   readonly reasoningEffort?: string | undefined;
-  /** Adds the folder list of a multi-folder thread. */
-  readonly runtimePolicy?: Pick<ProviderAdapterV2RuntimePolicy, "cwd" | "workspace"> | undefined;
+  readonly runtimePolicy?:
+    | Pick<ProviderAdapterV2RuntimePolicy, "cwd" | "workspace" | "workstation">
+    | undefined;
 }): string {
   const harness = toSingleLine(runtime.harness);
   const model = toSingleLine(runtime.model ?? "");
@@ -18,9 +19,16 @@ export function buildRuntimeInstructions(runtime: {
   const modelInfo = model && model !== "auto" && model !== "default" ? `, as ${modelLabel}` : "";
   const effortInfo = effort ? ` with ${effort} reasoning effort` : "";
   const runtimeInfo = `<runtime_info>You run in z3code through the ${harness} harness${modelInfo}${effortInfo}. Link files by absolute path: [http.ts:42](/abs/path/http.ts:42). Embed media as ![alt](/abs/path/image.png).</runtime_info>`;
+  const workstation = runtime.runtimePolicy?.workstation;
   const workspace =
     runtime.runtimePolicy === undefined ? "" : buildWorkspaceInstructions(runtime.runtimePolicy);
-  return [runtimeInfo, ...(workspace === "" ? [] : [workspace])].join("\n\n");
+  return [
+    runtimeInfo,
+    workstation && `Workstation ${toSingleLine(workstation.name)}:\n${workstation.note}`,
+    workspace,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 function toSingleLine(value: string): string {

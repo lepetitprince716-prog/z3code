@@ -1,4 +1,5 @@
 import {
+  AuthInstructionsManageScope,
   AuthOrchestrationOperateScope,
   AuthSettingsWriteScope,
   AuthProvidersManageScope,
@@ -1090,6 +1091,14 @@ export const Workstations = Schema.Array(
   }),
 );
 
+export const WORKSTATION_NOTE_MAX_BYTES = 512;
+const WorkstationNote = Schema.String.check(
+  Schema.makeFilter(
+    (note) => new TextEncoder().encode(note).byteLength <= WORKSTATION_NOTE_MAX_BYTES,
+    { message: "The workstation note must fit in 512 UTF-8 bytes." },
+  ),
+);
+
 export const ServerSettings = Schema.Struct({
   workstations: Workstations.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
@@ -1202,6 +1211,7 @@ export const ServerSettings = Schema.Struct({
   ),
   /** Empty uses the machine's name. */
   environmentName: EnvironmentName.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  workstationNote: WorkstationNote.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   /** Null inherits z3code.json, then local; omit it on the wire for older clients requiring a literal. */
   defaultThreadEnvMode: OmittedWhenNull(ThreadEnvMode),
   thinMode: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
@@ -1766,6 +1776,7 @@ export const ServerSettingsPatch = Schema.Struct({
   defaultAppearanceSetAt: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(64))),
   environmentIcon: Schema.optionalKey(Schema.NullOr(EnvironmentMachineKind)),
   environmentName: Schema.optionalKey(EnvironmentName),
+  workstationNote: Schema.optionalKey(WorkstationNote),
   defaultThreadEnvMode: Schema.optionalKey(Schema.NullOr(ThreadEnvMode)),
   thinMode: Schema.optionalKey(Schema.Boolean),
   addProjectBaseDirectory: Schema.optionalKey(TrimmedString),
@@ -1846,6 +1857,7 @@ export function requiredScopesForServerSettingsPatch(
   return [
     ...(changesSettings || !changesProviders ? [AuthSettingsWriteScope] : []),
     ...(changesProviders ? [AuthProvidersManageScope] : []),
+    ...(patch.workstationNote === undefined ? [] : [AuthInstructionsManageScope]),
     // Saving a script is choosing a command for the host to run, wherever the patch carries it.
     ...(carriesProjectScripts(patch) ? [AuthOrchestrationOperateScope] : []),
   ];

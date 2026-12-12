@@ -510,6 +510,36 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
       }).pipe(Effect.provide(layerTest)),
   );
 
+  it.live("offers no Claude text generation alongside managed MCP servers", () =>
+    Effect.gen(function* () {
+      const fixtures = yield* makeTildeProviderFixtures();
+      const fs = yield* FileSystem.FileSystem;
+      const claudeId = ProviderInstanceId.make("claude_managed_mcp");
+      const { registry } = yield* makeProviderInstanceRegistry<ClaudeDriverEnv>({
+        drivers: [ClaudeDriver],
+        configMap: {
+          [claudeId]: {
+            driver: ProviderDriverKind.make("claudeAgent"),
+            enabled: true,
+            config: makeClaudeConfig({
+              enabled: true,
+              binaryPath: fixtures.claudeBinaryPath,
+              homePath: fixtures.claudeHomePath,
+            }),
+          },
+        },
+      }).pipe(
+        Effect.provideService(FileSystem.FileSystem, {
+          ...fs,
+          exists: (path) =>
+            path.endsWith("managed-mcp.json") ? Effect.succeed(true) : fs.exists(path),
+        }),
+      );
+      const claude = yield* registry.getInstance(claudeId);
+      expect((yield* claude!.snapshot.getSnapshot).supportsTextGeneration).toBe(false);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.effect(
     "shadows instances whose driver is not registered in this build without failing boot",
     () =>

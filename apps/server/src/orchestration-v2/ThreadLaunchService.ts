@@ -5,6 +5,7 @@ import {
   CommandId,
   DEFAULT_SERVER_SETTINGS,
   type ChatAttachment,
+  type McpServerAllowlist,
   type MessageId,
   type ModelSelection,
   type OrchestrationV2ThreadLaunchInput,
@@ -106,6 +107,7 @@ export interface ThreadLaunchInput {
   readonly interactionMode: ProviderInteractionMode;
   /** The group a new thread starts in. */
   readonly group?: ThreadGroup;
+  readonly mcpServerAllowlist?: McpServerAllowlist;
   readonly workspaceStrategy: ThreadLaunchWorkspaceStrategy;
   readonly initialMessage?: ThreadLaunchInitialMessage;
   readonly importedNativeThread?: {
@@ -1289,6 +1291,7 @@ const make = Effect.gen(function* () {
                 branch: initialBranch,
                 worktreePath: initialWorktreePath,
                 ...(input.group === undefined ? {} : { group: input.group }),
+                ...(input.mcpServerAllowlist && { mcpServerAllowlist: input.mcpServerAllowlist }),
                 ...(input.importedNativeThread === undefined
                   ? {}
                   : { importedNativeThread: input.importedNativeThread }),
