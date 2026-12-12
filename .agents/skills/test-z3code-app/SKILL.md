@@ -10,8 +10,8 @@ z3code has no browser of its own.
 
 ## Start the app
 
-Reuse this task's healthy dev server. Otherwise run `vp run dev` from the
-repository root and retain its terminal session. Use the worktree's ignored
+Reuse this task's healthy dev server. Otherwise run
+`vp run dev --no-seed --home-dir .z3code` from the repository root and retain its terminal session. Use the worktree's ignored
 `.z3code` state and read the actual ports and pairing URL from the dev-runner output.
 Never run against `~/.z3code/userdata` or set `VITE_HTTP_URL` or `VITE_WS_URL`.
 
@@ -34,15 +34,15 @@ model, such as Haiku for Claude or Luna for Codex.
 ## Open it in a browser
 
 Open the complete startup pairing URL once, then keep using the same tab. If
-the token was consumed or expired, run `node apps/server/src/bin.ts pair` for a
+the token was consumed or expired, run `node apps/server/src/bin.ts pair --home-dir .z3code` for a
 fresh one. Stop verification and explain the blocker only if you have no
 browser you can drive.
 
 ## Verify and retain
 
 Exercise the affected flow and capture the state that proves it works. Actually
-look at the rendered result and think as a user using the feature—check layout,
-visual hierarchy, alignment, and end-to-end flow—and iterate on anything that
+look at the rendered result and think as a user using the feature. Check layout,
+visual hierarchy, alignment, and end-to-end flow. Iterate on anything that
 feels awkward or unfinished until you are satisfied before handing back. Keep
 the server, state, and tab available while the user inspects or iterates.
 An assistant turn ending is not teardown. Stop only processes you started,

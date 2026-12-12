@@ -41,8 +41,21 @@ const settingsValue = settingsIndex === -1 ? "{}" : argv[settingsIndex + 1];
 const settingsText = settingsValue.startsWith("{")
   ? settingsValue
   : NodeFS.readFileSync(settingsValue, "utf8");
-if (JSON.parse(settingsText).disableAllHooks !== true) {
+const settings = JSON.parse(settingsText);
+if (settings.disableAllHooks !== true) {
   fail("text generation must disable hooks", 10);
+}
+if (settings.disableClaudeAiConnectors !== true) {
+  fail("text generation must not connect account connectors", 13);
+}
+if (settings.syncClaudeAiPlugins !== false || settings.syncClaudeAiSkills !== false) {
+  fail("text generation must not load synced plugins or skills", 14);
+}
+if (settings.env?.CLAUDE_CODE_PLUGIN_DIRS !== "") {
+  fail("text generation must not load plugin directories from the environment", 16);
+}
+if (Object.values(settings.enabledPlugins ?? {}).some((enabled) => enabled !== false)) {
+  fail("text generation must not enable plugins", 15);
 }
 if (process.env.T3_FAKE_CLAUDE_SETTINGS_LOG) {
   NodeFS.writeFileSync(process.env.T3_FAKE_CLAUDE_SETTINGS_LOG, settingsText);

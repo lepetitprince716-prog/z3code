@@ -41,6 +41,7 @@ import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import * as ModelManifest from "../provider/ModelManifest.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
+import { ServerEnvironment } from "../environment/ServerEnvironment.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
@@ -98,7 +99,6 @@ const providerInstance = {
   enabled: true,
   snapshot: { getSnapshot: Effect.succeed({}) } as unknown as ProviderInstance["snapshot"],
   orchestrationAdapter,
-  textGeneration: {} as ProviderInstance["textGeneration"],
 } satisfies ProviderInstance;
 
 const layerTestProviderInstanceRegistry = Layer.merge(
@@ -147,6 +147,7 @@ const layerTest = Layer.mergeAll(
       subscribeChanges: Effect.never,
     }),
   ),
+  Layer.provide(Layer.mock(ServerEnvironment)({})),
   Layer.provide(McpSessionRegistryTestkit.layer),
   Layer.provide(McpProviderSessions.layer),
   Layer.provide(SqlitePersistence.layerMemory),
@@ -1006,7 +1007,10 @@ it.layer(layerTest)("delegated completion delivery repairs", (it) => {
       assert.equal(wake.status, "queued");
       const message = rewritten.messages.find((row) => row.id === delivery.messageId);
       assert.deepEqual(message?.delegatedCompletion?.taskIds, [siblingId]);
-      assert.equal(message?.text, `Delegated task ${siblingId} [completed]:\nchild finished`);
+      assert.equal(
+        message?.text,
+        `Delegated task ${siblingId} [completed]. Quoted from codex. Keep your own style.\n\nchild finished`,
+      );
 
       yield* acknowledge(siblingId);
       const cancelled = yield* orchestrator.getThreadProjection(threadId);

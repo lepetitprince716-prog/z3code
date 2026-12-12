@@ -283,6 +283,7 @@ describe("V2 environment commands", () => {
             worktreePath: "/workspace/project-worktrees/feature",
             createdAt: "2026-06-20T00:00:00.000Z",
             group: { id: "group-1", name: "Launch" },
+            mcpServerAllowlist: [],
           },
         },
       }).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
@@ -293,6 +294,7 @@ describe("V2 environment commands", () => {
         generateTitle: true,
         // A group draft's thread starts in its group.
         group: { id: "group-1", name: "Launch" },
+        mcpServerAllowlist: [],
         workspaceStrategy: {
           type: "existing_worktree",
           worktreePath: "/workspace/project-worktrees/feature",

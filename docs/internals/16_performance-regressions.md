@@ -1,6 +1,6 @@
 # Performance regression checks
 
-One benchmark per surface, a CI gate on wire size, and a startup profiler:
+Use the [footprint comparison](../z3code/footprint.md) for startup, idle memory and installed size. The following tools measure individual operations:
 
 | Checks                 | Run                      | Source                                                                       |
 | :--------------------- | :----------------------- | :--------------------------------------------------------------------------- |
@@ -10,14 +10,14 @@ One benchmark per surface, a CI gate on wire size, and a startup profiler:
 | Thread payload budgets | CI (server tests)        | [`apps/server/integration`](../../apps/server/integration) `TransferBudget*` |
 | Cold start             | `vp run profile:startup` | [`scripts/profile-startup.mjs`](../../scripts/profile-startup.mjs)           |
 
-Each benchmark takes `run`, `ab <checkoutA> <checkoutB>` and `compare`, and `--help` says what
-each case measures. Isolated runs on a loaded machine say nothing: compare refs with `ab` on one
+The server, client and wire benchmarks take `run`, `ab <checkoutA> <checkoutB>` and `compare`. Help for
+each command lists its cases. Compare refs with `ab` on one otherwise idle
 machine, which alternates them (A B, then B A) so drift lands on both sides.
 
 [`scripts/metrics/core`](../../scripts/metrics/core) is what the benchmarks share: the alternating
 rounds, the machine watcher that warns when other processes competed with a run, the bootstrap
-comparison and A/A noise floors, the fake GitHub, and the 40-file branch the web runs seed. A
-benchmark imports shared code from `core`, never from another benchmark.
+comparison and A/A noise floors. A benchmark
+imports shared code from `core`, never from another benchmark.
 
 ## Wire and payload budgets
 
@@ -52,7 +52,7 @@ Core wire invariants:
 - **Live command output bypasses orchestration events.** Adapters stream raw command output to
   [`CommandOutputHub`](../../apps/server/src/orchestration-v2/CommandOutputHub.ts) ahead of event
   ingestion, and clients subscribe only while a command row is expanded. Never route output deltas
-  through `turn_item.updated`—a busy command would flood the event store and stall every thread.
+  through `turn_item.updated`. A busy command would flood the event store and stall every thread.
 - **Incremental shell sync.** Initial shells send active navigation rows only (omitting archived
   rows, idle subagents, and older settled threads), and resumes send deltas rather than full
   snapshots.
@@ -78,7 +78,7 @@ Anthropic API and the real `claude` CLI:
 ## Client switch metrics
 
 `report:client` builds the web app for production, seeds a server with replayed threads (no paid
-model), a large diff, a pull request on a fake GitHub and a local page, and drives headless Chromium
+model), then drives headless Chromium
 like a person. `--help` lists the cases and groups `--cases` takes. It launches Playwright's
 Chromium headless shell, which installing dependencies does not download; install it once per
 machine for the pinned `playwright-core` with `node scripts/node_modules/playwright-core/cli.js
@@ -93,9 +93,7 @@ install --only-shell chromium`.
 - **Switches** are sidebar clicks from a small hub thread. A case's first visit and its revisits
   are separate metrics, since a first visit is the thread's first open in that page. Paints under
   Event Timing's 16 ms threshold count as 16 ms.
-- The Device surface has no device stream in the harness, so its case measures the empty state, not
-  a streaming device. Panel cases also record the open surface's DOM size, which is deterministic;
-  `*.census.json` in the artifacts says what dominates it.
+- For DOM growth, inspect the element counts after each switch and the census artifacts.
 - Memory (heap and DOM after GC) is sampled on load, after the first visits, and after every
   measured round has run, not per switch. Renderer CPU is sampled while the working thread streams
   its replayed turn; a window the turn ended before or during is skipped and named. `--soak <n>` repeats every
@@ -129,7 +127,7 @@ spread and writes a floor per metric, and which are too noisy to gate on; pass i
 
 - Event-store sequence cursors and startup recovery candidate selection must seek indexes rather
   than scan retained history or decode completed threads just to discover no work remains.
-- Trace and provider logs must use asynchronous, serialized writes and rotation—synchronous appends
+- Trace and provider logs must use asynchronous, serialized writes and rotation. Synchronous appends
   stall the server event loop on slow disks (especially Windows).
 - Background awareness and settlement work must coalesce per thread and ignore high-frequency
   transcript/tool-output deltas.

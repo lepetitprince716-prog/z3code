@@ -48,7 +48,8 @@ function isAntigravitySignInUnchecked(provider: ServerProvider): boolean {
 
 export function getProviderStatusKey(provider: ServerProvider | undefined): ProviderStatusKey {
   if (provider && !provider.enabled) return "disabled";
-  if (provider && isAntigravitySignInUnchecked(provider)) return "neutral";
+  if (provider && (provider.awaitingFirstCheck || isAntigravitySignInUnchecked(provider)))
+    return "neutral";
   return provider?.status ?? "warning";
 }
 
@@ -72,10 +73,10 @@ export function getProviderSummary(
         resolve(msg("This provider is installed but disabled for new sessions in z3code.")),
     };
   }
+  if (provider.awaitingFirstCheck) {
+    return { headline: resolve(msg("Not checked yet")), detail: null };
+  }
   if (!provider.installed) {
-    if (provider.status === "warning" && provider.auth.status === "unknown") {
-      return { headline: resolve(msg("Not checked yet")), detail: null };
-    }
     return {
       headline: resolve(msg({ context: "provider status, CLI is missing" })`Not found`),
       detail: provider.message ?? resolve(msg("CLI not detected on PATH.")),

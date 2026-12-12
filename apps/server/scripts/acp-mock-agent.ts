@@ -118,7 +118,6 @@ const openCompactionPromptOrdinals = new Set(
 );
 const failSetModeConfigOption = process.env.T3_ACP_FAIL_SET_MODE_CONFIG_OPTION === "1";
 const emitEmptyDefaultAgentOption = process.env.T3_ACP_EMIT_EMPTY_DEFAULT_AGENT_OPTION === "1";
-const promptResponseText = process.env.T3_ACP_PROMPT_RESPONSE_TEXT;
 const promptDelayMs = Number(process.env.T3_ACP_PROMPT_DELAY_MS ?? "0");
 const initializeDelayMs = Number(process.env.T3_ACP_INITIALIZE_DELAY_MS ?? "0");
 const terminalOutputBytes = Number(process.env.T3_ACP_EMIT_TERMINAL_OUTPUT_BYTES ?? "0");
@@ -169,9 +168,6 @@ process.once("SIGINT", () => {
 });
 
 function configOptions(): ReadonlyArray<AcpSchema.SessionConfigOption> {
-  if (process.env.T3_ACP_OMIT_MODEL_OPTIONS === "1") {
-    return [];
-  }
   if (antigravityProfile) {
     const hasThoughtLevel =
       antigravityThoughtLevel &&
@@ -2037,7 +2033,7 @@ const program = Effect.gen(function* () {
         update: {
           sessionUpdate: "agent_message_chunk",
           messageId: "mock-agent-message",
-          content: { type: "text", text: promptResponseText ?? "hello from mock" },
+          content: { type: "text", text: "hello from mock" },
         },
       });
 

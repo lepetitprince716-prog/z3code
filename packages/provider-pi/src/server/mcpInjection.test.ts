@@ -95,7 +95,7 @@ describe("pi z3code MCP injection", () => {
     );
   });
 
-  it("forces tools and user extensions off for unattended text generation", () => {
+  it("forces tools, skills and user extensions off for unattended text generation", () => {
     const launch = buildPiRpcLaunch({
       launchArgs: [
         "--tools",
@@ -103,6 +103,9 @@ describe("pi z3code MCP injection", () => {
         "--extension",
         "/home/user/.pi/agent/extensions/demo.ts",
         "--extension=./second.ts",
+        "--skill",
+        "/home/user/skills/deploy",
+        "--skill=./review",
         "--provider",
         "anthropic",
       ],
@@ -113,6 +116,7 @@ describe("pi z3code MCP injection", () => {
       ephemeral: true,
       shortLived: true,
       disableExtensions: true,
+      disableSkills: true,
       disableTools: true,
     });
     assert.deepEqual(launch.args, [
@@ -123,6 +127,8 @@ describe("pi z3code MCP injection", () => {
       "anthropic",
       "--offline",
       "--no-extensions",
+      "--no-skills",
+      "--no-mcp",
       "--no-tools",
     ]);
     const alreadyOffline = buildPiRpcLaunch({

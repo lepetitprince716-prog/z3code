@@ -83,7 +83,7 @@ const makeFakePi = (
     return { spawner, received };
   });
 
-it.effect("runs Pi offline, since the process is stopped as soon as it answers", () =>
+it.effect("runs Pi offline and without extensions, skills or tools", () =>
   Effect.gen(function* () {
     const pi = yield* makeFakePi(JSON.stringify({ title: "update-readme" }));
     const launches: Array<ReadonlyArray<string>> = [];
@@ -103,9 +103,10 @@ it.effect("runs Pi offline, since the process is stopped as soon as it answers",
     });
 
     assert.equal(result.title, "update-readme");
+    const isolation = ["--offline", "--no-extensions", "--no-skills", "--no-mcp", "--no-tools"];
     assert.deepEqual(
-      launches.map((args) => args.filter((arg) => arg === "--offline")),
-      [["--offline"]],
+      launches.map((args) => args.filter((arg) => isolation.includes(arg))),
+      [isolation],
     );
   }),
 );

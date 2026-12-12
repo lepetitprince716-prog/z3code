@@ -1,9 +1,11 @@
 // @effect-diagnostics nodeBuiltinImport:off
 import { assert, expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
 
 import {
   buildBase,
   buildMessages,
+  codexProxyTools,
   failedEarly,
   executeCodex,
   gradeSample,
@@ -18,6 +20,19 @@ import {
   t3SystemAppend,
 } from "./run.ts";
 import { taskPrompt } from "../../apps/server/src/mcp/delegatedTaskModes.ts";
+
+it.effect("lists the Codex proxy tools and finds the workstation update schema by name", () =>
+  Effect.gen(function* () {
+    const proxy = codexProxyTools();
+    assert.sameMembers(
+      proxy.listed.map((tool) => tool.name),
+      ["delegate_task", "tool_search", "tool_call"],
+    );
+    const [update] = yield* proxy.search("handoff_update");
+    assert.equal(update?.name, "handoff_update");
+    assert.isDefined(update?.inputSchema);
+  }),
+);
 
 it("grades Codex shell and subagent calls with the shared rules", () => {
   const calls = [
@@ -152,13 +167,14 @@ const template = {
     {
       role: "system",
       content:
-        "You are powered by the model named Opus 5.5. The exact model ID is claude-opus-5-5.\n\nThe following deferred tools are now available via ToolSearch. Load them first:\nMonitor\nmcp__z3code__retired_tool\n\nAfter the list.",
+        "You are powered by the model named Opus 5.5. The exact model ID is claude-opus-5-5.\n\nThe following deferred tools are now available via ToolSearch. Load them first:\nMonitor\nmcp__z3code__retired_tool\nmcp__t3-code__retired_tool\n\nAfter the list.",
     },
     { role: "assistant", content: [{ type: "text", text: "A later turn." }] },
   ],
   tools: [
     { name: "mcp__host__term_Bash", input_schema: { type: "object" } },
     { name: "mcp__host__clown_ToolSearch", input_schema: { type: "object" } },
+    { name: "mcp__t3-code__retired_tool", input_schema: { type: "object" } },
     { name: "mcp__z3code__retired_tool", input_schema: { type: "object" }, defer_loading: true },
   ],
 };
@@ -197,6 +213,8 @@ it("rebuilds the template from this checkout and sends a child z3code's task pro
   const deferred = system[2]?.split("Load them first:\n")[1]?.split("\n\n")[0]?.split("\n") ?? [];
   assert.includeMembers(deferred, ["Monitor", "mcp__z3code__delegate_task"]);
   assert.notInclude(deferred, "mcp__z3code__retired_tool");
+  assert.notInclude(deferred, "mcp__t3-code__retired_tool");
+  assert.notInclude(JSON.stringify(base), "mcp__t3-code__");
   const reminders = buildMessages(makeSample(childCase, base))[0]?.content.map((b) => b.text);
   assert.equal(reminders?.[0], "<system-reminder>\n# currentDate\n</system-reminder>");
   assert.include(reminders?.[1], "Current branch: fix/date-format");

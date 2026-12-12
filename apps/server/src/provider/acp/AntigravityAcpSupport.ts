@@ -625,31 +625,46 @@ const readEnabledMcpNames = Effect.fn("readEnabledMcpNames")(function* (configFi
     .map(([name]) => name);
 });
 
+/** The names of the profile's plugins that agy loads. */
+export const readLoadedAntigravityPlugins = Effect.fn("readLoadedAntigravityPlugins")(function* (
+  profileDirectory: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const configDirectory = path.join(profileDirectory, "config");
+  const pluginsDirectory = path.join(configDirectory, "plugins");
+  const plugins = yield* fs
+    .readDirectory(pluginsDirectory)
+    .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+  if (plugins.length === 0) return [];
+  const preferences = yield* fs
+    .readFileString(path.join(configDirectory, "config.json"))
+    .pipe(Effect.flatMap(decodeAntigravityPluginPreferences), Effect.option);
+  const pluginPreferences = Option.isSome(preferences) ? preferences.value.plugins : undefined;
+  const loaded: Array<string> = [];
+  for (const plugin of plugins.toSorted()) {
+    if (
+      yield* isAntigravityPluginLoaded(
+        path.join(pluginsDirectory, plugin),
+        pluginPreferences?.[plugin]?.enabled,
+      )
+    ) {
+      loaded.push(plugin);
+    }
+  }
+  return loaded;
+});
+
 export const readAntigravityProfileMcpNames = Effect.fn("readAntigravityProfileMcpNames")(
   function* (profileDirectory: string) {
-    const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const configDirectory = path.join(profileDirectory, "config");
     const names = yield* readEnabledMcpNames(path.join(configDirectory, "mcp_config.json"));
-
-    const pluginsDirectory = path.join(configDirectory, "plugins");
-    const plugins = yield* fs
-      .readDirectory(pluginsDirectory)
-      .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
-    if (plugins.length === 0) return names;
-    const preferences = yield* fs
-      .readFileString(path.join(configDirectory, "config.json"))
-      .pipe(Effect.flatMap(decodeAntigravityPluginPreferences), Effect.option);
-    const pluginPreferences = Option.isSome(preferences) ? preferences.value.plugins : undefined;
-    for (const plugin of plugins.toSorted()) {
-      const pluginDirectory = path.join(pluginsDirectory, plugin);
-      if (
-        !(yield* isAntigravityPluginLoaded(pluginDirectory, pluginPreferences?.[plugin]?.enabled))
-      ) {
-        continue;
-      }
+    for (const plugin of yield* readLoadedAntigravityPlugins(profileDirectory)) {
       // agy reports a plugin's server as `<plugin>_<server>` in GetMcpServerStates.
-      const pluginNames = yield* readEnabledMcpNames(path.join(pluginDirectory, "mcp_config.json"));
+      const pluginNames = yield* readEnabledMcpNames(
+        path.join(configDirectory, "plugins", plugin, "mcp_config.json"),
+      );
       names.push(...pluginNames.map((name) => `${plugin}_${name}`));
     }
     return names;

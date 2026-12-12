@@ -61,6 +61,20 @@ describe("compatibility banners", () => {
 
 describe("banner dismissal", () => {
   const { compatibilityAdvisory: _advisory, ...healthy } = provider;
+
+  it("does not warn before the first check, but shows a configuration warning after it", () => {
+    const pending: ServerProvider = {
+      ...healthy,
+      installed: false,
+      status: "warning",
+      auth: { status: "unknown" },
+      awaitingFirstCheck: true,
+    };
+    expect(shouldShowProviderStatusBanner(pending, false)).toBe(false);
+    expect(shouldShowProviderStatusBanner({ ...pending, awaitingFirstCheck: false }, false)).toBe(
+      true,
+    );
+  });
   const failing: ServerProvider = {
     ...healthy,
     instanceId: ProviderInstanceId.make("codex-dismissal"),

@@ -69,6 +69,7 @@ export const LINK_EXPIRES_AT_HEADER = "t3-link-expires-at";
  * it. Read only from a linked client.
  */
 export const SENDER_THREAD_HEADER = "t3-sender-thread";
+export const SENDER_MODEL_HEADER = "t3-sender-model";
 
 /**
  * `T3-Link-Label: <URI-encoded name>`: a linked environment's current name. The

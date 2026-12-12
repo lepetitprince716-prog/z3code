@@ -43,7 +43,6 @@ github.com Links to upstream issues and sources in comments, upstream's issue pa
 gitlab The `https://gitlab/` in a comment on dotless remote hosts; never contacted.
 gitlab.com Recognises GitLab remotes and links; never contacted.
 html.spec.whatwg.org Specification link in a comment; never fetched.
-json-schema.org The `$schema` URL in the project file's JSON schema; z3code never fetches it.
 openoffice.org XML namespace that the document text extractor matches; never fetched.
 origin.cursor.com Recognises Cursor Origin git remotes; never contacted.
 platform.claude.com Documentation link in a comment on image token costs; never fetched.

@@ -21,6 +21,6 @@ Providers enforce permissions differently, and some read-only actions proceed ev
 - **Claude**: In **Auto**, asks about actions its review leaves open (unavailable if disabled in Claude settings or by the model). In **Full access**, Claude's own settings can still require approval or block dangerous removals. While an approval is pending, typing a reply declines it with feedback directly to that agent or subagent.
 - **Codex**: In **Full access**, skips dangerous-command prompts, though managed network restrictions can still prompt unless commands were allowed for the session.
 - **Antigravity**: May still send native approval prompts in **Full access**.
-- **ACP agents**: T3 Code answers their approval requests according to the selected mode; see [ACP permissions](./providers-acp.md#permissions-and-terminals).
+- **ACP agents**: z3code answers their approval requests according to the selected mode; see [ACP permissions](./providers-acp.md#permissions-and-terminals).
 
-See the [provider guides](./install.md#providers) for provider-specific setup and limits.
+See the [provider guides](./README.md#agents) for provider-specific setup and limits.

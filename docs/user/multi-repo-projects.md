@@ -1,6 +1,6 @@
 # Projects with several repositories
 
-A single T3 Code project can span multiple Git repositories so one thread can read and edit all of them. This supports:
+A single z3code project can span multiple Git repositories so one thread can read and edit all of them. This supports:
 
 - A plain folder containing multiple repositories (e.g. `shop/api` and `shop/web`)
 - A repository paired with external sibling repositories anywhere on disk
@@ -10,10 +10,10 @@ The project folder itself does not need to be a Git repository.
 
 ## Discovery and configuration
 
-T3 Code automatically discovers every Git repository inside the project folder—one level down, plus one level deeper inside non-repo folders (such as `src/` or `packages/`). Cloned or deleted repos update automatically; worktrees of other repos are ignored. View covered repos in **Settings → Projects → Repositories**.
+z3code automatically discovers every Git repository inside the project folder: one level down, plus one level deeper inside non-repo folders (such as `src/` or `packages/`). Cloned or deleted repos update automatically; worktrees of other repos are ignored. View covered repos in **Settings → Projects → Repositories**.
 
-- **Add external folders**: Use **Add folder** in **Settings → Projects → Repositories** (web/desktop), import entries from a `.code-workspace` file (web/desktop/mobile), or run `t3 project add <path> --track <folder>`. Added folders are per machine (up to 128 folders per project); removing one never deletes files.
-- **Ignore a repository**: Add relative paths to `t3.json` in the project folder (applies on every machine):
+- **Add external folders**: Use **Add folder** in **Settings → Projects → Repositories**, import entries from a `.code-workspace` file, or run `z3code project add <path> --track <folder>`. Added folders are per machine (up to 128 folders per project); removing one never deletes files.
+- **Ignore a repository**: Add relative paths to `z3code.json` in the project folder (applies on every machine):
 
 ```json
 {
@@ -32,13 +32,13 @@ Each turn’s summary lists the files edited in the turn and the number of lines
 **New worktree** creates a thread folder matching the project layout, giving each selected repository its own worktree on the thread's branch.
 
 - Choose repositories from the repositories control next to the workspace picker before sending (all repos are selected by default when there are 8 or fewer; none when more; repos with no commits are excluded).
-- Add more repositories to a running thread from **Other repositories…** (web/desktop) or the mobile Git sheet.
+- Add more repositories to a running thread from **Other repositories…**.
 - Each repository branches from the thread's base branch if it has one, otherwise its own default branch.
-- In a plain project folder, files outside repositories are linked (shared) rather than copied—editing them affects all threads.
+- In a plain project folder, files outside repositories are linked (shared) rather than copied. Editing them affects all threads.
 
 ### Custom worktree layout
 
-For custom workspace generation (e.g., per-thread build dirs or submodule setup), declare `worktreeLayout` in the project folder's `t3.json`:
+For custom workspace generation (e.g., per-thread build dirs or submodule setup), declare `worktreeLayout` in the project folder's `z3code.json`:
 
 ```json
 {
@@ -51,39 +51,39 @@ For custom workspace generation (e.g., per-thread build dirs or submodule setup)
 
 `create` runs in the project folder (10-minute timeout, serialized per project) with these environment variables:
 
-| Variable                   | Value                                         |
-| -------------------------- | --------------------------------------------- |
-| `T3_PROJECT_ROOT`          | The project folder.                           |
-| `T3_WORKTREE_ROOT`         | Empty folder to populate for this thread.     |
-| `T3_WORKTREE_PROJECT_PATH` | Target path for the project folder inside it. |
-| `T3_WORKTREE_BRANCH`       | The thread's branch name.                     |
-| `T3_WORKTREE_BASE`         | Base branch, or empty if none.                |
-| `T3_WORKTREE_REPOSITORIES` | Selected repositories, one path per line.     |
+| Variable                       | Value                                         |
+| ------------------------------ | --------------------------------------------- |
+| `Z3CODE_PROJECT_ROOT`          | The project folder.                           |
+| `Z3CODE_WORKTREE_ROOT`         | Empty folder to populate for this thread.     |
+| `Z3CODE_WORKTREE_PROJECT_PATH` | Target path for the project folder inside it. |
+| `Z3CODE_WORKTREE_BRANCH`       | The thread's branch name.                     |
+| `Z3CODE_WORKTREE_BASE`         | Base branch, or empty if none.                |
+| `Z3CODE_WORKTREE_REPOSITORIES` | Selected repositories, one path per line.     |
 
 Requirements for layout scripts:
 
-- Create linked worktrees on `T3_WORKTREE_BRANCH` via `git worktree add` (clones or other branches are rejected).
+- Create linked worktrees on `Z3CODE_WORKTREE_BRANCH` via `git worktree add` (clones or other branches are rejected).
 - `create` must be idempotent (if re-run when a folder is missing, check out the existing branch). Failed `create` runs roll back created checkouts.
-- `remove` (optional) runs before T3 Code cleans up and should handle partially missing folders and delete generated files.
+- `remove` (optional) runs before z3code cleans up and should handle partially missing folders and delete generated files.
 
 Example (`sh`) for a single repo that also initializes submodules:
 
 ```json
 {
   "worktreeLayout": {
-    "create": "(git worktree add \"$T3_WORKTREE_PROJECT_PATH\" \"$T3_WORKTREE_BRANCH\" 2>/dev/null || git worktree add -b \"$T3_WORKTREE_BRANCH\" \"$T3_WORKTREE_PROJECT_PATH\" ${T3_WORKTREE_BASE:-HEAD}) && git -C \"$T3_WORKTREE_PROJECT_PATH\" submodule update --init"
+    "create": "(git worktree add \"$Z3CODE_WORKTREE_PROJECT_PATH\" \"$Z3CODE_WORKTREE_BRANCH\" 2>/dev/null || git worktree add -b \"$Z3CODE_WORKTREE_BRANCH\" \"$Z3CODE_WORKTREE_PROJECT_PATH\" ${Z3CODE_WORKTREE_BASE:-HEAD}) && git -C \"$Z3CODE_WORKTREE_PROJECT_PATH\" submodule update --init"
   }
 }
 ```
 
 #### Command approval and security
 
-T3 Code prompts you to approve the exact `create` and `remove` command strings on web/desktop before running them (manage approvals in **Settings → Projects → Worktree layout**; requires `terminal:operate`). Approvals are stored per environment and invalidated if the command string in `t3.json` changes.
+z3code prompts you to approve the exact `create` and `remove` command strings before running them (manage approvals in **Settings → Projects → Worktree layout**; requires `terminal:operate`). Approvals are stored per environment and invalidated if the command string in `z3code.json` changes.
 
-- Unapproved commands block worktree creation from mobile, scheduled tasks, and agents.
+- Unapproved commands block worktree creation from scheduled tasks and agents.
 - Agents can never approve commands and must be in **Full access** to trigger `worktreeLayout` or worktree-creation setup scripts.
 
 ## Rewind and limits
 
 - **Rewind**: Restores every repository with an earlier snapshot. Plain-folder files outside repositories and repositories with no earlier snapshot keep their current contents (the rewind reports any skipped repos).
-- **Limits**: Only the project folder's `t3.json` is read. The plain-folder base branch field is web/desktop only.
+- **Limits**: Only the project folder's `z3code.json` is read.

@@ -1,25 +1,9 @@
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
-import type {
-  CommandId,
-  EnvironmentId,
-  ProjectMutation,
-  ProjectTrackedFolder,
-  ProjectId,
-  ServerConfig,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ServerConfig } from "@t3tools/contracts";
 import { isAbsolutePath, isExplicitRelativePath, newProjectFolderName } from "@t3tools/shared/path";
 
-import {
-  ensureBrowseDirectoryPath,
-  findProjectByPath,
-  inferProjectTitleFromPath,
-  isExplicitRelativeProjectPath,
-  isUnsupportedWindowsProjectPath,
-  resolveProjectPathForDispatch,
-} from "../state/projects.ts";
+import { ensureBrowseDirectoryPath, findProjectByPath } from "../state/projects.ts";
 import type { EnvironmentProject } from "../state/models.ts";
-import { mFallback, msg } from "gt-i18n";
-import type { M } from "gt-i18n";
 
 export function canCreateProjectInEnvironment(
   connectionPhase: EnvironmentConnectionPhase | null | undefined,
@@ -72,36 +56,6 @@ export function getNewProjectPathPreview(newProjectsRoot: string, name: string):
   return `${ensureBrowseDirectoryPath(newProjectsRoot)}${newProjectFolderName(name)}`;
 }
 
-export function resolveAddProjectPath(
-  input: {
-    readonly rawPath: string;
-    readonly currentProjectCwd?: string | null;
-    readonly platform: string;
-  },
-  resolve: M = mFallback,
-): { readonly ok: true; readonly path: string } | { readonly ok: false; readonly error: string } {
-  const rawPath = input.rawPath.trim();
-  if (rawPath.length === 0) {
-    return { ok: false, error: resolve(msg("Enter a project path.")) };
-  }
-  if (isUnsupportedWindowsProjectPath(rawPath, input.platform)) {
-    return {
-      ok: false,
-      error: resolve(msg("Windows-style paths are only supported on Windows environments.")),
-    };
-  }
-  if (isExplicitRelativeProjectPath(rawPath) && !input.currentProjectCwd) {
-    return {
-      ok: false,
-      error: resolve(msg("Relative paths require an active project in this environment.")),
-    };
-  }
-  const path = resolveProjectPathForDispatch(rawPath, input.currentProjectCwd, input.platform);
-  return path.length === 0
-    ? { ok: false, error: resolve(msg("Enter a project path.")) }
-    : { ok: true, path };
-}
-
 export function findExistingAddProject(input: {
   readonly projects: ReadonlyArray<EnvironmentProject>;
   readonly environmentId: EnvironmentId;
@@ -113,24 +67,4 @@ export function findExistingAddProject(input: {
       input.path,
     ) ?? null
   );
-}
-
-export function buildProjectCreateCommand(input: {
-  readonly commandId: CommandId;
-  readonly projectId: ProjectId;
-  readonly workspaceRoot: string;
-  readonly trackedFolders?: ReadonlyArray<ProjectTrackedFolder>;
-}): Extract<ProjectMutation, { type: "project.create" }> {
-  return {
-    type: "project.create",
-    commandId: input.commandId,
-    projectId: input.projectId,
-    title: inferProjectTitleFromPath(input.workspaceRoot),
-    workspaceRoot: input.workspaceRoot,
-    createWorkspaceRootIfMissing: true,
-    defaultModelSelection: null,
-    ...(input.trackedFolders === undefined || input.trackedFolders.length === 0
-      ? {}
-      : { trackedFolders: input.trackedFolders }),
-  };
 }

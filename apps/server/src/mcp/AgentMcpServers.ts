@@ -1,10 +1,11 @@
 /** Reads agent configuration for the read-only MCP inventory in Settings. */
 import {
   ProviderDriverKind,
-  type AgentMcpServer,
+  type AgentMcpServers as ClientInventory,
   type AgentMcpServerSource,
   McpServerTransport,
 } from "@t3tools/contracts";
+import { displayHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -200,10 +201,11 @@ interface ConfigFile {
   readonly agent: string;
   readonly driver: ProviderDriverKind;
   readonly path: string;
+  readonly project?: string;
   readonly parse: (text: string) => ReadonlyArray<FoundMcpServer>;
 }
 
-const configFiles = Effect.gen(function* () {
+const configFiles = Effect.fn("AgentMcpServers.configFiles")(function* (cwd?: string) {
   const path = yield* Path.Path;
   const home = yield* HostProcess.HomeDirectory;
   const env = yield* HostProcess.Environment;
@@ -211,7 +213,8 @@ const configFiles = Effect.gen(function* () {
     const value = env[variable]?.trim();
     return value === undefined || value.length === 0 ? path.join(home, fallback) : value;
   };
-  return [
+  const codex = path.join(dir("CODEX_HOME", ".codex"), "config.toml");
+  const files: ConfigFile[] = [
     {
       agent: "Claude",
       driver: ProviderDriverKind.make("claudeAgent"),
@@ -221,8 +224,14 @@ const configFiles = Effect.gen(function* () {
     {
       agent: "Codex",
       driver: ProviderDriverKind.make("codex"),
-      path: path.join(dir("CODEX_HOME", ".codex"), "config.toml"),
+      path: codex,
       parse: parseCodexToml,
+    },
+    {
+      agent: "Antigravity",
+      driver: ProviderDriverKind.make("antigravity"),
+      path: path.join(home, ".gemini", "config", "mcp_config.json"),
+      parse: parseMcpServersJson,
     },
     {
       agent: "Antigravity",
@@ -230,11 +239,34 @@ const configFiles = Effect.gen(function* () {
       path: path.join(home, ".gemini", "antigravity", "mcp_config.json"),
       parse: parseMcpServersJson,
     },
-  ] satisfies ReadonlyArray<ConfigFile>;
+  ];
+  if (cwd !== undefined) {
+    files.push({
+      agent: "Claude",
+      driver: ProviderDriverKind.make("claudeAgent"),
+      path: path.join(cwd, ".mcp.json"),
+      project: cwd,
+      parse: parseMcpServersJson,
+    });
+    const local = path.join(cwd, ".codex", "config.toml");
+    if (local !== codex) {
+      files.push({
+        agent: "Codex",
+        driver: ProviderDriverKind.make("codex"),
+        path: local,
+        project: cwd,
+        parse: parseCodexToml,
+      });
+    }
+  }
+  return files;
 });
 
-/** Two files name the same server when everything z3code would save matches. */
-function sameServerKey({ name, transport, unsupported }: Omit<FoundMcpServer, "disabled">) {
+export function sameServerKey({
+  name,
+  transport,
+  unsupported,
+}: Pick<FoundMcpServer, "name" | "transport" | "unsupported">) {
   if (transport === undefined) return [name, unsupported].join("\n");
   const values = transport.type === "stdio" ? transport.env : transport.headers;
   // Length-prefixed, so arguments that join to the same command line stay apart.
@@ -249,6 +281,25 @@ function sameServerKey({ name, transport, unsupported }: Omit<FoundMcpServer, "d
     .join("");
 }
 
+type AgentMcpServer = Omit<FoundMcpServer, "disabled" | "project"> & {
+  readonly sources: ReadonlyArray<AgentMcpServerSource>;
+};
+
+/** Arguments and URLs can contain credentials even when headers and env are redacted. */
+export function clientInventory({
+  servers,
+}: {
+  readonly servers: ReadonlyArray<AgentMcpServer>;
+}): ClientInventory {
+  return {
+    servers: servers.map(({ name, sources, transport }) => ({
+      name,
+      sources,
+      transportKind: transport?.type ?? "sse",
+    })),
+  };
+}
+
 export class AgentMcpServers extends Context.Service<
   AgentMcpServers,
   {
@@ -256,25 +307,29 @@ export class AgentMcpServers extends Context.Service<
      * Every server the agents' config files name. The same server in several files is listed
      * once, with each file it came from; a missing or unreadable file names none.
      */
-    readonly list: Effect.Effect<{ readonly servers: ReadonlyArray<AgentMcpServer> }>;
+    readonly list: (
+      cwd?: string,
+    ) => Effect.Effect<{ readonly servers: ReadonlyArray<AgentMcpServer> }>;
   }
 >()("t3/mcp/AgentMcpServers") {}
 
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const list = Effect.fn("AgentMcpServers.list")(function* () {
-    return yield* listFrom(fs).pipe(Effect.provideService(Path.Path, path));
+  const list = Effect.fn("AgentMcpServers.list")(function* (cwd?: string) {
+    return yield* listFrom(fs, cwd).pipe(Effect.provideService(Path.Path, path));
   });
-  return AgentMcpServers.of({ list: list() });
+  return AgentMcpServers.of({ list });
 });
 
 export const layer = Layer.effect(AgentMcpServers, make);
 
-const listFrom = Effect.fn("AgentMcpServers.listFrom")(function* (fs: FileSystem.FileSystem) {
+const listFrom = Effect.fn("AgentMcpServers.listFrom")(function* (
+  fs: FileSystem.FileSystem,
+  cwd?: string,
+) {
   const home = yield* HostProcess.HomeDirectory;
-  const tilde = (file: string) =>
-    file === home || file.startsWith(`${home}/`) ? `~${file.slice(home.length)}` : file;
+  const path = yield* Path.Path;
   const merged = new Map<
     string,
     {
@@ -283,7 +338,7 @@ const listFrom = Effect.fn("AgentMcpServers.listFrom")(function* (fs: FileSystem
       dropped: Array<string>;
     }
   >();
-  for (const config of yield* configFiles) {
+  for (const config of yield* configFiles(cwd)) {
     const text = yield* fs.readFileString(config.path).pipe(Effect.option);
     if (Option.isNone(text)) continue;
     // A file the agent itself couldn't read either names nothing worth offering.
@@ -291,12 +346,14 @@ const listFrom = Effect.fn("AgentMcpServers.listFrom")(function* (fs: FileSystem
       try: () => config.parse(text.value),
       catch: () => "unreadable" as const,
     }).pipe(Effect.orElseSucceed(() => []));
-    for (const { project, disabled, ...server } of servers) {
+    for (const { project = config.project, disabled, ...server } of servers) {
+      if (cwd !== undefined && project !== undefined && path.relative(cwd, project) !== "")
+        continue;
       const source: AgentMcpServerSource = {
         agent: config.agent,
         driver: config.driver,
-        file: tilde(config.path),
-        ...(project === undefined ? {} : { project: tilde(project) }),
+        file: displayHomePath(config.path, home),
+        ...(project === undefined ? {} : { project: displayHomePath(project, home) }),
         ...(disabled ? { disabled } : {}),
       };
       const key = sameServerKey(server);

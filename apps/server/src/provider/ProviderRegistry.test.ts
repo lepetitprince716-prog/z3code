@@ -1232,7 +1232,6 @@ it.layer(
               applyUsageLimits: () => Effect.void,
             },
             orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
-            textGeneration: {} as ProviderInstance["textGeneration"],
           } satisfies ProviderInstance;
           const layerInstanceRegistry = Layer.succeed(
             ProviderInstanceRegistry.ProviderInstanceRegistry,
@@ -1331,7 +1330,6 @@ it.layer(
               applyUsageLimits: () => Effect.void,
             },
             orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
-            textGeneration: {} as ProviderInstance["textGeneration"],
           } satisfies ProviderInstance;
           const layerInstanceRegistry = Layer.succeed(
             ProviderInstanceRegistry.ProviderInstanceRegistry,
@@ -1577,7 +1575,6 @@ it.layer(
               },
               invalidateCaches: Ref.update(invalidations, (count) => count + 1),
               orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
-              textGeneration: {} as ProviderInstance["textGeneration"],
             } satisfies ProviderInstance;
             return { instance, invalidations, probes };
           });
@@ -1687,7 +1684,6 @@ it.layer(
                 applyUsageLimits: () => Effect.void,
               },
               orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
-              textGeneration: {} as ProviderInstance["textGeneration"],
             };
           };
           const instances = [makeInstance("present", true), makeInstance("missing", false)];
@@ -1783,7 +1779,6 @@ it.layer(
               applyUsageLimits: () => Effect.void,
             },
             orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
-            textGeneration: {} as ProviderInstance["textGeneration"],
           },
         ] satisfies ReadonlyArray<ProviderInstance>;
         const instanceRegistryLayer = Layer.succeed(
@@ -1907,7 +1902,6 @@ it.layer(
             applyUsageLimits: () => Effect.void,
           },
           orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
-          textGeneration: {} as ProviderInstance["textGeneration"],
         } satisfies ProviderInstance;
         const instanceRegistryLayer = Layer.succeed(
           ProviderInstanceRegistry.ProviderInstanceRegistry,
@@ -2035,7 +2029,6 @@ it.layer(
               applyUsageLimits: () => Effect.void,
             },
             orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
-            textGeneration: {} as ProviderInstance["textGeneration"],
           } satisfies ProviderInstance;
           const layerInstanceRegistry = Layer.succeed(
             ProviderInstanceRegistry.ProviderInstanceRegistry,
@@ -2132,7 +2125,6 @@ it.layer(
             applyUsageLimits: () => Effect.void,
           },
           orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
-          textGeneration: {} as ProviderInstance["textGeneration"],
         } satisfies ProviderInstance;
         const layerInstanceRegistry = Layer.succeed(
           ProviderInstanceRegistry.ProviderInstanceRegistry,
@@ -2273,12 +2265,14 @@ it.layer(
             (provider) => provider.instanceId === "codex",
           );
           assert.strictEqual(currentCodex?.status, "warning");
+          assert.strictEqual(currentCodex?.awaitingFirstCheck, true);
           assert.deepStrictEqual(spawnedCommands, []);
           const initialCodex = (yield* registry.refreshInstance(codexInstanceId)).find(
             (provider) => provider.instanceId === codexInstanceId,
           );
           assert.strictEqual(initialCodex?.status, "error");
           assert.strictEqual(initialCodex?.installed, false);
+          assert.notStrictEqual(initialCodex?.awaitingFirstCheck, true);
           assert.deepStrictEqual(spawnedCommands, [firstMissing]);
 
           const pendingRebuild = yield* Stream.toPull(

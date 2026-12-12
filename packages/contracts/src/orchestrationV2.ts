@@ -52,7 +52,7 @@ import { ChatAttachment } from "./chatAttachment.ts";
 import { ThreadGuestShare } from "./guestShare.ts";
 import { StoredThreadTags, ThreadTag } from "./threadTags.ts";
 import { ThreadTitleRegenerationOutcome } from "./threadTitle.ts";
-import { ThreadToolOverrides } from "./agentTools.ts";
+import { McpServerAllowlist, ThreadToolOverrides } from "./agentTools.ts";
 import {
   OrchestrationSearchThreadsInput,
   OrchestrationSearchThreadsResult,
@@ -144,12 +144,20 @@ export const OrchestrationV2DelegatedFrom = Schema.Struct({
 });
 export type OrchestrationV2DelegatedFrom = typeof OrchestrationV2DelegatedFrom.Type;
 
+const AgentAuthor = Schema.Struct({ providerInstanceId: ProviderInstanceId, model: Schema.String });
+type AgentAuthor = typeof AgentAuthor.Type;
+
+export function agentAuthor(selection: ModelSelection): AgentAuthor {
+  return { providerInstanceId: selection.instanceId, model: selection.model };
+}
+
 /**
  * The thread in a linked environment whose agent sent this message here, and its title
  * then, for a client that cannot reach that environment. `senderThreadId` names only a
  * thread in this environment.
  */
 export const OrchestrationV2LinkedSender = Schema.Struct({
+  author: Schema.optional(AgentAuthor),
   environmentId: EnvironmentId,
   threadId: ThreadId,
   title: Schema.String,
@@ -629,6 +637,7 @@ export const OrchestrationV2AppThread = Schema.Struct({
   group: Schema.optional(Schema.NullOr(ThreadGroup)),
   /** Legacy switches retained for historical thread snapshots. */
   toolOverrides: Schema.optional(ThreadToolOverrides),
+  mcpServerAllowlist: Schema.optional(Schema.NullOr(McpServerAllowlist)),
   lastVisitedAt: Schema.NullOr(Schema.DateTimeUtc).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
@@ -738,6 +747,7 @@ export function withMessageSenderNote(
     readonly creationSource: OrchestrationV2CreationSource;
     readonly scheduledTaskId?: ScheduledTaskId | undefined;
     readonly senderThreadId?: ThreadId | undefined;
+    readonly senderModel?: AgentAuthor | undefined;
     readonly linkedSender?: OrchestrationV2LinkedSender | undefined;
   },
   text: string,
@@ -754,7 +764,25 @@ export function withMessageSenderNote(
             ? "[z3code: this message came through z3code's tools, not from the user typing in this chat.]"
             : undefined;
   if (note === undefined || LEADING_COMMAND.test(text)) return text;
-  return text === "" ? note : `${note}\n\n${text}`;
+  const author = message.linkedSender?.author ?? message.senderModel;
+  const quote =
+    agent && author
+      ? `\nQuoted from ${author.providerInstanceId}/${author.model}. Keep your own style and return a plain result.`
+      : "";
+  return text === "" ? note : `${note}${quote}\n\n${text}`;
+}
+
+export function messageSenderFields(
+  message: Pick<
+    OrchestrationV2ConversationMessage,
+    "senderThreadId" | "senderModel" | "linkedSender"
+  >,
+) {
+  return {
+    ...(message.senderThreadId === undefined ? {} : { senderThreadId: message.senderThreadId }),
+    ...(message.senderModel === undefined ? {} : { senderModel: message.senderModel }),
+    ...(message.linkedSender === undefined ? {} : { linkedSender: message.linkedSender }),
+  };
 }
 
 export type OrchestrationV2GoalCommand =
@@ -1390,6 +1418,7 @@ export type OrchestrationV2ProviderThread = typeof OrchestrationV2ProviderThread
 
 export const OrchestrationV2HistoricalMessage = Schema.Struct({
   role: Schema.Literals(["user", "assistant"]),
+  author: Schema.optional(AgentAuthor),
   text: Schema.String,
   runStatus: Schema.optional(Schema.String),
   threadId: ThreadId,
@@ -1628,6 +1657,7 @@ export const OrchestrationV2ConversationMessage = Schema.Struct({
   /** A message that named no model; it runs on the thread's selection at start. */
   followsThreadSelection: Schema.optional(Schema.Literal(true)),
   senderThreadId: Schema.optional(ThreadId),
+  senderModel: Schema.optional(AgentAuthor),
   linkedSender: Schema.optional(OrchestrationV2LinkedSender),
   idleCompaction: Schema.optional(OrchestrationV2IdleCompaction),
   /**
@@ -2102,6 +2132,7 @@ export const OrchestrationV2TurnItem = Schema.Union([
     messageId: MessageId,
     scheduledTaskId: Schema.optional(ScheduledTaskId),
     senderThreadId: Schema.optional(ThreadId),
+    senderModel: Schema.optional(AgentAuthor),
     linkedSender: Schema.optional(OrchestrationV2LinkedSender),
     idleCompaction: Schema.optional(OrchestrationV2IdleCompaction),
     workflowScript: OrchestrationV2ConversationMessage.fields.workflowScript,
@@ -2684,6 +2715,7 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   group: Schema.optional(Schema.NullOr(ThreadGroup)),
   /** Legacy switches retained for historical thread snapshots. */
   toolOverrides: Schema.optional(ThreadToolOverrides),
+  mcpServerAllowlist: Schema.optional(Schema.NullOr(McpServerAllowlist)),
   lastVisitedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   opens: Schema.optional(LenientThreadOpens),
   titleRegeneration: Schema.optional(
@@ -2770,6 +2802,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   tags: OrchestrationV2ThreadShell.fields.tags,
   group: OrchestrationV2ThreadShell.fields.group,
   toolOverrides: OrchestrationV2ThreadShell.fields.toolOverrides,
+  mcpServerAllowlist: OrchestrationV2ThreadShell.fields.mcpServerAllowlist,
   lastVisitedAt: OrchestrationV2ThreadShell.fields.lastVisitedAt,
   opens: OrchestrationV2ThreadShell.fields.opens,
   titleRegeneration: OrchestrationV2ThreadShell.fields.titleRegeneration,
@@ -3166,6 +3199,7 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
     messageId: MessageId,
     scheduledTaskId: Schema.optional(ScheduledTaskId),
     senderThreadId: Schema.optional(ThreadId),
+    senderModel: Schema.optional(AgentAuthor),
     linkedSender: Schema.optional(OrchestrationV2LinkedSender),
     idleCompaction: Schema.optional(OrchestrationV2IdleCompaction),
     workflowScript: OrchestrationV2ConversationMessage.fields.workflowScript,
@@ -3689,6 +3723,7 @@ export const OrchestrationV2Command = Schema.Union([
     worktreePath: Schema.NullOr(TrimmedNonEmptyString),
     /** The group the new thread starts in. Ignored while Thread groups is off. */
     group: Schema.optional(ThreadGroup),
+    mcpServerAllowlist: Schema.optional(McpServerAllowlist),
     /** Only the server sets this; a client's thread.create never carries one. */
     linkOrigin: Schema.optional(OrchestrationV2LinkOrigin),
     /** Only the server sets this, with `linkOrigin`, for a linked environment's delegated task. */
@@ -3718,6 +3753,7 @@ export const OrchestrationV2Command = Schema.Union([
         titleSeed: Schema.optional(TrimmedNonEmptyString),
         scheduledTaskId: Schema.optional(ScheduledTaskId),
         senderThreadId: Schema.optional(ThreadId),
+        senderModel: Schema.optional(AgentAuthor),
         outputSchema: Schema.optional(Schema.Record(Schema.String, Schema.Json)),
         workspaceStrategy: Schema.optional(OrchestrationV2ThreadLaunchWorkspaceStrategy),
       }),
@@ -3808,6 +3844,13 @@ export const OrchestrationV2Command = Schema.Union([
     expectedGroup: Schema.optional(Schema.NullOr(ThreadGroup)),
   }),
   Schema.Struct({
+    /** Null starts every MCP server the agent CLI configures again. The next turn starts a session with it. */
+    type: Schema.Literal("thread.mcp-server-allowlist.set"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    mcpServerAllowlist: Schema.NullOr(McpServerAllowlist),
+  }),
+  Schema.Struct({
     type: Schema.Literal("thread.pin.reorder"),
     commandId: CommandId,
     threadId: ThreadId,
@@ -3889,6 +3932,7 @@ export const OrchestrationV2Command = Schema.Union([
     ...OrchestrationV2CreationFields,
     scheduledTaskId: Schema.optional(ScheduledTaskId),
     senderThreadId: Schema.optional(ThreadId),
+    senderModel: Schema.optional(AgentAuthor),
     linkedSender: Schema.optional(OrchestrationV2LinkedSender),
     idleCompaction: Schema.optional(OrchestrationV2IdleCompaction),
     /** Start a new provider session without the thread's earlier context. Never steers. */
@@ -4426,6 +4470,7 @@ export const OrchestrationV2ThreadLaunchInput = Schema.Struct({
   workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy,
   /** The group a new thread starts in. Ignored for an existing thread or while Thread groups is off. */
   group: Schema.optional(ThreadGroup),
+  mcpServerAllowlist: Schema.optional(McpServerAllowlist),
   initialMessage: Schema.optional(
     Schema.Struct({
       messageId: Schema.optional(MessageId),

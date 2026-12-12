@@ -64,12 +64,12 @@ function isProviderInstanceHealthy(entry: ProviderInstanceEntry): boolean {
   );
 }
 
-/** Also true after a check that only failed or ran late: an earlier check's models stay offered. */
+/** Offer configured models before the first check and retained models after a failed refresh. */
 export function isProviderInstancePickerReady(entry: ProviderInstanceEntry): boolean {
   if (isProviderInstanceHealthy(entry)) return true;
   const { subProviders, auth, modelsRetained } = entry.snapshot;
   if (!entry.enabled || !entry.isAvailable || subProviders !== undefined) return false;
-  if (modelsRetained === true) return true;
+  if (modelsRetained || entry.snapshot.awaitingFirstCheck) return true;
   // The sign-in was confirmed, so the warning is about something else, such as a late catalog.
   return (
     entry.status === "warning" &&

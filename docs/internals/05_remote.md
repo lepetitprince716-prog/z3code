@@ -4,9 +4,8 @@ Each client connects directly to its environment over HTTP and WebSocket.
 
 ## Identity is independent of the route
 
-- An environment keeps its ID across restarts and endpoint changes. Repository identity can
-  correlate clones across environments (preferring `upstream` for PR features, grouping forks by
-  `origin`), but work never silently crosses environments.
+- An environment keeps its ID across restarts and endpoint changes. Clones can share a repository
+  identity, but work never silently crosses environments.
 - [Environment ID initialization](../../apps/server/src/environment/ServerEnvironment.ts) publishes
   atomically and retains repair state so concurrent initializers choose the same winner; do not
   sweep that recovery state as temp cleanup.
@@ -14,14 +13,12 @@ Each client connects directly to its environment over HTTP and WebSocket.
   to loopback when a shareable endpoint is unavailable (loopback names the client's own machine).
   Verify a paired route answers as the expected environment before sending credentials,
   and never let a token paired over HTTPS downgrade to plain HTTP.
-- Pull request routing trust covers the saved route set: adding or changing a route revokes trust;
-  reordering does not.
 
 ## Peer links
 
 A [peer link](../../apps/server/src/peer/PeerLinks.ts) lets one environment's agents work in another
-by signing in to the target's `/mcp` as an ordinary OAuth client (`t3code-peer-link`). The receiving
-side lists and revokes it in Sharing & access like any other session, and owns its expiry/renewal.
+by signing in to the target's `/mcp` as an OAuth client. The receiving workstation lists the
+session in **Sharing & access → Authorized clients** and controls its lifetime and revocation.
 
 - **Mode ceilings always narrow.** Forwarded calls carry the calling agent's modes in
   `T3-Mode-Limit`, which the receiving `/mcp` can only intersect downward with the link's approved
@@ -40,27 +37,18 @@ side lists and revokes it in Sharing & access like any other session, and owns i
 - **Namespace idempotency keys.** All callers on the linking side share one session on the receiving
   side, so idempotency keys must be hashed with the caller's namespace before forwarding.
 
-## The web app connects directly
+## Browser pairing and agent links
 
-The web app stores its connection catalog in the browser and connects directly to each environment.
-Pairing links open the target server's own pairing page and carry the one-time token in the URL
-fragment, which the page removes from history.
+The browser catalog and the server's workstation links have different owners. Adding a browser
+connection does not by itself let an agent dispatch work. A task link has its own key, session
+and access limit. Revoking one connection does not revoke the other.
 
-## Desktop previews tunnel loopback
+A browser that lacks Web Crypto cannot pair another workstation. Use a loopback or HTTPS page.
+A direct HTTP connection can authenticate requests but cannot keep their contents private.
+The page's connection policy and the server's outbound policy each need the configured destination
+for their side of the connection. Neither should grant access to the entire subnet.
 
-A desktop webview for a remote environment keeps `localhost` URLs and tunnels loopback connections
-through `/api/preview/tunnel` on the environment's own origin:
-
-- **Fixed SOCKS5 proxy, not PAC.** Chromium ignores PAC scripts for loopback hosts. Use a fixed
-  proxy that routes only loopback through the tunnel (excluding link-local addresses) and never
-  falls back directly—a failed or disabled tunnel must error rather than silently load the
-  reviewer's own localhost.
-- **Media tickets and local-owner check.** Desktop main holds no environment credentials, so the
-  renderer supplies a media ticket per connection (also tracking route switches). Because Chromium
-  cannot authenticate to SOCKS5 and a forwarded port is a plain local port, on Linux and macOS both
-  listeners serve only connections the system attributes to the current OS user (`/proc/net/tcp`
-  on Linux, `lsof` on macOS), and a connection whose owner cannot be read is refused. On Windows
-  the listeners do not check the owner.
+See [Remote access](../user/remote-access.md) for the pairing and revocation steps.
 
 ## Access and process ownership are separate
 

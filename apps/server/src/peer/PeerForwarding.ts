@@ -1,4 +1,5 @@
 import {
+  agentAuthor,
   type EnvironmentId,
   OrchestratorMcpFailure,
   type OrchestratorMcpEnvironmentLinksResult,
@@ -195,6 +196,7 @@ const make = Effect.gen(function* () {
             environmentId: scope.environmentId,
             threadId: caller.id,
             title: caller.title,
+            author: agentAuthor(caller.modelSelection),
           };
     return yield* peers.call({
       environmentId,

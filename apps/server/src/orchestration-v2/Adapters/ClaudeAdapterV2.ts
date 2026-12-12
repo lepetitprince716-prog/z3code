@@ -56,6 +56,7 @@ import {
   type PermissionMode,
   type PermissionResult,
   type PermissionUpdate,
+  type PostToolUseHookInput,
   type Query as ClaudeQuery,
   type Settings as ClaudeSdkSettings,
   type SpawnOptions as ClaudeSpawnOptions,
@@ -2151,6 +2152,7 @@ export function makeClaudeQueryOptions(input: {
   readonly cwd: string | null;
   /** The thread's other folders: listed in the system prompt and granted as directories. */
   readonly workspace?: ProviderAdapter.ProviderAdapterV2RuntimePolicy["workspace"];
+  readonly workstation?: ProviderAdapter.ProviderAdapterV2RuntimePolicy["workstation"];
   readonly attachmentsDir?: string;
   readonly settings?: ClaudeSettings;
   readonly promptSuggestions?: boolean;
@@ -2166,6 +2168,8 @@ export function makeClaudeQueryOptions(input: {
   readonly onUserDialog?: ClaudeQueryOptions["onUserDialog"];
   readonly onElicitation?: ClaudeQueryOptions["onElicitation"];
   readonly onStop?: HookCallback;
+  readonly onCodeExecution?: HookCallback;
+  readonly onInstructionsLoaded?: HookCallback;
   readonly supportedDialogKinds?: ClaudeQueryOptions["supportedDialogKinds"];
   readonly allowDangerouslySkipPermissions?: boolean;
   readonly appendSystemPromptFileText?: string;
@@ -2320,7 +2324,11 @@ export function makeClaudeQueryOptions(input: {
       append: [
         buildRuntimeInstructions({
           harness: "Claude Code",
-          runtimePolicy: { cwd: input.cwd, workspace: input.workspace },
+          runtimePolicy: {
+            cwd: input.cwd,
+            workspace: input.workspace,
+            workstation: input.workstation,
+          },
         }) +
           (input.mcpServers?.[CLAUDE_T3_MCP_SERVER] === undefined
             ? ""
@@ -2330,11 +2338,22 @@ export function makeClaudeQueryOptions(input: {
         ...launchAppendSystemPrompt,
       ].join("\n\n"),
     },
-    ...(input.onStop === undefined && input.builtInTools === undefined
+    ...(input.onStop === undefined &&
+    input.builtInTools === undefined &&
+    input.onCodeExecution === undefined &&
+    input.onInstructionsLoaded === undefined
       ? {}
       : {
           hooks: {
             ...(input.onStop === undefined ? {} : { Stop: [{ hooks: [input.onStop] }] }),
+            ...(input.onCodeExecution === undefined
+              ? {}
+              : { PostToolUse: [{ matcher: "^(REPL|Eval)$", hooks: [input.onCodeExecution] }] }),
+            ...(input.onInstructionsLoaded === undefined
+              ? {}
+              : {
+                  InstructionsLoaded: [{ hooks: [input.onInstructionsLoaded] }],
+                }),
             ...(input.builtInTools === undefined
               ? {}
               : { PreToolUse: [{ hooks: [claudeBuiltInToolLimit(input.builtInTools)] }] }),
@@ -3680,9 +3699,11 @@ export function claudeEffectiveQueryPolicyKey(
   },
   // Folders are fixed when a query starts, so a changed list needs a new one.
   workspace?: ProviderAdapter.ProviderAdapterV2RuntimePolicy["workspace"],
+  workstation?: ProviderAdapter.ProviderAdapterV2RuntimePolicy["workstation"],
 ): string {
   return JSON.stringify({
     workspace,
+    workstation,
     runtimePolicy: claudeRuntimeQueryPolicyKey({
       ...queryPolicy,
       ...(mcpOverrides.allowedTools === undefined
@@ -5804,6 +5825,7 @@ export interface ClaudeAdapterV2Options {
   readonly idAllocator: IdAllocator.IdAllocatorV2["Service"];
   readonly queryRunner: ClaudeAgentSdkQueryRunnerShape;
   readonly onUsageLimits?: ManagedServerProvider["applyUsageLimits"];
+  readonly onInstructionSources?: (cwd: string, sources: readonly string[]) => void;
   /**
    * Called with the requested cwd on a process's first init message, after its synchronous
    * SessionStart hooks have run, so cwd-keyed workspace scans can be refreshed.
@@ -7920,6 +7942,60 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             turnItem: artifacts.turnItem,
           });
         });
+
+        // Claude Code 2.1.337 streams the inner tools, but exposes the script and its output
+        // only to PostToolUse. Other versions can also send a normal tool_use with the same ID.
+        const recordCodeExecution = Effect.fnUntraced(function* (entry: PostToolUseHookInput) {
+          const live = yield* Ref.get(queryContext);
+          const turn = yield* Ref.get(activeTurn);
+          if (
+            live === null ||
+            live.stopping ||
+            turn === null ||
+            entry.session_id !== live.nativeThreadId ||
+            turn.nativeThreadId !== live.nativeThreadId ||
+            entry.agent_id !== undefined ||
+            !CLAUDE_CODE_MODE_TOOLS.has(entry.tool_name)
+          )
+            return;
+          live.codeModeStatus = { state: "active" };
+          yield* announceCodeMode(turn, live);
+          const nativeItemId = entry.tool_use_id;
+          if (turn.itemOrdinals.has(nativeItemId)) return;
+          const response = entry.tool_response;
+          const parts = isClaudeNativeToolInputRecord(response)
+            ? [response.stdout, response.stderr, response.result, response.error]
+            : [response];
+          const output = parts
+            .filter((part) => part !== undefined && part !== null && part !== "")
+            .map((part) => (typeof part === "string" ? part : jsonStringifyForTool(part)))
+            .join("\n");
+          const now = yield* DateTime.now;
+          yield* emitToolCallArtifacts(
+            buildToolCallArtifacts({
+              context: turn,
+              nativeItemId,
+              toolName: entry.tool_name,
+              classification: classifyClaudeNativeTool(entry.tool_name),
+              toolInput: claudeNativeToolInputFromUnknown(entry.tool_input),
+              threadId: turn.input.threadId,
+              runId: turn.input.runId,
+              rootNodeId: turn.input.rootNodeId,
+              parentNodeId: turn.input.rootNodeId,
+              ordinal: yield* resolveItemOrdinal(turn, nativeItemId),
+              output: { type: "content_block", value: output },
+              status:
+                isClaudeNativeToolInputRecord(response) && response.error ? "failed" : "completed",
+              startedAt: DateTime.subtract(now, { milliseconds: entry.duration_ms ?? 0 }),
+              updatedAt: now,
+              presentation: undefined,
+            }),
+          );
+        });
+        const onCodeExecution: HookCallback = (entry) =>
+          entry.hook_event_name === "PostToolUse"
+            ? runPromise(sdkMessageLock.withPermits(1)(recordCodeExecution(entry))).then(() => ({}))
+            : Promise.resolve({});
 
         // A `context: fork` skill, or a foreground subagent whose replies were never streamed,
         // leaves no model on any frame; only its transcript records it, written once it finishes.
@@ -12533,6 +12609,13 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
 
           const toolPresentations = claudeToolPresentationsFromAssistantMessage(message);
           for (const toolUse of claudeToolUseBlocksFromAssistantMessage(message)) {
+            if (
+              liveQuery.codeModeStatus?.state === "unconfirmed" &&
+              (CLAUDE_CODE_MODE_TOOLS.has(toolUse.name) || /^(?:repl_|toolu_cc_)/u.test(toolUse.id))
+            ) {
+              liveQuery.codeModeStatus = { state: "active" };
+              yield* announceCodeMode(context, liveQuery);
+            }
             const nativeToolInput = claudeNativeToolInputFromUnknown(toolUse.input);
             if (toolUse.name === "Agent") {
               rememberClaudeSubagentLaunch(
@@ -13992,10 +14075,13 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             queryPolicy,
             mcpOverrides,
             turnInput.runtimePolicy.workspace,
+            turnInput.runtimePolicy.workstation,
           );
           const queryPolicyKeyWithoutWorkspace = claudeEffectiveQueryPolicyKey(
             queryPolicy,
             mcpOverrides,
+            undefined,
+            turnInput.runtimePolicy.workstation,
           );
           const resumeSessionAt = yield* getNativeConversationHeadId(turnInput.providerThread);
           const existing = yield* Ref.get(queryContext);
@@ -14217,6 +14303,18 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             launchArgSettings === undefined
               ? undefined
               : claudeSdkLaunchArgSettings(launchArgSettings);
+          const instructionSources = new Set<string>();
+          const onInstructionsLoaded: HookCallback = (entry) => {
+            if (
+              entry.hook_event_name === "InstructionsLoaded" &&
+              entry.memory_type !== "Managed" &&
+              (entry.load_reason === "session_start" || entry.load_reason === "include")
+            ) {
+              instructionSources.add(entry.file_path);
+              adapterOptions.onInstructionSources?.(entry.cwd, [...instructionSources]);
+            }
+            return Promise.resolve({});
+          };
           const queryOptions = makeClaudeQueryOptions({
             modelSelection: turnInput.modelSelection,
             modelCatalog: catalog,
@@ -14225,6 +14323,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             resume: shouldResume,
             ...(resumeSessionAt === undefined ? {} : { resumeSessionAt }),
             cwd: turnInput.runtimePolicy.cwd,
+            workstation: turnInput.runtimePolicy.workstation,
             ...(turnInput.runtimePolicy.workspace === undefined
               ? {}
               : { workspace: turnInput.runtimePolicy.workspace }),
@@ -14262,6 +14361,8 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             onUserDialog,
             onElicitation,
             onStop,
+            ...(adapterOptions.settings.codeMode ? { onCodeExecution } : {}),
+            ...(adapterOptions.onInstructionSources === undefined ? {} : { onInstructionsLoaded }),
             supportedDialogKinds: ["resume_return"],
             ...(appendSystemPromptFileText === undefined ? {} : { appendSystemPromptFileText }),
             ...(toolSearchOverride === undefined ? {} : { toolSearchOverride }),
@@ -16074,7 +16175,11 @@ export const createClaudeAdapterV2 = Effect.fn("ClaudeAdapterV2Driver.create")(
     input: ProviderAdapterDriverCreateInput<ClaudeSettings>,
     hooks: Pick<
       ClaudeAdapterV2Options,
-      "onUsageLimits" | "onSessionInit" | "modelCatalog" | "routeModelCatalog"
+      | "onUsageLimits"
+      | "onSessionInit"
+      | "onInstructionSources"
+      | "modelCatalog"
+      | "routeModelCatalog"
     > = {},
   ) {
     const { instanceId, environment, enabled, config } = input;

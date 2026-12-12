@@ -43,6 +43,7 @@ import {
 } from "@t3tools/provider-core/server/driver";
 import { withInstanceIdentity } from "@t3tools/provider-core/server/instanceIdentity";
 import {
+  hasClaudeManagedMcpConfig,
   makeClaudeContinuationGroupKey,
   mergeClaudeProcessEnvironment,
   resolveClaudeHomePath,
@@ -111,8 +112,11 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       accentColor,
       continuationGroupKey,
     });
+    // Title runs refuse to start alongside an administrator's managed MCP servers.
+    const managedMcpConfig = yield* hasClaudeManagedMcpConfig();
     const stampIdentity = (provider: Parameters<typeof stampInstanceIdentity>[0]) => ({
       ...stampInstanceIdentity(provider),
+      ...(managedMcpConfig ? { supportsTextGeneration: false } : {}),
     });
 
     // The SDK's user source is the host's home, not a custom one; same rule as the adapter.
@@ -131,6 +135,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     );
     const sessionCapabilities = yield* Ref.make<ClaudeSessionCapabilities | undefined>(undefined);
     const workspaceSnapshots = yield* Ref.make<ReadonlyArray<ServerProviderWorkspaceSnapshot>>([]);
+    const instructionSources = new Map<string, readonly string[]>();
     const orchestrationAdapter = yield* createClaudeAdapterV2(
       {
         instanceId,
@@ -142,6 +147,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       },
       {
         onUsageLimits: (update) => snapshot.applyUsageLimits(update),
+        onInstructionSources: (cwd, files) => instructionSources.set(cwd, files),
         onSessionInit: Effect.fn("ClaudeDriver.onSessionInit")(
           function* (cwd, capabilities, version) {
             if (capabilities === undefined) return;
@@ -185,6 +191,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
 
     const readProvider = Effect.fn("ClaudeDriver.readProvider")(
       function* (sessionVersion: string | null | undefined) {
+        yield* modelRoutes.beginProbe;
         const catalog = yield* modelCatalog;
         const provider = yield* checkClaudeProviderStatus(
           effectiveConfig,
@@ -224,6 +231,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       accentColor,
       enabled,
       snapshot,
+      instructionSourcesForCwd: (cwd) => instructionSources.get(cwd),
       // Unreadable settings report no limit; the thread's own notice covers a refused mode.
       runtimeModeLimitsForCwd: (cwd: string) =>
         resolveClaudeModeAvailability({

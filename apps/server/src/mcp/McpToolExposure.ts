@@ -5,6 +5,23 @@ import * as Effect from "effect/Effect";
 export const TOOL_SEARCH = "tool_search";
 export const TOOL_CALL = "tool_call";
 
+export const toolCallDescriptor = {
+  name: TOOL_CALL,
+  description: "Call a tool by name. See tool_search for arguments.",
+  inputSchema: {
+    type: "object" as const,
+    properties: {
+      name: { type: "string" },
+      arguments: { type: "object" },
+    },
+    required: ["name"],
+  },
+  annotations: {
+    readOnlyHint: false,
+    openWorldHint: false,
+  },
+};
+
 const DIRECT_TOOLS: ReadonlySet<string> = new Set([
   "orchestrator_capabilities",
   "delegate_task",

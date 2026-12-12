@@ -1,5 +1,6 @@
 import {
   AgentToolsListError,
+  type AgentToolsListInput,
   GitCommandError,
   OrchestrationDispatchCommandError,
   TasksError,
@@ -123,6 +124,8 @@ import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts"
 import * as DocumentText from "./provider/DocumentText.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as Tasks from "./tasks/Tasks.ts";
+import * as ConfigInventory from "./instructions/ConfigInventory.ts";
+import * as InstructionFiles from "./instructions/InstructionFiles.ts";
 import {
   applyShellStreamWireOptions,
   bufferShellLiveStream,
@@ -1718,6 +1721,8 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession,
       const providerSessionManager = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const scheduledTasks = yield* ScheduledTasks.ScheduledTaskService;
       const tasks = yield* Tasks.Tasks;
+      const instructionFiles = yield* InstructionFiles.InstructionFiles;
+      const configInventory = yield* ConfigInventory.ConfigInventory;
       const random = yield* SecureRandom.SecureRandom;
       // RPC client ids are only unique within one socket; terminals share viewers across sockets.
       const terminalViewerPrefix = yield* random.uuidV4();
@@ -2120,6 +2125,28 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession,
         },
       );
 
+      const toolsCwd = Effect.fn("ws.toolsCwd")(function* (input: AgentToolsListInput) {
+        const thread =
+          input.threadId === undefined
+            ? undefined
+            : (yield* threadManagement.getThreadRecords(input.threadId, []).pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new AgentToolsListError({
+                      message: `Couldn't read thread ${input.threadId}.`,
+                      cause,
+                    }),
+                ),
+              )).thread;
+        if (thread?.worktreePath != null) return thread.worktreePath;
+        const projectId = thread?.projectId ?? input.projectId;
+        if (projectId === undefined) return undefined;
+        const project = yield* projectService
+          .getById(projectId)
+          .pipe(Effect.orElseSucceed(() => Option.none()));
+        return Option.getOrUndefined(project)?.workspaceRoot;
+      });
+
       const handlers = ServerWsRpcGroup.of({
         [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command) =>
           Effect.annotateCurrentSpan({
@@ -2426,6 +2453,9 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession,
                         interactionMode: input.interactionMode,
                         workspaceStrategy,
                         ...(input.group === undefined ? {} : { group: input.group }),
+                        ...(input.mcpServerAllowlist && {
+                          mcpServerAllowlist: input.mcpServerAllowlist,
+                        }),
                         ...(input.initialMessage === undefined
                           ? {}
                           : {
@@ -2591,6 +2621,13 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession,
             Effect.andThen(tasks.deferStale(input)),
           ),
         [WS_METHODS.tasksSubscribeAssignments]: (_input) => tasks.assignments,
+        [WS_METHODS.instructionsList]: (input) => instructionFiles.list(input),
+        [WS_METHODS.instructionsRead]: (input) => instructionFiles.read(input),
+        [WS_METHODS.instructionsWrite]: (input) => instructionFiles.write(input),
+        [WS_METHODS.instructionsUndo]: (input) => instructionFiles.undo(input),
+        [WS_METHODS.instructionsShare]: (input) => instructionFiles.share(input),
+        [WS_METHODS.instructionsAcceptStyle]: (input) => instructionFiles.acceptStyle(input),
+        [WS_METHODS.instructionsInventory]: () => configInventory.list,
         [WS_METHODS.scheduledTasksListWebhookDeliveries]: (input) =>
           Effect.annotateCurrentSpan({ "scheduled_task.id": input.id }).pipe(
             Effect.andThen(scheduledTasks.listWebhookDeliveries(input)),
@@ -2677,37 +2714,14 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession,
         [WS_METHODS.peerLinksLink]: (input) => peerLinks.link(input),
         [WS_METHODS.peerLinksUnlink]: ({ environmentId }) => peerLinks.unlink(environmentId),
         [WS_METHODS.peerLinksDecideHandoff]: (input) => remoteDelegation.decideHandoff(input),
-        [WS_METHODS.toolsAgentMcpServers]: () => agentMcpServers.list,
+        [WS_METHODS.toolsAgentMcpServers]: Effect.fnUntraced(function* (input) {
+          const cwd = yield* toolsCwd(input);
+          return AgentMcpServers.clientInventory(yield* agentMcpServers.list(cwd));
+        }),
         [WS_METHODS.toolsList]: Effect.fnUntraced(function* (input) {
-          const thread =
-            input.threadId === undefined
-              ? undefined
-              : (yield* threadManagement.getThreadRecords(input.threadId, []).pipe(
-                  Effect.mapError(
-                    (cause) =>
-                      new AgentToolsListError({
-                        message: `Couldn't read thread ${input.threadId}.`,
-                        cause,
-                      }),
-                  ),
-                )).thread;
-          const projectId = thread?.projectId ?? input.projectId ?? null;
-          // Some providers (Claude) scan skills per folder: the thread's worktree or project root.
-          const cwd =
-            thread?.worktreePath ??
-            (projectId === null
-              ? undefined
-              : Option.getOrUndefined(
-                  Option.map(
-                    yield* projectService
-                      .getById(projectId)
-                      .pipe(Effect.orElseSucceed(() => Option.none())),
-                    (project) => project.workspaceRoot,
-                  ),
-                ));
           return listAgentTools({
             providers: yield* providerRegistry.getProviders,
-            cwd,
+            cwd: yield* toolsCwd(input),
           });
         }),
         [WS_METHODS.serverGetSettings]: (_input) =>

@@ -12,8 +12,6 @@ import * as Ref from "effect/Ref";
 import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import * as OpenCode2TextGeneration from "./v2/textGeneration.ts";
-import { makeOpenCodeTextGeneration } from "./textGeneration.ts";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -21,7 +19,6 @@ import { compareSemverVersions } from "@t3tools/shared/semver";
 import * as OpenCodeAdapterV2 from "./adapter.ts";
 import * as OpenCode2AdapterV2 from "./v2/adapter.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
 import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
 import { openCodeUsageReader, type OpenCodeUsageReaderEnv } from "./usage.ts";
 import {
@@ -39,7 +36,6 @@ import {
   probeOpenCodeBinary,
   type ProbedOpenCode,
 } from "./versionProbe.ts";
-import * as OpenCodeServerOwner from "./OpenCodeServerOwner.ts";
 import * as OpenCode2Client from "./v2/OpenCode2Client.ts";
 import * as OpenCode2Server from "./v2/OpenCode2Server.ts";
 import {
@@ -49,7 +45,10 @@ import {
 } from "@t3tools/provider-core/server/driver";
 import { withInstanceIdentity } from "@t3tools/provider-core/server/instanceIdentity";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
-import { providerProbeEnvironment } from "@t3tools/provider-core/server/snapshotProbe";
+import {
+  providerProbeEnvironment,
+  type ServerProviderDraft,
+} from "@t3tools/provider-core/server/snapshotProbe";
 const decodeOpenCodeSettings = Schema.decodeSync(OpenCodeSettings);
 
 const DRIVER_KIND = ProviderDriverKind.make("opencode");
@@ -103,20 +102,6 @@ function selectOpenCodeRuntimeAdapter(input: {
   };
 }
 
-function selectOpenCodeRuntimeTextGeneration(
-  resolve: Effect.Effect<ProbedOpenCode, OpenCodeRuntime.OpenCodeRuntimeError>,
-  v1: ProviderTextGeneration,
-  v2: ProviderTextGeneration,
-): ProviderTextGeneration {
-  return {
-    generateThreadTitle: (input) =>
-      byOpenCodeRuntime(resolve, {
-        v1: v1.generateThreadTitle(input),
-        v2: v2.generateThreadTitle(input),
-      }),
-  };
-}
-
 export type OpenCodeDriverEnv =
   | OpenCodeAdapterV2.OpenCodeAdapterV2DriverEnv
   | ProviderHost.ProviderHost
@@ -157,12 +142,17 @@ export const OpenCodeDriver: ProviderDriver<
       driverKind: DRIVER_KIND,
       instanceId,
     });
-    const stampIdentity = withInstanceIdentity({
+    const withIdentity = withInstanceIdentity({
       instanceId,
       driverKind: DRIVER_KIND,
       displayName,
       accentColor,
       continuationGroupKey: continuationIdentity.continuationKey,
+    });
+    // Prompts run on an OpenCode server that has the user's MCP servers and plugins loaded.
+    const stampIdentity = (snapshot: ServerProviderDraft) => ({
+      ...withIdentity(snapshot),
+      supportsTextGeneration: false,
     });
     const effectiveConfig = {
       ...config,
@@ -246,21 +236,6 @@ export const OpenCodeDriver: ProviderDriver<
         reportInventory,
       ).pipe(Effect.provideService(OpenCode2Server.OpenCode2Server, openCode2Server)),
     });
-    const serverOwner = yield* OpenCodeServerOwner.make({
-      binaryPath: effectiveConfig.binaryPath,
-      directory: host.paths.cwd,
-      environment: processEnv,
-    });
-    const textGeneration = selectOpenCodeRuntimeTextGeneration(
-      resolveRuntime,
-      yield* makeOpenCodeTextGeneration().pipe(
-        Effect.provideService(OpenCodeServerOwner.OpenCodeServerOwner, serverOwner),
-      ),
-      yield* OpenCode2TextGeneration.make().pipe(
-        Effect.provideService(OpenCode2Server.OpenCode2Server, openCode2Server),
-      ),
-    );
-
     const readProvider = (runtime: typeof runtimeProbe.refresh) =>
       checkOpenCodeProviderStatus(effectiveConfig, runtime, host.compatibility).pipe(
         Effect.annotateLogs({ providerInstanceId: instanceId }),
@@ -293,7 +268,6 @@ export const OpenCodeDriver: ProviderDriver<
       enabled,
       snapshot,
       orchestrationAdapter,
-      textGeneration,
     } satisfies ProviderInstance;
   }),
 };

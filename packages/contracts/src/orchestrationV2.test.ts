@@ -9,6 +9,7 @@ import {
   MessageId,
   NodeId,
   PlanId,
+  ProviderInstanceId,
   RunAttemptId,
   RunId,
   ScheduledTaskId,
@@ -727,6 +728,14 @@ describe("withMessageSenderNote", () => {
       '[z3code: the agent in z3code thread "t" sent this message, not the user.]\n\nHi',
     ],
     [thread, " /git/review staged", " /git/review staged"],
+    [
+      {
+        ...thread,
+        senderModel: { providerInstanceId: ProviderInstanceId.make("review"), model: "small" },
+      },
+      "Check the build.",
+      '[z3code: the agent in z3code thread "t" sent this message, not the user.]\nQuoted from review/small. Keep your own style and return a plain result.\n\nCheck the build.',
+    ],
     [thread, "$deploy ship it", "$deploy ship it"],
     [
       {

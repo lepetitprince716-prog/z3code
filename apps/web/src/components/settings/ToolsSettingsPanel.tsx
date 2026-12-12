@@ -1,9 +1,12 @@
+import { useAtomValue } from "@effect/atom-react";
+import { resolveProviderSkillSourceKind } from "@t3tools/client-runtime/providerSkills";
 import {
   AuthProvidersManageScope,
-  mcpServerTransportSummary,
   type AgentMcpServerSource,
   type EnvironmentId,
+  type ProjectId,
 } from "@t3tools/contracts";
+import { workspaceRelativeFilePath } from "@t3tools/shared/path";
 import { T, useGT, useMessages } from "gt-react";
 import { type ReactNode, useState } from "react";
 
@@ -17,6 +20,8 @@ import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
+import { providerClients } from "./providerDriverMeta";
+import { scopedSettingsTargetMember } from "./scopedSettings";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
 import {
@@ -49,18 +54,73 @@ export function ToolsSettingsPanel() {
 
 function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const canManage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  const { scope, target } = useSettingsScope();
+  const project = target && scopedSettingsTargetMember(scope, target);
   return (
     <SettingsPageContainer>
-      {canManage ? <AgentMcpServerRows environmentId={environmentId} /> : null}
+      {canManage ? (
+        <AgentMcpServerRows environmentId={environmentId} projectId={project?.id} />
+      ) : null}
+      {canManage && project ? (
+        <ProjectSkills environmentId={environmentId} cwd={project.workspaceRoot} />
+      ) : null}
     </SettingsPageContainer>
   );
 }
 
-function ServerAddressText({ summary }: { readonly summary: string }) {
+function ProjectSkills({
+  environmentId,
+  cwd,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly cwd: string;
+}) {
+  const gt = useGT();
+  const providers = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
+  const rows = providers?.flatMap((provider) => {
+    if (!provider.enabled) return [];
+    const snapshot = provider.workspaceSnapshots?.find((entry) => entry.cwd === cwd);
+    const agent =
+      provider.displayName ?? providerClients.get(provider.driver)?.label ?? provider.instanceId;
+    return (snapshot?.skills ?? []).flatMap((skill) => {
+      const source = resolveProviderSkillSourceKind(skill);
+      if (!skill.enabled || (source !== "project" && source !== "repo")) return [];
+      return (
+        <SettingsRow
+          key={`${provider.instanceId}:${skill.path}:${skill.name}`}
+          title={skill.name}
+          description={
+            <ConfigFiles
+              summary={workspaceRelativeFilePath(skill.path, cwd) ?? skill.path}
+              detail={skill.path}
+            />
+          }
+          status={agent}
+        />
+      );
+    });
+  });
+  return (
+    <SettingsSection id="project-skills" title={gt`Project skills`}>
+      {rows?.length ? (
+        rows
+      ) : (
+        <SettingsRow
+          title={<T>No project skills reported</T>}
+          description={
+            <T>Some agents list skills only after you start a session in this checkout.</T>
+          }
+        />
+      )}
+    </SettingsSection>
+  );
+}
+
+function ConfigFiles({ summary, detail }: { readonly summary: string; readonly detail: string }) {
   return (
     <SharedTooltipTrigger
       render={<span className="block truncate font-mono text-xs leading-5 text-muted-foreground" />}
-      label={summary}
+      label={detail}
       align="start"
       variant="code"
     >
@@ -69,15 +129,21 @@ function ServerAddressText({ summary }: { readonly summary: string }) {
   );
 }
 
-function AgentMcpServerRows({ environmentId }: { readonly environmentId: EnvironmentId }) {
+function AgentMcpServerRows({
+  environmentId,
+  projectId,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId | undefined;
+}) {
   const gt = useGT();
   const query = useEnvironmentQuery(
-    serverEnvironment.agentMcpServers({ environmentId, input: {} }),
+    serverEnvironment.agentMcpServers({ environmentId, input: { projectId } }),
     useMessages(),
   );
   const [agentFilter, setAgentFilter] = useState<string>("all");
   const section = (children: ReactNode, filter?: ReactNode) => (
-    <SettingsSection id="mcp-servers" title={gt`Found in your agents`} headerAction={filter}>
+    <SettingsSection id="mcp-servers" title={gt`MCP servers`} headerAction={filter}>
       {children}
     </SettingsSection>
   );
@@ -174,20 +240,21 @@ function AgentMcpServerRows({ environmentId }: { readonly environmentId: Environ
             <T context="table column heading for MCP server name">Server</T>
           </span>
           <span>
-            <T context="table column heading for MCP server URL or command">Address or command</T>
+            <T>Configuration file</T>
           </span>
           <span>
             <T context="table column heading for which agents configure an MCP server">From</T>
           </span>
         </div>
         {servers.map((server, index) => {
-          const quiet = server.transport === undefined;
+          const disabled = server.sources.every((source) => source.disabled);
+          const quiet = disabled || server.transportKind === "sse";
           const compactSources = formatAgentSourcesCompact(server.sources);
           const detailSources = formatAgentSourcesDetail(server.sources);
-          const summary =
-            server.transport === undefined
-              ? undefined
-              : mcpServerTransportSummary(server.transport);
+          const files = server.sources.map(
+            ({ file, project }) => workspaceRelativeFilePath(file, project) ?? file,
+          );
+          const summary = [...new Set(files)].join(", ");
           return (
             <div
               key={`${server.name}\n${server.sources.map((source) => `${source.file}:${source.project ?? ""}`).join("\n")}`}
@@ -200,17 +267,16 @@ function AgentMcpServerRows({ environmentId }: { readonly environmentId: Environ
               <div className="min-w-0">
                 <McpServerTitle
                   name={server.name}
-                  command={server.transport?.type === "stdio"}
+                  command={server.transportKind === "stdio"}
                   dimmed={quiet}
                 />
               </div>
 
               <div className="col-start-1 row-start-2 min-w-0 @min-[42rem]/tools-table:col-start-2 @min-[42rem]/tools-table:row-start-1">
-                {summary !== undefined ? (
-                  <ServerAddressText summary={summary} />
-                ) : server.unsupported === "sse" ? (
+                <ConfigFiles summary={summary} detail={detailSources} />
+                {quiet ? (
                   <span className="block truncate text-xs leading-5 text-muted-foreground">
-                    <T>SSE transport</T>
+                    {disabled ? <T>Disabled</T> : <T>SSE transport</T>}
                   </span>
                 ) : null}
               </div>

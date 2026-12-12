@@ -20,6 +20,7 @@ export type SettingsPath =
   | "/settings/keybindings"
   | "/settings/providers"
   | "/settings/tools"
+  | "/settings/instructions"
   | "/settings/threads"
   | "/settings/scheduled-tasks"
   | "/settings/tasks"
@@ -84,6 +85,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/scheduled-tasks": msg("Scheduled tasks"),
   "/settings/tasks": msg("Tasks"),
   "/settings/tools": msg("Tools"),
+  "/settings/instructions": msg("Instructions"),
   "/settings/worktrees": msg("Worktrees"),
   "/settings/network": msg("Network"),
   "/settings/connections": msg("Workstations"),
@@ -118,6 +120,7 @@ export const settingsNavGroups: ReadonlyArray<SettingsNavGroup> = [
     paths: [
       "/settings/providers",
       "/settings/tools",
+      "/settings/instructions",
       "/settings/threads",
       "/settings/scheduled-tasks",
       "/settings/tasks",
@@ -833,7 +836,25 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "mcp-servers",
     title: msg("MCP servers"),
     to: "/settings/tools",
+  },
+  {
+    id: "project-skills",
+    title: msg("Project skills"),
+    to: "/settings/tools",
+    scope: "project",
+  },
+  {
+    id: "workstation-note",
+    title: msg("Workstation note"),
+    to: "/settings/instructions",
     scope: "environment",
+    searchTerms: [msg("local instructions hardware workstation note")],
+  },
+  {
+    id: "instructions-shared",
+    title: msg("Instruction files"),
+    to: "/settings/instructions",
+    searchTerms: [msg("AGENTS.md CLAUDE.md GEMINI.md rules memory output style persona voice")],
   },
   {
     id: "worktree-branch-naming",
@@ -952,6 +973,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/scheduled-tasks": null,
   "/settings/tasks": "environment",
   "/settings/tools": null,
+  "/settings/instructions": null,
   "/settings/maintenance": null,
   "/settings/labs": null,
   "/settings/about": null,

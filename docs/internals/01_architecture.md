@@ -1,17 +1,16 @@
 # Architecture
 
-T3 Code keeps execution in the environment that owns the workspace. Web, desktop, and mobile
+z3code keeps execution on the workstation that owns the workspace. Browser
 clients control it over authenticated RPC. A remote client must never substitute its own filesystem,
-provider credentials, or machine state for the environment's. The desktop app bundles a server,
-but its renderer follows the same boundary.
+provider credentials or machine state for the environment's.
 
 ## Ownership boundaries
 
 - **Server (`apps/server`).** Owns provider processes, terminals, Git, checkpoints, durable state,
   and project files.
 - **Client runtime (`packages/client-runtime`).** Owns shared connection management and domain
-  state across web, desktop, and mobile so reconnect and multi-environment behavior do not diverge.
-  Clients supply platform services and UI. See [connection runtime](./09_connection-runtime.md) and
+  state for every workstation, so reconnect and multi-environment behavior do not diverge.
+  The web app supplies browser services and UI. See [connection runtime](./09_connection-runtime.md) and
   [remote environments](./05_remote.md).
 - **Contracts (`packages/contracts`).** The typed wire boundary between independently versioned
   clients and servers. Subscriptions send only the state a client needs. Authentication of a socket
@@ -48,7 +47,7 @@ history at startup, not just live RPC traffic.
 
 ## Turn completion and checkpoints
 
-A provider turn ending and follow-up work settling (checkpoints, diffs, PR sync) are separate
+A provider turn ending and follow-up work settling (such as checkpoint capture) are separate
 milestones. Late finalization must not keep the client showing provider work as active or extend
 recorded provider duration.
 
@@ -62,13 +61,10 @@ Reverting a checkpoint must coordinate workspace state with the provider convers
 provider cannot roll back its conversation, reject the revert before touching the filesystem.
 
 Thread settlement is server-owned. Clients render persisted settlement state rather than deriving it
-from local clocks or PR caches.
+from local clocks.
 
-## Desktop process isolation
-
-Native modules never load on the Electron main process startup path. Native capabilities that can
-crash or stall (such as accessibility or window-capture helpers) run in isolated child processes or
-workers with deadlines, never as top-level imports in main.
+Thin workspaces capture changes to tracked files only. A checkpoint cannot restore an untracked
+file it never recorded. Use the [workspace guide](../user/diffs.md) to explain the trade-off.
 
 See the [glossary](./00_glossary.md) for shared terms and the
 [development runbook](../operations/00_development.md) for setup and checks.

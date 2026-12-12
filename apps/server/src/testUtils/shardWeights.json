@@ -120,7 +120,6 @@
   "src/terminal/OutputProtocol.test.ts": 0.9,
   "src/textGeneration/AntigravityTextGeneration.test.ts": 0.5,
   "src/textGeneration/CodexTextGeneration.test.ts": 0.5,
-  "src/textGeneration/OpenCode2TextGeneration.test.ts": 1.4,
   "src/usage/UsageService.test.ts": 0.9,
   "src/vcs/GitVcsDriver.test.ts": 2.3,
   "src/vcs/GitVcsDriverCore.test.ts": 2.3,

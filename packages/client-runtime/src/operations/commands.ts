@@ -9,6 +9,7 @@ import {
   OrchestrationV2CheckpointUnavailableError,
   WS_METHODS,
   type ChatAttachment,
+  type McpServerAllowlist,
   MessageId,
   type ModelSelection,
   type NodeId,
@@ -173,6 +174,10 @@ export interface SetThreadGroupInput extends ThreadCommandInput {
   readonly expectedGroup?: ThreadGroup | null;
 }
 
+export interface SetThreadMcpServerAllowlistInput extends ThreadCommandInput {
+  readonly mcpServerAllowlist: McpServerAllowlist | null;
+}
+
 interface StartThreadBootstrap {
   readonly createThread?: {
     readonly projectId: ProjectId;
@@ -185,6 +190,7 @@ interface StartThreadBootstrap {
     readonly createdAt: string;
     /** The group the new thread starts in. */
     readonly group?: ThreadGroup;
+    readonly mcpServerAllowlist?: McpServerAllowlist;
   };
   /**
    * Avoids a round trip to fetch thread metadata when preparing a worktree for a loaded thread.
@@ -785,6 +791,17 @@ export const setThreadGroup = Effect.fn("EnvironmentCommands.setThreadGroup")(fu
   });
 });
 
+export const setThreadMcpServerAllowlist = Effect.fn(
+  "EnvironmentCommands.setThreadMcpServerAllowlist",
+)(function* (input: SetThreadMcpServerAllowlistInput) {
+  return yield* dispatch({
+    type: "thread.mcp-server-allowlist.set",
+    commandId: yield* allocateCommandId(input),
+    threadId: input.threadId,
+    mcpServerAllowlist: input.mcpServerAllowlist,
+  });
+});
+
 // Servers without native resume dispatch command.text verbatim; newer ones clear
 // it when manualContinuationOfRunId is set.
 const MANUAL_CONTINUATION_FALLBACK_TEXT = "Continue where you left off.";
@@ -849,6 +866,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
       interactionMode: input.interactionMode,
       workspaceStrategy,
       ...(bootstrap?.group === undefined ? {} : { group: bootstrap.group }),
+      ...(bootstrap?.mcpServerAllowlist && { mcpServerAllowlist: bootstrap.mcpServerAllowlist }),
       initialMessage: {
         messageId: input.message.messageId,
         text: input.message.text,

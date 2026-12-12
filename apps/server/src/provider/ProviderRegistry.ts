@@ -418,7 +418,7 @@ export const layer = Layer.effect(
           }
           // A completed check is seeded by the boot upsert instead, which persists it.
           const placeholder = awaitingBootInstances.has(bootInstances[index]!)
-            ? fallbackProvider
+            ? { ...fallbackProvider, awaitingFirstCheck: true }
             : undefined;
           return yield* readProviderStatusCache(filePath).pipe(
             Effect.provideService(FileSystem.FileSystem, fileSystem),
@@ -749,12 +749,16 @@ export const layer = Layer.effect(
             Effect.gen(function* () {
               const source = buildSnapshotSource(instance);
               const provider = yield* source.getSnapshot;
-              // Boot shows the cached status until this instance's first check publishes a result.
-              if (
-                awaitingBootInstances.has(instance) &&
-                (yield* instance.snapshot.isAwaitingFirstCheck ?? Effect.succeed(false))
-              )
+              if (yield* instance.snapshot.isAwaitingFirstCheck ?? Effect.succeed(false)) {
+                // Keep the cached status at boot. A new instance has no prior check to show.
+                if (!awaitingBootInstances.has(instance)) {
+                  const snapshot = yield* correlateSnapshotWithSource(source, provider);
+                  yield* upsertProviders([{ ...snapshot, awaitingFirstCheck: true }], {
+                    persist: false,
+                  });
+                }
                 return;
+              }
               yield* correlateSnapshotWithSource(source, provider).pipe(
                 Effect.flatMap(syncProvider),
               );

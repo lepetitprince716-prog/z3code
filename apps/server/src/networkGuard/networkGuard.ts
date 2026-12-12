@@ -55,6 +55,9 @@ export function installNetworkGuard(): void {
   const scope = globalThis as unknown as Record<symbol, unknown>;
   if (scope[key] !== undefined) return;
 
+  // Node reports reverse-resolve open sockets in libuv, outside the JavaScript DNS hooks.
+  Object.assign(process.report, { excludeNetwork: true });
+
   const net = process.getBuiltinModule("node:net");
   const dns = process.getBuiltinModule("node:dns");
   const dgram = process.getBuiltinModule("node:dgram");

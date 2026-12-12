@@ -67,6 +67,7 @@ export interface ContextHandoffServiceV2Shape {
     readonly fromProviderInstanceId: ProviderInstanceId;
     readonly toProviderInstanceId: ProviderInstanceId;
     readonly coveredRunOrdinals: OrchestrationV2ContextHandoff["coveredRunOrdinals"];
+    readonly runs?: ReadonlyArray<OrchestrationV2Run>;
     readonly deltaItems: ReadonlyArray<OrchestrationV2TurnItem>;
     readonly createdAt: DateTime.Utc;
   }) => Effect.Effect<OrchestrationV2ContextHandoff, ContextHandoffServiceV2Error>;
@@ -99,6 +100,7 @@ export interface ContextHandoffServiceV2Shape {
     readonly fromProviderInstanceId: ProviderInstanceId;
     readonly toProviderInstanceId: ProviderInstanceId;
     readonly coveredRunOrdinals: OrchestrationV2ContextHandoff["coveredRunOrdinals"];
+    readonly runs?: ReadonlyArray<OrchestrationV2Run>;
     readonly parentItems: ReadonlyArray<OrchestrationV2TurnItem>;
     readonly createdAt: DateTime.Utc;
   }) => Effect.Effect<OrchestrationV2ContextHandoff, ContextHandoffServiceV2Error>;
@@ -232,12 +234,33 @@ export const readForkHistoryItems = Effect.fn(
   return [...(yield* readInheritedHandoffItems(projectionStore, source.thread)), ...own.items];
 });
 
-function summarizeDeltaItem(item: OrchestrationV2TurnItem): string | null {
+function selectedMessages(
+  items: ReadonlyArray<ProviderSwitchHistoryItem>,
+  runs?: ReadonlyArray<OrchestrationV2Run>,
+) {
+  const authors = new Map(runs?.map((run) => [run.id, run]));
+  return items.flatMap((item) => {
+    if ("skipped" in item) return [];
+    const run = item.runId === null ? undefined : authors.get(item.runId);
+    const message = historicalMessage(limitCommandOutput(item), run);
+    return message === null ? [] : [message];
+  });
+}
+
+function summarizeDeltaItem(
+  item: OrchestrationV2TurnItem,
+  authors: ReadonlyMap<RunId, OrchestrationV2Run>,
+): string | null {
   switch (item.type) {
     case "user_message":
       return `- User: ${compactText(item.text)}`;
-    case "assistant_message":
-      return `- Assistant: ${compactText(item.text)}`;
+    case "assistant_message": {
+      const run = item.runId === null ? undefined : authors.get(item.runId);
+      const source = run
+        ? `Quoted from ${run.providerInstanceId}/${run.modelSelection.model}`
+        : "Assistant";
+      return `- ${source}: ${compactText(item.text)}`;
+    }
     case "command_execution":
       return `- Command: ${compactText(item.input)}`;
     case "file_change":
@@ -255,14 +278,16 @@ function makeForkDeltaSummary(input: {
   readonly sourceThreadId: ThreadId;
   readonly targetThreadId: ThreadId;
   readonly coveredRunOrdinals: OrchestrationV2ContextHandoff["coveredRunOrdinals"];
+  readonly runs?: ReadonlyArray<OrchestrationV2Run>;
   readonly deltaItems: ReadonlyArray<OrchestrationV2TurnItem>;
 }): string {
+  const authors = new Map(input.runs?.map((run) => [run.id, run]));
   const itemLines = input.deltaItems.flatMap((item) => {
-    const line = summarizeDeltaItem(item);
+    const line = summarizeDeltaItem(item, authors);
     return line === null ? [] : [line];
   });
   return [
-    "Merge-back context from forked conversation.",
+    "Merge-back context from forked conversation. Keep your own style.",
     `Source thread: ${input.sourceThreadId}`,
     `Target thread: ${input.targetThreadId}`,
     `Covered fork runs: ${input.coveredRunOrdinals.from}-${input.coveredRunOrdinals.to}`,
@@ -277,10 +302,12 @@ const SIDE_CHAT_CONTEXT_MAX_CHARS = 8_000;
 /** Oldest first; raw parent items are summarized only until the context cap is reached. */
 export function makeSideChatContext(input: {
   readonly parentThreadId: ThreadId;
+  readonly runs?: ReadonlyArray<OrchestrationV2Run>;
   readonly digest: ReadonlyArray<string | OrchestrationV2TurnItem>;
 }): string {
+  const authors = new Map(input.runs?.map((run) => [run.id, run]));
   const framing =
-    "You are in a side chat beside the main thread. The main thread may still be running in the same worktree. Answer the user's questions; do not continue or redo the main thread's task.";
+    "You are in a side chat beside the main thread. Keep your own style. The main thread may still be running in the same worktree. Answer the user's questions; do not continue or redo the main thread's task.";
   const header = "Main thread activity since this side chat's starting point:";
   const truncated = "- Earlier items truncated.";
   const footer = `Use thread_read on thread ${input.parentThreadId} to see the main thread's live state.`;
@@ -291,7 +318,7 @@ export function makeSideChatContext(input: {
     SIDE_CHAT_CONTEXT_MAX_CHARS - [framing, "", header, truncated, "", footer].join("\n").length;
   for (let index = input.digest.length - 1; index >= 0; index--) {
     const item = input.digest[index]!;
-    const line = typeof item === "string" ? item : summarizeDeltaItem(item);
+    const line = typeof item === "string" ? item : summarizeDeltaItem(item, authors);
     if (line === null) continue;
     if (line.length + 1 > remaining) {
       omitted = true;
@@ -406,10 +433,7 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
           );
         const coverage = handoffCoverage({ ...input, coveredRunOrdinals: { from: 1, to: 1 } });
         const selected = selectHistory({
-          messages: input.items.flatMap((item) => {
-            const message = historicalMessage(limitCommandOutput(item));
-            return message === null ? [] : [message];
-          }),
+          messages: selectedMessages(input.items),
           coverage,
           budget: historyBudget,
         });
@@ -449,6 +473,7 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
         readonly fromProviderInstanceId: ProviderInstanceId;
         readonly toProviderInstanceId: ProviderInstanceId;
         readonly coveredRunOrdinals: OrchestrationV2ContextHandoff["coveredRunOrdinals"];
+        readonly runs?: ReadonlyArray<OrchestrationV2Run>;
         readonly deltaItems: ReadonlyArray<OrchestrationV2TurnItem>;
         readonly createdAt: DateTime.Utc;
       }) {
@@ -476,10 +501,7 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
           items: input.deltaItems,
         });
         const selected = selectHistory({
-          messages: input.deltaItems.flatMap((item) => {
-            const message = historicalMessage(limitCommandOutput(item));
-            return message === null ? [] : [message];
-          }),
+          messages: selectedMessages(input.deltaItems, input.runs),
           coverage,
           budget: historyBudget,
         });
@@ -546,24 +568,12 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
               }),
           ),
         );
-      const runStatuses = new Map(input.runs?.map((run) => [run.id, run.status]));
       const coverage = handoffCoverage({
         ...input,
         threadId: input.sourceThreadId ?? input.threadId,
       });
       const selected = selectHistory({
-        messages: input.items.flatMap((item) => {
-          if ("skipped" in item) return [];
-          const message = historicalMessage(limitCommandOutput(item));
-          return message === null
-            ? []
-            : [
-                {
-                  ...message,
-                  ...(item.runId === null ? {} : { runStatus: runStatuses.get(item.runId) }),
-                },
-              ];
-        }),
+        messages: selectedMessages(input.items, input.runs),
         coverage,
         budget: historyBudget,
       });
@@ -626,6 +636,7 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
         summaryText: makeSideChatContext({
           parentThreadId: input.parentThreadId,
           digest: input.parentItems,
+          ...(input.runs && { runs: input.runs }),
         }),
         createdByProviderInstanceId: null,
         createdAt: input.createdAt,

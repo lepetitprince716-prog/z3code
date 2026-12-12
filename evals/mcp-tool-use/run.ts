@@ -14,6 +14,9 @@ import * as PlatformNodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   ComposerContextRecord,
+  HandoffCard,
+  HandoffUpdate,
+  OrchestrationV2HistoricalMessage,
   OrchestratorMcpTaskRole,
   ProviderInstanceId,
 } from "@t3tools/contracts";
@@ -33,7 +36,15 @@ import * as McpSchema from "effect/ai/McpSchema";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
 import { taskPrompt } from "../../apps/server/src/mcp/delegatedTaskModes.ts";
+import { handoffPrompt, handoffResult } from "../../apps/server/src/peer/RemoteDelegation.ts";
+import {
+  handoffCoverage,
+  renderHistory,
+  selectHistory,
+} from "@t3tools/provider-core/server/handoffBudget";
 import * as McpInvocationContext from "../../apps/server/src/mcp/McpInvocationContext.ts";
+import * as McpToolExposure from "../../apps/server/src/mcp/McpToolExposure.ts";
+import { ToolSearchToolkit } from "../../apps/server/src/mcp/toolkits/toolSearch/tools.ts";
 import { advertisedJsonSchema } from "../../apps/server/src/mcp/advertisedJsonSchema.ts";
 import { EnvironmentId, ORCHESTRATOR_MCP_RUNNING_TASK_NEXT, ThreadId } from "@t3tools/contracts";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
@@ -282,6 +293,13 @@ export const McpToolUseCase = Schema.Struct({
     sideChat: Schema.optional(
       Schema.Struct({ parentThreadId: Schema.String, digest: Schema.Array(Schema.String) }),
     ),
+    handoff: Schema.optional(
+      Schema.Union([
+        Schema.Struct({ history: Schema.NonEmptyArray(OrchestrationV2HistoricalMessage) }),
+        Schema.Struct({ card: HandoffCard }),
+        Schema.Struct({ cardId: Schema.String, update: HandoffUpdate }),
+      ]),
+    ),
   }),
   /** Empty to resume a top-level thread without side-chat context after its last tool result. */
   prompt: Schema.String,
@@ -359,7 +377,9 @@ const toolResult = (id: string, content: unknown): Block => ({
 });
 const texts = (content: typeof Content.Type) =>
   typeof content === "string" ? [content] : content.flatMap((block) => block.text ?? []);
-const isT3Name = (name: string) => name.startsWith(T3_PREFIX) || name.startsWith("mcp__z3code__");
+const isT3Name = (name: string) => name.startsWith(T3_PREFIX);
+// Captures from before the fork include the original tool list. Only native tools survive.
+const isCapturedAppTool = (name: string) => isT3Name(name) || name.startsWith("mcp__t3-code__");
 const hasTool = (tools: ReadonlyArray<ApiTool>, name: string) =>
   tools.some((tool) => tool.name === name);
 
@@ -438,6 +458,32 @@ const alwaysLoaded = new Set(
 const hiddenWhileLinksOff = enabledWhen(McpInvocationContext.hiddenWhileLinksOff);
 const visibleT3Tools = (options: { readonly links?: boolean }) =>
   t3Tools.filter((tool) => options.links === true || !hiddenWhileLinksOff.has(tool.name));
+
+export function codexProxyTools(tools: ReadonlyArray<ApiTool> = visibleT3Tools({ links: true })) {
+  const search = ToolSearchToolkit.tools.tool_search;
+  const manifest = [
+    ...tools.map((tool) => ({
+      name: normalizeToolName(tool.name),
+      description: valueText(tool.description),
+      inputSchema: tool.input_schema,
+    })),
+    {
+      name: search.name,
+      description: Tool.getDescription(search) ?? "",
+      inputSchema: advertisedJsonSchema(search),
+    },
+    McpToolExposure.toolCallDescriptor,
+  ];
+  const exposure = McpToolExposure.make(
+    () => manifest,
+    () => Effect.void,
+  );
+  const mode = "deferred-proxy";
+  return {
+    listed: manifest.filter((tool) => exposure.isListed("eval", tool.name, mode)),
+    search: (query: string) => exposure.search("eval", query, { mode }),
+  };
+}
 
 /** z3code's Claude Code options for an eval thread: its system prompt append and its hooks. */
 const claudeQueryOptions = (model: Model) =>
@@ -549,7 +595,9 @@ export const buildBase = (
   if (systemTexts.filter((value) => value.includes(RUNTIME_MARKER)).length !== 1 || !deferredList) {
     throw new Error(`The template needs one ${RUNTIME_MARKER} block and a deferred tool list.`);
   }
-  const nativeDeferred = deferredList.split("\n").filter((name) => name && !isT3Name(name));
+  const nativeDeferred = deferredList
+    .split("\n")
+    .filter((name) => name && !isCapturedAppTool(name));
   const names = [
     ...nativeDeferred,
     ...t3.filter((tool) => !alwaysLoaded.has(tool.name)).map((tool) => tool.name),
@@ -598,7 +646,7 @@ export const buildBase = (
       date: /Today's date is ([\d-]+)/.exec(reminders.join("\n"))?.[1],
     },
     nativeTools: [
-      ...template.tools.filter((tool) => !isT3Name(tool.name)),
+      ...template.tools.filter((tool) => !isCapturedAppTool(tool.name)),
       ...t3.filter((tool) => alwaysLoaded.has(tool.name)),
     ],
     /** Tools ToolSearch loads: z3code tools from source, and native tools the template only names. */
@@ -609,6 +657,7 @@ export const buildBase = (
 
 type Base = ReturnType<typeof buildBase> & {
   readonly codex?: typeof ResponsesRequest.Type;
+  readonly proxy?: ReturnType<typeof codexProxyTools>;
   /** What z3code's SubagentStart hooks give a native subagent. */
   readonly subagentContext?: string;
 };
@@ -630,7 +679,7 @@ const buildCodexBase = (
       ? item.content.map((block: Block) => valueText(block.text)).join("\n")
       : valueText(item.content);
   const joined = template.input.map(contentText).join("\n");
-  if (!joined.includes("<z3code_runtime>"))
+  if (!/<(?:z3code|t3_code)_runtime>/.test(joined))
     throw new Error("Codex template needs full z3code context.");
   const cwd = /<cwd>(.*?)<\/cwd>/.exec(joined)?.[1] ?? "/home/user/app";
   const home = /^\/(?:home|Users)\/[^/]+/.exec(cwd)?.[0];
@@ -644,7 +693,7 @@ const buildCodexBase = (
   // The captured <collaboration_mode> message stays: Codex supplies its own mode text natively.
   const input = template.input.flatMap((item) => {
     const content = contentText(item);
-    if (content.includes("<z3code_")) return [];
+    if (/<(?:z3code|t3_code)_/.test(content)) return [];
     if (item.role === "user") {
       const env = /<environment_context>[\s\S]*?<\/environment_context>/.exec(content)?.[0];
       return env ? [message(clean(options.keepUserInstructions ? content : env), "user")] : [];
@@ -686,6 +735,7 @@ const buildCodexBase = (
     nativeTools,
     t3,
     deferred: [...t3],
+    proxy: codexProxyTools(t3),
     codex: { ...template, input, reasoning: { ...template.reasoning, effort } },
   };
 };
@@ -705,7 +755,7 @@ const codexCall = (name: string, input: unknown) => {
           : `python3 -c ${JSON.stringify(`from pathlib import Path; p=Path(${JSON.stringify(file)}); p.write_text(p.read_text().replace(${JSON.stringify(args.old_string)}, ${JSON.stringify(args.new_string)}))`)}`;
     return `text(await tools.exec_command(${JSON.stringify({ cmd: command })}));`;
   }
-  return `text(await tools.${name.replace("mcp__z3code__", "mcp__z3code__")}(${JSON.stringify(input)}));`;
+  return `text(await tools.${name}(${JSON.stringify(input)}));`;
 };
 const codexMessages = (messages: ReadonlyArray<ApiMessage>): Array<Block> =>
   messages.flatMap((message) =>
@@ -875,6 +925,23 @@ const loadTools = (tools: Array<ApiTool>, id: string, found: ReadonlyArray<ApiTo
   return { type: "tool_result", tool_use_id: id, content };
 };
 
+function handoffText(input: NonNullable<McpToolUseCase["setup"]["handoff"]>) {
+  if ("card" in input) {
+    const text = handoffPrompt(input.card);
+    if (!text) throw new Error("The workstation card exceeds the handoff budget.");
+    return text;
+  }
+  if ("update" in input) return handoffResult(input.cardId, input.update);
+  const messages = input.history;
+  const coverage = handoffCoverage({
+    threadId: messages[0].threadId,
+    coveredRunOrdinals: { from: 1, to: new Set(messages.map((message) => message.runId)).size },
+    items: messages.map((message) => ({ id: message.itemId })),
+  });
+  const selected = selectHistory({ messages, coverage, budget: 64_000 });
+  return renderHistory(selected.messages, selected.context);
+}
+
 /** Messages for a case: reminders, context, prior turns with real tool blocks, then the prompt. */
 export const buildMessages = (sample: Sample) => {
   const { testCase, base, tools } = sample;
@@ -949,11 +1016,16 @@ export const buildMessages = (sample: Sample) => {
     testCase.promptContext === undefined
       ? testCase.prompt
       : projectComposerContextForProvider({ text: testCase.prompt, ...testCase.promptContext });
+  const handoff = testCase.setup.handoff;
+  const prefix = handoff ? handoffText(handoff) : sideChatContext;
   const prompt =
-    sideChatContext === undefined ? userText : withInlineContext(sideChatContext, userText);
+    prefix === undefined
+      ? userText
+      : userText === ""
+        ? prefix
+        : withInlineContext(prefix, userText);
   const childPrompt = () => taskPrompt({ task: prompt, role: delegateRole });
-  if (testCase.prompt !== "")
-    push("user", text(role === "delegated-child" ? childPrompt() : prompt));
+  if (prompt !== "") push("user", text(role === "delegated-child" ? childPrompt() : prompt));
   // Claude Code gives a subagent its SubagentStart hooks' context as a reminder after the task.
   if (native && base.subagentContext) {
     push("user", reminder(`SubagentStart hook additional context: ${base.subagentContext}`));
@@ -1348,6 +1420,9 @@ export const answerToolCall = Effect.fn("evaluateMcpToolUse.answerToolCall")(fun
         : input;
   }
   const failed = (error: string): Block => ({ ...toolResult(call.id, error), is_error: true });
+  if (base.proxy && name === McpToolExposure.TOOL_SEARCH) {
+    return toolResult(call.id, { tools: yield* base.proxy.search(valueText(input.query)) });
+  }
   if (!base.codex && !hasTool(tools, call.name)) {
     const error = `InputValidationError: ${call.name} is deferred. Load it with ToolSearch first.`;
     return failed(`<tool_use_error>${error}</tool_use_error>`);
@@ -1668,9 +1743,9 @@ export const executeCodex = async (
 };
 
 const codexCatalog = (base: Base) => [
-  ...base.t3.map((tool) => ({
-    name: tool.name.replace("mcp__z3code__", "mcp__z3code__"),
-    description: `${valueText(tool.description)}\nInput JSON schema: ${JSON.stringify(tool.input_schema)}`,
+  ...(base.proxy?.listed ?? []).map((tool) => ({
+    name: `${T3_PREFIX}${tool.name}`,
+    description: `${valueText(tool.description)}\nInput JSON schema: ${JSON.stringify(tool.inputSchema)}`,
   })),
   ...[
     ...valueText(base.nativeTools.find((tool) => tool.name === "exec")?.description).matchAll(
@@ -1784,10 +1859,22 @@ const callModel = (apiKey: string, body: unknown, proxy?: Config["proxy"]) =>
     Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(ApiResponse))),
   );
 
+function invokedTool(name: string, args: unknown) {
+  if (
+    name === `${T3_PREFIX}${McpToolExposure.TOOL_CALL}` &&
+    isRecord(args) &&
+    typeof args.name === "string"
+  ) {
+    return { name: `${T3_PREFIX}${args.name}`, input: args.arguments ?? {} };
+  }
+  return { name, input: args };
+}
+
 /** A tool call as graded. Claude Code runs an `Agent` in the background unless told otherwise. */
 const recordedCall = (step: number, use: typeof ToolUse.Type): Call => {
-  const tool = normalizeToolName(use.name);
-  const input = normalizeToolInput(use.name, use.input);
+  const invoked = invokedTool(use.name, use.input);
+  const tool = normalizeToolName(invoked.name);
+  const input = normalizeToolInput(invoked.name, invoked.input);
   const claudeAgent = tool === "Agent" && !use.name.endsWith("spawn_agent") && isRecord(input);
   return {
     step,
@@ -1872,9 +1959,10 @@ const runSample = Effect.fn("evaluateMcpToolUse.runSample")(function* (
         if (!input) {
           return settle(own, yield* answerToolCall(sample, config, use));
         }
-        const answer = (name: string, args: unknown, record = true) => {
+        const answer = (requested: string, args: unknown, record = true) => {
+          const { name, input: actual } = invokedTool(requested, args);
           const tool = normalizeToolName(name);
-          const normalized = normalizeToolInput(name, args);
+          const normalized = normalizeToolInput(name, actual);
           // A code cell's calls are recorded here; a direct function call already was.
           let recorded = own;
           if (record) {

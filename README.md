@@ -1,31 +1,37 @@
 # z3code
 
-z3code aims to be a small, local-only GUI for coding agents: one server process on your machine, a web UI in your browser, and the agent CLIs you already have signed in.
+Run coding agents on your own machines and follow their work in one browser tab. Each workstation runs a Node.js server. It starts agents when you send work, keeps the conversation when a session hibernates, and can leave a long build running as a separate job.
 
-z3code is an unofficial fork based on the [T3 Code](https://github.com/pingdotgg/t3code) source code. It is not affiliated with, endorsed by, or maintained by T3 Tools, Inc.
+Use the CLIs you already have: Claude Code, Codex, OpenCode, Pi, Antigravity, Cursor through ACP, or another local ACP agent. Sign in with the CLI. There is no z3code account.
 
-## Status
+## Run from source
 
-Work in progress, with no release yet. The fork point is upstream commit `590b24ce`. Most of the code and documentation in this repository is still upstream's and still carries upstream's names. The [specification](docs/z3code/spec.md) lists the work that changes this, in order.
+Use Git, Node.js 26.14.0 and pnpm 12.26.0. From the repository root:
 
-Until those work packages land, a build from this repository behaves like upstream: product analytics are on by default, and the sign-in, update-check and remote-connection code is still present. The [network audit](docs/z3code/network-audit.md) lists every such path. The properties below describe the goal, not the current code.
+```sh
+pnpm install --frozen-lockfile
+pnpm exec vp run build
+node apps/server/dist/bin.mjs
+```
 
-## What it is meant to be
+Open the pairing link printed in the terminal if the browser doesn't open automatically. Add a project folder, choose an agent and send a message. To work without an agent, open a terminal in the project instead. Stop the server with Ctrl+C.
 
-- Nothing leaves the machine unless you point it somewhere. No accounts, no telemetry, no update checks.
-- One long-lived process. Agent sessions hibernate when idle and resume on the next message.
-- A short prompt and a short tool list for agents. Skills, plugins, MCP servers and secrets stay in each agent CLI's own configuration.
-- Claude Code, Codex, OpenCode, Pi and Antigravity, plus any ACP agent started by a local command.
+The server listens on loopback and stores its state in `~/.z3code` by default. Use `--base-dir` to keep a separate installation. [Installation and startup](docs/user/install.md) covers headless use and updates.
 
-## Documents
+## Working with agents
 
-| Document                                      | What it answers                                                                                                        |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| [Specification](docs/z3code/spec.md)          | What the fork removes and adds, and how each claim is checked                                                          |
-| [Network audit](docs/z3code/network-audit.md) | Every outbound request, credential read and sign-in flow found in the upstream source, and what z3code does about each |
-| [Removal map](docs/z3code/removal-map.md)     | Where each removed feature is registered in the code                                                                   |
-| [Privacy guard](PRIVACY.md)                   | The checks every commit to this repository passes                                                                      |
+- [Connect workstations](docs/user/remote-access.md) with **z3connect**. Pair directly, then send a brief to another machine and get the result back in the original thread. You decide whether proposals need a click.
+- [Switch models](docs/user/portable-handoffs.md) and pass earlier replies along as quotes from the original model. [Compare instructions](docs/user/instructions.md) across machines while keeping local notes separate.
+- [Follow a job](docs/user/sessions.md), see what a session is using, or free memory without stopping its jobs. On a Mac laptop, you can also choose to keep working with the lid closed.
+- [Use ego lite](docs/user/ego-lite.md) for browser tasks and inline screenshots. [Connect a task database](docs/user/tasks.md) if you already use `bd`.
+- [Track tokens and latency](docs/user/usage.md). Generated titles and [thinking translation](docs/user/text-generation.md) are opt-in.
+
+## Network and privacy
+
+The app has no hosted relay, product analytics or automatic update checks. The server can reach local services and the destinations you configure. Agents, terminal commands and the browser that an agent drives have their own network access. Read [Privacy](PRIVACY.md) and [Security](SECURITY.md) before granting access to another machine.
+
+[User guide](docs/user/README.md) · [Contributing](CONTRIBUTING.md) · [Specification](docs/z3code/spec.md) · [Network audit](docs/z3code/network-audit.md)
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). The licence covers the source code only. The T3 Code name, logos and icons belong to T3 Tools, Inc. and are being removed from this fork; see [TRADEMARK.md](TRADEMARK.md).
+z3code is an unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code). It is not affiliated with, endorsed by, or maintained by T3 Tools, Inc. The [MIT licence](LICENSE) covers source code, not the upstream [trademarks](TRADEMARK.md).

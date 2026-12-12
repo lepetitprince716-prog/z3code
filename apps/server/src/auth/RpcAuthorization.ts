@@ -15,6 +15,7 @@ import {
   AuthEnvironmentMaintainScope,
   AuthFilesystemReadScope,
   AuthFilesystemWriteScope,
+  AuthInstructionsManageScope,
   AuthDiagnosticsReadScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
@@ -110,6 +111,10 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.scheduledTasksGetWebhookDelivery]: AuthOrchestrationOperateScope,
   [WS_METHODS.tasksBoard]: AuthOrchestrationReadScope,
   [WS_METHODS.tasksSubscribeAssignments]: AuthOrchestrationReadScope,
+  // User-level instruction files live in the home folder; a default paired client cannot read them.
+  [WS_METHODS.instructionsList]: AuthInstructionsManageScope,
+  [WS_METHODS.instructionsRead]: AuthInstructionsManageScope,
+  [WS_METHODS.instructionsInventory]: AuthInstructionsManageScope,
   [WS_METHODS.projectsListEntries]: AuthFilesystemReadScope,
   [WS_METHODS.projectsListIgnoredFiles]: AuthFilesystemReadScope,
   [WS_METHODS.projectsReadFile]: AuthFilesystemReadScope,

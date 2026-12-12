@@ -129,6 +129,7 @@ export const CodexDriver: ProviderDriver<
     } satisfies CodexSettings;
     const sessionCatalog = yield* Ref.make<CodexSessionCatalog | undefined>(undefined);
     const workspaceSnapshots = yield* Ref.make<ReadonlyArray<ServerProviderWorkspaceSnapshot>>([]);
+    const instructionSources = new Map<string, readonly string[]>();
     const orchestrationAdapter = yield* createCodexAdapterV2(
       {
         instanceId,
@@ -140,6 +141,7 @@ export const CodexDriver: ProviderDriver<
       },
       {
         onUsageLimits: (update) => snapshot.applyUsageLimits(update),
+        onInstructionSources: (cwd, files) => instructionSources.set(cwd, files),
         onSessionCatalog: Effect.fn("CodexDriver.onSessionCatalog")(
           function* (cwd, reported, version) {
             yield* Ref.set(sessionCatalog, reported);
@@ -212,6 +214,7 @@ export const CodexDriver: ProviderDriver<
       accentColor,
       enabled,
       snapshot,
+      instructionSourcesForCwd: (cwd) => instructionSources.get(cwd),
       orchestrationAdapter,
       textGeneration,
     } satisfies ProviderInstance;

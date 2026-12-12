@@ -198,6 +198,9 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
                       projectId: project.id,
                       title,
                       modelSelection: target.selection,
+                      ...(target.mcpServerAllowlist && {
+                        mcpServerAllowlist: target.mcpServerAllowlist,
+                      }),
                       runtimeMode,
                       interactionMode: DEFAULT_INTERACTION_MODE,
                       branch,

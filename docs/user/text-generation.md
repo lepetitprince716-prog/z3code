@@ -1,8 +1,10 @@
 # Text generation models
 
-T3 Code uses an LLM to generate thread titles. Configure the default in **Settings → Threads → Text generation model**.
+Thread titles come from the first message, on the workstation. To generate them instead, turn on **Generate thread titles** in **Settings → Threads** and choose the text generation model. You can override the setting for a project.
 
 A dedicated **text generator** can write titles without starting a coding agent for each request.
+
+Without one, Codex, Claude Code, Pi or Antigravity writes the title in a short run, one at a time, that cannot change files and starts none of your MCP servers, hooks or account connectors, including those a plugin brings. Claude Code and Pi also leave out your skills. OpenCode and ACP agents always start with your MCP servers and plugins, so they are not offered for titles; neither is Antigravity while its profile has global hooks, MCP servers or plugins, nor Claude Code on a machine where an administrator manages its MCP servers.
 
 ## Add a text generator
 

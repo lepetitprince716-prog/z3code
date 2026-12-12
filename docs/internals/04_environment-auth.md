@@ -11,7 +11,7 @@ The environment issues its own sessions and enforces their capabilities. See [SE
   carries: a pairing link, an MCP sign-in approval, or a link code from a linked environment.
   Revoking is not capped by the caller's scopes.
 - **Why the default grant includes management scopes.** `terminal:operate` and
-  `orchestration:operate` already grant OS-user execution (which can invoke `t3 auth session issue`),
+  `orchestration:operate` already grant OS-user execution (which can invoke `z3code auth session issue`),
   so withholding access management from the default grant would not be a real boundary.
   Narrower clients receive explicit scopes.
 - **No recoverable secrets in read models.** Only the creation response returns a raw pairing
@@ -21,7 +21,7 @@ The environment issues its own sessions and enforces their capabilities. See [SE
   ticket. HTTP requests, upgrades and renewals must come from that origin. A command-line pairing
   has no page origin.
   DPoP binds tokens to a client proof key; an invalid proof must fail rather than fall back to
-  bearer auth. Plain paired DPoP sessions renew in place so live sockets and Sharing & access rows
+  bearer auth. Plain paired DPoP sessions renew in place so live sockets and authorized client rows
   stay stable.
 - **WebSocket tickets and per-RPC authorization.** Bearer and DPoP clients mint short-lived tickets
   over authenticated HTTP so long-lived tokens never appear in socket URLs. DPoP RPC tickets stay
@@ -30,6 +30,11 @@ The environment issues its own sessions and enforces their capabilities. See [SE
 - **Endpoint credentials need `providers:manage`.** Testing a draft text generator with an API key
   environment variable requires this grant in addition to `settings:write`. The caller chooses
   where the server sends the key.
+- **Instruction files need `instructions:manage`, which no default grant carries.** The
+  Instructions page reads and writes files in the home folder, so a paired client gets it only
+  when ticked; the startup pairing link and the reusable dev credential carry it. A client with
+  `terminal:operate` can still reach those files through a shell, so the scope keeps the page
+  from being a default path rather than drawing a hard boundary.
 - **Project scripts need `orchestration:operate`.** The host runs a saved project script itself,
   on worktree creation and on settle, so saving one needs `orchestration:operate` on top of
   `settings:write`, whether it arrives in a settings patch or a project update.
@@ -46,14 +51,14 @@ The environment issues its own sessions and enforces their capabilities. See [SE
   a runtime-mode ceiling rather than raw scopes. Every non-`/mcp` HTTP and WebSocket route rejects
   `mcp-client` sessions. Every MCP tool must statically declare its access level in
   [`McpToolAccess.ts`](../../apps/server/src/mcp/McpToolAccess.ts), and thread-only tools must still
-  refuse outside callers in handlers—hiding from tool listings is only discovery.
+  refuse outside callers in handlers. Hiding from tool listings is only discovery.
 - **Workstation links prove possession on each request.** A link binds its MCP session to a
   fresh P-256 key during code exchange. The sending workstation keeps that key with the token
   in its secret store and signs each handshake, tool call and revocation for the selected address.
   A link saved without a key requires pairing again. Plain HTTP does not protect the pairing
   code or the contents of a conversation from someone on the network.
 - **A project's worktree layout commands run only as a person approved them.** The commands come
-  from the project folder's `t3.json` and run as the server's OS user, so each runs only after a
+  from the project folder's project configuration and run as the server's OS user, so each runs only after a
   client session holding `terminal:operate` approved its exact text for that project.
   [`TaskFolders`](../../apps/server/src/workspace/TaskFolders.ts) is the only place they run and
   checks the approval and who asked at every run. Recording an approval is a
@@ -68,9 +73,9 @@ The environment issues its own sessions and enforces their capabilities. See [SE
 
 ### Reusable dev credential
 
-Web development servers can accept a fixed `T3CODE_DEV_AUTH_TOKEN` across worktrees and ports on one
+Web development servers can accept a fixed `Z3CODE_DEV_AUTH_TOKEN` across worktrees and ports on one
 hostname (see the [development runbook](../operations/00_development.md#reusable-dev-credential)). It
-grants administrative access and is ignored by desktop and non-development servers.
+grants administrative access and is ignored by non-development servers.
 
 Each environment hashes the value into its own database record and keeps independent SQLite state,
 signing keys, and revocation state. Normal credentials always take precedence: a rejected normal

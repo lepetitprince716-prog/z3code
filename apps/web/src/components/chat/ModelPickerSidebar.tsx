@@ -22,7 +22,7 @@ function describeUnavailableInstance(
   if ((!entry.enabled && entry.isAvailable) || entry.status === "disabled") {
     return resolve(msg`${{ label }}: Disabled in settings.`);
   }
-  if (entry.status === "ready" && entry.isAvailable) {
+  if ((entry.status === "ready" || entry.snapshot.awaitingFirstCheck) && entry.isAvailable) {
     return label;
   }
   const message = entry.snapshot.message?.trim();

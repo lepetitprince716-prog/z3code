@@ -7,10 +7,10 @@ Rules for writing tests, and for asking for them in review.
 - **Proof is not a permanent test.** Every fix needs proof recorded in the PR's Verification section: a repro command, a temporary test, a scenario run, a runtime trace, or before/after captures. Delete temporary proof tests before committing unless they clear the keep bar below. Zero new tests is a valid, expected outcome for narrow fixes.
 - **Keep bar.** Commit a new test (or table row) only when **both** are true:
   1. It catches a realistic regression that TypeScript, schemas, lint, and existing tests miss.
-  2. Normal users would hit it and we would drop work to hotfix it — **or** it guards a high-consequence area: security/permissions/secrets, data loss/corruption, stuck/lost runs, protocol correctness, migrations, git/worktree safety, or a documented perf/budget guard.
+  2. Normal users would hit it and we would drop work to hotfix it, **or** it guards a high-consequence area: security/permissions/secrets, data loss/corruption, stuck/lost runs, protocol correctness, migrations, git/worktree safety, or a documented perf/budget guard.
 - **Leave out:** what types or schemas already guarantee, trivial logic, smoke runs, mock-call mirrors, callback wiring, props rendered to static markup, exotic edges (rare Unicode/encodings, symlink swaps with harmless outcomes, multi-way races with harmless fallbacks), UI cosmetic/copy/ordering/threshold/focus/scroll-hide tweaks, one-off typo or null guards, dev/CI tooling scripts, and redundant `.each` rows taking the same branch as a kept row.
 - **Backend changes** to orchestration, persistence, auth, git/worktree safety, or provider protocol main flows ship with focused tests.
-- **Extend before you add.** When an existing test or table covers the behavior, add a row or assertion there instead of a new `it`. Almost never create a new standalone test file for a single bug fix (especially `*.browser.test.*`). Test at one layer—the lowest one that fails on `main`—and when a shared helper fixes several call sites, test one representative caller instead of repeating the case in wrappers or across web and mobile.
+- **Extend before you add.** When an existing test or table covers the behavior, add a row or assertion there instead of a new `it`. Almost never create a new standalone test file for a single bug fix (especially `*.browser.test.*`). Test at one layer (the lowest one that fails on the base branch) and when a shared helper fixes several call sites, test one representative caller instead of repeating the case in every wrapper.
 - **Browser tests are expensive.** Add a browser test only when the behavior clears the keep bar above **and** needs a real browser (real workers or a critical component wired to its hooks). Logic a component calls gets a unit test beside it (`*.logic.test.ts`). A browser test file spends seconds in CI loading its module graph before its first test runs; a unit test takes milliseconds. Purely visual, layout, threshold, scroll-hide, or focus polish gets before/after captures as proof and no test.
 - **In review:** a reviewer asking for a test must name the realistic future regression and why existing checks miss it. Never request tests for exotic edges, cosmetic/focus/threshold tweaks, or optional review-finding nits (authors may decline optional coverage nits). Flag any new test that fails the rules above and name the fix: delete it, fold it into an existing case or table, keep one layer, or move pure logic out of a browser test.
 
@@ -47,28 +47,30 @@ Rules for writing tests, and for asking for them in review.
 
 ## Scenarios
 
-Scenarios are [e2e](https://e2e.com/docs) tests in [`scripts/scenarios`](../../scripts/scenarios) (`*.e2e.ts`) that drive the real app (server, HTTP/WS, web browser or pooled iOS simulator) using the free `Replay (dev)` agent. Use one as real-app proof for a user-reproducible bug fix:
+Scenarios are [e2e](https://e2e.com/docs) tests in [`scripts/scenarios`](../../scripts/scenarios) (`*.e2e.ts`) that drive the real app (server, HTTP/WS, web browser) using the free `Replay (dev)` agent. Use one as real-app proof for a user-reproducible bug fix:
 
 ```sh
 vp run scenarios                                                  # run all
-vp run scenarios:prove scripts/scenarios/<name>.e2e.ts --base main --upload-command "ghdrop upload"
+vp run scenarios:prove scripts/scenarios/<name>.e2e.ts --base z3code
 ```
 
-- One test per file (`WEB` from `./t3.ts` or `IOS` from `./t3-mobile.ts`). Seed projects and threads via `t3.project` / `t3.thread` before calling `t3.open(...)` so the app does not land on first-run setup.
+- One test per file (`WEB` from `./t3.ts`). Seed projects and threads via `t3.project` / `t3.thread` before calling `t3.open(...)` so the app does not land on first-run setup.
 - In web scenarios, navigate directly with `t3.open(thread)` or `t3.open("/settings/...")` unless the scenario exercises sidebar navigation.
 - Put `expect` assertions only on the behavior the bug breaks, and take `app.screenshot("label")` where the bug shows so `scenarios:prove` pairs base and head captures. Never call `agent.act` or `agent.assert` (no model is configured).
 - The app starts with a minimal env (`PATH`, `HOME`, temp dir); pass extra env vars via `T3_SCENARIO_INHERIT_ENV='VAR,PREFIX_*'`. Run one scenario run at a time per checkout.
-- `scenarios:prove` exits `0` only when the test fails on base and passes on head (`1` = did not prove, `2` = app failed to start, `3` = scenario failed before its assertion). iOS scenarios lease a Simlock simulator and require `SIMLOCK_AGENT_DEVICE_URL` and `AGENT_DEVICE_DAEMON_AUTH_TOKEN`.
-- Scenarios cannot cover desktop shell/IPC, Android, provider-specific protocol behavior (replay speaks generic ACP), or timing/perf regressions.
+- `scenarios:prove` exits `0` only when the test fails on base and passes on head (`1` = did not prove, `2` = app failed to start, `3` = scenario failed before its assertion).
+- A replay scenario cannot prove provider-specific protocol behavior or performance: it speaks generic ACP and runs with test data.
 
 ## Run-time egress check
 
-[`scripts/egress-check/run.ts`](../../scripts/egress-check/run.ts) is the run-time test from the [specification](../z3code/spec.md#how-it-is-enforced). It starts the built server in a Linux network namespace whose only way out drops and counts every packet, with a DNS receiver and a proxy listener on the namespace's loopback. It then drives the server over HTTP and WebSocket: a project, a thread in a new worktree, one replay turn and a minute of idle. It fails on any counted packet, DNS query, proxy connection, guard refusal, error-level server log record, failed step or abnormal exit.
+[`scripts/egress-check/run.ts`](../../scripts/egress-check/run.ts) tests the [network policy](../z3code/spec.md#how-it-is-enforced) in a Linux network namespace. It drops and counts outbound packets, records DNS and proxy requests, and drives two built servers over HTTP and WebSocket.
+
+The first case opens a project, starts a worktree thread, completes a replay turn and leaves the server idle for a minute. The second pairs a workstation at a non-loopback address, sends one task and reads its result. A separate probe checks that the guard still refuses an unconfigured private address. Unexpected traffic, guard refusals during normal use, error logs and abnormal exits fail the run.
 
 ```sh
 vp run build
 node scripts/egress-check/run.ts                 # Linux with passwordless sudo, iproute2 and nftables
-node scripts/egress-check/run.ts --no-namespace  # any system: only the driver and the guard's refusals
+node scripts/egress-check/run.ts --no-namespace  # loopback only, without packet accounting
 ```
 
 - A red run lists each failed condition with its records: the address, protocol and port of a counted packet, the name a query asked for, the first lines of a proxy connection, or the guard's refusal with its call site. The end of the server log follows. Each system command is printed with a `+ sudo` prefix.

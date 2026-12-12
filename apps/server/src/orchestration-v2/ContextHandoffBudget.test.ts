@@ -23,6 +23,7 @@ import {
   handoffCoverage,
   historyCost,
   historyResponseItems,
+  renderHistory,
   limitCommandOutput,
   selectHistory,
   historicalMessage,
@@ -74,6 +75,27 @@ const messages = [
   message("item:one", "user", "Preserve every line.\n\n  And this indentation.\n"),
   message("item:two", "assistant", "Partial work: 日本語 🧪 مرحبا\n" + "x".repeat(600)),
 ];
+it("quotes prior agents as records in native and inline history, never as the reader's own replies", () => {
+  const foreign = {
+    ...message("item:foreign", "assistant", "Aye, Captain!\nBuild passed."),
+    author: { providerInstanceId: ProviderInstanceId.make("review"), model: "review-small" },
+  };
+  const selected = selectHistory({
+    messages: [foreign, ...messages],
+    coverage: "Previous thread.",
+    budget: 16_000,
+  });
+  const native = historyResponseItems(selected.messages, selected.context);
+  assert.isTrue(
+    native.every((item) => item.role === "user" && item.content[0]?.type === "input_text"),
+  );
+  const inline = renderHistory(selected.messages, selected.context);
+  assert.equal(native.map((item) => item.content[0]?.text).join("\n\n"), inline);
+  assert.include(inline, "Keep your own style");
+  assert.include(inline, "quoted from review/review-small");
+  assert.include(inline, foreign.text);
+  assert.include(inline, messages[1]!.text);
+});
 const handoff: OrchestrationV2ContextHandoff = {
   id: ContextHandoffId.make("handoff:one"),
   threadId,

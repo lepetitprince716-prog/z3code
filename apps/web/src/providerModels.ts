@@ -58,14 +58,7 @@ export function formatProviderDriverKindLabel(provider: ProviderDriverKind): str
     .replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
-export function getProviderModels(
-  providers: ReadonlyArray<ServerProvider>,
-  provider: ProviderDriverKind,
-): ReadonlyArray<ServerProviderModel> {
-  return getProviderSnapshot(providers, provider)?.models ?? [];
-}
-
-function getProviderSnapshot(
+export function getProviderSnapshot(
   providers: ReadonlyArray<ServerProvider>,
   provider: ProviderDriverKind,
 ): ServerProvider | undefined {
@@ -124,7 +117,7 @@ export function getDefaultServerModel(
   providers: ReadonlyArray<ServerProvider>,
   provider: ProviderDriverKind,
 ): string {
-  const models = getProviderModels(providers, provider);
+  const models = getProviderSnapshot(providers, provider)?.models ?? [];
   return (
     models.find((model) => model.isDefault && !model.isCustom)?.slug ??
     models.find((model) => !model.isCustom)?.slug ??

@@ -25,6 +25,18 @@ const nameOf = (entry: ServerProvider) => entry.displayName ?? entry.driver;
 const names = (entries: ReadonlyArray<ServerProvider>) => entries.map(nameOf);
 
 describe("groupWelcomeAgents", () => {
+  it("keeps an unchecked ACP agent distinct from one that needs configuration", () => {
+    const acp = provider("Agent", {
+      driver: ProviderDriverKind.make("acpRegistry"),
+      installed: false,
+      status: "warning",
+      auth: { status: "unknown" },
+    });
+    const pending = { ...acp, awaitingFirstCheck: true };
+    expect(groupWelcomeAgents([pending], undefined, nameOf).checking).toBe(true);
+    expect(groupWelcomeAgents([acp], undefined, nameOf).checking).toBe(false);
+  });
+
   it("lists agents on the computer by state, then name, and everything else by name", () => {
     const groups = groupWelcomeAgents(
       [

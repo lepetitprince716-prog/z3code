@@ -1,12 +1,12 @@
+# Paths that z3code removed from upstream. `node scripts/check-removed-paths.ts`
+# fails when a tracked file matches one of them, which is how an upstream merge
+# that brings a removed feature back gets noticed.
 #
 # One entry per line. An entry ending in "/" covers everything below that
-# Paths that z3code removed from upstream. `node scripts/check-removed-paths.ts`
 # directory, and an entry ending in "*" covers every path that starts with the
-# fails when a tracked file matches one of them, which is how an upstream merge
-# in the same change.
-# its version; any other entry names one file. Add the paths a removal deletes
 # text before it, which is how a patch for a removed package is listed whatever
-# that brings a removed feature back gets noticed.
+# its version; any other entry names one file. Add the paths a removal deletes
+# in the same change.
 .agents/skills/contribution-triage/
 .agents/skills/launch-video/
 .agents/skills/test-t3-mobile/
@@ -505,6 +505,8 @@ apps/server/src/telemetry/ProviderDimensions.ts
 apps/server/src/telemetry/ProviderUsageAnalytics.test.ts
 apps/server/src/telemetry/ProviderUsageAnalytics.ts
 apps/server/src/testUtils/managedServiceEnv.setup.ts
+apps/server/src/textGeneration/OpenCode2TextGeneration.fixture.ts
+apps/server/src/textGeneration/OpenCode2TextGeneration.test.ts
 apps/server/src/textGeneration/TextGenerationPresets.ts
 apps/server/src/textGeneration/ThreadTitleLinks.test.ts
 apps/server/src/textGeneration/ThreadTitleLinks.ts
@@ -612,6 +614,9 @@ apps/web/src/components/GitActionsControl.logic.ts
 apps/web/src/components/GitActionsControl.tsx
 apps/web/src/components/GitHubStarPrompt.test.ts
 apps/web/src/components/GitHubStarPrompt.tsx
+apps/web/src/components/HistorySwipeNavigation.browser.test.tsx
+apps/web/src/components/HistorySwipeNavigation.test.ts
+apps/web/src/components/HistorySwipeNavigation.tsx
 apps/web/src/components/HostedEmptyState.tsx
 apps/web/src/components/InstallT3Commands.tsx
 apps/web/src/components/ManagedPolicy.tsx
@@ -622,6 +627,7 @@ apps/web/src/components/ProviderUpdatesAction.browser.test.tsx
 apps/web/src/components/ProviderUpdatesAction.tsx
 apps/web/src/components/PullRequestContextDetails.tsx
 apps/web/src/components/PullRequestThreadDialog.tsx
+apps/web/src/components/QuitHoldOverlay.tsx
 apps/web/src/components/ReopenClosedViewShortcut.browser.test.tsx
 apps/web/src/components/RightPanelResizeHandle.tsx
 apps/web/src/components/SavedViewsMenu.browser.test.tsx
@@ -633,6 +639,7 @@ apps/web/src/components/StartTruncatedPath.tsx
 apps/web/src/components/T3AppIcon.tsx
 apps/web/src/components/T3Wordmark.tsx
 apps/web/src/components/ThreadLinkPicker.tsx
+apps/web/src/components/ThreadPopoutHost.tsx
 apps/web/src/components/ThreadStatusIndicators.linkedPr.browser.test.tsx
 apps/web/src/components/ThreadStatusIndicators.test.ts
 apps/web/src/components/auth/ApproveAgentSurface.tsx
@@ -677,6 +684,8 @@ apps/web/src/components/chat/VoiceInputSetup.browser.test.tsx
 apps/web/src/components/chat/VoiceInputSetup.tsx
 apps/web/src/components/chat/composerMentionDrag.test.ts
 apps/web/src/components/chat/composerMentionDrag.ts
+apps/web/src/components/chat/folderDrop.test.ts
+apps/web/src/components/chat/folderDrop.ts
 apps/web/src/components/chat/guestShareAvailability.ts
 apps/web/src/components/chat/guestShareDialogState.ts
 apps/web/src/components/chat/mcpAppDocumentLink.ts
@@ -710,6 +719,10 @@ apps/web/src/components/cloud/HostRequests.tsx
 apps/web/src/components/cloud/RelayClientInstallDialog.tsx
 apps/web/src/components/cloud/TunnelUsage.tsx
 apps/web/src/components/cloud/cloudEnvironmentConnectionPresentation.ts
+apps/web/src/components/desktop/DesktopAppActivationCoordinator.tsx
+apps/web/src/components/desktop/DesktopWebLinkCoordinator.browser.test.tsx
+apps/web/src/components/desktop/DesktopWebLinkCoordinator.tsx
+apps/web/src/components/desktop/RunningThreadKeepAlive.tsx
 apps/web/src/components/desktop/SnapShotCoordinator.browser.test.ts
 apps/web/src/components/desktop/SnapShotCoordinator.tsx
 apps/web/src/components/desktop/SnapShotShortcutKeys.tsx
@@ -911,6 +924,7 @@ apps/web/src/components/settings/CatalogCombobox.tsx
 apps/web/src/components/settings/ChatGptAccountPicker.tsx
 apps/web/src/components/settings/ChatGptConnectionButton.tsx
 apps/web/src/components/settings/ChatGptWelcomeCoordinator.tsx
+apps/web/src/components/settings/CliCommandSettingsRow.tsx
 apps/web/src/components/settings/CloudVoiceConfiguration.browser.test.tsx
 apps/web/src/components/settings/CloudVoiceConfiguration.tsx
 apps/web/src/components/settings/CodexSetupSection.logic.test.ts
@@ -925,6 +939,7 @@ apps/web/src/components/settings/IntegrationsSettings.tsx
 apps/web/src/components/settings/IntervalSecondsField.tsx
 apps/web/src/components/settings/IssueTrackerSettings.tsx
 apps/web/src/components/settings/LoadBalancingSettings.tsx
+apps/web/src/components/settings/LocalEnvironmentSetting.tsx
 apps/web/src/components/settings/MicrophoneOrderList.tsx
 apps/web/src/components/settings/MicrophoneTest.tsx
 apps/web/src/components/settings/MobileAppSettingsRow.tsx
@@ -1010,17 +1025,26 @@ apps/web/src/components/ui/portal-container.ts
 apps/web/src/components/ui/preview-card.tsx
 apps/web/src/components/usage/UsageAccessReads.tsx
 apps/web/src/components/workflows/
+apps/web/src/connection/desktopLocal.test.ts
+apps/web/src/connection/desktopLocal.ts
+apps/web/src/connection/platform.test.ts
+apps/web/src/connection/useDesktopLocalBootstraps.ts
+apps/web/src/desktopAppActivation.test.ts
+apps/web/src/desktopAppActivation.ts
 apps/web/src/desktopFrontend.test.ts
 apps/web/src/diffFileActions.test.ts
 apps/web/src/diffFileActions.ts
 apps/web/src/diffPanelStore.test.ts
 apps/web/src/diffPanelStore.ts
+apps/web/src/env.ts
+apps/web/src/environments/primary/desktopAuth.ts
 apps/web/src/epubPreviewMain.tsx
 apps/web/src/guestPage.ts
 apps/web/src/hooks/useAddProjectTargets.ts
 apps/web/src/hooks/useHtmlRenderTheme.ts
 apps/web/src/hooks/useIntentTarget.ts
 apps/web/src/hooks/useLoadBalancedEnvironment.ts
+apps/web/src/hooks/useOpenLocalWorkspace.ts
 apps/web/src/hooks/useOpenPanelPullRequestUrl.ts
 apps/web/src/hooks/usePullRequestChecksRefresh.ts
 apps/web/src/hooks/usePullRequestLinking.ts
@@ -1041,6 +1065,7 @@ apps/web/src/i18n/translations/sv.json
 apps/web/src/legalLinks.ts
 apps/web/src/lib/addProjectToMachine.test.ts
 apps/web/src/lib/addProjectToMachine.ts
+apps/web/src/lib/desktopPasteAsText.ts
 apps/web/src/lib/desktopSnapShot.ts
 apps/web/src/lib/diffCollapse.ts
 apps/web/src/lib/diffFileContents.test.ts
@@ -1063,6 +1088,8 @@ apps/web/src/lib/triageTarget.ts
 apps/web/src/lib/turnDiffTree.test.ts
 apps/web/src/lib/turnDiffTree.ts
 apps/web/src/linkedThreadSurface.ts
+apps/web/src/localEnvironment.ts
+apps/web/src/navigationHistory.ts
 apps/web/src/onboarding/welcomeSetup.logic.test.ts
 apps/web/src/onboarding/welcomeSetup.logic.ts
 apps/web/src/openVsxThemes.browser.test.ts
@@ -1093,10 +1120,12 @@ apps/web/src/routes/connect.tsx
 apps/web/src/routes/guest.tsx
 apps/web/src/speech/
 apps/web/src/state/connectMcpApproval.ts
+apps/web/src/state/desktopCliCommand.ts
 apps/web/src/state/desktopNetworkAccess.ts
 apps/web/src/state/desktopSnapShot.ts
 apps/web/src/state/desktopSshHosts.ts
 apps/web/src/state/desktopUpdate.ts
+apps/web/src/state/desktopWslState.ts
 apps/web/src/state/device.browser.test.tsx
 apps/web/src/state/device.test.ts
 apps/web/src/state/device.ts
@@ -1123,10 +1152,15 @@ apps/web/src/state/sourceControl.ts
 apps/web/src/state/sourceControlActions.test.ts
 apps/web/src/state/sourceControlActions.ts
 apps/web/src/state/threadHandoff.ts
+apps/web/src/state/threads.test.ts
 apps/web/src/state/usePullRequestStack.ts
 apps/web/src/state/waitForQuerySettled.test.ts
 apps/web/src/state/waitForQuerySettled.ts
 apps/web/src/threadDetailsExpandedStore.ts
+apps/web/src/threadPopoutStore.ts
+apps/web/src/useNativeFileDrag.ts
+apps/web/src/wslPaths.test.ts
+apps/web/src/wslPaths.ts
 apps/web/test/fixtures/usage-limits-hub/
 apps/web/vercel.ts
 apps/web/vite/desktopFrontend.ts
@@ -1337,6 +1371,8 @@ packages/contracts/src/acpRegistry.test.ts
 packages/contracts/src/browserImport.ts
 packages/contracts/src/browserProfile.ts
 packages/contracts/src/checkpointDiff.ts
+packages/contracts/src/desktopAppActivation.ts
+packages/contracts/src/desktopBrowser.ts
 packages/contracts/src/device.test.ts
 packages/contracts/src/device.ts
 packages/contracts/src/guestShare.test.ts
@@ -1369,6 +1405,7 @@ packages/provider-acp-registry/src/server/auth.test.ts
 packages/provider-acp-registry/src/server/auth.ts
 packages/provider-acp-registry/src/server/authenticationState.test.ts
 packages/provider-acp-registry/src/server/authenticationState.ts
+packages/provider-acp-registry/src/server/textGeneration.ts
 packages/provider-core/src/server/ProviderLatestVersions.test.ts
 packages/provider-core/src/server/ProviderLatestVersions.ts
 packages/provider-core/src/server/auth.ts
@@ -1387,9 +1424,12 @@ packages/provider-muse/
 packages/provider-opencode/src/server/openCode2Catalog.test.ts
 packages/provider-opencode/src/server/openCode2Catalog.ts
 packages/provider-opencode/src/server/probeResponses.fixture.ts
+packages/provider-opencode/src/server/textGeneration.test.ts
+packages/provider-opencode/src/server/textGeneration.ts
 packages/provider-opencode/src/server/usageLimits.ts
 packages/provider-opencode/src/server/v2/OpenCode2Service.test.ts
 packages/provider-opencode/src/server/v2/OpenCode2Service.ts
+packages/provider-opencode/src/server/v2/textGeneration.ts
 packages/provider-opencode/src/server/v2/usageLimits.ts
 packages/secret-provider-core/
 packages/secret-provider-definitions/

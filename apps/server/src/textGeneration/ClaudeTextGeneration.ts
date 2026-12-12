@@ -35,6 +35,7 @@ import {
   hasClaudeManagedMcpConfig,
   makeClaudeEnvironment,
 } from "../provider/Drivers/ClaudeHome.ts";
+import { readClaudePluginSettings } from "../provider/Drivers/ClaudeSkills.ts";
 import { readClaudeLaunchArgSettings } from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import { resolveAttachmentPath } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
@@ -181,6 +182,14 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
     TextGenerationError,
     S["DecodingServices"] | Scope.Scope
   > {
+    // An administrator's managed-mcp.json starts its servers in every run and rejects --strict-mcp-config.
+    if (yield* hasClaudeManagedMcpConfig()) {
+      return yield* new TextGenerationError({
+        operation,
+        detail:
+          "Claude Code starts this machine's managed MCP servers in every run, so it cannot generate text without them. Choose another text generation model in Settings → Providers.",
+      });
+    }
     // One fixed folder: Claude Code keeps a ~/.claude/projects entry for every cwd it runs in.
     const titleDirectory = path.join(serverConfig.providerStatusCacheDir, "claude-title");
     const workingDirectory =
@@ -239,9 +248,27 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
         (cause) => new TextGenerationError({ operation, detail: cause.message, cause }),
       ),
     );
+    const plugins = yield* readClaudePluginSettings(
+      claudeSettings,
+      workingDirectory,
+      claudeEnvironment,
+    ).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, path),
+    );
+    const pluginNames = [
+      ...plugins.keys(),
+      ...Object.keys(launchArgSettings?.enabledPlugins ?? {}),
+    ];
     const settings = {
       ...launchArgSettings,
+      // Claude merges plugin maps by name; passing an empty map still loads user plugins.
+      enabledPlugins: Object.fromEntries(pluginNames.map((id) => [id, false])),
+      env: { ...launchArgSettings?.env, CLAUDE_CODE_PLUGIN_DIRS: "" },
       disableAllHooks: true,
+      disableClaudeAiConnectors: true,
+      syncClaudeAiPlugins: false,
+      syncClaudeAiSkills: false,
       ...(typeof thinking === "boolean" ? { alwaysThinkingEnabled: thinking } : {}),
       ...(fastMode ? { fastMode: true } : {}),
       ...(typeof ultracode === "boolean" ? { ultracode } : {}),
@@ -272,7 +299,6 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
     ) {
       const streamJson = withImages && imageStdin !== undefined;
       const stdin = streamJson ? imageStdin : prompt;
-      const managedMcpConfig = yield* hasClaudeManagedMcpConfig();
       const spawnCommand = yield* resolveSpawnCommand(
         claudeSettings.binaryPath || "claude",
         [
@@ -291,8 +317,7 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
           "",
           "--disable-slash-commands",
           ...(noSessionPersistence ? [NO_SESSION_PERSISTENCE] : []),
-          // managed-mcp.json already isolates servers and makes Claude reject this flag.
-          ...(managedMcpConfig ? [] : ["--strict-mcp-config"]),
+          "--strict-mcp-config",
           "--permission-mode",
           "dontAsk",
         ],

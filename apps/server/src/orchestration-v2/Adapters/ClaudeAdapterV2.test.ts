@@ -3504,7 +3504,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     );
   });
 
-  // Frames follow the shapes Claude Code 2.1.337 writes for Code Mode; no recorded session yet.
   describe("ClaudeAdapterV2 Code Mode sessions", () => {
     const codeModeSettings = { ...DEFAULT_CLAUDE_SETTINGS, codeMode: true };
     const readOnlyPolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
@@ -3703,6 +3702,66 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       }).pipe(Effect.scoped, Effect.provide(layers)),
     );
 
+    it.effect("shows a Code Mode script delivered only through PostToolUse, once", () =>
+      Effect.gen(function* () {
+        const harness = yield* makeWakeHarnessWithOptions({ settings: codeModeSettings });
+        yield* startTurn(harness, "attempt-code-mode-hook");
+        yield* harness.offerAndWait(init("code-mode-hook-init", ["Read", "Bash"]));
+        const hook = harness.getOpenedOptions()?.hooks?.PostToolUse?.[0]?.hooks[0];
+        assert.isDefined(hook);
+        const code = "console.log((await tools.mcp__z3code__thread_list({})).threads.length)";
+        const finish = (id: string, response: Record<string, string>) =>
+          Effect.promise(() =>
+            hook!(
+              {
+                hook_event_name: "PostToolUse",
+                tool_name: "REPL",
+                tool_input: { code, description: "Count threads" },
+                tool_use_id: id,
+                tool_response: { code, stderr: "", stdout: "", ...response },
+                session_id: WAKE_NATIVE_SESSION,
+                duration_ms: 200,
+                transcript_path: "/tmp/transcript.jsonl",
+                cwd: "/workspace",
+              },
+              id,
+              { signal: new AbortController().signal },
+            ),
+          );
+        yield* finish("script-1", { error: "Missing function" });
+        yield* finish("script-2", { stdout: "2\n" });
+        yield* finish("script-2", { stdout: "2\n" });
+        yield* Queue.offer(
+          harness.sdkMessages,
+          makeResultFrame({ uuid: "code-mode-hook-result", result: "Two." }),
+        );
+        yield* Queue.take(harness.terminalReceipts);
+        const notices = codeModeNotices(harness.events);
+        assert.deepEqual(
+          notices.map((item) => item.codeMode?.state),
+          ["unconfirmed", "active"],
+        );
+        assert.equal(notices[0]?.id, notices[1]?.id);
+        const scripts = harness.events.flatMap((event) =>
+          event.type === "turn_item.updated" &&
+          event.turnItem.type === "dynamic_tool" &&
+          event.turnItem.toolName === "REPL"
+            ? [event.turnItem]
+            : [],
+        );
+        assert.deepEqual(
+          scripts.map((item) => item.status),
+          ["failed", "completed"],
+        );
+        assert.deepEqual(
+          scripts.map((item) => item.output),
+          ["Missing function", "2\n"],
+        );
+        assert.deepEqual(scripts[1]?.input, { code, description: "Count threads" });
+        assert.equal(scripts[1]?.title, "Count threads");
+      }).pipe(Effect.scoped, Effect.provide(layers)),
+    );
+
     it.effect("does not call Code Mode on when init does not show it", () =>
       Effect.gen(function* () {
         const harness = yield* makeWakeHarnessWithOptions({ settings: codeModeSettings });
@@ -3729,6 +3788,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         assert.isFalse(ClaudeAdapterV2.claudeQueryRequestsCodeMode(options));
         assert.deepEqual(options.tools, [...ClaudeAdapterV2.CLAUDE_READ_ONLY_ALLOWED_TOOLS]);
         assert.isUndefined(options.hooks?.PreToolUse);
+        assert.isUndefined(options.hooks?.PostToolUse);
         yield* harness.offerAndWait(init("code-mode-off-init", ["Read", "Glob", "Grep"]));
         yield* Queue.offer(
           harness.sdkMessages,

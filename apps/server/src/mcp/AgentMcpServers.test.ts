@@ -96,7 +96,7 @@ it.effect("lists a server several agents share once, with each file", () =>
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const home = yield* fs.makeTempDirectoryScoped();
-    const notes = { command: "notes-mcp", args: [] };
+    const notes = { command: "notes-mcp", args: ["private-argument"] };
     yield* fs.writeFileString(
       path.join(home, ".claude.json"),
       JSON.stringify({ mcpServers: { notes, old: { type: "sse", url: "https://old.example" } } }),
@@ -107,10 +107,18 @@ it.effect("lists a server several agents share once, with each file", () =>
       `{ // mine\n "mcpServers": ${JSON.stringify({ notes })} }`,
     );
     const agentServers = yield* AgentMcpServers.AgentMcpServers;
-    const { servers } = yield* agentServers.list.pipe(
-      Effect.provideService(HostProcess.HomeDirectory, home),
-      Effect.provideService(HostProcess.Environment, {}),
+    const { servers } = yield* agentServers
+      .list()
+      .pipe(
+        Effect.provideService(HostProcess.HomeDirectory, home),
+        Effect.provideService(HostProcess.Environment, {}),
+      );
+    const clients = AgentMcpServers.clientInventory({ servers });
+    assert.deepStrictEqual(
+      clients.servers.map((server) => server.transportKind),
+      ["stdio", "sse"],
     );
+    assert.notMatch(JSON.stringify(clients), /notes-mcp|private-argument|old\.example/);
     assert.deepStrictEqual(
       servers.map(({ name, unsupported, sources }) => ({ name, unsupported, sources })),
       [
@@ -142,6 +150,69 @@ it.effect("lists a server several agents share once, with each file", () =>
           ],
         },
       ],
+    );
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(AgentMcpServers.layer.pipe(Layer.provideMerge(NodeServices.layer))),
+  ),
+);
+
+it.effect("includes only the selected checkout's MCP files and keeps their contents local", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const home = yield* fs.makeTempDirectoryScoped();
+    const root = path.join(home, "notebook");
+    const lamp = { command: "private-command", args: ["private-argument"] };
+    yield* fs.makeDirectory(path.join(root, ".codex"), { recursive: true });
+    yield* fs.writeFileString(
+      path.join(home, ".claude.json"),
+      JSON.stringify({
+        projects: {
+          [root]: { mcpServers: { lamp } },
+          [path.join(home, "other")]: { mcpServers: { unrelated: lamp } },
+        },
+      }),
+    );
+    yield* fs.writeFileString(
+      path.join(root, ".mcp.json"),
+      JSON.stringify({ mcpServers: { lamp } }),
+    );
+    yield* fs.writeFileString(
+      path.join(root, ".codex", "config.toml"),
+      '[mcp_servers.notes]\nurl="https://private.example/mcp"\nenabled=false',
+    );
+    const inventory = yield* AgentMcpServers.AgentMcpServers;
+    const read = (cwd?: string) =>
+      inventory
+        .list(cwd)
+        .pipe(
+          Effect.provideService(HostProcess.HomeDirectory, home),
+          Effect.provideService(HostProcess.Environment, {}),
+          Effect.map(AgentMcpServers.clientInventory),
+        );
+    const selected = yield* read(root);
+    assert.deepStrictEqual(
+      selected.servers.map((server) => server.name),
+      ["lamp", "notes"],
+    );
+    assert.deepStrictEqual(
+      selected.servers[0]?.sources.map((source) => source.file),
+      ["~/.claude.json", "~/notebook/.mcp.json"],
+    );
+    assert.deepStrictEqual(selected.servers[1]?.sources, [
+      {
+        agent: "Codex",
+        driver: ProviderDriverKind.make("codex"),
+        file: "~/notebook/.codex/config.toml",
+        project: "~/notebook",
+        disabled: true,
+      },
+    ]);
+    assert.notMatch(JSON.stringify(selected), /private-command|private-argument|private\.example/);
+    assert.deepStrictEqual(
+      (yield* read()).servers.map((server) => server.name),
+      ["lamp", "unrelated"],
     );
   }).pipe(
     Effect.scoped,

@@ -1,72 +1,25 @@
-# FAQ
+# Frequently asked questions
 
-## Is T3 Code a harness?
+## Do I need another account?
 
-No. A harness turns an LLM into an agent (tools, execution loop, and results)—like Claude Code's Agent SDK or Codex App Server. T3 Code drives those harnesses through one fast interface; it does not work without at least one installed agent.
+No. Sign in with the [agent CLI](./README.md#agents) you plan to use. The browser pairs with your workstation. The agent can still use a subscription or incur charges from its provider.
 
-Bring your own: Claude Code, Codex, OpenCode, Google Antigravity, Pi, or any [ACP agent](./providers-acp.md). See [Provider setup](./install.md#providers). (Longer read: [What is a harness?](https://t3.gg/blog/post/what-is-a-harness))
+## Why hasn't z3code found my CLI?
 
-## Why use T3 Code instead of Claude Code or the Codex app?
+Open **Settings → Providers** and check it on the workstation running the project. If the server's path differs from your terminal's, set the executable path in the provider instance. A successful version check doesn't establish that the account can run a particular model.
 
-- **Bring your own subscription**: Use Claude, Codex, and every other agent you already have installed in one place.
-- **Remote-first**: Run the server on a workstation and connect over a network you control.
-- **Native mobile app**: Approve steps and steer threads from iOS and Android.
-- **Open source (MIT)**: Fork the source code under your own branding if you ever want something different.
+## Can I close the browser?
 
-## Can I use T3 Code with my Claude Code subscription?
+Yes. The server owns the session. Reopening the page reconnects to it. To keep a command running across hibernation or a server restart, make it a [job](./sessions.md).
 
-Yes.
+## Where is my code?
 
-## How much does T3 Code cost?
+On the workstation you chose. Use your editor or the [terminal](./terminal.md) there. [Sending a task](./remote-access.md#send-work) does not copy the repository to another machine. Give the recipient a brief and a reference it can access.
 
-Nothing. You pay your own model/agent providers.
+## Why can't I add a workstation?
 
-## Can I fork or redistribute T3 Code?
+Start the main page on loopback or over HTTPS. Make sure your browser can reach the other machine's address, and use a fresh [pairing link](./remote-access.md). A link created for one browser is not a password to reuse on another.
 
-Yes, for the source code. The [MIT License](https://github.com/pingdotgg/t3code/blob/main/LICENSE) covers source code only—not T3 Code's trademarks, name, wordmark, logos, or icons. Any public fork or build must use its own branding and clearly state that it is unofficial and not affiliated with T3 Tools, Inc. See [TRADEMARK.md](https://github.com/pingdotgg/t3code/blob/main/TRADEMARK.md).
+## Does z3code connect to a model provider on startup?
 
-## Why is my Claude 5-hour limit draining so fast?
-
-Since v0.1.7, Claude in T3 Code drains your 5-hour limit at the same rate as Claude Code directly (an earlier Anthropic Agent SDK discrepancy has been resolved). If you still see it, update T3 Code on the machine running your agents.
-
-## How do I use T3 Code remotely?
-
-Your agents run wherever the T3 Code server runs (desktop, server, or VPS). Run `t3 serve --lan` on that machine and connect directly. See [Remote access](./remote-access.md).
-
-## How do I use T3 Code on my phone?
-
-Install the [iOS](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Android](https://play.google.com/store/apps/details?id=com.t3tools.t3code) app and connect it to your computer with a pairing link. The phone is a remote control—your host computer runs the agents and must stay on. See [Mobile app](./install.md#mobile-app) and [Remote access](./remote-access.md).
-
-## Will I get banned for using my subscription?
-
-No. T3 Code stays within the TOS of Claude Code, Codex, Google Antigravity, and official ACP bindings.
-
-## Can I add a bunch of accounts for one provider?
-
-T3 Code intentionally does not include an automatic multi-account switcher to avoid risking provider TOS bans. Adding a separate work/personal account is supported ([Codex](./providers-codex.md#use-multiple-accounts), [Claude](./providers-claude.md#multiple-accounts-and-presets)).
-
-## Can I use an API key or OpenRouter instead of a subscription?
-
-Yes. Set credentials in the server environment and configure the endpoint in **Settings → Providers**. See [OpenRouter for Claude](./providers-claude.md#openrouter-and-local-routers) and [Providers](./install.md#providers).
-
-## Does T3 Code support local models?
-
-No. T3 Code focuses on frontier coding agents.
-
-## Does my code go to T3 servers?
-
-No. Code and prompts go directly from your machine to your chosen provider.
-
-T3 Code sends basic product usage events (provider, model, token totals—no prompts or file contents). Disable with `T3CODE_TELEMETRY_ENABLED=false` or `DO_NOT_TRACK=1`. See [Product usage data](./telemetry.md).
-
-## Worktrees are eating my disk. How do I clean them up?
-
-Enable automatic cleanup or run **Delete now** in **Settings → Worktrees → Cleanup**. See [Storage cleanup](./project-settings.md#storage-cleanup).
-
-## Does it work on Windows, Mac, and Linux?
-
-Yes, all three (desktop app and CLI). Note: there is no standalone `t3` binary for Intel Macs (use the desktop app there), and Windows users can also run agents inside WSL. See [Install](./install.md).
-
-## Why is my provider not showing up?
-
-Usually the provider CLI is not installed, not signed in, or not on the `PATH` of the **server machine** (especially with version managers). Authenticate on the server machine first (e.g. `codex login` or `claude auth login`) and set **Binary path** in **Settings → Providers** if needed.
+No. The agent CLI connects when you run a session. Optional text generation, translation, diagnostic export and workstation links use destinations you configure. See [Privacy](../../PRIVACY.md).

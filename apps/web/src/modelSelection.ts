@@ -24,7 +24,7 @@ import * as Equal from "effect/Equal";
 import * as Result from "effect/Result";
 import {
   getDefaultServerModel,
-  getProviderModels,
+  getProviderSnapshot,
   hasRuntimeModelCatalog,
   isRuntimeModelDefaultAlias,
   resolveSelectableProvider,
@@ -74,9 +74,9 @@ export interface AppModelOption {
   isUnavailable?: boolean;
 }
 
-function appendUnavailableDynamicModelSelection(
+function appendMissingDynamicModelSelection(
   options: AppModelOption[],
-  rawModels: ReadonlyArray<ServerProvider["models"][number]>,
+  snapshot: ServerProvider | undefined,
   provider: ProviderDriverKind,
   selectedModel: string | null | undefined,
   hiddenModels: ReadonlyArray<string>,
@@ -86,11 +86,13 @@ function appendUnavailableDynamicModelSelection(
   if (!slug) return options;
   if (isRuntimeModelDefaultAlias(provider, slug)) return options;
 
-  if (resolveSelectableModel(provider, slug, rawModels) !== null) return options;
+  if (resolveSelectableModel(provider, slug, snapshot?.models ?? []) !== null) return options;
   if (hiddenModels.includes(slug)) return options;
   if (options.some((option) => option.slug === slug)) return options;
 
-  return [...options, { slug, name: slug, isCustom: false, isUnavailable: true }];
+  const pending =
+    snapshot?.awaitingFirstCheck || (snapshot?.status === "ready" && snapshot.modelsIncomplete);
+  return [...options, { slug, name: slug, isCustom: false, isUnavailable: !pending }];
 }
 
 function toAppModelOption(
@@ -163,14 +165,15 @@ function getAppModelOptions(
   provider: ProviderDriverKind,
   selectedModel?: string | null,
 ): AppModelOption[] {
-  const rawModels = getProviderModels(providers, provider);
+  const snapshot = getProviderSnapshot(providers, provider);
+  const rawModels = snapshot?.models ?? [];
   // Server custom-model snapshots can lag removals; rebuild custom rows from settings.
   const options: AppModelOption[] = rawModels
     .filter((model) => !model.isCustom)
     .map((model) => toAppModelOption(model, provider));
   const seen = new Set(options.map((option) => option.slug));
   const builtInModelSlugs = new Set(
-    Arr.filterMap(getProviderModels(providers, provider), (model) =>
+    Arr.filterMap(rawModels, (model) =>
       model.isCustom ? Result.failVoid : Result.succeed(model.slug),
     ),
   );
@@ -193,9 +196,9 @@ function getAppModelOptions(
   }
 
   const preferences = readInstanceModelPreferences(settings, defaultInstanceId);
-  return appendUnavailableDynamicModelSelection(
+  return appendMissingDynamicModelSelection(
     applyInstanceModelPreferences(options, preferences),
-    rawModels,
+    snapshot,
     provider,
     selectedModel,
     preferences.hiddenModels,
@@ -234,9 +237,9 @@ export function getAppModelOptionsForInstance(
   }
 
   const preferences = readInstanceModelPreferences(settings, entry.instanceId);
-  return appendUnavailableDynamicModelSelection(
+  return appendMissingDynamicModelSelection(
     applyInstanceModelPreferences(options, preferences),
-    entry.models,
+    entry.snapshot,
     entry.driverKind,
     selectedModel,
     preferences.hiddenModels,

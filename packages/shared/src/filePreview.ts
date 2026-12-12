@@ -7,7 +7,6 @@ export {
   isWorkspaceAudioPreviewPath,
   isWorkspaceImagePreviewPath,
   mediaKindFromPath,
-  mediaMimeTypeFromExtension,
 } from "./mediaPreview.ts";
 import { GENERIC_MIME_TYPES } from "./image.ts";
 import { createLegacyTextEncodingDetector, type LegacyTextEncoding } from "./legacyTextEncoding.ts";
@@ -149,15 +148,6 @@ export function hostPreviewMimeTypeFromExtension(extension: string): string | nu
     ASSET_MIME_TYPE_BY_EXTENSION.get(extension.toLowerCase()) ??
     null
   );
-}
-
-function hasPreviewExtension(path: string, extensions: ReadonlyArray<string>): boolean {
-  const literalPath = path.toLowerCase();
-  return extensions.some((extension) => literalPath.endsWith(extension));
-}
-
-export function isWorkspaceBrowserPreviewPath(path: string): boolean {
-  return hasPreviewExtension(path, WORKSPACE_BROWSER_PREVIEW_EXTENSIONS);
 }
 
 /** File viewers receive literal filesystem paths, not Markdown URLs. */

@@ -131,7 +131,7 @@ function shouldOfferModelPickerSetup(
     entry.status !== "disabled" &&
     hasProviderSetup(entry.snapshot) &&
     (!isProviderInstancePickerReady(entry) ||
-      !entry.installed ||
+      (!entry.installed && !entry.snapshot.awaitingFirstCheck) ||
       entry.snapshot.auth.status === "unauthenticated" ||
       !options.some((option) => !option.isUnavailable))
   );
