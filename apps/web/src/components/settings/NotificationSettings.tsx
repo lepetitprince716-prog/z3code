@@ -46,7 +46,7 @@ export function NotificationSettings() {
             if (hasDesktopNotifications(value)) {
               if (typeof Notification === "undefined" || !window.isSecureContext) {
                 setPermissionMessage(
-                  gt`Notifications need a supported browser over HTTPS, or the desktop app. Sound only is still available.`,
+                  gt`Notifications need a supported browser over HTTPS. Sound only is still available.`,
                 );
                 return;
               }

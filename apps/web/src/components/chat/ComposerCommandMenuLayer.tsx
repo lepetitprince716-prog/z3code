@@ -1,7 +1,6 @@
 import { type ReactNode, useDeferredValue, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { observeResize } from "~/lib/observeResize";
-import { usePortalContainer } from "../ui/portal-container";
 
 type ComposerCommandMenuPosition = {
   bottom: number;
@@ -36,12 +35,10 @@ export function ComposerCommandMenuLayer(props: {
 }) {
   const { anchor, canOverflowTop = false } = props;
   const [position, setPosition] = useState<ComposerCommandMenuPosition | null>(null);
-  const portalContainer = usePortalContainer();
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- positions the menu from the composer's DOM rect, tracking window resize, scroll and ancestor resizes
   useLayoutEffect(() => {
     if (!anchor) return;
-    // A thread pop-out shows the composer in another window than the one running this code.
     const view = anchor.ownerDocument.defaultView ?? window;
 
     const updatePosition = () => {
@@ -110,6 +107,6 @@ export function ComposerCommandMenuLayer(props: {
     >
       {props.children}
     </div>,
-    portalContainer ?? document.body,
+    document.body,
   );
 }

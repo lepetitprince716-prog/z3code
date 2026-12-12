@@ -1,4 +1,3 @@
-import { isLocalEnvironmentDisabled } from "~/localEnvironment";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useRef, useSyncExternalStore, use } from "react";
 import { useSyncExternalStoreWithSelector } from "use-sync-external-store/with-selector";
@@ -577,12 +576,6 @@ export function usePrimarySettings<T = UnifiedSettings>(
 export const PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE = msg(
   "This setting is saved on a server. Open the app from that server's address to change it.",
 );
-
-/** Without a primary, server settings show defaults and cannot be changed. */
-export function usePrimarySettingsAvailable(): boolean {
-  const primaryEnvironment = usePrimaryEnvironment();
-  return primaryEnvironment !== null || !isLocalEnvironmentDisabled();
-}
 
 function useSharedSettingsSyncTargetIds(includePending = false): ReadonlyArray<EnvironmentId> {
   const { environments } = useEnvironments();

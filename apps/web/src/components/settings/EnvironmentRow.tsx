@@ -13,7 +13,6 @@ import type { ReactNode } from "react";
 import { cn } from "~/lib/utils";
 import type { EnvironmentPresentation } from "~/state/environments";
 import { usePreparedConnection } from "~/state/session";
-import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { m, type MessageResolver } from "../../i18n/messages";
 
@@ -25,7 +24,6 @@ export function environmentTransportLabel(
   const { entry } = environment;
   if (entry.target._tag === "PrimaryConnectionTarget") return resolve(msg("This machine"));
   const routes = connectionRoutes(entry);
-  if (isDesktopLocalConnectionTarget(entry.target)) return "WSL";
   const active =
     activeTarget === null
       ? undefined

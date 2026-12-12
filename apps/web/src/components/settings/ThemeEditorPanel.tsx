@@ -1329,8 +1329,8 @@ export function ThemeEditorPanel({
                 <>
                   <p className="text-xs text-muted-foreground">
                     <T>
-                      Saved with this theme and included when you export it. Web and desktop only.
-                      Rules that load remote files are ignored.
+                      Saved with this theme and included when you export it. Rules that load remote
+                      files are ignored.
                     </T>
                   </p>
                   <ThemeCssEditor value={css} onChange={setCss} />

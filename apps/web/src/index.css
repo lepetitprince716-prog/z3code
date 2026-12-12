@@ -10,7 +10,7 @@
 
 @custom-variant dark (&:is(.dark, .dark *));
 @custom-variant light (&:not(.dark, .dark *));
-/* Window Controls Overlay: active when Electron exposes native titlebar control geometry. */
+/* Window Controls Overlay: active when the browser exposes titlebar control geometry. */
 @custom-variant wco (&:is(.wco, .wco *));
 
 /* Secondary hovering pointers reveal sidebar actions on touch-primary devices. */
@@ -125,7 +125,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --glass-blur: 12px;
   --glass-opacity: 80%;
   --glass-saturation: 1.14;
-  --desktop-window-right-resize-inset: 0px;
   --workspace-topbar-height: 52px;
   --workspace-controls-top: 0px;
   --workspace-titlebar-control-size: 2rem;
@@ -1815,11 +1814,6 @@ body {
   overflow-y: hidden;
   overscroll-behavior-y: none;
   padding-top: max(env(safe-area-inset-top), 0px);
-  padding-right: var(--desktop-window-right-resize-inset);
-}
-
-.electron-windows {
-  --desktop-window-right-resize-inset: 6px;
 }
 
 /* App-chrome grain. Baked into each surface's own background (behind
@@ -1886,40 +1880,6 @@ code {
   --pele-border: color-mix(in srgb, var(--foreground) 28%, transparent);
   --pele-accent: var(--primary);
   --pele-critical: var(--destructive);
-}
-
-/* Window drag region (frameless titlebar) */
-.drag-region {
-  -webkit-app-region: drag;
-}
-
-/* Electron 44 inherits app-region. Reset children to the initial value so they
-   do not add drag rectangles over fixed controls. Explicit `none` is treated
-   as `no-drag` and breaks titlebar dragging; `initial` emits no rectangle.
-   The base layer lets explicit drag/no-drag utilities take precedence. */
-@layer base {
-  .drag-region > * {
-    -webkit-app-region: initial;
-  }
-}
-
-.drag-region button,
-.drag-region input,
-.drag-region textarea,
-.drag-region select,
-.drag-region a {
-  -webkit-app-region: no-drag;
-}
-
-/* A no-drag scroll strip already covers its own visible box. Resetting its
-   descendants stops Electron 44 from inheriting or collecting unclipped no-drag
-   rects for scrolled tabs over adjacent drag regions. */
-.drag-region [data-drag-region-clipped-no-drag] {
-  -webkit-app-region: no-drag;
-}
-
-.drag-region [data-drag-region-clipped-no-drag] * {
-  -webkit-app-region: initial;
 }
 
 /* Keep parent scrollbar styles off iframe owners to avoid WebKit resize loops: https://webkit.org/b/324485 */
@@ -2119,8 +2079,7 @@ code {
 }
 
 /* Triple-click selection stops at block-level boxes, flex items included, so file chips in
-   prose stay inline-level down to the icon and label. Chromium also stops it at
-   draggable="true" (desktop native file drags) unless user-select is set back to text. */
+   prose stay inline-level down to the icon and label. */
 .chat-markdown-file-link {
   display: inline-block;
   user-select: text;

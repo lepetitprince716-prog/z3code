@@ -345,6 +345,22 @@ it("completes accepted imports when permission is revoked after the final server
   expect(state.onDone).toHaveBeenCalledOnce();
 });
 
+it("checks installed agents on request rather than when the page mounts", async () => {
+  using _now = setup();
+  appAtomRegistry.set(state.providers as Atom.Writable<ReadonlyArray<ServerProvider>>, [
+    { ...readyClaude, installed: false, status: "warning", auth: { status: "unknown" } },
+  ]);
+  await using _screen = await mountWelcome({ findProjects: false });
+  expect(state.refreshProviders).not.toHaveBeenCalled();
+  expect(pageText()).toContain("Not checked");
+  expect(button("Check now").getAttribute("aria-label")).toBe("Check installed agents");
+  await click("Check now");
+  expect(state.refreshProviders).toHaveBeenCalledExactlyOnceWith({
+    environmentId: primaryId,
+    input: {},
+  });
+});
+
 it("waits for a ready agent to start, and Start without an agent still finishes setup", async () => {
   using _now = setup();
   appAtomRegistry.set(state.providers as Atom.Writable<ReadonlyArray<ServerProvider>>, []);

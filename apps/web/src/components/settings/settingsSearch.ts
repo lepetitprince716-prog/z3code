@@ -1,4 +1,3 @@
-import { isElectron } from "~/env";
 import { isMacPlatform, isWindowsPlatform, normalizeSearchText } from "~/lib/utils";
 import { STATIC_KEYBINDING_COMMANDS, type KeybindingCommand } from "@t3tools/contracts";
 import type { EnvironmentId } from "@t3tools/contracts";
@@ -49,15 +48,12 @@ export interface SettingsSearchItem {
   readonly targetId?: string;
   readonly searchTerms?: ReadonlyArray<string>;
   readonly scope?: SettingsSearchScope;
-  readonly desktopOnly?: boolean;
   readonly macOnly?: boolean;
   readonly windowsOnly?: boolean;
   readonly environmentOnly?: boolean;
   readonly providerSettingsOnly?: boolean;
   readonly localBackendManagementOnly?: boolean;
-  readonly localEnvironmentOnly?: boolean;
   readonly primaryEnvironmentOnly?: boolean;
-  readonly wslAvailableOnly?: boolean;
   readonly peerLinksOnly?: boolean;
   readonly fastWorktreeCheckoutOnly?: boolean;
   readonly textGeneratorsOnly?: boolean;
@@ -66,11 +62,9 @@ export interface SettingsSearchItem {
 }
 
 export interface SettingsSearchAvailability {
-  readonly localEnvironmentDisabled?: boolean;
   readonly hasEnvironment: boolean;
   readonly hasProviderSettingsEnvironment: boolean;
   readonly canManageLocalBackend: boolean;
-  readonly isWslSettingsRowVisible: boolean;
   readonly hasThreadAutoSettlement: boolean;
   readonly hasPeerLinkHost?: boolean;
   readonly hasFastWorktreeCheckoutEnvironment?: boolean;
@@ -454,14 +448,6 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta boring sidebar folder rows multiline branch details")],
   },
   {
-    id: "thread-popout-windows",
-    title: msg("Thread pop-out windows"),
-    to: "/settings/labs",
-    searchTerms: [msg("beta popout pop out detach floating standalone thread window")],
-    desktopOnly: true,
-  },
-
-  {
     id: "tool-call-visibility",
     title: msg("Tool calls in chat"),
     to: "/settings/chat",
@@ -723,13 +709,6 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["ask before delete stop process shell console history"],
   },
   {
-    id: "quit-confirmation",
-    title: msg("Quit shortcut"),
-    to: "/settings/general",
-    searchTerms: [msg("confirmation desktop app exit direct hold double click press twice")],
-    desktopOnly: true,
-  },
-  {
     id: "generate-thread-titles",
     title: msg("Generate thread titles"),
     to: "/settings/threads",
@@ -763,13 +742,6 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Version"),
     to: "/settings/about",
     searchTerms: [msg("about application version")],
-  },
-  {
-    id: "cli-command",
-    title: msg("z3code command"),
-    to: "/settings/about",
-    searchTerms: [msg("cli terminal shell path install command line")],
-    desktopOnly: true,
   },
   {
     id: "welcome-page",
@@ -922,13 +894,6 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("machine glyph sidebar mac mini studio laptop desktop server cloud vm")],
   },
   {
-    id: "local-environment",
-    title: msg("Local environment"),
-    to: "/settings/connections",
-    searchTerms: [msg("turn off on disable enable local server agents remote only restart")],
-    desktopOnly: true,
-  },
-  {
     id: "network-access",
     title: msg("Network access"),
     to: "/settings/access",
@@ -937,22 +902,7 @@ const SETTINGS_SEARCH_ITEMS = [
     localBackendManagementOnly: true,
   },
   {
-    id: "wsl-backend",
-    title: msg("WSL backend"),
-    to: "/settings/access",
-    searchTerms: [
-      msg(
-        "windows subsystem linux distro second server projects stop windows backend restart wsl only",
-      ),
-    ],
-    desktopOnly: true,
-    windowsOnly: true,
-    localBackendManagementOnly: true,
-    wslAvailableOnly: true,
-  },
-  {
     id: "mcp-url",
-    localEnvironmentOnly: true,
     title: msg("MCP URL"),
     to: "/settings/access",
     targetId: "connections-environment",
@@ -1147,9 +1097,7 @@ export function filterAvailableSettingsSearchItems(
       (!item.environmentOnly || availability.hasEnvironment) &&
       (!item.providerSettingsOnly || availability.hasProviderSettingsEnvironment) &&
       (!item.localBackendManagementOnly || availability.canManageLocalBackend) &&
-      (!item.localEnvironmentOnly || !availability.localEnvironmentDisabled) &&
       (!item.primaryEnvironmentOnly || availability.hasPrimaryEnvironment === true) &&
-      (!item.wslAvailableOnly || availability.isWslSettingsRowVisible) &&
       (!item.requiresThreadAutoSettlement || availability.hasThreadAutoSettlement) &&
       (!item.peerLinksOnly || availability.hasPeerLinkHost === true) &&
       (!item.fastWorktreeCheckoutOnly ||
@@ -1165,7 +1113,6 @@ export function settingsForThisPlatform(
   const platform = typeof navigator === "undefined" ? "" : navigator.platform;
   return items.filter(
     (item) =>
-      (isElectron || item.desktopOnly !== true) &&
       (!item.macOnly || isMacPlatform(platform)) &&
       (!item.windowsOnly || isWindowsPlatform(platform)),
   );

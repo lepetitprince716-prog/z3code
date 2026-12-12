@@ -14,7 +14,7 @@ const decodeEnvironmentId = Schema.decodeOption(EnvironmentId);
 export const Route = createFileRoute("/welcome")({
   beforeLoad: ({ context }) => {
     const { authGateState } = context;
-    if (authGateState.status !== "authenticated" && authGateState.status !== "remote-only") {
+    if (authGateState.status !== "authenticated") {
       throw redirect({ to: "/pair", replace: true });
     }
   },

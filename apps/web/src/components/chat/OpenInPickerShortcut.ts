@@ -84,9 +84,8 @@ export function useOpenFavoriteEditorShortcut({
           absolutePath: openInCwd,
         });
         if (url === undefined) return;
-        void openRemoteEditorUrl(url).then((opened) => {
-          if (opened) announce(m(msg`Opened in ${{ editor: label }}`));
-        });
+        openRemoteEditorUrl(url);
+        announce(m(msg`Opened in ${{ editor: label }}`));
         return;
       }
       void openInEditorMutation({

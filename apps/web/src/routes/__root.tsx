@@ -19,16 +19,12 @@ import { CommandPalette } from "../components/CommandPalette";
 import { CustomSnoozeDialogHost } from "../components/LazyRootDialogs";
 import { ThreadGroupDialogHost } from "../components/ThreadGroupDialog";
 import { TasksDialogHost } from "../components/tasks/TasksDialog";
-import { ThreadPopoutHost } from "../components/ThreadPopoutHost";
 import { ThreadWorkspaceDialogHost } from "../components/chat/ThreadWorkspaceDialog";
 import { WorkstationDialogHost } from "../components/chat/WorkstationDialog";
 import { ConfirmDialogHost } from "../components/ConfirmDialogHost";
 import { WorktreeLayoutApprovalDialogHost } from "../components/WorktreeLayoutApprovalDialogHost";
 import { DevReplayHost } from "../components/DevReplayHost";
 import { FirstRunGate } from "../components/onboarding/FirstRunGate";
-import { DesktopAppActivationCoordinator } from "../components/desktop/DesktopAppActivationCoordinator";
-import { DesktopWebLinkCoordinator } from "../components/desktop/DesktopWebLinkCoordinator";
-import { RunningThreadKeepAlive } from "../components/desktop/RunningThreadKeepAlive";
 import { ReopenClosedViewShortcut } from "../components/ReopenClosedViewShortcut";
 import { ThemeEditorHost } from "../components/settings/ThemeEditorHost";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
@@ -36,7 +32,6 @@ import { Button } from "../components/ui/button";
 import { StandalonePage, StandalonePageHeader } from "../components/ui/standalone-page";
 import { SharedTooltipProvider } from "../components/ui/shared-tooltip";
 import { AnchoredToastProvider, ToastProvider } from "../components/ui/toast";
-import { isElectron } from "../env";
 import { useClientSettings } from "../hooks/useSettings";
 import {
   deriveLogicalProjectKeyFromSettings,
@@ -46,7 +41,6 @@ import {
 import { useUiStateStore } from "../uiStateStore";
 import { configureClientTracing } from "../observability/clientTracing";
 import { resolveInitialServerAuthGateState } from "../environments/primary";
-import { isLocalEnvironmentDisabled } from "../localEnvironment";
 import { useAtomValue } from "@effect/atom-react";
 import { primaryServerConfigAtom, primaryServerWelcomeAtom } from "../state/server";
 import { readProject } from "../state/entities";
@@ -55,14 +49,6 @@ import { isChunkLoadError } from "../lib/chunkReloadGuard";
 
 export const Route = createRootRoute({
   beforeLoad: async () => {
-    if (isLocalEnvironmentDisabled()) {
-      return {
-        authGateState: {
-          status: "remote-only",
-        } as const,
-      };
-    }
-
     const authGateState = await resolveInitialServerAuthGateState();
     if (authGateState.status === "authenticated") {
       // Idempotent, so every navigation can ask for it.
@@ -120,9 +106,6 @@ function RootRouteView() {
 function RootRouteBranch() {
   const pathname = useLocation({ select: (location) => location.pathname });
   const { authGateState } = Route.useRouteContext();
-  const primaryEnvironmentAuthenticated = authGateState.status === "authenticated";
-  // A sync IPC read; the setting only changes across a relaunch.
-  const [localEnvironmentDisabled] = useState(isLocalEnvironmentDisabled);
   // Once true, stays true: a visit to /welcome means the bootstrap already chose a route.
   const [returningFromWelcome, setReturningFromWelcome] = useState(pathname === "/welcome");
   if (pathname === "/welcome" && !returningFromWelcome) setReturningFromWelcome(true);
@@ -132,7 +115,7 @@ function RootRouteBranch() {
   }
 
   const isWelcome = pathname === "/welcome";
-  if (authGateState.status !== "authenticated" && authGateState.status !== "remote-only") {
+  if (authGateState.status !== "authenticated") {
     return <Outlet />;
   }
 
@@ -141,10 +124,6 @@ function RootRouteBranch() {
   const appHosts = (
     <>
       {/* Pairing links confirm through ConfirmDialogHost, so this mounts alongside it. */}
-      {primaryEnvironmentAuthenticated || localEnvironmentDisabled ? (
-        <DesktopWebLinkCoordinator />
-      ) : null}
-      {isElectron ? <RunningThreadKeepAlive /> : null}
       <ReopenClosedViewShortcut />
       <ConfirmDialogHost />
       <WorktreeLayoutApprovalDialogHost />
@@ -153,7 +132,7 @@ function RootRouteBranch() {
       <TasksDialogHost />
       <ThreadWorkspaceDialogHost />
       <WorkstationDialogHost />
-      {import.meta.env.DEV && primaryEnvironmentAuthenticated ? <DevReplayHost /> : null}
+      {import.meta.env.DEV ? <DevReplayHost /> : null}
     </>
   );
   const appShell = (
@@ -161,32 +140,21 @@ function RootRouteBranch() {
       {/* Setup starts with an empty workspace, so the Welcome page has no thread list. */}
       <AppSidebarLayout showSidebar={!isWelcome}>
         <Outlet />
-        <ThreadPopoutHost />
       </AppSidebarLayout>
     </CommandPalette>
   );
 
   return (
     <>
-      {/* Outside the Welcome/app branch: leaving Welcome remounts that subtree, which would drop
-          an activation in flight, such as the one that opens a project from Welcome. */}
-      {primaryEnvironmentAuthenticated || localEnvironmentDisabled ? (
-        <DesktopAppActivationCoordinator />
-      ) : null}
       {isWelcome ? (
         <>
           {appHosts}
           {appShell}
         </>
       ) : (
-        <FirstRunGate
-          enabled={primaryEnvironmentAuthenticated}
-          localEnvironmentDisabled={localEnvironmentDisabled}
-        >
+        <FirstRunGate>
           {appHosts}
-          {primaryEnvironmentAuthenticated ? (
-            <EventRouter skipInitialBootstrapNavigation={returningFromWelcome} />
-          ) : null}
+          <EventRouter skipInitialBootstrapNavigation={returningFromWelcome} />
           {appShell}
         </FirstRunGate>
       )}
@@ -200,12 +168,8 @@ function RootRouteErrorView({ error }: ErrorComponentProps) {
   const router = useRouter();
   const gt = useGT();
   const message = errorMessage(error) ?? gt`An unexpected router error occurred.`;
-  // Router pathname rather than window.location: desktop uses hash history, where the window path is always "/".
   const pathname = useLocation({ select: (location) => location.pathname });
   const report = errorReport(error, pathname);
-  const restoreBundledFrontend = window.desktopBridge?.isCustomFrontend?.()
-    ? window.desktopBridge.restoreBundledFrontend
-    : undefined;
 
   return (
     <StandalonePage>
@@ -223,11 +187,6 @@ function RootRouteErrorView({ error }: ErrorComponentProps) {
         <Button size="sm" variant="outline" onClick={() => window.location.reload()}>
           <T>Reload app</T>
         </Button>
-        {restoreBundledFrontend ? (
-          <Button size="sm" variant="outline" onClick={() => void restoreBundledFrontend()}>
-            <T>Use bundled frontend</T>
-          </Button>
-        ) : null}
         <CopyErrorButton report={report} />
       </div>
 

@@ -1,21 +1,14 @@
 import { type ConnectionTarget } from "@t3tools/client-runtime/connection";
-import {
-  REMOTE_CAPABLE_EDITOR_IDS,
-  type EditorId,
-  type EnvironmentId,
-  type RemoteOpenTarget,
-} from "@t3tools/contracts";
+import { type EditorId, type EnvironmentId, type RemoteOpenTarget } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
 import { useAtomValue } from "@effect/atom-react";
 
 import { browserClientOs, type BrowserIdentity } from "~/connection/clientMetadata";
-import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { isLoopbackHostname } from "~/environments/primary/target";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { environmentPresentations } from "~/state/presentation";
-import { hostEnvironmentIdAtom } from "~/state/primaryEnvironment";
 
 export interface RemoteOpenHost {
   readonly kind: RemoteOpenTarget["kind"];
@@ -53,24 +46,16 @@ function parseHostname(url: string): string | null {
 export function resolveRemoteOpenState(input: {
   readonly target: ConnectionTarget | null;
   readonly remoteOpenTargets: ReadonlyArray<RemoteOpenTarget> | undefined;
-  readonly isDesktopRenderer: boolean;
-  readonly hostEnvironmentId: string | null;
 }): RemoteOpenState {
   const { target } = input;
-  if (target === null || target.environmentId === input.hostEnvironmentId) {
+  if (target === null) {
     return LOCAL_EXEC;
   }
   if (target._tag === "PrimaryConnectionTarget") {
-    // Desktop owns its primary even at a non-loopback WSL2 NAT address.
-    if (input.isDesktopRenderer) {
-      return LOCAL_EXEC;
-    }
     const hostname = parseHostname(target.httpBaseUrl);
     if (hostname !== null && isLoopbackHostname(hostname)) {
       return LOCAL_EXEC;
     }
-  } else if (isDesktopLocalConnectionTarget(target)) {
-    return LOCAL_EXEC;
   }
 
   const advertised = input.remoteOpenTargets?.[0];
@@ -102,8 +87,6 @@ const remoteOpenResolutionAtom = Atom.family((environmentId: EnvironmentId) =>
       state: resolveRemoteOpenState({
         target: entry.target,
         remoteOpenTargets: presentation?.serverConfig?.remoteOpenTargets,
-        isDesktopRenderer: window.desktopBridge !== undefined,
-        hostEnvironmentId: get(hostEnvironmentIdAtom),
       }),
       isResolved: true,
     };
@@ -136,35 +119,17 @@ export function remoteFallbackEditors(identity: BrowserIdentity): ReadonlyArray<
   return os === "iOS" || os === "Android" ? [] : REMOTE_FALLBACK_EDITORS;
 }
 
-// Probed once per page: installed editors rarely change, and the probe spawns processes.
-const remoteCapableEditorsAtom = Atom.make((get): ReadonlyArray<EditorId> => {
-  const probe = window.desktopBridge?.probeRemoteEditors;
-  probe?.().then(
-    (ids) => {
-      const remoteCapable = ids.filter((id) => REMOTE_CAPABLE_EDITOR_IDS.includes(id));
-      if (remoteCapable.length > 0) get.setSelf(remoteCapable);
-    },
-    () => undefined,
-  );
-  return remoteFallbackEditors(navigator);
-}).pipe(Atom.keepAlive, Atom.withLabel("remote-capable-editors"));
+const remoteCapableEditorsAtom = Atom.make(() => remoteFallbackEditors(navigator)).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("remote-capable-editors"),
+);
 
 export function useRemoteCapableEditors(): ReadonlyArray<EditorId> {
   return useAtomValue(remoteCapableEditorsAtom);
 }
 
-/** Resolves false when the desktop refuses the URL, including unsupported editor schemes. */
-export async function openRemoteEditorUrl(url: string): Promise<boolean> {
-  const bridge = window.desktopBridge;
-  if (bridge !== undefined) {
-    try {
-      return await bridge.openExternal(url);
-    } catch {
-      return false;
-    }
-  }
+export function openRemoteEditorUrl(url: string): void {
   window.location.assign(url);
-  return true;
 }
 
 const REMOTE_OPEN_HINT_KEY = "t3code:remote-open-hint-seen";

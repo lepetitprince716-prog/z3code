@@ -2,7 +2,6 @@ import { copySnapshot } from "./copySnapshot";
 import { useComposerTypingGuard } from "./useComposerTypingGuard";
 import { insertAttachmentReferencesForDraft } from "./composerAttachmentReferences";
 import type { ComposerAttachmentInsertion } from "../composerAttachmentInsertion";
-import { DESKTOP_PASTE_AS_TEXT_EVENT } from "../../lib/desktopPasteAsText";
 import { BackgroundThreadContext, HiddenThreadContext } from "./backgroundThread";
 import {
   draftRuntimeModeLimitsInstance,
@@ -10,7 +9,6 @@ import {
   resolveCompatibleRuntimeMode,
   resolveRuntimeModeOptions,
 } from "./runtimeModeConfig";
-import { isLocalEnvironmentDisabled } from "../../localEnvironment";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { useRightPanelStore } from "~/rightPanelStore";
 import {
@@ -51,22 +49,14 @@ import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-  PRIMARY_LOCAL_ENVIRONMENT_ID,
 } from "@t3tools/contracts";
 import type { EnvironmentConnectionPresentation } from "@t3tools/client-runtime/connection";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { formatComposerModelMention } from "@t3tools/client-runtime/composer-model-mentions";
 import { isPasteAsTextShortcut } from "@t3tools/client-runtime/text-paste";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
-import {
-  canFallbackLocalFileToPath,
-  type FolderDropTarget,
-  folderDropTarget,
-  resolveLocalFilePath,
-} from "./folderDrop";
 import { splitTransferredFiles } from "./workspaceFileDrop";
 import { createModelSelection, normalizeModelSlug } from "@t3tools/shared/model";
 import { USAGE_LIMITS_COMMAND } from "@t3tools/shared/usageLimits";
@@ -279,13 +269,7 @@ import { Kbd } from "../ui/kbd";
 import { useSoftwareKeyboardOpen } from "../../hooks/useSoftwareKeyboardOpen";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { usePanelAnimationSettings } from "../../panelAnimations";
-import { readHostEnvironmentId } from "../../state/primaryEnvironment";
-import {
-  readEnvironmentScope,
-  readPreparedConnection,
-  useEnvironmentScope,
-  usePreparedConnection,
-} from "../../state/session";
+import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { useComposerRestingTransition } from "./useComposerRestingTransition";
 import {
   ComposerCommandMenuLayer,
@@ -300,10 +284,7 @@ import {
 import { useComposerProviderModel } from "./useComposerProviderModel";
 import { type QueuedMessageStashMove, useComposerStash } from "./useComposerStash";
 import { useComposerContextImport } from "./useComposerContextImport";
-import {
-  type LocalFilePathFallbackEntry,
-  useComposerAttachmentIntake,
-} from "./useComposerAttachmentIntake";
+import { useComposerAttachmentIntake } from "./useComposerAttachmentIntake";
 import { isQueuedFileAttachment, isQueuedImageAttachment } from "./queuedMessageEdit";
 import {
   cancelHeldComposerSend,
@@ -1155,17 +1136,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
 
   const backgroundThread = use(BackgroundThreadContext);
   const hiddenThread = use(HiddenThreadContext);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to keydown, window blur and the desktop paste-as-text event to arm plain-text paste
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to keydown and window blur to arm plain-text paste
   useEffect(() => {
     // A background composer listens on its own form, so it never hears the main composer's keys.
     const target: EventTarget | null = backgroundThread ? composerFormRef.current : window;
     if (target === null) return;
     const armPasteAsTextShortcut = () => {
-      // Electron's menu action can precede paste; browsers deliver keydown first.
       pasteAsTextShortcutUntilRef.current = Date.now() + 1_000;
     };
     const onKeyDown = (event: Event) => {
-      // A thread pop-out's keys are `KeyboardEvent`s of its own window.
       const formWindow = composerFormRef.current?.ownerDocument.defaultView ?? window;
       if (
         event instanceof formWindow.KeyboardEvent &&
@@ -1179,27 +1158,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     const onBlur = () => {
       pasteAsTextShortcutUntilRef.current = 0;
     };
-    const onDesktopPasteAsText = () => {
-      const activeElement = document.activeElement;
-      const blocksPasteToFocus =
-        activeElement instanceof Element &&
-        activeElement.closest(
-          'input, textarea, select, button, a[href], summary, [contenteditable="true"], [contenteditable="plaintext-only"], [role="textbox"], [role="button"], [role="menuitem"], [role="option"]',
-        ) !== null;
-      // A background composer takes no paste-to-focus, so it arms only for its own focus.
-      if (
-        (activeElement instanceof Node && composerFormRef.current?.contains(activeElement)) ||
-        (!blocksPasteToFocus && !backgroundThread)
-      ) {
-        armPasteAsTextShortcut();
-      }
-    };
-    target.addEventListener(DESKTOP_PASTE_AS_TEXT_EVENT, onDesktopPasteAsText);
     target.addEventListener("keydown", onKeyDown, true);
     // An arm lasts a second, so a background composer can skip the window blur reset.
     if (!backgroundThread) window.addEventListener("blur", onBlur);
     return () => {
-      target.removeEventListener(DESKTOP_PASTE_AS_TEXT_EVENT, onDesktopPasteAsText);
       target.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("blur", onBlur);
     };
@@ -2794,154 +2756,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     });
   };
 
-  const resolveFolderTarget = () =>
-    folderDropTarget({
-      localEnvironmentDisabled: isLocalEnvironmentDisabled(),
-      environmentId,
-      primaryEnvironmentId,
-      hostEnvironmentId: readHostEnvironmentId(),
-      connection: readPreparedConnection(environmentId),
-      isDesktopRenderer: window.desktopBridge !== undefined,
-      primaryRunsInWsl:
-        window.desktopBridge
-          ?.getLocalEnvironmentBootstraps()
-          .some(
-            (bootstrap) =>
-              bootstrap.id === PRIMARY_LOCAL_ENVIRONMENT_ID &&
-              typeof bootstrap.runningDistro === "string",
-          ) === true,
-    });
-
-  const resolveBackendPath = async (
-    path: string,
-    target: FolderDropTarget,
-  ): Promise<string | null> => {
-    if (typeof target === "string") return path;
-    const converted = await window.desktopBridge
-      ?.toLocalBackendPath(target.wslBackendId, path)
-      .catch(() => null);
-    return typeof converted === "string" && converted.length > 0 ? converted : null;
-  };
-
-  const canUseLocalFileFallback = (target: FolderDropTarget = resolveFolderTarget()) =>
-    canFallbackLocalFileToPath({
-      runtimeMode: compatibleRuntimeMode,
-      runtimeModeLimits,
-      // Writing to customAnswer clears selected options and is ignored when selections are required.
-      canInsertComposerText:
-        canInsertComposerText &&
-        (activePendingProgress?.selectedOptionValues.length ?? 0) === 0 &&
-        !(
-          activePendingProgress?.activeQuestion?.multiSelect === true &&
-          activePendingProgress.activeQuestion.required === true &&
-          activePendingProgress.activeQuestion.minSelections !== undefined
-        ),
-      target,
-    });
-
-  const createLocalFileFallbackPathResolver = () =>
-    canUseLocalFileFallback()
-      ? (file: File) => resolveLocalFilePath(file, window.desktopBridge?.getPathForFile)
-      : null;
-
-  const commitLocalFileFallbackPaths = (
-    paths: ReadonlyArray<string>,
-    options: {
-      readonly originTargetKey: string;
-      readonly selection?: { start: number; end: number };
-      readonly focus?: boolean;
-    },
-    verifiedTarget?: FolderDropTarget,
-  ): boolean => {
-    if (
-      paths.length === 0 ||
-      !composerMountedRef.current ||
-      attachmentTargetKeyRef.current !== options.originTargetKey ||
-      !canUseLocalFileFallback(verifiedTarget)
-    ) {
-      return false;
-    }
-    const text = `${paths
-      .map((path) => (isLiteralPendingAnswer ? path : serializeComposerFileLink(path)))
-      .join(" ")} `;
-    const prompt = promptRef.current;
-    const selection = options.selection ?? readLiveComposerSelection();
-    const needsLeadingSpace = selection.start > 0 && !/\s/.test(prompt[selection.start - 1] ?? "");
-    const inserted = applyPromptReplacementStable(
-      selection.start,
-      extendReplacementRangeForTrailingSpace(prompt, selection.end, text),
-      needsLeadingSpace ? ` ${text}` : text,
-      options.focus === false ? { focusEditorAfterReplace: false } : undefined,
-    );
-    if (inserted && isComposerCollapsedMobile) expandMobileComposer();
-    return inserted;
-  };
-  const commitLocalFileFallbackPathsStable = useStableCallback(commitLocalFileFallbackPaths);
-
-  const insertLocalFileFallbackPaths = async (
-    entries: ReadonlyArray<LocalFilePathFallbackEntry>,
-    options: {
-      readonly originTargetKey: string;
-      readonly selection?: { start: number; end: number };
-      readonly focus?: boolean;
-    },
-  ) => {
-    if (
-      entries.length === 0 ||
-      !composerMountedRef.current ||
-      attachmentTargetKeyRef.current !== options.originTargetKey
-    ) {
-      return { insertedCount: 0, failedEntries: [] };
-    }
-    const target = resolveFolderTarget();
-    if (!canUseLocalFileFallback(target)) {
-      return { insertedCount: 0, failedEntries: entries };
-    }
-    const promptBeforeConvert = promptRef.current;
-    const initialSelection = options.selection ?? readLiveComposerSelection();
-    if (typeof target === "string") {
-      const inserted = commitLocalFileFallbackPaths(
-        entries.map((entry) => entry.path),
-        {
-          originTargetKey: options.originTargetKey,
-          selection: initialSelection,
-          ...(options.focus === undefined ? {} : { focus: options.focus }),
-        },
-        target,
-      );
-      return inserted
-        ? { insertedCount: entries.length, failedEntries: [] }
-        : { insertedCount: 0, failedEntries: entries };
-    }
-    cancelHeldComposerSend(options.originTargetKey);
-    pendingDraftWork.begin(options.originTargetKey);
-    return Promise.all(entries.map((entry) => resolveBackendPath(entry.path, target)))
-      .then((converted) => {
-        if (
-          !composerMountedRef.current ||
-          attachmentTargetKeyRef.current !== options.originTargetKey
-        ) {
-          return { insertedCount: 0, failedEntries: [] };
-        }
-        const paths = converted.filter((path): path is string => path !== null);
-        const failedEntries = entries.filter((_, index) => converted[index] === null);
-        if (paths.length === 0) return { insertedCount: 0, failedEntries };
-        const selection = promptRef.current === promptBeforeConvert ? initialSelection : undefined;
-        const inserted = commitLocalFileFallbackPathsStable(paths, {
-          originTargetKey: options.originTargetKey,
-          ...(selection === undefined ? {} : { selection }),
-          ...(options.focus === undefined ? {} : { focus: options.focus }),
-        });
-        return inserted
-          ? { insertedCount: paths.length, failedEntries }
-          : { insertedCount: 0, failedEntries: entries };
-      })
-      .finally(() => {
-        pendingDraftWork.end(options.originTargetKey);
-      });
-  };
-  const insertLocalFileFallbackPathsStable = useStableCallback(insertLocalFileFallbackPaths);
-
   const { addComposerAttachments, stageComposerAttachments, removeComposerImage, foldPastedText } =
     useComposerAttachmentIntake({
       activeThreadId,
@@ -2966,8 +2780,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       addComposerFilesToDraft,
       removeComposerImageFromDraft,
       insertAttachmentReferences,
-      createLocalFileFallbackPathResolver,
-      insertLocalFileFallbackPaths: insertLocalFileFallbackPathsStable,
     });
 
   const addComposerAttachmentsAndFocus = (files: File[]) => {
@@ -2995,106 +2807,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   };
   const insertComposerTextAtEndStable = useStableCallback(insertComposerTextAtEnd);
 
-  const insertComposerFolders = async (
-    folders: readonly { readonly name: string; readonly path: string | null }[],
-    target: FolderDropTarget,
-    draftKey: string,
-  ) => {
-    let insertedAny = false;
-    for (const folder of folders) {
-      const path = folder.path === null ? null : await resolveBackendPath(folder.path, target);
-      // ChatView is reused across threads, so a slow conversion must not land in the next draft.
-      if (!composerMountedRef.current || attachmentTargetKeyRef.current !== draftKey) return;
-      if (path === null) {
-        toastManager.add({
-          type: "error",
-          title: gt`Couldn't get the path of "${{ name: folder.name }}"`,
-          description: gt`Type the folder path with @ instead.`,
-        });
-        continue;
-      }
-      const inserted = insertComposerTextAtEndStable(`${serializeComposerFileLink(path)} `, {
-        ensureLeadingBoundary: true,
-      });
-      if (!inserted) {
-        toastManager.add({
-          type: "error",
-          title: gt`Unable to add folder`,
-          description: gt`The composer is busy; try again once it is ready.`,
-        });
-        break;
-      }
-      insertedAny = true;
-    }
-    // An insert focuses the editor next frame; focusing now would write the old prompt back.
-    if (!insertedAny) focusComposer();
-  };
-
-  const addFolderPaths = (
-    folders: readonly { readonly name: string; readonly path: string | null }[],
-    target: FolderDropTarget,
-    draftKey: string,
-  ) => {
-    // Hold send until every conversion lands, or the folder misses the message.
-    pendingDraftWork.begin(draftKey);
-    void insertComposerFolders(folders, target, draftKey).finally(() =>
-      pendingDraftWork.end(draftKey),
-    );
-  };
-
   const addComposerFolders = (folders: File[]) => {
-    const target = resolveFolderTarget();
-    if (target === "remote") {
+    for (const folder of folders) {
       toastManager.add({
         type: "error",
-        title: gt`Folders can only be referenced on a server running on this computer`,
+        title: gt`Couldn't get the path of "${{ name: folder.name }}"`,
+        description: gt`Type the folder path with @ instead.`,
       });
-      return;
     }
-    const getPathForFile = window.desktopBridge?.getPathForFile;
-    addFolderPaths(
-      folders.map((folder) => ({
-        name: folder.name,
-        path: resolveLocalFilePath(folder, getPathForFile),
-      })),
-      target,
-      attachmentTargetKeyRef.current,
-    );
   };
   const addComposerFoldersStable = useStableCallback(addComposerFolders);
-
-  // A synchronous IPC read on desktop; the setting only changes with a restart, so read it once.
-  const [localEnvironmentDisabledAtMount] = useState(isLocalEnvironmentDisabled);
-  const preparedConnection = usePreparedConnection(environmentId);
-  const pickFolder = window.desktopBridge?.pickFolder;
-  // The picker returns a path on this computer, so it is offered under the same rule as dropped
-  // folders. It refuses to open while the local environment is off, even for a loopback server.
-  const canPickLocalFolder =
-    pickFolder !== undefined &&
-    !localEnvironmentDisabledAtMount &&
-    folderDropTarget({
-      localEnvironmentDisabled: localEnvironmentDisabledAtMount,
-      environmentId,
-      primaryEnvironmentId,
-      connection: Option.getOrNull(preparedConnection),
-      isDesktopRenderer: true,
-      // Only "remote" or not matters here; WSL conversion is decided when a folder is picked.
-      primaryRunsInWsl: false,
-    }) !== "remote";
-  const pickComposerFolder = async () => {
-    const target = resolveFolderTarget();
-    if (!pickFolder || target === "remote") return;
-    const draftKey = attachmentTargetKeyRef.current;
-    // gitCwd is a path on the backend; it only names a folder here when no WSL conversion applies.
-    const initialPath = target === "local" ? gitCwd : null;
-    const path = await pickFolder(initialPath ? { initialPath } : undefined).catch(() => {
-      toastManager.add({ type: "error", title: gt`Couldn't open the folder picker` });
-      return null;
-    });
-    if (path === null) return;
-    addFolderPaths([{ name: path, path }], target, draftKey);
-  };
-  const pickComposerFolderStable = useStableCallback(pickComposerFolder);
 
   const onComposerPaste = (
     event: React.ClipboardEvent<HTMLElement>,
@@ -3733,10 +3455,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       />
     ) : null;
   const composerAttachButton = showComposerAttachAction ? (
-    <ComposerAttachButton
-      onOpenPicker={() => composerAttachInputRef.current?.click()}
-      onPickFolder={canPickLocalFolder ? pickComposerFolderStable : undefined}
-    />
+    <ComposerAttachButton onOpenPicker={() => composerAttachInputRef.current?.click()} />
   ) : null;
   // Resolved outside the footer's JSX: inline, the prompt becomes a dependency of the whole footer and every typed character rebuilds it.
   const alternateSendShortcutLabel = shortcutLabelForCommand(

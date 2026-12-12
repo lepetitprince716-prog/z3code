@@ -8,7 +8,6 @@ import {
 } from "./firstRun.logic";
 
 const freshWorkspace = {
-  enabled: true,
   hydrated: true,
   completed: false,
   bootstrapped: true,

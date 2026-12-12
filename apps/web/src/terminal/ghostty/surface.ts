@@ -344,7 +344,7 @@ export function isTerminalCopyShortcut(
   return isMacPlatform(platform) ? event.metaKey : event.ctrlKey;
 }
 
-/** Primes native and Electron menu copy from the focused textarea; canvas has no DOM selection. */
+/** Primes browser menu copy from the focused textarea; canvas has no DOM selection. */
 function primeTerminalCopyInput(
   input: Pick<HTMLTextAreaElement, "value" | "select">,
   selection: string,
@@ -1453,9 +1453,7 @@ export class GhosttyTerminalSurface {
     }
     if (event.button === 1 && isMiddleClickPastePlatform()) {
       // Keep pointerdown uncancelled so compatibility mousedown activates the split pane.
-      if (window.desktopBridge?.getPrimaryPasteEnabled?.() !== false) {
-        this.pasteTerminalSelection();
-      }
+      this.pasteTerminalSelection();
       return;
     }
     if (!isTerminalPrimaryPress(event)) return;

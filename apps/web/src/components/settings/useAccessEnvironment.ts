@@ -6,8 +6,7 @@ import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 
 /**
  * The environments Sharing & access manages, the one `requested` resolves to, and its name.
- * The MCP wizard uses the same, so both name an environment alike. A desktop-local WSL backend
- * runs its own server with its own access, so it is a candidate too.
+ * The MCP wizard uses the same, so both name an environment alike.
  */
 export function useAccessEnvironment(requested: EnvironmentId | null) {
   const { environments } = useEnvironments();

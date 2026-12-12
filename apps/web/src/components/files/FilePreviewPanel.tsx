@@ -54,7 +54,6 @@ import { toastManager } from "~/components/ui/toast";
 import { type DraftId } from "~/composerDraftStore";
 import { useFileDownload } from "./useFileDownload";
 import { usePrimaryEnvironmentId } from "~/state/environments";
-import { hostEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { serverEnvironment } from "~/state/server";
 
 import type { AttachPreviewFile } from "../media/mediaContent";
@@ -768,7 +767,6 @@ function FilePreviewPanelContent({
   const [wordWrapOverride, setWordWrapOverride] = useState<boolean | null>(null);
   const wordWrap = wordWrapOverride ?? defaultWordWrap;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const hostEnvironmentId = useAtomValue(hostEnvironmentIdAtom);
   const remoteOpenState = useRemoteOpenState(environmentId);
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const isVideo = relativePath !== null && isWorkspaceVideoPreviewPath(relativePath);
@@ -958,9 +956,7 @@ function FilePreviewPanelContent({
             <RefreshCw className="size-3.5" />
           </FileSurfaceAction>
           {absolutePath &&
-          (environmentId === primaryEnvironmentId ||
-            environmentId === hostEnvironmentId ||
-            remoteOpenState.mode !== "local-exec") ? (
+          (environmentId === primaryEnvironmentId || remoteOpenState.mode !== "local-exec") ? (
             <OpenInPicker
               environmentId={environmentId}
               keybindings={keybindings}

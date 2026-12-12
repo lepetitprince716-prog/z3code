@@ -11,7 +11,6 @@ import {
 
 import { cn } from "~/lib/utils";
 import { useNativeTitlebarHeight } from "~/lib/windowControlsOverlay";
-import { usePortalContainer } from "./portal-container";
 
 // Base UI's default, restated because a padding object zeroes the sides it omits.
 const COLLISION_PADDING = 5;
@@ -170,7 +169,7 @@ function TooltipPopup({
   instantPosition?: boolean;
 }) {
   return (
-    <TooltipPrimitive.Portal container={usePortalContainer()}>
+    <TooltipPrimitive.Portal>
       <TooltipPositioner
         align={align}
         anchor={anchor}

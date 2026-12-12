@@ -7,8 +7,6 @@ import {
 import { isLoopbackHost } from "@t3tools/shared/loopbackHost";
 import { msg } from "gt-react";
 
-import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
-import { isElectron } from "~/env";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { m } from "~/i18n/messages";
 import { readLocalApi } from "~/localApi";
@@ -26,22 +24,10 @@ export function loopbackWebPort(url: string): number | null {
   }
 }
 
-/**
- * The address the system browser reaches an environment's loopback server at: the URL itself on
- * the desktop's own backends, otherwise the environment's private-network address.
- */
 function resolveReachableExternalServerUrl(environmentId: EnvironmentId, rawUrl: string): string {
   const connection = readPreparedConnection(environmentId);
   if (!connection) throw new Error(`Environment ${environmentId} is not connected.`);
   const source = new URL(rawUrl);
-  const target = connection.target;
-  // Loopback servers on the desktop's own primary and WSL backends answer on this machine's localhost.
-  if (
-    isElectron &&
-    (target._tag === "PrimaryConnectionTarget" || isDesktopLocalConnectionTarget(target))
-  ) {
-    return source.toString();
-  }
   const environmentHost = new URL(connection.httpBaseUrl).hostname.replace(/^\[|\]$/g, "");
   if (!isPrivateNetworkHost(environmentHost)) {
     throw new Error("This environment's server address is not reachable on a private network.");
@@ -49,7 +35,7 @@ function resolveReachableExternalServerUrl(environmentId: EnvironmentId, rawUrl:
   const resolved = new URL(source);
   // Keep explicit loopback hosts on web; fall back to localhost so the browser reaches IPv4 or IPv6.
   resolved.hostname = isLocalLoopbackHost(environmentHost)
-    ? !isElectron && isLocalLoopbackHost(source.hostname)
+    ? isLocalLoopbackHost(source.hostname)
       ? source.hostname
       : "localhost"
     : environmentHost.includes(":")

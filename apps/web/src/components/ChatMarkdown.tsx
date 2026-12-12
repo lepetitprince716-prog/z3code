@@ -1,7 +1,6 @@
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 import { clientHostEnvironmentAtom } from "../state/clientHostEnvironment";
 import { buildFileLinkParentSuffixByPath, fileLinkLabel } from "@t3tools/shared/fileLinks";
 import {
@@ -135,10 +134,7 @@ import {
   markdownFileEditorTarget,
   resolveMarkdownFileHostPath,
 } from "../markdownFileHostPath";
-import { isElectron } from "../env";
 import { readLocalApi } from "../localApi";
-import { appAtomRegistry } from "../rpc/atomRegistry";
-import { hostEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { cn } from "../lib/utils";
 import { resolveRemoteOpenState, useRemoteOpenResolution } from "../remoteOpen";
 import { rightPanelHostRef, useRightPanelStore } from "../rightPanelStore";
@@ -645,8 +641,6 @@ function useChatMarkdownState(
             resolveRemoteOpenState({
               target,
               remoteOpenTargets: undefined,
-              isDesktopRenderer: window.desktopBridge !== undefined,
-              hostEnvironmentId: appAtomRegistry.get(hostEnvironmentIdAtom),
             }).mode !== "local-exec"
           ) {
             description = gt`The file was not found on ${{ machine: target.label }} at ${{ path: error.checkedPath ?? error.resource.path }}.`;
@@ -946,9 +940,6 @@ function useChatMarkdownState(
                   )
               : undefined
         }
-        resolveDragPath={async () =>
-          resolvePathLinkTarget((await resolveHostPath()).absolutePath, cwd ?? "")
-        }
         resolveCopyPaths={async () =>
           markdownFileCopyPaths(fileLinkMeta, await resolveHostPath(), cwd)
         }
@@ -1239,26 +1230,15 @@ const CHAT_MARKDOWN_COMPONENTS = {
             }
             if (!href) return;
             if (event.defaultPrevented) return;
-            // Open desktop Alt-clicks before Chromium downloads them so link routers can read the held key.
-            // Editor links also go over IPC: the desktop popup handler only passes web links.
-            // Localhost links too, on every client: the environment's loopback may be another machine's.
-            if (
-              (isElectron && (event.altKey || isLocalEditorFileHref(href))) ||
-              loopbackWebPort(href) !== null
-            ) {
+            // The environment's loopback may be another machine's.
+            if (loopbackWebPort(href) !== null) {
               event.preventDefault();
               event.stopPropagation();
               void openExternalLink(href);
             }
           }}
           onAuxClick={(event) => {
-            // A middle-click raises no click event, and the desktop popup handler only passes web links.
-            if (
-              event.button !== 1 ||
-              !href ||
-              !((isElectron && isLocalEditorFileHref(href)) || loopbackWebPort(href) !== null)
-            )
-              return;
+            if (event.button !== 1 || !href || loopbackWebPort(href) === null) return;
             event.preventDefault();
             void openExternalLink(href);
           }}

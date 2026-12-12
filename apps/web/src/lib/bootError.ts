@@ -1,5 +1,3 @@
-import type { DesktopBridge } from "@t3tools/contracts";
-
 const LAST_FAILURE_KEY = "t3code:boot-failed-at";
 const REPEAT_FAILURE_MS = 5 * 60_000;
 const MAX_CAUSES = 3;
@@ -40,7 +38,7 @@ function redact(text: string) {
 export interface BootErrorEnvironment {
   readonly version: string;
   readonly channel: string;
-  readonly surface: "desktop" | "web";
+  readonly surface: "web";
   readonly platform: string;
   readonly userAgent: string;
   readonly time: string;
@@ -76,22 +74,14 @@ export function buildErrorReport(error: unknown, environment: BootErrorEnvironme
   ].join("\n");
 }
 
-function clientPlatform(bridge: DesktopBridge | undefined) {
-  try {
-    return bridge?.getClientPlatform() ?? navigator.platform;
-  } catch {
-    return navigator.platform;
-  }
-}
-
-function readEnvironment(bridge: DesktopBridge | undefined): BootErrorEnvironment {
+function readEnvironment(): BootErrorEnvironment {
   const version = import.meta.env.APP_VERSION;
   return {
     version,
     channel:
       import.meta.env.VITE_RELEASE_CHANNEL || /-(nightly|preview)\./.exec(version)?.[1] || "stable",
-    surface: bridge ? "desktop" : "web",
-    platform: clientPlatform(bridge),
+    surface: "web",
+    platform: navigator.platform,
     userAgent: navigator.userAgent,
     time: new Date().toISOString(),
   };
@@ -153,9 +143,8 @@ export function showBootError(error: unknown) {
   const bootShell = document.getElementById("boot-shell");
   if (!bootShell) return;
 
-  const bridge = window.desktopBridge;
-  const environment = readEnvironment(bridge);
-  const offline = !bridge && navigator.onLine === false;
+  const environment = readEnvironment();
+  const offline = navigator.onLine === false;
 
   const status = element("span", { className: "boot-error-sr" });
   status.setAttribute("aria-live", "polite");

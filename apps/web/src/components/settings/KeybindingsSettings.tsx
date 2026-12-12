@@ -43,7 +43,6 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 
-import { isElectron } from "../../env";
 import { useOpenInPreferredEditor } from "../../editorPreferences";
 import { formatShortcutKeyParts, formatShortcutLabel } from "../../keybindings";
 import { cn } from "../../lib/utils";
@@ -1474,7 +1473,7 @@ function KeybindingsGroupsSkeleton() {
 
 function BrowserKeybindingNotice() {
   const gt = useGT();
-  const message = gt`The browser may claim some shortcuts first. The desktop app receives them all.`;
+  const message = gt`The browser may claim some shortcuts first.`;
   return (
     <Tooltip>
       <TooltipTrigger
@@ -1699,7 +1698,7 @@ export function KeybindingsSettingsPanel() {
     <SettingsPageContainer>
       <SettingsSection
         {...searchableSetting("keybindings")}
-        headerAction={!isElectron ? <BrowserKeybindingNotice /> : null}
+        headerAction={<BrowserKeybindingNotice />}
       >
         <div className="flex flex-wrap items-center gap-2 px-3 py-3 sm:px-4">
           <KeybindingsSearchInput query={query} onChange={setQuery} inputRef={searchInputRef} />

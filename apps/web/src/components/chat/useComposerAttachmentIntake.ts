@@ -64,11 +64,6 @@ import {
   removePreparingComposerImages,
 } from "./preparingComposerImages";
 
-export interface LocalFilePathFallbackEntry {
-  readonly path: string;
-  readonly fallbackError: string;
-}
-
 /**
  * Takes files into the draft: validates and reserves slots, compresses images, inserts
  * their inline chips, folds large pastes into text attachments, and confirms removing a referenced image.
@@ -105,18 +100,6 @@ export function useComposerAttachmentIntake(input: {
     pendingInsertion?: ComposerAttachmentInsertion,
     focus?: boolean,
   ) => boolean;
-  readonly createLocalFileFallbackPathResolver?: () => ((file: File) => string | null) | null;
-  readonly insertLocalFileFallbackPaths?: (
-    entries: ReadonlyArray<LocalFilePathFallbackEntry>,
-    options: {
-      readonly originTargetKey: string;
-      readonly selection?: { start: number; end: number };
-      readonly focus?: boolean;
-    },
-  ) => Promise<{
-    readonly insertedCount: number;
-    readonly failedEntries: ReadonlyArray<LocalFilePathFallbackEntry>;
-  }>;
 }) {
   const {
     activeThreadId,
@@ -141,8 +124,6 @@ export function useComposerAttachmentIntake(input: {
     addComposerFilesToDraft,
     removeComposerImageFromDraft,
     insertAttachmentReferences,
-    createLocalFileFallbackPathResolver,
-    insertLocalFileFallbackPaths,
   } = input;
   const pastedTextFileNamesRef = useRef<{ targetKey: string; names: Set<string> }>({
     targetKey: "",
@@ -193,8 +174,6 @@ export function useComposerAttachmentIntake(input: {
     // the capacity error before the replacement path could run.
     const reattachMarkers = composerFilesRef.current.filter(composerFileNeedsReattach);
     const replacedReattachMarkerIds = new Set<string>();
-    const localPathFallbacks: LocalFilePathFallbackEntry[] = [];
-    let resolveFallbackPath: ((file: File) => string | null) | null | undefined;
     const acceptedImages: File[] = [];
     const acceptedFiles: ComposerFileAttachment[] = [];
     let error: string | null = null;
@@ -221,17 +200,6 @@ export function useComposerAttachmentIntake(input: {
               : normalizedImage !== null && file.size > MAX_COMPRESSIBLE_SOURCE_BYTES
                 ? m(msg`'${{ name: file.name }}' is too large to attach, even after compression.`)
                 : null;
-      let localFallbackPath: string | null = null;
-      if (unstageableError !== null && insertLocalFileFallbackPaths && file.size > 0) {
-        if (resolveFallbackPath === undefined) {
-          resolveFallbackPath = createLocalFileFallbackPathResolver?.() ?? null;
-        }
-        localFallbackPath = resolveFallbackPath?.(file) ?? null;
-      }
-      if (localFallbackPath !== null && unstageableError !== null) {
-        localPathFallbacks.push({ path: localFallbackPath, fallbackError: unstageableError });
-        continue;
-      }
       const matchingReattachMarker =
         attachmentKind === "file"
           ? reattachMarkers.find(
@@ -319,26 +287,7 @@ export function useComposerAttachmentIntake(input: {
       }
     }
 
-    const applyLocalPathFallbacks = async () => {
-      if (localPathFallbacks.length === 0 || !insertLocalFileFallbackPaths) return;
-      const fallbackResult = await insertLocalFileFallbackPaths(localPathFallbacks, {
-        originTargetKey: attachmentTargetKey,
-        ...(insertedAny || options?.selection === undefined
-          ? {}
-          : { selection: options.selection }),
-        ...(options?.focus === undefined ? {} : { focus: options.focus }),
-      }).catch(() => ({ insertedCount: 0, failedEntries: localPathFallbacks }));
-      if (fallbackResult.insertedCount > 0) {
-        insertedAny = true;
-        stagedCount += fallbackResult.insertedCount;
-      }
-      const lastFailed = fallbackResult.failedEntries[fallbackResult.failedEntries.length - 1];
-      if (lastFailed) {
-        setThreadError(threadId, lastFailed.fallbackError);
-      }
-    };
     if (acceptedImages.length === 0) {
-      await applyLocalPathFallbacks();
       return { inserted: insertedAny, staged: stagedCount };
     }
 
@@ -360,17 +309,10 @@ export function useComposerAttachmentIntake(input: {
     addPreparingComposerImages(attachmentTargetKey, preparingImages);
     if (questionAttachmentTarget)
       changeQuestionAttachmentPreparation(questionAttachmentTarget, acceptedImages.length);
-    // Capture before awaiting WSL path conversion so a failed conversion keeps the paste-time range,
-    // and drop it if a fallback insert mutates promptRef before the editor flushes.
     let pendingInsertion =
       imageAttachmentsGetChips && !insertedAny
         ? composerEditorRef.current?.captureAttachmentInsertion()
         : undefined;
-    await applyLocalPathFallbacks();
-    if (insertedAny) {
-      pendingInsertion?.dispose();
-      pendingInsertion = undefined;
-    }
 
     const compressed: { id: string; file: File }[] = [];
     // Keyed by image so a failure whose tile was removed (even mid-compression) is not reported.

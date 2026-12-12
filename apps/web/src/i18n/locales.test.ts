@@ -13,17 +13,13 @@ describe("resolveWebLocaleSelection", () => {
     });
   });
 
-  it("system follows the desktop OS languages over the pinned browser list", () => {
+  it("uses browser languages unless a language is selected", () => {
     const pinned = ["en-US", "zh-CN", "zh"];
-    expect(resolveWebLocaleSelection("system", pinned, ["zh-CN", "zh"])).toEqual({
-      catalogLocale: "zh",
-      formattingLocale: undefined,
-    });
-    expect(resolveWebLocaleSelection("system", pinned, [])).toEqual({
+    expect(resolveWebLocaleSelection("system", pinned)).toEqual({
       catalogLocale: "en",
       formattingLocale: undefined,
     });
-    expect(resolveWebLocaleSelection("zh", pinned, ["en-US"])).toEqual({
+    expect(resolveWebLocaleSelection("zh", pinned)).toEqual({
       catalogLocale: "zh",
       formattingLocale: "zh",
     });

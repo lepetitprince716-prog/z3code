@@ -5,7 +5,7 @@ import { PairingPendingSurface, PairingRouteSurface } from "../components/auth/P
 export const Route = createFileRoute("/pair")({
   beforeLoad: async ({ context }) => {
     const { authGateState } = context;
-    if (authGateState.status === "authenticated" || authGateState.status === "remote-only") {
+    if (authGateState.status === "authenticated") {
       throw redirect({ to: "/", replace: true });
     }
     return {

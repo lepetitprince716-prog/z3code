@@ -87,7 +87,6 @@ const SCROLLBAR_HIT_PX = 16;
 export function attachTimelineViewport(scrollNode: HTMLElement): TimelineViewport & {
   readonly dispose: () => void;
 } {
-  // A thread pop-out's timeline is in another window, with its own selection, focus and events.
   const doc = scrollNode.ownerDocument;
   const view = doc.defaultView ?? window;
   const listeners = new Set<(navigation: TimelineNavigation) => void>();

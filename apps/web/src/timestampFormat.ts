@@ -24,26 +24,6 @@ function getTimestampFormatOptions(
   };
 }
 
-function resolveTimestampLocale(systemLocale: string | null | undefined): string | undefined {
-  const tag = systemLocale?.trim();
-  if (!tag) return undefined;
-
-  try {
-    // Reject structurally invalid tags; let ICU fall back for valid tags it lacks data for.
-    Intl.DateTimeFormat.supportedLocalesOf([tag]);
-    return tag;
-  } catch {
-    return undefined;
-  }
-}
-
-function readHostSystemLocale(): string | null {
-  if (typeof window === "undefined") return null;
-  return window.desktopBridge?.getSystemLocale() ?? null;
-}
-
-const timestampLocale = resolveTimestampLocale(readHostSystemLocale());
-
 const WEEKDAY_INDEXES = [0, 1, 2, 3, 4, 5, 6] as const;
 type WeekdayIndex = (typeof WEEKDAY_INDEXES)[number];
 
@@ -70,7 +50,7 @@ function resolveWeekStartsOn(locale: string | undefined): WeekdayIndex | undefin
   }
 }
 
-export const weekStartsOn = resolveWeekStartsOn(timestampLocale);
+export const weekStartsOn = resolveWeekStartsOn(undefined);
 
 // A formatter keeps the default zone it was built in, so default-zone formatters run in UTC
 // on the wall-clock time, which Date reads from the current zone.
@@ -84,7 +64,7 @@ function getTimestampFormatter(
   timestampFormat: TimestampFormat,
   includeSeconds: boolean,
   timeZone = "UTC",
-  locale = timestampLocale,
+  locale?: string,
 ): Intl.DateTimeFormat {
   const cacheKey = `${timestampFormat}:${includeSeconds ? "seconds" : "minutes"}:${timeZone}:${locale ?? ""}`;
   const cachedFormatter = timestampFormatterCache.get(cacheKey);
@@ -93,7 +73,7 @@ function getTimestampFormatter(
   }
 
   const hourCycle =
-    timestampFormat === "locale" && locale !== timestampLocale
+    timestampFormat === "locale" && locale !== undefined
       ? getTimestampFormatter(timestampFormat, includeSeconds).resolvedOptions().hourCycle
       : undefined;
   const formatter = new Intl.DateTimeFormat(locale, {
@@ -191,7 +171,7 @@ export function formatDateTimeTimestamp(isoDate: string, timestampFormat: Timest
   if (!date) return "";
   let formatter = dateTimeFormatterCache.get(timestampFormat);
   if (!formatter) {
-    formatter = new Intl.DateTimeFormat(timestampLocale, {
+    formatter = new Intl.DateTimeFormat(undefined, {
       dateStyle: "medium",
       timeStyle: "short",
       timeZone: "UTC",
@@ -217,11 +197,11 @@ const numericDateWithYearOptions: Intl.DateTimeFormatOptions = {
   ...numericDateOptions,
   year: "numeric",
 };
-const numericDateFormatter = new Intl.DateTimeFormat(timestampLocale, {
+const numericDateFormatter = new Intl.DateTimeFormat(undefined, {
   ...numericDateOptions,
   timeZone: "UTC",
 });
-const numericDateWithYearFormatter = new Intl.DateTimeFormat(timestampLocale, {
+const numericDateWithYearFormatter = new Intl.DateTimeFormat(undefined, {
   ...numericDateWithYearOptions,
   timeZone: "UTC",
 });
@@ -255,7 +235,7 @@ function formatNumericDate(date: Date, sameYear: boolean, timeZone: string | und
       wallClockAsUtc(date),
     );
   }
-  return new Intl.DateTimeFormat(timestampLocale, {
+  return new Intl.DateTimeFormat(undefined, {
     ...(sameYear ? numericDateOptions : numericDateWithYearOptions),
     timeZone,
   }).format(date);

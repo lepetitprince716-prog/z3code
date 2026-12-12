@@ -22,7 +22,6 @@ import {
   type ShortcutKeyboardLayoutMap,
   shortcutKeyFromEvent as sharedShortcutKeyFromEvent,
 } from "@t3tools/shared/keybindings";
-import { isElectron } from "./env";
 import { isEditableFocused } from "./lib/editableFocus";
 import { projectScriptIdFromCommand } from "./projectScripts";
 import { getKeyboardLayoutMap } from "./keyboardLayout";
@@ -51,7 +50,6 @@ export interface ShortcutMatchContext {
   terminalOpen: boolean;
   previewFocus: boolean;
   isWeb: boolean;
-  isDesktop: boolean;
   editableFocus?: boolean;
   [key: string]: boolean;
 }
@@ -87,8 +85,7 @@ function resolveContext(options: ShortcutMatchOptions | undefined): ShortcutMatc
     terminalFocus: false,
     terminalOpen: false,
     previewFocus: false,
-    isWeb: !isElectron,
-    isDesktop: isElectron,
+    isWeb: true,
     editableFocus: false,
     isMac: isMacPlatform(resolvePlatform(options)),
     ...options?.context,

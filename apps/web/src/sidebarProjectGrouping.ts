@@ -45,8 +45,6 @@ export interface SidebarProjectSnapshot extends Project {
   displayName: string;
   groupedProjectCount: number;
   environmentPresence: EnvironmentPresence;
-  allRemoteMembersAreDesktopLocal: boolean;
-  allRemoteMembersAreWsl: boolean;
   memberProjects: readonly SidebarProjectGroupMember[];
   memberProjectRefs: readonly ScopedProjectRef[];
   remoteEnvironmentLabels: readonly string[];
@@ -149,8 +147,6 @@ export function buildSidebarProjectSnapshots(
     groupScratchProjects?: boolean;
     primaryEnvironmentId: EnvironmentId | null;
     resolveEnvironmentLabel: (environmentId: EnvironmentId) => string | null;
-    isDesktopLocalEnvironment?: (environmentId: EnvironmentId) => boolean;
-    isWslEnvironment?: (environmentId: EnvironmentId) => boolean;
   },
   resolve: MessageResolver = m,
 ): SidebarProjectSnapshot[] {
@@ -191,13 +187,6 @@ export function buildSidebarProjectSnapshots(
     const remoteEnvironmentLabels = remoteMembers
       .flatMap((member) => (member.environmentLabel ? [member.environmentLabel] : []))
       .filter((label, index, labels) => labels.indexOf(label) === index);
-    const isDesktopLocal = input.isDesktopLocalEnvironment ?? (() => false);
-    const isWsl = input.isWslEnvironment ?? (() => false);
-    const allRemoteMembersAreDesktopLocal =
-      remoteMembers.length > 0 &&
-      remoteMembers.every((member) => isDesktopLocal(member.environmentId));
-    const allRemoteMembersAreWsl =
-      remoteMembers.length > 0 && remoteMembers.every((member) => isWsl(member.environmentId));
 
     return {
       ...representative,
@@ -206,8 +195,6 @@ export function buildSidebarProjectSnapshots(
       groupedProjectCount: members.length,
       environmentPresence:
         hasLocal && hasRemote ? "mixed" : hasRemote ? "remote-only" : "local-only",
-      allRemoteMembersAreDesktopLocal,
-      allRemoteMembersAreWsl,
       memberProjects: members,
       memberProjectRefs: group.memberProjectRefs,
       remoteEnvironmentLabels,

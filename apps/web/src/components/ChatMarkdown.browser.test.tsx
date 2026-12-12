@@ -16,16 +16,6 @@ const { workspaceSearch, filesystemMetadata } = vi.hoisted(() => ({
   filesystemMetadata: vi.fn(),
 }));
 const parsedSources = vi.hoisted(() => [] as string[]);
-const nativeFileDrag = vi.hoisted(() => ({ enabled: false }));
-vi.mock(import("../useNativeFileDrag"), async (original) => {
-  const actual = await original();
-  return {
-    useNativeFileDrag: (...args: Parameters<typeof actual.useNativeFileDrag>) => {
-      const drag = actual.useNativeFileDrag(...args);
-      return nativeFileDrag.enabled ? { ...drag, draggable: true } : drag;
-    },
-  };
-});
 vi.mock(import("../markdown/wordsHast"), async (original) => {
   const actual = await original();
   return {
@@ -159,7 +149,6 @@ function setup() {
   appearance.value = "light";
   parsedSources.length = 0;
   settingsOverrides.mathRenderingEnabled = false;
-  nativeFileDrag.enabled = false;
   renderDiagram.mockReset();
   threadWorktrees.clear();
   workspaceSearch.mockReset().mockResolvedValue(AsyncResult.success({ entries: [] }));
@@ -454,10 +443,8 @@ describe("ChatMarkdown inline code selection", () => {
     expect(selections).toEqual(lines);
   });
 
-  it("selects the whole line on triple-click beside a desktop-draggable inline-code file chip", async () => {
+  it("selects the whole line on triple-click beside an inline-code file chip", async () => {
     setup();
-    // Desktop on macOS and Windows makes local file chips draggable for native file drags.
-    nativeFileDrag.enabled = true;
     filesystemMetadata.mockResolvedValue(AsyncResult.success({ entries: [{ kind: "file" }] }));
     await using screen = await renderText(
       "The template (`config/app.yaml.example`) and two docs still say 5 fps.",
@@ -469,9 +456,7 @@ describe("ChatMarkdown inline code selection", () => {
       },
     );
     await vi.waitFor(() =>
-      expect(
-        screen.container.querySelector("a.chat-markdown-file-link")?.getAttribute("draggable"),
-      ).toBe("true"),
+      expect(screen.container.querySelector("a.chat-markdown-file-link")).not.toBeNull(),
     );
     const paragraph = screen.container.querySelector("p")!;
     const text = [...paragraph.childNodes].find((node) =>

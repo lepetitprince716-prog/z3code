@@ -7,7 +7,6 @@ import type * as React from "react";
 
 import { cn } from "~/lib/utils";
 import { OpenPopupRegistration, PopupActionsProvider, usePopupActionsRef } from "./open-popups";
-import { usePortalContainer } from "./portal-container";
 
 function Select<Value, Multiple extends boolean | undefined = false>(
   props: SelectPrimitive.Root.Props<Value, Multiple>,
@@ -127,7 +126,7 @@ function SelectPopup({
   anchor?: SelectPrimitive.Positioner.Props["anchor"];
 }) {
   return (
-    <SelectPrimitive.Portal container={usePortalContainer()}>
+    <SelectPrimitive.Portal>
       <OpenPopupRegistration />
       <SelectPrimitive.Positioner
         align={align}
@@ -140,7 +139,7 @@ function SelectPopup({
         sideOffset={sideOffset}
       >
         <SelectPrimitive.Popup
-          // Electron drag hit-testing ignores z-index; items over a drag region would swallow clicks.
+          // Drag hit-testing ignores z-index; items over a drag region would swallow clicks.
           className="origin-(--transform-origin) rounded-lg text-foreground outline-none [-webkit-app-region:no-drag]"
           data-slot="select-popup"
           {...props}
