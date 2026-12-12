@@ -93,7 +93,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.serverGetUsageSummary]: AuthDiagnosticsReadScope,
   // Meters are derived from the thread records this scope already reads.
   [WS_METHODS.metersThread]: AuthOrchestrationReadScope,
-  [WS_METHODS.metersDaily]: AuthOrchestrationReadScope,
+  [WS_METHODS.metersDaily]: AuthDiagnosticsReadScope,
   [WS_METHODS.serverSignalProcess]: AuthEnvironmentMaintainScope,
   [WS_METHODS.serverReportClientActivity]: AuthOrchestrationReadScope,
   [WS_METHODS.scheduledTasksSubscribe]: AuthOrchestrationReadScope,

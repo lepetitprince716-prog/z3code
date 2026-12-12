@@ -109,6 +109,8 @@ export type ThreadMeters = typeof ThreadMeters.Type;
 export const DailyTurnMetersInput = Schema.Struct({
   sinceDay: UsageDay,
   untilDay: UsageDay,
+  sinceTime: Schema.optional(TrimmedNonEmptyString),
+  untilTime: Schema.optional(TrimmedNonEmptyString),
   /** IANA zone that decides which day a turn belongs to. */
   timeZone: TrimmedNonEmptyString,
 });

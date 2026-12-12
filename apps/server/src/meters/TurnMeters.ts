@@ -19,7 +19,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import { makeUsageDayFormatter } from "../usage/usageAggregation.ts";
+import { makeUsageDayFormatter, usageTimestampFilter } from "../usage/usageAggregation.ts";
 
 interface ProviderTurnRow {
   readonly run_id: string;
@@ -205,13 +205,20 @@ const make = Effect.gen(function* () {
           AND turn.started_at < ${shiftDay(input.untilDay, 2)}
       `.pipe(NodeSqliteClient.readOnly);
       const toDay = makeUsageDayFormatter(input.timeZone);
+      const inRange = usageTimestampFilter({
+        ...input,
+        ...(input.sinceTime && input.untilTime
+          ? { sinceTimeMs: Date.parse(input.sinceTime), untilTimeMs: Date.parse(input.untilTime) }
+          : {}),
+      });
       const byDay = new Map<string, TurnMetersValue>();
       for (const runRows of groupByRun(rows).values()) {
         const startedAt = Math.min(
           ...runRows.map((row) => parseTime(row.started_at) ?? Number.POSITIVE_INFINITY),
         );
+        if (!inRange(startedAt)) continue;
         const day = toDay(startedAt);
-        if (day === null || day < input.sinceDay || day > input.untilDay) continue;
+        if (day === null) continue;
         const run = runMeters(runRows);
         if (run !== null) byDay.set(day, addTurnMeters(byDay.get(day) ?? EMPTY_TURN_METERS, run));
       }

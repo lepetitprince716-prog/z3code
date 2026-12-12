@@ -200,6 +200,7 @@ export function UsagePage() {
   }));
   const metric = preferences.metric;
   const showingLimits = metric === "limits";
+  const showingTurns = metric === "turns";
   const [limitsNow, setLimitsNow] = useState(() => Date.now());
   const modalActionsRef = useRef<DialogPrimitive.Root.Actions | null>(null);
   const [priceDialog, setPriceDialog] = useState<{ readonly model?: string } | null>(null);
@@ -213,7 +214,7 @@ export function UsagePage() {
     selectedEnvironments,
     shown,
     isPartial,
-  } = useUsage(window, selectedEnvironmentIds, hiddenProviders);
+  } = useUsage(window, selectedEnvironmentIds, hiddenProviders, { readTranscripts: !showingTurns });
   const merged = shown?.merged ?? answeredUsage;
   const shownWindow = shown?.window ?? window;
   const shownHourly = shownWindow.resolution === "hour";
@@ -307,20 +308,24 @@ export function UsagePage() {
             selectedEnvironments={selectedEnvironments}
             selectedEnvironmentIds={selectedEnvironmentIds}
             onSelectionChange={setSelectedEnvironmentIds}
-            showUsageStatus={!showingLimits}
+            showUsageStatus={!showingLimits && !showingTurns}
             isPartial={isPartial}
             duplicateSources={merged.duplicateSources}
             contractMismatches={merged.contractMismatches}
             onOpenModelPrices={() => setPriceDialog({})}
           />
         </WorkspaceBreadcrumbItem>
-        <WorkspaceBreadcrumbSeparator />
-        <WorkspaceBreadcrumbItem current className="min-w-10">
-          <UsageProviderFilter
-            hiddenProviders={hiddenProviders}
-            onChange={(next) => updatePreferences({ hiddenProviders: next })}
-          />
-        </WorkspaceBreadcrumbItem>
+        {!showingTurns ? (
+          <>
+            <WorkspaceBreadcrumbSeparator />
+            <WorkspaceBreadcrumbItem current className="min-w-10">
+              <UsageProviderFilter
+                hiddenProviders={hiddenProviders}
+                onChange={(next) => updatePreferences({ hiddenProviders: next })}
+              />
+            </WorkspaceBreadcrumbItem>
+          </>
+        ) : null}
       </WorkspaceBreadcrumb>
       {!showingLimits ? (
         <span className="hidden min-w-0 truncate text-xs text-muted-foreground @7xl/usage-header:block">
@@ -453,6 +458,15 @@ export function UsagePage() {
                   </p>
                 ))}
               </div>
+            ) : showingTurns ? (
+              <UsageTurnMeters
+                input={window}
+                environmentIds={selectedEnvironments
+                  .filter(
+                    (environment) => environment.isConnected && environment.canReadDiagnostics,
+                  )
+                  .map((environment) => environment.environmentId)}
+              />
             ) : (
               <UsageOverview
                 merged={merged}
@@ -467,14 +481,6 @@ export function UsagePage() {
                 onSelectModel={selectUsageModel}
               />
             )}
-            {!showingLimits && selectedEnvironments.length > 0 ? (
-              <UsageTurnMeters
-                input={window}
-                environmentIds={selectedEnvironments
-                  .filter((environment) => environment.isConnected)
-                  .map((environment) => environment.environmentId)}
-              />
-            ) : null}
           </WorkspacePageContainer>
         </ScrollArea>
       </div>

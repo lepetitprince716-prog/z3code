@@ -29,7 +29,13 @@ export function UsageTurnMeters({
   const { days, total, isPending, failed } = useAtomValue(
     dailyTurnMetersAtom(
       JSON.stringify({
-        input: { sinceDay: input.sinceDay, untilDay: input.untilDay, timeZone: input.timeZone },
+        input: {
+          sinceDay: input.sinceDay,
+          untilDay: input.untilDay,
+          timeZone: input.timeZone,
+          sinceTime: input.sinceTime,
+          untilTime: input.untilTime,
+        },
         environmentIds,
       }),
     ),
@@ -61,6 +67,12 @@ export function UsageTurnMeters({
                 <T context="output tokens">Output</T>
               </th>
               <th className="py-2 pl-4 font-normal">
+                <T>Cache read</T>
+              </th>
+              <th className="py-2 pl-4 font-normal">
+                <T>Cache write</T>
+              </th>
+              <th className="py-2 pl-4 font-normal">
                 <T>Cache hit</T>
               </th>
               <th className="py-2 pl-4 font-normal">
@@ -74,7 +86,7 @@ export function UsageTurnMeters({
           <tbody>
             {days.length === 0 ? (
               <tr>
-                <td colSpan={7} className="py-6 text-center text-muted-foreground">
+                <td colSpan={9} className="py-6 text-center text-muted-foreground">
                   {isPending ? <T>Loading…</T> : <T>No turns in this window.</T>}
                 </td>
               </tr>
@@ -110,7 +122,8 @@ function MeterRow({
   const gt = useGT();
   const locale = useLocale();
   const rates = turnMeterRates(meters);
-  const tokens = (value: number) => (meters.reportedTurns > 0 ? formatTokens(value, locale) : "-");
+  const tokens = (value?: number) =>
+    meters.reportedTurns > 0 && value !== undefined ? formatTokens(value, locale) : "-";
   return (
     <tr
       className={cn(
@@ -124,6 +137,8 @@ function MeterRow({
       <td className="py-2 pl-4">{formatCount(meters.turns, locale)}</td>
       <td className="py-2 pl-4">{tokens(meters.inputTokens)}</td>
       <td className="py-2 pl-4">{tokens(meters.outputTokens)}</td>
+      <td className="py-2 pl-4">{tokens(meters.cacheReadTokens)}</td>
+      <td className="py-2 pl-4">{tokens(meters.cacheWriteTokens)}</td>
       <td className="py-2 pl-4">
         {rates.cacheHitRate === null ? "-" : formatPercent(rates.cacheHitRate, undefined, locale)}
       </td>

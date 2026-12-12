@@ -2,8 +2,8 @@
 
 Track token usage, cache hit rates, estimated API-equivalent costs, and session-reported subscription limits across all connected environments.
 
-- **Open Usage**: Click **Usage** in the sidebar, press `mod+u` (web/desktop outside terminals), or pick **Usage** on mobile.
-- **Quick shortcuts** (web/desktop on Usage): `C` (Cost), `T` (Tokens), `L` (Limits), `mod+Shift+1/2/3/4` (24h / 7d / 30d / 90d), `Esc` (back).
+- **Open Usage**: Click **Usage** in the sidebar or press `mod+u` outside the terminal.
+- **Quick shortcuts**: `R` (Turns), `C` (Cost), `T` (Tokens), `L` (Limits), `mod+Shift+1/2/3/4` (24h / 7d / 30d / 90d), `Esc` (back).
 
 ## Understand your usage
 
@@ -16,7 +16,9 @@ Usage aggregates history across Codex, Claude Code, OpenCode, Antigravity, and P
 
 ## Turn meters
 
-Each answer ends with its turn's input and output tokens, cache hit rate, time to first token and output speed, counted from what the agent reported during that turn. **Thread details → Tokens and speed** sums them for the thread, and **Usage → Turns by day** sums them per day across the selected environments.
+**Usage → Turns** shows daily totals from turns recorded in the selected workstations. This view doesn't read the CLIs' conversation files. A dash means the agent didn't report a value.
+
+Each answer shows its own input and output tokens, cache hit rate, time to first token and output speed. Hover over the token counts to see cache reads and writes. **Thread details → Tokens and speed** sums the figures for the thread.
 
 - **Output speed** runs from the turn's first output to its last, so tool runs inside a turn lower it.
 - **Cache hit rate** is cache-read tokens divided by all input tokens, cache writes included. Turns from agents that do not report cache reads are left out of it.

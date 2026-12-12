@@ -420,5 +420,13 @@ it.effect("meters each turn, thread and day from the recorded turns", () =>
       timeZone: "UTC",
     });
     assert.deepEqual(utcDay, { days: [] });
+    const lastDay = yield* meters.readDaily({
+      sinceDay: UsageDay.make("2026-12-10"),
+      untilDay: UsageDay.make("2026-12-11"),
+      sinceTime: "2026-12-10T10:05:00.000Z",
+      untilTime: "2026-12-11T10:05:00.000Z",
+      timeZone: "UTC",
+    });
+    assert.deepEqual(lastDay.days, [{ day: UsageDay.make("2026-12-11"), meters: claudeMeters }]);
   }).pipe(Effect.provide(layerTest)),
 );
