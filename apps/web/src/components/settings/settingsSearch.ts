@@ -579,11 +579,10 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
-    id: "linked-environments-beta",
-    title: msg("Linked environments"),
-    to: "/settings/labs",
-    scope: "environment-defaults",
-    searchTerms: [msg("beta link another machine vps peer agents work there delegate")],
+    id: "workstation-links",
+    title: msg("Task links"),
+    to: "/settings/connections",
+    searchTerms: [msg("z3connect allow send receive tasks link another workstation delegate")],
   },
   {
     id: "prompt-suggestions-beta",
@@ -1190,7 +1189,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "linked-environments",
     peerLinksOnly: true,
-    title: msg("Linked environments"),
+    title: msg("Outgoing task links"),
     to: "/settings/connections",
     targetId: "linked-environments",
     searchTerms: [msg("link peer another machine vps agents work there pairing code")],

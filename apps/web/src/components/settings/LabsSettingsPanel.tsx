@@ -1,7 +1,6 @@
 import { msg } from "gt-react";
-import { Link } from "@tanstack/react-router";
 import { AgentFeedbackMode } from "@t3tools/contracts";
-import { T, useGT, useMessages } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
@@ -25,7 +24,6 @@ export function LabsSettingsPanel() {
         <BoringSidebarRow />
         <ThreadGroupsRow />
         {threadPopoutsSupported ? <ThreadPopoutWindowsRow /> : null}
-        <LinkedEnvironmentsRow />
         <PromptSuggestionsRow />
         <McpGatewayRow />
         <FastWorktreeCheckoutRow />
@@ -126,40 +124,6 @@ function ThreadPopoutWindowsRow() {
             updateSettings({ threadPopoutWindowsEnabled: Boolean(checked) })
           }
           aria-label={gt`Thread pop-out windows`}
-        />
-      }
-    />
-  );
-}
-
-function LinkedEnvironmentsRow() {
-  const searchableSetting = useSearchableSetting();
-  const settings = useScopedSettings();
-  const updateSettings = useUpdateScopedSettings();
-  const gt = useGT();
-  return (
-    <SettingsRow
-      serverScoped
-      {...searchableSetting("linked-environments-beta")}
-      settingKeys={["linkedEnvironmentsEnabled"]}
-      description={
-        <T>
-          Let agents here work on your other machines, and theirs here. Turn it on for each machine,
-          then link them in{" "}
-          <Link to="/settings/connections" className="underline underline-offset-2">
-            Connections
-          </Link>
-          . While off, nothing new starts over a link; running tasks finish.
-        </T>
-      }
-      control={
-        <ScopedSwitch
-          settingKeys={["linkedEnvironmentsEnabled"]}
-          checked={settings.linkedEnvironmentsEnabled}
-          onCheckedChange={(checked) =>
-            updateSettings({ linkedEnvironmentsEnabled: Boolean(checked) })
-          }
-          aria-label={gt`Linked environments`}
         />
       }
     />

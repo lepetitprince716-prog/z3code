@@ -10,11 +10,11 @@ import {
 import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
 
 import type { EnvironmentPresentation } from "./connection/presentation.ts";
-import { connectionRoutes, routeHttpBaseUrl } from "./connection/routes.ts";
+import { connectionRoutes, isLearned, routeHttpBaseUrl } from "./connection/routes.ts";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
-/** Whether an environment offers links: it supports them and its Linked environments beta is on. */
+/** A workstation must allow task links before it can create or accept one. */
 export const offersLinkedEnvironments = (
   config: Pick<ServerConfig, "environment" | "settings"> | null | undefined,
 ): boolean =>
@@ -72,12 +72,7 @@ export interface LinkableMachine {
   readonly connected: boolean;
   /** Whether the thread's environment already has a link to it. */
   readonly linked: boolean;
-  /**
-   * Where the client knows it answers, most preferred first: the addresses it
-   * reports, then its saved routes. The server
-   * keeps only those that answer as this machine. Empty for a machine reached
-   * only over SSH or loopback, which name this client's device.
-   */
+  /** Only addresses paired by the user, excluding loopback on the linking machine. */
   readonly urls: ReadonlyArray<string>;
 }
 
@@ -102,10 +97,8 @@ export function linkableMachines(input: {
   return input.environments
     .filter((environment) => environment.environmentId !== input.threadEnvironmentId)
     .map((environment) => {
-      const reported = (environment.serverConfig?.directEndpoints ?? []).map(
-        (endpoint) => endpoint.httpBaseUrl,
-      );
       const routes = connectionRoutes(environment.entry).flatMap((route) => {
+        if (isLearned(route)) return [];
         const url = routeHttpBaseUrl(route);
         return url === null ? [] : [url];
       });
@@ -115,7 +108,7 @@ export function linkableMachines(input: {
         machine: resolveEnvironmentMachineKind(environment.serverConfig),
         connected: environment.connection.phase === "connected",
         linked: linkedIds.has(environment.environmentId),
-        urls: [...new Set([...reported, ...routes])].filter((url) => !isLoopbackUrl(url)),
+        urls: [...new Set(routes)].filter((url) => !isLoopbackUrl(url)),
       };
     });
 }

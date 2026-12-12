@@ -145,9 +145,7 @@ export const linkBackBlockLabel = (
 ): string => {
   switch (blocked) {
     case "target_links_off":
-      return resolve(
-        msg`${{ target: names.target }} cannot link back: Linked environments is off there.`,
-      );
+      return resolve(msg`${{ target: names.target }} cannot link back: Task links are off there.`);
     case "target_no_access":
       return resolve(
         msg`${{ target: names.target }} cannot link back: your session there cannot create links.`,

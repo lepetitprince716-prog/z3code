@@ -79,11 +79,11 @@ export class PeerForwarding extends Context.Service<
   }
 >()("t3/peer/PeerForwarding") {}
 
-/** What an agent hears when it names another machine while the beta is off here. */
+/** What an agent hears when it names another workstation while links are off here. */
 export const linkedEnvironmentsOff = new OrchestratorMcpFailure({
   code: "capability_denied",
   message:
-    "Linked environments is off on this machine, so no tool can act on another machine. Leave out environmentId to work here; the user can turn it on in Settings → Labs.",
+    "Task links are off on this workstation. Leave out environmentId to work here; the user can allow links in Settings → Workstations.",
 });
 
 const isRuntimeMode = Schema.is(RuntimeMode);

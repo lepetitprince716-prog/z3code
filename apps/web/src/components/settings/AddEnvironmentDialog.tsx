@@ -1,4 +1,5 @@
 import { ENVIRONMENT_NAME_MAX_LENGTH, type EnvironmentId } from "@t3tools/contracts";
+import { resolveRemotePairingTarget } from "@t3tools/shared/remote";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
 
@@ -12,6 +13,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 
 import { Input } from "../ui/input";
+import { Checkbox } from "../ui/checkbox";
 
 import {
   Dialog,
@@ -46,6 +48,7 @@ export function AddEnvironmentDialog({
   error,
   onOpenChange,
   onErrorChange,
+  onLink,
 }: {
   readonly open: boolean;
   /** A machine the user chose elsewhere to pair with; they supply only the pairing code. */
@@ -54,6 +57,7 @@ export function AddEnvironmentDialog({
   readonly error: string | null;
   readonly onOpenChange: (open: boolean) => void;
   readonly onErrorChange: (error: string | null) => void;
+  readonly onLink?: (environmentId: EnvironmentId, address: string) => Promise<boolean>;
 }) {
   const gt = useGT();
   const canPair =
@@ -61,6 +65,7 @@ export function AddEnvironmentDialog({
   const connectPairing = useAtomCommand(connectPairingAtom, { reportFailure: false });
   const [savedBackendHost, setSavedBackendHost] = useState(prefill?.host ?? "");
   const [localName, setLocalName] = useState("");
+  const [sendTasks, setSendTasks] = useState(true);
   const [savedBackendPairingCode, setSavedBackendPairingCode] = useState("");
   const [isAddingSavedBackend, setIsAddingSavedBackend] = useState(false);
   const savedBackendSessionRef = useRef(0);
@@ -69,6 +74,7 @@ export function AddEnvironmentDialog({
       savedBackendSessionRef.current += 1;
       setSavedBackendHost(prefill?.host ?? "");
       setLocalName("");
+      setSendTasks(true);
       setSavedBackendPairingCode("");
     }
     onOpenChange(nextOpen);
@@ -130,6 +136,10 @@ export function AddEnvironmentDialog({
       setIsAddingSavedBackend(false);
       return;
     }
+    const linked =
+      !routeTarget && sendTasks && onLink
+        ? await onLink(result.value, resolveRemotePairingTarget(remotePairingInput).httpBaseUrl)
+        : null;
     handleOpenChange(false);
     toastManager.add(
       routeTarget
@@ -138,11 +148,19 @@ export function AddEnvironmentDialog({
             title: gt`Route added`,
             description: gt`${{ environment: routeTarget.label }} now has another way to connect.`,
           }
-        : {
-            type: "success",
-            title: gt`Workstation added`,
-            description: gt`z3connect will reconnect automatically.`,
-          },
+        : linked === false
+          ? {
+              type: "warning",
+              title: gt`Workstation paired without a task link`,
+              description: gt`Check link permissions on both workstations, then create the link here.`,
+            }
+          : {
+              type: "success",
+              title: gt`Workstation added`,
+              description: linked
+                ? gt`Agents here can now send tasks to this workstation.`
+                : gt`z3connect will reconnect automatically.`,
+            },
     );
     setIsAddingSavedBackend(false);
   };
@@ -203,6 +221,25 @@ export function AddEnvironmentDialog({
   const renderRemoteModeBody = () => (
     <div className="space-y-4">
       {renderRemoteFields()}
+      {!routeTarget && onLink ? (
+        <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+          <Checkbox
+            checked={sendTasks}
+            onCheckedChange={setSendTasks}
+            disabled={isAddingSavedBackend}
+          />
+          <span>
+            <span className="block font-medium">
+              <T>Send tasks from here</T>
+            </span>
+            <span className="block text-xs text-muted-foreground">
+              <T>
+                Enable links on both workstations and create a one-way link. Tasks require approval.
+              </T>
+            </span>
+          </span>
+        </label>
+      ) : null}
       {!canPair ? (
         <p className="text-sm text-muted-foreground">
           <T>

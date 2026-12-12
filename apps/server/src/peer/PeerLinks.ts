@@ -91,7 +91,7 @@ export interface ResolvedPeerLink {
 export const LINK_CLIENT_NAME_PREFIX = "T3 Code · ";
 
 export const LINKED_ENVIRONMENTS_OFF =
-  "Linked environments is off on this machine. Turn it on in Settings → Labs.";
+  "Task links are off on this workstation. Allow links in Settings → Workstations.";
 
 /**
  * Links from this environment to others. Linking signs this environment in to
@@ -102,7 +102,7 @@ export const LINKED_ENVIRONMENTS_OFF =
 export class PeerLinks extends Context.Service<
   PeerLinks,
   {
-    /** Whether the Linked environments beta (Settings → Labs) is on here. */
+    /** Whether this workstation allows task links. */
     readonly enabled: Effect.Effect<boolean>;
     readonly link: (input: PeerLinkCreateInput) => Effect.Effect<PeerLink, PeerLinkError>;
     /**

@@ -8,8 +8,8 @@ import { render } from "../../../test/render";
 import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
 
 const mocks = vi.hoisted(() => ({
-  connectPairing: vi.fn<(input: unknown) => Promise<AtomCommandResult<void, Error>>>(async () =>
-    AsyncResult.success(undefined),
+  connectPairing: vi.fn<(input: unknown) => Promise<AtomCommandResult<EnvironmentId, Error>>>(
+    async () => AsyncResult.success(EnvironmentId.make("vm")),
   ),
 }));
 
@@ -26,7 +26,13 @@ import { EnvironmentId } from "@t3tools/contracts";
 import type { AddEnvironmentPrefill } from "./AddEnvironmentDialog";
 import { AddEnvironmentDialog } from "./AddEnvironmentDialog";
 
-function Owner({ prefill = null }: { readonly prefill?: AddEnvironmentPrefill | null }) {
+function Owner({
+  prefill = null,
+  onLink,
+}: {
+  readonly prefill?: AddEnvironmentPrefill | null;
+  readonly onLink?: (target: EnvironmentId, address: string) => Promise<boolean>;
+}) {
   const [open, setOpen] = useState(prefill !== null);
   const [error, setError] = useState<string | null>(null);
   return (
@@ -38,12 +44,35 @@ function Owner({ prefill = null }: { readonly prefill?: AddEnvironmentPrefill | 
         error={error}
         onOpenChange={setOpen}
         onErrorChange={setError}
+        {...(onLink ? { onLink } : {})}
       />
     </AppAtomRegistryProvider>
   );
 }
 
 describe("AddEnvironmentDialog", () => {
+  it("links a new workstation by default and allows pairing just the browser", async () => {
+    const onLink = vi.fn(async () => true);
+    await using _screen = await render(<Owner onLink={onLink} />);
+    for (const pairOnly of [false, true]) {
+      await userEvent.click(page.getByRole("button", { name: "Add workstation" }));
+      const dialog = page.getByRole("dialog");
+      const option = dialog.getByRole("checkbox", { name: /Send tasks from here/ });
+      await expect.element(option).toBeChecked();
+      if (pairOnly) await userEvent.click(option);
+      await userEvent.fill(
+        dialog.getByLabelText("Pairing link or host"),
+        "https://desk.example/pair#token=abc",
+      );
+      await userEvent.click(dialog.getByRole("button", { name: "Add workstation" }));
+      await expect.element(dialog).not.toBeInTheDocument();
+    }
+    expect(onLink).toHaveBeenCalledExactlyOnceWith(
+      EnvironmentId.make("vm"),
+      "https://desk.example/",
+    );
+  });
+
   it("pairs with a machine chosen elsewhere only if it answers as that machine", async () => {
     mocks.connectPairing.mockClear();
     const vm = EnvironmentId.make("vm");

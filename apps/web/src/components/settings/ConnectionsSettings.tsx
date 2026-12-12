@@ -43,11 +43,11 @@ import { EnvironmentIconMenu } from "./EnvironmentIconPicker";
 import { RenameEnvironmentDialog } from "./RenameEnvironmentDialog";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { EnvironmentsMap } from "./EnvironmentsMap";
-import { LinkedEnvironmentsSettings } from "./LinkedEnvironmentsSettings";
+import { LinkedEnvironmentsSettings, WorkstationLinkSettings } from "./LinkedEnvironmentsSettings";
 import type { AddEnvironmentPrefill } from "./AddEnvironmentDialog";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
-import { usePeerLinkHosts } from "~/state/peerLinks";
+import { linkPairedWorkstation, usePeerLinkHosts } from "~/state/peerLinks";
 import { PullRequestRoutingSettings } from "./PullRequestRoutingSettings";
 
 import { ScrollArea } from "../ui/scroll-area";
@@ -240,6 +240,10 @@ function ConnectionsSettingsContent({
   const { environments } = useEnvironments();
   const primaryEnvironment = usePrimaryEnvironment();
   const peerLinkHosts = usePeerLinkHosts();
+  const canLinkFromPrimary = useEnvironmentScope(
+    primaryEnvironment?.environmentId ?? null,
+    AuthAccessWriteScope,
+  );
   const removeEnvironment = useAtomCommand(environmentCatalog.remove, { reportFailure: false });
   const endSession = useAtomCommand(authEnvironment.endSession, { reportFailure: false });
   const setEnvironmentEnabled = useAtomCommand(environmentCatalog.setEnabled, {
@@ -1262,6 +1266,14 @@ function ConnectionsSettingsContent({
             {/* Actions on several machines at once, such as linking several, go here. */}
             <AddEnvironmentDialog
               key={addPrefill?.environmentId ?? "any"}
+              {...(canLinkFromPrimary &&
+              primaryEnvironmentId &&
+              primaryServerConfig?.environment.capabilities.peerLinks
+                ? {
+                    onLink: (target: EnvironmentId, address: string) =>
+                      linkPairedWorkstation(primaryEnvironmentId, target, address),
+                  }
+                : {})}
               open={addBackendDialogOpen || addPrefill !== null}
               prefill={addPrefill}
               routeTarget={routeTarget}
@@ -1328,6 +1340,7 @@ function ConnectionsSettingsContent({
         )}
       </SettingsSection>
       {clientsSection}
+      <WorkstationLinkSettings />
       {environmentsView === "list"
         ? peerLinkHosts.map((environment, index) => (
             <LinkedEnvironmentsSettings

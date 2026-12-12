@@ -179,7 +179,7 @@
   "925784e5630d12ab": "This app is not connected to it",
   "e4e3a0e32860a38a": "Your session there cannot create pairing codes",
   "82410ee7e0b0a43f": "No address another machine can reach",
-  "16dce40186d05bc8": [["target"], " cannot link back: Linked environments is off there."],
+  "93300b847bfa767b": [["target"], " cannot link back: Task links are off there."],
   "84ba1ade86e347d3": [["target"], " cannot link back: your session there cannot create links."],
   "8568ddd1a91a3dc7": [
     ["target"],
@@ -11920,7 +11920,10 @@
   "dcd0fc3afe1b15d5": "Finish later",
   "05c20e07375e8110": "Route added",
   "1ccb63be368ad475": [["environment"], " now has another way to connect."],
+  "585de151b99ab2d3": "Workstation paired without a task link",
+  "980e323fa91cfeae": "Check link permissions on both workstations, then create the link here.",
   "a648a17a99e54090": "Workstation added",
+  "ee2ad3b1d1e2abc3": "Agents here can now send tasks to this workstation.",
   "2b80272361ca21e6": "z3connect will reconnect automatically.",
   "51b74d20061e5f02": "PAIRCODE",
   "f742f509d0fefe1b": "Use the workstation’s name",
@@ -11939,6 +11942,8 @@
   "e1c35e604d2af334": "Pairing link or host",
   "7ebb23e6bf9b19e8": "Pairing code",
   "ceac33512ecb3102": "Name on this device",
+  "63b9b7860b0568be": "Send tasks from here",
+  "21fac33319d48489": "Enable links on both workstations and create a one-way link. Tasks require approval.",
   "e997ce00cd40a04e": "Pairing needs a browser that can save a private key. Open this page over HTTPS or on localhost.",
   "a80f0663105c776d": "This HTTP connection is not encrypted. Anyone on the network could read or change the conversation.",
   "1b7da99b598b8f53": "Add workstation",
@@ -12810,7 +12815,7 @@
   "54749e4dbf685fcb": "Reconnecting…",
   "f72516a40690ca9b": "Loading links…",
   "d3f32dede5097df3": "Links could not be loaded",
-  "f35cf967407cad8c": "Linked environments is off",
+  "c3b956076a038431": "Task links are off",
   "106b99257587dee9": "Links not readable from here",
   "eea985e0ba09609c": [
     [
@@ -12933,11 +12938,7 @@
   "e39e295ef3422539": "Addresses",
   "cad025754d337625": "Linked",
   "1348ec7fbac528d1": "Last reached",
-  "d9a46f4bf2c1570d": [
-    "To link from ",
-    ["label"],
-    ", turn on Linked environments in its Labs settings."
-  ],
+  "09d16eeaa2924f2e": ["To link from ", ["label"], ", allow task links in Workstations."],
   "c1bca9ffd214ed5b": ["This app may not read the links ", ["label"], " holds."],
   "33eebd6e0005965c": ["Could not load the links ", ["label"], " holds: ", ["error"]],
   "e0817800dcff657b": "Loading linked environments…",
@@ -13104,7 +13105,6 @@
   "6601877529f4e924": "Two-line folder rows",
   "3c308ae0ad70a2b1": "Right-click a thread to open it in its own window.",
   "d5955ff43dc976f4": "Thread pop-out windows",
-  "1c1929d5704758d3": "Linked environments",
   "1fdf38562bbcf86e": "Show a predicted next message in the empty composer after a Claude or Codex turn. Tab uses it. Each is an extra cached request on your plan. Needs Codex 0.165+. Claude threads update on restart.",
   "ab8c13ed56c1c28b": "Suggest next prompt",
   "4674823505f89562": "Agents reach HTTP MCP servers through T3 Code, which signs them in and keeps the sign-in out of the agent's config. Servers signed in elsewhere sign in again here. Open threads switch over when their agent restarts.",
@@ -13114,16 +13114,6 @@
   "c883c4e2a030429c": "The selected machines use different agent feedback modes.",
   "81db114dcfa23e26": "Agent feedback",
   "bb45f1f3e73b1a88": "Mixed",
-  "bff0033ea41eb38e": [
-    "Let agents here work on your other machines, and theirs here. Turn it on for each machine, then link them in",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Connections"
-    },
-    ". While off, nothing new starts over a link; running tasks finish."
-  ],
   "3836976622328d61": "What agents here may do there",
   "b20c269e7ad96f42": "An agent never gets more access there than its own mode here. Below full access, it can change only threads this link started, not that machine's own threads, projects or settings.",
   "3aea27773d2ebc38": "Another address…",
@@ -13211,9 +13201,13 @@
   "c2553b323479499a": "This app knows no other machines. Add them under Environments first.",
   "18b1d4d42b945b34": "Machines",
   "03860d65c4052ab5": "Checking which machines are already linked…",
+  "9b2844180d015567": "Can send and receive tasks over links you create. Switching off lets running tasks finish.",
+  "fbc2c112381bd4f8": "Only browser access. Enable links here and on the other workstation to delegate tasks.",
+  "d8084045b1814d34": ["Allow links on ", ["workstation"]],
   "6ae265d3fb660da8": "Could not load linked environments",
   "0b6c86f601844b68": "No linked environments",
-  "d50466100b38d76a": "Link another machine running T3 Code, such as a VPS, so agents here can launch and drive threads there.",
+  "5a718fd2af64da40": "Create a one-way link so agents here can send tasks to another workstation.",
+  "031e7ad30658a142": " · Unencrypted HTTP",
   "0e731b3862330fb5": "Could not link the environment",
   "97f7b4eb0cb13847": ["Linked ", ["source"], " and ", ["target"], " both ways"],
   "eb9b861bbe2728a8": ["Linked ", ["label"]],
@@ -13240,14 +13234,15 @@
   "122c3e355699e69d": "Agents here can then launch, message and wait on threads there. It appears under Authorized clients in that environment's Sharing & access, where it can be revoked.",
   "dc9a0b68d101e904": "Already linked. Linking again renews it with the access you pick.",
   "474774458cbb272c": "Address",
-  "890d9af4a3637219": [
+  "589540cd305855f6": [
     "This app has no address for ",
     {
       "i": 1,
       "v": "v"
     },
-    " that another machine can reach. Enter its https or Tailscale address."
+    " that another machine can reach. Enter its HTTP or HTTPS address."
   ],
+  "03987547991c0994": "HTTP is not encrypted. Anyone on the network could read or change tasks and results.",
   "328711cef53afae8": [
     "Create a link on ",
     {
@@ -16102,7 +16097,8 @@
   "87826b0c9c56666e": "hide tool calls commands edits searches work log activity quiet chat zen final answers only",
   "c5fe746ec731243f": "accessibility a11y screen reader nvda jaws voiceover orca narrator speech announce read aloud messages activity steps",
   "6a6e92b79568d715": "accessibility a11y screen reader nvda jaws voiceover orca narrator window title tab title alt tab taskbar thread status order working approval",
-  "5100b41c18d510a4": "beta link another machine vps peer agents work there delegate",
+  "006e9caf459380ad": "Task links",
+  "366ee9b5f2c394d1": "z3connect allow send receive tasks link another workstation delegate",
   "7e4e0b984dd8e00d": "beta tab autocomplete predict next message claude codex ghost text",
   "68cb5aca87d53d1d": "beta mcp server gateway sign in oauth token claude codex connector proxy",
   "53893f6abff70b43": "beta fast worktree checkout clone apfs copy-on-write cache macos speed",
@@ -16189,6 +16185,7 @@
   "cbd886a9eb4918dc": "MCP URL",
   "7d0153532b939385": "outside agents chatgpt claude codex hosted bot oauth server address copy",
   "c9830652a255727f": "connections server backend local remote access administrative permissions scope pairing links qr code authorized clients sessions revoke endpoint",
+  "36264b51d4fb9ef5": "Outgoing task links",
   "4f067dd188a0fc37": "link peer another machine vps agents work there pairing code",
   "a342b63ed16f2f4b": "z3connect add pair workstation host code device sessions environments",
   "27c0cd860622936f": "Pull request sharing",

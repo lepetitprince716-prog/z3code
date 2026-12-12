@@ -4,21 +4,97 @@ import {
   linkedEnvironmentNames,
   offersLinkedEnvironments,
 } from "@t3tools/client-runtime/link-request";
-import { linkBackOffer, type LinkBackOffer } from "@t3tools/client-runtime/link-batch";
+import {
+  linkBackOffer,
+  linkWithMintedCode,
+  type LinkBackOffer,
+} from "@t3tools/client-runtime/link-batch";
+import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { createPeerLinkEnvironmentAtoms } from "@t3tools/client-runtime/state/peerLinks";
 import { AuthAccessReadScope, AuthAccessWriteScope, type EnvironmentId } from "@t3tools/contracts";
 
 import { Atom } from "effect/reactivity";
+import * as Result from "effect/Result";
 import { useContext, useEffect } from "react";
 
 import { connectionAtomRuntime } from "../connection/runtime";
+import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentAtomList, environmentIdsKey } from "./environmentAtomList";
-import { useEnvironmentIdentities, useEnvironments } from "./environments";
+import { readEnvironment, useEnvironmentIdentities, useEnvironments } from "./environments";
+import { mintPairingCodeOn } from "./peerPairingCode";
 import { environmentPresentations } from "./presentation";
 import { useEnvironmentQuery } from "./query";
-import { useEnvironmentsWithScope } from "./session";
+import { serverEnvironment } from "./server";
+import { environmentSession, readEnvironmentScope, useEnvironmentsWithScope } from "./session";
+import { waitForAtomValue } from "./waitForAtomValue";
 
 export const peerLinkEnvironment = createPeerLinkEnvironmentAtoms(connectionAtomRuntime);
+
+/** Pairing saves the route before its session and settings arrive. Only the selected address
+ * may receive the separate, one-use code for a link. */
+export async function linkPairedWorkstation(
+  sourceId: EnvironmentId,
+  targetId: EnvironmentId,
+  address: string,
+) {
+  if (sourceId === targetId) return false;
+  const wait = { registry: appAtomRegistry, timeoutMs: 15_000 };
+  const ready = await Promise.all([
+    waitForAtomValue({
+      ...wait,
+      atom: environmentSession.sessionStateAtom(targetId),
+      predicate: (session) => session._tag === "Success",
+    }),
+    waitForAtomValue({
+      ...wait,
+      atom: serverEnvironment.configValueAtom(targetId),
+      predicate: (config) => config !== null,
+    }),
+  ]);
+  if (ready.includes(false)) return false;
+  const target = readEnvironment(targetId);
+  if (!target) return false;
+  const enable: EnvironmentId[] = [];
+  for (const id of [sourceId, targetId]) {
+    const config = appAtomRegistry.get(serverEnvironment.configValueAtom(id));
+    if (
+      !config?.environment.capabilities.peerLinks ||
+      !readEnvironmentScope(id, AuthAccessWriteScope)
+    )
+      return false;
+    if (!config.settings.linkedEnvironmentsEnabled) {
+      if (!appAtomRegistry.get(serverEnvironment.updateSettings.permissionAtom(id))) return false;
+      enable.push(id);
+    }
+  }
+  for (const environmentId of enable) {
+    const saved = await runAtomCommand(appAtomRegistry, serverEnvironment.updateSettings, {
+      environmentId,
+      input: { patch: { linkedEnvironmentsEnabled: true } },
+    });
+    if (saved._tag !== "Success") return false;
+  }
+  const result = await linkWithMintedCode({
+    machine: { environmentId: targetId, label: target.label, urls: [address] },
+    access: "approval-required",
+    mint: mintPairingCodeOn,
+    link: async (input) => {
+      const linked = await runAtomCommand(
+        appAtomRegistry,
+        peerLinkEnvironment.link,
+        {
+          environmentId: sourceId,
+          input,
+        },
+        { reportFailure: false, reportDefect: false },
+      );
+      return linked._tag === "Success"
+        ? Result.succeed(linked.value)
+        : Result.fail(squashAtomCommandFailure(linked));
+    },
+  });
+  return result.kind === "linked";
+}
 
 /** Each environment's link list as the settings list loads it, in the order of the ids. */
 export const peerLinkListsAtom = environmentAtomList("peer-links:lists", (environmentId) =>
@@ -94,11 +170,6 @@ export function useLinkableMachines(environmentId: EnvironmentId, enabled: boole
   });
 }
 
-/**
- * The machines `sourceId` can link to through another environment's full-access link, by
- * environment id. Reads those environments' links only while `enabled`: listing them asks every
- * linked machine whether it answers.
- */
 const NOT_OFFERED: LinkBackOffer = { kind: "hidden" };
 
 /**

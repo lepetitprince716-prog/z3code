@@ -31,10 +31,12 @@ import { useEnvironments } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScope, usePreparedConnection } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { serverEnvironment } from "~/state/server";
 import { accessConfig } from "../auth/ConnectAgentSurface";
 import { ConnectionStatusDot } from "../ConnectionStatusDot";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
+import { Switch } from "../ui/switch";
 import {
   Dialog,
   DialogClose,
@@ -84,6 +86,66 @@ const linkFailureToast = (title: string, failure: unknown) =>
       failure._tag === "PeerLinkError",
   );
 
+export function WorkstationLinkSettings() {
+  const { environments } = useEnvironments();
+  const searchableSetting = useSearchableSetting();
+  const supported = environments.filter(
+    (environment) =>
+      environment.connection.phase === "connected" &&
+      environment.serverConfig?.environment.capabilities.peerLinks,
+  );
+  if (supported.length === 0) return null;
+  return (
+    <SettingsSection {...searchableSetting("workstation-links")}>
+      {supported.map((environment) => (
+        <WorkstationLinkSwitch
+          key={environment.environmentId}
+          environmentId={environment.environmentId}
+          label={environment.label}
+          enabled={environment.serverConfig?.settings.linkedEnvironmentsEnabled === true}
+        />
+      ))}
+    </SettingsSection>
+  );
+}
+
+function WorkstationLinkSwitch({
+  environmentId,
+  label,
+  enabled,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+  readonly enabled: boolean;
+}) {
+  const gt = useGT();
+  const canSave = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
+  const update = useAtomCommand(serverEnvironment.updateSettings, "workstation link preference");
+  return (
+    <SettingsRow
+      title={label}
+      description={
+        enabled
+          ? gt`Can send and receive tasks over links you create. Switching off lets running tasks finish.`
+          : gt`Only browser access. Enable links here and on the other workstation to delegate tasks.`
+      }
+      control={
+        <Switch
+          aria-label={gt`Allow links on ${{ workstation: label }}`}
+          checked={enabled}
+          disabled={!canSave}
+          onCheckedChange={(checked) =>
+            void update({
+              environmentId,
+              input: { patch: { linkedEnvironmentsEnabled: Boolean(checked) } },
+            })
+          }
+        />
+      }
+    />
+  );
+}
+
 export function LinkedEnvironmentsSettings({
   environmentId,
   environmentLabel,
@@ -115,7 +177,8 @@ export function LinkedEnvironmentsSettings({
   const canLink = useAtomValue(peerLinkEnvironment.link.permissionAtom(environmentId));
   const search = searchableSetting("linked-environments");
   // A batch needs at least two other machines this app has saved.
-  const otherMachines = useEnvironments().environments.length - 1;
+  const { environments } = useEnvironments();
+  const otherMachines = environments.length - 1;
   return (
     <SettingsSection
       {...(isSearchTarget ? { id: search.id } : {})}
@@ -138,14 +201,19 @@ export function LinkedEnvironmentsSettings({
       ) : links.data.links.length === 0 ? (
         <SettingsRow
           title={gt`No linked environments`}
-          description={gt`Link another machine running T3 Code, such as a VPS, so agents here can launch and drive threads there.`}
+          description={gt`Create a one-way link so agents here can send tasks to another workstation.`}
         />
       ) : (
         links.data.links.map((link) => (
           <LinkedEnvironmentRow
             key={link.environmentId}
             environmentId={environmentId}
-            link={link}
+            link={{
+              ...link,
+              label:
+                environments.find((item) => item.environmentId === link.environmentId)?.label ??
+                link.label,
+            }}
           />
         ))
       )}
@@ -189,6 +257,7 @@ function LinkedEnvironmentRow({
           </div>
           <p className="text-xs text-muted-foreground">
             {m(accessConfig[link.access].label)} · {status}
+            {link.urls.some((url) => url.startsWith("http://")) ? gt` · Unencrypted HTTP` : null}
           </p>
           <p className="truncate text-xs text-muted-foreground/80">{link.urls.join(", ")}</p>
         </div>
@@ -486,13 +555,23 @@ export function LinkEnvironmentDialog({
                   <span className="block text-xs text-muted-foreground">
                     <T>
                       This app has no address for <Var>{machine.label}</Var> that another machine
-                      can reach. Enter its https or Tailscale address.
+                      can reach. Enter its HTTP or HTTPS address.
                     </T>
                   </span>
                 ) : null}
               </label>
             ) : null}
             {needsAddress && address.trim() ? <LinkAddressWarning address={address} /> : null}
+            {(needsAddress ? [address.trim()] : (machine?.urls ?? [])).some((url) =>
+              /^http:\/\//i.test(url),
+            ) ? (
+              <p className="text-xs text-muted-foreground">
+                <T>
+                  HTTP is not encrypted. Anyone on the network could read or change tasks and
+                  results.
+                </T>
+              </p>
+            ) : null}
             {selected === null || canMint ? null : (
               <label className="block space-y-1.5">
                 <span className="block text-xs font-medium text-foreground">

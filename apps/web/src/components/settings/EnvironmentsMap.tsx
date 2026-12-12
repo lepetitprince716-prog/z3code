@@ -1138,7 +1138,7 @@ function environmentStatusText(
     case "error":
       return gt`Links could not be loaded`;
     case "off":
-      return gt`Linked environments is off`;
+      return gt`Task links are off`;
     case "unknown":
       return gt`Links not readable from here`;
     case "loaded":
