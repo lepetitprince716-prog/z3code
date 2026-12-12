@@ -43,6 +43,8 @@ export interface ServerDerivedPaths {
   readonly workflowsDir: string;
   readonly worktreeCheckoutCacheDir: string;
   readonly attachmentsDir: string;
+  /** One folder per thread that used the browser, holding the screenshots its scripts saved. */
+  readonly browserDir: string;
   readonly logsDir: string;
   readonly serverTracePath: string;
   readonly providerLogsDir: string;
@@ -145,6 +147,7 @@ export const deriveServerPaths = Effect.fn(function* (
     workflowsDir: join(baseDir, "workflows"),
     worktreeCheckoutCacheDir: join(providerStatusCacheDir, "worktree-checkouts"),
     attachmentsDir,
+    browserDir: join(stateDir, "browser"),
     logsDir,
     serverTracePath: join(logsDir, "server.trace.ndjson"),
     providerLogsDir,

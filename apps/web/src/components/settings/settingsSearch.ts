@@ -558,6 +558,14 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("notification toast popup completion input approval failure")],
   },
   {
+    id: "browser",
+    title: msg("Browser"),
+    to: "/settings/general",
+    scope: "environment",
+    environmentOnly: true,
+    searchTerms: [msg("ego lite agents web pages screenshots browser tools")],
+  },
+  {
     id: "language",
     title: msg("Language"),
     to: "/settings/general",

@@ -123,6 +123,9 @@ export const OrchestrationEffectRequestV2 = Schema.Union([
     type: Schema.Literal("terminal.cleanup"),
   }),
   Schema.Struct({
+    type: Schema.Literal("browser.cleanup"),
+  }),
+  Schema.Struct({
     type: Schema.Literal("attachment.cleanup"),
     attachmentIds: Schema.Array(Schema.String),
     skipReferenced: Schema.optional(Schema.Boolean),
@@ -151,6 +154,7 @@ export const REPLAY_SAFE_EFFECT_TYPES_AFTER_PROCESS_LOSS = [
   "checkpoint.capture",
   "scheduled-tasks.cleanup",
   "terminal.cleanup",
+  "browser.cleanup",
   "attachment.cleanup",
   "thread-content.purge",
   "thread-title.generate",

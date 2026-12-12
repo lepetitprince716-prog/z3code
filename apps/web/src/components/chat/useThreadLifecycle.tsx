@@ -76,13 +76,18 @@ import {
 } from "../../state/use-orchestration-command";
 import {
   backgroundWorkNowItem,
+  browserWaitNowItem,
   childInputNowItem,
   goalNowItem,
   runStopNowItem,
 } from "./ThreadActivityBanners";
 import { useForceStopThread } from "./useForceStopThread";
 import { useAtomValue } from "@effect/atom-react";
-import type { RunStopPresentation } from "@t3tools/client-runtime/state/thread-execution";
+import {
+  browserWaitsOnUser,
+  type RunStopPresentation,
+} from "@t3tools/client-runtime/state/thread-execution";
+import { clientHostEnvironmentAtom } from "../../state/clientHostEnvironment";
 import { Atom } from "effect/reactivity";
 import { environmentThreadDetails } from "../../state/threads";
 import { type SideThreadOpenIntent, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
@@ -625,6 +630,20 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         )
       : null;
 
+  const isClientHost = useAtomValue(clientHostEnvironmentAtom(environmentId));
+  const browserWaitNow =
+    activeThread && serverConfig !== null && browserWaitsOnUser(turnItems)
+      ? browserWaitNowItem(
+          {
+            threadId: activeThread.id,
+            remoteWorkstation: isClientHost ? null : serverConfig.environment.label,
+            continueDisabled: isWorking || !canOperateThread,
+            onSendCommand: sendStandaloneCommandStable,
+          },
+          messages,
+        )
+      : null;
+
   const forceStop = useForceStopThread(environmentId);
   const anyRunStop = useAtomValue(
     threadDetailRef ? environmentThreadDetails.runStopAtom(threadDetailRef) : NO_RUN_STOP_ATOM,
@@ -769,7 +788,8 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     acknowledgeActiveThreadWoke,
     activeBranchMismatchKey,
     // A Stop that went unanswered needs the user; one in progress is the thread's work.
-    attentionNow: runStop?.state === "unresponsive" ? runStopNow : childInputNow,
+    attentionNow:
+      runStop?.state === "unresponsive" ? runStopNow : (childInputNow ?? browserWaitNow),
     workNow: runStop?.state === "stopping" ? runStopNow : backgroundWorkNow,
     childInputNow,
     goalNow,

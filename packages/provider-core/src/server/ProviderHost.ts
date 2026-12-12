@@ -1,8 +1,10 @@
 import type {
   BackgroundScope,
   ChatAttachment,
+  ChatImageAttachment,
   ServerSettings,
   ServerSettingsError,
+  ThreadId,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
@@ -39,6 +41,10 @@ export class ProviderHost extends Context.Service<
     readonly awaitServerReady?: Effect.Effect<void>;
     /** Absolute attachment path, or null if the ID does not resolve inside attachmentsDir. */
     readonly resolveAttachmentPath: (attachment: ChatAttachment) => string | null;
+    readonly saveAssistantImage?: (
+      threadId: ThreadId,
+      bytes: Uint8Array,
+    ) => Effect.Effect<ChatImageAttachment | undefined>;
     readonly resolveExtractedTextPath?: (path: string) => Effect.Effect<string | undefined>;
     /**
      * Counts a running agent for local server discovery, so listeners carrying its

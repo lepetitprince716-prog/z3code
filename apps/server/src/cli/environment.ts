@@ -23,6 +23,7 @@ import * as Flag from "effect/cli/Flag";
 import * as GlobalFlag from "effect/cli/GlobalFlag";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as EgoLite from "../browser/EgoLite.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import { resolveServerEnvironmentLabel } from "../environment/ServerEnvironmentLabel.ts";
@@ -66,7 +67,12 @@ const runWithPeerLinks = Effect.fn("environment.runWithPeerLinks")(function* <A,
             ServerHttpClient.layer,
           ),
         ),
-        Layer.provide(ServerEnvironment.layer.pipe(Layer.provide(ServerSecretStore.layer))),
+        Layer.provide(
+          ServerEnvironment.layer.pipe(
+            Layer.provide(ServerSecretStore.layer),
+            Layer.provide(EgoLite.layer.pipe(Layer.provide(ProcessRunner.layer))),
+          ),
+        ),
         Layer.provide(
           ServerSettings.layer.pipe(
             Layer.provide(

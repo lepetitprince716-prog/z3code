@@ -127,6 +127,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   /** Absent on older servers and on Windows hosts, which cannot stop a discovered server. */
   localServerStop: Schema.optionalKey(Schema.Boolean),
   serverInstallation: ForwardCompatibleOptional(ServerInstallation),
+  /** Agents here get the `browser` and `browser_guide` tools, because ego lite is installed. */
+  browserTools: Schema.optionalKey(Schema.Boolean),
   /** Server keeps `pinned` and `archived` from project.update. Older servers drop them. */
   projectOrganization: Schema.optionalKey(Schema.Boolean),
   threadWorkspaceMoves: Schema.optionalKey(Schema.Boolean),

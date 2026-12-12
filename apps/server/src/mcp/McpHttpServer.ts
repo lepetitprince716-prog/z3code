@@ -58,6 +58,9 @@ import * as ToolSearchHandlers from "./toolkits/toolSearch/handlers.ts";
 import { ToolSearchToolkit } from "./toolkits/toolSearch/tools.ts";
 import { MessageToolkit } from "./toolkits/message/tools.ts";
 import * as MessageHandlers from "./toolkits/message/handlers.ts";
+import { BrowserToolkit, browserContent } from "./toolkits/browser/tools.ts";
+import * as BrowserHandlers from "./toolkits/browser/handlers.ts";
+import * as BrowserBackend from "../browser/BrowserBackend.ts";
 import { MCP_HTTP_PATH } from "../httpCors.ts";
 import { requestUrl } from "../requestUrl.ts";
 import { routineSpan } from "@t3tools/shared/observability";
@@ -274,6 +277,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     })),
   );
   const sessions = yield* Effect.serviceOption(SessionStore.SessionStore);
+  const browser = yield* BrowserBackend.BrowserBackend;
   // Auth runs once per request, so a response that streams on ends when the outside client's
   // session is revoked or expires. `events/stream` ends itself first with
   // `notifications/events/terminated`, which cutting the body here would lose.
@@ -333,10 +337,12 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     if (asked.client?.linked === true && !linkedEnvironments) return linkedEnvironmentsOff;
     const origin = Option.getOrUndefined(Option.map(requestUrl(request), (url) => url.origin));
     const toolExposure = parseMcpToolExposureMode(request.headers[MCP_TOOL_EXPOSURE_HEADER]);
+    const { available: browserTools } = yield* browser.availability;
     return {
       ...asked,
       linkedEnvironments,
       threadGroups,
+      browserTools,
       origin,
       ...(toolExposure === undefined ? {} : { toolExposure }),
     };
@@ -560,11 +566,19 @@ const provideRegistrationServices = <Services>() =>
 export const toolkitRegistration = <Tools extends Record<string, Tool.Any>, EX, RX>(
   toolkit: Toolkit.Toolkit<Tools>,
   handlers: McpToolAccess.HandlersLayer<Tools, EX, RX>,
+  content?: {
+    readonly [Name in keyof Tools]?: (
+      success: Tool.Success<Tools[Name]>,
+    ) => McpSchema.CallToolResult["content"];
+  },
 ) =>
   Layer.effectDiscard(
     withToolResultCapture(
       withToolSpans(
-        withAdvertisedSchemas(toolkit, McpServer.registerToolkit(decodeAsAdvertised(toolkit))),
+        withAdvertisedSchemas(
+          toolkit,
+          McpServer.registerToolkit(decodeAsAdvertised(toolkit), { content }),
+        ),
       ),
     ),
   ).pipe(
@@ -585,6 +599,12 @@ export const layerOrchestratorToolkit = toolkitRegistration(
 export const layerThreadToolkit = toolkitRegistration(ThreadToolkit, ThreadHandlers.layer);
 
 export const layerMessageToolkit = toolkitRegistration(MessageToolkit, MessageHandlers.layer);
+
+const layerBrowserToolkit = toolkitRegistration(
+  BrowserToolkit,
+  BrowserHandlers.layer,
+  browserContent,
+);
 
 const layerWorktreeToolkitRegistration = toolkitRegistration(
   WorktreeToolkit,
@@ -646,6 +666,7 @@ export const layerTools = Layer.mergeAll(
   layerThemeToolkit,
   layerWorktreeToolkitRegistration,
   layerMessageToolkit,
+  layerBrowserToolkit,
 );
 
 const enabledWhenFallbackClient = {

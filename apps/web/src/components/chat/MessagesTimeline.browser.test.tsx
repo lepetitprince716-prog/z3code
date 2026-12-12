@@ -1383,6 +1383,32 @@ describe("MessagesTimeline agent messages", () => {
 });
 
 describe("MessagesTimeline attachments", () => {
+  it("opens the signed attachment of an image-only assistant reply without an empty placeholder", async () => {
+    stubbedAsset.url =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+    onTestFinished(() => {
+      stubbedAsset.url = "";
+    });
+    const onImageExpand = vi.fn<ComponentProps<typeof MessagesTimeline>["onImageExpand"]>();
+    await using screen = await renderTimeline(
+      [
+        message("", {
+          role: "assistant",
+          attachments: [
+            { type: "image", id: "reply", name: "reply.png", mimeType: "image/png", sizeBytes: 68 },
+          ],
+        }),
+      ],
+      { onImageExpand },
+    );
+    const preview = screen.getByRole("button", { name: "Preview Assistant image" });
+    await expect.element(preview).toBeVisible();
+    await expect.element(preview).toHaveAttribute("src", stubbedAsset.url);
+    expect(screen.text()).not.toContain("(empty response)");
+    await preview.click();
+    expect(onImageExpand).toHaveBeenCalledOnce();
+  });
+
   const annotation = {
     version: 1 as const,
     kind: "preview-annotation" as const,

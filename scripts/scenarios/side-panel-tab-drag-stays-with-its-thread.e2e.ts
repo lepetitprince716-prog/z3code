@@ -7,14 +7,15 @@ test(
   "Dragging a side-panel tab cannot reorder the tabs in another thread",
   WEB,
   async ({ t3, app, browser, screen }) => {
-    const project = await t3.project("demo");
-    const first = await t3.thread({ project, title: "First panel thread", messages: ["Start"] });
-    const second = await t3.thread({ project, title: "Second panel thread", messages: ["Start"] });
+    const project = await t3.project("demo", { "note.md": "A project note" });
+    const messages = ['See :codex-file-citation{path="note.md" line_range_start="1"}'];
+    const first = await t3.thread({ project, title: "First panel thread", messages });
+    const second = await t3.thread({ project, title: "Second panel thread", messages });
     await browser.setViewport({ width: 1440, height: 900 });
     await t3.open(first);
     const openTabs = async () => {
-      await screen.getByRole("button", "Toggle right panel", { exact: true }).tap();
-      await screen.getByRole("button", "Files F", { exact: true }).tap();
+      await screen.getByRole("button", /^Agent See/).tap();
+      await screen.getByRole("link", /^note\.md/).tap();
       await screen.getByRole("button", "Add panel surface").tap();
       await screen.getByRole("menuitem", /^Terminal/).tap();
       await screen.getByRole("button", "Close Terminal 1", { exact: true }).waitFor();
@@ -34,7 +35,7 @@ test(
         ),
       );
     const [files, terminal] = await tabs();
-    if (files?.label !== "Files" || terminal?.label !== "Terminal 1")
+    if (files?.label !== "note.md" || terminal?.label !== "Terminal 1")
       throw new Error("The tabs did not open");
 
     await browser.mouse.move(files.x, files.y);
@@ -44,13 +45,14 @@ test(
     await expect.poll(async () => (await tabs())[1]?.x ?? terminal.x).toBeLessThan(terminal.x - 5);
     await browser.keyboard.press("ControlOrMeta+[");
     await browser.waitForURL(new RegExp(first.threadId.split(":")[1]!));
-    await screen.getByRole("button", "Close Files", { exact: true }).waitFor();
+    await screen.getByRole("button", "Close note.md", { exact: true }).waitFor();
     const beforeDrop = (await tabs()).map((tab) => tab.label).join(", ");
-    if (beforeDrop !== "Files, Terminal 1") throw new Error("The first thread's tabs did not load");
+    if (beforeDrop !== "note.md, Terminal 1")
+      throw new Error("The first thread's tabs did not load");
     await browser.mouse.up();
 
     await app.screenshot("first-thread-after-tab-drag");
-    expect((await tabs()).map((tab) => tab.label)).toEqual(["Files", "Terminal 1"]);
+    expect((await tabs()).map((tab) => tab.label)).toEqual(["note.md", "Terminal 1"]);
 
     const [firstFiles, firstTerminal] = await tabs();
     if (!firstFiles || !firstTerminal) throw new Error("The first thread's tabs did not load");

@@ -955,6 +955,22 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:agent-mcp-servers",
       tag: WS_METHODS.toolsAgentMcpServers,
     }),
+    /** Whether ego lite is installed there. Each fetch reads it again, so opening Settings does. */
+    browserAvailability: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:browser-availability",
+      tag: WS_METHODS.serverReadBrowserAvailability,
+      idleTtlMs: 0,
+    }),
+    /** A thread's ego lite task space, read only while someone looks at its pages. */
+    browserTaskSpace: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:browser-task-space",
+      tag: WS_METHODS.browserReadTaskSpace,
+      idleTtlMs: 0,
+    }),
+    browserOpenUrl: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:browser-open-url",
+      tag: WS_METHODS.browserOpenUrl,
+    }),
     // Short-lived so opening a mode picker shows a setting changed a moment ago.
     providerRuntimeModeLimits: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:provider-runtime-mode-limits",

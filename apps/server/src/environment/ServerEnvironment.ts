@@ -17,6 +17,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import packageJson from "../../package.json" with { type: "json" };
+import * as BrowserBackend from "../browser/BrowserBackend.ts";
 import { resolveServerInstallation } from "../cli/invocation.ts";
 import * as ServerConfig from "../config.ts";
 import { databaseMigrationHead } from "../persistence/databaseMigrationHead.ts";
@@ -199,6 +200,7 @@ export const make = Effect.gen(function* () {
     { concurrency: "unbounded" },
   ).pipe(Effect.forkScoped);
   const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const browser = yield* BrowserBackend.BrowserBackend;
   const serverInstallation = yield* resolveServerInstallation;
   const databaseMigration = databaseMigrationHead(serverConfig.dbPath);
   const baseDescriptor: Omit<ExecutionEnvironmentDescriptor, "label" | "platform"> = {
@@ -289,12 +291,10 @@ export const make = Effect.gen(function* () {
   return ServerEnvironment.of({
     getEnvironmentId: Effect.succeed(environmentId),
     getDescriptor: Effect.gen(function* () {
-      const [{ label: machineLabel, machine }, name] = yield* Effect.all(
-        [Fiber.join(hostMetadataFiber), environmentName],
-        {
+      const [{ label: machineLabel, machine }, name, { available: browserTools }] =
+        yield* Effect.all([Fiber.join(hostMetadataFiber), environmentName, browser.availability], {
           concurrency: "unbounded",
-        },
-      );
+        });
       return {
         ...baseDescriptor,
         label: name || machineLabel,
@@ -303,6 +303,7 @@ export const make = Effect.gen(function* () {
           arch: platformArch(hostArchitecture),
           ...(machine === null ? {} : { machine }),
         },
+        capabilities: { ...baseDescriptor.capabilities, browserTools },
       };
     }),
   });

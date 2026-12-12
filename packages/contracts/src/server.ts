@@ -845,6 +845,74 @@ export const ServerDirectEndpoint = Schema.Struct({
 });
 export type ServerDirectEndpoint = typeof ServerDirectEndpoint.Type;
 
+/** Whether ego lite, the browser agents drive, is installed on the host. `version` is read on macOS only. */
+export const BrowserAvailability = Schema.Struct({
+  available: Schema.Boolean,
+  version: Schema.optionalKey(TrimmedNonEmptyString),
+});
+export type BrowserAvailability = typeof BrowserAvailability.Type;
+
+export class BrowserBackendError extends Schema.TaggedError<BrowserBackendError>()(
+  "BrowserBackendError",
+  {
+    operation: Schema.Literals(["script", "guide", "cleanup", "pages", "open"]),
+    threadId: Schema.optional(Schema.String),
+    cause: Schema.Defect(),
+  },
+) {
+  override get message(): string {
+    switch (this.operation) {
+      case "script":
+        return "Couldn't run the browser script.";
+      case "guide":
+        return "Couldn't read the browser's usage guide.";
+      case "cleanup":
+        return "Couldn't end the thread's browser task space.";
+      case "pages":
+        return "Couldn't read the thread's pages from ego lite.";
+      case "open":
+        return "Couldn't open the link in ego lite.";
+    }
+  }
+}
+
+export const BrowserTaskSpaceInput = Schema.Struct({ threadId: ThreadId });
+export type BrowserTaskSpaceInput = typeof BrowserTaskSpaceInput.Type;
+
+/**
+ * A thread's ego lite task space. Its pages are listed only while the agent controls it: reading
+ * them while the user holds it would mean taking it from them.
+ */
+export const BrowserTaskSpace = Schema.Union([
+  Schema.TaggedStruct("None", {}),
+  /** ego lite is not running, and reading the space would start it. */
+  Schema.TaggedStruct("NotRunning", {}),
+  Schema.TaggedStruct("WithAgent", {
+    pages: Schema.Array(Schema.Struct({ title: Schema.String, url: Schema.String })),
+  }),
+  /** Handed to the user, or taken over by them, until the agent takes it back. */
+  Schema.TaggedStruct("WithUser", {}),
+  /** The agent finished and the pages left in it are the user's. */
+  Schema.TaggedStruct("Finished", {}),
+]);
+export type BrowserTaskSpace = typeof BrowserTaskSpace.Type;
+
+const isWebAddress = Schema.makeFilter(
+  (value: string) =>
+    (URL.canParse(value) && ["http:", "https:"].includes(new URL(value).protocol)) ||
+    "Only http and https links open in ego lite.",
+);
+
+export const BrowserOpenUrlInput = Schema.Struct({
+  threadId: ThreadId,
+  url: Schema.String.check(Schema.isMaxLength(8_192), isWebAddress),
+});
+export type BrowserOpenUrlInput = typeof BrowserOpenUrlInput.Type;
+
+/** `WithUser`: the user holds the thread's task space, so nothing was opened in it. */
+export const BrowserOpenUrlResult = Schema.Literals(["Opened", "WithUser"]);
+export type BrowserOpenUrlResult = typeof BrowserOpenUrlResult.Type;
+
 /**
  * A stretch where the server's event loop could not run, so it answered
  * nothing and clients may have dropped the connection.
