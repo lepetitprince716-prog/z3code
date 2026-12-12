@@ -560,6 +560,11 @@ export const ProviderAdapterV2Error = Schema.Union([
 export type ProviderAdapterV2Error = typeof ProviderAdapterV2Error.Type;
 
 export interface ProviderAdapterV2OpenSessionInput {
+  /** Only for a session's own CLI, never a probe, helper or shared provider server. */
+  readonly onProcessStarted?: (
+    pid: number,
+    isRunning: Effect.Effect<boolean>,
+  ) => Effect.Effect<void>;
   readonly threadId: ThreadId;
   readonly providerSessionId: ProviderSessionId;
   readonly modelSelection: ModelSelection;

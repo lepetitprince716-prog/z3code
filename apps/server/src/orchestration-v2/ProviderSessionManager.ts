@@ -7,6 +7,7 @@ import {
   type FreeMemoryResult,
   isOrchestrationV2WorkActive,
   type ThreadProcessUsage,
+  type StopThreadProcessInput,
   type SessionHibernationReason,
   ModelSelection,
   type OrchestrationV2AppThread,
@@ -338,6 +339,8 @@ export interface ProviderSessionManagerV2Shape {
   readonly threadProcessUsage: (
     threadIds: ReadonlyArray<ThreadId>,
   ) => Effect.Effect<ReadonlyArray<ThreadProcessUsage>>;
+  readonly stopThreadProcess: (input: StopThreadProcessInput) => Effect.Effect<boolean>;
+  readonly forceStopProcesses: (threadId: ThreadId) => Effect.Effect<boolean>;
 }
 
 export class ProviderSessionManagerV2 extends Context.Service<
@@ -1816,6 +1819,7 @@ export const layerWithOptions = (
           sessions: planned,
           orphans: orphans.map((orphan) => ({
             pid: orphan.pid,
+            startTime: orphan.startTime,
             providerSessionId: ProviderSessionId.make(orphan.owner),
           })),
         } satisfies FreeMemoryPlan;
@@ -1844,10 +1848,39 @@ export const layerWithOptions = (
           (released ? hibernated : skipped).push(providerSessionId);
         }
         const stoppedOrphans = yield* processGroups.stopOrphans({
-          pids: plan.orphans.map((orphan) => orphan.pid),
+          targets: plan.orphans.map(({ pid, startTime, providerSessionId }) => ({
+            pid,
+            startTime,
+            owner: providerSessionId,
+          })),
           liveOwners: liveOwners(yield* Ref.get(sessions)),
         });
         return { hibernated, skipped, stoppedOrphans } satisfies FreeMemoryResult;
+      });
+
+      const ownedSessions = (threadId: ThreadId) =>
+        Ref.get(sessions).pipe(
+          Effect.map(
+            (current) =>
+              new Set(
+                [...current.values()]
+                  .filter(
+                    (entry) =>
+                      entry.attachedThreadIds.size === 1 && entry.attachedThreadIds.has(threadId),
+                  )
+                  .map((entry) => String(entry.runtime.providerSessionId)),
+              ),
+          ),
+        );
+      const stopThreadProcess = Effect.fn("ProviderSessionManager.stopThreadProcess")(function* (
+        input: StopThreadProcessInput,
+      ) {
+        return yield* processGroups.stopChild(yield* ownedSessions(input.threadId), input);
+      });
+      const forceStopProcesses = Effect.fn("ProviderSessionManager.forceStopProcesses")(function* (
+        threadId: ThreadId,
+      ) {
+        return yield* processGroups.forceStop(yield* ownedSessions(threadId));
       });
 
       const threadProcessUsage = Effect.fn("ProviderSessionManager.threadProcessUsage")(function* (
@@ -1869,22 +1902,49 @@ export const layerWithOptions = (
           const owners = ownersByThread.get(threadId) ?? [];
           // A thread without a running session has nothing running; one whose provider records
           // no process group cannot be counted.
-          if (owners.length === 0) return { threadId, processCount: 0, residentBytes: 0 };
+          if (owners.length === 0)
+            return {
+              threadId,
+              state: "hibernated",
+              processes: [],
+              processCount: 0,
+              residentBytes: 0,
+            };
+          const state = entries.some(
+            (entry) => entry.attachedThreadIds.has(threadId) && entry.idleSinceMs === null,
+          )
+            ? "active"
+            : "warm";
           if (usage === undefined || !owners.some((owner) => usage.has(owner))) {
-            return { threadId, processCount: null, residentBytes: null };
+            return { threadId, state, processes: [], processCount: null, residentBytes: null };
           }
+          const processes: Array<ThreadProcessUsage["processes"][number]> = [];
           let processCount = 0;
           let residentBytes: number | null = 0;
           for (const owner of owners) {
             const group = usage.get(owner);
             if (group === undefined) continue;
+            const exclusive = entries.some(
+              (entry) =>
+                entry.runtime.providerSessionId === owner && entry.attachedThreadIds.size === 1,
+            );
+            for (const { pid, pgid, startTime, name, residentBytes } of group.processes) {
+              processes.push({
+                pid,
+                startTime,
+                name,
+                residentBytes,
+                leader: pid === pgid,
+                canStop: exclusive && pid !== pgid,
+              });
+            }
             processCount += group.processCount;
             residentBytes =
               residentBytes === null || group.residentBytes === null
                 ? null
                 : residentBytes + group.residentBytes;
           }
-          return { threadId, processCount, residentBytes };
+          return { threadId, state, processes, processCount, residentBytes };
         });
       });
 
@@ -3782,6 +3842,8 @@ export const layerWithOptions = (
               yield* agentScope.clear(input.threadId);
               const runtime = yield* adapter
                 .openSession({
+                  onProcessStarted: (pid, isRunning) =>
+                    processGroups.record(String(input.providerSessionId), pid, isRunning),
                   threadId: input.threadId,
                   providerSessionId: input.providerSessionId,
                   modelSelection: input.modelSelection,
@@ -4197,6 +4259,8 @@ export const layerWithOptions = (
         previewFreeMemory,
         freeMemoryNow,
         threadProcessUsage,
+        stopThreadProcess,
+        forceStopProcesses,
       } satisfies ProviderSessionManagerV2Shape);
     }),
   );

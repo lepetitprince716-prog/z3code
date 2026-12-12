@@ -34,6 +34,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import { windowsSystem32Path } from "@t3tools/shared/windowsSystem";
 
 import { signalProcessGroup } from "@t3tools/provider-core/server/processGroup";
+import type { ProviderAdapterV2OpenSessionInput } from "@t3tools/provider-core/server/ProviderAdapter";
 import { appendAcpStderrTail, sanitizeAcpStderrExcerpt } from "./stderr.ts";
 import {
   collectSessionConfigOptionValues,
@@ -109,6 +110,7 @@ const spawnExtendsEnv = (spawn: AcpSpawnInput): boolean =>
   spawn.extendEnv ?? spawn.env === undefined;
 
 export interface AcpSessionRuntimeOptions {
+  readonly onProcessStarted?: ProviderAdapterV2OpenSessionInput["onProcessStarted"];
   readonly spawn: AcpSpawnInput;
   readonly cwd: string;
   readonly resumeSessionId?: string;
@@ -1556,9 +1558,11 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
         extendEnv: spawnExtendsEnv(options.spawn),
         // Windows `detached` gives the child its own console, which breaks stdio pipes through
         // `.cmd` shims; taskkill /T cleans up the tree there without it.
-        ...(options.ownDetachedProcessGroup === undefined
-          ? {}
-          : { detached: options.ownDetachedProcessGroup && hostPlatform !== "win32" }),
+        ...(options.onProcessStarted !== undefined
+          ? { detached: hostPlatform !== "win32" }
+          : options.ownDetachedProcessGroup === undefined
+            ? {}
+            : { detached: options.ownDetachedProcessGroup && hostPlatform !== "win32" }),
         shell: containedSpawnCommand.shell,
         // Without it, closing the runtime waits forever on an agent that ignores SIGTERM.
         forceKillAfter: "5 seconds",
@@ -1575,6 +1579,12 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
       ),
     );
 
+  if (options.onProcessStarted !== undefined) {
+    yield* options.onProcessStarted(
+      Number(child.pid),
+      child.isRunning.pipe(Effect.orElseSucceed(() => false)),
+    );
+  }
   // Detached children can keep stdout open, delaying protocol termination.
   if (scopeUnit !== undefined) {
     yield* child.exitCode.pipe(

@@ -53,9 +53,16 @@ export const FreeMemorySession = Schema.Struct({
 });
 export type FreeMemorySession = typeof FreeMemorySession.Type;
 
+/** The start time is an opaque value from the workstation, not a wall-clock timestamp. */
+export const ProcessIdentity = Schema.Struct({
+  pid: NonNegativeInt,
+  startTime: NonNegativeInt,
+});
+export type ProcessIdentity = typeof ProcessIdentity.Type;
+
 /** A process left in the process group of a session that is no longer running. */
 export const FreeMemoryOrphan = Schema.Struct({
-  pid: NonNegativeInt,
+  ...ProcessIdentity.fields,
   providerSessionId: ProviderSessionId,
 });
 export type FreeMemoryOrphan = typeof FreeMemoryOrphan.Type;
@@ -74,8 +81,19 @@ export const FreeMemoryResult = Schema.Struct({
 });
 export type FreeMemoryResult = typeof FreeMemoryResult.Type;
 
+export const SessionProcess = Schema.Struct({
+  ...ProcessIdentity.fields,
+  name: Schema.String,
+  residentBytes: Schema.NullOr(NonNegativeInt),
+  leader: Schema.Boolean,
+  canStop: Schema.Boolean,
+});
+export type SessionProcess = typeof SessionProcess.Type;
+
 export const ThreadProcessUsage = Schema.Struct({
   threadId: ThreadId,
+  state: Schema.Literals(["active", "warm", "hibernated"]),
+  processes: Schema.Array(SessionProcess),
   /**
    * Processes in the running session's process group; zero while hibernated. Null where the
    * process table cannot be read or the provider's process group is not tracked.
@@ -85,3 +103,9 @@ export const ThreadProcessUsage = Schema.Struct({
   residentBytes: Schema.NullOr(NonNegativeInt),
 });
 export type ThreadProcessUsage = typeof ThreadProcessUsage.Type;
+
+export const StopThreadProcessInput = Schema.Struct({
+  threadId: ThreadId,
+  ...ProcessIdentity.fields,
+});
+export type StopThreadProcessInput = typeof StopThreadProcessInput.Type;

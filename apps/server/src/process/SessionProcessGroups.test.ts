@@ -19,6 +19,7 @@ const row = (
   residentBytes: number | null = 1024,
 ) => ({
   pid,
+  name: "agent",
   pgid,
   startTime,
   residentBytes,
@@ -61,7 +62,16 @@ describe("session process groups", () => {
       yield* fake.groups.record("session-a", 100, running);
       assert.deepEqual(
         yield* fake.groups.usage(["session-a"]),
-        new Map([["session-a", { processCount: 2, residentBytes: 2048 }]]),
+        new Map([
+          [
+            "session-a",
+            {
+              processCount: 2,
+              residentBytes: 2048,
+              processes: [row(100, 100, 50), row(101, 100, 51)],
+            },
+          ],
+        ]),
       );
       yield* fake.groups.stop(yield* fake.groups.recorded("session-a"));
       assert.deepEqual(fake.signals, [
@@ -90,16 +100,59 @@ describe("session process groups", () => {
       yield* fake.groups.record("session-a", 100, running);
       // Not live yet, as while it opens its session, but its CLI still runs.
       assert.deepEqual(yield* fake.groups.orphans(new Set()), []);
-      assert.equal(yield* fake.groups.stopOrphans({ pids: [101], liveOwners: new Set() }), 0);
+      const child = { pid: 101, startTime: 51, owner: "session-a" };
+      assert.equal(yield* fake.groups.stopOrphans({ targets: [child], liveOwners: new Set() }), 0);
       // The CLI exited; two of its children are still the same processes in its group.
       fake.set([row(101, 100, 51), row(103, 100, 53), row(104, 104, 54)]);
       assert.deepEqual(yield* fake.groups.orphans(new Set(["session-a"])), []);
       assert.deepEqual(yield* fake.groups.orphans(new Set()), [
-        { pid: 101, owner: "session-a" },
-        { pid: 103, owner: "session-a" },
+        child,
+        { pid: 103, startTime: 53, owner: "session-a" },
       ]);
-      assert.equal(yield* fake.groups.stopOrphans({ pids: [101, 104], liveOwners: new Set() }), 1);
+      assert.equal(
+        yield* fake.groups.stopOrphans({
+          targets: [{ ...child, startTime: 47 }],
+          liveOwners: new Set(),
+        }),
+        0,
+      );
+      assert.equal(
+        yield* fake.groups.stopOrphans({
+          targets: [child, { ...child, pid: 104, startTime: 54 }],
+          liveOwners: new Set(),
+        }),
+        1,
+      );
       assert.deepEqual(fake.signals, [[101, "SIGTERM"]]);
+    }),
+  );
+
+  it.effect("only stops a named child of the caller, never the leader or a detached job", () =>
+    Effect.gen(function* () {
+      const fake = fakeTable([
+        row(100, 100, 50),
+        row(101, 100, 51),
+        row(102, 102, 52),
+        row(200, 200, 40),
+        row(201, 200, 42),
+      ]);
+      yield* fake.groups.record("a", 100, running);
+      yield* fake.groups.record("b", 200, running);
+      const owners = new Set(["a"]);
+      for (const target of [
+        row(100, 100, 50),
+        row(102, 102, 52),
+        row(201, 200, 42),
+        row(101, 100, 49),
+      ]) {
+        assert.isFalse(yield* fake.groups.stopChild(owners, target));
+      }
+      assert.isTrue(yield* fake.groups.stopChild(owners, row(101, 100, 51)));
+      assert.isTrue(yield* fake.groups.forceStop(owners));
+      assert.deepEqual(fake.signals, [
+        [101, "SIGTERM"],
+        [100, "SIGKILL"],
+      ]);
     }),
   );
 
@@ -119,6 +172,28 @@ describe("session process groups", () => {
       yield* groups.stop(yield* groups.recorded("session-a"));
       assert.deepEqual(signals, [
         [100, "SIGTERM"],
+        [100, "SIGKILL"],
+      ]);
+    }),
+  );
+
+  it.effect("does not escalate a signal to a reused child pid in the same group", () =>
+    Effect.gen(function* () {
+      let child = row(101, 100, 51);
+      const signals: Array<readonly [number, NodeJS.Signals]> = [];
+      const groups = SessionProcessGroups.makeSessionProcessGroups({
+        readTable: () => Effect.sync(() => [row(100, 100, 50), child]),
+        signal: (pid, signal) => {
+          signals.push([pid, signal]);
+          if (pid === 101) child = row(101, 100, 60);
+        },
+        grace: 0,
+      });
+      yield* groups.record("session-a", 100, running);
+      yield* groups.stop(yield* groups.recorded("session-a"));
+      assert.deepEqual(signals, [
+        [100, "SIGTERM"],
+        [101, "SIGTERM"],
         [100, "SIGKILL"],
       ]);
     }),
@@ -158,11 +233,17 @@ describe("session process groups", () => {
   it("parses the process table that ps prints", () => {
     assert.deepEqual(
       SessionProcessGroups.parsePsTable(
-        "  412   412  20480 Fri Dec 11 23:05:09 2026\n  413   412    512 Fri Dec 11 23:05:10 2026\nbad line\n",
+        "  412   412  20480 Fri Dec 11 23:05:09 2026   agent\n  413   412    512 Fri Dec 11 23:05:10 2026 test worker\nbad line\n",
       ),
       [
-        { pid: 412, pgid: 412, residentBytes: 20480 * 1024, startTime: 1797030309 },
-        { pid: 413, pgid: 412, residentBytes: 512 * 1024, startTime: 1797030310 },
+        { pid: 412, pgid: 412, name: "agent", residentBytes: 20480 * 1024, startTime: 1797030309 },
+        {
+          pid: 413,
+          pgid: 412,
+          name: "test worker",
+          residentBytes: 512 * 1024,
+          startTime: 1797030310,
+        },
       ],
     );
   });

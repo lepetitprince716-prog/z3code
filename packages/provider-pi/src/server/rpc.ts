@@ -20,6 +20,7 @@ import {
 } from "@t3tools/shared/toolOutput";
 
 import { signalProcessGroup } from "@t3tools/provider-core/server/processGroup";
+import type { ProviderAdapterV2OpenSessionInput } from "@t3tools/provider-core/server/ProviderAdapter";
 
 export class PiRpcError extends Schema.TaggedError<PiRpcError>()("PiRpcError", {
   operation: Schema.String,
@@ -87,6 +88,7 @@ export function resolvePiModelSlug(
 }
 
 export interface PiRpcSpawnOptions {
+  readonly onProcessStarted?: ProviderAdapterV2OpenSessionInput["onProcessStarted"];
   readonly command: string;
   readonly args: ReadonlyArray<string>;
   readonly cwd: string | undefined;
@@ -232,6 +234,12 @@ export const makePiRpcConnection = Effect.fnUntraced(function* (options: PiRpcSp
     )
     .pipe(Effect.mapError((cause) => new PiRpcError({ operation: "spawn", cause })));
 
+  if (options.onProcessStarted !== undefined) {
+    yield* options.onProcessStarted(
+      Number(child.pid),
+      child.isRunning.pipe(Effect.orElseSucceed(() => false)),
+    );
+  }
   let childExited = false;
   let diagnosingStdoutClose = false;
 

@@ -4917,6 +4917,7 @@ function fakeProcessGroups(input: {
 }) {
   const calls: Array<string> = [];
   const groups: SessionProcessGroups.SessionProcessGroupsShape = {
+    ...SessionProcessGroups.SessionProcessGroups.defaultValue(),
     record: () => Effect.void,
     recorded: (owner) => Effect.succeed([{ owner, pgid: 1, leaderStartTime: 1 }]),
     usage: () => Effect.succeed(input.usage),
@@ -4924,8 +4925,9 @@ function fakeProcessGroups(input: {
       Effect.sync(() => void calls.push(...stopped.map((group) => `stop:${group.owner}`))),
     orphans: (liveOwners) =>
       Effect.succeed((input.orphans ?? []).filter((orphan) => !liveOwners.has(orphan.owner))),
-    stopOrphans: ({ pids, liveOwners }) =>
+    stopOrphans: ({ targets, liveOwners }) =>
       Effect.sync(() => {
+        const pids = targets.map(({ pid }) => pid);
         calls.push(`stopOrphans:${pids.join(",")}:live=${[...liveOwners].join(",")}`);
         return pids.length;
       }),
@@ -5093,8 +5095,8 @@ it.effect(
       });
       const fake = fakeProcessGroups({
         orphans: [
-          { pid: 4100, owner: "provider-session:gone" },
-          { pid: 4200, owner: "provider-session:gone" },
+          { pid: 4100, startTime: 100, owner: "provider-session:gone" },
+          { pid: 4200, startTime: 101, owner: "provider-session:gone" },
         ],
       });
       yield* Effect.gen(function* () {
@@ -5176,12 +5178,68 @@ it.effect("ProviderSessionManagerV2 reads each thread's processes and memory on 
       );
       yield* Ref.set(
         usage,
-        new Map([[String(tracked.providerSessionId), { processCount: 3, residentBytes: 4096 }]]),
+        new Map([
+          [
+            String(tracked.providerSessionId),
+            {
+              processCount: 3,
+              residentBytes: 4096,
+              processes: [
+                { pid: 1, pgid: 1, name: "agent", startTime: 50, residentBytes: 2048 },
+                { pid: 2, pgid: 1, name: "child", startTime: 54, residentBytes: 1024 },
+                { pid: 3, pgid: 1, name: "child", startTime: 58, residentBytes: 1024 },
+              ],
+            },
+          ],
+        ]),
       );
       assert.deepEqual(yield* manager.threadProcessUsage(threadIds), [
-        { threadId: tracked.threadId, processCount: 3, residentBytes: 4096 },
-        { threadId: untracked.threadId, processCount: null, residentBytes: null },
-        { threadId: hibernated, processCount: 0, residentBytes: 0 },
+        {
+          threadId: tracked.threadId,
+          state: "warm",
+          processCount: 3,
+          residentBytes: 4096,
+          processes: [
+            {
+              pid: 1,
+              name: "agent",
+              startTime: 50,
+              residentBytes: 2048,
+              leader: true,
+              canStop: false,
+            },
+            {
+              pid: 2,
+              name: "child",
+              startTime: 54,
+              residentBytes: 1024,
+              leader: false,
+              canStop: true,
+            },
+            {
+              pid: 3,
+              name: "child",
+              startTime: 58,
+              residentBytes: 1024,
+              leader: false,
+              canStop: true,
+            },
+          ],
+        },
+        {
+          threadId: untracked.threadId,
+          state: "warm",
+          processes: [],
+          processCount: null,
+          residentBytes: null,
+        },
+        {
+          threadId: hibernated,
+          state: "hibernated",
+          processes: [],
+          processCount: 0,
+          residentBytes: 0,
+        },
       ]);
     }).pipe(Effect.provide(layerTest({ state, processGroups: groups })), Effect.scoped);
   }),
