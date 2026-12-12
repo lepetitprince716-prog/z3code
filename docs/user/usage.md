@@ -14,6 +14,15 @@ Usage aggregates history across Codex, Claude Code, OpenCode, Antigravity, and P
 - **Custom data directories**: Honors `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `PI_CODING_AGENT_DIR` / `PI_CODING_AGENT_SESSION_DIR`, `OPENCODE_DATA_DIR`, `ANTIGRAVITY_DATA_DIR`. Use absolute or `~/` paths. Set `T3CODE_HOST_ID` to pin a container's host identity.
 - **Exclusions**: Codex and Claude Code 2.0.63+ text-generation runs (thread titles) are not included.
 
+## Turn meters
+
+Each answer ends with its turn's input and output tokens, cache hit rate, time to first token and output speed, counted from what the agent reported during that turn. **Thread details → Tokens and speed** sums them for the thread, and **Usage → Turns by day** sums them per day across the selected environments.
+
+- **Output speed** runs from the turn's first output to its last, so tool runs inside a turn lower it.
+- **Cache hit rate** is cache-read tokens divided by all input tokens, cache writes included.
+- **Network** use by an agent's processes shows as unavailable where the system does not report it per process.
+- **Cost estimates** name the date of the price table that ships with the app.
+
 ## Custom model prices and filtering
 
 - **Custom prices & model mapping**: Open the environment dropdown on **Usage → Model prices** (or click **Set price** on an unpriced model) to set USD per million input/output/cache tokens, or set **Map to** to merge a preview/alias model ID into a target model's totals.
