@@ -5,7 +5,7 @@ Open the server in a browser while your agents run on the workstation. The host 
 ## Add a workstation to z3connect
 
 1. Start the other server with `z3code serve --lan` on a trusted network. By default, the server accepts connections only from its own machine.
-2. On that workstation, open **Settings → Workstations** and create a pairing link, or run `z3code pair`.
+2. On that workstation, open **Settings → Workstations**. Under **Pair with this workstation**, select **Create link**. You can also run `z3code pair`.
 3. On the machine you want to work from, open **Settings → Workstations → Add workstation**. Paste the link and choose a name. The address in the link must be reachable from your browser.
 4. Leave **Send tasks from here** checked to let agents on this machine propose work for the other one. Uncheck it if you only want to browse and manage its threads yourself.
 
@@ -28,6 +28,6 @@ The card shows updates from the receiving thread. Pair the browser with both wor
 - Switch a workstation off to keep its saved connection and cached threads.
 - Remove it to end the browser pairing and clear the local cache. If the workstation is offline, revoke the session there when it comes back.
 - Use **Forget** on a task link to stop new dispatches in that direction without ending the browser pairing. Remove both the pairing and the link to disconnect completely.
-- On the receiving workstation, open **Workstations → Authorized clients** to revoke a session.
+- On the receiving workstation, open **Settings → Sharing & access → Authorized clients** to revoke a session.
 
 See [Outside agents](./outside-agents.md) for MCP connections.

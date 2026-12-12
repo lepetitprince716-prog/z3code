@@ -18,7 +18,7 @@ Each client connects directly to its environment over HTTP and WebSocket.
 
 A [peer link](../../apps/server/src/peer/PeerLinks.ts) lets one environment's agents work in another
 by signing in to the target's `/mcp` as an OAuth client. The receiving workstation lists the
-session in **Workstations → Authorized clients** and controls its lifetime and revocation.
+session in **Sharing & access → Authorized clients** and controls its lifetime and revocation.
 
 - **Mode ceilings always narrow.** Forwarded calls carry the calling agent's modes in
   `T3-Mode-Limit`, which the receiving `/mcp` can only intersect downward with the link's approved

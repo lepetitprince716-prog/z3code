@@ -20,7 +20,7 @@ z3code pair --scope orchestration:read --label "Conversation viewer"
 
 Passing `--scope` replaces the defaults. Repeat it for each additional permission. Reading conversations can itself reveal private information. Managing instruction files requires a separate `instructions:manage` grant. An agent can act on those files in later sessions.
 
-Use **Authorized clients** on the receiving workstation to revoke access. Removing a browser connection and forgetting an agent task link are separate operations. Revocation prevents future access. It cannot recall data a client has already read.
+Use **Settings → Sharing & access → Authorized clients** on the receiving workstation to revoke access. Removing a browser connection and forgetting an agent task link are separate operations. Revocation prevents future access. It cannot recall data a client has already read.
 
 ## Direct connections
 
