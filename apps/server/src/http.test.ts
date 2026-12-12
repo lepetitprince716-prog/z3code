@@ -138,7 +138,7 @@ describe("browser API CORS", () => {
     }
   });
 
-  it("allows originless desktop requests in dev mode while still rejecting disallowed browser origins", async () => {
+  it("allows originless requests in dev mode while rejecting unlisted browser origins", async () => {
     const layerRoute = Layer.effectDiscard(
       Effect.gen(function* () {
         const router = yield* HttpRouter.HttpRouter;
@@ -186,13 +186,15 @@ describe("browser API CORS", () => {
       expect(allowed.headers.get("access-control-allow-origin")).toBe("http://127.0.0.1:5733");
       expect(allowed.headers.get("access-control-allow-credentials")).toBe("true");
 
-      const disallowed = await handler(
-        new Request("https://dev.example/api/environment", {
-          method: "GET",
-          headers: { origin: "https://evil.example" },
-        }),
-      );
-      expect(disallowed.headers.get("access-control-allow-origin")).toBeNull();
+      for (const origin of ["https://evil.example", "t3code://app"]) {
+        const disallowed = await handler(
+          new Request("https://dev.example/api/environment", {
+            method: "GET",
+            headers: { origin },
+          }),
+        );
+        expect(disallowed.headers.get("access-control-allow-origin")).toBeNull();
+      }
     } finally {
       await dispose();
     }
