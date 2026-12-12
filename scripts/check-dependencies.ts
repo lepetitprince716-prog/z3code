@@ -179,7 +179,7 @@ const addonRequirePattern = /require\s*\(\s*(["'`])([^"'`\n]*\.node)\1\s*\)/g;
 // process modules it imports, a `.node` file it holds or requires, and a call to `process.dlopen`.
 // A required `./x.node` that sits next to an `x.node.js` is that script, not an addon.
 export function featuresOfFiles(files: ReadonlyArray<SourceFile>): ReadonlyMap<string, string> {
-  const paths = new Set(files.map((file) => file.path));
+  const paths = new Set(files.map((file) => NodePath.normalize(file.path)));
   const features = new Map<string, string>();
   for (const file of files) {
     const add = (feature: string, index: number) => {
