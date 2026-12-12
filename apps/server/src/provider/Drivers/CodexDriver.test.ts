@@ -7,17 +7,13 @@ import * as NodePath from "node:path";
 import { expect, it } from "@effect/vitest";
 import { EnvironmentId, ProviderInstanceId, ProviderSessionId, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
-import * as Deferred from "effect/Deferred";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as PlatformError from "effect/PlatformError";
-import * as Queue from "effect/Queue";
-import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { HttpClient } from "effect/http";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import { vi } from "vite-plus/test";
 
 import * as BackgroundPolicy from "../../background/BackgroundPolicy.ts";
 import * as ServerConfig from "../../config.ts";
@@ -73,32 +69,9 @@ const layerDeps = ServerConfig.layerTest(process.cwd(), {
 );
 const layerTest = ProviderHostLive.layer.pipe(Layer.provideMerge(layerDeps));
 
-// The `#!/bin/sh` stub below cannot be resolved as an executable on Windows.
-
 const noSpawn = ChildProcessSpawner.make(() =>
   Effect.die("Disabled Codex must not spawn a process"),
 );
-
-// An adjust waits for the work its timers wake, so an event sent from a timer reaches the
-// debounce within the same adjust, however many fibers the watch pipeline hands it through.
-const fromTimer = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  effect.pipe(Effect.delay("1 millis"), Effect.forkChild);
-
-// Parent folders registered here are watched silently; a test reports their changes itself.
-const parentWatches = vi.hoisted(
-  () => new Map<string, ((event: string, filename: string | null) => void) | undefined>(),
-);
-
-vi.mock("node:fs", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("node:fs")>();
-  const watch = (...args: Parameters<typeof actual.watch>) => {
-    const [path, listener] = args;
-    if (typeof path !== "string" || !parentWatches.has(path)) return actual.watch(...args);
-    parentWatches.set(path, listener as (event: string, filename: string | null) => void);
-    return { on: () => undefined, close: () => undefined };
-  };
-  return { ...actual, watch };
-});
 
 it.layer(layerTest)("CodexDriver", (it) => {
   it.effect("points a shadow home's bundled marketplace at the shadow CODEX_HOME", () =>
@@ -185,200 +158,46 @@ it.layer(layerTest)("CodexDriver", (it) => {
     }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, noSpawn)),
   );
 
-  it.effect("probes again when auth.json in the Codex home changes", () =>
+  it.effect("checks Codex only on request, even when its home changes", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
-      const codexHome = yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-auth-watch-" });
-      const watchedPath = yield* Deferred.make<string>();
-      const homeEvents = yield* Queue.unbounded<FileSystem.WatchEvent>();
-      const probes = yield* Queue.unbounded<ReadonlyArray<unknown>>();
-      yield* CodexDriver.create({
-        instanceId: ProviderInstanceId.make("codex-auth-watch"),
-        displayName: "Codex auth watch",
+      const root = yield* fs.makeTempDirectoryScoped();
+      const homePath = NodePath.join(root, "codex");
+      const probes: Array<ReadonlyArray<unknown>> = [];
+      const instance = yield* CodexDriver.create({
+        instanceId: ProviderInstanceId.make("codex"),
+        displayName: "Codex",
         enabled: true,
         environment: [],
-        config: { ...CodexDriver.defaultConfig(), homePath: codexHome },
+        config: { ...CodexDriver.defaultConfig(), homePath },
       }).pipe(
-        // OS watchers can miss events written right after they start, so the test supplies them.
-        Effect.provideService(FileSystem.FileSystem, {
-          ...fs,
-          watch: (path) =>
-            Stream.unwrap(
-              Deferred.succeed(watchedPath, path).pipe(Effect.as(Stream.fromQueue(homeEvents))),
-            ),
-        }),
         Effect.provideService(
           ChildProcessSpawner.ChildProcessSpawner,
           ChildProcessSpawner.make((command) =>
-            (ChildProcess.isStandardCommand(command)
-              ? Queue.offer(probes, command.args)
-              : Effect.void
-            ).pipe(
-              Effect.andThen(
-                PlatformError.badArgument({
-                  module: "ChildProcessSpawner",
-                  method: "spawn",
-                  description: "The fixture has no Codex executable",
-                }),
-              ),
-            ),
+            Effect.gen(function* () {
+              if (ChildProcess.isStandardCommand(command)) probes.push(command.args);
+              return yield* PlatformError.badArgument({
+                module: "ChildProcessSpawner",
+                method: "spawn",
+                description: "The fixture has no Codex executable",
+              });
+            }),
           ),
         ),
       );
-      expect(yield* Deferred.await(watchedPath)).toBe(codexHome);
-      expect(yield* Queue.take(probes)).toEqual(["--version"]);
-
-      yield* fromTimer(Queue.offer(homeEvents, { _tag: "Update", path: "auth.json" }));
-      yield* TestClock.adjust("251 millis");
-
-      expect(yield* Queue.take(probes)).toEqual(["--version"]);
-    }),
-  );
-
-  it.effect("does not rewatch the Codex home when files inside it change", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const parent = yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-home-change-" });
-      const codexHome = NodePath.join(parent, "home");
-      yield* fs.makeDirectory(codexHome);
-      parentWatches.set(parent, undefined);
-      let homeWatches = 0;
-      const firstWatch = yield* Deferred.make<void>();
-      const probes = yield* Queue.unbounded<void>();
-      yield* CodexDriver.create({
-        instanceId: ProviderInstanceId.make("codex-home-change"),
-        displayName: "Codex home change",
-        enabled: true,
-        environment: [],
-        config: { ...CodexDriver.defaultConfig(), homePath: codexHome },
-      }).pipe(
-        Effect.provideService(FileSystem.FileSystem, {
-          ...fs,
-          watch: (_path, options) =>
-            Stream.unwrap(
-              Effect.sync(() => {
-                homeWatches += 1;
-                options?.onReady?.();
-                return Stream.never;
-              }).pipe(Effect.tap(() => Deferred.succeed(firstWatch, undefined))),
-            ),
-        }),
-        Effect.provideService(
-          ChildProcessSpawner.ChildProcessSpawner,
-          ChildProcessSpawner.make((command) =>
-            (ChildProcess.isStandardCommand(command) && command.args.includes("--version")
-              ? Queue.offer(probes, undefined)
-              : Effect.void
-            ).pipe(
-              Effect.andThen(
-                PlatformError.badArgument({
-                  module: "ChildProcessSpawner",
-                  method: "spawn",
-                  description: "The fixture has no Codex executable",
-                }),
-              ),
-            ),
-          ),
-        ),
-      );
-      yield* Queue.take(probes);
-      yield* Deferred.await(firstWatch);
-      expect(homeWatches).toBe(1);
-
-      // Windows reports "change" for the home on its parent whenever Codex writes inside it.
-      yield* fromTimer(Effect.sync(() => parentWatches.get(parent)?.("change", "home")));
-      yield* TestClock.adjust("2 seconds");
-
-      // An ordinary file change must not recreate the home watch.
-      expect(homeWatches).toBe(1);
-    }),
-  );
-
-  it.effect("probes again once a missing Codex home is created and watched", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const parent = yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-missing-home-" });
-      const codexHome = NodePath.join(parent, "fresh");
-      parentWatches.set(parent, undefined);
-      const homeChecks = yield* Queue.unbounded<boolean>();
-      const watchedPath = yield* Deferred.make<string>();
-      const watchRegistered = yield* Deferred.make<void>();
-      let registered = false;
-      const probes = yield* Queue.unbounded<boolean>();
-      yield* CodexDriver.create({
-        instanceId: ProviderInstanceId.make("codex-missing-home"),
-        displayName: "Codex missing home",
-        enabled: true,
-        environment: [],
-        config: { ...CodexDriver.defaultConfig(), homePath: codexHome },
-      }).pipe(
-        Effect.provideService(FileSystem.FileSystem, {
-          ...fs,
-          exists: (path) =>
-            path === codexHome
-              ? fs.exists(path).pipe(Effect.tap((exists) => Queue.offer(homeChecks, exists)))
-              : fs.exists(path),
-          // The test controls when the watch is ready; a login written before then has no event.
-          watch: (path, options) =>
-            Stream.unwrap(
-              fs.exists(path).pipe(
-                Effect.flatMap((exists) =>
-                  exists
-                    ? Deferred.await(watchRegistered).pipe(
-                        Effect.andThen(
-                          Effect.sync(() => {
-                            registered = true;
-                            options?.onReady?.();
-                          }),
-                        ),
-                        Effect.forkDetach,
-                        Effect.andThen(Deferred.succeed(watchedPath, path)),
-                        Effect.as(Stream.never),
-                      )
-                    : Effect.succeed(
-                        Stream.fail(
-                          PlatformError.systemError({
-                            _tag: "NotFound",
-                            module: "FileSystem",
-                            method: "watch",
-                            pathOrDescriptor: path,
-                          }),
-                        ),
-                      ),
-                ),
-              ),
-            ),
-        }),
-        Effect.provideService(
-          ChildProcessSpawner.ChildProcessSpawner,
-          ChildProcessSpawner.make((command) =>
-            (ChildProcess.isStandardCommand(command) && command.args.includes("--version")
-              ? Queue.offer(probes, registered)
-              : Effect.void
-            ).pipe(
-              Effect.andThen(
-                PlatformError.badArgument({
-                  module: "ChildProcessSpawner",
-                  method: "spawn",
-                  description: "The fixture has no Codex executable",
-                }),
-              ),
-            ),
-          ),
-        ),
-      );
-      expect(yield* Queue.take(probes)).toBe(false);
-      expect(yield* Queue.take(homeChecks)).toBe(false);
-
-      yield* fs.makeDirectory(codexHome);
-      yield* TestClock.adjust("1 second");
-      expect(yield* Queue.take(homeChecks)).toBe(true);
-      expect(yield* Deferred.await(watchedPath)).toBe(codexHome);
-      yield* TestClock.adjust("250 millis");
-
-      yield* Deferred.succeed(watchRegistered, undefined);
-      yield* TestClock.adjust("250 millis");
-      expect(yield* Queue.take(probes)).toBe(true);
+      yield* fs.makeDirectory(homePath);
+      yield* fs.writeFileString(NodePath.join(homePath, "auth.json"), "{}");
+      yield* TestClock.adjust("1 hour");
+      expect(probes).toEqual([]);
+      expect(yield* instance.snapshot.isAwaitingFirstCheck).toBe(true);
+      yield* instance.snapshot.refresh;
+      expect(probes).toEqual([["--version"]]);
+      expect(yield* instance.snapshot.isAwaitingFirstCheck).toBe(false);
+      yield* fs.writeFileString(NodePath.join(homePath, "auth.json"), "{ }");
+      yield* TestClock.adjust("1 hour");
+      expect(probes).toEqual([["--version"]]);
+      yield* instance.snapshot.refresh;
+      expect(probes).toEqual([["--version"], ["--version"]]);
     }),
   );
 });
