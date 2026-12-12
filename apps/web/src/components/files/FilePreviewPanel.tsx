@@ -17,11 +17,9 @@ import { filePreviewDelimiter } from "@t3tools/shared/delimitedPreview";
 import { AuthFilesystemWriteScope } from "@t3tools/contracts";
 import {
   isWorkspaceAudioPreviewPath,
+  hasUnsupportedPreviewExtension,
   isWorkspaceImagePreviewPath,
-  isWorkspaceFontPreviewPath,
   isWorkspaceVideoPreviewPath,
-  officePreviewKind,
-  binaryPreviewKind,
 } from "@t3tools/shared/filePreview";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
@@ -88,7 +86,7 @@ import { useEnvironmentScope } from "~/state/session";
 import type { AttachPreviewFile } from "../media/mediaContent";
 import { AttachmentFilePreview } from "./AttachmentFilePreview";
 import { AudioPreview, browserCanPlayAudio } from "./AudioPreview";
-import { BrowserDocumentFrame, isPdfPreviewFile } from "./BrowserDocumentFrame";
+import { BrowserDocumentFrame } from "./BrowserDocumentFrame";
 import { DelimitedTablePreview } from "./DelimitedTablePreview";
 import { PreviewImage } from "./PreviewImage";
 import FileBrowserPanel from "./FileBrowserPanel";
@@ -178,7 +176,6 @@ function WorkspaceImagePreview(props: {
   readonly alt: string;
   readonly workspaceMutationId: string | null;
 }) {
-  const isLocalFile = useAtomValue(clientHostEnvironmentAtom(props.environmentId));
   const resource = workspaceAssetResource({
     kind:
       mediaFileReference(props.absolutePath, props.workspaceRoot).relativePath !== undefined
@@ -217,7 +214,7 @@ function WorkspaceImagePreview(props: {
   return assetUrl._tag === "Success" && imageUrl !== null ? (
     <MediaActions source={actionsSource}>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <PreviewImage key={imageUrl} src={imageUrl} name={props.alt} isLocalFile={isLocalFile} />
+        <PreviewImage key={imageUrl} src={imageUrl} name={props.alt} />
       </div>
     </MediaActions>
   ) : (
@@ -275,10 +272,8 @@ export function WorkspaceBrowserPreview(props: {
   readonly refreshRevision?: number;
 }) {
   const messages = useMessages();
-  const isLocalFile = useAtomValue(clientHostEnvironmentAtom(props.environmentId));
-  const pdf = isPdfPreviewFile(props.absolutePath);
   const resource = workspaceAssetResource({
-    kind: pdf ? "media-file" : "workspace-file",
+    kind: "workspace-file",
     threadRef: props.threadRef,
     draft: props.draft,
     workspaceRoot: props.workspaceRoot,
@@ -298,7 +293,6 @@ export function WorkspaceBrowserPreview(props: {
   const [endingGrant, setEndingGrant] = useState<string | null>(null);
   const grantEnding = frame !== null && endingGrant === frame.url;
   if (
-    !pdf &&
     assetUrl._tag === "Success" &&
     (frame === null ||
       (!assetUrl.waiting &&
@@ -320,9 +314,8 @@ export function WorkspaceBrowserPreview(props: {
     const timer = setTimeout(() => renewGrant(frame.url), frame.renewAt - Date.now());
     return () => clearTimeout(timer);
   }, [frame]);
-  const revision = pdf ? latestRevision : (frame?.revision ?? latestRevision);
-  const url =
-    assetUrl._tag !== "Success" ? null : pdf ? assetUrl.url : (frame?.url ?? assetUrl.url);
+  const revision = frame?.revision ?? latestRevision;
+  const url = assetUrl._tag !== "Success" ? null : (frame?.url ?? assetUrl.url);
   const revisionSuffix =
     revision === null
       ? ""
@@ -336,10 +329,7 @@ export function WorkspaceBrowserPreview(props: {
       />
     );
   }
-  if (
-    assetUrl._tag !== "Success" ||
-    (pdf && assetUrl.fileRevision === undefined && assetUrl.waiting)
-  ) {
+  if (assetUrl._tag !== "Success") {
     return (
       <div className="flex min-h-0 flex-1 items-center justify-center text-muted-foreground">
         <Spinner size="lg" />
@@ -350,62 +340,10 @@ export function WorkspaceBrowserPreview(props: {
   return (
     <BrowserDocumentFrame
       src={`${url}${revisionSuffix}`}
-      documentKey={`${documentId}:${revision}${pdf ? "" : `:${frame?.renewAt}`}`}
+      documentKey={`${documentId}:${revision}:${frame?.renewAt}`}
       documentId={documentId}
       title={props.title}
-      pdf={pdf}
-      isLocalFile={isLocalFile}
-      threadRef={props.threadRef}
-      pdfActions={
-        <WorkspacePdfSaveAction
-          environmentId={props.environmentId}
-          resource={resource}
-          name={props.title}
-        />
-      }
     />
-  );
-}
-
-function WorkspacePdfSaveAction(props: {
-  readonly environmentId: EnvironmentId;
-  readonly resource: AssetResource;
-  readonly name: string;
-}) {
-  const gt = useGT();
-  const [saving, setSaving] = useState(false);
-  const refreshAssetUrl = useAssetUrlRefresh(props.environmentId, props.resource);
-  return (
-    <FileSurfaceAction
-      label={saving ? gt`Preparing file…` : gt`Save file`}
-      disabled={saving}
-      onPress={() => {
-        setSaving(true);
-        void (async () => {
-          const url = await refreshAssetUrl();
-          if (!url) throw new Error(gt`Reconnect to the environment and try again.`);
-          const response = await fetch(url);
-          if (!response.ok) throw new Error(gt`The file could not be loaded. Try again.`);
-          // Blob downloads keep desktop's custom app scheme from navigating to an external browser.
-          const downloadUrl = URL.createObjectURL(await response.blob());
-          setTimeout(() => URL.revokeObjectURL(downloadUrl), 30_000);
-          const anchor = document.createElement("a");
-          anchor.href = downloadUrl;
-          anchor.download = props.name.split(/[\\/]/).at(-1) || props.name;
-          anchor.click();
-        })()
-          .catch((cause: unknown) =>
-            toastManager.add({
-              type: "error",
-              title: gt`Could not save file`,
-              description: thrownErrorMessage(cause, m) ?? gt`Please try again.`,
-            }),
-          )
-          .finally(() => setSaving(false));
-      }}
-    >
-      <DownloadIcon className="size-3.5" />
-    </FileSurfaceAction>
   );
 }
 
@@ -519,70 +457,6 @@ function WorkspaceAudioPreview(props: {
   );
 }
 
-function WorkspaceDocumentPreview(props: {
-  readonly environmentId: EnvironmentId;
-  readonly threadRef: ScopedThreadRef;
-  readonly draft: boolean;
-  readonly document: boolean;
-  readonly sourceOnly: boolean;
-  readonly absolutePath: string;
-  readonly workspaceRoot: string;
-  readonly name: string;
-  readonly workspaceMutationId: string | null;
-  readonly refreshRevision: number;
-  readonly actionsTarget: HTMLElement | null | undefined;
-}) {
-  const resource =
-    props.draft && props.document
-      ? {
-          _tag: "draft-workspace-file" as const,
-          cwd: props.workspaceRoot,
-          path: props.absolutePath,
-        }
-      : {
-          _tag: "media-file" as const,
-          threadId: props.threadRef.threadId,
-          path: props.absolutePath,
-          ...(props.document ? {} : { disposition: "attachment" as const }),
-        };
-  const gt = useGT();
-  // Drafts keep reloading on every workspace mutation, as before.
-  const revisioned = resource._tag === "media-file";
-  const assetUrl = useAssetUrlState(
-    props.environmentId,
-    revisioned ? resource : null,
-    props.workspaceMutationId ?? undefined,
-  );
-  const resolved =
-    assetUrl._tag === "Success" ? (assetUrl.fileRevision ?? props.workspaceMutationId) : undefined;
-  // A reconnect reports Loading and keeps the last revision, so the open file stays loaded;
-  // a failure (say the file was deleted) remounts so the preview shows its error.
-  const [shown, setShown] = useState(resolved);
-  if (resolved !== undefined && resolved !== shown) setShown(resolved);
-  const revision = !revisioned
-    ? props.workspaceMutationId
-    : assetUrl._tag === "Failure"
-      ? `failure:${props.workspaceMutationId}`
-      : (resolved ?? shown);
-  // Waiting on the first revision keeps the preview from mounting twice when it opens.
-  if (revisioned && revision === undefined && assetUrl._tag === "Loading") {
-    return <FileSurfaceLoading />;
-  }
-  return (
-    <AttachmentFilePreview
-      key={`${revision}:${props.refreshRevision}`}
-      name={props.name}
-      mimeType="application/octet-stream"
-      sizeBytes={0}
-      asset={{ environmentId: props.environmentId, resource }}
-      origin={gt({ context: "label for a file opened from the workspace" })`File`}
-      sourceOnly={props.sourceOnly}
-      actionsTarget={props.actionsTarget}
-    />
-  );
-}
-
-/** Clamps to the file's last line; null while a file still loading has not reached the line. */
 function resolveRevealLine(contents: string | undefined, line: number | null, complete = true) {
   if (line === null || contents === undefined) return null;
   // A loading file's trailing line break ends its last line; the next one has not arrived.
@@ -1136,15 +1010,12 @@ function FilePreviewPanelContent({
   const isAudioPath =
     relativePath !== null && !isVideo && isWorkspaceAudioPreviewPath(relativePath);
   const isAudio = isAudioPath && browserCanPlayAudio({ name: relativePath });
-  const isImage = relativePath !== null && !isVideo && isWorkspaceImagePreviewPath(relativePath);
-  const isMedia = isImage || isVideo || isAudio;
-  const isPdf = relativePath !== null && isPdfPreviewFile(relativePath);
   const isDocument =
     relativePath !== null &&
-    ((isAudioPath && !isAudio) ||
-      binaryPreviewKind({ name: relativePath }) !== null ||
-      officePreviewKind({ name: relativePath }) !== null ||
-      isWorkspaceFontPreviewPath(relativePath));
+    (hasUnsupportedPreviewExtension(relativePath) || (isAudioPath && !isAudio));
+  const isImage =
+    !isDocument && relativePath !== null && !isVideo && isWorkspaceImagePreviewPath(relativePath);
+  const isMedia = isImage || isVideo || isAudio;
   const isHtml = relativePath !== null && /\.html?$/i.test(relativePath);
   const isHostFile =
     attachment !== undefined || (relativePath !== null && isHostPath(relativePath));
@@ -1181,7 +1052,6 @@ function FilePreviewPanelContent({
   // Everything preview-related keys off previewPath; a folder has no preview.
   const previewPath = isFolder ? null : relativePath;
   const [explorerOpen, setExplorerOpen] = useState(initialExplorerOpen);
-  const [documentActionsSlot, setDocumentActionsSlot] = useState<HTMLElement | null>(null);
   const showExplorer = shouldShowFileExplorer({
     relativePath: previewPath,
     explorerOpen,
@@ -1222,7 +1092,7 @@ function FilePreviewPanelContent({
   const markdownRenderable = isMarkdown && (file.data?.byteLength ?? 0) <= FULL_TEXT_MAX_BYTES;
   const renderMarkdown = markdownRenderable && renderMarkdownPreferred && revealHandled;
   const renderMermaid = isMermaid && renderMermaidPreferred && revealHandled;
-  const renderBrowserFile = isPdf || (isHtml && renderBrowserFilePreferred && revealHandled);
+  const renderBrowserFile = isHtml && renderBrowserFilePreferred && revealHandled;
   const renderTable = tableDelimiter !== null && renderTablePreferred && revealHandled;
   const renderedMode = isMermaid
     ? ("mermaid" as const)
@@ -1233,15 +1103,10 @@ function FilePreviewPanelContent({
         : isHtml
           ? ("html" as const)
           : null;
-  // Document and binary file previews render their own actions, including the rendered toggle.
-  const rendersDocumentPreview =
-    !isMedia && !renderBrowserFile && (isDocument || file.readError?.failure === "binary_file");
   const canToggleRendered =
     previewPath !== null &&
     attachment === undefined &&
     renderedMode !== null &&
-    // HTML keeps it: it swaps in the browser preview, which the document preview cannot.
-    (isHtml || !rendersDocumentPreview) &&
     (!isMarkdown || markdownRenderable);
   const showsRawText =
     previewPath !== null &&
@@ -1269,7 +1134,6 @@ function FilePreviewPanelContent({
     previewPath !== null &&
     !isMedia &&
     !isDocument &&
-    !isPdf &&
     file.data &&
     !file.data.truncated &&
     file.data.contents.length > 0
@@ -1362,8 +1226,8 @@ function FilePreviewPanelContent({
         ? resolvePathLinkTarget(relativePath, cwd)
         : null;
   const downloadFile = useFileDownload(environmentId);
-  // PDFs, large text, and binary or document files render their own Save button.
-  const rendersOwnSave = isPdf || showsLargeText || rendersDocumentPreview;
+  // Large text has its own Save button.
+  const rendersOwnSave = showsLargeText;
   const handleSave =
     downloadFile && previewPath !== null && absolutePath !== null && !rendersOwnSave
       ? () => downloadFile(cwd, absolutePath)
@@ -1376,7 +1240,7 @@ function FilePreviewPanelContent({
       attachment === undefined &&
       relativePath !== null &&
       // Skip mutation reads for media and documents; folders still detect conversion to files.
-      (isFolder || (!isMedia && !isPdf && !isDocument)) &&
+      (isFolder || (!isMedia && !isDocument)) &&
       !selectedFilePending
       ? revisionedQuery(
           getProjectFileQueryAtom(environmentId, cwd, relativePath),
@@ -1540,8 +1404,6 @@ function FilePreviewPanelContent({
               <DownloadIcon className="size-3.5" />
             </FileSurfaceAction>
           ) : null}
-          {/* Document previews render their actions here instead of a second header row. */}
-          <div ref={setDocumentActionsSlot} className="contents" />
           {!isHostFile && previewPath !== null ? (
             <FileSurfaceAction
               label={explorerOpen ? gt`Hide file explorer` : gt`Show file explorer`}
@@ -1600,7 +1462,6 @@ function FilePreviewPanelContent({
               sizeBytes={attachment.sizeBytes}
               asset={{ environmentId, attachmentId: attachment.id }}
               onAttachFile={onAttachFile}
-              threadRef={threadRef}
             />
           ) : relativePath && isVideo && absolutePath ? (
             <WorkspaceVideoPreview
@@ -1670,21 +1531,7 @@ function FilePreviewPanelContent({
           ) : relativePath &&
             absolutePath &&
             (isDocument || file.readError?.failure === "binary_file") ? (
-            <WorkspaceDocumentPreview
-              key={`${environmentId}:${threadRef.threadId}:${absolutePath}`}
-              environmentId={environmentId}
-              threadRef={threadRef}
-              draft={draft}
-              document={isDocument}
-              // The panel's toggle already chose source over its own browser preview.
-              sourceOnly={isHtml}
-              absolutePath={absolutePath}
-              workspaceRoot={cwd}
-              name={relativePath.split(/[\\/]/).at(-1) || relativePath}
-              workspaceMutationId={workspaceMutationId}
-              refreshRevision={fileRefreshRevision}
-              actionsTarget={showsHeader ? documentActionsSlot : undefined}
-            />
+            <FileSurfaceFailure message={gt`No preview for this file`} />
           ) : relativePath && file.error && file.data === null ? (
             <div
               role="alert"
@@ -1810,7 +1657,7 @@ function FilePreviewPanelContent({
                 {...(previewPath
                   ? {
                       onRefreshSelectedFile: () => {
-                        if (!isDocument && !isPdf && !isMedia) file.refresh();
+                        if (!isDocument && !isMedia) file.refresh();
                         setFileRefreshRevision((value) => value + 1);
                       },
                     }

@@ -19,22 +19,6 @@
       "types": "./src/highlightingExtensions.ts",
       "default": "./src/highlightingExtensions.ts"
     },
-    "./zip/bounded-zip": {
-      "types": "./src/zip/boundedZip.ts",
-      "default": "./src/zip/boundedZip.ts"
-    },
-    "./zip/directory": {
-      "types": "./src/zip/zipDirectory.ts",
-      "default": "./src/zip/zipDirectory.ts"
-    },
-    "./zip/error": {
-      "types": "./src/zip/zipError.ts",
-      "default": "./src/zip/zipError.ts"
-    },
-    "./zip/error-messages": {
-      "types": "./src/zip/zipErrorMessages.ts",
-      "default": "./src/zip/zipErrorMessages.ts"
-    },
     "./workspace-basename-lookup": {
       "types": "./src/workspaceBasenameLookup.ts",
       "default": "./src/workspaceBasenameLookup.ts"
@@ -555,10 +539,8 @@
     "@t3tools/shared": "workspace:*",
     "@t3tools/source-control-core": "workspace:*",
     "@t3tools/source-control-definitions": "workspace:*",
-    "@zip.js/zip.js": "2.25.0",
     "effect": "catalog:",
     "gt-i18n": "2.0.0-samsara.15",
-    "jszip": "3.10.1",
     "unbash": "^5.0.0"
   },
   "devDependencies": {

@@ -85,10 +85,6 @@ vi.mock(import("~/state/environments"), async (original) => ({
   ...(await original()),
   useEnvironmentHttpBaseUrl: () => "http://environment.test",
 }));
-// The Word engine compiles a large WebAssembly bundle; these tests only need the URL it loads.
-vi.mock(import("./OfficeFilePreview"), () => ({
-  OfficeFilePreview: ({ src }: { src: string }) => <div data-testid="office-preview">{src}</div>,
-}));
 vi.mock(import("./FileBreadcrumbs"), () => ({ FileBreadcrumbs: () => <></> }));
 vi.mock(import("./FileBrowserPanel"), () => ({
   default: ({ onRefreshSelectedFile }: { onRefreshSelectedFile?: () => void }) => (
@@ -136,8 +132,6 @@ vi.mock(import("./projectFilesQueryState"), async (original) => ({
   },
   confirmProjectFileQueryData: () => true,
 }));
-
-import { __resetClientSettingsPersistenceForTests } from "~/hooks/useSettings";
 import FilePreviewPanel from "./FilePreviewPanel";
 
 const environmentId = EnvironmentId.make("markdown-preview-test");
@@ -210,17 +204,6 @@ function filePreview(
       workspaceMutationId={workspaceMutationId}
     />
   );
-}
-
-function documentPreview(workspaceMutationId: string, fileRevision: string) {
-  state.file = null;
-  state.assetUrl = {
-    _tag: "Success",
-    url: "/assets/report.docx",
-    expiresAt: Number.MAX_SAFE_INTEGER,
-    fileRevision,
-  };
-  return filePreview("report.docx", workspaceMutationId);
 }
 
 function deepActiveElement() {
@@ -622,32 +605,6 @@ describe("rendered Markdown task saves", () => {
   });
 });
 
-describe("workspace document previews", () => {
-  it("keeps an unchanged document loaded when another workspace change lands", async () => {
-    using _settings = setup();
-    await using screen = await render(documentPreview("mutation-1", "revision-1"));
-    const preview = screen.getByTestId("office-preview");
-    await expect.element(preview).toHaveTextContent("/assets/report.docx?mint=1");
-    const loaded = preview.element();
-
-    await screen.rerender(documentPreview("mutation-2", "revision-1"));
-
-    expect(state.mintUrl, "an unchanged document re-minted its URL").toHaveBeenCalledOnce();
-    expect(screen.container.contains(loaded), "an unchanged document was remounted").toBe(true);
-  });
-
-  it("loads the new bytes when the document itself changes", async () => {
-    using _settings = setup();
-    await using screen = await render(documentPreview("mutation-1", "revision-1"));
-    const preview = screen.getByTestId("office-preview");
-    await expect.element(preview).toHaveTextContent("/assets/report.docx?mint=1");
-
-    await screen.rerender(documentPreview("mutation-2", "revision-2"));
-
-    await expect.element(preview).toHaveTextContent("/assets/report.docx?mint=2");
-  });
-});
-
 describe("workspace browser preview refresh", () => {
   it.each([
     {
@@ -658,13 +615,12 @@ describe("workspace browser preview refresh", () => {
     },
   ])("$label", async ({ relativePath, workspaceMutationId, withFileRevision }) => {
     using _settings = setup();
-    using _native = vi.spyOn(navigator, "pdfViewerEnabled", "get").mockReturnValue(true);
     localStorage.setItem("t3code.fileExplorerOpen", "true");
-    const isPdf = relativePath.endsWith(".pdf");
-    const mediaType = isPdf ? "application/pdf" : "text/html";
+
+    const mediaType = "text/html";
     const v1Url = `data:${mediaType},v1`;
     const v2Url = `data:${mediaType},v2`;
-    if (!isPdf) {
+    {
       state.file = {
         relativePath,
         contents: "<h1>v1</h1>",
@@ -693,8 +649,7 @@ describe("workspace browser preview refresh", () => {
 
     await vi.waitFor(() => expect(shownIframeSrc()?.startsWith(v2Url)).toBe(true));
     expect(seenRevisions.at(-1)).not.toBe(workspaceMutationId);
-    if (isPdf) expect(state.fileRefresh).not.toHaveBeenCalled();
-    else expect(state.fileRefresh).toHaveBeenCalledOnce();
+    expect(state.fileRefresh).toHaveBeenCalledOnce();
   });
 });
 
