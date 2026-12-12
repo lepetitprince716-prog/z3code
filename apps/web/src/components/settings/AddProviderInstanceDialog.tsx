@@ -20,7 +20,6 @@ import {
   type EnvironmentId,
   type ProviderInstanceConfig,
   type ProviderInstanceEnvironmentVariable,
-  isManagedDriverAllowed,
 } from "@t3tools/contracts";
 
 import {
@@ -30,7 +29,6 @@ import {
 
 import { cn } from "../../lib/utils";
 import { normalizeProviderAccentColor } from "../../providerInstances";
-import { managedInstanceLocks, useManagedPolicy } from "../../state/managedPolicy";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -161,14 +159,8 @@ export function AddProviderInstanceDialog({
   const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
 
   const [wizardStep, setWizardStep] = useState(0);
-  // Drivers the administrator's policy leaves out are not offered at all.
-  const managedPolicy = useManagedPolicy(environmentId);
-  const availableDriverOptions = DRIVER_OPTIONS.filter((option) =>
-    isManagedDriverAllowed(managedPolicy, option.driverKind),
-  );
-  const acpRegistryAllowed = isManagedDriverAllowed(managedPolicy, ACP_REGISTRY_DRIVER_KIND);
   const [selection, setSelection] = useState<ProviderDriverKind | "customAcp">(
-    () => availableDriverOptions[0]?.driverKind ?? DEFAULT_DRIVER_KIND,
+    () => DRIVER_OPTIONS[0]?.driverKind ?? DEFAULT_DRIVER_KIND,
   );
   const driver = selection === "customAcp" ? ACP_REGISTRY_DRIVER_KIND : selection;
   const isCursor = selection === ACP_REGISTRY_DRIVER_KIND;
@@ -279,8 +271,6 @@ export function AddProviderInstanceDialog({
     setHasAttemptedSubmit(false);
   };
 
-  const driverLocks = managedInstanceLocks(managedPolicy, driver, m);
-
   const handleSave = async () => {
     if (!readEnvironmentScope(environmentId, AuthProvidersManageScope)) return;
     if (isSaving) return;
@@ -374,7 +364,7 @@ export function AddProviderInstanceDialog({
                 {gt({ context: "wizard step" })`Provider`}
               </div>
               <ProviderOptionGrid
-                options={availableDriverOptions}
+                options={DRIVER_OPTIONS}
                 value={selection === "customAcp" ? null : selection}
                 disabled={isSaving}
                 onValueChange={selectDriver}
@@ -383,7 +373,7 @@ export function AddProviderInstanceDialog({
               <MultipleAccountsNote environmentId={environmentId} driver={driver} />
             </div>
 
-            {wizardStep === 0 && acpRegistryAllowed ? (
+            {wizardStep === 0 ? (
               <Collapsible open={showMoreProviders} onOpenChange={setShowMoreProviders}>
                 <div className="flex pt-2">
                   <CollapsibleTrigger render={<Button variant="ghost-muted" size="xs" />}>
@@ -542,9 +532,6 @@ export function AddProviderInstanceDialog({
                   idPrefix={`add-provider-${driver}`}
                   variant="settings"
                   onChange={setConfigDraft}
-                  managed={
-                    driverLocks && { keys: driverLocks.configKeys, reason: driverLocks.reason }
-                  }
                   environmentId={environmentId}
                 />
               </SettingsGroup>

@@ -78,7 +78,6 @@ describe("folderDropTarget", () => {
 describe("canFallbackLocalFileToPath", () => {
   const allowed = {
     runtimeMode: "full-access" as const,
-    runtimeModeCeilingDenial: undefined,
     runtimeModeLimits: [],
     canInsertComposerText: true,
     target: "local" as const,
@@ -91,11 +90,6 @@ describe("canFallbackLocalFileToPath", () => {
     ["auto mode", { ...allowed, runtimeMode: "auto" as const }, false],
     ["supervised mode", { ...allowed, runtimeMode: "approval-required" as const }, false],
     ["auto-accept-edits mode", { ...allowed, runtimeMode: "auto-accept-edits" as const }, false],
-    [
-      "managed ceiling denial",
-      { ...allowed, runtimeModeCeilingDenial: "Org limits threads to Auto." },
-      false,
-    ],
     [
       "provider folder limit on full-access",
       {

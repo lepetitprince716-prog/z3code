@@ -86,8 +86,6 @@ import * as Keybindings from "./keybindings.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
 import * as ServerOwnership from "./serverOwnership.ts";
 import * as ServerSettings from "./serverSettings.ts";
-import * as ManagedLimits from "./policy/managedLimits.ts";
-import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 import * as ProjectEnrichmentService from "./project/ProjectEnrichmentService.ts";
 import * as NativeAppIconResolver from "./assets/NativeAppIconResolver.ts";
 import * as AntigravityInstallation from "./provider/AntigravityInstallation.ts";
@@ -134,7 +132,6 @@ import * as WebhookRoute from "./scheduledTasks/webhookRoute.ts";
 import * as McpOAuth from "./auth/McpOAuth.ts";
 import * as McpOAuthHttp from "./auth/mcpOAuthHttp.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
-import * as EnvironmentAuthPolicy from "./auth/EnvironmentAuthPolicy.ts";
 import * as ProcessDiagnostics from "./diagnostics/ProcessDiagnostics.ts";
 import * as HostResources from "./resourceTelemetry/HostResources.ts";
 import * as ProcessResourceMonitor from "./diagnostics/ProcessResourceMonitor.ts";
@@ -204,7 +201,6 @@ const layerPtyAdapter = NodePtyAdapter.layer;
 
 const layerServerSettings = ServerSettings.layer.pipe(
   Layer.provide(ServerSecretStore.layer),
-  Layer.provideMerge(ManagedPolicy.layer),
   Layer.provideMerge(SqlitePersistence.layerConfig),
 );
 
@@ -242,13 +238,6 @@ const layerHttpServer = Layer.unwrap(
   Effect.gen(function* () {
     const config = yield* ServerConfig.ServerConfig;
     const migrationProgress = yield* DatabaseMigrationProgress.DatabaseMigrationProgress;
-    // Before binding: a host the policy does not allow must never listen, not even briefly.
-    const policy = yield* ManagedPolicy.ManagedPolicy;
-    const bindHost = yield* ManagedLimits.checkServerReachability(policy, {
-      authPolicy: EnvironmentAuthPolicy.resolveServerAuthPolicy(config),
-      host: config.host,
-      privateNetworkOnly: config.privateNetworkOnly,
-    });
     const runSync = Effect.runSyncWith(yield* Effect.context<never>());
     return NodeHttpServer.layer(
       () => {
@@ -262,7 +251,7 @@ const layerHttpServer = Layer.unwrap(
         return server;
       },
       {
-        host: bindHost,
+        host: config.host,
         port: config.port,
         gracefulShutdownTimeout: HTTP_PREEMPTIVE_SHUTDOWN_GRACE_MS,
         // Context takeover stays enabled (ws default) so the compression
@@ -274,7 +263,6 @@ const layerHttpServer = Layer.unwrap(
     ).pipe(Layer.merge(layerSpawner), Layer.merge(layerFileSystem));
   }),
 ).pipe(
-  Layer.provide(ManagedPolicy.layer),
   // NodeHttpServer.layer also outputs NodeServices, whose spawner would shadow the wrapped one.
   (layer) => ProcessLauncher.layerServer.pipe(Layer.provideMerge(layer)),
 );
@@ -446,7 +434,6 @@ const layerTaskFolders = TaskFolders.layer.pipe(
     Layer.mergeAll(
       TaskFolderStore.layer,
       LayoutCommandApprovals.layer,
-      ManagedPolicy.layer,
       ProjectStore.layer,
       ProjectionStoreV2.layer,
       VcsProcess.layer,
@@ -592,7 +579,6 @@ const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   Layer.provideMerge(ThreadViewers.layer),
   Layer.provideMerge(layerResourceDiagnostics),
   Layer.provideMerge(TraceDiagnostics.layer),
-  // Layers memoize by reference, so this is the same policy the settings layer reads.
   Layer.provideMerge(layerExternalLauncher),
   Layer.provideMerge(RemoteOpenTargets.layer),
   Layer.provideMerge(DirectEndpoints.layer.pipe(Layer.provide(layerServerEnvironment))),
@@ -692,7 +678,6 @@ const layerMakeServer = Layer.unwrap(
         const state = yield* makePersistedServerRuntimeState({
           config,
           port: address.port,
-          managedPolicy: yield* ManagedPolicy.loadedPolicy(yield* ManagedPolicy.ManagedPolicy),
         });
         yield* ownership
           .publish(state)

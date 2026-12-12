@@ -103,6 +103,8 @@ apps/server/src/cli/feedback.ts
 apps/server/src/cli/install.test.ts
 apps/server/src/cli/install.ts
 apps/server/src/cli/managedChatGptToken.ts
+apps/server/src/cli/policy.test.ts
+apps/server/src/cli/policy.ts
 apps/server/src/cli/service.test.ts
 apps/server/src/cli/service.ts
 apps/server/src/cli/serviceLauncher.ts
@@ -355,7 +357,15 @@ apps/server/src/peer/linkThreadHttp.ts
 apps/server/src/peer/peerNameLookupWorker.ts
 apps/server/src/persistence/AuthConnectDevices.ts
 apps/server/src/persistence/IssueTrackerBindings.ts
+apps/server/src/policy/ManagedPolicy.test.ts
+apps/server/src/policy/ManagedPolicy.ts
+apps/server/src/policy/managedLimits.test.ts
+apps/server/src/policy/managedLimits.ts
+apps/server/src/policy/managedProviders.ts
+apps/server/src/policy/managedSettings.ts
 apps/server/src/policy/managedUpdates.ts
+apps/server/src/policy/policyTemplates.test.ts
+apps/server/src/policy/policyTemplates.ts
 apps/server/src/preview/
 apps/server/src/project/threadWorkspaceRoot.ts
 apps/server/src/provider/AntigravityAuth.test.ts
@@ -523,6 +533,7 @@ apps/web/src/components/GitHubStarPrompt.test.ts
 apps/web/src/components/GitHubStarPrompt.tsx
 apps/web/src/components/HostedEmptyState.tsx
 apps/web/src/components/InstallT3Commands.tsx
+apps/web/src/components/ManagedPolicy.tsx
 apps/web/src/components/ProviderUpdateLaunchNotification.logic.test.ts
 apps/web/src/components/ProviderUpdateLaunchNotification.logic.ts
 apps/web/src/components/ProviderUpdatesAction.browser.test.tsx
@@ -807,6 +818,8 @@ apps/web/src/state/device.ts
 apps/web/src/state/issueTrackers.ts
 apps/web/src/state/issues.ts
 apps/web/src/state/linkedThreadView.test.ts
+apps/web/src/state/managedPolicy.test.ts
+apps/web/src/state/managedPolicy.ts
 apps/web/src/state/mcpApps.ts
 apps/web/src/state/npmRelease.test.ts
 apps/web/src/state/npmRelease.ts
@@ -842,6 +855,7 @@ docs/user/default-browser.md
 docs/user/devices.md
 docs/user/guest-links.md
 docs/user/html-renders.md
+docs/user/managed-policy.md
 docs/user/mobile-notifications.md
 docs/user/prompt-links.md
 docs/user/providers-fx.md
@@ -958,6 +972,7 @@ packages/contracts/src/device.test.ts
 packages/contracts/src/device.ts
 packages/contracts/src/guestShare.test.ts
 packages/contracts/src/guestStream.ts
+packages/contracts/src/managedPolicy.ts
 packages/contracts/src/mcpApps.ts
 packages/contracts/src/milestones.ts
 packages/contracts/src/preview.ts
@@ -1019,6 +1034,8 @@ packages/shared/src/hostRequest.test.ts
 packages/shared/src/hostRequest.ts
 packages/shared/src/htmlRender.test.ts
 packages/shared/src/httpReadiness.ts
+packages/shared/src/managedPolicyFile.test.ts
+packages/shared/src/managedPolicyFile.ts
 packages/shared/src/mcpApp.test.ts
 packages/shared/src/mcpApp.ts
 packages/shared/src/png.ts

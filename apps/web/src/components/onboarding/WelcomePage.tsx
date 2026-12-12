@@ -17,7 +17,6 @@ import {
   AuthProvidersManageScope,
   CommandId,
   AuthOrchestrationOperateScope,
-  isManagedDriverAllowed,
   ProviderDriverKind,
   withProviderUsageAccess,
 } from "@t3tools/contracts";
@@ -382,19 +381,14 @@ function WelcomeSection({
 function useWelcomeAgents(environmentId: EnvironmentId) {
   const providers = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
-  const managedPolicy = serverConfig?.managedPolicy;
   return {
     providers,
     serverConfig,
-    ...groupWelcomeAgents(providers, serverConfig?.settings, agentName, (provider) =>
-      isManagedDriverAllowed(managedPolicy, provider.driver),
-    ),
+    ...groupWelcomeAgents(providers, serverConfig?.settings, agentName),
   };
 }
 
 const isImportSource = Schema.is(AgentSessionSource);
-
-const ACP_REGISTRY_DRIVER_KIND = ProviderDriverKind.make("acpRegistry");
 
 /** Keep at most one provider’s details open. */
 function AgentsSection({
@@ -431,7 +425,6 @@ function AgentsSection({
     setMoreOpen(true);
   }
   const showMore = moreOpen ?? false;
-  const acpAllowed = isManagedDriverAllowed(serverConfig?.managedPolicy, ACP_REGISTRY_DRIVER_KIND);
   const settings = serverConfig?.settings;
   const stateOf = (provider: ServerProvider) => welcomeAgentState(provider, settings);
   // Set up reads the computer's latest config, since it can run long after a render.
@@ -500,12 +493,8 @@ function AgentsSection({
     return settingsAction(provider, gt`Details`);
   };
 
-  const everyAgent = [...firstClass, ...found, ...available];
   // With rows above it, the fold only adds agents; alone, it is where setup starts.
   const listsAgents = firstClass.length > 0 || found.length > 0;
-  const cannotManageAgents =
-    !canManageProviders &&
-    (acpAllowed || everyAgent.some((provider) => stateOf(provider) === "disabled"));
 
   return (
     <>
@@ -535,7 +524,7 @@ function AgentsSection({
               </T>
             </p>
           ) : null}
-          {cannotManageAgents ? (
+          {!canManageProviders ? (
             <p className="pl-8 text-xs text-muted-foreground">
               <T>This connection cannot manage agents.</T>
             </p>
@@ -553,7 +542,7 @@ function AgentsSection({
               >
                 {listsAgents ? gt`Add more agents` : gt`Set up an agent`}
               </span>
-              {showMore ? null : <AgentLogoStack providers={available} acp={acpAllowed} />}
+              {showMore ? null : <AgentLogoStack providers={available} />}
               <ChevronDownIcon className="ml-auto size-4 text-muted-foreground group-data-panel-open:rotate-180" />
             </CollapsibleTrigger>
             <CollapsiblePanel>
@@ -568,24 +557,22 @@ function AgentsSection({
                   />
                 ))}
               </div>
-              {acpAllowed ? (
-                <div className="flex min-h-9 items-center gap-3">
-                  <RowIcon>
-                    <ACPRegistryIcon className="size-4" />
-                  </RowIcon>
-                  <span className="min-w-0 flex-1 text-sm text-muted-foreground">
-                    <T>Run a local ACP command</T>
-                  </span>
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    disabled={!canManageProviders}
-                    onClick={() => setAddingProvider(true)}
-                  >
-                    <T>Add ACP command</T>
-                  </Button>
-                </div>
-              ) : null}
+              <div className="flex min-h-9 items-center gap-3">
+                <RowIcon>
+                  <ACPRegistryIcon className="size-4" />
+                </RowIcon>
+                <span className="min-w-0 flex-1 text-sm text-muted-foreground">
+                  <T>Run a local ACP command</T>
+                </span>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  disabled={!canManageProviders}
+                  onClick={() => setAddingProvider(true)}
+                >
+                  <T>Add ACP command</T>
+                </Button>
+              </div>
             </CollapsiblePanel>
           </Collapsible>
           {isPrimary ? <CliPathSetup /> : null}
@@ -610,14 +597,7 @@ function AgentsSection({
 }
 
 // A quiet preview of what the fold holds; the names are inside it.
-function AgentLogoStack({
-  providers,
-  acp,
-}: {
-  readonly providers: ReadonlyArray<ServerProvider>;
-  readonly acp: boolean;
-}) {
-  if (providers.length === 0 && !acp) return null;
+function AgentLogoStack({ providers }: { readonly providers: ReadonlyArray<ServerProvider> }) {
   return (
     <span className="flex items-center gap-2 opacity-60 grayscale" aria-hidden>
       {providers.slice(0, 6).map((provider) => (
@@ -628,7 +608,7 @@ function AgentLogoStack({
           iconClassName="size-3.5"
         />
       ))}
-      {acp ? <ACPRegistryIcon className="size-3.5" /> : null}
+      <ACPRegistryIcon className="size-3.5" />
     </span>
   );
 }

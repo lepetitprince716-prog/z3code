@@ -375,10 +375,6 @@
       "types": "./src/AgentScope.ts",
       "import": "./src/AgentScope.ts"
     },
-    "./managedPolicyFile": {
-      "types": "./src/managedPolicyFile.ts",
-      "import": "./src/managedPolicyFile.ts"
-    },
     "./FeatureFlags": {
       "types": "./src/FeatureFlags.ts",
       "import": "./src/FeatureFlags.ts"

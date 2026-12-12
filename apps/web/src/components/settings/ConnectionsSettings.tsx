@@ -32,7 +32,6 @@ import { applyWslEnableSelection, isWslSettingsRowVisible } from "./ConnectionsS
 import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 import { useAccessEnvironment } from "./useAccessEnvironment";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
-import { ManagedByOrganization } from "../ManagedPolicy";
 import { LocalEnvironmentSetting } from "./LocalEnvironmentSetting";
 import { useSearchableSetting } from "./settingsSearch";
 import { EnvironmentIconMenu } from "./EnvironmentIconPicker";
@@ -899,11 +898,6 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
               ) : null
             }
           >
-            {accessServerConfig?.managedPolicy ? (
-              <div className="px-3 py-2 sm:px-4">
-                <ManagedByOrganization policy={accessServerConfig.managedPolicy} />
-              </div>
-            ) : null}
             {canManageLocalBackend ? (
               <SettingsRow
                 title={gt`Version`}

@@ -358,7 +358,6 @@ What runs upstream with nobody at the keyboard, once the server is started, and 
 | Web UI served by the server | Response headers in `apps/server/src/http.ts:884-888`, which send only `frame-ancestors 'none'` | Framing of the app | Every request the web UI makes |
 | Desktop renderer | CSP in `apps/desktop/src/electron/ElectronProtocol.ts:73-100`, which allows any `http:` and `https:` for `connect-src`, `img-src`, `media-src` and `frame-src`, plus Clerk and Turnstile scripts | Renderer requests | Not applicable in z3code (component removed) |
 | Build | Build-time constants in `apps/server/vite.config.ts:156-175`, `apps/desktop/vite.config.ts:25-35`, `apps/web/vite.config.ts:456-477` and the shared loader `scripts/lib/public-config.ts`, which read .env and .env.local files | Whether Clerk, relay, trace collector and hosted-app addresses are compiled in | Runtime environment variables that override the same addresses |
-| Policy | Managed policy `limits.telemetry: false` and `updates.mode: "off"` (`apps/server/src/policy/ManagedPolicy.ts:70-76`, `:180-186`) | Analytics, relay tracing, updates | Everything else; z3code removes the managed policy with the code paths it gated (WP2) |
 
 ### z3code
 

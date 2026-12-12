@@ -131,7 +131,6 @@ import * as PeerLinks from "../src/peer/PeerLinks.ts";
 import * as DatabaseStorage from "../src/persistence/DatabaseStorage.ts";
 import * as OrchestrationEventStore from "../src/persistence/OrchestrationEventStore.ts";
 import * as SqlitePersistence from "../src/persistence/Sqlite.ts";
-import * as ManagedPolicy from "../src/policy/ManagedPolicy.ts";
 import * as PortScanner from "../src/process/PortScanner.ts";
 import * as ExternalLauncher from "../src/process/externalLauncher.ts";
 import * as ProcessRunner from "../src/processRunner.ts";
@@ -1023,9 +1022,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       ).pipe(Layer.provideMerge(NodeServices.layer));
 
       const layerSettingsAndPower = Layer.mergeAll(
-        ServerSettings.layer.pipe(
-          Layer.provide(Layer.merge(ServerSecretStore.layer, ManagedPolicy.layerTest())),
-        ),
+        ServerSettings.layer.pipe(Layer.provide(ServerSecretStore.layer)),
       ).pipe(Layer.provideMerge(layerCoreServices));
 
       const layerConfigAndAuth = Layer.mergeAll(

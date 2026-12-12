@@ -16,26 +16,10 @@
   "ece7c59acc26a52f": "Resolving deltas",
   "72ff7998c0bc5796": "Checking out files",
   "f999afca00c8768e": "Stalled",
-  "1c0b60942485e277": [["organization"], " manages T3 Code updates."],
-  "3790963245580be2": [
-    ["organization"],
-    " manages T3 Code updates. Only stable releases can be installed."
-  ],
-  "78f24f0bffc911e5": [["organization"], " limits threads to Supervised."],
-  "3d01047596ba4f86": [["organization"], " limits threads to Auto-accept edits."],
-  "82c17aed007413e9": [["organization"], " limits threads to Auto."],
-  "aa7a3de97e94ec43": [["organization"], " limits threads to Full access."],
   "c1e039b61ec84041": "Your organization's Claude settings turn auto mode off.",
   "d9d985895fec59a3": "Your Claude settings turn auto mode off.",
   "ee9ff58cbf4e181d": "This project's Claude settings turn auto mode off.",
   "4066a6fa46581d96": "Claude's settings turn auto mode off.",
-  "38a44e5419e8155a": [["organization"], "'s policy does not allow connecting from other devices."],
-  "9f63780fba436eaf": [["organization"], "'s policy does not allow T3 Connect."],
-  "ce3cd163937e0408": [["organization"], "'s policy does not allow webhook tasks."],
-  "dd51c3de69b95eeb": [
-    ["organization"],
-    "'s policy does not allow project worktree layout commands."
-  ],
   "5d32a2f2dc3fa825": "Use default",
   "9166fb07e13f1ba7": "When you return",
   "6df173423afc9e8e": "Before the cache expires (beta)",
@@ -4916,15 +4900,6 @@
       }
     ]
   ],
-  "2a4f4579de5fe8cc": [
-    "This environment is managed by ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "d71a78d5a0b8045d": "Get help",
   "b9e49ec03efc8383": "No active thread",
   "fc7b51a6f2a86236": "Pick a thread to continue",
   "7543807a82fa9ccd": "Select an existing thread or create a new one to get started.",
@@ -6455,7 +6430,6 @@
   "8911e168161fd65e": "Desktop WSL state is unavailable.",
   "540fd44cfe628730": "Failed to load WSL state.",
   "857a246a038cdef7": "The project did not appear in the desktop app.",
-  "004b2b37fbbf025e": ["Managed by ", ["organization"], "."],
   "e08b80d1dd34d864": "Failed to load refs.",
   "ee22957b5fbb641a": "This connection cannot search host files.",
   "41641060bcd240e1": ["Search is limited to ", ["count"], " characters."],
@@ -6688,14 +6662,6 @@
   "dda50387fe076103": "Choose a project above to start a thread",
   "94722bcbd8fb621e": "Enable a provider in Settings to send a message",
   "aa043d5d3cbc027c": "Use suggested prompt",
-  "f8f53a7be3e36bb7": [
-    "Switch to",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "5ccdfad88d67abce": "Thread breadcrumb",
   "e250dd3ecc9f364a": ["Open parent thread: ", ["title"]],
   "8db02b98d4297404": ["Thread actions for ", ["title"]],
@@ -8185,7 +8151,6 @@
   "9fcf43f2644e7fe9": "Supported providers approve routine actions; others still ask.",
   "782f53e41d8cb118": "Full access",
   "6420d1b544e25bc0": "Allow commands and edits without prompts.",
-  "f3e628efe079a3fc": [["organization"], " limits threads to ", ["mode"], "."],
   "cbe29abb29b7b6e7": "Environment and worktree",
   "4a5b2fa42b4f00e5": "Branch and pull request",
   "aa3c0b142e86e0b7": "Changes",
@@ -12736,7 +12701,6 @@
     },
     " sets up worktree threads with its own commands. They run on this environment's machine with your permissions, and only as approved here: a command whose text changes needs approval again."
   ],
-  "8e73b883d41d4102": "Off",
   "f6a91589456cca50": "Approved",
   "c92657bb7f2293ff": "Needs approval",
   "224e9839195b63b2": "Revoke",
@@ -13282,10 +13246,6 @@
   "855b8ea5de8616f2": "Checkout path",
   "86d681e02962bb29": "Prompt",
   "e5e19dc51cb59522": "What should the agent do each time this runs?",
-  "01782108a7ae1111": [
-    ["webhookDenial"],
-    " Switch this task to a time or an interval, or turn it off, to save it."
-  ],
   "a8803e28c879f5a2": [
     "Each request runs the prompt. Use ",
     ["bodyPath"],
@@ -13700,12 +13660,6 @@
   "a468efeb1dea3419": "Inspect processes, resource use, and logs on this environment.",
   "87cd79254ab0a7e9": "Inspect processes, resource use, and logs on one environment at a time.",
   "191fbce0f977ee6b": "App",
-  "479399190a553894": "Organization",
-  "515276a96c03e6f4": [
-    "This environment is managed by ",
-    ["organization"],
-    ". Some settings and features follow its policy."
-  ],
   "074d225fd9ccdd66": "Current version of the application.",
   "797e1de9bb2deae5": "See your agents and import projects.",
   "4caaafb5bd6e5556": "Legal",
@@ -14414,6 +14368,7 @@
   "594c5908a935e365": "Logs",
   "2c7c50c2fa083703": "Delete old rotated logs",
   "9b4cb2120752a649": "Delete inactive rotated log files after this many days. Current logs are kept.",
+  "8e73b883d41d4102": "Off",
   "80d58a3fd4e4212a": "Project",
   "de770505be25f1ff": "Folder",
   "ada7b9a4d96959d2": "Thread",

@@ -4,9 +4,7 @@ import {
   AuthMcpApprovalError,
   AuthMcpClientAccess,
   AuthMcpAuthorizationRequest,
-  isRuntimeModeAbove,
 } from "@t3tools/contracts";
-import { managedRuntimeModeCeilingMessage } from "@t3tools/client-runtime/contract-labels";
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { isLoopbackHost } from "@t3tools/shared/loopbackHost";
 import { EyeIcon, type LucideIcon } from "lucide-react";
@@ -16,7 +14,7 @@ import * as Schema from "effect/Schema";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
 import { type ReactNode, useEffect, useState } from "react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import { m } from "../../i18n/messages";
 
 import { PrimaryEnvironmentHttpClient } from "~/environments/primary/httpClient";
 import { runPrimaryHttp } from "~/lib/runtime";
@@ -156,11 +154,7 @@ function McpConsent({
   const access =
     requireLevelChoice && requestedAccess === null
       ? null
-      : resolveMcpAccess(
-          requestedAccess,
-          loaded.status === "ready" ? loaded.details.runtimeModeCeiling : undefined,
-          pairingCode.trim().length > 0,
-        );
+      : resolveMcpAccess(requestedAccess, pairingCode.trim().length > 0);
   const [errorMessage, setErrorMessage] = useState("");
   const [pending, setPending] = useState<"approve" | "deny" | null>(null);
 
@@ -363,12 +357,7 @@ function McpConsent({
             onValueChange={(value) => setAccess(value as AuthMcpClientAccess)}
           >
             {AuthMcpClientAccess.literals.map((option) => (
-              <AccessOption
-                key={option}
-                access={option}
-                selected={option === access}
-                disabledReason={ceilingReason(details, option, messages)}
-              />
+              <AccessOption key={option} access={option} selected={option === access} />
             ))}
           </RadioGroup>
           <p className="text-xs text-muted-foreground">
@@ -421,41 +410,23 @@ function ConnectAgentHeading({
   );
 }
 
-/** Why a managed policy keeps `access` from being granted, or undefined when it may be. */
-function ceilingReason(
-  details: AuthMcpApprovalDetails,
-  access: AuthMcpClientAccess,
-  resolve: MessageResolver,
-) {
-  const ceiling = details.runtimeModeCeiling;
-  return ceiling === undefined ||
-    access === "read-only" ||
-    !isRuntimeModeAbove(access, ceiling.maxRuntimeMode)
-    ? undefined
-    : managedRuntimeModeCeilingMessage(ceiling.organization, ceiling.maxRuntimeMode, resolve);
-}
-
 /** One access level in a radio group; `description` replaces the level's own, null hides it. */
 function AccessOption({
   access,
   selected,
-  disabledReason,
   description,
 }: {
   readonly access: AuthMcpClientAccess;
   readonly selected: boolean;
-  readonly disabledReason: string | undefined;
   readonly description?: string | null;
 }) {
   const messages = useMessages();
   const { label, icon: Icon } = accessConfig[access];
   const detail =
-    disabledReason ??
-    (description === undefined ? messages(accessConfig[access].description) : description);
+    description === undefined ? messages(accessConfig[access].description) : description;
   return (
     <RadioPrimitive.Root
       value={access}
-      disabled={disabledReason !== undefined}
       className={cn(
         "flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 text-left outline-none transition-[background-color,border-color,box-shadow]",
         "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",

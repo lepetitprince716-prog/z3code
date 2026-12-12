@@ -39,13 +39,7 @@ import { DraftInput } from "../ui/draft-input";
 import { SecretSourceInput, type SecretSource } from "./SecretSourceInput";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Switch } from "../ui/switch";
-import { ManagedControl, ManagedNotice } from "../ManagedPolicy";
-import { managedInstanceLocks, useManagedPolicy } from "../../state/managedPolicy";
-import {
-  disallowedProviderMessage,
-  isManagedDriverAllowed,
-  signInCommandOf,
-} from "@t3tools/contracts";
+import { signInCommandOf } from "@t3tools/contracts";
 import type { ProviderClientDefinition } from "@t3tools/provider-core/client";
 import {
   deriveProviderSettingsFields,
@@ -213,8 +207,6 @@ function ProviderAuthEmail(props: { readonly email: string | undefined }) {
 export function ProviderEnvironmentSection(props: {
   readonly environment: ReadonlyArray<ProviderInstanceEnvironmentVariable>;
   readonly onChange: (environment: ReadonlyArray<ProviderInstanceEnvironmentVariable>) => void;
-  /** Variables an administrator's policy pins: listed by name, never editable or removable. */
-  readonly managed?: { readonly names: ReadonlySet<string>; readonly reason: string } | undefined;
   readonly secretSources?: ReadonlyArray<SecretSource>;
   readonly environmentId?: EnvironmentId | undefined;
 }) {
@@ -258,8 +250,6 @@ export function ProviderEnvironmentSection(props: {
   };
 
   const updateVariable = (id: string, patch: Partial<Omit<EnvironmentDraftRow, "id">>) => {
-    // A row named like a pinned variable renders as the policy's, with no way to edit or remove it.
-    if (patch.name !== undefined && props.managed?.names.has(patch.name)) return;
     const nextRows = rows.map((row) =>
       row.id === id
         ? {
@@ -314,16 +304,6 @@ export function ProviderEnvironmentSection(props: {
       {rows.length > 0 ? (
         <div className="mt-3 min-w-0 space-y-2 pb-2">
           {rows.map((variable, index) => {
-            if (props.managed?.names.has(variable.name)) {
-              return (
-                <div key={variable.id} className="flex min-w-0 flex-wrap items-center gap-1.5">
-                  <code className="min-w-0 truncate text-xs sm:w-44 sm:shrink-0">
-                    {variable.name}
-                  </code>
-                  <span className="text-xs text-muted-foreground">{props.managed.reason}</span>
-                </div>
-              );
-            }
             const nameInput = (
               <DraftInput
                 size="sm"
@@ -660,14 +640,6 @@ export function ProviderInstanceCard({
   const displayName =
     instance.displayName?.trim() || driverOption?.label || String(instance.driver);
   const accentColor = normalizeProviderAccentColor(instance.accentColor);
-  const managedPolicy = useManagedPolicy(environmentId);
-  const instanceLocks = managedInstanceLocks(managedPolicy, instance.driver, m);
-  const managedDriverReason = isManagedDriverAllowed(managedPolicy, instance.driver)
-    ? undefined
-    : disallowedProviderMessage(
-        managedPolicy?.organization,
-        driverOption?.label ?? String(instance.driver),
-      );
   const driverKind: ProviderDriverKind | null = isProviderDriverKind(instance.driver)
     ? instance.driver
     : null;
@@ -875,19 +847,16 @@ export function ProviderInstanceCard({
               />
             </span>
           ) : null}
-          {/* The policy refuses switching it on; switching it off stays the user's call. */}
-          <ManagedControl reason={enabled ? undefined : managedDriverReason}>
-            <Switch
-              checked={enabled}
-              disabled={
-                instance.driver === "grok" ||
-                readOnly ||
-                (projectOverride !== undefined && !canWriteSettings)
-              }
-              onCheckedChange={(checked) => updateEnabled(Boolean(checked))}
-              aria-label={gt`Enable ${{ provider: displayName }}`}
-            />
-          </ManagedControl>
+          <Switch
+            checked={enabled}
+            disabled={
+              instance.driver === "grok" ||
+              readOnly ||
+              (projectOverride !== undefined && !canWriteSettings)
+            }
+            onCheckedChange={(checked) => updateEnabled(Boolean(checked))}
+            aria-label={gt`Enable ${{ provider: displayName }}`}
+          />
         </span>
       </div>
     );
@@ -955,7 +924,6 @@ export function ProviderInstanceCard({
       idPrefix={`provider-instance-${instanceId}`}
       variant="settings"
       onChange={updateConfig}
-      managed={instanceLocks && { keys: instanceLocks.configKeys, reason: instanceLocks.reason }}
       environmentId={environmentId}
     />
   ) : (
@@ -1041,27 +1009,16 @@ export function ProviderInstanceCard({
 
       <SettingsSection
         title={gt`Environment`}
-        inert={readOnly || instanceLocks?.wholeEnvironment}
-        aria-disabled={readOnly || instanceLocks?.wholeEnvironment || undefined}
+        inert={readOnly}
+        aria-disabled={readOnly || undefined}
         className={readOnly ? "opacity-50 select-none" : undefined}
       >
-        {instanceLocks?.wholeEnvironment ? (
-          <ManagedNotice>{instanceLocks.reason}</ManagedNotice>
-        ) : null}
-        <div className={instanceLocks?.wholeEnvironment ? "opacity-50" : undefined}>
-          <ProviderEnvironmentSection
-            environment={instance.environment ?? []}
-            onChange={updateEnvironment}
-            secretSources={secretSources}
-            environmentId={environmentId}
-            managed={
-              instanceLocks && {
-                names: instanceLocks.environmentNames,
-                reason: instanceLocks.reason,
-              }
-            }
-          />
-        </div>
+        <ProviderEnvironmentSection
+          environment={instance.environment ?? []}
+          onChange={updateEnvironment}
+          secretSources={secretSources}
+          environmentId={environmentId}
+        />
       </SettingsSection>
       {environmentId !== undefined && liveProvider?.driver === "acpRegistry" ? (
         <AcpSessionManagementSection

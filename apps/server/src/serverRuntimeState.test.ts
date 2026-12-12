@@ -24,7 +24,7 @@ describe("server ownership", () => {
     Layer.succeed(HostProcess.Environment, {}),
   ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
   const makeState = ServerRuntimeState.makePersistedServerRuntimeState({
-    config: { host: undefined, devUrl: undefined },
+    config: { host: "127.0.0.1", devUrl: undefined },
     port: 3773,
   });
 

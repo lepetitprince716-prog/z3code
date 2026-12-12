@@ -25,7 +25,7 @@ import {
   type EnvironmentAuthCredentialFailureReason as EnvironmentAuthCredentialFailureReasonType,
   mcpClientScopes,
 } from "@t3tools/contracts";
-import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
+
 import { encodeOAuthScope } from "@t3tools/shared/oauthScope";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -50,8 +50,6 @@ import { REUSABLE_DEV_SESSION_EXPIRES_AT, resolveReusableDevAuth } from "./Reusa
 import { verifyRequestDpopProof } from "./dpop.ts";
 import { DESKTOP_RENDERER_ORIGINS } from "../httpCors.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import * as ManagedLimits from "../policy/managedLimits.ts";
-import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import {
   MCP_APPROVAL_SUBJECT_PREFIX,
   PEER_LINK_PAIRING_SUBJECT_PREFIX,
@@ -430,18 +428,12 @@ export class EnvironmentAuth extends Context.Service<
       readonly subject?: string;
       readonly proofKeyThumbprint?: string;
       readonly purpose?: "startup";
-    }) => Effect.Effect<
-      IssuedPairingLink,
-      ServerAuthInternalError | ManagedLimits.ManagedPolicyRefusedError
-    >;
+    }) => Effect.Effect<IssuedPairingLink, ServerAuthInternalError>;
     readonly issuePairingCredential: (
       input?: AuthCreatePairingCredentialInput,
       /** Only a proof from this key redeems the code. */
       proofKeyThumbprint?: string,
-    ) => Effect.Effect<
-      AuthPairingCredentialResult,
-      ServerAuthInternalError | ManagedLimits.ManagedPolicyRefusedError
-    >;
+    ) => Effect.Effect<AuthPairingCredentialResult, ServerAuthInternalError>;
     readonly issueStartupPairingCredential: () => Effect.Effect<
       AuthPairingCredentialResult,
       ServerAuthInternalError
@@ -700,7 +692,6 @@ export const make = Effect.gen(function* () {
   const digest = yield* Digest.Digest;
   const descriptor = yield* policy.getDescriptor();
   const config = yield* ServerConfig.ServerConfig;
-  const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
   const devAuth = resolveReusableDevAuth(config);
 
   const authenticateToken = (
@@ -1065,7 +1056,7 @@ export const make = Effect.gen(function* () {
     expiresAt: issued.expiresAt,
   });
 
-  const issuePairingLink = Effect.fn("EnvironmentAuth.issuePairingLink")(
+  const createPairingLink = Effect.fn("EnvironmentAuth.createPairingLink")(
     function* (input: Parameters<EnvironmentAuth["Service"]["createPairingLink"]>[0]) {
       const createdAt = yield* DateTime.now;
       const issued = yield* bootstrapCredentials.issueOneTimeToken({
@@ -1088,19 +1079,6 @@ export const make = Effect.gen(function* () {
     },
     Effect.mapError((cause) => new ServerAuthPairingLinkCreationError({ cause })),
   );
-
-  const createPairingLink: EnvironmentAuth["Service"]["createPairingLink"] = Effect.fn(
-    "EnvironmentAuth.createPairingLink",
-  )(function* (input) {
-    // The startup link is for a browser on this machine; every other link lets a device pair.
-    if (input?.purpose !== "startup" && !ManagedLimits.allowsRemoteClients(managedPolicy)) {
-      return yield* ManagedLimits.refuseRemoteClients(
-        managedPolicy,
-        "so this server cannot create pairing links",
-      );
-    }
-    return yield* issuePairingLink(input);
-  });
 
   const listPairingLinks: EnvironmentAuth["Service"]["listPairingLinks"] = (input) =>
     bootstrapCredentials.listActive().pipe(
@@ -1202,8 +1180,7 @@ export const make = Effect.gen(function* () {
 
   const issueStartupPairingCredential: EnvironmentAuth["Service"]["issueStartupPairingCredential"] =
     () => {
-      // Unguarded: startup already refused auth policies the managed policy leaves out.
-      const fallback = issuePairingLink({
+      const fallback = createPairingLink({
         scopes: AuthStandardClientScopes,
         subject: INTERNAL_ADMINISTRATIVE_BOOTSTRAP_SUBJECT,
         purpose: "startup",
@@ -1521,11 +1498,6 @@ export const make = Effect.gen(function* () {
       Effect.withSpan("EnvironmentAuth.consumeMcpApprovalCode"),
     );
 
-  yield* revokePairedClientsThePolicyDisallows(managedPolicy, {
-    sessions,
-    pairingLinks: bootstrapCredentials,
-  });
-
   return EnvironmentAuth.of({
     getDescriptor: Effect.fn("EnvironmentAuth.getDescriptor")(function () {
       return Effect.succeed(descriptor);
@@ -1558,46 +1530,6 @@ export const make = Effect.gen(function* () {
   });
 });
 
-/**
- * Revokes sessions and unused links from pairing the policy no longer allows, so a policy rolled
- * out to a machine that already had phones paired takes effect on the next start.
- */
-const revokePairedClientsThePolicyDisallows = Effect.fn(
-  "EnvironmentAuth.revokePairedClientsThePolicyDisallows",
-)(function* (
-  policy: ManagedPolicy.ManagedPolicy["Service"],
-  stores: {
-    readonly sessions: SessionStore.SessionStore["Service"];
-    readonly pairingLinks: PairingGrantStore.PairingGrantStore["Service"];
-  },
-) {
-  if (ManagedLimits.allowsRemoteClients(policy)) return;
-  const sessions = (yield* stores.sessions.listActive()).filter(
-    (session) =>
-      session.subject === PAIRING_LINK_SUBJECT ||
-      // The startup link also pairs browsers on this machine; only a device elsewhere goes.
-      (session.subject === INTERNAL_ADMINISTRATIVE_BOOTSTRAP_SUBJECT &&
-        session.client.ipAddress !== undefined &&
-        !isLocalLoopbackHost(session.client.ipAddress)),
-  );
-  const links = (yield* stores.pairingLinks.listActive()).filter(
-    (link) =>
-      link.subject === PAIRING_LINK_SUBJECT ||
-      // Approval codes let an agent elsewhere sign in, as plain codes do.
-      link.subject.startsWith(MCP_APPROVAL_SUBJECT_PREFIX),
-  );
-  yield* Effect.forEach(sessions, (session) => stores.sessions.revoke(session.sessionId), {
-    discard: true,
-  });
-  yield* Effect.forEach(links, (link) => stores.pairingLinks.revoke(link.id), { discard: true });
-  if (sessions.length > 0 || links.length > 0) {
-    yield* Effect.logInfo("Revoked clients the managed policy does not allow.", {
-      sessions: sessions.length,
-      pairingLinks: links.length,
-    });
-  }
-});
-
 export const layer = Layer.effect(EnvironmentAuth, make).pipe(
   Layer.provideMerge(PairingGrantStore.layer),
   Layer.provideMerge(SessionStore.layer),
@@ -1607,7 +1539,6 @@ export const layer = Layer.effect(EnvironmentAuth, make).pipe(
 const layerStorage = Layer.mergeAll(ServerSecretStore.layer, SqlitePersistence.layerCliConfig);
 
 export const layerRuntime = layer.pipe(
-  Layer.provideMerge(ManagedPolicy.layer),
   Layer.provideMerge(layerStorage),
   Layer.provideMerge(ServerEnvironment.layerIdentity),
 );

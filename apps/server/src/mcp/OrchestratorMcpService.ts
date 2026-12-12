@@ -334,7 +334,6 @@ function scheduledTaskSummary(task: ScheduledTask): OrchestratorMcpScheduledTask
     ...(task.webhook === undefined
       ? {}
       : { webhookSignature: task.webhook.hasSecret ? "set" : "none" }),
-    ...(task.blockedByPolicy === undefined ? {} : { blockedByPolicy: task.blockedByPolicy }),
   };
 }
 

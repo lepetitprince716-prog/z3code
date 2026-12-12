@@ -1,5 +1,4 @@
 import { doctorCommand } from "./cli/doctor.ts";
-import { policyCommand } from "./cli/policy.ts";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -51,7 +50,6 @@ export const cli = Command.make("t3", { ...sharedServerCommandFlags }).pipe(
     themeCommand,
     traceCommand,
     doctorCommand,
-    policyCommand,
   ]),
 );
 

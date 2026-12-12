@@ -23,7 +23,6 @@ function provider(name: string, overrides: Partial<ServerProvider> = {}): Server
 
 const nameOf = (entry: ServerProvider) => entry.displayName ?? entry.driver;
 const names = (entries: ReadonlyArray<ServerProvider>) => entries.map(nameOf);
-const allowAll = () => true;
 
 describe("groupWelcomeAgents", () => {
   it("lists agents on the computer by state, then name, and everything else by name", () => {
@@ -40,7 +39,6 @@ describe("groupWelcomeAgents", () => {
       ],
       undefined,
       nameOf,
-      allowAll,
     );
 
     expect(names(groups.found)).toEqual(["Claude", "Kiro", "Zeta"]);
@@ -69,7 +67,6 @@ describe("groupWelcomeAgents", () => {
       ],
       undefined,
       nameOf,
-      allowAll,
     );
 
     expect(names(groups.firstClass)).toEqual(["Claude", "Codex", "Antigravity"]);

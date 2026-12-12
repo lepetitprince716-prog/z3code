@@ -241,7 +241,7 @@ const makePairServerConfig = Effect.fn(function* (input: {
     otlpLogsExport: DEFAULT_SIGNAL_EXPORT,
     otelEnvironment: OtelEnvironment.none,
     port: state.port,
-    host: state.host,
+    host: state.host ?? "127.0.0.1",
     cwd: process.cwd(),
     baseDir,
     ...derivedPaths,

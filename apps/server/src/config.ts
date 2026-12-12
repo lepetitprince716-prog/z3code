@@ -81,7 +81,7 @@ export class ServerConfig extends Context.Service<
     readonly otlpLogsVariable?: string;
     readonly otelEnvironment: OtelEnvironment.OtelEnvironment;
     readonly port: number;
-    readonly host: string | undefined;
+    readonly host: string;
     /** Set when the LAN listener is requested. */
     readonly privateNetworkOnly?: boolean | undefined;
     readonly cwd: string;
@@ -240,7 +240,7 @@ const makeTest = Effect.fn("ServerConfig.makeTest")(function* (
     autoBootstrapProjectFromCwd: false,
     logWebSocketEvents: false,
     port: 0,
-    host: undefined,
+    host: "127.0.0.1",
     staticDir: undefined,
     devUrl,
     devAllowedOrigins: [],

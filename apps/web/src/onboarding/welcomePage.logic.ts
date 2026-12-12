@@ -53,7 +53,7 @@ const firstClassAgents = (allowed: ReadonlyArray<ServerProvider>) =>
   });
 
 /**
- * Splits allowed providers into first-class agents (each driver's default instance, else its
+ * Splits providers into first-class agents (each driver's default instance, else its
  * first), other agents already on the computer, and agents to add. Other groups sort by state,
  * then name. Agents still being checked go with the ones to add, so a slow check drops none.
  * `readyCount` leaves out the dev-only replay agent, which goes with the ones to add.
@@ -62,11 +62,10 @@ export function groupWelcomeAgents(
   providers: ReadonlyArray<ServerProvider> | null | undefined,
   settings: ComputerSettings | null | undefined,
   nameOf: (provider: ServerProvider) => string,
-  isAllowed: (provider: ServerProvider) => boolean,
 ) {
   const found: Array<{ readonly provider: ServerProvider; readonly state: FoundState }> = [];
   const available: ServerProvider[] = [];
-  const allowed = (providers ?? []).filter(isAllowed);
+  const allowed = providers ?? [];
   const firstClass = firstClassAgents(allowed);
   let checking = providers == null;
   let readyCount = 0;
