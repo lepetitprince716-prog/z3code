@@ -284,6 +284,10 @@ it.effect("registers loopback and https clients and never redirects for an unver
       );
       expect(forged.status).toBe(400);
       expect(forged.headers.get("location")).toBeNull();
+      expect(forged.headers.get("content-type")).toContain("text/html");
+      expect(forged.headers.get("content-security-policy")).toBe(
+        "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+      );
 
       const unregistered = yield* handler(
         at(

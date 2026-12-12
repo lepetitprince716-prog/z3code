@@ -199,7 +199,9 @@ describe("rejectRequestsUntilServing", () => {
     expect(startupHtml).toContain("Upgrading database (2 of 7)");
     expect(startupHtml).not.toContain("<script>");
     expect(startup.headers["cache-control"]).toBe("no-store");
-    expect(startup.headers["content-security-policy"]).toContain("default-src 'none'");
+    expect(startup.headers["content-security-policy"]).toBe(
+      "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+    );
     progress = { current: 3, total: 7 };
     const step = await fetchResponse(port, "/.well-known/t3/environment");
     expect(JSON.parse(step.body)).toEqual({ status: "starting", migration: progress });
