@@ -16,7 +16,6 @@ import {
   type VcsListRefsResult,
   type GitManagerServiceError,
   type VcsError,
-  type VcsPullResult,
   type VcsRemoveWorktreeInput,
   type VcsStatusInput,
   type VcsStatusLocalResult,
@@ -70,7 +69,6 @@ export class GitWorkflowService extends Context.Service<
     readonly invalidateStatus: (cwd: string) => Effect.Effect<void, never>;
     /** The checkout's own HEAD file, inside a linked worktree's admin directory when there is one. */
     readonly headPath: (cwd: string) => Effect.Effect<string | null, never>;
-    readonly pullCurrentBranch: (cwd: string) => Effect.Effect<VcsPullResult, GitCommandError>;
     readonly listRefs: (
       input: VcsListRefsInput,
     ) => Effect.Effect<VcsListRefsResult, GitCommandError>;
@@ -366,11 +364,6 @@ export const make = Effect.gen(function* () {
           Effect.map((result) => (result.exitCode === 0 ? result.stdout.trim() || null : null)),
           Effect.orElseSucceed(() => null),
         );
-    }),
-    pullCurrentBranch: Effect.fn("GitWorkflowService.pullCurrentBranch")(function (cwd) {
-      return ensureGitCommand("GitWorkflowService.pullCurrentBranch", cwd).pipe(
-        Effect.andThen(git.pullCurrentBranch(cwd)),
-      );
     }),
     listRefs: Effect.fn("GitWorkflowService.listRefs")(function (input) {
       return detectGitRepositoryForCommand("GitWorkflowService.listRefs", input.cwd).pipe(

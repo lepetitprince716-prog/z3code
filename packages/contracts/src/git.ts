@@ -50,11 +50,6 @@ export const VcsStatusSubscriptionInput = Schema.Struct({
 });
 export type VcsStatusSubscriptionInput = typeof VcsStatusSubscriptionInput.Type;
 
-export const VcsPullInput = Schema.Struct({
-  cwd: NonBlankString,
-});
-export type VcsPullInput = typeof VcsPullInput.Type;
-
 export const VcsListRefsInput = Schema.Struct({
   cwd: NonBlankString,
   query: Schema.optional(GitRefName.check(Schema.isMaxLength(4_096))),
@@ -206,13 +201,6 @@ export const VcsSwitchRefResult = Schema.Struct({
   refName: Schema.NullOr(GitRefName),
 });
 export type VcsSwitchRefResult = typeof VcsSwitchRefResult.Type;
-
-export const VcsPullResult = Schema.Struct({
-  status: Schema.Literals(["pulled", "skipped_up_to_date"]),
-  refName: GitRefName,
-  upstreamRef: GitRefName.pipe(Schema.NullOr),
-});
-export type VcsPullResult = typeof VcsPullResult.Type;
 
 // Git stderr can echo credentials from argv and remote URLs. Only a fixed
 // reason reaches the error and its diagnostic suffix; newer, unknown reasons

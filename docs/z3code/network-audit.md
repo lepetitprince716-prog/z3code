@@ -148,7 +148,7 @@ The server sends no product analytics. Authentication records retain client labe
 | S-18 | Same hosts: pull request discovery and linked pull request refresh | See first section | Server start, then every minute | Repository, branch and pull request identifiers | On for threads on a branch, when a host is reachable through its CLI or token | removed (WP3) |
 | S-19 | User's git remotes: base-branch fetch and submodule clone for a new worktree | See first section | Creating a thread in a new worktree | Git traffic | On | removed (WP2); a new worktree starts from a local branch, and fetching and submodules are left to the user and the agent |
 | S-20 | User's git remotes (status fetch, then `git pull` of the default branch) | `apps/server/src/serverRuntimeStartup.ts:195-244`, `:584-606`; `apps/server/src/vcs/VcsStatusBroadcaster.ts:236-259,797-851` (`VcsAutoPullPolicy` and `maybeAutoPull`); `packages/contracts/src/settings.ts:1230` | Server start, then on the automatic fetch interval (30 s), and during status refreshes for enabled projects | Git traffic | Off (`defaultAutoPull` defaults to false) | removed (WP2) |
-| S-21 | User’s git remotes (project clone) | `SourceControlRepositoryService.ts`, `ProjectCloneTracker.ts`, the add-project command palette and `t3_project_clone` | Adding a project from a remote | Git traffic and repository URL | On request | removed (WP2) |
+| S-21 | User’s git remotes (project clone and pull) | `SourceControlRepositoryService.ts`, `ProjectCloneTracker.ts`, the pull button, `vcs.pull`, the add-project command palette and `t3_project_clone` | Cloning a project or pulling a branch | Git traffic and repository URL | On request | removed (WP2) |
 
 ### Speech
 

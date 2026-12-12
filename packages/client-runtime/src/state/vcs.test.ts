@@ -445,11 +445,11 @@ describe("cached VCS refs", () => {
       const refsDigest = yield* Ref.make("refs-a");
       const expectedError = new EnvironmentRpcUnavailableError({
         environmentId: TARGET.environmentId,
-        message: "pull failed after fetching refs",
+        message: "branch creation failed",
       });
       let pickerRefreshFails = false;
       const client = {
-        [WS_METHODS.vcsPull]: () => Effect.fail(expectedError),
+        [WS_METHODS.vcsCreateRef]: () => Effect.fail(expectedError),
         [WS_METHODS.vcsRefreshStatus]: (input: { localOnly?: boolean }) =>
           input.localOnly && pickerRefreshFails
             ? Effect.fail(expectedError)
@@ -489,9 +489,9 @@ describe("cached VCS refs", () => {
       );
 
       const result = yield* Effect.exit(
-        atoms.pull.run(registry, {
+        atoms.createRef.run(registry, {
           environmentId: TARGET.environmentId,
-          input: { cwd: "/repo" },
+          input: { refName: "topic", cwd: "/repo" },
         }),
       );
 
@@ -543,9 +543,9 @@ describe("cached VCS refs", () => {
       expect(registry.get(vcsRefsCacheStateAtom(TARGET)).revision).toBe(3);
 
       yield* Effect.exit(
-        atoms.pull.run(registry, {
+        atoms.createRef.run(registry, {
           environmentId: TARGET.environmentId,
-          input: { cwd: "/repo-worktree" },
+          input: { refName: "topic", cwd: "/repo-worktree" },
         }),
       );
       yield* refreshStatus;
