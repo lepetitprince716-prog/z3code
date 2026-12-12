@@ -148,7 +148,6 @@ packages/provider-pi/src/server/adapter.ts#PiAdapterV2.openSession The Pi CLI pa
 packages/provider-pi/src/server/rpc.ts#<module> The Pi CLI command its caller resolved, and taskkill.exe from System32 to stop it on Windows.
 packages/provider-pi/src/server/status.ts#PiProviderStatus.runPiVersionCommand The Pi CLI path from the provider settings, to print its version.
 packages/provider-pi/src/server/textGeneration.ts#PiTextGeneration.runPiJson The Pi CLI path from the provider settings, for an optional generated title.
-packages/secret-provider-onepassword/src/server/driver.ts#OnePasswordDriver.runOnePassword The 1Password CLI `op`, to read a secret reference the user configured; this secret provider is still to be removed.
 packages/shared/src/AgentScope.ts#wrap The default agent scope returns the program its caller names unchanged.
 packages/shared/src/shell.ts#shell.readEnvironmentFromWindowsShell The user's Windows shell, to read PATH and other variables.
 scripts/check-changed.ts#vp vp or another tool the changed-files check runs for a developer.
@@ -188,7 +187,6 @@ packages/provider-opencode/src/server/OpenCodeRuntime.ts#OpenCodeRuntime.runOpen
 packages/provider-opencode/src/server/OpenCodeRuntime.ts#OpenCodeRuntime.startServerAttempt On Windows, runs the OpenCode CLI's .cmd shim through cmd.exe.
 packages/provider-pi/src/server/rpc.ts#<module> On Windows, runs the Pi CLI's .cmd shim through cmd.exe.
 packages/provider-pi/src/server/status.ts#PiProviderStatus.runPiVersionCommand On Windows, runs the Pi CLI's .cmd shim through cmd.exe.
-packages/secret-provider-onepassword/src/server/driver.ts#OnePasswordDriver.runOnePassword On Windows, runs the 1Password CLI's .cmd shim through cmd.exe.
 packages/shared/src/AgentScope.ts#agentScopeCommand `sh -c` starts a program inside its systemd scope.
 packages/shared/src/shell.ts#readEnvironmentFromLoginShell The login shell runs a fixed script with `-ilc` that prints environment variables.
 scripts/dev-runner.ts#dev-runner.runDevRunnerWithInput On Windows, runs the dev runner's command through cmd.exe.

@@ -18,7 +18,6 @@
 192.0.2.1 Documentation address of the isolated test interface.
 192.0.2.24 Sample network address in the terminal font preview; never contacted.
 198.51.100.1 Packet counter self-test target inside the isolated network namespace.
-a.dev Example URL in a comment about counting two spellings of one page once; never contacted.
 agent-plugins.org Prefix of the schema URL that Antigravity plugin manifests declare, compared as text; never fetched.
 agentclientprotocol.com Documentation links in the generated Agent Client Protocol schema, and the URL-shaped mode ids some ACP agents send; never fetched.
 altssh.bitbucket.org Recognises Bitbucket clone remotes to name a repository's host; never contacted.
@@ -45,7 +44,6 @@ gitlab The `https://gitlab/` in a comment on dotless remote hosts; never contact
 gitlab.com Recognises GitLab remotes and links; never contacted.
 html.spec.whatwg.org Specification link in a comment; never fetched.
 json-schema.org The `$schema` URL in the project file's JSON schema; z3code never fetches it.
-my.1password.com Placeholder text for the 1Password account field; never contacted.
 openoffice.org XML namespace that the document text extractor matches; never fetched.
 origin.cursor.com Recognises Cursor Origin git remotes; never contacted.
 platform.claude.com Documentation link in a comment on image token costs; never fetched.
