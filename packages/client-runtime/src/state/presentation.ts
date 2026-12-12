@@ -38,7 +38,7 @@ function mapsEqual<K, V>(left: ReadonlyMap<K, V>, right: ReadonlyMap<K, V>): boo
 }
 
 /** Places pinned environments ahead of unpinned ones while keeping each group's relative order. */
-export function orderPinnedEnvironmentsFirst<T>(
+function orderPinnedEnvironmentsFirst<T>(
   items: ReadonlyArray<T>,
   isPinned: (item: T) => boolean,
 ): ReadonlyArray<T> {

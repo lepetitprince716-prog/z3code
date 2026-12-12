@@ -40,13 +40,6 @@
       ]
     },
     {
-      "name": "opencode Office viewers",
-      "bundles": ["web"],
-      "license": "MIT",
-      "sourceUrl": "https://github.com/anomalyco/opencode",
-      "noticeFile": "apps/web/src/components/files/office/LICENSE.opencode"
-    },
-    {
       "bundles": ["desktop", "web"],
       "license": "MIT",
       "name": "Ionic keyboard assist",
@@ -196,39 +189,6 @@
       "sourceUrl": "https://github.com/fb55/entities"
     },
     {
-      "name": "@nodable/entities",
-      "version": "2.1.1",
-      "sourceUrl": "https://github.com/nodable/val-parsers",
-      "generatedNotice": {
-        "licenseId": "MIT",
-        "copyrights": ["Copyright (c) 2026 Nodable"]
-      }
-    },
-    {
-      "name": "@nodable/entities",
-      "version": "3.1.0",
-      "sourceUrl": "https://github.com/nodable/val-parsers",
-      "generatedNotice": {
-        "licenseId": "MIT",
-        "copyrights": ["Copyright (c) 2026 Nodable"]
-      }
-    },
-    {
-      "name": "xml-naming",
-      "version": "0.1.0",
-      "sourceUrl": "https://github.com/NaturalIntelligence/xml-naming",
-      "generatedNotice": {
-        "licenseId": "MIT",
-        "copyrights": ["Copyright (c) 2026 Natural Intelligence"]
-      }
-    },
-    {
-      "name": "fast-xml-parser",
-      "version": "5.7.3",
-      "license": "MIT",
-      "sourceUrl": "https://github.com/NaturalIntelligence/fast-xml-parser"
-    },
-    {
       "name": "character-entities",
       "version": "2.0.2",
       "license": "MIT",
@@ -251,12 +211,6 @@
           "Copyright (c) Isaac Z. Schlueter and Contributors"
         ]
       }
-    },
-    {
-      "name": "pdfjs-dist",
-      "version": "6.4.299",
-      "license": "Apache-2.0",
-      "sourceUrl": "https://github.com/mozilla/pdf.js"
     },
     {
       "name": "remark-math",
@@ -324,13 +278,6 @@
       "generatedNotice": {
         "licenseId": "MIT",
         "copyrights": ["Copyright (c) 2020 Kris Zyp"]
-      }
-    },
-    {
-      "name": "isarray",
-      "generatedNotice": {
-        "licenseId": "MIT",
-        "copyrights": ["Copyright (c) 2013 Julian Gruber <julian@juliangruber.com>"]
       }
     },
     {
@@ -743,21 +690,6 @@
         "licenseId": "MIT",
         "copyrights": ["Copyright (c) 2019-present Fabio Spampinato, Andrew Maney"]
       }
-    },
-    {
-      "name": "sql.js",
-      "license": "MIT",
-      "sourceUrl": "https://github.com/sql-js/sql.js"
-    },
-    {
-      "name": "tiff",
-      "license": "MIT",
-      "sourceUrl": "https://github.com/image-js/tiff"
-    },
-    {
-      "name": "iobuffer",
-      "license": "MIT",
-      "sourceUrl": "https://github.com/image-js/iobuffer"
     }
   ]
 }

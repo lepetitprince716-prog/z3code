@@ -217,11 +217,8 @@ export function ChunkedMarkdown(props: {
   readonly relativePath: string;
   readonly threadRef: ScopedThreadRef;
   readonly workspaceMutationId: string | null;
-  readonly onTaskListChange?:
-    | ((input: { readonly markerOffset: number; readonly checked: boolean }) => void)
-    | undefined;
 }) {
-  const { chunks, onTaskListChange } = props;
+  const { chunks } = props;
   const items: ChunkItem[] = [];
   let start = 0;
   let lines = 0;
@@ -423,15 +420,6 @@ export function ChunkedMarkdown(props: {
                   workspaceMutationId={props.workspaceMutationId}
                   className="mx-auto max-w-4xl px-6"
                   extensions={CHUNK_FOOTNOTES_ONLY}
-                  onTaskListChange={
-                    onTaskListChange &&
-                    ((input) => {
-                      const markerOffset = item.section.fileOffset(input.markerOffset);
-                      if (markerOffset !== null) {
-                        onTaskListChange({ markerOffset, checked: input.checked });
-                      }
-                    })
-                  }
                 />
               </div>
             );
@@ -468,14 +456,6 @@ export function ChunkedMarkdown(props: {
                 workspaceMutationId={props.workspaceMutationId}
                 className="mx-auto max-w-4xl px-6"
                 extensions={extensions}
-                onTaskListChange={
-                  onTaskListChange &&
-                  ((input) =>
-                    onTaskListChange({
-                      markerOffset: item.start + input.markerOffset - prepared.offsetShift,
-                      checked: input.checked,
-                    }))
-                }
               />
             </div>
           );

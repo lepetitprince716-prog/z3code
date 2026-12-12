@@ -368,7 +368,6 @@ export default defineConfig(({ command, mode }) => {
     optimizeDeps: {
       include: [
         "@pierre/diffs",
-        "@pierre/diffs/edit",
         "@pierre/diffs/react",
         "@pierre/diffs/worker/worker.js",
         "effect/Array",

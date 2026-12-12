@@ -1,5 +1,4 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { type FileTabMode, useRightPanelStore } from "~/rightPanelStore";
 import { DownloadIcon, CopyIcon, CheckIcon, Code2Icon, EyeIcon, Table2Icon } from "lucide-react";
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { m, type MessageResolver } from "~/i18n/messages";
@@ -14,7 +13,6 @@ import {
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { filePreviewDelimiter } from "@t3tools/shared/delimitedPreview";
-import { AuthFilesystemWriteScope } from "@t3tools/contracts";
 import {
   isWorkspaceAudioPreviewPath,
   hasUnsupportedPreviewExtension,
@@ -23,25 +21,10 @@ import {
 } from "@t3tools/shared/filePreview";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
-import {
-  normalizeLineBreaks,
-  VirtualizedFile,
-  type File as FileInstance,
-  type FileContents,
-  type PostRenderPhase,
-} from "@pierre/diffs";
-import {
-  Editor,
-  type EditorChangeEvent,
-  type EditorFactory,
-  type EditorOptions,
-} from "@pierre/diffs/edit";
-import { EditProvider, File, Virtualizer } from "@pierre/diffs/react";
-import { CodeHighlightWorkerPoolProvider } from "./CodeHighlightWorkerPoolProvider";
-import { useEditableAfterHighlight } from "./useEditableAfterHighlight";
+import { VirtualizedFile, type File as FileInstance, type PostRenderPhase } from "@pierre/diffs";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import { mediaFileReference } from "@t3tools/client-runtime/media-reference";
-import { FolderTree, WrapTextIcon } from "lucide-react";
+import { RefreshCw, WrapTextIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
 import {
   lazy,
@@ -63,25 +46,16 @@ import { MediaVideoPlayer } from "~/components/media/MediaVideoPlayer";
 import { MediaActions, type MediaActionSource } from "~/components/media/MediaActions";
 import { useRemoteOpenState } from "~/remoteOpen";
 import { useClientSettings } from "~/hooks/useSettings";
-import { useTheme } from "~/hooks/useTheme";
-import { useStableCallback } from "~/hooks/useStableCallback";
-import { getLocalStorageItem, setLocalStorageItem, useLocalStorage } from "~/hooks/useLocalStorage";
-import { useDiffThemeName } from "~/lib/diffRendering";
-import { observeResize } from "~/lib/observeResize";
-import { PREFERRED_HIGHLIGHTER } from "~/lib/syntaxHighlighting";
-import { cn } from "~/lib/utils";
-import { requestWorkspaceFocus } from "~/lib/workspaceFocus";
+import { useLocalStorage } from "~/hooks/useLocalStorage";
 import type { ChatFileAttachment } from "~/types";
 import { isHostPath } from "@t3tools/shared/path";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
-import { ScrollArea } from "~/components/ui/scroll-area";
 import { toastManager } from "~/components/ui/toast";
 import { type DraftId } from "~/composerDraftStore";
 import { useFileDownload } from "./useFileDownload";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { hostEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { serverEnvironment } from "~/state/server";
-import { useEnvironmentScope } from "~/state/session";
 
 import type { AttachPreviewFile } from "../media/mediaContent";
 import { AttachmentFilePreview } from "./AttachmentFilePreview";
@@ -89,22 +63,16 @@ import { AudioPreview, browserCanPlayAudio } from "./AudioPreview";
 import { BrowserDocumentFrame } from "./BrowserDocumentFrame";
 import { DelimitedTablePreview } from "./DelimitedTablePreview";
 import { PreviewImage } from "./PreviewImage";
-import FileBrowserPanel from "./FileBrowserPanel";
-import { FileExplorerPane } from "./FileExplorerPane";
-import { FileBreadcrumbs } from "./FileBreadcrumbs";
-import { breadcrumbPathOf, retainedBreadcrumbTrail, trailChildOf } from "./filePath";
 import { ChunkedMarkdown } from "./ChunkedMarkdown";
 import { createPositionMemory, PreviewPositionKey, previewPositionKey } from "./previewPosition";
 import { splitMarkdown } from "@t3tools/shared/markdownChunks";
 import {
   FILE_LINK_REVEAL_ATTRIBUTE,
-  FILE_LINK_REVEAL_UNSAFE_CSS,
   FILE_SURFACE_SUBHEADER_CLASS,
   FileSurfaceAction,
   FileSurfaceFailure,
   FileSurfaceLoading,
 } from "./fileSurfaceChrome";
-import { installFileEditorDismissal } from "./fileEditorDismissal";
 import SourceFilePreview from "./ReadOnlySourcePreview";
 import LargeFilePreview from "./LargeFilePreview";
 import { FULL_TEXT_MAX_BYTES } from "./largeTextProtocol";
@@ -114,26 +82,16 @@ import {
   filePreviewReadErrorMessage,
   isMarkdownPreviewFile,
   resolveFilePreviewPath,
-  shouldShowFileExplorer,
   workspaceAssetResource,
 } from "./filePreviewMode";
-import { setMarkdownTaskChecked } from "@t3tools/shared/markdownTaskEdits";
-import { changeFileSaveSession, useFileSaveSession } from "./fileSaveSessions";
 import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
-import {
-  getOptimisticProjectFileQueryData,
-  getProjectFileContents,
-  getProjectFileQueryAtom,
-  setProjectFileQueryData,
-  useProjectFileQuery,
-} from "./projectFilesQueryState";
+import { getProjectFileQueryAtom, useProjectFileQuery } from "./projectFilesQueryState";
 
 const NO_FILE_REVISION_ATOM = Atom.make(null);
 
 interface FilePreviewPanelProps {
   environmentId: EnvironmentId;
   cwd: string;
-  projectName: string;
   relativePath: string | null;
   attachment?: ChatFileAttachment;
   onAttachFile?: AttachPreviewFile | undefined;
@@ -144,12 +102,6 @@ interface FilePreviewPanelProps {
   openInShortcutEnabled: boolean;
   revealLine: number | null;
   revealRequestId: number;
-  onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
-  onNavigateFolder: (relativePath: string, folderTrail: string, keepSource: boolean) => void;
-  /** Retained descendant breadcrumb path after navigating up; see navigateFolder. */
-  folderTrail: string | undefined;
-  onPendingChange: (relativePath: string, pending: boolean) => void;
-  selectedFilePending: boolean;
   workspaceMutationId: string | null;
 }
 
@@ -157,7 +109,6 @@ const MermaidFilePreview = lazy(() =>
   import("./MermaidFilePreview").then((module) => ({ default: module.MermaidFilePreview })),
 );
 
-const FILE_EXPLORER_STORAGE_KEY = "t3code.fileExplorerOpen";
 const RENDER_MARKDOWN_STORAGE_KEY = "t3code.renderMarkdown";
 const RENDER_BROWSER_FILE_STORAGE_KEY = "t3code.renderBrowserFile";
 const RENDER_TABLE_STORAGE_KEY = "t3code.renderTable";
@@ -515,10 +466,10 @@ function useFileLineReveal(
   positionKey: string | null,
   revealLine: number | null,
   revealRequestId: number,
-): (scroller: "virtualizer" | "codeView", complete?: boolean) => FilePostRender {
+): (complete?: boolean) => FilePostRender {
   const [revealStatesByPath] = useState(() => new Map<string, FileRevealState>());
 
-  return (scroller, complete) => (fileContainer, instance, phase) => {
+  return (complete) => (fileContainer, instance, phase) => {
     if (relativePath === null) return;
 
     const stateKey = positionKey ?? relativePath;
@@ -609,13 +560,6 @@ function useFileLineReveal(
     }
 
     if (!scrollContainer) return;
-    // CodeView's file element is the mounted window of rows, which the viewer sizes and places.
-    if (scroller === "virtualizer") {
-      fileContainer.style.minHeight = `${Math.ceil(
-        Math.max(instance.height, scrollContainer.clientHeight),
-      )}px`;
-    }
-
     if (state.handledRequestId === revealRequestId || state.frameId !== null) {
       return;
     }
@@ -683,18 +627,18 @@ function useFileLineReveal(
           return;
         }
         // CodeView's file element holds only its mounted rows, so only a mounted row places the line.
-        const targetTop =
-          scroller === "codeView" &&
-          !(fileContainer.shadowRoot ?? fileContainer).querySelector(`[data-line="${line}"]`)
-            ? null
-            : resolveScrollTarget(line);
+        const targetTop = !(fileContainer.shadowRoot ?? fileContainer).querySelector(
+          `[data-line="${line}"]`,
+        )
+          ? null
+          : resolveScrollTarget(line);
         if (
           targetTop !== null &&
           Math.abs(scrollContainer.scrollTop - targetTop) > REVEAL_GUARD_TOLERANCE_PX
         ) {
           scrollContainer.scrollTop = targetTop;
         }
-        if (scroller === "codeView") state.revealedScrollTop = scrollContainer.scrollTop;
+        state.revealedScrollTop = scrollContainer.scrollTop;
         guardFrameId = requestAnimationFrame(holdTarget);
       };
       guardFrameId = requestAnimationFrame(holdTarget);
@@ -721,39 +665,17 @@ function useFileLineReveal(
         updateFileLinkReveal(fileContainer, line);
 
         state.handledRequestId = revealRequestId;
-        if (scroller === "codeView") {
-          // That window's geometry cannot place the line, so the viewer scrolls to it.
-          // It centers its estimate of the line, and rows it mounts on arrival can still move it.
-          instance.scrollToLine(line, "center", (result) => {
-            if (result !== "settled") return;
-            state.revealedScrollTop = scrollContainer.scrollTop;
-            guardScrollTarget(line);
-          });
-          return;
-        }
-        scrollContainer.scrollTop = targetTop;
-        guardScrollTarget(line);
+        // That window's geometry cannot place the line, so the viewer scrolls to it.
+        // It centers its estimate of the line, and rows it mounts on arrival can still move it.
+        instance.scrollToLine(line, "center", (result) => {
+          if (result !== "settled") return;
+          state.revealedScrollTop = scrollContainer.scrollTop;
+          guardScrollTarget(line);
+        });
       });
     };
 
     scheduleReveal(0);
-  };
-}
-
-const createFileEditor: EditorFactory<undefined, undefined> = (editorType, options, editStateKey) =>
-  new Editor(editorType, options, editStateKey);
-type FileEditor = Editor<"file", undefined, undefined>;
-
-function editableFileContents(
-  environmentId: EnvironmentId,
-  cwd: string,
-  relativePath: string,
-  contents: string,
-): FileContents {
-  return {
-    name: relativePath,
-    contents,
-    cacheKey: `editor:${environmentId}:${projectFileCacheKey(cwd, relativePath, contents)}`,
   };
 }
 
@@ -767,156 +689,20 @@ function WorkspaceSourcePreview({
   return <SourceFilePreview {...props} name={name} text={text} cacheKey={cacheKey} />;
 }
 
-interface EditableFileSurfaceProps {
-  environmentId: EnvironmentId;
-  cwd: string;
-  relativePath: string;
-  contents: string;
-  resolvedTheme: "light" | "dark";
-  wordWrap: boolean;
-  onPostRender: FilePostRender;
-  onPendingChange: (relativePath: string, pending: boolean) => void;
-  onEditorChange: (editor: FileEditor | null) => void;
-}
-
-function EditableFileSurface({
-  environmentId,
-  cwd,
-  relativePath,
-  contents,
-  resolvedTheme,
-  wordWrap,
-  onPostRender,
-  onPendingChange,
-  onEditorChange,
-}: EditableFileSurfaceProps) {
-  const diffThemeName = useDiffThemeName(resolvedTheme);
-  const saveTarget = { environmentId, cwd, relativePath };
-  useFileSaveSession(saveTarget, onPendingChange);
-  // Retain file identity for echoed editor changes; only external changes replace the editor's draft.
-  const [externalFile, setExternalFile] = useState(() =>
-    editableFileContents(environmentId, cwd, relativePath, contents),
-  );
-  const [editedContents, setEditedContents] = useState<string | null>(null);
-  if (contents !== (editedContents ?? externalFile.contents)) {
-    setExternalFile(editableFileContents(environmentId, cwd, relativePath, contents));
-    setEditedContents(null);
-  }
-  const { ready: editable, onPostRender: onEditablePostRender } =
-    useEditableAfterHighlight(externalFile);
-  const surfaceRef = useRef<HTMLDivElement>(null);
-  const editorRef = useRef<FileEditor | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- installs selection dismissal listeners on the editor surface DOM node
-  useEffect(() => {
-    const root = surfaceRef.current;
-    if (!root) return;
-    return installFileEditorDismissal({
-      root,
-      editor: { setSelections: (selections) => editorRef.current?.setSelections(selections) },
-    });
-  }, []);
-  const editorOptions: EditorOptions<"file", undefined, undefined> = {
-    onAttach: (editor) => {
-      editorRef.current = editor;
-      onEditorChange(editor);
-    },
-    onComplete: () => {
-      editorRef.current = null;
-      onEditorChange(null);
-    },
-  };
-
-  const handleEditChange = ({ file, editor }: EditorChangeEvent<"file", undefined, undefined>) => {
-    // The editor echoes a file reloaded from disk with one line ending for the whole file, so a
-    // mixed-EOL file is not an edit. It applies the reload as an undoable edit; undoing it would
-    // autosave the earlier contents over the file on disk, so the reload starts a new history.
-    if (
-      editedContents === null &&
-      normalizeLineBreaks(file.contents) === normalizeLineBreaks(externalFile.contents)
-    ) {
-      editor.getEditState()?.document?.clearHistory();
-      return;
-    }
-    if (file.contents === getProjectFileContents(environmentId, cwd, relativePath)) return;
-    setEditedContents(file.contents);
-    setProjectFileQueryData(environmentId, cwd, relativePath, file.contents);
-    changeFileSaveSession(saveTarget, file.contents);
-  };
-
-  const handlePostRender: FilePostRender = (fileContainer, instance, phase) => {
-    onPostRender(fileContainer, instance, phase);
-    onEditablePostRender(instance.file, phase);
-  };
-
-  return (
-    <EditProvider createEditor={createFileEditor}>
-      <div ref={surfaceRef} className="flex min-h-0 flex-1">
-        <Virtualizer
-          className="file-preview-virtualizer min-h-0 flex-1 overflow-auto"
-          config={{
-            overscrollSize: 600,
-            intersectionObserverMargin: 1200,
-          }}
-        >
-          <File
-            file={externalFile}
-            edit={editable}
-            editorOptions={editorOptions}
-            onEditChange={handleEditChange}
-            options={{
-              disableFileHeader: true,
-              overflow: wordWrap ? "wrap" : "scroll",
-              theme: diffThemeName,
-              preferredHighlighter: PREFERRED_HIGHLIGHTER,
-              themeType: resolvedTheme,
-              unsafeCSS: FILE_LINK_REVEAL_UNSAFE_CSS,
-              onPostRender: handlePostRender,
-            }}
-            className="min-h-full"
-          />
-        </Virtualizer>
-      </div>
-    </EditProvider>
-  );
-}
-
 function RenderedMarkdownSurface({
-  environmentId,
   cwd,
   relativePath,
   contents,
   threadRef,
   workspaceMutationId,
-  readOnly,
-  onPendingChange,
-}: Omit<
-  EditableFileSurfaceProps,
-  | "resolvedTheme"
-  | "composerDraftTarget"
-  | "revealLine"
-  | "revealRequestId"
-  | "wordWrap"
-  | "onPostRender"
-  | "onEditorChange"
-> & {
+}: {
+  cwd: string;
+  relativePath: string;
+  contents: string;
   threadRef: ScopedThreadRef;
-  readOnly: boolean;
   workspaceMutationId: string | null;
 }) {
-  const saveTarget = { environmentId, cwd, relativePath };
-  useFileSaveSession(saveTarget, onPendingChange);
   const math = useClientSettings((settings) => settings.mathRenderingEnabled);
-  const onTaskListChange = readOnly
-    ? undefined
-    : ({ markerOffset, checked }: { readonly markerOffset: number; readonly checked: boolean }) => {
-        const currentContents =
-          getOptimisticProjectFileQueryData(environmentId, cwd, relativePath)?.contents ?? contents;
-        const nextContents = setMarkdownTaskChecked(currentContents, markerOffset, checked);
-        if (nextContents === currentContents) return;
-        setProjectFileQueryData(environmentId, cwd, relativePath, nextContents);
-        changeFileSaveSession(saveTarget, nextContents);
-      };
-
   return (
     <ChunkedMarkdown
       {...splitMarkdown(contents, undefined, { math })}
@@ -924,7 +710,6 @@ function RenderedMarkdownSurface({
       relativePath={relativePath}
       threadRef={threadRef}
       workspaceMutationId={workspaceMutationId}
-      onTaskListChange={onTaskListChange}
     />
   );
 }
@@ -940,15 +725,6 @@ function renderedToggleLabel(
     return rendered ? resolve(msg("Show markdown source")) : resolve(msg("Show rendered markdown"));
   if (mode === "table") return rendered ? resolve(msg("Show source")) : resolve(msg("Show table"));
   return rendered ? resolve(msg("Show HTML source")) : resolve(msg("Show rendered page"));
-}
-
-function initialExplorerOpen(): boolean {
-  try {
-    return getLocalStorageItem(FILE_EXPLORER_STORAGE_KEY, Schema.Boolean) ?? true;
-  } catch (error) {
-    console.error(error);
-    return true;
-  }
 }
 
 export default function FilePreviewPanel(props: FilePreviewPanelProps) {
@@ -970,7 +746,6 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
 function FilePreviewPanelContent({
   environmentId,
   cwd,
-  projectName,
   relativePath: requestedPath,
   attachment,
   onAttachFile,
@@ -981,24 +756,14 @@ function FilePreviewPanelContent({
   openInShortcutEnabled,
   revealLine,
   revealRequestId,
-  onOpenFile,
-  onNavigateFolder,
-  folderTrail,
-  onPendingChange,
-  selectedFilePending,
   workspaceMutationId,
 }: FilePreviewPanelProps) {
-  const handlePendingChange = useStableCallback((path: string, pending: boolean) => {
-    if (pending) useRightPanelStore.getState().keepFile(threadRef, path);
-    onPendingChange(path, pending);
-  });
   const relativePath =
     attachment === undefined ? resolveFilePreviewPath(requestedPath, cwd) : requestedPath;
   const draft = typeof composerDraftTarget === "string";
   const gt = useGT();
   const sizeFormat = new Intl.NumberFormat(useFormattingLocale());
   const m = useMessages();
-  const { resolvedTheme } = useTheme();
   const defaultWordWrap = useClientSettings((settings) => settings.wordWrap);
   const [wordWrapOverride, setWordWrapOverride] = useState<boolean | null>(null);
   const wordWrap = wordWrapOverride ?? defaultWordWrap;
@@ -1021,7 +786,6 @@ function FilePreviewPanelContent({
     attachment !== undefined || (relativePath !== null && isHostPath(relativePath));
   const fileAccess = useFilesystemReadAccess(environmentId, m);
   const { canReadFiles } = fileAccess;
-  const canWriteFiles = useEnvironmentScope(environmentId, AuthFilesystemWriteScope);
   const file = useProjectFileQuery(
     environmentId,
     cwd,
@@ -1031,31 +795,11 @@ function FilePreviewPanelContent({
   );
   const [fileRefreshRevision, setFileRefreshRevision] = useState(0);
   const attemptedPath = file.readError?.resolvedPath ?? file.readError?.operationPath;
-  // Folder links fail file reads; retain mutation refresh to detect conversion to files. Host folders own
-  // roots; folderTrail keeps descendants.
-  const breadcrumbPath =
-    attachment !== undefined ? null : (relativePath ?? (folderTrail === undefined ? null : ""));
-  // Reset crumbs when a host trail reaches the workspace root and no longer passes through the current path.
-  const breadcrumbTrail =
-    breadcrumbPath === null ? null : retainedBreadcrumbTrail(folderTrail, breadcrumbPath);
-  // A trail implies a folder before reads settle, preventing file-preview flashes while navigating up.
-  const isFolder =
-    attachment === undefined &&
-    (file.isNotFile || (folderTrail !== undefined && file.data === null && file.error === null));
-  const hostFolderPath = isFolder && isHostFile ? relativePath : null;
-  // A chat-linked folder reads as a file until its read settles, and a trail only implies a folder.
+  const previewPath = relativePath;
   const fileManagerAction = fileManagerActionForPath({
     isFolder: relativePath === null || file.isNotFile,
     isSettled: file.data !== null || file.error !== null,
     canReveal: serverConfig?.shellRevealInFileManager === true,
-  });
-  // Everything preview-related keys off previewPath; a folder has no preview.
-  const previewPath = isFolder ? null : relativePath;
-  const [explorerOpen, setExplorerOpen] = useState(initialExplorerOpen);
-  const showExplorer = shouldShowFileExplorer({
-    relativePath: previewPath,
-    explorerOpen,
-    attachmentOpen: attachment !== undefined,
   });
   const [renderMarkdownPreferred, setRenderMarkdownPreferred] = useLocalStorage(
     RENDER_MARKDOWN_STORAGE_KEY,
@@ -1076,7 +820,6 @@ function FilePreviewPanelContent({
   const [handledReveal, setHandledReveal] = useState<{ path: string; requestId: number } | null>(
     null,
   );
-  const breadcrumbRef = useRef<HTMLDivElement>(null);
   const isMarkdown = previewPath ? isMarkdownPreviewFile(previewPath) : false;
   const isMermaid = previewPath !== null && /\.(mmd|mermaid)$/i.test(previewPath);
   const [renderMermaidPreferred, setRenderMermaidPreferred] = useLocalStorage(
@@ -1117,19 +860,6 @@ function FilePreviewPanelContent({
     !(tableDelimiter && renderTable) &&
     !renderBrowserFile &&
     !isDocument;
-  const mayOpenEditor =
-    previewPath !== null &&
-    !isHostFile &&
-    canWriteFiles &&
-    file.error === null &&
-    !file.data?.truncated &&
-    !file.data?.readOnly &&
-    !isMedia &&
-    !isDocument &&
-    !renderBrowserFile &&
-    !renderMermaid &&
-    !(isMarkdown && renderMarkdown) &&
-    !(tableDelimiter && renderTable);
   const copyableContents =
     previewPath !== null &&
     !isMedia &&
@@ -1160,43 +890,6 @@ function FilePreviewPanelContent({
       }),
   });
   const isCopied = hasCopied && copiedPath === previewPath;
-  const contentFocusRef = useRef<HTMLDivElement>(null);
-  const fileEditorRef = useRef<FileEditor | null>(null);
-  const focusEditorFromContent = () => {
-    const editor = fileEditorRef.current;
-    if (!editor || document.activeElement !== contentFocusRef.current) return;
-    // Without a caret the editor focuses with no selection, so no caret shows and typing
-    // lands on whatever the browser selection held.
-    const hasCaret = Boolean(editor.getViewState().selections?.length);
-    editor.focus(
-      hasCaret
-        ? { preventScroll: true }
-        : { preventScroll: true, lineNumber: revealLine ?? "first-visible" },
-    );
-  };
-  const handleEditorChange = (editor: FileEditor | null) => {
-    fileEditorRef.current = editor;
-    focusEditorFromContent();
-  };
-  const handleEditorChangeStable = useStableCallback(handleEditorChange);
-  const focusEditorOnTreeRowClickOrEnter = (event: {
-    nativeEvent: Event;
-    altKey: boolean;
-    ctrlKey: boolean;
-    metaKey: boolean;
-    shiftKey: boolean;
-  }) => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    const row = event.nativeEvent
-      .composedPath()
-      .find(
-        (node): node is Element =>
-          node instanceof Element && node.matches('[role="treeitem"][data-item-path]'),
-      );
-    const path = row?.getAttribute("data-item-path");
-    if (!path || path.endsWith("/")) return;
-    requestWorkspaceFocus({ area: "panel", selector: "[data-file-content-focus]" });
-  };
   const rendered = isMermaid
     ? renderMermaid
     : isMarkdown
@@ -1211,20 +904,8 @@ function FilePreviewPanelContent({
       : tableDelimiter
         ? setRenderTablePreferred
         : setRenderBrowserFilePreferred;
-  // Navigating up preserves the file tab; retain the trail's path spelling to find its folder tab.
-  const navigateToFolder = (crumbPath: string) => {
-    const path =
-      breadcrumbTrail !== null && breadcrumbPathOf(breadcrumbTrail) === crumbPath
-        ? breadcrumbTrail
-        : crumbPath;
-    onNavigateFolder(path, retainedBreadcrumbTrail(breadcrumbTrail ?? undefined, path), !isFolder);
-  };
   const absolutePath =
-    breadcrumbPath === ""
-      ? cwd
-      : relativePath && attachment === undefined
-        ? resolvePathLinkTarget(relativePath, cwd)
-        : null;
+    relativePath && attachment === undefined ? resolvePathLinkTarget(relativePath, cwd) : null;
   const downloadFile = useFileDownload(environmentId);
   // Large text has its own Save button.
   const rendersOwnSave = showsLargeText;
@@ -1236,61 +917,13 @@ function FilePreviewPanelContent({
   const fileLineReveal = useFileLineReveal(relativePath, positionKey, revealLine, revealRequestId);
   // Mounting the file read under the workspace mutation id refetches it after each mutation.
   useAtomMount(
-    canReadFiles &&
-      attachment === undefined &&
-      relativePath !== null &&
-      // Skip mutation reads for media and documents; folders still detect conversion to files.
-      (isFolder || (!isMedia && !isDocument)) &&
-      !selectedFilePending
+    canReadFiles && attachment === undefined && relativePath !== null && !isMedia && !isDocument
       ? revisionedQuery(
           getProjectFileQueryAtom(environmentId, cwd, relativePath),
           workspaceMutationId,
         )
       : NO_FILE_REVISION_ATOM,
   );
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the breadcrumb DOM so the deepest and current crumbs are in view after commit and when it narrows
-  useEffect(() => {
-    const breadcrumbs = breadcrumbRef.current;
-    if (!breadcrumbs) return;
-    const current = () =>
-      breadcrumbs.querySelector<HTMLElement>("[data-current-file-crumb='true']");
-    const crumbs = breadcrumbs.querySelectorAll<HTMLElement>("[data-file-crumb]");
-    // Show the deepest crumb when it fits, but never at the cost of the current one.
-    crumbs[crumbs.length - 1]?.scrollIntoView({ block: "nearest", inline: "end" });
-    current()?.scrollIntoView({ block: "nearest", inline: "nearest" });
-    // Toolbar actions that appear once the file loads narrow the breadcrumbs; only a shrink
-    // that clips a current crumb the user could see scrolls, so widening keeps their place.
-    let width = breadcrumbs.getBoundingClientRect().width;
-    return observeResize(breadcrumbs, () => {
-      const bounds = breadcrumbs.getBoundingClientRect();
-      const element = current();
-      const crumb = element?.getBoundingClientRect();
-      if (
-        crumb &&
-        bounds.width < width &&
-        crumb.left >= bounds.left - 1 &&
-        crumb.right <= bounds.left + width + 1 &&
-        crumb.right > bounds.right + 1
-      ) {
-        element?.scrollIntoView({ block: "nearest", inline: "nearest" });
-      }
-      width = bounds.width;
-    });
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A new path or trail re-renders the crumbs, and read access mounts them, so the current one scrolls back into view.
-  }, [breadcrumbPath, breadcrumbTrail, canReadFiles]);
-
-  const toggleExplorer = () => {
-    setExplorerOpen((current) => {
-      const next = !current;
-      try {
-        setLocalStorageItem(FILE_EXPLORER_STORAGE_KEY, next, Schema.Boolean);
-      } catch (error) {
-        console.error(error);
-      }
-      return next;
-    });
-  };
 
   if (attachment === undefined && !canReadFiles) {
     if (fileAccess.isPending) {
@@ -1308,32 +941,22 @@ function FilePreviewPanelContent({
     );
   }
 
-  const showsHeader = breadcrumbPath !== null && breadcrumbTrail !== null;
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
-      {showsHeader ? (
+      {!attachment && relativePath ? (
         <div className={FILE_SURFACE_SUBHEADER_CLASS} data-surface-subheader>
-          <ScrollArea
-            radius="none"
-            ref={breadcrumbRef}
-            hideScrollbars
-            scrollFade
-            className="min-w-0 flex-1"
-            data-file-breadcrumbs
+          <span className="min-w-0 flex-1 truncate text-xs" data-current-file-crumb="true">
+            {relativePath}
+          </span>
+          <FileSurfaceAction
+            label={gt`Refresh workspace files`}
+            onPress={() => {
+              if (!isDocument && !isMedia) file.refresh();
+              setFileRefreshRevision((value) => value + 1);
+            }}
           >
-            <div className="flex h-full w-max min-w-full items-center text-xs">
-              <FileBreadcrumbs
-                cwd={cwd}
-                environmentId={environmentId}
-                onNavigateFolder={navigateToFolder}
-                onOpenFile={onOpenFile}
-                projectName={projectName}
-                relativePath={breadcrumbPath}
-                trail={breadcrumbTrail}
-                workspaceMutationId={workspaceMutationId}
-              />
-            </div>
-          </ScrollArea>
+            <RefreshCw className="size-3.5" />
+          </FileSurfaceAction>
           {absolutePath &&
           (environmentId === primaryEnvironmentId ||
             environmentId === hostEnvironmentId ||
@@ -1404,20 +1027,6 @@ function FilePreviewPanelContent({
               <DownloadIcon className="size-3.5" />
             </FileSurfaceAction>
           ) : null}
-          {!isHostFile && previewPath !== null ? (
-            <FileSurfaceAction
-              label={explorerOpen ? gt`Hide file explorer` : gt`Show file explorer`}
-              pressed={explorerOpen}
-              onPress={toggleExplorer}
-            >
-              <FolderTree className="size-3.5" />
-            </FileSurfaceAction>
-          ) : null}
-        </div>
-      ) : null}
-      {relativePath && !attachment && !isHostFile && !canWriteFiles && !fileAccess.isPending ? (
-        <div className="shrink-0 border-b px-3 py-1.5 text-2xs text-muted-foreground">
-          <T>Read-only connection. Unsaved edits are kept until write access returns.</T>
         </div>
       ) : null}
       {previewPath &&
@@ -1437,24 +1046,8 @@ function FilePreviewPanelContent({
         </div>
       ) : null}
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <div
-          className={cn("min-w-0 flex-1 flex-col overflow-hidden", previewPath ? "flex" : "hidden")}
-        >
-          {mayOpenEditor ? (
-            // Panel focus lands here and passes to the editor once it attaches. sr-only keeps the
-            // 1px box workspace focus needs, and clips it so clicks in the file never reach it.
-            // The hand-off waits a microtask: workspace focus checks that focus stayed here.
-            <div
-              ref={contentFocusRef}
-              tabIndex={-1}
-              data-workspace-focus-default
-              data-file-content-focus
-              aria-label={gt`File contents`}
-              className="sr-only"
-              onFocus={() => queueMicrotask(focusEditorFromContent)}
-            />
-          ) : null}
-          {isFolder ? null : relativePath && attachment ? (
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          {relativePath && attachment ? (
             <AttachmentFilePreview
               key={`${environmentId}:${attachment.id}`}
               name={attachment.name}
@@ -1521,7 +1114,7 @@ function FilePreviewPanelContent({
               copyContents={copyLargeText}
               preview={file.data?.contents ?? ""}
               sizeBytes={file.data?.byteLength ?? 0}
-              onPostRender={(complete) => fileLineReveal("codeView", complete)}
+              onPostRender={(complete) => fileLineReveal(complete)}
               workspaceMutationId={workspaceMutationId}
               refreshRevision={fileRefreshRevision}
               revealLine={revealLine}
@@ -1558,7 +1151,7 @@ function FilePreviewPanelContent({
                       <code className="break-all font-mono select-all">
                         <Var>{file.readError?.cwd ?? cwd}</Var>
                       </code>
-                      . Check the link's path or locate the file in Files.
+                      . Check the link's path.
                     </T>
                   </p>
                 ) : null}
@@ -1576,17 +1169,12 @@ function FilePreviewPanelContent({
             ) : isMarkdown && renderMarkdown ? (
               <RenderedMarkdownSurface
                 key={relativePath}
-                environmentId={environmentId}
                 cwd={cwd}
                 relativePath={relativePath}
                 threadRef={threadRef}
                 contents={file.data.contents}
                 // A refresh re-mints embedded images too; their cached URLs keep the old bytes.
                 workspaceMutationId={withRefreshRevision(workspaceMutationId, fileRefreshRevision)}
-                readOnly={
-                  file.data.truncated || file.data.readOnly === true || isHostFile || !canWriteFiles
-                }
-                onPendingChange={handlePendingChange}
               />
             ) : tableDelimiter && renderTable ? (
               <DelimitedTablePreview
@@ -1596,76 +1184,18 @@ function FilePreviewPanelContent({
                 truncated={file.data.truncated}
                 delimiter={tableDelimiter}
               />
-            ) : file.data.truncated ||
-              file.data.readOnly === true ||
-              isHostFile ||
-              !canWriteFiles ? (
+            ) : (
               <WorkspaceSourcePreview
                 key={`${threadRef.threadId}:${relativePath}`}
                 cwd={cwd}
                 name={relativePath}
                 text={file.data.contents}
-                onPostRender={fileLineReveal("codeView")}
+                onPostRender={fileLineReveal()}
                 wordWrap={wordWrap}
               />
-            ) : (
-              <CodeHighlightWorkerPoolProvider>
-                <EditableFileSurface
-                  key={`${threadRef.threadId}:${relativePath}:${resolvedTheme}`}
-                  environmentId={environmentId}
-                  cwd={cwd}
-                  relativePath={relativePath}
-                  contents={file.data.contents}
-                  resolvedTheme={resolvedTheme}
-                  wordWrap={wordWrap}
-                  onPostRender={fileLineReveal("virtualizer")}
-                  onPendingChange={handlePendingChange}
-                  onEditorChange={handleEditorChangeStable}
-                />
-              </CodeHighlightWorkerPoolProvider>
             )
           ) : null}
         </div>
-        {showExplorer ? (
-          <FileExplorerPane resizable={Boolean(previewPath)}>
-            <div
-              className="contents"
-              onClick={focusEditorOnTreeRowClickOrEnter}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") focusEditorOnTreeRowClickOrEnter(event);
-              }}
-            >
-              <FileBrowserPanel
-                key={`${environmentId}:${hostFolderPath ?? cwd}`}
-                environmentId={environmentId}
-                cwd={hostFolderPath ?? cwd}
-                projectName={hostFolderPath ?? projectName}
-                hostFolder={hostFolderPath !== null}
-                selectedPath={
-                  hostFolderPath === null
-                    ? relativePath
-                    : trailChildOf(hostFolderPath, breadcrumbTrail ?? hostFolderPath)
-                }
-                selectedPathRevealId={revealRequestId}
-                onOpenFile={onOpenFile}
-                onOpenFilePreview={(path) => {
-                  setRenderMarkdownPreferred(true);
-                  onOpenFile(path);
-                }}
-                answersPanelFind={!previewPath}
-                workspaceMutationId={workspaceMutationId}
-                {...(previewPath
-                  ? {
-                      onRefreshSelectedFile: () => {
-                        if (!isDocument && !isMedia) file.refresh();
-                        setFileRefreshRevision((value) => value + 1);
-                      },
-                    }
-                  : {})}
-              />
-            </div>
-          </FileExplorerPane>
-        ) : null}
       </div>
     </div>
   );

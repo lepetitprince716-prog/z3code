@@ -15,7 +15,7 @@ vi.mock(import("../localApi"), async (original) => ({
   readLocalApi: () => ({ contextMenu: { show: showContextMenu } }) as never,
 }));
 
-const FILES_SURFACE: RightPanelSurface = { id: "files", kind: "files" };
+const SUBAGENTS_SURFACE: RightPanelSurface = { id: "subagents", kind: "subagents" };
 
 function panel(activeSurface: RightPanelSurface) {
   const noop = () => {};
@@ -29,10 +29,9 @@ function panel(activeSurface: RightPanelSurface) {
       isWeb: true,
       isDesktop: false,
     }),
-    surfaces: [FILES_SURFACE],
+    surfaces: [SUBAGENTS_SURFACE],
     environmentId: EnvironmentId.make("environment-local"),
     activeSurfaceId: activeSurface.id,
-    pendingSurfaceIds: new Set(),
     terminalLabelsById: new Map(),
     onActivate: noop,
     onCloseSurface: noop,
@@ -42,9 +41,7 @@ function panel(activeSurface: RightPanelSurface) {
     onCloseAllSurfaces: noop,
     onCopyFilePath: noop,
     onAddTerminal: noop,
-    onAddFiles: noop,
     terminalAvailable: true,
-    filesAvailable: true,
     children: <div data-testid="surface-content" />,
   };
   return <RightPanelTabs {...props} />;
@@ -66,15 +63,15 @@ async function pressModT() {
 describe("add surface launcher", () => {
   it("keeps menu focus and surface shortcuts working when Mod+T is pressed again while the Add menu is open", async () => {
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
-    const onAddFiles = vi.fn();
+    const onAddTerminal = vi.fn();
     await using _screen = await render(
       <RightPanelTabs
-        {...(panel(FILES_SURFACE).props as RightPanelTabsProps)}
+        {...(panel(SUBAGENTS_SURFACE).props as RightPanelTabsProps)}
         open
         surfaces={[]}
         activeSurfaceId={null}
         keybindings={DEFAULT_RESOLVED_KEYBINDINGS}
-        onAddFiles={onAddFiles}
+        onAddTerminal={onAddTerminal}
       >
         {null}
       </RightPanelTabs>,
@@ -93,9 +90,9 @@ describe("add surface launcher", () => {
       expect(menu.element().contains(document.activeElement)).toBe(true);
     });
 
-    await userEvent.keyboard("f");
+    await userEvent.keyboard("t");
     await vi.waitFor(() => {
-      expect(onAddFiles).toHaveBeenCalledTimes(1);
+      expect(onAddTerminal).toHaveBeenCalledTimes(1);
     });
     await expect.element(menu).not.toBeInTheDocument();
   });

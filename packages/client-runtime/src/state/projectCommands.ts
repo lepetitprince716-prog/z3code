@@ -1,12 +1,6 @@
 import { msg } from "gt-i18n";
 import { type MarkedText, markedTextEnglish } from "../errors/translatable.ts";
-import {
-  type EnvironmentId,
-  ProjectId,
-  type ProjectReadFileResult,
-  type ScopedProjectRef,
-  WS_METHODS,
-} from "@t3tools/contracts";
+import { ProjectId, type ScopedProjectRef, WS_METHODS } from "@t3tools/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -38,27 +32,6 @@ export type {
   DeleteProjectInput,
   UpdateProjectInput,
 } from "../operations/commands.ts";
-
-export type OptimisticProjectFile = {
-  readonly data: ProjectReadFileResult;
-} & (
-  | { readonly saved: false }
-  | {
-      readonly saved: true;
-      /** Only this query's next successful answer can replace the saved contents. */
-      readonly confirmingQuery: Atom.Atom<unknown>;
-    }
-);
-
-export interface OptimisticProjectFileTarget {
-  readonly environmentId: EnvironmentId;
-  readonly cwd: string;
-  readonly relativePath: string;
-}
-
-function optimisticProjectFileKey(target: OptimisticProjectFileTarget): string {
-  return JSON.stringify([target.environmentId, target.cwd, target.relativePath]);
-}
 
 function writtenFilePaths(
   input: EnvironmentRpcInput<typeof WS_METHODS.projectsWriteFile>,
@@ -95,11 +68,6 @@ export function createProjectEnvironmentAtoms<R, E>(
   const fileMetadata = createFileMetadataAtoms(runtime);
   const projectScheduler = createAtomCommandScheduler();
   const fileScheduler = createAtomCommandScheduler();
-  const optimisticFileFamily = Atom.family((key: string) =>
-    Atom.make<OptimisticProjectFile | null>(null).pipe(
-      Atom.withLabel(`environment-data:projects:optimistic-file:${key}`),
-    ),
-  );
   const readFile = createEnvironmentRpcQueryAtomFamily(runtime, {
     label: "environment-data:projects:read-file",
     tag: WS_METHODS.projectsReadFile,
@@ -107,15 +75,6 @@ export function createProjectEnvironmentAtoms<R, E>(
     // keeps the last contents on screen while that read runs.
     staleTimeMs: 0,
     idleTtlMs: 5 * 60_000,
-    onAnswer: (target, _value, registry): Effect.Effect<void> =>
-      Effect.sync(() => {
-        const atom = optimisticFileFamily(
-          optimisticProjectFileKey({ environmentId: target.environmentId, ...target.input }),
-        );
-        const overlay = registry.get(atom);
-        if (overlay?.saved && overlay.confirmingQuery === readFile(target))
-          registry.set(atom, null);
-      }),
     execute: (input) =>
       fileMetadata.seedAfterRead(request(WS_METHODS.projectsReadFile, input), (result, isCurrent) =>
         result.exists === false
@@ -165,14 +124,7 @@ export function createProjectEnvironmentAtoms<R, E>(
           (result, isCurrent) => fileMetadata.rememberEntries(input.cwd, result.entries, isCurrent),
         ),
     }),
-    listIgnoredFiles: createEnvironmentRpcQueryAtomFamily(runtime, {
-      label: "environment-data:projects:list-ignored-files",
-      tag: WS_METHODS.projectsListIgnoredFiles,
-      staleTimeMs: 15_000,
-    }),
     readFile,
-    optimisticFile: (target: OptimisticProjectFileTarget) =>
-      optimisticFileFamily(optimisticProjectFileKey(target)),
     create: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:project:create",
       execute: createProject,

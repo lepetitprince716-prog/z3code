@@ -77,7 +77,7 @@ describe("rightPanelStore", () => {
     { choice: "hide", choose: () => useRightPanelStore.getState().close(refA) },
   ])("keeps a later $choice choice when automatic requests arrive", ({ choose }) => {
     const store = useRightPanelStore.getState();
-    store.open(refA, "files");
+    store.open(refA, "subagents");
     const revision = store.getUserActionRevision(refA);
     choose();
     const chosen = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
@@ -169,7 +169,7 @@ describe("rightPanelStore", () => {
             { ...linked, id: "linked-thread:no-thread", threadId: undefined },
             { id: "hologram:1", kind: "hologram" },
             null,
-            { id: "files", kind: "files" },
+            { id: "subagents", kind: "subagents" },
           ],
         },
       },
@@ -177,8 +177,8 @@ describe("rightPanelStore", () => {
     expect(selectThreadRightPanelState(migrated.byThreadKey, refA)).toEqual({
       isOpen: true,
       // The saved id no longer names a surface, so the first one left is shown.
-      activeSurfaceId: "files",
-      surfaces: [{ id: "files", kind: "files" }],
+      activeSurfaceId: "subagents",
+      surfaces: [{ id: "subagents", kind: "subagents" }],
     });
   });
 
@@ -216,6 +216,7 @@ describe("rightPanelStore", () => {
               { id: "pull-request:env-1:project-1:github.com:a/b#1", kind: "pull-request" },
               { id: "diff", kind: "diff" },
               { id: "files", kind: "files" },
+              { id: "subagents", kind: "subagents" },
             ],
           },
         },
@@ -226,8 +227,8 @@ describe("rightPanelStore", () => {
     await useRightPanelStore.persist.rehydrate();
     expect(selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA)).toEqual({
       isOpen: true,
-      activeSurfaceId: "files",
-      surfaces: [{ id: "files", kind: "files" }],
+      activeSurfaceId: "subagents",
+      surfaces: [{ id: "subagents", kind: "subagents" }],
     });
   });
 
@@ -235,11 +236,11 @@ describe("rightPanelStore", () => {
     const store = useRightPanelStore.getState();
     const child = ThreadId.make("child");
     store.openThread(refA, child);
-    store.open(refA, "files");
+    store.openFile(refA, "notes.md");
     store.openThread(refA, child);
     store.openThread(refA, refA.threadId);
     const panel = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
-    expect(panel.surfaces.map((surface) => surface.id)).toEqual(["thread:child", "files"]);
+    expect(panel.surfaces.map((surface) => surface.id)).toEqual(["thread:child", "file:notes.md"]);
     expect(panel.activeSurfaceId).toBe("thread:child");
   });
 
@@ -250,7 +251,7 @@ describe("rightPanelStore", () => {
           isOpen: true,
           activeSurfaceId: "side-chat:side",
           surfaces: [
-            { id: "files", kind: "files" },
+            { id: "subagents", kind: "subagents" },
             { id: "side-chat:side", kind: "side-chat", threadId: "side" },
             { id: "side-chat:gone", kind: "side-chat" },
             { id: "thread:stale", kind: "thread", threadId: "sub" },
@@ -262,52 +263,14 @@ describe("rightPanelStore", () => {
       isOpen: true,
       activeSurfaceId: "thread:side",
       surfaces: [
-        { id: "files", kind: "files" },
+        { id: "subagents", kind: "subagents" },
         { id: "thread:side", kind: "thread", threadId: "side" },
         { id: "thread:sub", kind: "thread", threadId: "sub" },
       ],
     });
   });
 
-  it("walks a folder browser up and back down in one tab", () => {
-    const store = useRightPanelStore.getState();
-    const state = () =>
-      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
-    store.openFile(refA, "README.md");
-    store.openFile(refA, "apps/web/src");
-
-    store.navigateFolder(refA, "file:apps/web/src", "apps", "apps/web/src");
-    expect(state().activeSurfaceId).toBe("file:apps");
-    expect(state().surfaces).toEqual([
-      expect.objectContaining({ id: "file:README.md" }),
-      expect.objectContaining({
-        id: "file:apps",
-        relativePath: "apps",
-        folderTrail: "apps/web/src",
-      }),
-    ]);
-
-    store.navigateFolder(refA, "file:apps", "", "apps/web/src");
-    expect(state().surfaces.map((surface) => surface.id)).toEqual(["file:README.md", "files"]);
-    expect(state().surfaces[1]).toEqual({
-      id: "files",
-      kind: "files",
-      folderTrail: "apps/web/src",
-    });
-
-    store.navigateFolder(refA, "files", "apps/web/src", "apps/web/src");
-    expect(state().activeSurfaceId).toBe("file:apps/web/src");
-    expect(state().surfaces[1]).toEqual({
-      id: "file:apps/web/src",
-      kind: "file",
-      relativePath: "apps/web/src",
-      revealLine: null,
-      revealRequestId: 1,
-    });
-  });
-
-  it("replaces the standalone explorer with peer file surfaces", () => {
-    useRightPanelStore.getState().open(refA, "files");
+  it("opens each file in its own tab once", () => {
     useRightPanelStore.getState().openFile(refA, "src/index.ts");
     useRightPanelStore.getState().openFile(refA, "src/index.ts");
     useRightPanelStore.getState().openFile(refA, "README.md");
@@ -338,7 +301,6 @@ describe("rightPanelStore", () => {
     const store = useRightPanelStore.getState();
     const state = () =>
       selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
-    store.open(refA, "files");
     store.openFile(refA, "src/index.ts", undefined, "preview");
     store.openFile(refA, "README.md", undefined, "preview");
     expect(state().surfaces.map((surface) => surface.id)).toEqual(["file:README.md"]);
@@ -567,12 +529,12 @@ describe("rightPanelStore", () => {
   });
 
   it("closing the active surface activates a neighboring surface", () => {
-    useRightPanelStore.getState().open(refA, "files");
+    useRightPanelStore.getState().openFile(refA, "notes.md");
     useRightPanelStore.getState().openTerminal(refA, "term-1");
     useRightPanelStore.getState().closeSurface(refA, "terminal:term-1");
 
     expect(selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, refA)?.id).toBe(
-      "files",
+      "file:notes.md",
     );
   });
 
@@ -582,7 +544,7 @@ describe("rightPanelStore", () => {
     store.splitTerminal(refA, "terminal:term-1", "term-2");
     store.openTerminal(refA, "term-3");
     store.openTerminal(refA, "term-4");
-    store.open(refA, "files");
+    store.openFile(refA, "notes.md");
     store.openTerminal(refB, "term-1");
     const revision = store.getUserActionRevision(refA);
     const state = () =>
@@ -595,7 +557,7 @@ describe("rightPanelStore", () => {
       "terminal:term-1",
       "terminal:term-3",
       "terminal:term-4",
-      "files",
+      "file:notes.md",
     ]);
 
     // An unchanged listing, such as a summary update, writes nothing.
@@ -608,23 +570,23 @@ describe("rightPanelStore", () => {
     store.reconcileTerminalSurfaces(refA, ["term-1", "term-4"], "manager-1");
     expect(state()).toMatchObject({
       isOpen: true,
-      activeSurfaceId: "files",
+      activeSurfaceId: "file:notes.md",
       surfaces: [
         { id: "terminal:term-1", terminalIds: ["term-1"], activeTerminalId: "term-1" },
         { id: "terminal:term-4" },
-        { id: "files" },
+        { id: "file:notes.md" },
       ],
     });
 
     // A different manager can list nothing before old sessions reattach.
     store.reconcileTerminalSurfaces(refA, [], "manager-2");
-    expect(surfaceIds()).toEqual(["terminal:term-1", "terminal:term-4", "files"]);
+    expect(surfaceIds()).toEqual(["terminal:term-1", "terminal:term-4", "file:notes.md"]);
     store.reconcileTerminalSurfaces(refA, ["term-1", "term-4"], "manager-2");
     store.reconcileTerminalSurfaces(refA, [], "manager-2");
     expect(state()).toMatchObject({
       isOpen: true,
-      activeSurfaceId: "files",
-      surfaces: [{ id: "files" }],
+      activeSurfaceId: "file:notes.md",
+      surfaces: [{ id: "file:notes.md" }],
     });
     expect(store.getUserActionRevision(refA)).toBe(revision);
     expect(
@@ -636,7 +598,7 @@ describe("rightPanelStore", () => {
     const store = useRightPanelStore.getState();
     store.openTerminal(refA, "term-1");
     store.open(refA, "subagents");
-    store.open(refA, "files");
+    store.openFile(refA, "notes.md");
     const revision = store.getUserActionRevision(refA);
     const surfaceIds = () =>
       selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA).surfaces.map(
@@ -644,13 +606,13 @@ describe("rightPanelStore", () => {
       );
 
     store.moveSurface(refA, "subagents", 0);
-    expect(surfaceIds()).toEqual(["subagents", "terminal:term-1", "files"]);
+    expect(surfaceIds()).toEqual(["subagents", "terminal:term-1", "file:notes.md"]);
     store.moveSurface(refA, "subagents", 2);
-    expect(surfaceIds()).toEqual(["terminal:term-1", "files", "subagents"]);
-    store.moveSurfaces(refA, ["terminal:term-1", "files"], "subagents");
-    expect(surfaceIds()).toEqual(["subagents", "terminal:term-1", "files"]);
-    store.moveSurfaces(refA, ["terminal:term-1", "files"], "subagents");
-    expect(surfaceIds()).toEqual(["terminal:term-1", "files", "subagents"]);
+    expect(surfaceIds()).toEqual(["terminal:term-1", "file:notes.md", "subagents"]);
+    store.moveSurfaces(refA, ["terminal:term-1", "file:notes.md"], "subagents");
+    expect(surfaceIds()).toEqual(["subagents", "terminal:term-1", "file:notes.md"]);
+    store.moveSurfaces(refA, ["terminal:term-1", "file:notes.md"], "subagents");
+    expect(surfaceIds()).toEqual(["terminal:term-1", "file:notes.md", "subagents"]);
     expect(store.getUserActionRevision(refA)).toBe(revision);
   });
 

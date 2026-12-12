@@ -903,8 +903,6 @@ export interface MarkdownFootnotes {
   readonly stubs: string;
   /** Real footnote definitions in document order for the trailing footnotes section. */
   readonly definitions: string;
-  /** Where each of `definitions` sits in the file, so edits made in the section reach the file. */
-  readonly definitionSpans: readonly (readonly [offset: number, length: number])[];
   /** Referenced footnote labels in document order for each chunk (empty when a chunk has none). */
   readonly chunkRefs: readonly (readonly string[])[];
 }
@@ -945,8 +943,6 @@ function splitMarkdownBlocks(
   const seenFootnoteKeys = new Set<string>();
   const capturedFootnoteLabels: string[] = [];
   const footnoteDefs: string[] = [];
-  const footnoteDefSpans: (readonly [offset: number, length: number])[] = [];
-  let activeFootnoteOffset = 0;
   let chunkStartLine = 0;
   let first = true;
   let closes: ((line: string) => boolean) | null = null;
@@ -1011,7 +1007,6 @@ function splitMarkdownBlocks(
         capturedFootnoteKeys.add(footnoteLabelKey(activeFootnoteLabel));
         capturedFootnoteLabels.push(activeFootnoteLabel);
         footnoteDefs.push(block);
-        footnoteDefSpans.push([activeFootnoteOffset, block.length]);
         footnoteChars += block.length + 2;
       } else {
         footnoteCapExceeded = true;
@@ -1319,7 +1314,6 @@ function splitMarkdownBlocks(
         const containedStart =
           containerMarkers?.length ?? (listedFootnote ? whitespace.length : -1);
         let footnoteLine = line;
-        let footnoteOffset = lineStarts[lineIndex]!;
         if (containedStart >= 0 && FOOTNOTE_DEFINITION_START.test(line.slice(containedStart))) {
           if (lineIndex > containedFootnotesParsedThrough) {
             // Parse this container's lines once; past the cap its definitions stay local.
@@ -1358,8 +1352,6 @@ function splitMarkdownBlocks(
               const itemColumn = nestedListIndents.findLast((column) => column <= indent);
               const opener = `${emptyListItemOpener(Math.max(itemColumn ?? listContentIndent, indent - 3))}\n`;
               footnoteLine = opener + " ".repeat(indent) + line.slice(whitespace.length);
-              // Shift the span so offsets past the rebuilt indent still map to the file.
-              footnoteOffset -= opener.length + indent - whitespace.length;
             }
           }
           skippedContainedFootnote = containedFootnotesSkipped;
@@ -1376,7 +1368,6 @@ function splitMarkdownBlocks(
             seenFootnoteKeys.add(key);
             activeFootnoteLabel = label;
             activeFootnoteLines = [footnoteLine];
-            activeFootnoteOffset = footnoteOffset;
           } else {
             activeFootnoteLabel = null;
             activeFootnoteLines = null;
@@ -1810,7 +1801,6 @@ function splitMarkdownBlocks(
       footnotes = {
         stubs: capturedFootnoteLabels.map((label) => `[^${label}]: .`).join("\n"),
         definitions: footnoteDefs.join("\n\n"),
-        definitionSpans: footnoteDefSpans,
         chunkRefs,
       };
     }
@@ -1840,7 +1830,6 @@ export function withMarkdownDefinitions(text: string, definitions: string): stri
 
 export interface PreparedMarkdownChunk {
   readonly text: string;
-  readonly offsetShift: number;
   readonly footnotesMode?: "omit" | "omit-seeded" | undefined;
 }
 
@@ -1858,14 +1847,12 @@ export function prepareMarkdownChunk(
   if (!footnotes) {
     return {
       text: withMarkdownDefinitions(chunkText, definitions),
-      offsetShift: definitions ? definitions.length + 2 : 0,
     };
   }
   const refsInChunk = footnotes.chunkRefs[chunkIndex];
   if (!refsInChunk || refsInChunk.length === 0) {
     return {
       text: withMarkdownDefinitions(chunkText, definitions),
-      offsetShift: definitions ? definitions.length + 2 : 0,
       footnotesMode: "omit",
     };
   }
@@ -1887,15 +1874,12 @@ export function prepareMarkdownChunk(
   const prefix = prefixParts.join("\n\n");
   return {
     text: withMarkdownDefinitions(chunkText, prefix),
-    offsetShift: prefix.length + 2,
     footnotesMode: priorRefs.length > 0 ? "omit-seeded" : "omit",
   };
 }
 
 export interface MarkdownFootnotesSection {
   readonly text: string;
-  /** Maps an offset in `text` to the file, or null outside the footnote definitions. */
-  readonly fileOffset: (offset: number) => number | null;
 }
 
 /** Builds the Markdown source for the single trailing footnotes section of a split document. */
@@ -1910,20 +1894,7 @@ export function buildMarkdownFootnotesSection(
   if (definitions) parts.push(definitions);
   parts.push(allRefs.map((label) => `[^${label}]`).join(" "));
   parts.push(footnotes.definitions);
-  const text = parts.join("\n\n");
-  const { definitionSpans } = footnotes;
-  return {
-    text,
-    fileOffset: (offset) => {
-      let start = text.length - footnotes.definitions.length;
-      for (const [fileStart, length] of definitionSpans) {
-        if (offset < start) return null;
-        if (offset < start + length) return fileStart + offset - start;
-        start += length + 2;
-      }
-      return null;
-    },
-  };
+  return { text: parts.join("\n\n") };
 }
 
 /** Maps a footnote backref (`fnref-<fnNumber>` / `fnref-<fnNumber>-<occurrence>`) to its chunk. */

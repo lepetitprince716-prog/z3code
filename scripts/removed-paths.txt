@@ -563,6 +563,7 @@ apps/web/src/browser/recordingCompositor.ts
 apps/web/src/browser/serverPictureInPicture.ts
 apps/web/src/browser/useBrowserLayoutZoomFactor.ts
 apps/web/src/browser/useBrowserViewportResize.ts
+apps/web/src/browser/useOpenLink.ts
 apps/web/src/browser/webUrl.ts
 apps/web/src/browser/webviewCrashRecovery.ts
 apps/web/src/browserFaviconLogic.test.ts
@@ -620,6 +621,7 @@ apps/web/src/components/ProviderUpdatesAction.tsx
 apps/web/src/components/PullRequestContextDetails.tsx
 apps/web/src/components/PullRequestThreadDialog.tsx
 apps/web/src/components/ReopenClosedViewShortcut.browser.test.tsx
+apps/web/src/components/RightPanelResizeHandle.tsx
 apps/web/src/components/SavedViewsMenu.browser.test.tsx
 apps/web/src/components/SavedViewsMenu.tsx
 apps/web/src/components/ServerUpdateAction.browser.test.tsx
@@ -671,6 +673,8 @@ apps/web/src/components/chat/VoiceInputErrorPill.tsx
 apps/web/src/components/chat/VoiceInputPill.tsx
 apps/web/src/components/chat/VoiceInputSetup.browser.test.tsx
 apps/web/src/components/chat/VoiceInputSetup.tsx
+apps/web/src/components/chat/composerMentionDrag.test.ts
+apps/web/src/components/chat/composerMentionDrag.ts
 apps/web/src/components/chat/guestShareAvailability.ts
 apps/web/src/components/chat/guestShareDialogState.ts
 apps/web/src/components/chat/mcpAppDocumentLink.ts
@@ -743,6 +747,10 @@ apps/web/src/components/files/DocumentPages.tsx
 apps/web/src/components/files/EpubMediaDialog.tsx
 apps/web/src/components/files/EpubNarration.tsx
 apps/web/src/components/files/EpubViewer.tsx
+apps/web/src/components/files/FileBreadcrumbs.tsx
+apps/web/src/components/files/FileBrowserPanel.browser.test.tsx
+apps/web/src/components/files/FileBrowserPanel.tsx
+apps/web/src/components/files/FileExplorerPane.tsx
 apps/web/src/components/files/FilePasswordPrompt.tsx
 apps/web/src/components/files/FontFilePreview.tsx
 apps/web/src/components/files/FontViewer.tsx
@@ -765,8 +773,22 @@ apps/web/src/components/files/epubPreview.ts
 apps/web/src/components/files/epubSource.ts
 apps/web/src/components/files/extendedDocumentPreview.ts
 apps/web/src/components/files/fileCommentAnnotations.ts
+apps/web/src/components/files/fileEditorDismissal.ts
+apps/web/src/components/files/filePath.test.ts
+apps/web/src/components/files/filePath.ts
+apps/web/src/components/files/fileSaveCoordinator.test.ts
+apps/web/src/components/files/fileSaveCoordinator.ts
+apps/web/src/components/files/fileSaveSessions.browser.test.tsx
+apps/web/src/components/files/fileSaveSessions.test.ts
+apps/web/src/components/files/fileSaveSessions.ts
+apps/web/src/components/files/fileTreeDragMention.test.ts
+apps/web/src/components/files/fileTreeDragMention.ts
+apps/web/src/components/files/fileTreeExpansion.ts
+apps/web/src/components/files/fileTreePathReconciliation.test.ts
+apps/web/src/components/files/fileTreePathReconciliation.ts
 apps/web/src/components/files/imageDecode.browser.test.ts
 apps/web/src/components/files/imageDecode.worker.ts
+apps/web/src/components/files/loadFileAncestors.ts
 apps/web/src/components/files/office/LICENSE.opencode
 apps/web/src/components/files/office/OfficePages.tsx
 apps/web/src/components/files/office/Presentation.tsx
@@ -811,7 +833,11 @@ apps/web/src/components/files/pdfLayout.test.ts
 apps/web/src/components/files/pdfLayout.ts
 apps/web/src/components/files/pdfViewer.css
 apps/web/src/components/files/previewUnlock.ts
+apps/web/src/components/files/projectFilesQueryState.test.ts
 apps/web/src/components/files/readBoundedDocument.ts
+apps/web/src/components/files/useDirectoryEntries.browser.test.tsx
+apps/web/src/components/files/useDirectoryEntries.ts
+apps/web/src/components/files/useEditableAfterHighlight.ts
 apps/web/src/components/guest/
 apps/web/src/components/guest/GuestHtmlRender.tsx
 apps/web/src/components/issue/
@@ -1029,6 +1055,7 @@ apps/web/src/onboarding/welcomeSetup.logic.ts
 apps/web/src/openVsxThemes.browser.test.ts
 apps/web/src/openVsxThemes.test.ts
 apps/web/src/openVsxThemes.ts
+apps/web/src/pierre-tree-theme.ts
 apps/web/src/previewMiniPlayerStore.ts
 apps/web/src/previewStateStore.test.ts
 apps/web/src/previewStateStore.ts
@@ -1371,6 +1398,9 @@ packages/shared/src/htmlRender.test.ts
 packages/shared/src/httpReadiness.ts
 packages/shared/src/managedPolicyFile.test.ts
 packages/shared/src/managedPolicyFile.ts
+packages/shared/src/markdownTaskEdits.ts
+packages/shared/src/markdownTaskList.test.ts
+packages/shared/src/markdownTaskList.ts
 packages/shared/src/mcpApp.test.ts
 packages/shared/src/mcpApp.ts
 packages/shared/src/png.ts
@@ -1748,6 +1778,7 @@ scripts/scenarios/clone-failure-after-dismissing-progress.e2e.ts
 scripts/scenarios/clone-suggests-ssh-repository-leaf.e2e.ts
 scripts/scenarios/closed-linked-thread-stays-closed-during-pairing.e2e.ts
 scripts/scenarios/closed-workflow-tab-reopens.e2e.ts
+scripts/scenarios/closing-editor-retries-latest-autosave.e2e.ts
 scripts/scenarios/closing-untouched-browser-panel-floats-nothing.e2e.ts
 scripts/scenarios/commit-keeps-result-after-disconnect.e2e.ts
 scripts/scenarios/confirmed-push-keeps-its-branch.e2e.ts
@@ -1768,6 +1799,7 @@ scripts/scenarios/epub-narration-reports-playback-error.e2e.ts
 scripts/scenarios/expanding-visible-diffs-keeps-hidden-tests-folded.e2e.ts
 scripts/scenarios/failed-commit-keeps-excluded-files.e2e.ts
 scripts/scenarios/failed-commit-message-stays-in-its-repository.e2e.ts
+scripts/scenarios/failed-file-autosave-reports-the-error.e2e.ts
 scripts/scenarios/failed-new-branch-commit-keeps-excluded-files.e2e.ts
 scripts/scenarios/failed-pr-checkout-keeps-unsent-prompt.e2e.ts
 scripts/scenarios/feature-commit-keeps-its-starting-base.e2e.ts
@@ -1781,6 +1813,7 @@ scripts/scenarios/github-closing-pr-after-first-page.e2e.ts
 scripts/scenarios/handoff-picks-project-on-linked-machine.e2e.ts
 scripts/scenarios/history-reveals-thread-after-pull-requests.e2e.ts
 scripts/scenarios/ident-diff-expands-unchanged-lines.e2e.ts
+scripts/scenarios/ignored-bracket-path-keeps-file-tree-status.e2e.ts
 scripts/scenarios/inside-repository-diff-opens-workspace-file.e2e.ts
 scripts/scenarios/issue-and-pull-request-panel-shortcuts-respect-tab-menus.e2e.ts
 scripts/scenarios/issue-link-picker-explains-older-remote-thread.e2e.ts
@@ -1848,9 +1881,11 @@ scripts/scenarios/rtf-grouped-page-break-keeps-following-paragraph.e2e.ts
 scripts/scenarios/rtf-page-break-before-persists.e2e.ts
 scripts/scenarios/rtf-preview-decodes-gb18030.e2e.ts
 scripts/scenarios/rtf-preview-keeps-named-text-characters.e2e.ts
+scripts/scenarios/saved-file-shows-external-edit.e2e.ts
 scripts/scenarios/server-preview-app-link-stops-loading.e2e.ts
 scripts/scenarios/sidebar-drag-escape-keeps-pull-requests-open.e2e.ts
 scripts/scenarios/slower-pull-request-reference-keeps-newer-selection.e2e.ts
+scripts/scenarios/successful-autosave-clears-outdated-save-error.e2e.ts
 scripts/scenarios/t3-mobile.ts
 scripts/scenarios/terminal-font-size-follows-app-language.e2e.ts
 scripts/scenarios/terminal-latched-modifier-reads-selected.e2e.ts

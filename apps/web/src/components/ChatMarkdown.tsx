@@ -16,7 +16,6 @@ import {
   remoteMarkdownImageLabel,
 } from "@t3tools/shared/markdownLinks";
 import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
-import { taskListMarkerOffset } from "@t3tools/shared/markdownTaskEdits";
 import { isHostPath, resolveWorkspaceFilePath } from "@t3tools/shared/path";
 import { AuthFilesystemReadScope, AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import { chatMarkdownImageSource } from "@t3tools/shared/markdownHast";
@@ -218,7 +217,6 @@ interface ChatMarkdownProps {
   agentDirectories?: (() => ReadonlyArray<string>) | undefined;
   threadRef?: ScopedThreadRef | undefined;
   environmentId?: EnvironmentId | undefined;
-  onTaskListChange?: ((input: { markerOffset: number; checked: boolean }) => void) | undefined;
   isStreaming?: boolean;
   /** Identifies a streaming reply across remounts, so text already shown does not fade in again. */
   streamingId?: string | undefined;
@@ -534,7 +532,6 @@ function useChatMarkdownState(
     agentDirectories,
     threadRef,
     environmentId: explicitEnvironmentId,
-    onTaskListChange,
     isStreaming = false,
     previewMarkdownFences = false,
     skills = EMPTY_MARKDOWN_SKILLS,
@@ -966,7 +963,6 @@ function useChatMarkdownState(
     isStreaming,
     previewMarkdownFences,
     markdownFileLinkMetaByHref,
-    onTaskListChange,
     onUseArtifactTemplate,
     onRunShellCommand,
     openExternalLink,
@@ -1106,12 +1102,10 @@ const CHAT_MARKDOWN_COMPONENTS = {
       <ol {...props} start={start} style={gutterStyle ? { ...style, ...gutterStyle } : style} />
     );
   },
-  li: function MarkdownListItem({ node, children, ...props }) {
+  li: function MarkdownListItem({ node: _node, children, ...props }) {
     const { skills, threadRef, environmentId } = use(ChatMarkdownRendererContext);
-    // Resolve checkbox markers by offset to avoid rerendering list items on every streamed token.
-    const isTaskItem = String(props.className ?? "").includes("task-list-item");
     return (
-      <li {...props} data-list-item-offset={isTaskItem ? node?.position?.start.offset : undefined}>
+      <li {...props}>
         {renderSkillInlineMarkdownChildren(children, skills, threadRef, environmentId)}
       </li>
     );
@@ -1133,34 +1127,13 @@ const CHAT_MARKDOWN_COMPONENTS = {
     );
   },
   input: function MarkdownInput({ node: _node, type, checked, disabled: _disabled, ...props }) {
-    const gt = useGT();
-    const { onTaskListChange } = use(ChatMarkdownRendererContext);
-    const text = use(ChatMarkdownTextContext);
-    if (type !== "checkbox" || !onTaskListChange) {
-      return (
-        <input
-          {...props}
-          type={type}
-          checked={type === "checkbox" ? checked === true : checked}
-          disabled={_disabled}
-          readOnly={type === "checkbox"}
-        />
-      );
-    }
     return (
       <input
         {...props}
-        type="checkbox"
-        name="markdown-task"
-        aria-label={gt`Toggle task`}
-        checked={checked === true}
-        onChange={(event) => {
-          const listItemStart = Number(event.currentTarget.closest("li")?.dataset.listItemOffset);
-          if (!Number.isSafeInteger(listItemStart)) return;
-          const markerOffset = taskListMarkerOffset(text, listItemStart);
-          if (markerOffset === null) return;
-          onTaskListChange({ markerOffset, checked: event.currentTarget.checked });
-        }}
+        type={type}
+        checked={type === "checkbox" ? checked === true : checked}
+        disabled={_disabled}
+        readOnly={type === "checkbox"}
       />
     );
   },
@@ -1711,14 +1684,7 @@ const markdownIslandOptionsByState = new WeakMap<
 function markdownIslandOptions(state: ChatMarkdownComponentState): MarkdownIslandOptions {
   const cached = markdownIslandOptionsByState.get(state);
   if (cached) return cached;
-  const {
-    cwd,
-    headingLevelOffset,
-    imageBaseDir,
-    inlineCodeFileLinkMetaByText,
-    onTaskListChange,
-    skills,
-  } = state;
+  const { cwd, headingLevelOffset, imageBaseDir, inlineCodeFileLinkMetaByText, skills } = state;
   const options: MarkdownIslandOptions = {
     components: CHAT_MARKDOWN_COMPONENTS,
     variant: String(headingLevelOffset),
@@ -1734,8 +1700,6 @@ function markdownIslandOptions(state: ChatMarkdownComponentState): MarkdownIslan
           return GITHUB_ALERT_PRESENTATIONS[String(node.properties.dataAlert ?? "")] !== undefined;
         case "div":
           return artifactTemplateFromHastProperties(node.properties) !== null;
-        case "input":
-          return node.properties.type === "checkbox" && onTaskListChange !== undefined;
         case "code": {
           if (node.properties.dataInlineCode == null) return false;
           const codeText = hastPlainTextDeep(node);
@@ -1835,7 +1799,7 @@ function ChatMarkdown({
   // Streaming re-renders only the last block; offsets for task edits, and extensions that read
   // the whole message, need the whole text.
   const streamingBlocks =
-    props.isStreaming === true && !inline && extensions === NO_EXTENSIONS && !props.onTaskListChange
+    props.isStreaming === true && !inline && extensions === NO_EXTENSIONS
       ? (splitMarkdownBlocks(text) ?? [text])
       : null;
   const { componentState, handleCopy, markdownRef, localMediaPreview, closeLocalMediaPreview } =

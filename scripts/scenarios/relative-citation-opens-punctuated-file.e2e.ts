@@ -10,8 +10,8 @@ test(
   "A relative Codex citation whose name has % # ? opens its file",
   WEB,
   async ({ t3, app, browser, screen }) => {
-    // The editor renders in a shadow root that locators do not reach.
-    const editorText = () =>
+    // The viewer renders in a shadow root that locators do not reach.
+    const sourceText = () =>
       browser.evaluate(() => {
         for (const host of document.querySelectorAll("*")) {
           const content = host.shadowRoot?.querySelector("[data-content]");
@@ -34,23 +34,12 @@ test(
     const citation = screen.getByRole("link", /^100% #1\? draft\.md/);
     await expect(citation).toBeVisible();
     await citation.tap();
-    await expect.poll(editorText).toContain("Quarterly draft body");
-    // The file opens at its workspace path, so the tree selects it and no `.` crumb appears.
-    await expect
-      .poll(() =>
-        browser.evaluate((path) => {
-          for (const host of document.querySelectorAll("*")) {
-            const row = host.shadowRoot?.querySelector(`[data-item-path="${path}"]`);
-            if (row) return row.getAttribute("aria-selected");
-          }
-          return null;
-        }, FILE),
-      )
-      .toBe("true");
-    const crumbs = await browser.evaluate(() =>
-      [...document.querySelectorAll("[data-file-crumb]")].map((crumb) => crumb.textContent?.trim()),
+    await expect.poll(sourceText).toContain("Quarterly draft body");
+    const path = await browser.evaluate(() =>
+      document.querySelector('[data-current-file-crumb="true"]')?.textContent?.trim(),
     );
-    expect(crumbs).not.toContain(".");
+    expect(path).toBe(FILE);
+    expect(path?.split("/")).not.toContain(".");
     await app.screenshot("citation-opened");
   },
 );

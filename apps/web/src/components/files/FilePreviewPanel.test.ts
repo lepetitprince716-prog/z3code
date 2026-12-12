@@ -1,10 +1,6 @@
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
-import {
-  resolveFilePreviewPath,
-  shouldShowFileExplorer,
-  workspaceAssetResource,
-} from "./filePreviewMode";
+import { resolveFilePreviewPath, workspaceAssetResource } from "./filePreviewMode";
 
 describe("resolveFilePreviewPath", () => {
   it.each([
@@ -13,11 +9,6 @@ describe("resolveFilePreviewPath", () => {
   ])("opens %s in the appropriate workspace surface", (path, expected) => {
     const relativePath = resolveFilePreviewPath(path, "/repo/project");
     expect(relativePath).toBe(expected);
-    if (expected === null) {
-      expect(
-        shouldShowFileExplorer({ relativePath, explorerOpen: false, attachmentOpen: false }),
-      ).toBe(true);
-    }
   });
 });
 

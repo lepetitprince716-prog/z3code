@@ -15,7 +15,6 @@ import {
   splitMarkdown,
   withMarkdownDefinitions,
 } from "./markdownChunks.ts";
-import { taskListMarkerOffset } from "./markdownTaskEdits.ts";
 
 const splitLargeMarkdown = (text: string, targetChars?: number) =>
   splitMarkdown(text, targetChars).chunks;
@@ -350,7 +349,7 @@ describe("withMarkdownDefinitions", () => {
     expect(chunks.map((chunk) => chunk.text).join("\n")).toBe(text);
   });
 
-  it("keeps frontmatter hidden and task offsets shifted by exactly the prefix", () => {
+  it("hides frontmatter and renders tasks after shared definitions", () => {
     const text = "\uFEFF---\r\ntitle: hidden\r\n---\r\n\r\n[ref]: /x\r\n\r\n- [ ] task";
     const { definitions } = splitMarkdown(text);
     const rendered = withMarkdownDefinitions(text, definitions);
@@ -360,8 +359,7 @@ describe("withMarkdownDefinitions", () => {
       .use(remarkGfm)
       .parse(rendered)
       .children.find((node) => node.type === "list");
-    const marker = taskListMarkerOffset(rendered, list!.position!.start.offset!);
-    expect(marker! - (definitions.length + 2)).toBe(text.indexOf("[ ]"));
+    expect(list?.children[0]?.checked).toBe(false);
   });
 });
 
@@ -484,7 +482,7 @@ describe("chunked Markdown footnotes", () => {
     },
   );
 
-  it("keeps task list offsets exact when footnote seed prefix is prepended", () => {
+  it("preserves a task list after the footnote seed prefix", () => {
     const filler = Array.from({ length: 40 }, (_, i) => `Section ${i} ${"x".repeat(120)}`).join(
       "\n\n",
     );
@@ -513,12 +511,7 @@ describe("chunked Markdown footnotes", () => {
       .use(remarkGfm)
       .parse(prepared.text)
       .children.find((node) => node.type === "list");
-    const marker = taskListMarkerOffset(prepared.text, list!.position!.start.offset!);
-    let chunkStart = 0;
-    for (let i = 0; i < taskChunkIndex; i++) {
-      chunkStart += chunks[i]!.text.length + 1;
-    }
-    expect(chunkStart + marker! - prepared.offsetShift).toBe(text.indexOf("[ ]"));
+    expect(list?.children[0]?.checked).toBe(false);
   });
 
   it.each([

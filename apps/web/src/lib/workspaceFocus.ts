@@ -130,7 +130,7 @@ export function createWorkspaceFocusController(doc: Document) {
     lastArea = area.dataset.workspaceArea;
     const key = area.dataset.workspaceFocusKey ?? lastArea;
     lastFocused.delete(key);
-    // Custom file trees retarget focusin to their nonfocusable shadow host.
+    // Shadow roots retarget focusin to their nonfocusable shadow host.
     const target = event.composedPath().find((element) => element instanceof HTMLElement);
     lastFocused.set(key, target instanceof HTMLElement ? target : event.target);
     // Surface history must not retain an unbounded number of detached panel trees.
