@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { OtlpEndpointCheckResult, OtlpSignal, ServerObservability } from "@t3tools/contracts";
+import type { OtlpEndpointCheckResult, OtlpSignal } from "@t3tools/contracts";
 import { useEffect, useEffectEvent, useState } from "react";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { m, type MessageResolver } from "../../i18n/messages";
 
 import { serverEnvironment } from "../../state/server";
@@ -18,22 +18,16 @@ import { SettingsScopeNotice } from "./SettingsScopeNotice";
 const SIGNALS = [
   {
     key: "otlpTracesUrl",
-    sourceKey: "otlpTracesSource",
-    variableKey: "otlpTracesVariable",
     label: msg("Traces endpoint"),
     signal: "traces",
   },
   {
     key: "otlpMetricsUrl",
-    sourceKey: "otlpMetricsSource",
-    variableKey: "otlpMetricsVariable",
     label: msg("Metrics endpoint"),
     signal: "metrics",
   },
   {
     key: "otlpLogsUrl",
-    sourceKey: "otlpLogsSource",
-    variableKey: "otlpLogsVariable",
     label: msg("Logs endpoint"),
     signal: "logs",
   },
@@ -41,17 +35,6 @@ const SIGNALS = [
 
 type SignalDescriptor = (typeof SIGNALS)[number];
 type SignalKey = SignalDescriptor["key"];
-
-function runningOverride(
-  running: ServerObservability | undefined,
-  { key, sourceKey, variableKey }: SignalDescriptor,
-  resolve: MessageResolver = m,
-) {
-  const url = running?.[key];
-  const source = running?.[sourceKey];
-  if (url === undefined || source !== "environment") return undefined;
-  return { url, label: resolve(msg("Set by environment")), variable: running?.[variableKey] };
-}
 
 type EndpointCheck = { readonly url: string; readonly result: OtlpEndpointCheckResult | null };
 
@@ -124,10 +107,9 @@ function TelemetryExportForm() {
   const running = environment?.serverConfig?.observability;
   const [checks, setChecks] = useState<Partial<Record<SignalKey, EndpointCheck>>>(() =>
     Object.fromEntries(
-      SIGNALS.flatMap((descriptor) => {
-        const url = runningOverride(running, descriptor)?.url ?? saved[descriptor.key];
-        return isHttpUrl(url) ? [[descriptor.key, { url, result: null }]] : [];
-      }),
+      SIGNALS.flatMap(({ key }) =>
+        isHttpUrl(saved[key]) ? [[key, { url: saved[key], result: null }]] : [],
+      ),
     ),
   );
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: true });
@@ -139,7 +121,7 @@ function TelemetryExportForm() {
   const sendCheck = async (key: SignalKey, signal: OtlpSignal, attempt: EndpointCheck) => {
     if (!environmentId) return;
     const { url } = attempt;
-    const response = await checkOtlpEndpoint({ environmentId, input: { signal, url } });
+    const response = await checkOtlpEndpoint({ environmentId, input: { signal } });
     setChecks((previous) => {
       if (previous[key] !== attempt) return previous;
       const next = { ...previous };
@@ -197,7 +179,6 @@ function TelemetryExportForm() {
         <p className="text-xs text-muted-foreground">
           <T>
             Send traces, metrics, and logs to an OTLP HTTP receiver. Restart the server to apply.
-            Environment variables override these settings.
           </T>
         </p>
         {!canEdit && (
@@ -207,17 +188,9 @@ function TelemetryExportForm() {
               : gt`This connection lacks permission to change settings on the selected environment.`}
           </p>
         )}
-        {SIGNALS.map((descriptor) => {
-          const { key, label, signal } = descriptor;
-          const override = runningOverride(running, descriptor, messages);
-          const url = override?.url ?? values[key].trim();
-          const check = canCheck ? endpointStatus(url, checks[key], messages) : null;
-          const status = override
-            ? {
-                label: check ? `${override.label} · ${check.label}` : override.label,
-                dot: check?.dot ?? "bg-muted-foreground/40",
-              }
-            : check;
+        {SIGNALS.map(({ key, label, signal }) => {
+          const url = values[key].trim();
+          const status = canCheck ? endpointStatus(url, checks[key], messages) : null;
           return (
             <div key={key} className="grid gap-1.5">
               <div className="flex items-center justify-between gap-3">
@@ -248,13 +221,14 @@ function TelemetryExportForm() {
                     setMessage(null);
                   }}
                 />
-                {canCheck && (
+                {canCheck && isHttpUrl(saved[key]) && (
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
                     disabled={
-                      !isHttpUrl(url) || (checks[key]?.url === url && checks[key].result === null)
+                      url !== saved[key] ||
+                      (checks[key]?.url === url && checks[key].result === null)
                     }
                     onClick={() => void checkEndpoint(key, signal, url)}
                   >
@@ -262,29 +236,9 @@ function TelemetryExportForm() {
                   </Button>
                 )}
               </div>
-              {(saved[key] !== (running?.[key] ?? "") || override?.variable) && (
+              {saved[key] !== (running?.[key] ?? "") && (
                 <p className="break-all text-xs text-muted-foreground">
-                  {override?.variable ? (
-                    running?.[key] ? (
-                      <T>
-                        Running: <Var>{running[key]}</Var> from{" "}
-                        <code className="font-mono">
-                          <Var>{override.variable}</Var>
-                        </code>
-                      </T>
-                    ) : (
-                      <T>
-                        Running: Disabled from{" "}
-                        <code className="font-mono">
-                          <Var>{override.variable}</Var>
-                        </code>
-                      </T>
-                    )
-                  ) : running?.[key] ? (
-                    gt`Running: ${{ url: running[key] }}`
-                  ) : (
-                    gt`Running: Disabled`
-                  )}
+                  {running?.[key] ? gt`Running: ${{ url: running[key] }}` : gt`Running: Disabled`}
                 </p>
               )}
             </div>
@@ -304,9 +258,7 @@ function TelemetryExportForm() {
                 setDraft({});
                 setMessage(null);
                 if (!canCheck) return;
-                for (const descriptor of SIGNALS) {
-                  const { key, signal } = descriptor;
-                  if (runningOverride(running, descriptor)) continue;
+                for (const { key, signal } of SIGNALS) {
                   if (checks[key]?.url !== saved[key]) checkEndpoint(key, signal, saved[key]);
                 }
               }}

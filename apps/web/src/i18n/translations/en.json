@@ -8435,6 +8435,19 @@
       "c": "More info"
     }
   ],
+  "d359c0e820b71a1f": "Traces endpoint",
+  "e3c9ceb7fbf1f7e7": "Metrics endpoint",
+  "92331a279d905231": "Logs endpoint",
+  "f7717597c62c4bc1": ["Text generator: ", ["name"]],
+  "5fdbe0724cb22306": "Outgoing traffic",
+  "e8b408baefb26c78": "Sent to other hosts since server startup",
+  "753025748cf36df1": "You need permission to view diagnostics.",
+  "d5e6146f4f865b16": "Allowed destinations",
+  "1389993dc1f87dfd": "This server can only connect to itself.",
+  "14f9ffd1b61b8154": "Blocked connections",
+  "53493be3e4aab7b2": ["Total: ", ["count"]],
+  "5841b0cef592f8f0": "No connections have been blocked.",
+  "a9f69998d6426861": "Linked environment",
   "b98758fde5f1896b": "System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while T3 Code is open.",
   "8f3543ce0f2efc8f": "Notifications need a supported browser over HTTPS, or the desktop app. Sound only is still available.",
   "ef17f1556922239b": "Notifications are unavailable in this browser. Sound only is still available.",
@@ -9969,10 +9982,6 @@
   "a899361f5deb3476": "Any local files",
   "8c92f29a2b29adb5": "Uncommitted changes",
   "deb572d6e83f3818": "Edited tracked files",
-  "d359c0e820b71a1f": "Traces endpoint",
-  "e3c9ceb7fbf1f7e7": "Metrics endpoint",
-  "92331a279d905231": "Logs endpoint",
-  "a6fb4a7a5e002875": "Set by environment",
   "af08214326726066": "Off",
   "c27287920a7628e6": ["Connected · ", ["ms"], " ms"],
   "a93110dedc086b1c": ["Rejected · HTTP ", ["status"]],
@@ -9988,37 +9997,8 @@
   "cf24fc99165c6b36": "Enter an HTTP or HTTPS endpoint, or leave empty to disable export.",
   "87fb0a5eaba4f3c3": ["Running: ", ["url"]],
   "e5de18ea241cee1e": "Running: Disabled",
-  "6d0831556a517821": "Send traces, metrics, and logs to an OTLP HTTP receiver. Restart the server to apply. Environment variables override these settings.",
+  "bb654981cfcbc36d": "Send traces, metrics, and logs to an OTLP HTTP receiver. Restart the server to apply.",
   "f7c3ae7a79ede728": "Test",
-  "32714b603fb8d007": [
-    "Running: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " from",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": {
-        "i": 3,
-        "v": "v"
-      }
-    }
-  ],
-  "8fb3727695864f33": [
-    "Running: Disabled from",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    }
-  ],
   "9d751177d2dfe094": "Connect",
   "1be0173cb31a7f78": "Use it",
   "cfe3ec51e6372cf5": "Thread titles",
@@ -10470,6 +10450,7 @@
   "6cc80e231e32f6d3": "Keybindings",
   "c1d65ff684515b18": "Scheduled tasks",
   "6d094f19f872ffda": "Tools",
+  "b82ec43baf55cf6d": "Network",
   "13853b48a98b4af7": "Workstations",
   "e3c934558953f8ae": "Sharing & access",
   "cb42df13dee0dc91": "Secrets",
@@ -10590,6 +10571,7 @@
   "da569a02e37e8e7a": "windows subsystem linux distro second server projects stop windows backend restart wsl only",
   "cbd886a9eb4918dc": "MCP URL",
   "7d0153532b939385": "outside agents chatgpt claude codex hosted bot oauth server address copy",
+  "22df2028b475b7b2": "allowed destinations blocked connections outgoing traffic hosts bytes sent",
   "c9830652a255727f": "connections server backend local remote access administrative permissions scope pairing links qr code authorized clients sessions revoke endpoint",
   "36264b51d4fb9ef5": "Outgoing task links",
   "4f067dd188a0fc37": "link peer another machine vps agents work there pairing code",

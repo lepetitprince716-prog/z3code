@@ -1,12 +1,7 @@
 import type { TextGeneratorModel } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import {
-  FetchHttpClient,
-  HttpClient,
-  HttpClientRequest,
-  type HttpClientResponse,
-} from "effect/http";
+import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http";
 
 /** Where a text generator is reached, with its key already read from wherever settings keep it. */
 export interface TextGeneratorConnection {
@@ -81,9 +76,6 @@ const sendJson = Effect.fn("TextGenerator.sendJson")(function* <S extends Schema
 ) {
   const http = yield* HttpClient.HttpClient;
   const response: HttpClientResponse.HttpClientResponse = yield* http.execute(request).pipe(
-    // A redirect could carry the key to another origin.
-    Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
-    Effect.provideService(HttpClient.TracerPropagationEnabled, false),
     Effect.mapError(
       (cause) =>
         new TextGeneratorRequestError({

@@ -201,6 +201,7 @@ import {
   ServerRemoveKeybindingResult,
   ProviderRuntimeModeLimitsInput,
   ProviderRuntimeModeLimitsResult,
+  ServerNetworkDiagnosticsResult,
   ServerTraceDiagnosticsResult,
   ServerProcessDiagnosticsResult,
   ServerProcessResourceHistoryInput,
@@ -328,6 +329,7 @@ export const WS_METHODS = {
   serverListAcpRegistrySessions: "server.listAcpRegistrySessions",
   serverImportAcpRegistrySession: "server.importAcpRegistrySession",
   serverDeleteAcpRegistrySession: "server.deleteAcpRegistrySession",
+  serverGetNetworkDiagnostics: "server.getNetworkDiagnostics",
   serverGetTraceDiagnostics: "server.getTraceDiagnostics",
   serverGetProcessDiagnostics: "server.getProcessDiagnostics",
   serverGetHostResources: "server.getHostResources",
@@ -550,6 +552,12 @@ const WsServerDeleteAcpRegistrySessionRpc = Rpc.make(WS_METHODS.serverDeleteAcpR
   payload: AcpRegistryDeleteSessionInput,
   success: AcpRegistryDeleteSessionResult,
   error: Schema.Union([AcpRegistryOperationError, EnvironmentAuthorizationError]),
+});
+
+const WsServerGetNetworkDiagnosticsRpc = Rpc.make(WS_METHODS.serverGetNetworkDiagnostics, {
+  payload: Schema.Struct({}),
+  success: ServerNetworkDiagnosticsResult,
+  error: EnvironmentAuthorizationError,
 });
 
 const WsServerGetTraceDiagnosticsRpc = Rpc.make(WS_METHODS.serverGetTraceDiagnostics, {
@@ -1259,6 +1267,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerReadBrowserAvailabilityRpc,
   WsBrowserReadTaskSpaceRpc,
   WsBrowserOpenUrlRpc,
+  WsServerGetNetworkDiagnosticsRpc,
   WsServerGetTraceDiagnosticsRpc,
   WsServerGetProcessDiagnosticsRpc,
   WsServerGetHostResourcesRpc,

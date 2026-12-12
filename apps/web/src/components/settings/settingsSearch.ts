@@ -24,6 +24,7 @@ export type SettingsPath =
   | "/settings/threads"
   | "/settings/scheduled-tasks"
   | "/settings/worktrees"
+  | "/settings/network"
   | "/settings/connections"
   | "/settings/access"
   | "/settings/secrets"
@@ -91,6 +92,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/scheduled-tasks": msg("Scheduled tasks"),
   "/settings/tools": msg("Tools"),
   "/settings/worktrees": msg("Worktrees"),
+  "/settings/network": msg("Network"),
   "/settings/connections": msg("Workstations"),
   "/settings/access": msg("Sharing & access"),
   "/settings/secrets": msg("Secrets"),
@@ -134,7 +136,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
   },
   {
     heading: msg("Connections"),
-    paths: ["/settings/connections", "/settings/access", "/settings/secrets"],
+    paths: ["/settings/network", "/settings/connections", "/settings/access", "/settings/secrets"],
   },
   {
     heading: msg("More"),
@@ -899,6 +901,14 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("outside agents chatgpt claude codex hosted bot oauth server address copy")],
   },
   {
+    id: "network",
+    title: msg("Network"),
+    to: "/settings/network",
+    searchTerms: [
+      msg("allowed destinations blocked connections outgoing traffic hosts bytes sent"),
+    ],
+  },
+  {
     id: "connections-environment",
     title: msg("This machine"),
     to: "/settings/access",
@@ -959,6 +969,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/providers": null,
   "/settings/threads": null,
   "/settings/worktrees": "project-defaults",
+  "/settings/network": "environment",
   "/settings/connections": "connections",
   "/settings/access": "connections",
   "/settings/secrets": null,

@@ -1,49 +1,28 @@
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- Node's global agents sit below the Effect client.
+import type * as NodeHttp from "node:http";
 import * as NodeModule from "node:module";
 import * as NodeNet from "node:net";
 
 import type * as Undici from "undici";
 
 // undici is external to the CLI bundle; Node single-executables can load it from disk only with require.
-const requireUndici = NodeModule.createRequire(import.meta.url);
-const loadUndici = () => requireUndici("undici") as typeof Undici;
-
-/** Node 26 bundles h2-capable undici 8; Node 22/24 and Electron stay on HTTP/1.1 with 6/7. */
-export const builtinFetchUsesHttp2 = (bundledUndiciVersion: string | undefined) =>
-  Number.parseInt(bundledUndiciVersion ?? "", 10) >= 8;
+const requireExternal = NodeModule.createRequire(import.meta.url);
+const loadUndici = () => requireExternal("undici") as typeof Undici;
 
 /**
- * A dispatcher on HTTP/1.1 that uses the proxy settings of --use-env-proxy / NODE_USE_ENV_PROXY
- * when fetch does. `connect` reaches only connections made from here, never a proxy's side.
+ * Replaces the agents behind `fetch`, `node:http` and `node:https` with ones that never read
+ * proxy settings, which --use-env-proxy and NODE_USE_ENV_PROXY would otherwise apply to the
+ * server's own requests. Programs the server starts still inherit the variables.
  */
-function makeHttp1Dispatcher(
-  undici: typeof Undici,
-  options: Pick<Undici.Agent.Options, "connect"> = {},
-  // Node's agent comes from its internal undici copy, so `instanceof` against the npm class is false.
-  proxy: Undici.EnvHttpProxyAgent.Options | undefined = undici.getGlobalDispatcher().constructor
-    .name === "EnvHttpProxyAgent"
-    ? {}
-    : undefined,
-): Undici.Dispatcher {
-  return proxy === undefined
-    ? new undici.Agent({ ...options, allowH2: false })
-    : new undici.EnvHttpProxyAgent({
-        ...proxy,
-        ...options,
-        allowH2: false,
-        // ProxyAgent's connector forces h2 and ignores allowH2; replace it for HTTPS proxies.
-        clientFactory: (origin) => new undici.Pool(origin, { allowH2: false }),
-      });
-}
-
-/** Preserves the EnvHttpProxyAgent installed by --use-env-proxy / NODE_USE_ENV_PROXY. */
-export function installHttp1FetchDispatcher(): void {
+export function installDirectHttpAgents(): void {
   const undici = loadUndici();
-  undici.setGlobalDispatcher(makeHttp1Dispatcher(undici));
-}
-
-/** Avoids uncaught idle-timeout errors on h2 streams (https://github.com/nodejs/undici/issues/5936). */
-export function keepOutboundFetchOnHttp1(): void {
-  if (builtinFetchUsesHttp2(process.versions.undici)) installHttp1FetchDispatcher();
+  // HTTP/1.1 avoids uncaught idle-timeout errors on h2 streams (https://github.com/nodejs/undici/issues/5936).
+  undici.setGlobalDispatcher(new undici.Agent({ allowH2: false }));
+  // Node's own global agent options; namespace imports cannot be assigned to.
+  for (const name of ["node:http", "node:https"]) {
+    const module = requireExternal(name) as typeof NodeHttp;
+    module.globalAgent = new module.Agent({ keepAlive: true, scheduling: "lifo", timeout: 5_000 });
+  }
 }
 
 // @types/node does not declare setTypeOfService yet.

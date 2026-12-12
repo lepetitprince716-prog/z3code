@@ -237,6 +237,7 @@ import * as ProcessResourceMonitor from "./diagnostics/ProcessResourceMonitor.ts
 import * as ResourceTelemetry from "./resourceTelemetry/ResourceTelemetry.ts";
 import * as HostResources from "./resourceTelemetry/HostResources.ts";
 import * as UsageService from "./usage/UsageService.ts";
+import * as NetworkDiagnostics from "./diagnostics/NetworkDiagnostics.ts";
 import * as TraceDiagnostics from "./diagnostics/TraceDiagnostics.ts";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as OtlpEndpointCheck from "./observability/OtlpEndpointCheck.ts";
@@ -1998,24 +1999,18 @@ export const layerWsRpc = (
             ...(config.otlpTracesUrl !== undefined
               ? {
                   otlpTracesUrl: HttpObservability.redactConfiguredUrl(config.otlpTracesUrl),
-                  otlpTracesSource: config.otlpTracesSource,
-                  otlpTracesVariable: config.otlpTracesVariable,
                 }
               : {}),
             otlpTracesEnabled: config.otlpTracesUrl !== undefined,
             ...(config.otlpMetricsUrl !== undefined
               ? {
                   otlpMetricsUrl: HttpObservability.redactConfiguredUrl(config.otlpMetricsUrl),
-                  otlpMetricsSource: config.otlpMetricsSource,
-                  otlpMetricsVariable: config.otlpMetricsVariable,
                 }
               : {}),
             otlpMetricsEnabled: config.otlpMetricsUrl !== undefined,
             ...(config.otlpLogsUrl !== undefined
               ? {
                   otlpLogsUrl: HttpObservability.redactConfiguredUrl(config.otlpLogsUrl),
-                  otlpLogsSource: config.otlpLogsSource,
-                  otlpLogsVariable: config.otlpLogsVariable,
                 }
               : {}),
             otlpLogsEnabled: config.otlpLogsUrl !== undefined,
@@ -2734,6 +2729,7 @@ export const layerWsRpc = (
               : redacted;
           }),
         [WS_METHODS.serverCheckSecretSource]: (input) => secretCheck.check(input.source),
+        [WS_METHODS.serverGetNetworkDiagnostics]: () => NetworkDiagnostics.readNetworkDiagnostics(),
         [WS_METHODS.serverGetTraceDiagnostics]: (_input) =>
           TraceDiagnostics.readTraceDiagnostics({
             traceFilePath: config.serverTracePath,

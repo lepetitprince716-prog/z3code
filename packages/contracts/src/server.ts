@@ -525,23 +525,14 @@ export const isProviderAvailable = (snapshot: ServerProvider): boolean =>
 export const isProviderTextGenerationCapable = (snapshot: ServerProvider): boolean =>
   snapshot.supportsTextGeneration !== false;
 
-export const OtlpEndpointSource = Schema.Literals(["environment", "settings"]);
-export type OtlpEndpointSource = typeof OtlpEndpointSource.Type;
-
 export const ServerObservability = Schema.Struct({
   logsDirectoryPath: TrimmedNonEmptyString,
   localTracingEnabled: Schema.Boolean,
   otlpTracesUrl: Schema.optional(TrimmedNonEmptyString),
-  otlpTracesSource: Schema.optional(OtlpEndpointSource),
-  otlpTracesVariable: Schema.optional(TrimmedNonEmptyString),
   otlpTracesEnabled: Schema.Boolean,
   otlpMetricsUrl: Schema.optional(TrimmedNonEmptyString),
-  otlpMetricsSource: Schema.optional(OtlpEndpointSource),
-  otlpMetricsVariable: Schema.optional(TrimmedNonEmptyString),
   otlpMetricsEnabled: Schema.Boolean,
   otlpLogsUrl: Schema.optional(TrimmedNonEmptyString),
-  otlpLogsSource: Schema.optional(OtlpEndpointSource),
-  otlpLogsVariable: Schema.optional(TrimmedNonEmptyString),
   otlpLogsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Older servers accept plain JSON only. External collectors and verbose logs need all spans. */
   browserTraceUpload: Schema.optionalKey(
@@ -558,7 +549,6 @@ export type OtlpSignal = typeof OtlpSignal.Type;
 
 export const OtlpEndpointCheckInput = Schema.Struct({
   signal: OtlpSignal,
-  url: TrimmedNonEmptyString.check(Schema.isPattern(/^https?:\/\/./i)),
 });
 export type OtlpEndpointCheckInput = typeof OtlpEndpointCheckInput.Type;
 
@@ -568,6 +558,30 @@ export const OtlpEndpointCheckResult = Schema.Union([
   Schema.TaggedStruct("Unreachable", { timedOut: Schema.Boolean }),
 ]);
 export type OtlpEndpointCheckResult = typeof OtlpEndpointCheckResult.Type;
+
+export const ServerNetworkDiagnosticsResult = Schema.Struct({
+  destinations: Schema.Array(
+    Schema.Struct({
+      host: Schema.String,
+      linked: Schema.Boolean,
+      settings: Schema.Array(Schema.String),
+    }),
+  ),
+  bytesSent: NonNegativeInt,
+  refusals: Schema.Struct({
+    total: NonNegativeInt,
+    recent: Schema.Array(
+      Schema.Struct({
+        time: NonNegativeInt,
+        protocol: Schema.Literals(["tcp", "udp", "dns"]),
+        host: Schema.String,
+        port: Schema.optional(NonNegativeInt),
+        callSite: Schema.optional(Schema.String),
+      }),
+    ),
+  }),
+});
+export type ServerNetworkDiagnosticsResult = typeof ServerNetworkDiagnosticsResult.Type;
 
 export const ServerTraceDiagnosticsErrorKind = Schema.Literals([
   "trace-file-not-found",

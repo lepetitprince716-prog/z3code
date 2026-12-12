@@ -7,6 +7,7 @@ import * as Schema from "effect/Schema";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { expect, vi } from "vite-plus/test";
 
+import * as ServerHttpClient from "../serverHttpClient.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { SECRET_REDACTED } from "../settingsSecrets.ts";
 import * as TextGenerators from "./TextGenerators.ts";
@@ -22,7 +23,7 @@ const layer = (generator: Partial<TextGeneratorConfig>) =>
         },
       }),
     ),
-    Layer.provide(FetchHttpClient.layer),
+    Layer.provide(ServerHttpClient.layer),
     Layer.provide(Layer.mock(SecretResolver.SecretResolver)({})),
   );
 

@@ -30,7 +30,6 @@ import * as Result from "effect/Result";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpApi from "effect/http-api/HttpApi";
@@ -39,6 +38,7 @@ import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import { setAllowedHosts } from "../networkGuard/networkGuard.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as LinkCredentials from "./linkCredentials.ts";
 
@@ -247,15 +247,9 @@ const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  // Only the origin `peerOrigin` checked may receive a pairing code or token:
-  // a redirect could forward them anywhere, including plain http.
-  const peerHttpClient = HttpClient.transform(httpClient, (response) =>
-    response.pipe(Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" })),
-  );
-
   const clientFor = (origin: string) =>
     HttpApiClient.make(PeerHttpApi, { baseUrl: origin }).pipe(
-      Effect.provideService(HttpClient.HttpClient, peerHttpClient),
+      Effect.provideService(HttpClient.HttpClient, httpClient),
     );
 
   /** The environment answering at `origin`, or why nothing there answers as T3 Code. */
@@ -302,6 +296,24 @@ const make = Effect.gen(function* () {
   const readRows = sql<PeerLinkRow>`
     SELECT * FROM peer_environment_links ORDER BY label, environment_id
   `.pipe(NodeSqliteClient.readOnly, Effect.catch(failStorage));
+
+  /** The network guard lets the server reach the addresses of its links and no others. */
+  const allowLinkedHosts = readRows.pipe(
+    Effect.flatMap((rows) =>
+      Effect.forEach(rows, (row) =>
+        decodeUrls(row.urls_json).pipe(
+          Effect.catch(failStorage),
+          Effect.map((urls) =>
+            urls.map((url) => ({
+              host: new URL(url).hostname,
+              source: `link:${row.environment_id}`,
+            })),
+          ),
+        ),
+      ),
+    ),
+    Effect.map((entries) => setAllowedHosts("links", entries.flat())),
+  );
 
   const readRow = (environmentId: EnvironmentId) =>
     sql<PeerLinkRow>`
@@ -598,6 +610,7 @@ const make = Effect.gen(function* () {
     if (Option.isSome(previous) && previous.value.secret_name !== secretName) {
       yield* secrets.remove(previous.value.secret_name).pipe(Effect.ignore);
     }
+    yield* allowLinkedHosts;
     return { link: linked, alreadyLinked: false };
   });
 
@@ -729,6 +742,8 @@ const make = Effect.gen(function* () {
           endedThere = yield* revokeAtPeer(environmentId, row.urls_json, token.value);
         }
       }
+      // After the revocation, which still has to reach the peer.
+      yield* allowLinkedHosts;
       return { removed: deleted.length > 0, endedThere };
     },
   );
@@ -827,6 +842,8 @@ const make = Effect.gen(function* () {
       UPDATE peer_environment_links SET expires_at = ${DateTime.formatIso(expiresAt)}
       WHERE environment_id = ${environmentId} AND expires_at < ${DateTime.formatIso(expiresAt)}
     `.pipe(Effect.asVoid, Effect.ignoreCause({ log: true }));
+
+  yield* allowLinkedHosts.pipe(Effect.ignoreCause({ log: true }));
 
   return PeerLinks.of({
     enabled,
