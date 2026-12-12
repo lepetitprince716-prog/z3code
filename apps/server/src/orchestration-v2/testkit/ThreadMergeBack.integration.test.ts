@@ -134,20 +134,21 @@ function compactExpectedText(text: string, maxLength = 240): string {
 }
 
 function forkDeltaSummary(input: {
+  readonly modelSelection: ModelSelection;
   readonly sourceThreadId: ThreadId;
   readonly targetThreadId: ThreadId;
   readonly forkUserText: string;
   readonly forkAssistantText: string;
 }): string {
   return [
-    "Merge-back context from forked conversation.",
+    "Merge-back context from forked conversation. Keep your own style.",
     `Source thread: ${input.sourceThreadId}`,
     `Target thread: ${input.targetThreadId}`,
     "Covered fork runs: 1-1",
     "",
     "Fork delta:",
     `- User: ${compactExpectedText(input.forkUserText)}`,
-    `- Assistant: ${compactExpectedText(input.forkAssistantText)}`,
+    `- Quoted from ${input.modelSelection.instanceId}/${input.modelSelection.model}: ${compactExpectedText(input.forkAssistantText)}`,
     "- Checkpoint: 0 files",
   ].join("\n");
 }
@@ -393,12 +394,14 @@ describe("orchestration V2 merge-back provider replay", () => {
           };
         }).pipe(Effect.provide(IdAllocator.layer), provideDeterministicTestRuntime);
         const firstSummary = forkDeltaSummary({
+          modelSelection: variant.modelSelection,
           sourceThreadId: materialized.firstForkThreadId,
           targetThreadId: materialized.sourceThreadId,
           forkUserText: THREAD_MERGE_BACK_SIBLINGS_FIRST_FORK_PROMPT,
           forkAssistantText: "first merge sibling stored",
         });
         const secondSummary = forkDeltaSummary({
+          modelSelection: variant.modelSelection,
           sourceThreadId: materialized.secondForkThreadId,
           targetThreadId: materialized.sourceThreadId,
           forkUserText: THREAD_MERGE_BACK_SIBLINGS_SECOND_FORK_PROMPT,
