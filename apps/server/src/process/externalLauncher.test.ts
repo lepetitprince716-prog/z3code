@@ -883,48 +883,27 @@ const withSystemBin = (path: Path.Path, systemBin: string): Path.Path => ({
     ),
 });
 
-it.effect.skipIf(windowsHost)("does not offer the OpenZFS zed daemon as Zed on Linux", () =>
+it.effect.skipIf(windowsHost)("finds Zed and Cursor on PATH without running them", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-zed-zfs-" });
-    const binDir = path.join(home, "bin");
-    const systemBin = path.join(home, "system-bin");
-    yield* fs.makeDirectory(binDir, { recursive: true });
-    yield* fs.makeDirectory(systemBin, { recursive: true });
-    const zfsZed = path.join(binDir, "zed");
-    // OpenZFS zed only takes short options: `--version` is rejected with usage on stderr.
-    yield* fs.writeFileString(
-      zfsZed,
-      "#!/bin/sh\necho \"Invalid option '--'\" >&2\necho 'Usage: zed [OPTION]...' >&2\nexit 1\n",
-    );
-    yield* fs.chmod(zfsZed, 0o755);
-    const editor = EDITORS.find((editor) => editor.id === "zed")!;
-    const laterBin = path.join(home, "later-bin");
-    const resolveOn = (platform: NodeJS.Platform) =>
-      resolveEditorCommand(editor, { HOME: home, PATH: `${binDir}:${laterBin}` }).pipe(
-        Effect.provideService(HostProcess.Platform, platform),
-        Effect.provideService(Path.Path, withSystemBin(path, systemBin)),
-      );
-    assert.deepEqual(yield* resolveOn("linux"), Option.none());
-    assert.deepEqual(yield* resolveOn("darwin"), Option.none());
-
-    const zedEditor = path.join(home, ".local/bin/zed");
-    yield* fs.makeDirectory(path.dirname(zedEditor), { recursive: true });
-    yield* fs.writeFileString(zedEditor, "#!/bin/sh\necho 'Zed 0.200.0'\n");
-    yield* fs.chmod(zedEditor, 0o755);
-    assert.deepEqual(yield* resolveOn("linux"), Option.some({ command: zedEditor, baseArgs: [] }));
-
-    yield* fs.remove(zedEditor);
-    const laterZed = path.join(laterBin, "zed");
-    yield* fs.makeDirectory(laterBin, { recursive: true });
-    yield* fs.writeFileString(laterZed, "#!/bin/sh\necho 'Zed 0.200.0'\n");
-    yield* fs.chmod(laterZed, 0o755);
-    for (const platform of ["linux", "darwin"] as const) {
-      assert.deepEqual(
-        yield* resolveOn(platform),
-        Option.some({ command: laterZed, baseArgs: [] }),
-      );
+    const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-editor-path-" });
+    for (const id of ["zed", "cursor"] as const) {
+      const editor = EDITORS.find((entry) => entry.id === id)!;
+      const executable = path.join(home, id);
+      yield* fs.writeFileString(executable, '#!/bin/sh\n: > "$0.started"\nexit 1\n');
+      yield* fs.chmod(executable, 0o755);
+      for (const platform of ["linux", "darwin"] as const) {
+        const result = yield* resolveEditorCommand(editor, { HOME: home, PATH: home }).pipe(
+          Effect.provideService(HostProcess.Platform, platform),
+          Effect.provideService(Path.Path, withSystemBin(path, home)),
+        );
+        assert.isFalse(yield* fs.exists(`${executable}.started`));
+        assert.deepEqual(
+          result,
+          Option.some({ command: id, baseArgs: id === "cursor" ? ["--classic"] : [] }),
+        );
+      }
     }
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
