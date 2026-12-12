@@ -749,7 +749,7 @@ describe("OpenCodeAdapterV2", () => {
       const root = "ses_root";
       const child = "ses_child";
       const taskDeny = { permission: "task", pattern: "*", action: "deny" as const };
-      // OpenCode copies the parent's denies, the skill switch among them, into a new child.
+      // The child has its own native skill and task restrictions.
       const skillDeny = { permission: "skill", pattern: "grill-me", action: "deny" as const };
       const nativePermissions = new Map<string, (typeof updates)[number]["permission"]>([
         [root, openCodePermissionRules(fullAccess)],
@@ -783,7 +783,6 @@ describe("OpenCodeAdapterV2", () => {
           children: async () => ({ data: [] }),
         },
       });
-      yield* setUserTools(harness.threadId, { disabledSkills: ["grill-me"] });
 
       yield* harness.startTurn("hello", harness.providerThread, fullAccess);
       yield* push({
@@ -820,7 +819,7 @@ describe("OpenCodeAdapterV2", () => {
       assert.equal(permissionAction(childRules, "task"), "deny");
       assert.deepStrictEqual(
         childRules,
-        openCodeChildPermissionRules(openCodePermissionRules(supervised, ["grill-me"]), [taskDeny]),
+        openCodeChildPermissionRules(openCodePermissionRules(supervised), [skillDeny, taskDeny]),
       );
 
       yield* harness.runtime.resumeThread({

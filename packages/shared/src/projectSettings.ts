@@ -1,6 +1,4 @@
 import {
-  type DisabledSkills,
-  type DisabledSkillsProjectOverride,
   type McpServerConfig,
   type McpServerProjectOverrides,
   type McpServers,
@@ -150,14 +148,6 @@ function resolveProjectOverrides(
       sources[key] = "project";
       continue;
     }
-    if (key === "disabledSkills") {
-      effective[key] = mergeProjectDisabledSkills(
-        settings.disabledSkills,
-        overrides.disabledSkills,
-      );
-      sources[key] = "project";
-      continue;
-    }
     if (
       (key === "textGenerationModelSelection" || key === "defaultModelSelection") &&
       value !== undefined &&
@@ -221,23 +211,6 @@ function mergeProjectMcpServers(
     if (inherited !== undefined) merged[name] = { ...inherited, enabled: entry.enabled };
   }
   return merged as McpServers;
-}
-
-/**
- * The environment's disabled skills with a project's per-name switches
- * applied. Names match ignoring case, as agents and the composer match them.
- */
-export function mergeProjectDisabledSkills(
-  environment: DisabledSkills,
-  project: DisabledSkillsProjectOverride | undefined,
-): DisabledSkills {
-  if (project === undefined) return environment;
-  const disabled = new Map(environment.map((name) => [name.toLowerCase(), name]));
-  for (const [name, off] of Object.entries(project)) {
-    if (off) disabled.set(name.toLowerCase(), disabled.get(name.toLowerCase()) ?? name);
-    else disabled.delete(name.toLowerCase());
-  }
-  return [...disabled.values()].sort();
 }
 
 /** New name-only projects use their checkout until the first thread, even when the default is worktree. */

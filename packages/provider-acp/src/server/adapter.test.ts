@@ -26,7 +26,6 @@ describe("acpMcpContext", () => {
               },
             },
           ],
-          disabledSkills: [],
           fingerprint: "",
         },
       },

@@ -1,16 +1,11 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import {
-  ForwardCompatibleArray,
-  ProjectId,
-  ThreadId,
-  TrimmedNonEmptyString,
-} from "./baseSchemas.ts";
+import { ProjectId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 
 /**
- * MCP servers and skill switches that T3 applies to every provider session.
+ * MCP servers that T3 applies to every provider session.
  *
  * A server here is injected into each session next to the built-in `t3-code`
  * server; T3 never writes a provider's own config files. Servers a provider
@@ -128,31 +123,13 @@ export const McpServerProjectOverrides = Schema.Record(McpServerName, McpServerP
 export type McpServerProjectOverrides = typeof McpServerProjectOverrides.Type;
 
 /**
- * Skills switched off on the environment, by the name agents invoke them
- * with. A name rather than a path: the same skill is reached through several
- * folders (symlinked into each provider's directory, or a worktree's copy of
- * the repo), and a provider only ever sees one of them.
- */
-export const DisabledSkills = ForwardCompatibleArray(TrimmedNonEmptyString);
-export type DisabledSkills = typeof DisabledSkills.Type;
-
-/**
- * A project's per-skill switches, keyed by skill name. `true` turns a skill
- * off for the project; `false` turns one the environment disabled back on.
- * An absent name inherits.
- */
-export const DisabledSkillsProjectOverride = Schema.Record(TrimmedNonEmptyString, Schema.Boolean);
-export type DisabledSkillsProjectOverride = typeof DisabledSkillsProjectOverride.Type;
-
-/**
- * A thread's own switches, by name. `true` turns a server or skill on for the
+ * A thread's own switches, by name. `true` turns a server on for the
  * thread even where settings have it off; `false` turns it off. An absent
  * name follows settings, and a name this environment doesn't define is
  * skipped: a thread switches servers, it never defines one.
  */
 export const ThreadToolOverrides = Schema.Struct({
   mcpServers: Schema.optionalKey(Schema.Record(TrimmedNonEmptyString, Schema.Boolean)),
-  skills: Schema.optionalKey(Schema.Record(TrimmedNonEmptyString, Schema.Boolean)),
 });
 export type ThreadToolOverrides = typeof ThreadToolOverrides.Type;
 
@@ -208,8 +185,6 @@ export const AgentToolsSkill = Schema.Struct({
   description: Schema.optionalKey(Schema.String),
   /** The provider instances whose agents can load it. */
   providers: Schema.Array(ProviderInstanceId),
-  settingsEnabled: Schema.Boolean,
-  enabled: Schema.Boolean,
 });
 export type AgentToolsSkill = typeof AgentToolsSkill.Type;
 

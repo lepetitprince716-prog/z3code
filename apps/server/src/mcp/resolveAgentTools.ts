@@ -1,7 +1,6 @@
 import {
   type AgentToolsList,
   type AgentToolsMcpServer,
-  type AgentToolsSkill,
   mcpServerTransportSummary,
   type ProjectId,
   type ProviderInstanceId,
@@ -10,7 +9,7 @@ import {
   type ServerSettings,
   type ThreadToolOverrides,
 } from "@t3tools/contracts";
-import { applyThreadToolOverrides, isSkillDisabled } from "@t3tools/shared/agentTools";
+import { applyThreadToolOverrides } from "@t3tools/shared/agentTools";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 
 import type { McpProviderSessionTools } from "@t3tools/provider-core/server/mcpSession";
@@ -33,29 +32,17 @@ export function resolveAgentTools(
     .filter(([, server]) => server.enabled)
     .map(([name, server]) => ({ name, transport: server.transport }))
     .toSorted((left, right) => left.name.localeCompare(right.name));
-  return agentTools(servers, effective.disabledSkills);
+  return agentTools(servers);
 }
 
-export function agentTools(
-  servers: ReadonlyArray<ResolvedMcpServer>,
-  skills: ReadonlyArray<string>,
-): McpProviderSessionTools {
-  const disabledSkills = [...new Set(skills)].toSorted();
-  const fingerprint =
-    servers.length === 0 && disabledSkills.length === 0
-      ? ""
-      : JSON.stringify({ servers, disabledSkills });
-  return { servers, disabledSkills, fingerprint };
+export function agentTools(servers: ReadonlyArray<ResolvedMcpServer>): McpProviderSessionTools {
+  const fingerprint = servers.length === 0 ? "" : JSON.stringify(servers);
+  return { servers, fingerprint };
 }
 
 const byName = (left: { readonly name: string }, right: { readonly name: string }) =>
   left.name.localeCompare(right.name);
 
-/**
- * What a thread's sessions get, for a client to show. Skills come from the
- * providers' own scans; one a provider's config already turns off is left out,
- * since T3 can only add "off" rules.
- */
 export function listAgentTools(input: {
   readonly settings: ServerSettings;
   readonly projectId: ProjectId | null;
@@ -102,12 +89,6 @@ export function listAgentTools(input: {
   }
   return {
     mcpServers,
-    skills: [...skills.values()]
-      .map((skill): AgentToolsSkill => ({
-        ...skill,
-        settingsEnabled: !isSkillDisabled(project.disabledSkills, skill.name),
-        enabled: !isSkillDisabled(effective.disabledSkills, skill.name),
-      }))
-      .toSorted(byName),
+    skills: [...skills.values()].toSorted(byName),
   };
 }

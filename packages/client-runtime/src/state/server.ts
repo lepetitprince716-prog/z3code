@@ -801,20 +801,18 @@ export function createServerEnvironmentAtoms<R, E>(
       const providers = get(providersValueAtom(environmentId));
       return {
         mcpServers: settings?.mcpServers ?? null,
-        disabledSkills: settings?.disabledSkills ?? null,
         projectToolOverrides:
           settings === null
             ? null
             : Object.fromEntries(
                 Object.entries(settings.projectSettingsOverrides).flatMap(([projectId, override]) =>
-                  override.mcpServers === undefined && override.disabledSkills === undefined
+                  override.mcpServers === undefined
                     ? []
                     : [
                         [
                           projectId,
                           {
                             mcpServers: override.mcpServers,
-                            disabledSkills: override.disabledSkills,
                           },
                         ],
                       ],

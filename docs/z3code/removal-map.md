@@ -341,10 +341,10 @@ WP6 follows WP5, because both rewrite the tool definitions. The ceilings come fr
 
 | Budget for a default thread | Upstream | Ceiling |
 |---|---|---|
-| Appended system text, Claude | 6,344 bytes | 2 KB |
-| Additional context, Codex | 7,934 bytes | 2 KB |
+| Appended system text, Claude | 3,492 bytes | 2 KB |
+| Additional context, Codex | 2,944 bytes | 2 KB |
 | Tools loaded up front | 3 | 3 |
-| Whole tool manifest | 63,989 bytes | 20 KB |
+| Whole tool manifest | 32,820 bytes | 20 KB |
 
 Injected prompts. Text about a removed feature goes in the package that removes the feature, as the decisions below say; WP6 shortens what remains. Sizes are bytes of the text at the cited lines, with the defaults in `settings.ts` (browser access on, devices off, feedback off).
 
@@ -448,9 +448,9 @@ Per-session totals before any change:
 
 | Measure | Value | Source |
 |---|---|---|
-| Guarded Claude system append | 6,344 bytes | `apps/server/src/provider/agentContextBudget.json:2` |
-| Guarded Codex additional context | 7,934 bytes | `apps/server/src/provider/agentContextBudget.json:3` |
-| Guarded MCP tool list JSON (name, description, input schema) | 63,989 bytes | `apps/server/src/provider/agentContextBudget.json:4` |
+| Guarded Claude system append | 3,492 bytes | `apps/server/src/provider/agentContextBudget.json:2` |
+| Guarded Codex additional context | 2,944 bytes | `apps/server/src/provider/agentContextBudget.json:3` |
+| Guarded MCP tool list JSON (name, description, input schema) | 32,820 bytes | `apps/server/src/provider/agentContextBudget.json:4` |
 | Tools Claude Code loads up front | `t3_background_wait`, `send_to_user` | `apps/server/src/provider/AgentContextBudget.test.ts:150-166` |
 
 Claude Code defers the other MCP tools behind its own tool search. With `request_secret` gone, two tools load up front. The budget test (`apps/server/src/provider/AgentContextBudget.test.ts:169-201`) asserts that the measured sizes equal the JSON; it counts only tools offered to threads. WP6 adds the ceilings above to it and runs it in the lean CI; its comment at `:167-168` describes an upstream CI job the fork does not have. Wording tests (`packages/provider-core/src/server/orchestrationInstructions.test.ts`, `packages/provider-core/src/server/runtimeInstructions.test.ts`, `apps/server/src/provider/CodexDeveloperInstructions.test.ts`) change with the intended text. `evals/mcp-tool-use/run.ts:41-89` imports toolkit sources and prompt constants; update its cases when tools leave (see `evals/README.md`), and `evals/thread-titles/` when titles change.
@@ -468,11 +468,11 @@ Skills, plugins, MCP servers and secrets live in each agent CLI's own configurat
 | Antigravity API key (K-22) | The `apiKey` field of Antigravity settings (`settings.ts:945-957`) | `apps/server/src/provider/antigravityAuthSupport.ts:211-216` writes it into the CLI's environment as `GEMINI_API_KEY` or `GOOGLE_API_KEY` | — | Antigravity provider settings | The CLI reads its key from the environment z3code was started in. |
 | Secret providers (K-19) | `packages/secret-provider-core/`, `packages/secret-provider-definitions/`, `packages/secret-provider-onepassword/`; `apps/server/src/secrets/SecretResolver.ts`, `apps/server/src/secrets/secretProviderDefinitions.ts`, `apps/server/src/secrets/SecretCheck.ts`; `apps/web/src/components/settings/SecretsSettings.tsx`, `SecretProviderDialog.tsx` and their logic files | `server.ts:100-101,826-827,1038`; `ws.ts:2551-2555` (server config flags) | `secretProviders` (`settings.ts:1702-1704`); `packages/contracts/src/secretReference.ts` | Secrets settings | The `secret_providers` flag is the last user of `T3CODE_FEATURE_FLAGS` (`packages/shared/src/FeatureFlags.ts:13-20`); the flag module goes with it. |
 | Removed `request_secret` and its storage | `apps/server/src/secrets/SecretRequests.ts`; tool `request_secret` (`apps/server/src/mcp/toolkits/orchestrator/tools.ts:217`) | `runtimeLayer.ts:69,339-352,463`; `ws.ts:166,2071,3208` | The answer RPC handled at `ws.ts:3208` | The secret request card in the timeline | z3code stores no user secrets. A credential only the user can give is typed in a terminal or set in the CLI's own configuration. Historical cards remain decodable without a reply action. |
-| Disabled-skills list | `disabledSkills` (`settings.ts:1723`) and its project override (`:1317`); the skills part of thread tool overrides (`packages/client-runtime/src/operations/commands.ts:838`, merged in `apps/server/src/mcp/resolveAgentTools.ts:38-49`) | Injection points: Claude `skillOverrides` (`ClaudeAdapterV2.ts:3091-3102`), Codex `skills.config` (`CodexAdapterV2.ts:1839-1845`), OpenCode permission rules (`packages/provider-opencode/src/server/adapter.ts:658-662`) | — | Skill switches in settings | A skill is switched off in the CLI's own configuration. Read-only skill discovery for the `$` menu stays (`apps/server/src/provider/Drivers/ClaudeSkills.ts`, `apps/server/src/provider/Drivers/AntigravitySkills.ts`). |
+| Removed disabled-skills list | `disabledSkills` (`settings.ts:1723`) and its project override (`:1317`); the skills part of thread tool overrides (`packages/client-runtime/src/operations/commands.ts:838`, merged in `apps/server/src/mcp/resolveAgentTools.ts:38-49`) | Injection points: Claude `skillOverrides` (`ClaudeAdapterV2.ts:3091-3102`), Codex `skills.config` (`CodexAdapterV2.ts:1839-1845`), OpenCode permission rules (`packages/provider-opencode/src/server/adapter.ts:658-662`) | — | Skill switches in settings | A skill is switched off in the CLI's own configuration. Read-only skill discovery for the `$` menu stays (`apps/server/src/provider/Drivers/ClaudeSkills.ts`, `apps/server/src/provider/Drivers/AntigravitySkills.ts`). |
 
 Behaviour that stays and is written down:
 
-- A Claude session loads the user's, the project's and the local configuration. Today the session options built in `makeClaudeQueryOptions` (`ClaudeAdapterV2.ts:2706`, MCP servers at `:2881`) pass no `settingSources` and rely on the SDK default; WP8 passes `["user", "project", "local"]` there explicitly. The two existing `settingSources` values (`ClaudeAdapterV2.ts:4293,6634`) belong to settings lookups for permission bypass and cache lifetime, not to the session.
+- Claude sessions explicitly load `user`, `project` and `local` settings in `makeClaudeQueryOptions`. Skills follow those settings and the CLI launch arguments.
 - Codex sessions use the user's `~/.codex` directly unless a separate home is configured, in which case shared entries are symbolic links (`apps/server/src/provider/Drivers/CodexHomeLayout.ts:18-41,432-467`).
 - Settings shows, read-only, the MCP servers and skills each CLI will load and the file that defines each. `apps/server/src/mcp/AgentMcpServers.ts` already reads the CLIs' MCP definitions without writing them (`toolsAgentMcpServers`, `ws.ts:3611`); its import action goes with the server list.
 

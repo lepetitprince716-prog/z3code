@@ -551,7 +551,7 @@ describe("ClaudeAdapterV2 MCP query overrides", () => {
     assert.equal(keyFor("/repos/api"), keyFor("/repos/api"));
   });
 
-  it("adds the user's servers and skill switches next to t3-code, and reopens when they change", () => {
+  it("adds the user's servers next to t3-code, and reopens when they change", () => {
     const threadId = ThreadId.make("thread-claude-user-tools");
     const mcpSession: McpProviderSession.McpProviderSessionConfig = {
       ...mcpSessionFor(threadId),
@@ -579,7 +579,6 @@ describe("ClaudeAdapterV2 MCP query overrides", () => {
             },
           },
         ],
-        disabledSkills: ["grill-me"],
         fingerprint: "a",
       },
     };
@@ -615,14 +614,13 @@ describe("ClaudeAdapterV2 MCP query overrides", () => {
         gmail,
         ...T3_MCP_SERVERS,
       },
-      sdkSettings: { skillOverrides: { "grill-me": "off" } },
     });
 
     const initialKey = ClaudeAdapterV2.claudeEffectiveQueryPolicyKey(queryPolicy, overrides);
     const clearedKey = ClaudeAdapterV2.claudeEffectiveQueryPolicyKey(
       queryPolicy,
       ClaudeAdapterV2.claudeMcpQueryOverrides({
-        mcpSession: { ...mcpSession, tools: { servers: [], disabledSkills: [], fingerprint: "" } },
+        mcpSession: { ...mcpSession, tools: { servers: [], fingerprint: "" } },
         readOnlySandbox: false,
       }),
     );
@@ -959,11 +957,7 @@ describe("ClaudeAdapterV2 Auto-accept edits", () => {
 });
 
 describe("ClaudeAdapterV2 append-system-prompt-file launch argument", () => {
-  const startTurnWithLaunchArgs = Effect.fnUntraced(function* (
-    launchArgs: string,
-    cwd: string,
-    disabledSkills: ReadonlyArray<string> = [],
-  ) {
+  const startTurnWithLaunchArgs = Effect.fnUntraced(function* (launchArgs: string, cwd: string) {
     const fileSystem = yield* FileSystem.FileSystem;
     const opened: Array<ClaudeAdapterV2.ClaudeAgentSdkQueryOptions> = [];
     const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
@@ -1009,17 +1003,6 @@ describe("ClaudeAdapterV2 append-system-prompt-file launch argument", () => {
       cwd,
     });
     const threadId = ThreadId.make("thread-claude-append-file");
-    if (disabledSkills.length > 0) {
-      yield* (yield* McpProviderSessions.McpProviderSessions).set({
-        environmentId: EnvironmentId.make("environment-claude-append-file"),
-        threadId,
-        providerSessionId: "mcp-session-claude-append-file",
-        providerInstanceId: ClaudeAdapterV2.CLAUDE_DEFAULT_INSTANCE_ID,
-        endpoint: "http://127.0.0.1:43123/mcp",
-        authorizationHeader: "Bearer secret-claude-token",
-        tools: { servers: [], disabledSkills, fingerprint: "a" },
-      });
-    }
     const runtime = yield* adapter.openSession({
       threadId,
       providerSessionId: ProviderSessionId.make("provider-session-claude-append-file"),
@@ -1092,11 +1075,11 @@ describe("ClaudeAdapterV2 append-system-prompt-file launch argument", () => {
           NodePath.join(cwd, "user-settings.json"),
           '{"skillOverrides":{"lint":"off"},"showThinkingSummaries":false}',
         );
-        const { exit, opened } = yield* startTurnWithLaunchArgs(launchArgs, cwd, ["grill-me"]);
+        const { exit, opened } = yield* startTurnWithLaunchArgs(launchArgs, cwd);
         assert.isTrue(Exit.isSuccess(exit));
-        // The thread's skill switches join the launch settings instead of replacing them.
+        assert.deepEqual(opened[0]!.settingSources, ["user", "project", "local"]);
         assert.deepInclude(opened[0]!.settings, {
-          skillOverrides: { lint: "off", "grill-me": "off" },
+          skillOverrides: { lint: "off" },
           showThinkingSummaries: true,
         });
         assert.isUndefined(opened[0]!.extraArgs?.["settings"]);
@@ -1299,7 +1282,7 @@ describe("ClaudeAdapterV2 startup phases", () => {
 });
 
 describe("ClaudeAdapterV2 user tools", () => {
-  it.effect("opens the turn's query with the user's servers and skill switches", () =>
+  it.effect("opens the turn's query with the user's servers", () =>
     Effect.scoped(
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
@@ -1361,7 +1344,6 @@ describe("ClaudeAdapterV2 user tools", () => {
                 transport: { type: "stdio", command: "npx", args: ["docs-mcp"], env: [] },
               },
             ],
-            disabledSkills: ["grill-me"],
             fingerprint: "a",
           },
         });
@@ -1390,10 +1372,6 @@ describe("ClaudeAdapterV2 user tools", () => {
 
         assert.deepInclude(openedOptions?.mcpServers ?? {}, {
           docs: { type: "stdio", command: "npx", args: ["docs-mcp"], env: {} },
-        });
-        const settings = openedOptions?.settings;
-        assert.deepEqual(typeof settings === "object" ? settings.skillOverrides : undefined, {
-          "grill-me": "off",
         });
       }).pipe(
         Effect.provide(

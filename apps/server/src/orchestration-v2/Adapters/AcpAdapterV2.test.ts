@@ -4423,7 +4423,6 @@ describe("AcpAdapterV2", () => {
               },
               ...(includeHttp ? [http("notes", `${endpoint}/up/notes`), http("sentry")] : []),
             ],
-            disabledSkills: [],
             fingerprint: "skipped-mcp",
           },
         });

@@ -71,41 +71,19 @@ describe("project tools overrides", () => {
       },
     });
   });
-
-  it("turns skills off and back on per project over the environment list", () => {
-    const settings = {
-      ...DEFAULT_SERVER_SETTINGS,
-      disabledSkills: ["grill-me", "prepare-pr"],
-      projectSettingsOverrides: {
-        [projectId]: { disabledSkills: { "prepare-pr": false, "expo-deployment": true } },
-      },
-    } satisfies ServerSettings;
-
-    expect(resolveProjectSettings(settings, projectId).settings.disabledSkills).toEqual([
-      "expo-deployment",
-      "grill-me",
-    ]);
-    expect(resolveProjectSettings(settings, null).settings.disabledSkills).toEqual([
-      "grill-me",
-      "prepare-pr",
-    ]);
-  });
 });
 
 describe("thread tool overrides", () => {
   const effective = {
-    disabledSkills: ["Playwright"],
     mcpServers: { linear: { ...linear, enabled: false }, supabase },
   };
 
-  it("lets a thread switch servers and skills either way, skipping servers settings lack", () => {
+  it("lets a thread switch servers either way, skipping servers settings lack", () => {
     expect(
       applyThreadToolOverrides(effective, {
         mcpServers: { linear: true, supabase: false, missing: true },
-        skills: { playwright: true, "grill-me": false },
       }),
     ).toEqual({
-      disabledSkills: ["grill-me"],
       mcpServers: { linear, supabase: { ...supabase, enabled: false } },
     });
   });
@@ -141,8 +119,5 @@ describe("mcpServers patches", () => {
         projectSettingsOverrides: { [projectId]: { mcpServers: { linear: { enabled: false } } } },
       }),
     ).toEqual([AuthSettingsWriteScope]);
-    expect(requiredScopesForServerSettingsPatch({ disabledSkills: ["grill-me"] })).toEqual([
-      AuthSettingsWriteScope,
-    ]);
   });
 });

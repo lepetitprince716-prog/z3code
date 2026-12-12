@@ -2563,7 +2563,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
     ),
   );
 
-  it.effect("adds the user's MCP servers and skill switches as their own config keys", () =>
+  it.effect("adds the user's MCP servers as their own config keys", () =>
     Effect.gen(function* () {
       const scenario = "user-mcp-servers";
       yield* (yield* McpProviderSessions.McpProviderSessions).set({
@@ -2596,7 +2596,6 @@ describe("CodexAdapterV2 post-settle continuation", () => {
               },
             },
           ],
-          disabledSkills: ["grill-me"],
           fingerprint: "a",
         },
       });
@@ -2604,7 +2603,6 @@ describe("CodexAdapterV2 post-settle continuation", () => {
       yield* makeCodexReplayHarness(
         makeCodexReplayTranscript({
           scenario,
-          // The thread's skill switches are owned config, which replay checks.
           entries: codexReplayPreamble({
             nativeThreadId: "user-mcp-thread",
             nativeTurnId: "unused",
@@ -2621,7 +2619,6 @@ describe("CodexAdapterV2 post-settle continuation", () => {
                       params: {
                         config: {
                           ...CodexAdapterV2.CODEX_THREAD_CONFIG,
-                          skills: { config: [{ name: "grill-me", enabled: false }] },
                         },
                       },
                     },
@@ -2650,7 +2647,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         oauth: { client_id: "client-id", client_secret: "client-secret" },
       });
       assert.isUndefined(config.mcp_servers);
-      assert.deepEqual(config.skills, { config: [{ name: "grill-me", enabled: false }] });
+      assert.isUndefined(config.skills);
     }).pipe(
       Effect.scoped,
       Effect.provide(

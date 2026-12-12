@@ -31,7 +31,6 @@ const settings = {
       transport: { type: "stdio", command: "node", args: ["docs.mjs"], env: [] },
     },
   },
-  disabledSkills: ["grill-me"],
   projectSettingsOverrides: {
     [projectId]: {
       mcpServers: {
@@ -46,7 +45,7 @@ const settings = {
 
 describe("listAgentTools", () => {
   it("shows the thread's switches next to what settings give", () => {
-    const overrides = { mcpServers: { github: true, docs: false }, skills: { "grill-me": true } };
+    const overrides = { mcpServers: { github: true, docs: false } };
     const listed = listAgentTools({
       settings,
       projectId,
@@ -82,8 +81,8 @@ describe("listAgentTools", () => {
     ]);
     // Skills are one row per name across providers; one a provider turned off is not offered.
     expect(listed.skills).toEqual([
-      { name: "grill-me", providers: [claude], settingsEnabled: false, enabled: true },
-      { name: "Review", providers: [claude, codex], settingsEnabled: true, enabled: true },
+      { name: "grill-me", providers: [claude] },
+      { name: "Review", providers: [claude, codex] },
     ]);
     // Sessions get the same answer the list shows.
     expect(

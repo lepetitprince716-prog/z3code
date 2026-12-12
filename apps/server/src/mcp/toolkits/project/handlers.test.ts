@@ -373,7 +373,7 @@ it.effect("a launch steps an inherited mode down to the provider's, and refuses 
 it.effect("a worker launched by a thread starts with that thread's tool overrides", () =>
   Effect.gen(function* () {
     const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
-    const toolOverrides = { mcpServers: { github: true }, skills: { "grill-me": false } };
+    const toolOverrides = { mcpServers: { github: true } };
     const { projectId, modelSelection, dependencies } = clientLaunchHarness({
       runtimeModeCeiling: "full-access",
       launched,
