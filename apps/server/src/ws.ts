@@ -235,6 +235,7 @@ import * as ProcessResourceMonitor from "./diagnostics/ProcessResourceMonitor.ts
 import * as ResourceTelemetry from "./resourceTelemetry/ResourceTelemetry.ts";
 import * as HostResources from "./resourceTelemetry/HostResources.ts";
 import * as UsageService from "./usage/UsageService.ts";
+import * as NetworkDiagnostics from "./diagnostics/NetworkDiagnostics.ts";
 import * as TraceDiagnostics from "./diagnostics/TraceDiagnostics.ts";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as OtlpEndpointCheck from "./observability/OtlpEndpointCheck.ts";
@@ -2726,6 +2727,7 @@ export const layerWsRpc = (
               : redacted;
           }),
         [WS_METHODS.serverCheckSecretSource]: (input) => secretCheck.check(input.source),
+        [WS_METHODS.serverGetNetworkDiagnostics]: () => NetworkDiagnostics.readNetworkDiagnostics(),
         [WS_METHODS.serverGetTraceDiagnostics]: (_input) =>
           TraceDiagnostics.readTraceDiagnostics({
             traceFilePath: config.serverTracePath,

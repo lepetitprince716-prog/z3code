@@ -569,6 +569,30 @@ export const OtlpEndpointCheckResult = Schema.Union([
 ]);
 export type OtlpEndpointCheckResult = typeof OtlpEndpointCheckResult.Type;
 
+export const ServerNetworkDiagnosticsResult = Schema.Struct({
+  destinations: Schema.Array(
+    Schema.Struct({
+      host: Schema.String,
+      linked: Schema.Boolean,
+      settings: Schema.Array(Schema.String),
+    }),
+  ),
+  bytesSent: NonNegativeInt,
+  refusals: Schema.Struct({
+    total: NonNegativeInt,
+    recent: Schema.Array(
+      Schema.Struct({
+        time: NonNegativeInt,
+        protocol: Schema.Literals(["tcp", "udp", "dns"]),
+        host: Schema.String,
+        port: Schema.optional(NonNegativeInt),
+        callSite: Schema.optional(Schema.String),
+      }),
+    ),
+  }),
+});
+export type ServerNetworkDiagnosticsResult = typeof ServerNetworkDiagnosticsResult.Type;
+
 export const ServerTraceDiagnosticsErrorKind = Schema.Literals([
   "trace-file-not-found",
   "trace-file-read-failed",

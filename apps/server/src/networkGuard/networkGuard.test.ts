@@ -10,8 +10,11 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 import * as NodeWorkerThreads from "node:worker_threads";
-import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import { afterAll, beforeAll, describe } from "vite-plus/test";
 
+import { readNetworkDiagnostics } from "../diagnostics/NetworkDiagnostics.ts";
 import {
   NETWORK_REFUSED,
   readAllowedHosts,
@@ -194,6 +197,38 @@ describe("connections the guard lets through", () => {
       NETWORK_REFUSED,
     );
   });
+
+  it.live("reports the current settings and links alongside the guard's traffic and refusals", () =>
+    Effect.gen(function* () {
+      const before = yield* readNetworkDiagnostics();
+      const source = "textGenerators.notes.baseUrl";
+      setAllowedHosts("test", [
+        { host: "notes.test", source },
+        { host: "notes.test", source: "link:notes" },
+        { host: "desk.test", source: "link:desk" },
+      ]);
+      try {
+        expect(yield* Effect.promise(() => text(`http://notes.test:${port}/`))).toBe("ok");
+        expect(
+          codeOf(yield* Effect.promise(() => failure(() => fetch(`http://blocked.test:${port}/`)))),
+        ).toBe(NETWORK_REFUSED);
+        const snapshot = yield* readNetworkDiagnostics();
+        expect(snapshot.destinations).toEqual([
+          { host: "notes.test", linked: true, settings: [source] },
+          { host: "desk.test", linked: true, settings: [] },
+        ]);
+        expect(snapshot.bytesSent).toBeGreaterThan(before.bytesSent);
+        expect(snapshot.refusals.total).toBe(before.refusals.total + 1);
+        expect(snapshot.refusals.recent.at(-1)).toMatchObject({
+          host: "blocked.test",
+          protocol: "tcp",
+          port,
+        });
+      } finally {
+        setAllowedHosts("test", []);
+      }
+    }),
+  );
 });
 
 // Knows nothing of the guard. 0.0.0.0 is not loopback, yet without a guard the connection would
