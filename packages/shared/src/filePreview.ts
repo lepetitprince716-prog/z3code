@@ -112,9 +112,33 @@ export function decodeFilePreviewText(bytes: Uint8Array, truncated = false) {
 
 export const WORKSPACE_BROWSER_PREVIEW_EXTENSIONS = [".htm", ".html"] as const;
 
-const BROWSER_MIME_TYPE_BY_EXTENSION = new Map([
+// Signed asset URLs need a server-chosen content type even without a viewer in the web app.
+const ASSET_MIME_TYPE_BY_EXTENSION = new Map([
   [".htm", "text/html"],
   [".html", "text/html"],
+  [".pdf", "application/pdf"],
+  [".ttf", "font/ttf"],
+  [".otf", "font/otf"],
+  [".woff", "font/woff"],
+  [".woff2", "font/woff2"],
+  [".zip", "application/zip"],
+  [".jar", "application/java-archive"],
+  [".tar", "application/x-tar"],
+  [".gz", "application/gzip"],
+  [".tgz", "application/gzip"],
+  [".dmg", "application/x-apple-diskimage"],
+  [".sqlite", "application/vnd.sqlite3"],
+  [".sqlite3", "application/vnd.sqlite3"],
+  [".db", "application/vnd.sqlite3"],
+  [".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+  [".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+  [".pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"],
+  [".odt", "application/vnd.oasis.opendocument.text"],
+  [".ods", "application/vnd.oasis.opendocument.spreadsheet"],
+  [".odp", "application/vnd.oasis.opendocument.presentation"],
+  [".rtf", "application/rtf"],
+  [".epub", "application/epub+zip"],
+  [".ipynb", "application/x-ipynb+json"],
 ]);
 
 export function hostPreviewMimeTypeFromExtension(extension: string): string | null {
@@ -122,7 +146,7 @@ export function hostPreviewMimeTypeFromExtension(extension: string): string | nu
   return (
     mediaMimeTypeFromExtension(extension) ??
     audioMimeTypeFromExtension(extension) ??
-    BROWSER_MIME_TYPE_BY_EXTENSION.get(extension.toLowerCase()) ??
+    ASSET_MIME_TYPE_BY_EXTENSION.get(extension.toLowerCase()) ??
     null
   );
 }
@@ -142,5 +166,9 @@ export function isWorkspaceVideoPreviewPath(path: string): boolean {
 }
 
 export function isWorkspacePreviewEntryPath(path: string): boolean {
-  return isWorkspaceBrowserPreviewPath(path) || isWorkspaceImagePreviewPath(path);
+  const extension = /\.[^./\\]+$/.exec(path)?.[0];
+  return (
+    isWorkspaceImagePreviewPath(path) ||
+    (extension !== undefined && ASSET_MIME_TYPE_BY_EXTENSION.has(extension.toLowerCase()))
+  );
 }
