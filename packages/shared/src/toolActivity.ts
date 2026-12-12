@@ -34,8 +34,15 @@ export function claudeSkillInvocation(
   return name === undefined ? undefined : { name, args: asTrimmedString(record?.args) };
 }
 
+/** Codex's JavaScript tools, and the tool Claude Code's Code Mode runs code in. */
 export function isJavaScriptReplTool(toolName: string | null | undefined): boolean {
-  return toolName === "js" || toolName === "cua_repl.js" || toolName === "node_repl.js";
+  return (
+    toolName === "js" ||
+    toolName === "cua_repl.js" ||
+    toolName === "node_repl.js" ||
+    toolName === "REPL" ||
+    toolName === "Eval"
+  );
 }
 
 export const COMPUTER_USE_TOOL_SOURCE = {
@@ -71,7 +78,10 @@ export function describeDynamicToolTitle(
       title && title.toLowerCase() !== "js" && title.toLowerCase() !== toolName?.toLowerCase()
         ? title
         : undefined;
-    const shown = asTrimmedString(asRecord(input)?.title) ?? meaningfulTitle;
+    const record = asRecord(input);
+    const claudeCodeDescription =
+      toolName === "REPL" || toolName === "Eval" ? asTrimmedString(record?.description) : undefined;
+    const shown = asTrimmedString(record?.title) ?? claudeCodeDescription ?? meaningfulTitle;
     if (shown) return { kind: "title", title: shown };
     return dynamicToolSurface(toolName, input) === "computer"
       ? { kind: "computer-use" }

@@ -99,6 +99,13 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string | Msg> = new Map([
   ["CLAUDE_CONFIG_DIR path", msg("CLAUDE_CONFIG_DIR path")],
   ["Auto-compact after", msg("Auto-compact after")],
   ["Compact idle threads", msg("Compact idle threads")],
+  ["Code Mode", msg("Code Mode")],
+  [
+    "Experimental. Claude writes code that calls its tools instead of calling them one at a time, where Claude Code allows it. A thread started with it on needs it on to continue.",
+    msg(
+      "Experimental. Claude writes code that calls its tools instead of calling them one at a time, where Claude Code allows it. A thread started with it on needs it on to continue.",
+    ),
+  ],
   ["Sign-in method", msg("Sign-in method")],
   ["GCP project", msg("GCP project")],
   ["GCP location", msg("GCP location")],

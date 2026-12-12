@@ -45,6 +45,22 @@ describe("ProviderSettingsForm helpers", () => {
       nextProviderConfigWithFieldValue({ launchArgs: "--x" }, autoCompactWindow!, "300000"),
     ).toEqual({ launchArgs: "--x", autoCompactWindow: "300000" });
   });
+
+  it("offers Claude's Code Mode as a switch that is off and stores nothing until turned on", () => {
+    const claude = providerClients.get(ProviderDriverKind.make("claudeAgent"));
+    const codeMode = deriveProviderSettingsFields(claude!).find(
+      (field) => field.key === "codeMode",
+    );
+    expect(codeMode).toMatchObject({
+      control: "switch",
+      label: "Code Mode",
+      defaultBooleanValue: false,
+    });
+
+    const on = nextProviderConfigWithFieldValue({ launchArgs: "--x" }, codeMode!, true);
+    expect(on).toEqual({ launchArgs: "--x", codeMode: true });
+    expect(nextProviderConfigWithFieldValue(on, codeMode!, false)).toEqual({ launchArgs: "--x" });
+  });
 });
 
 describe("reconcileRowsDraft", () => {
