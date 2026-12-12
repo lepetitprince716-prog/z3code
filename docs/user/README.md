@@ -25,7 +25,7 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 
 - **Bring your own subscription or API keys**: T3 Code does not resell tokens. You need at least **one installed, authenticated provider** on the host machine before starting a thread. Install and sign in to the provider CLI in a terminal on the host.
 - **Code stays on your machine**: Your code and prompts go directly from your host machine to your chosen provider—never through T3 Code servers.
-- **Your host must stay awake**: If the host machine sleeps or shuts down, agents pause until it wakes. Use the [background service](./background-service.md) for always-on hosts.
+- **Your host must stay awake**: If the host machine sleeps or shuts down, agents pause until it wakes.
 - **Git is optional but unlocks the best features**: Branching, isolated worktrees, turn diffs, and one-click PRs require a Git repository (and a signed-in host CLI or token for PRs/issues).
 - **No local-model focus**: T3 Code is designed for frontier coding agents (though OpenAI-compatible local endpoints like Ollama can be used for lightweight [text generation](./text-generation.md) like thread titles).
 - **Device vs. server settings**: Appearance, keybinding preferences, and saved PR views live per device; provider configs, thread rules, worktree cleanup, and scheduled tasks live on each server environment (with per-project overrides).
@@ -93,8 +93,6 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 
 ### Operations, monitoring & admin
 
-- [Running T3 Code in the background](./background-service.md) — Background user service, `service.env`, Linux OOM protection, and `t3 doctor`.
-- [Updating T3 Code](./updating.md) — Updating desktop, servers, providers, Stable/Nightly tracks, and restart continuation.
 - [Usage and limits](./usage.md) — Token/cost tracking, custom model pricing, and session-reported rate limits.
 - [Maintenance, power, and diagnostics](./diagnostics.md) — Background activity profiles, keep awake, Diagnostics UI, and `t3 trace`.
 - [CLI reference (`t3`)](./cli.md) — Complete overview of `t3` subcommands.

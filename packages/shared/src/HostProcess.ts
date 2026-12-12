@@ -3,7 +3,6 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as NodeDns from "node:dns";
 import * as NodeOS from "node:os";
-import * as NodeSea from "node:sea";
 
 export const Platform = Context.Reference<NodeJS.Platform>("@t3tools/shared/HostProcess/Platform", {
   defaultValue: () => process.platform,
@@ -84,10 +83,6 @@ export const Arguments = Context.Reference<ReadonlyArray<string>>(
 /** Original shell command spelling; argv[0] and execPath instead identify the resolved binary. */
 export const InvokedAs = Context.Reference<string>("@t3tools/shared/HostProcess/InvokedAs", {
   defaultValue: () => process.argv0,
-});
-
-export const IsExecutable = Context.Reference<boolean>("@t3tools/shared/HostProcess/IsExecutable", {
-  defaultValue: () => NodeSea.isSea(),
 });
 
 export class HostnameLookupError extends Schema.TaggedError<HostnameLookupError>()(

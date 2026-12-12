@@ -12,8 +12,6 @@ import { HttpServer } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
-import * as ServiceLauncherClient from "./cloud/serviceLauncherClient.ts";
-import { SERVICE_LAUNCHER_PROTOCOL } from "./cloud/serviceProtocol.ts";
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as ServerConfig from "./config.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
@@ -39,7 +37,7 @@ it.effect("parks automatic pull until activation without delaying command readin
   Effect.gen(function* () {
     const activation = yield* Deferred.make<void>();
     const prepared = yield* Deferred.make<void>();
-    const commitTrial = yield* Deferred.make<void>();
+    const releaseStartup = yield* Deferred.make<void>();
     const statusCalled = yield* Deferred.make<string>();
     const statusInterrupted = yield* Deferred.make<void>();
     const cwd = "/auto-pull-project";
@@ -137,15 +135,6 @@ it.effect("parks automatic pull until activation without delaying command readin
         countThreads: () => Effect.succeed(0),
       }),
       Layer.mock(ThreadLaunch.ThreadLaunchService)({}),
-      Layer.mock(ServiceLauncherClient.ServiceLauncherClient)({
-        managed: true,
-        protocol: SERVICE_LAUNCHER_PROTOCOL,
-        prepareTrial: () =>
-          Deferred.succeed(prepared, undefined).pipe(
-            Effect.andThen(Deferred.await(commitTrial)),
-            Effect.as(undefined),
-          ),
-      }),
       Layer.mock(GitVcsDriver.GitVcsDriver)({
         statusDetailsRemote: (root) =>
           Deferred.succeed(statusCalled, root).pipe(
@@ -174,7 +163,7 @@ it.effect("parks automatic pull until activation without delaying command readin
       expect(yield* Deferred.isDone(statusCalled)).toBe(false);
       expect(yield* Deferred.isDone(prepared)).toBe(true);
 
-      yield* Deferred.succeed(commitTrial, undefined);
+      yield* Deferred.succeed(releaseStartup, undefined);
       yield* Deferred.await(activation);
       expect(yield* Deferred.await(statusCalled)).toBe(cwd);
       yield* startup.awaitCommandReady;
@@ -182,7 +171,9 @@ it.effect("parks automatic pull until activation without delaying command readin
       Effect.provide(
         ServerRuntimeStartup.layerWithOptions({
           activate: Deferred.succeed(activation, undefined).pipe(Effect.asVoid),
-          awaitAuxiliaryParked: Effect.void,
+          awaitAuxiliaryParked: Deferred.succeed(prepared, undefined).pipe(
+            Effect.andThen(Deferred.await(releaseStartup)),
+          ),
         }).pipe(Layer.provide(dependencies)),
       ),
       Effect.provideService(ServerActivation, Deferred.await(activation)),

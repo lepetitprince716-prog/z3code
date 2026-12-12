@@ -97,8 +97,6 @@ export class ConnectionBlockedError extends Schema.TaggedError<ConnectionBlocked
     i18nMessage: Schema.optionalKey(MarkedText),
     traceId: Schema.optionalKey(Schema.String),
     ...ConnectionFailureFields,
-
-    serverUpdateRequired: Schema.optionalKey(Schema.Boolean),
   },
 ) {
   override get message(): string {

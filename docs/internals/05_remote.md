@@ -66,5 +66,4 @@ through `/api/preview/tunnel` on the environment's own origin:
 
 - A private-network address is an endpoint for normal pairing; auth remains the environment's responsibility.
 - Remote servers outlive client releases. Clients negotiate features via advertised capabilities
-  rather than assuming version parity. Process replacement uses the
-  [update protocol](./07_server-updates.md).
+  rather than assuming version parity.

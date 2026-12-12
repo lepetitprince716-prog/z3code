@@ -97,13 +97,11 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerEnvironmen
           ),
         ),
         Effect.provideService(HostProcess.Arguments, ["node", entry]),
-        Effect.provideService(HostProcess.IsExecutable, false),
         Effect.provideService(HostProcess.Environment, {}),
       );
       expect(descriptor.capabilities.serverInstallation).toEqual(
         platform !== "win32" ? { kind: "npm-global", prefix } : undefined,
       );
-      expect(descriptor.capabilities.serverSelfUpdate).toBeUndefined();
       expect(descriptor.capabilities).toMatchObject({
         settledWorktreeCleanup: true,
         storageCleanupRun: true,

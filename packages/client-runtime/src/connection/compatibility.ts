@@ -30,12 +30,7 @@ export function orchestrationProtocolCompatibilityError(
         ...translatableDetail(
           msg`This client requires a newer server. Update T3 Code on ${{ host: descriptor.label }} to connect.`,
         ),
-        ...(canSelfUpdate(descriptor) ? { serverUpdateRequired: true } : {}),
       });
-}
-
-function canSelfUpdate(descriptor: ExecutionEnvironmentDescriptor): boolean {
-  return descriptor.capabilities.serverSelfUpdate !== undefined;
 }
 
 export function appendOrchestrationProtocol(socketUrl: string): string {

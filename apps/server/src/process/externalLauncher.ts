@@ -1125,7 +1125,6 @@ export const make = Effect.gen(function* () {
     (yield* Effect.acquireRelease(
       Effect.all({
         executable: HostProcess.ExecutablePath,
-        isExecutable: HostProcess.IsExecutable,
         environment: HostProcess.Environment,
       }).pipe(Effect.map(WindowsShellOpen.makeWorkerOpener)),
       (opener) => Effect.sync(opener.close),

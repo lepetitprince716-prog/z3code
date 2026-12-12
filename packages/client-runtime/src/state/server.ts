@@ -1,24 +1,11 @@
 import {
-  errorI18nMessage,
-  type MarkedText,
-  markedTextEnglish,
-  resolveMarkedText,
-  thrownErrorMessage,
-} from "../errors/translatable.ts";
-import {
-  type DesktopUpdateChannel,
   type EnvironmentId,
   SERVER_SETTINGS_DEFAULTS_DIGEST,
   type ServerConfig,
   type ServerConfigStreamEvent,
   type ServerFeatureFlags,
   type ServerLifecycleLegacyThreadMigrationPayload,
-  type ServerLifecycleReadyPayload,
   type ServerLifecycleWelcomePayload,
-  type ServerLifecycleStreamReadyEvent,
-  type ServerSelfUpdateOutcome,
-  type ServerSelfUpdateProgressEvent,
-  type ServerSelfUpdateResult,
   resolveProviderInstanceEnabled,
   shouldRecommendDatabaseCompaction,
   USAGE_CONTRACT_VERSION,
@@ -30,18 +17,18 @@ import {
   KEYBINDINGS_DEFAULTS_DIGEST,
   mergeWithDefaultKeybindings,
 } from "@t3tools/shared/keybindings";
-import * as Cause from "effect/Cause";
+
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
-import * as Duration from "effect/Duration";
+
 import * as Equal from "effect/Equal";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
+
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
-import * as Schema from "effect/Schema";
+
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -52,7 +39,6 @@ import {
   createEnvironmentQueryAtomFamily,
   createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcSubscriptionAtomFamily,
-  createRuntimeCommand,
 } from "./runtime.ts";
 import type { ConnectionTarget } from "../connection/model.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
@@ -63,12 +49,8 @@ import { runCachePersistence } from "./cachePersistence.ts";
 import { persistQuery, type QueryPersistence } from "./queryPersistence.ts";
 import { sameData } from "./sameData.ts";
 import {
-  currentSession,
-  isRpcClientError,
   request,
   requestGuarded,
-  requestInSession,
-  runStreamInSession,
   subscribe,
   subscribeDynamicWithSession,
   type EnvironmentRpcInput,
@@ -80,8 +62,6 @@ import {
   type ServerConfigProjection,
   withoutEnvironmentThemes,
 } from "./serverConfigProjection.ts";
-import { mFallback, msg, select, type Msg } from "gt-i18n";
-import type { M } from "gt-i18n";
 
 export type { ServerConfigProjection } from "./serverConfigProjection.ts";
 
@@ -223,329 +203,6 @@ export function hydrateUsageSummary(reply: UsageSummary, base: UsageSummary | nu
   const hydrated = { ...reply, buckets: base.buckets };
   delete hydrated.notModified;
   return hydrated;
-}
-
-export type ServerUpdateStage = "downloading" | "installing" | "resuming";
-
-export type ServerUpdateState =
-  | { readonly status: "idle" }
-  | {
-      readonly status: "running";
-      readonly stage: ServerUpdateStage;
-      readonly fromVersion: string;
-      readonly targetVersion: string;
-      /** The service launcher's id for an accepted update, used to find its outcome later. */
-      readonly updateId?: string;
-    }
-  | {
-      readonly status: "failed";
-      readonly stage: ServerUpdateStage;
-      readonly fromVersion: string;
-      readonly targetVersion: string;
-      readonly message: string;
-      /** `message` as marked text, so it follows the UI language; absent for plain error text. */
-      readonly i18nMessage?: MarkedText;
-    };
-
-export interface ServerUpdateTarget {
-  readonly environmentId: EnvironmentId;
-  readonly input: EnvironmentRpcInput<typeof WS_METHODS.serverUpdateServer>;
-}
-
-const IDLE_SERVER_UPDATE_STATE: ServerUpdateState = { status: "idle" };
-const EMPTY_SERVER_UPDATE_STATE_ATOM = Atom.make<ServerUpdateState>(IDLE_SERVER_UPDATE_STATE).pipe(
-  Atom.withLabel("environment-data:server:update-state:empty"),
-);
-export const serverUpdateStateAtom = Atom.family((environmentId: EnvironmentId) =>
-  Atom.make<ServerUpdateState>(IDLE_SERVER_UPDATE_STATE).pipe(
-    // An update keeps running after the screen showing it closes.
-    Atom.keepAlive,
-    Atom.withLabel(`environment-data:server:update-state:${environmentId}`),
-  ),
-);
-
-export class ServerUpdateResumeTimeoutError extends Schema.TaggedError<ServerUpdateResumeTimeoutError>()(
-  "ServerUpdateResumeTimeoutError",
-  {
-    environmentId: Schema.String,
-    targetVersion: Schema.String,
-  },
-) {
-  override get message(): string {
-    return markedTextEnglish(this.i18nMessage);
-  }
-
-  get i18nMessage(): MarkedText {
-    return [
-      msg`Could not confirm that the server resumed on t3@${{ version: this.targetVersion }}. Reconnect to check the update outcome.`,
-    ];
-  }
-}
-
-export class ServerUpdateProgressIncompleteError extends Schema.TaggedError<ServerUpdateProgressIncompleteError>()(
-  "ServerUpdateProgressIncompleteError",
-  {
-    targetVersion: Schema.String,
-  },
-) {
-  override get message(): string {
-    return markedTextEnglish(this.i18nMessage);
-  }
-
-  get i18nMessage(): MarkedText {
-    return [
-      msg`The t3@${{ version: this.targetVersion }} update ended before the server accepted the restart.`,
-    ];
-  }
-}
-
-export class ServerUpdateTerminalError extends Schema.TaggedError<ServerUpdateTerminalError>()(
-  "ServerUpdateTerminalError",
-  {
-    targetVersion: Schema.String,
-    status: Schema.Literals(["committed", "rolled-back", "failed"]),
-    reason: Schema.optional(Schema.String),
-  },
-) {
-  override get message(): string {
-    return this.reason ?? markedTextEnglish(this.statusText);
-  }
-
-  get i18nMessage(): MarkedText | undefined {
-    return this.reason === undefined ? this.statusText : undefined;
-  }
-
-  private get statusText(): MarkedText {
-    const version = this.targetVersion;
-    switch (this.status) {
-      case "committed":
-        return [msg`The t3@${{ version }} update committed.`];
-      case "rolled-back":
-        return [msg`The t3@${{ version }} update rolled-back.`];
-      case "failed":
-        return [msg`The t3@${{ version }} update failed.`];
-    }
-  }
-}
-
-// Covers the service launcher's 30-minute trial deadline (PREPARED_TIMEOUT_MS)
-// and a final restart of the previous version when the trial rolls back.
-const SERVER_UPDATE_RESUME_TIMEOUT = Duration.minutes(32);
-// A live host replays its ready on subscribe within a round trip; past this, update without a baseline.
-const SERVER_UPDATE_ACCEPTING_READY_TIMEOUT = Duration.seconds(5);
-
-export function matchesServerUpdateReadyEvent(
-  result: ServerSelfUpdateResult,
-  event: ServerLifecycleStreamReadyEvent,
-): boolean {
-  return result.updateId === undefined
-    ? event.payload.environment.serverVersion === result.targetVersion
-    : event.payload.updateOutcome?.id === result.updateId;
-}
-
-/**
- * `acceptedAt` is the `ready.at` of the process that accepted the update. A launcher host
- * that comes back as any other process ends the wait, so validation can reject a missing
- * or foreign outcome instead of timing out.
- */
-function matchesServerUpdateResumeEvent(
-  result: ServerSelfUpdateResult,
-  event: ServerLifecycleStreamReadyEvent,
-  acceptedAt?: string,
-): boolean {
-  return (
-    matchesServerUpdateReadyEvent(result, event) ||
-    (result.updateId !== undefined && acceptedAt !== undefined && event.payload.at !== acceptedAt)
-  );
-}
-
-export function validateServerUpdateReadyEvent(
-  result: ServerSelfUpdateResult,
-  event: ServerLifecycleStreamReadyEvent,
-): Effect.Effect<void, ServerUpdateTerminalError> {
-  if (result.updateId === undefined) return Effect.void;
-  const reported = event.payload.updateOutcome;
-  const outcome = reported?.id === result.updateId ? reported : undefined;
-  if (
-    outcome?.status === "committed" &&
-    outcome.targetVersion === result.targetVersion &&
-    event.payload.environment.serverVersion === result.targetVersion
-  ) {
-    return Effect.void;
-  }
-  return Effect.fail(
-    new ServerUpdateTerminalError({
-      targetVersion: result.targetVersion,
-      status: outcome?.status ?? "failed",
-      reason:
-        outcome?.reason ??
-        "The service launcher resumed without committing the requested server version.",
-    }),
-  );
-}
-
-/**
- * The sleep before each nudge is the pacer: a connection that fails instantly
- * re-enters backoff immediately and would otherwise spin a tight retry loop.
- *
- * Callers fork this as a child of the update command so it is interrupted as
- * soon as the update settles, whether it succeeds, fails, or times out.
- */
-export function nudgeReconnectDuringUpdateRestart(input: {
-  readonly stateChanges: Stream.Stream<
-    {
-      readonly phase: string;
-      readonly lastFailure?: { readonly reason: string } | null;
-    },
-    unknown
-  >;
-  readonly retryNow: Effect.Effect<void>;
-  readonly interval?: Duration.Duration;
-}): Effect.Effect<void> {
-  return input.stateChanges.pipe(
-    Stream.filter(
-      (state) =>
-        state.phase === "backoff" ||
-        (state.phase === "blocked" && state.lastFailure?.reason === "authentication"),
-    ),
-    Stream.runForEach(() =>
-      Effect.sleep(input.interval ?? Duration.seconds(1)).pipe(Effect.andThen(input.retryNow)),
-    ),
-    Effect.timeoutOption(SERVER_UPDATE_RESUME_TIMEOUT),
-    Effect.ignore,
-  );
-}
-
-function serverUpdateStateForProgressEvent(
-  fromVersion: string,
-  targetVersion: string,
-  event: ServerSelfUpdateProgressEvent,
-): Extract<ServerUpdateState, { status: "running" }> {
-  return {
-    status: "running",
-    stage: event.type !== "complete" ? event.stage : "resuming",
-    fromVersion,
-    targetVersion,
-    ...(event.type === "complete" && event.result.updateId !== undefined
-      ? { updateId: event.result.updateId }
-      : {}),
-  };
-}
-
-function serverUpdateStateForServerVersion(
-  state: ServerUpdateState,
-  serverVersion: string | null,
-): ServerUpdateState {
-  return state.status === "idle" ||
-    state.status === "running" ||
-    serverVersion === null ||
-    state.fromVersion === serverVersion
-    ? state
-    : IDLE_SERVER_UPDATE_STATE;
-}
-
-function serverUpdateFailureMessage(error: unknown, resolve: M = mFallback): string {
-  return error instanceof Error
-    ? (thrownErrorMessage(error, resolve) ?? error.message)
-    : resolve(msg("Server update failed."));
-}
-
-/** The failed state's `message` and, when the text is ours, its marked text. */
-export function serverUpdateFailure(error: unknown): {
-  readonly message: string;
-  readonly i18nMessage?: MarkedText;
-} {
-  const i18nMessage =
-    error instanceof Error ? errorI18nMessage(error) : [msg("Server update failed.")];
-  return i18nMessage === undefined
-    ? { message: serverUpdateFailureMessage(error) }
-    : { message: serverUpdateFailureMessage(error), i18nMessage };
-}
-
-/** Marked text for a desktop app whose build track differs from its saved update track. */
-export function desktopTrackMismatchText(mismatch: {
-  readonly buildChannel: DesktopUpdateChannel;
-  readonly savedChannel: DesktopUpdateChannel;
-}): string | Msg {
-  return msg`This ${select(
-    { build: mismatch.buildChannel },
-    {
-      nightly: "Nightly",
-      other: "Stable",
-    },
-  )} build can't update from the ${select(
-    { saved: mismatch.savedChannel },
-    {
-      nightly: "Nightly",
-      other: "Stable",
-    },
-  )} track on its own. Switch the update track back to ${select(
-    { build: mismatch.buildChannel },
-    {
-      nightly: "Nightly",
-      other: "Stable",
-    },
-  )}, or use Review beside Update track to retry the switch to ${select(
-    { saved: mismatch.savedChannel },
-    {
-      nightly: "Nightly",
-      other: "Stable",
-    },
-  )}.`;
-}
-
-export function serverUpdateFailureText(
-  state: Extract<ServerUpdateState, { status: "failed" }>,
-  resolve: M = mFallback,
-): string {
-  return state.i18nMessage === undefined
-    ? state.message
-    : resolveMarkedText(state.i18nMessage, resolve);
-}
-
-function isRpcSocketError(error: unknown): boolean {
-  if (!isRpcClientError(error)) {
-    return false;
-  }
-  switch (error.reason._tag) {
-    case "SocketReadError":
-    case "SocketWriteError":
-    case "SocketCloseError":
-      return true;
-    default:
-      return false;
-  }
-}
-
-export function isLegacyUpdateHandoffLoss(cause: Cause.Cause<unknown>): boolean {
-  if (Cause.hasInterruptsOnly(cause)) {
-    return true;
-  }
-  return (
-    cause.reasons.length > 0 &&
-    cause.reasons.every((reason) => Cause.isFailReason(reason) && isRpcSocketError(reason.error))
-  );
-}
-
-export function resolveServerUpdateProgressResult<E>(
-  targetVersion: string,
-  terminal: Option.Option<ServerSelfUpdateResult>,
-  streamExit: Exit.Exit<void, E>,
-  accepted?: ServerSelfUpdateResult,
-): Effect.Effect<ServerSelfUpdateResult, E | ServerUpdateProgressIncompleteError> {
-  if (
-    Option.isSome(terminal) &&
-    (Exit.isSuccess(streamExit) || isLegacyUpdateHandoffLoss(streamExit.cause))
-  ) {
-    return Effect.succeed(terminal.value);
-  }
-  if (Exit.isFailure(streamExit)) {
-    if (accepted !== undefined && isLegacyUpdateHandoffLoss(streamExit.cause)) {
-      return Effect.succeed(accepted);
-    }
-    return Effect.failCause(streamExit.cause);
-  }
-  return Effect.fail(new ServerUpdateProgressIncompleteError({ targetVersion }));
 }
 
 const cachedConfigSnapshotEvent = (config: ServerConfig): ServerConfigStreamEvent => ({
@@ -790,7 +447,6 @@ export interface EnvironmentServerWelcomeState {
 }
 
 interface EnvironmentServerLifecycleState extends EnvironmentServerWelcomeState {
-  readonly updateOutcome: Option.Option<ServerSelfUpdateOutcome>;
   readonly legacyThreadMigration: Option.Option<ServerLifecycleLegacyThreadMigrationPayload>;
 }
 
@@ -798,7 +454,6 @@ const EMPTY_SERVER_LIFECYCLE_STATE: EnvironmentServerLifecycleState = {
   currentSession: null,
   welcomeSession: null,
   welcome: null,
-  updateOutcome: Option.none(),
   legacyThreadMigration: Option.none(),
 };
 
@@ -818,15 +473,8 @@ function applyServerLifecycleEvent(
         welcomeSession: session,
         welcome: event.payload as ServerLifecycleWelcomePayload,
       };
-    case "ready": {
-      const updateOutcome = (event.payload as ServerLifecycleReadyPayload).updateOutcome;
-      return updateOutcome === undefined
-        ? current
-        : {
-            ...current,
-            updateOutcome: Option.some(updateOutcome),
-          };
-    }
+    case "ready":
+      return current;
     case "legacyThreadMigration":
       return {
         ...current,
@@ -1012,7 +660,6 @@ export function createServerEnvironmentAtoms<R, E>(
   },
 ) {
   const configScheduler = createAtomCommandScheduler();
-  const updateScheduler = createAtomCommandScheduler();
   const configConcurrency = {
     mode: "serial" as const,
     key: ({ environmentId }: { readonly environmentId: string }) => environmentId,
@@ -1061,241 +708,6 @@ export function createServerEnvironmentAtoms<R, E>(
         get(options.initialConfigValueAtom(environmentId)),
       );
     }).pipe(Atom.withLabel(`environment-data:server:config:${environmentId}`));
-  });
-  const updateStateValueAtom = Atom.family((environmentId: EnvironmentId) =>
-    Atom.make((get) =>
-      serverUpdateStateForServerVersion(
-        get(serverUpdateStateAtom(environmentId)),
-        get(configValueAtom(environmentId))?.environment.serverVersion ?? null,
-      ),
-    ).pipe(Atom.withLabel(`environment-data:server:update-state-value:${environmentId}`)),
-  );
-  const updateStateAtom = (environmentId: EnvironmentId | null) =>
-    environmentId === null ? EMPTY_SERVER_UPDATE_STATE_ATOM : updateStateValueAtom(environmentId);
-  const updateServer = createRuntimeCommand<
-    EnvironmentRegistry.EnvironmentRegistry | Persistence.EnvironmentCacheStore | R,
-    E,
-    ServerUpdateTarget,
-    ServerSelfUpdateResult,
-    unknown
-  >(runtime, {
-    label: "environment-data:server:update-server",
-    scheduler: updateScheduler,
-    concurrency: configConcurrency,
-    execute: Effect.fn("ServerUpdate.updateServer")(function (target, atomRegistry) {
-      const stateAtom = serverUpdateStateAtom(target.environmentId);
-      let targetVersion = target.input.targetVersion;
-      let fromVersion =
-        atomRegistry.get(configValueAtom(target.environmentId))?.environment.serverVersion ??
-        targetVersion;
-      let currentStage: ServerUpdateStage = "downloading";
-      atomRegistry.set(stateAtom, {
-        status: "running",
-        stage: currentStage,
-        fromVersion,
-        targetVersion,
-      });
-
-      return Effect.gen(function* () {
-        const environmentRegistry = yield* EnvironmentRegistry.EnvironmentRegistry;
-        let accepting: { readonly session: RpcSession; readonly at: string } | undefined;
-        let acceptedAt: string | undefined;
-        // The baseline only describes the accepting process if the request rides its session,
-        // so the session read here is the one the request is sent on.
-        const acceptingSession = currentSession().pipe(
-          Effect.tap((session) =>
-            Effect.sync(() => {
-              acceptedAt = accepting?.session === session ? accepting.at : undefined;
-            }),
-          ),
-        );
-        const result = yield* configScheduler.schedule(
-          atomRegistry,
-          configConcurrency,
-          target,
-          Effect.gen(function* () {
-            const currentConfig = atomRegistry.get(configValueAtom(target.environmentId));
-            fromVersion = currentConfig?.environment.serverVersion ?? targetVersion;
-            atomRegistry.set(stateAtom, {
-              status: "running",
-              stage: currentStage,
-              fromVersion,
-              targetVersion,
-            });
-            // Only launcher updates carry an updateId. Read before the request so a ready from
-            // after it can never pose as the accepting process.
-            if (currentConfig?.environment.capabilities.serverSelfUpdate === "boot-service") {
-              accepting = yield* environmentRegistry
-                .followStream(
-                  target.environmentId,
-                  subscribeDynamicWithSession(WS_METHODS.subscribeServerLifecycle, () =>
-                    Effect.succeed({}),
-                  ),
-                )
-                .pipe(
-                  Stream.filter(
-                    (entry): entry is readonly [RpcSession, ServerLifecycleStreamReadyEvent] =>
-                      entry[1].type === "ready",
-                  ),
-                  Stream.map(([session, ready]) => ({ session, at: ready.payload.at })),
-                  Stream.runHead,
-                  Effect.timeoutOption(SERVER_UPDATE_ACCEPTING_READY_TIMEOUT),
-                  Effect.map((head) => Option.getOrUndefined(Option.flatten(head))),
-                  Effect.orElseSucceed(() => undefined),
-                );
-            }
-
-            const supportsProgress =
-              currentConfig?.environment.capabilities.serverSelfUpdateProgress === true;
-            const updateResult: ServerSelfUpdateResult = supportsProgress
-              ? yield* Effect.gen(function* () {
-                  let receivedProgress = false;
-                  const terminal = yield* Ref.make<Option.Option<ServerSelfUpdateResult>>(
-                    Option.none(),
-                  );
-                  const streamExit = yield* environmentRegistry
-                    .runStream(
-                      target.environmentId,
-                      Stream.unwrap(
-                        acceptingSession.pipe(
-                          Effect.map((session) =>
-                            runStreamInSession(
-                              session,
-                              WS_METHODS.serverUpdateServerWithProgress,
-                              target.input,
-                            ),
-                          ),
-                        ),
-                      ),
-                    )
-                    .pipe(
-                      Stream.runForEach((event) =>
-                        Effect.sync(() => {
-                          receivedProgress ||= event.type === "progress";
-                          const state = serverUpdateStateForProgressEvent(
-                            fromVersion,
-                            targetVersion,
-                            event,
-                          );
-                          currentStage = state.stage;
-                          atomRegistry.set(stateAtom, state);
-                        }).pipe(
-                          Effect.andThen(
-                            event.type === "complete"
-                              ? Ref.set(terminal, Option.some(event.result))
-                              : Effect.void,
-                          ),
-                        ),
-                      ),
-                      Effect.exit,
-                    );
-                  const selfUpdateMethod = currentConfig?.environment.capabilities.serverSelfUpdate;
-                  const accepted =
-                    receivedProgress &&
-                    (selfUpdateMethod === "boot-service" || selfUpdateMethod === "respawn")
-                      ? { targetVersion, method: selfUpdateMethod }
-                      : undefined;
-                  return yield* resolveServerUpdateProgressResult(
-                    targetVersion,
-                    yield* Ref.get(terminal),
-                    streamExit,
-                    accepted,
-                  );
-                })
-              : yield* Effect.gen(function* () {
-                  const selfUpdateMethod = currentConfig?.environment.capabilities.serverSelfUpdate;
-                  const exit = yield* environmentRegistry
-                    .run(
-                      target.environmentId,
-                      acceptingSession.pipe(
-                        Effect.flatMap((session) =>
-                          requestInSession(session, WS_METHODS.serverUpdateServer, target.input),
-                        ),
-                      ),
-                    )
-                    .pipe(Effect.exit);
-                  if (Exit.isSuccess(exit)) {
-                    return exit.value;
-                  }
-                  if (
-                    (selfUpdateMethod === "boot-service" || selfUpdateMethod === "respawn") &&
-                    isLegacyUpdateHandoffLoss(exit.cause)
-                  ) {
-                    // Older servers can tear down the transport before their
-                    // unary acknowledgement arrives. Treat only that transport
-                    // loss as a handoff, then prove it by waiting for target ready.
-                    return { targetVersion, method: selfUpdateMethod };
-                  }
-                  return yield* Effect.failCause(exit.cause);
-                });
-
-            targetVersion = updateResult.targetVersion;
-
-            currentStage = "resuming";
-            atomRegistry.set(stateAtom, {
-              status: "running",
-              stage: currentStage,
-              fromVersion,
-              targetVersion,
-              ...(updateResult.updateId === undefined ? {} : { updateId: updateResult.updateId }),
-            });
-            return updateResult;
-          }),
-        );
-
-        yield* nudgeReconnectDuringUpdateRestart({
-          stateChanges: environmentRegistry.stateChanges(target.environmentId),
-          retryNow: environmentRegistry.retryNow(target.environmentId),
-        }).pipe(Effect.forkChild);
-
-        const waitForReady = environmentRegistry
-          .followStream(target.environmentId, subscribe(WS_METHODS.subscribeServerLifecycle, {}))
-          .pipe(
-            Stream.filter(
-              (event): event is ServerLifecycleStreamReadyEvent =>
-                event.type === "ready" && matchesServerUpdateResumeEvent(result, event, acceptedAt),
-            ),
-            Stream.runHead,
-            Effect.timeoutOption(SERVER_UPDATE_RESUME_TIMEOUT),
-            Effect.map(Option.flatten),
-          );
-        const nextReady = waitForReady.pipe(
-          Effect.flatMap(
-            Option.match({
-              onNone: () =>
-                new ServerUpdateResumeTimeoutError({
-                  environmentId: target.environmentId,
-                  targetVersion,
-                }),
-              onSome: Effect.succeed,
-            }),
-          ),
-        );
-        yield* validateServerUpdateReadyEvent(result, yield* nextReady);
-
-        atomRegistry.set(stateAtom, IDLE_SERVER_UPDATE_STATE);
-        return result;
-      }).pipe(
-        Effect.onExit((exit) =>
-          Effect.sync(() => {
-            if (Exit.isSuccess(exit)) {
-              return;
-            }
-            if (Cause.hasInterruptsOnly(exit.cause)) {
-              atomRegistry.set(stateAtom, IDLE_SERVER_UPDATE_STATE);
-              return;
-            }
-            atomRegistry.set(stateAtom, {
-              status: "failed",
-              stage: currentStage,
-              fromVersion,
-              targetVersion,
-              ...serverUpdateFailure(Cause.squash(exit.cause)),
-            });
-          }),
-        ),
-      );
-    }),
   });
   const settingsValueAtom = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get) => get(configValueAtom(environmentId))?.settings ?? null).pipe(
@@ -1439,16 +851,6 @@ export function createServerEnvironmentAtoms<R, E>(
       Atom.withLabel(`environment-data:server:welcome:${environmentId}`),
     ),
   );
-  const updateOutcomeFamily = Atom.family((environmentId: EnvironmentId) =>
-    Atom.make((get) =>
-      mapLifecycleResult(get(lifecycleStateFamily(environmentId)), (state) =>
-        Option.getOrNull(state.updateOutcome),
-      ),
-    ).pipe(
-      Atom.withEquality(Equal.equals),
-      Atom.withLabel(`environment-data:server:update-outcome:${environmentId}`),
-    ),
-  );
   const legacyThreadMigrationFamily = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get) =>
       mapLifecycleResult(get(lifecycleStateFamily(environmentId)), (state) =>
@@ -1491,10 +893,6 @@ export function createServerEnvironmentAtoms<R, E>(
     readonly environmentId: EnvironmentId;
     readonly input: EnvironmentRpcInput<typeof WS_METHODS.subscribeServerLifecycle>;
   }) => welcomeFamily(target.environmentId);
-  const updateOutcome = (target: {
-    readonly environmentId: EnvironmentId;
-    readonly input: EnvironmentRpcInput<typeof WS_METHODS.subscribeServerLifecycle>;
-  }) => updateOutcomeFamily(target.environmentId);
   const legacyThreadMigration = (target: {
     readonly environmentId: EnvironmentId;
     readonly input: EnvironmentRpcInput<typeof WS_METHODS.subscribeServerLifecycle>;
@@ -1540,7 +938,7 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.serverGetStorageCleanupReport,
       idleTtlMs: 0,
     }),
-    updateStateAtom,
+
     settingsValueAtom,
     hiddenThreadTagsAtom,
     threadGroupsEnabledAtom,
@@ -1566,12 +964,6 @@ export function createServerEnvironmentAtoms<R, E>(
     traceDiagnostics: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:trace-diagnostics",
       tag: WS_METHODS.serverGetTraceDiagnostics,
-    }),
-    npmRelease: createEnvironmentRpcQueryAtomFamily(runtime, {
-      label: "environment-data:server:npm-release",
-      tag: WS_METHODS.serverGetNpmRelease,
-      staleTimeMs: 60_000,
-      refreshIntervalMs: 5 * 60_000,
     }),
     processDiagnostics: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:process-diagnostics",
@@ -1719,7 +1111,6 @@ export function createServerEnvironmentAtoms<R, E>(
     }),
     configProjection,
     welcome,
-    updateOutcome,
     legacyThreadMigration,
     refreshProviders: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:refresh-providers",
@@ -1741,11 +1132,6 @@ export function createServerEnvironmentAtoms<R, E>(
             input.refreshModels ?? false,
           ]),
       },
-    }),
-    updateServer,
-    stageServerUpdate: createEnvironmentRpcCommand(runtime, {
-      label: "environment-data:server:stage-update",
-      tag: WS_METHODS.serverUpdateServer,
     }),
     upsertKeybinding: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:upsert-keybinding",

@@ -1,4 +1,8 @@
-import { type CliReleaseChannel, cliReleaseChannelOf } from "./cliRelease.ts";
+export type CliReleaseChannel = "stable" | "nightly" | "preview";
+export function cliReleaseChannelOf(version: string): CliReleaseChannel {
+  const channel = /^[^-+]+-(nightly|preview)\.\d{8}\.\d+$/.exec(version)?.[1];
+  return channel === "nightly" || channel === "preview" ? channel : "stable";
+}
 
 export type ReleaseChannel = "dev" | CliReleaseChannel;
 

@@ -1,6 +1,6 @@
 import {
   EnvironmentId,
-  type ServerSelfUpdateProgressEvent,
+  type GitActionProgressEvent,
   type ServerConfig,
   type ServerLifecycleStreamEvent,
   WS_METHODS,
@@ -29,7 +29,7 @@ import {
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as RpcSession from "../rpc/session.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
-import { runStreamGuarded, subscribe, refreshVcsBranch } from "./client.ts";
+import { RpcPermissionGuard, runStreamGuarded, subscribe, refreshVcsBranch } from "./client.ts";
 
 const TARGET = new PrimaryConnectionTarget({
   environmentId: EnvironmentId.make("environment-1"),
@@ -38,15 +38,18 @@ const TARGET = new PrimaryConnectionTarget({
   wsBaseUrl: "wss://environment.example.test",
 });
 
-const UPDATE_DOWNLOADING: ServerSelfUpdateProgressEvent = {
-  type: "progress",
-  stage: "downloading",
+const action = { actionId: "local", action: "commit", cwd: "/repo" } as const;
+const ACTION_STARTED: GitActionProgressEvent = {
+  ...action,
+  kind: "action_started",
+  phases: ["commit"],
 };
-const UPDATE_INSTALLING: ServerSelfUpdateProgressEvent = {
-  type: "progress",
-  stage: "installing",
+const PHASE_STARTED: GitActionProgressEvent = {
+  ...action,
+  kind: "phase_started",
+  phase: "commit",
+  label: "Commit",
 };
-
 const decodeNumber = Schema.decodeUnknownEffect(Schema.Number);
 
 function session(client: WsRpcProtocolClient): RpcSession.RpcSession {
@@ -88,33 +91,39 @@ const makeHarness = Effect.fn("TestEnvironmentRpc.makeHarness")(function* () {
 describe("environment RPC", () => {
   it.effect("binds finite streaming commands to one active session", () =>
     Effect.gen(function* () {
-      const firstEvents = yield* Queue.unbounded<ServerSelfUpdateProgressEvent>();
-      const secondEvents = yield* Queue.unbounded<ServerSelfUpdateProgressEvent>();
+      const firstEvents = yield* Queue.unbounded<GitActionProgressEvent>();
+      const secondEvents = yield* Queue.unbounded<GitActionProgressEvent>();
       const firstClient = {
-        [WS_METHODS.serverUpdateServerWithProgress]: () => Stream.fromQueue(firstEvents),
+        [WS_METHODS.gitRunStackedAction]: () => Stream.fromQueue(firstEvents),
       } as unknown as WsRpcProtocolClient;
       const secondClient = {
-        [WS_METHODS.serverUpdateServerWithProgress]: () => Stream.fromQueue(secondEvents),
+        [WS_METHODS.gitRunStackedAction]: () => Stream.fromQueue(secondEvents),
       } as unknown as WsRpcProtocolClient;
       const { activeSession, supervisor } = yield* makeHarness();
 
       yield* SubscriptionRef.set(activeSession, Option.some(session(firstClient)));
-      const resultFiber = yield* runStreamGuarded(WS_METHODS.serverUpdateServerWithProgress, {
-        targetVersion: "1.0.0",
-      }).pipe(
+      const resultFiber = yield* runStreamGuarded(WS_METHODS.gitRunStackedAction, action).pipe(
         Stream.take(2),
         Stream.runCollect,
+        Effect.provideService(RpcPermissionGuard, {
+          authorize: (environmentId, method, input) =>
+            Effect.sync(() => {
+              expect(environmentId).toBe(TARGET.environmentId);
+              expect(method).toBe(WS_METHODS.gitRunStackedAction);
+              expect(input).toEqual(action);
+            }),
+        }),
         Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
         Effect.forkChild,
       );
       yield* Effect.yieldNow;
 
-      yield* Queue.offer(firstEvents, UPDATE_DOWNLOADING);
+      yield* Queue.offer(firstEvents, ACTION_STARTED);
       yield* SubscriptionRef.set(activeSession, Option.some(session(secondClient)));
-      yield* Queue.offer(secondEvents, UPDATE_INSTALLING);
-      yield* Queue.offer(firstEvents, UPDATE_INSTALLING);
+      yield* Queue.offer(secondEvents, PHASE_STARTED);
+      yield* Queue.offer(firstEvents, PHASE_STARTED);
 
-      expect(yield* Fiber.join(resultFiber)).toEqual([UPDATE_DOWNLOADING, UPDATE_INSTALLING]);
+      expect(yield* Fiber.join(resultFiber)).toEqual([ACTION_STARTED, PHASE_STARTED]);
     }),
   );
 

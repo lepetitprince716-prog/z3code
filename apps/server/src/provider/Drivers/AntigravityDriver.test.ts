@@ -580,22 +580,6 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
   );
 
   it.effect.skipIf(windowsHost)(
-    "shows a missing Node.js runtime on the provider instead of asking for the API key",
-    () =>
-      Effect.gen(function* () {
-        const h = yield* makeHarness({
-          config: { authMethod: "gemini-api-key", apiKey: "test-key" },
-          environment: [{ name: "PATH", value: "/nonexistent-t3-node-free-bin" }],
-        });
-        const snapshot = yield* h.instance.snapshot.refresh.pipe(
-          Effect.provideService(HostProcess.IsExecutable, true),
-        );
-        expect(snapshot.message).toContain("requires Node.js");
-        expect(snapshot.status).toBe("error");
-      }),
-  );
-
-  it.effect.skipIf(windowsHost)(
     "removes runtime temp directories left by a previous server on create",
     () =>
       Effect.gen(function* () {
