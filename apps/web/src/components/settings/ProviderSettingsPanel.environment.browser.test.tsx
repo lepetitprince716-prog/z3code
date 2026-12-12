@@ -327,6 +327,8 @@ describe("EnvironmentProviderSettings instance removal", () => {
     await setup();
     const initial = provider();
     await setProviders([initial]);
+    await using _screen = await render(panel());
+    expect(state.refresh).toHaveBeenCalledExactlyOnceWith({ environmentId, input: {} });
     let resolveRefresh!: (value: AsyncResult.AsyncResult<undefined>) => void;
     state.refresh.mockImplementationOnce(
       () =>
@@ -335,9 +337,12 @@ describe("EnvironmentProviderSettings instance removal", () => {
         }),
     );
 
-    await using _screen = await render(panel());
     await userEvent.click(page.getByRole("button", { name: /Refresh provider status/ }));
-    expect(state.refresh).toHaveBeenCalledTimes(1);
+    expect(state.refresh).toHaveBeenCalledTimes(2);
+    expect(state.refresh).toHaveBeenLastCalledWith({
+      environmentId,
+      input: { refreshModels: true },
+    });
 
     // A concurrent provider push advances checkedAt before the refresh RPC resolves.
     const concurrentCheckedAt = "2026-07-24T12:01:00.000Z";
