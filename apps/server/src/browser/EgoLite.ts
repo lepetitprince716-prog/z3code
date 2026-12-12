@@ -49,7 +49,7 @@ const scriptPrelude = (spaceName: string, shotsDir: string) => {
 // Only a space the agent controls is finished; one the user holds is theirs to keep.
 const finishScript = (spaceName: string) => {
   const name = JSON.stringify(spaceName);
-  return `const space = ${findSpace(name)}; if (space?.ownership === "agent") await (await useTaskSpace(${name})).finish({ keep: [] });`;
+  return `const space = ${findSpace(name)}; if (space?.ownership === "agent") await (await useTaskSpace(${name})).finish({ keep: [] }); else if (space) console.log(${JSON.stringify(REPLY + "WithUser")});`;
 };
 
 // ego lite ends every script's output with a status line, so a reply is the line with this mark.
@@ -259,19 +259,28 @@ const make = Effect.gen(function* () {
     return reply;
   });
 
-  const endTaskSpace = Effect.fn("EgoLite.endTaskSpace")(function* (threadId: ThreadId) {
+  const endTaskSpace = Effect.fn("EgoLite.endTaskSpace")(function* (
+    threadId: ThreadId,
+    reason: "hibernate" | "archive" = "archive",
+  ) {
     const failed = (cause: unknown) =>
       new BrowserBackendError({ operation: "cleanup", threadId, cause });
     const directory = threadDirectory(threadId);
     if (!(yield* fileSystem.exists(directory).pipe(Effect.mapError(failed)))) return;
+    let withUser = false;
     // A thread's cleanup must not open the browser.
     if (yield* isRunning().pipe(Effect.mapError(failed))) {
       const finished = yield* processRunner
         .run({ command: CLI, args: ["nodejs"], stdin: finishScript(taskSpaceName(threadId)) })
         .pipe(Effect.mapError(failed));
       if (finished.code !== 0) return yield* failed(finished);
+      withUser = readReply(finished.stdout + finished.stderr) === "WithUser";
     }
     yield* fileSystem.remove(directory, { recursive: true }).pipe(Effect.mapError(failed));
+    // Only the empty directory tells readTaskSpace to look up a handoff after hibernation.
+    if (withUser && reason === "hibernate") {
+      yield* fileSystem.makeDirectory(directory, { recursive: true }).pipe(Effect.mapError(failed));
+    }
   });
 
   return BrowserBackend.of({

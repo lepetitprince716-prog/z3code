@@ -1,15 +1,19 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
   DEFAULT_WARM_SESSION_LIMIT,
+  defaultInstanceIdForDriver,
   type EnvironmentId,
   type FreeMemoryPlan,
+  type FreeMemorySession,
   type ThreadId,
 } from "@t3tools/contracts";
 import { T, useGT, Var } from "gt-react";
 import { useState } from "react";
 
 import { useQuietThreadShell } from "../../state/entities";
+import { useEnvironmentProviders } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
@@ -105,7 +109,16 @@ function FreeMemoryButton({
   const allowed = useAtomValue(serverEnvironment.freeMemory.permissionAtom(environmentId));
   const preview = useAtomCommand(serverEnvironment.previewFreeMemory);
   const release = useAtomCommand(serverEnvironment.freeMemory);
+  const providers = useEnvironmentProviders().get(environmentId);
   if (!allowed) return null;
+
+  const providerName = ({
+    driver,
+    instanceId = defaultInstanceIdForDriver(driver),
+  }: FreeMemorySession) =>
+    resolveProviderInstanceDisplayName(
+      providers?.find((entry) => entry.instanceId === instanceId) ?? { driver, instanceId },
+    );
 
   const showPlan = async () => {
     setBusy(true);
@@ -155,7 +168,7 @@ function FreeMemoryButton({
             </AlertDialogDescription>
           </AlertDialogHeader>
           {!empty && plan ? (
-            <ul className="max-h-64 space-y-2 overflow-y-auto text-sm">
+            <ul className="max-h-64 space-y-3 overflow-y-auto px-6 pb-5 text-sm">
               {plan.sessions.map((session) => (
                 <li key={session.providerSessionId}>
                   {session.threadIds.map((threadId) => (
@@ -165,8 +178,8 @@ function FreeMemoryButton({
                       threadId={threadId}
                     />
                   ))}
-                  <div className="text-xs text-muted-foreground">
-                    {session.driver} ·{" "}
+                  <div className="wrap-anywhere text-xs text-muted-foreground">
+                    {providerName(session)} ·{" "}
                     {gt`Idle for ${{ minutes: Math.floor(session.idleForMs / 60000) }} min`}
                     {session.holdsWork ? gt` · Has a server or background work` : null}
                   </div>

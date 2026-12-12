@@ -11,7 +11,10 @@ test(
     const repository = {
       ".git/config": '[remote "origin"]\n\turl = https://github.com/scenario/demo.git\n',
     };
-    await t3.project("demo", repository);
+    await t3.project("demo", {
+      ...repository,
+      "z3code.json": JSON.stringify({ defaultThreadEnvMode: "local" }),
+    });
     const second = makeState(SECOND_HOME);
     const server = startSecondServer(app.baseUrl ?? "");
     try {

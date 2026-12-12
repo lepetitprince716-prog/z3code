@@ -46,7 +46,7 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { trackPendingWorkspaceDefault } from "../lib/draftWorkspaceDefaults";
 import { peekT3ProjectFile, readT3ProjectFile } from "../lib/t3ProjectFileDefaults";
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { environmentSummaries } from "../state/presentation";
+import { environmentPresentations } from "../state/presentation";
 import { environmentServerConfigsAtom } from "../state/server";
 import { resolveThreadRouteTarget } from "../threadRoutes";
 import { legacyProjectCwdPreferenceKey, useUiStateStore } from "../uiStateStore";
@@ -228,13 +228,16 @@ export function createNewThreadHandler(router: AnyRouter) {
     // The draft opens without waiting on z3code.json: a cold read takes seconds on a loaded host.
     // Its workspace default lands afterwards unless the user picked a workspace or sent first.
     const resolveDefaultEnvMode = () => {
-      // Environment queries wait for a connection, so an offline machine's file is never read.
+      // A cached project can open before its first connection. Its file query waits for that
+      // connection, but should not hold a send through an offline workstation's retry cycle.
+      const phase = appAtomRegistry.get(
+        environmentPresentations.connectionPhaseAtom(projectRef.environmentId),
+      );
       const consultProjectFile =
         project !== undefined &&
+        !projectSettings.settings.thinMode &&
         projectSettings.settings.defaultThreadEnvMode === null &&
-        appAtomRegistry
-          .get(environmentSummaries.connectedEnvironmentIdsAtom)
-          .includes(project.environmentId);
+        (phase === "connected" || phase === "connecting");
       if (!consultProjectFile) return { envMode: envModeFor(null), applyProjectFile: () => {} };
       const projectFileRead = readT3ProjectFile(project.environmentId, project.workspaceRoot);
       const cachedProjectFile = peekT3ProjectFile(project.environmentId, project.workspaceRoot);

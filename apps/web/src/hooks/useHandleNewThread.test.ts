@@ -13,8 +13,9 @@ const testState = vi.hoisted(() => {
     branch: null as string | null,
     environmentSelection: undefined as "manual" | undefined,
   };
-  let connectedEnvironmentIds = ["environment-primary", "environment-ssh"];
+  let phase: "connected" | "connecting" | "offline" = "connected";
   let targetSettings = {
+    thinMode: false,
     defaultThreadEnvMode: "local" as "local" | "worktree" | null,
     defaultModelSelection: null,
     defaultRuntimeMode: "full-access" as RuntimeMode,
@@ -82,11 +83,11 @@ const testState = vi.hoisted(() => {
     get projectFileRead() {
       return projectFileRead;
     },
-    get connectedEnvironmentIds() {
-      return connectedEnvironmentIds;
+    get connectionPhase() {
+      return phase;
     },
-    disconnect(environmentId: string) {
-      connectedEnvironmentIds = connectedEnvironmentIds.filter((id) => id !== environmentId);
+    setConnectionPhase(next: typeof phase) {
+      phase = next;
     },
     get draftHasExplicitModelPick() {
       return draftHasExplicitModelPick;
@@ -117,13 +118,14 @@ const testState = vi.hoisted(() => {
       draftSession = {
         environmentId: "environment-ssh",
         projectId: "project-remote",
-        envMode: "local",
+        envMode: workspaceDefaults.envMode ?? "worktree",
         worktreePath: null,
         branch: null,
         environmentSelection: undefined,
       };
-      connectedEnvironmentIds = ["environment-primary", "environment-ssh"];
+      phase = "connected";
       targetSettings = {
+        thinMode: false,
         defaultThreadEnvMode: workspaceDefaults.envMode,
         defaultModelSelection: null,
         defaultRuntimeMode: "full-access",
@@ -159,9 +161,7 @@ const testServerConfigs = () =>
 vi.mock("../rpc/atomRegistry", () => ({
   appAtomRegistry: {
     get: (atom: unknown) =>
-      atom === "connected-environment-ids"
-        ? testState.connectedEnvironmentIds
-        : testServerConfigs(),
+      atom === "connection-phase" ? testState.connectionPhase : testServerConfigs(),
   },
 }));
 
@@ -191,7 +191,7 @@ vi.mock("@t3tools/shared/projectSettings", () => ({
         : {
             ...settings,
             defaultThreadEnvMode:
-              settings.defaultThreadEnvMode ?? projectFile?.defaultThreadEnvMode ?? "local",
+              settings.defaultThreadEnvMode ?? projectFile?.defaultThreadEnvMode ?? "worktree",
           },
     sources: { defaultModelSelection: "environment", defaultThreadEnvMode: "environment" },
     overrides: {},
@@ -260,7 +260,7 @@ vi.mock("../state/entities", () => {
 vi.mock("../state/projects", () => ({ defaultProjectFallbackReadyAtom: () => true }));
 vi.mock("../state/olderSettledShelf", () => ({ readUnloadedThreadCount: () => 0 }));
 vi.mock("../state/presentation", () => ({
-  environmentSummaries: { connectedEnvironmentIdsAtom: "connected-environment-ids" },
+  environmentPresentations: { connectionPhaseAtom: () => "connection-phase" },
 }));
 vi.mock("../state/server", () => ({
   environmentServerConfigsAtom: {},
@@ -279,7 +279,8 @@ import { readPendingWorkspaceDefault } from "../lib/draftWorkspaceDefaults";
 import { resolveDefaultProjectRef, useNewThreadHandler } from "./useHandleNewThread";
 
 describe.each([
-  ["new", null],
+  ["new", null, "connected"],
+  ["cached project", null, "connecting"],
   [
     "reusable",
     {
@@ -288,10 +289,12 @@ describe.each([
       promotedTo: null,
       threadId: "thread-existing",
     },
+    "connected",
   ],
-])("useNewThreadHandler with a %s draft", (_, draft) => {
+] as const)("useNewThreadHandler with a %s draft", (_, draft, phase) => {
   it("opens the draft before the project file is read, then applies its workspace default", async () => {
     testState.reset(draft, { envMode: null });
+    testState.setConnectionPhase(phase);
     const opened = await useNewThreadHandler()({
       environmentId: "environment-ssh",
       projectId: "project-remote",
@@ -302,25 +305,36 @@ describe.each([
       "remote-project",
       expect.anything(),
       opened?.draftId,
-      expect.objectContaining({ envMode: "local" }),
+      expect.objectContaining({ envMode: "worktree" }),
     );
     testState.draftStore.setDraftThreadContext.mockClear();
 
     testState.discoverBranch("main");
     const pendingDefault = readPendingWorkspaceDefault(opened!.draftId);
     expect(pendingDefault).not.toBeNull();
-    testState.completeProjectFileRead({ defaultThreadEnvMode: "worktree" });
+    testState.completeProjectFileRead({ defaultThreadEnvMode: "local" });
     await pendingDefault;
 
     expect(readPendingWorkspaceDefault(opened!.draftId)).toBeNull();
 
     expect(testState.draftStore.setDraftThreadContext).toHaveBeenCalledWith(opened?.draftId, {
-      envMode: "worktree",
+      envMode: "local",
     });
   });
 });
 
 describe("useNewThreadHandler", () => {
+  it.each(["offline", "thin"] as const)("does not wait for a file in %s mode", async (mode) => {
+    testState.reset(null, { envMode: null });
+    if (mode === "offline") testState.setConnectionPhase("offline");
+    else testState.targetSettings.thinMode = true;
+    const opened = await useNewThreadHandler()({
+      environmentId: "environment-ssh",
+      projectId: "project-remote",
+    } as never);
+    expect(readPendingWorkspaceDefault(opened!.draftId)).toBeNull();
+  });
+
   it("seeds the prompt into the empty draft that is already open", async () => {
     testState.reset(null);
     testState.openEmptyDraft("draft-open");

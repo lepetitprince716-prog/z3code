@@ -1,8 +1,10 @@
 import type { BrowserTaskSpace, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { browserWaitsOnUser } from "@t3tools/client-runtime/state/thread-execution";
 import { T, useGT, useMessages } from "gt-react";
 import { AppWindowIcon, RefreshCwIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
+import { useQuietThreadProjection } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
@@ -20,16 +22,27 @@ interface ThreadBrowserPanelProps {
 /** The pages of the thread's ego lite task space. Nothing asks ego lite until the user does. */
 export function ThreadBrowserPanel(props: ThreadBrowserPanelProps) {
   const gt = useGT();
-  const [asked, setAsked] = useState(false);
+  const [shownFor, setShownFor] = useState<string | null>(null);
+  const thread = useQuietThreadProjection(props)?.projection;
+  const lastRun = thread?.runs.at(-1);
+  const held = thread && browserWaitsOnUser(thread.turnItems);
+  const stopped = thread?.providerSessions.every((session) => session.status === "stopped");
+  // A stale page list is no longer authoritative. Ask again rather than starting a CLI on each turn.
+  const revision = `${lastRun?.id}:${lastRun?.status}:${held}:${stopped}`;
   return (
     <ThreadDetailsSection
       headingId="thread-details-browser-heading"
       title={gt({ context: "thread details section: the agent's ego lite pages" })`Browser`}
     >
-      {asked ? (
+      {shownFor === revision ? (
         <TaskSpacePages {...props} />
       ) : (
-        <ThreadDetailsControl size="sm" variant="ghost" part="row" onClick={() => setAsked(true)}>
+        <ThreadDetailsControl
+          size="sm"
+          variant="ghost"
+          part="row"
+          onClick={() => setShownFor(revision)}
+        >
           <AppWindowIcon aria-hidden className={THREAD_DETAILS_PANEL_ICON_CLASS} />
           <span className={THREAD_DETAILS_PANEL_LABEL_CLASS}>
             <T>Show pages in ego lite</T>

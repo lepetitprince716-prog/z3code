@@ -21,11 +21,12 @@ async function newThreadWorkspace(projectRef: ScopedProjectRef, signal: AbortSig
   let { project, serverConfig, settings } = readWorkspaceContext(projectRef);
   let projectFile: T3ProjectFile | null = null;
   const workspaceRoot = project?.workspaceRoot;
-  if (
-    workspaceRoot &&
-    resolveProjectSettings(settings, projectRef.projectId, project).settings
-      .defaultThreadEnvMode === null
-  ) {
+  const { thinMode, defaultThreadEnvMode } = resolveProjectSettings(
+    settings,
+    projectRef.projectId,
+    project,
+  ).settings;
+  if (workspaceRoot && !thinMode && defaultThreadEnvMode === null) {
     const cached = peekT3ProjectFile(projectRef.environmentId, workspaceRoot);
     if (cached === undefined) {
       // A paired project can appear before its connection summary reports connected.

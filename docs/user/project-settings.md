@@ -25,6 +25,8 @@ Use the **Applying settings for …** selector at the top of Settings to choose 
 
 ## Worktree settings
 
+New threads in an existing Git repository start in a separate worktree by default. Choose **Current checkout** to work in place. For projects with large local datasets, **Thin mode** keeps threads in the current checkout and limits checkpoints, Git status and `@` searches to tracked files.
+
 Configure worktrees in **Settings → Worktrees** (environment default or project override):
 
 - **Projects inside another repository**: A project folder that sits inside a repository without being committed to it can't start a worktree; z3code names that repository's root instead of checking out the whole parent tree. Add the repository root as the project, or run `git init` in the folder and create an initial commit.

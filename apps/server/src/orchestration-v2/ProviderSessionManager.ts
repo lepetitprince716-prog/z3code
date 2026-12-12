@@ -64,6 +64,7 @@ import * as SessionProcessGroups from "../process/SessionProcessGroups.ts";
 import * as HostResources from "../resourceTelemetry/HostResources.ts";
 import * as SessionLifecyclePolicy from "./SessionLifecyclePolicy.ts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+import { BrowserBackend } from "../browser/BrowserBackend.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
@@ -505,6 +506,7 @@ export const layerWithOptions = (
       const mcpSessionRegistry = yield* McpSessionRegistry.McpSessionRegistry;
       const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
       const serverSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
+      const browser = yield* Effect.serviceOption(BrowserBackend);
       const eventSink = yield* EventSink.EventSinkV2;
       const commandOutput = yield* CommandOutputHub.CommandOutputHub;
       const promptSuggestionStore = yield* SubscriptionRef.make<
@@ -1802,6 +1804,25 @@ export const layerWithOptions = (
         if (released) {
           // The provider stopped its process group as its scope closed; this stops what outlived it.
           yield* processGroups.stop(startedGroups);
+          if (Option.isSome(browser)) {
+            for (const threadId of entry.attachedThreadIds) {
+              // The space belongs to the thread, even when it switches providers.
+              const current = yield* Ref.get(sessions);
+              if (
+                Array.from(current.values()).some((other) => other.attachedThreadIds.has(threadId))
+              ) {
+                continue;
+              }
+              yield* browser.value.endTaskSpace(threadId, "hibernate").pipe(
+                Effect.catch((error) =>
+                  Effect.logWarning("orchestration-v2.driver-session.browser-cleanup-failed", {
+                    threadId,
+                    error,
+                  }),
+                ),
+              );
+            }
+          }
           yield* Effect.logInfo("orchestration-v2.driver-session.hibernated", {
             providerSessionId: input.providerSessionId,
             reason: input.reason,
@@ -1827,6 +1848,7 @@ export const layerWithOptions = (
             providerSessionId: candidate.id,
             threadIds: [...entry.attachedThreadIds],
             driver: entry.runtime.driver,
+            instanceId: entry.runtime.instanceId,
             idleForMs: now - candidate.idleSinceMs!,
             holdsWork: yield* holdsWork(entry),
           });

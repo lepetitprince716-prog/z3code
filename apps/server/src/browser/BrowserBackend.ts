@@ -52,6 +52,9 @@ export class BrowserBackend extends Context.Service<
       readonly url: string;
     }) => Effect.Effect<BrowserOpenUrlResult, BrowserBackendError>;
     /** Finishes a space the agent controls, keeping the user's pages, leaves one the user holds alone, and deletes the thread's screenshots. */
-    readonly endTaskSpace: (threadId: ThreadId) => Effect.Effect<void, BrowserBackendError>;
+    readonly endTaskSpace: (
+      threadId: ThreadId,
+      reason?: "hibernate" | "archive",
+    ) => Effect.Effect<void, BrowserBackendError>;
   }
 >()("t3/browser/BrowserBackend") {}

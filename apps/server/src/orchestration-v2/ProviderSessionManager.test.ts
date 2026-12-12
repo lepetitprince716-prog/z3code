@@ -38,6 +38,7 @@ import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
 import { HttpServer } from "effect/http";
 
+import { BrowserBackend } from "../browser/BrowserBackend.ts";
 import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ProjectService from "../project/ProjectService.ts";
@@ -1653,6 +1654,7 @@ it.effect.each([
   ({ supportsNativeResume, canResumeAfterRestart, hibernateAfterIdleMinutes, minutes }) =>
     Effect.gen(function* () {
       const state = yield* Ref.make(emptyState);
+      const endedSpaces: ThreadId[] = [];
       const capabilities = {
         ...CodexCapabilities,
         turns: { ...CodexCapabilities.turns, supportsNativeResume },
@@ -1674,8 +1676,10 @@ it.effect.each([
         yield* manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
         yield* TestClock.adjust(minutes * 60_000 - 1_000);
         assert.isTrue(yield* manager.isLive(providerSessionId));
+        assert.deepStrictEqual(endedSpaces, []);
         yield* TestClock.adjust("1 second");
         assert.isFalse(yield* manager.isLive(providerSessionId));
+        assert.deepStrictEqual(endedSpaces, [threadId]);
       }).pipe(
         Effect.provide(
           layerTest({
@@ -1687,7 +1691,17 @@ it.effect.each([
                 ? {}
                 : { sessionLifecycle: { hibernateAfterIdleMinutes } },
             ),
-          }),
+          }).pipe(
+            Layer.provide(
+              Layer.mock(BrowserBackend)({
+                endTaskSpace: (threadId, reason) =>
+                  Effect.sync(() => {
+                    assert.strictEqual(reason, "hibernate");
+                    endedSpaces.push(threadId);
+                  }),
+              }),
+            ),
+          ),
         ),
       );
     }),
@@ -5165,6 +5179,7 @@ it.effect(
           ],
         );
         assert.deepEqual(plan.sessions[0]?.threadIds, [server.threadId]);
+        assert.equal(plan.sessions[0]?.instanceId, modelSelection.instanceId);
         assert.equal(plan.sessions[0]?.idleForMs, minutes(35));
         assert.deepEqual(
           plan.orphans.map((orphan) => orphan.pid),
