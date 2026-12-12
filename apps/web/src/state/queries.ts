@@ -27,6 +27,8 @@ import type {
   ProjectEntry,
   ProjectEntryKind,
   ThreadId,
+  TranslateReasoningInput,
+  TranslateReasoningResult,
   TurnItemId,
   VcsListRefsResult,
   VcsRef,
@@ -552,6 +554,14 @@ export function useProjectContentSearch(
     truncated: shownData?.truncated ?? false,
     invalidRegex: target.useRegex && shownData?.regexFallbackError !== undefined,
   };
+}
+
+export function useReasoningTranslation(
+  target: { readonly environmentId: EnvironmentId; readonly input: TranslateReasoningInput } | null,
+) {
+  return useEnvironmentQuery<TranslateReasoningResult, unknown>(
+    target === null ? null : orchestrationEnvironment.reasoningTranslation(target),
+  );
 }
 
 export function useTurnItemDetail(

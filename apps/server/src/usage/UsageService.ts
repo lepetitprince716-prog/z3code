@@ -11,6 +11,7 @@ import {
   type ServerSettings as ServerSettingsValue,
   type UsageProviderKind,
   type UsageSource,
+  UsageDay,
   UsageSummary,
   type UsageSummaryInput,
   UsageReadError,
@@ -89,6 +90,7 @@ const SUMMARY_CACHE_CAPACITY = 16;
 const PERSISTED_SUMMARY_LIMIT = 6;
 const SUMMARY_DISK_CACHE_FILE_NAME = "usage-summary-cache-v1.json";
 const FILE_ROLLUP_CONTEXT_LIMIT = 2;
+const PRICE_TABLE_DATE = UsageDay.make(modelRates.date);
 
 const transcriptReaders = BUILT_IN_USAGE_DRIVERS.flatMap((driver) =>
   driver.usage?.kind === "transcripts" ? [{ driver, reader: driver.usage }] : [],
@@ -2005,9 +2007,12 @@ export const make = Effect.gen(function* () {
   ) {
     const { summary, fromMemory } = yield* scanSummary(input, settings, provisional);
     // With nothing marked refreshing the client would keep a saved answer as final.
-    return fromMemory && !summary.sources.some((source) => source.refreshing === true)
-      ? (yield* scanSummary(input, settings, false)).summary
-      : summary;
+    const read =
+      fromMemory && !summary.sources.some((source) => source.refreshing === true)
+        ? (yield* scanSummary(input, settings, false)).summary
+        : summary;
+    // Saved summaries predate the field, so the date is added to every answer here.
+    return { ...read, priceTableDate: PRICE_TABLE_DATE } satisfies UsageSummary;
   });
 
   const inflightScans = new Map<string, Deferred.Deferred<UsageSummary, UsageReadError>>();

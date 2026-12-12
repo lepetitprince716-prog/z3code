@@ -99,7 +99,6 @@ apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts#runClaudeWorker z3c
 apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts#CodexAdapterV2.makeCodexAppServerSpawnCommand The Codex CLI path from the provider settings, wrapped in its agent scope, for `codex app-server`.
 apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts#CodexAdapterV2.open The Codex CLI path from the provider settings.
 apps/server/src/os-jank.ts#hydratePosixPath The user's login shell from SHELL, then the system's usual shells, to read PATH at startup.
-apps/server/src/os-jank.ts#readLoginShellVariables The user's login shell from SHELL, to read variables a CLI needs.
 apps/server/src/os-jank.ts#refreshPathFromLoginShell The user's login shell from SHELL, to read PATH again.
 apps/server/src/process/NonBlockingSpawner.ts#<module> The spawner behind every Effect command: it runs the command it is given, through /usr/bin/env or /bin/sh when the command asks for that.
 apps/server/src/process/PortScanner.ts#PortDiscovery.withWindowsProcessNames tasklist.exe from System32.

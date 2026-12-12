@@ -155,6 +155,7 @@ import {
 } from "./timelineViewport";
 import { useThreadFindPositionReader } from "./useThreadFindPositionReader";
 import { ThreadActivityAnnouncer } from "./ThreadActivityAnnouncer";
+import { TurnMetersLine } from "../meters/TurnMetersLine";
 import { useStableHandoffRuns, useIncrementalTimelineRows, useStableRows } from "./useTimelineRows";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useAtomValue } from "@effect/atom-react";
@@ -1925,9 +1926,15 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
           {row.changedFiles && turnHasChanges(row.changedFiles) ? (
             <TurnChangedFiles summary={row.changedFiles} />
           ) : null}
+          {row.showAssistantMeta ? <TimelineTurnMeters row={row} /> : null}
         </>
       ) : null}
-      {row.kind === "assistant-meta" ? <AssistantMetaTimelineRow row={row} /> : null}
+      {row.kind === "assistant-meta" ? (
+        <>
+          <AssistantMetaTimelineRow row={row} />
+          <TimelineTurnMeters row={row} />
+        </>
+      ) : null}
       {row.kind === "proposed-plan" ? <ProposedPlanTimelineRow row={row} /> : null}
       {row.kind === "sent-message" ? <SentMessageTimelineRow row={row} /> : null}
       {row.kind === "viewed-images" ? <ViewedImagesTimelineRow row={row} /> : null}
@@ -2155,6 +2162,24 @@ function AttemptFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "at
       </button>
       {loading ? <WorkHistorySkeleton /> : null}
     </div>
+  );
+}
+
+// The run's meta row carries its meters: on the answer, or after work that trails it.
+function TimelineTurnMeters({
+  row,
+}: {
+  row: Extract<TimelineRow, { kind: "message" } | { kind: "assistant-meta" }>;
+}) {
+  const ctx = use(TimelineRowCtx);
+  const runId = row.message.runId;
+  if (ctx.threadRef === null || runId === null) return null;
+  return (
+    <TurnMetersLine
+      environmentId={ctx.threadRef.environmentId}
+      threadId={row.projectedItem?.sourceThreadId ?? ctx.threadRef.threadId}
+      runId={runId}
+    />
   );
 }
 

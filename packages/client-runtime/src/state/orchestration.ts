@@ -2,11 +2,14 @@ import { msg } from "gt-i18n";
 import { translatableMessage } from "../errors/translatable.ts";
 import {
   ORCHESTRATION_V2_WS_METHODS,
+  WS_METHODS,
   type EnvironmentId,
   type ThreadId,
+  type ThreadMetersInput,
   type OrchestrationV2ThreadLinkMetadata,
   type OrchestrationV2GetTurnItemInput,
 } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
@@ -41,7 +44,7 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
     /** Re-checks `threadTitles` when one of their threads leaves the shell, and the archive on any removal. */
     readonly shellState?: (
       environmentId: EnvironmentId,
-    ) => Atom.Atom<Pick<EnvironmentShellState, "removedAt">>;
+    ) => Atom.Atom<Pick<EnvironmentShellState, "removedAt" | "snapshot">>;
   } = {},
 ) {
   const shellState = options.shellState;
@@ -58,6 +61,25 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
     staleTimeMs: Number.POSITIVE_INFINITY,
     idleTtlMs: 5 * 60_000,
   });
+  // A thread's meters change when one of its runs ends; the shell reports that without polling.
+  const refreshOnRunEnd = ({
+    environmentId,
+    input,
+  }: {
+    readonly environmentId: EnvironmentId;
+    readonly input: ThreadMetersInput;
+  }) => {
+    if (shellState === undefined) return undefined;
+    const state = shellState(environmentId);
+    return Atom.make((get) => {
+      const thread = Option.getOrUndefined(get(state).snapshot)?.threads.find(
+        (candidate) => candidate.id === input.threadId,
+      );
+      return thread?.latestRunCompletedAt == null
+        ? null
+        : DateTime.toEpochMillis(thread.latestRunCompletedAt);
+    });
+  };
   const refreshThreadLookup = ({
     environmentId,
     input,
@@ -177,6 +199,20 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
       staleTimeMs: 300_000,
       idleTtlMs: 300_000,
     }),
+    threadMeters: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:meters:thread",
+      tag: WS_METHODS.metersThread,
+      refreshTrigger: refreshOnRunEnd,
+    }),
+    // A settled run's meters never change, so each is read once.
+    runMeters: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:meters:run",
+      tag: WS_METHODS.metersThread,
+      staleTimeMs: Number.POSITIVE_INFINITY,
+      idleTtlMs: 5 * 60_000,
+      refreshTrigger: refreshOnRunEnd,
+      isFinal: (result) => result.settled,
+    }),
     // Mounted only while a subagent inspector is open; running children change between opens.
     nativeChildWork: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:orchestration:native-child-work",
@@ -191,6 +227,13 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
     forceStopThread: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:orchestration:force-stop-thread",
       tag: ORCHESTRATION_V2_WS_METHODS.forceStopThread,
+    }),
+    // Not cached here: each mount asks again, and the server answers repeats from its own cache.
+    reasoningTranslation: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:orchestration:reasoning-translation",
+      tag: ORCHESTRATION_V2_WS_METHODS.translateReasoning,
+      staleTimeMs: 0,
+      idleTtlMs: 0,
     }),
     turnItem: (target: {
       readonly environmentId: EnvironmentId;

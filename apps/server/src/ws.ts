@@ -3,6 +3,7 @@ import {
   GitCommandError,
   OrchestrationDispatchCommandError,
   TasksError,
+  TranslateReasoningError,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
@@ -230,11 +231,13 @@ import * as ProcessResourceMonitor from "./diagnostics/ProcessResourceMonitor.ts
 import * as ResourceTelemetry from "./resourceTelemetry/ResourceTelemetry.ts";
 import * as HostResources from "./resourceTelemetry/HostResources.ts";
 import * as UsageService from "./usage/UsageService.ts";
+import * as TurnMeters from "./meters/TurnMeters.ts";
 import * as NetworkDiagnostics from "./diagnostics/NetworkDiagnostics.ts";
 import * as TraceDiagnostics from "./diagnostics/TraceDiagnostics.ts";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as OtlpEndpointCheck from "./observability/OtlpEndpointCheck.ts";
 import * as TextGenerators from "./textGeneration/TextGenerators.ts";
+import * as ThinkingTranslation from "./textGeneration/ThinkingTranslation.ts";
 import * as PairingGrantStore from "./auth/PairingGrantStore.ts";
 import * as SessionStore from "./auth/SessionStore.ts";
 import { failEnvironmentAuthInvalid, failEnvironmentInternal } from "./auth/http.ts";
@@ -1716,6 +1719,7 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession)
       const terminalViewerId = (metadata: { readonly client: { readonly id: number } }) =>
         `${terminalViewerPrefix}:${metadata.client.id}`;
       const usage = yield* UsageService.UsageService;
+      const turnMeters = yield* TurnMeters.TurnMeters;
       const worktreeSetupTracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
       const agentSessionScanner = yield* AgentSessionScanner.AgentSessionScanner;
       const agentSessionImporter = yield* AgentSessionImporter.AgentSessionImporter;
@@ -1772,6 +1776,7 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession)
       const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
       const otlpEndpointCheck = yield* OtlpEndpointCheck.OtlpEndpointCheck;
       const textGenerators = yield* TextGenerators.TextGenerators;
+      const thinkingTranslation = yield* ThinkingTranslation.ThinkingTranslation;
       const bootstrapCredentials = yield* PairingGrantStore.PairingGrantStore;
       const sessions = yield* SessionStore.SessionStore;
       const processDiagnostics = yield* ProcessDiagnostics.ProcessDiagnostics;
@@ -2175,6 +2180,14 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession)
                   cause,
                 }),
             ),
+          ),
+        // Reads the item as the timeline does, so only a thinking block the caller can see is sent.
+        [ORCHESTRATION_V2_WS_METHODS.translateReasoning]: ({ threadId, itemId, ...request }) =>
+          threadManagement.getTurnItem({ threadId, itemId }).pipe(
+            Effect.mapError(
+              () => new TranslateReasoningError({ detail: "Couldn't read this thinking block." }),
+            ),
+            Effect.flatMap(({ item }) => thinkingTranslation.translate({ ...request, item })),
           ),
         [ORCHESTRATION_V2_WS_METHODS.searchThread]: (input) =>
           resolveSearchThreadInput(input).pipe(
@@ -2723,6 +2736,8 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession)
         [WS_METHODS.serverGetResourceTelemetryHistory]: (input) =>
           resourceTelemetry.readHistory(input),
         [WS_METHODS.serverGetUsageSummary]: (input) => usage.readSummary(input),
+        [WS_METHODS.metersThread]: (input) => turnMeters.readThread(input),
+        [WS_METHODS.metersDaily]: (input) => turnMeters.readDaily(input),
         [WS_METHODS.serverRetryResourceTelemetry]: (_input) => resourceTelemetry.retry,
         [WS_METHODS.serverCheckOtlpEndpoint]: (input) => otlpEndpointCheck.check(input),
         [WS_METHODS.serverListTextGeneratorModels]: (input) => textGenerators.listModels(input),

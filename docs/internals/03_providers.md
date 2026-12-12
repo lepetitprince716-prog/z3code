@@ -102,5 +102,10 @@ Traps that have broken multiple adapters:
   settle open tool calls, subagents, and pending requests.
 - **Usage limits.** Classify quota/rate-limit errors as `usage_limit` (with reset time when
   available) rather than generic failures.
+- **Meter timestamps.** Turn meters ([`TurnMeters.ts`](../../apps/server/src/meters/TurnMeters.ts))
+  read time to first token and output speed from the provider turn's `startedAt` and the root model
+  items' times. Stamp a streamed item's `startedAt` when its first delta arrives and `completedAt`
+  when its last one does, report `turnTokenUsage` with input that includes cache reads and writes,
+  and mark a local command's turn `localCommand`.
 - **Symlinked workspaces.** Test symlinked paths (such as macOS `/tmp`); providers that compare
   canonical paths break if cwd handling disagrees.
