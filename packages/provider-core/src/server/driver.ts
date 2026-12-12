@@ -53,7 +53,8 @@ export interface ProviderInstance {
   ) => Effect.Effect<ReadonlyArray<ProviderRuntimeModeLimit>>;
   readonly invalidateCaches?: Effect.Effect<void>;
   readonly orchestrationAdapter: ProviderAdapter.ProviderAdapterV2["Service"];
-  readonly textGeneration: ProviderTextGeneration;
+  /** Absent when the CLI cannot run a helper without its MCP servers, plugins and skills. */
+  readonly textGeneration?: ProviderTextGeneration;
   readonly acpSessionManagement?: {
     readonly listSessions: (input: {
       readonly cwd: string;

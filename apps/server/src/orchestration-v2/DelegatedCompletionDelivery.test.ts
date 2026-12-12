@@ -98,7 +98,6 @@ const providerInstance = {
   enabled: true,
   snapshot: { getSnapshot: Effect.succeed({}) } as unknown as ProviderInstance["snapshot"],
   orchestrationAdapter,
-  textGeneration: {} as ProviderInstance["textGeneration"],
 } satisfies ProviderInstance;
 
 const layerTestProviderInstanceRegistry = Layer.merge(

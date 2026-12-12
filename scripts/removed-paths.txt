@@ -505,6 +505,8 @@ apps/server/src/telemetry/ProviderDimensions.ts
 apps/server/src/telemetry/ProviderUsageAnalytics.test.ts
 apps/server/src/telemetry/ProviderUsageAnalytics.ts
 apps/server/src/testUtils/managedServiceEnv.setup.ts
+apps/server/src/textGeneration/OpenCode2TextGeneration.fixture.ts
+apps/server/src/textGeneration/OpenCode2TextGeneration.test.ts
 apps/server/src/textGeneration/TextGenerationPresets.ts
 apps/server/src/textGeneration/ThreadTitleLinks.test.ts
 apps/server/src/textGeneration/ThreadTitleLinks.ts
@@ -1369,6 +1371,7 @@ packages/provider-acp-registry/src/server/auth.test.ts
 packages/provider-acp-registry/src/server/auth.ts
 packages/provider-acp-registry/src/server/authenticationState.test.ts
 packages/provider-acp-registry/src/server/authenticationState.ts
+packages/provider-acp-registry/src/server/textGeneration.ts
 packages/provider-core/src/server/ProviderLatestVersions.test.ts
 packages/provider-core/src/server/ProviderLatestVersions.ts
 packages/provider-core/src/server/auth.ts
@@ -1387,9 +1390,12 @@ packages/provider-muse/
 packages/provider-opencode/src/server/openCode2Catalog.test.ts
 packages/provider-opencode/src/server/openCode2Catalog.ts
 packages/provider-opencode/src/server/probeResponses.fixture.ts
+packages/provider-opencode/src/server/textGeneration.test.ts
+packages/provider-opencode/src/server/textGeneration.ts
 packages/provider-opencode/src/server/usageLimits.ts
 packages/provider-opencode/src/server/v2/OpenCode2Service.test.ts
 packages/provider-opencode/src/server/v2/OpenCode2Service.ts
+packages/provider-opencode/src/server/v2/textGeneration.ts
 packages/provider-opencode/src/server/v2/usageLimits.ts
 packages/secret-provider-core/
 packages/secret-provider-definitions/

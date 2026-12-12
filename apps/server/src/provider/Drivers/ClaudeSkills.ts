@@ -809,6 +809,16 @@ const resolveClaudeConfigDirPath = Effect.fn("resolveClaudeConfigDirPath")(funct
   return path.join(home, ".claude");
 });
 
+export const readClaudePluginSettings = Effect.fn("readClaudePluginSettings")(function* (
+  config: Pick<ClaudeSettings, "homePath">,
+  cwd: string,
+  environment: NodeJS.ProcessEnv,
+) {
+  const configDirPath = yield* resolveClaudeConfigDirPath(config, environment, cwd);
+  const { enabledPlugins } = yield* readSkillSettings(configDirPath, cwd, environment);
+  return enabledPlugins;
+});
+
 const SettingsEnv = Schema.Struct({
   ANTHROPIC_BASE_URL: Schema.optional(Schema.String),
   CLAUDE_CODE_PLUGIN_DIRS: Schema.optional(Schema.String),

@@ -4,6 +4,7 @@ import {
   ProviderDriverKind,
   type ModelSelection,
   type ServerProvider,
+  TextGenerationError,
 } from "@t3tools/contracts";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
@@ -11,6 +12,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
@@ -374,12 +376,14 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
     ),
   );
 
-  it.effect("keeps user hooks off over launch args that turn them on", () =>
+  it.effect("keeps hooks, skills, project instructions and web search out of title runs", () =>
     withFakeCodexEnv(
       {
         output: JSON.stringify({ title: "Hookless title" }),
-        launchArgs: "--config features.hooks=true --enable hooks",
-        requireArg: "--config features.codex_hooks=false --config features.hooks=false",
+        launchArgs:
+          "--config features.hooks=true --enable hooks --config skills.include_instructions=true",
+        requireArg:
+          '--config features.codex_hooks=false --config features.hooks=false --config skills.include_instructions=false --config project_doc_max_bytes=0 --config web_search="disabled"',
         forbidArg: "--enable",
       },
       (textGeneration) =>
@@ -454,6 +458,7 @@ const PREFLIGHT_PRIMARY_STATES = [
   "disabled",
   "disabled, thread default model cannot generate text",
   "disabled, fallback disabled for project",
+  "no isolated helper, fallback disabled for project",
 ] as const;
 
 it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (primaryState) =>
@@ -498,7 +503,9 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
         ...(primaryState === "signed out, fallback failed" && instanceId === fallback
           ? { status: "error", auth: { status: "unknown" } }
           : {}),
-        ...(primaryState === "cannot generate text" && instanceId === primary
+        ...((primaryState === "cannot generate text" ||
+          primaryState.startsWith("no isolated helper")) &&
+        instanceId === primary
           ? { supportsTextGeneration: false }
           : {}),
         ...(primaryState === "model cannot generate text" && instanceId === primary
@@ -549,13 +556,17 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
         enabled: true,
         snapshot: { getSnapshot: Effect.succeed(snapshot) } as ProviderInstance["snapshot"],
         orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
-        textGeneration: TextGeneration.TextGeneration.of({
-          generateThreadTitle: (input) =>
-            Effect.sync(() => {
-              calls.push(input.modelSelection);
-              return { title: "Generated title" };
+        ...(primaryState.startsWith("no isolated helper") && instanceId === primary
+          ? {}
+          : {
+              textGeneration: TextGeneration.TextGeneration.of({
+                generateThreadTitle: (input) =>
+                  Effect.sync(() => {
+                    calls.push(input.modelSelection);
+                    return { title: "Generated title" };
+                  }),
+              }),
             }),
-        }),
       };
     });
     const service = yield* TextGeneration.make.pipe(
@@ -597,6 +608,14 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
         projectId,
       })
       .pipe(Effect.exit);
+    if (primaryState === "no isolated helper, fallback disabled for project") {
+      expect(Exit.isFailure(generated) ? Cause.squash(generated.cause) : generated).toMatchObject({
+        _tag: "TextGenerationError",
+        detail: expect.stringContaining("without loading its MCP servers and plugins"),
+      });
+      expect(calls).toEqual([]);
+      return;
+    }
     if (primaryState === "disabled, fallback disabled for project") {
       expect(Exit.isFailure(generated)).toBe(true);
       expect(calls).toEqual([]);
@@ -618,5 +637,141 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
             }
           : threadDefault,
     ]);
+  }),
+);
+
+const readyInstance = (
+  instanceId: ProviderInstanceId,
+  generateThreadTitle: TextGeneration.TextGeneration["Service"]["generateThreadTitle"],
+): ProviderInstance => {
+  const driverKind = ProviderDriverKind.make("codex");
+  const snapshot: ServerProvider = {
+    instanceId,
+    driver: driverKind,
+    enabled: true,
+    installed: true,
+    status: "ready",
+    auth: { status: "authenticated" },
+    version: null,
+    checkedAt: "1970-01-01T00:00:00Z",
+    models: [],
+    slashCommands: [],
+    skills: [],
+  };
+  return {
+    instanceId,
+    driverKind,
+    continuationIdentity: { driverKind, continuationKey: instanceId },
+    displayName: undefined,
+    enabled: true,
+    snapshot: { getSnapshot: Effect.succeed(snapshot) } as ProviderInstance["snapshot"],
+    orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
+    textGeneration: TextGeneration.TextGeneration.of({ generateThreadTitle }),
+  };
+};
+
+const makeRoutingService = (
+  instances: ReadonlyArray<ProviderInstance>,
+  runner: TextGenerators.TextGenerators["Service"]["runner"] = () => Effect.undefined,
+) =>
+  TextGeneration.make.pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
+          listInstances: Effect.succeed(instances),
+          getInstance: (id) =>
+            Effect.succeed(instances.find((instance) => instance.instanceId === id)),
+        }),
+        ServerSettings.layerTest(),
+        Layer.mock(TextGenerators.TextGenerators)({ runner }),
+      ),
+    ),
+  );
+
+it.effect("runs one agent CLI helper at a time", () =>
+  Effect.gen(function* () {
+    const started: string[] = [];
+    const interrupted: string[] = [];
+    let active = 0;
+    let maxActive = 0;
+    const firstStarted = yield* Deferred.make<void>();
+    const lastStarted = yield* Deferred.make<void>();
+    const release = yield* Deferred.make<void>();
+    const generate: TextGeneration.TextGeneration["Service"]["generateThreadTitle"] = (input) =>
+      Effect.gen(function* () {
+        started.push(input.message);
+        active += 1;
+        maxActive = Math.max(maxActive, active);
+        yield* Deferred.succeed(input.message === "first" ? firstStarted : lastStarted, undefined);
+        yield* Deferred.await(release);
+        return { title: input.message };
+      }).pipe(
+        Effect.onInterrupt(() => Effect.sync(() => interrupted.push(input.message))),
+        Effect.ensuring(Effect.sync(() => (active -= 1))),
+      );
+    const codex = ProviderInstanceId.make("codex");
+    const claude = ProviderInstanceId.make("claude_work");
+    const service = yield* makeRoutingService([
+      readyInstance(codex, generate),
+      readyInstance(claude, generate),
+    ]);
+    const title = (message: string, instanceId: ProviderInstanceId) =>
+      service
+        .generateThreadTitle({ cwd: "/tmp", message, modelSelection: { instanceId, model: "m" } })
+        .pipe(Effect.forkChild);
+
+    const first = yield* title("first", codex);
+    yield* Deferred.await(firstStarted);
+    const waiting = yield* title("waiting", claude);
+    const last = yield* title("last", codex);
+    yield* Effect.yieldNow;
+    yield* Fiber.interrupt(waiting);
+    yield* Fiber.interrupt(first);
+    yield* Deferred.await(lastStarted);
+    yield* Deferred.succeed(release, undefined);
+
+    expect(yield* Fiber.join(last)).toEqual({ title: "last" });
+    expect(started).toEqual(["first", "last"]);
+    expect(interrupted).toEqual(["first"]);
+    expect(maxActive).toBe(1);
+  }),
+);
+
+it.effect("starts no agent CLI when the text generator fails", () =>
+  Effect.gen(function* () {
+    const calls: string[] = [];
+    const router = ProviderInstanceId.make("router");
+    const service = yield* makeRoutingService(
+      [
+        readyInstance(ProviderInstanceId.make("codex"), (input) =>
+          Effect.sync(() => {
+            calls.push(input.message);
+            return { title: "CLI title" };
+          }),
+        ),
+      ],
+      (id) =>
+        Effect.succeed(
+          id === router
+            ? (request) =>
+                Effect.fail(
+                  new TextGenerationError({
+                    operation: request.operation,
+                    detail: "The text generator is unreachable.",
+                  }),
+                )
+            : undefined,
+        ),
+    );
+    const failure = yield* service
+      .generateThreadTitle({
+        cwd: "/tmp",
+        message: "hello",
+        modelSelection: { instanceId: router, model: "some/model" },
+      })
+      .pipe(Effect.flip);
+
+    expect(failure.detail).toBe("The text generator is unreachable.");
+    expect(calls).toEqual([]);
   }),
 );

@@ -308,7 +308,7 @@ describe("acpRegistrySnapshotReadiness", () => {
     });
 
     expect(snapshot.auth).toEqual({ status: "unknown" });
-    expect(snapshot.supportsTextGeneration).toBeUndefined();
+    expect(snapshot.supportsTextGeneration).toBe(false);
     expect(
       snapshot.models.map(({ slug, name, isCustom, isDefault }) => ({
         slug,

@@ -43,6 +43,7 @@ import {
 } from "@t3tools/provider-core/server/driver";
 import { withInstanceIdentity } from "@t3tools/provider-core/server/instanceIdentity";
 import {
+  hasClaudeManagedMcpConfig,
   makeClaudeContinuationGroupKey,
   mergeClaudeProcessEnvironment,
   resolveClaudeHomePath,
@@ -111,8 +112,11 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       accentColor,
       continuationGroupKey,
     });
+    // Title runs refuse to start alongside an administrator's managed MCP servers.
+    const managedMcpConfig = yield* hasClaudeManagedMcpConfig();
     const stampIdentity = (provider: Parameters<typeof stampInstanceIdentity>[0]) => ({
       ...stampInstanceIdentity(provider),
+      ...(managedMcpConfig ? { supportsTextGeneration: false } : {}),
     });
 
     // The SDK's user source is the host's home, not a custom one; same rule as the adapter.

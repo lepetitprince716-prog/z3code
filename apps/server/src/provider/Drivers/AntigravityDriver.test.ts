@@ -352,8 +352,8 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
   it.effect.skipIf(windowsHost)("limits form capabilities to chat", () =>
     Effect.gen(function* () {
       const h = yield* makeHarness();
-      yield* h.instance.textGeneration
-        .generateThreadTitle({
+      yield* h.instance
+        .textGeneration!.generateThreadTitle({
           cwd: h.profileDirectory,
           message: "Name this thread",
           modelSelection: { instanceId: h.instance.instanceId, model: "gemini-test-low" },
