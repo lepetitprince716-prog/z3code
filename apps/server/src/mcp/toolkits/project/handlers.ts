@@ -231,6 +231,7 @@ const launchesThread = McpToolAccess.startsThreads(
         card &&
         (!linkOrigin ||
           card.to.environmentId !== scope.environmentId ||
+          card.to.projectId !== input.projectId ||
           card.from.environmentId !== input.delegatedFrom?.environmentId ||
           card.from.threadId !== input.delegatedFrom.threadId)
       ) {
@@ -239,13 +240,15 @@ const launchesThread = McpToolAccess.startsThreads(
           message: "This card does not name the linked sender and destination.",
         });
       }
-      // A retry with the same key replays the first launch: the ids derive
-      // from the caller and the key, and the launch service replays a
-      // command it already accepted.
+      // A card can be re-sent after a restart under a new transport request id.
+      const launchKey = card?.id ?? input.clientRequestId;
       const commandId =
-        input.clientRequestId === undefined
+        launchKey === undefined
           ? yield* newCommandId()
-          : yield* launchCommandId(scope.requestNamespace, input.clientRequestId);
+          : yield* launchCommandId(
+              card ? `card:${scope.requestNamespace}` : scope.requestNamespace,
+              launchKey,
+            );
       const threadId = ThreadId.make(commandId);
       const messageId = MessageId.make(commandId);
       const attachments = input.attachments ?? [];
@@ -297,7 +300,7 @@ const launchesThread = McpToolAccess.startsThreads(
       // with and skips the checks only a new launch needs, which the project
       // may no longer pass, such as a base branch deleted since.
       const launched =
-        input.clientRequestId === undefined
+        launchKey === undefined
           ? null
           : yield* context.threads.getThreadShell(threadId).pipe(Effect.mapError(unavailable));
       const launchedModel =

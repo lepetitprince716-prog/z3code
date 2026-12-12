@@ -4,6 +4,7 @@ import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import { expect, it } from "@effect/vitest";
 import {
   EnvironmentId,
+  HandoffCard,
   ProjectId,
   ProviderInstanceId,
   ProviderDriverKind,
@@ -22,6 +23,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import * as DocumentText from "../../../provider/DocumentText.ts";
@@ -38,6 +40,8 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as ProjectHandlers from "./handlers.ts";
 import { ProjectToolkit } from "./tools.ts";
+
+const encodeCard = Schema.encodeSync(Schema.fromJsonString(HandoffCard));
 
 const clientLaunchHarness = (input: {
   readonly runtimeModeCeiling: RuntimeMode;
@@ -116,6 +120,7 @@ const clientLaunchHarness = (input: {
       capabilities: new Set(["orchestration" as const]),
     }),
     Layer.mock(ThreadManagement.ThreadManagementService)({
+      dispatch: () => Effect.succeed({ sequence: 1, storedEvents: [] }),
       // A thread exists once a launch started it.
       getThreadShell: (threadId) => {
         if (threadId === input.callerThread?.id) return Effect.succeed(input.callerThread);
@@ -608,6 +613,58 @@ it.effect("a launch retried with the same clientRequestId replays the first one"
     expect(ids[2]).not.toEqual(ids[0]);
     // Without a key every launch is new.
     expect(ids[3]).not.toEqual(ids[4]);
+  }),
+);
+
+it.effect("a linked launch replays a card across transport retries, not across cards", () =>
+  Effect.gen(function* () {
+    const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+    const { projectId, dependencies } = clientLaunchHarness({
+      runtimeModeCeiling: "auto",
+      linked: true,
+      launched,
+    });
+    const toolkit = yield* ProjectToolkit.pipe(
+      Effect.provide(
+        McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(Layer.provide(dependencies)),
+      ),
+    );
+    const delegatedFrom = {
+      environmentId: EnvironmentId.make("source"),
+      threadId: ThreadId.make("thread"),
+      title: "Review",
+    };
+    const launch = (id: string, clientRequestId: string) =>
+      toolkit
+        .handle("t3_thread_launch", {
+          title: "Review",
+          projectId,
+          message: "Check the release",
+          clientRequestId,
+          delegatedFrom,
+          workstationCard: encodeCard({
+            id,
+            kind: "dispatch",
+            createdAt: "2026-01-01T00:00:00.000Z",
+            from: {
+              environmentId: delegatedFrom.environmentId,
+              threadId: delegatedFrom.threadId,
+              providerInstanceId: ProviderInstanceId.make("codex"),
+              model: "review",
+            },
+            to: { environmentId: EnvironmentId.make("environment"), projectId },
+            brief: { goal: "Check the release" },
+          }),
+        })
+        .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies));
+    const attempt = yield* launch("first", "attempt-1");
+    expect(attempt.at(-1)?.result).toMatchObject({ projectId });
+    yield* launch("first", "attempt-2");
+    yield* launch("second", "attempt-2");
+    const ids = launched.map((launch) => launch.threadId);
+    expect(ids).toHaveLength(3);
+    expect(ids[0]).toEqual(ids[1]);
+    expect(ids[2]).not.toEqual(ids[1]);
   }),
 );
 
