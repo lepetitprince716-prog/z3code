@@ -20,7 +20,6 @@ import { parsePacketCounts, ruleset, TABLE } from "./nft.ts";
 import { readRecords } from "./records.ts";
 import { judge, type NamespaceEvidence, selfTestFailures } from "./verdict.ts";
 
-const NAMESPACE = `egress-check-${process.pid}`;
 const INTERFACE = "egress0";
 const PROXY_PORT = 3128;
 const PROXY_URL = `http://127.0.0.1:${PROXY_PORT}`;
@@ -41,6 +40,7 @@ if (!values["no-namespace"] && platform !== "linux") {
 
 const here = import.meta.dirname;
 const work = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "egress-check-"));
+const NAMESPACE = NodePath.basename(work);
 
 const report = (failures: ReadonlyArray<string>, result: DriveResult) => {
   if (failures.length === 0) {
@@ -51,7 +51,12 @@ const report = (failures: ReadonlyArray<string>, result: DriveResult) => {
   for (const failure of failures) console.error(`- ${failure}\n`);
   const log = NodeFS.readFileSync(result.serverLog, "utf8").split("\n");
   console.error(`Last ${SERVER_LOG_TAIL} lines of the server log:`);
-  console.error(log.slice(-SERVER_LOG_TAIL).join("\n"));
+  console.error(
+    log
+      .filter((line) => !/Token:|\/pair#|[█▀▄]/.test(line))
+      .slice(-SERVER_LOG_TAIL)
+      .join("\n"),
+  );
   return 1;
 };
 
@@ -74,18 +79,19 @@ const sudo = (...args: Array<string>) => {
   });
 };
 
-// Runs node as the invoking user inside the namespace. sudo resets the environment, so `env`
-// sets exactly what the process gets.
+// Switching users through a login session inside the namespace can itself cause a DNS lookup.
 const asUser = (env: Readonly<Record<string, string>>, ...args: Array<string>) => [
   "ip",
   "netns",
   "exec",
   NAMESPACE,
-  "sudo",
-  "-u",
-  NodeOS.userInfo().username,
+  "setpriv",
+  `--reuid=${NodeOS.userInfo().uid}`,
+  `--regid=${NodeOS.userInfo().gid}`,
+  "--clear-groups",
   "--",
   "env",
+  "-i",
   ...Object.entries(env).map(([name, value]) => `${name}=${value}`),
   process.execPath,
   ...args,
@@ -126,9 +132,12 @@ const startSink = async (name: string, args: Array<string>) => {
   );
   return {
     stop: async () => {
-      if (child.exitCode !== null) return;
+      if (child.exitCode !== null || child.signalCode !== null) {
+        throw new Error(`the ${name} stopped before the test finished`);
+      }
       child.stdin.end();
-      await withDeadline(exited, 10, `stopping the ${name}`);
+      const code = await withDeadline(exited, 10, `stopping the ${name}`);
+      if (code !== 0) throw new Error(`the ${name} exited with code ${code}`);
     },
   };
 };
@@ -140,7 +149,9 @@ const runUser = (what: string, seconds: number, args: Array<string>) => {
     new Promise<number | null>((resolve) => child.once("exit", resolve)),
     seconds,
     what,
-  );
+  ).finally(() => {
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
+  });
 };
 
 const readEvidence = (dnsRecords: string, proxyRecords: string): NamespaceEvidence => ({
@@ -162,8 +173,8 @@ const runInNamespace = async () => {
   NodeFS.writeFileSync(rules, ruleset());
   NodeFS.writeFileSync(resolvConf, "nameserver 127.0.0.1\n");
   const sinks: Array<{ stop: () => Promise<void> }> = [];
+  sudo("ip", "netns", "add", NAMESPACE);
   try {
-    sudo("ip", "netns", "add", NAMESPACE);
     sudo("ip", "-n", NAMESPACE, "link", "set", "lo", "up");
     sudo("ip", "-n", NAMESPACE, "link", "add", INTERFACE, "type", "dummy");
     // Before the interface comes up, so the kernel's first ICMPv6 lands in its own counter.
@@ -198,11 +209,12 @@ const runInNamespace = async () => {
       ),
     );
 
-    await runUser(
+    const selfTestExit = await runUser(
       "the self-test client",
       30,
       asUser({ ...userEnv, ...serverEnv }, NodePath.join(here, "self-test-client.ts")),
     );
+    if (selfTestExit !== 0) throw new Error(`probe self-test exited with code ${selfTestExit}`);
     const selfTest = selfTestFailures(readEvidence(dnsRecords, proxyRecords));
     if (selfTest.length > 0) {
       console.error(
@@ -237,7 +249,7 @@ const runInNamespace = async () => {
     }
     const result = JSON.parse(NodeFS.readFileSync(resultFile, "utf8")) as DriveResult;
     // Stopping the proxy listener records connections still open.
-    for (const sink of sinks.splice(0)) await sink.stop();
+    await Promise.all(sinks.splice(0).map((sink) => sink.stop()));
     const evidence = readEvidence(dnsRecords, proxyRecords);
     console.log(
       `egress-check: the kernel's own neighbour discovery and multicast listener reports: ${evidence.packets.kernelIcmpv6} packet(s), not judged`,
@@ -250,6 +262,7 @@ const runInNamespace = async () => {
       }),
       result,
     );
+    if (driverExit !== 0) throw new Error(`the driver exited with code ${driverExit}`);
   } finally {
     for (const sink of sinks)
       await sink.stop().catch((error: Error) => console.error(error.message));
@@ -257,8 +270,7 @@ const runInNamespace = async () => {
   }
 };
 
-// Each command runs even when one before it fails. Whatever still runs in the namespace (a step
-// that timed out, a process the server left behind) was started by this run and is killed.
+// Each command runs even when one before it fails. A leaked process fails the check.
 const cleanUp = () => {
   const attempt = (run: () => void) => {
     try {
@@ -271,11 +283,13 @@ const cleanUp = () => {
   attempt(() => {
     const leftover = sudo("ip", "netns", "pids", NAMESPACE).split("\n").filter(Boolean);
     if (leftover.length === 0) return;
-    console.log(`egress-check: killing ${leftover.length} process(es) left in the namespace`);
-    sudo("kill", "-KILL", ...leftover);
+    throw new Error(`${leftover.length} process(es) left in the namespace`);
   });
   attempt(() => sudo("ip", "netns", "delete", NAMESPACE));
-  attempt(() => sudo("rm", "-r", "-f", `/etc/netns/${NAMESPACE}`));
+  const config = `/etc/netns/${NAMESPACE}`;
+  if (NodeFS.existsSync(`${config}/resolv.conf`))
+    attempt(() => sudo("unlink", `${config}/resolv.conf`));
+  if (NodeFS.existsSync(config)) attempt(() => sudo("rmdir", config));
 };
 
 try {
