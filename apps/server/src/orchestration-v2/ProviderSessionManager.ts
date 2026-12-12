@@ -1945,14 +1945,21 @@ export const layerWithOptions = (
               (entry) =>
                 entry.runtime.providerSessionId === owner && entry.attachedThreadIds.size === 1,
             );
-            for (const { pid, pgid, startTime, name, residentBytes } of group.processes) {
+            for (const {
+              pid,
+              pgid,
+              startTime,
+              name,
+              residentBytes,
+              outsideGroup,
+            } of group.processes) {
               processes.push({
                 pid,
                 startTime,
                 name,
                 residentBytes,
-                leader: pid === pgid,
-                canStop: exclusive && pid !== pgid,
+                leader: !outsideGroup && pid === pgid,
+                canStop: !outsideGroup && exclusive && pid !== pgid,
               });
             }
             processCount += group.processCount;
