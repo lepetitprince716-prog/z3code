@@ -161,6 +161,27 @@ describe("Jobs", () => {
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 
+  it.effect("shows only the end of the requested thread's log, on a character boundary", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { jobs } = yield* startServer({
+        directory: yield* tempDirectory,
+        machine: yield* makeMachine,
+        threads: (yield* makeThreads).layer,
+      });
+      const job = yield* jobs.start({ threadId, command: "make", cwd: "/work" });
+      const ref = { threadId, jobId: job.id };
+      yield* fs.writeFileString(job.logFile, "");
+      expect(yield* jobs.readLog(ref)).toEqual({ text: "", truncated: false });
+      const tail = "a".repeat(64 * 1024 - 1);
+      yield* fs.writeFileString(job.logFile, `start界${tail}`);
+      expect(yield* jobs.readLog(ref)).toEqual({ text: tail, truncated: true });
+      expect(yield* Effect.flip(jobs.readLog({ ...ref, threadId: otherThreadId }))).toMatchObject({
+        _tag: "JobError",
+      });
+    }).pipe(Effect.scoped, Effect.provide(layer)),
+  );
+
   it.effect("finds jobs again after a restart by boot, pid and start time", () =>
     Effect.gen(function* () {
       const directory = yield* tempDirectory;

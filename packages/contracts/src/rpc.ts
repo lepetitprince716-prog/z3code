@@ -215,7 +215,7 @@ import {
   ResourceTelemetrySnapshot,
 } from "./resourceTelemetry.ts";
 import { UsageReadError, UsageSummary, UsageSummaryInput } from "./usage.ts";
-import { Job, JobError, JobListInput, JobStopInput } from "./jobs.ts";
+import { Job, JobError, JobListInput, JobLog, JobRef } from "./jobs.ts";
 import {
   DailyTurnMeters,
   DailyTurnMetersInput,
@@ -345,6 +345,7 @@ export const WS_METHODS = {
   browserReadTaskSpace: "browser.readTaskSpace",
   browserOpenUrl: "browser.openUrl",
   jobsList: "jobs.list",
+  jobsReadLog: "jobs.readLog",
   jobsStop: "jobs.stop",
   serverUpsertKeybinding: "server.upsertKeybinding",
   serverRemoveKeybinding: "server.removeKeybinding",
@@ -376,6 +377,8 @@ export const WS_METHODS = {
   sessionStopProcess: "session.stopProcess",
   sessionPreviewFreeMemory: "session.previewFreeMemory",
   sessionFreeMemory: "session.freeMemory",
+  serverLidSleep: "server.lidSleep",
+  serverSetLidSleep: "server.setLidSleep",
   serverReportClientActivity: "server.reportClientActivity",
   serverGetUsageSummary: "server.getUsageSummary",
 
@@ -501,9 +504,15 @@ const WsJobsListRpc = Rpc.make(WS_METHODS.jobsList, {
   error: EnvironmentAuthorizationError,
 });
 
+const WsJobsReadLogRpc = Rpc.make(WS_METHODS.jobsReadLog, {
+  payload: JobRef,
+  success: JobLog,
+  error: Schema.Union([JobError, EnvironmentAuthorizationError]),
+});
+
 /** Stops a job of the thread for the user, only while it is still the process it started. */
 const WsJobsStopRpc = Rpc.make(WS_METHODS.jobsStop, {
-  payload: JobStopInput,
+  payload: JobRef,
   success: Job,
   error: Schema.Union([JobError, EnvironmentAuthorizationError]),
 });
@@ -701,6 +710,17 @@ const WsSessionStopProcessRpc = Rpc.make(WS_METHODS.sessionStopProcess, {
   success: Schema.Boolean,
   error: EnvironmentAuthorizationError,
 });
+const WsServerLidSleepRpc = Rpc.make(WS_METHODS.serverLidSleep, {
+  payload: Schema.Struct({}),
+  success: Schema.Struct({ enabled: Schema.NullOr(Schema.Boolean), canChange: Schema.Boolean }),
+  error: EnvironmentAuthorizationError,
+});
+const WsServerSetLidSleepRpc = Rpc.make(WS_METHODS.serverSetLidSleep, {
+  payload: Schema.Struct({ enabled: Schema.Boolean }),
+  success: Schema.Boolean,
+  error: EnvironmentAuthorizationError,
+});
+
 const WsSessionPreviewFreeMemoryRpc = Rpc.make(WS_METHODS.sessionPreviewFreeMemory, {
   payload: Schema.Struct({}),
   success: FreeMemoryPlan,
@@ -1438,6 +1458,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsBrowserReadTaskSpaceRpc,
   WsBrowserOpenUrlRpc,
   WsJobsListRpc,
+  WsJobsReadLogRpc,
   WsJobsStopRpc,
   WsServerGetTraceDiagnosticsRpc,
   WsServerGetProcessDiagnosticsRpc,
@@ -1455,6 +1476,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsSessionStopProcessRpc,
   WsSessionPreviewFreeMemoryRpc,
   WsSessionFreeMemoryRpc,
+  WsServerLidSleepRpc,
+  WsServerSetLidSleepRpc,
   WsScheduledTasksSubscribeRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,

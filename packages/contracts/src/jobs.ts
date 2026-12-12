@@ -31,8 +31,11 @@ export type Job = typeof Job.Type;
 export const JobListInput = Schema.Struct({ threadId: ThreadId });
 export type JobListInput = typeof JobListInput.Type;
 
-export const JobStopInput = Schema.Struct({ threadId: ThreadId, jobId: JobId });
-export type JobStopInput = typeof JobStopInput.Type;
+export const JobRef = Schema.Struct({ threadId: ThreadId, jobId: JobId });
+export type JobRef = typeof JobRef.Type;
+
+export const JobLog = Schema.Struct({ text: Schema.String, truncated: Schema.Boolean });
+export type JobLog = typeof JobLog.Type;
 
 export class JobError extends Schema.TaggedError<JobError>()("JobError", {
   message: Schema.String,

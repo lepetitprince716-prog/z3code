@@ -945,6 +945,11 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.jobsList,
       idleTtlMs: 0,
     }),
+    jobLog: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:job-log",
+      tag: WS_METHODS.jobsReadLog,
+      idleTtlMs: 0,
+    }),
     stopJob: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:stop-job",
       tag: WS_METHODS.jobsStop,
@@ -1263,6 +1268,16 @@ export function createServerEnvironmentAtoms<R, E>(
     previewFreeMemory: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:preview-free-memory",
       tag: WS_METHODS.sessionPreviewFreeMemory,
+    }),
+    lidSleep: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:lid-sleep",
+      tag: WS_METHODS.serverLidSleep,
+      idleTtlMs: 0,
+    }),
+    setLidSleep: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:set-lid-sleep",
+      tag: WS_METHODS.serverSetLidSleep,
+      concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
     }),
     freeMemory: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:free-memory",

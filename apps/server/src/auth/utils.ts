@@ -171,6 +171,11 @@ function resolveClientIpAddress(request: HttpServerRequest.HttpServerRequest): s
   return forwarded && NodeNet.isIP(forwarded) !== 0 ? forwarded : peer;
 }
 
+export function isLocalClient(request: HttpServerRequest.HttpServerRequest): boolean {
+  const address = resolveClientIpAddress(request);
+  return address !== undefined && isLoopbackIpAddress(address);
+}
+
 export function deriveAuthClientMetadata(input: {
   readonly request: HttpServerRequest.HttpServerRequest;
   readonly presented?: AuthClientPresentationMetadata;

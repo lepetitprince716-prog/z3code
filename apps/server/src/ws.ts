@@ -227,6 +227,8 @@ import * as DefectReporter from "./observability/DefectReporter.ts";
 import * as EventLoopMonitor from "./observability/EventLoopMonitor.ts";
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
+import { isLocalClient } from "./auth/utils.ts";
+import { LidSleep } from "./background/LidSleep.ts";
 import * as RpcAuthorization from "./auth/RpcAuthorization.ts";
 import { RpcInstrumentation, rpcInstrumentationLayer } from "./observability/RpcInstrumentation.ts";
 import * as ProcessDiagnostics from "./diagnostics/ProcessDiagnostics.ts";
@@ -1686,7 +1688,7 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
   },
 );
 
-export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession) =>
+export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession, local = false) =>
   Layer.effectContext(
     Effect.gen(function* () {
       const currentSessionId = currentSession.sessionId;
@@ -1710,6 +1712,7 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession)
 
       const browser = yield* BrowserBackend.BrowserBackend;
       const jobs = yield* Jobs.Jobs;
+      const lidSleep = yield* LidSleep;
       const agentMcpServers = yield* AgentMcpServers.AgentMcpServers;
       const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
       const commandOutputHub = yield* CommandOutputHub.CommandOutputHub;
@@ -2662,6 +2665,7 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession)
         [WS_METHODS.browserReadTaskSpace]: ({ threadId }) => browser.readTaskSpace(threadId),
         [WS_METHODS.browserOpenUrl]: (input) => browser.openUrl(input),
         [WS_METHODS.jobsList]: ({ threadId }) => jobs.listForThread(threadId),
+        [WS_METHODS.jobsReadLog]: (ref) => jobs.readLog(ref),
         [WS_METHODS.jobsStop]: ({ threadId, jobId }) => jobs.stop({ threadId, jobId, by: "user" }),
         [WS_METHODS.serverUpsertKeybinding]:
           /* Request instrumentation already owns the span; keep this helper in that context. */
@@ -2766,6 +2770,10 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession)
         [WS_METHODS.sessionStopProcess]: (input) => providerSessionManager.stopThreadProcess(input),
         [WS_METHODS.sessionPreviewFreeMemory]: () => providerSessionManager.previewFreeMemory,
         [WS_METHODS.sessionFreeMemory]: (input) => providerSessionManager.freeMemoryNow(input),
+        [WS_METHODS.serverLidSleep]: () =>
+          lidSleep.read.pipe(Effect.map((enabled) => ({ enabled, canChange: local }))),
+        [WS_METHODS.serverSetLidSleep]: ({ enabled }) =>
+          local ? lidSleep.set(enabled) : Effect.succeed(false),
         [WS_METHODS.serverReportClientActivity]: (input, metadata) =>
           Ref.update(rpcClientIds, (clientIds) => {
             const next = new Set(clientIds);
@@ -3441,7 +3449,7 @@ export const layer = Layer.unwrap(
           return httpEffect;
         }).pipe(
           Effect.provide(
-            layerWsRpc(session).pipe(
+            layerWsRpc(session, isLocalClient(request)).pipe(
               Layer.provideMerge(RpcSerialization.layerJson),
               // Handler-context reporters see only request defects, not server-wide defects.
               Layer.provide(DefectReporter.layer),

@@ -105,6 +105,7 @@ import { nativeLanguageName, SYSTEM_LANGUAGE } from "@t3tools/client-runtime/loc
 import { SUPPORTED_LOCALES } from "../../i18n/locales";
 import { BackgroundActivitySettingsRow } from "./BackgroundActivitySettings";
 import { SessionLifecycleSettings } from "./SessionLifecycleSettings";
+import { LidSleepSettings } from "./LidSleepSettings";
 import { AdvancedSettings } from "./AdvancedSettings";
 import { StorageCleanupSections } from "./StorageSettings";
 
@@ -1709,7 +1710,7 @@ export function MaintenanceSettingsPanel() {
           {...setting("continue-threads-after-server-update")}
           serverScoped
           settingKeys={["continueThreadsAfterServerUpdate"]}
-          description={gt`Automatically resume interrupted threads after an update, crash, or machine restart on the selected environments.`}
+          description={gt`Resume interrupted threads when the selected workstations start again.`}
           status={
             !hasServerTargets
               ? gt`All selected connected environments must support restart continuation.`
@@ -1751,7 +1752,7 @@ export function MaintenanceSettingsPanel() {
           serverScoped
           settingKeys={["keepAwakeWhileAgentsWork"]}
           {...setting("keep-awake-while-agents-work")}
-          description={gt`Stop the computer from going to sleep while agents are working, and let it sleep once they finish. Closing a laptop lid still puts it to sleep.`}
+          description={gt`Prevent idle sleep while agents work. This does not change what happens when you close the lid.`}
           resetAction={
             settings.keepAwakeWhileAgentsWork !==
             DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork ? (
@@ -1776,6 +1777,7 @@ export function MaintenanceSettingsPanel() {
             />
           }
         />
+        <LidSleepSettings />
       </SettingsSection>
 
       <StorageCleanupSections />

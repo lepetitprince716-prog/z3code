@@ -304,7 +304,11 @@ export const make = Effect.gen(function* () {
           arch: platformArch(hostArchitecture),
           ...(machine === null ? {} : { machine }),
         },
-        capabilities: { ...baseDescriptor.capabilities, browserTools },
+        capabilities: {
+          ...baseDescriptor.capabilities,
+          browserTools,
+          ...(hostPlatform === "darwin" && machine === "laptop" ? { lidSleep: true } : {}),
+        },
       };
     }),
   });

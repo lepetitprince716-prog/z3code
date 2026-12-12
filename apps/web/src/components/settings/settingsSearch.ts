@@ -625,9 +625,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/maintenance",
     scope: "project-defaults",
     searchTerms: [
-      msg(
-        "resume running active interrupted work restart reboot machine crash desktop update automatically",
-      ),
+      msg("resume running active interrupted work restart reboot machine crash automatically"),
     ],
   },
   {
@@ -636,6 +634,13 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/maintenance",
     scope: "environment-defaults",
     searchTerms: [msg("caffeinate sleep prevent stay awake power laptop lid inhibit")],
+  },
+  {
+    id: "lid-sleep",
+    title: msg("Run with the lid closed"),
+    to: "/settings/maintenance",
+    scope: "environment-defaults",
+    searchTerms: [msg("MacBook closed lid sleep pmset sudo")],
   },
   {
     id: "session-hibernate",
