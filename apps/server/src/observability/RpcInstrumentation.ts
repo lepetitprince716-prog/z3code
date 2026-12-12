@@ -99,6 +99,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.serverListAcpRegistryProviders]: "server",
   [WS_METHODS.serverGetProviderRuntimeModeLimits]: "server",
   [WS_METHODS.serverReadBrowserAvailability]: "server",
+  [WS_METHODS.browserReadTaskSpace]: "browser",
+  [WS_METHODS.browserOpenUrl]: "browser",
   [WS_METHODS.serverSetAcpRegistryProvider]: "server",
   [WS_METHODS.serverDisableAcpRegistryProvider]: "server",
   [WS_METHODS.serverLogoutAcpRegistry]: "server",

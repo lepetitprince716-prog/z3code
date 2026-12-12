@@ -1,27 +1,12 @@
-import type { BrowserAvailability, ThreadId } from "@t3tools/contracts";
+import type {
+  BrowserAvailability,
+  BrowserBackendError,
+  BrowserOpenUrlResult,
+  BrowserTaskSpace,
+  ThreadId,
+} from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
-
-export class BrowserBackendError extends Schema.TaggedError<BrowserBackendError>()(
-  "BrowserBackendError",
-  {
-    operation: Schema.Literals(["script", "guide", "cleanup"]),
-    threadId: Schema.optional(Schema.String),
-    cause: Schema.Defect(),
-  },
-) {
-  override get message(): string {
-    switch (this.operation) {
-      case "script":
-        return "Couldn't run the browser script.";
-      case "guide":
-        return "Couldn't read the browser's usage guide.";
-      case "cleanup":
-        return "Couldn't end the thread's browser task space.";
-    }
-  }
-}
 
 export type BrowserScriptResult =
   | {
@@ -33,8 +18,16 @@ export type BrowserScriptResult =
   | { readonly _tag: "Failed"; readonly output: string }
   | { readonly _tag: "Unreachable"; readonly output: string }
   | { readonly _tag: "TimedOut"; readonly timeoutMs: number }
-  /** The user holds the task space; the agent's own script reclaims it once the user agrees. */
-  | { readonly _tag: "UserInControl"; readonly spaceName: string; readonly output: string };
+  /**
+   * The user holds the task space: the script handed it over, or the user took it. The agent's own
+   * script reclaims it once the user agrees.
+   */
+  | {
+      readonly _tag: "UserInControl";
+      readonly spaceName: string;
+      readonly output: string;
+      readonly screenshots: ReadonlyArray<Uint8Array>;
+    };
 
 export class BrowserBackend extends Context.Service<
   BrowserBackend,
@@ -49,6 +42,15 @@ export class BrowserBackend extends Context.Service<
     }) => Effect.Effect<BrowserScriptResult, BrowserBackendError>;
     /** Without a topic, the guide's contents and opening section. */
     readonly guide: (topic: string | undefined) => Effect.Effect<string, BrowserBackendError>;
+    /** Starts neither the browser nor a space, and never takes a space from the user. */
+    readonly readTaskSpace: (
+      threadId: ThreadId,
+    ) => Effect.Effect<BrowserTaskSpace, BrowserBackendError>;
+    /** Opens the URL as data in a new page of the thread's space, creating the space if needed. */
+    readonly openUrl: (input: {
+      readonly threadId: ThreadId;
+      readonly url: string;
+    }) => Effect.Effect<BrowserOpenUrlResult, BrowserBackendError>;
     /** Finishes a space the agent controls, keeping the user's pages, leaves one the user holds alone, and deletes the thread's screenshots. */
     readonly endTaskSpace: (threadId: ThreadId) => Effect.Effect<void, BrowserBackendError>;
   }

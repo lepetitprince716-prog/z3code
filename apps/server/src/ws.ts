@@ -3356,6 +3356,8 @@ export const layerWsRpc = (
           };
         }),
         [WS_METHODS.serverReadBrowserAvailability]: () => browser.refreshAvailability,
+        [WS_METHODS.browserReadTaskSpace]: ({ threadId }) => browser.readTaskSpace(threadId),
+        [WS_METHODS.browserOpenUrl]: (input) => browser.openUrl(input),
         [WS_METHODS.providerMcpSignInStart]: (input) => mcpSignIn.start(input),
         [WS_METHODS.providerMcpSignInComplete]: (input) => mcpSignIn.complete(input),
         [WS_METHODS.mcpGatewayServers]: () => mcpSignIn.gatewayServers,

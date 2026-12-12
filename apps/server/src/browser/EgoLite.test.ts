@@ -84,16 +84,37 @@ const withEgoLite = <A, E>(
 
 type Ownership = "agent" | "user" | "agentDelegatedToUser";
 
-/** ego lite's SDK as its guide describes it; each call prints `sdk <call>`, the tab title is the user's. */
+/**
+ * ego lite's SDK as its guide describes it; each call prints `sdk <call>`, the tab title is the
+ * user's, and a script that ends normally prints the status line for the spaces it used.
+ */
 const syntheticSdk = (ownership: Ownership | undefined) => `{
   const spaces = ${JSON.stringify(ownership === undefined ? [] : [{ name: SPACE, ownership, recentTabTitles: ["Private tab"] }])};
   const record = (call) => console.log("sdk " + call);
   const find = (name) => spaces.find((space) => space.name === name);
-  const taskSpace = (name) => ({
-    name,
-    page: (label) => ({ goto: async (url) => record("goto " + label + " " + url) }),
-    finish: async ({ keep }) => record("finish " + JSON.stringify(keep)),
+  const states = new Map();
+  let reported = false;
+  process.on("beforeExit", () => {
+    if (reported || states.size === 0) return;
+    reported = true;
+    console.log("[" + [...states].map(([name, state], index) => (index + 7) + " " + JSON.stringify(name) + " " + state + ': p1 "Example"').join("; ") + "]");
   });
+  const page = (label) => ({ goto: async (url) => record("goto " + label + " " + JSON.stringify(url)) });
+  const taskSpace = (name) => {
+    states.set(name, "ready");
+    return {
+      name,
+      page,
+      newPage: async () => (record("newPage"), page("p2")),
+      tabs: async () => (record("tabs"), [
+        { page: {}, targetId: "anchor", title: "", url: "about:blank", active: false, openedBy: "agent" },
+        { label: "p1", page: {}, targetId: "t1", title: "Example", url: "https://example.com/", active: true, openedBy: "agent" },
+        { label: "p2", page: {}, targetId: "t2", title: "Mail", url: "https://mail.example/", active: false, openedBy: "unknown" },
+      ]),
+      handOff: async () => (record("handOff"), states.set(name, "user_control")),
+      finish: async ({ keep }) => record("finish " + JSON.stringify(keep)),
+    };
+  };
   Object.assign(globalThis, {
     listTaskSpaces: async () => (record("listTaskSpaces"), spaces),
     createTaskSpace: async (name) => {
@@ -186,14 +207,23 @@ describe("EgoLite", () => {
       ownership: undefined,
       script: SCRIPT,
       tag: "Completed",
-      sdk: ["listTaskSpaces", `createTaskSpace ${SPACE}`, "goto p1 https://example.com"],
+      sdk: ["listTaskSpaces", `createTaskSpace ${SPACE}`, 'goto p1 "https://example.com"'],
     },
     {
       name: "opens the space the agent controls",
       ownership: "agent",
       script: SCRIPT,
       tag: "Completed",
-      sdk: ["listTaskSpaces", `useTaskSpace ${SPACE}`, "goto p1 https://example.com"],
+      sdk: ["listTaskSpaces", `useTaskSpace ${SPACE}`, 'goto p1 "https://example.com"'],
+      status: `"${SPACE}" ready`,
+    },
+    {
+      name: "waits on the user once the script hands the space over",
+      ownership: "agent",
+      script: "await task.handOff();",
+      tag: "UserInControl",
+      sdk: ["listTaskSpaces", `useTaskSpace ${SPACE}`, "handOff"],
+      status: `"${SPACE}" user_control`,
     },
     {
       name: "waits while the user holds a handed-off space",
@@ -216,14 +246,14 @@ describe("EgoLite", () => {
       ownership: "agentDelegatedToUser",
       script: `task = await takeOverTaskSpace("${SPACE}"); ${SCRIPT}`,
       tag: "Completed",
-      sdk: ["listTaskSpaces", `takeOverTaskSpace ${SPACE}`, "goto p1 https://example.com"],
+      sdk: ["listTaskSpaces", `takeOverTaskSpace ${SPACE}`, 'goto p1 "https://example.com"'],
     },
     {
       name: "lets the agent's script declare its own task",
       ownership: "user",
       script: `const task = await claimTaskSpace("${SPACE}"); ${SCRIPT}`,
       tag: "Completed",
-      sdk: ["listTaskSpaces", `claimTaskSpace ${SPACE}`, "goto p1 https://example.com"],
+      sdk: ["listTaskSpaces", `claimTaskSpace ${SPACE}`, 'goto p1 "https://example.com"'],
     },
   ] as const)("$name", ({ ownership, script, tag, sdk, ...expected }) =>
     withEgoLite(withSdk(ownership), () =>
@@ -235,6 +265,7 @@ describe("EgoLite", () => {
         assert.deepStrictEqual(sdkCalls(text), sdk);
         assert.notInclude(text, "Private tab");
         if ("reclaim" in expected) assert.include(text, expected.reclaim);
+        if ("status" in expected) assert.include(text, expected.status);
       }),
     ),
   );
@@ -251,6 +282,11 @@ describe("EgoLite", () => {
       tag: "Failed",
     },
     { name: "the script ran too long", result: output({ timedOut: true }), tag: "TimedOut" },
+    {
+      name: "only another space waits on the user",
+      result: output({ stderr: '[9 "trip" user_control: p1 "Sign in"]\n' }),
+      tag: "Completed",
+    },
   ])("reports $tag when $name", ({ result, tag }) =>
     withEgoLite(
       () => Effect.succeed(result),
@@ -304,6 +340,153 @@ describe("EgoLite", () => {
         }),
     ),
   );
+
+  const threadFolder = Effect.gen(function* () {
+    const { browserDir } = yield* ServerConfig.ServerConfig;
+    return (yield* Path.Path).join(browserDir, SPACE);
+  });
+  const markUsed = Effect.gen(function* () {
+    yield* (yield* FileSystem.FileSystem)
+      .makeDirectory(yield* threadFolder, { recursive: true })
+      .pipe(Effect.orDie);
+  });
+
+  describe("reading a thread's task space", () => {
+    it.effect("asks nothing for a thread that never used the browser", () =>
+      withEgoLite(
+        () => Effect.succeed(output({})),
+        (calls) =>
+          Effect.gen(function* () {
+            const space = yield* (yield* BrowserBackend).readTaskSpace(threadId);
+            assert.deepStrictEqual(space, { _tag: "None" });
+            assert.lengthOf(calls, 0);
+          }),
+      ),
+    );
+
+    it.effect("does not start ego lite to read the pages", () =>
+      withEgoLite(
+        (input) => Effect.succeed(output({ code: input.command === "pgrep" ? 1 : 0 })),
+        (calls) =>
+          Effect.gen(function* () {
+            yield* markUsed;
+            const space = yield* (yield* BrowserBackend).readTaskSpace(threadId);
+            assert.deepStrictEqual(space, { _tag: "NotRunning" });
+            assert.deepStrictEqual(
+              calls.map((call) => call.command),
+              ["pgrep"],
+            );
+          }),
+      ),
+    );
+
+    it.effect.each([
+      {
+        ownership: "agent",
+        expected: {
+          _tag: "WithAgent",
+          pages: [
+            { title: "Example", url: "https://example.com/" },
+            { title: "Mail", url: "https://mail.example/" },
+          ],
+        },
+        sdk: ["listTaskSpaces", `useTaskSpace ${SPACE}`, "tabs"],
+      },
+      {
+        ownership: "agentDelegatedToUser",
+        expected: { _tag: "WithUser" },
+        sdk: ["listTaskSpaces"],
+      },
+      { ownership: "user", expected: { _tag: "Finished" }, sdk: ["listTaskSpaces"] },
+      { ownership: undefined, expected: { _tag: "None" }, sdk: ["listTaskSpaces"] },
+    ] as const)(
+      "reads a space ($ownership) without creating it or taking it from the user",
+      ({ ownership, expected, sdk }) => {
+        const outputs: Array<string> = [];
+        return withEgoLite(withSdk(ownership, outputs), () =>
+          Effect.gen(function* () {
+            yield* markUsed;
+            const space = yield* (yield* BrowserBackend).readTaskSpace(threadId);
+            assert.deepStrictEqual(space, expected);
+            assert.deepStrictEqual(sdkCalls(outputs.at(-1) ?? ""), sdk);
+            assert.notInclude(outputs.at(-1), "Private tab");
+          }),
+        );
+      },
+    );
+
+    it.effect("fails when ego lite cannot be reached", () =>
+      withEgoLite(
+        (input) =>
+          Effect.succeed(
+            output(input.command === "pgrep" ? {} : { code: 5, stderr: "Failed to connect" }),
+          ),
+        () =>
+          Effect.gen(function* () {
+            yield* markUsed;
+            const exit = yield* (yield* BrowserBackend).readTaskSpace(threadId).pipe(Effect.exit);
+            assert.isTrue(Exit.isFailure(exit));
+            assert.include(String(exit), "pages");
+          }),
+      ),
+    );
+  });
+
+  describe("opening a link the user chose", () => {
+    const LINK = "https://example.com/docs";
+
+    it.effect.each([
+      {
+        ownership: undefined,
+        result: "Opened",
+        sdk: ["listTaskSpaces", `createTaskSpace ${SPACE}`, `goto p1 ${JSON.stringify(LINK)}`],
+      },
+      {
+        ownership: "agent",
+        result: "Opened",
+        sdk: [
+          "listTaskSpaces",
+          `useTaskSpace ${SPACE}`,
+          "newPage",
+          `goto p2 ${JSON.stringify(LINK)}`,
+        ],
+      },
+      { ownership: "agentDelegatedToUser", result: "WithUser", sdk: ["listTaskSpaces"] },
+      { ownership: "user", result: "WithUser", sdk: ["listTaskSpaces"] },
+    ] as const)(
+      "opens it in the thread's space ($ownership) only when the agent may use it",
+      ({ ownership, result, sdk }) => {
+        const outputs: Array<string> = [];
+        return withEgoLite(withSdk(ownership, outputs), () =>
+          Effect.gen(function* () {
+            const opened = yield* (yield* BrowserBackend).openUrl({ threadId, url: LINK });
+            assert.equal(opened, result);
+            assert.deepStrictEqual(sdkCalls(outputs.at(-1) ?? ""), sdk);
+            // Archiving the thread now ends the space the link opened.
+            assert.isTrue(yield* (yield* FileSystem.FileSystem).exists(yield* threadFolder));
+          }),
+        );
+      },
+    );
+
+    it.effect.each([
+      `https://example.com/?q='";</script>\`\${process.exit(9)}\\`,
+      "https://example.com/  ",
+      "https://example.com/a\nawait createTaskSpace('other')",
+    ])("passes %j to the page as data", (url) => {
+      const outputs: Array<string> = [];
+      return withEgoLite(withSdk(undefined, outputs), () =>
+        Effect.gen(function* () {
+          assert.equal(yield* (yield* BrowserBackend).openUrl({ threadId, url }), "Opened");
+          assert.deepStrictEqual(sdkCalls(outputs.at(-1) ?? ""), [
+            "listTaskSpaces",
+            `createTaskSpace ${SPACE}`,
+            `goto p1 ${JSON.stringify(url)}`,
+          ]);
+        }),
+      );
+    });
+  });
 
   describe("ending a thread's task space", () => {
     const usedBefore = Effect.gen(function* () {

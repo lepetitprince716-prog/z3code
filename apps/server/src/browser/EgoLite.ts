@@ -1,7 +1,12 @@
 // @effect-diagnostics nodeBuiltinImport:off
 import * as NodeCrypto from "node:crypto";
 
-import type { BrowserAvailability, ThreadId } from "@t3tools/contracts";
+import {
+  type BrowserAvailability,
+  BrowserBackendError,
+  BrowserTaskSpace,
+  type ThreadId,
+} from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveCommandPath } from "@t3tools/shared/shell";
 import { MCP_TOOL_RESULT_MAX_BYTES } from "@t3tools/shared/toolOutput";
@@ -12,10 +17,11 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import type { PlatformError } from "effect/PlatformError";
 import * as Ref from "effect/Ref";
+import * as Schema from "effect/Schema";
 
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
-import { BrowserBackend, BrowserBackendError, type BrowserScriptResult } from "./BrowserBackend.ts";
+import { BrowserBackend, type BrowserScriptResult } from "./BrowserBackend.ts";
 
 const CLI = "ego-browser";
 const APP_INFO_PLIST = "/Applications/ego lite.app/Contents/Info.plist";
@@ -45,6 +51,29 @@ const finishScript = (spaceName: string) => {
   const name = JSON.stringify(spaceName);
   return `const space = ${findSpace(name)}; if (space?.ownership === "agent") await (await useTaskSpace(${name})).finish({ keep: [] });`;
 };
+
+// ego lite ends every script's output with a status line, so a reply is the line with this mark.
+const REPLY = "z3code-reply ";
+const readReply = (output: string) =>
+  output
+    .split("\n")
+    .find((line) => line.startsWith(REPLY))
+    ?.slice(REPLY.length);
+
+// Pages are read only from a space the agent controls; the SDK's blank anchor tab has no label.
+const pagesScript = (spaceName: string) => {
+  const name = JSON.stringify(spaceName);
+  return `const space = ${findSpace(name)}; const pages = space?.ownership === "agent" ? (await (await useTaskSpace(${name})).tabs()).filter((tab) => tab.label).map(({ title, url }) => ({ title, url })) : []; console.log(${JSON.stringify(REPLY)} + JSON.stringify(space === undefined ? { _tag: "None" } : space.ownership === "agent" ? { _tag: "WithAgent", pages } : space.ownership === "user" ? { _tag: "Finished" } : { _tag: "WithUser" }));`;
+};
+
+// The URL is a string literal, never code. A new space opens on its own `p1`; in an existing one
+// the link gets a new page, so the agent's pages stay as they were.
+const openScript = (spaceName: string, url: string) => {
+  const name = JSON.stringify(spaceName);
+  return `const space = ${findSpace(name)}; if (space !== undefined && space.ownership !== "agent") { console.log(${JSON.stringify(`${REPLY}WithUser`)}); } else { const page = space === undefined ? (await createTaskSpace(${name})).page("p1") : await (await useTaskSpace(${name})).newPage(); await page.goto(${JSON.stringify(url)}); console.log(${JSON.stringify(`${REPLY}Opened`)}); }`;
+};
+
+const decodeTaskSpace = Schema.decodeUnknownEffect(Schema.fromJsonString(BrowserTaskSpace));
 
 const THREAD_USAGE =
   "In the browser tool, `task` is already this thread's task space and `SHOTS` an absolute folder whose PNG files come back as images. Where the guide below creates or opens a space by name, use `task` instead, and work in no other space.";
@@ -129,14 +158,14 @@ const make = Effect.gen(function* () {
       }
       const output = result.stdout + result.stderr;
       if (result.code === 0) {
-        return {
-          _tag: "Completed",
-          output,
-          screenshots: yield* readScreenshots(shots),
-        };
+        const screenshots = yield* readScreenshots(shots);
+        // The status line ego lite prints last names the space `user_control` after `handOff()`.
+        return output.includes(`"${spaceName}" user_control`)
+          ? { _tag: "UserInControl", spaceName, output, screenshots }
+          : { _tag: "Completed", output, screenshots };
       }
       if (output.includes(USER_IN_CONTROL_TEXT)) {
-        return { _tag: "UserInControl", spaceName, output };
+        return { _tag: "UserInControl", spaceName, output, screenshots: [] };
       }
       return result.code === UNREACHABLE_EXIT_CODE
         ? { _tag: "Unreachable", output }
@@ -185,16 +214,58 @@ const make = Effect.gen(function* () {
     return [THREAD_USAGE, ...body].join("\n\n");
   });
 
+  // Looks for the app without starting it, which any `ego-browser nodejs` call would.
+  const isRunning = () =>
+    processRunner
+      .run({ command: "pgrep", args: ["-x", "ego lite"] })
+      .pipe(Effect.map((result) => result.code === 0));
+
+  const readTaskSpace = Effect.fn("EgoLite.readTaskSpace")(function* (threadId: ThreadId) {
+    const failed = (cause: unknown) =>
+      new BrowserBackendError({ operation: "pages", threadId, cause });
+    if (!(yield* fileSystem.exists(threadDirectory(threadId)).pipe(Effect.mapError(failed)))) {
+      return { _tag: "None" } as const;
+    }
+    if (!(yield* isRunning().pipe(Effect.mapError(failed)))) return { _tag: "NotRunning" } as const;
+    const result = yield* processRunner
+      .run({ command: CLI, args: ["nodejs"], stdin: pagesScript(taskSpaceName(threadId)) })
+      .pipe(Effect.mapError(failed));
+    const reply = readReply(result.stdout + result.stderr);
+    if (result.code !== 0 || reply === undefined) return yield* failed(result);
+    return yield* decodeTaskSpace(reply).pipe(Effect.mapError(failed));
+  });
+
+  const openUrl = Effect.fn("EgoLite.openUrl")(function* (input: {
+    readonly threadId: ThreadId;
+    readonly url: string;
+  }) {
+    const failed = (cause: unknown) =>
+      new BrowserBackendError({ operation: "open", threadId: input.threadId, cause });
+    // The folder marks the thread as having a space, so archiving it ends the space.
+    yield* fileSystem
+      .makeDirectory(threadDirectory(input.threadId), { recursive: true })
+      .pipe(Effect.mapError(failed));
+    const result = yield* processRunner
+      .run({
+        command: CLI,
+        args: ["nodejs"],
+        stdin: openScript(taskSpaceName(input.threadId), input.url),
+      })
+      .pipe(Effect.mapError(failed));
+    const reply = readReply(result.stdout + result.stderr);
+    if (result.code !== 0 || (reply !== "Opened" && reply !== "WithUser")) {
+      return yield* failed(result);
+    }
+    return reply;
+  });
+
   const endTaskSpace = Effect.fn("EgoLite.endTaskSpace")(function* (threadId: ThreadId) {
     const failed = (cause: unknown) =>
       new BrowserBackendError({ operation: "cleanup", threadId, cause });
     const directory = threadDirectory(threadId);
     if (!(yield* fileSystem.exists(directory).pipe(Effect.mapError(failed)))) return;
-    // Looks for the app without starting it: a thread's cleanup must not open the browser.
-    const running = yield* processRunner
-      .run({ command: "pgrep", args: ["-x", "ego lite"] })
-      .pipe(Effect.mapError(failed));
-    if (running.code === 0) {
+    // A thread's cleanup must not open the browser.
+    if (yield* isRunning().pipe(Effect.mapError(failed))) {
       const finished = yield* processRunner
         .run({ command: CLI, args: ["nodejs"], stdin: finishScript(taskSpaceName(threadId)) })
         .pipe(Effect.mapError(failed));
@@ -208,6 +279,8 @@ const make = Effect.gen(function* () {
     refreshAvailability: readAvailability.pipe(Effect.tap((value) => Ref.set(availability, value))),
     runScript,
     guide,
+    readTaskSpace,
+    openUrl,
     endTaskSpace,
   });
 });

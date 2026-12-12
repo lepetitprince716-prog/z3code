@@ -12,6 +12,7 @@ import {
   RuntimeMode,
   ThreadId,
 } from "@t3tools/contracts";
+import { BROWSER_USER_CONTROL_NOTE, compactT3McpToolOutput } from "@t3tools/shared/toolOutput";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -1629,14 +1630,18 @@ it.effect(
         };
         let available = false;
         const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+        let scriptResult: BrowserBackend.BrowserScriptResult = {
+          _tag: "Completed",
+          output: "loaded\n",
+          screenshots: [png],
+        };
         const serverLayer = McpHttpServer.layerMcpTransport(
           McpHttpServer.toolkitRegistration(BrowserToolkit, BrowserHandlers.layer, browserContent),
         ).pipe(
           Layer.provide(
             Layer.mock(BrowserBackend.BrowserBackend)({
               availability: Effect.sync(() => ({ available })),
-              runScript: () =>
-                Effect.succeed({ _tag: "Completed", output: "loaded\n", screenshots: [png] }),
+              runScript: () => Effect.sync(() => scriptResult),
             }),
           ),
           Layer.provide(ServerSettings.layerTest()),
@@ -1695,6 +1700,33 @@ it.effect(
             { type: "text", text: "loaded\n" },
             { type: "image", data: Buffer.from(png).toString("base64"), mimeType: "image/png" },
           ],
+        });
+        expect(compactT3McpToolOutput("browser", called.result)).toBeUndefined();
+
+        // A hand-off pauses the thread: the result says so, keeps its screenshot, and the stored
+        // result carries the mark the thread's waiting line reads.
+        scriptResult = {
+          _tag: "UserInControl",
+          spaceName: "z3code-0123456789abcdef",
+          output: '[4 "z3code-0123456789abcdef" user_control: p1 "Sign in"]\n',
+          screenshots: [png],
+        };
+        const handedOff = (yield* send(
+          `{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"browser","arguments":{"script":"await task.handOff();"}}}`,
+        )) as { result: { isError: boolean; content: ReadonlyArray<Record<string, unknown>> } };
+        expect(handedOff.result.isError).toBe(false);
+        const [text, image] = handedOff.result.content;
+        expect(String(text?.text)).toMatch(
+          new RegExp(`^${BROWSER_USER_CONTROL_NOTE}, "z3code-0123456789abcdef", in ego lite\\.`),
+        );
+        expect(String(text?.text)).toContain('takeOverTaskSpace("z3code-0123456789abcdef")');
+        expect(image).toEqual({
+          type: "image",
+          data: Buffer.from(png).toString("base64"),
+          mimeType: "image/png",
+        });
+        expect(compactT3McpToolOutput("browser", handedOff.result)).toEqual({
+          taskSpaceHeldByUser: true,
         });
       }),
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),

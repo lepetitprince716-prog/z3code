@@ -11,6 +11,7 @@ import {
   applyServerProviderCheckStamps,
   applyServerProviderDeltas,
   applyUsageLimitSourceCheckStamps,
+  BrowserOpenUrlInput,
   compactProviderModelCapabilities,
   expandCompactServerConfig,
   expandProviderModelCapabilities,
@@ -373,6 +374,25 @@ describe("server config forward compatibility", () => {
       },
     });
     expect(Schema.decodeSync(codec)(Schema.encodeSync(codec)(decoded))).toEqual(decoded);
+  });
+});
+
+describe("BrowserOpenUrlInput", () => {
+  const decode = Schema.decodeUnknownExit(BrowserOpenUrlInput);
+
+  it.each(["https://example.com/docs?q=1#a", "http://127.0.0.1:3000/"])("accepts %s", (url) => {
+    expect(decode({ threadId: "thread-1", url })._tag).toBe("Success");
+  });
+
+  it.each([
+    "javascript:alert(document.domain)",
+    "file:///etc/passwd",
+    "data:text/html,<script>alert(1)</script>",
+    "ego-lite://open",
+    "/relative/path",
+    `https://example.com/${"a".repeat(8_192)}`,
+  ])("refuses %s", (url) => {
+    expect(decode({ threadId: "thread-1", url })._tag).toBe("Failure");
   });
 });
 

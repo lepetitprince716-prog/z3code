@@ -126,6 +126,8 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.serverListAcpRegistryProviders]: AuthOrchestrationReadScope,
   [WS_METHODS.serverGetProviderRuntimeModeLimits]: AuthOrchestrationReadScope,
   [WS_METHODS.serverReadBrowserAvailability]: AuthOrchestrationReadScope,
+  [WS_METHODS.browserReadTaskSpace]: AuthOrchestrationReadScope,
+  [WS_METHODS.browserOpenUrl]: AuthOrchestrationOperateScope,
   [WS_METHODS.serverSetAcpRegistryProvider]: AuthProvidersManageScope,
   [WS_METHODS.serverDisableAcpRegistryProvider]: AuthProvidersManageScope,
   [WS_METHODS.serverLogoutAcpRegistry]: AuthProvidersManageScope,

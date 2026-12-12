@@ -1,4 +1,4 @@
-import { ThreadId } from "@t3tools/contracts";
+import { type BrowserBackendError, ThreadId } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -25,9 +25,7 @@ export class ResourceCleanupError extends Schema.TaggedError<ResourceCleanupErro
 export class ResourceCleanupService extends Context.Reference<{
   readonly cleanupScheduledTasks: (threadId: ThreadId) => Effect.Effect<void, ResourceCleanupError>;
   readonly cleanupTerminals: (threadId: string) => Effect.Effect<void, ResourceCleanupError>;
-  readonly cleanupBrowser: (
-    threadId: ThreadId,
-  ) => Effect.Effect<void, BrowserBackend.BrowserBackendError>;
+  readonly cleanupBrowser: (threadId: ThreadId) => Effect.Effect<void, BrowserBackendError>;
   readonly cleanupAttachments: (
     attachmentIds: ReadonlyArray<string>,
   ) => Effect.Effect<void, ResourceCleanupError>;

@@ -1948,6 +1948,16 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.serverReadBrowserAvailability,
       idleTtlMs: 0,
     }),
+    /** A thread's ego lite task space, read only while someone looks at its pages. */
+    browserTaskSpace: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:browser-task-space",
+      tag: WS_METHODS.browserReadTaskSpace,
+      idleTtlMs: 0,
+    }),
+    browserOpenUrl: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:browser-open-url",
+      tag: WS_METHODS.browserOpenUrl,
+    }),
     mcpGatewaySignInStart: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:mcp-gateway-sign-in-start",
       tag: WS_METHODS.mcpGatewaySignInStart,

@@ -1,4 +1,5 @@
-import { OrchestratorMcpFailure } from "@t3tools/contracts";
+import { type BrowserBackendError, OrchestratorMcpFailure } from "@t3tools/contracts";
+import { BROWSER_USER_CONTROL_NOTE } from "@t3tools/shared/toolOutput";
 import * as Effect from "effect/Effect";
 
 import * as BrowserBackend from "../../../browser/BrowserBackend.ts";
@@ -11,7 +12,7 @@ const DEFAULT_TIMEOUT_MS = 120_000;
 const failure = (message: string) =>
   new OrchestratorMcpFailure({ code: "orchestration_error", message });
 
-const backendFailure = <A, R>(effect: Effect.Effect<A, BrowserBackend.BrowserBackendError, R>) =>
+const backendFailure = <A, R>(effect: Effect.Effect<A, BrowserBackendError, R>) =>
   effect.pipe(
     Effect.catchTags({
       BrowserBackendError: (error) => Effect.fail(failure(error.message)),
@@ -37,8 +38,8 @@ export const layer = McpToolAccess.toLayer(BrowserToolkit, {
           return { output: result.output, screenshots: result.screenshots };
         case "UserInControl":
           return {
-            output: `The user has control of this thread's task space, "${result.spaceName}", in ego lite. Wait until they say you may continue (they may already have), then start your next script by taking it back with the call the output below names, or \`task = await takeOverTaskSpace("${result.spaceName}");\` if it names none.\n\n${result.output}`,
-            screenshots: [],
+            output: `${BROWSER_USER_CONTROL_NOTE}, "${result.spaceName}", in ego lite. Wait until they say you may continue (they may already have), then start your next script by taking it back with the call the output below names, or \`task = await takeOverTaskSpace("${result.spaceName}");\` if it names none.\n\n${result.output}`,
+            screenshots: result.screenshots,
           };
         case "TimedOut":
           return yield* failure(`The script ran past ${result.timeoutMs} ms and was stopped.`);

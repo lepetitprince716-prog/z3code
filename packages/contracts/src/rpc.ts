@@ -322,6 +322,11 @@ import {
 } from "./localServer.ts";
 import {
   BrowserAvailability,
+  BrowserBackendError,
+  BrowserOpenUrlInput,
+  BrowserOpenUrlResult,
+  BrowserTaskSpace,
+  BrowserTaskSpaceInput,
   ServerConfigStreamEvent,
   DesktopUpdateCommitInput,
   OtlpEndpointCheckInput,
@@ -510,6 +515,8 @@ export const WS_METHODS = {
   toolsAgentMcpServers: "tools.agentMcpServers",
   serverGetProviderRuntimeModeLimits: "server.getProviderRuntimeModeLimits",
   serverReadBrowserAvailability: "server.readBrowserAvailability",
+  browserReadTaskSpace: "browser.readTaskSpace",
+  browserOpenUrl: "browser.openUrl",
   serverUpdateProvider: "server.updateProvider",
   serverUpdateServer: "server.updateServer",
   serverUpdateServerWithProgress: "server.updateServerWithProgress",
@@ -724,6 +731,20 @@ const WsServerReadBrowserAvailabilityRpc = Rpc.make(WS_METHODS.serverReadBrowser
   payload: Schema.Struct({}),
   success: BrowserAvailability,
   error: EnvironmentAuthorizationError,
+});
+
+/** Reads the thread's task space from ego lite; never starts the browser or creates the space. */
+const WsBrowserReadTaskSpaceRpc = Rpc.make(WS_METHODS.browserReadTaskSpace, {
+  payload: BrowserTaskSpaceInput,
+  success: BrowserTaskSpace,
+  error: Schema.Union([BrowserBackendError, EnvironmentAuthorizationError]),
+});
+
+/** Opens a link the user chose in a new page of the thread's task space. */
+const WsBrowserOpenUrlRpc = Rpc.make(WS_METHODS.browserOpenUrl, {
+  payload: BrowserOpenUrlInput,
+  success: BrowserOpenUrlResult,
+  error: Schema.Union([BrowserBackendError, EnvironmentAuthorizationError]),
 });
 
 const WsServerUpdateProviderRpc = Rpc.make(WS_METHODS.serverUpdateProvider, {
@@ -2279,6 +2300,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerListAcpRegistryProvidersRpc,
   WsServerGetProviderRuntimeModeLimitsRpc,
   WsServerReadBrowserAvailabilityRpc,
+  WsBrowserReadTaskSpaceRpc,
+  WsBrowserOpenUrlRpc,
   WsServerSetAcpRegistryProviderRpc,
   WsServerDisableAcpRegistryProviderRpc,
   WsServerLogoutAcpRegistryRpc,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  BROWSER_USER_CONTROL_NOTE,
   commandIndicatesFailure,
   compactDynamicToolOutput,
   compactT3McpToolOutput,
@@ -40,6 +41,36 @@ describe("compactDynamicToolOutput", () => {
       sentMessage: "Draft",
     });
     expect(compactT3McpToolOutput("other.send_to_user", output)).toBeUndefined();
+  });
+
+  it("marks a browser result that leaves the task space with the user, in every stored shape", () => {
+    const held = `${BROWSER_USER_CONTROL_NOTE}, "z3code-0123456789abcdef", in ego lite. Wait.\n\n[4 "z3code-0123456789abcdef" user_control: p1 "Sign in"]`;
+    const image = { type: "image", data: "iVBORw0K", mimeType: "image/png" };
+    for (const value of [
+      held,
+      [{ type: "text", text: held }, image],
+      { isError: false, content: [{ type: "text", text: held }, image] },
+      { taskSpaceHeldByUser: true },
+    ]) {
+      expect(compactDynamicToolOutput(value, "mcp__t3-code__browser")).toEqual({
+        taskSpaceHeldByUser: true,
+      });
+      expect(compactT3McpToolOutput("t3-code.browser", value)).toEqual({
+        taskSpaceHeldByUser: true,
+      });
+    }
+    // The note anywhere but the start is the script's own text, and other tools never carry the flag.
+    expect(
+      compactDynamicToolOutput([{ type: "text", text: `log\n${held}` }], "browser"),
+    ).toBeUndefined();
+    expect(compactDynamicToolOutput(held, "browser_guide")).toBeUndefined();
+    expect(compactDynamicToolOutput(held, "t3_thread_read")).toBeUndefined();
+    expect(
+      compactDynamicToolOutput(
+        { isError: true, content: [{ type: "text", text: held }] },
+        "browser",
+      ),
+    ).toEqual({ isError: true });
   });
 
   it("keeps explicit envelope failure while dropping error text and arbitrary output", () => {
