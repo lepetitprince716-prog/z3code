@@ -964,11 +964,15 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapterV2.buildCodexTur
             input.cyberAccess.defaultProgram,
           ].find(isCodexCyberAccessProgram);
     const t3Context =
-      input.hasT3Mcp === true
-        ? buildCodexAdditionalContext({
-            model: input.modelSelection.model,
-            reasoningEffort: effort ?? undefined,
-          })
+      input.hasT3Mcp === true || input.runtimePolicy.workstation
+        ? buildCodexAdditionalContext(
+            {
+              model: input.modelSelection.model,
+              reasoningEffort: effort ?? undefined,
+              workstation: input.runtimePolicy.workstation,
+            },
+            { orchestration: input.hasT3Mcp === true },
+          )
         : undefined;
     // Its own entry, so the folder list reaches the model without z3code's MCP tools too.
     const workspaceInstructions = buildWorkspaceInstructions(input.runtimePolicy);
