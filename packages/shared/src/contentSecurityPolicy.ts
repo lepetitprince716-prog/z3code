@@ -34,6 +34,7 @@ export function appContentSecurityPolicy(
     ["connect-src 'self'", ...destinations].join(" "),
     "frame-src 'self'",
     "worker-src 'self'",
+    "manifest-src 'self'",
     ["img-src 'self' data: blob:", ...destinations].join(" "),
     ["media-src 'self' data: blob:", ...destinations].join(" "),
     "font-src 'self' data: blob:",
