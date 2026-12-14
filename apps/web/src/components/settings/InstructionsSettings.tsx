@@ -753,7 +753,10 @@ function ToolSection({
             )}
             {tool.trustedFoldersOnly === true ? (
               <span className="block">
-                <T>Reads project files only in folders it trusts.</T>
+                <T>
+                  This list assumes a trusted project. Without trust, Pi skips project prompts, not
+                  context files.
+                </T>
               </span>
             ) : null}
             {tool.checkedAgainst ? (
