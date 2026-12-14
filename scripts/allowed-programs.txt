@@ -124,6 +124,8 @@ apps/server/src/process/windowsShellOpen.ts#start z3code's own runtime running i
 apps/server/src/processRunner.ts#processRunner.runProcessCore The program in its caller's `{ command, args }`, which the check reads at each caller.
 apps/server/src/provider/AntigravityInstallation.ts#AntigravityInstallation.runExternalProbeCommand The Antigravity CLI path, to print its version.
 apps/server/src/provider/ClaudeProvider.ts#runClaudeCommand The Claude Code CLI path from the provider settings, to print its version.
+apps/server/src/provider/ClaudeProvider.ts#spawnClaudeProbeOffThread The configured Claude Code CLI, to read the selected project's model options from SDK initialization without sending a prompt.
+apps/server/src/provider/CodexProvider.ts#CodexProvider.readWorkspaceCatalog The configured Codex app-server, to read the selected project's model list and options without starting a turn.
 apps/server/src/provider/CodexProvider.ts#runCodexVersionCommand The Codex CLI path from the provider settings, to print its version.
 apps/server/src/provider/DocumentText.ts#try z3code's own runtime running its `__document-text` helper.
 apps/server/src/provider/antigravityAuthSupport.ts#prepareAntigravityProfile z3code's own runtime running a script that checks the helper which stops the Antigravity CLI from opening a browser.
@@ -148,6 +150,7 @@ packages/provider-opencode/src/server/OpenCodeRuntime.ts#OpenCodeRuntime.runOpen
 packages/provider-opencode/src/server/OpenCodeRuntime.ts#OpenCodeRuntime.startServerAttempt The OpenCode CLI path from the provider settings, for `opencode serve` on loopback, wrapped in its agent scope.
 packages/provider-pi/src/server/adapter.ts#PiAdapterV2.openSession The Pi CLI path from the provider settings, wrapped in its agent scope.
 packages/provider-pi/src/server/rpc.ts#<module> The Pi CLI command its caller resolved, and taskkill.exe from System32 to stop it on Windows.
+packages/provider-pi/src/server/status.ts#PiProviderStatus.readPiInventory The configured Pi CLI, to read the selected project's models and commands over an ephemeral offline RPC session.
 packages/provider-pi/src/server/status.ts#PiProviderStatus.runPiVersionCommand The Pi CLI path from the provider settings, to print its version.
 packages/provider-pi/src/server/textGeneration.ts#PiTextGeneration.runPiJson The Pi CLI path from the provider settings, for an optional generated title.
 packages/shared/src/AgentScope.ts#wrap The default agent scope returns the program its caller names unchanged.
@@ -179,6 +182,7 @@ apps/server/src/process/NonBlockingSpawner.ts#<module> Runs a command through /b
 apps/server/src/processRunner.ts#processRunner.runProcessCore On Windows, runs a .cmd shim through cmd.exe when the resolved command needs it.
 apps/server/src/provider/AntigravityInstallation.ts#AntigravityInstallation.runExternalProbeCommand On Windows, runs the Antigravity CLI's .cmd shim through cmd.exe.
 apps/server/src/provider/ClaudeProvider.ts#runClaudeCommand On Windows, runs the Claude Code CLI's .cmd shim through cmd.exe.
+apps/server/src/provider/CodexProvider.ts#CodexProvider.readWorkspaceCatalog On Windows, runs the Codex CLI's .cmd shim through cmd.exe for the project model picker.
 apps/server/src/provider/CodexProvider.ts#runCodexVersionCommand On Windows, runs the Codex CLI's .cmd shim through cmd.exe.
 apps/server/src/terminal/Manager.ts#probeShellExecutable `/bin/sh -c` checks whether a shell for a terminal can be executed.
 apps/server/src/textGeneration/ClaudeTextGeneration.ts#runClaudeJson.runClaudeCommand On Windows, runs the Claude Code CLI's .cmd shim through cmd.exe.
