@@ -469,9 +469,10 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
 
   const onConfigOptionsUpdated = Effect.fn("AntigravityProvider.onConfigOptionsUpdated")(function* (
     configOptions: ReadonlyArray<EffectAcpSchema.SessionConfigOption>,
+    source?: { readonly fromCatalogProbe: boolean },
   ) {
-    // Config updates carry per-thread overrides.
-    const authoritative = false;
+    // A disposable session has no user overrides. A thread can change its own effort.
+    const authoritative = source?.fromCatalogProbe === true;
     observeThinkingLevels(configOptions, authoritative);
     const models = buildAntigravityModelsFromSession({ configOptions }, thinkingLevels, {
       defaultModel: defaultModelSlug,

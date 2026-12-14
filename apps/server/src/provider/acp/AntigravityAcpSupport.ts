@@ -259,7 +259,7 @@ export function antigravityRuntimeModeForSessionMode(modeId: string): RuntimeMod
   }
 }
 
-function antigravityModelOptions(
+export function antigravityModelOptions(
   configOptions: ReadonlyArray<EffectAcpSchema.SessionConfigOption>,
 ) {
   const model = configOptions.find((option) => option.id === "model");

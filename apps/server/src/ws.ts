@@ -2668,9 +2668,16 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession,
                 fresh: input.fresh,
               });
             }
-            const providers = yield* input.instanceId !== undefined
-              ? providerRegistry.refreshInstance(input.instanceId)
-              : providerRegistry.refresh();
+            const providers = yield* input.cwd !== undefined && input.instanceId !== undefined
+              ? providerRegistry.refreshWorkspaceSnapshot({
+                  instanceId: input.instanceId,
+                  cwd: input.cwd,
+                  scanCwd: yield* projectService.workspaceScanDirectory(input.cwd),
+                  fresh: input.fresh === true,
+                })
+              : input.instanceId !== undefined
+                ? providerRegistry.refreshInstance(input.instanceId)
+                : providerRegistry.refresh();
             return {
               providers: input.omitProviders
                 ? []

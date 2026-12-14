@@ -28,7 +28,9 @@ import {
   checkCodexProviderStatus,
   type CodexSessionCatalog,
   makePendingCodexProvider,
+  readCodexWorkspaceCatalog,
 } from "../CodexProvider.ts";
+import { resolveCodexLaunchArgs } from "../codexLaunchArgs.ts";
 import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
 import * as ModelCatalog from "@t3tools/provider-core/server/ModelCatalog";
 import { applyCodexModelCatalog } from "../codexModelCatalog.ts";
@@ -174,13 +176,13 @@ export const CodexDriver: ProviderDriver<
     );
 
     const readProvider = Effect.fn("CodexDriver.readProvider")(
-      function* (sessionVersion: string | null | undefined) {
+      function* (sessionVersion: string | null | undefined, workspace?: CodexSessionCatalog) {
         const catalog = yield* currentCatalog;
         const draft = yield* checkCodexProviderStatus(
           effectiveConfig,
           processEnv,
           catalog,
-          yield* Ref.get(sessionCatalog),
+          workspace ?? (yield* Ref.get(sessionCatalog)),
           sessionVersion,
         );
         return stampIdentity(
@@ -214,6 +216,30 @@ export const CodexDriver: ProviderDriver<
       accentColor,
       enabled,
       snapshot,
+      snapshotForCwd: Effect.fn("CodexDriver.snapshotForCwd")(
+        function* (cwd: string) {
+          const machine = yield* snapshot.getSnapshot;
+          const catalog = yield* readCodexWorkspaceCatalog({
+            binaryPath: effectiveConfig.binaryPath || "codex",
+            homePath: effectiveConfig.homePath,
+            launchArgs: resolveCodexLaunchArgs(effectiveConfig.launchArgs, processEnv),
+            environment: processEnv,
+            cwd,
+          });
+          const scoped = yield* readProvider(machine.version, catalog);
+          return { ...scoped, skills: catalog.skills, workspaceModels: scoped.models };
+        },
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+        Effect.mapError(
+          (cause) =>
+            new ProviderDriverError({
+              driver: DRIVER_KIND,
+              instanceId,
+              detail: "Could not read the Codex workspace catalog.",
+              cause,
+            }),
+        ),
+      ),
       instructionSourcesForCwd: (cwd) => instructionSources.get(cwd),
       orchestrationAdapter,
       textGeneration,

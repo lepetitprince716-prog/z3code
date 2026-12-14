@@ -1556,6 +1556,7 @@ it.layer(
             const snapshotRef = yield* Ref.make<ServerProvider>(provider);
             const invalidations = yield* Ref.make(0);
             const probes = yield* Ref.make(0);
+            const scans = yield* Ref.make(0);
             const instance = {
               instanceId,
               driverKind: driver,
@@ -1574,9 +1575,18 @@ it.layer(
                 applyUsageLimits: () => Effect.void,
               },
               invalidateCaches: Ref.update(invalidations, (count) => count + 1),
+              snapshotForCwd: (cwd: string) =>
+                Ref.update(scans, (count) => count + 1).pipe(
+                  Effect.as({
+                    ...provider,
+                    workspaceModels: [
+                      { slug: "local-model", name: cwd, isCustom: false, capabilities: null },
+                    ],
+                  }),
+                ),
               orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
             } satisfies ProviderInstance;
-            return { instance, invalidations, probes };
+            return { instance, invalidations, probes, scans };
           });
         const first = yield* makeInstance("codex_first");
         const second = yield* makeInstance("codex_second");
@@ -1598,6 +1608,27 @@ it.layer(
           yield* registry.refreshInstance(first.instance.instanceId);
           yield* registry.refresh();
           assert.strictEqual(yield* Ref.get(first.invalidations), 0);
+          assert.strictEqual(yield* Ref.get(first.scans), 0);
+          const target = { instanceId: first.instance.instanceId, cwd: "/project" };
+          const scan = registry.refreshWorkspaceSnapshot(target);
+          yield* Effect.all([scan, scan], { concurrency: "unbounded" });
+          const [selected, other] = yield* scan;
+          assert.strictEqual(yield* Ref.get(first.scans), 1);
+          assert.strictEqual(yield* Ref.get(second.scans), 0);
+          assert.deepStrictEqual(selected?.models, []);
+          assert.strictEqual(selected?.workspaceSnapshots?.[0]?.models?.[0]?.slug, "local-model");
+          assert.isUndefined(other?.workspaceSnapshots);
+          const config = yield* ServerConfig.ServerConfig;
+          const filePath = yield* resolveProviderStatusCachePath({
+            cacheDir: config.providerStatusCacheDir,
+            instanceId: target.instanceId,
+          });
+          assert.deepStrictEqual(
+            (yield* readProviderStatusCache(filePath))?.workspaceSnapshots,
+            selected?.workspaceSnapshots,
+          );
+          yield* registry.refreshWorkspaceSnapshot({ ...target, cwd: "/other" });
+          assert.strictEqual(yield* Ref.get(first.scans), 2);
 
           yield* registry.invalidateModelCaches({ instanceId: first.instance.instanceId });
           assert.strictEqual(yield* Ref.get(first.invalidations), 1);

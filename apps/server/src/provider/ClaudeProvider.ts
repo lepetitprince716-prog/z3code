@@ -12,10 +12,20 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as LaunchedChild from "../process/launchedChild.ts";
+import * as SpawnWorker from "../process/SpawnWorker.ts";
+import { resolveClaudeSdkExecutablePath } from "./Drivers/ClaudeExecutable.ts";
 import {
+  query as claudeQuery,
+  type SDKUserMessage,
+  type SettingSource,
+  type Options as ClaudeQueryOptions,
+  type SpawnOptions as ClaudeSpawnOptions,
   type ModelInfo as ClaudeModelInfo,
   type SDKControlInitializeResponse,
   type SlashCommand as ClaudeSlashCommand,
@@ -197,6 +207,70 @@ function claudeAuthStatus(
 
 const CLAUDE_VERSION_CHECK_TIMEOUT_MS = 20_000;
 
+const CLAUDE_CAPABILITIES_PROBE_SETTING_SOURCES = [
+  "user",
+  "project",
+  "local",
+] as const satisfies ReadonlyArray<SettingSource>;
+
+/**
+ * The SDK's own spawn forks the whole server on Linux and hands libuv the workspace as cwd, so a
+ * mount that stops answering freezes the server. The server's spawner launches the CLI from the
+ * process launcher and enters the cwd in the child.
+ */
+function spawnClaudeProbeThroughLauncher(launch: LaunchedChild.Spawn) {
+  return ({ command, args, cwd, env, signal }: ClaudeSpawnOptions) =>
+    // The probe ignores stderr.
+    launch(command, args, { cwd, env, signal, stdio: ["pipe", "pipe", "ignore"] }) as ReturnType<
+      NonNullable<ClaudeQueryOptions["spawnClaudeCodeProcess"]>
+    >;
+}
+
+/** Windows runs CreateProcess on the calling thread, so the probe launches from a launcher thread. */
+function spawnClaudeProbeOffThread({ command, args, cwd, env, signal }: ClaudeSpawnOptions) {
+  const child = SpawnWorker.spawnPiped(command, args, { cwd, env, signal, windowsHide: true });
+  // The probe ignores stderr; drain it so a full pipe cannot stall the CLI.
+  child.stderr.resume();
+  return child;
+}
+
+function buildClaudeCapabilitiesProbeQueryOptions(input: {
+  readonly executablePath: string;
+  readonly environment: NodeJS.ProcessEnv;
+  readonly cwd: string | undefined;
+  readonly managedMcpConfig: boolean;
+  readonly spawnVia: LaunchedChild.Spawn | "launcher-thread" | undefined;
+}): ClaudeQueryOptions {
+  const { spawnVia } = input;
+  return {
+    ...(spawnVia === "launcher-thread"
+      ? { spawnClaudeCodeProcess: spawnClaudeProbeOffThread }
+      : spawnVia !== undefined
+        ? { spawnClaudeCodeProcess: spawnClaudeProbeThroughLauncher(spawnVia) }
+        : {}),
+    persistSession: false,
+    pathToClaudeCodeExecutable: input.executablePath,
+    settingSources: [...CLAUDE_CAPABILITIES_PROBE_SETTING_SOURCES],
+    // Keep settings for slash-command discovery, but disable hooks so opening the picker does not run SessionStart.
+    settings: { disableAllHooks: true },
+    allowedTools: [],
+    // Exclude filesystem MCP servers; omit strict mode when managed-mcp.json already excludes them and forbids the flag.
+    mcpServers: {},
+    ...(input.managedMcpConfig ? {} : { strictMcpConfig: true }),
+    env: {
+      ...providerProbeEnvironment(input.environment),
+      // Disable claude.ai MCP separately; it is discovered outside filesystem config.
+      ENABLE_CLAUDEAI_MCP_SERVERS: "false",
+      // Skipping this avoids a Windows tasklist | findstr process tree on every refresh.
+      FORCE_CODE_TERMINAL: undefined,
+      CLAUDE_CODE_AUTO_CONNECT_IDE: "0",
+      CLAUDE_CODE_IDE_SKIP_AUTO_INSTALL: "1",
+    },
+    ...(input.cwd ? { cwd: input.cwd } : {}),
+    stderr: () => {},
+  };
+}
+
 // Older Claude Code CLIs send a plugin's unquoted YAML `argument-hint: [a|b]` as an array,
 // despite the SDK typing these fields as strings.
 function nonEmptyProbeString(value: unknown): string | undefined {
@@ -373,6 +447,67 @@ export function readClaudeSessionCapabilities(
     ...(effortCapSources ? { effortCapSources } : {}),
   };
 }
+
+function waitForAbortSignal(signal: AbortSignal): Promise<void> {
+  if (signal.aborted) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    signal.addEventListener("abort", () => resolve(), { once: true });
+  });
+}
+
+class ClaudeCapabilitiesProbeSdkError extends Schema.TaggedError<ClaudeCapabilitiesProbeSdkError>()(
+  "ClaudeCapabilitiesProbeSdkError",
+  { cause: Schema.Defect() },
+) {}
+
+/** Initialize the SDK session without ever yielding a user message. */
+export const probeClaudeCapabilities = Effect.fn("ClaudeProvider.probeClaudeCapabilities")(
+  function* (
+    claudeSettings: ClaudeSettings,
+    environment: NodeJS.ProcessEnv,
+    cwd: string,
+    managedMcpConfig: boolean,
+  ) {
+    const claudeEnvironment = yield* makeClaudeEnvironment(claudeSettings, environment);
+    const executablePath = yield* resolveClaudeSdkExecutablePath(
+      claudeSettings.binaryPath,
+      claudeEnvironment,
+    );
+    const platform = yield* HostProcess.Platform;
+    const spawnVia =
+      platform === "win32"
+        ? "launcher-thread"
+        : platform === "linux"
+          ? LaunchedChild.makeLaunch(yield* ChildProcessSpawner.ChildProcessSpawner)
+          : undefined;
+    const signal = yield* Effect.abortSignal;
+    return yield* Effect.tryPromise({
+      try: async () => {
+        const q = claudeQuery({
+          // oxlint-disable-next-line require-yield -- initialization only; the SDK must not send a turn
+          prompt: (async function* (): AsyncGenerator<SDKUserMessage> {
+            await waitForAbortSignal(signal);
+          })(),
+          options: buildClaudeCapabilitiesProbeQueryOptions({
+            executablePath,
+            environment: claudeEnvironment,
+            cwd,
+            managedMcpConfig,
+            spawnVia,
+          }),
+        });
+        signal.addEventListener("abort", () => q.close(), { once: true });
+        const init = await q.initializationResult();
+        const settings = await (q as ClaudeSettingsQuery).getSettings?.().catch(() => undefined);
+        return readClaudeSessionCapabilities(init, settings);
+      },
+      catch: (cause) => new ClaudeCapabilitiesProbeSdkError({ cause }),
+    });
+  },
+  Effect.scoped,
+);
 
 const runClaudeCommand = Effect.fn("runClaudeCommand")(function* (
   claudeSettings: ClaudeSettings,

@@ -80,7 +80,10 @@ and permission claims match what the protocol can enforce.
 ## Model manifest
 
 The bundled [`model-manifest.json`](../../apps/server/src/provider/model-manifest.json) enables
-offline startup. The app does not download a model catalog; live sessions can add to the bundled list.
+offline startup. The app does not download a model catalog. A project model picker can request a
+short session through the selected driver's `snapshotForCwd` without sending a prompt. The registry
+shares in-flight requests and reuses results for five minutes per provider instance and directory.
+Live sessions can update the inventory. Do not request one on startup or when opening a composer.
 Declare broken-version minimums in the manifest policy rather than as driver constants. Test catalog
 and adapter semantics with synthetic model names so adding a model never requires duplicating config
 in tests.

@@ -15,11 +15,17 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
+import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import { resolvePiLaunchArgs } from "./mcpInjection.ts";
-import { PiRpcError, piRecordField as recordField, piRecordString as recordString } from "./rpc.ts";
+import { buildPiRpcLaunch, resolvePiLaunchArgs } from "./mcpInjection.ts";
+import {
+  makePiRpcConnection,
+  PiRpcError,
+  piRecordField as recordField,
+  piRecordString as recordString,
+} from "./rpc.ts";
 import {
   buildServerProvider,
   isCommandMissingCause,
@@ -332,3 +338,40 @@ export const piInventoryCatalog = (settings: PiSettings, inventory: PiSessionInv
   slashCommands: withPiBuiltinSlashCommands(inventory.slashCommands),
   skills: inventory.skills,
 });
+
+export const readPiInventory = Effect.fn("PiProviderStatus.readPiInventory")(function* (
+  piSettings: PiSettings,
+  environment: NodeJS.ProcessEnv,
+  cwd: string,
+) {
+  const resolved = resolvePiLaunchArgs(piSettings.launchArgs);
+  if (!resolved.ok) return yield* new PiRpcError({ operation: "spawn", detail: resolved.message });
+  const timeoutMs = resolveProviderProbeTimeoutMs("pi", 10_000, environment);
+  const launch = buildPiRpcLaunch({
+    launchArgs: resolved.args,
+    environment,
+    mcpSession: undefined,
+    extensionPath: undefined,
+    ephemeral: true,
+    disableTools: true,
+    shortLived: true,
+  });
+  const connection = yield* makePiRpcConnection({
+    command: piSettings.binaryPath || "pi",
+    args: launch.args,
+    cwd,
+    env: launch.env,
+  });
+  yield* Stream.fromQueue(connection.events).pipe(
+    Stream.runDrain,
+    Effect.ignore,
+    Effect.forkScoped,
+  );
+  const stateData = yield* connection.request({ type: "get_state" }, timeoutMs);
+  const modelsData = yield* connection.request({ type: "get_available_models" }, timeoutMs);
+  const commandsData = yield* connection
+    .request({ type: "get_commands" }, timeoutMs)
+    .pipe(Effect.orElseSucceed(() => undefined));
+  const models = yield* Effect.fromResult(parseDiscoveredModels(modelsData, stateData));
+  return piInventoryCatalog(piSettings, { ...parsePiDiscoveredCommands(commandsData), models });
+}, Effect.scoped);
