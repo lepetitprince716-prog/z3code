@@ -42,7 +42,7 @@ export function ChatBannerLane(props: {
     setThreadErrorBannerDismissTick,
   } = props;
   return (
-    <div className="chat-banner-lane pointer-events-none absolute top-0 z-30 flex flex-col">
+    <div className="chat-banner-lane relative z-30 flex max-h-1/3 shrink-0 flex-col overflow-y-auto overscroll-contain [&>div]:shrink-0">
       <ProviderStatusBanner
         environmentId={props.environmentId}
         status={providerStatus}

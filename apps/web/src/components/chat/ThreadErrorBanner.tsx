@@ -1,4 +1,8 @@
-import type { OrchestrationV2ProviderFailureClass } from "@t3tools/contracts";
+import type {
+  OrchestrationV2ProviderFailureClass,
+  OrchestrationV2TurnItem,
+  RunId,
+} from "@t3tools/contracts";
 import {
   CHATGPT_USAGE_LIMIT_CODE,
   CHATGPT_WORKSPACE_ADMIN_REQUEST,
@@ -49,6 +53,23 @@ export function getThreadErrorBannerMessage(error: string): string {
   return typeof nestedError.message === "string" && nestedError.message.trim().length > 0
     ? nestedError.message
     : error;
+}
+
+export function matchesInlineFailure(
+  error: string | null,
+  runId: RunId | undefined,
+  item: Pick<Extract<OrchestrationV2TurnItem, { type: "error" }>, "runId" | "status" | "failure">,
+): boolean {
+  // Usage actions and readable summaries of structured errors only live in the banner.
+  return (
+    item.status === "failed" &&
+    item.runId === runId &&
+    item.failure.class !== "usage_limit" &&
+    item.failure.code !== CHATGPT_USAGE_LIMIT_CODE &&
+    item.failure.code !== CHATGPT_WORKSPACE_USAGE_LIMIT_CODE &&
+    item.failure.message === error &&
+    getThreadErrorBannerMessage(error) === error
+  );
 }
 
 export function getThreadErrorBannerKey(
