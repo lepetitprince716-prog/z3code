@@ -10,9 +10,9 @@ import * as Schema from "effect/Schema";
 import * as Types from "effect/Types";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as CodexClient from "effect-codex-app-server/client";
+import type * as CodexClient from "effect-codex-app-server/client";
 import * as CodexErrors from "effect-codex-app-server/errors";
-import * as CodexSchema from "effect-codex-app-server/schema";
+import type * as CodexSchema from "effect-codex-app-server/schema";
 
 import type {
   CodexSettings,
@@ -544,6 +544,9 @@ const codexProcessEnvironment = Effect.fn("codexProcessEnvironment")(function* (
   };
 });
 
+// Registering a driver does not need the generated app-server schemas.
+export const loadCodexProtocol = Effect.promise(() => import("./CodexProtocol.ts"));
+
 export const readCodexWorkspaceCatalog = Effect.fn("CodexProvider.readWorkspaceCatalog")(
   function* (input: {
     readonly binaryPath: string;
@@ -578,8 +581,9 @@ export const readCodexWorkspaceCatalog = Effect.fn("CodexProvider.readWorkspaceC
             }),
         ),
       );
-    const clientContext = yield* Layer.build(CodexClient.layerChildProcess(child));
-    const client = yield* Effect.service(CodexClient.CodexAppServerClient).pipe(
+    const protocol = yield* loadCodexProtocol;
+    const clientContext = yield* Layer.build(protocol.layerChildProcess(child));
+    const client = yield* Effect.service(protocol.CodexAppServerClient).pipe(
       Effect.provide(clientContext),
     );
     yield* client.request("initialize", buildCodexInitializeParams());
