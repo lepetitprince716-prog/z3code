@@ -345,6 +345,7 @@ import {
 } from "./chat/ProviderStatusBanner";
 import {
   getThreadErrorBannerKey,
+  matchesInlineFailure,
   isThreadErrorBannerDismissedForSession,
   shouldShowThreadErrorBanner,
 } from "./chat/ThreadErrorBanner";
@@ -1160,10 +1161,6 @@ export default function ChatView(props: ChatViewProps) {
     recovery: activeThreadShell?.limitRecovery,
     snoozedUntil: activeThreadShell?.snoozedUntil,
   });
-  const timelineThreadError =
-    limitRecoveryRun !== null && visibleThreadError === serverRuntime?.lastError
-      ? null
-      : visibleThreadError;
 
   const [timelineAnchor, setTimelineAnchor] = useState<{
     readonly threadKey: string | null;
@@ -1854,7 +1851,6 @@ export default function ChatView(props: ChatViewProps) {
   )
     ? activeProviderStatus
     : null;
-  const hasTimelineTopBanner = Boolean(timelineThreadError) || visibleProviderStatus !== null;
   const activeProjectCwd = activeProject?.workspaceRoot ?? null;
   const activeThreadWorktreePath = activeThread?.worktreePath ?? null;
   const activeWorkspaceRoot = activeThreadWorktreePath ?? activeProjectCwd ?? undefined;
@@ -2231,6 +2227,21 @@ export default function ChatView(props: ChatViewProps) {
     timelineAnchorMessageId,
     setTimelineAnchor,
   });
+
+  const lastItem = serverVisibleTurnItems.at(-1)?.item;
+  // The final work row already displays this failure. Keep the banner when reading history.
+  const errorShownInline =
+    threadErrorIsServerRuntimeError &&
+    !showScrollToBottom &&
+    lastItem?.type === "error" &&
+    matchesInlineFailure(visibleThreadError, serverLatestRun?.runId, lastItem);
+  const timelineThreadError =
+    (limitRecoveryRun !== null && visibleThreadError === serverRuntime?.lastError) ||
+    (workspaceError && threadErrorIsServerRuntimeError) ||
+    errorShownInline
+      ? null
+      : visibleThreadError;
+  const hasTimelineTopBanner = Boolean(timelineThreadError) || visibleProviderStatus !== null;
 
   useFocusComposerOnThreadOpen(
     activeThreadRef,
@@ -3504,15 +3515,18 @@ export default function ChatView(props: ChatViewProps) {
           >
             <ThreadFind onClose={focusComposerStable} />
             {isWorkspaceFileDragActive ? <WorkspaceFileDropOverlay /> : null}
+            {errorShownInline && (
+              <span role="alert" className="sr-only">
+                {visibleThreadError}
+              </span>
+            )}
             <ChatBannerLane
               environmentId={activeThread.environmentId}
               providerStatus={visibleProviderStatus}
               providerStatusDismissalKey={providerStatusDismissalKey}
               onOpenProviderSetup={openProviderSetupStable}
               threadId={activeThread.id}
-              threadError={
-                workspaceError && threadErrorIsServerRuntimeError ? null : timelineThreadError
-              }
+              threadError={timelineThreadError}
               threadErrorClass={
                 threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorClass ?? null) : null
               }
