@@ -30,6 +30,20 @@ Choose **Replay (dev)** to test a turn without a model account. Its `showcase` s
 
 Only use a reusable credential on a hostname where you trust every service. Cookies are shared across ports. Generate a random value with `openssl rand -hex 32` and set `Z3CODE_DEV_AUTH_TOKEN` in the checkout's ignored `.env` file. Restart the dev server and pair each browser profile once. Non-development servers ignore the setting. See [Environment authentication](../internals/04_environment-auth.md#reusable-dev-credential).
 
+## Build a portable archive
+
+Build on the machine type that will run the archive: macOS arm64, glibc Linux x64 or arm64, or Windows x64 (experimental). Start with a clean checkout, the pinned Node.js **binary distribution** including its `LICENSE`, pnpm, a Rust toolchain with Cargo, a C compiler and the system `tar` (GNU tar on Linux, bsdtar on macOS and Windows). Don't copy `node_modules` from another platform or omit optional dependencies.
+
+```sh
+pnpm install --frozen-lockfile
+cargo fetch --locked --manifest-path native/resource-monitor/Cargo.toml
+node scripts/package-portable.ts
+```
+
+The [packager](../../scripts/package-portable.ts) builds the client and server, compiles the monitor with Cargo in frozen mode, and checks the staged runtime, native modules, monitor and CLI version. It writes a `.tar.gz` and a matching `.sha256` to `build/portable/` or the directory passed to `--output`. The archive includes Node, not Git or agent CLIs.
+
+Before distributing a build, verify the checksum, extract it outside the checkout and run the launcher with `--version`. Start it with a fresh `--base-dir` and pair a browser. Try a turn, stop with Ctrl+C and check that the thread reopens after a restart. Only distribute archives checked on their target platform.
+
 ## Checks
 
 - Run `vp run check:changed` before pushing. For a removal, run the entire suite of each affected app as well.
