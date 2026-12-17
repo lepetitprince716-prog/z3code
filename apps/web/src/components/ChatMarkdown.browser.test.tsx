@@ -404,6 +404,22 @@ describe("ChatMarkdown model mentions", () => {
     expect(buttonsLabelled(cell, "Model GPT-6.1. Show details")).toHaveLength(1);
     expect(cell.textContent).not.toContain("model:codex/gpt-6.1");
   });
+
+  it("keeps mentions in table headings interactive but leaves code and link labels alone", async () => {
+    setup();
+    const mention = "model:codex/gpt-6.1";
+    await using screen = await renderText(
+      `| **${mention}** | Score |\n| --- | --- |\n| \`${mention}\` | [${mention}](https://example.com) |`,
+      { environmentId: EnvironmentId.make("models") },
+    );
+    const table = screen.container.querySelector("table")!;
+    expect(buttonsLabelled(table.querySelector("th")!, "Model GPT-6.1. Show details")).toHaveLength(
+      1,
+    );
+    expect(buttonsLabelled(table, "Model GPT-6.1. Show details")).toHaveLength(1);
+    expect(table.querySelector("code")?.textContent).toBe(mention);
+    expect(table.querySelector("a")?.textContent).toBe(mention);
+  });
 });
 
 describe("ChatMarkdown inline code selection", () => {
