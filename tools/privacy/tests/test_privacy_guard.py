@@ -332,7 +332,9 @@ class PackageVersionTest(GuardTest):
         found: dict[int, set[str]] = {}
         for finding in result.stdout.splitlines():
             where, rule = finding.split(" -- ")[0].rsplit(" ", 1)
-            found.setdefault(int(where.rstrip(":").rsplit(":", 1)[1]), set()).add(rule)
+            rules = found.setdefault(int(where.rstrip(":").rsplit(":", 1)[1]), set())
+            self.assertNotIn(rule, rules)
+            rules.add(rule)
         return found
 
     def test_prerelease_versions_are_not_addresses(self) -> None:
@@ -372,6 +374,35 @@ class PackageVersionTest(GuardTest):
             f"dev{AT}1.2.3.patch%2Eexample-mail.org",
             f'"dev{AT}1.2.3.patch"{AT}example-mail.org',
             f'"dev{AT}1.2.3.patch x"{AT}example-mail.org',
+        )
+        self.assertEqual(
+            self.rules_by_line(*lines),
+            {number: {"email"} for number in range(1, len(lines) + 1)},
+        )
+
+    def test_unicode_continuations_do_not_extend_an_allowance(self) -> None:
+        lines = (
+            f"dev{AT}users.noreply.github.com。mail.org",
+            f"dev{AT}example.org．mail.org",
+            f"dev{AT}example.net｡mail.org",
+            f"dev{AT}example.comé.org",
+            f"dev{AT}example.com\u200b.mail.org",
+            f"dev{AT}{PRERELEASE}。mail.org",
+            f"dev{AT}{PRERELEASE}.例子",
+        )
+        self.assertEqual(
+            self.rules_by_line(*lines, f"person{AT}example.com。"),
+            {number: {"email"} for number in range(1, len(lines) + 1)},
+        )
+
+    def test_unicode_domains_are_found_without_duplicate_hits(self) -> None:
+        lines = (
+            f"dev{AT}mail．org",
+            f"dev{AT}máil.org",
+            f"dev{AT}例子.公司",
+            f"dev{AT}ma\ufe0fil.o\u200drg",
+            f"dev{AT}ｍａｉｌ.org",
+            f"dev{AT}mail.org and dev{AT}mail。org",
         )
         self.assertEqual(
             self.rules_by_line(*lines),

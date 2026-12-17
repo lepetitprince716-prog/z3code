@@ -29,6 +29,7 @@ import re
 import struct
 import subprocess
 import sys
+import unicodedata
 import zlib
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
@@ -270,6 +271,29 @@ def blank_allowed(line: str, rules: RuleSet) -> str:
     return line
 
 
+# Default_Ignorable_Code_Point includes variation selectors as well as zero-width controls.
+IGNORABLE = re.compile(
+    r"[\u00ad\u034f\u061c\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u200b-\u200f"
+    r"\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8"
+    r"\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]"
+)
+DOMAIN = re.compile(r"(?<=@)[\w.-]+")
+
+
+def ascii_domain(match: re.Match[str]) -> str:
+    """Expose international labels to the ASCII address and package-version rules."""
+    return ".".join(
+        label if label.isascii() else "xn--" + label.encode("punycode").decode("ascii")
+        for label in match.group().split(".")
+    )
+
+
+def normalized_view(line: str) -> str:
+    # NFKC already folds the fullwidth and halfwidth full stops.
+    folded = unicodedata.normalize("NFKC", IGNORABLE.sub("", line)).replace("。", ".")
+    return DOMAIN.sub(ascii_domain, folded)
+
+
 def scan_text(text: str, rules: RuleSet, suffix: str) -> list[Hit]:
     """Run every applicable rule over each line; a rule fires at most once per line."""
     applicable = [rule for rule in rules.rules if not rule.suffixes or suffix in rule.suffixes]
@@ -278,7 +302,12 @@ def scan_text(text: str, rules: RuleSet, suffix: str) -> list[Hit]:
         if not line.strip():
             continue
         cleaned = blank_allowed(line, rules)
-        fired = (rule for rule in applicable if rule.regex.search(cleaned))
+        normalized = line if line.isascii() else normalized_view(line)
+        extra = blank_allowed(normalized, rules) if normalized != line else None
+        fired = (
+            rule for rule in applicable
+            if rule.regex.search(cleaned) or (extra is not None and rule.regex.search(extra))
+        )
         hits += [Hit(number, rule.id, rule.why) for rule in fired]
     return hits
 
