@@ -1,5 +1,7 @@
 import {
   defaultInstanceIdForDriver,
+  isProviderWorkspaceSnapshotCurrent,
+  isProviderWorkspaceSnapshotPending,
   ProviderDriverKind,
   type ProviderInstanceId,
   type ProviderRuntimeModeLimit,
@@ -7,10 +9,12 @@ import {
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -58,6 +62,14 @@ export class ProviderRegistry extends Context.Service<
     readonly refreshInstance: (
       instanceId: ProviderInstanceId,
     ) => Effect.Effect<ReadonlyArray<ServerProvider>>;
+
+    readonly refreshWorkspaceSnapshot: (input: {
+      readonly instanceId: ProviderInstanceId;
+      readonly cwd: string;
+      /** Directory the driver scans; the snapshot stays keyed by `cwd`. Defaults to `cwd`. */
+      readonly scanCwd?: string;
+      readonly fresh?: boolean;
+    }) => Effect.Effect<ReadonlyArray<ServerProvider>>;
 
     /**
      * Modes the instance offers that cannot run in `scanCwd`. Empty for an unknown instance and
@@ -460,6 +472,9 @@ export const layer = Layer.effect(
     const providersRef = yield* Ref.make<ReadonlyArray<ServerProvider>>(
       bootProviders.map(classifyCompatibility),
     );
+    const workspaceRefreshesRef = yield* Ref.make<
+      ReadonlyMap<ProviderInstance, ReadonlyMap<string, Deferred.Deferred<void>>>
+    >(new Map());
     const liveSubsRef = yield* Ref.make<ReadonlyMap<ProviderInstanceId, ProviderInstance>>(
       new Map(),
     );
@@ -851,6 +866,154 @@ export const layer = Layer.effect(
       return yield* Ref.get(providersRef);
     });
 
+    const updateWorkspaceSnapshot = Effect.fn("ProviderRegistry.updateWorkspaceSnapshot")(
+      function* (
+        instanceId: ProviderInstanceId,
+        update: (providers: ReadonlyArray<ServerProvider>) => ReadonlyArray<ServerProvider>,
+      ) {
+        const [previousProviders, providers] = yield* Ref.modify(
+          providersRef,
+          (currentProviders) => {
+            const nextProviders = update(currentProviders);
+            return [[currentProviders, nextProviders] as const, nextProviders];
+          },
+        );
+        if (haveProvidersChanged(previousProviders, providers)) {
+          const provider = providers.find((entry) => entry.instanceId === instanceId);
+          if (provider) yield* persistProvider(provider);
+          yield* PubSub.publish(changesPubSub, yield* Ref.get(providersRef));
+        }
+        return yield* Ref.get(providersRef);
+      },
+    );
+
+    const refreshWorkspaceSnapshot = Effect.fn("refreshWorkspaceSnapshot")(function* (input: {
+      readonly instanceId: ProviderInstanceId;
+      readonly cwd: string;
+      readonly scanCwd?: string;
+      readonly fresh?: boolean;
+    }) {
+      const workspaceSnapshotOf = (candidate: ServerProvider | undefined) =>
+        candidate?.workspaceSnapshots?.find((s) => s.cwd === input.cwd);
+      const providers = yield* Ref.get(providersRef);
+      const provider = providers.find((candidate) => candidate.instanceId === input.instanceId);
+      const scannedFrom = workspaceSnapshotOf(provider);
+      const now = yield* DateTime.now;
+      if (
+        !provider ||
+        !provider.enabled ||
+        (!input.fresh &&
+          scannedFrom &&
+          !isProviderWorkspaceSnapshotPending(scannedFrom) &&
+          isProviderWorkspaceSnapshotCurrent(scannedFrom, DateTime.toEpochMillis(now)))
+      ) {
+        return providers;
+      }
+      // Use scan start for TTL, not checkedAt inherited from the machine health check.
+      const scannedAt = DateTime.formatIso(now);
+      const instance = yield* instanceRegistry.getInstance(input.instanceId);
+      const snapshotForCwd = instance?.snapshotForCwd;
+      if (!instance?.enabled || !snapshotForCwd) return providers;
+      const token = yield* Deferred.make<void>();
+      // A machine refresh can change this cwd's snapshot, so the scan publishes against the result.
+      const needsCheck = yield* instance.snapshot.isAwaitingFirstCheck ?? Effect.succeed(false);
+      const refreshMachineSnapshot =
+        input.fresh || needsCheck
+          ? refreshInstance(input.instanceId).pipe(
+              Effect.andThen(Ref.get(providersRef)),
+              Effect.map((current) =>
+                workspaceSnapshotOf(
+                  current.find((candidate) => candidate.instanceId === input.instanceId),
+                ),
+              ),
+            )
+          : Effect.succeed(scannedFrom);
+      const runScan = refreshMachineSnapshot.pipe(
+        Effect.flatMap((scanBase) =>
+          Effect.gen(function* () {
+            const status = yield* instance.snapshot.getSnapshot;
+            if (
+              !status.installed ||
+              status.status !== "ready" ||
+              status.auth.status === "unauthenticated"
+            ) {
+              return undefined;
+            }
+            const scopedSnapshot = yield* snapshotForCwd(input.scanCwd ?? input.cwd).pipe(
+              Effect.timeout("20 seconds"),
+            );
+            return { scanBase, scopedSnapshot };
+          }),
+        ),
+        Effect.flatMap((result) => {
+          if (!result) return Ref.get(providersRef);
+          const { scanBase, scopedSnapshot } = result;
+          return instanceRegistry.getInstance(input.instanceId).pipe(
+            Effect.flatMap((currentInstance) => {
+              if (currentInstance !== instance) return Ref.get(providersRef);
+              return updateWorkspaceSnapshot(input.instanceId, (currentProviders) => {
+                // Read ownership inside the update so a newer claim cannot race publication.
+                if (Ref.getUnsafe(workspaceRefreshesRef).get(instance)?.get(input.cwd) !== token) {
+                  return currentProviders;
+                }
+                return currentProviders.map((candidate) => {
+                  if (
+                    candidate.instanceId !== input.instanceId ||
+                    !Equal.equals(workspaceSnapshotOf(candidate), scanBase)
+                  ) {
+                    return candidate;
+                  }
+                  return upsertProviderWorkspaceSnapshot(candidate, input.cwd, {
+                    ...scopedSnapshot,
+                    checkedAt: scannedAt,
+                    // Without driver command discovery, retain previous commands after failed health checks and retry.
+                    slashCommandsPending:
+                      scopedSnapshot.slashCommandsPending ?? scopedSnapshot.status === "error",
+                  });
+                });
+              });
+            }),
+          );
+        }),
+        Effect.ensuring(
+          Ref.update(workspaceRefreshesRef, (refreshes) => {
+            const current = refreshes.get(instance);
+            if (current?.get(input.cwd) !== token) return refreshes;
+            const next = new Map(refreshes);
+            const nextCwds = new Map(current);
+            nextCwds.delete(input.cwd);
+            if (nextCwds.size) next.set(instance, nextCwds);
+            else next.delete(instance);
+            return next;
+          }).pipe(Effect.andThen(Deferred.succeed(token, undefined))),
+        ),
+      );
+      // The claim and the fork happen together, so the token is always completed. The scan is
+      // detached so a disconnecting owner cannot cancel the result its waiters depend on.
+      const claim = yield* Effect.uninterruptible(
+        Effect.gen(function* () {
+          const inFlight = yield* Ref.modify(workspaceRefreshesRef, (refreshes) => {
+            const current = refreshes.get(instance);
+            const running = current?.get(input.cwd);
+            if (!input.fresh && running) return [running, refreshes] as const;
+            const next = new Map(refreshes);
+            next.set(instance, new Map(current).set(input.cwd, token));
+            return [undefined, next] as const;
+          });
+          if (inFlight) return { inFlight } as const;
+          return {
+            // Starting now attaches the scan's `ensuring` before anything can close the scope.
+            scan: yield* Effect.forkIn(runScan, serviceScope, { startImmediately: true }),
+          } as const;
+        }),
+      );
+      // Wait for the running scan: on-demand clients get its result only in this reply.
+      if ("inFlight" in claim) {
+        return yield* Deferred.await(claim.inFlight).pipe(Effect.andThen(Ref.get(providersRef)));
+      }
+      return yield* Fiber.join(claim.scan);
+    });
+
     const runtimeModeLimits = Effect.fn("ProviderRegistry.runtimeModeLimits")(function* (input: {
       readonly instanceId: ProviderInstanceId;
       readonly scanCwd: string;
@@ -881,6 +1044,8 @@ export const layer = Layer.effect(
         refresh(provider).pipe(Effect.catchCause(recoverRefreshFailure)),
       refreshInstance: (instanceId: ProviderInstanceId) =>
         refreshInstance(instanceId).pipe(Effect.catchCause(recoverRefreshFailure)),
+      refreshWorkspaceSnapshot: (input) =>
+        refreshWorkspaceSnapshot(input).pipe(Effect.catchCause(recoverRefreshFailure)),
       runtimeModeLimits,
       invalidateModelCaches,
       get streamChanges() {

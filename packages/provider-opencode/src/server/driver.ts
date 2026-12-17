@@ -9,6 +9,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Ref from "effect/Ref";
+import * as Schedule from "effect/Schedule";
 import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
@@ -191,6 +192,11 @@ export const OpenCodeDriver: ProviderDriver<
       );
       yield* snapshot.applySession(readProvider(resolveRuntime));
     });
+    const v1Inventory = (inventory: OpenCodeRuntime.OpenCodeInventory) => ({
+      models: openCodeProviderModels(effectiveConfig, inventory),
+      skills: openCodeSkillsToServerProviderSkills(inventory.skills),
+      slashCommands: openCodeCommandsToServerProviderSlashCommands(inventory.commands),
+    });
     const openCodeV1Adapter = yield* OpenCodeAdapterV2.OpenCodeAdapterV2Driver.create({
       instanceId,
       displayName,
@@ -198,12 +204,7 @@ export const OpenCodeDriver: ProviderDriver<
       environment,
       enabled,
       config: effectiveConfig,
-      onSessionInventory: (cwd, inventory) =>
-        reportInventory(cwd, {
-          models: openCodeProviderModels(effectiveConfig, inventory),
-          skills: openCodeSkillsToServerProviderSkills(inventory.skills),
-          slashCommands: openCodeCommandsToServerProviderSlashCommands(inventory.commands),
-        }),
+      onSessionInventory: (cwd, inventory) => reportInventory(cwd, v1Inventory(inventory)),
     }).pipe(
       Effect.mapError(
         (cause) =>
@@ -259,6 +260,43 @@ export const OpenCodeDriver: ProviderDriver<
       checkProvider: readProvider(runtimeProbe.refresh),
     });
 
+    const loadWorkspaceInventory = Effect.fn("OpenCodeDriver.loadWorkspaceInventory")(function* (
+      cwd: string,
+    ) {
+      const runtime = yield* resolveRuntime;
+      if (runtime.generation === "v2") {
+        return yield* openCode2Server.withConnection(({ client }) =>
+          client.model.list({ location: { directory: cwd } }).pipe(
+            // A cold OpenCode server may accept requests before providers finish loading.
+            Effect.repeat({
+              until: (list) => list.data.length > 0,
+              schedule: Schedule.spaced("250 millis"),
+            }),
+            Effect.timeout("5 seconds"),
+            Effect.flatMap((models) =>
+              OpenCode2AdapterV2.readOpenCode2Inventory(
+                client,
+                cwd,
+                effectiveConfig.customModels,
+                models,
+              ),
+            ),
+          ),
+        );
+      }
+      const server = yield* openCodeRuntime.startOpenCodeServerProcess({
+        binaryPath: effectiveConfig.binaryPath,
+        directory: cwd,
+        environment: processEnv,
+      });
+      const client = openCodeRuntime.createOpenCodeSdkClient({
+        baseUrl: server.url,
+        directory: cwd,
+        ...(server.serverPassword !== undefined ? { serverPassword: server.serverPassword } : {}),
+      });
+      return v1Inventory(yield* openCodeRuntime.loadOpenCodeInventory(client));
+    }, Effect.scoped);
+
     return {
       instanceId,
       driverKind: DRIVER_KIND,
@@ -267,6 +305,24 @@ export const OpenCodeDriver: ProviderDriver<
       accentColor,
       enabled,
       snapshot,
+      snapshotForCwd: (cwd) =>
+        Effect.all([snapshot.getSnapshot, loadWorkspaceInventory(cwd)]).pipe(
+          Effect.map(([machine, inventory]) => ({
+            ...machine,
+            workspaceModels: inventory.models,
+            slashCommands: inventory.slashCommands,
+            skills: inventory.skills,
+          })),
+          Effect.mapError(
+            (cause) =>
+              new ProviderDriverError({
+                driver: DRIVER_KIND,
+                instanceId,
+                detail: "Could not read the OpenCode workspace catalog.",
+                cause,
+              }),
+          ),
+        ),
       orchestrationAdapter,
     } satisfies ProviderInstance;
   }),

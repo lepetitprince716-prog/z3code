@@ -45,7 +45,8 @@ import {
 import { ModelEsque } from "./providerIconUtils";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { registerModelPickerContent } from "../../modelPickerVisibility";
-import { primaryServerKeybindingsAtom } from "../../state/server";
+import { primaryServerKeybindingsAtom, serverEnvironment } from "../../state/server";
+import { useAtomCommand } from "../../state/use-atom-command";
 import {
   modelPickerJumpCommandForIndex,
   modelPickerJumpIndexFromCommand,
@@ -320,6 +321,41 @@ function WindowKeyDownListener({ onKeyDown }: { onKeyDown: (event: KeyboardEvent
     };
   }, []);
   return null;
+}
+
+function WorkspaceModelRefresh({
+  environmentId,
+  instanceId,
+  cwd,
+}: {
+  environmentId: EnvironmentId;
+  instanceId: ProviderInstanceId;
+  cwd: string;
+}) {
+  const gt = useGT();
+  const input = { instanceId, cwd };
+  const canRefresh = useAtomValue(
+    serverEnvironment.refreshProviders.permissionAtom(environmentId, input),
+  );
+  const refresh = useAtomCommand(serverEnvironment.refreshProviders);
+  const [pending, setPending] = useState(true);
+  const load = useEffectEvent(() => refresh({ environmentId, input }));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the mounted tab synchronizes the model list with the selected workspace
+  useEffect(() => {
+    if (!canRefresh) return;
+    let active = true;
+    void load().then(() => {
+      if (active) setPending(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [canRefresh]);
+  return canRefresh && pending ? (
+    <div role="status" className="px-3 py-1 text-xs text-muted-foreground">
+      {gt`Searching project models...`}
+    </div>
+  ) : null;
 }
 
 export const ModelPickerContent = memo(function ModelPickerContent(props: {
@@ -1109,6 +1145,21 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
               onTouchStart={(e) => e.stopPropagation()}
             />
 
+            {props.environmentId &&
+            props.workspaceCwd &&
+            selectedEntry?.enabled &&
+            selectedEntry.isAvailable ? (
+              <WorkspaceModelRefresh
+                key={JSON.stringify([
+                  props.environmentId,
+                  selectedEntry.instanceId,
+                  props.workspaceCwd,
+                ])}
+                environmentId={props.environmentId}
+                instanceId={selectedEntry.instanceId}
+                cwd={props.workspaceCwd}
+              />
+            ) : null}
             <ModelPickerList
               listRef={modelListRef}
               itemKeys={filteredItemKeys}

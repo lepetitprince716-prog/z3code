@@ -44,6 +44,9 @@ export interface ProviderInstance {
   readonly accentColor?: string | undefined;
   readonly enabled: boolean;
   readonly snapshot: ManagedServerProvider;
+  readonly snapshotForCwd?: (
+    cwd: string,
+  ) => Effect.Effect<ProviderWorkspaceSnapshot, ProviderDriverError>;
   /** Paths reported by this instance's most recent session here, not an editing allowlist. */
   readonly instructionSourcesForCwd?: (cwd: string) => readonly string[] | undefined;
   /**

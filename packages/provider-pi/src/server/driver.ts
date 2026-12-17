@@ -22,6 +22,7 @@ import {
   buildInitialPiProviderSnapshot,
   checkPiProviderStatus,
   piInventoryCatalog,
+  readPiInventory,
   type PiSessionInventory,
 } from "./status.ts";
 import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
@@ -179,6 +180,29 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, Path.Path> = {
       accentColor,
       enabled,
       snapshot,
+      snapshotForCwd: (cwd) =>
+        Effect.all([
+          snapshot.getSnapshot,
+          readPiInventory(effectiveConfig, processEnv, cwd).pipe(
+            Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+          ),
+        ]).pipe(
+          Effect.map(([machine, inventory]) => ({
+            ...machine,
+            workspaceModels: inventory.models,
+            skills: inventory.skills,
+            slashCommands: inventory.slashCommands,
+          })),
+          Effect.mapError(
+            (cause) =>
+              new ProviderDriverError({
+                driver: DRIVER_KIND,
+                instanceId,
+                detail: "Could not read the Pi workspace catalog.",
+                cause,
+              }),
+          ),
+        ),
       orchestrationAdapter,
       textGeneration,
     } satisfies ProviderInstance;

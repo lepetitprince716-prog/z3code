@@ -13,6 +13,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveSelfInvocation } from "@t3tools/shared/nodeRuntime";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
@@ -20,6 +21,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as AcpErrors from "effect-acp/errors";
 
@@ -46,6 +48,7 @@ import {
 import {
   antigravityServesT3Code,
   antigravitySessionMode,
+  antigravityModelOptions,
   legacyAntigravityFamily,
   makeAntigravityAcpRuntime,
   OPEN_MODEL_ACCESS_RELEASE,
@@ -53,7 +56,10 @@ import {
 } from "../acp/AntigravityAcpSupport.ts";
 import type * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
 import type { ServerProviderDraft } from "@t3tools/provider-core/server/snapshotProbe";
-import { retireAntigravityRuntimeTempDirs } from "../acp/AntigravitySessionFiles.ts";
+import {
+  removeAntigravitySessionFiles,
+  retireAntigravityRuntimeTempDirs,
+} from "../acp/AntigravitySessionFiles.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import {
@@ -434,6 +440,83 @@ export const AntigravityDriver: ProviderDriver<
       };
     });
 
+    const makeDisposableRuntime = Effect.fn("AntigravityDriver.makeDisposableRuntime")(
+      function* () {
+        const cwd = yield* fileSystem
+          .makeTempDirectoryScoped({ prefix: "z3code-antigravity-models-" })
+          .pipe(
+            Effect.mapError(
+              () =>
+                new ProviderSetupError({
+                  instanceId,
+                  operation: "start",
+                  detail: "Could not create an Antigravity setup workspace.",
+                }),
+            ),
+          );
+        let sessionId: string | undefined;
+        yield* Effect.addFinalizer(() =>
+          removeAntigravitySessionFiles({
+            profileDirectory,
+            sessionId,
+            cwd,
+          }).pipe(
+            Effect.provideService(FileSystem.FileSystem, fileSystem),
+            Effect.provideService(Path.Path, path),
+          ),
+        );
+        const runtime = yield* makeRuntime({
+          cwd,
+          mcpServers: [],
+        });
+        return {
+          ...runtime,
+          start: () =>
+            runtime.start().pipe(
+              Effect.tap((started) =>
+                Effect.sync(() => {
+                  sessionId = started.sessionId;
+                }),
+              ),
+            ),
+        };
+      },
+    );
+
+    const publishCatalog = Effect.fn("AntigravityDriver.publishCatalog")(function* (
+      started: AcpSessionRuntime.AcpSessionRuntimeStartResult,
+      runtime: Pick<
+        AcpSessionRuntime.AcpSessionRuntime["Service"],
+        "getEvents" | "drainEvents" | "setModel"
+      >,
+    ) {
+      yield* provider.onSessionStarted(started);
+      yield* Stream.runForEach(runtime.getEvents(), (event) => {
+        if (event._tag === "EventStreamBarrier") {
+          return Deferred.succeed(event.acknowledge, undefined).pipe(Effect.asVoid);
+        }
+        if (event._tag === "ConfigOptionsUpdated") {
+          return provider.onConfigOptionsUpdated(event.configOptions, { fromCatalogProbe: true });
+        }
+        return event._tag === "AvailableCommandsUpdated"
+          ? provider.onAvailableCommands(event.availableCommands)
+          : Effect.void;
+      }).pipe(Effect.forkScoped);
+      // Thinking levels differ per model and are reported only for the selected one.
+      const configOptions = started.sessionSetupResult.configOptions ?? [];
+      const current = configOptions.find((option) => option.id === "model")?.currentValue;
+      const otherModels = antigravityModelOptions(configOptions).filter(
+        (model) => model.value !== current,
+      );
+      if (typeof current === "string" && otherModels.length > 0) {
+        for (const model of otherModels) {
+          yield* runtime.setModel(model.value).pipe(Effect.ignore);
+        }
+        yield* runtime.setModel(current).pipe(Effect.ignore);
+      }
+      yield* runtime.drainEvents;
+    }, Effect.scoped);
+
     // Resolve the local executable and its version without opening an ACP session.
     const probe = Effect.gen(function* () {
       if (authConfigIssue !== null) {
@@ -613,6 +696,24 @@ export const AntigravityDriver: ProviderDriver<
       accentColor,
       enabled,
       snapshot: provider.snapshot,
+      snapshotForCwd: Effect.fn("AntigravityDriver.snapshotForCwd")(
+        function* () {
+          const runtime = yield* makeDisposableRuntime();
+          const started = yield* runtime.start();
+          yield* publishCatalog(started, runtime);
+          return yield* provider.snapshot.getSnapshot;
+        },
+        Effect.scoped,
+        Effect.mapError(
+          (cause) =>
+            new ProviderDriverError({
+              driver: DRIVER,
+              instanceId,
+              detail: "Could not read the Antigravity catalog.",
+              cause,
+            }),
+        ),
+      ),
       orchestrationAdapter,
       textGeneration,
     } satisfies ProviderInstance;

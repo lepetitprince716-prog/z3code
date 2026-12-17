@@ -27,6 +27,7 @@ import { claudeUsageReader } from "./claudeUsage.ts";
 import {
   checkClaudeProviderStatus,
   makePendingClaudeProvider,
+  probeClaudeCapabilities,
   type ClaudeSessionCapabilities,
 } from "../ClaudeProvider.ts";
 import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
@@ -231,6 +232,44 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       accentColor,
       enabled,
       snapshot,
+      snapshotForCwd: Effect.fn("ClaudeDriver.snapshotForCwd")(
+        function* (cwd: string) {
+          const machine = yield* snapshot.getSnapshot;
+          const capabilities = yield* probeClaudeCapabilities(
+            effectiveConfig,
+            processEnv,
+            cwd,
+            managedMcpConfig,
+          );
+          yield* modelRoutes.record(cwd, capabilities.models ?? []);
+          const scoped = yield* checkClaudeProviderStatus(
+            effectiveConfig,
+            capabilities,
+            processEnv,
+            cwd,
+            yield* modelCatalog,
+            machine.version,
+          );
+          return {
+            ...machine,
+            workspaceModels: scoped.models,
+            slashCommands: scoped.slashCommands,
+          };
+        },
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, path),
+        Effect.provideService(HostProcess.HomeDirectory, homeDirectory),
+        Effect.mapError(
+          (cause) =>
+            new ProviderDriverError({
+              driver: DRIVER_KIND,
+              instanceId,
+              detail: "Could not read the Claude workspace catalog.",
+              cause,
+            }),
+        ),
+      ),
       instructionSourcesForCwd: (cwd) => instructionSources.get(cwd),
       // Unreadable settings report no limit; the thread's own notice covers a refused mode.
       runtimeModeLimitsForCwd: (cwd: string) =>

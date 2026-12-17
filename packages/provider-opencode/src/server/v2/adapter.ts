@@ -22,6 +22,7 @@ import {
   SessionMessage,
   Skill,
   type OpenCodeEvent,
+  type OpenCodeClient,
 } from "@opencode/client/effect";
 import * as Shell from "@opencode/schema/shell";
 import { Mcp } from "@opencode/schema/mcp";
@@ -704,6 +705,50 @@ class OpenCode2ServerExitedError extends Schema.TaggedError<OpenCode2ServerExite
 const LOST_BACKGROUND =
   "z3code lost its connection to OpenCode while this subagent ran, so its result is not shown.";
 const INVENTORY_TIMEOUT = "5 seconds";
+
+export const readOpenCode2Inventory = Effect.fn("OpenCode2Adapter.readInventory")(function* (
+  client: OpenCodeClient,
+  directory: string,
+  customModels: OpenCodeSettings["customModels"],
+  models: Effect.Success<ReturnType<OpenCodeClient["model"]["list"]>>,
+) {
+  const location = { directory };
+  const { commands, skills, providers } = yield* Effect.all(
+    {
+      commands: client.command.list({ location }).pipe(Effect.map((list) => list.data)),
+      skills: client.skill.list({ location }).pipe(Effect.map((list) => list.data)),
+      providers: client.provider.list({ location }).pipe(
+        Effect.map((list) => list.data),
+        Effect.timeout("3 seconds"),
+        Effect.orElseSucceed(() => []),
+      ),
+    },
+    { concurrency: "unbounded" },
+  ).pipe(Effect.timeout(INVENTORY_TIMEOUT));
+  const providerNames = new Map(providers.map((provider) => [provider.id, provider.name]));
+  return {
+    models: openCode2ProviderModels(
+      { customModels },
+      models.data.map((model) => {
+        const baseCost = model.cost.find((cost) => cost.tier === undefined);
+        const providerName = providerNames.get(model.providerID);
+        return {
+          providerID: model.providerID,
+          ...(providerName ? { providerName } : {}),
+          id: model.id,
+          name: model.name,
+          variants: model.variants,
+          family: model.family,
+          released: model.time.released,
+          deprecated: model.status === "deprecated",
+          ...(baseCost ? { price: openCodePrice(baseCost) } : {}),
+        };
+      }),
+    ),
+    slashCommands: openCode2CommandsToServerProviderSlashCommands(commands),
+    skills: openCode2SkillsToServerProviderSkills(skills),
+  } satisfies OpenCodeSessionInventory;
+});
 const MCP_TOOL_RELOAD_SETTLE = "250 millis";
 const ACTIVE_CHECK_TIMEOUT = "5 seconds";
 // Other failures may still have admitted the prompt.
@@ -4087,44 +4132,13 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (
                 variants.set(slug, new Set(model.variants.map((variant) => variant.id)));
               }
               if (onSessionInventory === undefined) return;
-              const location = { directory };
-              const { commands, skills, providers } = yield* Effect.all(
-                {
-                  commands: client.command.list({ location }).pipe(Effect.map((list) => list.data)),
-                  skills: client.skill.list({ location }).pipe(Effect.map((list) => list.data)),
-                  providers: client.provider.list({ location }).pipe(
-                    Effect.map((list) => list.data),
-                    Effect.timeout("3 seconds"),
-                    Effect.orElseSucceed(() => []),
-                  ),
-                },
-                { concurrency: "unbounded" },
-              ).pipe(Effect.timeout(INVENTORY_TIMEOUT));
-              const providerNames = new Map(
-                providers.map((provider) => [provider.id, provider.name]),
+              const inventory = yield* readOpenCode2Inventory(
+                client,
+                directory,
+                customModels,
+                models,
               );
-              yield* onSessionInventory(directory, {
-                models: openCode2ProviderModels(
-                  { customModels },
-                  models.data.map((model) => {
-                    const baseCost = model.cost.find((cost) => cost.tier === undefined);
-                    const providerName = providerNames.get(model.providerID);
-                    return {
-                      providerID: model.providerID,
-                      ...(providerName ? { providerName } : {}),
-                      id: model.id,
-                      name: model.name,
-                      variants: model.variants,
-                      family: model.family,
-                      released: model.time.released,
-                      deprecated: model.status === "deprecated",
-                      ...(baseCost ? { price: openCodePrice(baseCost) } : {}),
-                    };
-                  }),
-                ),
-                slashCommands: openCode2CommandsToServerProviderSlashCommands(commands),
-                skills: openCode2SkillsToServerProviderSkills(skills),
-              });
+              yield* onSessionInventory(directory, inventory);
             }),
           ),
           Effect.ignore({ log: true }),
