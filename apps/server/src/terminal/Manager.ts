@@ -156,7 +156,7 @@ class TerminalSubprocessCheckError extends Schema.TaggedError<TerminalSubprocess
   "TerminalSubprocessCheckError",
   {
     cause: Schema.optional(Schema.Defect()),
-    command: Schema.Literals(["powershell", "ps", "resource-monitor"]),
+    command: Schema.Literals(["powershell", "ps"]),
     exitCode: Schema.optional(Schema.NullOr(Schema.Number)),
     timedOut: Schema.optional(Schema.Boolean),
     stdoutTruncated: Schema.optional(Schema.Boolean),
@@ -1988,10 +1988,7 @@ interface TerminalManagerOptions {
   shellResolver?: () => string;
   env?: NodeJS.ProcessEnv;
   subprocessInspector?: TerminalSubprocessInspector;
-  processTable?: Effect.Effect<
-    ReadonlyArray<ResourceMonitorProcessTableEntry>,
-    TerminalSubprocessCheckError
-  >;
+  processTable?: NativeTelemetryClient.NativeTelemetryClient["Service"]["processTable"];
   foregroundProcessGroup?: (terminalPid: number) => Effect.Effect<number | null>;
   canonicalInput?: (process: PtyAdapter.PtyProcess) => Effect.Effect<boolean | undefined>;
   subprocessPollIntervalMs?: number;
@@ -2086,11 +2083,7 @@ export const make = Effect.fn("TerminalManager.make")(function* (
   return yield* makeWithOptions({
     logsDir: terminalLogsDir,
     ptyAdapter,
-    processTable: nativeTelemetry.processTable.pipe(
-      Effect.mapError(
-        (cause) => new TerminalSubprocessCheckError({ cause, command: "resource-monitor" }),
-      ),
-    ),
+    processTable: nativeTelemetry.processTable,
     registerTerminalProcesses: portDiscovery.registerTerminalProcesses,
     unregisterTerminal: portDiscovery.unregisterTerminal,
     resolveProviderInstanceEnvironment,
@@ -2155,28 +2148,17 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
     fallbackTimeout: Duration.Input,
   ): Effect.Effect<{
     readonly snapshot: Result.Result<TerminalProcessTableSnapshot, TerminalSubprocessCheckError>;
-    readonly snapshotSucceeded: boolean;
     readonly queryElapsedMs: number;
   }> =>
     options.processTable
       ? options.processTable.pipe(
           Effect.map((entries) => ({
             snapshot: Result.succeed(processTableSnapshotFromProcesses(entries)),
-            snapshotSucceeded: true,
             queryElapsedMs: 0,
           })),
-          Effect.catch(() =>
-            fallbackProcessTableSnapshot(fallbackTimeout).pipe(
-              Effect.map((fallback) => ({ ...fallback, snapshotSucceeded: false })),
-            ),
-          ),
+          Effect.catch(() => fallbackProcessTableSnapshot(fallbackTimeout)),
         )
-      : fallbackProcessTableSnapshot(fallbackTimeout).pipe(
-          Effect.map((fallback) => ({
-            ...fallback,
-            snapshotSucceeded: Result.isSuccess(fallback.snapshot),
-          })),
-        );
+      : fallbackProcessTableSnapshot(fallbackTimeout);
   const foregroundProcessGroup =
     options.foregroundProcessGroup ??
     ((terminalPid: number) =>
@@ -2231,40 +2213,34 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
     fallbackTimeout: Duration.Input,
   ): Effect.Effect<{
     readonly inspector: Result.Result<TerminalSubprocessInspector, TerminalSubprocessCheckError>;
-    readonly snapshotSucceeded: boolean;
     readonly queryElapsedMs: number;
   }> =>
     customSubprocessInspector !== undefined
       ? Effect.succeed({
           inspector: Result.succeed(customSubprocessInspector),
-          snapshotSucceeded: true,
           queryElapsedMs: 0,
         })
-      : Effect.map(
-          fetchProcessTableSnapshot(fallbackTimeout),
-          ({ snapshot, snapshotSucceeded, queryElapsedMs }) => ({
-            inspector: Result.map(
-              snapshot,
-              (table): TerminalSubprocessInspector =>
-                (terminalPid, shell) => {
-                  const result = deriveSubprocessInspectResult(table, terminalPid, shell, platform);
-                  // Only shell-named childless children are ambiguous; read the foreground group for those alone.
-                  if (
-                    result.hasRunningSubprocess ||
-                    platform === "win32" ||
-                    (table.childrenByParent.get(terminalPid)?.length ?? 0) === 0
-                  ) {
-                    return Effect.succeed(result);
-                  }
-                  return Effect.map(foregroundProcessGroup(terminalPid), (group) =>
-                    deriveSubprocessInspectResult(table, terminalPid, shell, platform, group),
-                  );
-                },
-            ),
-            snapshotSucceeded,
-            queryElapsedMs,
-          }),
-        );
+      : Effect.map(fetchProcessTableSnapshot(fallbackTimeout), ({ snapshot, queryElapsedMs }) => ({
+          inspector: Result.map(
+            snapshot,
+            (table): TerminalSubprocessInspector =>
+              (terminalPid, shell) => {
+                const result = deriveSubprocessInspectResult(table, terminalPid, shell, platform);
+                // Only shell-named childless children are ambiguous; read the foreground group for those alone.
+                if (
+                  result.hasRunningSubprocess ||
+                  platform === "win32" ||
+                  (table.childrenByParent.get(terminalPid)?.length ?? 0) === 0
+                ) {
+                  return Effect.succeed(result);
+                }
+                return Effect.map(foregroundProcessGroup(terminalPid), (group) =>
+                  deriveSubprocessInspectResult(table, terminalPid, shell, platform, group),
+                );
+              },
+          ),
+          queryElapsedMs,
+        }));
   const subprocessPollIntervalMs =
     options.subprocessPollIntervalMs ?? DEFAULT_SUBPROCESS_POLL_INTERVAL_MS;
   const processKillGraceMs = options.processKillGraceMs ?? DEFAULT_PROCESS_KILL_GRACE_MS;
@@ -3619,7 +3595,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
 
     if (runningSessions.length === 0) return undefined;
 
-    const { inspector, snapshotSucceeded, queryElapsedMs } = yield* acquireSubprocessInspector(
+    const { inspector, queryElapsedMs } = yield* acquireSubprocessInspector(
       PROCESS_TABLE_QUERY_TIMEOUT,
     );
     if (Result.isFailure(inspector)) {
@@ -3709,7 +3685,6 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
         ? `${nextChildLabel}:${next.processIds.toSorted((a, b) => a - b).join(",")}`
         : null;
       if (
-        snapshotSucceeded &&
         session.status === "running" &&
         session.pid === terminalPid &&
         session.process === process &&
@@ -3737,7 +3712,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
     const snapshotEveryTicks = Math.min(
       ...runningSessions.map(({ session }) => quietSnapshotEveryTicks(session)),
     );
-    return { snapshotSucceeded, queryElapsedMs, snapshotEveryTicks };
+    return { snapshotSucceeded: true, queryElapsedMs, snapshotEveryTicks };
   });
 
   let subprocessSnapshotFailureCount = 0;

@@ -48,6 +48,7 @@ import { expect, vi } from "vite-plus/test";
 import * as ServerConfig from "../config.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import { NativeTelemetryUnavailable } from "../resourceTelemetry/NativeTelemetryClient.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
@@ -255,10 +256,7 @@ interface CreateManagerOptions {
     readonly childCommand: string | null;
     readonly processIds: ReadonlyArray<number>;
   }>;
-  processTable?: Effect.Effect<
-    ReadonlyArray<{ readonly pid: number; readonly ppid: number; readonly name: string }>,
-    never
-  >;
+  processTable?: Parameters<typeof TerminalManager.makeWithOptions>[0]["processTable"];
   foregroundProcessGroup?: (terminalPid: number) => Effect.Effect<number | null>;
   canonicalInput?: (process: PtyAdapter.PtyProcess) => Effect.Effect<boolean | undefined>;
   subprocessPollIntervalMs?: number;
@@ -1395,6 +1393,32 @@ it.layer(
         };
       }),
   });
+
+  it.effect("keeps polling after ps succeeds in place of the resource monitor", () =>
+    Effect.gen(function* () {
+      const started = yield* Deferred.make<void>();
+      const queries: Array<{ start: number; end?: number }> = [];
+      const { manager, getEvents } = yield* createManager(5, {
+        processTable: Effect.fail(new NativeTelemetryUnavailable({ reason: "not installed" })),
+        subprocessPollIntervalMs: 1_000,
+        processKillGraceMs: 0,
+      }).pipe(
+        Effect.provideService(
+          ProcessRunner.ProcessRunner,
+          slowProcessTable("linux", "50 millis", queries, [started]),
+        ),
+        Effect.provide(layerWithHostPlatform("linux")),
+      );
+      yield* manager.open(openInput());
+      yield* Deferred.await(started);
+      yield* TestClock.adjust("1100 millis");
+      expect(queries).toHaveLength(2);
+      expect(yield* getEvents).toContainEqual(
+        expect.objectContaining({ type: "activity", hasRunningSubprocess: true, label: "node" }),
+      );
+      yield* manager.close({ threadId: "thread-1" });
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
 
   const createFallbackManager = (
     platform: "linux" | "win32",
