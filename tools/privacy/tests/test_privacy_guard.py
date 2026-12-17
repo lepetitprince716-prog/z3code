@@ -179,6 +179,53 @@ class GuardTest(unittest.TestCase):
 
 
 class ScopeTest(GuardTest):
+    def test_script_members_are_not_hosts_but_strings_and_comments_are(self) -> None:
+        member = "normalizedFlags." + "lan"
+        local = "entry." + "local"
+        internal = "config." + "internal"
+        self.repo.write("flags.ts", "/* settings\n*/\n")
+        self.repo.fork(self.repo.commit("Add a comment"))
+        self.repo.write(
+            "flags.ts",
+            f"/* settings\n{local}\n*/\n"
+            f"if ({member}) use({internal});\n"
+            f'const value = {local} || "{member}";\n'
+            f"// {internal}\n"
+            f"const label = `status\n{member}`;\n",
+        )
+        self.repo.write(
+            "app.jsx",
+            f"const flag = {member}; // {local}\nreturn {internal};\n"
+            f'const quote = /"/; const host = "{local}";\n'
+            f"const label = <span> {member} </span>;\n"
+            f"const names = entries.map(x=>{internal});\n",
+        )
+        self.repo.write("readme.txt", f"{member}\n")
+        self.repo.write(
+            "url.js",
+            f'const remote = "git{AT}forge.example.org:team/project.git";\n'
+            f'const contact = "git{AT}forge.example.org";\n'
+            f"// dev{AT}mail.org\n",
+        )
+        self.repo.commit("Add accessors and documentation", "flags.ts", "app.jsx", "readme.txt", "url.js")
+        result = self.repo.scan("--net", "HEAD")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(
+            sorted(line.split(" -- ")[0] for line in result.stdout.splitlines()),
+            [
+                "fork diff app.jsx:1: lan_hostname",
+                "fork diff app.jsx:3: lan_hostname",
+                "fork diff app.jsx:4: lan_hostname",
+                "fork diff flags.ts:2: lan_hostname",
+                "fork diff flags.ts:5: lan_hostname",
+                "fork diff flags.ts:6: lan_hostname",
+                "fork diff flags.ts:8: lan_hostname",
+                "fork diff readme.txt:1: lan_hostname",
+                "fork diff url.js:2: email",
+                "fork diff url.js:3: email",
+            ],
+        )
+
     def test_upstream_content_is_out_of_scope(self) -> None:
         self.repo.fork(self.base)
         self.repo.write("app.txt", f"one\nupstream host {LAN}\nthree\nfour\n")
@@ -344,6 +391,21 @@ class PackageVersionTest(GuardTest):
                 f"  vite-plus{AT}0.2.0(tsrs{AT}{PRERELEASE})(yaml{AT}2.8.0):",
             ),
             {},
+        )
+
+    def test_git_remotes_do_not_hide_mailboxes_or_local_hosts(self) -> None:
+        remote = f"git{AT}forge.example.org"
+        self.assertEqual(
+            self.rules_by_line(
+                f"origin: {remote}:team/project.git",
+                f"origin: ssh://{remote}:2222/team/project.git",
+                f"origin: {remote}:team/project.git # dev{AT}mail.org",
+                f"author: '{remote}'",
+                f"# {remote}: ask the maintainer",
+                f"origin: git{AT}forge." + "lan:team/project.git",
+                f"origin: legit{AT}forge.example.org:team/project.git",
+            ),
+            {3: {"email"}, 4: {"email"}, 5: {"email"}, 6: {"lan_hostname"}, 7: {"email"}},
         )
 
     def test_patch_file_names_are_not_addresses(self) -> None:

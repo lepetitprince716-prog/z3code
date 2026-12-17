@@ -742,6 +742,27 @@ def fork_scope(
     return scoped
 
 
+SCRIPT_SUFFIXES = {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"}
+# Match strings and comments first, including ones opened on an unchanged line.
+SCRIPT_TOKEN = re.compile(
+    r"""//[^\n]*|/\*.*?(?:\*/|\Z)|"""
+    r"""'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|"""
+    r"""(?P<member>(?:^|\b(?:return|await|yield|typeof)\b|=>|[=({\[!,?:&|+;])[ \t]*"""
+    r"""(?:[A-Za-z_$][\w$]*\.)+(?:local|lan|internal)(?![\w$.-]))""",
+    re.DOTALL | re.MULTILINE,
+)
+
+
+def script_host_lines(text: str, rules: RuleSet, suffix: str, lines: set[int]) -> set[int]:
+    """Find hosts outside member expressions, preserving quoted text and comments."""
+    source = SCRIPT_TOKEN.sub(lambda m: " " if m["member"] else m.group(), text)
+    candidates = source.split("\n")
+    return {
+        n for n in lines
+        if any(hit.rule_id == "lan_hostname" for hit in scan_text(candidates[n - 1], rules, suffix))
+    }
+
+
 def scan_scoped(prefix: str, item: Scoped, data: bytes, rules: RuleSet) -> list[Finding]:
     """Scan the added part of one file, and its name when the fork added the name."""
     where = f"{prefix}{item.path}"
@@ -763,7 +784,12 @@ def scan_scoped(prefix: str, item: Scoped, data: bytes, rules: RuleSet) -> list[
     except UnicodeDecodeError:
         return findings + [Finding(where, 1, "undecodable", WHY_NOT_UTF8)]
     kept = [line if number in item.lines else "" for number, line in enumerate(text.split("\n"), 1)]
-    return findings + to_findings(where, scan_text("\n".join(kept), rules, suffix))
+    hits = scan_text("\n".join(kept), rules, suffix)
+    candidates = {hit.line for hit in hits if hit.rule_id == "lan_hostname"}
+    if suffix in SCRIPT_SUFFIXES and candidates:
+        host_lines = script_host_lines(text, rules, suffix, candidates)
+        hits = [hit for hit in hits if hit.rule_id != "lan_hostname" or hit.line in host_lines]
+    return findings + to_findings(where, hits)
 
 
 def safe_target(top: Path, relative: str) -> Path:
