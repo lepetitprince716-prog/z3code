@@ -2,21 +2,13 @@ import {
   commandHighlightLanguage,
   withVisibleControlCharacters,
 } from "@t3tools/client-runtime/work-log/command-label";
-import { Suspense, use } from "react";
+import { Suspense } from "react";
 
 import { useRenderedAppearance } from "../../hooks/useTheme";
 import { RenderErrorBoundary } from "../RenderErrorBoundary";
 import { HighlightedTokens } from "./HighlightedTokens";
 
 const WORD_CLASS_NAME = "[overflow-wrap:anywhere]";
-
-let embeddedScriptsModule:
-  | Promise<typeof import("@t3tools/client-runtime/work-log/embedded-scripts")>
-  | undefined;
-function loadEmbeddedScripts() {
-  embeddedScriptsModule ??= import("@t3tools/client-runtime/work-log/embedded-scripts");
-  return embeddedScriptsModule;
-}
 
 // Match highlighted layout to prevent reflow when the grammar arrives.
 function PlainWords({ code }: { code: string }) {
@@ -32,21 +24,6 @@ function PlainWords({ code }: { code: string }) {
   );
 }
 
-function HighlightedCommand({ code, theme }: { code: string; theme: "light" | "dark" }) {
-  const { embeddedScripts } = use(loadEmbeddedScripts());
-  const language = commandHighlightLanguage(code);
-  const embedded = language === "shellscript" ? embeddedScripts(code) : [];
-  return (
-    <HighlightedTokens
-      code={code}
-      language={language}
-      embedded={embedded}
-      theme={theme}
-      wordClassName={WORD_CLASS_NAME}
-    />
-  );
-}
-
 export function ShellCommandBlock({ command }: { command: string }) {
   const resolvedTheme = useRenderedAppearance();
   const code = withVisibleControlCharacters(command.trim());
@@ -56,7 +33,12 @@ export function ShellCommandBlock({ command }: { command: string }) {
     <div className="text-foreground/85">
       <RenderErrorBoundary fallback={plain} resetKeys={[code]}>
         <Suspense fallback={plain}>
-          <HighlightedCommand code={code} theme={resolvedTheme} />
+          <HighlightedTokens
+            code={code}
+            language={commandHighlightLanguage(code)}
+            theme={resolvedTheme}
+            wordClassName={WORD_CLASS_NAME}
+          />
         </Suspense>
       </RenderErrorBoundary>
     </div>
