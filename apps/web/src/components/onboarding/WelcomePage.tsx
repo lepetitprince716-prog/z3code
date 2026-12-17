@@ -24,7 +24,7 @@ import { Link, useBlocker } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { ChevronDownIcon, ChevronRightIcon, FolderSearchIcon, PlusIcon } from "lucide-react";
 import { msg, T, useGT, useLocale, useMessages, Var, plural, part } from "gt-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { usePersistEnvironmentProviderInstanceMutation } from "../../hooks/useSettings";
@@ -66,7 +66,6 @@ import {
 } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { getProviderSummary } from "../settings/providerStatus";
-import { AddProviderInstanceDialog } from "../settings/AddProviderInstanceDialog";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { AgentRowLayout, ReadyMark, RowIcon } from "./WelcomeAgentSetup";
 import { ACPRegistryIcon } from "../Icons";
@@ -79,6 +78,12 @@ import { toastManager } from "../ui/toast";
 import { cn } from "../../lib/utils";
 import { formatRelativeTime } from "../../timestampFormat";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+
+const AddProviderInstanceDialog = lazy(() =>
+  import("../settings/AddProviderInstanceDialog").then((module) => ({
+    default: module.AddProviderInstanceDialog,
+  })),
+);
 
 const SCAN_LIMIT_MESSAGE = msg(
   "Scan limit reached. Some projects or conversations may be missing.",
@@ -580,18 +585,20 @@ function AgentsSection({
             </CollapsiblePanel>
           </Collapsible>
           {addingProvider ? (
-            <AddProviderInstanceDialog
-              open
-              environmentId={environmentId}
-              environmentLabel={label}
-              showMoreProviders
-              onOpenChange={setAddingProvider}
-              onCreated={(instanceId, driver) => {
-                void refreshProviders({ environmentId, input: { instanceId } });
-                // A new Claude Code, Codex, or Pi instance can bring more history to import.
-                if (isImportSource(driver)) onImportSourceEnabled();
-              }}
-            />
+            <Suspense fallback={null}>
+              <AddProviderInstanceDialog
+                open
+                environmentId={environmentId}
+                environmentLabel={label}
+                showMoreProviders
+                onOpenChange={setAddingProvider}
+                onCreated={(instanceId, driver) => {
+                  void refreshProviders({ environmentId, input: { instanceId } });
+                  // A new Claude Code, Codex, or Pi instance can bring more history to import.
+                  if (isImportSource(driver)) onImportSourceEnabled();
+                }}
+              />
+            </Suspense>
           ) : null}
         </WelcomeSection>
       </div>

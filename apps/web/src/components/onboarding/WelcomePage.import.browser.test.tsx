@@ -2,6 +2,7 @@ import { RegistryContext } from "@effect/atom-react";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  AuthProvidersManageScope,
   EnvironmentId,
   ProjectId,
   ProviderDriverKind,
@@ -40,7 +41,16 @@ const state = vi.hoisted(() => ({
   waitForProject: vi.fn(),
   scanError: null as string | null,
   scanPending: false,
+  wizardRequested: false,
+  wizardLoaded: Promise.withResolvers<void>(),
 }));
+
+vi.mock(import("../settings/AddProviderInstanceDialog"), async (original) => {
+  state.wizardRequested = true;
+  const dialog = await original();
+  state.wizardLoaded.resolve();
+  return dialog;
+});
 
 vi.mock(import("@t3tools/client-runtime/state/session"), async (original) => {
   const actual = await original();
@@ -359,6 +369,26 @@ it("checks installed agents on request rather than when the page mounts", async 
     environmentId: primaryId,
     input: {},
   });
+});
+
+it("keeps setup in place while opening and dismissing the ACP wizard", async () => {
+  using _now = setup();
+  appAtomRegistry.set(
+    sessionAtom(primaryId),
+    AsyncResult.success(session([AuthProvidersManageScope])),
+  );
+  appAtomRegistry.set(state.providers as Atom.Writable<ReadonlyArray<ServerProvider>>, []);
+  await using _screen = await mountWelcome({ findProjects: false });
+  const trigger = button("Add ACP command");
+  expect(state.wizardRequested).toBe(false);
+  await click("Add ACP command");
+  expect(trigger.checkVisibility()).toBe(true);
+  await act(() => state.wizardLoaded.promise);
+  await vi.waitFor(() => expect(pageText()).toContain("Add provider"));
+  await click("Cancel");
+  await vi.waitFor(() => expect(pageText()).not.toContain("Add provider"));
+  expect(button("Add ACP command")).toBe(trigger);
+  expect(state.mutateProviderInstance).not.toHaveBeenCalled();
 });
 
 it("waits for a ready agent to start, and Start without an agent still finishes setup", async () => {

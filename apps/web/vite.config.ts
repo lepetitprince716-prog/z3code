@@ -444,7 +444,14 @@ export default defineConfig(({ command, mode }) => {
       manifest: true,
       sourcemap: buildSourcemap,
     },
-    worker: { format: "es" },
+    worker: {
+      format: "es",
+      rolldownOptions: {
+        // The preview sends resolved languages and themes to the worker. Let the bundler
+        // discard its unreachable Shiki loaders instead of emitting a second grammar graph.
+        transform: { define: { __DIFFS_WORKER__: "true" } },
+      },
+    },
     test: {
       projects: [
         ...(namesUnitTest === false ? [] : [defineProject(unitTestProject)]),
