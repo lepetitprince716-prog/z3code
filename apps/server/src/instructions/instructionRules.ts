@@ -22,8 +22,8 @@ export interface RuleCandidate {
   readonly basis: InstructionRuleBasis;
   /** Offered for creation while missing. */
   readonly creatable?: boolean;
-  /** Where writes must stay, when not the step's own folder. */
-  readonly base?: string;
+  /** A file can take precedence over one in another folder or scope. */
+  readonly place?: StepPlace;
 }
 
 interface StepPlace {
@@ -218,7 +218,7 @@ function openCodeRules(path: Path.Path, tool: ResolvedTool, chain?: ProjectChain
       { path: path.join(tool.home, "AGENTS.md"), via: "direct", basis: "assumed", creatable: true },
       {
         path: path.join(tool.claudeHome, "CLAUDE.md"),
-        base: tool.claudeHome,
+        place: { scope: "user", base: tool.claudeHome },
         via: "fallback",
         basis: "assumed",
       },
@@ -246,22 +246,35 @@ function openCodeRules(path: Path.Path, tool: ResolvedTool, chain?: ProjectChain
 }
 
 function piRules(path: Path.Path, tool: ResolvedTool, chain?: ProjectChain): ToolRules {
-  const steps: Array<RuleStep> = [
-    first({ scope: "user", base: tool.home }, [
-      { path: path.join(tool.home, "AGENTS.md"), via: "direct", basis: "assumed", creatable: true },
-      { path: path.join(tool.home, "CLAUDE.md"), via: "fallback", basis: "assumed" },
-    ]),
-  ];
-  for (const place of chain === undefined ? [] : allFolders(chain)) {
+  const user: StepPlace = { scope: "user", base: tool.home };
+  const steps: Array<RuleStep> = [];
+  // A trusted project's prompt replaces only the user prompt with the same name.
+  for (const name of ["SYSTEM.md", "APPEND_SYSTEM.md"]) {
+    const candidates: Array<RuleCandidate> = [];
+    if (chain) {
+      candidates.push({
+        path: path.join(chain.root, ".pi", name),
+        place: { scope: "project", base: chain.root },
+        via: "direct",
+        basis: "assumed",
+      });
+    }
+    candidates.push({ path: path.join(tool.home, name), via: "direct", basis: "assumed" });
+    steps.push(first(user, candidates));
+  }
+  for (const place of [user, ...(chain ? allFolders(chain) : [])]) {
     steps.push(
       first(place, [
+        { path: path.join(place.base, "AGENTS.override.md"), via: "direct", basis: "assumed" },
         {
           path: path.join(place.base, "AGENTS.md"),
           via: "direct",
           basis: "assumed",
-          creatable: place.scope === "project",
+          creatable: place.scope !== "parent",
         },
+        { path: path.join(place.base, "AGENTS.MD"), via: "direct", basis: "assumed" },
         { path: path.join(place.base, "CLAUDE.md"), via: "fallback", basis: "assumed" },
+        { path: path.join(place.base, "CLAUDE.MD"), via: "fallback", basis: "assumed" },
       ]),
     );
   }
@@ -270,7 +283,7 @@ function piRules(path: Path.Path, tool: ResolvedTool, chain?: ProjectChain): Too
     imports: false,
     include: "none",
     style: { kind: "block", path: path.join(tool.home, "AGENTS.md") },
-    // Pi's own message for an untrusted folder says so (provider-pi mcpExtensionSource.ts).
+    checkedAgainst: "Pi 1.5.2",
     trustedFoldersOnly: true,
   };
 }

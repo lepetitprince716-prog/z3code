@@ -10,6 +10,8 @@ Open **Settings → Instructions**. Choose the workstation and project. Check wh
 
 Select an agent to review its expected load order. Where the CLI reports loaded files, compare that list with the last session. A missing report means the CLI hasn't supplied a list. It doesn't mean the files were ignored.
 
+For Pi, `SYSTEM.md` and `APPEND_SYSTEM.md` are separate. A trusted project's `.pi/APPEND_SYSTEM.md` replaces the file of the same name in your agent directory, not your user-level `SYSTEM.md`. Choose **All projects** to compare the user files. Pi reads context files such as `AGENTS.md` regardless of project trust.
+
 The skills and MCP lists help you compare installations. Configure those in each [agent CLI](./tools.md), not by copying credentials into an instruction file.
 
 ## Save an edit

@@ -419,22 +419,19 @@ const make = Effect.gen(function* () {
           .toSorted()
           .map((name) => ({
             file: path.join(step.folder, name),
-            base: step.base,
+            place: step,
             via: step.via,
             basis: step.basis,
           }));
       }
       for (const candidate of step.candidates) {
+        const place = candidate.place ?? step;
         if (yield* exists(candidate.path)) {
-          return [{ ...candidate, file: candidate.path, base: candidate.base ?? step.base }];
+          return [{ ...candidate, file: candidate.path, place }];
         }
         // A tool's own file, offered while missing: creating it ends a fallback that comes after it.
         if (candidate.creatable === true) {
-          const slot = addSlot(
-            candidate.path,
-            { ...step, base: candidate.base ?? step.base },
-            tool.instanceId,
-          );
+          const slot = addSlot(candidate.path, place, tool.instanceId);
           creatable.add(slot.path);
           addUse(slot.path, { instanceId: tool.instanceId, via: candidate.via });
         }
@@ -479,7 +476,7 @@ const make = Effect.gen(function* () {
       });
       for (const step of rules.steps) {
         for (const found of yield* stepFiles(step, tool)) {
-          addSlot(found.file, { ...step, base: found.base }, tool.instanceId);
+          addSlot(found.file, found.place, tool.instanceId);
           yield* load(found.file, found.via, found.basis, 0);
         }
       }
