@@ -332,7 +332,9 @@ class PackageVersionTest(GuardTest):
         found: dict[int, set[str]] = {}
         for finding in result.stdout.splitlines():
             where, rule = finding.split(" -- ")[0].rsplit(" ", 1)
-            found.setdefault(int(where.rstrip(":").rsplit(":", 1)[1]), set()).add(rule)
+            rules = found.setdefault(int(where.rstrip(":").rsplit(":", 1)[1]), set())
+            self.assertNotIn(rule, rules)
+            rules.add(rule)
         return found
 
     def test_prerelease_versions_are_not_addresses(self) -> None:
@@ -372,6 +374,35 @@ class PackageVersionTest(GuardTest):
             f"dev{AT}1.2.3.patch%2Eexample-mail.org",
             f'"dev{AT}1.2.3.patch"{AT}example-mail.org',
             f'"dev{AT}1.2.3.patch x"{AT}example-mail.org',
+        )
+        self.assertEqual(
+            self.rules_by_line(*lines),
+            {number: {"email"} for number in range(1, len(lines) + 1)},
+        )
+
+    def test_unicode_continuations_do_not_extend_an_allowance(self) -> None:
+        lines = (
+            f"dev{AT}users.noreply.github.com。mail.org",
+            f"dev{AT}example.org．mail.org",
+            f"dev{AT}example.net｡mail.org",
+            f"dev{AT}example.comé.org",
+            f"dev{AT}example.com\u200b.mail.org",
+            f"dev{AT}{PRERELEASE}。mail.org",
+            f"dev{AT}{PRERELEASE}.例子",
+        )
+        self.assertEqual(
+            self.rules_by_line(*lines, f"person{AT}example.com。"),
+            {number: {"email"} for number in range(1, len(lines) + 1)},
+        )
+
+    def test_unicode_domains_are_found_without_duplicate_hits(self) -> None:
+        lines = (
+            f"dev{AT}mail．org",
+            f"dev{AT}máil.org",
+            f"dev{AT}例子.公司",
+            f"dev{AT}ma\ufe0fil.o\u200drg",
+            f"dev{AT}ｍａｉｌ.org",
+            f"dev{AT}mail.org and dev{AT}mail。org",
         )
         self.assertEqual(
             self.rules_by_line(*lines),
@@ -429,6 +460,41 @@ class ImageTest(GuardTest):
         rules = {line.split(" -- ")[0].rsplit(" ", 1)[1] for line in result.stdout.splitlines()}
         self.assertEqual(result.returncode, 1 if rules else 0, result.stderr + result.stdout)
         return rules
+
+    def test_png_rejects_invalid_chunk_types_and_checksums(self) -> None:
+        valid = png_chunk(b"teSt", b"")
+        for chunk in (png_chunk(b"t1St", b""), valid[:-1] + bytes([valid[-1] ^ 1])):
+            with self.subTest(chunk=chunk):
+                self.assertEqual(self.rules_in(".png", png(chunk)), {"undecodable"})
+
+    def test_png_decoded_text_is_scanned_without_nulls(self) -> None:
+        value = LEAK.decode().encode("utf-16-le")
+        for kind, payload in (
+            (b"tEXt", b"Title\0" + value),
+            (b"iTXt", b"Title\0\1\0\0\0" + zlib.compress(value)),
+        ):
+            with self.subTest(kind=kind):
+                self.assertEqual(self.rules_in(".png", png(png_chunk(kind, payload))), {"lan_ip"})
+
+    def test_png_rejects_bad_compression_fields_and_trailing_stream_data(self) -> None:
+        stream = zlib.compress(b"title")
+        for kind, payload in (
+            (b"zTXt", b"Title\0\0" + stream + LEAK),
+            (b"iTXt", b"Title\0\1\0\0\0" + stream + LEAK),
+            (b"iTXt", b"Title\0\2\0\0\0" + stream),
+            (b"iTXt", b"Title\0\0\1\0\0text"),
+            (b"iCCP", b"Color\0\1" + stream),
+            (b"iCCP", b"Color\0\0" + stream + LEAK),
+        ):
+            with self.subTest(kind=kind, payload=payload):
+                self.assertEqual(self.rules_in(".png", png(png_chunk(kind, payload))), {"undecodable"})
+
+    def test_png_scans_inflated_color_profiles_but_not_pixels(self) -> None:
+        def profile(value: bytes) -> bytes:
+            return png_chunk(b"iCCP", b"Color\0\0" + zlib.compress(value))
+
+        self.assertEqual(self.rules_in(".png", png(profile(LEAK))), {"lan_ip"})
+        self.assertEqual(self.rules_in(".png", png(profile(b"rgb"), png_chunk(b"IDAT", LEAK))), set())
 
     def test_icon_bitmap_pixels_are_not_scanned(self) -> None:
         self.assertEqual(self.rules_in(".ico", ico(dib(colour=LEAK))), set())

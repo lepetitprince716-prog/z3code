@@ -5215,6 +5215,7 @@
   "d0caab10e0d663f5": ["Model ", ["label"]],
   "fb5da2e7b41533ea": ["Set up ", ["provider"]],
   "b89a621d9a9fe022": "Open provider setup",
+  "a6979d1580d6e58e": "Searching project models...",
   "d410bd202b803e05": "Favorites",
   "d7ed4bbe19b84933": ["Model: ", ["name"]],
   "2ca3de6595dfc9f1": [
@@ -7964,7 +7965,7 @@
   "3f7242523efb30af": "Includes another file with an @path line.",
   "3fb65f362a24c0e5": "Includes other files through the instructions list in opencode.json.",
   "51464f6e55792914": "Cannot include another file; it reads only the files listed here.",
-  "3c94f4039c953a3b": "Reads project files only in folders it trusts.",
+  "476d7137cb480b13": "This list assumes a trusted project. Without trust, Pi skips project prompts, not context files.",
   "760300656fce6052": [
     "Loading rules for ",
     {

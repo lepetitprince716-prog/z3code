@@ -28,6 +28,7 @@ const withWorkspace = <A, E>(
     readonly reports: Map<string, readonly string[]>;
     readonly files: InstructionFiles.InstructionFiles["Service"];
   }) => Effect.Effect<A, E, FileSystem.FileSystem | Path.Path>,
+  options?: { readonly pi: boolean },
 ) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -48,7 +49,7 @@ const withWorkspace = <A, E>(
               [ProviderInstanceId.make("codex")]: instance("codex", true),
               [ProviderInstanceId.make("opencode")]: instance("opencode", true),
               [ProviderInstanceId.make("antigravity")]: instance("antigravity", false),
-              [ProviderInstanceId.make("pi")]: instance("pi", false),
+              [ProviderInstanceId.make("pi")]: instance("pi", options?.pi ?? false),
             },
           }),
           Layer.mock(ProjectStore.ProjectStoreV2)({
@@ -174,6 +175,54 @@ it.effect("lists what each tool receives, imports and fallbacks included", () =>
       );
       assert.isUndefined(overview.tools.find((tool) => tool.instanceId === "pi"));
     }),
+  ),
+);
+
+it.effect("compares Pi's prompt files in their own scope and applies overrides per file", () =>
+  withWorkspace(
+    ({ home, root, files }) =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const agent = path.join(home, ".pi", "agent");
+        yield* write(path.join(agent, "SYSTEM.md"), "Use short sentences.");
+        yield* write(path.join(agent, "APPEND_SYSTEM.md"), "Keep local changes.");
+        yield* write(path.join(agent, "AGENTS.md"), "Check the diff.");
+        const user = yield* files.list({});
+        assert.deepStrictEqual(
+          user.tools.find((tool) => tool.instanceId === "pi")?.loads.map((load) => load.fileId),
+          [
+            "home/.pi/agent/SYSTEM.md",
+            "home/.pi/agent/APPEND_SYSTEM.md",
+            "home/.pi/agent/AGENTS.md",
+          ],
+        );
+
+        yield* write(path.join(root, ".pi", "APPEND_SYSTEM.md"), "Use the project formatter.");
+        yield* write(path.join(root, "AGENTS.md"), "Run the suite.");
+        yield* write(path.join(root, "AGENTS.override.md"), "Run the focused test.");
+        const project = yield* files.list({ projectId });
+        assert.deepStrictEqual(
+          project.tools.find((tool) => tool.instanceId === "pi")?.loads.map((load) => load.fileId),
+          [
+            "home/.pi/agent/SYSTEM.md",
+            "project/.pi/APPEND_SYSTEM.md",
+            "home/.pi/agent/AGENTS.md",
+            "project/AGENTS.override.md",
+          ],
+        );
+        const fileId = "project/.pi/APPEND_SYSTEM.md";
+        assert.strictEqual(project.files.find((file) => file.id === fileId)?.scope, "project");
+        const read = yield* files.read({ projectId, fileId });
+        yield* files.write({
+          projectId,
+          fileId,
+          content: "Run the formatter.",
+          expectedHash: read.hash,
+        });
+        const global = yield* files.read({ fileId: "home/.pi/agent/APPEND_SYSTEM.md" });
+        assert.strictEqual(global.content, "Keep local changes.");
+      }),
+    { pi: true },
   ),
 );
 

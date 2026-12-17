@@ -80,6 +80,11 @@ describe("command permissions", () => {
       );
       expect(registry.get(refresh.permissionAtom(env))).toBe(true);
       yield* refresh.authorize(registry, env);
+      const workspace = { instanceId: "example", cwd: "/project" };
+      expect(registry.get(refresh.permissionAtom(env, workspace))).toBe(false);
+      expect((yield* refresh.authorize(registry, env, workspace).pipe(Effect.flip))._tag).toBe(
+        "EnvironmentAuthorizationError",
+      );
       registry.set(sessions(other), AsyncResult.success(grant(false)));
       expect(registry.get(refresh.permissionAtom(other))).toBe(false);
       expect((yield* refresh.authorize(registry, other).pipe(Effect.flip))._tag).toBe(

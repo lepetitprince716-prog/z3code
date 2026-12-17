@@ -26,6 +26,7 @@ it("restricts workers, frames and scripts to the app, even with linked workstati
     "connect-src 'self'",
     "frame-src 'self'",
     "worker-src 'self'",
+    "manifest-src 'self'",
     "img-src 'self' data: blob:",
     "media-src 'self' data: blob:",
     "font-src 'self' data: blob:",

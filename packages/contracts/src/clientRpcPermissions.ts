@@ -69,8 +69,20 @@ export type ClientGuardedRpcTag = keyof typeof CLIENT_GUARDED_RPC_SCOPES;
 
 export function clientRpcRequiredScopes(
   method: string,
-  _input: unknown,
+  input: unknown,
 ): readonly AuthEnvironmentScope[] {
+  // A workspace refresh can start a provider in the selected folder. A status read cannot.
+  if (
+    method === WS_METHODS.serverRefreshProviders &&
+    typeof input === "object" &&
+    input !== null &&
+    "instanceId" in input &&
+    input.instanceId !== undefined &&
+    "cwd" in input &&
+    input.cwd !== undefined
+  ) {
+    return [AuthOrchestrationReadScope, AuthOrchestrationOperateScope];
+  }
   return Object.hasOwn(CLIENT_GUARDED_RPC_SCOPES, method)
     ? [CLIENT_GUARDED_RPC_SCOPES[method as ClientGuardedRpcTag]]
     : [];

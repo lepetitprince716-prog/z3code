@@ -32,4 +32,4 @@ Antigravity instances use separate profiles. Disabling an instance stops its ses
 
 ## Troubleshooting
 
-Start a session to load the instance’s model list. If the CLI asks you to sign in, run the sign-in command in a terminal on the same workstation, then start the session again.
+Select Antigravity in the project's model picker to load the instance’s models and thinking levels before sending a message. If the CLI asks you to sign in, sign in from a terminal on the same workstation and reopen the picker.

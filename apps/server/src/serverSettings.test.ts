@@ -12,6 +12,7 @@ import {
 } from "@t3tools/contracts";
 import { createModelSelection } from "@t3tools/shared/model";
 import { assert, it } from "@effect/vitest";
+import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -736,8 +737,7 @@ it.effect("publishes edits made before the restored settings watch is registered
                       Stream.concat(Stream.never),
                     );
                   }
-                  if (directory !== active) return fs.watch(directory, options);
-                  if (yield* Deferred.isDone(replaced)) {
+                  if (directory === active && (yield* Deferred.isDone(replaced))) {
                     yield* Deferred.succeed(registering, undefined);
                     yield* Deferred.await(allowRegistration);
                   }
@@ -754,24 +754,27 @@ it.effect("publishes edits made before the restored settings watch is registered
       const config = yield* ServerConfig.ServerConfig;
       const service = yield* ServerSettingsModule.ServerSettingsService;
       yield* fs.symlink(target, config.settingsPath);
-      yield* service.start;
+      const clock = yield* Clock.Clock;
+      const debouncing = yield* Deferred.make<void>();
+      // Registration wakes the stream, but the debounce timer is armed on a separate fiber.
+      yield* service.start.pipe(
+        Effect.provideService(Clock.Clock, {
+          ...clock,
+          sleep: (duration) =>
+            Deferred.succeed(debouncing, undefined).pipe(Effect.andThen(clock.sleep(duration))),
+        }),
+      );
       const changes = yield* service.subscribeChanges;
 
       yield* fs.rename(active, path.join(dotfiles, "previous"));
       yield* fs.rename(restored, active);
-      // Deliver the event on the test clock so it drains the watcher and any eager debounce.
-      yield* Deferred.succeed(replaced, undefined).pipe(
-        Effect.delay(1),
-        Effect.forkScoped({ startImmediately: true }),
-      );
-      yield* TestClock.adjust("1 second");
+      yield* Deferred.succeed(replaced, undefined);
       yield* Deferred.await(registering);
+      yield* TestClock.adjust("1 second");
       yield* service.withSettingsSnapshot(() => Effect.void);
       yield* fs.writeFileString(target, `{ "responseStreamingMode": "paragraph" }`);
-      yield* Deferred.succeed(allowRegistration, undefined).pipe(
-        Effect.delay(1),
-        Effect.forkScoped({ startImmediately: true }),
-      );
+      yield* Deferred.succeed(allowRegistration, undefined);
+      yield* Deferred.await(debouncing);
       yield* TestClock.adjust("1 second");
 
       const published = yield* changes.pipe(Stream.runHead);

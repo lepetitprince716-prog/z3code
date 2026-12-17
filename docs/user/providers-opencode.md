@@ -17,4 +17,4 @@ z3code starts a local OpenCode server for your sessions.
 
 - **Compaction**: Send `/compact` manually, or configure `compaction` (`auto`, `buffer`, `keep.tokens`) in `opencode.json` on OpenCode 2.
 - **Approvals**: Follows [permission modes](./permission-modes.md); **Auto** behaves like **Supervised**. Reading `.env` / `.env.local` asks for approval in restricted modes (`.env.example` is allowed). **Allow for workspace** applies across all OpenCode sessions sharing that workspace. Use **Allow once** for a one-time approval.
-- **Models and commands**: Open a session in a project to load the models, commands and skills from its OpenCode configuration.
+- **Models and commands**: Select OpenCode in the project's model picker to see its models and variants before sending a message. Sessions also load commands and skills from the project's OpenCode configuration.

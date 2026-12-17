@@ -11,22 +11,14 @@ test(
       (section) => `workspace-${section}-notes.txt`,
     );
     const project = await t3.project("demo", Object.fromEntries(names.map((name) => [name, name])));
-    const input = {
+    const thread = await t3.thread({
       project,
       title: "Workspace notes",
       messages: ["Start"],
-    };
-    // Replay advertises only its default until discovery publishes the named recordings.
-    const thread = await t3.thread({ ...input, model: "default" }).catch((error: unknown) => {
-      if (!String(error).includes("Model default is not advertised by provider devReplay.")) {
-        throw error;
-      }
-      return t3.thread(input);
     });
     await browser.setViewport({ width: 1440, height: 900 });
     await t3.open(thread);
-    await screen.getByRole("button", "Toggle right panel", { exact: true }).tap();
-    await screen.getByRole("button", "Files F", { exact: true }).tap();
+    await screen.getByText("fixture turn complete", { exact: false }).waitFor();
     for (const name of names) {
       await browser.keyboard.press("ControlOrMeta+p");
       await screen.getByPlaceholder("Search files…").fill(name);

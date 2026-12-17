@@ -29,6 +29,7 @@ import re
 import struct
 import subprocess
 import sys
+import unicodedata
 import zlib
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
@@ -270,6 +271,29 @@ def blank_allowed(line: str, rules: RuleSet) -> str:
     return line
 
 
+# Default_Ignorable_Code_Point includes variation selectors as well as zero-width controls.
+IGNORABLE = re.compile(
+    r"[\u00ad\u034f\u061c\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u200b-\u200f"
+    r"\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8"
+    r"\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]"
+)
+DOMAIN = re.compile(r"(?<=@)[\w.-]+")
+
+
+def ascii_domain(match: re.Match[str]) -> str:
+    """Expose international labels to the ASCII address and package-version rules."""
+    return ".".join(
+        label if label.isascii() else "xn--" + label.encode("punycode").decode("ascii")
+        for label in match.group().split(".")
+    )
+
+
+def normalized_view(line: str) -> str:
+    # NFKC already folds the fullwidth and halfwidth full stops.
+    folded = unicodedata.normalize("NFKC", IGNORABLE.sub("", line)).replace("。", ".")
+    return DOMAIN.sub(ascii_domain, folded)
+
+
 def scan_text(text: str, rules: RuleSet, suffix: str) -> list[Hit]:
     """Run every applicable rule over each line; a rule fires at most once per line."""
     applicable = [rule for rule in rules.rules if not rule.suffixes or suffix in rule.suffixes]
@@ -278,7 +302,12 @@ def scan_text(text: str, rules: RuleSet, suffix: str) -> list[Hit]:
         if not line.strip():
             continue
         cleaned = blank_allowed(line, rules)
-        fired = (rule for rule in applicable if rule.regex.search(cleaned))
+        normalized = line if line.isascii() else normalized_view(line)
+        extra = blank_allowed(normalized, rules) if normalized != line else None
+        fired = (
+            rule for rule in applicable
+            if rule.regex.search(cleaned) or (extra is not None and rule.regex.search(extra))
+        )
         hits += [Hit(number, rule.id, rule.why) for rule in fired]
     return hits
 
@@ -301,11 +330,11 @@ def scan_values(values: Iterable[str], rules: RuleSet, suffix: str) -> list[Hit]
 
 
 def inflate(raw: bytes) -> bytes:
-    """Decompress a zlib stream, refusing truncated streams and decompression bombs."""
+    """Require one complete, size-limited zlib stream without trailing bytes."""
     inflater = zlib.decompressobj()
     out = inflater.decompress(raw, MAX_INFLATED + 1)
-    if len(out) > MAX_INFLATED or not inflater.eof:
-        raise ValueError("compressed text is truncated or too large")
+    if len(out) > MAX_INFLATED or not inflater.eof or inflater.unused_data:
+        raise ValueError("invalid or oversized compressed metadata")
     return out
 
 
@@ -330,7 +359,7 @@ def decode_text_chunk(kind: bytes, payload: bytes) -> list[str]:
         compressed, method = rest[0], rest[1]
         language, sep_a, rest = rest[2:].partition(b"\0")
         translated, sep_b, text = rest.partition(b"\0")
-        if not (sep_a and sep_b) or (compressed and method != 0):
+        if not (sep_a and sep_b) or compressed not in (0, 1) or method != 0:
             raise ValueError("malformed iTXt chunk")
         if compressed:
             text = inflate(text)
@@ -379,11 +408,12 @@ def png_chunks(data: bytes) -> Iterator[tuple[bytes, int, int]]:
 def read_png_text(kind: bytes, payload: bytes) -> tuple[list[str], bool]:
     """Decode a PNG text chunk; also whether its keyword or a field marks generation metadata."""
     fields = decode_text_chunk(kind, payload)
-    return fields, fields[0].lower() in GENERATION_KEYS or any(map(has_class_type, fields))
+    values = fields + [field.replace("\0", "") for field in fields if "\0" in field]
+    return values, fields[0].lower() in GENERATION_KEYS or any(map(has_class_type, values))
 
 
 def read_png(data: bytes) -> tuple[list[str], bool]:
-    """Walk a PNG: decode text chunks, read other chunks (not pixels) raw.
+    """Validate standalone PNG chunks, decode text and profiles, and scan non-pixel data.
 
     Returns the strings to scan and whether generation metadata was seen. Raises
     ValueError, struct.error or zlib.error when the file cannot be parsed.
@@ -392,12 +422,22 @@ def read_png(data: bytes) -> tuple[list[str], bool]:
     generated = False
     leftover = bytearray()
     for kind, start, stop in png_chunks(data):
+        crc = struct.unpack_from(">I", data, stop)[0]
+        if not kind.isalpha() or crc != zlib.crc32(memoryview(data)[start - 4:stop]):
+            raise ValueError("invalid PNG chunk type or CRC")
         if kind in PNG_TEXT_CHUNKS:
             fields, seen = read_png_text(kind, data[start:stop])
             values += fields
             generated |= seen
         elif kind not in PNG_PIXEL_CHUNKS:
             leftover += data[start:stop]
+            if kind == b"iCCP":
+                _, sep, profile = data[start:stop].partition(b"\0")
+                if not sep or profile[:1] != b"\0":
+                    raise ValueError("malformed iCCP chunk")
+                views = raw_views(inflate(profile[1:]))
+                values += views
+                generated |= any(map(looks_generated, views))
         after = stop + 4
     leftover += data[after:]
     views = raw_views(bytes(leftover))
@@ -544,10 +584,9 @@ def scan_image(data: bytes, rules: RuleSet, suffix: str) -> list[Hit]:
     ICO, CUR and WebP files are read whole as raw bytes, in file order, except their pixel
     payloads, each read as one newline so the bytes on either side of it do not run together, and
     the text chunks of a PNG inside an icon are decoded as well; a container that does not parse
-    is read whole. A PNG file has its text chunks decoded, and the payloads of its other chunks
-    (pixel payloads aside) and any bytes after IEND read as raw bytes; its signature and each
-    chunk's length, type and CRC are not read. JPEG, GIF and every other format are read whole as
-    raw bytes.
+    is read whole. Standalone PNGs have chunk types and CRCs checked, text and color profiles
+    decoded, and non-text, non-pixel payloads and any bytes after IEND read as raw bytes.
+    JPEG, GIF and every other format are read whole as raw bytes.
 
     Pixel payloads are the PNG IDAT and fdAT chunks and the WebP VP8, VP8L and ALPH chunks (at
     the top level or in a top-level frame), known by chunk type alone (their compressed image data

@@ -65,7 +65,7 @@ Traffic that is not z3code's, by design: an agent CLI talking to its vendor whil
 - It sends no analytics, crash reports or feedback.
 - It checks for no updates: not for itself, not for providers, models or CLIs. It downloads nothing at run time.
 - It never reads, copies or forwards a provider's credentials and never calls a model vendor's API itself. Signing in to a provider or to an MCP server happens in that CLI, in a terminal. z3code relays no sign-in step, code or key.
-- It asks an agent CLI for nothing outside a session: no usage or quota lookup, no model catalogue refresh, no version query through a package manager. Outside a session it runs a CLI only to print its version. Model lists come from a list that ships with z3code and from what sessions report.
+- Outside a session it runs an agent CLI only to print its version. Opening a provider in the project model picker may start a short session with that CLI to list models and options, without sending a prompt. Startup and idle work do not start these sessions. There are no separate usage, quota or package manager lookups.
 - It runs no `git` command that contacts a remote. Fetching, pulling, pushing and cloning submodules are left to the user and the agent.
 - Its UI loads nothing from third parties: no remote favicons, fonts, scripts, images, audio or video. Remote media in agent output is shown as a link.
 - While idle, its only network activity goes to the workstations the user added: keepalives on its connections, the one open request a server holds on a workstation for each dispatched task that has not returned, and reconnection attempts to a workstation that is offline, which back off until they come once every 5 minutes. The server and the page follow the same rule.
