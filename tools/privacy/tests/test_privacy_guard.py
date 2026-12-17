@@ -179,6 +179,55 @@ class GuardTest(unittest.TestCase):
 
 
 class ScopeTest(GuardTest):
+    def test_script_text_can_look_like_member_access(self) -> None:
+        host = "device." + "lan"
+        other = "device.home." + "internal"
+        opening = "const device = settings;\nconst help = (\n  <p>\n"
+        closing = "  </p>\n);\n"
+        self.repo.write("help.tsx", opening + closing)
+        self.repo.fork(self.repo.commit("Add a help paragraph"))
+        self.repo.write(
+            "help.tsx",
+            opening
+            + f"    Connect to: {host}\n    {host}\n    Don't use ({host})\n    return {host};\n"
+            + closing,
+        )
+        self.repo.write(
+            "status.jsx",
+            f"const a = <p>Server ({host}) is up</p>;\n"
+            f"const b = <p>Try this, {other} now</p>;\n",
+        )
+        self.repo.write(
+            "patterns.js",
+            f"const a = /[=({host})]/;\n"
+            f"const b = /({host})/;\n"
+            f"const text = 'Connect to: {host}\n",
+        )
+        self.repo.write("fragment.js", f"Server ({host})\nConnect to: {host};\nTry this, {host}, next\n")
+        self.repo.write(
+            "labels.ts",
+            f"const label = `Try:\nreturn {host};\n`;\n"
+            f"const nested = `label: ${{`use ({host})`}}`;\n",
+        )
+        self.repo.write(
+            "members.tsx",
+            "const x = settings." + "local;\nreturn config.env." + "local;\n",
+        )
+        self.repo.git("add", ".")
+        result = self.repo.scan("--staged")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        expected = {
+            "fragment.js": (1, 2, 3),
+            "help.tsx": (4, 5, 6, 7),
+            "status.jsx": (1, 2),
+            "patterns.js": (1, 2, 3),
+            "labels.ts": (2, 4),
+        }
+        self.assertEqual(
+            sorted(line.split(" -- ")[0] for line in result.stdout.splitlines()),
+            sorted(f"{path}:{n}: lan_hostname" for path, lines in expected.items() for n in lines),
+        )
+
     def test_script_members_are_not_hosts_but_strings_and_comments_are(self) -> None:
         member = "normalizedFlags." + "lan"
         local = "entry." + "local"
@@ -406,6 +455,23 @@ class PackageVersionTest(GuardTest):
                 f"origin: legit{AT}forge.example.org:team/project.git",
             ),
             {3: {"email"}, 4: {"email"}, 5: {"email"}, 6: {"lan_hostname"}, 7: {"email"}},
+        )
+
+    def test_git_mailboxes_need_a_complete_remote(self) -> None:
+        address = f"git{AT}forge.example.org"
+        lines = (
+            f"mailto:{address}:team/repo.git",
+            f"dev!{address}:team/repo.git",
+            f"contact: {address}:work/home",
+            f"contact: {address}:notes/",
+            f"contact: {address}:notes.git.example",
+            f"contact: {address}:team/repo.git{AT}example.org",
+            f'"{address}:team/repo.git"{AT}example.org',
+            f"notssh://{address}:22/team/repo.git",
+        )
+        self.assertEqual(
+            self.rules_by_line(*lines),
+            {number: {"email"} for number in range(1, len(lines) + 1)},
         )
 
     def test_patch_file_names_are_not_addresses(self) -> None:
@@ -818,6 +884,22 @@ class HookTest(GuardTest):
         self.repo.fork(self.base)
         self.repo.commit("Add the guard", ".githooks", "tools")
         self.repo.git("config", "core.hooksPath", ".githooks")
+
+    def test_git_remote_hosts_reach_private_rules(self) -> None:
+        Path(self.repo.env["Z3CODE_PRIVATE_RULES"]).write_text(
+            '{"version":1,"rules":[{"id":"private_host","pattern":"example[.]org","why":"test host"}]}',
+            encoding="utf-8",
+        )
+        self.repo.write(
+            "remotes.txt",
+            f"git{AT}forge.example.org:team/repo.git\n"
+            f"ssh://git{AT}example.org:2222/team/repo.git\n",
+        )
+        self.repo.git("add", "remotes.txt")
+        result = self.repo.git("commit", "-m", "Add remotes", check=False)
+        self.assertNotEqual(result.returncode, 0)
+        for number in (1, 2):
+            self.assertIn(f"remotes.txt:{number}: private_host", result.stderr)
 
     def test_commits(self) -> None:
         self.repo.write("ok.txt", "fine\n")

@@ -743,23 +743,41 @@ def fork_scope(
 
 
 SCRIPT_SUFFIXES = {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"}
-# Match strings and comments first, including ones opened on an unchanged line.
+# Only skip over text whose end is clear. A slash can start a regexp or divide
+# two values: keep the whole line, and stop if it might open a multiline span.
 SCRIPT_TOKEN = re.compile(
-    r"""//[^\n]*|/\*.*?(?:\*/|\Z)|"""
-    r"""'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|"""
-    r"""(?P<member>(?:^|\b(?:return|await|yield|typeof)\b|=>|[=({\[!,?:&|+;])[ \t]*"""
-    r"""(?:[A-Za-z_$][\w$]*\.)+(?:local|lan|internal)(?![\w$.-]))""",
-    re.DOTALL | re.MULTILINE,
+    r"""
+    //[^\r\n\u2028\u2029]* | /\*.*?(?:\*/|\Z)
+    | '(?:\\.|[^'\\\n])*' | "(?:\\.|[^"\\\n])*"
+    | `(?:\\.|[^`\\$]|\$(?!\{)|\$\{(?:[\w$ .?:()!&|=]|"[^"\\\n]*")+\})*`
+    | <(?P<tag>[\w.-]+)>[^<{}\n]*</(?P=tag)>
+    | /(?:(?!/\*)[^`<\r\n])*(?<!\\)(?=\r?$)
+    | (?P<uncertain>['"`/]) | (?P<angle><)
+    | (?:\breturn\b|=>|[=(\[!,:])[ \t]*
+      (?P<member>(?:[A-Za-z_$][\w$]*\.)+(?:local|lan|internal))
+      (?=[ \t]*(?:[;,\])}]|\?\?|\?\.|&&|\|\||[!=]==))
+    """,
+    re.DOTALL | re.MULTILINE | re.VERBOSE,
 )
+# Parentheses, colons and commas are also common in prose.
+SCRIPT_CODE = re.compile(r"^\s*(?:const|let|var|if|return)\b|\w\(|=>|\?\?|\?\.|&&|\|\||[!=]==|\{\s*\.\.\.")
 
 
 def script_host_lines(text: str, rules: RuleSet, suffix: str, lines: set[int]) -> set[int]:
     """Find hosts outside member expressions, preserving quoted text and comments."""
-    source = SCRIPT_TOKEN.sub(lambda m: " " if m["member"] else m.group(), text)
-    candidates = source.split("\n")
+    source = list(text)
+    may_have_jsx = suffix not in {".ts", ".mts", ".cts"} or "</" in text
+    for token in SCRIPT_TOKEN.finditer(text):
+        if token["uncertain"] or (token["angle"] and may_have_jsx):
+            break
+        if token["member"]:
+            start, end = token.span("member")
+            source[start:end] = " " * (end - start)
+    candidates = "".join(source).split("\n")
     return {
         n for n in lines
-        if any(hit.rule_id == "lan_hostname" for hit in scan_text(candidates[n - 1], rules, suffix))
+        if not SCRIPT_CODE.search(candidates[n - 1])
+        or any(hit.rule_id == "lan_hostname" for hit in scan_text(candidates[n - 1], rules, suffix))
     }
 
 
