@@ -47,7 +47,7 @@ sudo The isolated Linux egress test creates its own network namespace and reads 
 /usr/bin/vm_stat Reads memory statistics on macOS.
 /usr/bin/xcrun `xcrun --find git` locates the real git on macOS.
 busctl Asks systemd over D-Bus for the file manager on Linux when the user opens a folder.
-cargo The dev runner builds the bundled resource monitor from source for a developer.
+cargo The dev runner and portable packager build the bundled resource monitor from source.
 cat Reads a git file in a child process so a FIFO or a privacy prompt cannot block the server.
 chattr Turns off copy-on-write for the database directory on btrfs.
 claude The server metrics script prints the Claude Code CLI's version to label a measured run.
@@ -81,6 +81,7 @@ sysctl Reads the Mac's model; the metrics scripts read the load average.
 systemctl Reads and configures resource limits for z3code scopes on Linux.
 systemd-inhibit Keeps a Linux machine awake while work runs.
 systemd-run Places agent sessions and jobs in their own systemd scopes on Linux.
+tar The portable packager archives a sorted list of staged files on the build machine.
 taskkill The server metrics script stops the server it started on Windows.
 taskkill.exe Stops the process trees z3code started, on Windows.
 tasklist.exe Names the processes behind listening ports on Windows.
@@ -169,6 +170,7 @@ scripts/metrics/server/server-metrics.ts#serverMetrics.startServer Node running 
 scripts/metrics/web/client-metrics.ts#cli Node running the built server's CLI.
 scripts/metrics/web/client-metrics.ts#clientMetrics.metaFor Node printing its version for the run's metadata.
 scripts/metrics/web/client-metrics.ts#clientMetrics.startSeededApp Node running the built server on loopback.
+scripts/package-portable.ts#portable.package The staged Node executable and resource monitor, to check them before packaging, and the current Node to run Vite+.
 scripts/prove-scenario.ts#prove.runSide The end-to-end runner under scripts/node_modules/.bin.
 scripts/prove-scenario.ts#prove.upload The upload command a developer passes to the scenario prover.
 scripts/test-cached.ts#<module> vp under node_modules/.bin.
