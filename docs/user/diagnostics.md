@@ -17,7 +17,7 @@ Open **Settings → Maintenance → Diagnostics** (select an environment) to ins
 - Live server logs and recent failures
 - Trace spans and CPU/memory resource history
 - Resource readings from the optional native monitor, when installed
-- OpenTelemetry export to endpoints you choose. See [diagnostic export](../operations/04_observability.md).
+- OpenTelemetry export to endpoints you choose. See [diagnostic export](./telemetry-export.md).
 
 ## Inspect local trace files (`z3code trace`)
 

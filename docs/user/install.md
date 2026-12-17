@@ -26,7 +26,7 @@ The first line of your message gives the thread its title. You can rename it at 
 - `z3code serve --lan` accepts connections from other machines. See [z3connect](./remote-access.md) before enabling it.
 - `z3code --base-dir <directory>` keeps state in that directory instead of `~/.z3code`. Use the same option for commands that talk to that server, or set `Z3CODE_HOME`. Project files stay in your working directories.
 
-If your browser offers **Install** or **Open as window**, use it to give z3code its own window. The server still runs in the terminal.
+If your browser offers **Install** or **Open as window**, use it to give z3code [its own window](./app-window.md). The server still runs in the terminal.
 
 ## Update or stop
 
