@@ -5,6 +5,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodePath from "node:path";
 import { assert, expect, it } from "@effect/vitest";
+import { vi } from "vite-plus/test";
 import { EnvironmentId, ProviderInstanceId, ProviderSessionId, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -68,6 +69,16 @@ const layerDeps = ServerConfig.layerTest(process.cwd(), {
   ),
 );
 const layerTest = ProviderHostLive.layer.pipe(Layer.provideMerge(layerDeps));
+
+const protocolImports = vi.hoisted(() => new Set<string>());
+vi.mock(import("effect-codex-app-server/client"), (original) => {
+  protocolImports.add("client");
+  return original();
+});
+vi.mock(import("effect-codex-app-server/schema"), (original) => {
+  protocolImports.add("schema");
+  return original();
+});
 
 const noSpawn = ChildProcessSpawner.make(() =>
   Effect.die("Disabled Codex must not spawn a process"),
@@ -189,6 +200,7 @@ it.layer(layerTest)("CodexDriver", (it) => {
       yield* fs.writeFileString(NodePath.join(homePath, "auth.json"), "{}");
       yield* TestClock.adjust("1 hour");
       expect(probes).toEqual([]);
+      expect([...protocolImports]).toEqual([]);
       const awaiting = instance.snapshot.isAwaitingFirstCheck;
       assert.isDefined(awaiting);
       expect(yield* awaiting).toBe(true);
