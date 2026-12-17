@@ -430,6 +430,41 @@ class ImageTest(GuardTest):
         self.assertEqual(result.returncode, 1 if rules else 0, result.stderr + result.stdout)
         return rules
 
+    def test_png_rejects_invalid_chunk_types_and_checksums(self) -> None:
+        valid = png_chunk(b"teSt", b"")
+        for chunk in (png_chunk(b"t1St", b""), valid[:-1] + bytes([valid[-1] ^ 1])):
+            with self.subTest(chunk=chunk):
+                self.assertEqual(self.rules_in(".png", png(chunk)), {"undecodable"})
+
+    def test_png_decoded_text_is_scanned_without_nulls(self) -> None:
+        value = LEAK.decode().encode("utf-16-le")
+        for kind, payload in (
+            (b"tEXt", b"Title\0" + value),
+            (b"iTXt", b"Title\0\1\0\0\0" + zlib.compress(value)),
+        ):
+            with self.subTest(kind=kind):
+                self.assertEqual(self.rules_in(".png", png(png_chunk(kind, payload))), {"lan_ip"})
+
+    def test_png_rejects_bad_compression_fields_and_trailing_stream_data(self) -> None:
+        stream = zlib.compress(b"title")
+        for kind, payload in (
+            (b"zTXt", b"Title\0\0" + stream + LEAK),
+            (b"iTXt", b"Title\0\1\0\0\0" + stream + LEAK),
+            (b"iTXt", b"Title\0\2\0\0\0" + stream),
+            (b"iTXt", b"Title\0\0\1\0\0text"),
+            (b"iCCP", b"Color\0\1" + stream),
+            (b"iCCP", b"Color\0\0" + stream + LEAK),
+        ):
+            with self.subTest(kind=kind, payload=payload):
+                self.assertEqual(self.rules_in(".png", png(png_chunk(kind, payload))), {"undecodable"})
+
+    def test_png_scans_inflated_color_profiles_but_not_pixels(self) -> None:
+        def profile(value: bytes) -> bytes:
+            return png_chunk(b"iCCP", b"Color\0\0" + zlib.compress(value))
+
+        self.assertEqual(self.rules_in(".png", png(profile(LEAK))), {"lan_ip"})
+        self.assertEqual(self.rules_in(".png", png(profile(b"rgb"), png_chunk(b"IDAT", LEAK))), set())
+
     def test_icon_bitmap_pixels_are_not_scanned(self) -> None:
         self.assertEqual(self.rules_in(".ico", ico(dib(colour=LEAK))), set())
 
