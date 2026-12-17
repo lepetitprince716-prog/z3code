@@ -91,11 +91,13 @@ export function ThreadProcessesSection({
         variant="ghost"
         size="xs"
         part="row"
+        multiline
+        tone={usage.processes.length ? "default" : "muted"}
         disabled={!usage.processes.length}
         aria-expanded={expanded && usage.processes.length > 0}
         onClick={() => setExpanded(!expanded)}
       >
-        <span className="min-w-0 flex-1 truncate text-start tabular-nums">
+        <span className="min-w-0 flex-1 text-start whitespace-normal tabular-nums">
           {state} · {summary}
           {usage.residentBytes !== null ? " · " + formatBytes(usage.residentBytes) : null}
         </span>
