@@ -5,12 +5,13 @@ on:
   push:
     branches:
       - z3code
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -187,6 +188,8 @@ jobs:
     name: Build
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      FOOTPRINT_REFERENCE: eb350cdd42be27cdc33686ae7531d777d1b253bb
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -251,19 +254,23 @@ jobs:
           ' bash "$HOME" "$PATH"
 
       # Build both revisions here so architecture and runner load affect both measurements.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the footprint reference
+        if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: eb350cdd42be27cdc33686ae7531d777d1b253bb
+          ref: ${{ env.FOOTPRINT_REFERENCE }}
           path: footprint-reference
           persist-credentials: false
 
       - name: Build the footprint reference
+        if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
         working-directory: footprint-reference
         run: |
           pnpm install --frozen-lockfile
           pnpm exec vp run build
 
       - name: Compare startup time, idle memory and build size
+        if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
         run: vp run report:footprint --reference footprint-reference
 
   # The runner image ships a Rust toolchain; the crate's lockfile pins its dependencies.
