@@ -251,8 +251,6 @@ function ConnectionsSettingsContent({
   });
   const desktopAccessManagementError =
     desktopAccessManagementMutationError ?? authAccessChanges.error;
-  const isLoadingDesktopAccessManagement =
-    authAccessChanges.isPending && authAccessChanges.data === null;
   const desktopPairingLinks = (() => {
     const event = authAccessChanges.data;
     if (event?.type !== "snapshot") return [];
@@ -482,7 +480,13 @@ function ConnectionsSettingsContent({
           </SettingsSection>
         ) : (
           <>
-            {canReadAccess || canWriteAccess ? (
+            {accessEnvironment && accessEnvironment.connection.phase !== "connected" ? (
+              <SettingsSection id="authorized-clients" title={gt`Authorized devices`}>
+                <SettingsEmpty
+                  title={gt`Reconnect ${{ label: accessEnvironment.label }} to see who can reach it`}
+                />
+              </SettingsSection>
+            ) : canReadAccess || canWriteAccess ? (
               <SettingsSection
                 id="authorized-clients"
                 title={gt`Authorized devices`}
@@ -505,7 +509,7 @@ function ConnectionsSettingsContent({
                     ) : null}
                     <PairingClientsList
                       servedByEnvironment={isPrimaryAccess}
-                      isLoading={isLoadingDesktopAccessManagement}
+                      isLoading={authAccessChanges.data === null}
                       pairingLinks={desktopPairingLinks}
                       createdPairingCredentials={createdPairingCredentials}
                       sharedPairingLinkId={newestPairingLinkId}

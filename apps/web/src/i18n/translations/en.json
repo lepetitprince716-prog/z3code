@@ -7236,6 +7236,7 @@
   "29ac3812a245edce": "No workstation connected",
   "360648fdc8805f3d": "Connect one to see who can reach it.",
   "c0835209aa7c6599": "Authorized devices",
+  "4b00367a9e9f3728": ["Reconnect ", ["label"], " to see who can reach it"],
   "d158ccf69a165b75": "This browser can create links but not see who is connected.",
   "0a6b8983023cefe0": "This workstation",
   "c81783fe4df3ee65": "More actions for this workstation",
