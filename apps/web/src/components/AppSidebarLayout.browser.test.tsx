@@ -21,6 +21,26 @@ vi.mock(import("./Sidebar"), () => ({ default: (() => null) as never }));
 
 import { AppSidebarLayout } from "./AppSidebarLayout";
 
+describe("the list on a phone", () => {
+  it("uncovers the page something else opens, and stays over a redirect", async () => {
+    await page.viewport(390, 844);
+    await using screen = await render(
+      <AppSidebarLayout>
+        <p>Page</p>
+      </AppSidebarLayout>,
+      { router: "/" },
+    );
+    const list = page.getByRole("dialog");
+    await expect.element(list).toBeInTheDocument();
+
+    screen.router!.history.replace("/draft/first");
+    await expect.element(list).toBeInTheDocument();
+
+    screen.router!.history.push("/somewhere");
+    await expect.element(list).not.toBeInTheDocument();
+  });
+});
+
 describe("sidebar toggle shortcut", () => {
   it("leaves the key to a focused terminal when its rule excludes terminalFocus", async () => {
     await page.viewport(1280, 800);

@@ -8,7 +8,13 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { useLocation, useMatches, useRouter, type AnyRouter } from "@tanstack/react-router";
+import {
+  useLocation,
+  useMatches,
+  useRouter,
+  type AnyRouter,
+  type RouterHistory,
+} from "@tanstack/react-router";
 
 import { moveWorkspaceFocus, workspaceAreaProps } from "../lib/workspaceFocus";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
@@ -247,6 +253,16 @@ function registerNextWaitingCommand(router: AnyRouter): () => void {
 }
 
 /** Keyboard and menu commands that live as long as the app shell. */
+/** The phone's list covers the page, so whatever opens another page also uncovers it. */
+function closePhoneListOnNavigation(
+  history: RouterHistory,
+  setOpenMobile: (open: boolean) => void,
+): () => void {
+  return history.subscribe(({ action }) => {
+    if (action.type !== "REPLACE") setOpenMobile(false);
+  });
+}
+
 function registerAppShellCommands(router: AnyRouter, shellElement: Element): () => void {
   // The provider mirrors the visibility it renders onto its wrapper, so the
   // committed state is readable when a key arrives.
@@ -269,7 +285,7 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
   const router = useRouter();
   const usagePageOpen = useLocation({ select: (location) => location.pathname === "/usage" });
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
-  const { toggleSidebar } = useSidebar();
+  const { toggleSidebar, setOpenMobile } = useSidebar();
   const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
   const isSidebarVisible = useSidebarVisibility();
   const environmentIdentificationMode = useEnvironmentIdentificationMode();
@@ -324,10 +340,15 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
 
   // The control lives as long as the shell, so it carries the shell's commands. Created
   // once so re-renders never re-register them.
-  const [appShellCommandsRef] = useState(
-    () => (node: HTMLDivElement | null) =>
-      node === null ? undefined : registerAppShellCommands(router, node),
-  );
+  const [appShellCommandsRef] = useState(() => (node: HTMLDivElement | null) => {
+    if (node === null) return undefined;
+    const removeCommands = registerAppShellCommands(router, node);
+    const stopClosingList = closePhoneListOnNavigation(router.history, setOpenMobile);
+    return () => {
+      removeCommands();
+      stopClosingList();
+    };
+  });
 
   return (
     <div
