@@ -198,7 +198,7 @@ function ScopeMenu({
     <Trigger
       aria-label={`${ariaLabel}: ${label}`}
       render={<Button variant="ghost-muted" size="sm" />}
-      className="min-w-0 max-w-56"
+      className="min-w-0 max-w-56 shrink"
     >
       {icon}
       <span className="min-w-0 truncate">{label}</span>
