@@ -106,7 +106,7 @@ export const PROJECT_ICON_COLORS: ReadonlyArray<{
   {
     value: "pink",
     label: msg({ context: "colour name, project icon colour" })`Pink`,
-    className: "text-pink-800 dark:text-pink-400",
+    className: "text-pink-800 dark:text-pink-300",
     swatchClassName: "bg-pink-500",
   },
   {
