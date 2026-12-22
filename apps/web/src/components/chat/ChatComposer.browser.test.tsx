@@ -255,6 +255,48 @@ it("approves and declines from the keyboard while the message box is empty", asy
   );
 });
 
+it("asks for the answer to a question before it offers to decline a command", async () => {
+  const { thread } = threadAwaitingApproval("question-first", ["vp test export"]);
+  const requestId = RuntimeRequestId.make("question-first-question");
+  const approval = thread.items.at(-1)!;
+  using _environment = installFakeEnvironment([
+    {
+      ...thread,
+      runtimeRequests: [
+        ...thread.runtimeRequests!,
+        { ...thread.runtimeRequests![0]!, id: requestId, kind: "user_input" },
+      ],
+      items: [
+        ...thread.items,
+        {
+          ...approval,
+          id: TurnItemId.make("question-first-item"),
+          ordinal: approval.ordinal + 1,
+          type: "user_input_request",
+          status: "waiting",
+          requestId,
+          questions: [
+            {
+              id: "region",
+              header: "Region",
+              question: "Which region?",
+              options: [{ label: "eu", description: "Frankfurt" }],
+            },
+          ],
+        } as OrchestrationV2TurnItem,
+      ],
+    },
+  ]);
+  await using _app = await openThread(thread);
+  await expect.element(page.getByText("Which region?").first()).toBeVisible();
+  await expect
+    .element(page.getByTestId("composer-editor"))
+    .toHaveAttribute(
+      "aria-placeholder",
+      "Type your own answer, or leave this blank to use the selected option",
+    );
+});
+
 it("keeps a waiting request, its answers, the message box and Stop inside a short window", async () => {
   const { thread } = threadAwaitingApproval("short-window", [
     Array.from({ length: 30 }, (_, line) => `echo line ${line}`).join("\n"),

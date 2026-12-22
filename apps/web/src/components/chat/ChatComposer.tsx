@@ -2359,6 +2359,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     !isSendBusy &&
     !freshSessionArmed &&
     composerContextRecords.size === 0 &&
+    canOperateThread &&
     !isComposerApprovalState &&
     !activePendingProgress &&
     !projectSelectionRequired &&
@@ -3614,13 +3615,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     contextRecords={composerContextRecords}
                     theme={resolvedTheme}
                   />
+                ) : !canOperateThread ? (
+                  gt`This connection cannot change threads.`
                 ) : showProviderUnavailable ? (
                   gt`Enable a provider in Settings`
                 ) : prompt.length === 0 && offeredPromptSuggestion !== null ? (
                   <span dir="auto" className="block truncate text-start">
                     {offeredPromptSuggestion}
                   </span>
-                ) : isComposerApprovalState ? (
+                ) : isComposerApprovalState && activePendingProgress === null ? (
                   gt`Send a message to decline…`
                 ) : (
                   gt`Ask anything…`
@@ -3756,24 +3759,26 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   onCitationDraftSave={saveCitationDraftToPromptStable}
                   onPaste={onComposerPasteStable}
                   placeholder={
-                    isComposerApprovalState
-                      ? activePendingApproval?.supportsFeedback
-                        ? gt`Send feedback to decline this request`
-                        : gt`Send a message to decline and redirect the agent`
+                    !canOperateThread
+                      ? gt`This connection cannot change threads.`
                       : activePendingProgress
                         ? isChoiceOnlyPendingQuestion
                           ? gt`Choose an option above`
                           : activePendingProgress.activeQuestion?.options.length === 0
                             ? gt`Type your answer`
                             : gt`Type your own answer, or leave this blank to use the selected option`
-                        : projectSelectionRequired
-                          ? gt`Choose a project above to start a thread`
-                          : showProviderUnavailable
-                            ? gt`Enable a provider in Settings to send a message`
-                            : (offeredPromptSuggestion ??
-                              (isMobileViewport
-                                ? gt`Ask anything…`
-                                : m(DEFAULT_COMPOSER_PLACEHOLDER)))
+                        : isComposerApprovalState
+                          ? activePendingApproval?.supportsFeedback
+                            ? gt`Send feedback to decline this request`
+                            : gt`Send a message to decline and redirect the agent`
+                          : projectSelectionRequired
+                            ? gt`Choose a project above to start a thread`
+                            : showProviderUnavailable
+                              ? gt`Enable a provider in Settings to send a message`
+                              : (offeredPromptSuggestion ??
+                                (isMobileViewport
+                                  ? gt`Ask anything…`
+                                  : m(DEFAULT_COMPOSER_PLACEHOLDER)))
                   }
                   placeholderSuffix={
                     offeredPromptSuggestion !== null ? (
@@ -3820,6 +3825,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           <ComposerPromptLengthValidation
             message={providerInputSubmissionError?.message ?? composerSubmissionError}
           />
+          {/* The placeholder that said so is gone once there is text. */}
+          {!canOperateThread && !isComposerCollapsedMobile && hasMessageToSend ? (
+            <p role="status" className="px-4 pb-2 text-muted-foreground text-sm">
+              {gt`This connection cannot change threads.`}
+            </p>
+          ) : null}
 
           {isComposerCollapsedMobile ? null : (
             <div
