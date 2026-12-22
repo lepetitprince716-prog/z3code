@@ -20,6 +20,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { T, Var, part, plural, useGT, useMessages } from "gt-react";
 import { useContext, useRef, useState } from "react";
 
+import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useEnvironments } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
@@ -893,7 +894,7 @@ function StyleCheck({
   );
 }
 
-function InstructionFileEditor({
+export function InstructionFileEditor({
   target,
   file,
   styleBlock,
@@ -939,9 +940,19 @@ function InstructionFileEditor({
   const [busy, setBusy] = useState(false);
   // With a value: the file changed on disk since it was read; null means it was removed.
   const [conflict, setConflict] = useState<string | null | undefined>(undefined);
+  const [asksToDiscard, setAsksToDiscard] = useState(false);
+  const isTouch = useMediaQuery({ pointer: "coarse" });
   const loaded = file.exists ? contents.data : { content: "", hash: null };
   const initialText =
     loaded === null ? "" : styleBlock ? withStyleBlock(loaded.content) : loaded.content;
+
+  const close = () => {
+    // A text field gives back every line break as \n.
+    const changed =
+      textRef.current !== null && textRef.current.value !== initialText.replaceAll(/\r\n?/g, "\n");
+    if (changed) setAsksToDiscard(true);
+    else onClose();
+  };
 
   const failed = (title: string, failure: unknown) =>
     toastManager.add({
@@ -1015,8 +1026,15 @@ function InstructionFileEditor({
   };
 
   return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogPopup className="sm:max-w-3xl">
+    <Dialog open onOpenChange={(open) => (open ? undefined : close())}>
+      <DialogPopup
+        className="sm:max-w-3xl"
+        initialFocus={(openType) =>
+          (openType === "touch"
+            ? textRef.current?.closest<HTMLElement>('[data-slot="dialog-popup"]')
+            : textRef.current) ?? true
+        }
+      >
         <DialogHeader>
           <DialogTitle>
             <span className="font-mono text-sm break-all">{file.path}</span>
@@ -1055,6 +1073,8 @@ function InstructionFileEditor({
                 <Textarea
                   key={loaded.hash ?? "new"}
                   ref={textRef}
+                  autoFocus={!isTouch}
+                  onFocus={() => setAsksToDiscard(false)}
                   defaultValue={initialText}
                   rows={20}
                   spellCheck={false}
@@ -1082,22 +1102,40 @@ function InstructionFileEditor({
             </div>
           )}
         </DialogPanel>
-        <DialogFooter>
-          {file.previous ? (
-            <Button variant="ghost" disabled={busy || loaded === null} onClick={() => void undo()}>
-              <T>Undo last save</T>
+        {asksToDiscard ? (
+          <DialogFooter key="discard" className="sm:items-center">
+            <p role="alert" className="text-sm max-sm:order-last sm:me-auto">
+              <T>Discard your changes?</T>
+            </p>
+            <Button variant="destructive-outline" onClick={onClose}>
+              <T>Discard</T>
             </Button>
-          ) : null}
-          <Button variant="outline" onClick={onClose}>
-            <T>Cancel</T>
-          </Button>
-          <Button
-            disabled={busy || loaded === null}
-            onClick={() => void save(loaded?.hash ?? null)}
-          >
-            <T>Save</T>
-          </Button>
-        </DialogFooter>
+            <Button autoFocus onClick={() => textRef.current?.focus()}>
+              <T>Keep editing</T>
+            </Button>
+          </DialogFooter>
+        ) : (
+          <DialogFooter>
+            {file.previous ? (
+              <Button
+                variant="ghost"
+                disabled={busy || loaded === null}
+                onClick={() => void undo()}
+              >
+                <T>Undo last save</T>
+              </Button>
+            ) : null}
+            <Button variant="outline" onClick={onClose}>
+              <T>Cancel</T>
+            </Button>
+            <Button
+              disabled={busy || loaded === null}
+              onClick={() => void save(loaded?.hash ?? null)}
+            >
+              <T>Save</T>
+            </Button>
+          </DialogFooter>
+        )}
       </DialogPopup>
     </Dialog>
   );
