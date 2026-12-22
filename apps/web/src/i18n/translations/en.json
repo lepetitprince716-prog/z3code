@@ -3906,6 +3906,8 @@
   "aa136a6a72e0aa8b": ["Provider retry stopped (", ["progress"], ")"],
   "6d81b2f105698acd": "Retrying in under 1s.",
   "6a566abbb26c0730": ["Retrying in ", ["delay"], "s."],
+  "65d6d32a75a5d534": ["Not carried out · ", ["request"]],
+  "a4fbcb68b8b2ff00": "Not carried out",
   "f18294adde9f5bab": ["Declined · ", ["request"]],
   "81a5fe0ee0da7557": "Declined",
   "e1187146123afef0": ["Approved · ", ["request"]],

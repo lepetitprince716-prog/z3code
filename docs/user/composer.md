@@ -106,7 +106,7 @@ Queued messages appear at the end of the thread. From a queued message you can:
 - **Edit**: Opens the message and its attachments in the composer without losing your existing draft. **Update** saves it; the close button above the text cancels.
 - **Remove**: Cancels the queued message.
 
-If you stop the agent or the server restarts, queued messages pause in order. Click **Send queued message** in an empty composer (or send a new message) to continue. With nothing queued, a stopped conversation offers **Resume**, which continues without a new prompt when the provider supports it.
+If you stop the agent or the server restarts, queued messages pause in order. Click **Send queued message** in an empty composer (or send a new message) to continue. With nothing queued, a stopped conversation offers **Resume**, which continues without a new prompt when the provider supports it. A command that was waiting for approval when the server restarted has not run. **Resume** lets the agent ask again.
 
 ## Commands and skills
 

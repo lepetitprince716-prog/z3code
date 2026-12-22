@@ -295,11 +295,15 @@ export function liveWorkEntryLabel(
 }
 
 /**
- * An answered question and a declined approval stay in the open: the turn reads differently
- * without them. An approved request shows as the step it allowed.
+ * An answered question and an approval that was declined or never answered stay in the open: the
+ * turn reads differently without them. An approved request shows as the step it allowed.
  */
 function workEntryIsUserAnswer(entry: WorkLogEntry): boolean {
-  return entry.questionAnswer !== undefined || entry.approvalAnswer === "declined";
+  return (
+    entry.questionAnswer !== undefined ||
+    entry.approvalAnswer === "declined" ||
+    entry.approvalAnswer === "unanswered"
+  );
 }
 
 export function workEntryIsVisibleInGroup(

@@ -35,9 +35,12 @@ export type ThreadUnseenCompletionInput = Pick<EnvironmentThreadShell, "latestRu
 export type ThreadListRowStatusInput = ThreadListStatusInput & ThreadUnseenCompletionInput;
 
 export function hasUnseenCompletion(thread: ThreadUnseenCompletionInput): boolean {
-  const completedAt = thread.latestRun?.completedAt;
+  const run = thread.latestRun;
+  const completedAt = run?.completedAt;
   if (!completedAt) return false;
-  if (thread.latestRun?.status === "interrupted" || thread.latestRun?.status === "cancelled") {
+  // Stopping a turn or calling it off is the user's own act. The rest of the cancelled ones were
+  // cut short by the server, which the user has yet to hear of.
+  if (run.status === "interrupted" || (run.status === "cancelled" && run.startedAt === null)) {
     return false;
   }
   const completedAtMs = Date.parse(completedAt);

@@ -2244,6 +2244,94 @@ it("leaves an open approval to the card above the message box and says what the 
   await expect.element(screen.getByText("Approved \u00b7 git push origin main")).toBeVisible();
 });
 
+it("names the command a server restart left without an answer", async () => {
+  setup();
+  const runId = RunId.make("cut-short-run");
+  const threadId = ThreadId.make("cut-short-thread");
+  const requestId = RuntimeRequestId.make("cut-short-request");
+  const at = (second: number) => DateTime.makeUnsafe(`2026-09-20T12:00:0${second}.000Z`);
+  const row = (id: string, ordinal: number, fields: Record<string, unknown>) =>
+    ({
+      position: ordinal,
+      visibility: "local",
+      sourceThreadId: threadId,
+      sourceItemId: TurnItemId.make(id),
+      item: {
+        id: TurnItemId.make(id),
+        threadId,
+        runId,
+        nodeId: null,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal,
+        status: "completed",
+        title: null,
+        startedAt: at(ordinal),
+        completedAt: at(ordinal),
+        updatedAt: at(ordinal),
+        ...fields,
+      },
+    }) as never;
+  const timelineEntries = deriveTimelineEntriesFromVisibleTurnItems({
+    visibleTurnItems: [
+      row("cut-short-prompt", 0, {
+        type: "user_message",
+        messageId: MessageId.make("cut-short-prompt"),
+        createdBy: "user",
+        creationSource: "web",
+        inputIntent: "turn_start",
+        text: "Migrate staging",
+        attachments: [],
+      }),
+      row("cut-short-step", 1, { type: "command_execution", input: "pwd", output: "/srv" }),
+      row("cut-short-approval", 2, {
+        type: "approval_request",
+        status: "cancelled",
+        requestId,
+        requestKind: "command",
+        prompt: "npm run migrate",
+      }),
+      row("cut-short-notice", 3, {
+        type: "system_notice",
+        title: "Server restarted",
+        message: "Cancelled because the server restarted before the provider work completed.",
+      }),
+    ],
+    runtimeRequests: [
+      {
+        id: requestId,
+        nodeId: NodeId.make("cut-short-node"),
+        providerTurnId: null,
+        nativeRequestRef: null,
+        kind: "command",
+        status: "expired",
+        responseCapability: { type: "not_resumable", reason: "The server restarted." },
+        createdAt: at(2),
+        resolvedAt: at(3),
+      },
+    ],
+    optimisticMessages: [],
+  });
+  await using screen = await renderElement(
+    <MessagesTimeline
+      {...baseProps()}
+      timelineEntries={timelineEntries}
+      latestRun={{
+        runId,
+        status: "cancelled",
+        startedAt: DateTime.formatIso(at(0)),
+        completedAt: DateTime.formatIso(at(3)),
+      }}
+      isWorking={false}
+    />,
+  );
+  await expect.element(screen.getByText("Not carried out \u00b7 npm run migrate")).toBeVisible();
+  // The step before it folds away with the turn.
+  expect(screen.container.querySelector('[data-work-entry-id="cut-short-step"]')).toBeNull();
+});
+
 it("renders lone in-progress tools on settled failed turns in WorkGroupSection", async () => {
   setup();
   const threadId = ThreadId.make("failed-lone-running-thread");

@@ -276,23 +276,33 @@ describe("thread execution presentation", () => {
       delivered: true,
       resumes: true,
     },
-  ])("offers to resume an interrupted run on $name", ({ nativeResume, delivered, resumes }) => {
-    const providerThreadId = ProviderThreadId.make("stopped-thread");
-    const sessionId = ProviderSessionId.make("stopped-session");
-    const attemptId = RunAttemptId.make("stopped-attempt");
-    const stopped = { ...run("stopped", 1, "interrupted"), providerThreadId };
-    const projection = {
-      ...v2Projection,
-      runs: [stopped],
-      attempts: [{ id: attemptId, runId: stopped.id, attemptOrdinal: 1, reason: "initial" }],
-      providerTurns: delivered ? [{ runAttemptId: attemptId }] : [],
-      providerThreads: [{ id: providerThreadId, providerSessionId: sessionId }],
-      providerSessions: [
-        { id: sessionId, capabilities: { turns: { supportsNativeResume: nativeResume } } },
-      ],
-    } as unknown as typeof v2Projection;
-    expect(deriveResumableRunId(projection, null)).toBe(resumes ? stopped.id : null);
-  });
+    {
+      name: "a server that went away under it",
+      status: "cancelled" as const,
+      nativeResume: true,
+      delivered: true,
+      resumes: true,
+    },
+  ])(
+    "offers to resume an interrupted run on $name",
+    ({ status, nativeResume, delivered, resumes }) => {
+      const providerThreadId = ProviderThreadId.make("stopped-thread");
+      const sessionId = ProviderSessionId.make("stopped-session");
+      const attemptId = RunAttemptId.make("stopped-attempt");
+      const stopped = { ...run("stopped", 1, status ?? "interrupted"), providerThreadId };
+      const projection = {
+        ...v2Projection,
+        runs: [stopped],
+        attempts: [{ id: attemptId, runId: stopped.id, attemptOrdinal: 1, reason: "initial" }],
+        providerTurns: delivered ? [{ runAttemptId: attemptId }] : [],
+        providerThreads: [{ id: providerThreadId, providerSessionId: sessionId }],
+        providerSessions: [
+          { id: sessionId, capabilities: { turns: { supportsNativeResume: nativeResume } } },
+        ],
+      } as unknown as typeof v2Projection;
+      expect(deriveResumableRunId(projection, null)).toBe(resumes ? stopped.id : null);
+    },
+  );
 
   it("keeps a subscription limit visible while later messages stay queued", () => {
     const failed = {

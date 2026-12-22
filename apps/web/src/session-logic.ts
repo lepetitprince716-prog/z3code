@@ -87,7 +87,7 @@ export interface WorkLogEntry {
   readonly toolData?: unknown;
   readonly requestKind?: string;
   /** How the user settled this approval; unset while it is open or when it lapsed. */
-  readonly approvalAnswer?: "approved" | "declined";
+  readonly approvalAnswer?: "approved" | "declined" | "unanswered";
   readonly itemType?: OrchestrationV2TurnItem["type"];
   readonly toolLifecycleStatus?: WorkLogToolLifecycleStatus;
   readonly structuredPayload?: OrchestrationV2TurnItem;
@@ -410,10 +410,22 @@ function answeredApproval(
   requests: TimelineEntriesInput["runtimeRequests"],
   resolve: MessageResolver,
 ): Pick<WorkLogEntry, "approvalAnswer" | "label"> | null {
-  const decision = requests?.find((request) => request.id === item.requestId)?.decision;
-  if (decision === undefined) return null;
-  const declined = isTurnedDown(decision);
+  const asked = requests?.find((candidate) => candidate.id === item.requestId);
+  if (asked === undefined) return null;
+  const { decision } = asked;
   const request = item.prompt?.trim().replace(/\s+/g, " ") || item.title?.trim();
+  if (decision === undefined) {
+    if (asked.status !== "expired" && asked.status !== "cancelled") return null;
+    return {
+      approvalAnswer: "unanswered",
+      label: request
+        ? resolve(msg`Not carried out · ${{ request }}`)
+        : resolve(
+            msg({ context: "an approval request that ended without an answer" })`Not carried out`,
+          ),
+    };
+  }
+  const declined = isTurnedDown(decision);
   return {
     approvalAnswer: declined ? "declined" : "approved",
     label: declined
@@ -646,7 +658,9 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
     (input.runtimeRequests ?? []).flatMap((request) => {
       const held = request.status === "pending" || isTurnedDown(request.decision);
       const node = held ? nodeById.get(request.nodeId) : undefined;
-      return node === undefined || node.parentNodeId === null || node.parentNodeId === node.rootNodeId
+      return node === undefined ||
+        node.parentNodeId === null ||
+        node.parentNodeId === node.rootNodeId
         ? []
         : [[node.parentNodeId, request.status] as const];
     }),

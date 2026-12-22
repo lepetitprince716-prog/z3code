@@ -481,6 +481,21 @@ describe("navigation after parking a thread", () => {
   );
 });
 
+it.each([
+  { ended: "completed", startedAt: "2026-03-09T10:00:00.000Z", unseen: true },
+  { ended: "stopped by the user", status: "interrupted", unseen: false },
+  { ended: "called off before it started", status: "cancelled", startedAt: null, unseen: false },
+  { ended: "cut short by the server", status: "cancelled", unseen: true },
+] as const)("counts a turn as news when it was $ended: $unseen", ({ unseen, ...run }) => {
+  const latestRun = {
+    ...makeLatestRun("startedAt" in run ? { startedAt: run.startedAt } : {}),
+    ...("status" in run ? { status: run.status } : {}),
+  };
+  expect(hasUnseenCompletion({ latestRun, lastVisitedAt: "2026-03-09T10:01:00.000Z" })).toBe(
+    unseen,
+  );
+});
+
 describe("unseen completion with background work", () => {
   it.each([
     {
