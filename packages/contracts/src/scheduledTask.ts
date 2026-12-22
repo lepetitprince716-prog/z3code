@@ -400,6 +400,8 @@ export type ScheduledTaskDeleteResult = typeof ScheduledTaskDeleteResult.Type;
 
 export const ScheduledTaskRunNowResult = Schema.Struct({
   task: ScheduledTask,
+  /** The thread the run posts to. Absent on older servers, null when no run started. */
+  threadId: Schema.optional(Schema.NullOr(ThreadId)),
 });
 export type ScheduledTaskRunNowResult = typeof ScheduledTaskRunNowResult.Type;
 

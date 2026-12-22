@@ -354,13 +354,6 @@ const RUN_ERROR_LABELS = new Map<string, string | Msg>([
   ["The run was rolled back.", msg("The last run was rolled back")],
 ]);
 
-const RUN_STATUS_LABELS: Record<ScheduledTask["lastRunStatus"], string | Msg> = {
-  never: msg("Never run"),
-  running: msg({ context: "scheduled task run status" })`Running`,
-  succeeded: msg("Succeeded"),
-  failed: msg({ context: "scheduled task run status" })`Failed`,
-};
-
 export function ScheduledTasksSettings(target: {
   readonly environmentId?: EnvironmentId | undefined;
   readonly taskId?: ScheduledTaskId | undefined;
@@ -726,6 +719,7 @@ function ScheduledTaskRow({
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const [busy, setBusy] = useState(false);
   const [deliveriesOpen, setDeliveriesOpen] = useState(false);
+  const navigate = useNavigate();
   const isWebhook = task.schedule.type === "webhook";
   const toggle = useAtomCommand(serverEnvironment.setScheduledTaskEnabled, {
     label: "scheduled task enabled",
@@ -736,7 +730,46 @@ function ScheduledTaskRow({
   const remove = useAtomCommand(serverEnvironment.deleteScheduledTask, {
     label: "scheduled task delete",
   });
-  const act = async (action: "toggle" | "run" | "delete") => {
+  const runNow = async () => {
+    if (busy || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return;
+    setBusy(true);
+    const result = await run({ environmentId, input: { id: task.id } });
+    setBusy(false);
+    if (result._tag === "Failure") {
+      if (isAtomCommandInterrupted(result)) return;
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`Couldn't run the scheduled task`,
+          description: failureText(squashAtomCommandFailure(result)),
+        }),
+      );
+      return;
+    }
+    // The row says why the run did not start.
+    if (result.value.task.lastRunStatus === "failed") return;
+    const threadId = result.value.threadId;
+    const toastId = toastManager.add({
+      type: "success",
+      title: gt`Run started`,
+      description: task.title,
+      ...(threadId
+        ? {
+            actionProps: {
+              children: gt`Open thread`,
+              onClick: () => {
+                toastManager.close(toastId);
+                void navigate({
+                  to: "/$environmentId/$threadId",
+                  params: buildThreadRouteParams(scopeThreadRef(environmentId, threadId)),
+                });
+              },
+            },
+          }
+        : {}),
+    });
+  };
+  const act = async (action: "toggle" | "delete") => {
     if (busy || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return;
     if (action === "delete") {
       const message = `${gt`Delete "${{ title: task.title }}"?`}\n${gt`This cannot be undone.`}`;
@@ -749,9 +782,7 @@ function ScheduledTaskRow({
     const result =
       action === "toggle"
         ? await toggle({ environmentId, input: { id: task.id, enabled: !task.enabled } })
-        : action === "run"
-          ? await run({ environmentId, input: { id: task.id } })
-          : await remove({ environmentId, input: { id: task.id } });
+        : await remove({ environmentId, input: { id: task.id } });
     setBusy(false);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       toastManager.add(
@@ -786,7 +817,7 @@ function ScheduledTaskRow({
           {!task.enabled ? (
             gt`Paused`
           ) : task.lastRunStatus === "running" ? (
-            messages(RUN_STATUS_LABELS.running)
+            gt({ context: "scheduled task run status" })`Running`
           ) : isWebhook ? (
             gt`Listening`
           ) : task.nextRunAt ? (
@@ -799,8 +830,15 @@ function ScheduledTaskRow({
         </>
       }
       detail={
-        hasThread || task.lastRunStatus === "failed" ? (
-          <div className="-mt-1 flex flex-wrap items-start gap-x-3 text-xs">
+        hasThread || task.lastRunStatus === "failed" || task.lastRunStatus === "succeeded" ? (
+          <div className="-mt-1 flex min-h-7 flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+            {task.lastRunStatus === "succeeded" ? (
+              <span>
+                <T>
+                  Last run succeeded <ScheduledRelativeLabel past value={task.lastRunAt} />
+                </T>
+              </span>
+            ) : null}
             {task.lastRunStatus === "failed" ? (
               knownRunError === undefined ? (
                 <SettingsFoldedText
@@ -815,6 +853,11 @@ function ScheduledTaskRow({
               ) : (
                 <span className="text-destructive">{messages(knownRunError)}</span>
               )
+            ) : null}
+            {task.lastRunStatus === "failed" && task.lastRunAt !== null ? (
+              <span>
+                <ScheduledRelativeLabel past value={task.lastRunAt} />
+              </span>
             ) : null}
             {hasThread && task.threadId !== null ? (
               <ScheduledTaskThreadLink environmentId={environmentId} threadId={task.threadId} />
@@ -853,7 +896,7 @@ function ScheduledTaskRow({
               <T>Deliveries</T>
             </MenuItem>
           ) : (
-            <MenuItem onClick={() => void act("run")}>
+            <MenuItem onClick={() => void runNow()}>
               <PlayIcon />
               <T>Run now</T>
             </MenuItem>
@@ -959,7 +1002,7 @@ function WebhookDeliveriesDialog({
                   {webhookDeliveryLabel(selected, messages)}
                 </span>
                 <span>
-                  {selected.method} · <ScheduledRelativeLabel value={selected.receivedAt} />
+                  {selected.method} · <ScheduledRelativeLabel past value={selected.receivedAt} />
                 </span>
                 {selected.signatureVerified ? (
                   <span className="text-muted-foreground">
@@ -1025,7 +1068,7 @@ function WebhookDeliveriesDialog({
                     </span>
                     <span>{delivery.method}</span>
                     <span className="text-muted-foreground">
-                      <ScheduledRelativeLabel value={delivery.receivedAt} />
+                      <ScheduledRelativeLabel past value={delivery.receivedAt} />
                     </span>
                     {delivery.outcome === "filtered" && delivery.error ? (
                       <span className="text-muted-foreground">{delivery.error}</span>

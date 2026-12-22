@@ -21,6 +21,7 @@ import { createModelCapabilities } from "@t3tools/shared/model";
 import { act, render } from "../../../test/render";
 import { ScheduledTasksSettings } from "./ScheduledTasksSettings";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
+import { toastManager } from "../ui/toast";
 
 const environmentId = EnvironmentId.make("laptop");
 const projectId = ProjectId.make("project");
@@ -63,6 +64,7 @@ const state = vi.hoisted(() => ({
   connected: true,
   tasksLoaded: true,
   remove: vi.fn(),
+  run: vi.fn(),
   tasks: [] as ScheduledTask[],
   secondary: false,
   providers: null as unknown as Atom.Writable<ReadonlyArray<ServerProvider>>,
@@ -86,6 +88,7 @@ function setup() {
   state.connected = true;
   state.tasksLoaded = true;
   state.remove.mockReset().mockReturnValue(Effect.succeed({ id: task.id }));
+  state.run.mockReset();
   state.tasks = [task];
   state.secondary = false;
   state.providers = Atom.make<ReadonlyArray<ServerProvider>>([]);
@@ -151,6 +154,7 @@ vi.mock(import("../../state/server"), async (original) => {
         ...actual.serverEnvironment.deleteScheduledTask,
         run: state.remove,
       },
+      runScheduledTaskNow: { ...actual.serverEnvironment.runScheduledTaskNow, run: state.run },
       providersValueAtom: (() => state.providers) as never,
       scheduledTasksLive: (({ environmentId }: { environmentId: string }) =>
         taskList(environmentId)) as never,
@@ -275,6 +279,40 @@ describe("ScheduledTasksSettings", () => {
         environmentId,
         input: { id: task.id },
       }),
+    );
+  });
+
+  it("says that a run started and leads to its thread, then when it last succeeded", async () => {
+    setup();
+    vi.setSystemTime("2026-09-17T08:00:45.000Z");
+    const addToast = vi.spyOn(toastManager, "add");
+    using _restore = {
+      [Symbol.dispose]: () => {
+        addToast.mockRestore();
+        vi.useRealTimers();
+      },
+    };
+    const ran = {
+      ...task,
+      threadId: null,
+      lastRunAt: "2026-09-17T08:00:30.000Z",
+      lastRunStatus: "succeeded" as const,
+    };
+    state.tasks = [ran];
+    state.run.mockReturnValue(
+      Effect.succeed({ task: ran, threadId: ThreadId.make("started-thread") }),
+    );
+    await using screen = await render(<ScheduledTasksSettings />);
+    await expect.element(screen.getByText("Last run succeeded just now")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Actions for Review issues" }));
+    await userEvent.click(page.getByRole("menuitem", { name: "Run now" }));
+    await vi.waitFor(() =>
+      expect(addToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Run started",
+          actionProps: expect.objectContaining({ children: "Open thread" }),
+        }),
+      ),
     );
   });
 

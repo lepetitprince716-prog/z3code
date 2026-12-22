@@ -8759,10 +8759,6 @@
   "793f1fffd88a1a5b": "The last run was stopped",
   "58436a7fee64e2f2": "The last run was cancelled",
   "84801efa5d5dc2b6": "The last run was rolled back",
-  "c234d189cb320d47": "Never run",
-  "fc52382a95ac165d": "Running",
-  "5ff891d376a6312e": "Succeeded",
-  "3151fa577f0a6433": "Failed",
   "30080dc1583964be": "Couldn't copy webhook URL to the clipboard.",
   "e0aa6fd386bfdbbc": "New thread each run",
   "3f3e607fd236906e": "One thread, continuing the conversation",
@@ -8784,10 +8780,12 @@
   "0bbc0df8c08ac2e7": "An agent can run a prompt every morning, once on a set date, or whenever a webhook is called.",
   "d416e2f05b26c9e4": ["Reconnect ", ["label"], " to see its scheduled tasks"],
   "cb7082b43eca91e3": "Loading scheduled tasks…",
+  "7471c20c56b69684": "Run started",
   "5c31830a0107114a": ["Delete \"", ["title"], "\"?"],
   "916cac37cfe13e64": "This cannot be undone.",
   "cc04c6d861dbdbda": "Couldn't update scheduled task",
   "93efe2d31392f93f": "Paused",
+  "fc52382a95ac165d": "Running",
   "1c4e8f979f5fe1f0": "Listening",
   "ee29435a561b86a5": "Not scheduled",
   "9eef6c4b1c023fee": ["Enable ", ["title"]],
@@ -8892,6 +8890,13 @@
   "ce5c81a41b72193a": "New task",
   "8273d53bd6a6f665": [
     "Next run ",
+    {
+      "t": "ScheduledRelativeLabel",
+      "i": 1
+    }
+  ],
+  "507772a39d702520": [
+    "Last run succeeded ",
     {
       "t": "ScheduledRelativeLabel",
       "i": 1
