@@ -150,5 +150,3 @@ function FastWorktreeCheckoutRow() {
     />
   );
 }
-
-/** Shows only when every workstation in scope honors it; older servers drop the setting. */
