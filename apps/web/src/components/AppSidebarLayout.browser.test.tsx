@@ -39,6 +39,35 @@ describe("the list on a phone", () => {
     screen.router!.history.push("/somewhere");
     await expect.element(list).not.toBeInTheDocument();
   });
+
+  it("comes back with the page it was left from, unless it was closed first", async () => {
+    await page.viewport(390, 844);
+    await using screen = await render(
+      <AppSidebarLayout>
+        <p>Page</p>
+      </AppSidebarLayout>,
+      { router: "/" },
+    );
+    const router = screen.router!;
+    const { history } = router;
+    const list = page.getByRole("dialog");
+    const at = (path: string) =>
+      expect.poll(() => router.state.resolvedLocation?.pathname).toBe(path);
+    await expect.element(list).toBeInTheDocument();
+
+    history.push("/thread");
+    await expect.element(list).not.toBeInTheDocument();
+    history.back();
+    await expect.element(list).toBeInTheDocument();
+
+    await userEvent.keyboard("{Escape}");
+    await expect.element(list).not.toBeInTheDocument();
+    history.push("/thread");
+    await at("/thread");
+    history.back();
+    await at("/");
+    await expect.element(list).not.toBeInTheDocument();
+  });
 });
 
 describe("sidebar toggle shortcut", () => {

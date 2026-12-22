@@ -8,13 +8,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import {
-  useLocation,
-  useMatches,
-  useRouter,
-  type AnyRouter,
-  type RouterHistory,
-} from "@tanstack/react-router";
+import { useLocation, useMatches, useRouter, type AnyRouter } from "@tanstack/react-router";
 
 import { moveWorkspaceFocus, workspaceAreaProps } from "../lib/workspaceFocus";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
@@ -39,6 +33,7 @@ import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../termina
 import { cn } from "../lib/utils";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { useClientSettings, useEnvironmentIdentificationMode } from "../hooks/useSettings";
+import { PHONE_LAYOUT_QUERY } from "../hooks/useMediaQuery";
 import { usePanelAnimationSettings, usePanelNavigationSuppression } from "../panelAnimations";
 import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
 import ThreadSidebar from "./Sidebar";
@@ -255,25 +250,43 @@ function registerWaitingCommands(router: AnyRouter): () => void {
   );
 }
 
-/** Keyboard and menu commands that live as long as the app shell. */
-/** The phone's list covers the page, so whatever opens another page also uncovers it. */
-function closePhoneListOnNavigation(
-  history: RouterHistory,
+/**
+ * The provider mirrors the visibility it renders onto its wrapper, so the committed state is
+ * readable when an event arrives.
+ */
+function isSidebarShown(shellElement: Element): boolean {
+  return (
+    shellElement.closest('[data-slot="sidebar-wrapper"]')?.getAttribute("data-sidebar-state") ===
+    "expanded"
+  );
+}
+
+/**
+ * The phone's list covers the page, so whatever opens another page also uncovers it. Going back to
+ * a page that was left from the list shows the list again.
+ */
+function followNavigationWithPhoneList(
+  router: AnyRouter,
+  shellElement: Element,
   setOpenMobile: (open: boolean) => void,
 ): () => void {
-  return history.subscribe(({ action }) => {
-    if (action.type !== "REPLACE") setOpenMobile(false);
+  const leftFromList = new Set<number>();
+  return router.history.subscribe(({ location, action }) => {
+    if (action.type === "REPLACE" || !window.matchMedia(PHONE_LAYOUT_QUERY).matches) return;
+    // The page on screen: closing Settings passes through an older entry on its way.
+    const left = (router.state.resolvedLocation ?? router.state.location).state.__TSR_index;
+    const entered = location.state.__TSR_index;
+    if (isSidebarShown(shellElement)) leftFromList.add(left);
+    else leftFromList.delete(left);
+    if (entered > left) leftFromList.delete(entered);
+    setOpenMobile(leftFromList.has(entered));
   });
 }
 
+/** Keyboard and menu commands that live as long as the app shell. */
 function registerAppShellCommands(router: AnyRouter, shellElement: Element): () => void {
-  // The provider mirrors the visibility it renders onto its wrapper, so the
-  // committed state is readable when a key arrives.
-  const readSidebarVisible = () =>
-    shellElement.closest('[data-slot="sidebar-wrapper"]')?.getAttribute("data-sidebar-state") ===
-    "expanded";
   const disposers = [
-    registerThreadUndoCommands(router, readSidebarVisible),
+    registerThreadUndoCommands(router, () => isSidebarShown(shellElement)),
     registerNavigationHistoryCommands(router),
     registerWaitingCommands(router),
     registerWorkspaceFocusCommands(router),
@@ -345,10 +358,10 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
   const [appShellCommandsRef] = useState(() => (node: HTMLDivElement | null) => {
     if (node === null) return undefined;
     const removeCommands = registerAppShellCommands(router, node);
-    const stopClosingList = closePhoneListOnNavigation(router.history, setOpenMobile);
+    const stopFollowing = followNavigationWithPhoneList(router, node, setOpenMobile);
     return () => {
       removeCommands();
-      stopClosingList();
+      stopFollowing();
     };
   });
 
