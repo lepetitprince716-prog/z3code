@@ -26,13 +26,9 @@ import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import type { TimelineRun, TimelineRunInput } from "./timelineRowContext";
 import type { RememberedTimelinePosition } from "./timelineScrollAnchoring";
 import { renderCodexDirectivesForCopy } from "~/markdown/markdownText";
-import {
-  commandDisplayText,
-  commandProgramName,
-} from "@t3tools/client-runtime/work-log/command-label";
+import { commandDisplayText } from "@t3tools/client-runtime/work-log/command-label";
 import {
   commandlessCommandLabel,
-  genericCommandStatusLabel,
   liveActivityToolStatus,
   normalizeCompactToolLabel,
   resolveWorkEntryToolPresentation,
@@ -256,7 +252,6 @@ export function liveWorkEntryLabel(
   workspaceRoot: string | undefined,
   active: boolean,
   resolve: MessageResolver = m,
-  windowsHost = false,
 ) {
   const status = liveActivityToolStatus(entry.toolLifecycleStatus, active);
   if (entry.itemType === "reasoning") {
@@ -271,24 +266,6 @@ export function liveWorkEntryLabel(
     resolve,
   );
   if (toolPresentation) return toolPresentation.displayName;
-  const command = entry.command?.trim();
-  if (command) {
-    const program = commandProgramName(command, windowsHost);
-    if (program == null) {
-      return genericCommandStatusLabel(status, resolve);
-    }
-    return resolve(
-      status === "inProgress"
-        ? msg`Running ${{ program }}`
-        : status === "failed"
-          ? msg`Failed ${{ program }}`
-          : status === "declined"
-            ? msg`Declined ${{ program }}`
-            : status === "stopped"
-              ? msg`Stopped ${{ program }}`
-              : msg`Ran ${{ program }}`,
-    );
-  }
   return (
     commandlessCommandLabel(entry, status, resolve) ??
     workEntryDisplayLabel(entry, workspaceRoot, resolve)

@@ -55,6 +55,7 @@ import {
   ThreadReadLabel,
   ReasoningTraceContent,
   SimpleWorkEntryRow,
+  WorkEntryOutcome,
 } from "./TimelineWorkEntryRow";
 import {
   sliceThoughtPreviewSource,
@@ -492,6 +493,7 @@ function LiveActivityRow({
   iconName,
   iconNode,
   toolIcon,
+  status,
   active,
 }: {
   label: ReactNode;
@@ -499,6 +501,7 @@ function LiveActivityRow({
   /** Replaces the named icon. */
   iconNode?: ReactNode;
   toolIcon?: ToolActivityIcon | undefined;
+  status?: ReactNode;
   active: boolean;
 }) {
   return (
@@ -531,6 +534,7 @@ function LiveActivityRow({
             {label}
           </span>
         }
+        status={status}
       />
     </div>
   );
@@ -549,7 +553,7 @@ export function LiveWorkEntryTimelineRow({
     ctx.activeThreadEnvironmentId,
     ctx.threadRef !== null,
   );
-  const label = liveWorkEntryLabel(row.entry, ctx.workspaceRoot, row.active, m, ctx.windowsHost);
+  const label = liveWorkEntryLabel(row.entry, ctx.workspaceRoot, row.active, m);
   const threadLabel = threadReadLabel(label, row.entry, threadTarget, m);
 
   const thoughtLine =
@@ -623,6 +627,7 @@ export function LiveWorkEntryTimelineRow({
           }
           iconName={workEntryIconName(row.entry)}
           toolIcon={row.entry.toolIcon ?? row.entry.toolSource?.icon}
+          status={row.active ? null : <WorkEntryOutcome entry={row.entry} />}
           active={row.active}
         />
         <DisclosureChevron expanded={row.expanded} />

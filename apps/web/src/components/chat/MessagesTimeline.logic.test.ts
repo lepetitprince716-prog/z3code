@@ -32,6 +32,7 @@ import {
   computeStableMessagesTimelineRows,
   deriveMessagesTimelineRows,
   liveAnswerPreview,
+  liveWorkEntryLabel,
   deriveMessagesTimelineRowsWithState,
   type MessagesTimelineRow,
   workEntryDisplayLabel,
@@ -787,6 +788,9 @@ describe("deriveMessagesTimelineRows", () => {
         { id: "completed-command" },
       ],
     });
+    // The step reads the same while it runs as it does once it has ended.
+    const live = rows.find((row) => row.kind === "work-live")!;
+    expect(liveWorkEntryLabel(live.entry, undefined, true)).toBe("rg toolCall");
   });
 
   it("folds each run of a provider-native subagent thread like a normal turn", () => {

@@ -1242,7 +1242,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
     markdownCwd,
     resolvedTheme,
     workspaceRoot,
-    windowsHost,
     skills,
     runs,
     activeThreadEnvironmentId,
