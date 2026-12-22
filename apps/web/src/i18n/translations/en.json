@@ -5816,7 +5816,6 @@
   "459bdd06ca72b5c2": "No models are available for this provider.",
   "76b7c1e02f8274aa": [["provider"], " provider is unavailable."],
   "41d6c5d93adb0138": [["provider"], " provider has limited availability."],
-  "dce129cd3f56619c": [["provider"], " is unauthenticated"],
   "cb0e108b39b89905": [["provider"], " ", ["version"], " is known to be broken"],
   "a7c80eb2a41fc8e0": [["provider"], " ", ["version"], " is unsupported"],
   "c92235c56e643800": [["provider"], " provider status"],

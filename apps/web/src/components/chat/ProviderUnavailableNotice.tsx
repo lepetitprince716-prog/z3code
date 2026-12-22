@@ -5,6 +5,7 @@ import { ChevronRightIcon } from "lucide-react";
 
 import { formatProviderDriverKindLabel } from "../../providerModels";
 import { Button } from "../ui/button";
+import { CodeMarks } from "../ui/code-marks";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 
 /** Why a provider cannot run, in the user's language; the CLI's own words are always English. */
@@ -52,7 +53,9 @@ export function ProviderUnavailableNotice(props: {
             />
           </CollapsibleTrigger>
           <CollapsiblePanel>
-            <p className="wrap-anywhere select-text pb-1 text-muted-foreground text-xs">{detail}</p>
+            <p className="wrap-anywhere select-text pb-1 text-muted-foreground text-xs">
+              <CodeMarks text={detail} />
+            </p>
           </CollapsiblePanel>
         </Collapsible>
       ) : null}

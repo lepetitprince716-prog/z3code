@@ -14,8 +14,10 @@ import { m, type MessageResolver } from "../../i18n/messages";
 import { formatProviderDriverKindLabel } from "../../providerModels";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { CodeMarks } from "../ui/code-marks";
 import { RefreshIcon } from "../ui/refresh-icon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { useProviderUnavailableText } from "./ProviderUnavailableNotice";
 
 function getIncompatibleVersion(status: ServerProvider) {
   const compatibility = status.compatibilityAdvisory;
@@ -134,6 +136,7 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const describeUnavailable = useProviderUnavailableText();
   const canRefresh = useAtomValue(serverEnvironment.refreshProviders.permissionAtom(environmentId));
   // Welcome refuses Set up without this, so the banner offers it only with it.
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
@@ -159,15 +162,17 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
   }
 
   const providerName = status.displayName?.trim() || formatProviderDriverKindLabel(status.driver);
-  const isUnauthenticated = status.auth.status === "unauthenticated";
   const incompatible = getIncompatibleVersion(status);
-  const title = isUnauthenticated
-    ? gt`${{ provider: providerName }} is unauthenticated`
-    : incompatible
-      ? incompatible.status === "broken"
-        ? gt`${{ provider: providerName }} ${{ version: status.version ?? "" }} is known to be broken`
-        : gt`${{ provider: providerName }} ${{ version: status.version ?? "" }} is unsupported`
-      : gt`${{ provider: providerName }} provider status`;
+  const title =
+    status.auth.status === "unauthenticated"
+      ? describeUnavailable(status)
+      : incompatible
+        ? incompatible.status === "broken"
+          ? gt`${{ provider: providerName }} ${{ version: status.version ?? "" }} is known to be broken`
+          : gt`${{ provider: providerName }} ${{ version: status.version ?? "" }} is unsupported`
+        : status.status === "error" || !status.installed
+          ? describeUnavailable(status)
+          : gt`${{ provider: providerName }} provider status`;
   const message = incompatible?.message ?? getProviderStatusMessage(status, messages);
   const isWarning =
     incompatible?.status !== "broken" && (status.status === "warning" || incompatible !== null);
@@ -185,10 +190,10 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
           <div className="flex flex-col gap-2">
             <SharedTooltipTrigger
               render={<div className="line-clamp-3" />}
-              label={message}
+              label={<CodeMarks text={message} />}
               className="whitespace-pre-wrap"
             >
-              {message}
+              <CodeMarks text={message} />
             </SharedTooltipTrigger>
             <div className="flex flex-wrap items-center justify-end gap-3">
               {onOpenProviderSetup && hasProviderSetup(status) ? (

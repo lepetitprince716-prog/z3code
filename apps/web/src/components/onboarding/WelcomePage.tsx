@@ -71,6 +71,7 @@ import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { AgentRowLayout, ReadyMark, RowIcon } from "./WelcomeAgentSetup";
 import { AppMark } from "../AppMark";
 import { ACPRegistryIcon } from "../Icons";
+import { CodeMarks } from "../ui/code-marks";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
@@ -906,7 +907,7 @@ function AgentRow({
   return (
     <AgentRowLayout
       provider={provider}
-      detail={detail}
+      detail={detail && <CodeMarks text={detail} />}
       trailing={
         state === "ready" ? (
           <ReadyMark />
