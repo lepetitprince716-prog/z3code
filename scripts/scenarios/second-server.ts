@@ -20,7 +20,7 @@ export const SECOND_HOME = `${T3_HOME}-second-environment`;
 export async function pairSecondServer(screen: Screen, host: string, token: string) {
   await screen.getByRole("button", "Add workstation", { exact: true }).first().tap();
   const dialog = screen.getByRole("dialog", "Add workstation", { exact: true });
-  await dialog.getByLabel("Pairing link or host").fill(host);
+  await dialog.getByLabel("Pairing link or address").fill(host);
   await dialog.getByLabel("Pairing code").fill(token);
   await dialog.getByRole("checkbox", /^Send tasks from here/).uncheck();
   await dialog.getByRole("button", "Add workstation", { exact: true }).tap();
@@ -62,7 +62,7 @@ const runSecondServer = Effect.fn("scenario.secondServer")(function* (
       ...SCENARIO_MACHINE_ENV,
     },
     onLine: (line) => {
-      const value = /^Token:\s*(\S+)/.exec(line)?.[1];
+      const value = /^Pairing code:\s*(\S+)/.exec(line)?.[1];
       return value === undefined ? Effect.void : Deferred.succeed(token, value).pipe(Effect.asVoid);
     },
   });

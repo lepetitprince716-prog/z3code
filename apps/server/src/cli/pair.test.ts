@@ -31,8 +31,6 @@ import {
 } from "../serverRuntimeState.ts";
 import { resolveHostCliCommand } from "./invocation.ts";
 
-import { buildPairingAppLink } from "@t3tools/shared/remote";
-
 const layerCliRuntime = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer);
 
 const baseState = {
@@ -117,11 +115,11 @@ describe("z3code pair", () => {
         assert.include(output, `Pairing with pair-test (${origin})`);
         assert.include(output, `Pairing URL: ${origin}/pair#token=`);
         assert.isTrue(output.includes("█") || output.includes("▀") || output.includes("▄"));
-        assert.include(output, "only reachable from this machine");
+        assert.include(output, "only reachable from this workstation");
 
         const token = /#token=([A-Z2-9]+)/.exec(output)?.[1];
         assert.isString(token);
-        assert.include(output, `App link: ${buildPairingAppLink(`${origin}/pair#token=${token}`)}`);
+        assert.include(output, `Pairing code: ${token}`);
 
         const listed = yield* captureStdout(
           runCli(["auth", "pairing", "list", "--base-dir", baseDir, "--json"]),

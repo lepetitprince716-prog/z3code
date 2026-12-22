@@ -475,12 +475,12 @@ const themeSetCommand = Command.make("set", {
   ),
   theme: Argument.String("theme").pipe(
     Argument.withDescription(
-      'A theme id (a built-in, or one this machine publishes, where themes/nightfall.json is "nightfall"), or a path to a theme JSON file to publish and set in one step.',
+      'A theme id (a built-in, or one this workstation publishes, where themes/nightfall.json is "nightfall"), or a path to a theme JSON file to publish and set in one step.',
     ),
   ),
 }).pipe(
   Command.withDescription(
-    "Set the environment's theme. The web app this server serves and the desktop app on this machine switch to it; a desktop app connected from another machine does not.",
+    "Set the workstation's theme. The web app this server serves switches to it.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
@@ -543,7 +543,7 @@ const themeSetCommand = Command.make("set", {
       yield* cleanupPublish;
       yield* Console.log(
         targetIsFile
-          ? `Published ${target} as "${themeId}" and set it as the environment theme.\n`
+          ? `Published ${target} as "${themeId}" and set it as the workstation's theme.\n`
           : `Environment theme set to "${themeId}" in ${paths.settingsPath}.\n`,
       );
     }).pipe(Effect.scoped),
@@ -551,7 +551,7 @@ const themeSetCommand = Command.make("set", {
 );
 
 const themeClearCommand = Command.make("clear", { baseDir: baseDirFlag }).pipe(
-  Command.withDescription("Remove the environment's theme; clients keep what they have."),
+  Command.withDescription("Remove the workstation's theme; devices keep what they have."),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
       const paths = yield* resolveSettingsPaths(flags.baseDir);
@@ -562,7 +562,7 @@ const themeClearCommand = Command.make("clear", { baseDir: baseDirFlag }).pipe(
 );
 
 const themeShowCommand = Command.make("show", { baseDir: baseDirFlag }).pipe(
-  Command.withDescription("Show the environment's theme and its published themes."),
+  Command.withDescription("Show the workstation's theme and its published themes."),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
       const paths = yield* resolveSettingsPaths(flags.baseDir);
@@ -591,6 +591,6 @@ const themeShowCommand = Command.make("show", { baseDir: baseDirFlag }).pipe(
 );
 
 export const themeCommand = Command.make("theme").pipe(
-  Command.withDescription("Inspect and set environment-wide theme defaults."),
+  Command.withDescription("Show and set the theme for the whole workstation."),
   Command.withSubcommands([themeSetCommand, themeClearCommand, themeShowCommand]),
 );
