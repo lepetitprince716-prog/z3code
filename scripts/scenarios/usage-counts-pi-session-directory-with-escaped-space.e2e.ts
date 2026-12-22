@@ -71,8 +71,10 @@ test(
     await screen.getByRole("button", "Usage", { exact: true }).tap();
     const usage = screen.getByRole("dialog", "Usage");
     await usage.getByRole("button", /^Tokens\b/).tap();
-    await usage.getByRole("button", "anthropic/claude-opus-4-5").waitFor();
+    await usage.getByRole("button", "anthropic/claude-opus-4-5 42", { exact: true }).waitFor();
     await app.screenshot("pi-usage");
-    await expect(usage.getByRole("button", "anthropic/claude-sonnet-4-5")).toBeVisible();
+    await expect(
+      usage.getByRole("button", "anthropic/claude-sonnet-4-5 42", { exact: true }),
+    ).toBeVisible();
   },
 );
