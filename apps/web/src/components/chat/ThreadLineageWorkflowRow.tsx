@@ -21,10 +21,7 @@ import { CollapsibleSectionHeader, SectionHeaderStatus } from "../ui/collapsible
 import { Tooltip, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
-import {
-  THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS,
-  THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS,
-} from "./threadDetailsPanelStyles";
+import { THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS } from "./threadDetailsPanelStyles";
 
 export function phaseElapsed(phase: SubagentWorkflowGroup["phases"][number]) {
   const instants = (key: "startedAt" | "completedAt") =>
@@ -105,7 +102,7 @@ function WorkflowMemberRow({
           <span className="min-w-0 flex-1 truncate">{member.title}</span>
           <span className="sr-only">{member.status}</span>
           {member.startedAt ? (
-            <span className="shrink-0 text-2xs font-normal tabular-nums text-muted-foreground">
+            <span className="shrink-0 text-xs tabular-nums text-secondary-label">
               <AgentElapsed agent={member} />
             </span>
           ) : null}
@@ -195,7 +192,6 @@ export function ThreadLineageWorkflowRow({
             </SharedTooltipTrigger>
           </div>
         ) : null}
-        <span aria-hidden="true" className={THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS} />
         <ThreadDetailsControl
           size="sm"
           variant="ghost"
@@ -237,7 +233,7 @@ export function ThreadLineageWorkflowRow({
                           <T context="workflow phase status">Failed</T>
                         </SectionHeaderStatus>
                       ) : null}
-                      <span className="shrink-0 text-2xs font-normal tabular-nums">
+                      <span className="shrink-0 text-xs tabular-nums">
                         {gt`${plural(
                           { count: phase.members.length },
                           {
@@ -246,7 +242,7 @@ export function ThreadLineageWorkflowRow({
                           },
                         )}`}
                       </span>
-                      <span className="shrink-0 text-2xs font-normal tabular-nums empty:hidden">
+                      <span className="shrink-0 text-xs tabular-nums empty:hidden">
                         <AgentElapsed agent={phaseElapsed(phase)} />
                       </span>
                     </>
@@ -286,7 +282,7 @@ export function ThreadLineageWorkflowRow({
             />
           ))}
           {phases.length === 0 && group.unphasedMembers.length === 0 ? (
-            <li className="px-2.5 py-1.5 text-2xs text-muted-foreground/70">
+            <li className="px-2.5 py-1.5 text-xs text-secondary-label">
               <T>No agents yet</T>
             </li>
           ) : null}

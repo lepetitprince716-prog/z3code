@@ -48,6 +48,7 @@ function measureTransitionWidths(element: HTMLElement, transitions: CSSTransitio
 export function ChatCanvas({
   store,
   threadRef,
+  onStartScreen,
   detailsCardTopInset = 0,
   rightPanelOpen,
   children,
@@ -58,6 +59,7 @@ export function ChatCanvas({
   rightPanelOpen: boolean;
   /** The thread whose details card sits on the canvas; other threads' measurements are stale. */
   threadRef: ScopedThreadRef | null;
+  onStartScreen: boolean;
   detailsCardTopInset?: number;
 }) {
   const elementRef = useRef<HTMLDivElement | null>(null);
@@ -142,7 +144,12 @@ export function ChatCanvas({
   const detailsCardInlineOpen = useRightPanelStore((state) =>
     threadRef === null
       ? false
-      : selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, threadRef, "inline"),
+      : selectThreadPanelOpen(
+          state.threadPanelVisibilityByThreadKey,
+          threadRef,
+          "inline",
+          onStartScreen,
+        ),
   );
   const model = resolveChatCanvasModel({
     measurements,

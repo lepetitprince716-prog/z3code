@@ -2031,7 +2031,12 @@ export default function ChatView(props: ChatViewProps) {
   });
   const detailsCardThread = embedded ? null : activeThreadRef;
   const threadPanelInlineOpen = useRightPanelStore((state) =>
-    selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, detailsCardThread, "inline"),
+    selectThreadPanelOpen(
+      state.threadPanelVisibilityByThreadKey,
+      detailsCardThread,
+      "inline",
+      isDraftHeroState,
+    ),
   );
   // Selects only the mode, so canvas resizes rerender the chat view only when the
   // card switches presentation.
@@ -2050,6 +2055,7 @@ export default function ChatView(props: ChatViewProps) {
       state.threadPanelVisibilityByThreadKey,
       activeThreadRef,
       threadPanelPresentation,
+      isDraftHeroState,
     ),
   );
   const { eligible: projectedSubagents, rolledBackOnlyChildThreadIds } =
@@ -2480,6 +2486,7 @@ export default function ChatView(props: ChatViewProps) {
     activeThreadRef,
     threadPanelPresentation,
     rightPanelOpen,
+    onStartScreen: isDraftHeroState,
     canMaximizeRightPanel,
     rightPanelMaximized,
     subagentsSurfaceAvailable,
@@ -3506,6 +3513,7 @@ export default function ChatView(props: ChatViewProps) {
             store={chatCanvasStore}
             rightPanelOpen={rightPanelOpen}
             threadRef={detailsCardThread}
+            onStartScreen={isDraftHeroState}
             detailsCardTopInset={isThreadFindActive ? THREAD_FIND_BAR_RESERVED_HEIGHT : 0}
             data-chat-workspace-drop-target="true"
             onDragEnter={workspaceFileDropHandlers.onDragEnter}
@@ -3996,6 +4004,7 @@ export default function ChatView(props: ChatViewProps) {
                 <ThreadDetailsPanel
                   anchor={threadPanelPopoverAnchorRef}
                   handle={threadPanelPopoverHandle}
+                  onStartScreen={isDraftHeroState}
                   forceNewWorktree={multipleModelSelections !== null}
                   environmentId={detailsEnvironmentId}
                   threadId={detailsThreadId}

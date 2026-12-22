@@ -10,7 +10,7 @@ When a job exits, z3code delivers its exit status and log location to the thread
 
 ## Free memory
 
-Expand **Agent session** in the thread to inspect its processes. Refresh to see current readings. A warm session is idle but still running. A hibernated session resumes on the next message. The transcript stays in the thread.
+Expand **Agent processes** in the thread to inspect its processes. Refresh to see current readings. A warm session is idle but still running. A hibernated session resumes on the next message. The transcript stays in the thread.
 
 In **Settings → Maintenance**, set the idle timeout and the number of sessions to keep warm. The default idle timeout is one day. Pin a thread to protect it from automatic hibernation. Busy sessions and threads waiting for an answer stay open.
 

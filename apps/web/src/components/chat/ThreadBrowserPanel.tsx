@@ -86,12 +86,8 @@ function TaskSpacePages(props: ThreadBrowserPanelProps) {
           {pages.map((page, index) => (
             // oxlint-disable-next-line react/no-array-index-key -- two pages can share an address, and the list is read once
             <li key={index} className="flex min-w-0 flex-col gap-0.5 px-2.5 py-1.5">
-              <span className="truncate text-sm font-medium leading-4 text-foreground/85">
-                {page.title || page.url}
-              </span>
-              <span className="truncate text-2xs leading-4 text-muted-foreground select-text">
-                {page.url}
-              </span>
+              <span className="truncate text-sm text-foreground">{page.title || page.url}</span>
+              <span className="truncate text-xs text-secondary-label select-text">{page.url}</span>
             </li>
           ))}
         </ul>

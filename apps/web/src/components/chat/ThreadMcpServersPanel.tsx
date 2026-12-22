@@ -103,7 +103,7 @@ function ConfiguredServers(props: {
   return (
     <div className="flex max-h-36 flex-col gap-1 overflow-y-auto">
       {[...names].sort().map((name) => (
-        <label key={name} className="flex items-center gap-2 py-1 text-xs">
+        <label key={name} className="flex items-center gap-2 py-1 text-sm">
           <Checkbox
             checked={props.selected.includes(name)}
             onCheckedChange={(checked) =>
@@ -219,11 +219,6 @@ function ThreadMcpServersControl(
             />
           </>
         ) : null}
-        <p className="text-2xs text-muted-foreground">
-          <T>
-            From the Codex configuration. z3code's own tools stay on. Applies from the next turn.
-          </T>
-        </p>
       </div>
     </ThreadDetailsSection>
   );

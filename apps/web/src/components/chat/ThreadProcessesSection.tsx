@@ -2,8 +2,8 @@ import { useAtomValue } from "@effect/atom-react";
 import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, SessionProcess, ThreadId } from "@t3tools/contracts";
 import { formatBytes } from "@t3tools/shared/formatBytes";
-import { part, plural, useGT } from "gt-react";
-import { ChevronDownIcon, ChevronRightIcon, RefreshCwIcon, SquareIcon } from "lucide-react";
+import { part, plural, T, useGT } from "gt-react";
+import { CpuIcon, RefreshCwIcon, SquareIcon } from "lucide-react";
 import { useState } from "react";
 
 import { orchestrationEnvironment } from "../../state/orchestration";
@@ -13,6 +13,8 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
+import { THREAD_DETAILS_PANEL_ICON_CLASS } from "./threadDetailsPanelStyles";
+import { DisclosureChevron } from "./WorkLog";
 
 export function ThreadProcessesSection({
   environmentId,
@@ -32,21 +34,23 @@ export function ThreadProcessesSection({
     orchestrationEnvironment.threadProcesses({ environmentId, input: { threadId } }),
   );
   const usage = query.data;
-  if (!usage) return null;
+  // A hibernated session runs nothing, and the thread says so by being idle.
+  if (!usage || !usage.processCount) return null;
 
   const state =
     usage.state === "active" ? gt`Active` : usage.state === "warm" ? gt`Warm` : gt`Hibernated`;
   const count = usage.processCount;
   const summary =
-    count === null
-      ? gt`Process data unavailable`
-      : gt`${plural(
+    usage.residentBytes === null
+      ? gt`${plural(
           { count },
           {
             one: part`${{ count }} process`,
             other: part`${{ count }} processes`,
           },
-        )}`;
+        )}`
+      : formatBytes(usage.residentBytes);
+  const listed = expanded && usage.processes.length > 0;
   const stopProcess = async ({ pid, startTime }: SessionProcess) => {
     if (stopping !== null) return;
     setStopping(pid);
@@ -63,64 +67,61 @@ export function ThreadProcessesSection({
       toastManager.add(
         stackedThreadToast({
           type: "info",
-          title: gt`The process is no longer part of this session.`,
+          title: gt`This process no longer belongs to the agent.`,
         }),
       );
     }
   };
 
-  const refreshLabel = gt`Refresh process list`;
   return (
     <ThreadDetailsSection
       headingId="thread-details-processes-heading"
-      title={gt`Agent session`}
-      actions={
-        <ThreadDetailsControl
-          aria-label={refreshLabel}
-          size="icon-xs"
-          variant="ghost"
-          part="icon"
-          disabled={query.isPending}
-          onClick={query.refresh}
-        >
-          <RefreshCwIcon aria-hidden className="size-3" />
-        </ThreadDetailsControl>
-      }
+      title={gt`Agent processes`}
+      showHeading={false}
     >
-      <ThreadDetailsControl
-        variant="ghost"
-        size="xs"
-        part="row"
-        multiline
-        tone={usage.processes.length ? "default" : "muted"}
-        disabled={!usage.processes.length}
-        aria-expanded={expanded && usage.processes.length > 0}
-        onClick={() => setExpanded(!expanded)}
-      >
-        <span className="min-w-0 flex-1 text-start whitespace-normal tabular-nums">
-          {state} · {summary}
-          {usage.residentBytes !== null ? " · " + formatBytes(usage.residentBytes) : null}
-        </span>
-        {usage.processes.length === 0 ? null : expanded ? (
-          <ChevronDownIcon aria-hidden />
-        ) : (
-          <ChevronRightIcon aria-hidden />
-        )}
-      </ThreadDetailsControl>
-      {expanded && usage.processes.length > 0 ? (
+      <div className="flex items-center">
+        <ThreadDetailsControl
+          variant="ghost"
+          size="xs"
+          part="primary"
+          disabled={!usage.processes.length}
+          aria-expanded={listed}
+          onClick={() => setExpanded(!expanded)}
+        >
+          <CpuIcon aria-hidden className={THREAD_DETAILS_PANEL_ICON_CLASS} />
+          <span className="min-w-0 truncate">
+            <T>Agent processes</T>
+          </span>
+          {usage.processes.length > 0 ? <DisclosureChevron expanded={listed} /> : null}
+          <span className="ms-auto shrink-0 text-xs text-secondary-label tabular-nums">
+            {state} · {summary}
+          </span>
+        </ThreadDetailsControl>
+        {listed ? (
+          <ThreadDetailsControl
+            aria-label={gt`Refresh process list`}
+            size="icon-xs"
+            variant="ghost"
+            part="icon"
+            disabled={query.isPending}
+            onClick={query.refresh}
+          >
+            <RefreshCwIcon aria-hidden className="size-3.5" />
+          </ThreadDetailsControl>
+        ) : null}
+      </div>
+      {listed ? (
         <ul className="m-0 max-h-56 list-none overflow-y-auto p-0">
           {usage.processes.map((process) => (
             <li
               key={process.pid}
-              className="flex min-h-7 items-center gap-2 ps-2.5 pe-1 text-2xs tabular-nums"
+              className="flex min-h-7 items-center gap-2 ps-9 pe-1 text-xs tabular-nums"
             >
               <span className="min-w-0 flex-1 truncate select-text">{process.name}</span>
-              <span className="text-muted-foreground select-text">{process.pid}</span>
-              <span>
-                {process.residentBytes === null
-                  ? gt`Unavailable`
-                  : formatBytes(process.residentBytes)}
-              </span>
+              <span className="text-secondary-label select-text">{process.pid}</span>
+              {process.residentBytes === null ? null : (
+                <span className="text-muted-foreground">{formatBytes(process.residentBytes)}</span>
+              )}
               {canStop && process.canStop ? (
                 <ThreadDetailsControl
                   part="icon"
