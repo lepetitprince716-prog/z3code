@@ -216,6 +216,9 @@ export function DraftHeroHeadline({
     document.querySelector<HTMLElement>("[data-draft-project-trigger]")?.focus();
   };
 
+  const pickedProjectName = isScratchDraft
+    ? gt`No project`
+    : (resolvedProjectTitle ?? gt`Choose a project`);
   const projectSelector = (
     <Combobox
       items={pickerItems}
@@ -258,6 +261,8 @@ export function DraftHeroHeadline({
                 <button
                   type="button"
                   data-draft-project-trigger=""
+                  // A combobox takes no name from its content.
+                  aria-label={pickedProjectName}
                   className={cn(
                     "pointer-events-auto inline-flex max-w-full cursor-pointer items-center gap-1 rounded-lg px-1 align-bottom outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:bg-accent",
                     // Inside the sentence the hover box reaches into the spaces around the name.
@@ -268,10 +273,7 @@ export function DraftHeroHeadline({
             />
           }
         >
-          <DraftProjectName
-            value={isScratchDraft ? gt`No project` : (resolvedProjectTitle ?? gt`Choose a project`)}
-            singleLine
-          />
+          <DraftProjectName value={pickedProjectName} singleLine />
           <ChevronDownIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         </TooltipTrigger>
         {resolvedProjectTitle && !isScratchDraft ? (
