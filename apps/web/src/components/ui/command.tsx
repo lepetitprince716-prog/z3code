@@ -160,16 +160,15 @@ function CommandInput({
   ...props
 }: React.ComponentProps<typeof AutocompleteInput>) {
   return (
-    <div className="px-[var(--command-shell-inset)] py-1.5 [&_[data-slot=autocomplete-start-addon]]:ps-[calc(var(--command-shell-inset)+0.0625rem)]">
+    <div className="px-2 pt-2">
       <AutocompleteInput
         autoFocus
         className={cn(
-          "border-transparent! bg-transparent! shadow-none before:hidden has-focus-visible:ring-0 placeholder:text-placeholder *:data-[slot=autocomplete-input]:ps-9! sm:*:data-[slot=autocomplete-input]:ps-[calc(var(--command-shell-inset)+1.5rem)]!",
+          "border-transparent bg-transparent has-focus-visible:border-transparent has-focus-visible:ring-0",
           className,
         )}
         placeholder={placeholder}
-        size="lg"
-        startAddon={<SearchIcon className="translate-x-0.5 text-icon-muted" />}
+        startAddon={<SearchIcon />}
         {...props}
       />
     </div>
@@ -212,7 +211,7 @@ function CommandPanel({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "relative min-h-0 overflow-hidden rounded-t-xl not-has-[+[data-slot=command-footer]]:rounded-b-2xl bg-transparent **:data-[slot=scroll-area-scrollbar]:mt-2 [touch-action:pan-y]",
+        "relative min-h-0 overflow-hidden rounded-[inherit] **:data-[slot=scroll-area-scrollbar]:mt-2 [touch-action:pan-y]",
         className,
       )}
       {...props}
@@ -237,7 +236,6 @@ function CommandCollection({ ...props }: React.ComponentProps<typeof Autocomplet
   return <AutocompleteCollection data-slot="command-collection" {...props} />;
 }
 
-// Pass active to override primitive hover/keyboard highlights when the palette tracks its own row.
 function CommandItem({
   className,
   active,
@@ -246,9 +244,11 @@ function CommandItem({
   return (
     <AutocompleteItem
       className={cn(
-        "rounded-lg py-1.5 data-selected:bg-(--contrast-command-selected) data-highlighted:bg-(--contrast-command-highlight) data-highlighted:text-foreground [&[data-highlighted][data-selected]]:bg-(--contrast-command-highlight) [&[data-highlighted][data-selected]]:text-foreground",
-        active !== undefined &&
-          "cursor-pointer hover:bg-transparent hover:text-inherit data-highlighted:bg-transparent data-highlighted:text-inherit data-selected:bg-transparent data-selected:text-inherit [&[data-highlighted][data-selected]]:bg-transparent [&[data-highlighted][data-selected]]:text-inherit",
+        "min-h-11 sm:min-h-9",
+        // The palette tracks its own row, so the primitive's highlight stays out of it.
+        active === undefined
+          ? "data-selected:not-data-highlighted:bg-accent"
+          : "data-highlighted:bg-transparent data-highlighted:text-inherit",
         active && "bg-accent! text-accent-foreground!",
         className,
       )}
@@ -262,10 +262,7 @@ function CommandItem({
 function CommandShortcut({ className, ...props }: React.ComponentProps<"kbd">) {
   return (
     <kbd
-      className={cn(
-        "ms-auto font-medium font-sans text-secondary-label text-xs tracking-widest",
-        className,
-      )}
+      className={cn("ms-auto font-medium font-sans text-secondary-label text-xs", className)}
       data-slot="command-shortcut"
       {...props}
     />
@@ -276,7 +273,7 @@ function CommandFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "relative flex items-center justify-between gap-2 rounded-b-[calc(var(--radius-2xl)-1px)] border-t border-foreground/[0.07] bg-foreground/[0.025] px-[var(--command-content-inset)] py-2.5 font-medium text-sm text-muted-foreground [&_[data-slot=kbd-group]]:font-sans [&_[data-slot=kbd]]:bg-foreground/[0.08] [&_[data-slot=kbd]]:text-foreground [&_[data-slot=kbd]]:ring-0",
+        "relative flex items-center justify-between gap-2 px-4 pt-1 pb-3 text-secondary-label text-xs",
         className,
       )}
       data-slot="command-footer"
@@ -289,14 +286,7 @@ function CommandFooterAction({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof Button>, "size" | "variant">) {
-  return (
-    <Button
-      {...props}
-      variant="ghost-muted"
-      size="xs"
-      className={cn("h-auto px-2 text-xs hover:bg-transparent", className)}
-    />
-  );
+  return <Button {...props} variant="ghost-muted" size="xs" className={cn("-my-1", className)} />;
 }
 
 export {

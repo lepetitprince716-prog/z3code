@@ -50,7 +50,7 @@ export function WizardFooter({
   readonly leading?: ReactNode;
 }) {
   return (
-    <DialogFooter variant="bare" className={leading ? "sm:justify-between" : undefined}>
+    <DialogFooter className={leading ? "sm:justify-between" : undefined}>
       {leading}
       {leading ? (
         <div className="flex flex-col-reverse gap-2 sm:flex-row">{children}</div>
@@ -80,7 +80,7 @@ export function WizardSteps({
   const Step = onStepChange ? "button" : "div";
   return (
     <ol
-      className="grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-background p-1 ring-1 ring-black/5 dark:bg-white/4 dark:ring-white/5"
+      className="mt-2 grid auto-cols-fr grid-flow-col gap-0.5 rounded-lg bg-secondary p-0.5"
       role="list"
       aria-label={gt`Setup progress`}
     >
@@ -91,11 +91,9 @@ export function WizardSteps({
               ? { type: "button" as const, disabled: isStepDisabled?.(index) }
               : {})}
             className={cn(
-              "flex w-full min-w-0 items-center gap-2 rounded-lg px-2.5 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-sm:justify-center max-sm:px-2",
-              onStepChange &&
-                "cursor-pointer hover:bg-card disabled:cursor-default disabled:hover:bg-transparent",
-              index === currentStep &&
-                "bg-card text-foreground shadow-xs ring-1 ring-inset ring-black/5 hover:bg-card dark:shadow-none dark:ring-white/5",
+              "focus-ring flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2.5 text-left text-muted-foreground transition-colors max-sm:h-9 max-sm:justify-center max-sm:px-2",
+              onStepChange && "cursor-pointer hover:text-foreground disabled:cursor-default",
+              index === currentStep && "bg-background text-foreground dark:bg-input",
             )}
             aria-current={index === currentStep ? "step" : undefined}
             aria-label={
@@ -107,23 +105,14 @@ export function WizardSteps({
           >
             <span
               className={cn(
-                "grid size-5 shrink-0 place-items-center rounded-full text-sm font-medium ring-1",
-                index < currentStep
-                  ? "bg-primary text-primary-foreground ring-primary"
-                  : index === currentStep
-                    ? "bg-primary/10 text-primary ring-primary/30"
-                    : "bg-card text-muted-foreground ring-black/10 dark:bg-white/5 dark:ring-white/10",
+                "grid size-4.5 shrink-0 place-items-center rounded-full border border-current text-2xs font-medium tabular-nums",
+                index === currentStep && "border-primary bg-primary text-primary-foreground",
               )}
               aria-hidden
             >
-              {index < currentStep ? <CheckIcon className="size-4 shrink-0" /> : index + 1}
+              {index < currentStep ? <CheckIcon className="size-3 shrink-0" /> : index + 1}
             </span>
-            <span
-              className={cn(
-                "min-w-0 truncate text-sm font-medium max-sm:hidden",
-                index === currentStep ? "text-foreground" : "text-muted-foreground",
-              )}
-            >
+            <span className="min-w-0 truncate text-sm font-medium max-sm:hidden">
               {step}
               {showSummaries && index < currentStep && summaries?.[index]
                 ? `: ${summaries[index]}`
@@ -146,12 +135,9 @@ export function WizardPanel({
   readonly className?: string;
 }) {
   return (
-    <div
-      data-slot="dialog-panel"
-      className="flex min-h-0 min-w-0 flex-col bg-background/80 ring-1 ring-black/5 dark:bg-white/2 dark:ring-white/5"
-    >
+    <div data-slot="dialog-panel" className="flex min-h-0 min-w-0 flex-col">
       <ScrollArea>
-        <div className={cn("px-6 py-5", className)}>
+        <div className={cn("px-5 pt-2 pb-3", className)}>
           <AnimatedHeight holdHeight={holdHeight}>{children}</AnimatedHeight>
         </div>
       </ScrollArea>

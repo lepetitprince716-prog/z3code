@@ -6,13 +6,7 @@ import {
   RuntimeModeLimitsTargetContext,
   useProviderRuntimeModeLimits,
 } from "~/state/runtimeModeLimits";
-import {
-  MenuGroupLabel,
-  MenuGroup,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuRadioItemIndicator,
-} from "../ui/menu";
+import { MenuGroupLabel, MenuGroup, MenuRadioGroup, MenuRadioItem } from "../ui/menu";
 import type { RuntimeModeOption } from "./ComposerFooterControls";
 
 /**
@@ -77,7 +71,6 @@ export function ComposerPermissionsSection(props: {
                     {option.disabledReason ?? option.description}
                   </span>
                 </span>
-                <MenuRadioItemIndicator />
               </span>
             </MenuRadioItem>
           );

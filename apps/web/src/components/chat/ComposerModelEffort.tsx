@@ -13,14 +13,7 @@ import { type KeyboardEvent, type ReactNode, use, useRef, useState } from "react
 
 import { m, type MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
-import {
-  Menu,
-  MenuPopup,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuRadioItemIndicator,
-  MenuTrigger,
-} from "../ui/menu";
+import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../ui/menu";
 import { Switch } from "../ui/switch";
 import type { ComposerControlSize } from "./ComposerControl";
 import type { RuntimeModeOption } from "./ComposerFooterControls";
@@ -497,7 +490,6 @@ function OptionMenuRow(props: {
                     {gt({ context: "marks the default option" })`Default`}
                   </span>
                 ) : null}
-                <MenuRadioItemIndicator />
               </span>
             </MenuRadioItem>
           ))}

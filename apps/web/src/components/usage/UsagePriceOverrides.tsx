@@ -645,7 +645,7 @@ export function UsagePriceOverrides({
             </div>
           ) : null}
         </DialogPanel>
-        <DialogFooter variant="bare" className="items-center sm:justify-between">
+        <DialogFooter className="items-center sm:justify-between">
           <span className="text-xs text-muted-foreground sm:flex-1">
             {hasChanges ? gt`Changes apply to ${{ destination: destinationLabel }}` : ""}
           </span>
