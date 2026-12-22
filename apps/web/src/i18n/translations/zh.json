@@ -6293,7 +6293,7 @@
       "count",
       "plural",
       {
-        "other": ["审查全部 ", ["count"], " 个"]
+        "other": ["查看全部 ", ["count"], " 个"]
       }
     ]
   ],
