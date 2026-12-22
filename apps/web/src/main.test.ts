@@ -1,9 +1,21 @@
 import { expect, it, vi } from "vite-plus/test";
 
-vi.mock("./appInit", () => ({ startAppServices: () => ({ load: async () => {} }) }));
+const stackTraceLimits = vi.hoisted(() => ({ evaluating: -1, rendering: -1 }));
+
+vi.mock("./appInit", () => {
+  stackTraceLimits.evaluating = Error.stackTraceLimit;
+  return { startAppServices: () => ({ load: async () => {} }) };
+});
 vi.mock("./AppRoot", () => ({ AppRoot: () => null }));
 vi.mock("./i18n/runtime", () => ({ whenLocaleReady: async () => {} }));
-vi.mock("react-dom/client", () => ({ default: { createRoot: () => ({ render: () => {} }) } }));
+vi.mock("react-dom/client", () => ({
+  default: {
+    createRoot: () => ({
+      // React renders in a later task.
+      render: () => void setTimeout(() => (stackTraceLimits.rendering = Error.stackTraceLimit)),
+    }),
+  },
+}));
 
 // Boots the entry in a fresh page that shares the tab's sessionStorage, as a reload does.
 async function bootThenFailLazyChunk(sessionStorage: Map<string, string>) {
@@ -34,4 +46,11 @@ it("reloads only once when a lazy chunk fails after every boot", async () => {
 
   expect(await bootThenFailLazyChunk(sessionStorage)).toHaveBeenCalledTimes(1);
   expect(await bootThenFailLazyChunk(sessionStorage)).not.toHaveBeenCalled();
+});
+
+it("captures no stacks while modules are evaluated, but does by the first render", async () => {
+  const limit = Error.stackTraceLimit;
+  await bootThenFailLazyChunk(new Map());
+  await vi.waitFor(() => expect(stackTraceLimits.rendering).toBe(limit));
+  expect(stackTraceLimits.evaluating).toBe(0);
 });

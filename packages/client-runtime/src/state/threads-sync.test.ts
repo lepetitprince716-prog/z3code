@@ -844,6 +844,39 @@ describe("EnvironmentThreads", () => {
           ...(hasEarlierUserMessage ? { hasEarlierUserMessage: true } : {}),
         }),
       );
+    it.effect("leaves the browser a turn between receiving a page and applying it", () =>
+      Effect.gen(function* () {
+        const older = command("work-0", "completed", 0, 0);
+        const tail = command("work-1", "completed", 0, 1);
+        const rowsWhenBrowserRan: number[] = [];
+        const harness = yield* makeHarness({
+          cached: cachedItem(tail),
+          cachedHistory: { historyCursor: "1", hasMoreHistory: true },
+          historyHttpClient: HttpClient.make((request) =>
+            Effect.gen(function* () {
+              const response = historyPage(request, [localRow(older, 0)], null);
+              const body = yield* response.arrayBuffer.pipe(
+                Effect.tap(() =>
+                  Effect.sync(() => {
+                    setImmediate(() => {
+                      const { data } = SubscriptionRef.getUnsafe(harness.threadState);
+                      rowsWhenBrowserRan.push(Option.getOrThrow(data).visibleTurnItems.length);
+                    });
+                  }),
+                ),
+                Effect.cached,
+              );
+              Object.defineProperty(response, "arrayBuffer", { value: body });
+              return response;
+            }),
+          ),
+        });
+        expect(yield* harness.loadEarlier()).toEqual({ _tag: "loaded" });
+        const { data } = yield* SubscriptionRef.get(harness.threadState);
+        expect(Option.getOrThrow(data).visibleTurnItems).toHaveLength(2);
+        expect(rowsWhenBrowserRan).toEqual([1]);
+      }),
+    );
     it.effect("loads a long unwrapped turn through its user message and resumes failed pages", () =>
       Effect.gen(function* () {
         const prompt = {

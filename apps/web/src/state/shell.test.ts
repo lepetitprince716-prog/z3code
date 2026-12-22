@@ -1,16 +1,18 @@
 import {
   AVAILABLE_CONNECTION_STATE,
-  BearerConnectionTarget,
-  PrimaryConnectionTarget,
   type SupervisorConnectionState,
 } from "@t3tools/client-runtime/connection";
 import type { EnvironmentCatalogState } from "@t3tools/client-runtime/state/connections";
-import { EMPTY_SHELL_STATE, type EnvironmentShellState } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentShellState } from "@t3tools/client-runtime/state/shell";
 import { EnvironmentId } from "@t3tools/contracts";
-import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 
+import {
+  catalogState,
+  LOCAL_ENVIRONMENT as LOCAL,
+  shellState,
+} from "../../test/fixtures/environmentShells";
 import { environmentCatalog } from "../connection/catalog";
 import {
   allEnvironmentShellsBootstrappedAtom,
@@ -18,54 +20,7 @@ import {
   environmentShell,
 } from "./shell";
 
-const LOCAL = EnvironmentId.make("local");
 const REMOTE = EnvironmentId.make("remote");
-
-function shellState(status: EnvironmentShellState["status"]): EnvironmentShellState {
-  return {
-    ...EMPTY_SHELL_STATE,
-    status,
-    snapshot:
-      status === "empty"
-        ? Option.none()
-        : Option.some({
-            schemaVersion: 1,
-            snapshotSequence: 1,
-            projects: [],
-            threads: [],
-            archivedThreads: [],
-          }),
-    error: Option.none(),
-  };
-}
-
-function catalogState(environmentIds: readonly EnvironmentId[]): EnvironmentCatalogState {
-  return {
-    isReady: true,
-    entries: new Map(
-      environmentIds.map((environmentId) => [
-        environmentId,
-        {
-          target:
-            environmentId === LOCAL
-              ? new PrimaryConnectionTarget({
-                  environmentId,
-                  label: environmentId,
-                  httpBaseUrl: `https://${environmentId}.example.test`,
-                  wsBaseUrl: `wss://${environmentId}.example.test`,
-                })
-              : new BearerConnectionTarget({
-                  environmentId,
-                  connectionId: environmentId,
-                  label: environmentId,
-                }),
-          profile: Option.none(),
-          enabled: true,
-        },
-      ]),
-    ),
-  };
-}
 
 function makeHarness() {
   const catalog = Atom.make<EnvironmentCatalogState>({ isReady: false, entries: new Map() });

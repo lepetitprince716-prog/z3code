@@ -123,6 +123,19 @@ so read its long tasks, not its input task.
 spread and writes a floor per metric, and which are too noisy to gate on; pass it to `compare` or
 `ab` with `--floors`. Calibrate per machine; without floors, defaults apply.
 
+## Start and hover invariants
+
+- Modules evaluate with `Error.stackTraceLimit` at 0, because Effect captures a stack for each
+  definition. [`bootstrap.ts`](../../apps/web/src/bootstrap.ts) restores it once the app mounts or
+  fails. A start within five minutes of a failed one in the same tab keeps its stacks.
+- [`preloadRoute.ts`](../../apps/web/vite/preloadRoute.ts) announces the conversation route's
+  scripts in `index.html` from the build's own chunk graph.
+- The production CSS has no `:is(… :hover *)` selector. The browser restyles every descendant of
+  a hovered group for one, so [`tailwind.ts`](../../apps/web/vite/tailwind.ts) rewrites them.
+
+[`verify-built-boot.ts`](../../apps/web/scripts/verify-built-boot.ts) checks the first and the last
+against the production build in CI.
+
 ## Persistence and background work invariants
 
 - Event-store sequence cursors and startup recovery candidate selection must seek indexes rather

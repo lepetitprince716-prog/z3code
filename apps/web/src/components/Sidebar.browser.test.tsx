@@ -6,7 +6,12 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
+import { RegistryProvider } from "@effect/atom-react";
+import {
+  AVAILABLE_CONNECTION_STATE,
+  type EnvironmentServerConfig,
+  type SupervisorConnectionState,
+} from "@t3tools/client-runtime/connection";
 import {
   scopedThreadKey,
   scopeProjectRef,
@@ -32,9 +37,11 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { useState } from "react";
 
+import { catalogState, LOCAL_ENVIRONMENT, shellState } from "../../test/fixtures/environmentShells";
 import { act, fakeTimers, render, stubGlobal } from "../../test/render";
 import { openCommandPalette } from "../commandPaletteBus";
 import { DraftId, useComposerDraftStore } from "../composerDraftStore";
+import { environmentCatalog } from "../connection/catalog";
 import { makeThreadFixture } from "../test-fixtures";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useNowMinute } from "../hooks/useNowMinute";
@@ -49,6 +56,7 @@ import {
   useServerConfigs,
 } from "../state/entities";
 import { useEnvironmentIdentities } from "../state/environments";
+import { environmentShell } from "../state/shell";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
@@ -153,6 +161,65 @@ describe("sidebar header new thread", () => {
       expect(openCommandPalette).not.toHaveBeenCalled();
       expect(startThread).toHaveBeenCalledExactlyOnceWith(currentProjectRef);
     }
+  });
+});
+
+describe("empty sidebar", () => {
+  const REMOTE = EnvironmentId.make("remote");
+  it.each<{
+    name: string;
+    loaded: readonly EnvironmentId[];
+    remote?: SupervisorConnectionState["phase"];
+    empty: boolean;
+  }>([
+    { name: "projects are still loading", loaded: [], empty: false },
+    { name: "there is no project", loaded: [LOCAL_ENVIRONMENT], empty: true },
+    {
+      name: "another workstation is offline",
+      loaded: [LOCAL_ENVIRONMENT],
+      remote: "offline",
+      empty: true,
+    },
+    {
+      name: "another workstation is still connecting",
+      loaded: [LOCAL_ENVIRONMENT],
+      remote: "connecting",
+      empty: false,
+    },
+  ])("offers to add the first project when $name: $empty", async (scenario) => {
+    const { empty, loaded, remote } = scenario;
+    vi.mocked(useProjects).mockReturnValue([]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    const ids = remote ? [LOCAL_ENVIRONMENT, REMOTE] : [LOCAL_ENVIRONMENT];
+    await using screen = await render(
+      <RegistryProvider
+        initialValues={[
+          [environmentCatalog.catalogAtom, AsyncResult.success(catalogState(ids))],
+          ...ids.flatMap((id) => [
+            [
+              environmentCatalog.stateAtom(id),
+              AsyncResult.success({
+                ...AVAILABLE_CONNECTION_STATE,
+                desired: true,
+                phase: id === REMOTE && remote ? remote : "connecting",
+              }),
+            ] as const,
+            [
+              environmentShell.stateValueAtom(id),
+              shellState(loaded.includes(id) ? "live" : "empty"),
+            ] as const,
+          ]),
+        ]}
+      >
+        <SidebarProvider>
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </SidebarProvider>
+      </RegistryProvider>,
+    );
+    await expect.element(screen.getByRole("button", { name: "New thread" })).toBeVisible();
+    expect(screen.container.textContent.includes("No projects yet")).toBe(empty);
+    expect(screen.getByRole("button", { name: "Add project" }).query() !== null).toBe(empty);
   });
 });
 

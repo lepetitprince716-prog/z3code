@@ -1629,6 +1629,75 @@ describe("incremental v2 timeline entries", () => {
     ]);
   });
 
+  it("keeps the steps before a new one, and relabels an approval once it is answered", () => {
+    const fixture = makeStreamingTimelineFixture("Partial");
+    const nodeId = NodeId.make("approval-node");
+    const requestId = RuntimeRequestId.make("approval");
+    const row = fixture.visibleTurnItems.at(-1)!;
+    const approval = {
+      ...row,
+      position: row.position + 1,
+      sourceItemId: TurnItemId.make("approval-item"),
+      item: {
+        ...fixture.base("approval-item", fixture.runId, 8),
+        type: "approval_request" as const,
+        requestId,
+        requestKind: "command" as const,
+        prompt: "vp test",
+      },
+    };
+    const request = {
+      id: requestId,
+      nodeId,
+      providerTurnId: null,
+      nativeRequestRef: null,
+      kind: "command" as const,
+      status: "resolved" as const,
+      responseCapability: { type: "message" as const },
+      createdAt: approval.item.updatedAt,
+      resolvedAt: null,
+    };
+    const input = {
+      visibleTurnItems: [...fixture.visibleTurnItems, approval],
+      optimisticMessages: [],
+      nodes: [],
+      runtimeRequests: [request],
+    };
+    const previous = deriveTimelineEntriesFromVisibleTurnItemsWithState(input);
+    const nextInput = {
+      ...input,
+      nodes: [
+        {
+          id: nodeId,
+          threadId: fixture.threadId,
+          runId: fixture.runId,
+          parentNodeId: null,
+          rootNodeId: nodeId,
+          kind: "approval_request" as const,
+          status: "completed" as const,
+          countsForRun: false,
+          providerThreadId: null,
+          providerTurnId: null,
+          nativeItemRef: null,
+          runtimeRequestId: requestId,
+          checkpointScopeId: null,
+          startedAt: null,
+          completedAt: null,
+        },
+      ],
+      runtimeRequests: [{ ...request, decision: "decline" as const }],
+    };
+    const next = deriveTimelineEntriesFromVisibleTurnItemsWithState(nextInput, previous);
+    expect(next.entries).toEqual(deriveTimelineEntriesFromVisibleTurnItems(nextInput));
+    const work = (entries: ReadonlyArray<TimelineEntry>, id: string) =>
+      entries.flatMap((entry) =>
+        entry.kind === "work" && entry.id === id ? [entry.entry] : [],
+      )[0];
+    expect(work(next.entries, "live-work")).toBeDefined();
+    expect(work(next.entries, "live-work")).toBe(work(previous.entries, "live-work"));
+    expect(work(next.entries, "approval-item")).toMatchObject({ approvalAnswer: "declined" });
+  });
+
   it("keeps every other entry when streaming plan text changes", () => {
     const fixture = makeStreamingWorkTimelineFixture("proposed_plan");
     // Codex emits `plan.updated` with each delta, so the artifact array is rebuilt too.

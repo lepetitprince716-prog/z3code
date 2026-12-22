@@ -241,7 +241,10 @@ const LOADERS: ReadonlyArray<{
     method: "GET",
     path: `/api/orchestration/threads/${THREAD.projection.thread.id}/history`,
     response: THREAD_HISTORY,
-    expected: THREAD_HISTORY,
+    expected: {
+      page: THREAD_HISTORY,
+      bytes: new TextEncoder().encode(JSON.stringify(THREAD_HISTORY)).byteLength,
+    },
     load: (input: HttpInput) =>
       fetchEnvironmentThreadHistoryPage({
         ...input,

@@ -630,6 +630,7 @@ export interface TimelineEntriesProjection {
 
 export function deriveTimelineEntriesFromVisibleTurnItems(
   input: TimelineEntriesInput,
+  derivedWork?: ReadonlyMap<OrchestrationV2ProjectedTurnItem, WorkLogEntry>,
 ): TimelineEntry[] {
   const committedMessageIds = new Set<string>();
   const entries: TimelineEntry[] = [];
@@ -801,7 +802,8 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
       id: item.id,
       kind: "work",
       createdAt,
-      entry: projectedWorkEntry(row, input.runtimeRequests, input.resolve ?? m),
+      entry:
+        derivedWork?.get(row) ?? projectedWorkEntry(row, input.runtimeRequests, input.resolve ?? m),
       ...attemptMetadata,
     });
   }
@@ -1118,13 +1120,30 @@ function reuseTimelineEntries(
   return entries;
 }
 
+/** Every step also changes the nodes, which rebuilds the entries; the steps before it are the same. */
+function derivedWorkByRow(entries: ReadonlyArray<TimelineEntry>) {
+  const byRow = new Map<OrchestrationV2ProjectedTurnItem, WorkLogEntry>();
+  for (const entry of entries) {
+    if (entry.kind !== "work" || entry.entry.projectedItem === undefined) continue;
+    // An approval's label comes from its request, which is answered without a change to the item.
+    if (entry.entry.itemType === "approval_request") continue;
+    byRow.set(entry.entry.projectedItem, entry.entry);
+  }
+  return byRow;
+}
+
 export function deriveTimelineEntriesFromVisibleTurnItemsWithState(
   input: TimelineEntriesInput,
   previous: TimelineEntriesProjection | null = null,
 ): TimelineEntriesProjection {
   const reused = previous === null ? null : reuseTimelineEntries(input, previous);
   if (reused !== null) return { input, entries: reused };
-  const entries = deriveTimelineEntriesFromVisibleTurnItems(input);
+  const entries = deriveTimelineEntriesFromVisibleTurnItems(
+    input,
+    previous === null || previous.input.resolve !== input.resolve
+      ? undefined
+      : derivedWorkByRow(previous.entries),
+  );
   if (previous === null || !shallow(input.attachmentUrlById, previous.input.attachmentUrlById)) {
     return { input, entries };
   }

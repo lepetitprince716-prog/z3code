@@ -19,6 +19,17 @@ if (!NodeFS.existsSync(NodePath.join(distDir, "index.html"))) {
 }
 
 const html = NodeFS.readFileSync(NodePath.join(distDir, "index.html"), "utf8");
+for (const file of NodeFS.readdirSync(NodePath.join(distDir, "assets"))) {
+  if (!file.endsWith(".css")) continue;
+  const css = NodeFS.readFileSync(NodePath.join(distDir, "assets", file), "utf8");
+  const [rule] = css.match(/[^{},]*:is\([^{}]*:hover \*\)/) ?? [];
+  if (rule) {
+    console.error(
+      `${file} restyles everything inside a hovered element. See vite/tailwind.ts: ${rule}`,
+    );
+    process.exit(1);
+  }
+}
 const headers = {
   "content-security-policy": appContentSecurityPolicy(
     inlineScripts(html).map((script) => NodeCrypto.hash("sha256", script, "base64")),
@@ -70,6 +81,9 @@ try {
     for (const error of errors) console.error(error);
     process.exitCode = 1;
   } else {
+    if ((await page.evaluate(() => Error.stackTraceLimit)) === 0) {
+      throw new Error("Errors have no stack traces after the app started.");
+    }
     console.log("The built web client booted and mounted React.");
   }
 
