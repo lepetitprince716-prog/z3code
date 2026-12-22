@@ -48,7 +48,7 @@ import { Spinner } from "../ui/spinner";
 import { Switch } from "../ui/switch";
 import { WizardFooter, WizardHeader, WizardPanel, WizardPopup, WizardSteps } from "../ui/wizard";
 import { useSearchableSetting } from "./settingsSearch";
-import { SETTINGS_PICKER_TRIGGER_CLASSNAME, SettingsSection } from "./settingsLayout";
+import { SETTINGS_PICKER_TRIGGER, SettingsSection } from "./settingsLayout";
 import { SettingsEmpty } from "./SettingsEmpty";
 import { SettingsListRow } from "./SettingsListRow";
 
@@ -480,7 +480,7 @@ function TextGenerationTaskPicker({
             selection.instanceId,
             selection.model,
           )}
-          triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+          {...SETTINGS_PICKER_TRIGGER}
           onInstanceModelChange={(instanceId, model) =>
             updateSettings({ [settingKey]: pickModelSelection(selection, instanceId, model) })
           }

@@ -3,12 +3,12 @@ import {
   MoonIcon,
   PaintbrushIcon,
   PenLineIcon,
-  PlusIcon,
+  DownloadIcon,
   SunIcon,
   Trash2Icon,
   UploadIcon,
 } from "lucide-react";
-import { useState, type ReactElement } from "react";
+import { useRef, useState, type ReactElement } from "react";
 import { useEnvironmentThemeDefinitions } from "../../hooks/useEnvironmentTheme";
 import { readThemeHalvesRaw } from "../../hooks/useTheme";
 import { cn } from "../../lib/utils";
@@ -42,7 +42,7 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ThemeImportDialog } from "./ThemeImportDialog";
 import { useSearchableSetting } from "./settingsSearch";
-import { useThemeEditorStore } from "./themeEditorStore";
+import { SELECTED_THEME_SELECTOR, useThemeEditorStore } from "./themeEditorStore";
 import {
   STANDARD_THEME_CARDS,
   getThemeCardDefinition,
@@ -314,8 +314,8 @@ function ThemeLibraryCard({
               />
             )}
           </div>
-          <div className="flex items-center gap-2 px-3 pb-3 pt-2">
-            <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-3 pt-2">
+            <div className="min-w-0 grow basis-20">
               <div className="flex items-center gap-1.5">
                 <button
                   aria-label={
@@ -340,7 +340,7 @@ function ThemeLibraryCard({
               </div>
             </div>
             {onEdit || onDuplicate || onDownload || onRemove ? (
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="ms-auto flex shrink-0 items-center gap-1">
                 {onDuplicate ? (
                   <SharedTooltipTrigger
                     render={
@@ -561,6 +561,7 @@ export function ThemeLibrary({
   } | null>(null);
   const [isThemeRemovalOpen, setIsThemeRemovalOpen] = useState(false);
   const [themeIdsToRemove, setThemeIdsToRemove] = useState<ReadonlyArray<string>>([]);
+  const removedThemeRef = useRef(false);
   const themeIdsToRemoveSet = new Set(themeIdsToRemove);
   const removeDialogTheme = themeRemovalTarget?.theme;
   const removeDialogCollectionThemes = themeRemovalTarget?.collectionThemes ?? [];
@@ -600,6 +601,7 @@ export function ThemeLibrary({
   ) => {
     setThemeRemovalTarget({ theme: customTheme, collectionThemes });
     setThemeIdsToRemove(collectionThemes.length > 1 ? [] : [customTheme.id]);
+    removedThemeRef.current = false;
     setIsThemeRemovalOpen(true);
   };
 
@@ -629,6 +631,7 @@ export function ThemeLibrary({
       notifyThemeRemovalFailure();
       return;
     }
+    removedThemeRef.current = true;
     setIsThemeRemovalOpen(false);
   };
 
@@ -757,7 +760,10 @@ export function ThemeLibrary({
   const renderPairGrid = () => (
     <div
       className="grid w-full gap-2"
-      style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 16rem), 1fr))" }}
+      style={{
+        gridTemplateColumns:
+          "repeat(auto-fit, minmax(max(9.5rem, min(16rem, (100% - 0.5rem) / 2)), 1fr))",
+      }}
     >
       {STANDARD_THEME_CARDS.map((standardTheme) => (
         <ThemeLibraryCard
@@ -889,8 +895,8 @@ export function ThemeLibrary({
               <T>Create theme</T>
             </Button>
             <Button size="xs" variant="outline" onClick={() => onImportOpenChange(true)}>
-              <PlusIcon />
-              <T>Add theme</T>
+              <DownloadIcon />
+              <T>Import theme…</T>
             </Button>
           </div>
         </div>
@@ -952,7 +958,14 @@ export function ThemeLibrary({
         open={isImportOpen}
       />
       <AlertDialog open={isThemeRemovalOpen} onOpenChange={setIsThemeRemovalOpen}>
-        <AlertDialogPopup>
+        <AlertDialogPopup
+          // The button that opened this went away with its theme's card.
+          finalFocus={() =>
+            (removedThemeRef.current &&
+              document.querySelector<HTMLElement>(SELECTED_THEME_SELECTOR)) ||
+            true
+          }
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>
               {canRemoveCollection

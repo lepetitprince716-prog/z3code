@@ -148,9 +148,10 @@ import {
   SettingsPageContainer,
   SettingsSearchTarget,
   SettingsSection,
-  SETTINGS_PICKER_TRIGGER_CLASSNAME,
+  SETTINGS_PICKER_TRIGGER,
 } from "./settingsLayout";
 import { SettingsEmpty } from "./SettingsEmpty";
+import { WorkstationAwayRow } from "./SettingsOfflineNotice";
 import { SettingsFold, SettingsFoldedText } from "./SettingsFold";
 import { SettingsListRow } from "./SettingsListRow";
 import {
@@ -538,6 +539,7 @@ function ScheduledTaskEnvironmentList({
   const loading = states.some((state) => state.connected && state.error === null && !state.tasks);
   const failed = states.filter((state) => state.connected && state.error !== null);
   const offline = states.filter((state) => !state.connected);
+  const namesOffline = offline.length > 0 && offline.length < states.length;
   const names = (list: typeof states) =>
     list
       .map(({ environment }) => settingsScopeEnvironmentLabel(environment, environments))
@@ -583,16 +585,16 @@ function ScheduledTaskEnvironmentList({
           ) : failed.length > 0 ? (
             <SettingsEmpty title={gt`Couldn't load scheduled tasks`} />
           ) : (
-            <SettingsEmpty title={gt`No workstation is connected`} />
+            offline.map(({ environment }) => (
+              <WorkstationAwayRow key={environment.environmentId} environment={environment} />
+            ))
           )}
         </SettingsGroup>
       ) : null}
-      {failed.length > 0 || offline.length > 0 || (loading && populated.length > 0) ? (
+      {failed.length > 0 || namesOffline || (loading && populated.length > 0) ? (
         <div role="status" className="grid gap-1 px-4 text-xs text-muted-foreground">
           {loading && populated.length > 0 ? <p>{gt`Loading more…`}</p> : null}
-          {offline.length > 0 ? (
-            <p>{gt`Not connected: ${{ environments: names(offline) }}`}</p>
-          ) : null}
+          {namesOffline ? <p>{gt`Not connected: ${{ environments: names(offline) }}`}</p> : null}
           {failed.length > 0 ? (
             <SettingsFoldedText
               summary={gt`Couldn't load scheduled tasks: ${{ environments: names(failed) }}`}
@@ -661,9 +663,7 @@ function ScheduledTaskEnvironmentSection({
   return (
     <SettingsSection title={environment.label} hideTitle>
       {!connected ? (
-        <SettingsEmpty
-          title={gt`Reconnect ${{ label: environment.label }} to see its scheduled tasks`}
-        />
+        <WorkstationAwayRow environment={environment} />
       ) : tasksQuery.error ? (
         <SettingsEmpty title={gt`Couldn't load scheduled tasks`}>
           <SettingsFoldedText summary={gt`Details`}>{tasksQuery.error}</SettingsFoldedText>
@@ -2387,7 +2387,7 @@ function ScheduledTaskEditorForm({
                   instanceEntries={instanceEntries}
                   modelOptionsByInstance={modelOptionsByInstance}
                   isComposerOwned={false}
-                  triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                  {...SETTINGS_PICKER_TRIGGER}
                   onInstanceModelChange={(instanceId, model) => {
                     if (
                       instanceId === activeSelection?.instanceId &&
@@ -2409,7 +2409,7 @@ function ScheduledTaskEditorForm({
                     allowPromptInjectedEffort={false}
                     includePlanAgent={selectsPlanAgent(activeSelection.options)}
                     disabled={saving || !connected}
-                    triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                    {...SETTINGS_PICKER_TRIGGER}
                     onModelOptionsChange={(options) =>
                       setDraft((current) => ({
                         ...current,

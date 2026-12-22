@@ -5,10 +5,12 @@ import {
   makeArchivedThreadsEnvironmentKey,
 } from "@t3tools/client-runtime/state/threads";
 import type { EnvironmentId } from "@t3tools/contracts";
+import { useMessages } from "gt-react";
 
 import { orchestrationEnvironment } from "../state/orchestration";
 import { serverEnvironment } from "../state/server";
 import { environmentThreadShells } from "../state/threads";
+import { useEnvironmentQuery } from "../state/query";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 
 function archivedSnapshotAtom(environmentId: EnvironmentId) {
@@ -29,6 +31,11 @@ const archivedSnapshotsAtom = createArchivedThreadSnapshotsAtomFamily({
 
 export function refreshArchivedThreadsForEnvironment(environmentId: EnvironmentId): void {
   appAtomRegistry.refresh(archivedSnapshotAtom(environmentId));
+}
+
+/** Why a workstation's archive did not load. */
+export function useArchivedThreadsError(environmentId: EnvironmentId): string | null {
+  return useEnvironmentQuery(archivedSnapshotAtom(environmentId), useMessages()).error;
 }
 
 export function useArchivedThreadSnapshots(environmentIds: ReadonlyArray<EnvironmentId>): {

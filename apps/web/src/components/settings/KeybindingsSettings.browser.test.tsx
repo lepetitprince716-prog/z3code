@@ -28,6 +28,7 @@ vi.mock(import("./SettingsScopeContext"), async (original) => ({
       serverConfig: {
         keybindings: compileResolvedKeybindingsConfig([
           { command: "composer.sendBackground", key: "mod+alt+enter", when: "false" },
+          { command: "commandPalette.toggle", key: "mod+alt+p" },
         ]),
         keybindingsConfigPath: null,
         availableEditors: [],
@@ -38,6 +39,7 @@ vi.mock(import("./SettingsScopeContext"), async (original) => ({
       environment,
       environments: [environment],
       connectedEnvironments: [environment],
+      settingsEnvironments: [environment],
       targets: [],
       target: null,
     };
@@ -84,6 +86,30 @@ it("unassigns a default shortcut and restores its condition when one is assigned
           when: "composerFocus && draftThreadRoute",
           replace: { command: "composer.sendBackground", key: "mod+alt+enter", when: "false" },
         }),
+      });
+    },
+  );
+});
+
+it("unassigns a shortcut the user changed instead of bringing its default back", async () => {
+  const mutate = vi.fn(async () => ({ _tag: "Success", value: [] }));
+  await vi.mocked(atomCommands.useAtomCommand).withImplementation(
+    () => mutate as never,
+    async () => {
+      await using screen = await render(<KeybindingsSettingsPanel />);
+      await screen.getByRole("button", { name: "Actions for Command palette: Toggle" }).click();
+      await expect
+        .element(screen.getByRole("menuitem", { name: "Reset to default" }))
+        .toBeVisible();
+      await screen.getByRole("menuitem", { name: "Unassign" }).click();
+      expect(mutate).toHaveBeenLastCalledWith({
+        environmentId: "env",
+        input: {
+          command: "commandPalette.toggle",
+          key: "mod+k",
+          when: "false",
+          replace: { command: "commandPalette.toggle", key: "mod+alt+p" },
+        },
       });
     },
   );

@@ -4555,7 +4555,6 @@
     " requires a supporting workstation. Connect or update a workstation to continue."
   ],
   "a929fc520ddbb206": [["title"], " can't be changed here. Choose where it applies to continue."],
-  "95a581a5e9dc1b6c": ["Reconnect ", ["workstation"], " to change its settings."],
   "5ac1024352ce36a5": "Settings content",
   "ea57f4b5a0a6b25f": [
     [
@@ -7127,7 +7126,6 @@
   "76370e819058dcdf": "Custom (one workstation)",
   "014b5099c1c0db8f": "Background activity",
   "d13f97c11d2f322b": "Reset all",
-  "385f91374ca780ef": "New worktrees get a branch like z3code/4a1b2c3d.",
   "d6f4fc131b68cf58": "Reset branch prefix to default",
   "74676ac4a7cd9524": "Branch prefix",
   "254a0df29d26ca17": "Mixed",
@@ -8043,11 +8041,9 @@
   "9ccdc3db777ed5db": ["Edit shortcut for ", ["command"], ": ", ["shortcut"]],
   "5cc061b32f25fe0a": "Unassigned",
   "c1f33b0ddc018b02": ["Shortcut for ", ["command"]],
-  "a7fa3bb3284419c4": "Unassigned",
   "4f66e4567e415898": ["Actions for ", ["command"]],
   "22b278ad1eb4db99": "Edit condition…",
   "d5c70a1cfaa5abc5": "Unassign",
-  "165171c5dd2fd670": "Clear shortcut",
   "89da12a8eaf7b246": ["Edit when clause for ", ["command"]],
   "23cc5aaa9124554a": "Command",
   "a0fc44bac27fef26": "Search",
@@ -8062,7 +8058,6 @@
   "f8c163a469780599": "The keybinding was not removed.",
   "0d1271defa812dae": "Open keybindings.json",
   "28f13cd88751c485": "Add keybinding",
-  "e4de8bb28bc3d5c1": "Connect a workstation to change keybindings.",
   "d2579ef5c9a5da83": "This connection can view keybindings but cannot change them.",
   "bad3b6a8278db987": "No keybindings match your search.",
   "064269236104cec5": "z3code does not know this condition. You can save it, but it may never match.",
@@ -8265,16 +8260,6 @@
   "a80e98620b8520ba": "Own license",
   "854877f0d9daa54e": ["View project source for ", ["name"]],
   "4fa0e35cea153c02": "Project source",
-  "cf7bbed8d8092cac": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " notices"],
-        "other": [["count"], " notices"]
-      }
-    ]
-  ],
   "835d9da2ac7f5b02": [["filtered"], " of ", ["total"]],
   "5446e5374cd0f737": "Search open-source licenses",
   "e9eacd84866775f5": "Search licenses",
@@ -8777,7 +8762,6 @@
   "2c0d89f6f8eabe13": "Choose All projects above to see the others.",
   "077259073ec2e2e7": "No scheduled tasks yet",
   "0bbc0df8c08ac2e7": "An agent can run a prompt every morning, once on a set date, or whenever a webhook is called.",
-  "d416e2f05b26c9e4": ["Reconnect ", ["label"], " to see its scheduled tasks"],
   "3a416b3d9e32aa9d": "This connection can view scheduled tasks but cannot change them.",
   "cb7082b43eca91e3": "Loading scheduled tasks…",
   "8b2e693256edb036": "Webhook URL copied",
@@ -9108,7 +9092,6 @@
   "57f49234792f5ab8": "Continue threads after restarts",
   "786cf46a0c226dc5": "Background activity",
   "ed2b58aa84b4ca1c": "Keep awake while agents work",
-  "cdc4bd4153a3c440": "New thread mode",
   "40bd3f35b245e2d4": "Unpin confirmation",
   "266a7726c03920f2": "Archive confirmation",
   "ce96b983f10b7034": "Terminal close confirmation",
@@ -9212,7 +9195,6 @@
   "191fbce0f977ee6b": "App",
   "3564256c3ab19a86": "Check your agents and import projects.",
   "b8691fda1b1d5047": "Restore…",
-  "bd65f87ce4019567": "Connect a workstation to choose a model.",
   "1f76720f55381ddd": "No provider can generate text.",
   "99ceba64591c9257": "View diagnostics",
   "eb576a5feda7b535": "Open",
@@ -10483,5 +10465,24 @@
   "3d82e47755a19e14": ["Remove ", ["name"], "?"],
   "11b5c8cecd020f4a": "Remove",
   "5a5f425a01bddbb0": "This connection cannot see the tools on this workstation.",
-  "cfdcd08be1c00ea1": "Pair this device again with permission to manage providers."
+  "cfdcd08be1c00ea1": "Pair this device again with permission to manage providers.",
+  "a849e8a0e40baaa9": "It is switched off here.",
+  "96a3b42d5bb34794": ["New worktrees get a branch like ", ["branch"], "."],
+  "6c4a46506f8fd40c": "Discard your changes?",
+  "b09c586150a405b9": ["Cancel changes to ", ["command"]],
+  "86f7e91122095bfc": "Remove",
+  "59386a262079fb1e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " notice"],
+        "other": [["count"], " notices"]
+      }
+    ]
+  ],
+  "3b51692bbcf23048": [["environment"], " is not connected"],
+  "d7fc8d7cc0ffe0a2": ["Connecting to ", ["environment"], "…"],
+  "402705e177545956": "Import theme…",
+  "819c1ed3d5d243db": "Delete old files"
 }

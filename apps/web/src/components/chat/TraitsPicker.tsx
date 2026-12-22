@@ -24,7 +24,7 @@ import {
   resolveSelectableModel,
 } from "@t3tools/shared/model";
 import { msg, T, useMessages, type Msg } from "gt-react";
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import { GaugeIcon } from "lucide-react";
 import {
   Menu,
@@ -305,6 +305,8 @@ export interface TraitsMenuContentProps {
   allowPromptInjectedEffort?: boolean;
   includePlanAgent?: boolean | undefined;
   triggerClassName?: string;
+  /** Shown at the end of the trigger. */
+  triggerSuffix?: ReactNode;
 }
 
 export type TraitsSelectionInput = TraitsMenuContentProps & TraitsPersistence;
@@ -322,6 +324,7 @@ export function useTraitsSelection({
   allowPromptInjectedEffort = true,
   includePlanAgent,
   triggerClassName: _triggerClassName,
+  triggerSuffix: _triggerSuffix,
   ...persistence
 }: TraitsSelectionInput) {
   const modelSelection =
@@ -579,6 +582,7 @@ export const TraitsPicker = memo(function TraitsPicker({
             <span data-composer-control-label>{triggerLabel}</span>
           </>
         )}
+        {props.triggerSuffix}
       </SharedTooltipTrigger>
       <MenuPopup align="start">
         <TraitsMenuContent {...props} />

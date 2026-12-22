@@ -233,6 +233,25 @@ describe("KeybindingsSettings.logic", () => {
     });
   });
 
+  it("tells a changed default from an extra shortcut for the same command", () => {
+    const row = (custom: Parameters<typeof compileResolvedKeybindingsConfig>[0], key: string) =>
+      buildKeybindingRows(compileResolvedKeybindingsConfig(custom), "Linux x86_64").find(
+        (candidate) => candidate.key === key,
+      );
+    expect(row([{ command: "sidebar.toggle", key: "mod+j" }], "mod+j")).toMatchObject({
+      replacesDefault: true,
+    });
+    expect(
+      row(
+        [
+          { command: "sidebar.toggle", key: "mod+b" },
+          { command: "sidebar.toggle", key: "mod+j" },
+        ],
+        "mod+j",
+      ),
+    ).toMatchObject({ replacesDefault: false });
+  });
+
   it("stays quiet about defaults that share a key until one of them changes", () => {
     const rows = buildKeybindingRows(DEFAULT_RESOLVED_KEYBINDINGS, "MacIntel");
     expect(rows.flatMap((row) => row.conflicts)).toEqual([]);

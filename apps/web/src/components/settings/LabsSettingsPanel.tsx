@@ -119,13 +119,13 @@ function PromptSuggestionsRow() {
 /** Shows only when every workstation in scope is a Mac, since only macOS servers honor it. */
 function FastWorktreeCheckoutRow() {
   const searchableSetting = useSearchableSetting();
-  const { connectedEnvironments } = useSettingsScope();
+  const { settingsEnvironments } = useSettingsScope();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const gt = useGT();
   if (
-    connectedEnvironments.length === 0 ||
-    connectedEnvironments.some(
+    settingsEnvironments.length === 0 ||
+    settingsEnvironments.some(
       (environment) =>
         environment.serverConfig?.environment.capabilities.fastWorktreeCheckout !== true,
     )
@@ -148,5 +148,3 @@ function FastWorktreeCheckoutRow() {
     />
   );
 }
-
-/** Shows only when every workstation in scope honors it; older servers drop the setting. */

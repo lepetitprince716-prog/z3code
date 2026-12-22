@@ -14,6 +14,10 @@ import { AppRouteModal, AppRouteModalClose } from "../components/AppRouteModal";
 import { LeavingSettingsPage } from "../components/settings/LeavingSettingsPage";
 import { SettingsEmpty } from "../components/settings/SettingsEmpty";
 import { SettingsGroup } from "../components/settings/SettingsGroup";
+import {
+  SettingsOfflineNotice,
+  useSettingsConnecting,
+} from "../components/settings/SettingsOfflineNotice";
 import { SettingsPageFrame } from "../components/settings/SettingsPageHeader";
 import { SettingsSidebarNav } from "../components/settings/SettingsSidebarNav";
 import {
@@ -47,8 +51,30 @@ import {
 
 const SETTINGS_WIDE_QUERY = "(min-width: 768px)";
 
-function SettingsScopeBoundary({ pathname, children }: { pathname: string; children: ReactNode }) {
-  const { scope, connectedEnvironments } = useSettingsScope();
+/** Pages of plain settings, which show their last known values while a workstation is away. */
+const SETTINGS_KEPT_OFFLINE: ReadonlySet<string> = new Set([
+  "/settings/threads",
+  "/settings/worktrees",
+  "/settings/keybindings",
+  "/settings/maintenance",
+  "/settings/labs",
+]);
+
+function SettingsScopeBoundary({
+  pathname,
+  connecting,
+  children,
+}: {
+  pathname: string;
+  connecting: boolean;
+  children: ReactNode;
+}) {
+  const {
+    scope,
+    environments: scopeEnvironments,
+    connectedEnvironments,
+    settingsEnvironments,
+  } = useSettingsScope();
   const { environments } = useEnvironments();
   const gt = useGT();
   const m = useMessages();
@@ -111,18 +137,21 @@ function SettingsScopeBoundary({ pathname, children }: { pathname: string; child
         </SettingsGroup>
       </SettingsPageContainer>
     );
-  if (scope.kind === "environment" && connectedEnvironments.length === 0) {
-    return (
-      <SettingsPageContainer>
-        <SettingsGroup>
-          <SettingsEmpty
-            title={gt`Reconnect ${{ workstation: scope.label }} to change its settings.`}
-          />
-        </SettingsGroup>
-      </SettingsPageContainer>
-    );
-  }
-  return children;
+  const isOffline = connectedEnvironments.length === 0;
+  const showsPage =
+    !isOffline || (SETTINGS_KEPT_OFFLINE.has(pathname) && settingsEnvironments.length > 0);
+  return (
+    <>
+      {isOffline ? (
+        <SettingsOfflineNotice
+          environments={scopeEnvironments}
+          connecting={connecting}
+          quiet={showsPage}
+        />
+      ) : null}
+      {showsPage ? children : null}
+    </>
+  );
 }
 
 function SettingsContentLayout() {
@@ -130,7 +159,9 @@ function SettingsContentLayout() {
   const contentArea = workspaceAreaProps("settings", 1, gt`Settings content`);
   const navPathname = useLocation({ select: (location) => location.pathname });
   const pathname = useRenderedSettingsPathname();
-  const { search, environment } = useSettingsScope();
+  const { search, environment, environments } = useSettingsScope();
+  // Lives here so that moving between pages does not start the wait over.
+  const connecting = useSettingsConnecting(environments);
   const contentScopeKey =
     pathname === "/settings/diagnostics" ||
     pathname === "/settings/network" ||
@@ -181,7 +212,7 @@ function SettingsContentLayout() {
           ) : (
             <SettingsPageFrame pathname={pathname} close={<AppRouteModalClose />}>
               <div key={contentScopeKey} className="flex min-h-0 flex-1 flex-col">
-                <SettingsScopeBoundary pathname={pathname}>
+                <SettingsScopeBoundary pathname={pathname} connecting={connecting}>
                   <Outlet />
                 </SettingsScopeBoundary>
               </div>

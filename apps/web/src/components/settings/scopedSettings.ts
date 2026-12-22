@@ -136,11 +136,16 @@ export function selectScopedSettingsEnvironments<T extends ScopedSettingsEnviron
     selectedIds.has(environment.environmentId),
   );
   const connectedEnvironments = environments.filter(isConnectedWithConfig);
+  // While none is connected, a page keeps showing what it last read.
+  const settingsEnvironments =
+    connectedEnvironments.length > 0
+      ? connectedEnvironments
+      : environments.filter(({ serverConfig }) => serverConfig !== null);
   const environment =
     connectedEnvironments.find((candidate) => candidate.environmentId === primaryEnvironmentId) ??
     connectedEnvironments[0] ??
     null;
-  return { environments, connectedEnvironments, environment };
+  return { environments, connectedEnvironments, settingsEnvironments, environment };
 }
 
 export interface ScopedSettingsTarget {
