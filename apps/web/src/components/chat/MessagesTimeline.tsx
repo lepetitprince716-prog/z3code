@@ -174,6 +174,9 @@ const TIMELINE_LIST_HEADER = <div className="h-3 sm:h-4" />;
 const TIMELINE_LIST_FADE_HEADER = (
   <div className="h-[var(--workspace-titlebar-scroll-fade-height)]" />
 );
+// Mostly empty room for the composer. Hidden, its moves are not layout shifts to the browser; what
+// it holds makes itself visible.
+const TIMELINE_LIST_FOOTER_STYLE = { visibility: "hidden" } as const;
 function TimelineListFooter({
   composerInset,
   onGrow,
@@ -198,8 +201,7 @@ function TimelineListFooter({
     });
   }, [onGrow]);
   return (
-    // Invisible, so the browser does not count this empty space moving as a layout shift.
-    <div className="invisible">
+    <div>
       <div ref={contentRef} className="visible">
         {children}
       </div>
@@ -1631,6 +1633,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
               )}
               ListHeaderComponent={listHeader}
               ListFooterComponent={timelineListFooter}
+              ListFooterComponentStyle={TIMELINE_LIST_FOOTER_STYLE}
             />
             <TurnFoldMotion
               listRef={listRef}
