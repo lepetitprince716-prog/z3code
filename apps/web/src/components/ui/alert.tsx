@@ -4,7 +4,7 @@ import type * as React from "react";
 
 import { cn } from "~/lib/utils";
 
-const alertVariants = cva("relative rounded-xl border px-3.5 py-3 text-card-foreground text-sm", {
+const alertVariants = cva("relative rounded-xl px-3 py-2.5 text-foreground text-sm", {
   defaultVariants: {
     size: "default",
     surface: "default",
@@ -13,22 +13,20 @@ const alertVariants = cva("relative rounded-xl border px-3.5 py-3 text-card-fore
   variants: {
     size: {
       default: "",
-      compact: "px-3 py-2 text-xs [&_[data-slot=alert-description]]:gap-2",
+      compact: "py-2 text-xs",
     },
     surface: {
       default: "",
-      glass: "alert-glass",
+      // Over the conversation the tone needs a solid base and an edge.
+      glass: "alert-glass border border-border",
     },
     variant: {
-      default: "bg-transparent dark:bg-input/32 [&_svg]:text-muted-foreground",
-      sidebar:
-        "rounded-lg border-sidebar-border bg-sidebar-control-surface px-2 py-1.5 text-[11px] leading-4 [&_[data-slot=alert-description]]:block [&_[data-slot=alert-description]]:text-sidebar-muted-foreground",
-      error:
-        "border-error/32 bg-error-surface text-error-foreground [&_[data-slot=alert-description]]:text-error-foreground/80 [&_svg]:text-error",
-      info: "border-info/32 bg-info/4 [&_svg]:text-info",
-      success: "border-success/32 bg-success/4 [&_svg]:text-success",
-      warning:
-        "border-warning/32 bg-warning-surface text-warning-foreground [&_[data-slot=alert-description]]:text-warning-foreground/80 [&_svg]:text-warning",
+      default: "bg-muted [&_[data-slot=alert-icon]]:text-icon-muted",
+      sidebar: "rounded-lg bg-sidebar-control-surface px-2 py-1.5 text-2xs leading-4",
+      error: "bg-error-surface [&_[data-slot=alert-icon]]:text-error",
+      info: "bg-info/9 [&_[data-slot=alert-icon]]:text-info",
+      success: "bg-success/9 [&_[data-slot=alert-icon]]:text-success",
+      warning: "bg-warning-surface [&_[data-slot=alert-icon]]:text-warning",
     },
   },
 });
@@ -100,23 +98,17 @@ function Alert({
             "min-h-7 pt-1 sm:min-h-6 sm:pt-0.5",
         )}
       >
-        {icon.length > 0 && (
-          <div
-            className={cn(
-              "flex shrink-0 items-center justify-center",
-              controlAlignment === "first-line"
-                ? "h-lh w-4 [&>svg]:size-4"
-                : "size-4 [&>svg]:size-full",
-            )}
-          >
-            {icon}
-          </div>
-        )}
-        {content.length > 0 && (
-          <div className="flex min-w-0 grow basis-[min(10rem,calc(100%-1.5rem))] flex-col gap-0.5">
-            {content}
-          </div>
-        )}
+        <div className="flex min-w-0 grow basis-[min(12rem,100%)] items-start gap-2">
+          {icon.length > 0 && (
+            <div
+              className="flex h-lh w-4 shrink-0 items-center justify-center [&>svg]:size-4"
+              data-slot="alert-icon"
+            >
+              {icon}
+            </div>
+          )}
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">{content}</div>
+        </div>
         {action.length > 0 && (
           <div
             className={cn(
@@ -139,7 +131,7 @@ function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
 function AlertDescription({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
-      className={cn("flex flex-col gap-2.5 text-muted-foreground", className)}
+      className={cn("flex flex-col gap-2 text-muted-foreground", className)}
       data-slot="alert-description"
       {...props}
     />

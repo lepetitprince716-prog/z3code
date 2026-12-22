@@ -708,7 +708,7 @@ function TextGeneratorModelsDialog({
             <TextGeneratorModelList models={models} />
           )}
         </DialogPanel>
-        <DialogFooter variant="bare">
+        <DialogFooter>
           <Button
             variant="outline"
             aria-busy={refreshing}
