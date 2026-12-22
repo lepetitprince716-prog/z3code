@@ -479,16 +479,11 @@
     padding-bottom: env(safe-area-inset-bottom);
     --available-height: 75dvh;
 
+    opacity: 1 !important;
+    scale: none !important;
+
     &[data-starting-style],
     &[data-ending-style] {
-      opacity: 1;
-      scale: none;
-      translate: 0 100%;
-    }
-
-    @starting-style {
-      opacity: 1;
-      scale: none;
       translate: 0 100%;
     }
   }

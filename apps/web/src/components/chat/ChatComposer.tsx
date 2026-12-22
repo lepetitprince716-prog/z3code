@@ -3588,9 +3588,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           onPickFiles={addComposerAttachmentsAndFocus}
         />
       ) : null}
-      <ComposerSurface.Card
-        data-chat-composer-main-surface="true"
-      >
+      <ComposerSurface.Card data-chat-composer-main-surface="true">
         <div
           ref={composerSurfaceRef}
           data-chat-composer-surface="true"
