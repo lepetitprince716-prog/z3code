@@ -6,6 +6,7 @@ import { useState } from "react";
 import { page, userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import "~/index.css";
 import { render } from "../../../test/render";
 import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
 
@@ -104,6 +105,31 @@ describe("AddEnvironmentDialog", () => {
     await expect.element(page.getByText(original)).not.toBeInTheDocument();
     await userEvent.click(dialog.getByRole("button", { name: "Details" }));
     await expect.element(dialog.getByText(original)).toBeVisible();
+  });
+
+  it("submits on Enter and puts the cursor where something is missing or wrong", async () => {
+    mocks.connectPairing.mockClear();
+    mocks.connectPairing.mockResolvedValueOnce(
+      AsyncResult.failure(
+        Cause.fail(new ConnectionTransientError({ reason: "network", detail: "refused" })),
+      ),
+    );
+    await using _screen = await render(<Owner />);
+    await userEvent.click(page.getByRole("button", { name: "Add workstation" }));
+    const dialog = page.getByRole("dialog");
+    const address = dialog.getByLabelText("Pairing link or address");
+    const code = dialog.getByLabelText("Pairing code");
+
+    await userEvent.fill(address, "https://desk.example");
+    await userEvent.keyboard("{Enter}");
+    await expect.element(dialog.getByText("Enter a pairing code.")).toBeVisible();
+    await expect.element(code).toHaveFocus();
+    expect(mocks.connectPairing).not.toHaveBeenCalled();
+
+    await userEvent.fill(code, "abc");
+    await userEvent.keyboard("{Enter}");
+    await expect.element(dialog.getByText(/cannot reach that address/)).toBeVisible();
+    await expect.element(address).toHaveFocus();
   });
 
   it("consumes a pairing code once after reload and preserves the route and link choice", async () => {
