@@ -785,8 +785,8 @@ export function BranchToolbarBranchSelector({
       renderItem={renderPickerItem}
       getItemType={(item) => (item === createBranchItemValue ? "create-branch" : "branch")}
       popupProps={{
-        align: displayMode === "panel" ? "start" : "end",
-        side: displayMode === "panel" ? "bottom" : "top",
+        align: "start",
+        side: "bottom",
         className: cn("flex flex-col", displayMode === "panel" ? "w-(--anchor-width)" : "w-80"),
         ...(displayMode === "toolbar" ? composerFloatingLayerProps : {}),
       }}

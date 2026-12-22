@@ -551,7 +551,11 @@ export function ComposerEffortColumn(props: { traits: TraitsSelectionInput | nul
     >
       {visibility.modelIsUnavailable ? null : (
         <div className={cn(COLUMN_LABEL, "px-3")}>
-          {effort?.descriptor.label ?? gt({ context: "heading for model options" })`Options`}
+          {effort === null
+            ? gt({ context: "heading for model options" })`Options`
+            : effort.descriptor.label === "Reasoning"
+              ? gt`Reasoning effort`
+              : effort.descriptor.label}
         </div>
       )}
       <div
