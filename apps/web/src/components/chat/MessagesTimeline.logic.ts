@@ -2515,7 +2515,8 @@ export function deriveMessagesTimelineRows(
     input.latestRun?.startedAt != null;
   const setupOwnsWorkingSlot =
     !setupHandedOff &&
-    (input.worktreeSetup?.phase === "running" || input.worktreeSetup?.phase === "done");
+    (input.worktreeSetup?.phase === "running" ||
+      (input.worktreeSetup?.phase === "done" && input.latestRun?.completedAt == null));
   // A working row carries running background setup as a chip, so the card shows only without one.
   const workingRowCarriesSetup =
     nextRows.some((row) => row.kind === "working") ||

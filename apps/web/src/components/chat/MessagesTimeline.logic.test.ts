@@ -2993,6 +2993,26 @@ it("keeps the working header in place across worktree setup handoff", () => {
       streaming: false,
     },
   } as const;
+  // The agent never started: nothing counts time under a turn that has already failed.
+  const neverStarted = deriveMessagesTimelineRows({
+    timelineEntries: [userEntry],
+    latestRun: {
+      runId: "turn-1" as never,
+      status: "failed",
+      startedAt: null,
+      completedAt: "2026-01-01T00:00:12Z",
+    },
+    isWorking: false,
+    turnDiffSummaries: [],
+    supportsConversationRollback: false,
+    worktreeSetup: {
+      ...asyncSnapshot,
+      phase: "done",
+      stages: [{ ...stage("setup-script", "done"), status: "failed" }, stage("agent", "done")],
+    },
+  });
+  expect(neverStarted.map((row) => row.kind)).toEqual(["message", "worktree-setup"]);
+
   const settledSetupRows = (endedAt: string) =>
     deriveMessagesTimelineRows({
       timelineEntries: [userEntry, assistantEntry, followUpEntry, followUpReply],
