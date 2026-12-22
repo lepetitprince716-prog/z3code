@@ -187,7 +187,7 @@ function AccountLimit({
         render={<button type="button" />}
         className={cn(
           ROW_CLASS,
-          "rounded-lg px-2 outline-none transition-colors duration-120 hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-accent max-sm:h-10",
+          "rounded-lg px-2 outline-none transition-colors duration-120 hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-accent pointer-coarse:h-10 max-sm:h-10",
         )}
       >
         <LimitCells

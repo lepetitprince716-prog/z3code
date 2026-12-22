@@ -17,7 +17,7 @@ function Radio({ className, ...props }: RadioPrimitive.Root.Props) {
   return (
     <RadioPrimitive.Root
       className={cn(
-        "focus-ring relative inline-flex size-4.5 shrink-0 items-center justify-center rounded-full border border-foreground/45 transition-colors pointer-coarse:after:absolute pointer-coarse:after:-inset-3 focus-visible:inset-shadow-[0_0_0_2px_var(--background)] aria-invalid:border-destructive data-checked:border-primary data-checked:bg-primary data-disabled:opacity-64 sm:size-4",
+        "focus-ring relative inline-flex size-4.5 shrink-0 items-center justify-center rounded-full border border-foreground/55 transition-colors pointer-coarse:after:absolute pointer-coarse:after:-inset-3 focus-visible:inset-shadow-[0_0_0_2px_var(--background)] aria-invalid:border-destructive data-checked:border-primary data-checked:bg-primary data-disabled:opacity-64 sm:size-4",
         className,
       )}
       data-slot="radio"

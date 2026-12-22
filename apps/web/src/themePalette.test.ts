@@ -24,10 +24,10 @@ import {
   CUSTOM_THEMES_STORAGE_KEY,
   createVividThemeColors,
   themeColorToHex,
+  themeDerivedVariables,
   toCanonicalThemeColor,
   THEME_FILE_VERSION,
   themeIdFromName,
-  themeSignalVariables,
 } from "./themePalette";
 import { parseVsCodeThemeFile } from "./vscodeThemeImport";
 
@@ -146,7 +146,7 @@ describe("theme files", () => {
     }
   });
 
-  it("shows attention, success and info readably on every theme's surfaces", () => {
+  const sampleThemes = () => {
     const vscode = (type: "dark" | "light", editor: string, sideBar: string) =>
       parseVsCodeThemeFile({
         name: `Mixed ${type}`,
@@ -158,7 +158,7 @@ describe("theme files", () => {
           "list.activeSelectionBackground": "#80808040",
         },
       });
-    const themes = [
+    return [
       ...[T3_CHAT_THEME, GROVE_THEME, OCEAN_THEME, EMBER_THEME, IRIS_THEME].flatMap((theme) =>
         (["light", "dark"] as const).map((mode) => getThemeColorsForMode(theme, mode)!),
       ),
@@ -169,8 +169,92 @@ describe("theme files", () => {
       vscode("dark", "#2e3440", "#3b4252").colors,
       createVividThemeColors("light", "#ffd7a8", "#e0561b"),
     ];
-    for (const colors of themes) {
-      const signals = themeSignalVariables(colors);
+  };
+
+  it("keeps quiet text and status colours readable on every surface a theme names", () => {
+    const quietTheme = parseThemeFile({
+      version: THEME_FILE_VERSION,
+      name: "Quiet",
+      appearance: "dark",
+      canvas: "#1a1b26",
+      accent: "#7aa2f7",
+      colors: { mutedForeground: "#3b4261", secondaryLabel: "#3b4261", error: "#4a1220" },
+    });
+    for (const colors of [...sampleThemes(), quietTheme.colors]) {
+      const derived = themeDerivedVariables(colors);
+      for (const [prefix, text, surfaces] of [
+        [
+          "--app-theme-",
+          colors.text,
+          [
+            colors.canvas,
+            colors.surface,
+            colors.surfaceRaised,
+            colors.surfaceOverlay,
+            colors.muted,
+            colors.secondary,
+            colors.accentSurface,
+            colors.toolbarControl,
+          ],
+        ],
+        [
+          "--app-theme-sidebar-",
+          colors.sidebarForeground,
+          [
+            colors.sidebar,
+            colors.sidebarRowHover,
+            colors.sidebarRowActive,
+            colors.sidebarRowSelected,
+            colors.sidebarControlSurface,
+          ],
+        ],
+      ] as const) {
+        const strength = (color: string) => contrastRatio(color, surfaces[0]);
+        const third = derived[`${prefix}secondary-label`]!;
+        const second = derived[`${prefix}muted-foreground`]!;
+        expect(strength(second)).toBeGreaterThan(strength(third) * 1.1);
+        expect(strength(text)).toBeGreaterThan(strength(second) * 1.1);
+        for (const surface of surfaces.filter((value) => contrastRatio(text, value) > 7.1)) {
+          for (const role of [
+            "secondary-label",
+            "icon-muted",
+            "placeholder",
+            "muted-foreground",
+            "error-foreground",
+            "warning-foreground",
+          ]) {
+            expect(contrastRatio(derived[`${prefix}${role}`]!, surface)).toBeGreaterThanOrEqual(
+              4.5,
+            );
+          }
+          for (const role of ["error", "warning", "focus"]) {
+            expect(contrastRatio(derived[`${prefix}${role}`]!, surface)).toBeGreaterThanOrEqual(3);
+          }
+        }
+      }
+    }
+  });
+
+  it("leaves a color that already reads as the theme wrote it", () => {
+    const light = getStandardThemeColors("light");
+    const derived = themeDerivedVariables(light);
+    expect(derived["--app-theme-muted-foreground"]).toBe(light.mutedForeground);
+    expect(derived["--app-theme-secondary-label"]).toBe(light.secondaryLabel);
+    expect(derived["--app-theme-sidebar-muted-foreground"]).toBe(light.sidebarMutedForeground);
+    expect(derived["--app-theme-error"]).toBe(light.error);
+    expect(derived["--app-theme-error-foreground"]).toBe(light.errorForeground);
+  });
+
+  it("keeps the tone of a group one quiet step from the page in every light theme", () => {
+    for (const theme of [T3_CHAT_THEME, GROVE_THEME, OCEAN_THEME, EMBER_THEME, IRIS_THEME]) {
+      const light = getThemeColorsForMode(theme, "light")!;
+      expect(contrastRatio(light.muted, light.canvas)).toBeLessThan(1.15);
+    }
+  });
+
+  it("shows attention, success and info readably on every theme's surfaces", () => {
+    for (const colors of sampleThemes()) {
+      const signals = themeDerivedVariables(colors);
       for (const [prefix, surfaces] of [
         ["--app-theme-", [colors.canvas, colors.surface, colors.surfaceOverlay]],
         ["--app-theme-sidebar-", [colors.sidebar]],
@@ -223,7 +307,7 @@ describe("theme files", () => {
       for (const [role, token] of Object.entries(tokens)) {
         expect([role, asHex(colors[role as keyof typeof tokens])]).toEqual([role, painted(token)]);
       }
-      const signals = themeSignalVariables(colors);
+      const signals = themeDerivedVariables(colors);
       for (const signal of ["attention", "success", "info"]) {
         for (const name of [signal, `${signal}-foreground`]) {
           expect([name, signals[`--app-theme-${name}`]]).toEqual([name, painted(name)]);

@@ -166,14 +166,14 @@ function ComboboxPopup({
         alignOffset={alignOffset}
         anchor={anchor}
         collisionAvoidance={collisionAvoidance}
-        className="popup-sheet-positioner z-[130] select-none sm:data-anchor-hidden:pointer-events-none sm:data-anchor-hidden:opacity-0"
+        className="popup-sheet-positioner z-[130] select-none data-anchor-hidden:pointer-events-none data-anchor-hidden:opacity-0"
         data-slot="combobox-positioner"
         side={side}
         sideOffset={sideOffset}
       >
         <ComboboxPrimitive.Popup
           className={cn(
-            "popup-motion popup-sheet dropdown-glass relative flex max-h-(--available-height) min-w-(--anchor-width) max-w-(--available-width) origin-(--transform-origin) flex-col overflow-hidden rounded-xl text-popover-foreground shadow-popup sm:max-h-[min(var(--available-height),23rem)]",
+            "popup-motion popup-sheet dropdown-glass relative flex max-h-[min(var(--available-height),23rem)] min-w-(--anchor-width) max-w-(--available-width) origin-(--transform-origin) flex-col overflow-hidden rounded-xl text-popover-foreground shadow-popup phone:max-h-(--available-height)",
             // Drag hit-testing ignores z-index; items over a drag region would swallow clicks.
             "[-webkit-app-region:no-drag]",
             className,
@@ -200,7 +200,7 @@ function ComboboxItem({
   return (
     <ComboboxPrimitive.Item
       className={cn(
-        "flex min-h-10 cursor-pointer items-center rounded-lg px-2 py-1 text-sm outline-none data-disabled:pointer-events-none data-disabled:opacity-64 data-highlighted:text-accent-foreground sm:min-h-7 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "flex min-h-7 cursor-pointer items-center rounded-lg px-2 py-1 text-sm outline-none data-disabled:pointer-events-none data-disabled:opacity-64 data-highlighted:text-accent-foreground pointer-coarse:min-h-10 phone:min-h-10 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         selectedFill
           ? "data-highlighted:bg-(--contrast-command-highlight) data-selected:not-data-highlighted:bg-accent"
           : "data-highlighted:bg-accent",

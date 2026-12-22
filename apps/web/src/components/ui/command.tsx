@@ -45,6 +45,7 @@ function CommandDialogPortal(props: CommandDialogPrimitive.Portal.Props) {
 function CommandDialogBackdrop({ className, ...props }: CommandDialogPrimitive.Backdrop.Props) {
   return (
     <CommandDialogPrimitive.Backdrop
+      forceRender
       className={cn(DIALOG_BACKDROP_CLASS, "data-ending-style:pointer-events-none", className)}
       data-slot="command-dialog-backdrop"
       {...props}
@@ -281,7 +282,7 @@ function CommandItem({
   return (
     <AutocompleteItem
       className={cn(
-        "min-h-11 sm:min-h-9",
+        "min-h-9 pointer-coarse:min-h-11 phone:min-h-11",
         // The palette tracks its own row, so the primitive's highlight stays out of it.
         active === undefined
           ? "data-selected:not-data-highlighted:bg-accent"

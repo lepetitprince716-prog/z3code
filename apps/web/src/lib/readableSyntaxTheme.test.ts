@@ -20,7 +20,10 @@ const PIERRE_LIGHT_FAINT = ["#d5a910", "#08c0ef", "#d5901c", "#1ca1c7", "#199f43
 // Light code surfaces: the code background, added and deleted lines, and changed words on each.
 const LIGHT_CODE_SURFACES = ["#f7f7f8", "#ecf9f4", "#fef0f0", "#ccecdf", "#f8d3d4"];
 
-it("keeps dark syntax readable on both the editor and the raised code surface", async () => {
+// The raised surface of the default theme, and the lightest and most tinted dark code backgrounds.
+const DARK_CODE_SURFACES = ["#18191c", "#1d1e22", "#28342e", "#362b27", "#252e38", "#2a2736"];
+
+it("keeps dark syntax readable on the code surface of every bundled theme", async () => {
   const { zed } = await getResolvedOrResolveTheme(READABLE_DARK_THEME_NAME, "highlights");
   const syntax = zed!.style.syntax!;
   expect(syntax.punctuation).toBeDefined();
@@ -28,7 +31,7 @@ it("keeps dark syntax readable on both the editor and the raised code surface", 
   for (const style of Object.values(syntax)) {
     const color = typeof style === "string" ? style : style.color;
     if (!color) continue;
-    for (const surface of ["#18191c", "#1d1e22"]) {
+    for (const surface of DARK_CODE_SURFACES) {
       expect(contrast(surface, color)).toBeGreaterThanOrEqual(4.5);
     }
   }

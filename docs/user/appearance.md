@@ -10,6 +10,8 @@ Customize z3code's theme, light/dark appearance, fonts, math rendering, motion, 
 
 z3code comes with six themes: z3code, Rose, Grove, Ocean, Ember and Iris. Each has a light and a dark version. The colors for "waiting for you", success and information adjust to the theme you choose, so they stay readable on any background.
 
+The same goes for quiet text such as times and descriptions: where a theme's color would be too faint on one of its surfaces, z3code shows it slightly lighter or darker. The saved theme keeps the color you chose.
+
 ## Fonts
 
 z3code brings its own fonts, Geist for text and Geist Mono for code, and uses the operating system's font for Chinese. Nothing is downloaded.

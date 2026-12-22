@@ -631,8 +631,7 @@ function RightPanelTab(
       className={cn(
         panelTabClassName(props.active),
         "relative isolate",
-        props.selected &&
-          "bg-primary/15 text-foreground ring-1 ring-inset ring-primary/50 hover:bg-primary/20",
+        props.selected && "bg-accent text-foreground ring-1 ring-inset ring-primary",
         props.selected &&
           !isDragging &&
           "in-data-dragging-selection:relative in-data-dragging-selection:z-10 in-data-dragging-selection:transform-(--selected-tab-drag-transform)! in-data-dragging-selection:transition-none!",

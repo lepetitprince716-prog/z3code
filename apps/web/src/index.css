@@ -143,15 +143,11 @@
   /* Conversation text, one step above the interface around it. */
   --text-prose: 0.9375rem;
   --text-prose--line-height: 1.65;
-  /* Two steps below Tailwind's text-xs (12px) for dense UI: metadata rows,
-     badges, counters, keyboard hints and diagnostics tables. 2xs is 11px, the
-     smallest size for text someone reads; 3xs is 10px. Registered with
-     tailwind-merge in lib/utils.ts so cn() treats them as font sizes, not
-     colours. */
+  /* The smallest size, one step below Tailwind's text-xs (12px), for dense UI: metadata rows,
+     badges, counters, keyboard hints and diagnostics tables. Registered with tailwind-merge in
+     lib/utils.ts so cn() treats it as a font size, not a colour. */
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: calc(1 / 0.6875);
-  --text-3xs: 0.625rem;
-  --text-3xs--line-height: calc(0.875 / 0.625);
   /* The decelerating curve for surfaces that slide or pop in (composer context, pills). */
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   /* The composer's elevation: a soft drop pulled in under the surface, shared
@@ -460,23 +456,29 @@
 
 /* A menu on a phone is a sheet on the bottom edge. Positioners place themselves inline. */
 @utility popup-sheet-positioner {
-  @media (width < 40rem) {
+  @variant phone {
     position: fixed !important;
     inset: auto 0 0 0 !important;
     width: 100% !important;
     max-width: none !important;
     transform: none !important;
+
+    /* The sheet stands on its own, so it stays when the control that opened it is gone. */
+    &[data-anchor-hidden] {
+      opacity: 1 !important;
+      pointer-events: auto !important;
+    }
   }
 }
 
 @utility popup-sheet {
-  @media (width < 40rem) {
+  @variant phone {
     width: 100% !important;
     min-width: 0 !important;
     max-width: none !important;
     border-width: 1px 0 0 !important;
     border-radius: 1rem 1rem 0 0 !important;
-    padding-bottom: env(safe-area-inset-bottom);
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     --available-height: 75dvh;
 
     opacity: 1 !important;
@@ -649,7 +651,17 @@
   }
 
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
+  }
+
+  /* The highlight lifts a menu row above the surface the quietest label is measured on. */
+  [data-highlighted] {
+    --contrast-secondary-label: var(--contrast-muted-foreground);
+  }
+
+  /* Whatever takes keyboard focus shows it, unless its component draws its own ring. */
+  :focus-visible {
+    outline: 2px solid var(--contrast-ring);
   }
   /* The app's 2px outlines stay inside controls at clipped and scrollport edges. */
   *,
@@ -1146,8 +1158,8 @@
 /* Theme files are expressed in app color roles and mapped to the existing
    semantic surface tokens here. Keep this block after the sidebar-version
    compatibility overrides so both navigation implementations receive the
-   same palette. Attention, success and info are solved from the theme's surfaces
-   rather than named by it. Provider and channel identity colors stay independent. */
+   same palette. Attention, success, info and the diff counts are solved from the
+   theme's surfaces rather than named by it. Provider and channel identity colors stay independent. */
 /* The non-empty marker adds enough specificity to outrank the generated root
    dark variant without reintroducing raw `.dark` selectors. */
 html[data-theme-id]:not([data-theme-id=""]) {
@@ -1189,7 +1201,7 @@ html[data-theme-id]:not([data-theme-id=""]) {
   --error-foreground: var(--app-theme-error-foreground);
   --tool-error-icon: var(--error-foreground);
   --error-surface: var(--app-theme-error-surface);
-  --destructive: var(--error);
+  --destructive: var(--error-foreground);
   --destructive-foreground: var(--error-foreground);
   --warning: var(--app-theme-warning);
   --warning-foreground: var(--app-theme-warning-foreground);
@@ -1362,10 +1374,6 @@ html[data-theme-id] :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblo
   background-color: transparent;
 }
 
-html[data-theme-id] :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock-header {
-  color: color-mix(in srgb, var(--code-foreground) 72%, transparent);
-}
-
 /* Rose renders inline code with its translucent secondary surface flattened over
    the light chat canvas. The raw muted and secondary tokens are substantially
    darker than those visible pixels. */
@@ -1378,7 +1386,7 @@ html[data-theme-id="t3-chat"] {
   }
 }
 
-html[data-theme-id] [data-app-sidebar] {
+html[data-theme-id] :is([data-app-sidebar], [data-sidebar-palette]) {
   --background: var(--app-theme-canvas);
   --foreground: var(--app-theme-text);
   --card: var(--app-theme-surface);
@@ -1386,8 +1394,18 @@ html[data-theme-id] [data-app-sidebar] {
   --accent: var(--app-theme-accent-surface);
   --accent-foreground: var(--app-theme-accent-surface-foreground);
   --muted: var(--app-theme-muted);
-  --muted-foreground: var(--app-theme-muted-foreground);
-  --secondary-label: var(--app-theme-secondary-label);
+  --muted-foreground: var(--app-theme-sidebar-muted-foreground);
+  --secondary-label: var(--app-theme-sidebar-secondary-label);
+  --icon-muted: var(--app-theme-sidebar-icon-muted);
+  --placeholder: var(--app-theme-sidebar-placeholder);
+  --ring: var(--app-theme-sidebar-focus);
+  --error: var(--app-theme-sidebar-error);
+  --error-foreground: var(--app-theme-sidebar-error-foreground);
+  --tool-error-icon: var(--error-foreground);
+  --destructive: var(--error-foreground);
+  --destructive-foreground: var(--error-foreground);
+  --warning: var(--app-theme-sidebar-warning);
+  --warning-foreground: var(--app-theme-sidebar-warning-foreground);
   --border: var(--app-theme-border);
   --input: var(--app-theme-input);
   --sidebar: var(--app-theme-sidebar);
@@ -1423,7 +1441,8 @@ html[data-theme-id="t3-chat"] [data-app-sidebar] {
 
 /* Recompute contrast wherever a subtree owns its own semantic color palette. */
 :root,
-[data-app-sidebar] {
+[data-app-sidebar],
+[data-sidebar-palette] {
   --contrast-toolbar-foreground: color-mix(
     in oklab,
     color-mix(
@@ -2098,7 +2117,7 @@ code,
 }
 
 :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock-header {
-  color: var(--muted-foreground);
+  color: var(--contrast-muted-foreground);
 }
 
 @property --code-end-fade {
@@ -2290,8 +2309,14 @@ code,
     var(--color-red-500),
     color-mix(in srgb, var(--color-red-500) 90%, var(--color-white))
   );
-  --diff-addition-foreground: light-dark(var(--color-emerald-700), var(--color-emerald-400));
-  --diff-deletion-foreground: light-dark(var(--color-red-700), var(--color-red-400));
+  --diff-addition-foreground: var(
+    --app-theme-diff-addition-foreground,
+    light-dark(var(--color-emerald-700), var(--color-emerald-400))
+  );
+  --diff-deletion-foreground: var(
+    --app-theme-diff-deletion-foreground,
+    light-dark(var(--color-red-700), var(--color-red-400))
+  );
 }
 
 /* Chat width setting. Comfortable keeps the default --chat-content-max-width,
@@ -2307,8 +2332,14 @@ code,
 :root[data-diff-color-scheme="blue-orange"] {
   --diff-addition: light-dark(var(--color-blue-600), var(--color-blue-400));
   --diff-deletion: light-dark(var(--color-orange-600), var(--color-orange-400));
-  --diff-addition-foreground: var(--diff-addition);
-  --diff-deletion-foreground: var(--diff-deletion);
+  --diff-addition-foreground: var(
+    --app-theme-diff-addition-alternate-foreground,
+    light-dark(var(--color-blue-700), var(--color-blue-400))
+  );
+  --diff-deletion-foreground: var(
+    --app-theme-diff-deletion-alternate-foreground,
+    light-dark(var(--color-orange-700), var(--color-orange-400))
+  );
 }
 
 .diff-render-surface diffs-container {
@@ -2394,8 +2425,7 @@ code,
 
 /* Markdown delimiters shown, as editable text, around styled text with the caret in it. */
 .composer-rich-marker {
-  color: var(--muted-foreground);
-  opacity: 0.75;
+  color: var(--contrast-secondary-label);
   font-weight: 400;
   font-style: normal;
   text-decoration: none;
@@ -2537,4 +2567,46 @@ code,
 
 .messages-timeline-scroll:focus-visible {
   outline: none;
+}
+
+/* The system's own colours replace every fill here, so a state shown by a fill alone needs an
+   outline, and anything that is only a fill (a dot, a bar, a swatch, a switch thumb) keeps its own. */
+@media (forced-colors: active) {
+  :root,
+  [data-app-sidebar],
+  [data-sidebar-palette] {
+    --background: Canvas !important;
+    --foreground: CanvasText !important;
+    --primary: Highlight !important;
+    --primary-foreground: HighlightText !important;
+  }
+
+  :is(span, div, i):empty,
+  [data-slot="radio-indicator"] {
+    forced-color-adjust: none;
+  }
+
+  :is(.group\/switch, [data-slot="checkbox"], [data-slot="radio"]):is(
+    [data-checked],
+    [data-indeterminate]
+  ) {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background-color: Highlight;
+  }
+
+  [data-highlighted],
+  [data-active-tab="true"],
+  :is([aria-selected="true"], [aria-pressed="true"]),
+  [aria-current]:not(li, [aria-current="false"]),
+  [data-active="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  /* Rings are shadows, which the system removes. */
+  :focus-visible:not([role="dialog"], [role="alertdialog"], [data-slot$="-popup"]) {
+    outline: 3px solid Highlight !important;
+    outline-offset: -3px;
+  }
 }

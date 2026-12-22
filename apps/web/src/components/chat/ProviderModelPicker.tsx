@@ -452,8 +452,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         {/* One size for every provider, model and search, so nothing moves under the pointer. */}
         <div
           className={cn(
-            "flex max-h-(--available-height) flex-col max-sm:h-[60dvh] sm:h-92 sm:max-w-[calc(100vw-1rem)]",
-            docked ? "sm:w-130" : "sm:w-90",
+            "flex max-h-(--available-height) flex-col h-92 max-w-[calc(100vw-1rem)] phone:h-[max(60dvh,min(18rem,75dvh))] phone:max-w-none",
+            docked ? "w-130 phone:w-auto" : "w-90 phone:w-auto",
           )}
         >
           <DockedPickerContext

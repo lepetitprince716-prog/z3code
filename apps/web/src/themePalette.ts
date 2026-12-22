@@ -746,78 +746,153 @@ const SIGNALS = {
   success: { light: ["#23915a", "#1a7043"], dark: ["#3fb574", "#5cc98b"] },
   info: { light: ["#2f6bd0", "#2457a8"], dark: ["#6ea2f2", "#8ab4f8"] },
 } as const;
-const SIGNAL_MARK_CONTRAST = 3;
-const SIGNAL_TEXT_CONTRAST = 4.5;
+const DIFF_COUNTS = {
+  "diff-addition": { light: "#007a55", dark: "#00d492" },
+  "diff-deletion": { light: "#c10007", dark: "#ff6467" },
+  "diff-addition-alternate": { light: "#1447e6", dark: "#51a2ff" },
+  "diff-deletion-alternate": { light: "#ca3500", dark: "#ff8904" },
+} as const;
+const MARK_CONTRAST = 3;
+const TEXT_CONTRAST = 4.5;
 const SIGNAL_SURFACE_MIX = 0.14;
+/** How much stronger second-level text is than third-level text, as in the default theme. */
+const TEXT_LEVEL_STEP = { light: 1.14, dark: 1.25 } as const;
 
-export function themeSignalVariables(colors: ThemeColors): Readonly<Record<string, string>> {
+type ReadableNeed = readonly [surface: ThemeRgbColor, contrast: number];
+
+/**
+ * Colours solved from the surfaces of a theme, once for the page and once for the sidebar: the
+ * ones a theme never names, and its own quiet text and status colours wherever they would be too
+ * faint. Only lightness moves, and a colour that already reads stays as the theme wrote it.
+ */
+export function themeDerivedVariables(colors: ThemeColors): Readonly<Record<string, string>> {
   const variables: Record<string, string> = {};
-  const solve = (prefix: string, base: string, layers: readonly string[]) => {
+  const solve = (
+    prefix: string,
+    {
+      base,
+      raised,
+      filled,
+      text: textValue,
+      muted,
+    }: {
+      base: string;
+      /** Surfaces that also carry a status tint. */
+      raised: readonly string[];
+      filled: readonly string[];
+      text: string;
+      muted: string;
+    },
+  ) => {
     const canvas = parseThemeRgbColor(base, THEME_WHITE_FOREGROUND);
     const dark = themeRelativeLuminance(canvas) < 0.179;
-    const surfaces = [
-      canvas,
-      ...layers.map((layer) => {
-        const parsed = parseThemeColor(layer);
-        return parsed
-          ? mixThemeRgbColors(canvas, themeOklchToRgb(parsed.color), parsed.alpha)
-          : canvas;
-      }),
-    ].filter((surface) => themeRelativeLuminance(surface) < 0.179 === dark);
-    const onto = (value: string, against: readonly ThemeRgbColor[], minimum: number) =>
-      themeRgbToHexColor(
-        themeOklchToRgb(
-          solveOklchLightness(
-            themeRgbToOklch(parseThemeRgbColor(value, canvas)),
-            against,
-            minimum,
-            dark ? "lighter" : "darker",
-          ),
-        ),
+    const flat = (value: string) => {
+      const parsed = parseThemeColor(value);
+      return parsed
+        ? mixThemeRgbColors(canvas, themeOklchToRgb(parsed.color), parsed.alpha)
+        : canvas;
+    };
+    const alike = (layers: readonly string[]) =>
+      layers.map(flat).filter((surface) => themeRelativeLuminance(surface) < 0.179 === dark);
+    const cards = [canvas, ...alike(raised)];
+    const surfaces = [...cards, ...alike(filled)];
+    const onto = (value: string, needs: readonly ReadableNeed[]): string => {
+      const start = themeRgbToOklch(flat(value));
+      const solved = needs.reduce(
+        (color, [surface, contrast]) =>
+          solveOklchLightness(color, [surface], contrast, dark ? "lighter" : "darker"),
+        start,
       );
+      return solved.L === start.L ? value : themeRgbToHexColor(themeOklchToRgb(solved));
+    };
+    const all = (against: readonly ThemeRgbColor[], contrast: number): readonly ReadableNeed[] =>
+      against.map((surface) => [surface, contrast]);
+    const tinted = (mark: string) =>
+      cards.map((surface) => mixThemeRgbColors(surface, flat(mark), SIGNAL_SURFACE_MIX));
+    const setTone = (name: string, markBase: string, textBase: string) => {
+      const mark = onto(markBase, all(surfaces, MARK_CONTRAST));
+      variables[`${prefix}${name}`] = mark;
+      variables[`${prefix}${name}-foreground`] = onto(
+        textBase,
+        all([...surfaces, ...tinted(mark)], TEXT_CONTRAST),
+      );
+      return mark;
+    };
+
     for (const [signal, tones] of Object.entries(SIGNALS)) {
       const [markBase, textBase] = tones[dark ? "dark" : "light"];
-      const mark = onto(markBase, surfaces, SIGNAL_MARK_CONTRAST);
-      const markRgb = parseThemeRgbColor(mark, canvas);
-      const tinted = surfaces.map((surface) =>
-        mixThemeRgbColors(surface, markRgb, SIGNAL_SURFACE_MIX),
-      );
-      variables[`${prefix}${signal}`] = mark;
-      variables[`${prefix}${signal}-foreground`] = onto(
-        textBase,
-        [...surfaces, ...tinted],
-        SIGNAL_TEXT_CONTRAST,
-      );
+      const mark = setTone(signal, markBase, textBase);
       if (signal === "attention") {
         // Black or white always reaches it; ink and white come first as the calmer pair.
         const on = [THEME_INK, THEME_WHITE_FOREGROUND, THEME_BLACK_FOREGROUND].find(
-          (color) => themeContrastRatio(markRgb, color) >= SIGNAL_TEXT_CONTRAST,
+          (color) => themeContrastRatio(flat(mark), color) >= TEXT_CONTRAST,
         );
         variables[`${prefix}attention-on`] = themeRgbToHexColor(on ?? THEME_BLACK_FOREGROUND);
       }
     }
+    setTone("error", colors.error, colors.errorForeground);
+    setTone("warning", colors.warning, colors.warningForeground);
+    variables[`${prefix}focus`] = onto(colors.focus, all(surfaces, MARK_CONTRAST));
+
+    // A surface close to the theme's own text has no room for three readable levels. There the
+    // quiet ones go as far as they can and still be told apart.
+    const step = TEXT_LEVEL_STEP[dark ? "dark" : "light"];
+    const text = flat(textValue);
+    const quiet = surfaces.map((surface): ReadableNeed => [
+      surface,
+      Math.min(TEXT_CONTRAST, themeContrastRatio(text, surface) / step ** 2),
+    ]);
+    const third = onto(colors.secondaryLabel, quiet);
+    const thirdContrast = themeContrastRatio(flat(third), canvas);
+    const apart = Math.min(
+      thirdContrast * step,
+      Math.sqrt(thirdContrast * Math.max(thirdContrast, themeContrastRatio(text, canvas))),
+    );
+    variables[`${prefix}secondary-label`] = third;
+    variables[`${prefix}icon-muted`] = onto(colors.iconMuted, quiet);
+    variables[`${prefix}placeholder`] = onto(colors.placeholder, quiet);
+    variables[`${prefix}muted-foreground`] = onto(muted, [...quiet, [canvas, apart]]);
+    return (tones: { light: string; dark: string }) =>
+      onto(tones[dark ? "dark" : "light"], all(surfaces, TEXT_CONTRAST));
   };
-  solve("--app-theme-", colors.canvas, [
-    colors.surface,
-    colors.surfaceRaised,
-    colors.surfaceOverlay,
-  ]);
-  solve("--app-theme-sidebar-", colors.sidebar, [
-    colors.sidebarRowHover,
-    colors.sidebarRowActive,
-    colors.sidebarRowSelected,
-  ]);
+  const readableOnPage = solve("--app-theme-", {
+    base: colors.canvas,
+    raised: [colors.surface, colors.surfaceRaised, colors.surfaceOverlay],
+    filled: [
+      colors.muted,
+      colors.secondary,
+      colors.accentSurface,
+      colors.toolbarControl,
+      colors.codeBackground,
+    ],
+    text: colors.text,
+    muted: colors.mutedForeground,
+  });
+  for (const [name, tones] of Object.entries(DIFF_COUNTS)) {
+    variables[`--app-theme-${name}-foreground`] = readableOnPage(tones);
+  }
+  solve("--app-theme-sidebar-", {
+    base: colors.sidebar,
+    raised: [],
+    filled: [
+      colors.sidebarRowHover,
+      colors.sidebarRowActive,
+      colors.sidebarRowSelected,
+      colors.sidebarControlSurface,
+    ],
+    text: colors.sidebarForeground,
+    muted: colors.sidebarMutedForeground,
+  });
   return variables;
 }
 
 /** What the sidebar paints beside a thread that waits on the user. */
 export function attentionMarkOf(colors: ThemeColors): string {
-  return themeSignalVariables(colors)["--app-theme-sidebar-attention"]!;
+  return themeDerivedVariables(colors)["--app-theme-sidebar-attention"]!;
 }
 
-/** Colours a theme never names, solved from its surfaces. */
 function applyDerivedThemeVariables(root: HTMLElement, colors: ThemeColors): void {
-  for (const [variable, value] of Object.entries(themeSignalVariables(colors))) {
+  for (const [variable, value] of Object.entries(themeDerivedVariables(colors))) {
     root.style.setProperty(variable, value);
   }
 }
@@ -1657,8 +1732,21 @@ const APP_THEME_VARIABLES: Readonly<Record<ThemeColorRole, string>> = {
   terminalScrollbarHover: "--app-theme-terminal-scrollbar-hover",
 };
 
-export function getThemeColorVariable(role: ThemeColorRole): string {
-  return APP_THEME_VARIABLES[role];
+/** The sidebar paints these from its own copy, solved against its own surfaces. */
+const SIDEBAR_THEME_VARIABLES: Readonly<Partial<Record<ThemeColorRole, string>>> = {
+  secondaryLabel: "--app-theme-sidebar-secondary-label",
+  iconMuted: "--app-theme-sidebar-icon-muted",
+  placeholder: "--app-theme-sidebar-placeholder",
+  error: "--app-theme-sidebar-error",
+  errorForeground: "--app-theme-sidebar-error-foreground",
+  warning: "--app-theme-sidebar-warning",
+  warningForeground: "--app-theme-sidebar-warning-foreground",
+  focus: "--app-theme-sidebar-focus",
+};
+
+export function getThemeColorVariables(role: ThemeColorRole): readonly string[] {
+  const sidebar = SIDEBAR_THEME_VARIABLES[role];
+  return sidebar ? [APP_THEME_VARIABLES[role], sidebar] : [APP_THEME_VARIABLES[role]];
 }
 
 export const THEME_PREVIEW_ID = "__preview";

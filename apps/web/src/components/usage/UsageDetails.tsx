@@ -28,7 +28,7 @@ import type { TurnUsage, UsagePeriods } from "./usageView";
 export function UsageDetails({ children }: { readonly children: ReactNode }) {
   return (
     <Collapsible>
-      <CollapsibleTrigger className="group flex h-7 items-center gap-1 rounded-md text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-sm:h-10">
+      <CollapsibleTrigger className="group flex h-7 items-center gap-1 rounded-md text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:h-10 max-sm:h-10">
         <T context="heading of a fold with exact figures">Details</T>
         <ChevronRightIcon
           aria-hidden

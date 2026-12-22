@@ -87,7 +87,7 @@ export function ThemeWireframe({
     <span
       aria-hidden
       className={cn(
-        "relative block w-full overflow-hidden rounded-lg border border-border",
+        "relative block w-full overflow-hidden rounded-lg border border-border forced-color-adjust-none",
         className,
       )}
     >
