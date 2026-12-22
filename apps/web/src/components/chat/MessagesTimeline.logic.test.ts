@@ -2252,7 +2252,7 @@ describe("streaming v2 row projection", () => {
         toolLifecycleStatus: "completed",
       },
     });
-    const resolved: string[] = [];
+    const resolved: Array<string | null | undefined> = [];
     const resolve: MessageResolver = (message, values) => {
       const text = m(message, values);
       resolved.push(text);
