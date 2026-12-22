@@ -57,3 +57,21 @@ it("leads back from a page that belongs to another one", async () => {
   await screen.getByRole("button", { name: "Back" }).click();
   await vi.waitFor(() => expect(screen.router?.state.location.pathname).toBe("/settings/about"));
 });
+
+it.each([1000, 390])("cuts a long name instead of moving the buttons at %i px", async (width) => {
+  await page.viewport(width, 700);
+  await using screen = await render(
+    <SettingsPageFrame pathname="/settings/projects" close={<Button>Close</Button>}>
+      <SettingsPageContainer title={"storefront ".repeat(30)} onBack={() => {}}>
+        item
+      </SettingsPageContainer>
+    </SettingsPageFrame>,
+    { router: "/settings/projects" },
+  );
+  const header = screen.container.querySelector("header")!.getBoundingClientRect();
+  const close = screen.getByRole("button", { name: "Close" }).element().getBoundingClientRect();
+  const back = screen.getByRole("button", { name: "Back" }).element().getBoundingClientRect();
+  expect(header.height).toBe(56);
+  expect(header.right - close.right).toBeLessThan(20);
+  expect(close.top + close.height / 2).toBeCloseTo(back.top + back.height / 2, 0);
+});
