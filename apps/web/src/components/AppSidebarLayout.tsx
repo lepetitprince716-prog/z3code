@@ -8,7 +8,13 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { useLocation, useMatches, useRouter, type AnyRouter } from "@tanstack/react-router";
+import {
+  useLocation,
+  useMatches,
+  useRouter,
+  type AnyRouter,
+  type RouterHistory,
+} from "@tanstack/react-router";
 
 import { moveWorkspaceFocus, workspaceAreaProps } from "../lib/workspaceFocus";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
@@ -270,8 +276,9 @@ function followNavigationWithPhoneList(
   shellElement: Element,
   setOpenMobile: (open: boolean) => void,
 ): () => void {
+  const history: RouterHistory = router.history;
   const leftFromList = new Set<number>();
-  return router.history.subscribe(({ location, action }) => {
+  return history.subscribe(({ location, action }) => {
     if (action.type === "REPLACE" || !window.matchMedia(PHONE_LAYOUT_QUERY).matches) return;
     // The page on screen: closing Settings passes through an older entry on its way.
     const left = (router.state.resolvedLocation ?? router.state.location).state.__TSR_index;

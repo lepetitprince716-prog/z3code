@@ -93,7 +93,7 @@ it("shows a submenu in the menu's place on a phone, and Back leaves one at a tim
   await page.viewport(390, 844);
   using phone = emulatePhone();
   using _fixture = setup();
-  const result = showContextMenuFallback(items, { x: 80, y: 80 }, "pointer");
+  const result = showContextMenuFallback(items, { x: 80, y: 80 }, "mouse");
   const menu = page.getByRole("menu", { name: "Context menu" });
   const submenu = page.getByRole("menu", { name: "Copy" });
   await expect
@@ -128,7 +128,7 @@ it("takes the tap beside it on a phone", async () => {
   fixture.origin.addEventListener("click", () => {
     opened = true;
   });
-  const result = showContextMenuFallback(items, { x: 80, y: 80 }, "pointer");
+  const result = showContextMenuFallback(items, { x: 80, y: 80 }, "mouse");
   await new Promise(requestAnimationFrame);
   await page.elementLocator(document.body).click({ position: { x: 20, y: 12 } });
   await expect(result).resolves.toBeNull();
