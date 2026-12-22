@@ -2244,10 +2244,19 @@ code,
 
 /* Caps a long path, URL, or chip at 24rem; text past the cap wraps. */
 .chat-markdown :is(th, td) {
-  /* Chinese breaks between any two characters, so a crowded column would narrow to one or two. */
-  min-width: 4rem;
   max-width: 24rem;
   overflow-wrap: break-word;
+}
+
+/* A value stays on one line. Text keeps a width it can be read at: a crowded column would narrow
+   it to a word, or in Chinese, which breaks anywhere, to one or two characters. */
+.chat-markdown td {
+  white-space: nowrap;
+}
+
+.chat-markdown td[data-prose] {
+  min-width: 9rem;
+  white-space: normal;
 }
 
 .chat-markdown [data-markdown-math] {

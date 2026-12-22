@@ -390,6 +390,31 @@ describe("ChatMarkdown workspace file opens", () => {
   });
 });
 
+describe("ChatMarkdown tables", () => {
+  it("keeps values on one line and text readable in a crowded table", async () => {
+    setup();
+    const row = ["1", "已完成", "118 MB", "9.5/10", "main", "2 分钟", "是"];
+    const note = "导出改成流式之后内存不再随订单数增长";
+    await using screen = await renderText(
+      [
+        `| ${[...row.map((_, index) => `列 ${index}`), "备注"].join(" | ")} |`,
+        `| ${[...row, note].map(() => "---").join(" | ")} |`,
+        `| ${[...row, note].join(" | ")} |`,
+      ].join("\n"),
+    );
+    screen.container.style.width = "360px";
+    const cells = [...screen.container.querySelectorAll("td")];
+    const lines = (cell: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+    };
+    expect(cells.slice(0, -1).map(lines)).toEqual(row.map(() => 1));
+    expect(cells.at(-1)!.getBoundingClientRect().width).toBeGreaterThanOrEqual(140);
+    expect(lines(cells.at(-1)!)).toBeLessThanOrEqual(3);
+  });
+});
+
 describe("ChatMarkdown model mentions", () => {
   it("renders a model mention in a table cell as a chip, as in a paragraph", async () => {
     setup();

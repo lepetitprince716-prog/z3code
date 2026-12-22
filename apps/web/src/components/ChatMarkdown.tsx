@@ -190,7 +190,12 @@ import { MarkdownExternalLinkContent } from "./chat/MarkdownExternalLink";
 import { MarkdownFileLink } from "./chat/MarkdownFileLink";
 import { canUseMarkdownFileShellActions } from "./chat/MarkdownFileLink.logic";
 import { handleMarkdownFragmentClick } from "./chat/markdownFragments";
-import { hastHasText, hastPlainTextDeep, plainHastText } from "./chat/markdownHast.logic";
+import {
+  hastHasText,
+  hastPlainTextDeep,
+  isTableProse,
+  plainHastText,
+} from "./chat/markdownHast.logic";
 import {
   extractCodeBlock,
   extractFenceLanguage,
@@ -1470,6 +1475,11 @@ const CHAT_MARKDOWN_COMPONENTS = {
           ? renderSkillInlineMarkdownChildren(children, skills, threadRef, environmentId)
           : children}
       </MarkdownTable>
+    );
+  },
+  td: function MarkdownTableCell({ node, ...props }) {
+    return (
+      <td {...props} data-prose={isTableProse(hastPlainTextDeep(node).trim()) ? "" : undefined} />
     );
   },
   details: function MarkdownDetailsRenderer({ node: _node, children, open: detailsOpen, dir }) {
