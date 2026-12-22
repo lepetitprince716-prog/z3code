@@ -1,6 +1,6 @@
 # Appearance and themes
 
-Customize z3code's theme, light/dark appearance, math rendering, motion, and custom CSS. Appearance settings are saved per device or browser.
+Customize z3code's theme, light/dark appearance, fonts, math rendering, motion, and custom CSS. Appearance settings are saved per device or browser.
 
 ## Switch themes and appearance
 
@@ -9,6 +9,14 @@ Customize z3code's theme, light/dark appearance, math rendering, motion, and cus
   - Cycle System / Light / Dark: `Cmd+Option+Shift+A` (macOS) or `Ctrl+Alt+Shift+A` (Windows/Linux), or **Change appearance** in the command palette.
 
 z3code comes with six themes: z3code, Rose, Grove, Ocean, Ember and Iris. Each has a light and a dark version. The colors for "waiting for you", success and information adjust to the theme you choose, so they stay readable on any background.
+
+## Fonts
+
+z3code brings its own fonts, Geist for text and Geist Mono for code, and uses the operating system's font for Chinese. Nothing is downloaded.
+
+- Under **Settings → Appearance → Typography**, choose the **Interface font** and the **Monospace font**, and the size of each.
+- Type the name of any font on this device. In Chrome and Edge, **Show installed fonts** asks the browser for permission and then lists them all.
+- Turn on **Separate fonts** under **Advanced** to choose the prompt, code and terminal fonts one by one.
 
 ## Composer context
 
