@@ -2086,7 +2086,7 @@ function ScheduledTaskEditorForm({
                         runAtZone === undefined ? undefined : "scheduled-task-time-zone"
                       }
                       nativeInput
-                      className="w-32"
+                      className="w-32 max-sm:w-36"
                       value={draft.timeOfDay}
                       onChange={(event) =>
                         setDraft((current) => ({ ...current, timeOfDay: event.target.value }))
