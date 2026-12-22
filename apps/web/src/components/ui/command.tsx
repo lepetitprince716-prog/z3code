@@ -179,20 +179,21 @@ function Command({
 function CommandInput({
   className,
   placeholder,
-  startAddon = <SearchIcon />,
+  startAddon,
   ...props
 }: React.ComponentProps<typeof AutocompleteInput>) {
+  const addon = startAddon === undefined ? <SearchIcon /> : startAddon;
   return (
     <AutocompleteInput
       autoFocus
       className={cn(
-        "border-transparent bg-transparent has-focus-visible:border-transparent has-focus-visible:ring-0",
+        "*:data-[slot=autocomplete-input]:text-ellipsis border-transparent bg-transparent has-focus-visible:border-transparent has-focus-visible:ring-0",
         // The text starts where the rows' titles start.
-        startAddon && "sm:*:data-[slot=autocomplete-input]:ps-[calc(--spacing(8.5)-1px)]",
+        addon && "sm:*:data-[slot=autocomplete-input]:ps-[calc(--spacing(8.5)-1px)]",
         className,
       )}
       placeholder={placeholder}
-      startAddon={startAddon}
+      startAddon={addon}
       {...props}
     />
   );
