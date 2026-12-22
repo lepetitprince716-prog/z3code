@@ -2,12 +2,12 @@
 
 Install [beads](https://github.com/steveyegge/beads) on the workstation and make sure `bd` works in the project. A project with its own `.beads` folder uses that database. For other projects, set **Settings → Tasks → Task directory** to a folder containing your shared database.
 
-Open **Tasks**. The first group shows blocked tasks waiting for you. If you only want to see tasks tagged for your attention, set **Waiting label filter** to a pattern such as `wait:*`. Older items collapse so that recent questions stay visible. Use **Refresh** after changes made in a terminal.
+Open **Tasks**. **Waiting on you** lists the blocked tasks with their latest note, and **Ready to hand out** lists the ones an agent can start. If you only want to see tasks tagged for your attention, set **Waiting label filter** to a pattern such as `wait:*`. Tasks that have waited for more than a week fold away at the end. Use **Refresh** after changes made in a terminal.
 
 ## Give an agent a task
 
-1. Expand the ready tasks and select a task.
-2. Choose the agent and model. z3code claims the task, starts a thread with its description and adds the thread reference to the task. If the claim fails, no thread starts.
+1. Choose the agent and model beside **Ready to hand out**.
+2. Select **Hand out** next to a task. z3code claims the task, starts a thread with its description and adds the thread reference to the task. If the claim fails, no thread starts.
 3. Follow the conversation in that thread. When the agent needs your answer, the question can appear on the blocked task.
 
 An assignment uses the same workspace choice as a new thread. In a Git repository it starts in a separate worktree unless you or the [project settings](./project-settings.md) select the current checkout. Thin mode always uses the current checkout.

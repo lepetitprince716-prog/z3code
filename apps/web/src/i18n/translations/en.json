@@ -3945,10 +3945,11 @@
   "c49b9856256d0529": "Thread failed",
   "fdfb7966ab932a7c": "Input needed",
   "c14ef1651db95d7f": "Open thread",
-  "f3de0e2fedbaace6": "Could not load this thread",
-  "70bdebaa3d291d3b": "Thread unavailable",
-  "a351ebbdcf1a3f7a": "This thread is on an environment this app is not connected to.",
-  "0e2f68b7c6915c72": "Open Environments",
+  "b0936aebf860cf75": "This conversation could not be opened",
+  "be1da3273ffdb5bd": "Try again",
+  "77d80244307bd0a2": "This conversation is on another workstation",
+  "5a34a498f25cec52": "This browser is not connected to it. Connect it to open the conversation.",
+  "b4965956fb9a27a0": "Open Workstations",
   "54fccb6e1ebbd42a": [["label"], ":"],
   "3e597ec938e7551b": "You:",
   "a1fbf2422c588292": "Agent:",
@@ -4494,25 +4495,16 @@
   "962483046611ce1f": [["terminalLabel"], " lines ", ["lineStart"], "-", ["lineEnd"]],
   "d3d4906c67de01ee": "File Explorer",
   "3a046338454e5d36": "Files",
-  "76711c22a3f59fcb": "Clipboard API is unavailable while copying error-report.",
+  "8246b8c404db7701": "Your browser blocked clipboard access.",
   "7a679c7892b828b7": "Failed to copy error-report to the clipboard.",
-  "207c38a9d85f6d9a": "An unexpected router error occurred.",
-  "8e4277cf7192b12d": "Something went wrong.",
+  "5b2cf51e7db16b2b": "Page not found",
+  "7994621153135661": ["This link does not lead anywhere in ", ["app"], "."],
+  "df0be2e0ebbcfd70": "This page ran into an error",
+  "35775dcf7c446779": "Your conversations are safe on the workstation, and agents there keep working.",
   "f0f10661820bdfea": "Copied",
   "8aaa4a65ac8ecb40": "Copy error",
-  "f08afb1daf7281d0": "Page not found",
-  "7cc75baa727b5891": [
-    "This link doesn't point to a page in ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Go home to choose a project or start a thread."
-  ],
   "a76e3ae104cb075e": "Go home",
-  "be1da3273ffdb5bd": "Try again",
-  "32f0bf2767460473": "Reload app",
-  "e1ee7933d7e81c9e": "Error report",
+  "23270c5b178a0c2c": "Error details",
   "dc51ec5b41e61ba0": "Home",
   "a1c2e064ead9e88d": "Couldn’t start a new thread",
   "c9f0735ef91f895b": "The project is still available. Try opening the draft again.",
@@ -4558,110 +4550,67 @@
   "78a3c5c5e2ef4710": "This connection cannot change threads or projects.",
   "cbb0ab0547a749c5": "Read only",
   "9240bd2df689ab30": "Read projects and threads. Cannot start, message or change anything.",
-  "a6a09f42e0a46d4c": "The environment returned an address this page will not open.",
-  "6299380f954608f7": "Could not reach this environment. Try again.",
+  "61fc559366c50257": "The workstation returned an address this page will not open.",
+  "f78bde6591218e67": "Could not reach this workstation. Try again.",
   "c869b4b20ebcd982": "The sign-in could not continue.",
   "3a3b74e78a9cdfbb": "Checking the sign-in request",
-  "bf6cf9f06276433c": "One moment while this environment verifies the agent's request.",
+  "76496a1871d1e0ca": "This takes a moment.",
   "9b8d730a3582217a": "This sign-in cannot continue",
   "3f4fbbcf677e2848": ["Connect ", ["app"]],
-  "c0fc97d53012261d": "Paste a code",
+  "ed82e4ef49cd7cef": [["host"], ", on the computer that opened this page"],
+  "b814523761182a8c": [["host"], ". Whoever runs it gets this access."],
   "87bf5fac913854c3": "Approving…",
-  "ff2be1207818c3c8": "Choose what it may do",
   "0c4ec0d50bf9f420": ["Approve ", ["level"]],
   "64a47e3d433dc74c": "Denying…",
   "1b724aa461039271": "Deny",
-  "8083855caa76e0e9": "Agent sign-in",
+  "fc05a3512bf05489": "Checking…",
   "1017e5f07acb58b8": "Close this page and start the sign-in again from your agent.",
-  "dfcb681be96b3254": [
-    "This agent wants to use the threads in every project on",
-    " ",
-    {
-      "t": "span",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "(",
-    {
-      "i": 3,
-      "v": "v"
-    },
-    ")."
-  ],
-  "d630952bc31a3244": [
-    "This agent wants to use the threads in every project on",
-    " ",
-    {
-      "t": "span",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    "."
-  ],
-  "06c894eff8be1d35": "App",
-  "121e7b3031ae44fc": [
+  "53da142d3f26d215": [
+    "An app that calls itself ",
     {
       "i": 1,
       "v": "v"
     },
+    " wants to use the conversations in every project on",
     " ",
     {
       "t": "span",
       "i": 2,
-      "c": "· name set by the app"
-    }
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
+    ". Approve only a sign-in you just started."
   ],
   "47d3ba1a39016131": "Access goes to",
-  "ec3858ad5c9b5446": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    {
-      "t": "span",
-      "i": 2,
-      "c": [" ", "on the computer that opened this page"]
-    }
-  ],
-  "d45fa27e38818ed1": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    {
-      "t": "span",
-      "i": 2,
-      "c": [" ", "· whoever runs it gets this access"]
-    }
-  ],
-  "c54cc9c75db9dc58": "Only approve a sign-in you just started.",
-  "e9f4b93c4ec30453": "Sign-in code",
-  "6c404b4ad261f2b9": [
-    "Get one from Settings → Sharing & access, or ",
+  "7ebb23e6bf9b19e8": "Pairing code",
+  "3d63bb7265d50af6": [
+    "Get one from Settings → Sharing & access, or run",
+    " ",
     {
       "t": "code",
       "i": 1,
       "c": "z3code pair"
     },
-    " on this machine."
+    " on the workstation."
   ],
   "9699d255b374e215": "What it may do",
-  "86f5769278f5fa4d": "Beyond read only, it can start, message and stop threads, and none of them can run with more than the mode you pick.",
-  "5c2718d4f7ef8bb4": "Authentication failed.",
-  "7cb779231e4f820f": "Pairing with this environment",
-  "99858026f977832b": "Validating the pairing link and preparing your session.",
-  "fc03a0237e29235f": "Pair with this environment",
-  "b802f3813b3e3a34": "Open a pairing link or paste a one-time token.",
-  "e9e3ed9c04e0efe7": "Pairing...",
-  "3cdc82d6554f7846": "Continue",
-  "8049e9ba2e8b4867": "Pairing token",
+  "e310031f7bcd3234": "Pairing did not work. Try again.",
+  "ca4a64f2e6a1c2ec": "Pairing with this workstation",
+  "13d46c843a3ee866": "Checking the pairing code. This takes a moment.",
+  "9525d6ee88331473": "Pair with this workstation",
+  "7fb949a3145125c8": "Pairing…",
+  "c05b34dbc4457cc5": [
+    "Run ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "z3code pair"
+    },
+    " on the workstation, then open its link or paste the code here."
+  ],
+  "348a4687c874364d": "Pair",
   "4ece402ab42212cd": [["seconds"], "s"],
   "8e4c1631604e90ae": [["minutes"], "m ", ["seconds"], "s"],
   "bd43ef78050fc7b2": [["hours"], "h ", ["minutes"], "m"],
@@ -5429,6 +5378,7 @@
   "3237699bd13dd4bb": "Stop subagent",
   "492a438bf9dbd45d": "This side chat was deleted.",
   "255a537ab23ddd2d": "This thread is no longer available.",
+  "f3de0e2fedbaace6": "Could not load this thread",
   "40e1974e273b1144": ["Skill ", ["label"]],
   "0b63f56d3b1ca80b": "No description is available for this skill.",
   "274e087f814611a7": "View instructions",
@@ -6723,16 +6673,14 @@
   "7a5cf9dc67175233": "Output speed",
   "ce4469bd4fb00720": "No turns in this window.",
   "a3dc6d5a9f07e955": "Some environments could not report their turns.",
-  "4c55f95d7bf70897": "Could not read settings",
+  "10c2f2b394bad319": "Could not read your settings",
   "a88b5d1676f9a308": "Still connecting",
-  "a57764994115b134": "Your saved settings could not be loaded.",
-  "74b328e0da3415d5": "z3code could not confirm this workspace.",
-  "6958c12e7c5bf16f": "Retry",
-  "cc423ba542c74378": "Reload",
+  "b20e612c49fc0626": "This browser did not return the settings saved in it.",
+  "dedbff012c9e9693": "The workstation has not answered yet. Check that z3code is running there.",
   "2eb756ce7da7d95d": "Ready",
   "d3552539c76d387a": "Scan limit reached. Some projects or conversations may be missing.",
   "27e2c59b9e59f246": "This connection cannot import projects or thread history.",
-  "5361d09fdf72c0cd": "this computer",
+  "72cffdc28bf09ea6": "this workstation",
   "6ac430698dc9d51d": "Finishing setup",
   "a8ee96b0bd7d584c": "One moment.",
   "b08f0a4eb88f4f02": "Some history was not imported",
@@ -6749,7 +6697,6 @@
   "b56e9401514cd4dd": "Could not finish setup",
   "33d42c9d59f5feb3": "Your settings could not be saved. Try again.",
   "271368293f28803c": "Welcome",
-  "6736fa884520a914": "Projects · after your first agent is ready",
   "20ef7845b99603bb": "Importing…",
   "3d7a303d3e2151e2": "Starting…",
   "e15b25bd53fb80a4": [
@@ -6764,26 +6711,29 @@
   ],
   "642ecfa8af2c8496": "Import threads and start",
   "ac9167d5a510730a": "Start",
-  "6bb4f61dd7ada5b5": "You're set.",
-  "7d5509b89344d487": [
+  "a9825a04038b851d": "Check installed agents",
+  "ab8be6c842f2c9f7": "Ready to start",
+  "54b9113961aa4e06": "Set up your first agent",
+  "4ca1486df05b5c60": ["Set up your first agent on ", ["workstation"]],
+  "dbfee3d1b45db91b": [
     [
       "count",
       "plural",
       {
-        "one": [["count"], " agent ready."],
-        "other": [["count"], " agents ready."]
+        "one": [["count"], " agent is ready. Bring in your projects, or start with an empty list."],
+        "other": [
+          ["count"],
+          " agents are ready. Bring in your projects, or start with an empty list."
+        ]
       }
     ]
   ],
-  "43849f5989514f7f": "Set up your agents.",
-  "5305bbc5e369b63b": ["Set up your agents on ", ["computer"], "."],
-  "8d83c8b0fd88687b": "Install and sign in to a provider CLI in a terminal.",
+  "6a4050d246a88a79": "Install one of these in a terminal and sign in to it. Then check again here.",
   "1c91c20dd24869e1": ["Could not turn on ", ["agent"]],
   "3389f948f6b748a9": [["action"], ": ", ["agent"]],
   "1f0fe4c400e5f57d": ["Turn on: ", ["agent"]],
   "c1e424b1544bf550": "Details",
   "ee4d104c54e60bd3": "Agents",
-  "a9825a04038b851d": "Check installed agents",
   "179565d65b7426ab": "Add more agents",
   "df94c015517e1027": "Set up an agent",
   "1f8486f9b5a75976": "Could not save usage access",
@@ -6864,9 +6814,8 @@
   ],
   "e91952ce5869d80c": "now",
   "216ab7514aea1d61": "Start without an agent",
-  "f77d000c0710f066": "Turn on",
-  "fc05a3512bf05489": "Checking…",
   "ff7d5cdc159712f0": "Check now",
+  "f77d000c0710f066": "Turn on",
   "d45aa3e45e1f98e3": [
     "Checking ",
     {
@@ -6876,7 +6825,7 @@
     "…"
   ],
   "3dbeddf1b1b1dcfc": "This connection cannot manage agents.",
-  "e57576535e96a45c": "Run a local ACP command",
+  "acb5c6936b0406d0": "Another agent that speaks ACP",
   "9ba6ee5fedcacd95": "Add ACP command",
   "53d6f3510e1d2505": "Bring in your projects",
   "e690c52a8de4c70b": [
@@ -6888,7 +6837,7 @@
     " session history to find the folders you worked in, and their git remotes."
   ],
   "f38cfff76578bff1": "Find my projects",
-  "39f104792fb41c60": "Also show my usage stats from these agents’ local conversation records",
+  "3fe0a51c7cb7b571": "Also show my usage stats from these agents' local conversation records",
   "2b05cda909713662": [
     "Looking for projects in your ",
     {
@@ -7004,7 +6953,6 @@
   ],
   "58ee8f81748e2766": "Paste a pairing link from the other workstation, or enter its address and pairing code. z3connect connects directly without a relay.",
   "e1c35e604d2af334": "Pairing link or host",
-  "7ebb23e6bf9b19e8": "Pairing code",
   "ceac33512ecb3102": "Name on this device",
   "63b9b7860b0568be": "Send tasks from here",
   "21fac33319d48489": "Enable links on both workstations and create a one-way link. Tasks require approval.",
@@ -7324,7 +7272,6 @@
   "4014c9f0505a6337": "Network exposure information is unavailable.",
   "f9c7065f2fcf5c40": "Enable network access",
   "a353886ba6693ab7": "Authorized clients",
-  "9525d6ee88331473": "Pair with this workstation",
   "49811d498a77ce28": "Primary environment",
   "7174ec78d27b54d4": "More actions for this machine",
   "70cf445fcddd0a13": "Unpin",
@@ -7412,7 +7359,6 @@
     " min. Running agents stop when it restarts."
   ],
   "c56b618d212bf018": "Restart and reclaim",
-  "8246b8c404db7701": "Your browser blocked clipboard access.",
   "03820481d442c134": "Failed to copy trace ID to the clipboard.",
   "cfcd66d52dc147dc": "Trace log",
   "a8746aab35f3d034": "Spans",
@@ -8816,6 +8762,7 @@
   "58eacccf4f9beae1": [["retained"], "/", ["scanned"], " retained"],
   "b827f227bca31cd9": "Inaccessible",
   "234f17dc7c1cd8b1": "Used by the monitor itself",
+  "246babd79db1575e": "PID",
   "7e1a2c0ff8376354": "Restarts",
   "6c8c6bc6346ce6d1": "Last error",
   "80d7f39019e4e48e": "Resource timeline",
@@ -8834,7 +8781,6 @@
   "5a79186d58d2f394": "Write",
   "f8ca4f1b230f803b": "Read/s",
   "e2b1b91ed4b9c9e1": "Write/s",
-  "246babd79db1575e": "PID",
   "5ea671b718c8311f": ["Expand ", ["name"]],
   "9af1bc483925f286": ["Collapse ", ["name"]],
   "4b4c48806ae15ad2": "Component",
@@ -10539,25 +10485,17 @@
   "de8514dc74e4914c": "Could not defer tasks",
   "2689cd13ac47dab8": ["Tasks in ", ["project"]],
   "abbe76c8f221b91c": "Refresh tasks",
+  "34449188f3b1055a": "The tasks could not be read.",
+  "90e481ff19b3aaec": "Connect a beads task list to hand its tasks to agents from here.",
+  "a9846af82f70d79c": "Nothing waits for you, and no task is ready to hand out.",
   "26ea1bc60a71e117": "Waiting on you",
-  "b62e8c4aa4753eba": "Unchanged for a week",
-  "71b82b4dfcbccdb1": "Ready to assign",
-  "e531ccfed54ec4c2": "Reading tasks…",
-  "1e51f207d129d141": [
-    "This project has no tasks. Add a beads database to it, or choose a task directory in",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Settings"
-    },
-    "."
-  ],
-  "bfcdcccb2acd4ae6": "Defer the ones nobody holds",
-  "fdf48cebe482c1a7": "No task is ready.",
-  "4238a72ce6b1aa33": "Assign to",
-  "1f103d043f7de0cd": "Assigning…",
-  "5550b55b17dad46c": "Assign",
+  "2bf05f7b1331c940": "Ready to hand out",
+  "60cafa480aa8ad49": ["Hand out ", ["task"]],
+  "69760aee72237e5c": "Waiting for more than a week",
+  "d163bedbec9e15f2": "Choose a task list",
+  "afb7ae6aead631d1": "Handing out…",
+  "c35296322c4b4b56": "Hand out",
+  "ab54a3992ecbb241": "Put off the ones nobody holds",
   "e586a43f7f1577f2": [["task"], " changed elsewhere"],
   "cad1d3fb492aadf8": "The task was no longer in progress under this thread, so it was left as it is.",
   "d55b1aa24be276b2": ["Could not close ", ["task"]],
@@ -10872,9 +10810,10 @@
     ["status"],
     ")."
   ],
-  "080ef65b235039f8": "Invalid pairing token. Check the token and try again.",
-  "eeb1387135b7fac1": "Timed out waiting for authenticated session after bootstrap.",
-  "aee0d3fc14ca731a": "Enter a pairing token to continue.",
+  "ed5f54a7566c9144": "That pairing code did not work. It may be used or expired, so get a new one.",
+  "0912299e470654e9": "Timed out waiting to sign in. Open the pairing link again.",
+  "8e50048484d7af0b": "Enter a pairing code to continue.",
+  "5c2718d4f7ef8bb4": "Authentication failed.",
   "79183ccad52902e4": "Terminal input",
   "44d5235a44eca3e1": "Terminal scrollback"
 }
