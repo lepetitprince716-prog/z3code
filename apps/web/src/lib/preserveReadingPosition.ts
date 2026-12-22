@@ -42,6 +42,8 @@ export function preserveReadingPosition(
   let width: number | null = null;
   let anchor: { range: Range; top: number; container: Node } | null = null;
   let frame: number | null = null;
+  let measured = false;
+  let correcting = false;
   let settling: ReturnType<typeof setTimeout> | null = null;
 
   const capture = () => {
@@ -102,6 +104,7 @@ export function preserveReadingPosition(
     if (Math.abs(delta) > 0.5) scroller.scrollTop += delta;
   };
   const stop = observeResize(scroller, () => {
+    measured = true;
     const nextWidth = scroller.clientWidth;
     if (width === null) width = nextWidth;
     if (nextWidth === width) {
@@ -116,6 +119,10 @@ export function preserveReadingPosition(
       restore();
       frame = null;
       capture();
+      correcting = true;
+      requestAnimationFrame(() => {
+        correcting = false;
+      });
     });
   });
   const captureOnceSettled = () => {
@@ -128,10 +135,9 @@ export function preserveReadingPosition(
       capture();
     }, SCROLL_SETTLED_MS);
   };
-  // Only a reader's own scroll waits. Corrections after a resize scroll too, and the next step of
-  // that resize needs their line.
+  // Opening a page and correcting a resize scroll too, and the resize that follows needs the line.
   const onScroll = () => {
-    if (settling === null) capture();
+    if (!measured || frame !== null || correcting) capture();
     else captureOnceSettled();
   };
   scroller.addEventListener("scroll", onScroll, { passive: true });
