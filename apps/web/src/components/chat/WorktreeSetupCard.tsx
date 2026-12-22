@@ -17,10 +17,9 @@ import { useState } from "react";
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
 import { MiddleTruncate } from "../ui/middle-truncate";
-import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { cn } from "~/lib/utils";
 import { useNowSecond } from "~/hooks/useNowSecond";
-import { ActivityShimmerOverlay } from "./TimelineRowParts";
+import { RunningDot } from "./TimelineRowParts";
 import { DisclosureChevron, WorkLogRow } from "./WorkLog";
 
 interface WorktreeSetupCardProps {
@@ -91,6 +90,7 @@ function stageRowClassName(status: WorktreeSetupStage["status"]): string {
     case "skipped":
       return "text-secondary-label";
     case "running":
+      return "text-foreground";
     case "done":
       return "text-muted-foreground";
   }
@@ -131,13 +131,8 @@ function SetupHeaderRow({ snapshot }: { snapshot: WorktreeSetupSnapshot }) {
           tone,
         )}
       >
-        <span
-          ref={running ? observeVisibleAnimation : undefined}
-          className="relative min-w-0 shrink overflow-hidden whitespace-nowrap"
-        >
-          <span className="block truncate">{text}</span>
-          {running ? <ActivityShimmerOverlay>{text}</ActivityShimmerOverlay> : null}
-        </span>
+        <span className="min-w-0 truncate">{text}</span>
+        {running ? <RunningDot /> : null}
         <span className="ml-auto shrink-0 text-xs text-secondary-label empty:hidden">
           <Elapsed startedAt={snapshot.startedAt} endedAt={snapshot.endedAt} live={running} />
         </span>
@@ -179,15 +174,7 @@ function StageRow({
           <StageIcon status={stage.status} />
         </span>
       }
-      label={
-        <span
-          ref={running ? observeVisibleAnimation : undefined}
-          className={cn("relative block truncate", stageRowClassName(stage.status))}
-        >
-          {label}
-          {running ? <ActivityShimmerOverlay>{label}</ActivityShimmerOverlay> : null}
-        </span>
-      }
+      label={<span className={cn("block truncate", stageRowClassName(stage.status))}>{label}</span>}
       trailing={
         <>
           {trailing ? (

@@ -76,6 +76,16 @@ export function TimelineRowTimestamp({
   );
 }
 
+/** Beside the words that say what is running. It takes the place the fold's chevron has afterwards. */
+export function RunningDot() {
+  return (
+    <span
+      aria-hidden
+      className="size-1.5 shrink-0 rounded-full bg-running motion-safe:animate-status-pulse"
+    />
+  );
+}
+
 export function ActivityShimmerOverlay({
   children,
   className,

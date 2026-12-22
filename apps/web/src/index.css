@@ -633,35 +633,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
-@keyframes live-tool-shine {
-  from {
-    background-position:
-      -4.5rem 0,
-      0 0;
-  }
-  to {
-    background-position:
-      calc(100% + 4.5rem) 0,
-      0 0;
-  }
-}
-
-@utility live-tool-shine {
-  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-    color: transparent;
-    background-image:
-      linear-gradient(to right, transparent, var(--contrast-foreground), transparent),
-      linear-gradient(var(--contrast-secondary-label), var(--contrast-secondary-label));
-    background-size:
-      4.5rem 100%,
-      100% 100%;
-    background-repeat: no-repeat;
-    background-clip: text;
-    animation: live-tool-shine 2.2s steps(30) infinite;
-    animation-play-state: var(--visible-animation-state, paused);
-  }
-}
-
 @utility visible-animate-spin {
   animation: var(--animate-spin);
   animation-play-state: var(--visible-animation-state, paused);
@@ -2035,8 +2006,7 @@ code {
 
 .chat-markdown input[type="checkbox"] {
   appearance: none;
-  display: inline-grid;
-  place-content: center;
+  position: relative;
   width: 0.875rem;
   height: 0.875rem;
   border: 1px solid var(--secondary-label);
@@ -2050,9 +2020,11 @@ code {
 
   &::before {
     content: "";
+    position: absolute;
+    top: 0.1875rem;
+    left: 0.15625rem;
     width: 0.4375rem;
     height: 0.25rem;
-    margin-top: -0.125rem;
     border: solid var(--background);
     border-width: 0 0 1.5px 1.5px;
     rotate: -45deg;
@@ -2158,6 +2130,18 @@ code {
 }
 
 /* Surface borders can blend into message bubbles; a rule follows the text's own color. */
+.chat-markdown [data-markdown-alert] > p {
+  margin-block: 0.25rem 0;
+}
+
+.chat-markdown [data-markdown-alert] > :first-child {
+  margin-top: 0;
+}
+
+.chat-markdown [data-markdown-alert] > :last-child {
+  margin-bottom: 0;
+}
+
 :is(.chat-markdown, .composer-tiptap) hr {
   border-color: color-mix(in srgb, currentcolor 16%, transparent);
 }
@@ -2224,6 +2208,12 @@ code {
 
 .chat-markdown strong {
   font-weight: 600;
+}
+
+/* A slant has no Chinese form, so emphasis is one step of weight below strong. */
+.chat-markdown em {
+  font-style: normal;
+  font-weight: 500;
 }
 
 .chat-markdown pre {
@@ -2397,6 +2387,7 @@ code {
 
 .chat-markdown thead th {
   font-weight: 600;
+  white-space: nowrap;
 }
 
 /* Hairlines between rows only; a message bubble's own tone would swallow the border token. */
@@ -2410,6 +2401,8 @@ code {
 
 /* Caps a long path, URL, or chip at 24rem; text past the cap wraps. */
 .chat-markdown :is(th, td) {
+  /* Chinese breaks between any two characters, so a crowded column would narrow to one or two. */
+  min-width: 4rem;
   max-width: 24rem;
   overflow-wrap: break-word;
 }

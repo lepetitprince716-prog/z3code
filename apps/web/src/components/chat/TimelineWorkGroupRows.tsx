@@ -18,7 +18,6 @@ import { useAssetUrls } from "~/assets/assetUrls";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { observeResize } from "~/lib/observeResize";
 import { tickTextContent } from "~/lib/tickTextContent";
-import { observeVisibleAnimation } from "../../lib/visibleAnimation";
 import { T, useGT, useMessages } from "gt-react";
 import { memo, use, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
@@ -49,7 +48,7 @@ import {
   type TimelineRow,
 } from "./timelineRowContext";
 import { ProviderStartingIcon } from "./ProviderStartingIcon";
-import { TimelineRowTimestamp, ActivityShimmerOverlay } from "./TimelineRowParts";
+import { RunningDot, TimelineRowTimestamp } from "./TimelineRowParts";
 import { type WorkEntryIconName, ToolActivityIconView } from "./TimelineToolActivityIcon";
 import {
   useThreadReadTarget,
@@ -350,7 +349,6 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
   const { isCompacting, isPreparingWorktree, backgroundWorktreeSetup } =
     use(TimelineRowActivityCtx);
   const compacting = row.compacting === true || isCompacting;
-  const shimmer = isPreparingWorktree || compacting;
   const label = isPreparingWorktree ? (
     <T>Setting up worktree…</T>
   ) : compacting ? (
@@ -365,13 +363,8 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
   return (
     <div className="py-1">
       <div className="flex h-6 min-w-0 items-center gap-2 px-1 text-sm leading-relaxed text-muted-foreground tabular-nums">
-        <span
-          ref={shimmer ? observeVisibleAnimation : undefined}
-          className="relative shrink-0 overflow-hidden whitespace-nowrap"
-        >
-          {label}
-          {shimmer ? <ActivityShimmerOverlay>{label}</ActivityShimmerOverlay> : null}
-        </span>
+        <span className="shrink-0 whitespace-nowrap">{label}</span>
+        <RunningDot />
         {backgroundWorktreeSetup ? (
           <BackgroundWorktreeSetupChip snapshot={backgroundWorktreeSetup} />
         ) : null}
@@ -467,7 +460,6 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
         )
       }
       active={live}
-      shimmer={live}
     />
   );
   const { groupId } = row;
@@ -485,72 +477,29 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
   );
 }
 
+/** The step in progress reads in full colour; it steps back once it is done. */
 function LiveActivityRow({
   label,
   iconName,
   iconNode,
   toolIcon,
-  active = false,
-  shimmer = false,
+  active,
 }: {
   label: ReactNode;
-  iconName?: WorkEntryIconName;
+  iconName: WorkEntryIconName;
   /** Replaces the named icon. */
   iconNode?: ReactNode;
   toolIcon?: ToolActivityIcon | undefined;
-  active?: boolean;
-  shimmer?: boolean;
+  active: boolean;
 }) {
   return (
-    <div
-      ref={active ? observeVisibleAnimation : undefined}
-      className="relative min-h-6 w-fit max-w-full min-w-0 overflow-hidden rounded-md text-sm leading-relaxed"
-    >
-      <LiveActivityContent
-        label={label}
-        iconName={iconName}
-        iconNode={iconNode}
-        toolIcon={toolIcon}
-        active={active && !shimmer}
-      />
-      {active && shimmer ? (
-        <ActivityShimmerOverlay>
-          <LiveActivityContent
-            label={label}
-            iconName={iconName}
-            iconNode={iconNode}
-            toolIcon={toolIcon}
-            highlighted
-          />
-        </ActivityShimmerOverlay>
-      ) : null}
-    </div>
-  );
-}
-
-function LiveActivityContent({
-  label,
-  iconName,
-  iconNode,
-  toolIcon,
-  active = false,
-  highlighted = false,
-}: {
-  label: ReactNode;
-  iconName: WorkEntryIconName | undefined;
-  iconNode?: ReactNode;
-  toolIcon?: ToolActivityIcon | undefined;
-  active?: boolean;
-  highlighted?: boolean;
-}) {
-  return (
-    <WorkLogRow
-      icon={
-        iconName ? (
+    <div className="min-h-6 w-fit max-w-full min-w-0 text-sm leading-relaxed">
+      <WorkLogRow
+        icon={
           <span
             className={cn(
-              "flex size-4 items-center justify-center",
-              highlighted ? "text-foreground" : "text-icon-muted",
+              "flex size-4 items-center justify-center transition-colors duration-120",
+              active ? "text-foreground" : "text-icon-muted",
             )}
           >
             {iconNode ?? (
@@ -558,24 +507,23 @@ function LiveActivityContent({
                 icon={toolIcon}
                 fallbackName={iconName}
                 className="block size-4 shrink-0 stroke-2"
-                muted={!highlighted}
+                muted={!active}
               />
             )}
           </span>
-        ) : null
-      }
-      label={
-        <span
-          className={cn(
-            "block truncate",
-            highlighted && "text-foreground",
-            active && "live-tool-shine",
-          )}
-        >
-          {label}
-        </span>
-      }
-    />
+        }
+        label={
+          <span
+            className={cn(
+              "block truncate transition-colors duration-120",
+              active && "text-foreground",
+            )}
+          >
+            {label}
+          </span>
+        }
+      />
+    </div>
   );
 }
 

@@ -48,7 +48,6 @@ const EMPTY_RESPONDING_REQUEST_IDS: TimelineRowSharedState["respondingRequestIds
 const NOOP_OPEN_ATTACHMENT = (_attachment: ChatFileAttachment) => {};
 
 import { resolveChatListAnchoredEndSpace } from "@t3tools/shared/chatList";
-import { observeVisibleAnimation } from "../../lib/visibleAnimation";
 import {
   memo,
   use,
@@ -119,7 +118,7 @@ import {
   type WorkGroupViewState,
   type TimelineRow,
 } from "./timelineRowContext";
-import { TimelineRowTimestamp, ActivityShimmerOverlay } from "./TimelineRowParts";
+import { RunningDot, TimelineRowTimestamp } from "./TimelineRowParts";
 import {
   WorkGroupSection,
   WorkingTimelineRow,
@@ -1947,12 +1946,9 @@ function ContextCompactionTimelineRow({
         failed={row.failed === true}
         label={
           row.active ? (
-            <span
-              ref={observeVisibleAnimation}
-              className="relative inline-block overflow-hidden align-bottom"
-            >
+            <span className="inline-flex items-center gap-2">
               {label}
-              <ActivityShimmerOverlay>{label}</ActivityShimmerOverlay>
+              <RunningDot />
             </span>
           ) : (
             label

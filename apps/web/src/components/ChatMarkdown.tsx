@@ -1102,7 +1102,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
         data-markdown-alert={alertKind}
         dir={props.dir}
         className={cn(
-          "chat-markdown-block rounded-lg px-3 py-2.5 [&>:last-child]:mb-0 [&>p]:my-1",
+          "chat-markdown-block rounded-lg p-3",
           alert.surfaceClassName,
         )}
       >
@@ -1110,7 +1110,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
           data-thread-find-ignore="true"
           data-markdown-alert-label=""
           className={cn(
-            "mt-0! flex items-center gap-1.5 text-sm font-medium",
+            "flex items-center gap-1.5 text-sm font-medium",
             alert.titleClassName,
           )}
         >
