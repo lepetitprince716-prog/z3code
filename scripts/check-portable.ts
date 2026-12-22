@@ -23,6 +23,7 @@ const PROMPT = "Check the portable build";
 const REPLY = "first fixture turn complete";
 // oxlint-disable-next-line t3code/no-global-process-runtime -- This standalone script has no Effect runtime.
 const windows = process.platform === "win32";
+const STEP_TIMEOUT_MS = 60_000;
 
 const NATIVE_CHECK = `
   import * as assert from "node:assert/strict";
@@ -66,7 +67,7 @@ async function checkPortable(archive: string) {
   const state = NodePath.join(work, "state");
   const project = NodePath.join(work, "project");
   const root = NodePath.join(work, name);
-  const node = NodePath.join(root, "bin", windows ? "node.exe" : "node");
+  const node = NodePath.join(root, windows ? "bin/node.exe" : "bin/node");
   // Windows starts a .cmd file through a shell, and stopping that shell would leave the server up.
   const [program, ...prefix] = windows
     ? [node, NodePath.join(root, "dist/bin.mjs")]
@@ -78,12 +79,20 @@ async function checkPortable(archive: string) {
     TMPDIR: work,
     Z3CODE_HOME: state,
   };
-  const run = (command: string, args: ReadonlyArray<string>, cwd = work) => {
-    const result = NodeChildProcess.spawnSync(command, args, { cwd, env, encoding: "utf8" });
-    NodeAssert.equal(result.status, 0, `${args.join(" ")}\n${result.stderr}`);
+  const run = (command: string, args: ReadonlyArray<string>, step: string, cwd = work) => {
+    const result = NodeChildProcess.spawnSync(command, args, {
+      cwd,
+      env,
+      encoding: "utf8",
+      timeout: STEP_TIMEOUT_MS,
+      killSignal: "SIGKILL",
+    });
+    const reason = result.error?.message ?? `exit code ${result.status}`;
+    NodeAssert.equal(result.status, 0, `${step}: ${reason}\n${result.stdout}\n${result.stderr}`);
     return result.stdout.trim();
   };
-  const z3code = (...args: ReadonlyArray<string>) => run(program, [...prefix, ...args]);
+  const z3code = (step: string, ...args: ReadonlyArray<string>) =>
+    run(program, [...prefix, ...args], step);
 
   for (const directory of [home, project, NodePath.join(state, "userdata")]) {
     NodeFS.mkdirSync(directory, { recursive: true });
@@ -93,9 +102,9 @@ async function checkPortable(archive: string) {
     "[user]\n\tname = Portable Check\n\temail = portable-check@example.com\n",
   );
   NodeFS.writeFileSync(NodePath.join(project, "README.md"), "A portable sample\n");
-  run("git", ["init", "-q", "-b", "main"], project);
-  run("git", ["add", "README.md"], project);
-  run("git", ["commit", "-qm", "Initial commit"], project);
+  run("git", ["init", "-q", "-b", "main"], "git init", project);
+  run("git", ["add", "README.md"], "git add", project);
+  run("git", ["commit", "-qm", "Initial commit"], "git commit", project);
   NodeFS.writeFileSync(
     NodePath.join(state, "userdata/settings.json"),
     JSON.stringify({
@@ -114,12 +123,17 @@ async function checkPortable(archive: string) {
     }),
   );
 
-  run("tar", ["-xzf", archive, "-C", work]);
+  run("tar", ["-xzf", archive, "-C", work], "unpack the archive");
   const version = windows
-    ? run("cmd.exe", ["/d", "/c", "z3code.cmd", "--version"], root)
-    : z3code("--version");
+    ? run("cmd.exe", ["/d", "/c", "z3code.cmd", "--version"], "z3code.cmd --version", root)
+    : z3code("z3code --version", "--version");
   NodeAssert.ok(name.startsWith(version.replace(" ", "-")), version);
-  run(node, ["--no-global-search-paths", "--input-type=module", "-e", NATIVE_CHECK, project], root);
+  run(
+    node,
+    ["--no-global-search-paths", "--input-type=module", "-e", NATIVE_CHECK, project],
+    "file search and a terminal",
+    root,
+  );
   console.log(`${version}: file search and terminal work`);
 
   const port = await freePort();
@@ -131,7 +145,12 @@ async function checkPortable(archive: string) {
       stdio: ["ignore", "pipe", "inherit"],
     });
     const exited = new Promise((resolve) => server.once("exit", resolve));
-    const deadline = setTimeout(() => server.kill(), 120_000);
+    const deadline = setTimeout(() => {
+      const error = new Error("z3code serve: not finished after 120 seconds");
+      console.error(error.message);
+      server.kill("SIGKILL");
+      server.stdout.destroy(error);
+    }, 120_000);
     try {
       let output = "";
       let token: string | undefined;
@@ -159,23 +178,27 @@ async function checkPortable(archive: string) {
       NodeAssert.match(bundle.headers.get("cache-control") ?? "", /immutable/);
       use();
     } finally {
-      clearTimeout(deadline);
       server.kill();
       await exited;
+      clearTimeout(deadline);
     }
   };
 
   let threadId = "";
   await withServer(() => {
-    z3code("project", "add", project);
+    z3code("z3code project add", "project", "add", project);
     const start = ["thread", "start", "--provider", "replay", "--model", "multi-turn"];
-    const turn = JSON.parse(z3code(...start, "--wait", "--json", project, PROMPT));
+    const turn = JSON.parse(
+      z3code("z3code thread start", ...start, "--wait", "--json", project, PROMPT),
+    );
     NodeAssert.equal(turn.reply, REPLY);
     threadId = turn.threadId;
   });
   console.log("pairing, the web client and one turn work");
   await withServer(() => {
-    const { messages } = JSON.parse(z3code("thread", "show", "--json", threadId));
+    const { messages } = JSON.parse(
+      z3code("z3code thread show", "thread", "show", "--json", threadId),
+    );
     NodeAssert.deepEqual(
       messages.map((message: { readonly text: string }) => message.text),
       [PROMPT, REPLY],

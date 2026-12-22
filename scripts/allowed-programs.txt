@@ -158,6 +158,10 @@ packages/shared/src/AgentScope.ts#wrap The default agent scope returns the progr
 packages/shared/src/AgentScope.ts#wrapJob The default agent scope returns a job's shell unchanged.
 packages/shared/src/shell.ts#shell.readEnvironmentFromWindowsShell The user's Windows shell, to read PATH and other variables.
 scripts/check-changed.ts#vp vp or another tool the changed-files check runs for a developer.
+scripts/check-portable.ts#<module> The unpacked Node.js runs an inline check that opens one terminal with cmd.exe or /bin/sh.
+scripts/check-portable.ts#checkPortable The Node.js in the unpacked archive, to check its native packages.
+scripts/check-portable.ts#withServer The unpacked archive's launcher, or its Node.js on Windows, running the server on loopback.
+scripts/check-portable.ts#z3code The unpacked archive's launcher, or its Node.js on Windows, running a z3code command.
 scripts/dev-runner.ts#dev-runner.runDevRunnerWithInput The dev runner's own command for a developer.
 scripts/dev-runner.ts#dev-runner.runRepoScript Node running a repository script for a developer.
 scripts/egress-check/workstations.ts#workstations.start Node running a built server for the Chromium workstation pairing test.
@@ -201,6 +205,7 @@ packages/provider-pi/src/server/rpc.ts#<module> On Windows, runs the Pi CLI's .c
 packages/provider-pi/src/server/status.ts#PiProviderStatus.runPiVersionCommand On Windows, runs the Pi CLI's .cmd shim through cmd.exe.
 packages/shared/src/AgentScope.ts#agentScopeCommand `sh -c` starts a program inside its systemd scope.
 packages/shared/src/shell.ts#readEnvironmentFromLoginShell The login shell runs a fixed script with `-ilc` that prints environment variables.
+scripts/check-portable.ts#checkPortable On Windows, `cmd /c z3code.cmd --version` checks the archive's launcher.
 scripts/dev-runner.ts#dev-runner.runDevRunnerWithInput On Windows, runs the dev runner's command through cmd.exe.
 scripts/metrics/server/server-metrics.ts#serverMetrics.metaFor `sh -c "command -v systemd-run"` records whether systemd-run exists.
 scripts/setup-worktree.ts#<module> Worktree setup runs `vp i --frozen-lockfile` through the shell before dependencies exist.
@@ -219,5 +224,6 @@ apps/server/src/process/windowsVerbatimSpawn.ts#spawnDetachedVerbatim spawnDetac
 packages/shared/src/shell.ts#execWindowsEnvironmentProbe execWindowsEnvironmentProbe 0 Runs a Windows shell to read environment variables; it is the default runner of readEnvironmentFromWindowsShell.
 packages/shared/src/shell.ts#readEnvironmentFromLoginShell readEnvironmentFromLoginShell 0 Runs a login shell to read PATH and other variables.
 apps/server/src/process/windowsTcpListeners.ts#runNetstat queryWindowsTcpListeners 1 Runs netstat to list listening ports on Windows.
+scripts/check-portable.ts#run run 0 The package check's helper that runs a program in its empty home and returns its output.
 scripts/metrics/core/run.ts#output output 0 The metrics scripts' helper that runs a tool and returns its output.
 scripts/scenarios/shell.ts#scenario.run run 0 The helper the scenario and metrics scripts use to start a program.
