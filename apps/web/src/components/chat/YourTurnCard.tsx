@@ -278,6 +278,11 @@ export function YourTurnCard({
         ? choice.key
         : null;
   if (keys.length === 0) return null;
+  const declineNote = !draftDeclines ? null : approvals.length > 1 ? (
+    <T>Sending your message declines these requests.</T>
+  ) : (
+    <T>Sending your message declines this request.</T>
+  );
   const itemState = (key: string) => ({
     open: key === openKey,
     onOpenChange: (open: boolean) => setChoice({ key, open }),
@@ -316,13 +321,18 @@ export function YourTurnCard({
             responding={respondingRequestIds.includes(approval.requestId)}
             error={requestErrors[approval.requestId] ?? null}
             canOperate={canOperateThread}
-            note={draftDeclines ? <T>Sending your message declines this request.</T> : null}
+            note={declineNote}
             answerRef={answerRef}
             keyHints={keyHints}
             keysApply={keysApply}
             onRespond={onRespondToApproval}
           />
         ))}
+        {approvals.length > 0 && !approvals.some(({ requestId }) => requestId === openKey) ? (
+          <p className="shrink-0 px-4 pt-1 pb-2 text-muted-foreground text-xs empty:hidden">
+            {declineNote}
+          </p>
+        ) : null}
         {childApprovals.map((entry) => (
           <ChildApprovalRequest
             key={childApprovalKey(entry)}

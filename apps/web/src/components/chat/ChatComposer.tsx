@@ -3566,7 +3566,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         respondingRequestIds={respondingRequestIds}
         requestErrors={requestErrors}
         canOperateThread={canOperateThread}
-        draftDeclines={hasMessageToSend && activePendingProgress === null}
+        draftDeclines={
+          hasMessageToSend && activePendingProgress === null && !isEditingQueuedMessage
+        }
         keyHints={pendingUserInputs.length > 0 ? null : approvalKeyHints(keybindings)}
         keysApply={!hasMessageToSend && !isEditingQueuedMessage && pendingUserInputs.length === 0}
         answerRef={approvalAnswerRef}

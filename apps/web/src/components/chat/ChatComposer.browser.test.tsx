@@ -223,7 +223,9 @@ it("approves and declines from the keyboard while the message box is empty", asy
   // A key pressed as the request opens was meant for something else.
   clock.skip(600);
   await userEvent.keyboard("wait");
-  await expect.element(page.getByText("Sending your message declines this request.")).toBeVisible();
+  await expect
+    .element(page.getByText("Sending your message declines these requests."))
+    .toBeVisible();
   await userEvent.keyboard("{Control>}{Backspace}{/Control}");
   clock.hold();
   await userEvent.keyboard("{Control>}a{/Control}{Backspace}");

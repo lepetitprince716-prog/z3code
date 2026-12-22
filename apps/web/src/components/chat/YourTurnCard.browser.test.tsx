@@ -230,6 +230,24 @@ it("takes a second click for the request that was there, not for the one that to
   expect(onRespondToApproval).toHaveBeenLastCalledWith(second.requestId, "accept");
 });
 
+it("says what sending a message declines, also while the requests are folded", async () => {
+  const { card } = setup();
+  const [first, second] = [approval("first", "vp test"), approval("second", "git push")];
+  await using screen = await render(card({ approvals: [first, second], draftDeclines: true }));
+  const note = screen.getByText("Sending your message declines these requests.");
+  await expect.element(note).toBeVisible();
+  await button("Hide request").click();
+  await expect.element(note).toBeVisible();
+  await expect.element(button("Approve")).not.toBeInTheDocument();
+
+  await screen.rerender(card({ approvals: [first], draftDeclines: true }));
+  await expect
+    .element(screen.getByText("Sending your message declines this request."))
+    .toBeVisible();
+  await screen.rerender(card({ approvals: [first] }));
+  await expect.element(screen.getByText(/Sending your message/)).not.toBeInTheDocument();
+});
+
 it("keeps an answer where it was when its key no longer applies", async () => {
   const { card } = setup();
   const keyHints = { accept: "Ctrl+Enter", decline: "Ctrl+Backspace" };
