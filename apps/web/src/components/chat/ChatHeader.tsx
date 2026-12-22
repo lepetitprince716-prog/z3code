@@ -1,3 +1,5 @@
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { m } from "~/i18n/messages";
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
@@ -207,7 +209,7 @@ export const ChatHeader = memo(function ChatHeader({
         toastManager.add({
           type: "error",
           title: gt`Couldn't rename thread`,
-          description: error instanceof Error ? error.message : gt`An error occurred.`,
+          description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
         });
       }
     });

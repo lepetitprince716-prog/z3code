@@ -1,3 +1,5 @@
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { m } from "~/i18n/messages";
 import { useFileMetadata } from "../../hooks/useFileMetadata";
 import { useAssetUrlState } from "../../assets/assetUrls";
 import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
@@ -92,7 +94,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
           stackedThreadToast({
             type: "error",
             title: gt`Couldn't open file`,
-            description: error instanceof Error ? error.message : gt`An error occurred.`,
+            description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
           }),
         );
       } catch (cause) {
@@ -104,7 +106,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
           stackedThreadToast({
             type: "error",
             title: gt`Couldn't open file`,
-            description: cause instanceof Error ? cause.message : gt`An error occurred.`,
+            description: thrownErrorMessage(cause, m) ?? gt`An error occurred.`,
           }),
         );
       }
@@ -142,7 +144,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
           stackedThreadToast({
             type: "error",
             title: gt`Couldn't reveal file`,
-            description: error instanceof Error ? error.message : gt`An error occurred.`,
+            description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
           }),
         );
       } catch (cause) {
@@ -154,7 +156,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
           stackedThreadToast({
             type: "error",
             title: gt`Couldn't reveal file`,
-            description: cause instanceof Error ? cause.message : gt`An error occurred.`,
+            description: thrownErrorMessage(cause, m) ?? gt`An error occurred.`,
           }),
         );
       }
@@ -194,7 +196,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
         stackedThreadToast({
           type: "error",
           title: failureTitle,
-          description: error instanceof Error ? error.message : gt`An error occurred.`,
+          description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
         }),
       );
     });

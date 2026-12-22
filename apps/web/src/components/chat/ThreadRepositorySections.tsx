@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   addableTaskFolderRepositories,
   pinnableThreadRepositories,
@@ -267,7 +268,7 @@ export function ThreadRepositorySections(props: ThreadRepositorySectionsProps) {
         stackedThreadToast({
           type: "error",
           title: m(msg`Couldn't add ${{ name: repository.name }}`),
-          description: error instanceof Error ? error.message : String(error),
+          description: thrownErrorMessage(error, m) ?? String(error),
         }),
       );
       return;

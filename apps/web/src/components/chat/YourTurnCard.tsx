@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import {
   AuthOrchestrationOperateScope,
@@ -165,6 +166,7 @@ function ChildApprovalRequest({
   const canOperate = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
   const respond = useAtomCommand(threadEnvironment.respondToApproval, { reportFailure: false });
   const gt = useGT();
+  const m = useMessages();
   const [responding, setResponding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
@@ -187,9 +189,7 @@ function ChildApprovalRequest({
         });
         if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
           const failure = squashAtomCommandFailure(result);
-          setError(
-            failure instanceof Error ? failure.message : gt`Couldn't submit approval decision.`,
-          );
+          setError(thrownErrorMessage(failure, m) ?? gt`Couldn't submit approval decision.`);
         }
         setResponding(false);
         return result;
