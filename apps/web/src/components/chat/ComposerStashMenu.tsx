@@ -1,5 +1,5 @@
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
-import { BookmarkIcon, FileIcon, FileTextIcon } from "lucide-react";
+import { FileIcon, FileTextIcon, XIcon } from "lucide-react";
 import { memo, useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 import { assistantCitationsToPlainText } from "@t3tools/shared/assistantCitations";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
@@ -10,7 +10,7 @@ import { m, type MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
 import { markdownProseDirection } from "~/textDirection";
 import { type PromptStashEntry } from "../../promptStashStore";
-import { ComposerBanner } from "./ComposerBanner";
+import { Button } from "../ui/button";
 
 const SNIPPET_MAX_CHARS = 90;
 const COMPOSER_TEXTBOX_SELECTOR = 'textarea, [role="textbox"]';
@@ -240,142 +240,130 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
   }, []);
 
   return (
-    <ComposerBanner.Root
+    <div
       ref={drawerRef}
       tabIndex={-1}
-      className="flex min-h-0 flex-col focus:outline-none after:shrink-0"
+      className="flex max-h-80 min-h-0 flex-col outline-none"
       data-composer-stash-drawer="true"
     >
-      <ComposerBanner.Row
-        render={<button type="button" />}
-        aria-label={gt`Close stash`}
-        aria-expanded="true"
-        onPointerDown={(event) => event.preventDefault()}
-        onClick={onClose}
-      >
-        <ComposerBanner.Icon>
-          <BookmarkIcon />
-        </ComposerBanner.Icon>
-        <ComposerBanner.Content className="text-muted-foreground">
+      <div className="flex items-center gap-2 pt-2 pb-1 ps-3 pe-2 text-muted-foreground text-xs">
+        <span className="flex-1 font-medium">
           {gt({ context: "noun, saved prompts set aside for later" })`Stash`}
-        </ComposerBanner.Content>
-        <ComposerBanner.Actions>
-          <ComposerBanner.Count>{entries.length}</ComposerBanner.Count>
-          <ComposerBanner.ToggleIcon expanded />
-        </ComposerBanner.Actions>
-      </ComposerBanner.Row>
-      <ComposerBanner.Scroll className="flex flex-col">
-        <ComposerBanner.Children render={<ul role="list" />} aria-label={gt`Stashed prompts`}>
-          {entries.length === 0 ? (
-            <ComposerBanner.Row render={<li />}>
-              <ComposerBanner.Icon />
-              <ComposerBanner.Content className="text-muted-foreground">
-                <T>Nothing stashed yet.</T>
-                {stashShortcutLabel ? (
-                  <>
-                    {" "}
-                    <T>
-                      Press <Var>{stashShortcutLabel}</Var> with a prompt in the composer to stash
-                      it.
-                    </T>
-                  </>
-                ) : null}
-              </ComposerBanner.Content>
-            </ComposerBanner.Row>
-          ) : (
-            entries.map((entry) => {
-              const snippet = stashEntrySnippet(entry, m);
-              return (
-                <ComposerBanner.Row
-                  render={<li />}
-                  key={entry.id}
-                  data-stash-entry={entry.id}
-                  data-highlighted={highlightedEntry?.id === entry.id || undefined}
-                  className={cn(
-                    "relative rounded-sm",
-                    highlightedEntry?.id === entry.id && "bg-accent text-accent-foreground",
-                  )}
-                  onMouseMove={() => {
-                    if (highlightedId !== entry.id) setHighlightedId(entry.id);
-                  }}
-                  onFocus={() => setHighlightedId(entry.id)}
+        </span>
+        <Button
+          size="icon-xs"
+          variant="ghost-muted"
+          aria-label={gt`Close stash`}
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={onClose}
+        >
+          <XIcon />
+        </Button>
+      </div>
+      {entries.length === 0 ? (
+        <p className="px-3 pt-1 pb-3 text-muted-foreground text-sm">
+          <T>Nothing stashed yet.</T>
+          {stashShortcutLabel ? (
+            <>
+              {" "}
+              <T>
+                Press <Var>{stashShortcutLabel}</Var> with a prompt in the composer to stash it.
+              </T>
+            </>
+          ) : null}
+        </p>
+      ) : (
+        <ul aria-label={gt`Stashed prompts`} className="min-h-0 overflow-y-auto px-1 pb-1">
+          {entries.map((entry) => {
+            const snippet = stashEntrySnippet(entry, m);
+            const highlighted = highlightedEntry?.id === entry.id;
+            return (
+              <li
+                key={entry.id}
+                data-stash-entry={entry.id}
+                data-highlighted={highlighted || undefined}
+                className={cn(
+                  "relative flex min-h-10 items-center gap-2 rounded-md ps-2 pe-1 text-sm sm:min-h-8 pointer-coarse:min-h-10",
+                  highlighted && "bg-accent",
+                )}
+                onMouseMove={() => {
+                  if (highlightedId !== entry.id) setHighlightedId(entry.id);
+                }}
+                onFocus={() => setHighlightedId(entry.id)}
+              >
+                <FileTextIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                <button
+                  type="button"
+                  className="min-w-0 flex-1 cursor-pointer truncate text-start text-foreground outline-none before:absolute before:inset-0 before:rounded-md focus-visible:before:ring-2 focus-visible:before:ring-ring focus-visible:before:ring-inset"
+                  data-stash-restore={entry.id}
+                  dir={markdownProseDirection(snippet)}
+                  aria-label={gt`Restore stashed prompt: ${{ snippet }}`}
+                  onPointerDown={(event) => event.preventDefault()}
+                  onClick={() => onRestore(entry)}
                 >
-                  <ComposerBanner.Icon>
-                    <FileTextIcon />
-                  </ComposerBanner.Icon>
-                  <ComposerBanner.Content>
-                    <button
-                      type="button"
-                      className="min-w-0 flex-1 cursor-pointer truncate text-start text-foreground/80 outline-none before:absolute before:inset-0 before:rounded-sm focus-visible:before:ring-2 focus-visible:before:ring-inset focus-visible:before:ring-ring"
-                      data-stash-restore={entry.id}
-                      dir={markdownProseDirection(snippet)}
-                      aria-label={gt`Restore stashed prompt: ${{ snippet }}`}
-                      onPointerDown={(event) => event.preventDefault()}
-                      onClick={() => onRestore(entry)}
-                    >
-                      {snippet}
-                    </button>
-                  </ComposerBanner.Content>
-                  <ComposerBanner.Actions>
-                    {entry.pendingImageCount ? (
-                      <span className="shrink-0 text-muted-foreground">
-                        {gt`${plural(
-                          { count: entry.pendingImageCount },
-                          {
-                            one: part`saving ${{ count: entry.pendingImageCount }} image…`,
-                            other: part`saving ${{ count: entry.pendingImageCount }} images…`,
-                          },
-                        )}`}
-                      </span>
-                    ) : missingImageCount(entry) > 0 ? (
-                      <span className="shrink-0 text-warning-foreground">
-                        {gt`${plural(
-                          { count: missingImageCount(entry) },
-                          {
-                            one: part`${{ count: missingImageCount(entry) }} image dropped`,
-                            other: part`${{ count: missingImageCount(entry) }} images dropped`,
-                          },
-                        )}`}
-                      </span>
-                    ) : null}
-                    {entry.attachments.length > 0 ? (
-                      <span className="flex shrink-0 items-center -space-x-1.5">
-                        {entry.attachments.slice(0, 3).map((attachment) => (
-                          <img
-                            key={attachment.id}
-                            src={attachment.dataUrl}
-                            alt=""
-                            aria-hidden="true"
-                            className="size-4 rounded border border-border/70 object-cover"
-                          />
-                        ))}
-                      </span>
-                    ) : null}
-                    {(entry.files?.length ?? 0) > 0 ? (
-                      <span className="flex shrink-0 items-center gap-1 text-muted-foreground">
-                        <FileIcon className="size-3" aria-hidden />
-                        {entry.files!.length}
-                      </span>
-                    ) : null}
-                    <time
-                      dateTime={entry.createdAt}
-                      className="shrink-0 text-muted-foreground tabular-nums max-sm:hidden"
-                    >
-                      <RelativeTime timestamp={entry.createdAt} />
-                    </time>
-                    <ComposerBanner.Dismiss
-                      className="z-10"
-                      aria-label={gt`Delete stashed prompt`}
-                      onPointerDown={(event) => event.preventDefault()}
-                      onClick={() => onDelete(entry)}
-                    />
-                  </ComposerBanner.Actions>
-                </ComposerBanner.Row>
-              );
-            })
-          )}
-        </ComposerBanner.Children>
-      </ComposerBanner.Scroll>
-    </ComposerBanner.Root>
+                  {snippet}
+                </button>
+                <span className="flex shrink-0 items-center gap-2 text-muted-foreground text-xs">
+                  {entry.pendingImageCount ? (
+                    <span>
+                      {gt`${plural(
+                        { count: entry.pendingImageCount },
+                        {
+                          one: part`saving ${{ count: entry.pendingImageCount }} image…`,
+                          other: part`saving ${{ count: entry.pendingImageCount }} images…`,
+                        },
+                      )}`}
+                    </span>
+                  ) : missingImageCount(entry) > 0 ? (
+                    <span className="text-warning-foreground">
+                      {gt`${plural(
+                        { count: missingImageCount(entry) },
+                        {
+                          one: part`${{ count: missingImageCount(entry) }} image dropped`,
+                          other: part`${{ count: missingImageCount(entry) }} images dropped`,
+                        },
+                      )}`}
+                    </span>
+                  ) : null}
+                  {entry.attachments.length > 0 ? (
+                    <span className="flex items-center gap-1">
+                      {entry.attachments.slice(0, 3).map((attachment) => (
+                        <img
+                          key={attachment.id}
+                          src={attachment.dataUrl}
+                          alt=""
+                          aria-hidden="true"
+                          className="size-5 rounded-xs object-cover"
+                        />
+                      ))}
+                    </span>
+                  ) : null}
+                  {(entry.files?.length ?? 0) > 0 ? (
+                    <span className="flex items-center gap-1 tabular-nums">
+                      <FileIcon className="size-3.5" aria-hidden />
+                      {entry.files!.length}
+                    </span>
+                  ) : null}
+                  <time dateTime={entry.createdAt} className="tabular-nums max-sm:hidden">
+                    <RelativeTime timestamp={entry.createdAt} />
+                  </time>
+                </span>
+                <span className="relative z-10 flex">
+                  <Button
+                    size="icon-xs"
+                    variant="ghost-muted"
+                    aria-label={gt`Delete stashed prompt`}
+                    onPointerDown={(event) => event.preventDefault()}
+                    onClick={() => onDelete(entry)}
+                  >
+                    <XIcon />
+                  </Button>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 });

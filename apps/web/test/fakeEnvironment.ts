@@ -690,6 +690,34 @@ export function dispatchedCommands(): ReadonlyArray<OrchestrationV2Command> {
   return dispatched;
 }
 
+/** Sends one item to the thread's open subscription, after the events already sent. */
+export function pushThreadItem(
+  threadId: ThreadId,
+  item: (sequence: number) => OrchestrationV2ThreadStreamItem,
+): void {
+  const subscriber = threadSubscribers.get(threadId);
+  if (!subscriber) throw new Error(`No open subscription to ${threadId}`);
+  sequence += 1;
+  Effect.runSync(Queue.offer(subscriber, item(sequence)));
+}
+
+/** Sends a thread's shell row to the open shell subscription, as every step of a turn does. */
+export function pushThreadShell(
+  thread: FakeThread,
+  changes: Partial<OrchestrationV2ThreadShell>,
+): void {
+  if (shellSubscriber === null) throw new Error("No open shell subscription");
+  sequence += 1;
+  Effect.runSync(
+    Queue.offer(shellSubscriber, {
+      kind: "thread.updated",
+      sequence,
+      location: "active",
+      thread: { ...shellOf(thread), ...changes },
+    }),
+  );
+}
+
 /** Answers one RPC method with `handler` until disposed. */
 export function answerRpc(method: string, handler: (input: never) => unknown): Disposable {
   const previous = handlers[method];

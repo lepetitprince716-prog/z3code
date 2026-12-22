@@ -1,22 +1,19 @@
-import { useGT } from "gt-react";
-import { InfoIcon } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { plural, part, useGT } from "gt-react";
+import { ChevronDownIcon, ChevronUpIcon, XIcon } from "lucide-react";
+import { useState, type ReactNode } from "react";
 
+import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
-import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
-import { ComposerBanner, type ComposerBannerVariant } from "./ComposerBanner";
-import { observeResize } from "~/lib/observeResize";
+import { HELD_COMPOSER_SEND_BANNER_ID } from "./ComposerHeldSendBanner";
+import { ComposerSurface, type ComposerShelfTone } from "./ComposerSurface";
 
-/**
- * Where a notice sits in the stack. The machine comes first, then what needs you; the
- * order is fixed so rows never trade places as notices come and go.
- */
-export type ComposerBannerGroup = "environment" | "attention";
+export type ComposerBannerVariant = "default" | "error" | "info" | "warning";
 
 export interface ComposerBannerStackItem {
   readonly id: string;
   readonly variant: ComposerBannerVariant;
-  readonly group?: ComposerBannerGroup;
+  /** About the workstation itself, which comes before anything about this conversation. */
+  readonly group?: "environment";
   readonly icon: ReactNode;
   readonly title: ReactNode;
   readonly description?: ReactNode;
@@ -26,15 +23,37 @@ export interface ComposerBannerStackItem {
   readonly onDismiss?: () => void;
 }
 
-const GROUPS = ["environment", "attention"] as const;
+const TONE: Record<ComposerBannerVariant, ComposerShelfTone> = {
+  default: "neutral",
+  info: "neutral",
+  warning: "warning",
+  error: "error",
+};
 
-const FADE_IN =
-  "transition-opacity duration-150 ease-out starting:opacity-0 motion-reduce:transition-none";
+const ROW_TONE: Record<ComposerBannerVariant, string> = {
+  default: "bg-muted",
+  info: "bg-muted",
+  warning: "bg-warning-surface",
+  error: "bg-error-surface",
+};
+
+const ICON_TONE: Record<ComposerBannerVariant, string> = {
+  default: "text-muted-foreground",
+  info: "text-muted-foreground",
+  warning: "text-warning-foreground",
+  error: "text-error-foreground",
+};
+
+function urgency(item: ComposerBannerStackItem): number {
+  if (item.group === "environment") return 0;
+  if (item.id === HELD_COMPOSER_SEND_BANNER_ID) return 1;
+  if (item.variant === "error") return 2;
+  return item.variant === "warning" ? 3 : 4;
+}
 
 /**
- * Notices about sending from this composer, each its own attached card. Consecutive cards join
- * edge to edge, and the last joins the composer or the drawer below it. Detached cards stand
- * apart instead, for layouts where the composer must not move when a notice appears.
+ * Notices about sending from this composer. The most urgent one shows; the others fold behind a
+ * count. Detached, it is a card of its own, for a layout the notice must not push.
  */
 export function ComposerBannerStack({
   items,
@@ -43,185 +62,102 @@ export function ComposerBannerStack({
   readonly items: ReadonlyArray<ComposerBannerStackItem>;
   readonly detached?: boolean;
 }) {
-  const ordered = GROUPS.flatMap((group) =>
-    items.filter((item) => (item.group ?? "attention") === group),
-  );
-  if (detached) {
-    return ordered.map((item) => (
-      <div key={item.id} data-composer-banner-stack="true" className={FADE_IN}>
-        <NoticeCard item={item} detached />
-      </div>
-    ));
-  }
-  return ordered.map((item) => (
-    <ComposerBanner.Attachment key={item.id} data-composer-banner-stack="true" className={FADE_IN}>
-      <NoticeCard item={item} />
-    </ComposerBanner.Attachment>
-  ));
-}
-
-const SUBPIXEL_ROUNDING = 0.001;
-
-function NoticeText({
-  children,
-  className,
-  detailsLabel,
-}: {
-  readonly children: ReactNode;
-  readonly className: string;
-  readonly detailsLabel: string;
-}) {
   const gt = useGT();
-  const textRef = useRef<HTMLSpanElement>(null);
-  const detailsRef = useRef<HTMLButtonElement>(null);
-  const [detailsAtWidth, setDetailsAtWidth] = useState<number | null>(null);
-  const showDetails = detailsAtWidth !== null;
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures text overflow in the DOM via ResizeObserver and MutationObserver to show the details button
-  useLayoutEffect(() => {
-    const text = textRef.current;
-    if (!text) return;
-    const banner = text.closest("[data-slot=composer-banner]");
-    const range = document.createRange();
-    const measure = () => {
-      // Ignore the space taken by the details button itself so it cannot
-      // sustain its own overflow after the text would otherwise fit.
-      const recoveredWidth = detailsRef.current ? detailsRef.current.offsetWidth + 4 : 0;
-      const hidden = getComputedStyle(text).position === "absolute";
-      const overflowing =
-        hidden ||
-        [text, ...text.querySelectorAll("*")].some((element) => {
-          // A range spans laid-out content only; scrollWidth also counts positioned layers
-          // such as a link's touch hit area, which overflow without cutting any text.
-          // The two rects can disagree by float rounding (~0.00001px on phones); real
-          // overflow is at least one layout unit, 1/64 of a device pixel.
-          range.selectNodeContents(element);
-          return (
-            range.getBoundingClientRect().width >
-            element.getBoundingClientRect().width + recoveredWidth + SUBPIXEL_ROUNDING
-          );
-        });
-      // The button's width can wrap the banner's actions onto a second row, which gives
-      // the text room and removes the button, which unwraps the row again. Once shown,
-      // the button stays until the banner itself gets wider than where it appeared.
-      const width = banner?.clientWidth ?? text.clientWidth;
-      setDetailsAtWidth((shownAt) =>
-        overflowing
-          ? (shownAt ?? width)
-          : banner && shownAt !== null && width <= shownAt
-            ? shownAt
-            : null,
-      );
-    };
-    measure();
-    const stopObserving = observeResize([text, banner ?? text], measure);
-    let content = text.textContent;
-    const mutations = new MutationObserver(() => {
-      if (text.textContent !== content) {
-        content = text.textContent;
-        setDetailsAtWidth(null);
-      }
-      measure();
-    });
-    mutations.observe(text, { childList: true, subtree: true, characterData: true });
-    return () => {
-      stopObserving();
-      mutations.disconnect();
-    };
-  }, []);
-
+  const [expanded, setExpanded] = useState(false);
+  const ordered = items.toSorted((left, right) => urgency(left) - urgency(right));
+  const shown = expanded ? ordered : ordered.slice(0, 1);
+  const last = shown.at(-1);
+  if (last === undefined) return null;
+  const folded = ordered.length - 1;
   return (
-    <span className="contents">
-      <span ref={textRef} className={className}>
-        {children}
-      </span>
-      {showDetails ? (
-        <Popover>
-          <PopoverTrigger
-            openOnHover
-            render={
+    <ComposerSurface.Shelf
+      tone={expanded ? "card" : TONE[last.variant]}
+      detached={detached}
+      data-composer-banner-stack="true"
+      data-chat-composer-collapsed-controls="true"
+      className="transition-opacity duration-160 ease-out motion-reduce:transition-none starting:opacity-0"
+    >
+      {shown.map((item, index) => (
+        <Notice
+          key={item.id}
+          item={item}
+          // One notice colours the whole shelf; several each colour their own row.
+          className={expanded ? ROW_TONE[item.variant] : undefined}
+          fold={
+            index === 0 && folded > 0 ? (
               <Button
-                ref={detailsRef}
-                size="icon-xs"
+                size="xs"
                 variant="ghost-muted"
-                aria-label={detailsLabel}
-                className="flex-none self-center"
-              />
-            }
-          >
-            <InfoIcon />
-          </PopoverTrigger>
-          <PopoverPopup
-            aria-label={gt`Notice details`}
-            tooltipStyle
-            side="top"
-            className="max-w-[min(30rem,calc(100vw-2rem))] whitespace-normal wrap-anywhere [--inline-button-text-align:start] [--inline-button-white-space:normal] [&_[data-slot=inline-button]]:max-w-full"
-          >
-            <ComposerBanner.Scroll>{children}</ComposerBanner.Scroll>
-          </PopoverPopup>
-        </Popover>
-      ) : null}
-    </span>
+                aria-expanded={expanded}
+                onClick={() => setExpanded(!expanded)}
+              >
+                {expanded
+                  ? gt`Show less`
+                  : gt`${plural(
+                      { count: folded },
+                      {
+                        one: part`${{ count: folded }} more notice`,
+                        other: part`${{ count: folded }} more notices`,
+                      },
+                    )}`}
+                {expanded ? <ChevronDownIcon /> : <ChevronUpIcon />}
+              </Button>
+            ) : null
+          }
+        />
+      ))}
+    </ComposerSurface.Shelf>
   );
 }
 
-function NoticeCard({
+function Notice({
   item,
-  detached = false,
+  fold,
+  className,
 }: {
   readonly item: ComposerBannerStackItem;
-  readonly detached?: boolean;
+  readonly fold: ReactNode;
+  readonly className: string | undefined;
 }) {
   const gt = useGT();
   return (
-    <ComposerBanner.Root
+    <div
       role={item.variant === "error" || item.variant === "warning" ? "alert" : undefined}
-      variant={item.variant}
-      detached={detached}
-      density="comfortable"
-      data-chat-composer-collapsed-controls="true"
+      data-variant={item.variant}
+      className={cn("px-4 py-2 text-sm", className)}
     >
-      <ComposerBanner.Row layout="wrap-actions">
-        <ComposerBanner.Icon className="h-(--composer-banner-icon-column) self-start">
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
+        <span
+          aria-hidden
+          className={cn(
+            "flex h-6 w-4 shrink-0 items-center justify-center [&>svg]:size-4",
+            ICON_TONE[item.variant],
+          )}
+        >
           {item.icon}
-        </ComposerBanner.Icon>
-        <ComposerBanner.Content className="items-baseline whitespace-nowrap">
-          <NoticeText
-            detailsLabel={
-              typeof item.title === "string"
-                ? gt`Show full title: ${{ title: item.title }}`
-                : gt`Show title details`
-            }
-            className="min-w-0 truncate font-medium leading-7 sm:leading-6"
-          >
-            {item.title}
-          </NoticeText>
-          {item.description ? (
-            <NoticeText
-              detailsLabel={
-                typeof item.title === "string"
-                  ? gt`Show details: ${{ title: item.title }}`
-                  : gt`Show notice details`
-              }
-              className="w-0 min-w-0 grow truncate text-muted-foreground @max-[400px]:sr-only"
+        </span>
+        <div className="max-h-24 min-w-0 flex-1 basis-40 overflow-y-auto py-0.5 text-muted-foreground wrap-anywhere">
+          <span className="font-medium text-foreground">{item.title}</span>
+          {item.description ? <> {item.description}</> : null}
+        </div>
+        <div className="ms-auto flex min-h-6 items-center gap-1 empty:hidden">
+          {item.actions}
+          {fold}
+          {item.onDismiss ? (
+            <Button
+              size="icon-xs"
+              variant="ghost-muted"
+              aria-label={item.dismissLabel ?? gt`Dismiss warning`}
+              onClick={item.onDismiss}
             >
-              {item.description}
-            </NoticeText>
+              <XIcon />
+            </Button>
           ) : null}
-        </ComposerBanner.Content>
-        {item.actions || item.onDismiss ? (
-          <ComposerBanner.Actions className="min-w-14 sm:min-w-12">
-            {item.actions}
-            {item.onDismiss ? (
-              <ComposerBanner.Dismiss
-                aria-label={item.dismissLabel ?? gt`Dismiss warning`}
-                onClick={item.onDismiss}
-              />
-            ) : null}
-          </ComposerBanner.Actions>
-        ) : null}
-      </ComposerBanner.Row>
-      {item.children ? <ComposerBanner.Children>{item.children}</ComposerBanner.Children> : null}
-    </ComposerBanner.Root>
+        </div>
+      </div>
+      {item.children ? (
+        <div className="max-h-[40dvh] overflow-y-auto pt-1 pb-1 ps-7">{item.children}</div>
+      ) : null}
+    </div>
   );
 }

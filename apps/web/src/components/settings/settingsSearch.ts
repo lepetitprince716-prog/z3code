@@ -1160,7 +1160,12 @@ export function searchSettings(
       const rank = Math.max(
         titleMatchRank(title, normalizedQuery, queryTokens),
         titleMatchRank(displayedTitle, normalizedQuery, queryTokens),
-        fields.some((field) => field.includes(normalizedQuery)) ? 1 : 0,
+        // A whole key such as "mod+b" comes before the longer keys that start with it.
+        fields.includes(normalizedQuery)
+          ? 2
+          : fields.some((field) => field.includes(normalizedQuery))
+            ? 1
+            : 0,
       );
       return [{ item, index, rank }];
     })

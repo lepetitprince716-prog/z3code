@@ -276,6 +276,15 @@ function makePendingCustomAnswerSetter(input: {
   };
 }
 
+function withRequestError(
+  errors: Readonly<Record<string, string>>,
+  requestId: RuntimeRequestId,
+  error: string | null,
+): Readonly<Record<string, string>> {
+  const { [requestId]: _previous, ...others } = errors;
+  return error === null ? others : { ...others, [requestId]: error };
+}
+
 export function usePendingThreadRequests(input: {
   readonly environmentId: EnvironmentId;
   readonly activeThreadId: ThreadId | null;
@@ -285,7 +294,6 @@ export function usePendingThreadRequests(input: {
   readonly setComposerDraftPrompt: (target: ScopedThreadRef | DraftId, prompt: string) => void;
   readonly promptRef: { current: string };
   readonly composerRef: RefObject<ChatComposerHandle | null>;
-  readonly setThreadError: (threadId: ThreadId, error: string | null) => void;
 }) {
   const {
     environmentId,
@@ -296,7 +304,6 @@ export function usePendingThreadRequests(input: {
     setComposerDraftPrompt,
     promptRef,
     composerRef,
-    setThreadError,
   } = input;
   const respondToThreadApproval = useOrchestrationCommand(threadEnvironment.respondToApproval, {
     reportFailure: false,
@@ -326,6 +333,10 @@ export function usePendingThreadRequests(input: {
   const [respondingUserInputRequestIds, setRespondingUserInputRequestIds] = useState<
     RuntimeRequestId[]
   >([]);
+  // Shown on the request itself, which stays open and can be answered again.
+  const [requestErrors, setRequestErrors] = useState<Readonly<Record<string, string>>>({});
+  const setRequestError = (requestId: RuntimeRequestId, error: string | null) =>
+    setRequestErrors((errors) => withRequestError(errors, requestId, error));
   const setPendingUserInputAnswersByRequestId = usePendingUserInputAnswers.setState;
   const setPendingUserInputQuestionIndexByRequestId = usePendingUserInputQuestionIndex.setState;
   const pendingRequests =
@@ -373,6 +384,7 @@ export function usePendingThreadRequests(input: {
     )
       return;
 
+    setRequestError(requestId, null);
     setRespondingRequestIds((existing) =>
       existing.includes(requestId) ? existing : [...existing, requestId],
     );
@@ -387,8 +399,8 @@ export function usePendingThreadRequests(input: {
     });
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
-      setThreadError(
-        activeThreadId,
+      setRequestError(
+        requestId,
         thrownErrorMessage(error, m) ?? m(msg("Failed to submit approval decision.")),
       );
     }
@@ -410,6 +422,7 @@ export function usePendingThreadRequests(input: {
     userInputResponsesInFlight.current.add(responseKey);
     const answerDraftKey = userInputDraftKey(environmentId, activeThreadId, requestId);
     const answerDraftBeforePreparation = usePendingUserInputAnswers.getState()[answerDraftKey];
+    setRequestError(requestId, null);
     setRespondingUserInputRequestIds((existing) =>
       existing.includes(requestId) ? existing : [...existing, requestId],
     );
@@ -449,16 +462,16 @@ export function usePendingThreadRequests(input: {
             useComposerDraftStore.getState().getComposerDraft(target),
           )
         ) {
-          setThreadError(
-            activeThreadId,
+          setRequestError(
+            requestId,
             m(msg("Answer changed while preparing attachments. Review it and send again.")),
           );
           return;
         }
         const uploaded = getUploadedAttachments({ environmentId, images: attachments });
         if (!uploaded) {
-          setThreadError(
-            activeThreadId,
+          setRequestError(
+            requestId,
             m(msg("Wait for attachments to finish uploading, or remove failed uploads.")),
           );
           return;
@@ -476,8 +489,8 @@ export function usePendingThreadRequests(input: {
             ),
         )
       ) {
-        setThreadError(
-          activeThreadId,
+        setRequestError(
+          requestId,
           m(msg("Answer changed while preparing attachments. Review it and send again.")),
         );
         return;
@@ -495,8 +508,8 @@ export function usePendingThreadRequests(input: {
       });
       if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
-        setThreadError(
-          activeThreadId,
+        setRequestError(
+          requestId,
           thrownErrorMessage(error, m) ?? m(msg("Failed to submit user input.")),
         );
       }
@@ -511,6 +524,7 @@ export function usePendingThreadRequests(input: {
   const onDismissUserInput = async (requestId: RuntimeRequestId) => {
     if (!activeThreadId) return;
 
+    setRequestError(requestId, null);
     setRespondingUserInputRequestIds((existing) =>
       existing.includes(requestId) ? existing : [...existing, requestId],
     );
@@ -520,8 +534,8 @@ export function usePendingThreadRequests(input: {
     });
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
-      setThreadError(
-        activeThreadId,
+      setRequestError(
+        requestId,
         thrownErrorMessage(error, m) ?? m(msg("Failed to dismiss the question.")),
       );
     }
@@ -719,6 +733,7 @@ export function usePendingThreadRequests(input: {
     activePendingUserInput,
     activePendingIsResponding,
     respondingRequestIds,
+    requestErrors,
     onRespondToApproval: onRespondToApprovalStable,
     onDismissUserInput: onDismissUserInputStable,
     onSelectActivePendingUserInputOption: onSelectActivePendingUserInputOptionStable,

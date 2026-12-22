@@ -31,6 +31,8 @@ See [images and videos](#images-and-videos-in-messages) for previewing and savin
 
 ## Send while the agent is working
 
+While a turn runs, the send button is labeled **Steer** or **Queue** to show what sending does. **Stop** stays to its right.
+
 Choose your default follow-up behavior in **Settings → Chat → Follow-up behavior** (per client):
 
 - **Queue**: Holds the message on the server for the next turn.
@@ -101,10 +103,10 @@ Press `Cmd+S` (macOS) or `Ctrl+S` (Windows/Linux) to stash the current draft and
 Queued messages appear at the end of the thread. From a queued message you can:
 
 - **Send now**: Injects it immediately into a running turn (or moves a slash command to the front of the queue).
-- **Edit**: Opens the message and its attachments in the composer without losing your existing draft.
+- **Edit**: Opens the message and its attachments in the composer without losing your existing draft. **Update** saves it; the close button above the text cancels.
 - **Remove**: Cancels the queued message.
 
-If you stop the agent or the server restarts, queued messages pause in order. Click **Resume** in an empty composer (or send a new message) to continue. When the provider supports native continuation, **Resume** continues without sending a new prompt.
+If you stop the agent or the server restarts, queued messages pause in order. Click **Send queued message** in an empty composer (or send a new message) to continue. With nothing queued, a stopped conversation offers **Resume**, which continues without a new prompt when the provider supports it.
 
 ## Commands and skills
 

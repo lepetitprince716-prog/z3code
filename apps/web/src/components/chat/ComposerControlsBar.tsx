@@ -86,7 +86,6 @@ export function ComposerControlsBar(props: {
   terminalOpen: boolean;
   modelPickerOpen: boolean;
   onModelPickerOpenChange: (open: boolean) => void;
-  modelPickerIconClassName: string | undefined;
   getModelDisabledReason: ChatComposerProps["getModelDisabledReason"];
 }) {
   const {
@@ -131,7 +130,6 @@ export function ComposerControlsBar(props: {
     terminalOpen,
     modelPickerOpen,
     onModelPickerOpenChange,
-    modelPickerIconClassName,
     getModelDisabledReason,
   } = props;
   const accessMatchesDefault = compatibleRuntimeMode === defaultRuntimeMode;
@@ -244,9 +242,6 @@ export function ComposerControlsBar(props: {
       }
       terminalOpen={terminalOpen}
       open={modelPickerOpen}
-      {...(modelPickerIconClassName
-        ? { activeProviderIconClassName: modelPickerIconClassName }
-        : {})}
       onOpenChange={onModelPickerOpenChange}
       getModelDisabledReason={getModelDisabledReason}
       onOpenProviderSetup={onOpenProviderSetup}

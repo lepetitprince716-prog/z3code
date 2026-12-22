@@ -144,7 +144,9 @@ export function useComposerRestingTransition(
     const nextActionTop = action?.getBoundingClientRect().top ?? null;
     const nextControlsRect = controls?.getBoundingClientRect() ?? null;
     const nextControlsTop = nextControlsRect?.top ?? null;
-    const footerBottom = footer ? nextRect.bottom - footer.getBoundingClientRect().bottom : 1;
+    const footerBottom = footer
+      ? nextRect.bottom - footer.getBoundingClientRect().bottom - element.clientTop
+      : 0;
     const previousHeight = interruptedHeight ?? previousHeightRef.current;
     const targetChanged =
       interruptedTargetHeight === null || Math.abs(interruptedTargetHeight - nextHeight) >= 0.5;
@@ -184,10 +186,10 @@ export function useComposerRestingTransition(
         footer.style.height = "3rem";
         if (nextIsCollapsed) {
           footer.style.left = "auto";
-          footer.style.right = "1px";
+          footer.style.right = "0";
         } else {
-          footer.style.left = "1px";
-          footer.style.right = "1px";
+          footer.style.left = "0";
+          footer.style.right = "0";
         }
       }
 

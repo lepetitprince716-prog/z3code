@@ -8,18 +8,12 @@ vi.mock("~/hooks/useSettings", () => ({
   useEnvironmentIdentificationMode: () => "none",
   useClientSettings: () => false,
 }));
-vi.mock("../SidebarStageBackdrop", () => ({
-  StageBackdropButtonArt: () => null,
-  useSidebarStageBackdropVariant: () => null,
-}));
 
-import { CollapsedComposerStopAction, ComposerPrimaryActions } from "./ComposerPrimaryActions";
+import { ComposerPrimaryActions } from "./ComposerPrimaryActions";
 
 function setup() {
   return {
-    compact: true,
     canOperateThread: true,
-    pendingAction: null,
     isRunning: true,
     canInterrupt: true,
     canResume: false,
@@ -28,7 +22,6 @@ function setup() {
     isEnvironmentUnavailable: false,
     isPreparingWorktree: false,
     hasSendableContent: false,
-    onPreviousPendingQuestion: vi.fn(),
     onInterrupt: vi.fn(),
     onResume: vi.fn(),
     onSubmitMessage: vi.fn(),
@@ -40,16 +33,6 @@ it.each(["resume", "draft", "question"] as const)(
   async (mode) => {
     const props = setup();
     const submit = vi.fn();
-    const pendingAction =
-      mode === "question"
-        ? {
-            questionIndex: 0,
-            isLastQuestion: true,
-            canAdvance: true,
-            isResponding: false,
-            isComplete: true,
-          }
-        : null;
     const view = (overrides: Partial<ComponentProps<typeof ComposerPrimaryActions>> = {}) => (
       <form
         style={{ display: "flex", justifyContent: "flex-end", width: "400px" }}
@@ -58,7 +41,11 @@ it.each(["resume", "draft", "question"] as const)(
           submit();
         }}
       >
-        <ComposerPrimaryActions {...props} pendingAction={pendingAction} {...overrides} />
+        <ComposerPrimaryActions
+          {...props}
+          answering={mode === "question" ? "submit" : null}
+          {...overrides}
+        />
       </form>
     );
     await using screen = await render(view());
@@ -82,10 +69,12 @@ it.each(["resume", "draft", "question"] as const)(
         isRunning: false,
         canInterrupt: false,
         canResume: true,
-        hasSendableContent: mode === "draft",
+        hasSendableContent: mode !== "resume",
       }),
     );
-    const action = { resume: "Resume thread", draft: "Submit message", question: "Submit" }[mode];
+    const action = { resume: "Resume thread", draft: "Submit message", question: "Submit answer" }[
+      mode
+    ];
     expect(screen.getByRole("button", { name: "Stop generation" }).query()).toBeNull();
     expect(target()).toBe(screen.getByRole("button", { name: action, exact: true }).element());
     await act(() => {
@@ -147,32 +136,33 @@ it("keeps a pending stop when the run id clears and resets it for a different ru
   expect(screen.getByRole("button", { name: "Stop generation" }).element()).toBeEnabled();
 });
 
-it("swaps the collapsed composer's send button for Stop while a turn can be stopped", async () => {
-  const onInterrupt = vi.fn();
-  const collapsed = (overrides: { canInterrupt?: boolean; hasSendableContent?: boolean } = {}) => (
-    <CollapsedComposerStopAction
-      canOperateThread
-      canInterrupt={overrides.canInterrupt ?? true}
-      runId="run"
-      hasSendableContent={overrides.hasSendableContent ?? false}
-      isEditingQueuedMessage={false}
-      onInterrupt={onInterrupt}
-    >
-      <button type="button">Send message</button>
-    </CollapsedComposerStopAction>
+it("keeps Stop at the right edge while a draft can be sent, and names what sending does", async () => {
+  const props = setup();
+  const view = (overrides: Partial<ComponentProps<typeof ComposerPrimaryActions>> = {}) => (
+    <div style={{ display: "flex", justifyContent: "flex-end", width: "400px" }}>
+      <ComposerPrimaryActions {...props} {...overrides} />
+    </div>
   );
-  await using screen = await render(collapsed({ hasSendableContent: true }));
-  await expect.element(screen.getByRole("button", { name: "Send message" })).toBeVisible();
-  await screen.rerender(collapsed());
-  await act(() =>
-    (
-      screen.getByRole("button", { name: "Stop generation" }).element() as HTMLButtonElement
-    ).click(),
-  );
-  expect(onInterrupt).toHaveBeenCalledTimes(1);
+  await using screen = await render(view());
+  const stop = () => screen.getByRole("button", { name: "Stop generation" }).element();
+  const { x } = stop().getBoundingClientRect();
+
+  await screen.rerender(view({ hasSendableContent: true }));
   await expect
-    .element(screen.getByRole("button", { name: "Stopping", exact: true }))
-    .toBeDisabled();
-  await screen.rerender(collapsed({ canInterrupt: false }));
-  await expect.element(screen.getByRole("button", { name: "Send message" })).toBeVisible();
+    .element(screen.getByRole("button", { name: "Steer message" }))
+    .toHaveTextContent("Steer");
+  expect(stop().getBoundingClientRect().x).toBe(x);
+
+  await screen.rerender(view({ hasSendableContent: true, followUpBehavior: "queue" }));
+  await expect
+    .element(screen.getByRole("button", { name: "Queue message" }))
+    .toHaveTextContent("Queue");
+  expect(stop().getBoundingClientRect().x).toBe(x);
+
+  await screen.rerender(
+    view({ isRunning: false, canInterrupt: false, canResume: true, resumeSendsQueued: true }),
+  );
+  await expect
+    .element(screen.getByRole("button", { name: "Send queued message" }))
+    .toHaveTextContent("Send queued message");
 });

@@ -155,7 +155,6 @@ it.each([
   const input = {
     environmentId: thread.environmentId,
     linkedEnvironments: new Map(),
-    activeThread: undefined,
     activeThreadId: isQuestion ? thread.threadId : null,
     composerDraftTarget: target,
     attachmentDraftTarget: target,

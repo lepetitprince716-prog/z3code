@@ -53,7 +53,10 @@ export function extensionStatusBannerItem(
   };
 }
 
-/** Subagents and side chats waiting on the user, unless the parent is itself waiting on them. */
+/**
+ * Subagents and side chats with a question, unless the parent is itself waiting on the user.
+ * Their approvals are answered on this conversation's own card.
+ */
 export function childInputNowItem(
   input: {
     readonly childThreadInputs: ReadonlyArray<EnvironmentThreadShell>;
@@ -67,7 +70,8 @@ export function childInputNowItem(
   },
   resolve: MessageResolver = m,
 ): (ThreadNowItem & { readonly waitingLabel: string }) | null {
-  const { childThreadInputs, onOpenThread } = input;
+  const { onOpenThread } = input;
+  const childThreadInputs = input.childThreadInputs.filter((child) => !child.hasPendingApprovals);
   const first = childThreadInputs[0];
   if (!first || input.parentAwaitingUser) return null;
   return {
@@ -107,7 +111,7 @@ export function childInputNowItem(
           )
         }
       >
-        {first.hasPendingApprovals ? <T>Open approval</T> : <T>Open question</T>}
+        <T>Open question</T>
       </InlineButton>
     ),
   };

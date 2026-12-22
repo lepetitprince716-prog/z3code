@@ -22,6 +22,10 @@ const buttonVariants = cva(
           "h-7 gap-1.5 rounded-md px-[calc(--spacing(2)-1px)] text-xs [&_svg:not([class*='size-'])]:size-3.5",
         default: "h-10 px-[calc(--spacing(3)-1px)] sm:h-8",
         icon: "size-10 sm:size-8",
+        round: "h-10 rounded-full px-4 sm:h-8 sm:px-3 pointer-coarse:h-10 pointer-coarse:px-4",
+        "icon-round": "size-10 rounded-full sm:size-8 pointer-coarse:size-10",
+        "icon-touch":
+          "h-auto min-h-11 w-11 sm:min-h-8 sm:w-8 pointer-coarse:min-h-10 pointer-coarse:w-10",
         "icon-micro": "size-5 rounded-sm [&_svg:not([class*='size-'])]:size-3",
         "icon-tiny": "size-4 rounded-sm [&_svg:not([class*='size-'])]:size-3",
         "icon-sm": "size-9 sm:size-7",
@@ -29,6 +33,8 @@ const buttonVariants = cva(
           "size-7 rounded-md sm:size-6 not-in-data-[slot=input-group]:sm:[&_svg:not([class*='size-'])]:size-3.5",
         micro:
           "h-5 gap-1.5 rounded-sm px-[calc(--spacing(1.5)-1px)] text-2xs [&_svg:not([class*='size-'])]:size-3",
+        "multiline-touch":
+          "min-h-11 px-[calc(--spacing(3)-1px)] py-[calc(--spacing(1.5)-1px)] whitespace-normal sm:min-h-8 pointer-coarse:min-h-10",
         sm: "h-9 gap-1.5 px-[calc(--spacing(2.5)-1px)] sm:h-7",
         "sm-multiline":
           "min-h-9 gap-1.5 px-[calc(--spacing(2.5)-1px)] py-[calc(--spacing(1)-1px)] whitespace-normal sm:min-h-7",

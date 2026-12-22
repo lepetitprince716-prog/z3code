@@ -10,7 +10,6 @@ import { Button } from "../ui/button";
 import { providerClients } from "../settings/providerDriverMeta";
 import { RedactedSensitiveText } from "../settings/RedactedSensitiveText";
 import { LimitWindows } from "../usage/UsageLimits";
-import { ComposerBanner } from "./ComposerBanner";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 
 function accountLabel(account: UsageLimitsReport["accounts"][number]): string {
@@ -131,26 +130,24 @@ function UsageLimitsBannerBody({ report }: { readonly report: UsageLimitsReport 
   const messages = useMessages();
   const now = Date.parse(report.createdAt);
   return (
-    <ComposerBanner.Scroll>
-      <ComposerBanner.Body className="flex flex-col gap-2 pt-1 pb-1.5 pe-2">
-        {report.accounts.map((account) => {
-          const notice = limitsNotice(account.limits, messages);
-          return (
-            <div key={account.id} className="flex min-w-0 flex-col gap-1">
-              {report.accounts.length > 1 ? (
-                <span className="truncate text-xs text-muted-foreground">
-                  <AccountSummary account={account} />
-                </span>
-              ) : null}
-              {notice ? (
-                <span className="text-xs text-muted-foreground">{notice}</span>
-              ) : (
-                <LimitWindows windows={account.limits.windows} now={now} />
-              )}
-            </div>
-          );
-        })}
-      </ComposerBanner.Body>
-    </ComposerBanner.Scroll>
+    <div className="flex flex-col gap-2">
+      {report.accounts.map((account) => {
+        const notice = limitsNotice(account.limits, messages);
+        return (
+          <div key={account.id} className="flex min-w-0 flex-col gap-1">
+            {report.accounts.length > 1 ? (
+              <span className="truncate text-xs text-muted-foreground">
+                <AccountSummary account={account} />
+              </span>
+            ) : null}
+            {notice ? (
+              <span className="text-xs text-muted-foreground">{notice}</span>
+            ) : (
+              <LimitWindows windows={account.limits.windows} now={now} />
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }

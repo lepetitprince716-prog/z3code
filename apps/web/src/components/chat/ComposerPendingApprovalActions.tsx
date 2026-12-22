@@ -10,83 +10,82 @@ import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { composerFloatingLayerProps } from "./composerEventScope";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import type { Unresolved } from "~/i18n/messages";
-
-interface ComposerPendingApprovalActionsProps {
-  requestId: RuntimeRequestId;
-  isResponding: boolean;
-  canRespond: boolean;
-  disabled?: boolean;
-  options?: ReadonlyArray<ProviderApprovalOption> | undefined;
-  onRespondToApproval: (
-    requestId: RuntimeRequestId,
-    decision: ProviderApprovalDecision,
-  ) => Promise<unknown>;
-}
+import type { MessageResolver, Unresolved } from "~/i18n/messages";
 
 const DEFAULT_APPROVAL_OPTIONS = [
-  {
-    decision: "cancel",
-    label: msg({ context: "verb, response to an approval request" })`Cancel`,
-  },
+  { decision: "acceptForSession", label: msg("Always allow this session") },
+  // Without options of its own, a provider stops the turn on this decision.
+  { decision: "cancel", label: msg("Decline and stop") },
   {
     decision: "decline",
     label: msg({ context: "verb, response to an approval request" })`Decline`,
   },
-  { decision: "acceptForSession", label: msg("Always allow this session") },
   {
     decision: "accept",
     label: msg({ context: "verb, response to an approval request" })`Approve`,
   },
 ] satisfies ReadonlyArray<Unresolved<ProviderApprovalOption>>;
 
+/** Provider options carry server-authored labels; only the built-in defaults are translated. */
+export function approvalOptions(
+  options: ReadonlyArray<ProviderApprovalOption> | undefined,
+  resolve: MessageResolver,
+): ReadonlyArray<ProviderApprovalOption> {
+  return (
+    options ??
+    DEFAULT_APPROVAL_OPTIONS.map((option) => ({ ...option, label: resolve(option.label) }))
+  );
+}
+
+function KeyHint({ label }: { label: string | null }) {
+  return label === null ? null : (
+    <span aria-hidden className="font-normal text-2xs tabular-nums pointer-coarse:hidden">
+      {label}
+    </span>
+  );
+}
+
 export const ComposerPendingApprovalActions = memo(function ComposerPendingApprovalActions({
   requestId,
-  isResponding,
-  canRespond,
-  disabled = false,
+  disabled,
   options: providerOptions,
+  keyHints,
   onRespondToApproval,
-}: ComposerPendingApprovalActionsProps) {
+}: {
+  requestId: RuntimeRequestId;
+  disabled: boolean;
+  options: ReadonlyArray<ProviderApprovalOption> | undefined;
+  keyHints: { readonly accept: string | null; readonly decline: string | null } | null;
+  onRespondToApproval: (
+    requestId: RuntimeRequestId,
+    decision: ProviderApprovalDecision,
+  ) => Promise<unknown>;
+}) {
   const gt = useGT();
   const m = useMessages();
-  // Provider options carry server-authored labels; only the built-in defaults are translated.
-  const options: ReadonlyArray<ProviderApprovalOption> =
-    providerOptions ??
-    DEFAULT_APPROVAL_OPTIONS.map((option) => ({ ...option, label: m(option.label) }));
-  const primaryOptions = options.filter(
-    (option) => option.decision === "decline" || option.decision === "accept",
-  );
+  const options = approvalOptions(providerOptions, m);
   const moreOptions = options.filter(
     (option) => option.decision !== "decline" && option.decision !== "accept",
   );
-
-  return (
-    <>
-      {primaryOptions.map((option) => {
-        const buttonProps = {
-          disabled: disabled || isResponding || !canRespond,
-          "aria-description": option.warning,
-          onClick: () => {
-            if (!disabled && !isResponding && canRespond) {
-              void onRespondToApproval(requestId, option.decision);
-            }
-          },
-        };
-        const content = (
-          <>
-            {option.warning ? <TriangleAlertIcon className="size-3 shrink-0" /> : null}
-            <span>{option.label}</span>
-          </>
-        );
+  const respond = (decision: ProviderApprovalDecision) =>
+    void onRespondToApproval(requestId, decision);
+  const answers = (["decline", "accept"] as const).flatMap((decision) =>
+    options
+      .filter((option) => option.decision === decision)
+      .map((option) => {
         const button = (
           <Button
             key={option.decision}
-            {...buttonProps}
-            size="sm-multiline"
-            variant={option.decision === "accept" ? "default" : "outline"}
+            size="multiline-touch"
+            variant={decision === "accept" ? "default" : "outline"}
+            className="@max-[480px]/composer-surface:flex-1"
+            disabled={disabled}
+            aria-description={option.warning}
+            onClick={() => respond(option.decision)}
           >
-            {content}
+            {option.warning ? <TriangleAlertIcon className="size-3.5 shrink-0" /> : null}
+            <span>{option.label}</span>
+            <KeyHint label={keyHints?.[decision] ?? null} />
           </Button>
         );
         return option.warning ? (
@@ -94,13 +93,17 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
         ) : (
           button
         );
-      })}
+      }),
+  );
+
+  return (
+    <>
       {moreOptions.length > 0 ? (
         <Menu>
           <MenuTrigger
-            disabled={disabled || isResponding || !canRespond}
+            disabled={disabled}
             render={
-              <Button size="icon-sm" variant="outline" aria-label={gt`More approval options`} />
+              <Button size="icon-touch" variant="ghost" aria-label={gt`More approval options`} />
             }
           >
             <EllipsisIcon />
@@ -110,14 +113,13 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
               const item = (
                 <MenuItem
                   key={option.decision}
-                  disabled={disabled || isResponding || !canRespond}
+                  disabled={disabled}
                   aria-description={option.warning}
-                  onClick={() => {
-                    if (!disabled && !isResponding && canRespond)
-                      void onRespondToApproval(requestId, option.decision);
-                  }}
+                  onClick={() => respond(option.decision)}
                 >
-                  {option.warning ? <TriangleAlertIcon className="size-3 text-warning" /> : null}
+                  {option.warning ? (
+                    <TriangleAlertIcon className="size-3.5 text-warning-foreground" />
+                  ) : null}
                   <span className="min-w-0 whitespace-normal wrap-break-word">{option.label}</span>
                 </MenuItem>
               );
@@ -130,6 +132,7 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
           </MenuPopup>
         </Menu>
       ) : null}
+      {answers}
     </>
   );
 });

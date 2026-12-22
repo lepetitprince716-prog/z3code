@@ -122,6 +122,23 @@ describe("workspace area focus", () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(expected));
   });
 
+  it("returns focus to the conversation instead of the message input under a finger", async () => {
+    using fixture = setup();
+    const matchMedia = window.matchMedia.bind(window);
+    using _touch = vi
+      .spyOn(window, "matchMedia")
+      .mockImplementation((query) =>
+        query === "(pointer: coarse)" ? ({ matches: true } as MediaQueryList) : matchMedia(query),
+      );
+    const conversation = fixture.area("conversation", 1);
+    const composer = fixture.area("composer", 2);
+    const approve = document.createElement("button");
+    composer.element.prepend(approve);
+    approve.focus();
+    approve.remove();
+    await vi.waitFor(() => expect(document.activeElement).toBe(conversation.element));
+  });
+
   it("falls back to the main content when the whole area disappears", async () => {
     using fixture = setup();
     const composer = fixture.area("composer", 2);

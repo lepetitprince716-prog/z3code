@@ -66,32 +66,32 @@ function threadInput(threadId: string, branch: string) {
 type ThreadInput = ReturnType<typeof threadInput>;
 type Shortcuts = ReturnType<typeof useThreadLifecycle>["shortcuts"];
 
-it.each([
-  { remote: true, approval: false, link: "Open question" },
-  { remote: true, approval: true, link: "Open approval" },
-])("opens the child in its environment ($remote, $link)", async ({ remote, approval, link }) => {
+it("opens the child with a question in its environment and leaves approvals to the card", async () => {
   setup();
   const parent = threadInput("parent", "main");
-  const childEnvironmentId = remote ? EnvironmentId.make("remote") : environmentId;
-  state.childThreadInputs = [
-    {
-      id: ThreadId.make("child"),
+  const childEnvironmentId = EnvironmentId.make("remote");
+  const child = (id: string, hasPendingApprovals: boolean) =>
+    ({
+      id: ThreadId.make(id),
       environmentId: childEnvironmentId,
-      title: "Child",
-      hasPendingApprovals: approval,
+      title: id,
+      hasPendingApprovals,
       lineage: { sideChat: false },
-    } as EnvironmentThreadShell,
-  ];
-  await using screen = await render(
+    }) as EnvironmentThreadShell;
+  const view = (
     <RestoreBranchHarness
       thread={parent}
       currentRouteThreadKeyRef={{ current: parent.routeThreadKey }}
       refreshGitStatus={() => undefined}
       focusComposer={() => undefined}
-    />,
-    { router: "/environment:test/parent" },
+    />
   );
-  await screen.getByRole("button", { name: link, exact: true }).click();
+  state.childThreadInputs = [child("approving", true), child("child", false)];
+  await using screen = await render(view, { router: "/environment:test/parent" });
+  await expect
+    .element(screen.getByRole("button", { name: "approving", exact: true }))
+    .not.toBeInTheDocument();
+  await screen.getByRole("button", { name: "Open question", exact: true }).click();
   await vi.waitFor(() =>
     expect(screen.router?.state.location.pathname).toBe(
       `/${encodeURIComponent(childEnvironmentId)}/child`,

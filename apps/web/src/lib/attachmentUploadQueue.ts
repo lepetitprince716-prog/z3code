@@ -176,7 +176,7 @@ function uploadBytes(input: {
       input.onTransportFailure();
       reject(new Error(m(msg("Upload timed out"))));
     });
-    xhr.addEventListener("abort", () => reject(new Error(m(msg("Upload cancelled")))));
+    xhr.addEventListener("abort", () => reject(new Error(m(msg("Upload canceled")))));
     input.signal.addEventListener("abort", () => xhr.abort(), { once: true });
     xhr.send(input.file);
   });

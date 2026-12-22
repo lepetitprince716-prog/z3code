@@ -135,6 +135,34 @@ function keybindingShortcutContext(rule: KeybindingRule): string | null {
   return `${encoded}\u0000${whenAst ? encodeWhenAst(whenAst) : rule.when}`;
 }
 
+/**
+ * Puts new defaults before the persisted rules, so custom shortcuts win overlapping conditions.
+ * Where only older defaults share the key, a new one keeps its place among them.
+ */
+function withNewDefaults(
+  entries: ReadonlyArray<unknown>,
+  newDefaults: ReadonlyArray<KeybindingRule>,
+): ReadonlyArray<unknown> {
+  const defaultIndex = (rule: KeybindingRule) =>
+    DEFAULT_KEYBINDINGS.findIndex((candidate) => isSameKeybindingRule(candidate, rule));
+  const merged = [...entries];
+  const leading: KeybindingRule[] = [];
+  for (const rule of newDefaults) {
+    const sameKey = merged.flatMap((entry, index) => {
+      const decoded = decodeKeybindingRuleExit(entry);
+      return decoded._tag === "Success" && decoded.value.key === rule.key
+        ? [{ index, defaultIndex: defaultIndex(decoded.value) }]
+        : [];
+    });
+    const after = sameKey.some((entry) => entry.defaultIndex === -1)
+      ? undefined
+      : sameKey.findLast((entry) => entry.defaultIndex < defaultIndex(rule));
+    if (after) merged.splice(after.index + 1, 0, rule);
+    else leading.push(rule);
+  }
+  return [...leading, ...merged];
+}
+
 function hasSameShortcutContext(left: KeybindingRule, right: KeybindingRule): boolean {
   const leftContext = keybindingShortcutContext(left);
   const rightContext = keybindingShortcutContext(right);
@@ -593,7 +621,6 @@ const make = Effect.gen(function* () {
         }
       }
 
-      // Put defaults before persisted rules so custom shortcuts win overlapping conditions.
       const availableSlots = Math.max(0, MAX_KEYBINDINGS_COUNT - runtimeConfig.entries.length);
       const defaultsToAppend = missingDefaults.slice(0, availableSlots);
       const skippedDefaults = missingDefaults.slice(availableSlots);
@@ -605,7 +632,7 @@ const make = Effect.gen(function* () {
         });
       }
       if (defaultsToAppend.length > 0) {
-        yield* writeConfigAtomically([...defaultsToAppend, ...runtimeConfig.entries]);
+        yield* writeConfigAtomically(withNewDefaults(runtimeConfig.entries, defaultsToAppend));
       }
       const settledLateDefaults = pendingLateDefaults.filter(
         (late) => !skippedDefaults.includes(late.rule),

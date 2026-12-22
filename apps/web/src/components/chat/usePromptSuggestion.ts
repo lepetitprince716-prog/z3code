@@ -1,4 +1,4 @@
-import type { EnvironmentId, OrchestrationV2Run, RunId } from "@t3tools/contracts";
+import type { EnvironmentId, OrchestrationV2Run, RunId, ThreadId } from "@t3tools/contracts";
 import { useSyncExternalStore } from "react";
 
 import type { Thread } from "../../types";
@@ -19,16 +19,15 @@ const readDismissed = () => dismissedKeys;
 const dismissKey = (environmentId: EnvironmentId, runId: RunId) => `${environmentId}\u0000${runId}`;
 
 /**
- * The suggestion while the run that produced it is the thread's latest completed run. A message
+ * The run whose suggestion can be offered: the thread's latest run, once it completed. A message
  * promoted to Steer leaves its queued run cancelled before it started, still the latest run, so
  * the comparison skips to the last run that ran. Detail can lag the shell, so it skips only once
  * the runs include that cancelled run.
  */
-function offeredPromptSuggestion<Suggestion extends { readonly runId: RunId }>(
-  suggestion: Suggestion | null | undefined,
+export function promptSuggestionRunId(
   latestRun: Thread["latestRun"] | undefined,
   runs: ReadonlyArray<OrchestrationV2Run>,
-): Suggestion | null {
+): RunId | null {
   const run = announcedRun(latestRun ?? null, runs);
   const skippedUnseenRun =
     latestRun != null &&
@@ -39,12 +38,7 @@ function offeredPromptSuggestion<Suggestion extends { readonly runId: RunId }>(
         candidate.status === "cancelled" &&
         candidate.startedAt === null,
     );
-  return suggestion &&
-    !skippedUnseenRun &&
-    run?.runId === suggestion.runId &&
-    run.status === "completed"
-    ? suggestion
-    : null;
+  return run?.status === "completed" && !skippedUnseenRun ? run.runId : null;
 }
 
 /**
@@ -55,28 +49,21 @@ export function promptSuggestionToAccept(suggestion: string | null, draft: strin
   return draft.length === 0 ? suggestion : null;
 }
 
-/**
- * The provider's predicted next prompt, while the run that produced it is the thread's latest
- * completed run and Escape has not dismissed it.
- */
+/** The provider's predicted next prompt after `runId`, until Escape dismisses it. */
 export function usePromptSuggestion(
   environmentId: EnvironmentId,
-  thread: Thread | undefined,
-  runs: ReadonlyArray<OrchestrationV2Run>,
+  threadId: ThreadId | null,
+  runId: RunId | null,
 ): { readonly suggestion: string | null; readonly dismiss: () => void } {
   // Older servers decode the missing setting as false, so true also proves the method exists.
   const enabled = useServerConfigs().get(environmentId)?.settings.promptSuggestionsEnabled === true;
   const { data } = useEnvironmentQuery(
-    // A local draft has no run, and so no suggestion, until its first send.
-    enabled && thread?.latestRun
-      ? orchestrationEnvironment.v2.promptSuggestion({
-          environmentId,
-          input: { threadId: thread.id },
-        })
+    enabled && threadId !== null && runId !== null
+      ? orchestrationEnvironment.v2.promptSuggestion({ environmentId, input: { threadId } })
       : null,
   );
   const dismissed = useSyncExternalStore(subscribeDismissed, readDismissed);
-  const offered = offeredPromptSuggestion(data, thread?.latestRun, runs);
+  const offered = data && data.runId === runId ? data : null;
   return {
     suggestion:
       offered && !dismissed.has(dismissKey(environmentId, offered.runId)) ? offered.text : null,

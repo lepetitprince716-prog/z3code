@@ -276,7 +276,7 @@ const KEYBINDING_GROUPS = [
     ],
   },
   { id: "threads", title: msg("Threads"), prefixes: ["thread", "chat"] },
-  { id: "composer", title: msg("Composer"), prefixes: ["composer", "modelPicker"] },
+  { id: "composer", title: msg("Composer"), prefixes: ["composer", "approval", "modelPicker"] },
   { id: "terminal", title: msg("Terminal"), prefixes: ["terminal"] },
   { id: "preview", title: msg("File preview"), prefixes: ["preview"] },
   {
@@ -488,6 +488,8 @@ export function buildKeybindingCommandOptions(
 const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "workspace.focusNext": msg("Focus Next Workspace Area"),
   "workspace.focusPrevious": msg("Focus Previous Workspace Area"),
+  "approval.accept": msg("Approval: Approve"),
+  "approval.decline": msg("Approval: Decline"),
   "composer.sendAlternate": msg("Composer: Opposite Queue or Steer Action"),
   "composer.sendBackground": msg("Composer: Start in Background"),
   "composer.sendAndNewThread": msg("Composer: Send and Start New Thread"),
