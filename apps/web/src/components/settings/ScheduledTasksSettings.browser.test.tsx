@@ -67,6 +67,7 @@ const state = vi.hoisted(() => ({
   run: vi.fn(),
   tasks: [] as ScheduledTask[],
   secondary: false,
+  readOnly: false,
   providers: null as unknown as Atom.Writable<ReadonlyArray<ServerProvider>>,
   settings: null as unknown as UnifiedSettings,
   upsert: vi.fn(),
@@ -91,6 +92,7 @@ function setup() {
   state.run.mockReset();
   state.tasks = [task];
   state.secondary = false;
+  state.readOnly = false;
   state.providers = Atom.make<ReadonlyArray<ServerProvider>>([]);
   state.settings = DEFAULT_UNIFIED_SETTINGS;
   state.upsert.mockReset().mockReturnValue(Effect.succeed({ id: task.id }));
@@ -108,6 +110,7 @@ function secondaryEnvironment() {
 vi.mock(import("../../state/session"), async (original) => ({
   ...(await original()),
   readEnvironmentScope: () => true,
+  useEnvironmentScopeDenied: () => state.readOnly,
 }));
 
 function environment() {
@@ -367,6 +370,27 @@ describe("ScheduledTasksSettings", () => {
     await expect.element(page.getByText("spawn ENOENT")).not.toBeInTheDocument();
     await page.getByRole("button", { name: "The last run failed" }).click();
     await expect.element(page.getByText("spawn ENOENT")).toBeVisible();
+  });
+
+  it("lets a client that may only look read a task without offering changes", async () => {
+    setup();
+    state.readOnly = true;
+    permissions.set(environmentId, Atom.make(false));
+    await using screen = await render(<ScheduledTasksSettings />);
+    await expect
+      .element(screen.getByText("This connection can view scheduled tasks but cannot change them."))
+      .toBeVisible();
+    expect(screen.getByRole("button", { name: /^Actions for/ }).query()).toBeNull();
+    await screen.getByRole("button", { name: "Review issues" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect
+      .element(dialog.getByRole("textbox", { name: "Prompt", exact: true }))
+      .toHaveValue(task.prompt);
+    await expect
+      .element(dialog.getByRole("textbox", { name: "Prompt", exact: true }))
+      .toHaveAttribute("readonly");
+    await expect.element(dialog.getByRole("combobox", { name: "Project" })).toBeDisabled();
+    expect(dialog.getByRole("button", { name: "Save task" }).query()).toBeNull();
   });
 
   it("marks the fields that are missing and clears each mark once it is filled in", async () => {
