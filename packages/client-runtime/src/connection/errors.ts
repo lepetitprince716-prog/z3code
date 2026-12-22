@@ -9,18 +9,24 @@ import {
   ConnectionTransientError,
 } from "./model.ts";
 
-export function profileMissingError(connectionId: string): ConnectionBlockedError {
+export function profileMissingError(): ConnectionBlockedError {
   return new ConnectionBlockedError({
     reason: "configuration",
-    ...translatableDetail(msg`Connection profile ${{ connectionId }} is unavailable.`),
+    ...translatableDetail(
+      msg(
+        "This device's saved connection to the workstation can't be used. Pair this device again.",
+      ),
+    ),
     hop: "device",
   });
 }
 
-export function credentialMissingError(connectionId: string): ConnectionBlockedError {
+export function credentialMissingError(): ConnectionBlockedError {
   return new ConnectionBlockedError({
     reason: "authentication",
-    ...translatableDetail(msg`Connection credential ${{ connectionId }} is unavailable.`),
+    ...translatableDetail(
+      msg("This device's sign-in to the workstation is missing. Pair this device again."),
+    ),
     hop: "device",
   });
 }

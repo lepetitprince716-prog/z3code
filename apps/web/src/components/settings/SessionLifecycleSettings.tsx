@@ -147,7 +147,7 @@ function FreeMemoryButton({
     toastManager.add({
       type: "success",
       title: gt`Memory cleanup on ${{ label }}`,
-      description: gt`Hibernated: ${{ sessions: hibernated.length }} · Skipped: ${{ skipped: skipped.length }} · Orphan processes stopped: ${{ stopped: stoppedOrphans }}`,
+      description: gt`Agents stopped: ${{ sessions: hibernated.length }} · Skipped: ${{ skipped: skipped.length }} · Orphan processes stopped: ${{ stopped: stoppedOrphans }}`,
     });
   };
   const empty = !plan || (plan.sessions.length === 0 && plan.orphans.length === 0);
@@ -259,7 +259,7 @@ export function SessionLifecycleSettings() {
           <div className="flex items-center gap-2">
             {warmSessionLimit !== null ? (
               <SessionLimit
-                label={gt`Warm agents`}
+                label={gt`Idle agents`}
                 value={warmSessionLimit}
                 max={64}
                 disabled={!writable}
@@ -267,7 +267,7 @@ export function SessionLifecycleSettings() {
               />
             ) : null}
             <Switch
-              aria-label={gt`Limit warm agents`}
+              aria-label={gt`Limit idle agents`}
               checked={warmSessionLimit !== null}
               disabled={!writable}
               onCheckedChange={(checked) =>
@@ -285,10 +285,10 @@ export function SessionLifecycleSettings() {
         serverScoped
         settingKeys={["sessionLifecycle"]}
         {...setting("session-memory-pressure")}
-        description={gt`The same rule when the workstation runs low on memory.`}
+        description={gt`Agents idle for 30 minutes stop, longest idle first. Agents with servers or background work keep running.`}
         control={
           <Switch
-            aria-label={gt`Hibernate under memory pressure`}
+            aria-label={gt`Stop idle agents when memory is low`}
             checked={hibernateUnderMemoryPressure}
             disabled={!writable}
             onCheckedChange={(checked) =>

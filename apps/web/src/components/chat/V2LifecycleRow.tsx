@@ -707,10 +707,10 @@ export function HandoffRow(props: {
     <TimelineEvent
       label={
         props.failed
-          ? gt`Handover failed`
+          ? gt`Handoff failed`
           : props.pending
-            ? gt`Hands over with your next message`
-            : gt`Handed over`
+            ? gt`Hands off with your next message`
+            : gt`Handed off`
       }
       icon={ArrowRightLeftIcon}
       failed={props.failed === true}

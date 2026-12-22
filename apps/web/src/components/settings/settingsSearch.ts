@@ -265,7 +265,9 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/threads",
     scope: "project-defaults",
     searchTerms: [
-      msg("new thread default runtime mode supervised approvals auto accept edits full access"),
+      msg(
+        "new thread default permission runtime mode supervised approvals auto accept edits full access",
+      ),
     ],
   },
   {
@@ -585,7 +587,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "proactive-panels",
-    title: msg("Open subagents panel proactively"),
+    title: msg("Open the subagents panel automatically"),
     to: "/settings/appearance",
     searchTerms: [msg("proactive automatically open subagents agents right panel")],
   },
@@ -648,22 +650,24 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "session-hibernate",
-    title: msg("Hibernate idle agents"),
+    title: msg("Stop idle agents"),
     to: "/settings/maintenance",
     scope: "environment-defaults",
-    searchTerms: [msg("session sleep timeout idle minutes")],
+    searchTerms: [msg("hibernate session sleep timeout idle minutes")],
   },
   {
     id: "warm-session-limit",
-    title: msg("Limit warm agents"),
+    title: msg("Limit idle agents"),
     to: "/settings/maintenance",
     scope: "environment-defaults",
+    searchTerms: [msg("warm agents sessions")],
   },
   {
     id: "session-memory-pressure",
-    title: msg("Hibernate under memory pressure"),
+    title: msg("Stop idle agents when memory is low"),
     to: "/settings/maintenance",
     scope: "environment-defaults",
+    searchTerms: [msg("hibernate under memory pressure RAM")],
   },
   {
     id: "free-memory-now",

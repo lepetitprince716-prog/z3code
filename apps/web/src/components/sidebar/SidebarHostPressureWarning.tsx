@@ -146,14 +146,14 @@ const startsTitleGroup = (kinds: ReadonlyArray<HostPressureKind>, index: number)
 function machinesTitle(gt: GT, strained: ReadonlyArray<Strained>): string {
   const count = strained.length;
   const groups = new Set(strained.map((entry) => titleGroup(entry.kinds[0]!)));
-  if (groups.size > 1) return gt`${{ count }} machines need attention`;
+  if (groups.size > 1) return gt`${{ count }} workstations need attention`;
   switch ([...groups][0]!) {
     case "memory":
-      return gt`${{ count }} machines are low on memory`;
+      return gt`${{ count }} workstations are low on memory`;
     case "disk":
-      return gt`${{ count }} machines are almost out of disk space`;
+      return gt`${{ count }} workstations are almost out of disk space`;
     default:
-      return gt`${{ count }} machines are overloaded`;
+      return gt`${{ count }} workstations are overloaded`;
   }
 }
 
@@ -167,7 +167,7 @@ export function kindTitle(gt: GT, kind: HostPressureKind, name: string | null): 
         : gt`${{ name }} is almost out of disk space`;
     case "cpu":
     case "io":
-      return name === null ? gt`Machine overloaded` : gt`${{ name }} is overloaded`;
+      return name === null ? gt`Workstation overloaded` : gt`${{ name }} is overloaded`;
   }
 }
 

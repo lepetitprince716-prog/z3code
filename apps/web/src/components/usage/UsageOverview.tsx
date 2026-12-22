@@ -250,7 +250,7 @@ export function UsageOverview({
     }
     if (metric === "turns") return [];
     if (isReadingTranscripts) return [{ ...total, value: null }];
-    return canAsk ? [{ ...total, value: gt`Not allowed`, isNote: true }] : [];
+    return canAsk ? [{ ...total, value: gt`Not allowed yet`, isNote: true }] : [];
   });
   const metric = totals.some((total) => total.metric === preferredMetric)
     ? preferredMetric

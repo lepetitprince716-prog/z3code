@@ -70,7 +70,7 @@ describe("AuthorizedClientsHeaderAction", () => {
     // The list starts from the level that was selected.
     await expect.element(dialog.getByRole("checkbox", { name: /^View workstation/ })).toBeChecked();
     await expect
-      .element(dialog.getByRole("checkbox", { name: /^Operate threads/ }))
+      .element(dialog.getByRole("checkbox", { name: /^Manage threads and projects/ }))
       .not.toBeChecked();
 
     await dialog.getByRole("radio", { name: /^Read only/ }).click();

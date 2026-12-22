@@ -15,6 +15,7 @@ import { memo, useId, useRef, useState } from "react";
 import { T, useGT, useMessages } from "gt-react";
 import {
   AuthAccessWriteScope,
+  AuthInstructionsManageScope,
   type AuthEnvironmentScope,
   type AuthGrantScope,
   type AuthPairingCredentialResult,
@@ -550,15 +551,15 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
                   value="standard"
                   title={gt({ context: "standard permission preset" })`Standard`}
                   description={
-                    delegatableScopes.includes(AuthAccessWriteScope)
-                      ? gt`Work here as you do, and let other devices in or shut them out.`
-                      : gt`Work here as you do.`
+                    delegatableScopes.includes(AuthInstructionsManageScope)
+                      ? gt`Work here as you do, except edit instruction files. It can also let other devices in or shut them out.`
+                      : gt`Work here as you do, and let other devices in or shut them out.`
                   }
                 />
                 <AccessOption
                   value="read-only"
                   title={gt`Read only`}
-                  description={gt`See threads, files and terminals.`}
+                  description={gt`See threads, files, terminals, usage and diagnostics. It can't change anything.`}
                 />
                 <AccessOption
                   value="custom"

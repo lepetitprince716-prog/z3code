@@ -139,7 +139,7 @@ function ThreadLineageRowList(props: {
       <ul
         ref={listRef}
         tabIndex={-1}
-        aria-label={gt`Related threads`}
+        aria-label={gt`Thread relations`}
         className="m-0 max-h-[13.5rem] list-none overflow-y-auto p-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring has-data-workflow-expanded:max-h-[min(28rem,55dvh)]"
       >
         {props.children}

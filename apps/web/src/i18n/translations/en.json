@@ -26,7 +26,7 @@
   "edcf389863f51fa1": "Queued provider could not start",
   "0c50c93d786d385f": "Steer delivery not confirmed",
   "1924d4ae441eeda0": "Answer delivery not confirmed",
-  "f27eab5f84a1a487": "Workspace preparation cancelled",
+  "b7decbd0192f9806": "Workspace preparation canceled",
   "100183e87c4804c4": "Workspace preparation failed",
   "263179aed256fd5e": "Workspace ready",
   "683914ef65cecfa6": "Provider handoff",
@@ -38,8 +38,8 @@
   "fe537cc2055bfa28": "Stopped to send a new message",
   "435eeb05cd163762": "Killed: out of memory.",
   "63e878833c76e7d8": "Claude API rate limit reached. Try again later.",
-  "e7bb9555dc4e98ef": "Cancelled because the server restarted before the provider work completed.",
-  "c89d03ca6e331752": "Cancelled because the server shut down before the provider work completed.",
+  "30f2b04d0e6b0554": "Canceled because the server restarted before the agent finished.",
+  "ea0eeaac993a30d8": "Canceled because the server shut down before the agent finished.",
   "ad2b5ebb04ddb070": "Default",
   "e46fb20b9999c1bf": "On",
   "8ea924bd900b5e85": "Off",
@@ -151,6 +151,7 @@
     ]
   ],
   "fdd298e5952bda51": "Answer the question to edit queued messages",
+  "9f93117b2bf80db7": "Handle this webhook request:",
   "e72bf3694ce42fdd": "equals",
   "128f0ff976464016": "does not equal",
   "5b87f053a6eade85": "is one of",
@@ -1048,23 +1049,23 @@
       }
     ]
   ],
-  "44ffe89f0d8b4186": [
+  "47768e2a3c642a25": [
     [
       "count",
       "plural",
       {
-        "one": ["Checked orchestration capabilities ", ["count"], " time"],
-        "other": ["Checked orchestration capabilities ", ["count"], " times"]
+        "one": ["Checked what z3code can do ", ["count"], " time"],
+        "other": ["Checked what z3code can do ", ["count"], " times"]
       }
     ]
   ],
-  "6bf6b4a1004d24fa": [
+  "b2af42aabf89422b": [
     [
       "count",
       "plural",
       {
-        "one": ["Tried to check orchestration capabilities ", ["count"], " time"],
-        "other": ["Tried to check orchestration capabilities ", ["count"], " times"]
+        "one": ["Tried to check what z3code can do ", ["count"], " time"],
+        "other": ["Tried to check what z3code can do ", ["count"], " times"]
       }
     ]
   ],
@@ -1461,12 +1462,11 @@
   "cd7b04b6cf312a8e": "Auto-compacted before cache expiry",
   "29996e99c60908c9": "Context compacted before sending",
   "2247422783e59e56": "Connect to this workstation before copying a webhook URL.",
-  "7f0e9cdaa3da0311": "Only this computer can call this address.",
+  "c41aabf9b52dd235": "Only this workstation can call this address.",
   "3a9d53eb9b9262a7": "Works wherever this workstation's address is reachable.",
   "f122d53b1ffa4f48": "The sign-in URL is invalid.",
   "93579e42970eadf3": "Couldn't load the sign-in key.",
-  "9246c6b299f2674f": "Couldn't create the workstation authorization proof.",
-  "7c9ff03497ee21e4": "Couldn't create the websocket authorization proof.",
+  "2408915bc0f9f0a1": "Couldn't sign in to the workstation. Try again, or pair this device again.",
   "9c707077ee352c90": [
     "This client is not supported by this server. Update your app or use a compatible release to connect to ",
     ["host"],
@@ -1519,7 +1519,7 @@
     ["host"],
     ", or pair this device again."
   ],
-  "d6bdeab250199179": "Restart z3code on this device.",
+  "e1ff3a2364907bc9": "Reload this page.",
   "a06bdd94d9a766d7": [
     "If it keeps failing, remove ",
     ["host"],
@@ -1555,8 +1555,8 @@
   "a0d101eb315155fe": "Hint: Try again. If it still fails, clock skew may be the cause; check that automatic date and time is enabled on both devices.",
   "60cda93de4503e9b": "Hint: Try again. If the problem continues, copy the trace ID.",
   "1a0b465bc6ae14a6": [["host"], " did not answer on any saved route."],
-  "f5ab5f07f6647836": ["Connection profile ", ["connectionId"], " is unavailable."],
-  "1b71a62f4551088c": ["Connection credential ", ["connectionId"], " is unavailable."],
+  "0e2319242ac70691": "This device's saved connection to the workstation can't be used. Pair this device again.",
+  "d1991d557c6f31e9": "This device's sign-in to the workstation is missing. Pair this device again.",
   "9fee7d97cd436a77": [
     "This address now runs a different z3code install (",
     ["actual"],
@@ -1615,7 +1615,6 @@
     ", which is already saved. Add it as a route in that workstation's settings."
   ],
   "dbd54874f8c4c135": "The route order must list every saved route once.",
-  "f07e0c32b11e0122": ["Connection profile ", ["connectionId"], " is not a paired connection."],
   "05d5d32d5a866e9e": "Tailscale HTTPS",
   "ef14eca641b5417e": "Remote link",
   "8e52844c1ee827e5": [["host"], " connection failed unexpectedly."],
@@ -1656,10 +1655,7 @@
     ]
   ],
   "5906e2d9c2a37c35": ["'", ["name"], "' exceeds the ", ["size"], " attachment limit."],
-  "c595003b20a6f060": "There is no signing key to authorize this request.",
-  "3955c7890fedd452": "Couldn't create the workstation request authorization proof.",
   "7d43fae631c0e27e": "The workstation is not connected.",
-  "aade2755b10e3eba": "No authorization service is available for the workstation request.",
   "c1b5fb744812ec52": "Couldn't authorize the workstation request.",
   "7088ea6700074374": "The workstation rejected the renewed sign-in.",
   "ebc396eea149bd60": "This workstation is not connected.",
@@ -2038,7 +2034,7 @@
   "716d2957c562c136": "Work history changed. Retry loading it.",
   "928045a9852b4fc9": "Couldn't check this connection's access to diagnostics and usage.",
   "89e943b7b71b1bef": "This connection does not have access to diagnostics and usage.",
-  "ea061b332c67dbf5": "Local conversation records",
+  "1c38a6bb20b263ba": "Conversation records on the workstation",
   "ffe2543835965fb9": ["Updating ", ["provider"], "…"],
   "5bf4e4a7d3901fc7": ["Updating ", ["count"], " providers…"],
   "35bce3e0c031e2f9": "Context compaction failed",
@@ -2151,17 +2147,17 @@
       }
     ]
   ],
-  "ecf70861f67aaf40": [
+  "6283d46ab199995c": [
     [
       "status",
       "select",
       {
-        "completed": "Got orchestration capabilities",
-        "declined": "Declined to get orchestration capabilities",
-        "failed": "Failed to get orchestration capabilities",
-        "inProgress": "Getting orchestration capabilities",
-        "other": "Getting orchestration capabilities",
-        "stopped": "Stopped getting orchestration capabilities"
+        "completed": "Checked what z3code can do",
+        "declined": "Declined to check what z3code can do",
+        "failed": "Failed to check what z3code can do",
+        "inProgress": "Checking what z3code can do",
+        "other": "Checking what z3code can do",
+        "stopped": "Stopped checking what z3code can do"
       }
     ]
   ],
@@ -3074,14 +3070,14 @@
   "2916e741be39d31d": ["Ran ", ["program"]],
   "440e205bc92a9754": "View workstation",
   "f79fceddc0490be3": "Read threads, status, checkpoints, and configuration.",
-  "7253970c27d5d3f4": "Operate threads",
-  "2b3b3abe053a5e0f": "Start, message, and stop threads.",
+  "af4122d7f31e2e54": "Manage threads and projects",
+  "c5f0529e1d1e7e52": "Start, message, stop, archive and delete threads. Add, change and remove projects, scheduled tasks and task-list items.",
   "d4b1a3af619a0867": "Change workstation settings",
-  "1ae5e550b26efaf7": "Edit workstation settings and shortcuts.",
+  "e0c754b9d2bd4bb8": "Edit workstation settings and shortcuts, and run storage cleanup, which can delete worktrees.",
   "50313f4fcf8196cb": "Manage providers",
   "32bde44268350ea3": "Change provider settings and usage sources.",
   "47482706ecd69fc1": "Maintain workstation",
-  "dddf00602aa2b445": "Stop processes, free memory, reclaim database space, and change the sleep setting.",
+  "a1a67d2d093875b0": "Stop processes, free memory, reclaim database space (restarts z3code), and change the sleep setting.",
   "ea63f60d442e9f7b": "View diagnostics and usage",
   "3643c52a8a8c82e8": "Read process diagnostics, resource history, and usage totals.",
   "3be8820e21d6191e": "View terminals",
@@ -3125,7 +3121,7 @@
   "b6696b946a92478c": [["name"], " (setup, on settle)"],
   "28876a1af0f91aaf": [["name"], " (setup)"],
   "88cabe9d3d76aa3c": [["name"], " (on settle)"],
-  "355f11d151598dc4": "Get orchestration capabilities",
+  "68b35658137c78b2": "Check what z3code can do",
   "11cedd35683a1ec6": "Delegate a child task",
   "0c5899baa4bdea45": "Get delegated task status",
   "0d9ec0d04adbe50c": "Cancel a delegated task",
@@ -4431,7 +4427,7 @@
   "917a4fde1c0f4874": "Update older servers to save this setting.",
   "81d9bc25046a1645": "Setting saved on some workstations",
   "e75521c17d51ef09": ["Saved on ", ["environments"], "."],
-  "5ddd22b70b76ed3e": "Open in side panel",
+  "730fc556bacad1fc": "Open in right panel",
   "73a5d7d37a9886ae": "Thread actions unavailable",
   "26510fdbb3f18bcb": "This thread has not loaded yet.",
   "041b972fa4bc5ad7": "Can't archive while the agent is working.",
@@ -4735,6 +4731,7 @@
   "e2255e49d1938b75": "This server does not support file attachments.",
   "986d460ef539bde2": "Expand composer",
   "8c0b1d41a7ce30df": "Enable a provider in Settings",
+  "ab14cca66fd42d58": "Send a message to decline",
   "22476fd61860fc61": "Ask anything…",
   "365abaaf345b800a": "Searching workspace skills…",
   "7d1e0ed3a3316d2c": "Searching workspace files…",
@@ -5512,7 +5509,7 @@
   "dc7dde9e5aa8c55e": "Agents fail once the disk is full. Free space or remove unused worktrees.",
   "58a95270c996a4c9": ["Running low on disk space · ", ["free"], " free"],
   "8c4d63afc3ec27fc": "Running low on disk space",
-  "6db1a671fe0d556c": "Machine load",
+  "f67134b4f48db1b7": "Workstation load",
   "a249c54a2e2de3b4": "CPU",
   "9086c514bf648d6b": [
     [
@@ -5621,8 +5618,6 @@
   "5d40d06d6d96eebd": "Only",
   "7d4e7a10d38d6e96": "None",
   "0325345a208bc875": "Active",
-  "f08f8283d845532b": "Warm",
-  "7538105b5926e669": "Hibernated",
   "890cdce94f210444": [
     [
       "count",
@@ -5659,7 +5654,7 @@
   "440ec6100517ed51": "Open parent agent in this thread",
   "e08d1b05b4863ada": "Open fork in this thread",
   "6a83863134f09cbf": "Open parent thread in this thread",
-  "9700c9049eca60f7": "Related threads",
+  "d8569c18a5217352": "Thread relations",
   "a0670e2dc3d3c7af": ["Open on ", ["label"]],
   "dc7a399db406643d": "Couldn't open the parent thread",
   "7e2cba596d81ca14": "The parent thread was deleted",
@@ -6003,9 +5998,9 @@
   "576dfa37e05731fb": "Open fork",
   "1e18736c5a0b0c8f": ["on ", ["environment"]],
   "173bb3a942561a0e": "New session",
-  "444f2070faf45e7d": "Handover failed",
-  "66436a45795dcb98": "Hands over with your next message",
-  "138a564088ede65a": "Handed over",
+  "bc3f83b031e1496e": "Handoff failed",
+  "8389b37c1f22d977": "Hands off with your next message",
+  "fcbb2c39e07941fe": "Handed off",
   "37c5c772522019f5": [
     "Created thread · ",
     {
@@ -6024,7 +6019,6 @@
   "0f5b427987aa98b9": "Draft",
   "3cbc97f9fabbdbea": "Discarded",
   "332943320400df11": "Received",
-  "fcbb2c39e07941fe": "Handed off",
   "d7b9408b1362c085": "Dispatched",
   "f9039535129177a3": "Current state",
   "76761b7ac7ebd970": "Decisions",
@@ -6180,7 +6174,7 @@
   "1d90e83ff6260ec8": "Auto-accept edits",
   "3f046b9e4db36b46": "Auto-approve edits, ask before other actions.",
   "575aecafdb7dbe30": "Auto",
-  "9fcf43f2644e7fe9": "Supported providers approve routine actions; others still ask.",
+  "f6cfc83038a78d96": "Supported providers approve routine actions. ACP agents approve everything; others still ask.",
   "782f53e41d8cb118": "Full access",
   "6420d1b544e25bc0": "Allow commands and edits without prompts.",
   "6c23b97999bb5c93": "Workstation and worktree",
@@ -6191,7 +6185,7 @@
   "31e38978fb6e6eb3": "Thread relations",
   "b767693af89c6105": "To-do",
   "a92c8b6a2cc7b42c": "Tokens and speed",
-  "8adb8d5bf0dd8021": "Machine load",
+  "3efad94aa94578bb": "Workstation load",
   "4e645190fc205194": "Thread relations and side chats",
   "be81ceabbb653b72": ["Editing ", ["label"]],
   "42f51f3ddf0d05fa": ["Searching the web for ", ["label"]],
@@ -6827,7 +6821,7 @@
     " session history to find the folders you worked in, and their git remotes."
   ],
   "f38cfff76578bff1": "Find my projects",
-  "3fe0a51c7cb7b571": "Also show my usage stats from these agents' local conversation records",
+  "95f7dc3ee082e5ca": "Also show my usage stats from these agents' conversation records on the workstation",
   "2b05cda909713662": [
     "Looking for projects in your ",
     {
@@ -7011,7 +7005,7 @@
   "0652b727552bc684": "Glass opacity",
   "2247cd35e7d10618": "When a new subagent starts.",
   "21cb2173a8fce287": "Reset opening the subagents panel to default",
-  "466c0615a144eb9a": "Open subagents panel proactively",
+  "7ad26bec3fb98d1c": "Open the subagents panel automatically",
   "1739f4b4e4ce6b45": "Typesets LaTeX such as $x^2$ in messages and Markdown previews.",
   "fbf55f7b88a7ed01": "Reset math rendering to default",
   "742e09370bcf1022": "Render math",
@@ -7065,9 +7059,9 @@
   "dd875ef79956ae6a": "Revoke others",
   "7a561a33e7334fdb": "e.g. Living room iPad",
   "d8b7199edb364a4e": "Standard",
+  "9c47a492aa6eb53e": "Work here as you do, except edit instruction files. It can also let other devices in or shut them out.",
   "7232dd6d7925d393": "Work here as you do, and let other devices in or shut them out.",
-  "52e250546fbd30a0": "Work here as you do.",
-  "581d4f92a4ffd1b6": "See threads, files and terminals.",
+  "34665ad9ae78bb90": "See threads, files, terminals, usage and diagnostics. It can't change anything.",
   "9be5912ef7e24b47": "Choose permissions",
   "83415d81aad5dbb9": "Creating…",
   "ec5e89ce54bc1048": "Create link",
@@ -7210,8 +7204,9 @@
   "32ba54fde0d97929": "Map",
   "cc457355cf6b28e8": "Other devices",
   "d29de47163de1baf": "Let another device use this workstation",
-  "abc790e6e5ee2f42": [
-    "Only this machine can connect. To let other devices in, start z3code with ",
+  "7ce0e6663b41611d": [
+    "Only this workstation can connect. To let other devices in, start z3code with",
+    " ",
     {
       "t": "code",
       "i": 1,
@@ -7326,6 +7321,7 @@
   "cb3e7ebd9f6adf39": "The log could not be read. Refresh to try again.",
   "3b4cee0eba6f33c7": "Part of the log could not be read, so some failures may be missing.",
   "59c105d7115eed1f": "Everything is working",
+  "aedf7f38e6c29e29": "Nothing needs your attention",
   "f2fdd05881234239": [
     [
       "count",
@@ -7401,7 +7397,7 @@
   "a5f1381358ff85c4": "Low on memory",
   "17cd422cc04c96ad": [["name"], " is low on memory"],
   "ac73cf5a2fe2e009": [["name"], " is almost out of disk space"],
-  "d931ea4a823c5243": "Machine overloaded",
+  "d09e3da5b748bd7c": "Workstation overloaded",
   "20de429f218cecde": [["name"], " is overloaded"],
   "cc68f10e6c5a1150": "Agents keep waiting while the system frees up memory, so they may stop responding. Stopping the largest agent helps the rest.",
   "86bfd4007360f1b2": "Agents fail once the disk is full. Remove worktrees you no longer need.",
@@ -8259,7 +8255,7 @@
   "bd3a0f2fd71a03f1": "runs in new worktrees",
   "a993f0740106eb0a": "runs when a thread settles",
   "159d441c26997f4c": "Scripts",
-  "bde3dc54b91cda5c": "Commands for this project",
+  "ac28ae1175eef3a6": "Scripts for this project",
   "47f17dc86237c942": "Scripts for every project",
   "919df24ee572122b": "They run in the thread's folder and can have a shortcut.",
   "10f8129aa5186f98": "Different scripts across checkouts",
@@ -8454,7 +8450,7 @@
   "236a3358c0e50ed0": "General",
   "f353af28d284bfc3": "Instance name",
   "9cd256a649ccf009": "Usage access",
-  "0e39e2b790340821": "Usage reads this provider's local conversation records.",
+  "6b4181373460ff3c": "Usage reads this provider's conversation records on the workstation.",
   "8b47a54db7cec7b7": ["Usage access for ", ["provider"]],
   "245c4473a9c5c88f": "Models",
   "6d2537bcb225589c": "Conversations",
@@ -8730,7 +8726,7 @@
   "cf0c3d79876dcdef": "A previous occurrence is held in the thread queue. Resume or remove it to run this task again.",
   "4846724e32d5583b": "The last run failed",
   "793f1fffd88a1a5b": "The last run was stopped",
-  "58436a7fee64e2f2": "The last run was cancelled",
+  "e184039621eb4eda": "The last run was canceled",
   "84801efa5d5dc2b6": "The last run was rolled back",
   "c234d189cb320d47": "Never run",
   "fc52382a95ac165d": "Running",
@@ -8835,8 +8831,8 @@
   "e02187b43977504e": "Filters, duplicates, signature",
   "80d426b3ede86087": "Duplicate request key",
   "805ab2a23801be1d": "template, optional",
-  "bd129acbdbfac7e9": "Coalesce key",
-  "3c4ed51259b1f89a": "Coalesce window",
+  "ded491f626bfeb07": "Combine requests by",
+  "e1ff230f6b9abb01": "Wait before running",
   "f05dae4f9e2093dd": "seconds, 10–3600",
   "9db33b41d0c1c895": "Header",
   "4d1ce2c25d0cde77": "Prefix",
@@ -8897,7 +8893,7 @@
   "3a851981dc1fdfc4": "Every interval",
   "dff69f5877b71ab0": "On webhook",
   "0d15db4c81851479": "Requests with the same key run only once within 7 days.",
-  "a844a27ea5562bea": "Coalescing runs the latest payload once when the window from the first delivery closes. Empty keys run normally.",
+  "290fa2835cd5b016": "Requests with the same key that arrive within this time run once, with the latest one. A request without a key runs on its own.",
   "3251afd79525a3fd": "Require signature",
   "c44384bc2871dca0": "Reject requests without a valid HMAC-SHA256 signature of the body.",
   "aceef99b454c3fd2": "Run at",
@@ -8910,8 +8906,8 @@
   "95e2dbc011342486": ["Decrease ", ["label"]],
   "878dfa56ffa95ed2": ["Increase ", ["label"]],
   "27741bdda7a8a9c0": ["Memory cleanup on ", ["label"]],
-  "b41a9b2908845dac": [
-    "Hibernated: ",
+  "25387f4d58286353": [
+    "Agents stopped: ",
     ["sessions"],
     " · Skipped: ",
     ["skipped"],
@@ -8927,10 +8923,10 @@
   "e51c447fc7c634c6": "Idle minutes",
   "e979100279a71a1d": "min",
   "bd90abaabe5578b9": "Above the limit, agents idle for 30 minutes stop, longest idle first. Agents with servers or background work keep running.",
-  "ac47c9bee4f191f7": "Warm agents",
-  "86b9d280d63a6cc3": "Limit warm agents",
-  "f8ac2d6464ebde9b": "The same rule when the workstation runs low on memory.",
-  "6e73ad271b3ff976": "Hibernate under memory pressure",
+  "e78db3111b7fa760": "Idle agents",
+  "ddaa451d4312184b": "Limit idle agents",
+  "4f8e9b26611d354e": "Agents idle for 30 minutes stop, longest idle first. Agents with servers or background work keep running.",
+  "1cbd929e9bc2132e": "Stop idle agents when memory is low",
   "6c44c8398481268d": "Stops agents idle for 30 minutes and leftover processes. You see the list first.",
   "778de50232c408e1": "Free memory…",
   "ab5917dea9b28207": [
@@ -9147,9 +9143,8 @@
   "3cc2036dc23e74b1": "Skills are always listed when you type $.",
   "5330d83faeb09d76": "Reset skills in slash menu to default",
   "79381f94d96329e2": [["modifier"], "-click or middle-click opens it in the main view."],
-  "0211954153709ca8": [["modifier"], "-click or middle-click opens it in the side panel."],
+  "808a45418671ef0e": [["modifier"], "-click or middle-click opens it in the right panel."],
   "18b71ad624469523": "Reset where subagents and side chats open to default",
-  "8467ff4782eb3d00": "Side panel",
   "2843b5e02c1d158e": "Main view",
   "67ade6d93560c517": "Screen reader",
   "d9507e2ba61f5d8a": "Reset tool calls in chat to default",
@@ -9204,7 +9199,7 @@
   "8a135e63b19b5636": "Settings",
   "be82bbfef472ab44": "No settings found",
   "dd4feb63eabf429f": [["page"], " in the sidebar"],
-  "f9f538bd9cc68303": "Choose what sidebar thread cards show, and where.",
+  "eda65d56d808fa2a": "Choose what each thread row shows, and where.",
   "333f3ccf5decfe2b": "Reset sidebar thread rows to default",
   "5493cf82a84deb83": ["Removed ", ["item"], "."],
   "003cad5b2c49ed2b": [
@@ -9373,7 +9368,10 @@
   "30744965b7824336": "Off",
   "7d8ffe2859155d11": "Custom",
   "152b32038c047f5d": "Delete worktrees with deleted threads",
-  "cf8be4160b495ccd": "Worktrees with local changes stay.",
+  "ea83dc331803aece": "Which local changes keep a worktree differs between these workstations.",
+  "d3f1f115aecc1053": "Worktrees with any local files stay, except those in node_modules.",
+  "decc79fe1a3d2e19": "Worktrees with edited tracked files stay. Untracked and ignored files, including .env, are deleted.",
+  "3212a18b8ac73cb2": "Worktrees with uncommitted changes stay. Ignored files, including .env, are deleted.",
   "e8e8e11cadd9ad16": "Delete merged subagent worktrees",
   "9bbd6abefd102b6c": "Once their commits are in the default branch.",
   "bea353d916b41c16": "Delete inactive worktrees",
@@ -9422,8 +9420,8 @@
     "."
   ],
   "cf24fc99165c6b36": "Enter an HTTP or HTTPS endpoint, or leave empty to disable export.",
-  "87fb0a5eaba4f3c3": ["Running: ", ["url"]],
-  "e5de18ea241cee1e": "Running: Disabled",
+  "9b4a0a8ee18ca019": ["Current: ", ["url"]],
+  "4e2ba8935742e8f5": "Current: Disabled",
   "cb42df9f7e30073a": "Applies after the server restarts. Keep keys out of the address: ?api_key=$OTLP_KEY reads an environment variable.",
   "f7c3ae7a79ede728": "Test",
   "9d751177d2dfe094": "Connect",
@@ -9829,12 +9827,12 @@
   "445228987d55156c": "That time does not exist in your time zone.",
   "d06cdbf2d15062e4": "Pick a time.",
   "6c71c50dd1924719": "Duplicate request key must contain a valid request placeholder.",
-  "0d056a98f0a43182": "Coalesce key must contain a valid request placeholder.",
+  "bf57863f96bb73cf": "“Combine requests by” must contain a valid request placeholder.",
   "29b296900c01419b": "Invalid webhook settings",
-  "8e946af2ec660847": "Coalesce window must be whole seconds from 10 to 3600.",
+  "144ed31d1d5adb15": "“Wait before running” must be whole seconds from 10 to 3600.",
   "72dba8a6224b38cf": "Run failed",
   "a24cfa941c8517d5": "Duplicate",
-  "e41c3578557b5093": "Coalesced",
+  "edfd371964a55686": "Combined",
   "f8eddc4f38cb578f": "Filtered",
   "8d2fd603f7b69b7b": "Bad signature",
   "dcf7fd3cc178c7d3": "Task paused",
@@ -9900,7 +9898,7 @@
   "6a8eb002d70c2a5f": "Default model",
   "467875da50db85b7": "new thread project provider reasoning effort",
   "7faaa0f1c83fec5b": "fallback agent provider out of usage new threads",
-  "6d8e3d01a4c7a48f": "new thread default runtime mode supervised approvals auto accept edits full access",
+  "c057fc22b1e16d38": "new thread default permission runtime mode supervised approvals auto accept edits full access",
   "07b88f0e514ec75b": "Color scheme",
   "814fc53dfb629524": "appearance light dark system mode",
   "8892e553d5365d77": "Themes",
@@ -9957,8 +9955,10 @@
   "00811a8ca188e655": "resume running active interrupted work restart reboot machine crash automatically",
   "613eaeb9848690c9": "caffeinate sleep prevent stay awake power laptop lid inhibit",
   "a18ec34b0022c68b": "MacBook closed lid sleep pmset sudo",
-  "260d296023d10fed": "Hibernate idle agents",
-  "96d16ce0599dde5f": "session sleep timeout idle minutes",
+  "a20ec207dd305fb4": "Stop idle agents",
+  "21b5300ab31fc88b": "hibernate session sleep timeout idle minutes",
+  "70dede932dbac7db": "warm agents sessions",
+  "293280166696e8fe": "hibernate under memory pressure RAM",
   "346cc761d516eea2": "Free memory now",
   "aa16a9c37774a236": "hibernate RAM orphan processes",
   "a0743133bd939e33": "balanced performance battery saver advanced host power monitor idle policy",
@@ -10040,10 +10040,10 @@
   "b1334089f58d4000": "Drop files on a thread to attach them.",
   "48fd5559566d388a": "Dismiss notice",
   "8331636ba4228be0": [["agent"], " (shared)"],
-  "c153f5c952ec25fd": [["count"], " machines need attention"],
-  "dbf65348c52b51c2": [["count"], " machines are low on memory"],
-  "a7bebb258ce00a08": [["count"], " machines are almost out of disk space"],
-  "363c45212a7c270b": [["count"], " machines are overloaded"],
+  "1fc0b52b763c82ae": [["count"], " workstations need attention"],
+  "06b83bd350666baa": [["count"], " workstations are low on memory"],
+  "7a23d2d9805b736a": [["count"], " workstations are almost out of disk space"],
+  "803fe384bef42420": [["count"], " workstations are overloaded"],
   "c49a17fe2c9e1346": "Dismiss notice",
   "4845d80ee1fe19a3": "Until it clears",
   "8ecce321b138f497": "For 1 hour",
@@ -10094,15 +10094,15 @@
   "fb3e47fd490abb12": "Clear thread search",
   "dc86c8aff6df73a3": ["New thread in current project: Shift+click (", ["shortcut"], ")"],
   "632c589328065f7f": "New thread in current project: Shift+click",
-  "0470729a34dd357e": [
+  "7eebeb3a96bf5466": [
     "Using ",
     ["usage"],
-    " while this machine is low on memory. Stopping it helps the rest."
+    " while this workstation is low on memory. Stopping it helps the rest."
   ],
-  "1b5ae1eb8c0df5a5": [
+  "2b3ac0353ee2a98a": [
     "Using ",
     ["usage"],
-    " while this machine is overloaded. Stopping it helps the rest."
+    " while this workstation is overloaded. Stopping it helps the rest."
   ],
   "f923e3ed6cf7fd31": "Snooze thread",
   "915c92ecde05b381": "Pending",
@@ -10275,9 +10275,9 @@
   "de4e2650162e7a36": "Signed in on",
   "d842db45f35ec58e": "Resets",
   "b30795cbdd19179c": "Pace",
-  "f2a4915f1ec97118": ["Fast use, ", ["timeLeft"], "% of the time is left"],
-  "bf5820334183a2cc": ["Slow use, ", ["timeLeft"], "% of the time is left"],
-  "ed623618ac863429": ["Even use, ", ["timeLeft"], "% of the time is left"],
+  "90dd282b0ee052cb": ["Ahead of pace, ", ["timeLeft"], "% of the time is left"],
+  "b44db688c3c70f9b": ["Under pace, ", ["timeLeft"], "% of the time is left"],
+  "134053dad4b08097": ["On pace, ", ["timeLeft"], "% of the time is left"],
   "ed3d33ec5b19a162": ["+", ["percent"], "% in ", ["duration"]],
   "0e01074cc43f8d7d": "Estimated cost",
   "794c799ae95f95cd": "Unpriced",
@@ -10299,7 +10299,7 @@
   "5d5ba2fc21f9f926": [["environment"], " is not connected, so its use is missing here."],
   "219f5ca1342d84c2": [["environment"], " could not report its turns, so they are missing here."],
   "ab25bdbc99dbaa68": "No known price",
-  "fd22687cbd3524a3": "Not allowed",
+  "cfe086570060ae84": "Not allowed yet",
   "867635f7b1a0258b": "Hour",
   "1a0bf0162853daed": "Day",
   "8751a5e7387b6e20": "Usage metric",

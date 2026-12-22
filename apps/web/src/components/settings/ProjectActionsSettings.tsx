@@ -123,7 +123,7 @@ export function ProjectActionsSettings() {
         serverScoped
         settingKeys={["defaultProjectScripts"]}
         mixed={mixed}
-        title={isProjectScope ? gt`Commands for this project` : gt`Scripts for every project`}
+        title={isProjectScope ? gt`Scripts for this project` : gt`Scripts for every project`}
         description={gt`They run in the thread's folder and can have a shortcut.`}
         onResetOverride={() => void persist(() => null)}
         control={

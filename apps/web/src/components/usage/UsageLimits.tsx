@@ -156,10 +156,10 @@ function LimitDetails({
       {timeLeft === null ? null : (
         <DetailRow label={gt({ context: "how fast a usage limit is spent" })`Pace`}>
           {pace === "ahead"
-            ? gt`Fast use, ${{ timeLeft }}% of the time is left`
+            ? gt`Ahead of pace, ${{ timeLeft }}% of the time is left`
             : pace === "under"
-              ? gt`Slow use, ${{ timeLeft }}% of the time is left`
-              : gt`Even use, ${{ timeLeft }}% of the time is left`}
+              ? gt`Under pace, ${{ timeLeft }}% of the time is left`
+              : gt`On pace, ${{ timeLeft }}% of the time is left`}
         </DetailRow>
       )}
     </dl>

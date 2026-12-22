@@ -214,7 +214,7 @@ export function AppearanceSettingsPanel() {
               onCheckedChange={(checked) =>
                 updateSettings({ proactivePanelsEnabled: Boolean(checked) })
               }
-              aria-label={gt`Open subagents panel proactively`}
+              aria-label={gt`Open the subagents panel automatically`}
             />
           }
         />

@@ -38,7 +38,7 @@ export function ThreadProcessesSection({
   if (!usage || !usage.processCount) return null;
 
   const state =
-    usage.state === "active" ? gt`Active` : usage.state === "warm" ? gt`Warm` : gt`Hibernated`;
+    usage.state === "active" ? gt`Active` : usage.state === "warm" ? gt`Idle` : gt`Stopped`;
   const count = usage.processCount;
   const summary =
     usage.residentBytes === null

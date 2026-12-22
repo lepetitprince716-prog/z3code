@@ -46,7 +46,7 @@ it("says what each agent's access reads and saves only the agents left on", asyn
       <UsageAccessQuestion prompts={[prompt("claudeAgent"), prompt("codex")]} />
     </RegistryContext.Provider>,
   );
-  const accessLabels = screen.getByText("Local conversation records", { exact: true });
+  const accessLabels = screen.getByText("Conversation records on the workstation", { exact: true });
   await expect.element(accessLabels.nth(0)).toBeVisible();
   await expect.element(accessLabels.nth(1)).toBeVisible();
 

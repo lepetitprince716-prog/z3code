@@ -3,9 +3,9 @@ import type { M } from "gt-i18n";
 
 import { resolveT3McpToolDefinition, type T3McpToolPresentation } from "./t3McpToolPresentation.ts";
 
-// Same English as each tool's displayName; a name missing here shows as authored.
+// Keyed by each tool's displayName; a name missing here shows as authored.
 const DISPLAY_NAMES: ReadonlyMap<string, string> = new Map([
-  ["Get orchestration capabilities", msg("Get orchestration capabilities")],
+  ["Get orchestration capabilities", msg("Check what z3code can do")],
   ["Delegate a child task", msg("Delegate a child task")],
   ["Get delegated task status", msg("Get delegated task status")],
   ["Cancel a delegated task", msg("Cancel a delegated task")],

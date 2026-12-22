@@ -30,13 +30,17 @@ export const AUTH_SCOPE_OPTIONS: ReadonlyArray<{
   },
   {
     scope: AuthOrchestrationOperateScope,
-    title: msg("Operate threads"),
-    description: msg("Start, message, and stop threads."),
+    title: msg("Manage threads and projects"),
+    description: msg(
+      "Start, message, stop, archive and delete threads. Add, change and remove projects, scheduled tasks and task-list items.",
+    ),
   },
   {
     scope: AuthSettingsWriteScope,
     title: msg("Change workstation settings"),
-    description: msg("Edit workstation settings and shortcuts."),
+    description: msg(
+      "Edit workstation settings and shortcuts, and run storage cleanup, which can delete worktrees.",
+    ),
   },
   {
     scope: AuthProvidersManageScope,
@@ -47,7 +51,7 @@ export const AUTH_SCOPE_OPTIONS: ReadonlyArray<{
     scope: AuthEnvironmentMaintainScope,
     title: msg("Maintain workstation"),
     description: msg(
-      "Stop processes, free memory, reclaim database space, and change the sleep setting.",
+      "Stop processes, free memory, reclaim database space (restarts z3code), and change the sleep setting.",
     ),
   },
   {

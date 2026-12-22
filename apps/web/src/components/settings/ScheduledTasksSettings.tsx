@@ -26,7 +26,7 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 import {
-  DEFAULT_WEBHOOK_PROMPT,
+  defaultWebhookPrompt,
   emptyWebhookFilterDraft,
   parseWebhookFilterDrafts,
   removeWebhookFilterDraft,
@@ -350,7 +350,7 @@ const RUN_ERROR_LABELS = new Map<string, string | Msg>([
   ],
   ["The run failed.", msg("The last run failed")],
   ["The run was stopped.", msg("The last run was stopped")],
-  ["The run was cancelled.", msg("The last run was cancelled")],
+  ["The run was cancelled.", msg("The last run was canceled")],
   ["The run was rolled back.", msg("The last run was rolled back")],
 ]);
 
@@ -1714,7 +1714,7 @@ function ScheduledTaskEditorForm({
                             }),
                         prompt:
                           mode === "webhook" && !current.prompt.trim()
-                            ? DEFAULT_WEBHOOK_PROMPT
+                            ? defaultWebhookPrompt(messages)
                             : current.prompt,
                       };
                     });
@@ -1775,7 +1775,7 @@ function ScheduledTaskEditorForm({
                       <T>Requests with the same key run only once within 7 days.</T>
                     </p>
                     <Field
-                      label={gt`Coalesce key`}
+                      label={gt`Combine requests by`}
                       hint={gt`template, optional`}
                       htmlFor="scheduled-task-coalesce-key"
                     >
@@ -1789,7 +1789,7 @@ function ScheduledTaskEditorForm({
                       />
                     </Field>
                     <Field
-                      label={gt`Coalesce window`}
+                      label={gt`Wait before running`}
                       hint={gt`seconds, 10–3600`}
                       htmlFor="scheduled-task-coalesce-window"
                     >
@@ -1811,8 +1811,8 @@ function ScheduledTaskEditorForm({
                     </Field>
                     <p className="text-xs text-muted-foreground">
                       <T>
-                        Coalescing runs the latest payload once when the window from the first
-                        delivery closes. Empty keys run normally.
+                        Requests with the same key that arrive within this time run once, with the
+                        latest one. A request without a key runs on its own.
                       </T>
                     </p>
                     <div className="flex items-center justify-between gap-4">

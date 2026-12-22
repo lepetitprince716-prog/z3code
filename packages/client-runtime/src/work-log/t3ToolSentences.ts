@@ -20,12 +20,12 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
         msg`${select(
           { status },
           {
-            inProgress: "Getting orchestration capabilities",
-            completed: "Got orchestration capabilities",
-            failed: "Failed to get orchestration capabilities",
-            declined: "Declined to get orchestration capabilities",
-            stopped: "Stopped getting orchestration capabilities",
-            other: "Getting orchestration capabilities",
+            inProgress: "Checking what z3code can do",
+            completed: "Checked what z3code can do",
+            failed: "Failed to check what z3code can do",
+            declined: "Declined to check what z3code can do",
+            stopped: "Stopped checking what z3code can do",
+            other: "Checking what z3code can do",
           },
         )}`,
     },

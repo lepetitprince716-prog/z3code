@@ -42,7 +42,7 @@ export const THREAD_DETAILS_ITEMS = [
   { id: "meters", label: msg("Tokens and speed"), defaultVisible: true },
   {
     id: "machineLoad",
-    label: msg({ context: "thread details item: CPU, memory and disk use" })`Machine load`,
+    label: msg({ context: "thread details item: CPU, memory and disk use" })`Workstation load`,
     defaultVisible: false,
   },
 ] as const;
@@ -126,7 +126,7 @@ export const THREAD_DETAILS_BLOCKS = [
   {
     id: "machineLoad",
     group: null,
-    label: msg({ context: "thread details item: CPU, memory and disk use" })`Machine load`,
+    label: msg({ context: "thread details item: CPU, memory and disk use" })`Workstation load`,
   },
 ] as const;
 
