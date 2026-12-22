@@ -98,7 +98,7 @@ function SettingsNavRow({
       type="button"
       {...props}
       className={cn(
-        "flex min-h-7 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-left text-sm outline-none transition-colors duration-120 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset max-md:min-h-11 max-md:gap-3 max-md:px-3",
+        "flex min-h-7 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-left text-sm outline-none transition-colors duration-120 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:min-h-11 max-md:min-h-11 max-md:gap-3 max-md:px-3",
         isActive
           ? "bg-sidebar-row-selected font-medium text-sidebar-foreground"
           : "text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground max-md:text-sidebar-foreground",
