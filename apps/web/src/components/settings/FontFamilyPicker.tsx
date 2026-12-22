@@ -1,13 +1,16 @@
 import { useLegendListRef } from "~/hooks/useLegendListRef";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
-import { T, useGT } from "gt-react";
+import { useGT } from "gt-react";
 import { CheckIcon } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import {
-  displayFontFamily,
+  type AppearanceFont,
+  cssFontFamilies,
+  isFontFamilyAvailable,
   isMonospaceFamily,
   queryInstalledFontFamilies,
 } from "../../appearanceFonts";
+import { Button } from "../ui/button";
 import {
   Combobox,
   ComboboxEmpty,
@@ -21,6 +24,8 @@ import { SelectButton } from "../ui/select";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 
 const DEFAULT_FONT_VALUE = "__default__";
+export const SYSTEM_SANS_FAMILY = "system-ui";
+export const SYSTEM_MONOSPACE_FAMILY = "monospace";
 
 function supportsFontEnumeration(): boolean {
   return (
@@ -52,7 +57,7 @@ function readEnumerationState(): FontEnumerationState {
 let enumerationLoad: Promise<void> | null = null;
 
 /** Query installed fonts; call from a user gesture (the permission prompt needs one). */
-export function discoverInstalledFonts(): void {
+function discoverInstalledFonts(): void {
   if (enumerationState.status !== "unknown" || enumerationLoad !== null) return;
   enumerationLoad = queryInstalledFontFamilies().then((result) => {
     enumerationState =
@@ -80,36 +85,36 @@ function probeAlreadyGrantedPermission(): void {
   );
 }
 
-export function useFontEnumeration(): FontEnumerationState {
+function useFontEnumeration(): FontEnumerationState {
   return useSyncExternalStore(subscribeToEnumeration, readEnumerationState);
+}
+
+export function useFontName(): (family: string) => string {
+  const gt = useGT();
+  return (family) => {
+    if (family === SYSTEM_SANS_FAMILY) return gt`System font`;
+    if (family === SYSTEM_MONOSPACE_FAMILY) return gt`System monospace`;
+    return family;
+  };
 }
 
 export function FontFamilyPicker({
   ariaLabel,
-  defaultFamily,
+  defaultFont,
   selectedFamily,
   requireMonospace = false,
-  initialOpen = false,
   onSelect,
 }: {
   ariaLabel: string;
-  defaultFamily: string;
+  defaultFont: AppearanceFont;
   selectedFamily: string;
   requireMonospace?: boolean;
-  initialOpen?: boolean;
   onSelect: (family: string) => void;
 }) {
   const gt = useGT();
+  const fontName = useFontName();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  // Base UI needs an initial closed commit; mounting open loses exit transitionend and leaves the popup
-  // stuck.
-  const [openAfterMount] = useState(initialOpen);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the Base UI popup after its first closed commit so the entrance transition is recorded
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- Base UI needs one closed commit first to record the popup's entrance style.
-    if (openAfterMount) setOpen(true);
-  }, [openAfterMount]);
   const listRef = useRef<LegendListRef | null>(null);
   const [listHeight, setListHeight] = useState(288);
   const handleMetricsChange = () => {
@@ -124,18 +129,20 @@ export function FontFamilyPicker({
     if (nextOpen) setQuery("");
   };
 
-  const families = enumeration.status === "granted" ? enumeration.families : [];
-
+  const systemFamily = requireMonospace ? SYSTEM_MONOSPACE_FAMILY : SYSTEM_SANS_FAMILY;
+  const typed = query.trim();
   const items = (() => {
-    const trimmedQuery = query.trim().toLowerCase();
-    const result: string[] = [];
-    if (trimmedQuery.length === 0) result.push(DEFAULT_FONT_VALUE);
-    result.push(
-      ...families.filter(
-        (family) => trimmedQuery.length === 0 || family.toLowerCase().includes(trimmedQuery),
-      ),
-    );
-    return result;
+    const families = [
+      systemFamily,
+      ...(enumeration.status === "granted" ? enumeration.families : []),
+    ];
+    if (typed.length === 0) return [DEFAULT_FONT_VALUE, ...families];
+    const needle = typed.toLowerCase();
+    const matches = families.filter((family) => fontName(family).toLowerCase().includes(needle));
+    return matches.some((family) => family.toLowerCase() === needle) ||
+      !isFontFamilyAvailable(typed)
+      ? matches
+      : [typed, ...matches];
   })();
 
   const selectedValue = selectedFamily.length === 0 ? DEFAULT_FONT_VALUE : selectedFamily;
@@ -157,16 +164,18 @@ export function FontFamilyPicker({
 
   const renderItem = (item: string, index: number) => {
     const isDefault = item === DEFAULT_FONT_VALUE;
-    const family = isDefault ? defaultFamily : item;
     return (
       <ComboboxItem index={index} key={item} value={item}>
         <div className="flex w-full min-w-0 items-center justify-between gap-2">
-          <span className="min-w-0 truncate" style={{ fontFamily: displayFontFamily(family) }}>
-            {family}
+          <span
+            className="min-w-0 truncate"
+            style={{ fontFamily: isDefault ? defaultFont.stack : (cssFontFamilies(item) ?? "") }}
+          >
+            {isDefault ? defaultFont.name : fontName(item)}
           </span>
           <span className="flex shrink-0 items-center gap-1.5">
             {isDefault ? (
-              <span className="text-3xs text-muted-foreground/60">
+              <span className="text-xs text-muted-foreground">
                 {gt({ context: "marks the default font" })`default`}
               </span>
             ) : null}
@@ -179,7 +188,7 @@ export function FontFamilyPicker({
     );
   };
 
-  const extraData = { items, selectedValue, defaultFamily };
+  const extraData = { items, selectedValue, defaultFont };
 
   return (
     <Combobox
@@ -199,18 +208,21 @@ export function FontFamilyPicker({
       }}
     >
       <ComboboxTrigger aria-label={ariaLabel} render={<SelectButton size="sm" />}>
-        {selectedFamily.length === 0 ? defaultFamily : selectedFamily}
+        {selectedFamily.length === 0 ? defaultFont.name : fontName(selectedFamily)}
       </ComboboxTrigger>
       <ComboboxPopup align="end" className="flex w-72 flex-col">
         <ComboboxSearchInput
-          placeholder={gt`Search fonts…`}
+          maxLength={200}
+          placeholder={enumeration.status === "granted" ? gt`Search fonts…` : gt`Type a font name…`}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            // Enter would close the popup as if the unknown name had been taken.
+            if (event.key === "Enter" && items.length === 0) event.preventBaseUIHandler();
+          }}
         />
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <ComboboxEmpty>
-            <T>No fonts found.</T>
-          </ComboboxEmpty>
+          <ComboboxEmpty>{gt`This device has no font with that name.`}</ComboboxEmpty>
           {/* Short windows cap the popup; every level down to the list must shrink or rows are clipped unreachably. */}
           <div className="relative flex min-h-0 max-h-72 w-full flex-1 flex-col overflow-hidden">
             <ComboboxListVirtualized className="flex min-h-0 flex-col">
@@ -235,6 +247,16 @@ export function FontFamilyPicker({
             </ComboboxListVirtualized>
           </div>
         </div>
+        {enumeration.status === "unknown" ? (
+          <Button
+            className="m-1 mt-0"
+            size="sm"
+            variant="ghost-muted"
+            onClick={discoverInstalledFonts}
+          >
+            {gt`Show installed fonts`}
+          </Button>
+        ) : null}
       </ComboboxPopup>
     </Combobox>
   );
