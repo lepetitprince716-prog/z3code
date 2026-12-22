@@ -5,7 +5,7 @@ import * as NodePath from "node:path";
 import { expect } from "e2e";
 
 import { T3_HOME } from "../e2e.config.ts";
-import { makeState, runPromise, test, WEB } from "./t3.ts";
+import { makeState, runPromise, test, THREADS_IN_PROJECT_FOLDER, WEB } from "./t3.ts";
 
 const FILE = "location-proof.ts";
 const ACP = `
@@ -43,7 +43,10 @@ test(
   "A running ACP edit names the file a location-only tool_call_update reports",
   WEB,
   async ({ t3, app, screen }) => {
-    const project = await t3.project("demo", { [`src/${FILE}`]: "export {};\n" });
+    const project = await t3.project("demo", {
+      ...THREADS_IN_PROJECT_FOLDER,
+      [`src/${FILE}`]: "export {};\n",
+    });
     const script = NodePath.join(project, "location-acp.mjs");
     const gate = NodePath.join(project, "release-edit");
     const settingsPath = NodePath.join(T3_HOME, "userdata/settings.json");
@@ -92,7 +95,7 @@ test(
       await t3.open({ threadId });
       await screen.getByText("Working for", { exact: false }).first().waitFor({ timeout: 60_000 });
       try {
-        await expect(screen.getByRole("button", /^demo\/src\/location-proof\.ts$/)).toBeVisible({
+        await expect(screen.getByRole("button", /^src\/location-proof\.ts$/)).toBeVisible({
           timeout: 15_000,
         });
       } finally {

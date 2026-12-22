@@ -3,13 +3,16 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
-import { runPromise, test, WEB } from "./t3.ts";
+import { runPromise, test, THREADS_IN_PROJECT_FOLDER, WEB } from "./t3.ts";
 
 test(
   "A file path after nested HTML links is clickable in rendered Markdown",
   WEB,
   async ({ t3, app, screen }) => {
-    const project = await t3.project("demo", { "checklist.ts": "export const ready = true;\n" });
+    const project = await t3.project("demo", {
+      ...THREADS_IN_PROJECT_FOLDER,
+      "checklist.ts": "export const ready = true;\n",
+    });
     const markdown = `See <a href="https://example.com/outer">outer <a><a href="https://example.com/inner">inner</a> ${project}/checklist.ts`;
     await runPromise(
       Effect.gen(function* () {

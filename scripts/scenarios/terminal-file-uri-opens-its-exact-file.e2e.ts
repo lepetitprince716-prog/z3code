@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
 import { T3_HOME } from "../e2e.config.ts";
-import { runPromise, test, WEB } from "./t3.ts";
+import { runPromise, test, THREADS_IN_PROJECT_FOLDER, WEB } from "./t3.ts";
 import { gnuLsFileLink } from "./terminal-file-link.ts";
 
 const EDITOR_ARGS = `${T3_HOME}/editor-args.txt`;
@@ -45,6 +45,7 @@ test(
   async ({ t3, app, browser, screen }) => {
     await removeEditorArgs();
     const files: Record<string, string> = {
+      ...THREADS_IN_PROJECT_FOLDER,
       "build:2026/keep.txt": "keep\n",
       "numeric.txt:12:1:1/keep.txt": "decoy\n",
     };
