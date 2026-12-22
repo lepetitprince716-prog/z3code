@@ -9,10 +9,12 @@ import { useGT } from "gt-react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { createContext, type ComponentPropsWithoutRef, type ReactNode, useContext } from "react";
 
+import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useOptionalSettingsScope } from "./SettingsScopeContext";
 import { SettingsPageHeaderContent } from "./SettingsPageHeader";
@@ -237,7 +239,9 @@ export function SettingsSection({
             </h2>
             {titleAction}
           </div>
-          {headerAction ? <div className="flex items-center gap-1">{headerAction}</div> : null}
+          {headerAction ? (
+            <div className="ms-auto flex items-center gap-1">{headerAction}</div>
+          ) : null}
           {description ? (
             <p className="w-full text-pretty text-xs text-muted-foreground">{description}</p>
           ) : null}
@@ -276,6 +280,42 @@ function projectOverrides(
       },
     ];
   });
+}
+
+const INERT_CONTROL_CLASS_NAME =
+  "flex max-w-full items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
+
+/** A control that cannot be used here, with the reason on hover, focus or tap. */
+export function InertControl({
+  reason,
+  children,
+}: {
+  readonly reason: string;
+  readonly children: ReactNode;
+}) {
+  const isTouch = useMediaQuery({ pointer: "coarse" });
+  const shown = (
+    <div inert className="flex w-full min-w-0 items-center gap-2 opacity-50">
+      {children}
+    </div>
+  );
+  return isTouch ? (
+    <Popover>
+      <PopoverTrigger nativeButton={false} render={<span className={INERT_CONTROL_CLASS_NAME} />}>
+        {shown}
+      </PopoverTrigger>
+      <PopoverPopup tooltipStyle side="top" align="end">
+        <p className="max-w-64 text-pretty">{reason}</p>
+      </PopoverPopup>
+    </Popover>
+  ) : (
+    <SharedTooltipTrigger
+      render={<span tabIndex={0} className={INERT_CONTROL_CLASS_NAME} />}
+      label={reason}
+    >
+      {shown}
+    </SharedTooltipTrigger>
+  );
 }
 
 export function SettingsRow({
@@ -366,21 +406,7 @@ export function SettingsRow({
     ) : (
       resetAction
     );
-  const inertControl = (message: string) => (
-    <SharedTooltipTrigger
-      render={
-        <span
-          tabIndex={0}
-          className="flex max-w-full items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-        />
-      }
-      label={message}
-    >
-      <div inert className="flex w-full min-w-0 items-center gap-2 opacity-50">
-        {control}
-      </div>
-    </SharedTooltipTrigger>
-  );
+  const inertControl = (reason: string) => <InertControl reason={reason}>{control}</InertControl>;
   const lackingPermissionMessage = () => {
     const environments = context
       ? context.connectedEnvironments
@@ -454,12 +480,6 @@ export function SettingsRow({
       />
     ) : null;
   const hasDetail = Boolean(description || status);
-  const controlPlace = cn(
-    wide
-      ? "col-span-2 mt-2 @min-[32rem]/settings-row:col-span-1 @min-[32rem]/settings-row:mt-0 @min-[32rem]/settings-row:col-start-2 @min-[32rem]/settings-row:row-start-1"
-      : "col-start-2 row-start-1",
-    hasDetail && "@min-[32rem]/settings-row:row-end-3",
-  );
 
   return (
     <div
@@ -472,13 +492,11 @@ export function SettingsRow({
         className,
       )}
     >
-      {/* The description runs under the control on a narrow page and beside it on a wide one. */}
-      <div className="grid min-h-7 grid-cols-[minmax(0,1fr)_fit-content(70%)] content-center items-center gap-x-4 @min-[32rem]/settings-row:gap-x-8">
+      {/* On a narrow page the description runs under the control, and a control that would squeeze
+          the title takes the next line. */}
+      <div className="flex min-h-7 flex-wrap content-center items-center gap-x-4 gap-y-1 @min-[32rem]/settings-row:grid @min-[32rem]/settings-row:grid-cols-[minmax(0,1fr)_fit-content(70%)] @min-[32rem]/settings-row:gap-x-8 @min-[32rem]/settings-row:gap-y-0">
         <div
-          className={cn(
-            "flex min-w-0 items-center gap-1",
-            wide && "col-span-2 @min-[32rem]/settings-row:col-span-1",
-          )}
+          className={cn("flex min-w-0 grow items-center gap-1", wide ? "basis-full" : "basis-28")}
         >
           <h3 className="min-w-0 text-sm font-medium text-foreground">{title}</h3>
           {renderedReset}
@@ -489,7 +507,7 @@ export function SettingsRow({
                 // Values set right here explain nothing new, so their marker waits for hover or focus.
                 (inheritance.state === "default" || inheritance.state === "environment") &&
                   overridingProjects.length === 0 &&
-                  "opacity-0 group-hover/settings-row:opacity-100 has-focus-visible:opacity-100 has-data-popup-open:opacity-100",
+                  "opacity-0 group-hover/settings-row:opacity-100 has-focus-visible:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:pointer-events-none",
               )}
             >
               {renderedInheritance}
@@ -497,14 +515,18 @@ export function SettingsRow({
           ) : null}
         </div>
         {hasDetail ? (
-          <div className="col-span-2 mt-0.5 min-w-0 max-w-prose space-y-0.5 text-pretty text-xs text-muted-foreground @min-[32rem]/settings-row:col-span-1 @min-[32rem]/settings-row:col-start-1">
+          <div className="order-1 min-w-0 max-w-prose basis-full space-y-0.5 text-pretty text-xs text-muted-foreground @min-[32rem]/settings-row:order-none @min-[32rem]/settings-row:col-start-1 @min-[32rem]/settings-row:mt-0.5">
             {description ? <p>{description}</p> : null}
             {status ? <div>{status}</div> : null}
           </div>
         ) : null}
         {renderedControl ? (
           <div
-            className={cn("flex min-w-0 max-w-full items-center justify-end gap-2", controlPlace)}
+            className={cn(
+              "ms-auto flex min-w-0 max-w-full items-center justify-end gap-2 @min-[32rem]/settings-row:order-none @min-[32rem]/settings-row:col-start-2 @min-[32rem]/settings-row:row-start-1 @min-[32rem]/settings-row:mt-0",
+              wide && "order-2 mt-1 basis-full",
+              hasDetail && "@min-[32rem]/settings-row:row-end-3",
+            )}
           >
             {renderedControl}
           </div>
