@@ -1235,6 +1235,59 @@ describe("MessagesTimeline questions just sent", () => {
     expect(screen.buttons("Scroll to end")).toHaveLength(0);
   });
 
+  it("folds an ended turn for a reader at its end, and on the next visit for one further up", async () => {
+    setup();
+    const runId = RunId.make("watched-run");
+    const paragraphs = Array.from({ length: 30 }, (_, index) => `Finding ${index}.`).join("\n\n");
+    const working = [
+      question("Look into it", "watched-prompt"),
+      message(paragraphs, { role: "assistant", runId }, "watched-note"),
+      work("watched-step", { runId, label: "Ran check", tone: "tool" }),
+    ];
+    const timeline = (props: Partial<TimelineProps>, ended: boolean) => (
+      <MessagesTimeline
+        {...baseProps()}
+        {...props}
+        isWorking={!ended}
+        latestRun={{
+          runId,
+          status: ended ? "completed" : "running",
+          startedAt: CREATED_AT,
+          completedAt: ended ? CREATED_AT : null,
+        }}
+        timelineEntries={
+          ended
+            ? [...working, message("Done.", { role: "assistant", runId }, "watched-end")]
+            : working
+        }
+      />
+    );
+    const note = (container: Element) =>
+      container.querySelector('[data-timeline-row-id="entry-watched-note"]');
+
+    const atEnd = { routeThreadKey: threadKey(), liveFollowEnabled: true };
+    await using followed = await renderElement(timeline(atEnd, false));
+    await vi.waitFor(() => expect(note(followed.container)).not.toBeNull());
+    await followed.rerender(timeline(atEnd, true));
+    await vi.waitFor(() => expect(note(followed.container)).toBeNull());
+
+    const furtherUp = { routeThreadKey: threadKey(), liveFollowEnabled: false };
+    {
+      await using reading = await renderElement(timeline(furtherUp, false));
+      await vi.waitFor(() => expect(note(reading.container)).not.toBeNull());
+      await reading.rerender(timeline(furtherUp, true));
+      await vi.waitFor(() =>
+        expect(reading.button(/^Worked/)).toHaveAttribute("aria-expanded", "true"),
+      );
+      expect(note(reading.container)).not.toBeNull();
+    }
+    await using returned = await renderElement(timeline(furtherUp, true));
+    await vi.waitFor(() =>
+      expect(returned.button(/^Worked/)).toHaveAttribute("aria-expanded", "false"),
+    );
+    expect(note(returned.container)).toBeNull();
+  });
+
   it("offers the way to the end once a first answer is longer than the screen", async () => {
     setup();
     const routeThreadKey = threadKey();

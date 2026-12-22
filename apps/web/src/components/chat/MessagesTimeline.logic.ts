@@ -24,6 +24,7 @@ import {
 } from "@t3tools/client-runtime/user-message";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import type { TimelineRun, TimelineRunInput } from "./timelineRowContext";
+import type { RememberedTimelinePosition } from "./timelineScrollAnchoring";
 import { renderCodexDirectivesForCopy } from "~/markdown/markdownText";
 import {
   commandDisplayText,
@@ -546,6 +547,7 @@ export type TimelineLatestRun = Pick<
 >;
 
 const LIVE_ACTIVITY_ROW_ID = "live-activity-row";
+const STEER_FOLD_SEPARATOR = ":steer:";
 
 export type MessagesTimelineRow = MessagesTimelineRowContent & {
   readonly continuesWorkLog?: boolean;
@@ -1466,7 +1468,7 @@ function deriveTurnFolds(input: {
           .reduce<string | null>(maxIsoTimestamp, null) ?? steer.createdAt,
       );
       foldsByAnchorEntryId.set(anchorEntry.id, {
-        runId: RunId.make(`${runId}:steer:${steer.id}`),
+        runId: RunId.make(`${runId}${STEER_FOLD_SEPARATOR}${steer.id}`),
         anchorEntryId: anchorEntry.id,
         createdAt: steer.createdAt,
         hiddenEntryIds: segmentHiddenIds(entries),
@@ -1817,6 +1819,13 @@ function toolGroupSummary(entries: ReadonlyArray<WorkLogEntry>, resolve: Message
 }
 
 export function deriveMessagesTimelineRows(
+  input: MessagesTimelineRowsInput,
+  resolve: MessageResolver = m,
+): MessagesTimelineRow[] {
+  return deriveTimeline(input, resolve).rows;
+}
+
+function deriveTimeline(
   input: {
     timelineEntries: ReadonlyArray<TimelineEntry>;
     /** Requests that wait on the user. The composer shows them, so the timeline leaves them out. */
@@ -1841,8 +1850,8 @@ export function deriveMessagesTimelineRows(
     toolCallVisibility?: ToolCallVisibility;
     revealedMessageId?: MessageId | null;
   },
-  resolve: MessageResolver = m,
-): MessagesTimelineRow[] {
+  resolve: MessageResolver,
+): Pick<MessagesTimelineRowsProjection, "rows" | "openRunIds"> {
   const timelineEntries = timelineRowEntries(input);
   const unsettledRunId = deriveUnsettledRunId(input.latestRun ?? null, input.runningRunId ?? null);
   const revertTurnCountByUserMessageId = input.supportsConversationRollback
@@ -2676,7 +2685,7 @@ export function deriveMessagesTimelineRows(
   const result = attachTrailingToolGroupsToAssistant(
     attachCreatedThreadSummaries(nextRows, timelineEntries, collapsedFoldMemberIds),
   );
-  return result.map((row, index) => {
+  const rows = result.map((row, index): MessagesTimelineRow => {
     if (timelineRowIsWorkLog(row) && timelineRowIsWorkLog(result[index + 1])) {
       return { ...row, continuesWorkLog: true };
     }
@@ -2689,6 +2698,78 @@ export function deriveMessagesTimelineRows(
     if (!groupedWithNext && !groupedWithPrevious) return row;
     return { ...row, groupedWithNext, groupedWithPrevious, continuesSteer };
   });
+  return {
+    rows,
+    openRunIds:
+      runlessWorkActive && turnGroups?.runlessKey
+        ? new Set([...activeVisualResponseRunIds, turnGroups.runlessKey])
+        : activeVisualResponseRunIds,
+  };
+}
+
+/** The turn a row is part of, to find its fold by once the turn has ended. */
+export function timelineRowTurn(
+  row: MessagesTimelineRow,
+): { readonly runId: RunId; readonly createdAt: string } | undefined {
+  const runId =
+    row.kind === "message"
+      ? row.message.role === "assistant"
+        ? row.message.runId
+        : null
+      : row.kind === "work" || row.kind === "work-live"
+        ? row.groupedEntries[0]?.runId
+        : row.kind === "work-toggle"
+          ? row.runId
+          : null;
+  return runId == null || row.createdAt === null ? undefined : { runId, createdAt: row.createdAt };
+}
+
+/** Where a remembered row is now: itself, or the fold that took it in. */
+export function rememberedRow(
+  rows: ReadonlyArray<MessagesTimelineRow>,
+  position: Pick<RememberedTimelinePosition, "rowId" | "turn">,
+): MessagesTimelineRow | undefined {
+  const { turn } = position;
+  return (
+    rows.find((row) => row.id === position.rowId) ??
+    (turn &&
+      rows.findLast(
+        (row) =>
+          row.kind === "turn-fold" &&
+          turnFoldOwner(row.runId) === turn.runId &&
+          row.createdAt <= turn.createdAt,
+      ))
+  );
+}
+
+/** A steer splits a turn into parts that fold apart; this is the run they all belong to. */
+function turnFoldOwner(foldRunId: RunId): RunId {
+  const steer = foldRunId.indexOf(STEER_FOLD_SEPARATOR);
+  return steer < 0 ? foldRunId : RunId.make(foldRunId.slice(0, steer));
+}
+
+/**
+ * The folds that just closed over turns this visit showed while they ran, and the turns still to
+ * watch. A turn can fold later than its run ends: a stopped one stays open until the next starts.
+ */
+export function settleWatchedTurns(
+  watchedRunIds: ReadonlySet<RunId>,
+  { rows, openRunIds }: Pick<MessagesTimelineRowsProjection, "rows" | "openRunIds">,
+): { readonly watchedRunIds: ReadonlySet<RunId>; readonly foldedRunIds: ReadonlyArray<RunId> } {
+  const watched = new Set([...watchedRunIds, ...openRunIds]);
+  const foldedRunIds =
+    watched.size === openRunIds.size
+      ? []
+      : rows.flatMap((row) => {
+          if (row.kind !== "turn-fold") return [];
+          const owner = turnFoldOwner(row.runId);
+          return watched.has(owner) && !openRunIds.has(owner) ? [row.runId] : [];
+        });
+  for (const foldRunId of foldedRunIds) watched.delete(turnFoldOwner(foldRunId));
+  return {
+    watchedRunIds: shallow(watched, watchedRunIds) ? watchedRunIds : watched,
+    foldedRunIds,
+  };
 }
 
 function timelineRowIsOwnUserMessage(
@@ -2767,11 +2848,13 @@ function attachCreatedThreadSummaries(
 
 const WORKTREE_SETUP_ROW_ID = "worktree-setup-row";
 
-export type MessagesTimelineRowsInput = Parameters<typeof deriveMessagesTimelineRows>[0];
+export type MessagesTimelineRowsInput = Parameters<typeof deriveTimeline>[0];
 
 interface MessagesTimelineRowsProjection {
   readonly input: MessagesTimelineRowsInput;
   readonly rows: MessagesTimelineRow[];
+  /** Runs whose turn is still under way, so nothing of it folds. */
+  readonly openRunIds: ReadonlySet<RunId>;
 }
 
 /**
@@ -2991,12 +3074,10 @@ export function deriveMessagesTimelineRowsWithState(
   previous: MessagesTimelineRowsProjection | null = null,
   resolve: MessageResolver = m,
 ): MessagesTimelineRowsProjection {
-  return {
-    input,
-    rows:
-      (previous === null ? null : replaceStreamingMessageRows(input, previous)) ??
-      deriveMessagesTimelineRows(input, resolve),
-  };
+  const patchedRows = previous === null ? null : replaceStreamingMessageRows(input, previous);
+  return previous !== null && patchedRows !== null
+    ? { input, rows: patchedRows, openRunIds: previous.openRunIds }
+    : { input, ...deriveTimeline(input, resolve) };
 }
 
 export function computeStableMessagesTimelineRows(

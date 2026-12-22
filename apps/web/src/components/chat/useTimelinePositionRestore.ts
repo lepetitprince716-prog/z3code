@@ -1,5 +1,9 @@
 import type { LegendListRef } from "@legendapp/list/react";
-import type { MessagesTimelineRow } from "./MessagesTimeline.logic";
+import {
+  type MessagesTimelineRow,
+  rememberedRow,
+  TIMELINE_MINIMAP_TARGET_OFFSET,
+} from "./MessagesTimeline.logic";
 import type { RememberedTimelinePosition } from "./timelineScrollAnchoring";
 import type { TimelineViewport } from "./timelineViewport";
 
@@ -83,7 +87,13 @@ export function startTimelinePositionRestore({
   }
   let cancelled = false;
   const rows = list.getState().data as ReadonlyArray<MessagesTimelineRow>;
-  const index = position ? rows.findIndex((row) => row.id === position.rowId) : -1;
+  const row = position && rememberedRow(rows, position);
+  const index = row ? rows.indexOf(row) : -1;
+  // A fold that took the remembered row in opens with its heading in view.
+  const offsetWithinRow =
+    position && row?.id === position.rowId
+      ? position.offsetWithinRow
+      : -TIMELINE_MINIMAP_TARGET_OFFSET;
   // Reading history or finding: follow lets go before the restore claims the viewport.
   if (position?.atEnd === false || releaseForFind) viewport.navigate({ releasesFollow: true });
   const releaseScrollHold = viewport.holdProgrammaticScroll();
@@ -109,7 +119,7 @@ export function startTimelinePositionRestore({
             index,
             animated: false,
             viewPosition: 0,
-            viewOffset: -position.offsetWithinRow,
+            viewOffset: -offsetWithinRow,
           })
         : list.scrollToOffset({ offset: position.scrollOffset, animated: false })
       : // initialScrollAtEnd measured this target; scrollToEnd would replace it with an estimate.
@@ -121,22 +131,22 @@ export function startTimelinePositionRestore({
     if (cancelled) return;
     if (settlesAtEnd) {
       await settleListScroll(list, measuredEndOffset, () => cancelled);
-    } else if (position?.atEnd === false && index >= 0) {
+    } else if (position?.atEnd === false && row) {
       // Keep the saved row mounted until its measured position and the DOM agree.
       await settleListScroll(
         list,
         (element) => {
           const state = list.getState();
-          const rowIndex = state.indexByKey(position.rowId);
-          const row = rowIndex === undefined ? undefined : state.elementAtIndex(rowIndex);
-          if (!row) return undefined;
+          const rowIndex = state.indexByKey(row.id);
+          const rowElement = rowIndex === undefined ? undefined : state.elementAtIndex(rowIndex);
+          if (!rowElement) return undefined;
           return Math.max(
             0,
             Math.min(
               element.scrollTop +
-                row.getBoundingClientRect().top -
+                rowElement.getBoundingClientRect().top -
                 element.getBoundingClientRect().top +
-                position.offsetWithinRow,
+                offsetWithinRow,
               measuredEndOffset(element),
             ),
           );

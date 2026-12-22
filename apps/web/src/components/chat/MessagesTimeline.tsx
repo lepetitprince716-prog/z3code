@@ -91,6 +91,9 @@ import {
   resolveTimelineMinimapVisibleRange,
   resolveTimelineMinimapHitStrip,
   TIMELINE_MINIMAP_TARGET_OFFSET,
+  rememberedRow,
+  settleWatchedTurns,
+  timelineRowTurn,
   timelineTurnFoldRunIdsByEntryId,
   timelineRowHistoryEndOrdinal,
   liveAnswerPreview,
@@ -465,6 +468,10 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const [expandedRunIds, setExpandedRunIds] = useState<ReadonlySet<RunId>>(
     () => listState.rememberedPosition?.disclosures?.runs ?? new Set(),
   );
+  // Turns that ended while the reader was further up stay open, so nothing moves under them. Only
+  // this visit keeps them so: the conversation opens folded the next time.
+  const [heldOpenRunIds, setHeldOpenRunIds] = useState<ReadonlySet<RunId>>(EMPTY_RUN_IDS);
+  const [watchedRunIds, setWatchedRunIds] = useState<ReadonlySet<RunId>>(EMPTY_RUN_IDS);
   const [expandedWorkGroupIds, setExpandedWorkGroupIds] = useState<ReadonlySet<string>>(
     () => listState.rememberedPosition?.disclosures?.workGroups ?? new Set(),
   );
@@ -505,6 +512,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
     paintedExpandedWorkGroupIds = rememberedPosition?.disclosures?.workGroups ?? new Set();
     paintedExpandedAttemptIds = rememberedPosition?.disclosures?.attempts ?? new Set();
     setExpandedRunIds(paintedExpandedRunIds);
+    setHeldOpenRunIds(EMPTY_RUN_IDS);
+    setWatchedRunIds(EMPTY_RUN_IDS);
     setExpandedWorkGroupIds(paintedExpandedWorkGroupIds);
     setExpandedAttemptIds(paintedExpandedAttemptIds);
   }
@@ -523,6 +532,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   // Turn and attempt folds reveal later rows rather than growing their own row.
   const onToggleTurnFold = (runId: RunId) => {
     preserveDisclosurePosition(`turn-fold:${runId}`);
+    setHeldOpenRunIds((existing) => withoutRun(existing, runId));
     setExpandedRunIds((existing) => {
       const next = new Set(existing);
       if (next.has(runId)) {
@@ -558,7 +568,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
     });
   };
 
-  // An interrupted run opens its fold; a newer run closes the previous run's.
+  // An interrupted run opens its fold; a newer run closes the previous run's, unless the reader is
+  // further up and may be reading it.
   const [observedLatestRun, setObservedLatestRun] = useState({
     identity: listIdentityKey,
     runId: latestRun?.runId,
@@ -584,13 +595,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
         if (observedLatestRun.status === "running" && latestRun.status === "interrupted") {
           setExpandedRunIds((existing) => new Set(existing).add(latestRun.runId));
         }
-      } else {
-        setExpandedRunIds((existing) => {
-          if (!existing.has(previousRunId)) return existing;
-          const next = new Set(existing);
-          next.delete(previousRunId);
-          return next;
-        });
+      } else if (liveFollowEnabled) {
+        setExpandedRunIds((existing) => withoutRun(existing, previousRunId));
       }
     }
   }
@@ -696,7 +702,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
 
   // Run status/timestamps change per stream event; keep them out of rows and shared row context.
   const runs = useStableTimelineRuns(runsProp);
-  const rawRows = useIncrementalTimelineRows(`${listIdentityKey}\0${workspaceRoot ?? ""}`, {
+  const projection = useIncrementalTimelineRows(`${listIdentityKey}\0${workspaceRoot ?? ""}`, {
     timelineEntries,
     pendingRequestIds,
     latestRun,
@@ -717,15 +723,25 @@ const ConversationTimeline = memo(function ConversationTimeline({
     toolCallVisibility,
     revealedMessageId,
   });
-  const rows = useStableRows(rawRows, listIdentityKey);
+  const settledTurns = settleWatchedTurns(
+    identityChanged ? EMPTY_RUN_IDS : watchedRunIds,
+    projection,
+  );
+  if (settledTurns.watchedRunIds !== watchedRunIds) {
+    setWatchedRunIds(settledTurns.watchedRunIds);
+    const { foldedRunIds } = settledTurns;
+    if (!liveFollowEnabled && foldedRunIds.length > 0) {
+      setHeldOpenRunIds((existing) => new Set([...existing, ...foldedRunIds]));
+      setExpandedRunIds((existing) => new Set([...existing, ...foldedRunIds]));
+    }
+  }
+  const rows = useStableRows(projection.rows, listIdentityKey);
   const minimapItems = deriveTimelineMinimapItems(rows);
   const minimapRowIndices = minimapItems.map((item) => item.rowIndex);
-  const restoreRowIndex =
+  const restoredRow =
     restoringThreadPosition && rememberedPosition?.atEnd === false
-      ? rows.findIndex((row) => row.id === rememberedPosition.rowId)
-      : -1;
-  const restoringAlwaysRender =
-    restoringThreadPosition && restoreRowIndex >= 0 ? { indices: [restoreRowIndex] } : undefined;
+      ? rememberedRow(rows, rememberedPosition)
+      : undefined;
   const showsEmptyState =
     rows.length === 0 &&
     !isWorking &&
@@ -801,7 +817,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const [minimapHasPersistentGutter, setMinimapHasPersistentGutter] = useState(false);
   const selectedRowIds = useSelectedTimelineRowIds(timelineViewportElement);
   const alwaysRenderIndices = [
-    ...(restoringAlwaysRender?.indices ?? []),
+    ...(restoredRow ? [rows.indexOf(restoredRow)] : []),
     ...timelineRowSpanIndices(rows, selectedRowIds),
   ];
   // Screen readers can only reach headings in the DOM. Keeping the first and
@@ -952,11 +968,15 @@ const ConversationTimeline = memo(function ConversationTimeline({
       if (row && element) {
         const measured = {
           ...position,
+          turn: index === undefined ? undefined : timelineRowTurn(rows[index]!),
           offsetWithinRow: element.getBoundingClientRect().top - row.getBoundingClientRect().top,
           scrollOffset: element.scrollTop,
           atEnd: isAtEnd,
           disclosures: {
-            runs: paintedExpandedRunIds,
+            runs:
+              heldOpenRunIds.size === 0
+                ? paintedExpandedRunIds
+                : new Set([...paintedExpandedRunIds].filter((id) => !heldOpenRunIds.has(id))),
             workGroups: paintedExpandedWorkGroupIds,
             attempts: paintedExpandedAttemptIds,
             workGroupState: workGroupViewState,
@@ -1714,6 +1734,13 @@ function TimelineHistoryGap({
       </div>
     </div>
   );
+}
+
+function withoutRun(runIds: ReadonlySet<RunId>, runId: RunId): ReadonlySet<RunId> {
+  if (!runIds.has(runId)) return runIds;
+  const next = new Set(runIds);
+  next.delete(runId);
+  return next;
 }
 
 function isMessageRow(row: MessagesTimelineRow) {
