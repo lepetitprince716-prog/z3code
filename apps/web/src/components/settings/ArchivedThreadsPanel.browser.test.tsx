@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   serverPhase: "disconnected",
   loadedIds: [] as string[],
   isLoading: false,
+  refresh: vi.fn(),
 }));
 
 const environment = (environmentId: EnvironmentId, label: string, phase: string) => ({
@@ -43,7 +44,7 @@ vi.mock(import("../../lib/archivedThreadsState"), async (original) => ({
     })),
     error: state.loadedIds.length < 2 ? "Failed to load archived threads." : null,
     isLoading: state.isLoading,
-    refresh: vi.fn(),
+    refresh: state.refresh,
   })) as never,
 }));
 vi.mock(import("../../hooks/useThreadActions"), async (original) => ({
@@ -67,9 +68,11 @@ it("names the connected workstation whose archive did not load", async () => {
   await expect.element(page.getByText("Couldn't load archived threads: Server")).toBeVisible();
 });
 
-it("reports a failure when no workstation answered", async () => {
+it("reports a failure and tries again when no workstation answered", async () => {
   Object.assign(state, { serverPhase: "connected", loadedIds: [], isLoading: false });
   await using _screen = await render(<ArchivedThreadsPanel />);
 
   await expect.element(page.getByText("Couldn't load archived threads")).toBeVisible();
+  await page.getByRole("button", { name: "Try again" }).click();
+  expect(state.refresh).toHaveBeenCalledOnce();
 });

@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import type { ContextMenuSource } from "@t3tools/contracts";
+import type { ContextMenuSource, EnvironmentId } from "@t3tools/contracts";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { m as resolveMessage } from "~/i18n/messages";
 import { settingsScopeEnvironmentLabel, settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
@@ -15,7 +15,10 @@ import {
 import { useSettingsScope } from "./SettingsScopeContext";
 import { useThreadActions } from "../../hooks/useThreadActions";
 import { readLocalApi } from "../../localApi";
-import { useArchivedThreadSnapshots } from "../../lib/archivedThreadsState";
+import {
+  useArchivedThreadsError,
+  useArchivedThreadSnapshots,
+} from "../../lib/archivedThreadsState";
 import { useRelativeTimeState } from "../../hooks/useRelativeTimeState";
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -25,9 +28,10 @@ import { SettingsListRow } from "./SettingsListRow";
 import { useSearchableSetting } from "./settingsSearch";
 import { ProjectFavicon } from "../ProjectFavicon";
 
-import { msg, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { type ReactNode, useRef, useState } from "react";
 import { observeIntersection } from "~/lib/observeIntersection";
+import { requestWorkspaceFocus } from "~/lib/workspaceFocus";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const ARCHIVE_ACTIONS = [
@@ -89,6 +93,14 @@ function ArchivedAt({ timestamp }: { readonly timestamp: string }) {
   const gt = useGT();
   const relative = useRelativeTimeState(timestamp);
   return relative.status === "relative" ? gt`Archived ${{ time: relative.label }}` : null;
+}
+
+function archivedRowSelector(threadKey: string) {
+  return `[data-archived-thread="${CSS.escape(threadKey)}"]`;
+}
+
+function ArchiveLoadError({ environmentId }: { readonly environmentId: EnvironmentId }) {
+  return useArchivedThreadsError(environmentId);
 }
 
 export function ArchivedThreadsPanel() {
@@ -216,6 +228,9 @@ export function ArchivedThreadsPanel() {
 
   type ArchivedThread = (typeof archivedGroups)[number]["threads"][number];
 
+  const threadKeyOf = (thread: ArchivedThread) =>
+    scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+
   const reportFailure = (result: AtomCommandResult<unknown, unknown> | null, title: string) => {
     if (result?._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
     const error = squashAtomCommandFailure(result);
@@ -237,13 +252,23 @@ export function ArchivedThreadsPanel() {
     // Context menus can outlive their render, so checks and cleanup use the live set.
     const pending = pendingActionsRef.current;
     if (pending.has(key)) return;
+    const keys = archivedGroups.flatMap(({ threads }) => threads.map(threadKeyOf));
+    const neighbour = keys[keys.indexOf(key) + 1] ?? keys[keys.indexOf(key) - 1];
     pending.add(key);
     setPendingKeys(new Set(pending));
     const result = await settlePromise(async () => {
       const result = await (action === "unarchive"
         ? unarchiveThread(target)
         : confirmAndDeleteThread(target, thread.title));
-      if (result._tag === "Success") refreshArchivedThreads();
+      if (result._tag === "Success") {
+        refreshArchivedThreads();
+        // Waits until the row is gone, which it is not when a deletion was cancelled.
+        if (neighbour !== undefined)
+          requestWorkspaceFocus({
+            area: "settings",
+            selector: `[data-settings-page-scroll]:not(:has(${archivedRowSelector(key)})) ${archivedRowSelector(neighbour)} button`,
+          });
+      }
       return result;
     }).finally(() => {
       pending.delete(key);
@@ -261,7 +286,7 @@ export function ArchivedThreadsPanel() {
     source: ContextMenuSource,
   ) => {
     const pending = pendingActionsRef.current;
-    if (pending.has(scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)))) return;
+    if (pending.has(threadKeyOf(thread))) return;
     const result = await settlePromise(async () => {
       const clicked = await readLocalApi()?.contextMenu.show(
         ARCHIVE_ACTIONS.map(({ action, label }) => ({
@@ -279,9 +304,10 @@ export function ArchivedThreadsPanel() {
   };
 
   const renderRow = (thread: ArchivedThread) => {
-    const threadKey = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+    const threadKey = threadKeyOf(thread);
     return (
       <SettingsListRow
+        data-archived-thread={threadKey}
         key={`${thread.environmentId}:${thread.id}`}
         onContextMenu={(event) => {
           event.preventDefault();
@@ -308,7 +334,8 @@ export function ArchivedThreadsPanel() {
                 variant="ghost-muted"
                 size="icon-sm"
                 aria-label={m(threadLabel({ title: thread.title }))}
-                disabled={pendingKeys.has(threadKey)}
+                // Not `disabled`: that drops the focus, which then cannot move to the next row.
+                aria-disabled={pendingKeys.has(threadKey) || undefined}
                 onClick={() => void handleThreadAction(action, thread)}
               />
             }
@@ -321,6 +348,12 @@ export function ArchivedThreadsPanel() {
     );
   };
 
+  const retryButton = (
+    <Button size="sm" variant="outline" onClick={refreshArchivedThreads}>
+      <T>Try again</T>
+    </Button>
+  );
+
   return (
     <SettingsPageContainer>
       {archivedGroups.length === 0 ? (
@@ -332,7 +365,12 @@ export function ArchivedThreadsPanel() {
           {isLoadingArchive ? (
             <SettingsEmpty role="status" title={gt`Loading archived threads`} />
           ) : loadedIds.size === 0 && unloaded.length > 0 ? (
-            <SettingsEmpty title={gt`Couldn't load archived threads`} />
+            <SettingsEmpty
+              title={gt`Couldn't load archived threads`}
+              description={<ArchiveLoadError environmentId={unloaded[0]!.environmentId} />}
+            >
+              {retryButton}
+            </SettingsEmpty>
           ) : loadedIds.size === 0 && offline.length > 0 ? (
             <SettingsEmpty title={gt`No workstation is connected`} />
           ) : (
@@ -369,12 +407,21 @@ export function ArchivedThreadsPanel() {
         ))
       )}
       {loadedIds.size > 0 && !isLoadingArchive && missing.length > 0 ? (
-        <div role="status" className="grid gap-1 px-4 text-xs text-muted-foreground">
+        <div
+          role="status"
+          className="grid justify-items-start gap-1 px-4 text-xs text-muted-foreground"
+        >
           {offline.length > 0 ? (
             <p>{gt`Not connected: ${{ environments: environmentNames(offline) }}`}</p>
           ) : null}
           {unloaded.length > 0 ? (
-            <p>{gt`Couldn't load archived threads: ${{ environments: environmentNames(unloaded) }}`}</p>
+            <>
+              <p>{gt`Couldn't load archived threads: ${{ environments: environmentNames(unloaded) }}`}</p>
+              <p>
+                <ArchiveLoadError environmentId={unloaded[0]!.environmentId} />
+              </p>
+              {retryButton}
+            </>
           ) : null}
         </div>
       ) : null}
