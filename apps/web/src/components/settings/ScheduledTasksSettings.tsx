@@ -2003,6 +2003,7 @@ function ScheduledTaskEditorForm({
                           </div>
                           <Switch
                             id="scheduled-task-signature"
+                            disabled={saving || readOnly}
                             checked={draft.signatureEnabled}
                             onCheckedChange={(signatureEnabled) =>
                               setDraft((current) => ({ ...current, signatureEnabled }))
@@ -2428,6 +2429,7 @@ function ScheduledTaskEditorForm({
                 </Label>
                 <Switch
                   id="scheduled-task-enabled"
+                  disabled={saving || readOnly}
                   checked={draft.enabled}
                   onCheckedChange={(enabled) => setDraft((current) => ({ ...current, enabled }))}
                 />
