@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, EnvironmentId } from "@t3tools/contracts";
 import { resolvePastedPath } from "@t3tools/shared/path";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
@@ -7,9 +7,11 @@ import { PinIcon, PlusIcon } from "lucide-react";
 import { openCommandPalette } from "../../commandPaletteBus";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useEnvironments } from "../../state/environments";
+import { useEnvironmentsWithScope } from "../../state/session";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ProjectActionsSettings } from "./ProjectActionsSettings";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 import { SettingsEmpty } from "./SettingsEmpty";
@@ -76,6 +78,7 @@ function ProjectListPage() {
   const { search, groups, environment } = useSettingsScope();
   const { environments } = useEnvironments();
   const projects = projectScopeMenuGroups(groups, search);
+  const canAdd = useEnvironmentsWithScope(environments, AuthOrchestrationOperateScope).size > 0;
   const active = projects.filter((project) => !project.archived);
   const archived = projects.filter((project) => project.archived);
 
@@ -117,7 +120,7 @@ function ProjectListPage() {
     <SettingsPageContainer
       actions={
         <>
-          {environment ? (
+          {environment && canAdd ? (
             <Button
               size="sm"
               variant="ghost"
@@ -127,17 +130,24 @@ function ProjectListPage() {
               <T context="button, finds existing projects on the workstation">Import…</T>
             </Button>
           ) : null}
-          <Button
-            size="sm"
-            variant="outline"
-            aria-label={gt`Add project`}
-            onClick={() => openCommandPalette({ open: "add-project" })}
+          <SharedTooltipTrigger
+            render={
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label={gt`Add project`}
+                aria-disabled={!canAdd || undefined}
+                onClick={canAdd ? () => openCommandPalette({ open: "add-project" }) : undefined}
+              />
+            }
+            label={gt`This connection cannot add projects.`}
+            disabled={canAdd}
           >
             <PlusIcon />
             <span className="max-sm:sr-only">
               <T>Add project</T>
             </span>
-          </Button>
+          </SharedTooltipTrigger>
         </>
       }
     >
