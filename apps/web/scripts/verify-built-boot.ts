@@ -24,7 +24,9 @@ for (const file of NodeFS.readdirSync(NodePath.join(distDir, "assets"))) {
   const css = NodeFS.readFileSync(NodePath.join(distDir, "assets", file), "utf8");
   const [rule] = css.match(/[^{},]*:is\([^{}]*:hover \*\)/) ?? [];
   if (rule) {
-    console.error(`${file} restyles everything inside a hovered element. See vite/tailwind.ts: ${rule}`);
+    console.error(
+      `${file} restyles everything inside a hovered element. See vite/tailwind.ts: ${rule}`,
+    );
     process.exit(1);
   }
 }

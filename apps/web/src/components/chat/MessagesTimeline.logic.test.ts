@@ -25,6 +25,7 @@ import {
   withStreamedText,
 } from "../../test-fixtures";
 import type { TurnDiffSummary } from "../../types";
+import { m, type MessageResolver } from "../../i18n/messages";
 import { describe, expect, it } from "vite-plus/test";
 import { MessageId, RunId } from "@t3tools/contracts";
 import {
@@ -2234,6 +2235,52 @@ describe("streaming v2 row projection", () => {
       }
     },
   );
+
+  it("summarizes a finished group once, and again when it gains a step", () => {
+    const { time } = makeStreamingTimelineFixture();
+    const step = (id: string, second: number): TimelineEntry => ({
+      id,
+      kind: "work",
+      createdAt: time(second),
+      entry: {
+        id,
+        createdAt: time(second),
+        runId: null,
+        label: "Ran command",
+        tone: "tool",
+        itemType: "command_execution",
+        toolLifecycleStatus: "completed",
+      },
+    });
+    const resolved: string[] = [];
+    const resolve: MessageResolver = (message, values) => {
+      const text = m(message, values);
+      resolved.push(text);
+      return text;
+    };
+    const summaries = (timelineEntries: ReadonlyArray<TimelineEntry>) => {
+      resolved.length = 0;
+      const rows = deriveMessagesTimelineRows(
+        {
+          timelineEntries,
+          isWorking: false,
+          activeTurnStartedAt: null,
+          turnDiffSummaries: [],
+          supportsConversationRollback: false,
+        },
+        resolve,
+      );
+      return rows.flatMap((row) => (row.kind === "work-toggle" ? [row.summary] : []));
+    };
+    const steps = [step("first", 1), step("second", 2)];
+    const [summary] = summaries(steps);
+    expect(resolved).toContain(summary);
+    expect(summaries(steps.map((entry) => ({ ...entry })))).toEqual([summary]);
+    expect(resolved).not.toContain(summary);
+    const [longer] = summaries([...steps, step("third", 3)]);
+    expect(longer).not.toBe(summary);
+    expect(resolved).toContain(longer);
+  });
 
   it("rebuilds for completion, late failure, metadata, expansion, and older history", () => {
     const initial = fixture("Partial");

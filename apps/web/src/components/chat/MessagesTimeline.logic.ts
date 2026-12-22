@@ -1775,6 +1775,22 @@ function deriveTimelineTurnFolds(
   });
 }
 
+const summariesByResolver = new WeakMap<
+  MessageResolver,
+  WeakMap<WorkLogEntry, { readonly entries: ReadonlyArray<WorkLogEntry>; readonly summary: string }>
+>();
+
+/** Rows are derived again with every step of a turn, and only the last group has changed by then. */
+function toolGroupSummary(entries: ReadonlyArray<WorkLogEntry>, resolve: MessageResolver): string {
+  const summaries = summariesByResolver.get(resolve) ?? new WeakMap();
+  summariesByResolver.set(resolve, summaries);
+  const known = summaries.get(entries[0]!);
+  if (known !== undefined && shallow(known.entries, entries)) return known.summary;
+  const { summary } = summarizeToolGroup(entries, resolve);
+  summaries.set(entries[0]!, { entries, summary });
+  return summary;
+}
+
 export function deriveMessagesTimelineRows(
   input: {
     timelineEntries: ReadonlyArray<TimelineEntry>;
@@ -2332,7 +2348,7 @@ export function deriveMessagesTimelineRows(
           const singleEntry = visibleGroupedEntries[0]!;
           const displayLabel =
             toolGroupAction(singleEntry) === "edit"
-              ? summarizeToolGroup(visibleGroupedEntries, resolve).summary
+              ? toolGroupSummary(visibleGroupedEntries, resolve)
               : singleToolCallLabel(singleEntry, resolve);
           nextRows.push({
             kind: "work",
@@ -2377,7 +2393,7 @@ export function deriveMessagesTimelineRows(
             summary:
               singleEntry !== null && !workLogEntryIsToolLike(singleEntry)
                 ? singleEntry.label
-                : summarizeToolGroup(visibleGroupedEntries, resolve).summary,
+                : toolGroupSummary(visibleGroupedEntries, resolve),
             summaryKind,
             ...(groupToolSurface ? { toolSurface: groupToolSurface } : {}),
             ...(groupToolIcon ? { toolIcon: groupToolIcon } : {}),
