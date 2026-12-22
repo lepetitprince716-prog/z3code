@@ -650,7 +650,10 @@ function joinClauses(items: ReadonlyArray<string>, resolve: M): string {
   if (items.length === 2) {
     return resolve(msg`${{ first: items[0]! }} and ${{ second: items[1]! }}`);
   }
-  return resolve(msg`${{ items: items.slice(0, -1).join(", ") }}, and ${{ last: items.at(-1)! }}`);
+  const leading = items
+    .slice(0, -1)
+    .reduce((joined, item) => resolve(msg`${{ items: joined }}, ${{ item }}`));
+  return resolve(msg`${{ items: leading }}, and ${{ last: items.at(-1)! }}`);
 }
 
 function t3ToolSummaryCall(entry: WorkLogPresentationEntry): T3ToolSummaryCall {

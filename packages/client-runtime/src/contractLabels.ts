@@ -31,6 +31,7 @@ export function worktreeSetupStageLabel(id: WorktreeSetupStageId, resolve: M = m
 const SERVER_TEXT_LABELS: Readonly<Record<string, string>> = {
   [RUN_STOPPED_BY_USER_REASON]: msg("Stopped by user"),
   [RUN_STOPPED_BY_PROVIDER_REASON]: msg("Stopped by the provider"),
+  "Provider error": msg("Provider error"),
   "Message is too long": msg("Message is too long"),
   "Cannot compact an empty thread": msg("Cannot compact an empty thread"),
   "Couldn't recreate thread workspace": msg("Couldn't recreate thread workspace"),

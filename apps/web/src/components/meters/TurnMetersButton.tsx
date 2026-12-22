@@ -6,7 +6,6 @@ import {
   type TurnMeters,
   turnMeterRates,
 } from "@t3tools/contracts";
-import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { formatPercent, formatTokens } from "@t3tools/shared/usageFormat";
 import { useGT, useLocale, useMessages } from "gt-react";
 
@@ -14,7 +13,12 @@ import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
 import { InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
-import { formatExactTokens, formatMeterSeconds, formatMeterSpeed } from "./meterFormat";
+import {
+  formatExactTokens,
+  formatMeterSeconds,
+  formatMeterSpeed,
+  formatTurnDuration,
+} from "./meterFormat";
 
 interface MeterRow {
   readonly label: string;
@@ -43,7 +47,7 @@ export function TurnMetersButton({
   const rates = meters && turnMeterRates(meters);
   const reported = meters !== undefined && meters.reportedTurns > 0;
   const duration =
-    durationMs === null ? null : gt`took ${{ duration: formatDuration(durationMs, m) }}`;
+    durationMs === null ? null : gt`took ${{ duration: formatTurnDuration(durationMs, m) }}`;
   const firstToken =
     rates == null || rates.timeToFirstTokenMs === null
       ? null

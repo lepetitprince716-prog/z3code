@@ -656,7 +656,7 @@ function itemSummary(
     case "approval_request":
       return resolve(msg("Approval requested"));
     case "user_input_request":
-      return resolve(msg("Input requested"));
+      return resolve(msg("Question asked"));
     case "checkpoint":
       return item.status === "failed"
         ? resolve(msg("Checkpoint timed out. For large projects, turn on Thin mode in Settings."))

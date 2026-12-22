@@ -1060,7 +1060,7 @@ describe("native provider presentation in the v2 timeline", () => {
       const [entry] = deriveTimelineEntriesFromVisibleTurnItems({
         visibleTurnItems: [visible({ ...base, ...fields } as OrchestrationV2TurnItem)],
         optimisticMessages: [],
-        resolve: () => "translated",
+        resolve: (() => "translated") as never,
       });
       return entry?.kind === "work" ? entry.entry.label : undefined;
     };
