@@ -916,16 +916,14 @@ export function ThreadsSettingsPanel() {
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const navigate = useNavigate();
-  const { environment, connectedEnvironments, target, scope } = useSettingsScope();
+  const { target, scope } = useSettingsScope();
   const isProjectScope = scope.kind === "project" || scope.kind === "checkout";
-  const environmentId = environment?.environmentId ?? null;
-  const hasServerTargets = connectedEnvironments.length > 0;
+  const environmentId = target?.environmentId ?? null;
   const mixedResponseStreamingMode = useScopedSettingsMixed(["responseStreamingMode"]);
   const providersByEnvironment = useEnvironmentProviders();
   const serverProviders =
-    (environment?.serverConfig
-      ? providersByEnvironment.get(environment.environmentId)
-      : undefined) ?? EMPTY_SERVER_PROVIDERS;
+    (environmentId === null ? undefined : providersByEnvironment.get(environmentId)) ??
+    EMPTY_SERVER_PROVIDERS;
 
   const textGenerationTargets = useTextGenerationTargets({
     environmentId,
@@ -984,7 +982,6 @@ export function ThreadsSettingsPanel() {
             <ScopedSwitch
               settingKeys={["generateThreadTitles"]}
               checked={settings.generateThreadTitles}
-              disabled={!hasServerTargets}
               onCheckedChange={(checked) => updateSettings({ generateThreadTitles: checked })}
               aria-label={gt`Generate thread titles`}
             />
@@ -996,7 +993,7 @@ export function ThreadsSettingsPanel() {
           {...setting("text-generation-model")}
           description={gt`For thread titles and thinking translation. Text generators from Providers also appear here.`}
           resetAction={
-            hasServerTargets && isTextGenerationModelDirty ? (
+            isTextGenerationModelDirty ? (
               <SettingResetButton
                 ariaLabel={gt`Reset text generation model to default`}
                 onClick={() =>
@@ -1009,11 +1006,7 @@ export function ThreadsSettingsPanel() {
             ) : null
           }
           control={
-            !hasServerTargets ? (
-              <span className="text-xs text-muted-foreground">
-                <T>Connect a workstation to choose a model.</T>
-              </span>
-            ) : !hasTextGenerationProvider ? (
+            !hasTextGenerationProvider ? (
               <span className="text-xs text-muted-foreground">
                 <T>No provider can generate text.</T>
               </span>
@@ -1096,7 +1089,7 @@ export function ThreadsSettingsPanel() {
             )
           }
         />
-        {!isProjectScope && hasServerTargets ? <ThinkingTranslationSettings /> : null}
+        {!isProjectScope ? <ThinkingTranslationSettings /> : null}
         <SettingsFold
           targetIds={[setting("thread-title-instructions").id, setting("response-streaming").id]}
         >
@@ -1126,44 +1119,42 @@ export function ThreadsSettingsPanel() {
         </SettingsFold>
       </SettingsSection>
 
-      {hasServerTargets ? (
-        <SettingsSection id="auto-settle" title={gt`Auto-settle`}>
+      <SettingsSection id="auto-settle" title={gt`Auto-settle`}>
+        <SettingsRow
+          serverScoped
+          settingKeys={["sidebarAutoSettleAfterDays"]}
+          {...setting("auto-settle-inactive-threads")}
+          description={gt`Moves threads without activity to Settled. New activity brings a thread back.`}
+          resetAction={reset("sidebarAutoSettleAfterDays", gt`Reset auto-settle to default`)}
+          control={
+            <ScopedSwitch
+              settingKeys={["sidebarAutoSettleAfterDays"]}
+              checked={settings.sidebarAutoSettleAfterDays !== null}
+              onCheckedChange={(checked) =>
+                updateSettings({
+                  sidebarAutoSettleAfterDays: checked ? AUTO_SETTLE_DEFAULT_DAYS : null,
+                })
+              }
+              aria-label={gt`Auto-settle inactive threads`}
+            />
+          }
+        />
+        {settings.sidebarAutoSettleAfterDays !== null ? (
           <SettingsRow
             serverScoped
             settingKeys={["sidebarAutoSettleAfterDays"]}
-            {...setting("auto-settle-inactive-threads")}
-            description={gt`Moves threads without activity to Settled. New activity brings a thread back.`}
-            resetAction={reset("sidebarAutoSettleAfterDays", gt`Reset auto-settle to default`)}
+            title={setting("days-before-auto-settle").title}
             control={
-              <ScopedSwitch
-                settingKeys={["sidebarAutoSettleAfterDays"]}
-                checked={settings.sidebarAutoSettleAfterDays !== null}
-                onCheckedChange={(checked) =>
-                  updateSettings({
-                    sidebarAutoSettleAfterDays: checked ? AUTO_SETTLE_DEFAULT_DAYS : null,
-                  })
+              <AutoSettleDaysInput
+                value={settings.sidebarAutoSettleAfterDays}
+                onCommit={(days, options) =>
+                  updateSettings({ sidebarAutoSettleAfterDays: days }, options)
                 }
-                aria-label={gt`Auto-settle inactive threads`}
               />
             }
           />
-          {settings.sidebarAutoSettleAfterDays !== null ? (
-            <SettingsRow
-              serverScoped
-              settingKeys={["sidebarAutoSettleAfterDays"]}
-              title={setting("days-before-auto-settle").title}
-              control={
-                <AutoSettleDaysInput
-                  value={settings.sidebarAutoSettleAfterDays}
-                  onCommit={(days, options) =>
-                    updateSettings({ sidebarAutoSettleAfterDays: days }, options)
-                  }
-                />
-              }
-            />
-          ) : null}
-        </SettingsSection>
-      ) : null}
+        ) : null}
+      </SettingsSection>
 
       {!isProjectScope ? (
         <SettingsSection id="snooze" title={gt`Snooze`}>
@@ -1214,9 +1205,7 @@ export function MaintenanceSettingsPanel() {
   const gt = useGT();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
-  const { environment, connectedEnvironments } = useSettingsScope();
-  const environmentId = environment?.environmentId ?? null;
-  const hasServerTargets = connectedEnvironments.length > 0;
+  const { target } = useSettingsScope();
   const reset = useSettingReset();
 
   return (
@@ -1228,7 +1217,7 @@ export function MaintenanceSettingsPanel() {
           control={
             <Button
               render={
-                <Link to="/settings/diagnostics" search={{ machine: environmentId ?? undefined }} />
+                <Link to="/settings/diagnostics" search={{ machine: target?.environmentId }} />
               }
               size="sm"
               variant="outline"
@@ -1242,19 +1231,14 @@ export function MaintenanceSettingsPanel() {
           serverScoped
           settingKeys={["continueThreadsAfterServerUpdate"]}
           description={gt`Resumes interrupted threads when z3code starts again.`}
-          resetAction={
-            hasServerTargets
-              ? reset(
-                  "continueThreadsAfterServerUpdate",
-                  gt`Reset continue threads after restarts to default`,
-                )
-              : null
-          }
+          resetAction={reset(
+            "continueThreadsAfterServerUpdate",
+            gt`Reset continue threads after restarts to default`,
+          )}
           control={
             <ScopedSwitch
               settingKeys={["continueThreadsAfterServerUpdate"]}
               checked={settings.continueThreadsAfterServerUpdate}
-              disabled={!hasServerTargets}
               onCheckedChange={(checked) =>
                 updateSettings({ continueThreadsAfterServerUpdate: Boolean(checked) })
               }

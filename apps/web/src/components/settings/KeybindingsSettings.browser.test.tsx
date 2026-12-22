@@ -39,6 +39,7 @@ vi.mock(import("./SettingsScopeContext"), async (original) => ({
       environment,
       environments: [environment],
       connectedEnvironments: [environment],
+      settingsEnvironments: [environment],
       targets: [],
       target: null,
     };

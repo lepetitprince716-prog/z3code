@@ -54,14 +54,14 @@ import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
 export function WorktreesDirectoryRow() {
   const setting = useSearchableSetting();
   const gt = useGT();
-  const { connectedEnvironments, targets } = useSettingsScope();
+  const { settingsEnvironments, targets } = useSettingsScope();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const mixed = useScopedSettingsMixed(["worktreesDirectory"]);
   const edited = useRef(false);
   const draft = useRef("");
   if (
-    connectedEnvironments.some(
+    settingsEnvironments.some(
       (environment) =>
         environment.serverConfig?.environment.capabilities.worktreesDirectory !== true,
     )
@@ -414,10 +414,10 @@ function CleanupSection() {
   const gt = useGT();
   const nowMinute = useNowMinute();
   const nowMs = Date.parse(`${nowMinute}:00.000Z`);
-  const { connectedEnvironments } = useSettingsScope();
+  const { connectedEnvironments, settingsEnvironments } = useSettingsScope();
   const [pending, setPending] = useState(false);
   const run = useAtomCommand(serverEnvironment.runStorageCleanup);
-  const supported = connectedEnvironments.filter(
+  const supported = settingsEnvironments.filter(
     (environment) => environment.serverConfig?.environment.capabilities.storageCleanupRun === true,
   );
   const supportedIds = supported.map(({ environmentId }) => environmentId);
@@ -458,7 +458,7 @@ function CleanupSection() {
     return {
       environment,
       report,
-      label: settingsScopeEnvironmentLabel(environment, connectedEnvironments),
+      label: settingsScopeEnvironmentLabel(environment, settingsEnvironments),
       counts: report
         ? report.counts.failed > 0
           ? gt`${{ removed: report.counts.removed }} removed, ${{ kept: report.counts.kept }} kept, ${{ failed: report.counts.failed }} failed`
@@ -529,7 +529,12 @@ function CleanupSection() {
           <Button
             variant="outline"
             size="sm"
-            disabled={pending || !hasRules || !state.some((entry) => entry.allowed)}
+            disabled={
+              pending ||
+              !hasRules ||
+              connectedEnvironments.length === 0 ||
+              !state.some((entry) => entry.allowed)
+            }
             onClick={() => void deleteNow()}
           >
             {pending ? gt`Deleting…` : gt`Delete now`}
@@ -542,7 +547,7 @@ function CleanupSection() {
             title={gt`Last run`}
             summary={lastRunSummary(
               summaries.filter(({ report }) => report !== null),
-              connectedEnvironments.length,
+              settingsEnvironments.length,
               messages,
             )}
           >
@@ -578,12 +583,12 @@ function supportsStorageCleanup(
 /** Narrows a mixed selection to the workstations that support cleanup. */
 function StorageCleanupScopeNotice() {
   const gt = useGT();
-  const { connectedEnvironments } = useSettingsScope();
+  const { settingsEnvironments } = useSettingsScope();
   return (
     <SettingsScopeNotice
       inline
       target="environment"
-      eligibleEnvironmentIds={connectedEnvironments
+      eligibleEnvironmentIds={settingsEnvironments
         .filter(
           (environment) =>
             environment.serverConfig?.environment.capabilities.storageCleanup === true,
@@ -599,9 +604,11 @@ export function WorktreeCleanupSection() {
   const messages = useMessages();
   const setting = useSearchableSetting();
   const gt = useGT();
-  const { scope, environments, connectedEnvironments, targets, target } = useSettingsScope();
+  const { scope, environments, connectedEnvironments, settingsEnvironments, targets, target } =
+    useSettingsScope();
   const scopedSettings = useScopedSettings();
   const isProjectScope = scope.kind === "project" || scope.kind === "checkout";
+  const isOfflineProject = isProjectScope && connectedEnvironments.length === 0;
   const settings = {
     ...scopedSettings.storageCleanup,
     ...resolveWorktreeCleanup(scopedSettings, null),
@@ -632,7 +639,7 @@ export function WorktreeCleanupSection() {
 
   if (
     isProjectScope &&
-    connectedEnvironments.some(
+    settingsEnvironments.some(
       (environment) =>
         environment.serverConfig?.environment.capabilities.projectWorktreeCleanup !== true,
     )
@@ -645,7 +652,7 @@ export function WorktreeCleanupSection() {
       </SettingsSection>
     );
   }
-  if (!supportsStorageCleanup(connectedEnvironments)) {
+  if (!supportsStorageCleanup(settingsEnvironments)) {
     return (
       <SettingsSection id="storage-worktrees" title={gt`Cleanup`}>
         <StorageCleanupScopeNotice />
@@ -655,7 +662,7 @@ export function WorktreeCleanupSection() {
 
   return (
     <SettingsSection id="storage-worktrees" title={gt`Cleanup`}>
-      <>
+      <div inert={isOfflineProject} className={isOfflineProject ? "opacity-50" : undefined}>
         {isProjectScope && (
           <SettingsRow
             title={gt`Automatic worktree cleanup`}
@@ -734,8 +741,8 @@ export function WorktreeCleanupSection() {
               // The keep-when search result lands on this section, not its row.
               targetIds={["storage-worktrees", setting("storage-worktree-keep-when").id]}
             >
-              {connectedEnvironments.length > 0 &&
-                connectedEnvironments.every(
+              {settingsEnvironments.length > 0 &&
+                settingsEnvironments.every(
                   (environment) =>
                     environment.serverConfig?.environment.capabilities.settledWorktreeCleanup ===
                     true,
@@ -744,7 +751,7 @@ export function WorktreeCleanupSection() {
                     title={gt`Delete settled worktrees`}
                     status={[
                       ruleStatus("worktreeSettledAfterDays"),
-                      environments.length > connectedEnvironments.length
+                      environments.length > settingsEnvironments.length
                         ? gt`Offline workstations will not get this setting`
                         : undefined,
                     ]
@@ -777,7 +784,7 @@ export function WorktreeCleanupSection() {
                   />
                 }
               />
-              {connectedEnvironments.every(
+              {settingsEnvironments.every(
                 (environment) =>
                   environment.serverConfig?.environment.capabilities.storageCleanupRun === true,
               ) && (
@@ -808,7 +815,7 @@ export function WorktreeCleanupSection() {
             </SettingsFold>
           </>
         )}
-      </>
+      </div>
     </SettingsSection>
   );
 }
@@ -816,7 +823,7 @@ export function WorktreeCleanupSection() {
 /** Retention for logs and captures, and the manual cleanup run, which covers worktrees too. */
 export function StorageCleanupSections() {
   const gt = useGT();
-  const { scope, connectedEnvironments, targets } = useSettingsScope();
+  const { scope, connectedEnvironments, settingsEnvironments, targets } = useSettingsScope();
   const scopedSettings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const settings = scopedSettings.storageCleanup;
@@ -842,7 +849,7 @@ export function StorageCleanupSections() {
       )}
     />
   );
-  if (!supportsStorageCleanup(connectedEnvironments)) {
+  if (!supportsStorageCleanup(settingsEnvironments)) {
     return (
       <>
         <SettingsSection id="storage-artifacts" title={gt`Logs`}>

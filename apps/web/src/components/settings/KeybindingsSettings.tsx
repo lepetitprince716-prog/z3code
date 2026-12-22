@@ -1532,7 +1532,7 @@ function keybindingAnchorIds(rows: ReturnType<typeof buildKeybindingRows>) {
 // Cache rows in a separate hook so the compiler does not rebuild them per search keystroke.
 function useKeybindingCatalog() {
   const sendShortcut = useClientSettings((settings) => settings.sendShortcut);
-  const serverKeybindings = useSettingsScope().environment?.serverConfig?.keybindings;
+  const serverKeybindings = useSettingsScope().settingsEnvironments[0]?.serverConfig?.keybindings;
   const merged = mergeWithDefaultKeybindings(serverKeybindings ?? []);
   const m = useMessages();
   return {
@@ -1791,11 +1791,9 @@ export function KeybindingsSettingsPanel() {
           }}
           inputRef={searchInputRef}
         />
-        {canWriteSettings ? null : (
+        {canWriteSettings || connectedEnvironments.length === 0 ? null : (
           <p className="px-3 text-xs text-muted-foreground">
-            {connectedEnvironments.length === 0
-              ? gt`Connect a workstation to change keybindings.`
-              : gt`This connection can view keybindings but cannot change them.`}
+            {gt`This connection can view keybindings but cannot change them.`}
           </p>
         )}
       </SettingsSearchTarget>

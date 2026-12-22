@@ -250,7 +250,7 @@ function projectOverrides(
   scopedKeys: ReadonlyArray<keyof ServerSettings>,
 ): SettingOverridingProject[] {
   if (context === null || scopedKeys.length === 0) return [];
-  return listProjectOverrides(context.connectedEnvironments, scopedKeys).flatMap((entry) => {
+  return listProjectOverrides(context.settingsEnvironments, scopedKeys).flatMap((entry) => {
     const group = context.groups.find((candidate) =>
       candidate.memberProjects.some(
         (member) => member.environmentId === entry.environmentId && member.id === entry.projectId,
@@ -312,8 +312,11 @@ export function SettingsRow({
     context?.connectedEnvironments ?? [],
     AuthSettingsWriteScope,
   );
+  const isConnected = context
+    ? context.connectedEnvironments.length > 0
+    : primaryEnvironment?.connection.phase === "connected";
   const canWriteSettings = context
-    ? context.connectedEnvironments.length > 0 &&
+    ? isConnected &&
       context.connectedEnvironments.every((target) => writableIds.has(target.environmentId))
     : primaryCanWrite;
   const clearOverrides = useClearScopedSettings();
@@ -327,9 +330,7 @@ export function SettingsRow({
     mixedOverride ?? (context !== null && scopedSettingsAreMixed(context.targets, settingKeys));
   const source =
     context && isProjectScope ? scopedSettingsSource(context.targets, scopedKeys) : null;
-  const unavailable =
-    serverScoped &&
-    (!canWriteSettings || (context !== null && context.connectedEnvironments.length === 0));
+  const unavailable = serverScoped && (!isConnected || !canWriteSettings);
   const inheritedFrom =
     source === "environment" && context?.scope.environmentIds.length === 1
       ? (context.environments.find(
@@ -337,7 +338,7 @@ export function SettingsRow({
         )?.label ?? null)
       : null;
   const environmentSettingsById = new Map(
-    (context?.connectedEnvironments ?? []).flatMap((environment) =>
+    (context?.settingsEnvironments ?? []).flatMap((environment) =>
       environment.serverConfig
         ? [[environment.environmentId, environment.serverConfig.settings] as const]
         : [],
@@ -389,7 +390,7 @@ export function SettingsRow({
   const renderedControl =
     unavailable && control
       ? inertControl(
-          !canWriteSettings
+          isConnected
             ? lackingPermissionMessage()
             : context
               ? gt`Reconnect the selected workstation to change this setting.`
@@ -434,7 +435,7 @@ export function SettingsRow({
         state={inheritance.state}
         summary={inheritance.summary}
         targets={context.targets}
-        environments={context.connectedEnvironments}
+        environments={context.settingsEnvironments}
         keys={settingKeys}
         overridingProjects={overridingProjects}
         {...(canWriteSettings

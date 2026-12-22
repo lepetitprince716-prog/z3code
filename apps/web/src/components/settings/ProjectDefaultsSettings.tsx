@@ -131,9 +131,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       id="default-model"
       title={gt`Model`}
       description={
-        !unavailable && modelSource !== "project" && automaticModel
-          ? gt`Selected automatically.`
-          : undefined
+        modelSource !== "project" && automaticModel ? gt`Selected automatically.` : undefined
       }
       status={
         mixedModel
