@@ -27,7 +27,9 @@ import {
   keybindingValueForCommand,
   decodeProjectScriptKeybindingRule,
 } from "~/lib/projectScriptKeybindings";
+import { parseKeybindingShortcut } from "@t3tools/shared/keybindings";
 import { keybindingFromKeyboardEvent } from "~/components/settings/KeybindingsSettings.logic";
+import { formatShortcutLabel } from "~/keybindings";
 import { commandForProjectScript, nextProjectScriptId } from "~/projectScripts";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { useComposerMenuState } from "./chat/useComposerMenuState";
@@ -310,6 +312,7 @@ function ProjectScriptEditorForm({
   );
 
   const isEditing = request.scriptId != null;
+  const shortcut = parseKeybindingShortcut(keybinding);
 
   const close = () => {
     pendingSubmissionRef.current = null;
@@ -436,13 +439,19 @@ function ProjectScriptEditorForm({
         <DialogTitle>{isEditing ? <T>Edit script</T> : <T>Add script</T>}</DialogTitle>
         <DialogDescription>
           <T>
-            Scripts are commands for this project. Run them from the top bar or with a shortcut.
+            Scripts are commands for this project. Run them from the thread's details or with a
+            shortcut.
           </T>
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>
         <form id={formId} onSubmit={submit}>
           <fieldset className="space-y-4" disabled={isSaving || !canEditActions}>
+            {canEditActions ? null : (
+              <p className="text-sm text-muted-foreground">
+                {gt`This connection cannot change project scripts.`}
+              </p>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="script-name">
                 <T>Name</T>
@@ -505,7 +514,7 @@ function ProjectScriptEditorForm({
                 disabled={!canWriteSettings}
                 id="script-keybinding"
                 placeholder={gt`Press shortcut`}
-                value={keybinding}
+                value={shortcut ? formatShortcutLabel(shortcut) : keybinding}
                 readOnly
                 onKeyDown={captureKeybinding}
               />
@@ -570,7 +579,11 @@ function ProjectScriptEditorForm({
                 onCheckedChange={(checked) => setStopOnSettle(Boolean(checked))}
               />
             </label>
-            {validationError && <p className="text-sm text-destructive">{validationError}</p>}
+            {validationError && (
+              <p role="alert" className="text-sm text-destructive">
+                {validationError}
+              </p>
+            )}
           </fieldset>
         </form>
       </DialogPanel>

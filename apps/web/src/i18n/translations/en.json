@@ -3810,6 +3810,7 @@
   "b9eec7f18537d147": "Pair this device again with permission to run terminal commands.",
   "cbb2708b99542877": "Script actions",
   "fdfe33b02b7164e8": "Choose project script",
+  "674f88caf558c601": "This connection cannot change project scripts.",
   "09f14bc819313528": [
     "From ",
     {
@@ -4141,7 +4142,6 @@
   "6fe02f72ebeedc56": "Configure",
   "1a1f6c37865a03ce": "Build",
   "b4126ac8b7bff51c": "Debug",
-  "674f88caf558c601": "This connection cannot change project scripts.",
   "63e94a56d1d6fda2": "This connection cannot change keyboard shortcuts.",
   "23aec268bfdb8bfa": "Name is required.",
   "ac6056a72d92d747": "Command is required.",
@@ -4161,7 +4161,7 @@
   "5234737e45cde7ee": "Delete script",
   "c85a61559ca38707": "Edit script",
   "5ebb2de25c363e38": "Add script",
-  "a2bed2a144e1d6d3": "Scripts are commands for this project. Run them from the top bar or with a shortcut.",
+  "c041e34e0f0eb3d6": "Scripts are commands for this project. Run them from the thread's details or with a shortcut.",
   "4614a422f1430cd7": "Name",
   "256a718904049152": "Shortcut",
   "fa64d5dc9a91d770": [
@@ -6990,15 +6990,13 @@
   "41f5ded3b43327ed": "Local ACP command",
   "e91b1f941b1bfb72": "Couldn't add provider instance",
   "bdd4f321d5e8a584": "The settings update failed.",
-  "6b2748dff14da0f2": "Provider instance added",
-  "2d287723ff1c491a": [["provider"], " instance '", ["instanceId"], "' was added."],
+  "3368bf13f62b9406": [["provider"], " added"],
   "c269e209043238c5": "Show more",
   "a839cb18fa16d918": ["Runs a program already installed on ", ["environment"], "."],
   "912790f27bfcf28f": "Name",
   "f127c8501fcc93c3": "e.g. Work",
   "42c550438a206e01": "Color",
   "1c277eb45a885127": "Tells accounts of the same provider apart.",
-  "8e7ed4a9fd24edb6": "Add instance",
   "0be7f1ad388358d6": [
     "On ",
     {
@@ -8375,7 +8373,7 @@
   ],
   "f08b0edca3adb547": "This connection cannot browse folders. Enter an absolute path.",
   "15acc9e2fc4d0919": ["Grouping rule for ", ["path"], " on ", ["environment"]],
-  "078a838cc1bfe7d2": ["Default (", ["mode"], ")"],
+  "bfe26ebd9eb97d4f": "Default",
   "dba7a89ce78dc2cb": "Couldn't save grouping rule",
   "784b49560c5d717d": "No projects yet",
   "29e7261b794acd00": "This checkout is no longer available in the selected project and workstation.",
@@ -9344,7 +9342,6 @@
   "af9309c920c43ba4": "For new worktrees, on any drive. Existing ones stay where they are.",
   "d8db23c37e3b4683": "Reset worktree location to default",
   "06488e13efb35ebc": "Worktree location",
-  "bfe26ebd9eb97d4f": "Default",
   "d3f2820b22c3cd5c": [["label"], " in days"],
   "643ce90b70e3e880": "Worktrees",
   "6b24800eb19dce6d": "Rotated logs",
@@ -9470,9 +9467,15 @@
   "9d751177d2dfe094": "Connect",
   "1be0173cb31a7f78": "Use it",
   "cfe3ec51e6372cf5": "Thread titles",
+  "c471e82bc5af6421": [
+    "This removes the generator from ",
+    ["environment"],
+    ". Anything set to use this generator falls back to the text generation model."
+  ],
+  "3d82e47755a19e14": ["Remove ", ["name"], "?"],
+  "11b5c8cecd020f4a": "Remove",
   "6cb5f2443c1202cc": "No text generators yet",
   "5833840e116bd914": "A model API can write thread titles without starting an agent.",
-  "9f06f839d33cb550": ["More actions for ", ["name"]],
   "1d487dc5b3bc2704": ["Enable ", ["name"]],
   "d8fd23684b5eb65e": "OpenAI-compatible endpoint",
   "0faf99576edf98ea": "Add a text generator",
@@ -9517,22 +9520,6 @@
   ],
   "6ea933f0a2f54eea": "Add generator",
   "c38a2b82dbc18e94": "Show models",
-  "086f5a6d6476d383": [
-    "Remove ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "?"
-  ],
-  "f21c87edcebf6db7": [
-    "This removes the generator from ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Anything set to use this generator falls back to the text generation model."
-  ],
   "c732b08a5fa8c3d7": "Base URL",
   "686f4ded92ba8ef4": "API key environment variable (optional)",
   "9b401321b85b6028": [
@@ -9790,6 +9777,8 @@
   "4a1a459e284d0d3e": "Keep titles to a few words. Lead with the main subject.",
   "66029954dc3532cb": "MCP servers",
   "992136ccdc93c7d2": "Connect a workstation to see its tools.",
+  "5a5f425a01bddbb0": "This connection cannot see the tools on this workstation.",
+  "cfdcd08be1c00ea1": "Pair this device again with permission to manage providers.",
   "6cc82bde86a2de6c": "Project skills",
   "1cf48e36c3b8b79b": "No project skills reported",
   "da69837c034e7867": "Some agents list skills only after you start a session in this checkout.",

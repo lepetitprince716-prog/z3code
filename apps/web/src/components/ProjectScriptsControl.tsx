@@ -2,6 +2,7 @@ import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
 import {
+  AuthOrchestrationOperateScope,
   AuthSettingsWriteScope,
   type EnvironmentId,
   type ProjectScript,
@@ -21,7 +22,7 @@ import { T, useGT, useMessages, Var } from "gt-react";
 import { commandForProjectScript, primaryProjectScript } from "~/projectScripts";
 import { shortcutLabelForCommand } from "~/keybindings";
 import { serverEnvironment } from "~/state/server";
-import { readEnvironmentScope } from "~/state/session";
+import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import {
   EMPTY_PROJECT_SCRIPT_INPUT,
   editorRequestForScript,
@@ -121,10 +122,11 @@ export default function ProjectScriptsControl({
   const [editorRequest, setEditorRequest] = useState<ProjectScriptEditorRequest | null>(null);
   const editorRequestIdRef = React.useRef(0);
 
+  const canEdit = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const primaryScript =
     (preferredScriptId ? scripts.find((script) => script.id === preferredScriptId) : undefined) ??
     primaryProjectScript(scripts);
-  const importableScripts = fileScripts.filter(
+  const importableScripts = (canEdit ? fileScripts : NO_FILE_SCRIPTS).filter(
     (fileScript) =>
       !scripts.some(
         (script) =>
@@ -265,10 +267,12 @@ export default function ProjectScriptsControl({
         );
       })}
       {importMenuItems}
-      <MenuItem density={presentation === "menu" ? "touch" : "default"} onClick={openAddDialog}>
-        <PlusIcon className="size-4" />
-        <MenuItemLabel>{isPanel ? gt`Add project script` : gt`Add script`}</MenuItemLabel>
-      </MenuItem>
+      {canEdit ? (
+        <MenuItem density={presentation === "menu" ? "touch" : "default"} onClick={openAddDialog}>
+          <PlusIcon className="size-4" />
+          <MenuItemLabel>{isPanel ? gt`Add project script` : gt`Add script`}</MenuItemLabel>
+        </MenuItem>
+      ) : null}
     </>
   );
 
@@ -306,7 +310,7 @@ export default function ProjectScriptsControl({
               </MenuSubTrigger>
               <MenuSubPopup>{scriptItems}</MenuSubPopup>
             </MenuSub>
-          ) : (
+          ) : canEdit ? (
             <MenuItem
               density={presentation === "menu" ? "touch" : "default"}
               onClick={openAddDialog}
@@ -316,7 +320,7 @@ export default function ProjectScriptsControl({
                 <T>Add project script…</T>
               </MenuItemLabel>
             </MenuItem>
-          )}
+          ) : null}
         </>
       ) : primaryScript ? (
         <ActionGroup
@@ -470,10 +474,17 @@ export default function ProjectScriptsControl({
               className={isPanel ? undefined : "w-7 sm:w-6 @3xl/header-actions:w-auto!"}
               aria-label={isPanel ? gt`Add project script` : gt`Add script`}
               data-toolbar-control=""
-              onClick={openAddDialog}
+              aria-disabled={!canEdit || undefined}
+              onClick={canEdit ? openAddDialog : undefined}
             />
           }
-          label={isPanel ? gt`Add project script` : gt`Add script`}
+          label={
+            !canEdit
+              ? gt`This connection cannot change project scripts.`
+              : isPanel
+                ? gt`Add project script`
+                : gt`Add script`
+          }
         >
           <PlusIcon className={isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3.5"} />
           <span
