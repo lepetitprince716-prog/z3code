@@ -143,7 +143,7 @@ export function SidebarRowLayoutRow() {
           }}
         >
           <DialogTrigger
-            render={<Button type="button" variant="outline" size="sm" className="w-full sm:w-40" />}
+            render={<Button type="button" variant="outline" size="sm" className="w-40 sm:w-48" />}
           >
             <T>Customize</T>
           </DialogTrigger>

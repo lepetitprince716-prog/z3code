@@ -2,8 +2,8 @@ import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime
 import { m as resolveMessage } from "~/i18n/messages";
 
 import { SessionPermissions } from "./SessionPermissions";
-import { useSearch } from "@tanstack/react-router";
-import { ChevronRightIcon, EllipsisIcon, PencilIcon, PinIcon, PinOffIcon } from "lucide-react";
+import { Link, useSearch } from "@tanstack/react-router";
+import { EllipsisIcon, PencilIcon, PinIcon, PinOffIcon } from "lucide-react";
 
 import { Fragment, type ReactNode, useState } from "react";
 import { T, useGT, useMessages, plural, part } from "gt-react";
@@ -26,23 +26,21 @@ import { isPinnedSectionBoundary } from "../../hooks/useEnvironmentPin";
 import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 import { useAccessEnvironment } from "./useAccessEnvironment";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
+import { SettingsEmpty } from "./SettingsEmpty";
+import { SettingsFold } from "./SettingsFold";
+import { SettingsSelect } from "./SettingsSelect";
 import { useSearchableSetting } from "./settingsSearch";
 import { EnvironmentIconMenu } from "./EnvironmentIconPicker";
 import { RenameEnvironmentDialog } from "./RenameEnvironmentDialog";
-import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { EnvironmentsMap } from "./EnvironmentsMap";
 import { LinkedEnvironmentsSettings, WorkstationLinkSettings } from "./LinkedEnvironmentsSettings";
 import type { AddEnvironmentPrefill } from "./AddEnvironmentDialog";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { linkPairedWorkstation, usePeerLinkHosts } from "~/state/peerLinks";
-import { ScrollArea } from "../ui/scroll-area";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
-import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Button } from "../ui/button";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { type ServerClientSessionRecord } from "~/environments/primary";
@@ -70,14 +68,12 @@ import { useAtomCommand } from "../../state/use-atom-command";
 
 import {
   sortDesktopPairingLinks,
-  summarizeAuthorizedClients,
   sortDesktopClientSessions,
   toDesktopPairingLinkRecord,
   toDesktopClientSessionRecord,
   isServerNetworkAccessible,
 } from "./ConnectionsSettings.logic";
 import { AuthorizedClientsHeaderAction, PairingClientsList } from "./AuthorizedClientsSettings";
-import { ITEM_ROW_CLASSNAME } from "./itemRows";
 import {
   EmptyRemoteEnvironments,
   LocalEnvironmentMcpUrlRow,
@@ -114,53 +110,18 @@ function AccessSettings() {
   const accessEnvironmentId = accessEnvironment?.environmentId ?? null;
   const picker =
     candidates.length > 1 && accessEnvironmentId !== null ? (
-      <div className="flex min-w-0 items-center gap-1.5 px-3 text-sm text-muted-foreground sm:px-4">
-        <span className="shrink-0">
-          <T>Showing access for</T>
-        </span>
-        <Select
-          value={accessEnvironmentId}
-          onValueChange={(next) => {
-            if (next !== null) setSelectedEnvironmentId(next);
-          }}
-        >
-          <SelectTrigger size="sm" className="w-auto max-w-72" aria-label={gt`Environment`}>
-            <SelectValue>
-              {(value: EnvironmentId) => {
-                const environment = candidates.find(
-                  (candidate) => candidate.environmentId === value,
-                );
-                return environment ? settingsScopeEnvironmentLabel(environment, candidates) : null;
-              }}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectPopup alignItemWithTrigger={false}>
-            {candidates.map((environment) => (
-              <SelectItem
-                hideIndicator
-                key={environment.environmentId}
-                value={environment.environmentId}
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <EnvironmentMachineIcon
-                    aria-hidden
-                    kind={resolveEnvironmentMachineKind(environment.serverConfig)}
-                    className="size-3.5 shrink-0"
-                  />
-                  <span className="min-w-0 truncate">
-                    {settingsScopeEnvironmentLabel(environment, candidates)}
-                  </span>
-                  {environment.connection.phase !== "connected" ? (
-                    <span className="shrink-0 text-xs text-muted-foreground">
-                      <T>Offline</T>
-                    </span>
-                  ) : null}
-                </span>
-              </SelectItem>
-            ))}
-          </SelectPopup>
-        </Select>
-      </div>
+      <SettingsSelect
+        label={gt`Workstation`}
+        value={accessEnvironmentId}
+        options={candidates.map((environment) => ({
+          value: environment.environmentId,
+          label:
+            environment.connection.phase === "connected"
+              ? settingsScopeEnvironmentLabel(environment, candidates)
+              : gt`${{ workstation: settingsScopeEnvironmentLabel(environment, candidates) }} (offline)`,
+        }))}
+        onChange={setSelectedEnvironmentId}
+      />
     ) : null;
   // Keyed so pairing credentials and pending work never carry over to another environment.
   return (
@@ -267,7 +228,6 @@ function ConnectionsSettingsContent({
   const canWriteAccess = useEnvironmentScope(accessEnvironmentId, AuthAccessWriteScope);
   const canMaintain = useEnvironmentScope(accessEnvironmentId, AuthEnvironmentMaintainScope);
   const canManageLocalBackend = isPrimaryAccess && canMaintain;
-  const showsAccess = view === "access";
   const authAccessChanges = useEnvironmentQuery(
     canReadAccess && accessEnvironmentId !== null
       ? authEnvironment.accessChanges({
@@ -320,7 +280,7 @@ function ConnectionsSettingsContent({
       const message =
         error instanceof Error
           ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-          : gt`Failed to revoke pairing link.`;
+          : gt`Could not revoke the link.`;
       setDesktopAccessManagementMutationError(message);
       toastManager.add(
         stackedThreadToast({
@@ -349,7 +309,7 @@ function ConnectionsSettingsContent({
       const message =
         error instanceof Error
           ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-          : gt`Failed to revoke client access.`;
+          : gt`Could not revoke access.`;
       setDesktopAccessManagementMutationError(message);
       toastManager.add(
         stackedThreadToast({
@@ -390,7 +350,7 @@ function ConnectionsSettingsContent({
       const message =
         error instanceof Error
           ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-          : gt`Failed to revoke other clients.`;
+          : gt`Could not revoke the other clients.`;
       setDesktopAccessManagementMutationError(message);
       toastManager.add(
         stackedThreadToast({
@@ -412,13 +372,15 @@ function ConnectionsSettingsContent({
         error instanceof Error
           ? (errorDisplayMessage(error, resolveMessage) ?? error.message)
           : enabled
-            ? gt`Failed to switch the backend on.`
-            : gt`Failed to switch the backend off.`;
+            ? gt`Could not switch the workstation on.`
+            : gt`Could not switch the workstation off.`;
       setSavedBackendError(message);
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: enabled ? gt`Could not switch backend on` : gt`Could not switch backend off`,
+          title: enabled
+            ? gt`Could not switch the workstation on`
+            : gt`Could not switch the workstation off`,
           description: message,
         }),
       );
@@ -438,12 +400,12 @@ function ConnectionsSettingsContent({
       const message =
         error instanceof Error
           ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-          : gt`Failed to remove backend.`;
+          : gt`Could not remove the workstation.`;
       setSavedBackendError(message);
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Could not remove backend`,
+          title: gt`Could not remove the workstation`,
           description: message,
         }),
       );
@@ -455,7 +417,7 @@ function ConnectionsSettingsContent({
     const confirmed = await requestConfirmDialog(
       connected
         ? gt`Remove ${{ environment: environment.label }}? This ends the pairing and clears cached threads on this device. Switch it off instead to keep it saved.`
-        : gt`Forget ${{ environment: environment.label }} and its cached threads on this device? It is offline, so you’ll need to revoke this session on that workstation.`,
+        : gt`Forget ${{ environment: environment.label }} and its cached threads on this device? It is offline, so you'll need to revoke this session on that workstation.`,
       { variant: "destructive" },
     );
     if (!confirmed) return;
@@ -473,73 +435,14 @@ function ConnectionsSettingsContent({
     await removeSavedBackend(environment);
   };
 
-  const newestPairingLink = desktopPairingLinks.find(
-    (pairingLink) => pairingLink.id === newestPairingLinkId,
-  );
-  const renderPairingClientsList = (
-    pairingLinks: typeof desktopPairingLinks,
-    clientSessions: typeof desktopClientSessions,
-  ) => (
-    <PairingClientsList
-      servedByEnvironment={isPrimaryAccess}
-      isLoading={isLoadingDesktopAccessManagement}
-      pairingLinks={pairingLinks}
-      createdPairingCredentials={createdPairingCredentials}
-      sharedPairingLinkId={newestPairingLinkId}
-      clientSessions={clientSessions}
-      revokingPairingLinkId={revokingDesktopPairingLinkId}
-      revokingClientSessionId={revokingDesktopClientSessionId}
-      onRevokePairingLink={handleRevokeDesktopPairingLink}
-      onRevokeClientSession={handleRevokeDesktopClientSession}
-      canRevoke={canWriteAccess}
-    />
-  );
-  const renderAuthorizedClients = () => (
-    <>
-      {desktopAccessManagementError ? (
-        <div className={ITEM_ROW_CLASSNAME}>
-          <p className="text-xs text-destructive">{desktopAccessManagementError}</p>
-        </div>
-      ) : null}
-      {renderPairingClientsList(desktopPairingLinks, desktopClientSessions)}
-    </>
-  );
-  const isLocalBackendNetworkAccessible = isServerNetworkAccessible(currentAuthPolicy);
-
-  const renderDisabledNetworkAccessRow = () => (
-    <SettingsRow
-      title={searchableSetting("network-access").title}
-      description={
-        isLocalBackendNetworkAccessible
-          ? gt`Remote access is already configured. Change network exposure where the server starts.`
-          : currentAuthPolicy === "loopback-browser"
-            ? gt`Only this machine can connect. Restart with a non-loopback host for remote pairing.`
-            : gt`Network exposure information is unavailable.`
-      }
-      control={
-        currentAuthPolicy === "remote-reachable" || currentAuthPolicy === "loopback-browser" ? (
-          <SharedTooltipTrigger
-            render={
-              <span className="inline-flex">
-                <Switch
-                  checked={isLocalBackendNetworkAccessible}
-                  disabled
-                  aria-label={gt`Enable network access`}
-                />
-              </span>
-            }
-            label={
-              <>
-                <T>
-                  Network exposure changes restart the backend and must be controlled where the
-                  server process is launched.
-                </T>
-              </>
-            }
-          />
-        ) : undefined
-      }
-    />
+  const networkDescription = isServerNetworkAccessible(currentAuthPolicy) ? (
+    gt`Other devices can connect to this workstation.`
+  ) : currentAuthPolicy === "loopback-browser" ? (
+    <T>
+      Only this machine can connect. To let other devices in, start z3code with <code>--lan</code>.
+    </T>
+  ) : (
+    gt`Not known.`
   );
 
   const accessServerConfig = accessEnvironment?.serverConfig ?? null;
@@ -559,85 +462,97 @@ function ConnectionsSettingsContent({
       }}
     />
   ) : null;
-  const clientsSection =
-    accessEnvironmentId !== null && (canReadAccess || canWriteAccess) ? (
-      <FoldedSettingsSection
-        id="authorized-clients"
-        title={showsAccess ? gt`Authorized clients` : gt`Pair with this workstation`}
-        collapsedContent={
-          canReadAccess && newestPairingLink
-            ? renderPairingClientsList([newestPairingLink], [])
-            : undefined
-        }
-        summary={summarizeAuthorizedClients(desktopClientSessions, desktopPairingLinks, m)}
-        control={
-          canWriteAccess ? (
-            <AuthorizedClientsHeaderAction
-              environmentId={accessEnvironmentId}
-              delegatableScopes={currentSessionScopes ?? []}
-              onPairingLinkCreated={handlePairingLinkCreated}
-              clientSessions={
-                canReadAccess &&
-                authAccessChanges.error === null &&
-                authAccessChanges.data?.type === "snapshot"
-                  ? desktopClientSessions
-                  : null
-              }
-              isRevokingOtherClients={isRevokingOtherDesktopClients}
-              onRevokeOtherClients={handleRevokeOtherDesktopClients}
+  if (view === "access") {
+    return (
+      <SettingsPageContainer actions={accessEnvironmentPicker}>
+        {renameDialog}
+        {accessEnvironmentId === null ? (
+          <SettingsSection {...searchableSetting("connections-environment")} hideTitle>
+            <SettingsEmpty
+              title={gt`No workstation connected`}
+              description={gt`Connect one to see who can reach it.`}
             />
-          ) : undefined
-        }
-      >
-        <ScrollArea
-          scrollFade
-          chainVerticalScroll
-          className="max-h-[22.5rem]"
-          data-testid="authorized-clients-scroll-area"
-        >
-          {canReadAccess ? (
-            renderAuthorizedClients()
-          ) : (
-            <p className="px-4 py-3 text-xs text-muted-foreground">
-              <T>This connection can create access links but cannot view authorized clients.</T>
-            </p>
-          )}
-        </ScrollArea>
-      </FoldedSettingsSection>
-    ) : null;
-
-  const primarySettings = (
-    <>
-      {accessEnvironmentPicker}
-      {renameDialog}
-      {accessEnvironmentId !== null ? (
-        <>
-          <SettingsSection
-            {...searchableSetting("connections-environment")}
-            title={accessEnvironment?.label ?? gt`Primary environment`}
-            icon={
-              <EnvironmentMachineIcon
-                aria-hidden
-                kind={
-                  accessServerConfig ? resolveEnvironmentMachineKind(accessServerConfig) : "desktop"
+          </SettingsSection>
+        ) : (
+          <>
+            {canReadAccess || canWriteAccess ? (
+              <SettingsSection
+                id="authorized-clients"
+                title={gt`Authorized clients`}
+                headerAction={
+                  canWriteAccess ? (
+                    <AuthorizedClientsHeaderAction
+                      environmentId={accessEnvironmentId}
+                      delegatableScopes={currentSessionScopes ?? []}
+                      onPairingLinkCreated={handlePairingLinkCreated}
+                      clientSessions={
+                        canReadAccess &&
+                        authAccessChanges.error === null &&
+                        authAccessChanges.data?.type === "snapshot"
+                          ? desktopClientSessions
+                          : null
+                      }
+                      isRevokingOtherClients={isRevokingOtherDesktopClients}
+                      onRevokeOtherClients={handleRevokeOtherDesktopClients}
+                    />
+                  ) : undefined
                 }
-                className="size-4"
-              />
-            }
-            headerAction={
-              accessEnvironmentId !== null ? (
+              >
+                {canReadAccess ? (
+                  <>
+                    {desktopAccessManagementError ? (
+                      <p role="alert" className="px-3 py-2 text-xs text-destructive">
+                        {desktopAccessManagementError}
+                      </p>
+                    ) : null}
+                    <PairingClientsList
+                      servedByEnvironment={isPrimaryAccess}
+                      isLoading={isLoadingDesktopAccessManagement}
+                      pairingLinks={desktopPairingLinks}
+                      createdPairingCredentials={createdPairingCredentials}
+                      sharedPairingLinkId={newestPairingLinkId}
+                      clientSessions={desktopClientSessions}
+                      revokingPairingLinkId={revokingDesktopPairingLinkId}
+                      revokingClientSessionId={revokingDesktopClientSessionId}
+                      onRevokePairingLink={handleRevokeDesktopPairingLink}
+                      onRevokeClientSession={handleRevokeDesktopClientSession}
+                      canRevoke={canWriteAccess}
+                    />
+                  </>
+                ) : (
+                  <SettingsEmpty
+                    title={gt`This browser can create links but not see who is connected.`}
+                  />
+                )}
+              </SettingsSection>
+            ) : null}
+            <SettingsSection
+              {...searchableSetting("connections-environment")}
+              title={accessEnvironment?.label ?? gt`This workstation`}
+              icon={
+                <EnvironmentMachineIcon
+                  aria-hidden
+                  kind={
+                    accessServerConfig
+                      ? resolveEnvironmentMachineKind(accessServerConfig)
+                      : "desktop"
+                  }
+                  className="size-4 text-muted-foreground"
+                />
+              }
+              headerAction={
                 <Menu>
                   <MenuTrigger
                     render={
                       <Button
                         type="button"
                         variant="ghost-muted"
-                        size="icon-xs"
-                        aria-label={gt`More actions for this machine`}
+                        size="icon-sm"
+                        aria-label={gt`More actions for this workstation`}
                       />
                     }
                   >
-                    <EllipsisIcon className="size-3.5" />
+                    <EllipsisIcon />
                   </MenuTrigger>
                   <MenuPopup align="end">
                     {accessEnvironment ? (
@@ -665,65 +580,66 @@ function ConnectionsSettingsContent({
                     </MenuItem>
                   </MenuPopup>
                 </Menu>
-              ) : null
-            }
-          >
-            {canManageLocalBackend ? (
-              <SettingsRow
-                title={gt`Version`}
-                description={
-                  [
-                    primaryServerConfig?.environment.serverVersion ?? null,
-                    primaryEnvironment?.displayUrl ?? null,
-                  ]
-                    .filter((value): value is string => value !== null)
-                    .join(" · ") || gt`Loading…`
-                }
-              />
-            ) : null}
-            {canManageLocalBackend ? renderDisabledNetworkAccessRow() : null}
-            {isPrimaryAccess && accessEnvironment ? (
-              <LocalEnvironmentMcpUrlRow entry={accessEnvironment.entry} />
-            ) : null}
-            {accessEnvironment ? (
-              <details className="group px-3 sm:px-4">
-                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-                  <T>Permissions</T>
-                  <ChevronRightIcon
-                    aria-hidden
-                    className="size-3 text-muted-foreground group-open:rotate-90"
-                  />
-                </summary>
-                <SessionPermissions
-                  environmentId={accessEnvironment.environmentId}
-                  connected={accessEnvironment.connection.phase === "connected"}
+              }
+            >
+              {canManageLocalBackend ? (
+                <SettingsRow
+                  title={searchableSetting("network-access").title}
+                  description={networkDescription}
+                  status={
+                    primaryEnvironment?.displayUrl ? (
+                      <code className="wrap-anywhere select-text">
+                        {primaryEnvironment.displayUrl}
+                      </code>
+                    ) : null
+                  }
                 />
-              </details>
-            ) : null}
-          </SettingsSection>
+              ) : null}
+              {isPrimaryAccess && accessEnvironment ? (
+                <LocalEnvironmentMcpUrlRow entry={accessEnvironment.entry} />
+              ) : null}
+              {accessEnvironment ? (
+                <SettingsFold title={gt`Permissions`}>
+                  <div className="px-3 pb-3">
+                    <SessionPermissions
+                      environmentId={accessEnvironment.environmentId}
+                      connected={accessEnvironment.connection.phase === "connected"}
+                    />
+                  </div>
+                </SettingsFold>
+              ) : null}
+            </SettingsSection>
+          </>
+        )}
+      </SettingsPageContainer>
+    );
+  }
 
-          {clientsSection}
-        </>
-      ) : (
-        <SettingsSection {...searchableSetting("connections-environment")}>
-          <SettingsRow
-            title={gt`No environment selected`}
-            description={gt`Connect an environment to view its settings and access.`}
-          />
-        </SettingsSection>
-      )}
-    </>
+  const addEnvironment = (
+    <AddEnvironmentDialog
+      key={addPrefill?.environmentId ?? "any"}
+      {...(canLinkFromPrimary &&
+      primaryEnvironmentId &&
+      primaryServerConfig?.environment.capabilities.peerLinks
+        ? {
+            onLink: (target: EnvironmentId, address: string) =>
+              linkPairedWorkstation(primaryEnvironmentId, target, address),
+          }
+        : {})}
+      open={addBackendDialogOpen || addPrefill !== null}
+      prefill={addPrefill}
+      routeTarget={routeTarget}
+      error={savedBackendError}
+      onOpenChange={handleAddBackendDialogOpenChange}
+      onErrorChange={setSavedBackendError}
+    />
   );
 
-  if (showsAccess) return <SettingsPageContainer>{primarySettings}</SettingsPageContainer>;
-
   return (
-    <SettingsPageContainer>
-      <SettingsSection
-        {...searchableSetting("remote-environments")}
-        title="z3connect"
-        titleAction={
-          roomForMap ? (
+    <SettingsPageContainer
+      actions={
+        <>
+          {roomForMap && savedEnvironments.length > 0 ? (
             <ToggleGroup
               aria-label={gt`Show workstations as`}
               value={[environmentsView]}
@@ -732,38 +648,19 @@ function ConnectionsSettingsContent({
                 if (value === "map" || value === "list") setPickedEnvironmentsView(value);
               }}
             >
-              <Toggle value="map">
-                {gt({ context: "view switch: show machines as a diagram" })`Map`}
-              </Toggle>
               <Toggle value="list">
                 {gt({ context: "view switch: show items as a list" })`List`}
               </Toggle>
+              <Toggle value="map">
+                {gt({ context: "view switch: show machines as a diagram" })`Map`}
+              </Toggle>
             </ToggleGroup>
-          ) : null
-        }
-        headerAction={
-          <div className="flex items-center gap-1">
-            {/* Actions on several machines at once, such as linking several, go here. */}
-            <AddEnvironmentDialog
-              key={addPrefill?.environmentId ?? "any"}
-              {...(canLinkFromPrimary &&
-              primaryEnvironmentId &&
-              primaryServerConfig?.environment.capabilities.peerLinks
-                ? {
-                    onLink: (target: EnvironmentId, address: string) =>
-                      linkPairedWorkstation(primaryEnvironmentId, target, address),
-                  }
-                : {})}
-              open={addBackendDialogOpen || addPrefill !== null}
-              prefill={addPrefill}
-              routeTarget={routeTarget}
-              error={savedBackendError}
-              onOpenChange={handleAddBackendDialogOpenChange}
-              onErrorChange={setSavedBackendError}
-            />
-          </div>
-        }
-      >
+          ) : null}
+          {addEnvironment}
+        </>
+      }
+    >
+      <SettingsSection {...searchableSetting("remote-environments")} hideTitle>
         {environmentsView === "map" ? (
           <EnvironmentsMap
             footerId={searchableSetting("linked-environments").id}
@@ -775,7 +672,7 @@ function ConnectionsSettingsContent({
                 <SavedBackendListRow
                   key={environment.environmentId}
                   environment={environment}
-                  initialRoutesOpen
+                  initiallyOpen
                   removingEnvironmentId={removingSavedEnvironmentId}
                   onSetEnabled={handleSetSavedBackendEnabled}
                   onSetPinned={handleSetEnvironmentPinned}
@@ -795,12 +692,12 @@ function ConnectionsSettingsContent({
               return (
                 <Fragment key={environment.environmentId}>
                   {showPinnedHeading ? (
-                    <div className="bg-muted/20 px-3 py-1.5 text-xs font-medium text-muted-foreground sm:px-4">
+                    <div className="px-3 pt-2 pb-1 text-xs text-muted-foreground">
                       <T context="section heading for pinned environments">Pinned</T>
                     </div>
                   ) : null}
                   {showOtherHeading ? (
-                    <div className="bg-muted/20 px-3 py-1.5 text-xs font-medium text-muted-foreground sm:px-4">
+                    <div className="px-3 pt-2 pb-1 text-xs text-muted-foreground">
                       <T context="section heading for unpinned environments">Other workstations</T>
                     </div>
                   ) : null}
@@ -819,7 +716,16 @@ function ConnectionsSettingsContent({
           </>
         )}
       </SettingsSection>
-      {clientsSection}
+      <SettingsSection title={gt`Other devices`} hideTitle>
+        <SettingsRow
+          title={gt`Let another device use this workstation`}
+          control={
+            <Button size="sm" variant="outline" render={<Link to="/settings/access" />}>
+              <T>Open Sharing & access</T>
+            </Button>
+          }
+        />
+      </SettingsSection>
       <WorkstationLinkSettings />
       {environmentsView === "list"
         ? peerLinkHosts.map((environment, index) => (

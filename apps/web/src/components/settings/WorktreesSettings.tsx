@@ -23,8 +23,8 @@ export function WorktreesSettingsPanel() {
       )}
       <SettingsSection id="worktree-branches" title={gt`Branches`}>
         <BranchNamingSettings />
-        <CommitWritingSettingsSection />
       </SettingsSection>
+      <CommitWritingSettingsSection />
       <WorktreeCleanupSection />
     </SettingsPageContainer>
   );

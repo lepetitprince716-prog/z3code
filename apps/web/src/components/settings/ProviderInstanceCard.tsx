@@ -1,7 +1,7 @@
-import { CheckIcon, LayersIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react";
+import { CheckIcon, LayersIcon, PlusIcon, XIcon } from "lucide-react";
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
-import { useState, type ReactElement, type ReactNode } from "react";
+import { useState } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
 import {
   isProviderDriverKind,
@@ -25,25 +25,26 @@ import {
 import { cn } from "../../lib/utils";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { normalizeProviderAccentColor } from "../../providerInstances";
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Switch } from "../ui/switch";
 import { signInCommandOf } from "@t3tools/contracts";
 import type { ProviderClientDefinition } from "@t3tools/provider-core/client";
-import {
-  deriveProviderSettingsFields,
-  ProviderSettingsForm,
-  reconcileRowsDraft,
-  seedRowsDraft,
-} from "./ProviderSettingsForm";
+import { ProviderSettingsForm, reconcileRowsDraft, seedRowsDraft } from "./ProviderSettingsForm";
 import { ProviderModelsSection } from "./ProviderModelsSection";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { PROVIDER_PRESENTATION } from "../usage/usageProviders";
-import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
+import { SettingsFoldedText } from "./SettingsFold";
+import {
+  SettingResetButton,
+  SettingsPageContainer,
+  SettingsRow,
+  SettingsSection,
+} from "./settingsLayout";
+import { SettingsListRow } from "./SettingsListRow";
 import { AcpSessionManagementSection } from "./AcpSessionManagementSection";
 import {
   type CustomModelSave,
@@ -56,22 +57,10 @@ import {
   getProviderStatusKey,
   getProviderSummary,
   getProviderVersionLabel,
-  providerAuthLabel,
 } from "./providerStatus";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const ENVIRONMENT_VARIABLE_NAME_PATTERN = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
-
-function ProviderStatusDiagnostic({
-  detail,
-  children,
-}: {
-  detail: string | null;
-  children: ReactElement;
-}) {
-  if (!detail) return children;
-  return <SharedTooltipTrigger render={children} label={detail} />;
-}
 
 const ENVIRONMENT_VARIABLE_NAME_PLACEHOLDER = "VARIABLE_NAME";
 
@@ -249,66 +238,53 @@ export function ProviderEnvironmentSection(props: {
   return (
     <SettingsRow
       title={gt`Variables`}
-      description={gt`Only non-sensitive overrides are saved here. Set API keys in the server environment.`}
+      description={gt`Saved as plain text. Set API keys where z3code starts instead.`}
       control={
         <Button type="button" size="sm" variant="outline" onClick={addVariable}>
-          <PlusIcon className="size-3" />
+          <PlusIcon />
           <T>Add variable</T>
         </Button>
       }
     >
       {rows.length > 0 ? (
-        <div className="mt-3 min-w-0 space-y-2 pb-2">
+        <div className="mt-2 min-w-0 space-y-2 pb-1">
           {rows.map((variable, index) => {
-            const nameInput = (
-              <DraftInput
-                size="sm"
-                font="mono"
-                className="min-w-0 flex-1"
-                value={variable.name}
-                onCommit={(name) => updateVariable(variable.id, { name: name.trim() })}
-                placeholder={ENVIRONMENT_VARIABLE_NAME_PLACEHOLDER}
-                spellCheck={false}
-                aria-label={gt`Environment variable name ${{ number: index + 1 }}`}
-                aria-invalid={environmentRowBlocksPublish(variable) || undefined}
-              />
-            );
-            const removeButton = (
-              <Button
-                type="button"
-                size="icon-micro"
-                variant="ghost-destructive"
-                onClick={() => removeVariable(variable.id)}
-                aria-label={gt`Remove environment variable ${{ name: variable.name || index + 1 }}`}
-              >
-                <XIcon className="size-3" />
-              </Button>
-            );
             return (
-              <div
-                key={variable.id}
-                className="flex min-w-0 flex-col gap-1.5 rounded-lg border p-2"
-              >
-                <div className="flex min-w-0 items-center gap-1.5">
-                  {nameInput}
-                  {removeButton}
-                </div>
-                <div className="flex min-w-0 items-start gap-1.5">
-                  <DraftInput
-                    size="sm"
-                    font="mono"
-                    className="min-w-0 flex-1"
-                    disabled={isCredentialVariable(variable.name)}
-                    value={variable.value}
-                    onCommit={(value) => updateVariable(variable.id, { value })}
-                    autoComplete="off"
-                    placeholder={gt({
-                      context: "placeholder for an environment variable value",
-                    })`value`}
-                    spellCheck={false}
-                    aria-label={gt`Environment variable value ${{ number: index + 1 }}`}
-                  />
-                </div>
+              <div key={variable.id} className="flex min-w-0 items-center gap-2">
+                <DraftInput
+                  size="sm"
+                  font="mono"
+                  className="min-w-0 flex-1"
+                  value={variable.name}
+                  onCommit={(name) => updateVariable(variable.id, { name: name.trim() })}
+                  placeholder={ENVIRONMENT_VARIABLE_NAME_PLACEHOLDER}
+                  spellCheck={false}
+                  aria-label={gt`Environment variable name ${{ number: index + 1 }}`}
+                  aria-invalid={environmentRowBlocksPublish(variable) || undefined}
+                />
+                <DraftInput
+                  size="sm"
+                  font="mono"
+                  className="min-w-0 flex-1"
+                  disabled={isCredentialVariable(variable.name)}
+                  value={variable.value}
+                  onCommit={(value) => updateVariable(variable.id, { value })}
+                  autoComplete="off"
+                  placeholder={gt({
+                    context: "placeholder for an environment variable value",
+                  })`value`}
+                  spellCheck={false}
+                  aria-label={gt`Environment variable value ${{ number: index + 1 }}`}
+                />
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost-muted"
+                  onClick={() => removeVariable(variable.id)}
+                  aria-label={gt`Remove environment variable ${{ name: variable.name || index + 1 }}`}
+                >
+                  <XIcon />
+                </Button>
               </div>
             );
           })}
@@ -335,7 +311,7 @@ function ProjectOverrideInheritance({
     },
     {
       key: "device",
-      label: gt({ context: "settings layer" })`Device`,
+      label: gt({ context: "settings layer" })`Workstation`,
       enabled: deviceEnabled,
       effective: false,
     },
@@ -360,7 +336,7 @@ function ProjectOverrideInheritance({
           </>
         }
       >
-        <LayersIcon className="size-3 text-primary" />
+        <LayersIcon className="size-3" />
       </SharedTooltipTrigger>
       <PopoverPopup align="end" width="md" padding="none">
         <ol role="list" className="px-3 py-2.5 text-sm">
@@ -369,7 +345,7 @@ function ProjectOverrideInheritance({
               key={layer.key}
               className={cn(
                 "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-2 py-1",
-                layer.effective && "bg-foreground/[0.06]",
+                layer.effective && "bg-accent",
               )}
             >
               <span
@@ -390,7 +366,7 @@ function ProjectOverrideInheritance({
                   ? gt({ context: "setting state" })`On`
                   : gt({ context: "setting state" })`Off`}
                 {layer.effective ? (
-                  <CheckIcon aria-hidden className="size-3.5 shrink-0 text-primary" />
+                  <CheckIcon aria-hidden className="size-3.5 shrink-0" />
                 ) : (
                   <span aria-hidden className="size-3.5 shrink-0" />
                 )}
@@ -416,14 +392,15 @@ interface ProviderInstanceCardProps {
   readonly driverOption: ProviderClientDefinition | undefined;
   readonly liveProvider: ServerProvider | undefined;
   readonly mode: "list" | "editor";
-  readonly selected?: boolean | undefined;
-  readonly onSelect?: (() => void) | undefined;
+  readonly onOpen?: (() => void) | undefined;
+  readonly onBack: () => void;
   readonly readOnly?: boolean | undefined;
   readonly canWriteSettings?: boolean;
   readonly onUpdate: (nextInstance: ProviderInstanceConfig) => Promise<boolean>;
   readonly onDelete?: (() => void) | undefined;
-  readonly headerAction?: ReactNode | undefined;
-  readonly setup?: ReactNode;
+  readonly onReset?: (() => void) | undefined;
+  /** How to sign in from a terminal, for providers whose CLI has a command for it. */
+  readonly signInCommand?: string | undefined;
   readonly hiddenModels: ReadonlyArray<string>;
   readonly favoriteModels: ReadonlyArray<string>;
   readonly modelOrder: ReadonlyArray<string>;
@@ -483,14 +460,14 @@ export function ProviderInstanceCard({
   driverOption,
   liveProvider,
   mode,
-  selected = false,
-  onSelect,
+  onOpen,
+  onBack,
   readOnly = false,
   canWriteSettings = true,
   onUpdate,
   onDelete,
-  headerAction,
-  setup,
+  onReset,
+  signInCommand,
   hiddenModels,
   favoriteModels,
   modelOrder,
@@ -508,16 +485,12 @@ export function ProviderInstanceCard({
   const effectiveProvider = liveProvider && { ...liveProvider, enabled };
   const compatibility = enabled ? liveProvider?.compatibilityAdvisory : undefined;
   const statusKey = enabled ? getProviderStatusKey(effectiveProvider) : "disabled";
-  const statusStyle = PROVIDER_STATUS_STYLES[statusKey];
   const summary = enabled
     ? getProviderSummary(effectiveProvider, m)
     : { headline: gt({ context: "provider status" })`Disabled`, detail: null };
   const authEmail = liveProvider?.auth.email?.trim();
   const isAuthenticated = enabled && liveProvider?.auth.status === "authenticated";
-  const authLabel =
-    enabled && liveProvider?.auth.status === "authenticated"
-      ? (providerAuthLabel(liveProvider.auth, m) ?? null)
-      : null;
+  const needsAttention = statusKey === "warning" || statusKey === "error";
   const versionLabel = getProviderVersionLabel(liveProvider?.version);
   const displayName =
     instance.displayName?.trim() || driverOption?.label || String(instance.driver);
@@ -599,270 +572,175 @@ export function ProviderInstanceCard({
         : (rest as ProviderInstanceConfig),
     );
   };
-  const titleIconNode = (
+  const icon = (
     <ProviderInstanceIcon
       driverKind={driverKind ?? instance.driver}
       displayName={displayName}
       accentColor={accentColor}
       showBadge={Boolean(accentColor)}
       className="size-5"
-      iconClassName="size-4 text-foreground/80"
+      iconClassName="size-4 text-foreground"
       badgeClassName="right-[-0.125rem] bottom-[-0.125rem] h-3 min-w-3 px-0.5 text-5xs"
     />
   );
-
-  const titleTailNode = headerAction ? (
-    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">{headerAction}</span>
+  const statusDot = needsAttention ? (
+    <span
+      aria-hidden
+      className={cn("size-1.5 shrink-0 rounded-full", PROVIDER_STATUS_STYLES[statusKey].dot)}
+    />
   ) : null;
-
-  const versionCodeNode = versionLabel ? (
-    <code className="text-xs text-muted-foreground">{versionLabel}</code>
-  ) : null;
-
-  const statusDotNode =
-    statusKey === "warning" || statusKey === "error" ? (
-      <span className={cn("size-1.5 shrink-0 rounded-full", statusStyle.dot)} aria-hidden />
-    ) : null;
-  const needsAttention = statusKey === "warning" || statusKey === "error";
-  const hasCompatibilityWarning =
-    compatibility !== undefined &&
-    compatibility.status !== "supported" &&
-    compatibility.status !== "unknown";
-  const statusDiagnostic = hasCompatibilityWarning && needsAttention ? summary.detail : null;
-  const loginCommand = instance.driver === "antigravity" ? signInCommandOf(summary.detail) : null;
-  const inlineStatusDetail = hasCompatibilityWarning
-    ? compatibility?.status === "broken"
+  const compatibilityLabel =
+    compatibility?.status === "broken"
       ? gt`Incompatible`
       : compatibility?.status === "unsupported"
         ? gt`Unsupported`
-        : gt`Limited support`
-    : loginCommand
-      ? null
-      : summary.detail;
-  const editorStatusNode =
-    isAuthenticated && authEmail ? (
-      <>
-        {needsAttention ? statusDotNode : null}
-        <span className="min-w-0 max-w-full">
-          <T>
-            Authenticated as{" "}
-            <Var>
-              <ProviderAuthEmail email={authEmail} />
-            </Var>
-          </T>
-        </span>
-        {authLabel ? <span>· {authLabel}</span> : null}
-        {inlineStatusDetail ? (
-          <span className="min-w-0 [overflow-wrap:anywhere]">· {inlineStatusDetail}</span>
-        ) : null}
-      </>
-    ) : (
-      <>
-        {statusDotNode}
-        <span>{summary.headline}</span>
-        {inlineStatusDetail ? (
-          <span className="min-w-0 [overflow-wrap:anywhere]">· {inlineStatusDetail}</span>
-        ) : null}
-      </>
-    );
+        : compatibility?.status === "graceful"
+          ? gt`Limited support`
+          : null;
+
   if (mode === "list") {
     return (
-      <div
-        data-slot="settings-row"
-        className={cn(
-          "group relative flex min-h-18 items-center gap-3 px-3 py-3 transition-colors sm:px-4",
-          selected ? "bg-foreground/[0.06]" : "hover:bg-muted/25",
-        )}
-      >
-        <div
-          className={cn(
-            "pointer-events-none flex min-w-0 flex-1 items-start gap-3 rounded-md text-left transition-opacity",
-            !enabled && !selected && "opacity-60 group-hover:opacity-100",
-          )}
-        >
-          <button
-            type="button"
-            className="pointer-events-auto absolute inset-0 cursor-pointer rounded-md outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-            onClick={onSelect}
-            aria-label={gt`Select ${{ provider: displayName }}`}
-            aria-pressed={selected}
-          />
-          {titleIconNode}
-          <span className="min-w-0 flex-1">
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="truncate text-sm font-medium text-foreground">{displayName}</span>
-              {versionLabel ? (
-                <code className="max-w-24 shrink-0 truncate text-xs text-muted-foreground">
-                  {versionLabel}
-                </code>
-              ) : null}
-            </span>
-            <span className="mt-0.5 flex items-start gap-1.5 text-xs leading-normal text-muted-foreground">
-              {statusDotNode ? (
-                <span className="flex h-[1.45em] shrink-0 items-center">{statusDotNode}</span>
-              ) : null}
-              <ProviderStatusDiagnostic detail={statusDiagnostic}>
-                <span
-                  tabIndex={statusDiagnostic ? 0 : undefined}
-                  aria-live="polite"
-                  className="pointer-events-auto line-clamp-2 [overflow-wrap:anywhere]"
-                >
-                  {summary.headline}
-                  {needsAttention && inlineStatusDetail ? ` · ${inlineStatusDetail}` : null}
-                </span>
-              </ProviderStatusDiagnostic>
+      <SettingsListRow
+        icon={icon}
+        title={displayName}
+        dimmed={!enabled}
+        subtitle={
+          <span aria-live="polite" className="flex min-w-0 items-center gap-1.5">
+            {statusDot}
+            <span className="truncate">
+              {[summary.headline, compatibilityLabel, versionLabel].filter(Boolean).join(" · ")}
             </span>
           </span>
-        </div>
-        <span className="pointer-events-none relative flex h-5 shrink-0 items-center gap-1 *:pointer-events-auto">
-          {projectOverride?.value !== undefined ? (
-            <span className="flex items-center">
-              <ProjectOverrideInheritance
-                projectEnabled={projectOverride.value}
-                deviceEnabled={resolveProviderInstanceEnabled(instance)}
-              />
-              <SettingResetButton
-                ariaLabel={gt`Reset ${{ provider: displayName }} enablement to default`}
-                tooltip={gt`Reset to the device setting`}
-                disabled={readOnly || !canWriteSettings}
-                onClick={projectOverride.onReset}
-              />
-            </span>
-          ) : null}
-          <Switch
-            checked={enabled}
-            disabled={
-              instance.driver === "grok" ||
-              readOnly ||
-              (projectOverride !== undefined && !canWriteSettings)
-            }
-            onCheckedChange={(checked) => updateEnabled(Boolean(checked))}
-            aria-label={gt`Enable ${{ provider: displayName }}`}
-          />
-        </span>
-      </div>
+        }
+        onOpen={onOpen}
+      >
+        {projectOverride?.value !== undefined ? (
+          <>
+            <ProjectOverrideInheritance
+              projectEnabled={projectOverride.value}
+              deviceEnabled={resolveProviderInstanceEnabled(instance)}
+            />
+            <SettingResetButton
+              ariaLabel={gt`Reset ${{ provider: displayName }} enablement to default`}
+              tooltip={gt`Reset to the workstation setting`}
+              disabled={readOnly || !canWriteSettings}
+              onClick={projectOverride.onReset}
+            />
+          </>
+        ) : null}
+        <Switch
+          checked={enabled}
+          disabled={
+            instance.driver === "grok" ||
+            readOnly ||
+            (projectOverride !== undefined && !canWriteSettings)
+          }
+          onCheckedChange={(checked) => updateEnabled(Boolean(checked))}
+          aria-label={gt`Enable ${{ provider: displayName }}`}
+        />
+      </SettingsListRow>
     );
   }
 
-  const editorHeaderAction = (
-    <div className="flex shrink-0 items-center gap-1.5">
-      {driverOption?.badgeLabel ? (
-        <Badge variant="warning" size="sm" className="shrink-0">
-          {driverOption.badgeLabel}
-        </Badge>
-      ) : null}
-      {versionCodeNode}
-      <span
-        inert={readOnly}
-        aria-disabled={readOnly || undefined}
-        // Empty, it would still add a flex gap and pull the version off the column edge.
-        className={cn("inline-flex items-center gap-1 empty:hidden", readOnly && "opacity-50")}
-      >
-        {titleTailNode}
-        {onDelete ? (
-          <Button
-            type="button"
-            size="icon-xs"
-            variant="ghost-destructive"
-            disabled={readOnly}
-            onClick={onDelete}
-            aria-label={gt`Delete instance ${{ instanceId }}`}
-          >
-            <Trash2Icon />
-          </Button>
-        ) : null}
-      </span>
-    </div>
-  );
-
-  // Provider status gets its own row instead of hanging under the name field.
-  const statusContent = (
-    <>
-      <ProviderStatusDiagnostic detail={statusDiagnostic}>
-        <div
-          tabIndex={statusDiagnostic ? 0 : undefined}
-          className="flex min-w-0 flex-wrap items-baseline gap-x-1.5"
-        >
-          {editorStatusNode}
-        </div>
-      </ProviderStatusDiagnostic>
-      {loginCommand ? (
-        <SettingsRow
-          title={gt`Sign in`}
-          description={gt`Run this command in a terminal on this workstation.`}
-        >
-          <code className="block min-w-0 select-text whitespace-pre-wrap text-xs [overflow-wrap:anywhere]">
-            {loginCommand}
-          </code>
-        </SettingsRow>
-      ) : null}
-    </>
-  );
-
-  const runtimeFields = driverOption ? (
-    <ProviderSettingsForm
-      definition={driverOption}
-      value={instance.config}
-      idPrefix={`provider-instance-${instanceId}`}
-      variant="settings"
-      onChange={updateConfig}
-    />
-  ) : (
-    <SettingsRow
-      title={gt`Driver`}
-      description={
-        (instance.driver === "grok" ? liveProvider?.unavailableReason : undefined) ?? (
-          <span>
-            <T>
-              This instance uses{" "}
-              <code className="text-foreground">
-                <Var>{String(instance.driver)}</Var>
-              </code>
-              , which is not available in this build. Its configuration is preserved.
-            </T>
-          </span>
-        )
-      }
-    />
-  );
+  // The server writes its message in English, so it stays behind Details.
+  const serverMessage = enabled ? liveProvider?.message : undefined;
+  const loginCommand =
+    (instance.driver === "antigravity" ? signInCommandOf(serverMessage ?? null) : null) ??
+    (isAuthenticated ? null : signInCommand);
+  const readOnlySection = {
+    inert: readOnly,
+    "aria-disabled": readOnly || undefined,
+    ...(readOnly ? { className: "opacity-50 select-none" } : {}),
+  };
 
   return (
-    <>
-      <SettingsSection title={displayName} icon={titleIconNode} headerAction={editorHeaderAction}>
-        <SettingsRow title={gt`Status`} status={statusContent} />
+    <SettingsPageContainer
+      title={
+        <span className="flex min-w-0 items-center gap-2">
+          {icon}
+          <span className="truncate">{displayName}</span>
+        </span>
+      }
+      onBack={onBack}
+    >
+      <SettingsSection title={gt`Status`} hideTitle>
         <SettingsRow
-          title={gt`Display name`}
+          title={
+            <span className="flex min-w-0 items-center gap-1.5">
+              {statusDot}
+              {summary.headline}
+            </span>
+          }
+          description={
+            summary.detail === liveProvider?.message ? undefined : (summary.detail ?? undefined)
+          }
+          status={
+            <>
+              {isAuthenticated && authEmail ? <ProviderAuthEmail email={authEmail} /> : null}
+              {compatibilityLabel ? (
+                <div className="text-warning-foreground">{compatibilityLabel}</div>
+              ) : null}
+              {driverOption?.badgeLabel ? <div>{driverOption.badgeLabel}</div> : null}
+            </>
+          }
           control={
-            <div
-              inert={readOnly}
-              aria-disabled={readOnly || undefined}
-              className={cn(
-                "flex w-full min-w-0 items-center justify-end gap-2 @min-[32rem]/settings-row:w-auto",
-                readOnly && "opacity-50 select-none",
-              )}
-            >
-              <ProviderAccentColorPicker
-                layout="inline"
-                displayName={displayName}
-                value={accentColor}
-                onCommit={updateAccentColor}
-              />
-              <DraftInput
-                id={`provider-instance-${instanceId}-display-name`}
-                size="sm"
-                className="min-w-0 flex-1 @min-[32rem]/settings-row:w-56"
-                value={instance.displayName ?? ""}
-                onCommit={updateDisplayName}
-                placeholder={driverOption?.label ?? gt`Instance label`}
-                spellCheck={false}
-              />
-            </div>
+            versionLabel ? (
+              <code className="text-xs text-muted-foreground">{versionLabel}</code>
+            ) : null
+          }
+        >
+          {serverMessage ? (
+            <SettingsFoldedText summary={gt`Details`}>{serverMessage}</SettingsFoldedText>
+          ) : null}
+        </SettingsRow>
+        {loginCommand ? (
+          <SettingsRow
+            title={gt`Sign in`}
+            description={gt`Run this in a terminal on this workstation.`}
+          >
+            <code className="mt-2 block rounded-md bg-background px-3 py-2 font-mono text-xs wrap-anywhere whitespace-pre-wrap select-text">
+              {loginCommand}
+            </code>
+          </SettingsRow>
+        ) : null}
+      </SettingsSection>
+
+      <SettingsSection title={gt`General`} hideTitle {...readOnlySection}>
+        <SettingsRow
+          title={
+            <label htmlFor={`provider-instance-${instanceId}-display-name`}>
+              <T>Display name</T>
+            </label>
+          }
+          wide
+          control={
+            <DraftInput
+              id={`provider-instance-${instanceId}-display-name`}
+              size="sm"
+              className="w-full @min-[32rem]/settings-row:w-64"
+              value={instance.displayName ?? ""}
+              onCommit={updateDisplayName}
+              placeholder={driverOption?.label ?? gt`Instance label`}
+              spellCheck={false}
+            />
+          }
+        />
+        <SettingsRow
+          title={gt`Color`}
+          description={gt`Tells accounts of the same provider apart.`}
+          control={
+            <ProviderAccentColorPicker
+              layout="inline"
+              displayName={displayName}
+              value={accentColor}
+              onCommit={updateAccentColor}
+            />
           }
         />
         {readsUsage ? (
           <SettingsRow
             title={gt`Usage access`}
-            description={gt`Reads local conversation records for the Usage dashboard.`}
+            description={gt`Usage reads this provider's local conversation records.`}
             control={
               <Switch
                 checked={instance.usageAccess === "allowed"}
@@ -875,68 +753,107 @@ export function ProviderInstanceCard({
         ) : null}
       </SettingsSection>
 
-      {setup ? <SettingsSection title={gt`Setup`}>{setup}</SettingsSection> : null}
+      {driverOption !== undefined ? (
+        <SettingsSection title={gt`Models`}>
+          <ProviderModelsSection
+            canManageCustomModels={!readOnly}
+            canWritePreferences={canWriteSettings}
+            instanceId={instanceId}
+            driverKind={driverKind}
+            models={modelsForDisplay}
+            customModels={customModels}
+            hiddenModels={hiddenModels}
+            favoriteModels={favoriteModels}
+            modelOrder={modelOrder}
+            onChange={updateCustomModels}
+            onHiddenModelsChange={onHiddenModelsChange}
+            onFavoriteModelsChange={onFavoriteModelsChange}
+            onToggleFavorite={onToggleFavorite}
+            onModelOrderChange={onModelOrderChange}
+          />
+        </SettingsSection>
+      ) : null}
 
-      {!driverOption || deriveProviderSettingsFields(driverOption, undefined, m).length > 0 ? (
-        <SettingsSection
-          title={gt`Runtime`}
-          inert={readOnly}
-          aria-disabled={readOnly || undefined}
-          className={readOnly ? "opacity-50 select-none" : undefined}
-        >
-          {runtimeFields}
+      {environmentId !== undefined && liveProvider?.driver === "acpRegistry" ? (
+        <SettingsSection title={gt`Conversations`} hideTitle>
+          <AcpSessionManagementSection
+            environmentId={environmentId}
+            instanceId={instanceId}
+            provider={liveProvider}
+            projects={acpProjects}
+            readOnly={readOnly}
+          />
         </SettingsSection>
       ) : null}
 
       <SettingsSection
-        title={gt`Environment`}
-        inert={readOnly}
-        aria-disabled={readOnly || undefined}
-        className={readOnly ? "opacity-50 select-none" : undefined}
+        title={gt({ context: "settings of the provider's command line program" })`Program`}
+        {...readOnlySection}
       >
+        {driverOption ? (
+          <ProviderSettingsForm
+            definition={driverOption}
+            value={instance.config}
+            idPrefix={`provider-instance-${instanceId}`}
+            variant="settings"
+            onChange={updateConfig}
+          />
+        ) : (
+          <SettingsRow
+            title={gt`Unknown provider`}
+            description={
+              (instance.driver === "grok" ? liveProvider?.unavailableReason : undefined) ?? (
+                <T>
+                  This version of z3code does not support{" "}
+                  <code className="text-foreground">
+                    <Var>{String(instance.driver)}</Var>
+                  </code>
+                  . Its settings are kept.
+                </T>
+              )
+            }
+          />
+        )}
         <ProviderEnvironmentSection
           environment={instance.environment ?? []}
           onChange={updateEnvironment}
         />
       </SettingsSection>
-      {environmentId !== undefined && liveProvider?.driver === "acpRegistry" ? (
-        <AcpSessionManagementSection
-          environmentId={environmentId}
-          instanceId={instanceId}
-          provider={liveProvider}
-          projects={acpProjects}
-          readOnly={readOnly}
-        />
-      ) : null}
 
-      {driverOption !== undefined ? (
-        <SettingsSection title={gt`Models`}>
-          <div className="px-3 py-3 sm:px-4">
-            <p className="mb-3 text-xs text-muted-foreground">
-              <T>
-                Model preferences and custom models are saved on the selected environment and shared
-                across connected devices.
-              </T>
-            </p>
-            <ProviderModelsSection
-              canManageCustomModels={!readOnly}
-              canWritePreferences={canWriteSettings}
-              instanceId={instanceId}
-              driverKind={driverKind}
-              models={modelsForDisplay}
-              customModels={customModels}
-              hiddenModels={hiddenModels}
-              favoriteModels={favoriteModels}
-              modelOrder={modelOrder}
-              onChange={updateCustomModels}
-              onHiddenModelsChange={onHiddenModelsChange}
-              onFavoriteModelsChange={onFavoriteModelsChange}
-              onToggleFavorite={onToggleFavorite}
-              onModelOrderChange={onModelOrderChange}
+      {(onReset || onDelete) && !readOnly ? (
+        <SettingsSection title={gt`Remove`} hideTitle>
+          {onReset ? (
+            <SettingsRow
+              title={gt`Reset to defaults`}
+              control={
+                <Button
+                  size="sm"
+                  variant="outline"
+                  aria-label={gt`Reset ${{ provider: driverOption?.label ?? String(instance.driver) }} provider settings to default`}
+                  onClick={onReset}
+                >
+                  <T context="button, opens a confirmation">Reset…</T>
+                </Button>
+              }
             />
-          </div>
+          ) : null}
+          {onDelete ? (
+            <SettingsRow
+              title={gt`Remove this provider`}
+              control={
+                <Button
+                  size="sm"
+                  variant="destructive-outline"
+                  aria-label={gt`Delete instance ${{ instanceId }}`}
+                  onClick={onDelete}
+                >
+                  <T context="button, opens a confirmation">Remove…</T>
+                </Button>
+              }
+            />
+          ) : null}
         </SettingsSection>
       ) : null}
-    </>
+    </SettingsPageContainer>
   );
 }

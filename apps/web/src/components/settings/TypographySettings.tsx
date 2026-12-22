@@ -27,7 +27,7 @@ import {
   resolveTerminalFontSizePreference,
   TYPOGRAPHY_ADVANCED_STORAGE_KEY,
 } from "../../appearanceFonts";
-import { AdvancedSettings } from "./AdvancedSettings";
+import { SettingsFold } from "./SettingsFold";
 import { CodeFontPreview, PromptFontPreview, TerminalFontPreview } from "./SettingsFontPreviews";
 import { discoverInstalledFonts, FontFamilyPicker, useFontEnumeration } from "./FontFamilyPicker";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -78,7 +78,7 @@ function InterfaceFontRow({ preview }: { preview?: ReactNode }) {
     <FontFamilySettingsRow
       {...searchableSetting("interface-font")}
       resetLabel={gt`Reset interface font to default`}
-      description={gt`Everything outside code blocks and the terminal.`}
+      description={gt`Everything except code and the terminal.`}
       defaultFamily={defaults.sans}
       defaultValue={DEFAULT_UNIFIED_SETTINGS.fontFamilySans}
       value={settings.fontFamilySans}
@@ -112,7 +112,7 @@ function PromptFontRow() {
     <FontFamilySettingsRow
       {...searchableSetting("prompt-font")}
       resetLabel={gt`Reset prompt font to default`}
-      description={gt`Only the box you write prompts in. Mono works well here.`}
+      description={gt`The box you write prompts in.`}
       defaultFamily={defaults.interfaceFamily}
       defaultValue={DEFAULT_UNIFIED_SETTINGS.fontFamilyComposer}
       value={settings.fontFamilyComposer}
@@ -192,7 +192,7 @@ function TerminalFontRow() {
     <FontFamilySettingsRow
       {...searchableSetting("terminal-font")}
       resetLabel={gt`Reset terminal font to default`}
-      description={gt`Terminal output, independent from code blocks and file previews.`}
+      description={undefined}
       defaultFamily={defaults.code}
       defaultValue={DEFAULT_UNIFIED_SETTINGS.fontFamilyTerminal}
       value={settings.fontFamilyTerminal}
@@ -235,7 +235,7 @@ function FontSmoothingRow() {
   return (
     <SettingsRow
       {...searchableSetting("font-smoothing")}
-      description={gt`Use thinner grayscale text smoothing instead of the macOS default.`}
+      description={gt`Thinner text than the macOS default.`}
       resetAction={
         settings.fontSmoothing !== DEFAULT_UNIFIED_SETTINGS.fontSmoothing ? (
           <SettingResetButton
@@ -265,7 +265,7 @@ function WordWrapRow() {
   return (
     <SettingsRow
       {...searchableSetting("word-wrap")}
-      description={gt`Wrap long lines in code blocks and file previews by default.`}
+      description={gt`In code blocks and file previews.`}
       resetAction={
         settings.wordWrap !== DEFAULT_UNIFIED_SETTINGS.wordWrap ? (
           <SettingResetButton
@@ -308,7 +308,7 @@ function SeparateFontsRow({
   return (
     <SettingsRow
       {...searchableSetting("separate-fonts")}
-      description={gt`Set the prompt, code, and terminal fonts separately instead of one monospace font.`}
+      description={gt`Choose the prompt, code and terminal fonts one by one.`}
       control={
         <Switch
           checked={checked}
@@ -374,12 +374,12 @@ export function TypographySection() {
     <SettingsSection id="typography" title={gt`Typography`}>
       {showAdvanced ? <FontSettingsGroup /> : <SimpleFontRows />}
       <WordWrapRow />
-      <AdvancedSettings
+      <SettingsFold
         targetIds={[searchableSetting("separate-fonts").id, searchableSetting("font-smoothing").id]}
       >
         <SeparateFontsRow checked={showAdvanced} onCheckedChange={setAdvanced} />
         <FontSmoothingRow />
-      </AdvancedSettings>
+      </SettingsFold>
     </SettingsSection>
   );
 }
@@ -401,7 +401,7 @@ function FontFamilySettingsRow({
   id?: string;
   title: string;
   resetLabel: string;
-  description: string;
+  description?: string | undefined;
   defaultFamily: string;
   defaultValue: string;
   preview?: ReactNode;
@@ -538,8 +538,10 @@ function FontFamilySettingsRow({
       />
     );
   const control = (
-    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto @min-[32rem]/settings-row:flex-nowrap">
-      <div className="min-w-36 flex-1 sm:w-44 sm:flex-none">{familyControl}</div>
+    <div className="flex w-full items-center gap-2 @min-[32rem]/settings-row:w-auto">
+      <div className="min-w-0 flex-1 @min-[32rem]/settings-row:w-48 @min-[32rem]/settings-row:flex-none">
+        {familyControl}
+      </div>
       <Select
         value={String(size.value)}
         onValueChange={(next) => {
@@ -570,6 +572,7 @@ function FontFamilySettingsRow({
       {...(id !== undefined ? { id } : {})}
       title={title}
       description={description}
+      wide
       resetAction={resetAction}
       control={control}
     >

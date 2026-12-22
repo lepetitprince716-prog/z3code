@@ -27,7 +27,8 @@ export function BranchNamingSettings() {
       serverScoped
       settingKeys={["branchNamePrefix"]}
       {...searchableSetting("worktree-branch-naming")}
-      description={gt`New worktrees use this prefix followed by eight random hexadecimal characters, such as z3code/4a1b2c3d. Leave empty for no prefix.`}
+      description={gt`New worktrees get a branch like z3code/4a1b2c3d.`}
+      wide
       resetAction={
         prefixMixed || settings.branchNamePrefix !== DEFAULT_SERVER_SETTINGS.branchNamePrefix ? (
           <SettingResetButton
@@ -42,6 +43,8 @@ export function BranchNamingSettings() {
         <Input
           key={`${scopeKey}:${prefixMixed}:${settings.branchNamePrefix}`}
           aria-label={gt`Branch prefix`}
+          className="w-full @min-[32rem]/settings-row:w-64"
+          size="sm"
           autoCapitalize="none"
           spellCheck={false}
           onChange={() => {

@@ -966,7 +966,7 @@ function DiagnosticsSettingsBody() {
   }
 
   return (
-    <SettingsPageContainer width="expanded" className="gap-10">
+    <SettingsPageContainer className="gap-10">
       <ResourceTelemetryDiagnostics environmentId={environmentId} />
 
       <SettingsSection

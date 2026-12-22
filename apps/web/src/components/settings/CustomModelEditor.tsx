@@ -4,7 +4,6 @@ import { useState, type SetStateAction } from "react";
 import type { ProviderDriverKind, ServerProviderModel } from "@t3tools/contracts";
 import type { CustomModelDefinition } from "@t3tools/shared/model";
 
-import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -166,7 +165,7 @@ export function CustomModelEditor({
         className="min-w-0 flex-1"
         aria-label={gt`Choice label`}
       />
-      <label className="flex shrink-0 items-center gap-1.5 text-2xs text-muted-foreground">
+      <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
         <Switch
           size="sm"
           checked={choice.isDefault}
@@ -193,12 +192,9 @@ export function CustomModelEditor({
   );
 
   const renderDescriptor = (descriptor: EditorDescriptor, index: number) => (
-    <div
-      key={descriptor.key}
-      className="flex flex-col gap-2 rounded-md border border-border/60 bg-background/40 p-2.5"
-    >
+    <div key={descriptor.key} className="flex flex-col gap-2 rounded-md bg-muted p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="w-14 shrink-0 text-2xs text-muted-foreground">
+        <span className="w-14 shrink-0 text-xs text-muted-foreground">
           {gt`Option ${{ number: index + 1 }}`}
         </span>
         {presets.length > 0 ? (
@@ -278,13 +274,13 @@ export function CustomModelEditor({
         </Button>
       </div>
       {descriptor.type === "select" ? (
-        <div className="flex flex-col gap-1.5 pl-16">
+        <div className="flex flex-col gap-1.5 ps-4">
           {descriptor.choices.map((choice) => renderChoice(descriptor, choice))}
           <Button
             type="button"
             size="xs"
             variant="ghost-muted"
-            className="-ml-2 self-start"
+            className="self-start"
             onClick={() =>
               updateDescriptor(descriptor.key, {
                 choices: [...descriptor.choices, emptyEditorChoice()],
@@ -301,7 +297,7 @@ export function CustomModelEditor({
 
   return (
     <div
-      className="mx-2 mt-1 mb-2 flex flex-col gap-3 rounded-md border border-border bg-muted/20 p-3"
+      className="mt-1 mb-2 flex flex-col gap-3 rounded-lg bg-background p-3"
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing || event.keyCode === 229) return;
         if (event.key === "Escape") {
@@ -358,7 +354,7 @@ export function CustomModelEditor({
           ) : null}
         </div>
         {draft.descriptors.length === 0 ? (
-          <p className="text-xs text-muted-foreground/70">
+          <p className="text-xs text-muted-foreground">
             <T>No custom options. The composer uses the provider's default options.</T>
           </p>
         ) : null}
@@ -374,7 +370,6 @@ export function CustomModelEditor({
                 type="button"
                 size="xs"
                 variant="ghost-muted"
-                className={cn("-ml-2 first:ml-0")}
                 onClick={() => addDescriptor(descriptorFromPreset(preset))}
               >
                 <PlusIcon className="size-3" />

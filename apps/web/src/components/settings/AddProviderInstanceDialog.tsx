@@ -32,7 +32,6 @@ import { normalizeProviderAccentColor } from "../../providerInstances";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
-import { Badge } from "../ui/badge";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Input } from "../ui/input";
 import { RadioGroup } from "../ui/radio-group";
@@ -105,7 +104,7 @@ function ProviderOptionGrid({
         <RadioPrimitive.Root
           key={option.driverKind}
           value={option.driverKind}
-          className="relative flex cursor-pointer items-center gap-3 rounded-lg bg-card px-3 py-3 text-left text-muted-foreground outline-none ring-1 ring-black/5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-checked:bg-primary/8 data-checked:text-foreground data-checked:ring-2 data-checked:ring-inset data-checked:ring-primary data-checked:hover:bg-primary/8 dark:bg-white/3 dark:ring-white/5 dark:hover:bg-white/5 dark:data-checked:bg-primary/15 dark:data-checked:ring-primary dark:data-checked:hover:bg-primary/15"
+          className="relative flex min-h-11 cursor-pointer items-center gap-3 rounded-lg bg-muted px-3 py-2 text-left outline-none transition-colors duration-120 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-checked:bg-accent"
         >
           <ProviderInstanceIcon
             driverKind={option.driverKind}
@@ -116,15 +115,13 @@ function ProviderOptionGrid({
             {option.label}
           </span>
           <RadioPrimitive.Indicator
-            className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
+            className="grid shrink-0 place-items-center text-foreground"
             aria-hidden
           >
-            <CheckIcon className="size-3.5 shrink-0" />
+            <CheckIcon className="size-4 shrink-0" />
           </RadioPrimitive.Indicator>
           {option.badgeLabel ? (
-            <Badge variant="warning" size="sm">
-              {option.badgeLabel}
-            </Badge>
+            <span className="shrink-0 text-xs text-muted-foreground">{option.badgeLabel}</span>
           ) : null}
         </RadioPrimitive.Root>
       ))}
@@ -329,7 +326,7 @@ export function AddProviderInstanceDialog({
           title={gt`Add provider`}
           description={
             <T>
-              Add an account or configure a provider on <Var>{environmentLabel}</Var>.
+              On <Var>{environmentLabel}</Var>
             </T>
           }
         >
@@ -393,7 +390,7 @@ export function AddProviderInstanceDialog({
                               {isCursor ? CURSOR : gt`Local ACP command`}
                             </h3>
                             <p className="mt-0.5 text-xs text-muted-foreground">
-                              {gt`Run an installed ACP executable on ${{ environment: environmentLabel }}.`}
+                              {gt`Runs a program already installed on ${{ environment: environmentLabel }}.`}
                             </p>
                           </div>
                           {isCursor ? (
@@ -406,7 +403,7 @@ export function AddProviderInstanceDialog({
                             </Button>
                           ) : null}
                         </div>
-                        <SettingsGroup variant="plain">
+                        <SettingsGroup>
                           <ProviderSettingsForm
                             definition={driverOption}
                             value={configDraft}
@@ -425,7 +422,7 @@ export function AddProviderInstanceDialog({
                           />
                         </SettingsGroup>
                         {hasAttemptedSubmit && acpSelectionError ? (
-                          <p className="text-2xs text-destructive">{acpSelectionError}</p>
+                          <p className="text-xs text-destructive">{acpSelectionError}</p>
                         ) : null}
                       </div>
                     ) : (
@@ -438,24 +435,19 @@ export function AddProviderInstanceDialog({
               </Collapsible>
             ) : null}
 
-            <SettingsGroup variant="plain" className={cn(wizardStep !== identityStep && "hidden")}>
+            <SettingsGroup className={cn(wizardStep !== identityStep && "hidden")}>
               <SettingsRow
+                wide
                 title={
                   <label htmlFor="add-provider-label">
                     {gt({ context: "noun, display name" })`Label`}
                   </label>
                 }
-                description={
-                  <span id="add-provider-label-description">
-                    <T>Shown in the provider list.</T>
-                  </span>
-                }
                 control={
                   <Input
                     id="add-provider-label"
-                    aria-describedby="add-provider-label-description"
                     size="sm"
-                    className="w-full @min-[32rem]/settings-row:w-56"
+                    className="w-full @min-[32rem]/settings-row:w-64"
                     placeholder={gt`e.g. Work`}
                     value={label}
                     onChange={(event) => setIdentityDraft({ label: event.target.value })}
@@ -464,6 +456,7 @@ export function AddProviderInstanceDialog({
                 }
               />
               <SettingsRow
+                wide
                 title={
                   <label htmlFor="add-provider-instance-id">
                     <T>Instance ID</T>
@@ -494,7 +487,7 @@ export function AddProviderInstanceDialog({
                         : "add-provider-instance-id-description"
                     }
                     size="sm"
-                    className="w-full @min-[32rem]/settings-row:w-56"
+                    className="w-full @min-[32rem]/settings-row:w-64"
                     placeholder={`${driver}_work`}
                     value={instanceId}
                     onChange={(event) => {
@@ -506,8 +499,8 @@ export function AddProviderInstanceDialog({
                 }
               />
               <SettingsRow
-                title={gt`Accent color`}
-                description={gt`Optional marker shown in the picker.`}
+                title={gt`Color`}
+                description={gt`Tells accounts of the same provider apart.`}
                 control={
                   <ProviderAccentColorPicker
                     displayName={label || providerLabel}
@@ -520,7 +513,7 @@ export function AddProviderInstanceDialog({
             </SettingsGroup>
 
             {!isAcpRegistry && driverSettingsFields.length > 0 ? (
-              <SettingsGroup variant="plain" className={cn(wizardStep !== 2 && "hidden")}>
+              <SettingsGroup className={cn(wizardStep !== 2 && "hidden")}>
                 <ProviderSettingsForm
                   definition={driverOption}
                   value={configDraft}
@@ -530,11 +523,9 @@ export function AddProviderInstanceDialog({
                 />
               </SettingsGroup>
             ) : !isAcpRegistry && wizardStep === 2 ? (
-              <div className="grid gap-2">
-                <p className="text-sm text-muted-foreground">
-                  <T>This driver has no required configuration. You can add the instance now.</T>
-                </p>
-              </div>
+              <p className="text-sm text-muted-foreground">
+                <T>This provider needs no configuration. You can add it now.</T>
+              </p>
             ) : null}
           </WizardPanel>
 
@@ -563,7 +554,7 @@ export function AddProviderInstanceDialog({
                 disabled={isSaving || !canManageProviders}
                 onClick={() => void handleSave()}
               >
-                {isSaving ? gt`Adding...` : gt`Add instance`}
+                {isSaving ? gt`Adding…` : gt`Add instance`}
               </Button>
             )}
           </WizardFooter>

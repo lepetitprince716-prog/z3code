@@ -1,10 +1,10 @@
 import { type ThinkingTranslationMode, thinkingTranslationGenerator } from "@t3tools/contracts";
-import { DEFAULT_UNIFIED_SETTINGS } from "@t3tools/contracts/settings";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
 
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { SettingsRow, SettingResetButton } from "./settingsLayout";
+import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
+import { SettingsSelect } from "./SettingsSelect";
+import { useSettingReset } from "./useSettingReset";
 import {
   useScopedSettings,
   useScopedSettingsMixed,
@@ -37,6 +37,7 @@ export function ThinkingTranslationSettings() {
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
+  const reset = useSettingReset();
   const mixed = useScopedSettingsMixed(["thinkingTranslation"]);
   const needsEndpoint =
     settings.thinkingTranslation !== "off" && thinkingTranslationGenerator(settings) === undefined;
@@ -56,39 +57,14 @@ export function ThinkingTranslationSettings() {
           ? gt`Translation uses the text generation model, which has to be a text generator from Providers.`
           : undefined
       }
-      resetAction={
-        settings.thinkingTranslation !== DEFAULT_UNIFIED_SETTINGS.thinkingTranslation ? (
-          <SettingResetButton
-            ariaLabel={gt`Reset thinking translation to default`}
-            onClick={() =>
-              updateSettings({ thinkingTranslation: DEFAULT_UNIFIED_SETTINGS.thinkingTranslation })
-            }
-          />
-        ) : null
-      }
+      resetAction={reset("thinkingTranslation", gt`Reset thinking translation to default`)}
       control={
-        <Select
+        <SettingsSelect
+          label={gt`Thinking translation`}
           value={mixed ? null : settings.thinkingTranslation}
-          onValueChange={(value) => {
-            const mode = MODES.find((candidate) => candidate === value);
-            if (mode) updateSettings({ thinkingTranslation: mode });
-          }}
-        >
-          <SelectTrigger size="sm" className="w-full sm:w-56" aria-label={gt`Thinking translation`}>
-            <SelectValue>
-              {(value: ThinkingTranslationMode | null) =>
-                value === null ? gt`Mixed` : messages(MODE_LABELS[value])
-              }
-            </SelectValue>
-          </SelectTrigger>
-          <SelectPopup align="end" alignItemWithTrigger={false}>
-            {MODES.map((mode) => (
-              <SelectItem key={mode} hideIndicator value={mode}>
-                {messages(MODE_LABELS[mode])}
-              </SelectItem>
-            ))}
-          </SelectPopup>
-        </Select>
+          options={MODES.map((value) => ({ value, label: messages(MODE_LABELS[value]) }))}
+          onChange={(thinkingTranslation) => updateSettings({ thinkingTranslation })}
+        />
       }
     />
   );

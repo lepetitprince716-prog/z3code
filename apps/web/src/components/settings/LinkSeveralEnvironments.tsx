@@ -49,7 +49,7 @@ export function LinkSeveralEnvironmentsAction({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button size="xs" variant="outline" onClick={() => setOpen(true)}>
+      <Button size="sm" variant="ghost-muted" onClick={() => setOpen(true)}>
         <T>Link several…</T>
       </Button>
       <LinkSeveralEnvironmentsDialog
@@ -212,14 +212,14 @@ export function LinkSeveralEnvironmentsDialog({
         <DialogHeader>
           <DialogTitle>
             {sourceLabel === undefined
-              ? gt`Link several environments`
-              : gt`Link several machines from ${{ source: sourceLabel }}`}
+              ? gt`Link several workstations`
+              : gt`Link several workstations from ${{ source: sourceLabel }}`}
           </DialogTitle>
           <DialogDescription>
             <T>
-              Agents here can then launch, message and wait on threads on each machine you pick.
-              Each appears under Authorized clients in that machine's Sharing & access, where it can
-              be revoked.
+              Agents here can then launch, message and wait on threads on each workstation you pick.
+              Each appears under Authorized clients in that workstation's Sharing & access, where it
+              can be revoked.
             </T>
           </DialogDescription>
         </DialogHeader>
@@ -235,20 +235,20 @@ export function LinkSeveralEnvironmentsDialog({
             {candidates.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {presetOnly ? (
-                  <T>This app is not connected to any of the machines you picked.</T>
+                  <T>This app is not connected to any of the workstations you picked.</T>
                 ) : (
-                  <T>This app knows no other machines. Add them under Environments first.</T>
+                  <T>This app knows no other machines. Add them under Workstations first.</T>
                 )}
               </p>
             ) : (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-medium text-foreground">
-                    <T>Machines</T>
+                    <T>Workstations</T>
                   </span>
                   <Button
                     type="button"
-                    size="xs"
+                    size="sm"
                     variant="ghost-muted"
                     disabled={busy || selectable.length === 0}
                     onClick={() =>
@@ -270,15 +270,15 @@ export function LinkSeveralEnvironmentsDialog({
                     className="flex items-center justify-between gap-2 text-xs text-muted-foreground"
                   >
                     {linksState === "loading" ? (
-                      <T>Checking which machines are already linked…</T>
+                      <T>Checking which workstations are already linked…</T>
                     ) : (
                       <>
                         <span className="text-destructive">
-                          {gt`Could not check which machines are already linked, so none can be picked: ${{ error: links.error ?? "" }}`}
+                          {gt`Could not check which workstations are already linked, so none can be picked: ${{ error: links.error ?? "" }}`}
                         </span>
                         <Button
                           type="button"
-                          size="xs"
+                          size="sm"
                           variant="outline"
                           disabled={links.isPending}
                           onClick={links.refresh}
@@ -289,7 +289,7 @@ export function LinkSeveralEnvironmentsDialog({
                     )}
                   </div>
                 )}
-                <ul className="max-h-72 divide-y overflow-y-auto rounded-lg border">
+                <ul className="max-h-72 overflow-y-auto rounded-lg bg-muted p-1">
                   {candidates.map(({ machine, blocked }) => {
                     const id = machine.environmentId;
                     const outcome = outcomes.get(id);
@@ -362,8 +362,8 @@ export function LinkSeveralEnvironmentsDialog({
                 {gt`${plural(
                   { count: unlisted },
                   {
-                    one: part`${n} machine needs a pairing code, so it is not listed.`,
-                    other: part`${n} machines need a pairing code, so they are not listed.`,
+                    one: part`${n} workstation needs a pairing code, so it is not listed.`,
+                    other: part`${n} workstations need a pairing code, so they are not listed.`,
                   },
                 )}`}
               </p>
@@ -374,8 +374,8 @@ export function LinkSeveralEnvironmentsDialog({
                   ? gt`${plural(
                       { linked: summary.linked },
                       {
-                        one: part`Linked ${n} machine.`,
-                        other: part`Linked ${n} machines.`,
+                        one: part`Linked ${n} workstation.`,
+                        other: part`Linked ${n} workstations.`,
                       },
                     )}`
                   : gt`Linked ${{ linked: summary.linked }} of ${{ total: outcomes.size }}. The ones that failed stay selected, so you can try them again.`}
@@ -383,8 +383,8 @@ export function LinkSeveralEnvironmentsDialog({
                   ? ` ${gt`${plural(
                       { count: backFailed },
                       {
-                        one: part`${n} machine could not link back.`,
-                        other: part`${n} machines could not link back.`,
+                        one: part`${n} workstation could not link back.`,
+                        other: part`${n} workstations could not link back.`,
                       },
                     )}`}`
                   : null}
@@ -400,7 +400,7 @@ export function LinkSeveralEnvironmentsDialog({
                 />
                 <span className="min-w-0 space-y-0.5">
                   <span className="block font-medium text-foreground">
-                    {gt`Also link each machine back to ${{ source: sourceLabel }}`}
+                    {gt`Also link each workstation back to ${{ source: sourceLabel }}`}
                   </span>
                   <span className="block text-xs text-muted-foreground">
                     {gt`Agents there can then work on ${{ source: sourceLabel }} too.`}
@@ -408,8 +408,8 @@ export function LinkSeveralEnvironmentsDialog({
                       ? ` ${gt`${plural(
                           { count: oneWayOnly },
                           {
-                            one: part`${n} machine stays one-way.`,
-                            other: part`${n} machines stay one-way.`,
+                            one: part`${n} workstation stays one-way.`,
+                            other: part`${n} workstations stay one-way.`,
                           },
                         )}`}`
                       : null}
@@ -430,8 +430,8 @@ export function LinkSeveralEnvironmentsDialog({
                 : gt`${plural(
                     { count: chosen.length },
                     {
-                      one: part`Link ${n} machine`,
-                      other: part`Link ${n} machines`,
+                      one: part`Link ${n} workstation`,
+                      other: part`Link ${n} workstations`,
                     },
                   )}`}
             </Button>

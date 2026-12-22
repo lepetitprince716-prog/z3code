@@ -8,8 +8,7 @@ import {
 } from "@t3tools/client-runtime/connection";
 
 import { AsyncResult } from "effect/reactivity";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
-import { ChevronRightIcon } from "lucide-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 
 import { APP_VERSION } from "~/branding";
 import { environmentCatalog } from "~/connection/catalog";
@@ -76,51 +75,24 @@ function RetryCountdownTicker({ retryAt }: { readonly retryAt: number }) {
   return <>{seconds > 0 ? gt`retrying in ${{ seconds }}s` : gt`retrying`}</>;
 }
 
-/** The collapsed failure: the full headline, then the retry state and a Details toggle. */
+/** What failed, and when it is tried again. */
 export function ConnectionDiagnosisSummary({
   diagnosis,
   retryAt,
-  attempt,
-  expanded,
-  onToggle,
 }: {
   readonly diagnosis: ConnectionDiagnosis;
   readonly retryAt: number | null;
-  readonly attempt: number;
-  readonly expanded: boolean;
-  readonly onToggle: () => void;
 }) {
   return (
-    <div className="text-xs">
-      <p className="text-destructive">{diagnosis.headline}</p>
-      <p className="flex flex-wrap items-center gap-1 text-muted-foreground">
-        {retryAt !== null ? <RetryCountdown retryAt={retryAt} /> : null}
-        {retryAt !== null && attempt > 0 ? <span aria-hidden>·</span> : null}
-        {attempt > 0 ? (
-          <span>
-            <T>
-              attempt <Var>{attempt}</Var>
-            </T>
-          </span>
-        ) : null}
-        {retryAt !== null || attempt > 0 ? <span aria-hidden>·</span> : null}
-        <button
-          type="button"
-          aria-expanded={expanded}
-          onClick={onToggle}
-          className="inline-flex items-center gap-0.5 rounded-sm outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
-        >
-          <T>Details</T>
-          <ChevronRightIcon
-            aria-hidden
-            className={cn(
-              "size-3 transition-transform duration-150 motion-reduce:transition-none",
-              expanded && "rotate-90",
-            )}
-          />
-        </button>
-      </p>
-    </div>
+    <>
+      <span className="text-destructive">{diagnosis.headline}</span>
+      {retryAt !== null ? (
+        <span className="tabular-nums">
+          {" · "}
+          <RetryCountdown retryAt={retryAt} />
+        </span>
+      ) : null}
+    </>
   );
 }
 
@@ -139,7 +111,7 @@ export function ConnectionDiagnosisPanel({
   const { copyToClipboard } = useCopyToClipboard({
     target: {
       target: "connection diagnostics",
-      unavailableMessage: msg("Clipboard API is unavailable while copying connection diagnostics."),
+      unavailableMessage: msg("Your browser blocked clipboard access."),
       failureMessage: msg("Failed to copy connection diagnostics to the clipboard."),
     },
     onError: (error) =>
@@ -152,7 +124,7 @@ export function ConnectionDiagnosisPanel({
       ),
   });
   return (
-    <div className="mt-2 grid gap-3 border-t border-border/50 pt-2 text-xs">
+    <div className="grid gap-3 text-xs">
       <ol className="grid gap-0.5">
         {diagnosis.hops.map((hop) => (
           <li
@@ -180,21 +152,21 @@ export function ConnectionDiagnosisPanel({
           ))}
         </ol>
       </div>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 font-mono text-muted-foreground">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-muted-foreground">
         {diagnosis.facts.map(([label, value]) => (
           <div key={label} className="contents">
             <dt>{label}</dt>
-            <dd className="break-all text-foreground">{value}</dd>
+            <dd className="break-all text-foreground select-text">{value}</dd>
           </div>
         ))}
       </dl>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" size="xs" variant="outline" onClick={onRetry}>
+        <Button type="button" size="sm" variant="outline" onClick={onRetry}>
           <T>Retry now</T>
         </Button>
         <Button
           type="button"
-          size="xs"
+          size="sm"
           variant="outline"
           onClick={() => {
             const text = connectionDiagnosisText(hostLabel, diagnosis);

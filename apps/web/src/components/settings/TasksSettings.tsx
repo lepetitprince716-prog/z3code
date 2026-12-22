@@ -1,9 +1,12 @@
 import { DEFAULT_TASK_ACTOR_TEMPLATE, type TaskSettings } from "@t3tools/contracts";
 import { resolvePastedPath } from "@t3tools/shared/path";
-import { useGT } from "gt-react";
+import { T, useGT } from "gt-react";
 import { useRef } from "react";
 
+import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import { SettingsEmpty } from "./SettingsEmpty";
+import { SettingsGroup } from "./SettingsGroup";
 import { useSettingsScope } from "./SettingsScopeContext";
 import {
   SettingResetButton,
@@ -20,24 +23,37 @@ import {
 
 export function TasksSettingsPanel() {
   const gt = useGT();
-  const { scope } = useSettingsScope();
+  const { scope, search, selectScope } = useSettingsScope();
   if (scope.kind === "project" || scope.kind === "checkout") {
     return (
       <SettingsPageContainer>
-        <p className="text-sm text-muted-foreground">
-          {gt`Tasks are set for each machine, not for a project. Choose a machine to change them.`}
-        </p>
+        <SettingsGroup>
+          <SettingsEmpty
+            title={gt`Tasks are set for each workstation`}
+            description={gt`Projects can't override them.`}
+          >
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                selectScope(search.machine === undefined ? {} : { machine: search.machine })
+              }
+            >
+              <T>Show all projects</T>
+            </Button>
+          </SettingsEmpty>
+        </SettingsGroup>
       </SettingsPageContainer>
     );
   }
   return (
     <SettingsPageContainer>
-      <SettingsSection id="tasks" title={gt`Task database`}>
+      <SettingsSection id="tasks" title={gt`Task database`} hideTitle>
         <TaskTextRow
           searchId="tasks-directory"
           field="directory"
           label={gt`Task directory`}
-          description={gt`A project with its own .beads folder always uses it. Other projects show the tasks of this folder; leave it empty to turn tasks off for them.`}
+          description={gt`For projects without their own .beads folder. Empty turns tasks off for them.`}
           placeholder={gt`Off`}
           path
         />
@@ -45,14 +61,14 @@ export function TasksSettingsPanel() {
           searchId="tasks-actor-template"
           field="actorTemplate"
           label={gt`Actor name`}
-          description={gt`The name a claimed task is assigned to, built from {provider}, {model} and {thread}. Leave it empty to use the default.`}
+          description={gt`Claimed tasks are assigned to this name. {provider}, {model} and {thread} are filled in.`}
           placeholder={DEFAULT_TASK_ACTOR_TEMPLATE}
         />
         <TaskTextRow
           searchId="tasks-waiting-labels"
           field="waitingLabelPattern"
           label={gt`Waiting label filter`}
-          description={gt`Only blocked tasks with a matching label wait on you, for example wait:*. Leave it empty to show every blocked task.`}
+          description={gt`Only blocked tasks with a matching label wait for you, for example wait:*.`}
           placeholder={gt`All blocked tasks`}
         />
       </SettingsSection>
@@ -90,6 +106,7 @@ function TaskTextRow({
     <SettingsRow
       {...setting(searchId)}
       description={description}
+      wide
       serverScoped
       settingKeys={["tasks"]}
       resetAction={
@@ -104,6 +121,8 @@ function TaskTextRow({
         <Input
           key={`${scopeKey}:${mixed}:${value}`}
           aria-label={label}
+          className="w-full @min-[32rem]/settings-row:w-64"
+          size="sm"
           autoCapitalize="none"
           spellCheck={false}
           placeholder={mixed ? gt`Mixed` : placeholder}

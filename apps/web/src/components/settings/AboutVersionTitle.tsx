@@ -11,7 +11,7 @@ export function AboutVersionTitle() {
   const { copyToClipboard } = useCopyToClipboard<void>({
     target: {
       target: "version",
-      unavailableMessage: msg("Clipboard API is unavailable while copying version."),
+      unavailableMessage: msg("Your browser blocked clipboard access."),
       failureMessage: msg("Failed to copy version to the clipboard."),
     },
     onError: (error) => {

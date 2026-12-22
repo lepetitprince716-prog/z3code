@@ -437,7 +437,7 @@ export function SettingInheritance({
                     {chain}
                     {hasMultipleEnvironments ? (
                       <p className="px-2 pt-1.5 text-xs text-muted-foreground">
-                        <T>Same on all machines</T>
+                        <T>Same on all workstations</T>
                       </p>
                     ) : null}
                   </>

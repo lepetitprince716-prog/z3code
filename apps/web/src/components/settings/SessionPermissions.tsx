@@ -19,15 +19,12 @@ export function SessionPermissions({
   const messages = useMessages();
   const session = useEnvironmentSessionState(environmentId);
   return connected && !session.hasError && !session.isPending && session.data?.authenticated ? (
-    <div className="space-y-3 py-3 text-xs">
+    <div className="space-y-2 text-xs">
       <p className="text-muted-foreground">
         {routeContext ? (
-          <T>
-            These permissions apply to your active route. Other routes may have different
-            permissions.
-          </T>
+          <T>For the address in use. Other addresses may allow something else.</T>
         ) : (
-          <T>These permissions apply to this client’s current connection.</T>
+          <T>What this browser may do here.</T>
         )}
       </p>
       <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
@@ -44,7 +41,7 @@ export function SessionPermissions({
       </ul>
     </div>
   ) : (
-    <p className="py-3 text-xs text-muted-foreground">
+    <p className="text-xs text-muted-foreground">
       {sessionPermissionsUnavailableMessage(
         {
           connected,

@@ -90,6 +90,14 @@ ${{ address }}`,
     });
   };
 
+  const announce = (activeId: string | number, overId: string | number | null) => {
+    const route = byId.get(String(activeId));
+    if (route === undefined) return undefined;
+    const label = connectionRouteLabelText(route, messages);
+    const position = order.indexOf(String(overId ?? activeId)) + 1;
+    return gt`${{ route: label }}, position ${{ position }} of ${{ count: order.length }}`;
+  };
+
   const handleDragEnd = (event: DragEndEvent) => {
     if (event.over === null || event.active.id === event.over.id) return;
     const next = arrayMove(
@@ -104,12 +112,23 @@ ${{ address }}`,
   };
 
   return (
-    <div className="mt-2 border-t border-border/50 py-2">
+    <div>
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
         modifiers={[restrictToVerticalAxis, restrictToParentElement]}
         onDragEnd={handleDragEnd}
+        accessibility={{
+          screenReaderInstructions: {
+            draggable: gt`Press Space to pick up a route, the arrow keys to move it, and Space to drop it. Escape cancels.`,
+          },
+          announcements: {
+            onDragStart: ({ active }) => announce(active.id, null),
+            onDragOver: ({ active, over }) => announce(active.id, over?.id ?? null),
+            onDragEnd: ({ active, over }) => announce(active.id, over?.id ?? null),
+            onDragCancel: ({ active }) => announce(active.id, null),
+          },
+        }}
       >
         <SortableContext items={order} strategy={verticalListSortingStrategy}>
           <ol aria-label={gt`Routes to ${{ environment: environment.label }}, preferred first`}>
@@ -127,12 +146,10 @@ ${{ address }}`,
           </ol>
         </SortableContext>
       </DndContext>
-      <div className="-ml-1.5 pt-1">
-        <Button size="xs" variant="ghost-muted" onClick={onAddRoute}>
-          <PlusIcon className="size-3" />
-          <T>Add route</T>
-        </Button>
-      </div>
+      <Button size="sm" variant="outline" onClick={onAddRoute}>
+        <PlusIcon />
+        <T>Add route</T>
+      </Button>
     </div>
   );
 }
@@ -172,30 +189,30 @@ function SortableRouteRow({
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
-        "flex items-center gap-2 py-2",
-        isDragging && "relative z-10 rounded-md bg-background shadow-md",
+        "flex min-h-11 items-center gap-1 py-1",
+        isDragging && "relative z-10 rounded-md bg-popover shadow-popup",
       )}
     >
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+        <p className="flex items-center gap-1.5 text-sm text-foreground">
           {label}
           {inUse ? (
-            <span className="rounded-sm bg-success/12 px-1 text-2xs font-normal text-success-foreground">
+            <span className="text-xs text-muted-foreground">
               <T>In use</T>
             </span>
           ) : null}
           {refused ? (
-            <span className="rounded-sm bg-destructive/8 px-1 text-2xs font-normal text-destructive-foreground">
+            <span className="text-xs text-destructive">
               <T>Sign-in refused</T>
             </span>
           ) : null}
         </p>
         {address !== null ? (
-          <p className="truncate text-2xs text-muted-foreground">{address}</p>
+          <p className="truncate text-xs text-muted-foreground">{address}</p>
         ) : null}
         {refused && address !== null ? (
-          <p className="text-2xs text-muted-foreground">
-            <T>The host refused this device's sign-in. Pair this address again with Add route.</T>
+          <p className="text-xs text-muted-foreground">
+            <T>This device was refused. Pair this address again with Add route.</T>
           </p>
         ) : null}
       </div>
@@ -205,7 +222,7 @@ function SortableRouteRow({
         {...attributes}
         {...listeners}
         aria-label={gt`Reorder ${{ route: label }}, position ${{ position }}`}
-        className="flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground/70 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:cursor-grabbing"
+        className="flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-secondary-label outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:cursor-grabbing pointer-coarse:size-10"
       >
         <GripVerticalIcon className="size-3.5" />
       </button>
@@ -215,7 +232,7 @@ function SortableRouteRow({
             <Button
               type="button"
               variant="ghost-muted"
-              size="icon-xs"
+              size="icon-sm"
               aria-label={gt`Remove ${{ route: label }} route`}
               onClick={onRemove}
             />
@@ -226,7 +243,7 @@ function SortableRouteRow({
             </>
           }
         >
-          <XIcon className="size-3" />
+          <XIcon />
         </SharedTooltipTrigger>
       ) : null}
     </li>

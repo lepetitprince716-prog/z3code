@@ -23,7 +23,7 @@ export function LinkAddressWarning({ address }: { readonly address: string }) {
       </AlertTitle>
       <AlertDescription>
         <T>
-          This app cannot confirm it is one of your machines. The pairing code you paste is sent
+          This app cannot confirm it is one of your workstations. The pairing code you paste is sent
           there.
         </T>
         <span className="block break-all">{linkDestination(address)}</span>
@@ -91,7 +91,7 @@ export function LinkMachineSelect({
               if (selected === ANOTHER_ADDRESS) return gt`Another address…`;
               const machine = machines.find((candidate) => candidate.environmentId === selected);
               return machine === undefined ? (
-                gt`Choose a machine`
+                gt`Choose a workstation`
               ) : (
                 <MachineName machine={machine} />
               );

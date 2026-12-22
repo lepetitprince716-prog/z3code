@@ -26,7 +26,6 @@ export function ThreadTitleInstructionsSettings() {
       serverScoped
       settingKeys={["threadTitleInstructions"]}
       {...searchableSetting("thread-title-instructions")}
-      description={gt`Appended to the prompt for new and regenerated thread titles.`}
       resetAction={
         mixed || settings.threadTitleInstructions !== "" ? (
           <SettingResetButton
@@ -36,14 +35,14 @@ export function ThreadTitleInstructionsSettings() {
         ) : null
       }
     >
-      <div className="mt-3 max-w-2xl pb-3.5">
+      <div className="mt-2 pb-1">
         <Textarea
           key={`${scopeKey}:${mixed}:${settings.threadTitleInstructions}`}
           aria-label={gt`Thread title instructions`}
           onChange={() => {
             edited.current = true;
           }}
-          rows={4}
+          rows={3}
           defaultValue={mixed ? "" : settings.threadTitleInstructions}
           placeholder={
             mixed

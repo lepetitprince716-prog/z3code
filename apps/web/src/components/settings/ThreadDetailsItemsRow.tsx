@@ -25,7 +25,7 @@ export function ThreadDetailsItemsRow() {
   return (
     <SettingsRow
       {...searchableSetting("thread-details-items")}
-      description={gt`Choose what the thread details card shows. On the card, right-click for this list or drag an item to move it.`}
+      description={gt`Right-click the card for the same list, or drag its items to reorder them.`}
       resetAction={
         isDefaultThreadDetailsVisibility(visibility) &&
         isDefaultThreadDetailsOrder(order) ? null : (
@@ -42,7 +42,7 @@ export function ThreadDetailsItemsRow() {
               <Button
                 variant="outline"
                 size="sm"
-                className="w-full justify-between sm:w-40"
+                className="w-40 justify-between sm:w-48"
                 aria-label={gt`Thread details: ${{ enabled }} of ${{ total: THREAD_DETAILS_ITEMS.length }} on`}
               />
             }

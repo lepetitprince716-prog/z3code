@@ -83,7 +83,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/providers": msg("Providers"),
   "/settings/threads": msg("Threads"),
   "/settings/scheduled-tasks": msg("Scheduled tasks"),
-  "/settings/tasks": msg("Tasks"),
+  "/settings/tasks": msg("To-do"),
   "/settings/tools": msg("Tools"),
   "/settings/instructions": msg("Instructions"),
   "/settings/worktrees": msg("Worktrees"),
@@ -103,10 +103,24 @@ export const SETTINGS_NAV_LABELS: Readonly<Record<SettingsPath, string | Msg>> =
 };
 
 type SettingsNavGroup = {
-  readonly heading: string;
+  readonly heading: string | Msg;
   readonly headingHidden?: true;
   readonly paths: ReadonlyArray<SettingsPath>;
 };
+
+/** Pages reached from another page instead of the section list. */
+export const SETTINGS_DETAIL_PAGE_PARENTS: Readonly<Record<string, SettingsPath | undefined>> = {
+  "/settings/diagnostics": "/settings/maintenance",
+  "/settings/open-source-licenses": "/settings/about",
+};
+
+const SETTINGS_TITLE = msg("Settings");
+const OPEN_SOURCE_LICENSES_TITLE = msg("Open source licenses");
+
+export function settingsPageTitle(pathname: string): string {
+  if (pathname === "/settings/open-source-licenses") return OPEN_SOURCE_LICENSES_TITLE;
+  return SETTINGS_SECTION_LABELS[pathname as SettingsPath] ?? SETTINGS_TITLE;
+}
 
 /** Sidebar order. A group with a hidden heading is set apart on screen by space alone. */
 export const settingsNavGroups: ReadonlyArray<SettingsNavGroup> = [
@@ -123,21 +137,25 @@ export const settingsNavGroups: ReadonlyArray<SettingsNavGroup> = [
       "/settings/instructions",
       "/settings/threads",
       "/settings/scheduled-tasks",
-      "/settings/tasks",
     ],
   },
   {
     heading: msg("Code"),
-    paths: ["/settings/projects", "/settings/worktrees"],
+    paths: ["/settings/projects", "/settings/worktrees", "/settings/tasks"],
   },
   {
-    heading: msg("Connections"),
-    paths: ["/settings/network", "/settings/connections", "/settings/access"],
+    heading: msg({ context: "settings navigation group" })`System`,
+    paths: [
+      "/settings/connections",
+      "/settings/access",
+      "/settings/network",
+      "/settings/maintenance",
+    ],
   },
   {
     heading: msg("More"),
     headingHidden: true,
-    paths: ["/settings/maintenance", "/settings/labs", "/settings/about", "/settings/archived"],
+    paths: ["/settings/archived", "/settings/labs", "/settings/about"],
   },
 ];
 
@@ -428,7 +446,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "boring-sidebar",
-    title: msg("Boring sidebar (group by project)"),
+    title: msg("Group the sidebar by project"),
     to: "/settings/labs",
     searchTerms: [msg("beta folders project tree classic sidebar")],
   },
@@ -680,7 +698,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "add-project-starts-in",
     title: msg("Add project starts in"),
-    to: "/settings/threads",
+    to: "/settings/projects",
     scope: "environment-defaults",
     searchTerms: [msg("base directory folder browser path home")],
   },
@@ -764,11 +782,11 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/maintenance",
     searchTerms: [
       msg("logs traces processes resource history failures spans cpu memory"),
-      msg("Live Processes"),
-      msg("Latest Failures"),
-      msg("Most Common Failures"),
-      msg("Slowest Spans"),
-      msg("Top Span Names"),
+      msg("Live processes"),
+      msg("Latest failures"),
+      msg("Most common failures"),
+      msg("Slowest spans"),
+      msg("Top span names"),
     ],
   },
   {
@@ -878,7 +896,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "project-actions",
-    title: msg("Actions"),
+    title: msg("Scripts"),
     to: "/settings/projects",
     scope: "project-defaults",
     searchTerms: [
@@ -893,7 +911,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "environment-icon",
-    title: msg("Environment icon"),
+    title: msg("Workstation icon"),
     to: "/settings/access",
     targetId: "connections-environment",
     searchTerms: [msg("machine glyph sidebar mac mini studio laptop desktop server cloud vm")],
@@ -923,7 +941,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "connections-environment",
-    title: msg("This machine"),
+    title: msg("This workstation"),
     to: "/settings/access",
     searchTerms: [
       msg(

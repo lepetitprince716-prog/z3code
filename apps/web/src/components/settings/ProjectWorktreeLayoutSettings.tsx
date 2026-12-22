@@ -13,7 +13,6 @@ import { filesystemEnvironment, useFilesystemReadAccess } from "../../state/file
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
 import { WORKTREE_LAYOUT_COMMAND_LABELS } from "../WorktreeLayoutApprovalDialogHost";
@@ -74,7 +73,7 @@ function CheckoutWorktreeLayout({
           title={gt`Could not load the worktree layout commands`}
           description={query.error}
           control={
-            <Button size="xs" variant="outline" onClick={query.refresh}>
+            <Button size="sm" variant="outline" onClick={query.refresh}>
               <T>Retry</T>
             </Button>
           }
@@ -108,40 +107,41 @@ function CheckoutWorktreeLayout({
   };
 
   return (
-    <SettingsSection id="project-worktree-layout" title={gt`Worktree layout`}>
-      <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
-        <T>
-          This project's <code>z3code.json</code> sets up worktree threads with its own commands.
-          They run on this environment's machine with your permissions, and only as approved here: a
-          command whose text changes needs approval again.
-        </T>
-        {showCheckout ? (
-          <span className="mt-1 block truncate">
-            {member.environmentLabel ?? gt`Environment`} · {member.workspaceRoot}
-          </span>
-        ) : null}
-      </p>
+    <SettingsSection
+      id="project-worktree-layout"
+      title={gt`Worktree layout`}
+      description={
+        <>
+          <T>
+            Commands from this project's <code>z3code.json</code> that set up worktree threads. They
+            run on this workstation with your permissions, and need approval again when their text
+            changes.
+          </T>
+          {showCheckout ? (
+            <span className="mt-1 block truncate">
+              {member.environmentLabel ?? gt`Workstation`} · {member.workspaceRoot}
+            </span>
+          ) : null}
+        </>
+      }
+    >
       {commands.map((command) => (
         <SettingsRow
           key={command.kind}
-          title={
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="min-w-0 truncate">{m(COMMAND_TITLES[command.kind])}</span>
-              {command.approved ? (
-                <Badge size="sm" variant="success">
-                  <T>Approved</T>
-                </Badge>
-              ) : (
-                <Badge size="sm" variant="warning">
-                  <T>Needs approval</T>
-                </Badge>
-              )}
-            </span>
-          }
+          title={m(COMMAND_TITLES[command.kind])}
           description={m(WORKTREE_LAYOUT_COMMAND_LABELS[command.kind])}
+          status={
+            command.approved ? (
+              <T>Approved</T>
+            ) : (
+              <span className="text-warning-foreground">
+                <T>Needs approval</T>
+              </span>
+            )
+          }
           control={
             <Button
-              size="xs"
+              size="sm"
               variant={command.approved ? "ghost" : "outline"}
               disabled={!canApprove || !isConnected || savingKind !== null || query.isPending}
               aria-label={
@@ -155,18 +155,18 @@ function CheckoutWorktreeLayout({
             </Button>
           }
         >
-          <pre className="mb-2 max-h-48 overflow-auto whitespace-pre-wrap wrap-anywhere rounded-md border bg-muted/40 px-3 py-2 font-mono text-xs">
+          <pre className="my-2 max-h-48 overflow-auto rounded-md bg-background px-3 py-2 font-mono text-xs wrap-anywhere whitespace-pre-wrap">
             {command.command}
           </pre>
         </SettingsRow>
       ))}
       {!canApprove ? (
-        <p className="px-3 py-2 text-xs text-muted-foreground sm:px-4">
+        <p className="px-3 py-2 text-xs text-muted-foreground">
           <T>This connection cannot approve commands. Use a client that can use the terminal.</T>
         </p>
       ) : null}
       {query.error ? (
-        <p role="alert" className="px-3 py-2 text-xs text-warning-foreground sm:px-4">
+        <p role="alert" className="px-3 py-2 text-xs text-warning-foreground">
           {query.error}
         </p>
       ) : null}

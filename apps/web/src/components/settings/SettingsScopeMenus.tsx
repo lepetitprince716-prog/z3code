@@ -3,7 +3,7 @@ import { resolveEnvironmentMachineKind } from "@t3tools/contracts";
 import { fileDisplayName } from "@t3tools/shared/path";
 import { CheckIcon, ChevronDownIcon, FolderIcon, LayersIcon } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 
 import {
   handleHighlightedPinKeyDown,
@@ -57,7 +57,6 @@ import {
   settingsScopeEnvironmentLabels,
   settingsScopeProjectMachines,
 } from "./settingsScopeAxis";
-import { useRenderedSettingsPathname } from "./useRenderedSettingsPathname";
 
 export const SETTINGS_DEVICE_ONLY_PATHS: ReadonlySet<string> = new Set([
   "/settings/general",
@@ -67,6 +66,16 @@ export const SETTINGS_DEVICE_ONLY_PATHS: ReadonlySet<string> = new Set([
   // Access picks its environment on the page itself.
   "/settings/access",
   "/settings/about",
+  "/settings/open-source-licenses",
+]);
+
+// Nothing on these pages can differ between projects.
+const SETTINGS_WORKSTATION_PATHS: ReadonlySet<string> = new Set([
+  "/settings/keybindings",
+  "/settings/tasks",
+  "/settings/network",
+  "/settings/diagnostics",
+  "/settings/labs",
 ]);
 
 interface SettingsScopeMenuProps {
@@ -77,89 +86,39 @@ interface SettingsScopeMenuProps {
   readonly onChange: (next: SettingsScopeSearch) => void;
 }
 
-export function SettingsScopeSentence() {
+/** The scope menus of the page, each only when it offers a choice. */
+export function SettingsScopeMenus({ pathname }: { pathname: string }) {
   const scope = useOptionalSettingsScope();
-  const pathname = useRenderedSettingsPathname();
   const { environments } = useEnvironments();
   if (scope === null || SETTINGS_DEVICE_ONLY_PATHS.has(pathname)) return null;
+  const { search, groups } = scope;
   const props: SettingsScopeMenuProps = {
-    value: scope.search,
+    value: search,
     singleEnvironment: scope.singleEnvironment,
-    groups: scope.groups,
+    groups,
     environments,
     onChange: scope.selectScope,
   };
-  const group = scope.groups.find((candidate) => candidate.projectKey === scope.search.project);
-  const hasCheckouts = group ? settingsScopeCheckoutChoices(group, scope.search).length > 0 : false;
-  const project = <ProjectScopeMenu {...props} />;
-  const environment = <EnvironmentScopeMenu {...props} />;
-  const checkout = <CheckoutScopeMenu {...props} />;
-  if (pathname === "/settings/tools") {
-    return (
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5 px-3 sm:px-4">
-        {project}
-        {environment}
-        {hasCheckouts ? checkout : null}
-      </div>
-    );
-  }
-  const onEnvironment = scope.search.machine || scope.scope.kind === "checkout";
+  const group = groups.find((candidate) => candidate.projectKey === search.project);
+  const hasCheckouts =
+    group !== undefined && settingsScopeCheckoutChoices(group, search).length > 0;
+  // A project chosen on another page still applies here, so it stays visible and changeable. The
+  // Projects page is itself the list to choose from.
+  const showsProject =
+    pathname !== "/settings/projects" &&
+    (search.project !== undefined ||
+      (groups.length > 0 && !SETTINGS_WORKSTATION_PATHS.has(pathname)));
+  const showsEnvironment =
+    environments.length > 1 ||
+    (search.machine !== undefined &&
+      !environments.some((environment) => environment.environmentId === search.machine));
+  if (!showsProject && !showsEnvironment && !hasCheckouts) return null;
   return (
-    <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 px-3 text-sm text-muted-foreground sm:px-4">
-      {onEnvironment && hasCheckouts ? (
-        <T context="settings scope sentence; each variable is a menu">
-          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="shrink-0">Applying settings for</span>
-            <Var>{project}</Var>
-          </span>
-          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="shrink-0">on</span>
-            <Var>{environment}</Var>
-          </span>
-          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="shrink-0">in</span>
-            <Var>{checkout}</Var>
-          </span>
-        </T>
-      ) : onEnvironment ? (
-        <T context="settings scope sentence; each variable is a menu">
-          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="shrink-0">Applying settings for</span>
-            <Var>{project}</Var>
-          </span>
-          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="shrink-0">on</span>
-            <Var>{environment}</Var>
-          </span>
-        </T>
-      ) : hasCheckouts ? (
-        <T context="settings scope sentence; each variable is a menu">
-          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="shrink-0">Applying settings for</span>
-            <Var>{project}</Var>
-          </span>
-          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="shrink-0">across</span>
-            <Var>{environment}</Var>
-          </span>
-          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="shrink-0">in</span>
-            <Var>{checkout}</Var>
-          </span>
-        </T>
-      ) : (
-        <T context="settings scope sentence; each variable is a menu">
-          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="shrink-0">Applying settings for</span>
-            <Var>{project}</Var>
-          </span>
-          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="shrink-0">across</span>
-            <Var>{environment}</Var>
-          </span>
-        </T>
-      )}
-    </p>
+    <div className="flex min-w-0 flex-wrap items-center gap-1 max-md:order-last max-md:basis-full max-md:px-2.5 max-md:pb-1 md:max-w-sm">
+      {showsProject ? <ProjectScopeMenu {...props} /> : null}
+      {showsEnvironment ? <EnvironmentScopeMenu {...props} /> : null}
+      {hasCheckouts ? <CheckoutScopeMenu {...props} /> : null}
+    </div>
   );
 }
 
@@ -239,16 +198,12 @@ function ScopeMenu({
   const trigger = (
     <Trigger
       aria-label={`${ariaLabel}: ${label}`}
-      render={<Button variant="outline" size="sm" />}
-      className="min-w-0 max-w-[min(100%,18rem)]"
+      render={<Button variant="ghost-muted" size="sm" />}
+      className="min-w-0 max-w-56"
     >
       {icon}
       <span className="min-w-0 truncate">{label}</span>
-      <ChevronDownIcon
-        aria-hidden
-        strokeWidth={1.75}
-        className="-me-0.5 size-3.5 shrink-0 text-muted-foreground opacity-70"
-      />
+      <ChevronDownIcon aria-hidden className="size-3.5 shrink-0" />
     </Trigger>
   );
   const choices = allOption ? [allOption, ...orderedOptions] : orderedOptions;
@@ -418,7 +373,7 @@ function EnvironmentScopeMenu({
     : environments;
   return (
     <ScopeMenu
-      ariaLabel={gt`Environment scope`}
+      ariaLabel={gt`Workstation scope`}
       icon={
         selected ? (
           <EnvironmentMachineIcon
@@ -432,20 +387,20 @@ function EnvironmentScopeMenu({
         selected
           ? settingsScopeEnvironmentLabel(selected, environments)
           : environmentValue !== ALL_ENVIRONMENTS_VALUE
-            ? gt`Unavailable environment`
+            ? gt`Unavailable workstation`
             : singleEnvironment
-              ? gt`No environments`
-              : gt`All environments`
+              ? gt`No workstations`
+              : gt`All workstations`
       }
       value={environmentValue}
       onChange={(next) => onChange(selectEnvironmentAxis(value, next))}
-      searchLabel={gt`Search environments`}
+      searchLabel={gt`Search workstations`}
       allOption={
         singleEnvironment
           ? null
           : {
               value: ALL_ENVIRONMENTS_VALUE,
-              label: gt`All environments`,
+              label: gt`All workstations`,
               icon: <LayersIcon aria-hidden className="size-3.5 shrink-0" />,
             }
       }

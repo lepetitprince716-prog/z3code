@@ -1,6 +1,6 @@
 import * as DateTime from "effect/DateTime";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
-import { msg, plural, part as gtPart } from "gt-react";
+import { msg } from "gt-react";
 
 import { getPairingTokenFromUrl, setPairingTokenOnUrl } from "@t3tools/shared/remote";
 import { m, type MessageResolver } from "../../i18n/messages";
@@ -14,11 +14,27 @@ import {
   type AuthClientSession,
   type AuthGrantScope,
   type AuthPairingLink,
+  AuthDiagnosticsReadScope,
+  AuthFilesystemReadScope,
+  AuthOrchestrationReadScope,
+  AuthStandardClientScopes,
   AuthTerminalOperateScope,
   AuthTerminalReadScope,
   type EnvironmentId,
   type ServerAuthPolicy,
 } from "@t3tools/contracts";
+
+export const PAIRING_PRESETS = {
+  standard: AuthStandardClientScopes,
+  "read-only": [
+    AuthOrchestrationReadScope,
+    AuthFilesystemReadScope,
+    AuthDiagnosticsReadScope,
+    AuthTerminalReadScope,
+  ],
+} as const satisfies Record<string, ReadonlyArray<AuthGrantScope>>;
+
+export type PairingPreset = keyof typeof PAIRING_PRESETS;
 
 /** Keep terminal:read with terminal:operate to avoid creating unseen shells on every script run. */
 export function togglePairingScopeSelection(
@@ -88,7 +104,7 @@ export function parseRemotePairingFields(
   const host = input.host.trim();
   const pairingCode = input.pairingCode.trim();
   if (!host) {
-    throw new Error(resolve(msg("Enter a backend host.")));
+    throw new Error(resolve(msg("Enter the address of the workstation.")));
   }
   if (!pairingCode) {
     throw new Error(resolve(msg("Enter a pairing code.")));
@@ -100,36 +116,6 @@ export function sortDesktopPairingLinks(links: ReadonlyArray<ServerPairingLinkRe
   return [...links].toSorted(
     (left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime(),
   );
-}
-
-export function summarizeAuthorizedClients(
-  sessions: ReadonlyArray<ServerClientSessionRecord>,
-  links: ReadonlyArray<ServerPairingLinkRecord>,
-  resolve: MessageResolver = m,
-): string {
-  const parts = [
-    resolve(
-      msg`${plural(
-        { count: sessions.length },
-        {
-          one: gtPart`${{ count: sessions.length }} client`,
-          other: gtPart`${{ count: sessions.length }} clients`,
-        },
-      )}`,
-    ),
-    links.length > 0
-      ? resolve(
-          msg`${plural(
-            { count: links.length },
-            {
-              one: gtPart`${{ count: links.length }} pairing link`,
-              other: gtPart`${{ count: links.length }} pairing links`,
-            },
-          )}`,
-        )
-      : null,
-  ];
-  return parts.filter((part): part is string => part !== null).join(" · ");
 }
 
 export function sortDesktopClientSessions(sessions: ReadonlyArray<ServerClientSessionRecord>) {
