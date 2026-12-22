@@ -16,7 +16,7 @@ test(
     const openTabs = async () => {
       await screen.getByRole("button", /^Agent See/).tap();
       await screen.getByRole("link", /^note\.md/).tap();
-      await screen.getByRole("button", "Add panel surface").tap();
+      await screen.getByRole("button", "Add a panel").tap();
       await screen.getByRole("menuitem", /^Terminal/).tap();
       await screen.getByRole("button", "Close Terminal 1", { exact: true }).waitFor();
     };

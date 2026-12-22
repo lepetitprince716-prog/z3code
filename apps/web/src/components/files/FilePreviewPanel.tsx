@@ -928,7 +928,7 @@ function FilePreviewPanelContent({
       return (
         <div className="flex min-h-0 flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
           <Spinner className="size-4" />
-          <T>Checking file access...</T>
+          <T>Checking file access…</T>
         </div>
       );
     }
@@ -943,7 +943,7 @@ function FilePreviewPanelContent({
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
       {!attachment && relativePath ? (
         <div className={FILE_SURFACE_SUBHEADER_CLASS} data-surface-subheader>
-          <span className="min-w-0 flex-1 truncate text-xs" data-current-file-crumb="true">
+          <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
             {relativePath}
           </span>
           <FileSurfaceAction
@@ -957,16 +957,18 @@ function FilePreviewPanelContent({
           </FileSurfaceAction>
           {absolutePath &&
           (environmentId === primaryEnvironmentId || remoteOpenState.mode !== "local-exec") ? (
-            <OpenInPicker
-              environmentId={environmentId}
-              keybindings={keybindings}
-              availableEditors={availableEditors}
-              enableShortcut={openInShortcutEnabled}
-              openInCwd={absolutePath}
-              openInCwdIsFile={file.isFile}
-              compact
-              fileManagerAction={fileManagerAction}
-            />
+            <div className="px-1 max-md:hidden">
+              <OpenInPicker
+                environmentId={environmentId}
+                keybindings={keybindings}
+                availableEditors={availableEditors}
+                enableShortcut={openInShortcutEnabled}
+                openInCwd={absolutePath}
+                openInCwdIsFile={file.isFile}
+                compact
+                fileManagerAction={fileManagerAction}
+              />
+            </div>
           ) : null}
           {showsRawText ? (
             <FileSurfaceAction
@@ -1031,7 +1033,7 @@ function FilePreviewPanelContent({
       !renderBrowserFile &&
       file.data?.truncated &&
       renderMermaid ? (
-        <div className="shrink-0 border-b border-warning/20 bg-warning-surface px-3 py-1.5 text-2xs text-warning-foreground">
+        <div className="shrink-0 bg-warning-surface px-4 py-2 text-xs text-warning-foreground">
           {gt`${plural(
             { count: file.data.byteLength },
             {
@@ -1042,7 +1044,12 @@ function FilePreviewPanelContent({
         </div>
       ) : null}
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <div
+          // The file fills the panel, so its code sits on the panel's own surface.
+          className="relative flex min-w-0 flex-1 flex-col overflow-hidden outline-none! [--code-background:var(--background)] after:pointer-events-none after:absolute after:inset-0 after:z-10 data-workspace-keyboard-focus:focus:after:ring-2 data-workspace-keyboard-focus:focus:after:ring-ring data-workspace-keyboard-focus:focus:after:ring-inset"
+          data-workspace-focus-default
+          tabIndex={-1}
+        >
           {relativePath && attachment ? (
             <AttachmentFilePreview
               key={`${environmentId}:${attachment.id}`}
@@ -1126,15 +1133,15 @@ function FilePreviewPanelContent({
               role="alert"
               className="scrollbar-gutter-both flex min-h-0 flex-1 flex-col overflow-auto"
             >
-              <div className="my-auto flex shrink-0 flex-col gap-3 px-6 py-6 text-center text-xs leading-relaxed">
-                <p className="text-destructive">
+              <div className="my-auto flex shrink-0 flex-col gap-3 px-6 py-6 text-center text-sm">
+                <p className="text-foreground">
                   {file.readError ? filePreviewReadErrorMessage(file.readError, m) : file.error}
                 </p>
                 {attemptedPath ? (
                   <p className="text-muted-foreground">
                     <T>
                       Attempted path
-                      <code className="block break-all font-mono text-foreground select-all">
+                      <code className="block break-all font-mono text-xs text-foreground select-all">
                         <Var>{attemptedPath}</Var>
                       </code>
                     </T>
@@ -1144,7 +1151,7 @@ function FilePreviewPanelContent({
                   <p className="text-muted-foreground">
                     <T>
                       Workspace folder:{" "}
-                      <code className="break-all font-mono select-all">
+                      <code className="break-all font-mono text-xs select-all">
                         <Var>{file.readError?.cwd ?? cwd}</Var>
                       </code>
                       . Check the link's path.
@@ -1274,7 +1281,7 @@ function LargeFileActions(props: {
           setSaving(true);
           void (async () => {
             const url = await refreshAssetUrl();
-            if (!url) throw new Error(gt`Reconnect to the environment and try again.`);
+            if (!url) throw new Error(gt`Reconnect to the workstation and try again.`);
             const response = await fetch(url);
             if (!response.ok) throw new Error(gt`The file could not be loaded. Try again.`);
             const downloadUrl = URL.createObjectURL(await response.blob());

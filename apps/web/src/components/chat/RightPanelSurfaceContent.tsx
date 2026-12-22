@@ -41,7 +41,6 @@ export function RightPanelSurfaceContent(props: {
   readonly keybindings: ResolvedKeybindingsConfig;
   readonly workspaceMutationId: string | null;
   readonly getShortcutContext: () => ShortcutMatchContext;
-  readonly onCloseSurface: (surface: RightPanelSurface) => void;
   readonly terminal: RightPanelTerminalProps;
   readonly files: RightPanelFileProps;
   readonly sideChatParentPanel: SideChatParentPanel;
@@ -50,7 +49,7 @@ export function RightPanelSurfaceContent(props: {
     | ((surface: Extract<RightPanelSurface, { kind: "thread" }>) => void)
     | undefined;
 }) {
-  const { surface, threadRef, visible, onCloseSurface } = props;
+  const { surface, threadRef, visible } = props;
   if (surface === null) return null;
   switch (surface.kind) {
     case "terminal":
@@ -72,7 +71,6 @@ export function RightPanelSurfaceContent(props: {
           parentRef={threadRef}
           surface={surface}
           parentPanel={props.sideChatParentPanel}
-          onClose={() => onCloseSurface(surface)}
           onBackToSubagents={props.onBackToSubagents}
           onOpenInMainView={
             props.onOpenInMainView ? () => props.onOpenInMainView?.(surface) : undefined

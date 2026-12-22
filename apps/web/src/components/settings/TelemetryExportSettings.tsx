@@ -85,9 +85,11 @@ export function TelemetryExportSettings() {
   if (scope.kind !== "environment" || !environment) {
     return (
       <SettingsSection title={gt`OpenTelemetry export`} id="telemetry-export">
-        <SettingsScopeNotice target="environment">
-          {gt`Choose one environment to configure its telemetry exports.`}
-        </SettingsScopeNotice>
+        <div className="pt-3">
+          <SettingsScopeNotice inline target="environment">
+            {gt`Choose one environment to configure its telemetry exports.`}
+          </SettingsScopeNotice>
+        </div>
       </SettingsSection>
     );
   }

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
@@ -15,7 +15,7 @@ function Workspace(props: { open: boolean; present?: boolean; children?: ReactNo
       <button type="button" aria-label="Toggle right panel" data-right-panel-toggle />
       {(props.present ?? true) ? (
         <PreviewPanelShell mode="inline" open={props.open}>
-          {props.children ?? <div role="region" aria-label="Open a surface" tabIndex={-1} />}
+          {props.children ?? <div role="region" aria-label="Open a panel" tabIndex={-1} />}
         </PreviewPanelShell>
       ) : null}
     </div>
@@ -26,7 +26,7 @@ function Workspace(props: { open: boolean; present?: boolean; children?: ReactNo
 async function openPanelFromComposer(screen: Screen) {
   await userEvent.click(screen.getByRole("textbox", { name: "Message New thread" }));
   await screen.rerender(<Workspace open />);
-  await act(() => screen.getByRole("region", { name: "Open a surface" }).element().focus());
+  await act(() => screen.getByRole("region", { name: "Open a panel" }).element().focus());
 }
 
 describe("PreviewPanelShell focus", () => {
@@ -50,6 +50,41 @@ describe("PreviewPanelShell focus", () => {
 });
 
 describe("PreviewPanelShell resize", () => {
+  it("gives the conversation its whole width in the commit that closes the panel", async () => {
+    const styles = document.createElement("style");
+    styles.textContent = stylesheet;
+    document.head.append(styles);
+    const row = (open: boolean) => (
+      <div
+        data-panel-animations="true"
+        style={
+          { display: "flex", width: 1000, "--panel-animation-duration": "400ms" } as CSSProperties
+        }
+      >
+        <div role="region" aria-label="Conversation" style={{ flex: 1, minWidth: 0 }} />
+        <PreviewPanelShell mode="inline" open={open}>
+          <div role="region" aria-label="Panel content" />
+        </PreviewPanelShell>
+      </div>
+    );
+    try {
+      await using screen = await render(row(false));
+      const width = () =>
+        screen.getByRole("region", { name: "Conversation" }).element().getBoundingClientRect()
+          .width;
+      expect(width()).toBe(1000);
+      await screen.rerender(row(true));
+      const beside = width();
+      expect(beside).toBeLessThan(1000);
+      await screen.rerender(row(false));
+      expect(width()).toBe(1000);
+      await screen.rerender(row(true));
+      expect(width()).toBe(beside);
+    } finally {
+      styles.remove();
+    }
+  });
+
   it("resizes the clipped content without changing the width property on its descendants", async () => {
     const storageKey = "test:preview-panel-live-width";
     const styles = document.createElement("style");

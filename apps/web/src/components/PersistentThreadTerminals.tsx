@@ -209,15 +209,25 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
   return (
     <Suspense fallback={null}>
       <div
+        // The height is committed at once, so the conversation reflows once per open or close.
+        // Only the inner layer moves; a closing one stays over the conversation until it is gone.
         className={cn(
-          "grid shrink-0 overflow-clip",
-          active ? (visible ? "grid-rows-[1fr]" : "grid-rows-[0fr]") : "hidden",
-          active &&
-            "[[data-panel-animations=true]_&]:transition-[grid-template-rows] [[data-panel-animations=true]_&]:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:ease-out",
-          active && visible && "[[data-panel-animations=true]_&]:starting:grid-rows-[0fr]!",
+          !active && "hidden",
+          active && (visible ? "shrink-0 overflow-clip" : "relative z-45 h-0"),
         )}
       >
-        <div className="min-h-0 overflow-clip">
+        <div
+          className={cn(
+            active &&
+              "[[data-panel-animations=true]_&]:transition-[opacity,translate,visibility] [[data-panel-animations=true]_&]:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:ease-out",
+            active &&
+              visible &&
+              "[[data-panel-animations=true]_&]:starting:translate-y-4 [[data-panel-animations=true]_&]:starting:opacity-0",
+            active &&
+              !visible &&
+              "pointer-events-none invisible absolute inset-x-0 bottom-0 opacity-0",
+          )}
+        >
           <ThreadTerminalDrawer
             threadRef={threadRef}
             threadId={threadId}

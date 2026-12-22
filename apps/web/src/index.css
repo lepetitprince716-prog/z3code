@@ -1300,8 +1300,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --code-foreground: var(--foreground);
   --terminal-background: var(--background);
   --terminal-foreground: var(--foreground);
-  --terminal-cursor: rgb(38 56 78);
-  --terminal-selection-background: rgb(37 63 99 / 20%);
+  --terminal-cursor: var(--foreground);
+  --terminal-selection-background: color-mix(in srgb, var(--foreground) 14%, transparent);
 
   @variant dark {
     color-scheme: dark;
@@ -1344,8 +1344,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     --sidebar-row-active: --alpha(var(--color-white) / 9%);
     --sidebar-row-selected: --alpha(var(--color-white) / 9%);
     --code-background: #18191c;
-    --terminal-cursor: rgb(180 203 255);
-    --terminal-selection-background: rgb(180 203 255 / 25%);
   }
 }
 

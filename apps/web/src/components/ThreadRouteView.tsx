@@ -276,31 +276,36 @@ export function ThreadRouteView({
 function ThreadLoadFailedState({ error }: { error: string }) {
   const messages = useMessages();
   return (
-    <Empty className="flex-1">
+    <Empty>
       <EmptyHeader>
         <EmptyTitle>
-          <T>Could not load this thread</T>
+          <T>This conversation could not be opened</T>
         </EmptyTitle>
         <EmptyDescription>{threadErrorText(error, messages)}</EmptyDescription>
       </EmptyHeader>
+      <EmptyContent>
+        <Button onClick={() => window.location.reload()}>
+          <T>Try again</T>
+        </Button>
+      </EmptyContent>
     </Empty>
   );
 }
 
 function UnreachableEnvironmentState() {
   return (
-    <Empty className="flex-1">
+    <Empty>
       <EmptyHeader>
         <EmptyTitle>
-          <T>Thread unavailable</T>
+          <T>This conversation is on another workstation</T>
         </EmptyTitle>
         <EmptyDescription>
-          <T>This thread is on an environment this app is not connected to.</T>
+          <T>This browser is not connected to it. Connect it to open the conversation.</T>
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
-        <Button render={<Link to="/settings/connections" />} size="sm">
-          <T>Open Environments</T>
+        <Button render={<Link to="/settings/connections" />}>
+          <T>Open Workstations</T>
         </Button>
       </EmptyContent>
     </Empty>

@@ -5,33 +5,35 @@ import { AppMark } from "../AppMark";
 
 export function StandalonePage({ children }: { readonly children: ReactNode }) {
   return (
-    // The page owns scrolling because root cannot scroll; safe centering keeps tall content top-aligned.
-    <div className="flex h-full items-center-safe justify-center overflow-y-auto scrollbar-gutter-both bg-background px-4 py-10 text-foreground sm:px-6">
-      <section className="w-full max-w-md">{children}</section>
+    // The page owns scrolling because root cannot scroll. The column starts at a fixed height, so
+    // the mark, the sentence and the action stay where they are when one state replaces another.
+    <div className="flex h-full min-w-0 flex-1 justify-center overflow-y-auto scrollbar-gutter-both bg-background px-6 pt-[max(2.5rem,18svh)] pb-10 text-foreground">
+      <section className="h-fit w-full max-w-sm">{children}</section>
     </div>
   );
 }
 
 export function StandalonePageHeader({
-  context,
   title,
   description,
 }: {
-  readonly context?: ReactNode;
   readonly title: ReactNode;
   readonly description: ReactNode;
 }) {
   return (
     <>
-      <div className="flex items-center justify-between gap-3">
-        <span className="flex items-center gap-2" role="img" aria-label={APP_BASE_NAME}>
-          <AppMark className="size-6 shrink-0 text-foreground" aria-hidden />
-          <span className="font-medium text-base text-foreground">{APP_BASE_NAME}</span>
-        </span>
-        {context ? <span className="text-secondary-label text-sm">{context}</span> : null}
-      </div>
-      <h1 className="mt-8 text-xl leading-tight font-semibold">{title}</h1>
-      <p className="mt-2 text-sm text-muted-foreground">{description}</p>
+      <AppMark className="size-10 text-foreground" role="img" aria-label={APP_BASE_NAME} />
+      <h1 className="mt-6 text-2xl leading-tight font-semibold text-balance [overflow-wrap:anywhere]">
+        {title}
+      </h1>
+      <p className="mt-2 text-pretty text-sm [overflow-wrap:anywhere] text-muted-foreground">
+        {description}
+      </p>
     </>
   );
+}
+
+/** The primary action first, full width; anything else sits under it. */
+export function StandalonePageActions({ children }: { readonly children: ReactNode }) {
+  return <div className="mt-6 grid gap-2">{children}</div>;
 }

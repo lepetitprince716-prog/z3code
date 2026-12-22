@@ -1,4 +1,3 @@
-import { Alert, AlertDescription } from "../ui/alert";
 import { msg, T, useGT } from "gt-react";
 import React, { startTransition, useEffect, useEffectEvent, useRef, useState } from "react";
 
@@ -7,19 +6,26 @@ import {
   stripPairingTokenFromUrl,
   submitServerAuthCredential,
 } from "../../environments/primary";
+import { m } from "../../i18n/messages";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import { StandalonePage, StandalonePageHeader } from "../ui/standalone-page";
-import { m } from "../../i18n/messages";
+import { Spinner } from "../ui/spinner";
+import { StandalonePage, StandalonePageActions, StandalonePageHeader } from "../ui/standalone-page";
 
 export function PairingPendingSurface() {
   const gt = useGT();
   return (
     <StandalonePage>
       <StandalonePageHeader
-        title={gt`Pairing with this environment`}
-        description={gt`Validating the pairing link and preparing your session.`}
+        title={gt`Pairing with this workstation`}
+        description={gt`Checking the pairing code. This takes a moment.`}
       />
+      <StandalonePageActions>
+        <Button disabled>
+          <Spinner size="sm" />
+          <T>Pairing…</T>
+        </Button>
+      </StandalonePageActions>
     </StandalonePage>
   );
 }
@@ -33,9 +39,10 @@ export function PairingRouteSurface({
 }) {
   const gt = useGT();
   const [autoPairToken] = useState(peekPairingTokenFromUrl);
-  const [credential, setCredential] = useState(autoPairToken ?? "");
+  const [credential, setCredential] = useState("");
   const [errorMessage, setErrorMessage] = useState(initialErrorMessage ?? "");
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  // A pairing link submits its own code, so the form shows only when that fails.
+  const [isSubmitting, setIsSubmitting] = useState(Boolean(autoPairToken));
   const autoSubmitAttemptedRef = useRef(false);
 
   const submitCredential = async (nextCredential: string) => {
@@ -47,9 +54,8 @@ export function PairingRouteSurface({
       (error) => errorMessageFromUnknown(error),
     );
 
-    setIsSubmitting(false);
-
     if (submitError) {
+      setIsSubmitting(false);
       setErrorMessage(submitError);
       return;
     }
@@ -57,11 +63,6 @@ export function PairingRouteSurface({
     startTransition(() => {
       onAuthenticated();
     });
-  };
-
-  const handleSubmit = async (event?: React.SubmitEvent<HTMLFormElement>) => {
-    event?.preventDefault();
-    await submitCredential(credential);
   };
 
   const autoSubmit = useEffectEvent((token: string) => {
@@ -79,51 +80,52 @@ export function PairingRouteSurface({
     autoSubmit(autoPairToken);
   }, [autoPairToken]);
 
+  if (isSubmitting) return <PairingPendingSurface />;
+
   return (
     <StandalonePage>
       <StandalonePageHeader
-        title={gt`Pair with this environment`}
-        description={gt`Open a pairing link or paste a one-time token.`}
+        title={gt`Pair with this workstation`}
+        description={
+          <T>
+            Run <code className="font-mono text-foreground">z3code pair</code> on the workstation,
+            then open its link or paste the code here.
+          </T>
+        }
       />
-
-      <form className="mt-6 space-y-4" onSubmit={(event) => void handleSubmit(event)}>
-        <div className="space-y-2">
-          <label className="block text-sm font-medium" htmlFor="pairing-token">
-            <T>Pairing token</T>
+      <form
+        onSubmit={(event: React.SubmitEvent<HTMLFormElement>) => {
+          event.preventDefault();
+          void submitCredential(credential);
+        }}
+      >
+        <div className="mt-6 grid gap-2">
+          <label className="text-sm font-medium" htmlFor="pairing-token">
+            <T>Pairing code</T>
           </label>
           <Input
             id="pairing-token"
             autoCapitalize="none"
             autoComplete="off"
             autoCorrect="off"
-            disabled={isSubmitting}
             nativeInput
             onChange={(event) => setCredential(event.currentTarget.value)}
             aria-describedby={errorMessage ? "pairing-error" : undefined}
+            aria-invalid={errorMessage ? true : undefined}
             spellCheck={false}
             value={credential}
           />
+          {errorMessage ? (
+            <p id="pairing-error" role="alert" className="text-sm text-error-foreground">
+              {errorMessage}
+            </p>
+          ) : null}
         </div>
-
-        {errorMessage ? (
-          <Alert id="pairing-error" variant="error">
-            <AlertDescription>{errorMessage}</AlertDescription>
-          </Alert>
-        ) : null}
-
-        <div className="flex flex-wrap gap-2">
-          <Button disabled={isSubmitting} size="sm" type="submit">
-            {isSubmitting ? gt`Pairing...` : gt`Continue`}
+        <StandalonePageActions>
+          <Button type="submit" disabled={credential.trim() === ""}>
+            <T>Pair</T>
           </Button>
-          <Button
-            disabled={isSubmitting}
-            onClick={() => window.location.reload()}
-            size="sm"
-            variant="outline"
-          >
-            <T>Reload app</T>
-          </Button>
-        </div>
+        </StandalonePageActions>
       </form>
     </StandalonePage>
   );
@@ -138,5 +140,5 @@ function errorMessageFromUnknown(error: unknown): string {
     return error;
   }
 
-  return m(msg("Authentication failed."));
+  return m(msg("Pairing did not work. Try again."));
 }

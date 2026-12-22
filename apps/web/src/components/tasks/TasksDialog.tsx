@@ -18,7 +18,7 @@ import { Atom } from "effect/reactivity";
 import { createModelSelection } from "@t3tools/shared/model";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
-import { ChevronRightIcon, ListTodoIcon } from "lucide-react";
+import { ChevronRightIcon } from "lucide-react";
 import { useContext, useState, type ReactNode } from "react";
 import { create } from "zustand";
 
@@ -36,7 +36,9 @@ import { scheduledTaskDefaultModel } from "../settings/scheduledTasksSettings.lo
 import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Dialog, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "../ui/dialog";
+import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "../ui/empty";
 import { RefreshIcon } from "../ui/refresh-icon";
+import { Skeleton } from "../ui/skeleton";
 import { toastManager } from "../ui/toast";
 
 interface TasksTarget {
@@ -188,6 +190,10 @@ function TasksDialog({ target }: { readonly target: TasksTarget }) {
   const threadFor = (task: BeadsTask) =>
     assignments.find((assignment) => assignment.taskId === task.id);
 
+  const waiting = board?.enabled ? board.board.waiting : [];
+  const ready = board?.enabled ? board.board.ready : [];
+  const stale = board?.enabled ? board.board.staleWaiting : [];
+
   return (
     <Dialog
       open
@@ -197,49 +203,61 @@ function TasksDialog({ target }: { readonly target: TasksTarget }) {
     >
       <DialogPopup className="sm:max-w-xl">
         <DialogHeader>
-          <div className="flex items-center gap-2 pe-8">
-            <ListTodoIcon className="size-4 shrink-0" />
+          <div className="flex min-h-8 items-center gap-2 pe-8">
             <DialogTitle>
               {project ? gt`Tasks in ${{ project: project.title }}` : gt`Tasks`}
             </DialogTitle>
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              className="ms-auto"
-              aria-label={gt`Refresh tasks`}
-              disabled={boardQuery.isPending}
-              onClick={refresh}
-            >
-              <RefreshIcon refreshing={boardQuery.isPending} />
-            </Button>
+            {board?.enabled === true || boardQuery.error !== null ? (
+              <Button
+                variant="ghost-muted"
+                size="icon-sm"
+                aria-label={gt`Refresh tasks`}
+                disabled={boardQuery.isPending}
+                onClick={refresh}
+              >
+                <RefreshIcon refreshing={boardQuery.isPending} />
+              </Button>
+            ) : null}
           </div>
         </DialogHeader>
         <DialogPanel>
-          {boardQuery.error !== null ? (
-            <p className="text-sm text-destructive-foreground">{boardQuery.error}</p>
+          {boardQuery.error !== null && board === null ? (
+            <TasksMessage
+              title={gt`The tasks could not be read.`}
+              detail={boardQuery.error}
+              action={
+                <Button variant="outline" disabled={boardQuery.isPending} onClick={refresh}>
+                  <T>Try again</T>
+                </Button>
+              }
+            />
           ) : board === null ? (
-            <p className="text-sm text-muted-foreground">
-              <T>Reading tasks…</T>
-            </p>
+            <div aria-hidden className="flex flex-col gap-5 pt-1 pb-4">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-4 w-4/5" />
+              <Skeleton className="h-4 w-3/5" />
+              <Skeleton className="h-4 w-2/3" />
+            </div>
           ) : !board.enabled ? (
-            <p className="text-sm text-muted-foreground">
-              <T>
-                This project has no tasks. Add a beads database to it, or choose a task directory in{" "}
-                <Link to="/settings/tasks" className="underline" onClick={closeTasksDialog}>
-                  Settings
-                </Link>
-                .
-              </T>
-            </p>
+            <TasksMessage
+              title={gt`Connect a beads task list to hand its tasks to agents from here.`}
+              action={
+                <Button render={<Link to="/settings/tasks" onClick={closeTasksDialog} />}>
+                  <T>Choose a task list</T>
+                </Button>
+              }
+            />
+          ) : waiting.length + ready.length + stale.length === 0 ? (
+            <TasksMessage title={gt`Nothing waits for you, and no task is ready to hand out.`} />
           ) : (
-            <div className="flex flex-col gap-3">
-              {board.board.waiting.length > 0 ? (
-                <TaskGroup title={gt`Waiting on you`} defaultOpen>
-                  {board.board.waiting.map((task) => (
+            <div className="flex flex-col gap-6">
+              {waiting.length > 0 ? (
+                <TaskGroup title={gt`Waiting on you`} count={waiting.length} attention>
+                  {waiting.map((task) => (
                     <TaskRow
                       key={task.id}
                       task={task}
-                      note={latestNote(task)}
+                      detail={latestNote(task)}
                       action={
                         <OpenThreadLink
                           onOpen={closeTasksDialog}
@@ -251,70 +269,79 @@ function TasksDialog({ target }: { readonly target: TasksTarget }) {
                   ))}
                 </TaskGroup>
               ) : null}
-              {board.board.staleWaiting.length > 0 ? (
-                <TaskGroup title={gt`Unchanged for a week`}>
-                  <div className="flex justify-end">
-                    <Button
-                      variant="outline"
-                      size="xs"
-                      disabled={!canDefer || busyTaskId !== null}
-                      onClick={() => void deferAll(board.board.staleWaiting)}
-                    >
-                      <T>Defer the ones nobody holds</T>
-                    </Button>
-                  </div>
-                  {board.board.staleWaiting.map((task) => (
-                    <TaskRow key={task.id} task={task} note={latestNote(task)} />
+              {ready.length > 0 ? (
+                <TaskGroup
+                  title={gt`Ready to hand out`}
+                  count={ready.length}
+                  control={
+                    <ProviderModelPicker
+                      environmentId={environmentId}
+                      activeInstanceId={
+                        chosen?.instanceId ??
+                        instanceEntries[0]?.instanceId ??
+                        ("" as ProviderInstanceId)
+                      }
+                      model={chosen?.model ?? ""}
+                      lockedProvider={null}
+                      instanceEntries={instanceEntries}
+                      modelOptionsByInstance={modelOptionsByInstance}
+                      isComposerOwned={false}
+                      disabled={!canAssign}
+                      onInstanceModelChange={(instanceId, model) =>
+                        setSelection(createModelSelection(instanceId, model))
+                      }
+                    />
+                  }
+                >
+                  {ready.map((task) => (
+                    <TaskRow
+                      key={task.id}
+                      task={task}
+                      detail={firstLine(task.description)}
+                      action={
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          aria-label={gt`Hand out ${{ task: task.title }}`}
+                          disabled={!canAssign || chosen === null || busyTaskId !== null}
+                          onClick={() => void assign(task)}
+                        >
+                          {busyTaskId === task.id ? <T>Handing out…</T> : <T>Hand out</T>}
+                        </Button>
+                      }
+                    />
                   ))}
                 </TaskGroup>
               ) : null}
-              <TaskGroup title={gt`Ready to assign`}>
-                {board.board.ready.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    <T>No task is ready.</T>
-                  </p>
-                ) : (
-                  <>
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <T>Assign to</T>
-                      <ProviderModelPicker
-                        environmentId={environmentId}
-                        activeInstanceId={
-                          chosen?.instanceId ??
-                          instanceEntries[0]?.instanceId ??
-                          ("" as ProviderInstanceId)
-                        }
-                        model={chosen?.model ?? ""}
-                        lockedProvider={null}
-                        instanceEntries={instanceEntries}
-                        modelOptionsByInstance={modelOptionsByInstance}
-                        isComposerOwned={false}
-                        disabled={!canAssign}
-                        onInstanceModelChange={(instanceId, model) =>
-                          setSelection(createModelSelection(instanceId, model))
-                        }
-                      />
+              {stale.length > 0 ? (
+                <Collapsible>
+                  <CollapsibleTrigger className="group flex min-h-8 items-center gap-1.5 rounded-md text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+                    {gt`Waiting for more than a week`}
+                    <span className="tabular-nums">{stale.length}</span>
+                    <ChevronRightIcon
+                      aria-hidden
+                      className="size-3.5 transition-transform duration-120 group-data-panel-open:rotate-90 motion-reduce:transition-none"
+                    />
+                  </CollapsibleTrigger>
+                  <CollapsiblePanel>
+                    <ul className="m-0 list-none p-0">
+                      {stale.map((task) => (
+                        <TaskRow key={task.id} task={task} detail={latestNote(task)} />
+                      ))}
+                    </ul>
+                    <div className="pt-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={!canDefer || busyTaskId !== null}
+                        onClick={() => void deferAll(stale)}
+                      >
+                        <T>Put off the ones nobody holds</T>
+                      </Button>
                     </div>
-                    {board.board.ready.map((task) => (
-                      <TaskRow
-                        key={task.id}
-                        task={task}
-                        note={null}
-                        action={
-                          <Button
-                            variant="outline"
-                            size="xs"
-                            disabled={!canAssign || chosen === null || busyTaskId !== null}
-                            onClick={() => void assign(task)}
-                          >
-                            {busyTaskId === task.id ? <T>Assigning…</T> : <T>Assign</T>}
-                          </Button>
-                        }
-                      />
-                    ))}
-                  </>
-                )}
-              </TaskGroup>
+                  </CollapsiblePanel>
+                </Collapsible>
+              ) : null}
             </div>
           )}
         </DialogPanel>
@@ -323,47 +350,85 @@ function TasksDialog({ target }: { readonly target: TasksTarget }) {
   );
 }
 
+function firstLine(text: string | undefined): string | null {
+  return (
+    text
+      ?.split(/\r?\n/)
+      .find((line) => line.trim() !== "")
+      ?.trim() ?? null
+  );
+}
+
+function TasksMessage({
+  title,
+  detail,
+  action,
+}: {
+  readonly title: string;
+  readonly detail?: string;
+  readonly action?: ReactNode;
+}) {
+  return (
+    <Empty>
+      <EmptyHeader>
+        <EmptyTitle>{title}</EmptyTitle>
+        {detail === undefined ? null : (
+          <p className="mt-1 text-sm [overflow-wrap:anywhere] text-muted-foreground">{detail}</p>
+        )}
+      </EmptyHeader>
+      {action === undefined ? null : <EmptyContent>{action}</EmptyContent>}
+    </Empty>
+  );
+}
+
 function TaskGroup({
   title,
-  defaultOpen = false,
+  count,
+  attention = false,
+  control,
   children,
 }: {
   readonly title: string;
-  readonly defaultOpen?: boolean;
+  readonly count: number;
+  readonly attention?: boolean;
+  readonly control?: ReactNode;
   readonly children: ReactNode;
 }) {
   return (
-    <Collapsible defaultOpen={defaultOpen}>
-      <CollapsibleTrigger className="group/task-group flex w-full items-center gap-1 text-sm font-medium">
-        <ChevronRightIcon className="size-3.5 transition-transform group-data-panel-open/task-group:rotate-90 motion-reduce:transition-none" />
-        {title}
-      </CollapsibleTrigger>
-      <CollapsiblePanel>
-        <div className="flex flex-col gap-2 pt-2">{children}</div>
-      </CollapsiblePanel>
-    </Collapsible>
+    <section>
+      <div className="flex min-h-8 items-center justify-between gap-3">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          {attention ? <span aria-hidden className="size-1.5 rounded-full bg-attention" /> : null}
+          {title}
+          <span className="font-normal text-secondary-label tabular-nums">{count}</span>
+        </h3>
+        {control}
+      </div>
+      <ul className="m-0 list-none p-0">{children}</ul>
+    </section>
   );
 }
 
 function TaskRow({
   task,
-  note,
+  detail,
   action,
 }: {
   readonly task: BeadsTask;
-  readonly note: string | null;
+  readonly detail: string | null;
   readonly action?: ReactNode;
 }) {
   return (
-    <div className="flex items-start gap-3">
+    <li className="flex min-h-12 items-center gap-3 py-1.5">
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm">
-          <span className="text-muted-foreground">{task.id}</span> {task.title}
+        <p className="line-clamp-2 text-sm text-foreground">{task.title}</p>
+        <p className="flex min-w-0 gap-2 text-xs text-muted-foreground">
+          <span className="shrink-0 text-secondary-label">{task.id}</span>
+          {detail === null ? null : <span className="min-w-0 truncate">{detail}</span>}
         </p>
-        {note !== null ? <p className="truncate text-xs text-muted-foreground">{note}</p> : null}
       </div>
       {action}
-    </div>
+    </li>
   );
 }
 
@@ -379,8 +444,8 @@ function OpenThreadLink({
   if (assignment === undefined) return null;
   return (
     <Button
-      variant="ghost"
-      size="xs"
+      variant="outline"
+      size="sm"
       render={
         <Link
           to="/$environmentId/$threadId"

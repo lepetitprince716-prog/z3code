@@ -37,7 +37,7 @@ const TERMINAL_GLYPH_FALLBACKS =
 const DEFAULT_TERMINAL_FONT_FAMILY =
   '"Geist Mono Variable", "SF Mono", Menlo, Consolas, "Liberation Mono", ' +
   TERMINAL_GLYPH_FALLBACKS;
-const CONTENT_PADDING = 4;
+const CONTENT_PADDING = 12;
 const MIN_SCROLLBAR_THUMB_HEIGHT = 18;
 const CURSOR_BLINK_INTERVAL_MS = 500;
 const TERMINAL_LINK_HOVER_DELAY_MS = 250;
@@ -731,7 +731,7 @@ export class GhosttyTerminalSurface {
     input.autocomplete = "off";
     input.spellcheck = false;
     input.style.cssText =
-      "position:absolute;left:4px;top:4px;width:1px;height:1px;opacity:0;padding:0;border:0;resize:none;pointer-events:none;";
+      "position:absolute;left:12px;top:12px;width:1px;height:1px;opacity:0;padding:0;border:0;resize:none;pointer-events:none;";
 
     const scrollbar = document.createElement("div");
     scrollbar.className =

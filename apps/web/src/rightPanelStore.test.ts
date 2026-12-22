@@ -1,6 +1,6 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { useClosedViewStore } from "./closedViewStore";
 import {
@@ -54,6 +54,28 @@ describe("rightPanelStore", () => {
     expect(selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, refB)?.id).toBe(
       "file:src/app.ts",
     );
+  });
+
+  it("reopens a saved panel beside the conversation, but not over it on a phone", async () => {
+    const store = useRightPanelStore.getState();
+    const isOpen = () =>
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA).isOpen;
+    store.openFile(refA, "src/app.ts");
+    await reloadRightPanelStore();
+    expect(isOpen()).toBe(true);
+
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: true }) });
+    try {
+      store.openFile(refA, "src/main.ts");
+      expect(isOpen()).toBe(true);
+      await reloadRightPanelStore();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(isOpen()).toBe(false);
+    expect(
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA).surfaces,
+    ).toHaveLength(2);
   });
 
   it("records single and bulk tab closes, newest first", () => {

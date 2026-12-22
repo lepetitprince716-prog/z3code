@@ -9,6 +9,8 @@ export function getRouter(history: RouterHistory) {
     history: observeNavigationBlockers(history),
     context: {},
     defaultPreload: "intent",
+    // A nested route would show an unknown address as bare text in its own outlet.
+    notFoundMode: "root",
   });
 }
 

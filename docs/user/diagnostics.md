@@ -12,12 +12,19 @@ Configure under **Settings → Maintenance** (per environment):
 
 ## Diagnostics view
 
-Open **Settings → Maintenance → Diagnostics** (select an environment) to inspect:
+Open **Settings → Maintenance → Diagnostics** and choose a workstation.
 
-- Live server logs and recent failures
-- Trace spans and CPU/memory resource history
-- Resource readings from the optional native monitor, when installed
-- OpenTelemetry export to endpoints you choose. See [diagnostic export](../operations/04_observability.md).
+The first line says whether everything works. When something needs you, such as a full disk or an agent that cannot start, each problem is listed with what to do. **Copy report** puts the readings on this page on the clipboard, without conversation titles or addresses, for a bug report.
+
+Below it:
+
+- **CPU, memory and processes** of the workstation
+- **Running processes**, each with its conversation. **Stop** ends a process. Stopping the agent itself ends its current work and keeps the conversation; your next message starts the agent again.
+- **Recent failures**, grouped by cause. Open one to read the full error. **Open logs folder** opens the server's logs in your editor.
+
+**Technical details** holds everything else and loads only when you open it: [OpenTelemetry export](../operations/04_observability.md), the resource monitor, and the trace log with its slowest and most common spans.
+
+The resource monitor is optional. Without it you still see all of the above. With it you also see CPU use for each process, terminal processes, and up to an hour of history.
 
 ## Inspect local trace files (`z3code trace`)
 

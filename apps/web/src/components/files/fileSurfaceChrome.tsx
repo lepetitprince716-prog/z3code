@@ -17,7 +17,7 @@ import { cn, isMacPlatform } from "~/lib/utils";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 
 export const FILE_SURFACE_SUBHEADER_CLASS =
-  "flex h-10 min-h-10 shrink-0 items-center gap-2 border-b border-border/60 bg-background px-3 in-data-[preview-panel-mode=inline]:mb-3 in-data-[preview-panel-mode=inline]:h-7 in-data-[preview-panel-mode=inline]:min-h-7 in-data-[preview-panel-mode=inline]:border-b-transparent";
+  "flex h-9 shrink-0 items-center gap-0.5 bg-background pr-2 pl-4 pointer-coarse:h-12 pointer-coarse:gap-3";
 
 export const FILE_LINK_REVEAL_ATTRIBUTE = "data-file-link-reveal";
 
@@ -90,7 +90,7 @@ export function FileSurfaceAction(props: {
             aria-disabled={focusable || undefined}
             onClick={focusable ? undefined : props.onPress}
             aria-label={props.label}
-            variant="ghost"
+            variant="ghost-muted"
             size="icon-sm"
           >
             {props.children}
@@ -118,7 +118,7 @@ export function FileSurfaceNotice(props: { readonly children: ReactNode }) {
   return (
     <div
       role="status"
-      className="shrink-0 border-b border-warning/20 bg-warning-surface px-3 py-1.5 text-2xs text-warning-foreground"
+      className="shrink-0 bg-warning-surface px-4 py-2 text-xs text-warning-foreground"
     >
       {props.children}
     </div>
@@ -178,10 +178,10 @@ export function FileSurfaceFailure(props: {
   return (
     <div
       role="alert"
-      className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 text-center text-xs leading-relaxed"
+      className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 text-center text-sm"
     >
       <div className="space-y-1">
-        <p className="text-destructive">{props.message}</p>
+        <p className="text-foreground">{props.message}</p>
         {props.onLoadAnyway && props.downloadSize ? (
           <FilePreviewDownloadSize key={props.downloadSize.src} {...props.downloadSize} />
         ) : null}

@@ -65,9 +65,12 @@ function SheetPopup({
   transitionDurationMs,
   side = "right",
   variant = "default",
+  coversTitlebar = false,
   style,
   ...props
 }: SheetPrimitive.Popup.Props & {
+  /** Puts the sheet above the fixed titlebar controls instead of below them. */
+  coversTitlebar?: boolean;
   showCloseButton?: boolean;
   keepMounted?: boolean;
   transitionDurationMs?: number;
@@ -84,14 +87,14 @@ function SheetPopup({
   return (
     <SheetPortal keepMounted={keepMounted}>
       <SheetBackdrop
-        className={
-          instant
-            ? "transition-none! data-ending-style:opacity-100! data-starting-style:opacity-100!"
-            : undefined
-        }
+        className={cn(
+          coversTitlebar && "z-50",
+          instant &&
+            "transition-none! data-ending-style:opacity-100! data-starting-style:opacity-100!",
+        )}
         style={transitionStyle}
       />
-      <SheetViewport side={side} variant={variant}>
+      <SheetViewport className={coversTitlebar ? "z-50" : undefined} side={side} variant={variant}>
         <SheetPrimitive.Popup
           className={cn(
             "relative flex max-h-full min-h-0 w-full min-w-0 flex-col bg-background text-popover-foreground transition-[opacity,translate] duration-200 will-change-transform data-ending-style:opacity-0 data-starting-style:opacity-0",
@@ -104,6 +107,7 @@ function SheetPopup({
             side === "right" &&
               "col-start-2 w-[calc(100%-(--spacing(12)))] max-w-md border-s data-ending-style:translate-x-8 data-starting-style:translate-x-8",
             variant === "inset" && "sm:rounded-2xl sm:border",
+            coversTitlebar && "max-md:border-s-0",
             instant &&
               "transition-none! will-change-auto! data-ending-style:translate-x-0! data-starting-style:translate-x-0! data-ending-style:translate-y-0! data-starting-style:translate-y-0! data-ending-style:opacity-100! data-starting-style:opacity-100!",
             className,

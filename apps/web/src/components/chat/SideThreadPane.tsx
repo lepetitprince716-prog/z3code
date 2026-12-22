@@ -1,7 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
-import { formatSubagentDisplayTitle } from "@t3tools/client-runtime/state/subagent-display";
 import { selectLatestSubagentsByChildThread } from "@t3tools/client-runtime/state/thread-relationships";
 import {
   normalizeSubagentStatus,
@@ -20,7 +19,13 @@ import {
 import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
 import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
 import { T, useGT, useMessages } from "gt-react";
-import { ArrowLeftIcon, ArrowUpRightIcon, SquareIcon, Trash2Icon, XIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ArrowUpRightIcon,
+  MessageSquarePlusIcon,
+  SquareIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { useClosedViewStore } from "../../closedViewStore";
@@ -63,57 +68,11 @@ import {
 } from "./threadSubagentsPanel.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
-function SubagentPaneHeader(props: {
-  readonly title: string;
-  readonly leading?: ReactNode;
-  readonly trailing?: ReactNode;
-  readonly onBackToSubagents?: (() => void) | undefined;
-  readonly onOpenInMainView?: (() => void) | undefined;
-  readonly onClose?: (() => void) | undefined;
-}) {
-  const gt = useGT();
+/** What can be done with the pane. Its tab already carries the title and the close button. */
+function PaneToolbar(props: { readonly children: ReactNode }) {
   return (
-    <div className="flex h-9 shrink-0 items-center gap-1.5 border-b border-border/60 pr-1.5 pl-2">
-      {props.onBackToSubagents ? (
-        <SharedTooltipTrigger
-          render={
-            <Button
-              variant="ghost-muted"
-              size="icon-xs"
-              aria-label={gt`Back to subagents`}
-              onClick={props.onBackToSubagents}
-            >
-              <ArrowLeftIcon />
-            </Button>
-          }
-          label={gt`Back to subagents`}
-          side="bottom"
-        />
-      ) : null}
-      {props.leading}
-      <h2 className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">{props.title}</h2>
-      {props.trailing}
-      {props.onOpenInMainView ? (
-        <SharedTooltipTrigger
-          render={
-            <Button
-              variant="ghost-muted"
-              size="icon-xs"
-              aria-label={gt`Open in main view`}
-              onClick={props.onOpenInMainView}
-            >
-              <ArrowUpRightIcon />
-            </Button>
-          }
-          label={gt`Open in main view`}
-          side="bottom"
-        />
-      ) : null}
-      {props.onClose ? (
-        <Button variant="ghost-muted" size="icon-xs" aria-label={gt`Close`} onClick={props.onClose}>
-          <XIcon />
-        </Button>
-      ) : null}
+    <div className="flex h-9 shrink-0 items-center gap-1 px-2 pointer-coarse:h-12 pointer-coarse:gap-3">
+      {props.children}
     </div>
   );
 }
@@ -127,7 +86,6 @@ export default function SideThreadPane(props: {
   readonly parentRef: ScopedThreadRef;
   readonly surface: ThreadSurface;
   readonly parentPanel: SideChatParentPanel;
-  readonly onClose: () => void;
   readonly onBackToSubagents?: (() => void) | undefined;
   readonly onOpenInMainView?: (() => void) | undefined;
 }) {
@@ -320,15 +278,6 @@ export default function SideThreadPane(props: {
   const showSubagentElapsed =
     subagentTiming !== null && deriveSubagentElapsedMs(subagentTiming, 0) !== null;
 
-  const title =
-    thread === null
-      ? isSideChat
-        ? gt`Side chat`
-        : gt`Subagent`
-      : isSideChat
-        ? thread.title
-        : formatSubagentDisplayTitle(thread.title);
-
   return (
     <div
       data-side-chat-pane={threadId}
@@ -336,8 +285,7 @@ export default function SideThreadPane(props: {
       className="flex h-full min-h-0 flex-col"
     >
       {isSideChat ? (
-        <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1 pl-3">
-          <h2 className="min-w-0 flex-1 truncate text-xs font-medium">{title}</h2>
+        <PaneToolbar>
           <SharedTooltipTrigger
             render={
               <Button
@@ -346,6 +294,7 @@ export default function SideThreadPane(props: {
                 aria-disabled={!canAddToChat || undefined}
                 onClick={addToChat}
               >
+                <MessageSquarePlusIcon />
                 <T>Add to chat</T>
               </Button>
             }
@@ -356,97 +305,90 @@ export default function SideThreadPane(props: {
             }
             side="bottom"
           />
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={gt`Delete side chat`}
-            disabled={!canOperate || shell === null || deleting}
-            onClick={() => void deleteSideChat()}
-          >
-            <Trash2Icon />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={gt`Close side chat`}
-            onClick={props.onClose}
-          >
-            <XIcon />
-          </Button>
-        </div>
+          <span className="flex-1" />
+          <SharedTooltipTrigger
+            render={
+              <Button
+                variant="ghost-muted"
+                size="icon-xs"
+                aria-label={gt`Delete side chat`}
+                disabled={!canOperate || shell === null || deleting}
+                onClick={() => void deleteSideChat()}
+              >
+                <Trash2Icon />
+              </Button>
+            }
+            label={gt`Delete side chat`}
+            side="bottom"
+          />
+        </PaneToolbar>
       ) : (
-        <SubagentPaneHeader
-          title={title}
-          onBackToSubagents={props.onBackToSubagents}
-          onOpenInMainView={thread !== null ? props.onOpenInMainView : undefined}
-          onClose={props.onClose}
-          leading={
+        <PaneToolbar>
+          {props.onBackToSubagents ? (
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  variant="ghost-muted"
+                  size="icon-xs"
+                  aria-label={gt`Back to subagents`}
+                  onClick={props.onBackToSubagents}
+                >
+                  <ArrowLeftIcon />
+                </Button>
+              }
+              label={gt`Back to subagents`}
+              side="bottom"
+            />
+          ) : null}
+          <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
             <ThreadRelationshipIcon
               driver={subagentDriver}
               provider={subagentProvider}
               status={subagentStatus}
             />
-          }
-          trailing={
-            <>
-              {subagentStatus !== null ? (
-                <span className="flex shrink-0 items-center gap-1 text-2xs tabular-nums text-muted-foreground">
-                  <span
-                    className={
-                      subagentRunning
-                        ? "text-info"
-                        : subagentStatus === "failed"
-                          ? "text-destructive"
-                          : undefined
-                    }
-                  >
-                    {threadRelationshipStatusLabel(subagentStatus, m)}
-                  </span>
-                  {showSubagentElapsed && subagentTiming !== null ? (
-                    <>
-                      <span aria-hidden>·</span>
-                      <AgentElapsed agent={subagentTiming} compact />
-                    </>
-                  ) : null}
-                </span>
-              ) : null}
-              {stopTarget !== null ? (
-                <SharedTooltipTrigger
-                  render={
-                    <Button
-                      variant="ghost-muted"
-                      size="icon-xs"
-                      aria-label={
-                        stopTarget.kind === "workflow"
-                          ? gt`Stop entire workflow`
-                          : gt`Stop subagent`
-                      }
-                      disabled={stopping}
-                      onClick={() => void stopSubagent()}
-                    >
-                      {stopping ? (
-                        <Spinner size="xs" />
-                      ) : (
-                        <SquareIcon className="size-3 fill-current text-destructive" />
-                      )}
-                    </Button>
-                  }
-                  label={
-                    stopTarget.kind === "workflow" ? (
-                      <T>Stop entire workflow</T>
-                    ) : (
-                      <T>Stop subagent</T>
-                    )
-                  }
-                  side="bottom"
-                />
-              ) : null}
-            </>
-          }
-        />
+            {subagentStatus !== null ? (
+              <span className={subagentStatus === "failed" ? "text-error-foreground" : undefined}>
+                {threadRelationshipStatusLabel(subagentStatus, m)}
+              </span>
+            ) : null}
+            {showSubagentElapsed && subagentTiming !== null ? (
+              <AgentElapsed agent={subagentTiming} compact />
+            ) : null}
+          </span>
+          {stopTarget !== null ? (
+            <Button
+              variant="ghost"
+              size="xs"
+              disabled={stopping}
+              aria-label={
+                stopTarget.kind === "workflow" ? gt`Stop entire workflow` : gt`Stop subagent`
+              }
+              onClick={() => void stopSubagent()}
+            >
+              {stopping ? <Spinner size="xs" /> : <SquareIcon className="size-3 fill-current" />}
+              {stopTarget.kind === "workflow" ? <T>Stop entire workflow</T> : <T>Stop</T>}
+            </Button>
+          ) : null}
+          {thread !== null && props.onOpenInMainView ? (
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  variant="ghost-muted"
+                  size="icon-xs"
+                  aria-label={gt`Open in main view`}
+                  onClick={props.onOpenInMainView}
+                >
+                  <ArrowUpRightIcon />
+                </Button>
+              }
+              label={gt`Open in main view`}
+              side="bottom"
+            />
+          ) : null}
+        </PaneToolbar>
       )}
       {renderState === "missing" ? (
-        <p className="p-3 text-xs text-muted-foreground">
+        <p className="px-3 py-2 text-sm text-muted-foreground">
           {isSideChat ? (
             <T>This side chat was deleted.</T>
           ) : (
@@ -454,7 +396,7 @@ export default function SideThreadPane(props: {
           )}
         </p>
       ) : loadFailure !== null && thread === null ? (
-        <p className="p-3 text-xs text-muted-foreground">
+        <p className="px-3 py-2 text-sm text-muted-foreground">
           <T>Could not load this thread</T>
         </p>
       ) : (renderState === "loading" || renderState === "failed") && thread === null ? null : (

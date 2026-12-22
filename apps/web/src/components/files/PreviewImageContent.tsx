@@ -49,7 +49,7 @@ export default function PreviewImageContent(props: {
   if (error) return <FileSurfaceFailure message={error} />;
   return (
     <>
-      <div className="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/60 px-3 py-1 text-xs text-muted-foreground">
+      <div className="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-2 pr-2 pl-4 text-xs text-muted-foreground">
         <span className="tabular-nums">
           {natural.width
             ? `${sizeFormat.format(natural.width)} × ${sizeFormat.format(natural.height)}`

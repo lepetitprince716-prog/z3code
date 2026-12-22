@@ -25,6 +25,9 @@ vi.mock("./vendor/ghostty-write-pty.wasm?url&no-inline", async () => ({
   default: (await import("./vendor/ghostty-write-pty.wasm?inline")).default,
 }));
 
+/** Pointer positions below start 4px outside the grid, which starts 12px inside the mount. */
+const GRID_INSET = 8;
+
 describe("GhosttyTerminalSurface visibility", () => {
   const surfaces = new Set<GhosttyTerminalSurface>();
 
@@ -79,8 +82,8 @@ describe("GhosttyTerminalSurface visibility", () => {
     class TerminalTestElement extends EventTarget {
       style: Record<string, string> = {};
       parentElement: TerminalTestElement | null = null;
-      clientWidth = 168;
-      clientHeight = 104;
+      clientWidth = 184;
+      clientHeight = 120;
       width = 300;
       height = 150;
       value = "";
@@ -213,8 +216,8 @@ describe("GhosttyTerminalSurface visibility", () => {
       ) {
         canvas.dispatchEvent(
           Object.assign(new Event(type, { cancelable: true }), {
-            clientX,
-            clientY,
+            clientX: clientX + GRID_INSET,
+            clientY: clientY + GRID_INSET,
             pointerId: 1,
             button,
             buttons,
@@ -225,8 +228,8 @@ describe("GhosttyTerminalSurface visibility", () => {
       touch(type: string, clientY: number, pointerId = 2) {
         canvas.dispatchEvent(
           Object.assign(new Event(type, { cancelable: true }), {
-            clientX: 40,
-            clientY,
+            clientX: 40 + GRID_INSET,
+            clientY: clientY + GRID_INSET,
             pointerId,
             pointerType: "touch",
             isPrimary: pointerId === 2,
