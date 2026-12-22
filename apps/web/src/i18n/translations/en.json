@@ -7081,7 +7081,6 @@
   "4c036a30f07c7caf": ["Last connected at ", ["time"]],
   "27a601afc3dd4a10": "Couldn't create the link.",
   "499c69ea939e6110": "Couldn't create the link",
-  "dd875ef79956ae6a": "Revoke others",
   "7a561a33e7334fdb": "e.g. Living room iPad",
   "d8b7199edb364a4e": "Standard",
   "7232dd6d7925d393": "Work here as you do, and let other devices in or shut them out.",
@@ -7090,6 +7089,19 @@
   "9be5912ef7e24b47": "Choose permissions",
   "83415d81aad5dbb9": "Creating…",
   "ec5e89ce54bc1048": "Create link",
+  "d3b1145a9656d515": "Revoke the access of every other device?",
+  "e392f9ce9a9a686c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Revoke the access of ", ["count"], " other device?"],
+        "other": ["Revoke the access of ", ["count"], " other devices?"]
+      }
+    ]
+  ],
+  "13ea71f0ae25dafc": "Each one needs a new pairing link to connect again.",
+  "dd875ef79956ae6a": "Revoke others",
   "0e2f91960314e7cc": "Nobody else is connected",
   "7dcdaff153d543ba": "Create a link to open this workstation on another device.",
   "2d951e0612bc14d6": "Copy link",

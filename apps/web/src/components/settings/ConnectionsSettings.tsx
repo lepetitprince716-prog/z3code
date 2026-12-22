@@ -73,14 +73,18 @@ import {
   toDesktopClientSessionRecord,
   isServerNetworkAccessible,
 } from "./ConnectionsSettings.logic";
-import { AuthorizedClientsHeaderAction, PairingClientsList } from "./AuthorizedClientsSettings";
+import {
+  AuthorizedClientsHeaderAction,
+  PairingClientsList,
+  RevokeOtherClientsButton,
+} from "./AuthorizedClientsSettings";
 import {
   EmptyRemoteEnvironments,
   LocalEnvironmentMcpUrlRow,
   SavedBackendListRow,
 } from "./SavedEnvironmentRows";
 import { AddEnvironmentDialog } from "./AddEnvironmentDialog";
-import { focusAfterRemoving } from "./settingsItemFocus";
+import { focusAfterRemoving, focusSettingsItem } from "./settingsItemFocus";
 
 /** Environments lists the machines this app connects to; access covers who may reach one of them. */
 export function ConnectionsSettings({ view }: { readonly view: "environments" | "access" }) {
@@ -333,6 +337,8 @@ function ConnectionsSettingsContent({
     setDesktopAccessManagementMutationError(null);
     const result = await revokeOtherClients({ environmentId: accessEnvironmentId, input: null });
     if (result._tag === "Success") {
+      // The button goes away with the last other device.
+      focusSettingsItem(undefined);
       toastManager.add({
         type: "success",
         title:
@@ -486,15 +492,6 @@ function ConnectionsSettingsContent({
                       environmentId={accessEnvironmentId}
                       delegatableScopes={currentSessionScopes ?? []}
                       onPairingLinkCreated={handlePairingLinkCreated}
-                      clientSessions={
-                        canReadAccess &&
-                        authAccessChanges.error === null &&
-                        authAccessChanges.data?.type === "snapshot"
-                          ? desktopClientSessions
-                          : null
-                      }
-                      isRevokingOtherClients={isRevokingOtherDesktopClients}
-                      onRevokeOtherClients={handleRevokeOtherDesktopClients}
                     />
                   ) : undefined
                 }
@@ -525,6 +522,19 @@ function ConnectionsSettingsContent({
                     title={gt`This browser can create links but not see who is connected.`}
                   />
                 )}
+                {canWriteAccess ? (
+                  <RevokeOtherClientsButton
+                    clientSessions={
+                      canReadAccess &&
+                      authAccessChanges.error === null &&
+                      authAccessChanges.data?.type === "snapshot"
+                        ? desktopClientSessions
+                        : null
+                    }
+                    isRevoking={isRevokingOtherDesktopClients}
+                    onRevoke={() => void handleRevokeOtherDesktopClients()}
+                  />
+                ) : null}
               </SettingsSection>
             ) : null}
             <SettingsSection

@@ -5,7 +5,12 @@ import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 import { render } from "../../../test/render";
 import { PAIRING_PRESETS } from "./ConnectionsSettings.logic";
-import { AuthorizedClientsHeaderAction, PairingClientsList } from "./AuthorizedClientsSettings";
+import { ConfirmDialogHost } from "../ConfirmDialogHost";
+import {
+  AuthorizedClientsHeaderAction,
+  PairingClientsList,
+  RevokeOtherClientsButton,
+} from "./AuthorizedClientsSettings";
 
 const localId = EnvironmentId.make("local");
 
@@ -62,6 +67,33 @@ describe("PairingClientsList", () => {
   );
 });
 
+describe("RevokeOtherClientsButton", () => {
+  it("names how many devices lose access before it revokes them", async () => {
+    const onRevoke = vi.fn();
+    await using screen = await render(
+      <>
+        <RevokeOtherClientsButton
+          clientSessions={sessions}
+          isRevoking={false}
+          onRevoke={onRevoke}
+        />
+        <ConfirmDialogHost />
+      </>,
+    );
+    const revoke = screen.getByRole("button", { name: "Revoke others" });
+    const dialog = page.getByRole("alertdialog");
+    await userEvent.click(revoke);
+    await expect.element(dialog.getByText("Revoke the access of 2 other devices?")).toBeVisible();
+    await userEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(onRevoke).not.toHaveBeenCalled();
+
+    await userEvent.click(revoke);
+    await userEvent.click(dialog.getByRole("button", { name: "Confirm" }));
+    await vi.waitFor(() => expect(onRevoke).toHaveBeenCalledOnce());
+  });
+});
+
 describe("AuthorizedClientsHeaderAction", () => {
   it("creates the link when Enter is pressed in the client label field", async () => {
     state.createPairingCredential.mockReset();
@@ -70,9 +102,6 @@ describe("AuthorizedClientsHeaderAction", () => {
       <AuthorizedClientsHeaderAction
         environmentId={localId}
         onPairingLinkCreated={() => {}}
-        clientSessions={null}
-        isRevokingOtherClients={false}
-        onRevokeOtherClients={() => {}}
         delegatableScopes={[...AuthStandardClientScopes]}
       />,
     );
@@ -94,9 +123,6 @@ describe("AuthorizedClientsHeaderAction", () => {
       <AuthorizedClientsHeaderAction
         environmentId={localId}
         onPairingLinkCreated={() => {}}
-        clientSessions={null}
-        isRevokingOtherClients={false}
-        onRevokeOtherClients={() => {}}
         delegatableScopes={[...AuthStandardClientScopes]}
       />,
     );

@@ -12,7 +12,7 @@ import {
   TabletIcon,
 } from "lucide-react";
 import { memo, useId, useRef, useState } from "react";
-import { T, useGT, useMessages } from "gt-react";
+import { part, plural, T, useGT, useMessages } from "gt-react";
 import {
   AuthAccessWriteScope,
   type AuthEnvironmentScope,
@@ -25,6 +25,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 
+import { requestConfirmDialog } from "../../confirmDialog";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useClientSettings } from "../../hooks/useSettings";
 import { formatExpiresInLabel } from "../../timestampFormat";
@@ -63,6 +64,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { Radio, RadioGroup } from "../ui/radio-group";
 import { SettingsEmpty } from "./SettingsEmpty";
 import { SettingsListRow } from "./SettingsListRow";
+import { SETTINGS_ADD_PROPS } from "./settingsItemFocus";
 import { SettingsLongList } from "./SettingsLongList";
 import { formatAccessTimestamp, resolveCurrentOriginPairingUrl } from "./ConnectionsSettings.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -402,18 +404,12 @@ function AccessOption({
 type AuthorizedClientsHeaderActionProps = {
   environmentId: EnvironmentId;
   onPairingLinkCreated: (result: AuthPairingCredentialResult) => void;
-  clientSessions: ReadonlyArray<ServerClientSessionRecord> | null;
-  isRevokingOtherClients: boolean;
-  onRevokeOtherClients: () => void;
   delegatableScopes: ReadonlyArray<AuthEnvironmentScope>;
 };
 
 export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHeaderAction({
   environmentId,
   onPairingLinkCreated,
-  clientSessions,
-  isRevokingOtherClients,
-  onRevokeOtherClients,
   delegatableScopes,
 }: AuthorizedClientsHeaderActionProps) {
   const gt = useGT();
@@ -484,94 +480,82 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2">
-      {canRevokeOtherClients(clientSessions) ? (
-        <Button
-          size="sm"
-          variant="ghost-muted"
-          disabled={isRevokingOtherClients}
-          onClick={() => void onRevokeOtherClients()}
-        >
-          {isRevokingOtherClients ? gt`Revoking…` : gt`Revoke others`}
-        </Button>
-      ) : null}
-      <Dialog open={dialogOpen} onOpenChange={handlePairingDialogOpenChange}>
-        <DialogTrigger
-          render={
-            <Button size="sm" variant="outline">
-              <PlusIcon />
-              <T>Create link</T>
-            </Button>
-          }
-        />
-        <DialogPopup className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              <T>Create pairing link</T>
-            </DialogTitle>
-            <DialogDescription>
-              <T>Works once, on one device.</T>
-            </DialogDescription>
-          </DialogHeader>
-          <DialogPanel>
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-foreground">
-                <T>Name (optional)</T>
-              </span>
-              <Input
-                value={pairingLabel}
-                onChange={(event) => setPairingLabel(event.target.value)}
-                placeholder={gt`e.g. Living room iPad`}
-                disabled={isCreatingPairingLink}
-                autoFocus
-                onKeyDown={(event) => {
-                  if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-                  if (event.keyCode === 229) return;
-                  event.preventDefault();
-                  if (selectedScopes.length > 0) void handleCreatePairingLink();
-                }}
-              />
-            </label>
-            <div className="grid gap-2">
-              <h3 id={accessLabelId} className="text-xs font-medium text-foreground">
-                <T>What the device may do</T>
-              </h3>
-              <RadioGroup
-                aria-labelledby={accessLabelId}
-                value={access}
-                disabled={isCreatingPairingLink}
-                onValueChange={(next) =>
-                  setPairingScopes(
-                    next === "standard" || next === "read-only" ? next : [...selectedScopes],
-                  )
+    <Dialog open={dialogOpen} onOpenChange={handlePairingDialogOpenChange}>
+      <DialogTrigger
+        render={
+          <Button size="sm" variant="outline" {...SETTINGS_ADD_PROPS}>
+            <PlusIcon />
+            <T>Create link</T>
+          </Button>
+        }
+      />
+      <DialogPopup className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>
+            <T>Create pairing link</T>
+          </DialogTitle>
+          <DialogDescription>
+            <T>Works once, on one device.</T>
+          </DialogDescription>
+        </DialogHeader>
+        <DialogPanel>
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-medium text-foreground">
+              <T>Name (optional)</T>
+            </span>
+            <Input
+              value={pairingLabel}
+              onChange={(event) => setPairingLabel(event.target.value)}
+              placeholder={gt`e.g. Living room iPad`}
+              disabled={isCreatingPairingLink}
+              autoFocus
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+                if (event.keyCode === 229) return;
+                event.preventDefault();
+                if (selectedScopes.length > 0) void handleCreatePairingLink();
+              }}
+            />
+          </label>
+          <div className="grid gap-2">
+            <h3 id={accessLabelId} className="text-xs font-medium text-foreground">
+              <T>What the device may do</T>
+            </h3>
+            <RadioGroup
+              aria-labelledby={accessLabelId}
+              value={access}
+              disabled={isCreatingPairingLink}
+              onValueChange={(next) =>
+                setPairingScopes(
+                  next === "standard" || next === "read-only" ? next : [...selectedScopes],
+                )
+              }
+            >
+              <AccessOption
+                value="standard"
+                title={gt({ context: "standard permission preset" })`Standard`}
+                description={
+                  delegatableScopes.includes(AuthAccessWriteScope)
+                    ? gt`Work here as you do, and let other devices in or shut them out.`
+                    : gt`Work here as you do.`
                 }
-              >
-                <AccessOption
-                  value="standard"
-                  title={gt({ context: "standard permission preset" })`Standard`}
-                  description={
-                    delegatableScopes.includes(AuthAccessWriteScope)
-                      ? gt`Work here as you do, and let other devices in or shut them out.`
-                      : gt`Work here as you do.`
-                  }
-                />
-                <AccessOption
-                  value="read-only"
-                  title={gt`Read only`}
-                  description={gt`See threads, files and terminals.`}
-                />
-                <AccessOption
-                  value="custom"
-                  title={gt({
-                    context: "permission preset, opens the full list",
-                  })`Choose permissions`}
-                />
-              </RadioGroup>
-              {access === "custom" ? (
-                <div className="rounded-lg bg-muted p-1">
-                  {PAIRING_SCOPE_OPTIONS.filter(({ scope }) =>
-                    delegatableScopes.includes(scope),
-                  ).map(({ scope, title, description }) => (
+              />
+              <AccessOption
+                value="read-only"
+                title={gt`Read only`}
+                description={gt`See threads, files and terminals.`}
+              />
+              <AccessOption
+                value="custom"
+                title={gt({
+                  context: "permission preset, opens the full list",
+                })`Choose permissions`}
+              />
+            </RadioGroup>
+            {access === "custom" ? (
+              <div className="rounded-lg bg-muted p-1">
+                {PAIRING_SCOPE_OPTIONS.filter(({ scope }) => delegatableScopes.includes(scope)).map(
+                  ({ scope, title, description }) => (
                     <label
                       key={scope}
                       className="flex cursor-pointer items-start gap-3 rounded-lg px-3 py-2 transition-colors duration-120 hover:bg-accent"
@@ -589,40 +573,84 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
                         </span>
                       </span>
                     </label>
-                  ))}
-                </div>
-              ) : null}
-              {selectedScopes.length === 0 ? (
-                <p className="text-xs text-destructive">
-                  <T>Select at least one permission.</T>
-                </p>
-              ) : access === "custom" && selectedScopes.includes(AuthAccessWriteScope) ? (
-                <p className="text-xs text-warning-foreground">
-                  <T>It can also let other devices in, or shut them out.</T>
-                </p>
-              ) : null}
-            </div>
-          </DialogPanel>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              disabled={isCreatingPairingLink}
-              onClick={() => setDialogOpen(false)}
-            >
-              <T>Cancel</T>
-            </Button>
-            <Button
-              disabled={isCreatingPairingLink || selectedScopes.length === 0}
-              onClick={() => void handleCreatePairingLink()}
-            >
-              {isCreatingPairingLink ? gt`Creating…` : gt`Create link`}
-            </Button>
-          </DialogFooter>
-        </DialogPopup>
-      </Dialog>
-    </div>
+                  ),
+                )}
+              </div>
+            ) : null}
+            {selectedScopes.length === 0 ? (
+              <p className="text-xs text-destructive">
+                <T>Select at least one permission.</T>
+              </p>
+            ) : access === "custom" && selectedScopes.includes(AuthAccessWriteScope) ? (
+              <p className="text-xs text-warning-foreground">
+                <T>It can also let other devices in, or shut them out.</T>
+              </p>
+            ) : null}
+          </div>
+        </DialogPanel>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            disabled={isCreatingPairingLink}
+            onClick={() => setDialogOpen(false)}
+          >
+            <T>Cancel</T>
+          </Button>
+          <Button
+            disabled={isCreatingPairingLink || selectedScopes.length === 0}
+            onClick={() => void handleCreatePairingLink()}
+          >
+            {isCreatingPairingLink ? gt`Creating…` : gt`Create link`}
+          </Button>
+        </DialogFooter>
+      </DialogPopup>
+    </Dialog>
   );
 });
+
+/** Ends every other device's access at once, so it says how many before it does. */
+export function RevokeOtherClientsButton({
+  clientSessions,
+  isRevoking,
+  onRevoke,
+}: {
+  /** Null when this client may not see who is connected. */
+  readonly clientSessions: ReadonlyArray<ServerClientSessionRecord> | null;
+  readonly isRevoking: boolean;
+  readonly onRevoke: () => void;
+}) {
+  const gt = useGT();
+  if (!canRevokeOtherClients(clientSessions)) return null;
+  const count = clientSessions?.filter((session) => !session.current).length;
+  const confirmAndRevoke = async () => {
+    const question =
+      count === undefined
+        ? gt`Revoke the access of every other device?`
+        : gt`${plural(
+            { count },
+            {
+              one: part`Revoke the access of ${{ count }} other device?`,
+              other: part`Revoke the access of ${{ count }} other devices?`,
+            },
+          )}`;
+    const message = `${question}\n${gt`Each one needs a new pairing link to connect again.`}`;
+    const confirmed =
+      (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message);
+    if (confirmed) onRevoke();
+  };
+  return (
+    <div className="flex justify-end px-3 py-2">
+      <Button
+        size="sm"
+        variant="destructive-outline"
+        disabled={isRevoking}
+        onClick={() => void confirmAndRevoke()}
+      >
+        {isRevoking ? gt`Revoking…` : gt`Revoke others`}
+      </Button>
+    </div>
+  );
+}
 
 type PairingClientsListProps = {
   servedByEnvironment: boolean;
