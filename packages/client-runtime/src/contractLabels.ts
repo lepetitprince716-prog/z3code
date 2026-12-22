@@ -70,6 +70,13 @@ const SERVER_TEXT_LABELS: Readonly<Record<string, string>> = {
   "Cancelled because the server shut down before the provider work completed.": msg(
     "Cancelled because the server shut down before the provider work completed.",
   ),
+  "The agent runtime exited and stopped background work": msg(
+    "The agent process exited and stopped background work",
+  ),
+  "z3code restarted and stopped background work": msg(
+    "z3code restarted and stopped background work",
+  ),
+  "z3code restarted and resumed this turn": msg("z3code restarted and resumed this turn"),
 };
 
 export function serverTextLabel(text: string, resolve: M = mFallback): string {

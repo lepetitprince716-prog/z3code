@@ -2,7 +2,12 @@ import { formatClaudeResumeCompactionQuestion } from "@t3tools/shared/claudeComp
 import { mFallback, type M } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 
-import { providerStatusText, questionText, sideChatTitle } from "./contractLabels.ts";
+import {
+  providerStatusText,
+  questionText,
+  serverTextLabel,
+  sideChatTitle,
+} from "./contractLabels.ts";
 
 /** Marks every sentence that went through the catalog, so text passed on as sent stands out. */
 const translated = ((message: Parameters<M>[0]) => `<${mFallback(message)}>`) as M;
@@ -50,6 +55,12 @@ describe("questionText", () => {
     expect(agent.question).toBe("Which history should I keep?");
     expect(agent.label("Keep full history")).toBe("Keep full history");
   });
+});
+
+it("translates the server's own notices and keeps an agent's words", () => {
+  const resumed = "z3code restarted and resumed this turn";
+  expect(serverTextLabel(resumed, translated)).toBe(`<${resumed}>`);
+  expect(serverTextLabel("Nightly build finished", translated)).toBe("Nightly build finished");
 });
 
 it("translates a side chat's first title and keeps a named one", () => {

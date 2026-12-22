@@ -215,6 +215,8 @@ export function workEntryDisplayLabel(
     return resolve(msg("Read file"));
   }
   const heading = normalizeCompactToolLabel(entry.toolTitle || entry.label);
+  // A notice is a sentence as written; it can start with a name such as z3code.
+  if (entry.itemType === "notification") return heading;
   return `${heading.charAt(0).toUpperCase()}${heading.slice(1)}`;
 }
 

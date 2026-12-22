@@ -1244,6 +1244,12 @@ describe("deriveMessagesTimelineRows", () => {
   });
 });
 
+it("shows a notice as written, with the product's name in its own case", () => {
+  const label = "z3code restarted and resumed this turn";
+  const entry = { id: "notice", createdAt: "2026-01-01T00:00:00Z", tone: "info", label } as const;
+  expect(workEntryDisplayLabel({ ...entry, itemType: "notification" }, undefined)).toBe(label);
+});
+
 describe("v2 run and attempt history", () => {
   it("folds settled-turn commentary and work behind a Worked-for row", () => {
     const timelineEntries = [
