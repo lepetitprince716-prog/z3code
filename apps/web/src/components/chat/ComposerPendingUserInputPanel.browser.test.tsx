@@ -1,3 +1,5 @@
+import "~/index.css";
+
 import { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
@@ -265,4 +267,30 @@ it("only selects on a click or a digit, and sends the chosen option on Enter or 
   expect(onAdvance).toHaveBeenCalledTimes(1);
   await userEvent.click(screen.getByRole("button", { name: "Submit" }));
   expect(onAdvance).toHaveBeenCalledTimes(2);
+});
+
+it("starts a long question at its beginning when its first option is given the focus", async () => {
+  await using screen = await render(
+    <div data-your-turn-card className="flex h-48 flex-col">
+      <Panel
+        optionsOnly
+        prompt={{
+          ...rollout,
+          questions: [
+            { ...rollout.questions[0]!, question: "A line of the question.\n\n".repeat(20) },
+          ],
+        }}
+      />
+    </div>,
+  );
+  const option = screen.getByRole("button", { name: /Incremental/ }).element() as HTMLElement;
+  const viewport = option.closest("[data-slot=scroll-area-viewport]")!;
+  expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight);
+  option.focus({ preventScroll: true });
+  option.scrollIntoView({ block: "nearest" });
+  await vi.waitFor(() => expect(viewport.scrollTop).toBe(0));
+
+  await userEvent.keyboard("{Tab}");
+  await expect.element(screen.getByRole("button", { name: /At once/ })).toHaveFocus();
+  await vi.waitFor(() => expect(viewport.scrollTop).toBeGreaterThan(0));
 });

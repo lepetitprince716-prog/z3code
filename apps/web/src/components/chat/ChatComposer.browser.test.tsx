@@ -12,8 +12,9 @@ import type * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import { memo, Profiler } from "react";
 import { expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { cdp, page, userEvent } from "vite-plus/test/browser";
 
+import "~/index.css";
 import { AppRoot } from "~/AppRoot";
 // The first transform of the lazily loaded chat view is slow; here it stays out of the timeouts.
 import "~/components/ChatView";
@@ -80,6 +81,7 @@ function runningThread(name: string) {
 }
 
 async function openThread(thread: FakeThread) {
+  await page.viewport(1200, 800);
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
@@ -89,7 +91,10 @@ async function openThread(thread: FakeThread) {
   );
   await router.load();
   // AppRoot brings its own router.
-  return render(<AppRoot router={router} />, { router: false });
+  const screen = await render(<AppRoot router={router} />, { router: false });
+  // The thread is on screen once the subscriptions that tests push to are open.
+  await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+  return screen;
 }
 
 it("does not re-render while a turn streams its reply and its steps", async () => {
@@ -239,4 +244,39 @@ it("approves and declines from the keyboard while the message box is empty", asy
       [requests[1], "decline"],
     ]),
   );
+});
+
+it("keeps a waiting request, its answers, the message box and Stop inside a short window", async () => {
+  const { thread } = threadAwaitingApproval("short-window", [
+    Array.from({ length: 30 }, (_, line) => `echo line ${line}`).join("\n"),
+    "git push origin main",
+    "git push origin next",
+  ]);
+  using _environment = installFakeEnvironment([thread]);
+  await using screen = await openThread(thread);
+  await expect.element(page.getByText("Run this command?").first()).toBeVisible();
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await cdp().send("Input.insertText", { text: "a long draft ".repeat(80) });
+  const top = screen.container
+    .querySelector("[data-chat-column] header")!
+    .getBoundingClientRect().bottom;
+  for (const [width, height] of [
+    [720, 450],
+    [844, 390],
+    [390, 667],
+  ] as const) {
+    await page.viewport(width, height);
+    await vi.waitFor(() => {
+      for (const element of [
+        screen.container.querySelector("[data-chat-composer-form]")!,
+        page.getByRole("button", { name: "Decline", exact: true }).element(),
+        page.getByRole("button", { name: "Approve", exact: true }).element(),
+        page.getByRole("button", { name: /^Stop/ }).element(),
+      ]) {
+        const box = element.getBoundingClientRect();
+        expect(box.top).toBeGreaterThanOrEqual(top);
+        expect(box.bottom).toBeLessThanOrEqual(height);
+      }
+    });
+  }
 });

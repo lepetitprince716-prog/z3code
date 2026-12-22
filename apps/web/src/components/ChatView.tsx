@@ -3690,9 +3690,10 @@ export default function ChatView(props: ChatViewProps) {
 
             <div
               className={cn(
-                "pointer-events-none absolute inset-0 z-20 flex flex-col *:shrink-0",
+                // The lane can't outgrow the conversation's room: a waiting request gives way in it.
+                "pointer-events-none absolute inset-0 z-20 flex flex-col",
                 isDraftHeroState
-                  ? "before:basis-[max(0px,calc(50%-5.5rem))] [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12.5rem))]"
+                  ? "*:shrink-0 before:basis-[max(0px,calc(50%-5.5rem))] [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12.5rem))]"
                   : "before:flex-1",
               )}
             >
@@ -3709,7 +3710,7 @@ export default function ChatView(props: ChatViewProps) {
                 inert={isRevertingCheckpoint}
                 data-chat-composer-overlay="true"
                 className={cn(
-                  "chat-composer-lane relative w-full pt-1.5 sm:pt-2",
+                  "chat-composer-lane relative flex min-h-0 w-full flex-col pt-1.5 sm:pt-2",
                   // The canvas under the composer hides what scrolls past it, short of the scrollbar.
                   !isDraftHeroState &&
                     "before:absolute before:inset-y-0 before:start-0 before:end-3 before:-z-10 before:bg-background",
@@ -3717,7 +3718,7 @@ export default function ChatView(props: ChatViewProps) {
               >
                 <div
                   data-chat-composer-stack="true"
-                  className="group/composer-stack pointer-events-auto relative z-10 mx-auto w-full max-w-(--chat-content-max-width)"
+                  className="group/composer-stack pointer-events-auto relative z-10 mx-auto flex min-h-0 w-full max-w-(--chat-content-max-width) flex-col"
                 >
                   {isDraftHeroState ? (
                     // The suggestions open where the headline stands.
@@ -3731,10 +3732,14 @@ export default function ChatView(props: ChatViewProps) {
                       </div>
                     </div>
                   ) : null}
-                  <div className="relative z-10">
-                    <div className="relative">
+                  <div className="relative z-10 flex min-h-0 flex-col">
+                    <div className="relative flex min-h-0 flex-col">
                       <ComposerSurface.Shell>
-                        <div inert={queuedRunEdit.isSaving} aria-busy={queuedRunEdit.isSaving}>
+                        <div
+                          inert={queuedRunEdit.isSaving}
+                          aria-busy={queuedRunEdit.isSaving}
+                          className="flex min-h-0 flex-col"
+                        >
                           {showProviderSubagentBar ? (
                             <>
                               <YourTurnCard
@@ -3943,7 +3948,7 @@ export default function ChatView(props: ChatViewProps) {
                             />
                           )}
                         </div>
-                        <div className="min-h-0">
+                        <div className="shrink-0">
                           <div
                             data-terminal-open={terminalUiState.terminalOpen ? "true" : undefined}
                             className="relative z-0"
@@ -4027,7 +4032,7 @@ export default function ChatView(props: ChatViewProps) {
                     </div>
                     <div
                       aria-hidden
-                      className="h-[calc(env(safe-area-inset-bottom)+1rem)] sm:h-[calc(env(safe-area-inset-bottom)+1.25rem)]"
+                      className="h-[calc(env(safe-area-inset-bottom)+1rem)] shrink-0 sm:h-[calc(env(safe-area-inset-bottom)+1.25rem)]"
                     />
                   </div>
                 </div>

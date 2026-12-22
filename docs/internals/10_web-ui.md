@@ -63,6 +63,9 @@ The composer surface is the reference.
   [`YourTurnCard.tsx`](../../apps/web/src/components/chat/YourTurnCard.tsx) compose the shelf. The
   stack owns the order of notices and folds all but the most urgent. The card owns everything that
   waits for the user, approvals and questions alike, so none of it is answered in the timeline.
+  In a short window only the text of the open request gives way and scrolls. Its answers, the
+  message box and Stop keep their size, so every element between the overlay and that text has to
+  be a column that can shrink.
 - [`Inbox.tsx`](../../apps/web/src/components/inbox/Inbox.tsx) gathers the same requests from every
   thread and builds them from the card's parts. An answered entry keeps its room while the pointer
   is over the list. It can stand in a window of its own, so popups inside it take their container

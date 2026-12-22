@@ -167,9 +167,23 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
         )
       }
       summary={shown.question}
-      meta={open ? [header, position].filter(Boolean).join(" · ") : (position ?? undefined)}
+      label={header ? <span dir={textDirection(header)}>{header}</span> : undefined}
+      meta={position ?? undefined}
       hideLabel={gt`Hide the question and its options`}
       toggleProps={{ "data-pending-user-input-toggle": open ? "expanded" : "collapsed" }}
+      actions={
+        <YourTurnActions>
+          <PendingQuestionActions
+            onDismiss={prompt.dismissible ? () => onDismiss(prompt.requestId) : null}
+            onPrevious={questionIndex > 0 ? onPrevious : null}
+            onAdvance={onAdvance}
+            canAdvance={canAdvance}
+            isLastQuestion={progress.isLastQuestion}
+            isResponding={isResponding}
+            disabled={responseDisabled}
+          />
+        </YourTurnActions>
+      }
     >
       <PendingQuestionOptions
         ref={optionListRef}
@@ -189,17 +203,6 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
         {canRespond ? null : <RequestGone />}
         <RequestError error={error} />
       </div>
-      <YourTurnActions>
-        <PendingQuestionActions
-          onDismiss={prompt.dismissible ? () => onDismiss(prompt.requestId) : null}
-          onPrevious={questionIndex > 0 ? onPrevious : null}
-          onAdvance={onAdvance}
-          canAdvance={canAdvance}
-          isLastQuestion={progress.isLastQuestion}
-          isResponding={isResponding}
-          disabled={responseDisabled}
-        />
-      </YourTurnActions>
     </YourTurnItem>
   );
 });

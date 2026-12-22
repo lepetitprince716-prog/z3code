@@ -44,6 +44,13 @@ export interface ApprovalKeyHints {
   readonly decline: string | null;
 }
 
+/** The kinds whose text is a command or paths. */
+const CODE_REQUESTS: ReadonlySet<PendingApproval["requestKind"]> = new Set([
+  "command",
+  "file-change",
+  "file-read",
+]);
+
 interface ApprovalRequestProps {
   readonly approval: PendingApproval;
   readonly open: boolean;
@@ -108,6 +115,7 @@ function ApprovalRequest({
       onOpenChange={onOpenChange}
       title={m(copy.title)}
       summary={detail.replace(/\s+/g, " ")}
+      summaryIsCode={CODE_REQUESTS.has(approval.requestKind)}
       {...(source === null
         ? {}
         : {
@@ -119,10 +127,29 @@ function ApprovalRequest({
               source.title
             ),
           })}
+      actions={
+        live ? (
+          <YourTurnActions note={note}>
+            <ComposerPendingApprovalActions
+              requestId={approval.requestId}
+              disabled={!canAnswer}
+              options={approval.options}
+              keyHints={keyHints}
+              onRespondToApproval={onRespond}
+            />
+          </YourTurnActions>
+        ) : (
+          <div className="h-3 shrink-0" />
+        )
+      }
     >
       <div className="flex flex-col items-start gap-2 px-4 pt-2 *:max-w-full">
         <div className="w-full rounded-md bg-muted px-3 py-2">
-          <ApprovalText text={detail} label={m(copy.detailLabel)} />
+          <ApprovalText
+            text={detail}
+            label={m(copy.detailLabel)}
+            className="max-h-[min(10rem,20dvh)]"
+          />
         </div>
         {approval.appName ? (
           <p className="text-foreground text-sm wrap-anywhere">{approval.appName}</p>
@@ -136,19 +163,6 @@ function ApprovalRequest({
         {live ? null : <RequestGone child={source !== null} />}
         <RequestError error={error} />
       </div>
-      {live ? (
-        <YourTurnActions note={note}>
-          <ComposerPendingApprovalActions
-            requestId={approval.requestId}
-            disabled={!canAnswer}
-            options={approval.options}
-            keyHints={keyHints}
-            onRespondToApproval={onRespond}
-          />
-        </YourTurnActions>
-      ) : (
-        <div className="h-3" />
-      )}
     </YourTurnItem>
   );
 }
@@ -261,6 +275,7 @@ export function YourTurnCard({
       data-your-turn-card="true"
       // Answering is not a reason to open the message box on a phone.
       data-chat-composer-collapsed-controls="true"
+      className="min-h-0 shrink"
     >
       {/* This conversation's own requests are announced with its turn. */}
       <span role="status" className="sr-only">
@@ -270,7 +285,7 @@ export function YourTurnCard({
           </T>
         ) : null}
       </span>
-      <div className="max-h-[60dvh] overflow-y-auto">
+      <div className="flex max-h-[60dvh] flex-col overflow-y-auto">
         {question && questionKey !== null ? (
           <ComposerPendingUserInputPanel
             key={question.prompt.requestId}
