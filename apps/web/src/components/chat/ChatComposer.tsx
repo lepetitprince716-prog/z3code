@@ -3618,12 +3618,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           {editingLine}
           {replyLine}
           {showCollapsedMobilePromptRow ? (
-            <div className="flex items-center justify-between gap-2 px-3 py-2">
+            <div
+              data-chat-composer-collapsed-controls="true"
+              className="flex items-center justify-between gap-2 px-3 py-2"
+            >
               <button
                 type="button"
                 data-chat-composer-transition-prompt="true"
                 className={cn(
-                  "min-w-0 flex-1 truncate bg-transparent p-0 text-left text-sm focus:outline-none",
+                  "min-w-0 flex-1 truncate bg-transparent p-0 text-left text-(length:--font-size-prompt-touch) focus:outline-none",
                   prompt.trim() ? "text-foreground" : "text-placeholder",
                 )}
                 onPointerDown={(event) => event.preventDefault()}
@@ -3650,7 +3653,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               {collapsedComposerImagePreviews}
               <div
                 data-chat-composer-transition-actions="true"
-                data-chat-composer-collapsed-controls="true"
                 className="flex shrink-0 items-center gap-2"
               >
                 {composerPrimaryActions}
@@ -3797,7 +3799,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                           ? gt`Choose a project above to start a thread`
                           : showProviderUnavailable
                             ? gt`Enable a provider in Settings to send a message`
-                            : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))
+                            : (offeredPromptSuggestion ??
+                              (isMobileViewport
+                                ? gt`Ask anything…`
+                                : m(DEFAULT_COMPOSER_PLACEHOLDER)))
                   }
                   placeholderSuffix={
                     offeredPromptSuggestion !== null ? (

@@ -614,6 +614,37 @@ it("shows and accepts a suggested prompt on touch-only iPad and collapsed phone 
   await expect.element(editor).toHaveTextContent("Check the touch composer tests");
 });
 
+it("keeps the phone's message box folded until its button is pressed", async () => {
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  await using _viewport = {
+    [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+  };
+  await page.viewport(390, 844);
+  const thread = threadWithHistory("thread-folded", 1);
+  using _environment = installFakeEnvironment([thread]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+
+  await page.getByText(`Answer 0 for ${thread.id}.`).click();
+  const expand = page.getByRole("button", { name: "Expand composer" });
+  await expect.element(expand).toBeVisible();
+  // Closing the list on a phone hands the focus to the message box.
+  (expand.element() as HTMLElement).focus();
+  await expect.element(expand).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByTestId("composer-editor")).toHaveFocus();
+});
+
 it("shows the attachment limit when pasting an oversized file", async () => {
   const thread = threadWithHistory("oversized-paste", 1);
   using _environment = installFakeEnvironment([thread], { acceptCommands: true });
