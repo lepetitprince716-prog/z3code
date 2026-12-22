@@ -1381,6 +1381,40 @@ describe("tool results in the timeline", () => {
     expect(entries.map((entry) => entry.id)).toEqual(shown);
   });
 
+  it.each([
+    { status: "pending" as const, shown: ["done"] },
+    { status: "resolved" as const, shown: ["step", "next", "done"] },
+  ])("hides the steps an agent announced behind a $status request", ({ status, shown }) => {
+    const ids = ["step", "next", "done"].map((id) => NodeId.make(id));
+    const request = requestUnder(ids[0]!, status, status === "resolved" ? "accept" : undefined);
+    const stepNodes = ids.map((id, index) => ({
+      ...request.nodes[0]!,
+      id,
+      startedAt: at(index + 1),
+      parentNodeId: rootNodeId,
+      kind: "tool_call" as const,
+      runtimeRequestId: null,
+    }));
+    const input = {
+      visibleTurnItems: ids.map((nodeId, index) =>
+        visible({
+          ...command(nodeId, index + 1),
+          nodeId,
+          status: nodeId === "done" ? ("completed" as const) : ("running" as const),
+        }),
+      ),
+      optimisticMessages: [],
+      ...request,
+      nodes: [...request.nodes, ...stepNodes],
+    };
+    const first = deriveTimelineEntriesFromVisibleTurnItemsWithState({
+      ...input,
+      visibleTurnItems: input.visibleTurnItems.slice(0, 1),
+    });
+    const { entries } = deriveTimelineEntriesFromVisibleTurnItemsWithState(input, first);
+    expect(entries.map((entry) => entry.id)).toEqual(shown);
+  });
+
   it("keeps the turn's message while a request that names no step is pending", () => {
     const entries = deriveTimelineEntriesFromVisibleTurnItems({
       visibleTurnItems: [visible({ ...command("turn", 1), nodeId: rootNodeId })],

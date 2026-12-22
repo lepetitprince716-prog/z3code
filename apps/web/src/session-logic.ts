@@ -642,13 +642,30 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
   // A step still waiting for permission has not started; its request stands above the composer.
   // One that was turned down never will; its request says so in its place.
   // A request that names no step hangs under the turn itself, whose node carries the user's message.
-  const heldStepNodeIds = new Set(
+  const heldSteps = new Map(
     (input.runtimeRequests ?? []).flatMap((request) => {
       const held = request.status === "pending" || isTurnedDown(request.decision);
       const node = held ? nodeById.get(request.nodeId) : undefined;
-      return node?.parentNodeId === node?.rootNodeId ? [] : (node?.parentNodeId ?? []);
+      return node === undefined || node.parentNodeId === null || node.parentNodeId === node.rootNodeId
+        ? []
+        : [[node.parentNodeId, request.status] as const];
     }),
   );
+  // Agents that ask about one step at a time announce the next ones before the answer.
+  const waitsBehindAnotherStep = (item: OrchestrationV2TurnItem): boolean => {
+    const node = item.nodeId === null ? undefined : nodeById.get(item.nodeId);
+    if (node?.kind !== "tool_call" || item.status !== "running") return false;
+    return [...heldSteps].some(([heldNodeId, requestStatus]) => {
+      const held = nodeById.get(heldNodeId);
+      return (
+        requestStatus === "pending" &&
+        held?.parentNodeId === node.parentNodeId &&
+        held.startedAt !== null &&
+        node.startedAt !== null &&
+        DateTime.isLessThan(held.startedAt, node.startedAt)
+      );
+    });
+  };
 
   const resolveAttempt = (item: OrchestrationV2TurnItem): TimelineAttempt | undefined => {
     if (item.nodeId === null || item.runId === null) return undefined;
@@ -674,8 +691,8 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
     if (turnItemIsWorkspacePreparation(item) && !item.deferredWork) continue;
     if (item.type === "checkpoint" && item.status !== "failed") continue;
     if (turnItemIsWithdrawnReply(item)) continue;
-    if (item.nodeId !== null && item.type !== "subagent" && heldStepNodeIds.has(item.nodeId))
-      continue;
+    if (item.nodeId !== null && item.type !== "subagent" && heldSteps.has(item.nodeId)) continue;
+    if (waitsBehindAnotherStep(item)) continue;
     if (
       item.type === "user_message" &&
       item.inputIntent === "queued_turn" &&

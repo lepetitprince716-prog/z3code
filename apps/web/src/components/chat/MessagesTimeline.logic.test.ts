@@ -1172,9 +1172,11 @@ describe("deriveMessagesTimelineRows", () => {
     const deriveRows = (
       toolLifecycleStatus: "inProgress" | "completed" | "failed" | "declined" | null,
       expandedWorkGroupIds?: ReadonlySet<string>,
+      pendingRequestIds?: ReadonlySet<RuntimeRequestId>,
     ) =>
       deriveMessagesTimelineRows({
         ...(expandedWorkGroupIds ? { expandedWorkGroupIds } : {}),
+        ...(pendingRequestIds ? { pendingRequestIds } : {}),
         timelineEntries:
           toolLifecycleStatus === null
             ? []
@@ -1235,6 +1237,17 @@ describe("deriveMessagesTimelineRows", () => {
         groupedEntries: [{ id: "latest-command" }],
       },
     ]);
+    // Nothing is thinking while a request waits on the user.
+    const waitingRows = deriveRows(
+      "failed",
+      undefined,
+      new Set([RuntimeRequestId.make("next-command")]),
+    );
+    expect(waitingRows.at(-1)).toMatchObject({
+      kind: "thinking",
+      label: "Ran 1 command",
+      summaryKind: "command",
+    });
     expect(declinedRows.find((row) => row.kind === "work-live")).toMatchObject({ active: false });
     expect(declinedRows.at(-1)).toMatchObject({ kind: "thinking", id: "live-activity-row" });
     expect(initialRows.filter((row) => row.id === "live-activity-row")).toHaveLength(1);

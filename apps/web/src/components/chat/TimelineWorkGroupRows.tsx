@@ -448,7 +448,7 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
     awaitingUser,
   } = use(TimelineRowActivityCtx);
   if (isPreparingWorktree || isCompacting) return <WorkLogRow label="" />;
-  // A failed group keeps this disclosure while a request waits, but nothing is thinking then.
+  // A failed group keeps this disclosure while a request waits, and reads as what was done.
   const live = awaitingUser === null;
   const activity = (
     <LiveActivityRow
@@ -458,7 +458,7 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
         liveAnswerPreview ??
         gt`Thinking`
       }
-      iconName="brain"
+      iconName={row.summaryKind ? toolGroupSummaryIconName(row.summaryKind) : "brain"}
       iconNode={
         providerStarting === null ? undefined : (
           <ProviderStartingIcon

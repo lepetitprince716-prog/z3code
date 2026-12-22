@@ -613,8 +613,9 @@ type MessagesTimelineRowContent =
       kind: "thinking";
       id: string;
       createdAt: string | null;
-      /** Replaces "Thinking" while the run has done nothing since launching children that still run. */
+      /** Replaces "Thinking" while the run waits, on children that still run or on the user. */
       label?: string;
+      summaryKind?: ToolGroupSummaryKind;
       groupId?: string;
       expanded?: boolean;
     }
@@ -2623,6 +2624,12 @@ export function deriveMessagesTimelineRows(
         createdAt: input.activeTurnStartedAt ?? null,
         groupId,
         expanded,
+        ...(input.pendingRequestIds?.size
+          ? {
+              label: toolGroupSummary(groupedEntries, resolve),
+              summaryKind: toolGroupSummaryKind(groupedEntries),
+            }
+          : {}),
       });
       if (expanded) {
         nextRows.push(expandedWorkGroupRow(groupId, failedGroupAnchor.createdAt, groupedEntries));
@@ -3002,7 +3009,8 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.createdAt === bt.createdAt &&
         a.groupId === bt.groupId &&
         a.expanded === bt.expanded &&
-        a.label === bt.label
+        a.label === bt.label &&
+        a.summaryKind === bt.summaryKind
       );
     }
     case "worktree-setup": {
