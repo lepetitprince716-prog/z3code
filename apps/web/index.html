@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#111214" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -20,7 +20,7 @@
     <script>
       (() => {
         const LIGHT_BACKGROUND = "#ffffff";
-        const DARK_BACKGROUND = "#000000";
+        const DARK_BACKGROUND = "#111214";
         const CUSTOM_THEMES_STORAGE_KEY = "t3code:themes:v1";
         const ENVIRONMENT_THEMES_STORAGE_KEY = "t3code:environment-themes:v1";
         const THEME_FOLLOW_SYSTEM_STORAGE_KEY = "t3code:theme-follow-system";
@@ -28,14 +28,14 @@
         const THEME_HALVES_STORAGE_KEY = "t3code:theme-halves:v1";
         const SPLASH_COLORS = {
           light: {
-            background: "#ffffff",
-            foreground: "#262626",
-            accent: "#4f46e5",
+            background: LIGHT_BACKGROUND,
+            foreground: "#17181a",
+            accent: "#17181a",
           },
           dark: {
-            background: "#000000",
-            foreground: "#f5f5f5",
-            accent: "#818cf8",
+            background: DARK_BACKGROUND,
+            foreground: "#ecedee",
+            accent: "#ecedee",
           },
         };
         // These are the runtime defaults used to complete a custom palette
@@ -410,13 +410,13 @@
 
       body {
         background: #ffffff;
-        color: #262626;
+        color: #17181a;
         font-family: "Geist Variable", system-ui, sans-serif;
       }
 
       html.dark body {
-        background: #000000;
-        color: #f5f5f5;
+        background: #111214;
+        color: #ecedee;
       }
 
       #boot-shell {
@@ -446,9 +446,8 @@
       }
 
       #boot-shell-logo {
-        width: 64px;
-        height: 64px;
-        object-fit: contain;
+        width: 40px;
+        height: 40px;
       }
 
       /* App CSS locks body and #root scrolling once main loads, so the error screen scrolls itself. */
@@ -459,7 +458,7 @@
       }
 
       #boot-error {
-        --boot-error-fg: #262626;
+        --boot-error-fg: #17181a;
         --boot-error-bg: #ffffff;
         --boot-error-line: color-mix(in srgb, currentColor 12%, transparent);
         display: flex;
@@ -473,8 +472,8 @@
       }
 
       html.dark #boot-error {
-        --boot-error-fg: #f5f5f5;
-        --boot-error-bg: #000000;
+        --boot-error-fg: #ecedee;
+        --boot-error-bg: #111214;
       }
 
       html[data-theme-selected="true"] #boot-error {
@@ -518,7 +517,7 @@
         height: 32px;
         padding: 0 14px;
         border: 1px solid var(--boot-error-line);
-        border-radius: 6px;
+        border-radius: 8px;
         background: transparent;
         color: inherit;
         font: inherit;
@@ -613,7 +612,7 @@
         padding: 10px 12px;
         overflow: auto;
         border: 1px solid var(--boot-error-line);
-        border-radius: 6px;
+        border-radius: 8px;
         font-size: 11px;
         line-height: 16px;
         white-space: pre-wrap;
@@ -646,8 +645,17 @@
   <body>
     <div id="root">
       <div id="boot-shell">
-        <div id="boot-shell-card" aria-label="z3code splash screen">
-          <img id="boot-shell-logo" src="/apple-touch-icon.png" alt="z3code" />
+        <div id="boot-shell-card" role="img" aria-label="z3code splash screen">
+          <svg id="boot-shell-logo" viewBox="0 0 25.4 25.4" aria-hidden="true">
+            <path
+              d="M1.5 1.5h12l-1.75 1.75M4.85 10.15 1.5 13.5h5.52M6.7 6.7h12l-1.75 1.75M10.05 15.35 6.7 18.7h5.52M11.9 11.9h12l-12 12h12"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="3"
+            />
+          </svg>
         </div>
       </div>
     </div>

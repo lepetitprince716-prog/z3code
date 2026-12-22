@@ -42,7 +42,6 @@ export function ThreadContextChip(props: {
       <TooltipTrigger
         render={
           <ContextChip
-            kind="thread"
             {...(props.unreadable ? { state: "invalid" as const } : {})}
             render={
               <Link

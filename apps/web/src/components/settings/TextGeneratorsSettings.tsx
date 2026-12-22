@@ -116,7 +116,6 @@ export function TextGeneratorsSettings({
                   <ProviderInstanceIcon
                     driverKind={ProviderDriverKind.make(config.kind)}
                     displayName={name}
-                    badgeContent="none"
                   />
                   {name}
                 </span>
@@ -708,7 +707,7 @@ function TextGeneratorModelsDialog({
             <TextGeneratorModelList models={models} />
           )}
         </DialogPanel>
-        <DialogFooter variant="bare">
+        <DialogFooter>
           <Button
             variant="outline"
             aria-busy={refreshing}

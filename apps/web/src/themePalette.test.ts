@@ -1,11 +1,20 @@
+// @effect-diagnostics nodeBuiltinImport:off - one case reads the stylesheet from disk.
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
+  EMBER_THEME,
+  getStandardThemeColors,
   getThemeColorsForMode,
   getThemeModes,
   getCustomThemes,
+  GROVE_THEME,
   invalidateCustomThemes,
   installCustomTheme,
+  IRIS_THEME,
+  OCEAN_THEME,
   parseThemeFile,
   removeCustomTheme,
   resolveThemeAppearance,
@@ -18,7 +27,9 @@ import {
   toCanonicalThemeColor,
   THEME_FILE_VERSION,
   themeIdFromName,
+  themeSignalVariables,
 } from "./themePalette";
+import { parseVsCodeThemeFile } from "./vscodeThemeImport";
 
 function asHex(value: string): string {
   const hex = themeColorToHex(value);
@@ -116,6 +127,108 @@ describe("theme files", () => {
       const [warnRed, warnGreen, warnBlue] = channels(colors.warning);
       expect(warnRed).toBeGreaterThan(warnBlue);
       expect(warnGreen).toBeGreaterThan(warnBlue);
+    }
+  });
+
+  it("keeps a neutral accent's actions neutral", () => {
+    for (const [appearance, canvas, accent] of [
+      ["light", "#ffffff", "#17181a"],
+      ["dark", "#111214", "#ecedee"],
+    ] as const) {
+      const colors = createVividThemeColors(appearance, canvas, accent);
+      expect(asHex(colors.messageAction)).toBe(accent);
+      for (const role of ["messageActionHover", "accentSurface", "sidebar"] as const) {
+        const [red, green, blue] = [1, 3, 5].map((start) =>
+          Number.parseInt(asHex(colors[role]).slice(start, start + 2), 16),
+        ) as [number, number, number];
+        expect(Math.max(red, green, blue) - Math.min(red, green, blue)).toBeLessThanOrEqual(8);
+      }
+    }
+  });
+
+  it("shows attention, success and info readably on every theme's surfaces", () => {
+    const vscode = (type: "dark" | "light", editor: string, sideBar: string) =>
+      parseVsCodeThemeFile({
+        name: `Mixed ${type}`,
+        type,
+        colors: {
+          "editor.background": editor,
+          "sideBar.background": sideBar,
+          "list.hoverBackground": "#80808026",
+          "list.activeSelectionBackground": "#80808040",
+        },
+      });
+    const themes = [
+      ...[T3_CHAT_THEME, GROVE_THEME, OCEAN_THEME, EMBER_THEME, IRIS_THEME].flatMap((theme) =>
+        (["light", "dark"] as const).map((mode) => getThemeColorsForMode(theme, mode)!),
+      ),
+      getStandardThemeColors("light"),
+      getStandardThemeColors("dark"),
+      // A light editor beside a dark sidebar needs its own colours in each.
+      vscode("light", "#fdf6e3", "#1e1e1e").colors,
+      vscode("dark", "#2e3440", "#3b4252").colors,
+      createVividThemeColors("light", "#ffd7a8", "#e0561b"),
+    ];
+    for (const colors of themes) {
+      const signals = themeSignalVariables(colors);
+      for (const [prefix, surfaces] of [
+        ["--app-theme-", [colors.canvas, colors.surface, colors.surfaceOverlay]],
+        ["--app-theme-sidebar-", [colors.sidebar]],
+      ] as const) {
+        for (const signal of ["attention", "success", "info"]) {
+          for (const surface of surfaces) {
+            expect(contrastRatio(signals[`${prefix}${signal}`]!, surface)).toBeGreaterThanOrEqual(
+              3,
+            );
+            expect(
+              contrastRatio(signals[`${prefix}${signal}-foreground`]!, surface),
+            ).toBeGreaterThanOrEqual(4.5);
+          }
+        }
+        expect(
+          contrastRatio(signals[`${prefix}attention-on`]!, signals[`${prefix}attention`]!),
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it("gives the editor and the signals the default colours the stylesheet paints", () => {
+    const indexCss = NodeFS.readFileSync(NodePath.join(import.meta.dirname, "index.css"), "utf8");
+    const root = indexCss.slice(indexCss.indexOf(":root {\n  color-scheme: light;"));
+    const [light, dark] = root.split("  @variant dark {") as [string, string];
+    const tokens = {
+      canvas: "background",
+      text: "foreground",
+      surface: "card",
+      surfaceOverlay: "popover",
+      messageAction: "primary",
+      messageActionForeground: "primary-foreground",
+      mutedForeground: "muted-foreground",
+      placeholder: "placeholder",
+      messageSurface: "message-surface",
+      error: "error",
+      errorForeground: "error-foreground",
+      warning: "warning",
+      warningForeground: "warning-foreground",
+      sidebar: "sidebar",
+      codeBackground: "code-background",
+    } as const;
+    for (const [mode, block] of [
+      ["light", light],
+      ["dark", dark],
+    ] as const) {
+      const painted = (token: string) =>
+        block.match(new RegExp(`--${token}: (#[0-9a-f]{6});`))?.[1];
+      const colors = getStandardThemeColors(mode);
+      for (const [role, token] of Object.entries(tokens)) {
+        expect([role, asHex(colors[role as keyof typeof tokens])]).toEqual([role, painted(token)]);
+      }
+      const signals = themeSignalVariables(colors);
+      for (const signal of ["attention", "success", "info"]) {
+        for (const name of [signal, `${signal}-foreground`]) {
+          expect([name, signals[`--app-theme-${name}`]]).toEqual([name, painted(name)]);
+        }
+      }
     }
   });
 

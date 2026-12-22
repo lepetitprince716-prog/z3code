@@ -92,23 +92,13 @@ const STROKE_SCREEN_WIDTH = 4;
 const LABEL_SCREEN_SIZE = 20;
 const LABEL_FONT_FAMILY = "system-ui, sans-serif";
 const LABEL_FONT_WEIGHT = 600;
-const PRIMARY_COLOR = "var(--primary)";
-const STROKE_COLORS = [PRIMARY_COLOR, "#ef4444", "#f59e0b", "#22c55e", "#ffffff", "#000000"];
-
-function resolveColor(color: string): string {
-  if (color !== PRIMARY_COLOR) return color;
-  return (
-    getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#2563eb"
-  );
-}
+const BLUE = "#2563eb";
+const STROKE_COLORS = [BLUE, "#ef4444", "#f59e0b", "#22c55e", "#ffffff", "#000000"];
 
 function labelColors(swatch: string) {
   return {
-    color: resolveColor(swatch),
-    outline:
-      swatch === "#000000" || swatch === PRIMARY_COLOR
-        ? "rgba(255,255,255,0.85)"
-        : "rgba(0,0,0,0.6)",
+    color: swatch,
+    outline: swatch === "#000000" || swatch === BLUE ? "rgba(255,255,255,0.85)" : "rgba(0,0,0,0.6)",
   };
 }
 
@@ -283,7 +273,7 @@ export function ImageAnnotationOverlay({
   const gt = useGT();
   const naturalSize = use(ZoomableImageNaturalSize);
   const [tool, setTool] = useState<AnnotationTool>("draw");
-  const [color, setColor] = useState(PRIMARY_COLOR);
+  const [color, setColor] = useState<string>(BLUE);
   const [marks, setMarks] = useState<ReadonlyArray<Mark>>([]);
   const [history, setHistory] = useState<ReadonlyArray<ReadonlyArray<Mark>>>([]);
   const [labelDraft, setLabelDraft] = useState<LabelDraft | null>(null);
@@ -456,17 +446,16 @@ export function ImageAnnotationOverlay({
     const layer = liveLayerRef.current;
     if (!layer) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    const strokeColor = resolveColor(color);
     const width = STROKE_SCREEN_WIDTH * scale;
     const group = document.createElementNS(SVG_NS, "g");
-    group.setAttribute("stroke", strokeColor);
+    group.setAttribute("stroke", color);
     group.setAttribute("stroke-width", String(width));
     const path = group.appendChild(document.createElementNS(SVG_NS, "path"));
     layer.appendChild(group);
     activeStrokeRef.current = {
       kind: tool,
       pointerId: event.pointerId,
-      color: strokeColor,
+      color,
       width,
       geometry: startStroke({ x, y }),
       closedPaths: [],
@@ -526,7 +515,7 @@ export function ImageAnnotationOverlay({
   };
 
   const colorLabels: Record<string, string> = {
-    [PRIMARY_COLOR]: gt`Theme color`,
+    [BLUE]: gt({ context: "stroke color" })`Blue`,
     "#ef4444": gt({ context: "stroke color" })`Red`,
     "#f59e0b": gt({ context: "stroke color" })`Orange`,
     "#22c55e": gt({ context: "stroke color" })`Green`,
@@ -612,10 +601,10 @@ export function ImageAnnotationOverlay({
         </div>
       ) : null}
       {/* Floats above the image and takes no layout space, so entering edit mode moves nothing. */}
-      <div className="absolute bottom-full left-1/2 z-10 mb-2 flex w-max max-w-[calc(100vw-7rem)] -translate-x-1/2 flex-col items-center gap-1 rounded-lg border border-border bg-popover/95 p-1 text-popover-foreground shadow-lg backdrop-blur-xl">
+      <div className="absolute bottom-full left-1/2 z-10 mb-2 flex w-max max-w-[calc(100vw-7rem)] -translate-x-1/2 flex-col items-center gap-1 rounded-xl dropdown-glass p-1 text-popover-foreground shadow-popup">
         <div className="flex flex-wrap items-center justify-center gap-1">
           <ToggleGroup
-            variant="default"
+            variant="ghost"
             size="sm"
             aria-label={gt`Drawing tool`}
             value={[tool]}
@@ -667,8 +656,8 @@ export function ImageAnnotationOverlay({
                   });
                 }}
                 className={cn(
-                  "flex size-7 items-center justify-center rounded-md outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-                  color === swatch && "bg-accent",
+                  "focus-ring flex size-7 cursor-pointer items-center justify-center rounded-lg border border-transparent hover:bg-accent",
+                  color === swatch && "border-foreground bg-accent",
                 )}
               >
                 <span
@@ -693,7 +682,7 @@ export function ImageAnnotationOverlay({
           </Button>
         </div>
         {failed ? (
-          <p role="alert" className="px-2 pb-1 text-xs text-destructive">
+          <p role="alert" className="px-2 pb-1 text-xs text-destructive-foreground">
             {gt`The drawing could not be saved. Try again or cancel.`}
           </p>
         ) : null}

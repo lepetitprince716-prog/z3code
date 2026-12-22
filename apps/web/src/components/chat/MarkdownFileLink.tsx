@@ -16,7 +16,6 @@ import { readLocalApi } from "../../localApi";
 import { cn } from "../../lib/utils";
 import { shouldOpenMarkdownFileLinkInEditor } from "../../markdown-links";
 import type { markdownFileCopyPaths } from "../../markdownFileHostPath";
-import { documentChipKindForFileName } from "../../pierre-icons";
 import { ContextChip } from "../ContextChip";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SharedTooltipTrigger, useSharedTooltip, withSharedTooltip } from "../ui/shared-tooltip";
@@ -275,7 +274,6 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   const canOpenInEditor = onOpen !== undefined;
   const canOpenInPanel = threadRef !== undefined && Boolean(panelPath);
   const hasPrimaryAction = canOpenInEditor || canOpenInPanel || onOpenMedia !== undefined;
-  const chipKind = documentChipKindForFileName(iconPath) ?? "mention";
 
   const tooltipContent = (
     <WorkspaceEntryTooltip path={iconPath} label={targetPath} environmentId={environmentId} />
@@ -287,7 +285,6 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   });
   const chip = hasPrimaryAction ? (
     <ContextChip
-      kind={chipKind}
       dir="ltr"
       render={<a href={href} />}
       className={MARKDOWN_FILE_LINK_CLASS_NAME}
@@ -320,7 +317,6 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
     </ContextChip>
   ) : (
     <ContextChip
-      kind={chipKind}
       dir="ltr"
       render={<button type="button" />}
       aria-label={gt`File options for ${{ label }}`}

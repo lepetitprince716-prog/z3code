@@ -103,9 +103,6 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 const MEDIA_EDGE_CLASS_NAME =
   "relative after:pointer-events-none after:absolute after:inset-0 after:z-10 after:rounded-[inherit] after:ring-1 after:ring-inset after:ring-black/9 dark:after:ring-white/12";
 
-const BUBBLE_CHIP_CLASS_NAME =
-  "[&_[data-slot=context-chip]]:[--context-chip-message-ink:var(--context-chip-message)]";
-
 function UserFileCard({
   file,
   copyMarkdown,
@@ -370,7 +367,6 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
       <div
         className={cn(
           "min-w-0 max-w-[80%] rounded-2xl bg-message text-message-foreground",
-          BUBBLE_CHIP_CLASS_NAME,
           expanded && "w-full",
         )}
         data-user-message-bubble=""
@@ -976,7 +972,6 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
           "relative min-w-0 max-w-[80%] rounded-2xl text-message-foreground",
           (mediaAboveText || row.groupedWithPrevious) && "rounded-tr-md",
           row.groupedWithNext && "rounded-br-md",
-          BUBBLE_CHIP_CLASS_NAME,
           userMessage.attribution === "guest"
             ? "bg-guest-surface"
             : !mediaOnly && !fileCardsOnly && !audioOnly && "bg-message",

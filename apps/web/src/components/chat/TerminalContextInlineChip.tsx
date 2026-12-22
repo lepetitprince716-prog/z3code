@@ -23,7 +23,6 @@ export function TerminalContextInlineChip(props: TerminalContextInlineChipProps)
   if (!expired && text.length > 0 && detailsMode === "popover") {
     return (
       <ContextChipPopover
-        kind="terminal"
         icon={<TerminalIcon />}
         label={label}
         accessibleLabel={gt`Terminal excerpt, ${{ label }}`}
@@ -54,7 +53,6 @@ export function TerminalContextInlineChip(props: TerminalContextInlineChipProps)
 
   return (
     <ContextChipShell
-      kind="terminal"
       {...(expired ? { state: "invalid" as const } : {})}
       icon={<TerminalIcon />}
       label={label}

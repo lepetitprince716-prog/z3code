@@ -467,7 +467,7 @@ export function LocalEnvironmentMcpUrlRow({ entry }: { readonly entry: Connectio
 export function EmptyRemoteEnvironments() {
   return (
     <Empty className="min-h-52">
-      <EmptyMedia variant="icon">
+      <EmptyMedia>
         <ChevronsLeftRightEllipsisIcon />
       </EmptyMedia>
       <EmptyHeader>

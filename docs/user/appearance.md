@@ -8,6 +8,8 @@ Customize z3code's theme, light/dark appearance, math rendering, motion, and cus
   - Open theme picker from anywhere: `Cmd+Option+A` (macOS) or `Ctrl+Alt+A` (Windows/Linux), or **Change theme** in the command palette.
   - Cycle System / Light / Dark: `Cmd+Option+Shift+A` (macOS) or `Ctrl+Alt+Shift+A` (Windows/Linux), or **Change appearance** in the command palette.
 
+z3code comes with six themes: z3code, Rose, Grove, Ocean, Ember and Iris. Each has a light and a dark version. The colors for "waiting for you", success and information adjust to the theme you choose, so they stay readable on any background.
+
 ## Composer context
 
 Git-backed projects show branch and worktree controls below the composer before the first message. Turn on **Settings → Appearance → Composer context** to keep those controls visible after the thread starts.

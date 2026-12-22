@@ -128,7 +128,6 @@ export function SkillChipPopover(props: {
   const gt = useGT();
   return (
     <ContextChipPopover
-      kind="skill"
       icon={<SkillChipIcon />}
       label={props.label}
       accessibleLabel={gt`Skill ${{ label: props.label }}`}

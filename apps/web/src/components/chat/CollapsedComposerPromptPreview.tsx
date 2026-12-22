@@ -74,7 +74,7 @@ export function CollapsedComposerPromptPreview(props: {
         return segment.source;
       case "citation":
         return (
-          <ContextChip key={key} kind="citation">
+          <ContextChip key={key}>
             <QuoteIcon aria-hidden="true" />
             <ContextChipLabel className="max-w-[16em]">
               {assistantCitationLabel(segment.citation)}
@@ -85,7 +85,6 @@ export function CollapsedComposerPromptPreview(props: {
         return (
           <ContextChipShell
             key={key}
-            kind="mention"
             icon={<PierreEntryIcon pathValue={segment.path} kind="file" theme={props.theme} />}
             label={fileDisplayName(segment.path)}
           />
@@ -95,7 +94,6 @@ export function CollapsedComposerPromptPreview(props: {
         return entry ? (
           <ContextChipShell
             key={key}
-            kind={entry.kind}
             icon={CONTEXT_REFERENCE_ICONS[entry.kind](segment.label, props.theme)}
             label={segment.label}
           />
@@ -113,7 +111,7 @@ export function CollapsedComposerPromptPreview(props: {
           (candidate) => candidate.name === segment.name && isProviderSkillUserInvocable(candidate),
         );
         return skill ? (
-          <ContextChip key={key} kind="skill">
+          <ContextChip key={key}>
             <SkillChipIcon />
             <ContextChipLabel>{formatProviderSkillDisplayName(skill)}</ContextChipLabel>
           </ContextChip>

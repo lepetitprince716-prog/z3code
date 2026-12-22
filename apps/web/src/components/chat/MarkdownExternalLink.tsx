@@ -6,7 +6,8 @@ import { sourceControlClients } from "@t3tools/client-runtime/source-control-cli
 import { sourceControlIcon } from "../../sourceControlPresentation";
 
 // Inline-level and selectable: triple-click selection stops at block-level and select-none boxes.
-const MARKDOWN_LINK_FAVICON_CLASS_NAME = "inline-block size-[14px] [vertical-align:-0.125em]";
+const MARKDOWN_LINK_FAVICON_CLASS_NAME =
+  "inline-block size-[14px] text-icon-muted [vertical-align:-0.125em]";
 
 function sourceControlHostIcon(host: string): ReactNode {
   const definition = sourceControlClients.findByPublicDomain(host);

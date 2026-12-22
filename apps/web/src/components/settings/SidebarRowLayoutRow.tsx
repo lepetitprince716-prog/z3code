@@ -85,7 +85,6 @@ import {
   MenuPopup,
   MenuRadioGroup,
   MenuRadioItem,
-  MenuRadioItemIndicator,
   MenuTrigger,
 } from "../ui/menu";
 import { Radio, RadioGroup } from "../ui/radio-group";
@@ -159,7 +158,7 @@ export function SidebarRowLayoutRow() {
             <DialogPanel>
               <SidebarRowLayoutEditor sensorRef={sensorRef} />
             </DialogPanel>
-            <DialogFooter variant="bare">
+            <DialogFooter>
               <Button
                 type="button"
                 variant="ghost"
@@ -583,12 +582,7 @@ function ItemFormMenu(props: { layout: SidebarRowLayout; token: SidebarRowToken;
           >
             {sidebarRowItemForms(props.token.id).map((form) => (
               <MenuRadioItem key={form} value={form} closeOnClick>
-                <span className="flex items-center gap-3">
-                  <span className="flex-1">{formLabel(form)}</span>
-                  <span className="flex size-3.5 shrink-0">
-                    <MenuRadioItemIndicator />
-                  </span>
-                </span>
+                {formLabel(form)}
               </MenuRadioItem>
             ))}
           </MenuRadioGroup>

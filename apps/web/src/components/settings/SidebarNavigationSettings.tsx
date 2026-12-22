@@ -64,7 +64,6 @@ export function SidebarNavigationSettings() {
               return (
                 <MenuCheckboxItem
                   key={entry}
-                  indicatorPlacement="end"
                   checked={!hidden.includes(entry)}
                   onCheckedChange={(checked) =>
                     setHidden((current) =>

@@ -30,8 +30,8 @@ import {
   useTooltipScrollTracker,
 } from "./tooltip";
 
-// Base UI's tooltip timing: open after a rest, reopen at once right after another closed.
-const OPEN_DELAY_MS = 600;
+// Open after a rest, reopen at once right after another closed.
+const OPEN_DELAY_MS = 400;
 const REOPEN_WINDOW_MS = 400;
 // Time to travel from the trigger into a hoverable popup.
 const CLOSE_GRACE_MS = 100;
@@ -379,7 +379,7 @@ export function SharedTooltipProvider({ children }: { children: ReactNode }) {
             anchor={state.positionAnchor ?? state.anchor}
             side={state.side ?? "top"}
             align={state.align ?? "center"}
-            sideOffset={state.sideOffset ?? 4}
+            sideOffset={state.sideOffset ?? 6}
             variant={state.variant ?? "default"}
             instantPosition={state.instant}
             className={cn("pointer-events-auto", state.className)}

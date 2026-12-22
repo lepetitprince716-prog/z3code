@@ -225,9 +225,9 @@ function terminalProcessLabel(count: number, resolve: MessageResolver): string {
   );
 }
 
-// The compact provider's instance badge hangs 0.1875rem past the icon's right and bottom edges.
+// The dot of a provider instance hangs a pixel past the icon's right and bottom edges.
 // A clipped line ending in it keeps that much room past its right edge without moving its items.
-const LINE_BADGE_ROOM_CLASS_NAME = "-mr-0.75 pr-0.75";
+const LINE_BADGE_ROOM_CLASS_NAME = "-mr-px pr-px";
 
 function SidebarProviderStack(props: {
   thread: SidebarThreadSummary;
@@ -371,8 +371,6 @@ function SidebarThreadTooltip({
               }
               accentColor={providerEntry?.accentColor}
               showBadge={showInstanceBadge && providerEntry?.accentColor !== undefined}
-              badgeContent="none"
-              badgeClassName="h-2 min-w-2 px-0"
               iconClassName="size-3 shrink-0 opacity-60"
             />
             <div className="min-w-0 truncate text-foreground/75">

@@ -1,5 +1,4 @@
 import {
-  CheckIcon,
   CopyIcon,
   MoonIcon,
   PaintbrushIcon,
@@ -38,6 +37,7 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
+import { Checkbox } from "../ui/checkbox";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ThemeImportDialog } from "./ThemeImportDialog";
@@ -157,12 +157,11 @@ function ThemeLibraryCard({
       render={
         <div
           className={cn(
-            "cursor-pointer overflow-hidden rounded-xl border border-border/70 bg-card/60 transition-colors hover:bg-accent/10",
-            isActive && "bg-accent/30",
+            "cursor-pointer overflow-hidden rounded-xl border bg-muted transition-colors hover:bg-accent",
+            isActive ? "border-primary" : "border-transparent",
           )}
           data-theme-library-card={theme.id}
           onClick={onUse}
-          style={isActive ? { boxShadow: "inset 0 0 0 1px var(--ring)" } : undefined}
         >
           <div className="relative">
             {variantNavigation ? (
@@ -209,7 +208,7 @@ function ThemeLibraryCard({
                                 : gt`Use dark variant, currently ${{ label: selected.option.label }}`
                           }
                           aria-pressed={isActive}
-                          className="absolute left-1/2 top-2 z-20 flex size-14 items-center justify-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-5 focus-visible:outline-foreground/60"
+                          className="focus-ring absolute left-1/2 top-2 z-20 flex size-14 cursor-pointer items-center justify-center rounded-full focus-visible:-outline-offset-5"
                           data-radial-trigger={mode}
                           style={{
                             transform: `translateX(calc(-50% + ${rootOffsetX}px))`,
@@ -222,18 +221,15 @@ function ThemeLibraryCard({
                           onFocus={() => setRadialModeOpen(mode)}
                           onMouseEnter={() => setRadialModeOpen(mode)}
                         >
-                          <ThemePreviewCircle
-                            colors={selected.preview.colors}
-                            mode={selected.preview.mode}
-                          />
+                          <ThemePreviewCircle colors={selected.preview.colors} />
                           {isActive ? (
                             <span
                               aria-hidden
-                              className="pointer-events-none absolute inset-0 rounded-full ring-2 ring-inset ring-ring"
+                              className="pointer-events-none absolute inset-0 rounded-full ring-2 ring-inset ring-primary"
                             />
                           ) : null}
                           {isActive ? (
-                            <span className="pointer-events-none absolute -bottom-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full border border-border/70 bg-background text-foreground shadow-sm">
+                            <span className="pointer-events-none absolute -bottom-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
                               {mode === "light" ? (
                                 <SunIcon className="size-2.5" />
                               ) : (
@@ -249,7 +245,7 @@ function ThemeLibraryCard({
                       >
                         <span className="truncate">{selected.option.label}</span>
                         {options.length > 1 ? (
-                          <span className="shrink-0 rounded-full bg-muted px-1 text-3xs text-muted-foreground">
+                          <span className="shrink-0 text-muted-foreground tabular-nums">
                             +{options.length - 1}
                           </span>
                         ) : null}
@@ -282,10 +278,8 @@ function ThemeLibraryCard({
                                   }
                                   aria-pressed={optionIsActive}
                                   className={cn(
-                                    "absolute left-1/2 top-1 z-30 flex size-7 items-center justify-center rounded-full bg-background shadow-sm outline-none transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                                    optionIsActive
-                                      ? "ring-2 ring-inset ring-ring"
-                                      : "ring-1 ring-border/70",
+                                    "focus-ring absolute left-1/2 top-1 z-30 flex size-7 cursor-pointer items-center justify-center rounded-full border bg-background transition-[opacity,transform] duration-160 motion-reduce:transition-none",
+                                    optionIsActive ? "border-primary" : "border-input",
                                   )}
                                   style={{
                                     opacity: isOpen ? 1 : 0,
@@ -301,12 +295,7 @@ function ThemeLibraryCard({
                                   onFocus={() => setRadialModeOpen(mode)}
                                   onMouseEnter={() => setRadialModeOpen(mode)}
                                 >
-                                  <span className="pointer-events-none scale-[0.43]">
-                                    <ThemePreviewCircle
-                                      colors={preview.colors}
-                                      mode={preview.mode}
-                                    />
-                                  </span>
+                                  <ThemePreviewCircle className="size-5" colors={preview.colors} />
                                 </button>
                               </ThemeVariantTooltip>
                             );
@@ -339,7 +328,7 @@ function ThemeLibraryCard({
                         : gt`Use ${{ label: theme.label }} theme`
                   }
                   aria-pressed={isActive}
-                  className="min-w-0 cursor-pointer truncate rounded-sm text-left text-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                  className="focus-ring -mx-1 min-w-0 cursor-pointer truncate rounded-sm px-1 text-left text-sm font-medium text-foreground"
                   type="button"
                   onClick={(event) => {
                     event.stopPropagation();
@@ -358,7 +347,7 @@ function ThemeLibraryCard({
                       <Button
                         aria-label={gt`Duplicate ${{ label: theme.label }}`}
                         size="icon-xs"
-                        variant="ghost"
+                        variant="ghost-muted"
                         onClick={(event) => {
                           event.stopPropagation();
                           onDuplicate();
@@ -380,7 +369,7 @@ function ThemeLibraryCard({
                       <Button
                         aria-label={gt`Edit ${{ label: theme.label }}`}
                         size="icon-xs"
-                        variant="ghost"
+                        variant="ghost-muted"
                         onClick={(event) => {
                           event.stopPropagation();
                           onEdit();
@@ -402,7 +391,7 @@ function ThemeLibraryCard({
                       <Button
                         aria-label={gt`Export ${{ label: theme.label }}`}
                         size="icon-xs"
-                        variant="ghost"
+                        variant="ghost-muted"
                         onClick={(event) => {
                           event.stopPropagation();
                           onDownload();
@@ -583,7 +572,7 @@ export function ThemeLibrary({
     toastManager.add(
       stackedThreadToast({
         type: "error",
-        title: gt`Couldn’t save theme selection`,
+        title: gt`Couldn't save theme selection`,
         description: gt`Try again.`,
       }),
     );
@@ -593,7 +582,7 @@ export function ThemeLibrary({
     toastManager.add(
       stackedThreadToast({
         type: "error",
-        title: gt`Couldn’t remove theme`,
+        title: gt`Couldn't remove theme`,
         description: gt`Try again.`,
       }),
     );
@@ -728,11 +717,9 @@ export function ThemeLibrary({
             }
             aria-pressed={isActive}
             className={cn(
-              // The accent ring marks the picked tile; focus is a neutral ring set inside it with a gap.
-              "flex cursor-pointer flex-col items-stretch gap-1.5 rounded-xl border p-2 outline-none transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-7 focus-visible:outline-foreground/60",
-              isActive
-                ? "border-transparent bg-accent/30 ring-2 ring-inset ring-ring"
-                : "border-border/70 bg-card/60 hover:bg-accent/10",
+              // The border marks the picked tile; the focus ring sits inside it with a gap.
+              "focus-ring flex cursor-pointer flex-col items-stretch gap-1.5 rounded-xl border-2 bg-muted p-1.5 transition-colors focus-visible:-outline-offset-7",
+              isActive ? "border-primary" : "border-transparent hover:bg-accent",
             )}
             key={mode}
             onClick={() => setMode(mode)}
@@ -941,8 +928,8 @@ export function ThemeLibrary({
                 title: gt`${{ label: importedTheme.label }} added`,
                 description:
                   modes[0] === "light"
-                    ? gt`It’s now your light theme.`
-                    : gt`It’s now your dark theme.`,
+                    ? gt`It's now your light theme.`
+                    : gt`It's now your dark theme.`,
               }),
             );
             return true;
@@ -952,7 +939,7 @@ export function ThemeLibrary({
             stackedThreadToast({
               type: "success",
               title: gt`${{ label: importedTheme.label }} added`,
-              description: gt`It’s now active.`,
+              description: gt`It's now active.`,
             }),
           );
           return true;
@@ -975,48 +962,39 @@ export function ThemeLibrary({
             </AlertDialogDescription>
           </AlertDialogHeader>
           {canRemoveCollection ? (
-            <div className="grid max-h-72 grid-cols-1 gap-2 overflow-y-auto px-6 pb-6 sm:grid-cols-2">
+            <div className="grid max-h-72 grid-cols-1 gap-2 overflow-y-auto px-5 py-3 sm:grid-cols-2">
               {removeDialogCollectionThemes.map((customTheme) => {
                 const checked = themeIdsToRemoveSet.has(customTheme.id);
                 const card = getThemeCardDefinition(customTheme);
                 const checkboxId = `remove-theme-${customTheme.id}`;
                 return (
                   <label
-                    className="group relative flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-border/70 bg-muted/25 p-3 has-checked:border-ring has-checked:bg-accent/20 hover:bg-muted/40"
+                    className="relative flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl bg-muted p-3 transition-colors hover:bg-accent"
                     htmlFor={checkboxId}
                     key={customTheme.id}
                   >
-                    <span className="absolute right-2 top-2 inline-grid size-5 grid-cols-1 sm:size-4">
-                      <input
-                        checked={checked}
-                        className="col-start-1 row-start-1 size-full appearance-none rounded-sm border border-input bg-background outline-none checked:border-primary checked:bg-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring checked:focus-visible:inset-ring-3 checked:focus-visible:inset-ring-background dark:not-checked:bg-input/32 forced-colors:appearance-auto"
-                        id={checkboxId}
-                        name="themes-to-remove"
-                        type="checkbox"
-                        onChange={(event) => {
-                          const shouldRemove = event.currentTarget.checked;
-                          setThemeIdsToRemove((current) =>
-                            shouldRemove
-                              ? [...current, customTheme.id]
-                              : current.filter((themeId) => themeId !== customTheme.id),
-                          );
-                        }}
-                      />
-                      <CheckIcon className="pointer-events-none col-start-1 row-start-1 size-3.5 shrink-0 self-center justify-self-center stroke-primary-foreground opacity-0 group-has-checked:opacity-100 sm:size-3" />
-                    </span>
+                    <Checkbox
+                      checked={checked}
+                      className="absolute top-2 right-2"
+                      id={checkboxId}
+                      onCheckedChange={(shouldRemove) =>
+                        setThemeIdsToRemove((current) =>
+                          shouldRemove
+                            ? [...current, customTheme.id]
+                            : current.filter((themeId) => themeId !== customTheme.id),
+                        )
+                      }
+                    />
                     <span className="flex min-h-12 items-center justify-center gap-1">
                       {card.previews.map((preview) => (
-                        <span
-                          className="flex size-11 shrink-0 items-center justify-center"
+                        <ThemePreviewCircle
+                          className="size-10"
+                          colors={preview.colors}
                           key={preview.mode}
-                        >
-                          <span className="flex scale-75">
-                            <ThemePreviewCircle colors={preview.colors} mode={preview.mode} />
-                          </span>
-                        </span>
+                        />
                       ))}
                     </span>
-                    <p className="max-w-full truncate text-center text-base font-medium text-foreground sm:text-sm">
+                    <p className="max-w-full truncate text-center text-sm font-medium text-foreground">
                       {customTheme.label}
                     </p>
                   </label>

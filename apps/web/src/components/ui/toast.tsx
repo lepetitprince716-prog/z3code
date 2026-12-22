@@ -129,13 +129,6 @@ function errorDescriptionClampClass(
   return "line-clamp-4";
 }
 
-const toastCornerDismissClass = "absolute z-20 -top-1.5 -right-1.5";
-const toastCornerOrbClass = cn(
-  "inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border/60 bg-popover/92 text-muted-foreground shadow-sm outline-none backdrop-blur-sm",
-  "transition-[color,background-color,box-shadow] hover:bg-popover hover:text-foreground",
-  "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
-);
-
 function handleToastDismissClick(
   manager: typeof toastManager | typeof anchoredToastManager,
   toastId: ToastId,
@@ -145,11 +138,27 @@ function handleToastDismissClick(
   manager.close(toastId);
 }
 
+function ToastDismissButton({ onDismiss }: { onDismiss: () => void }) {
+  const gt = useGT();
+  return (
+    <Button
+      aria-label={gt`Dismiss notification`}
+      className="absolute end-2 top-2 z-20"
+      data-slot="toast-close"
+      onClick={onDismiss}
+      size="icon-xs"
+      variant="ghost-muted"
+    >
+      <XIcon />
+    </Button>
+  );
+}
+
 function CopyErrorButton({ text }: { text: string }) {
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     target: {
       target: "error-message",
-      unavailableMessage: msg("Clipboard API is unavailable while copying error-message."),
+      unavailableMessage: msg("Your browser blocked clipboard access."),
       failureMessage: msg("Failed to copy error-message to the clipboard."),
     },
   });
@@ -160,16 +169,15 @@ function CopyErrorButton({ text }: { text: string }) {
     <SharedTooltipTrigger
       render={
         <Button
-          size="icon-micro"
+          size="icon-xs"
           variant="ghost-muted"
           aria-label={label}
-          className="[--control-icon-color:currentColor] rounded-md text-muted-foreground/80 hover:bg-transparent hover:text-muted-foreground"
           onClick={() => copyToClipboard(text)}
         />
       }
       label={label}
     >
-      {isCopied ? <CheckIcon className="size-3 text-success" /> : <CopyIcon className="size-3" />}
+      {isCopied ? <CheckIcon /> : <CopyIcon />}
     </SharedTooltipTrigger>
   );
 }
@@ -193,14 +201,14 @@ function ToastExpandableSection({
     <div className="min-w-0">
       <button
         aria-expanded={open}
-        className="inline-flex cursor-pointer items-center gap-1 rounded-md py-0.5 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+        className="inline-flex cursor-pointer items-center gap-1 rounded-sm py-0.5 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
         onClick={() => setOpen((prev) => !prev)}
         type="button"
       >
         {open ? (
-          <ChevronUpIcon className="size-3.5 shrink-0 opacity-80" strokeWidth={2.25} />
+          <ChevronUpIcon className="size-3.5 shrink-0" />
         ) : (
-          <ChevronDownIcon className="size-3.5 shrink-0 opacity-80" strokeWidth={2.25} />
+          <ChevronDownIcon className="size-3.5 shrink-0" />
         )}
         {open ? collapseLabel : expandLabel}
       </button>
@@ -260,9 +268,7 @@ function ToastDescriptionAndExpandable({
             aria-label={open ? collapseLabel : expandLabel}
             aria-expanded={open}
             className={cn(
-              "group flex min-w-0 w-full cursor-pointer select-none items-start gap-1.5 rounded-sm text-left outline-none ring-offset-background",
-              "transition-colors hover:bg-muted/40",
-              "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
+              "focus-ring group flex min-w-0 w-full cursor-pointer select-none items-start gap-1.5 rounded-sm text-left",
             )}
             onClick={toggle}
             onKeyDown={onKeyDown}
@@ -277,23 +283,15 @@ function ToastDescriptionAndExpandable({
             className={cn(
               "min-w-0 select-none wrap-break-word text-muted-foreground",
               errorDescriptionClampClass(toastType, toastDescription, toastData?.fullDescription),
-              "underline-offset-2 decoration-muted-foreground/60 group-hover:underline",
+              "underline-offset-2 decoration-current group-hover:underline",
             )}
             data-slot="toast-description"
           />
         </div>
         {open ? (
-          <ChevronUpIcon
-            aria-hidden
-            className="size-3.5 h-lh shrink-0 text-muted-foreground opacity-80"
-            strokeWidth={2.25}
-          />
+          <ChevronUpIcon aria-hidden className="size-3.5 h-lh shrink-0 text-muted-foreground" />
         ) : (
-          <ChevronDownIcon
-            aria-hidden
-            className="size-3.5 h-lh shrink-0 text-muted-foreground opacity-80"
-            strokeWidth={2.25}
-          />
+          <ChevronDownIcon aria-hidden className="size-3.5 h-lh shrink-0 text-muted-foreground" />
         )}
       </SharedTooltipTrigger>
       {open ? <div className={toastExpandablePanelClassName}>{expandableContent}</div> : null}
@@ -310,7 +308,6 @@ interface ToastBodyDescriptor {
   readonly secondaryActionVariant: NonNullable<ThreadToastData["secondaryActionVariant"]>;
   readonly copyErrorText: string | null;
   readonly hasTrailingControls: boolean;
-  readonly inlineContentEndPad: string;
 }
 
 function deriveToastBodyDescriptor(toast: {
@@ -333,7 +330,6 @@ function deriveToastBodyDescriptor(toast: {
   const hasSecondaryAction = toast.data?.secondaryActionProps !== undefined;
   const hasTrailingControls =
     copyErrorText !== null || hasVisibleToastAction(toast.actionProps) || hasSecondaryAction;
-  const inlineContentEndPad = hasTrailingControls ? "pr-6" : "pr-3.5";
   return {
     Icon,
     stackedActionLayout,
@@ -341,7 +337,6 @@ function deriveToastBodyDescriptor(toast: {
     secondaryActionVariant,
     copyErrorText,
     hasTrailingControls,
-    inlineContentEndPad,
   };
 }
 
@@ -371,46 +366,36 @@ function ToastBodyContent({
 
   return (
     <>
-      <div
-        className={cn(
-          "flex min-h-0 min-w-0 flex-col gap-0.5",
-          stackedActionLayout ? "pr-5" : "flex-1",
-        )}
-      >
-        <div
-          className={cn(
-            "flex min-w-0 gap-2",
-            !stackedActionLayout && !hasTrailingControls && "pr-6",
-          )}
-        >
-          {leadingIcon ? (
-            <div
-              className="flex h-lh w-4 shrink-0 items-center justify-center"
-              data-slot="toast-icon"
-            >
-              {leadingIcon}
-            </div>
-          ) : Icon ? (
-            <div
-              className="[&>svg]:h-lh [&>svg]:w-4 [&_svg]:pointer-events-none [&_svg]:shrink-0"
-              data-slot="toast-icon"
-            >
-              <Icon className="in-data-[type=error]:text-destructive in-data-[type=info]:text-info in-data-[type=success]:text-success in-data-[type=warning]:text-warning in-data-[type=loading]:opacity-80" />
-            </div>
-          ) : null}
+      <div className={cn("flex min-h-0 min-w-0 gap-2", !stackedActionLayout && "flex-1")}>
+        {leadingIcon ? (
+          <div
+            className="flex h-lh w-4 shrink-0 items-center justify-center"
+            data-slot="toast-icon"
+          >
+            {leadingIcon}
+          </div>
+        ) : Icon ? (
+          <div
+            className="[&>svg]:h-lh [&>svg]:w-4 [&_svg]:pointer-events-none [&_svg]:shrink-0"
+            data-slot="toast-icon"
+          >
+            <Icon className="in-data-[type=error]:text-error in-data-[type=info]:text-info in-data-[type=success]:text-success in-data-[type=warning]:text-warning in-data-[type=loading]:text-icon-muted" />
+          </div>
+        ) : null}
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <Toast.Title className="min-w-0 wrap-break-word font-medium" data-slot="toast-title" />
+          <ToastDescriptionAndExpandable
+            toastData={toastData}
+            toastDescription={toastDescription}
+            toastType={toastType}
+          />
         </div>
-        <ToastDescriptionAndExpandable
-          toastData={toastData}
-          toastDescription={toastDescription}
-          toastType={toastType}
-        />
       </div>
       {hasTrailingControls ? (
         <div
           className={cn(
             "flex items-center gap-1.5",
-            stackedActionLayout ? "w-full flex-wrap justify-end" : "shrink-0",
+            stackedActionLayout ? "w-full flex-wrap justify-end" : "-my-0.5 shrink-0",
           )}
         >
           {copyErrorText !== null ? <CopyErrorButton text={copyErrorText} /> : null}
@@ -588,7 +573,7 @@ function Toasts({ position }: { position: ToastPosition }) {
       <Toast.Viewport
         aria-label={gt({ context: "screen reader name of the toast area" })`Notifications`}
         className={cn(
-          "fixed z-100 mx-auto flex w-[calc(100%-var(--toast-inset)*2)] max-w-90 [--toast-header-offset:var(--workspace-topbar-height)] [--toast-inset:--spacing(4)] sm:[--toast-inset:--spacing(8)]",
+          "fixed z-100 mx-auto flex w-[calc(100%-var(--toast-inset)*2)] max-w-90 [--toast-header-offset:var(--workspace-topbar-height)] [--toast-inset:--spacing(4)] sm:[--toast-inset:--spacing(3)]",
           "data-[position*=top]:top-[calc(var(--toast-inset)+var(--toast-header-offset))]",
           "data-[position*=bottom]:bottom-(--toast-inset)",
           "data-[position*=left]:left-(--toast-inset)",
@@ -609,12 +594,12 @@ function Toasts({ position }: { position: ToastPosition }) {
             visibleToastLayout.items.length,
           );
           const bodyDescriptor = deriveToastBodyDescriptor(toast);
-          const { stackedActionLayout, inlineContentEndPad } = bodyDescriptor;
+          const { stackedActionLayout } = bodyDescriptor;
 
           return (
             <Toast.Root
               className={cn(
-                "dropdown-glass absolute z-[calc(9999-var(--toast-index))] w-full overflow-visible select-none rounded-lg text-popover-foreground shadow-xl shadow-black/25 [transition:transform_.5s_cubic-bezier(.22,1,.36,1),opacity_.5s,height_.15s]",
+                "dropdown-glass absolute z-[calc(9999-var(--toast-index))] w-full overflow-visible select-none rounded-xl text-popover-foreground shadow-popup [transition:transform_200ms_cubic-bezier(0,0,.2,1),opacity_200ms,height_160ms] motion-reduce:[transition:opacity_200ms]",
                 "data-[position*=right]:right-0 data-[position*=right]:left-auto",
                 "data-[position*=left]:right-auto data-[position*=left]:left-0",
                 "data-[position*=center]:right-0 data-[position*=center]:left-0",
@@ -674,27 +659,19 @@ function Toasts({ position }: { position: ToastPosition }) {
                 dismissAfterVisibleMs={toast.data?.dismissAfterVisibleMs}
                 toastId={toast.id}
               />
-              <div className={toastCornerDismissClass}>
-                <button
-                  aria-label={gt`Dismiss notification`}
-                  className={toastCornerOrbClass}
-                  data-slot="toast-close"
-                  onClick={() =>
-                    handleToastDismissClick(toastManager, toast.id, toast.data?.onClose)
-                  }
-                  type="button"
-                >
-                  <XIcon className="size-3" strokeWidth={2.25} />
-                </button>
-              </div>
+              <ToastDismissButton
+                onDismiss={() =>
+                  handleToastDismissClick(toastManager, toast.id, toast.data?.onClose)
+                }
+              />
               <Toast.Content
                 className={cn(
                   // overflow-x:clip preserves visible vertical overflow; hidden would force overflow-y:auto
                   // and clip detail panels.
-                  "pointer-events-auto min-h-0 overflow-y-visible pl-3.5 text-sm transition-opacity duration-250 [overflow-x:clip] data-expanded:opacity-100",
+                  "pointer-events-auto min-h-0 overflow-y-visible ps-3 pe-10 text-sm transition-opacity duration-160 [overflow-x:clip] data-expanded:opacity-100",
                   stackedActionLayout
-                    ? "flex flex-col gap-2 py-2.5 pr-3.5"
-                    : cn("py-3", "flex items-center justify-between gap-1.5", inlineContentEndPad),
+                    ? "flex flex-col gap-2 py-2.5"
+                    : "flex items-start justify-between gap-1.5 py-2.5",
                   hideCollapsedContent &&
                     "not-data-expanded:pointer-events-none not-data-expanded:opacity-0",
                 )}
@@ -727,7 +704,6 @@ function AnchoredToastProvider({ children, ...props }: Toast.Provider.Props) {
 function AnchoredToasts() {
   const { toasts } = Toast.useToastManager<ThreadToastData>();
   const activeThreadRef = useActiveThreadRefFromRoute();
-  const gt = useGT();
 
   return (
     <Toast.Portal data-slot="toast-portal-anchored">
@@ -743,7 +719,7 @@ function AnchoredToasts() {
             const tooltipStyle = toast.data?.tooltipStyle ?? false;
             const positionerProps = toast.positionerProps;
             const bodyDescriptor = deriveToastBodyDescriptor(toast);
-            const { stackedActionLayout, inlineContentEndPad } = bodyDescriptor;
+            const { stackedActionLayout } = bodyDescriptor;
 
             if (!positionerProps?.anchor) {
               return null;
@@ -759,8 +735,8 @@ function AnchoredToasts() {
               >
                 <Toast.Root
                   className={cn(
-                    "dropdown-glass relative overflow-visible text-balance text-popover-foreground text-xs shadow-xl shadow-black/25 transition-[scale,opacity] data-ending-style:scale-98 data-starting-style:scale-98 data-ending-style:opacity-0 data-starting-style:opacity-0",
-                    tooltipStyle ? "rounded-md" : "rounded-lg",
+                    "popup-motion dropdown-glass relative overflow-visible text-balance text-popover-foreground text-xs shadow-popup",
+                    tooltipStyle ? "rounded-lg" : "rounded-xl",
                   )}
                   data-slot="toast-popup"
                   onKeyDown={toast.transitionStatus === "ending" ? undefined : consumeToastEscape}
@@ -772,33 +748,21 @@ function AnchoredToasts() {
                     </Toast.Content>
                   ) : (
                     <>
-                      <div className={toastCornerDismissClass}>
-                        <button
-                          aria-label={gt`Dismiss notification`}
-                          className={toastCornerOrbClass}
-                          data-slot="toast-close"
-                          onClick={() =>
-                            handleToastDismissClick(
-                              anchoredToastManager,
-                              toast.id,
-                              toast.data?.onClose,
-                            )
-                          }
-                          type="button"
-                        >
-                          <XIcon className="size-3" strokeWidth={2.25} />
-                        </button>
-                      </div>
+                      <ToastDismissButton
+                        onDismiss={() =>
+                          handleToastDismissClick(
+                            anchoredToastManager,
+                            toast.id,
+                            toast.data?.onClose,
+                          )
+                        }
+                      />
                       <Toast.Content
                         className={cn(
-                          "pointer-events-auto min-h-0 overflow-y-visible pl-3.5 text-sm [overflow-x:clip]",
+                          "pointer-events-auto min-h-0 overflow-y-visible ps-3 pe-10 text-sm [overflow-x:clip]",
                           stackedActionLayout
-                            ? "flex flex-col gap-2 py-2.5 pr-3.5"
-                            : cn(
-                                "py-3",
-                                "flex items-center justify-between gap-1.5",
-                                inlineContentEndPad,
-                              ),
+                            ? "flex flex-col gap-2 py-2.5"
+                            : "flex items-start justify-between gap-1.5 py-2.5",
                         )}
                       >
                         <ToastBodyContent

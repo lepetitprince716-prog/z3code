@@ -46,11 +46,12 @@ export function setNotificationBadge(count: number) {
     canvas.width = canvas.height = 64;
     const context = canvas.getContext("2d");
     if (context) {
-      context.fillStyle = "#e5484d";
+      // The attention colour and its ink; a tab icon follows no theme.
+      context.fillStyle = "#f04a00";
       context.beginPath();
       context.arc(32, 32, 28, 0, Math.PI * 2);
       context.fill();
-      context.fillStyle = "white";
+      context.fillStyle = "#17181a";
       context.font = `600 ${count > 9 ? 30 : 40}px "Segoe UI", sans-serif`;
       context.textAlign = "center";
       context.textBaseline = "middle";
