@@ -2377,9 +2377,9 @@ it("renders lone in-progress tools on settled failed turns in WorkGroupSection",
     />,
   );
   await expect.element(screen.getByText("The provider returned an error")).toBeVisible();
-  expect(screen.getByText("The provider stopped this turn.").query()).toBeNull();
-  await click(screen.button(/^Details/));
+  // The provider's own reason is in the row; only one that two lines cannot hold opens.
   await expect.element(screen.getByText("The provider stopped this turn.")).toBeVisible();
+  expect(screen.buttons(/^Details/)).toHaveLength(0);
   await click(screen.button(/^Retry/));
   expect(onRetryRun).toHaveBeenCalledWith(foldedRunId);
   expect(screen.container.querySelector('[data-work-entry-id="cmd-before-error"]')).toBeNull();
@@ -2428,7 +2428,7 @@ it("renders lone in-progress tools on settled failed turns in WorkGroupSection",
         status: "failed",
         failure: {
           class: "provider_error",
-          message: "The provider stopped this turn.",
+          message: "The provider stopped this turn. ".repeat(40),
           code: null,
           retryable: true,
         },
@@ -2456,4 +2456,11 @@ it("renders lone in-progress tools on settled failed turns in WorkGroupSection",
     expect(row).not.toBeNull();
     expect(row?.textContent).toContain("git status");
   });
+  const reason = screen.getByText(/^(The provider stopped this turn\. ){2}/).element();
+  const collapsedHeight = reason.clientHeight;
+  expect(reason.scrollHeight).toBeGreaterThan(collapsedHeight);
+  await click(screen.button(/^Details/));
+  await vi.waitFor(() => expect(reason.clientHeight).toBe(reason.scrollHeight));
+  await click(screen.button(/^Details/));
+  await vi.waitFor(() => expect(reason.clientHeight).toBe(collapsedHeight));
 });
