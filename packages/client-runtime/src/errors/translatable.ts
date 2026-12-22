@@ -1,6 +1,8 @@
 import { isMsg, mFallback, type M, type Msg } from "gt-i18n";
 import * as Schema from "effect/Schema";
 
+import { contractErrorText } from "./contractErrors.ts";
+
 /** What `msg()` returns: plain text, or an object that carries the text's values or context. */
 export type Marked = string | Msg;
 export const Marked = Schema.Union([Schema.String, Schema.declare(isMsg)]);
@@ -38,13 +40,14 @@ export function translatableMessage(...text: MarkedText): {
 }
 
 function errorI18nMessage(error: unknown): MarkedText | undefined {
-  if (typeof error !== "object" || error === null || !("i18nMessage" in error)) return undefined;
-  const text = error.i18nMessage;
-  return isMarkedText(text) ? text : undefined;
+  if (typeof error !== "object" || error === null) return undefined;
+  if ("i18nMessage" in error && isMarkedText(error.i18nMessage)) return error.i18nMessage;
+  return error instanceof Error ? contractErrorText(error) : undefined;
 }
 
 /**
- * What to show for an error: its marked text in the active language when it has one,
+ * What to show for an error: its marked text, or the table's for a contracts error, in the active
+ * language when it has one,
  * otherwise its non-empty `message`, otherwise null.
  */
 export function errorDisplayMessage(error: unknown, resolve: M = mFallback): string | null {
@@ -93,15 +96,4 @@ export function translatableError(
   ...text: MarkedText
 ): Error & { readonly i18nMessage: MarkedText } {
   return Object.assign(new Error(markedTextEnglish(text)), { i18nMessage: text });
-}
-
-/**
- * Attaches marked text to an error whose class lives in `@t3tools/contracts`, so it cannot
- * declare the field. Use only when the error's `message` is exactly that text in English.
- */
-export function withI18nMessage<E extends Error>(
-  error: E,
-  ...text: MarkedText
-): E & { readonly i18nMessage: MarkedText } {
-  return Object.assign(error, { i18nMessage: text });
 }
