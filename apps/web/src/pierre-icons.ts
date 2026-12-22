@@ -321,10 +321,6 @@ export function documentChipKindForFileName(fileName: string) {
   return icon ? DOCUMENT_CHIP_KINDS[icon.name] : undefined;
 }
 
-export function hasSpecificPierreIconForFileName(fileName: string): boolean {
-  return resolvePierreIconForEntry(fileName, "file")?.token !== "default";
-}
-
 export function ensurePierreIconSprite(): void {
   if (
     typeof document === "undefined" ||

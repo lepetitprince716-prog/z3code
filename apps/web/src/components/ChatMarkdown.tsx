@@ -276,15 +276,13 @@ function CodexArtifactTemplateCard(props: {
       aria-label={gt`${{ name: props.template.displayName }} template`}
       dir={textDirection(props.template.displayName)}
       data-chat-markdown-artifact-template
-      className="my-[0.65rem] flex w-full min-w-0 items-center gap-3 rounded-xl border border-border/70 bg-card/60 px-3 py-2.5 text-foreground shadow-xs"
+      className="chat-markdown-block flex w-full min-w-0 items-center gap-3 rounded-xl bg-muted p-3 text-foreground"
       data-artifact-kind={props.template.artifactKind}
       data-markdown-copy={`${props.template.displayName} (${presentationLabel})\n\n`}
       data-skill-name={props.template.skillName}
     >
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-background text-muted-foreground shadow-xs">
-          <Icon aria-hidden className="size-5" />
-        </span>
+        <Icon aria-hidden className="size-4 shrink-0 text-icon-muted" />
         <div className="min-w-0">
           <div className="truncate text-sm font-medium text-foreground">
             {props.template.displayName}
@@ -327,43 +325,43 @@ function orderedListGutterStyle(
 
 const GITHUB_ALERT_PRESENTATIONS: Record<
   string,
-  { label: string; Icon: typeof InfoIcon; borderClassName: string; titleClassName: string }
+  { label: string; Icon: typeof InfoIcon; surfaceClassName: string; titleClassName: string }
 > = {
   insight: {
     label: msg("Insight"),
     Icon: StarIcon,
-    borderClassName: "border-info",
-    titleClassName: "text-info",
+    surfaceClassName: "bg-muted",
+    titleClassName: "text-info-foreground",
   },
   note: {
     label: msg("Note"),
     Icon: InfoIcon,
-    borderClassName: "border-blue-500/70",
-    titleClassName: "text-blue-600 dark:text-blue-400",
+    surfaceClassName: "bg-muted",
+    titleClassName: "text-info-foreground",
   },
   tip: {
     label: msg("Tip"),
     Icon: LightbulbIcon,
-    borderClassName: "border-emerald-500/70",
-    titleClassName: "text-emerald-600 dark:text-emerald-400",
+    surfaceClassName: "bg-muted",
+    titleClassName: "text-success-foreground",
   },
   important: {
     label: msg("Important"),
     Icon: MessageSquareWarningIcon,
-    borderClassName: "border-purple-500/70",
-    titleClassName: "text-purple-600 dark:text-purple-400",
+    surfaceClassName: "bg-muted",
+    titleClassName: "text-foreground",
   },
   warning: {
     label: msg("Warning"),
     Icon: TriangleAlertIcon,
-    borderClassName: "border-amber-500/70",
-    titleClassName: "text-amber-600 dark:text-amber-500",
+    surfaceClassName: "bg-warning-surface",
+    titleClassName: "text-warning-foreground",
   },
   caution: {
     label: msg("Caution"),
     Icon: OctagonAlertIcon,
-    borderClassName: "border-red-500/70",
-    titleClassName: "text-red-600 dark:text-red-400",
+    surfaceClassName: "bg-error-surface",
+    titleClassName: "text-error-foreground",
   },
 };
 
@@ -685,7 +683,7 @@ function useChatMarkdownState(
     if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) {
       return Promise.resolve(
         AsyncResult.failure<void, Error>(
-          Cause.fail(new Error(gt`This connection cannot reveal files on this environment.`)),
+          Cause.fail(new Error(gt`This connection cannot reveal files on this workstation.`)),
         ),
       );
     }
@@ -1103,12 +1101,18 @@ const CHAT_MARKDOWN_COMPONENTS = {
         role="note"
         data-markdown-alert={alertKind}
         dir={props.dir}
-        className={cn("my-1 border-s-2 ps-3", alert.borderClassName)}
+        className={cn(
+          "chat-markdown-block rounded-lg px-3 py-2.5 [&>:last-child]:mb-0 [&>p]:my-1",
+          alert.surfaceClassName,
+        )}
       >
         <p
           data-thread-find-ignore="true"
           data-markdown-alert-label=""
-          className={cn("flex items-center gap-1.5 font-medium", alert.titleClassName)}
+          className={cn(
+            "mt-0! flex items-center gap-1.5 text-sm font-medium",
+            alert.titleClassName,
+          )}
         >
           <alert.Icon aria-hidden className="size-3.5 shrink-0" />
           {m(alert.label)}
@@ -1245,7 +1249,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
               copyLink: (target) =>
                 writeTextToClipboard(target, {
                   target: "link",
-                  unavailableMessage: msg("Clipboard API is unavailable while copying link."),
+                  unavailableMessage: msg("Your browser blocked clipboard access."),
                   failureMessage: msg("Failed to copy link to the clipboard."),
                 }),
               reportFailure: (operation, cause) => {
@@ -1614,7 +1618,7 @@ function PreviewableMarkdownFence({
               />
             }
           >
-            {rendered ? <Code2Icon className="size-3" /> : <EyeIcon className="size-3" />}
+            {rendered ? <Code2Icon /> : <EyeIcon />}
           </SharedTooltipTrigger>
         )
       }
@@ -1627,7 +1631,7 @@ function PreviewableMarkdownFence({
           threadRef={threadRef}
           headingLevelOffset={headingLevelOffset}
           onImageExpand={expandMedia}
-          className="mt-1 border-t border-border/70 bg-background px-3 py-3"
+          className="px-3 pt-1 pb-3"
         />
       ) : (
         children
@@ -1837,8 +1841,7 @@ function ChatMarkdown({
       ref={bindMarkdownRef}
       className={cn(
         "chat-markdown w-full min-w-0 [overflow-wrap:anywhere] [word-break:break-word]",
-        !inline &&
-          "text-prose text-foreground",
+        !inline && "text-prose text-foreground",
         className,
       )}
       data-streaming={

@@ -39,7 +39,6 @@ export function MarkdownMermaidCodeBlock({
       theme={theme}
       isStreaming={isStreaming}
       canWrap={!showDiagram}
-      diagram={showDiagram}
       viewToggle={
         isStreaming ? null : (
           <SharedTooltipTrigger
@@ -54,7 +53,7 @@ export function MarkdownMermaidCodeBlock({
             }
             label={toggleLabel}
           >
-            {showCode ? <WorkflowIcon className="size-3" /> : <CodeIcon className="size-3" />}
+            {showCode ? <WorkflowIcon /> : <CodeIcon />}
           </SharedTooltipTrigger>
         )
       }
