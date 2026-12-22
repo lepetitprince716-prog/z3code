@@ -25,7 +25,7 @@ import { DEFAULT_UNIFIED_SETTINGS, type UnifiedSettings } from "@t3tools/contrac
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
 import { PlusIcon } from "lucide-react";
-import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
+import { type ReactNode, useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { useNavigate } from "@tanstack/react-router";
 import { m as resolveNow } from "../../i18n/messages";
@@ -520,6 +520,27 @@ export function EnvironmentProviderSettings({
   // resolveModelPreferences falls back to a fresh `[]`; keep it stable for the rows.
   const favorites = settings.favorites.length > 0 ? settings.favorites : NO_FAVORITES;
 
+  const refreshButton = (
+    <SharedTooltipTrigger
+      render={
+        <Button
+          size="sm"
+          variant="ghost-muted"
+          disabled={isRefreshingProviders || !canRefreshProviders}
+          aria-busy={isRefreshingProviders}
+          aria-label={gt`Refresh provider status`}
+          onClick={() => void refreshProviders()}
+        >
+          <RefreshIcon refreshing={isRefreshingProviders} />
+          <span className="hidden min-w-0 truncate sm:inline">
+            <ProviderLastChecked environmentId={environmentId} />
+          </span>
+        </Button>
+      }
+      label={gt`Refresh provider status`}
+    />
+  );
+
   const representativeProjectId = projectIds[0];
   const renderProviderInstance = (row: InstanceRow, mode: "list" | "editor") => {
     const showProjectOverride =
@@ -557,6 +578,7 @@ export function EnvironmentProviderSettings({
         modelPreferences={settings.providerModelPreferences?.[row.instanceId]}
         favorites={favorites}
         actions={actions}
+        headerActions={refreshButton}
       />
     );
   };
@@ -577,24 +599,7 @@ export function EnvironmentProviderSettings({
     <SettingsPageContainer
       actions={
         <>
-          <SharedTooltipTrigger
-            render={
-              <Button
-                size="sm"
-                variant="ghost-muted"
-                disabled={isRefreshingProviders || !canRefreshProviders}
-                aria-busy={isRefreshingProviders}
-                aria-label={gt`Refresh provider status`}
-                onClick={() => void refreshProviders()}
-              >
-                <RefreshIcon refreshing={isRefreshingProviders} />
-                <span className="hidden min-w-0 truncate sm:inline">
-                  <ProviderLastChecked environmentId={environmentId} />
-                </span>
-              </Button>
-            }
-            label={gt`Refresh provider status`}
-          />
+          {refreshButton}
           {canAddProvider ? (
             <Button
               size="sm"
@@ -689,6 +694,7 @@ function ProviderInstanceRow({
   modelPreferences,
   favorites,
   actions,
+  headerActions,
 }: {
   readonly environmentId: EnvironmentId;
   readonly instanceId: ProviderInstanceId;
@@ -708,6 +714,7 @@ function ProviderInstanceRow({
     | undefined;
   readonly favorites: UnifiedSettings["favorites"];
   readonly actions: ProviderInstanceRowActions;
+  readonly headerActions: ReactNode;
 }) {
   const allProjects = useProjects();
   const acpProjects =
@@ -732,6 +739,7 @@ function ProviderInstanceRow({
   return (
     <ProviderInstanceCard
       environmentId={environmentId}
+      headerActions={headerActions}
       acpProjects={acpProjects}
       projectOverride={projectOverride}
       instanceId={instanceId}

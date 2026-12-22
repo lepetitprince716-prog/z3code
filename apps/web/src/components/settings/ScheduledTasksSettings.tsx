@@ -312,11 +312,14 @@ function Field({
   label,
   hint,
   htmlFor,
+  error,
   children,
 }: {
   label: string;
   hint?: string;
   htmlFor?: string;
+  /** Shown under the control. The control itself takes `aria-invalid`. */
+  error?: string | undefined;
   children: ReactNode;
 }) {
   return (
@@ -326,6 +329,7 @@ function Field({
         {hint ? <span className="text-xs font-normal text-muted-foreground">{hint}</span> : null}
       </Label>
       {children}
+      {error ? <p className="text-xs text-destructive">{error}</p> : null}
     </div>
   );
 }
@@ -749,7 +753,8 @@ function ScheduledTaskRow({
     task.schedule,
     timestampFormat,
     timeZone,
-    task.nextRunAt,
+    // The schedule repeats all year, so it names the zone and not today's offset.
+    null,
     messages,
     locale,
   );
@@ -1257,11 +1262,11 @@ function ScheduledTaskDestination({
   };
   const detail =
     threadMode === "new_thread"
-      ? gt`Each run starts a new thread with the workspace and model below.`
+      ? gt`Each run starts a new thread.`
       : ref === null
         ? threadMode === "continue"
-          ? gt`The first run starts a thread with the workspace and model below. Later runs continue that conversation.`
-          : gt`The first run starts a thread with the workspace and model below. Later runs post there, each in a fresh session without earlier runs' context.`
+          ? gt`The first run starts a thread. Later runs continue that conversation.`
+          : gt`The first run starts a thread. Later runs post there, each in a fresh session without earlier runs' context.`
         : threadMode === "continue"
           ? gt`Each run continues this conversation, in its workspace and with its current model.`
           : gt`Each run starts a fresh session in this thread, without earlier runs' context.`;
@@ -1421,6 +1426,15 @@ function ScheduledTaskEditorForm({
     )
     .sort((left, right) => Number(right.pinnedAt != null) - Number(left.pinnedAt != null));
   const submissionPending = useRef(false);
+  const [triedToSave, setTriedToSave] = useState(false);
+  // Belongs to the draft it was found in, so any change to the form clears it.
+  const [problem, setProblem] = useState<{
+    readonly draft: DraftState;
+    readonly title: string;
+    readonly description: string;
+  } | null>(null);
+  const missingTitle = triedToSave && !draft.title.trim();
+  const missingPrompt = triedToSave && !draft.prompt.trim();
   const editingTaskMissing =
     draft.editingId !== null &&
     tasksQuery.data !== null &&
@@ -1479,15 +1493,8 @@ function ScheduledTaskEditorForm({
     shownModel,
   );
 
-  const reportFailure = (title: string, error: unknown) => {
-    toastManager.add(
-      stackedThreadToast({
-        type: "error",
-        title,
-        description: failureText(error),
-      }),
-    );
-  };
+  const reportFailure = (title: string, error: unknown) =>
+    setProblem({ draft, title, description: failureText(error) });
 
   const submit = async () => {
     if (
@@ -1500,14 +1507,20 @@ function ScheduledTaskEditorForm({
       automaticBaseRefLoading
     )
       return;
+    setTriedToSave(true);
+    setProblem(null);
+    const missingField = !draft.title.trim()
+      ? "scheduled-task-title"
+      : !draft.prompt.trim()
+        ? "scheduled-task-prompt"
+        : null;
+    if (missingField !== null) {
+      document.getElementById(missingField)?.focus();
+      return;
+    }
     const selection = activeSelection;
-    if (
-      !draft.title.trim() ||
-      !draft.prompt.trim() ||
-      !projects.some((project) => project.id === selectedProjectId) ||
-      selection === null
-    ) {
-      reportFailure(gt`Scheduled task is incomplete`, gt`Add a title, prompt, project, and model.`);
+    if (!projects.some((project) => project.id === selectedProjectId) || selection === null) {
+      reportFailure(gt`Scheduled task is incomplete`, gt`Choose a project and a model.`);
       return;
     }
     const parsedFilters = parseWebhookFilterDrafts(draft.filters, m);
@@ -1517,7 +1530,8 @@ function ScheduledTaskEditorForm({
     }
     const schedule = scheduleFromDraft(draft);
     if (schedule === null) {
-      for (const error of scheduleDraftErrors(draft)) reportFailure(error.title, error.description);
+      const [error] = scheduleDraftErrors(draft);
+      if (error) reportFailure(error.title, error.description);
       return;
     }
     if (
@@ -1613,9 +1627,14 @@ function ScheduledTaskEditorForm({
               <T>This scheduled task no longer exists.</T>
             </p>
           ) : null}
-          <Field label={gt`Name`} htmlFor="scheduled-task-title">
+          <Field
+            label={gt`Name`}
+            htmlFor="scheduled-task-title"
+            error={missingTitle ? gt`Enter a name.` : undefined}
+          >
             <Input
               id="scheduled-task-title"
+              aria-invalid={missingTitle || undefined}
               placeholder={gt`e.g. Morning issue review`}
               value={draft.title}
               onChange={(event) =>
@@ -1624,9 +1643,14 @@ function ScheduledTaskEditorForm({
             />
           </Field>
 
-          <Field label={gt`Prompt`} htmlFor="scheduled-task-prompt">
+          <Field
+            label={gt`Prompt`}
+            htmlFor="scheduled-task-prompt"
+            error={missingPrompt ? gt`Enter a prompt.` : undefined}
+          >
             <Textarea
               id="scheduled-task-prompt"
+              aria-invalid={missingPrompt || undefined}
               className="max-h-64 overflow-y-auto"
               placeholder={gt`What should the agent do each time this runs?`}
               value={draft.prompt}
@@ -2200,6 +2224,12 @@ function ScheduledTaskEditorForm({
       </DialogPanel>
 
       <DialogFooter>
+        {problem !== null && problem.draft === draft ? (
+          <div role="alert" className="min-w-0 flex-1 text-xs text-destructive">
+            <p className="font-medium">{problem.title}</p>
+            <p className="wrap-anywhere">{problem.description}</p>
+          </div>
+        ) : null}
         <DialogClose render={<Button variant="outline" size="sm" disabled={saving} />}>
           <T>Cancel</T>
         </DialogClose>

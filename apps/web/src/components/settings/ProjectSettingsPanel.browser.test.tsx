@@ -138,6 +138,7 @@ import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { buildSidebarProjectSnapshots } from "../../sidebarProjectGrouping";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 import { ProjectsSettings } from "./ProjectsSettings";
+import { SettingsPageFrame } from "./SettingsPageHeader";
 import { SettingsScopeProvider } from "./SettingsScopeContext";
 import { validateSettingsScopeSearch, type SettingsScopeSearch } from "./settingsScope";
 import { retainSettingsScope, validateSettingsRouteSearch } from "./settingsScopeNavigation";
@@ -280,7 +281,9 @@ async function mountSettings(search: SettingsScopeSearch) {
         search={route.useSearch()}
         onChange={(next) => void router.navigate({ to: "/settings/projects", search: () => next })}
       >
-        <ProjectsSettings />
+        <SettingsPageFrame pathname="/settings/projects">
+          <ProjectsSettings />
+        </SettingsPageFrame>
       </SettingsScopeProvider>
     ),
   });

@@ -65,7 +65,7 @@ it("unassigns a default shortcut and restores its condition when one is assigned
       });
 
       const unassigned = screen.getByRole("button", {
-        name: "Edit shortcut for Composer: Start in Background: Unassigned",
+        name: "Edit shortcut for Composer: Start in background: Unassigned",
       });
       const save = screen.getByRole("button", { name: "Save" });
       await unassigned.click();
@@ -98,7 +98,8 @@ it("re-enables Save when a When editor closes on an expression it could not pars
   const whenTrigger = screen.getByRole("button", { name: "Edit when clause for Terminal: Toggle" });
   const expression = screen.getByRole("textbox", { name: "When expression" });
 
-  await whenTrigger.click();
+  await screen.getByRole("button", { name: "Actions for Terminal: Toggle" }).click();
+  await screen.getByRole("menuitem", { name: "Edit condition…" }).click();
   await userEvent.type(expression, "terminalFocus");
   await userEvent.type(expression, " &&");
   await expect.element(screen.getByRole("button", { name: "Save" })).toBeDisabled();

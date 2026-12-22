@@ -71,7 +71,7 @@ it("links every source of a host and shows the total even when only the latest r
   for (const [name, target] of [
     ["Metrics endpoint", "/settings/diagnostics?machine=desk#telemetry-export"],
     ["Text generator: local", "/settings/providers?machine=desk#text-generators"],
-    ["Linked environment", "/settings/connections?machine=desk#linked-environments"],
+    ["Linked workstation", "/settings/connections?machine=desk#linked-environments"],
   ] as const) {
     await expect.element(screen.getByRole("link", { name })).toHaveAttribute("href", target);
   }

@@ -71,7 +71,7 @@ function AccessScopes({ scopes }: { readonly scopes: ReadonlyArray<AuthEnvironme
   const m = useMessages();
   const known = PAIRING_SCOPE_OPTIONS.filter(({ scope }) => scopes.includes(scope));
   return (
-    <ul className="grid gap-x-6 gap-y-1 text-xs text-foreground sm:grid-cols-2">
+    <ul className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs text-foreground">
       {known.map(({ scope, title }) => (
         <li key={scope}>{m(title)}</li>
       ))}
@@ -549,7 +549,11 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
                 <AccessOption
                   value="standard"
                   title={gt({ context: "standard permission preset" })`Standard`}
-                  description={gt`Work here as you do.`}
+                  description={
+                    delegatableScopes.includes(AuthAccessWriteScope)
+                      ? gt`Work here as you do, and let other devices in or shut them out.`
+                      : gt`Work here as you do.`
+                  }
                 />
                 <AccessOption
                   value="read-only"
@@ -592,7 +596,7 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
                 <p className="text-xs text-destructive">
                   <T>Select at least one permission.</T>
                 </p>
-              ) : selectedScopes.includes(AuthAccessWriteScope) ? (
+              ) : access === "custom" && selectedScopes.includes(AuthAccessWriteScope) ? (
                 <p className="text-xs text-warning-foreground">
                   <T>It can also let other devices in, or shut them out.</T>
                 </p>

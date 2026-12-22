@@ -338,6 +338,12 @@ function InstructionsOverviewView({ target }: { readonly target: Target }) {
     },
   };
   const shared = sharedFiles(overview);
+  const unknownTools = overview.tools.filter(
+    (tool) =>
+      tool.style.kind === "unknown" &&
+      tool.loads.length === 0 &&
+      toolFiles(overview, tool).length === 0,
+  );
 
   return (
     <SettingsPageContainer>
@@ -349,9 +355,19 @@ function InstructionsOverviewView({ target }: { readonly target: Target }) {
           ))}
         </SettingsSection>
       )}
-      {overview.tools.map((tool) => (
-        <ToolSection key={tool.instanceId} tool={tool} overview={overview} actions={actions} />
-      ))}
+      {overview.tools
+        .filter((tool) => !unknownTools.includes(tool))
+        .map((tool) => (
+          <ToolSection key={tool.instanceId} tool={tool} overview={overview} actions={actions} />
+        ))}
+      {unknownTools.length === 0 ? null : (
+        <SettingsSection id="instructions-unknown" title={gt`Other agents`}>
+          <SettingsRow
+            title={unknownTools.map((tool) => tool.name).join(", ")}
+            description={gt`z3code does not know where they read instructions from.`}
+          />
+        </SettingsSection>
+      )}
       <WorkstationNoteRow environmentId={target.environmentId} />
       <InventorySection environmentId={target.environmentId} peers={peers} />
       {editing === null ? null : (

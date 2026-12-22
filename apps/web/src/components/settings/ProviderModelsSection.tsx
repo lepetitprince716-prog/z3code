@@ -367,22 +367,6 @@ export function ProviderModelsSection({
           />
         ) : null}
         <div className="flex items-center gap-2">
-          {builtInModels.length > 0 ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost-muted"
-              onClick={() => {
-                setHeldPlacements(new Map());
-                onHiddenModelsChange(
-                  nextHiddenModelsForBulkToggle(models, hiddenModels),
-                  builtInModels.map((model) => model.slug),
-                );
-              }}
-            >
-              {allBuiltInModelsHidden ? gt`Enable all` : gt`Disable all`}
-            </Button>
-          ) : null}
           <span className="text-xs text-muted-foreground">
             {gt`${plural(
               { count: models.length },
@@ -409,6 +393,22 @@ export function ProviderModelsSection({
                 )}`}`
               : ""}
           </span>
+          {builtInModels.length > 0 ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost-muted"
+              onClick={() => {
+                setHeldPlacements(new Map());
+                onHiddenModelsChange(
+                  nextHiddenModelsForBulkToggle(models, hiddenModels),
+                  builtInModels.map((model) => model.slug),
+                );
+              }}
+            >
+              {allBuiltInModelsHidden ? gt`Enable all` : gt`Disable all`}
+            </Button>
+          ) : null}
         </div>
         {driverKind !== "antigravity" && !isAdding ? (
           <Button type="button" size="sm" variant="outline" onClick={() => setIsAdding(true)}>

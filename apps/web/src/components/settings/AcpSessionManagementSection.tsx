@@ -128,15 +128,12 @@ function InstanceSessionManagement(
   const deleteSession = useAtomCommand(serverEnvironment.deleteAcpRegistrySession, {
     reportFailure: false,
   });
-  const canList = props.provider.nativeSessions?.canList === true;
   const canImport =
     props.provider.nativeSessions?.canLoad === true ||
     props.provider.nativeSessions?.canResume === true;
   const canDelete = props.provider.nativeSessions?.canDelete === true;
   const projectOperationPending =
     loading || importingSessionId !== null || deletingSessionId !== null;
-
-  if (!canList) return null;
 
   const loadSessions = async (cursor?: string) => {
     const generation = projectGeneration.current;
@@ -264,11 +261,11 @@ function InstanceSessionManagement(
       <SettingsRow
         title={gt`Conversations in this agent`}
         description={gt`Import one to go on with it as a z3code thread.`}
-        status={canList && props.projects.length === 0 ? gt`Add a project first.` : undefined}
+        status={props.projects.length === 0 ? gt`Add a project first.` : undefined}
         wide
         control={
           <div className="flex flex-wrap items-center gap-2">
-            {canList && props.projects.length > 0 ? (
+            {props.projects.length > 0 ? (
               <>
                 <Select
                   value={projectId ?? ""}
@@ -309,7 +306,7 @@ function InstanceSessionManagement(
           </div>
         }
       >
-        {canList && (sessions.length > 0 || nextCursor !== null) ? (
+        {sessions.length > 0 || nextCursor !== null ? (
           <>
             {sessions.length > 0 ? (
               <div className="mt-2">

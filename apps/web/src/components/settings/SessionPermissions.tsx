@@ -27,7 +27,7 @@ export function SessionPermissions({
           <T>What this browser may do here.</T>
         )}
       </p>
-      <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+      <ul className="grid grid-cols-2 gap-x-6 gap-y-2">
         {AUTH_SCOPE_OPTIONS.map(({ scope, title }) => (
           <li key={scope} className="flex items-start justify-between gap-3">
             <span>{messages(title)}</span>

@@ -34,7 +34,7 @@ import { EnvironmentIconMenu } from "./EnvironmentIconPicker";
 import { RenameEnvironmentDialog } from "./RenameEnvironmentDialog";
 import { EnvironmentsMap } from "./EnvironmentsMap";
 import { LinkedEnvironmentsSettings, WorkstationLinkSettings } from "./LinkedEnvironmentsSettings";
-import type { AddEnvironmentPrefill } from "./AddEnvironmentDialog";
+import type { AddEnvironmentError, AddEnvironmentPrefill } from "./AddEnvironmentDialog";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { linkPairedWorkstation, usePeerLinkHosts } from "~/state/peerLinks";
@@ -196,7 +196,7 @@ function ConnectionsSettingsContent({
   const [isRevokingOtherDesktopClients, setIsRevokingOtherDesktopClients] = useState(false);
   const [addBackendDialogOpen, setAddBackendDialogOpen] = useState(false);
   const [routeTarget, setRouteTarget] = useState<EnvironmentPresentation | null>(null);
-  const [savedBackendError, setSavedBackendError] = useState<string | null>(null);
+  const [savedBackendError, setSavedBackendError] = useState<AddEnvironmentError | null>(null);
   const [addPrefill, setAddPrefill] = useState<AddEnvironmentPrefill | null>(null);
   const handleAddBackendDialogOpenChange = (open: boolean) => {
     setAddBackendDialogOpen(open);
@@ -374,7 +374,6 @@ function ConnectionsSettingsContent({
           : enabled
             ? gt`Could not switch the workstation on.`
             : gt`Could not switch the workstation off.`;
-      setSavedBackendError(message);
       toastManager.add(
         stackedThreadToast({
           type: "error",
@@ -401,7 +400,6 @@ function ConnectionsSettingsContent({
         error instanceof Error
           ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
           : gt`Could not remove the workstation.`;
-      setSavedBackendError(message);
       toastManager.add(
         stackedThreadToast({
           type: "error",

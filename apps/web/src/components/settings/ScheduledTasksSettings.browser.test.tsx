@@ -304,6 +304,26 @@ describe("ScheduledTasksSettings", () => {
     },
   );
 
+  it("marks the fields that are missing and clears each mark once it is filled in", async () => {
+    setupEffortTask();
+    await using screen = await render(<ScheduledTasksSettings />);
+    await screen.getByRole("button", { name: "New task" }).click();
+    await page.getByRole("combobox", { name: "Workspace" }).click();
+    await page.getByRole("option", { name: "Use the project checkout" }).click();
+    const name = page.getByRole("textbox", { name: "Name" });
+    const prompt = page.getByRole("textbox", { name: "Prompt", exact: true });
+    await page.getByRole("button", { name: "Create task" }).click();
+
+    await expect.element(page.getByText("Enter a name.")).toBeVisible();
+    await expect.element(page.getByText("Enter a prompt.")).toBeVisible();
+    await expect.element(name).toHaveFocus();
+    expect(state.upsert).not.toHaveBeenCalled();
+
+    await userEvent.fill(name, "Morning review");
+    await expect.element(page.getByText("Enter a name.")).not.toBeInTheDocument();
+    await expect.element(prompt).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("saves a changed effort and drops options when switching models", async () => {
     const selection = setupEffortTask();
     await using screen = await render(<ScheduledTasksSettings taskId={task.id} />);

@@ -94,7 +94,7 @@ export function SettingsListRow({
         ) : null}
       </div>
       {detail ? (
-        <div className={cn("min-w-0 pe-3 pb-3", icon ? "ps-10" : "ps-3")}>{detail}</div>
+        <div className={cn("min-w-0 pe-3 pt-1 pb-3", icon ? "ps-10" : "ps-3")}>{detail}</div>
       ) : null}
     </div>
   );

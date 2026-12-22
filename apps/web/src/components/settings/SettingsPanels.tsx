@@ -1045,7 +1045,6 @@ export function ThreadsSettingsPanel() {
         <SettingsRow
           serverScoped
           settingKeys={["textGenerationModelSelection"]}
-          wide
           {...setting("text-generation-model")}
           description={gt`For thread titles and thinking translation. Text generators from Providers also appear here.`}
           resetAction={

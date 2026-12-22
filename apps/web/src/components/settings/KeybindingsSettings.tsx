@@ -855,7 +855,7 @@ function KeybindingKeyControl({
               ? gt({ context: "keyboard shortcut with no key assigned" })`Unassigned`
               : formatShortcutLabel(row.binding.shortcut),
           }}`}
-          className="inline-flex h-7 cursor-pointer items-center rounded-md px-1.5 outline-none transition-colors duration-120 hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:h-10"
+          className="inline-flex h-7 cursor-pointer items-center justify-end rounded-md px-1.5 outline-none pointer-coarse:min-w-10 transition-colors duration-120 hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:h-10"
         >
           {row.isUnassigned ? (
             <span className="text-sm text-muted-foreground">
@@ -1267,7 +1267,7 @@ function NewKeybindingKeyInput({
           : gt`Keybinding for ${{ command: draft.commandLabelText }}`
       }
       value={draft.isRecording ? "" : draft.keyDraft}
-      placeholder={draft.isRecording ? gt`Press shortcut` : gt`Unassigned`}
+      placeholder={gt`Press shortcut`}
       size="sm"
       font="mono"
       className={className}

@@ -216,7 +216,7 @@ describe("EnvironmentProviderSettings routing", () => {
     await setProviders([provider()]);
     await using _screen = await render(panel({ targetInstanceId: customId }));
     await expect
-      .element(page.getByText("This provider instance is no longer available on this device."))
+      .element(page.getByText("This provider is no longer set up on this workstation."))
       .toBeVisible();
     expect(state.updateSettings).not.toHaveBeenCalled();
   });

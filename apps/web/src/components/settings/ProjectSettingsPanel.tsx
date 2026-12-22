@@ -657,7 +657,7 @@ function ProjectDetail({
         <ProjectRepositoriesSettings members={group.memberProjects} />
         <ProjectWorktreeLayoutSettings members={group.memberProjects} />
         {checkoutChoices}
-        <SettingsSection title={gt`Remove`}>
+        <SettingsSection title={gt`Remove`} hideTitle>
           <SettingsRow
             title={
               hasOtherMembers

@@ -128,7 +128,6 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       serverScoped
       settingKeys={["defaultModelSelection"]}
       mixed={mixedModel}
-      wide
       id="default-model"
       title={gt`Model`}
       description={
@@ -268,7 +267,6 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       serverScoped
       settingKeys={["fallbackModelSelection"]}
       mixed={mixedFallback}
-      wide
       {...searchableSetting("fallback-model")}
       description={gt`When the default model's provider is out of usage.`}
       resetAction={

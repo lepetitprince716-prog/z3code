@@ -110,7 +110,7 @@ If you stop the agent or the server restarts, queued messages pause in order. Cl
 
 Type `/` for commands or `$` for skills from the selected environment and provider.
 
-- Skills also appear in the `/` menu unless you disable **Settings → Chat → Show skills in slash menu** (under Advanced).
+- Skills also appear in the `/` menu unless you disable **Settings → Chat → Show skills in slash menu**.
 - Provider commands must start the message; z3code commands (like `/model`) and `$` skills work on any line.
 - `/compact` reduces context usage when supported by the provider.
 - `/clear` starts a fresh provider session in the same thread (earlier messages stay visible above a **New session** divider).

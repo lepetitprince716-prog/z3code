@@ -174,9 +174,9 @@ export function SavedBackendListRow({
   });
   const machineKind = resolveEnvironmentMachineKind(environment.serverConfig);
   const subtitleText = [
-    environmentTransportLabel(environment, connectedTarget, messages),
     // The diagnosis names the failure in full.
     diagnosis ? null : status.text,
+    environmentTransportLabel(environment, connectedTarget, messages),
     enabled && versionMismatch ? serverVersion : null,
   ]
     .filter((value): value is string => value !== null)

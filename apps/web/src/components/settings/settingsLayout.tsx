@@ -467,7 +467,7 @@ export function SettingsRow({
       )}
     >
       {/* The description runs under the control on a narrow page and beside it on a wide one. */}
-      <div className="grid min-h-7 grid-cols-[minmax(0,1fr)_auto] content-center items-center gap-x-4 @min-[32rem]/settings-row:gap-x-8">
+      <div className="grid min-h-7 grid-cols-[minmax(0,1fr)_fit-content(70%)] content-center items-center gap-x-4 @min-[32rem]/settings-row:gap-x-8">
         <div
           className={cn(
             "flex min-w-0 items-center gap-1",
@@ -491,7 +491,7 @@ export function SettingsRow({
           ) : null}
         </div>
         {hasDetail ? (
-          <div className="col-span-2 mt-0.5 min-w-0 max-w-prose space-y-0.5 text-pretty text-xs text-muted-foreground @min-[32rem]/settings-row:col-span-1">
+          <div className="col-span-2 mt-0.5 min-w-0 max-w-prose space-y-0.5 text-pretty text-xs text-muted-foreground @min-[32rem]/settings-row:col-span-1 @min-[32rem]/settings-row:col-start-1">
             {description ? <p>{description}</p> : null}
             {status ? <div>{status}</div> : null}
           </div>

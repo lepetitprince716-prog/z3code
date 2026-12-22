@@ -1,7 +1,7 @@
 import { CheckIcon, LayersIcon, PlusIcon, XIcon } from "lucide-react";
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
 import {
   isProviderDriverKind,
@@ -394,6 +394,8 @@ interface ProviderInstanceCardProps {
   readonly mode: "list" | "editor";
   readonly onOpen?: (() => void) | undefined;
   readonly onBack: () => void;
+  /** Buttons for the page header, in editor mode. */
+  readonly headerActions?: ReactNode;
   readonly readOnly?: boolean | undefined;
   readonly canWriteSettings?: boolean;
   readonly onUpdate: (nextInstance: ProviderInstanceConfig) => Promise<boolean>;
@@ -462,6 +464,7 @@ export function ProviderInstanceCard({
   mode,
   onOpen,
   onBack,
+  headerActions,
   readOnly = false,
   canWriteSettings = true,
   onUpdate,
@@ -662,6 +665,7 @@ export function ProviderInstanceCard({
         </span>
       }
       onBack={onBack}
+      actions={headerActions}
     >
       <SettingsSection title={gt`Status`} hideTitle>
         <SettingsRow
@@ -709,7 +713,7 @@ export function ProviderInstanceCard({
         <SettingsRow
           title={
             <label htmlFor={`provider-instance-${instanceId}-display-name`}>
-              <T>Display name</T>
+              <T context="what the user calls a provider">Name</T>
             </label>
           }
           wide
@@ -774,7 +778,9 @@ export function ProviderInstanceCard({
         </SettingsSection>
       ) : null}
 
-      {environmentId !== undefined && liveProvider?.driver === "acpRegistry" ? (
+      {environmentId !== undefined &&
+      liveProvider?.driver === "acpRegistry" &&
+      liveProvider.nativeSessions?.canList === true ? (
         <SettingsSection title={gt`Conversations`} hideTitle>
           <AcpSessionManagementSection
             environmentId={environmentId}

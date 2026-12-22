@@ -225,10 +225,9 @@ export function LinkedEnvironmentsSettings({
       ) : !links.data ? (
         <SettingsEmpty title={gt`Loading links…`} role="status" />
       ) : links.data.links.length === 0 ? (
-        <SettingsEmpty
-          title={gt`No task links yet`}
-          description={gt`A link lets agents here send tasks to another workstation.`}
-        />
+        <p className="px-3 py-3 text-sm text-muted-foreground">
+          <T>No task links yet</T>
+        </p>
       ) : (
         links.data.links.map((link) => (
           <LinkedEnvironmentRow

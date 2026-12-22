@@ -44,7 +44,7 @@ const BACKGROUND_ACTIVITY_PROFILE_LABELS: Record<string, string | Msg> = {
   balanced: msg("Balanced"),
   performance: msg("Performance"),
   "battery-saver": msg("Battery saver"),
-  custom: msg({ context: "background activity power profile" })`Advanced`,
+  custom: msg({ context: "background activity power profile" })`Custom`,
 };
 
 function formatValue(

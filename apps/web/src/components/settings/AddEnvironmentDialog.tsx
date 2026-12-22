@@ -1,6 +1,8 @@
 import { ENVIRONMENT_NAME_MAX_LENGTH, type EnvironmentId } from "@t3tools/contracts";
 import { resolveRemotePairingTarget } from "@t3tools/shared/remote";
+import { ConnectionTransientError } from "@t3tools/client-runtime/connection";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import * as Schema from "effect/Schema";
 import { m } from "~/i18n/messages";
 
 import { PlusIcon } from "lucide-react";
@@ -39,8 +41,10 @@ export interface AddEnvironmentPrefill {
 import { useAtomCommand } from "../../state/use-atom-command";
 
 import { parsePairingUrlFields, parseRemotePairingFields } from "./ConnectionsSettings.logic";
+import { SettingsFoldedText } from "./SettingsFold";
 import { useWorkstationDirectory } from "./useWorkstationDirectory";
 
+const isConnectionTransientError = Schema.is(ConnectionTransientError);
 const pendingPairingKey = "z3connect:pair";
 interface PairingDraft {
   host: string;
@@ -49,6 +53,12 @@ interface PairingDraft {
   sendTasks: boolean;
   route: Pick<EnvironmentPresentation, "environmentId" | "label"> | null;
   prefill: AddEnvironmentPrefill | null;
+}
+
+export interface AddEnvironmentError {
+  readonly message: string;
+  /** The original failure, when `message` only says what it means. */
+  readonly detail?: string;
 }
 
 export function AddEnvironmentDialog({
@@ -64,9 +74,9 @@ export function AddEnvironmentDialog({
   /** A machine the user chose elsewhere to pair with; they supply only the pairing code. */
   readonly prefill?: AddEnvironmentPrefill | null;
   readonly routeTarget: EnvironmentPresentation | null;
-  readonly error: string | null;
+  readonly error: AddEnvironmentError | null;
   readonly onOpenChange: (open: boolean) => void;
-  readonly onErrorChange: (error: string | null) => void;
+  readonly onErrorChange: (error: AddEnvironmentError | null) => void;
   readonly onLink?: (environmentId: EnvironmentId, address: string) => Promise<boolean>;
 }) {
   const gt = useGT();
@@ -106,14 +116,7 @@ export function AddEnvironmentDialog({
     onErrorChange(null);
     const session = savedBackendSessionRef.current;
     const reportError = (message: string) => {
-      onErrorChange(message);
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: gt`Could not add the workstation`,
-          description: message,
-        }),
-      );
+      onErrorChange({ message });
       setIsAddingSavedBackend(false);
     };
     let fields: ReturnType<typeof parseRemotePairingFields>;
@@ -160,18 +163,29 @@ export function AddEnvironmentDialog({
       if (resumed) await directory.remove([new URL(address).origin]);
       if (!isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
-        const message =
+        const detail =
           error instanceof Error
             ? (thrownErrorMessage(error, m) ?? error.message)
             : gt`Could not add the workstation.`;
-        onErrorChange(message);
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: gt`Could not add the workstation`,
-            description: message,
-          }),
-        );
+        if (session === savedBackendSessionRef.current) {
+          onErrorChange(
+            isConnectionTransientError(error) &&
+              (error.reason === "network" || error.reason === "timeout")
+              ? {
+                  message: gt`This device cannot reach that address. Check that z3code is running there.`,
+                  detail,
+                }
+              : { message: detail },
+          );
+        } else {
+          toastManager.add(
+            stackedThreadToast({
+              type: "error",
+              title: gt`Could not add the workstation`,
+              description: detail,
+            }),
+          );
+        }
       }
       setIsAddingSavedBackend(false);
       return;
@@ -308,7 +322,14 @@ export function AddEnvironmentDialog({
           </T>
         </p>
       ) : null}
-      {error ? <p className="text-xs text-destructive">{error}</p> : null}
+      {error ? (
+        <div role="alert">
+          <p className="text-sm text-destructive">{error.message}</p>
+          {error.detail ? (
+            <SettingsFoldedText summary={gt`Details`}>{error.detail}</SettingsFoldedText>
+          ) : null}
+        </div>
+      ) : null}
       <Button
         className="self-end"
         disabled={!canPair || !directory.ready || isAddingSavedBackend}
