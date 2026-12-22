@@ -66,9 +66,15 @@ it("starting without a project moves focus to the newly mounted No project trigg
     router: false,
   });
 
-  const startScratchButton = page.getByRole("button", { name: "or start without a project" });
-  await expect.element(startScratchButton).toBeVisible();
-  startScratchButton.element().focus();
+  await expect
+    .element(page.getByRole("heading", { name: /^What should we build in / }))
+    .toBeVisible();
+  const picker = document.querySelector<HTMLElement>("[data-draft-project-trigger]")!;
+  picker.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByPlaceholder("Search projects...")).toBeVisible();
+  await userEvent.keyboard("no pro");
+  await expect.element(page.getByRole("option", { name: "No project" })).toBeVisible();
   await userEvent.keyboard("{Enter}");
 
   await expect

@@ -299,6 +299,7 @@ import {
   type ComposerPromptHistory,
 } from "./chat/composerPromptHistory";
 import { DraftHeroHeadline } from "./chat/DraftHeroHeadline";
+import { DraftProviderNote, unavailableDefaultProvider } from "./chat/DraftProviderNote";
 import { ExpandedImageDialogHost, openExpandedImagePreview } from "./chat/ExpandedImageDialog";
 import { pendingDraftWork } from "./chat/pendingDraftWork";
 import {
@@ -2667,6 +2668,14 @@ export default function ChatView(props: ChatViewProps) {
       : null,
     messages,
   );
+  const draftUnavailableProvider =
+    isDraftHeroState && multipleModelSelections === null && !composerModelSelectionExplicit
+      ? unavailableDefaultProvider({
+          providers: providerStatuses,
+          defaultSelection: draftDefaultModelSelection,
+          usedInstanceId: activeProviderInstanceId,
+        })
+      : null;
   const composerBannerItems = (() => {
     const fallbackSelection = draftFallback?.selection;
     const defaultSelection =
@@ -3967,10 +3976,20 @@ export default function ChatView(props: ChatViewProps) {
                           </div>
                         </div>
                       </ComposerSurface.Shell>
-                      {isDraftHeroState && composerBannerItems.length > 0 ? (
+                      {isDraftHeroState &&
+                      (composerBannerItems.length > 0 || draftUnavailableProvider !== null) ? (
                         // Out of flow, like the headline, so a notice never moves the centered composer.
                         // Short windows keep the notice in flow so it can use the space above.
                         <div className="absolute inset-x-0 top-full flex flex-col gap-1 pt-4 [@media(max-height:34rem)]:static">
+                          {draftUnavailableProvider && selectedProviderEntry ? (
+                            <DraftProviderNote
+                              provider={draftUnavailableProvider}
+                              usedProviderName={selectedProviderEntry.displayName}
+                              onOpenSettings={() =>
+                                openProviderSetupStable(draftUnavailableProvider.instanceId)
+                              }
+                            />
+                          ) : null}
                           <ComposerBannerStack items={composerBannerItems} detached />
                         </div>
                       ) : null}
