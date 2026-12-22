@@ -9,9 +9,11 @@ interface PanelLayout {
   readonly rightPanelOpen: boolean;
   readonly terminalOpen: boolean;
   readonly startScreen: boolean;
+  /** Names what stands above the conversation or the composer now, such as a request. */
+  readonly notices: string;
 }
 
-const PANELS = ["startScreen", "terminalOpen", "rightPanelOpen", "sidebarOpen"] as const;
+const PANELS = ["startScreen", "terminalOpen", "rightPanelOpen", "sidebarOpen", "notices"] as const;
 
 interface PanelGlideMotionProps extends PanelLayout {
   readonly columnRef: RefObject<HTMLElement | null>;
@@ -89,13 +91,15 @@ class PanelGlideMotion extends Component<PanelGlideMotionProps> {
     );
     const turnedBack = toggled === this.toggled;
     this.toggled = toggled;
+    // The composer stays where it is when a notice comes; only the rows make room.
+    const movesPage = toggled !== "notices";
     const leftStartScreen = previous.startScreen && !props.startScreen;
     const headline = leftStartScreen ? find(column, "[data-draft-headline]") : null;
     return {
       leftStartScreen,
-      composer: composerCard(column)?.getBoundingClientRect() ?? null,
-      title: titleOf(column)?.getBoundingClientRect() ?? null,
-      row: previous.terminalOpen === props.terminalOpen ? null : lastRow(column),
+      composer: (movesPage && composerCard(column)?.getBoundingClientRect()) || null,
+      title: (movesPage && titleOf(column)?.getBoundingClientRect()) || null,
+      row: toggled === "terminalOpen" || toggled === "notices" ? lastRow(column) : null,
       headline: headline
         ? {
             element: headline.cloneNode(true) as HTMLElement,

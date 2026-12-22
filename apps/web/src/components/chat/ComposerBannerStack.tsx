@@ -75,7 +75,6 @@ export function ComposerBannerStack({
       detached={detached}
       data-composer-banner-stack="true"
       data-chat-composer-collapsed-controls="true"
-      className="transition-opacity duration-160 ease-out motion-reduce:transition-none starting:opacity-0"
     >
       {shown.map((item, index) => (
         <Notice

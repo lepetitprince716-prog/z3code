@@ -221,7 +221,8 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
           return `${runEnd ? get(runEnd) : ""}:${statuses ?? ""}`;
         });
       },
-      idleTtlMs: 0,
+      // The details card keeps its last row while a visit asks again, so it opens at its height.
+      staleTimeMs: 0,
     }),
     threadMeters: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:meters:thread",

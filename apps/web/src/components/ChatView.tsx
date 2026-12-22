@@ -3470,6 +3470,13 @@ export default function ChatView(props: ChatViewProps) {
           rightPanelOpen={rightPanelOpen}
           terminalOpen={Boolean(terminalUiState.terminalOpen)}
           startScreen={isDraftHeroState}
+          notices={[
+            ...pendingApprovals.map((approval) => approval.requestId),
+            activePendingUserInput?.requestId,
+            ...composerBannerItems.map((item) => item.id),
+            visibleProviderStatus?.instanceId,
+            timelineThreadError,
+          ].join()}
         />
         {embedded ? null : (
           <header
