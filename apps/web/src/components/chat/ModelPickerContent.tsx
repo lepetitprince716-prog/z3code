@@ -189,13 +189,13 @@ function modelJumpLabelsByKey(
 }
 
 function ModelPickerNotices({
-  setupEntries,
+  setupEntry,
   updateRequiredNotices,
   emptyLabel,
   onRequestClose,
   onOpenProviderSetup,
 }: {
-  setupEntries: ReadonlyArray<ProviderInstanceEntry>;
+  setupEntry: ProviderInstanceEntry | null;
   emptyLabel: string;
   updateRequiredNotices: ReadonlyArray<{
     instanceId: ProviderInstanceId;
@@ -206,18 +206,16 @@ function ModelPickerNotices({
 }) {
   return (
     <>
-      {setupEntries.length > 0 ? (
-        <div className="flex max-h-full shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain px-3 py-2">
-          {setupEntries.map((entry) => (
-            <ProviderUnavailableNotice
-              key={entry.instanceId}
-              status={entry.snapshot}
-              onSetUp={() => {
-                onRequestClose?.();
-                onOpenProviderSetup?.(entry.instanceId);
-              }}
-            />
-          ))}
+      {setupEntry ? (
+        <div className="max-h-full shrink-0 overflow-y-auto overscroll-contain px-3 py-2">
+          <ProviderUnavailableNotice
+            key={setupEntry.instanceId}
+            status={setupEntry.snapshot}
+            onSetUp={() => {
+              onRequestClose?.();
+              onOpenProviderSetup?.(setupEntry.instanceId);
+            }}
+          />
         </div>
       ) : (
         <ComboboxEmpty className="empty:h-0">{emptyLabel}</ComboboxEmpty>
@@ -732,20 +730,17 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
 
   const selectedEntry =
     selectedInstanceId === "favorites" ? undefined : entryByInstanceId.get(selectedInstanceId);
-  const providerSetupEntries =
-    !isSearching && canOpenProviderSetup
-      ? instanceEntries.filter(
-          (entry) =>
-            matchesLockedProvider(entry) &&
-            shouldOfferModelPickerSetup(
-              entry,
-              modelOptionsByInstance.get(entry.instanceId) ?? [],
-            ) &&
-            (selectedEntry
-              ? entry.instanceId === selectedEntry.instanceId
-              : filteredModels.length === 0),
-        )
-      : [];
+  const providerSetupEntry =
+    !isSearching &&
+    canOpenProviderSetup &&
+    selectedEntry &&
+    matchesLockedProvider(selectedEntry) &&
+    shouldOfferModelPickerSetup(
+      selectedEntry,
+      modelOptionsByInstance.get(selectedEntry.instanceId) ?? [],
+    )
+      ? selectedEntry
+      : null;
 
   const updateRequiredNotices = instanceEntries.flatMap((entry) => {
     const shown = isSearching
@@ -1145,7 +1140,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                   }}
                 />
                 <ModelPickerNotices
-                  setupEntries={providerSetupEntries}
+                  setupEntry={providerSetupEntry}
                   updateRequiredNotices={updateRequiredNotices}
                   emptyLabel={
                     selectedInstanceId === "favorites" && !isSearching

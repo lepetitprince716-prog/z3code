@@ -6,7 +6,11 @@ import { cn } from "~/lib/utils";
 import { Input } from "~/components/ui/input";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { OpenPopupRegistration, PopupActionsProvider, usePopupActionsRef } from "./open-popups";
-import { POPUP_SEARCH_CLASS, POPUP_SEARCH_INPUT_CLASS } from "./popup-styles";
+import {
+  POPUP_SEARCH_CLASS,
+  POPUP_SEARCH_INPUT_CLASS,
+  POPUP_SHEET_BACKDROP_CLASS,
+} from "./popup-styles";
 
 const ComboboxContext = React.createContext<{
   chipsRef: React.RefObject<Element | null> | null;
@@ -156,19 +160,20 @@ function ComboboxPopup({
   return (
     <ComboboxPrimitive.Portal>
       <OpenPopupRegistration />
+      <ComboboxPrimitive.Backdrop className={POPUP_SHEET_BACKDROP_CLASS} />
       <ComboboxPrimitive.Positioner
         align={align}
         alignOffset={alignOffset}
         anchor={anchor}
         collisionAvoidance={collisionAvoidance}
-        className="z-[130] select-none data-anchor-hidden:pointer-events-none data-anchor-hidden:opacity-0"
+        className="popup-sheet-positioner z-[130] select-none sm:data-anchor-hidden:pointer-events-none sm:data-anchor-hidden:opacity-0"
         data-slot="combobox-positioner"
         side={side}
         sideOffset={sideOffset}
       >
         <ComboboxPrimitive.Popup
           className={cn(
-            "popup-motion dropdown-glass relative flex max-h-[min(var(--available-height),23rem)] min-w-(--anchor-width) max-w-(--available-width) origin-(--transform-origin) flex-col overflow-hidden rounded-xl text-popover-foreground shadow-popup",
+            "popup-motion popup-sheet dropdown-glass relative flex max-h-(--available-height) min-w-(--anchor-width) max-w-(--available-width) origin-(--transform-origin) flex-col overflow-hidden rounded-xl text-popover-foreground shadow-popup sm:max-h-[min(var(--available-height),23rem)]",
             // Drag hit-testing ignores z-index; items over a drag region would swallow clicks.
             "[-webkit-app-region:no-drag]",
             className,

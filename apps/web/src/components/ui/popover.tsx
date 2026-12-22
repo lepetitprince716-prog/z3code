@@ -4,6 +4,7 @@ import { cn } from "~/lib/utils";
 
 import { renderClosingPositioner } from "./closing-positioner";
 import { OpenPopupRegistration, PopupActionsProvider, usePopupActionsRef } from "./open-popups";
+import { POPUP_SHEET_BACKDROP_CLASS } from "./popup-styles";
 
 const PopoverCreateHandle = PopoverPrimitive.createHandle;
 
@@ -51,7 +52,7 @@ function PopoverPopup({
   tooltipStyle = false,
   keepMounted = false,
   anchor,
-  touchBackdrop = false,
+  sheet = false,
   ...props
 }: PopoverPrimitive.Popup.Props & {
   padding?: keyof typeof popoverViewportPaddingClassName;
@@ -65,7 +66,8 @@ function PopoverPopup({
   keepMounted?: PopoverPrimitive.Portal.Props["keepMounted"];
   anchor?: PopoverPrimitive.Positioner.Props["anchor"];
   width?: keyof typeof popoverPopupWidthClassName;
-  touchBackdrop?: boolean;
+  /** Opens from the bottom edge on a phone, as menus do. For popovers people pick from. */
+  sheet?: boolean;
 }) {
   // Viewport rekeys on close; persistent single-trigger forms need stable containers for drafts and submit
   // guards.
@@ -74,10 +76,10 @@ function PopoverPopup({
     <PopoverPrimitive.Portal keepMounted={keepMounted}>
       {/* A kept-mounted portal stays mounted while closed, so it cannot tell when it is open. */}
       {keepMounted ? null : <OpenPopupRegistration />}
-      {touchBackdrop ? (
+      {sheet ? (
         // On touch, the backdrop consumes outside taps so closing cannot also activate the control beneath.
         <PopoverPrimitive.Backdrop
-          className="fixed inset-0 z-[130] hidden pointer-coarse:block"
+          className={cn(POPUP_SHEET_BACKDROP_CLASS, "sm:bg-transparent sm:pointer-coarse:block")}
           data-slot="popover-backdrop"
         />
       ) : null}
@@ -88,7 +90,10 @@ function PopoverPopup({
         collisionAvoidance={collisionAvoidance}
         collisionPadding={variant === "panel" ? 0 : undefined}
         className={cn(
-          "h-(--positioner-height) max-h-(--available-height) w-(--positioner-width) max-w-(--available-width) data-anchor-hidden:pointer-events-none data-anchor-hidden:opacity-0",
+          "h-(--positioner-height) max-h-(--available-height) w-(--positioner-width) max-w-(--available-width)",
+          sheet
+            ? "popup-sheet-positioner sm:data-anchor-hidden:pointer-events-none sm:data-anchor-hidden:opacity-0"
+            : "data-anchor-hidden:pointer-events-none data-anchor-hidden:opacity-0",
           // Kept-mounted positioners first paint at the window origin, so a transform transition slides them in from there.
           !keepMounted && "transition-transform duration-160 data-instant:transition-none",
           variant === "panel"
@@ -110,6 +115,7 @@ function PopoverPopup({
             tooltipStyle && "w-fit rounded-lg text-xs",
             width !== "auto" && ["max-w-[calc(100vw-2rem)]", popoverPopupWidthClassName[width]],
             variant === "panel" ? "w-full overflow-visible" : "dropdown-glass shadow-popup",
+            sheet && "popup-sheet",
             className,
           )}
           data-slot="popover-popup"

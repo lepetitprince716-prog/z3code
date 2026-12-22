@@ -111,8 +111,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   /** Composer shortcuts this trigger answers besides the picker's own. */
   triggerShortcuts?: string;
   /**
-   * Docks the selected model's levels beside the list and a footer under both. The popup then
-   * stays open until Escape or an outside press, and picking a model moves focus to its levels.
+   * Docks the selected model's levels beside the list and a footer under both. Picking a model
+   * with levels keeps the popup open and moves focus to them.
    */
   effortColumn?: ReactNode;
   footer?: ReactNode;
@@ -201,8 +201,10 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       setIsMenuOpen(false);
       return;
     }
-    // The column renders the new model's levels on commit.
-    window.requestAnimationFrame(() => focusEffort("levels"));
+    // The column renders the new model's levels on commit. Without any, the pick is complete.
+    window.requestAnimationFrame(() => {
+      if (!focusEffort("levels")) setIsMenuOpen(false);
+    });
   };
 
   const shortcutLabel = props.keybindings
@@ -451,13 +453,13 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
           : {})}
         className="before:hidden"
         padding="none"
-        touchBackdrop
+        sheet
       >
         {/* One size for every provider, model and search, so nothing moves under the pointer. */}
         <div
           className={cn(
-            "flex h-92 max-h-(--available-height) max-w-[calc(100vw-1rem)] flex-col max-sm:h-128 max-sm:w-screen",
-            docked ? "w-130" : "w-90",
+            "flex max-h-(--available-height) flex-col max-sm:h-[60dvh] sm:h-92 sm:max-w-[calc(100vw-1rem)]",
+            docked ? "sm:w-130" : "sm:w-90",
           )}
         >
           <DockedPickerContext

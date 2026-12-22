@@ -587,9 +587,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
 @utility popup-sheet {
   @media (width < 40rem) {
-    width: 100%;
-    min-width: 0;
-    max-width: none;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
     border-width: 1px 0 0 !important;
     border-radius: 1rem 1rem 0 0 !important;
     padding-bottom: env(safe-area-inset-bottom);
