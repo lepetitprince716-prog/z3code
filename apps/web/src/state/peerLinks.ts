@@ -24,6 +24,7 @@ import { Atom } from "effect/reactivity";
 import * as Result from "effect/Result";
 import { useContext, useEffect } from "react";
 
+import { settingsScopeEnvironmentLabel } from "../components/settings/settingsScopeAxis";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentAtomList, environmentIdsKey } from "./environmentAtomList";
@@ -198,11 +199,17 @@ export function useLinkableMachines(environmentId: EnvironmentId, enabled: boole
   const links = useEnvironmentQuery(
     enabled ? peerLinkEnvironment.list({ environmentId, input: {} }) : null,
   );
+  const labels = new Map(
+    environments.map((environment) => [
+      environment.environmentId,
+      settingsScopeEnvironmentLabel(environment, environments),
+    ]),
+  );
   return linkableMachines({
     environments,
     threadEnvironmentId: environmentId,
     links: links.data?.links ?? [],
-  });
+  }).map((machine) => ({ ...machine, label: labels.get(machine.environmentId) ?? machine.label }));
 }
 
 const NOT_OFFERED: LinkBackOffer = { kind: "hidden" };

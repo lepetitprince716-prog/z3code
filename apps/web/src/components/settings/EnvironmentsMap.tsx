@@ -120,6 +120,7 @@ import {
   healthLabel,
   healthTone,
 } from "./EnvironmentsMapDetails";
+import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 import { LinkEnvironmentDialog, type LinkEnvironmentPrefill } from "./LinkedEnvironmentsSettings";
 import { LinkSeveralEnvironmentsDialog } from "./LinkSeveralEnvironments";
 import { savedBackendStatus } from "./SavedEnvironmentRows";
@@ -263,7 +264,7 @@ function useFleetGraph() {
     const offersLinks = offersLinkedEnvironments(environment.serverConfig);
     return {
       environmentId: environment.environmentId,
-      label: environment.label,
+      label: settingsScopeEnvironmentLabel(environment, environments),
       machine: machineById.get(environment.environmentId)?.machine ?? null,
       phase: environment.connection.phase,
       enabled: environment.entry.enabled,

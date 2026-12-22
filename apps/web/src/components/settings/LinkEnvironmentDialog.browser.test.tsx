@@ -175,9 +175,17 @@ describe("WorkstationLinkSettings", () => {
     await using screen = await render(
       <AppAtomRegistryProvider>
         <WorkstationLinkSettings />
+        <LinkEnvironmentDialog
+          environmentId={EnvironmentId.make("a")}
+          open
+          onOpenChange={() => {}}
+        />
       </AppAtomRegistryProvider>,
     );
-    await expect.element(screen.getByText("Studio · desk:3737")).toBeVisible();
-    await expect.element(screen.getByText("Studio · attic:3737")).toBeVisible();
+    await expect
+      .element(page.getByText("Link Studio · desk:3737 to another workstation"))
+      .toBeVisible();
+    await expect.element(screen.getByText("Studio · desk:3737", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("Studio · attic:3737", { exact: true })).toBeVisible();
   });
 });

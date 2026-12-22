@@ -25,10 +25,9 @@ import { T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
-import { useEnvironment } from "~/state/environments";
+import { useEnvironment, useEnvironments } from "~/state/environments";
 import { mintPairingCodeOn } from "~/state/peerPairingCode";
 import { peerLinkEnvironment, useLinkableMachines, useLinkBackOffers } from "~/state/peerLinks";
-import { useEnvironments } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScope, usePreparedConnection } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -123,11 +122,12 @@ function WorkstationSettingControl({
 }) {
   const gt = useGT();
   const canSave = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
-  const environments = useEnvironment(environmentId)?.label;
-  if (canSave) return children;
+  const { environments } = useEnvironments();
+  const environment = environments.find((item) => item.environmentId === environmentId);
+  if (canSave || !environment) return children;
   return (
     <InertControl
-      reason={gt`This connection lacks permission to change settings on ${{ environments }}.`}
+      reason={gt`This connection lacks permission to change settings on ${{ environment: settingsScopeEnvironmentLabel(environment, environments) }}.`}
     >
       {children}
     </InertControl>
@@ -410,7 +410,11 @@ export function LinkEnvironmentDialog({
   const m = useMessages();
   const setOpen = onOpenChange;
   // Named in the title: from the map, nothing else on screen says which machine is linking.
-  const source = useEnvironment(environmentId);
+  const { environments } = useEnvironments();
+  const sourceEnvironment = environments.find((item) => item.environmentId === environmentId);
+  const source = sourceEnvironment
+    ? { label: settingsScopeEnvironmentLabel(sourceEnvironment, environments) }
+    : null;
   const machines = useLinkableMachines(environmentId, open);
   // Null until the user picks; with no other machines known, only an address is left.
   const [choice, setChoice] = useState<string | null>(prefill?.choice ?? null);

@@ -36,6 +36,7 @@ import {
   DialogPopup,
   DialogTitle,
 } from "../ui/dialog";
+import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 import { LinkAccessPicker } from "./LinkAccessPicker";
 
 const NO_MACHINES: ReadonlySet<EnvironmentId> = new Set();
@@ -84,9 +85,9 @@ export function LinkSeveralEnvironmentsDialog({
   const gt = useGT();
   const m = useMessages();
   const formId = useId();
-  const sourceLabel = useEnvironments().environments.find(
-    (environment) => environment.environmentId === environmentId,
-  )?.label;
+  const { environments } = useEnvironments();
+  const source = environments.find((environment) => environment.environmentId === environmentId);
+  const sourceLabel = source && settingsScopeEnvironmentLabel(source, environments);
   const known = useLinkableMachines(environmentId, open);
   const machines =
     presetOnly && preset !== undefined
