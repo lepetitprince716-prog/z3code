@@ -440,9 +440,8 @@
       }
 
       #boot-shell-logo {
-        width: 64px;
-        height: 64px;
-        object-fit: contain;
+        width: 40px;
+        height: 40px;
       }
 
       /* App CSS locks body and #root scrolling once main loads, so the error screen scrolls itself. */
@@ -640,8 +639,17 @@
   <body>
     <div id="root">
       <div id="boot-shell">
-        <div id="boot-shell-card" aria-label="z3code splash screen">
-          <img id="boot-shell-logo" src="/apple-touch-icon.png" alt="z3code" />
+        <div id="boot-shell-card" role="img" aria-label="z3code splash screen">
+          <svg id="boot-shell-logo" viewBox="0 0 25.4 25.4" aria-hidden="true">
+            <path
+              d="M1.5 1.5h12l-1.75 1.75M4.85 10.15 1.5 13.5h5.52M6.7 6.7h12l-1.75 1.75M10.05 15.35 6.7 18.7h5.52M11.9 11.9h12l-12 12h12"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="3"
+            />
+          </svg>
         </div>
       </div>
     </div>
