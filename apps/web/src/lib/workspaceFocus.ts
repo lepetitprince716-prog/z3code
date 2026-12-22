@@ -291,12 +291,19 @@ export function createWorkspaceFocusController(doc: Document) {
 
   // Focus that drops to the body because its element was hidden, made inert, disabled, or removed
   // returns to a remounted control, else its area, or the composer for a finished timeline prompt.
+  // Under a finger the composer would raise the keyboard, so the conversation takes it instead.
   const recover = (event: FocusEvent) => {
     const lost = event.target;
     if (!(lost instanceof HTMLElement) || event.relatedTarget) return;
     const dialog = lost.closest<HTMLElement>(DIALOG_SELECTOR);
     const areaName = workspaceArea(lost)?.dataset.workspaceArea;
-    const recoveryArea = areaName === "conversation" ? "composer" : areaName;
+    const inChat = areaName === "conversation" || areaName === "composer";
+    const touch = inChat && doc.defaultView?.matchMedia("(pointer: coarse)").matches === true;
+    const recoveryArea = touch
+      ? "conversation"
+      : areaName === "conversation"
+        ? "composer"
+        : areaName;
     const label = lost.getAttribute("aria-label");
     // Removal fires focusout while the row is still laid out, so its list and place are known.
     const list = scrollingAncestors(lost)[0];
@@ -339,7 +346,7 @@ export function createWorkspaceFocusController(doc: Document) {
       else if (!recoveryArea || !focus(recoveryArea, true, undefined, true)) {
         if (dialog && isWorkspaceElementVisible(dialog)) dialog.focus({ preventScroll: true });
         // A dialog without a tabindex cannot take focus.
-        if (doc.activeElement !== dialog) focus("content");
+        if (doc.activeElement !== dialog && !touch) focus("content");
       }
     });
   };
