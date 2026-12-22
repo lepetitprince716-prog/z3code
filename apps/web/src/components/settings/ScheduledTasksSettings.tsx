@@ -1700,15 +1700,17 @@ function ScheduledTaskEditorForm({
       );
       return;
     }
-    if (draft.workspaceMode === "existing_worktree" && !draft.existingWorktreePath.trim()) {
+    const checkoutPath = draft.existingWorktreePath.trim();
+    if (!draft.threadId && draft.workspaceMode === "existing_worktree" && !checkoutPath) {
       reportFailure(gt`Checkout path is required`, gt`Enter the path of the checkout to run in.`);
       return;
     }
     const workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy =
-      draft.workspaceMode === "root"
+      draft.workspaceMode === "root" ||
+      (draft.workspaceMode === "existing_worktree" && !checkoutPath)
         ? { type: "root" }
         : draft.workspaceMode === "existing_worktree"
-          ? { type: "existing_worktree", worktreePath: draft.existingWorktreePath.trim() }
+          ? { type: "existing_worktree", worktreePath: checkoutPath }
           : {
               type: "worktree",
               baseRef: worktreeBaseRef,
@@ -2221,97 +2223,37 @@ function ScheduledTaskEditorForm({
                 </Select>
               </Field>
             ) : null}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label={gt`Project`} htmlFor="scheduled-task-project">
-                <Select
-                  value={selectedProjectId}
-                  onValueChange={(projectId) =>
-                    setDraft((current) => changeDraftProject(current, projectId ?? ""))
-                  }
-                >
-                  <SelectTrigger size="sm" id="scheduled-task-project">
-                    <SelectValue placeholder={gt`Select a project`}>
-                      {selectedProject?.title}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectPopup>
-                    {projects.map((project) => (
-                      <SelectItem key={project.id} value={project.id} label={project.title}>
-                        <span className="block truncate">{project.title}</span>
-                        {allProjects.some(
-                          (other) =>
-                            other.title === project.title &&
-                            (other.environmentId !== project.environmentId ||
-                              other.id !== project.id),
-                        ) ? (
-                          <span className="block max-w-72 truncate text-xs text-muted-foreground">
-                            {project.workspaceRoot}
-                          </span>
-                        ) : null}
-                      </SelectItem>
-                    ))}
-                  </SelectPopup>
-                </Select>
-              </Field>
-
-              <Field label={gt`Workspace`} htmlFor="scheduled-task-workspace">
-                <Select
-                  value={draft.workspaceMode}
-                  onValueChange={(value) =>
-                    setDraft((current) => ({ ...current, workspaceMode: value as WorkspaceMode }))
-                  }
-                >
-                  <SelectTrigger size="sm" id="scheduled-task-workspace">
-                    <SelectValue>
-                      {messages(WORKSPACE_MODE_LABELS[draft.workspaceMode])}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectPopup>
-                    <SelectItem value="worktree">
-                      <T>Create a new worktree</T>
+            <Field label={gt`Project`} htmlFor="scheduled-task-project">
+              <Select
+                value={selectedProjectId}
+                onValueChange={(projectId) =>
+                  setDraft((current) => changeDraftProject(current, projectId ?? ""))
+                }
+              >
+                <SelectTrigger size="sm" id="scheduled-task-project">
+                  <SelectValue placeholder={gt`Select a project`}>
+                    {selectedProject?.title}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup>
+                  {projects.map((project) => (
+                    <SelectItem key={project.id} value={project.id} label={project.title}>
+                      <span className="block truncate">{project.title}</span>
+                      {allProjects.some(
+                        (other) =>
+                          other.title === project.title &&
+                          (other.environmentId !== project.environmentId ||
+                            other.id !== project.id),
+                      ) ? (
+                        <span className="block max-w-72 truncate text-xs text-muted-foreground">
+                          {project.workspaceRoot}
+                        </span>
+                      ) : null}
                     </SelectItem>
-                    <SelectItem value="root">
-                      <T>Use the project checkout</T>
-                    </SelectItem>
-                    <SelectItem value="existing_worktree">
-                      <T>Use a specific checkout</T>
-                    </SelectItem>
-                  </SelectPopup>
-                </Select>
-              </Field>
-            </div>
-
-            {draft.workspaceMode === "worktree" ? (
-              <Field label={gt`Base branch`} htmlFor="scheduled-task-base-ref">
-                <WorktreeBaseBranchPicker
-                  key={`${environmentId}:${selectedProjectId}`}
-                  id="scheduled-task-base-ref"
-                  environmentId={environmentId}
-                  cwd={selectedProject?.workspaceRoot ?? null}
-                  value={automaticBaseRefLoading ? "" : worktreeBaseRef}
-                  onValueChange={(baseRef) => setDraft((current) => ({ ...current, baseRef }))}
-                  disabled={saving || !connected}
-                />
-              </Field>
-            ) : null}
-            {draft.workspaceMode === "existing_worktree" ? (
-              <Field label={gt`Checkout path`} htmlFor="scheduled-task-checkout">
-                <Input
-                  id="scheduled-task-checkout"
-                  value={draft.existingWorktreePath}
-                  placeholder="/path/to/checkout"
-                  onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      existingWorktreePath: resolvePastedPath(
-                        current.existingWorktreePath,
-                        event.target.value,
-                      ),
-                    }))
-                  }
-                />
-              </Field>
-            ) : null}
+                  ))}
+                </SelectPopup>
+              </Select>
+            </Field>
 
             <ScheduledTaskDestination
               environmentId={environmentId}
@@ -2336,6 +2278,69 @@ function ScheduledTaskEditorForm({
                   : undefined
               }
             />
+
+            {/* A run in a chosen thread uses that thread's workspace. */}
+            {draft.threadId ? null : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label={gt`Workspace`} htmlFor="scheduled-task-workspace">
+                  <Select
+                    value={draft.workspaceMode}
+                    onValueChange={(value) =>
+                      setDraft((current) => ({ ...current, workspaceMode: value as WorkspaceMode }))
+                    }
+                  >
+                    <SelectTrigger size="sm" id="scheduled-task-workspace">
+                      <SelectValue>
+                        {messages(WORKSPACE_MODE_LABELS[draft.workspaceMode])}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectPopup>
+                      <SelectItem value="worktree">
+                        <T>Create a new worktree</T>
+                      </SelectItem>
+                      <SelectItem value="root">
+                        <T>Use the project checkout</T>
+                      </SelectItem>
+                      <SelectItem value="existing_worktree">
+                        <T>Use a specific checkout</T>
+                      </SelectItem>
+                    </SelectPopup>
+                  </Select>
+                </Field>
+
+                {draft.workspaceMode === "worktree" ? (
+                  <Field label={gt`Base branch`} htmlFor="scheduled-task-base-ref">
+                    <WorktreeBaseBranchPicker
+                      key={`${environmentId}:${selectedProjectId}`}
+                      id="scheduled-task-base-ref"
+                      environmentId={environmentId}
+                      cwd={selectedProject?.workspaceRoot ?? null}
+                      value={automaticBaseRefLoading ? "" : worktreeBaseRef}
+                      onValueChange={(baseRef) => setDraft((current) => ({ ...current, baseRef }))}
+                      disabled={saving || !connected}
+                    />
+                  </Field>
+                ) : null}
+                {draft.workspaceMode === "existing_worktree" ? (
+                  <Field label={gt`Checkout path`} htmlFor="scheduled-task-checkout">
+                    <Input
+                      id="scheduled-task-checkout"
+                      value={draft.existingWorktreePath}
+                      placeholder="/path/to/checkout"
+                      onChange={(event) =>
+                        setDraft((current) => ({
+                          ...current,
+                          existingWorktreePath: resolvePastedPath(
+                            current.existingWorktreePath,
+                            event.target.value,
+                          ),
+                        }))
+                      }
+                    />
+                  </Field>
+                ) : null}
+              </div>
+            )}
 
             <Field label={gt`Model`}>
               <div className="flex flex-wrap items-center gap-1.5">

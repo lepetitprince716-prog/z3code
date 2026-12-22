@@ -418,6 +418,20 @@ describe("ScheduledTasksSettings", () => {
     await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it.each([
+    { destination: "a chosen thread", threadId: task.threadId, asks: false },
+    { destination: "a new thread", threadId: null, asks: true },
+  ])(
+    "asks where to work only if no thread decides it: $destination",
+    async ({ threadId, asks }) => {
+      setupEffortTask();
+      state.tasks = [{ ...task, threadId }];
+      await using _screen = await render(<ScheduledTasksSettings taskId={task.id} />);
+      await expect.element(page.getByRole("combobox", { name: "Project" })).toBeVisible();
+      expect(page.getByRole("combobox", { name: "Workspace" }).query() !== null).toBe(asks);
+    },
+  );
+
   it("marks the fields that are missing and clears each mark once it is filled in", async () => {
     setupEffortTask();
     await using screen = await render(<ScheduledTasksSettings />);
