@@ -2051,12 +2051,11 @@ code,
   font-weight: 600;
 }
 
-/* Latin has a drawn italic. Chinese has none and would be slanted by the browser, so there emphasis
-   is one step of weight below strong. */
-.chat-markdown em {
-  font-style: italic;
-  font-synthesis-style: none;
-  font-weight: 500;
+/* Chinese has no italic and many of its fonts no weight between regular and bold, so its emphasis
+   looks like strong. */
+.chat-markdown em[data-weighted] {
+  font-style: normal;
+  font-weight: 600;
 }
 
 .chat-markdown pre {
