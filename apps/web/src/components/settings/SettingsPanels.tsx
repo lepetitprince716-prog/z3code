@@ -4,6 +4,8 @@ import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntri
 import { msg, T, useGT, useLocale, useMessages, type Msg } from "gt-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
+import { requestWorkspaceFocus } from "../../lib/workspaceFocus";
+import { useFocusOnReturn } from "./SettingsListRow";
 import {
   IDLE_COMPACTION_MODES,
   type IdleCompactionMode,
@@ -611,7 +613,12 @@ export function GeneralSettingsPanel() {
       </SettingsSection>
 
       <BrowserSettings />
-      <RestoreDeviceDefaultsSection onRestored={() => setRestoreCount((count) => count + 1)} />
+      <RestoreDeviceDefaultsSection
+        onRestored={() => {
+          setRestoreCount((count) => count + 1);
+          requestWorkspaceFocus({ area: "settings", selector: "#language [role=combobox]" });
+        }}
+      />
     </SettingsPageContainer>
   );
 }
@@ -1201,6 +1208,7 @@ export function ThreadsSettingsPanel() {
 }
 
 export function MaintenanceSettingsPanel() {
+  const diagnostics = useFocusOnReturn<HTMLButtonElement>("diagnostics");
   const setting = useSearchableSetting();
   const gt = useGT();
   const settings = useScopedSettings();
@@ -1216,6 +1224,8 @@ export function MaintenanceSettingsPanel() {
           description={gt`Processes, resource use, recent failures and logs.`}
           control={
             <Button
+              ref={diagnostics.button}
+              onClick={diagnostics.remember}
               render={
                 <Link to="/settings/diagnostics" search={{ machine: target?.environmentId }} />
               }
@@ -1280,6 +1290,7 @@ export function MaintenanceSettingsPanel() {
 }
 
 export function AboutSettingsPanel() {
+  const licenses = useFocusOnReturn<HTMLButtonElement>("open-source-licenses");
   const setting = useSearchableSetting();
   const gt = useGT();
   // The Welcome page sets up this computer, so it needs one.
@@ -1303,6 +1314,8 @@ export function AboutSettingsPanel() {
           {...setting("open-source-licenses")}
           control={
             <Button
+              ref={licenses.button}
+              onClick={licenses.remember}
               render={<Link to="/settings/open-source-licenses" />}
               size="sm"
               variant="outline"

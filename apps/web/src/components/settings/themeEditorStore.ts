@@ -16,7 +16,11 @@ export type ThemeEditorSessionInput = {
 
 export type ThemeEditorSession = ThemeEditorSessionInput & {
   id: number;
+  /** The control that opened the editor, which takes focus back when it closes. */
+  opener: Element | null;
 };
+
+export const SELECTED_THEME_SELECTOR = '[data-theme-library-card] [aria-pressed="true"]';
 
 type ThemeEditorStore = {
   session: ThemeEditorSession | null;
@@ -28,7 +32,8 @@ let nextSessionId = 0;
 
 export const useThemeEditorStore = create<ThemeEditorStore>((set) => ({
   session: null,
-  openThemeEditor: (session) => set({ session: { ...session, id: ++nextSessionId } }),
+  openThemeEditor: (session) =>
+    set({ session: { ...session, id: ++nextSessionId, opener: document.activeElement } }),
   closeThemeEditor: () => set({ session: null }),
 }));
 

@@ -8,7 +8,7 @@ import {
   Trash2Icon,
   UploadIcon,
 } from "lucide-react";
-import { useState, type ReactElement } from "react";
+import { useRef, useState, type ReactElement } from "react";
 import { useEnvironmentThemeDefinitions } from "../../hooks/useEnvironmentTheme";
 import { readThemeHalvesRaw } from "../../hooks/useTheme";
 import { cn } from "../../lib/utils";
@@ -42,7 +42,7 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ThemeImportDialog } from "./ThemeImportDialog";
 import { useSearchableSetting } from "./settingsSearch";
-import { useThemeEditorStore } from "./themeEditorStore";
+import { SELECTED_THEME_SELECTOR, useThemeEditorStore } from "./themeEditorStore";
 import {
   STANDARD_THEME_CARDS,
   getThemeCardDefinition,
@@ -561,6 +561,7 @@ export function ThemeLibrary({
   } | null>(null);
   const [isThemeRemovalOpen, setIsThemeRemovalOpen] = useState(false);
   const [themeIdsToRemove, setThemeIdsToRemove] = useState<ReadonlyArray<string>>([]);
+  const removedThemeRef = useRef(false);
   const themeIdsToRemoveSet = new Set(themeIdsToRemove);
   const removeDialogTheme = themeRemovalTarget?.theme;
   const removeDialogCollectionThemes = themeRemovalTarget?.collectionThemes ?? [];
@@ -600,6 +601,7 @@ export function ThemeLibrary({
   ) => {
     setThemeRemovalTarget({ theme: customTheme, collectionThemes });
     setThemeIdsToRemove(collectionThemes.length > 1 ? [] : [customTheme.id]);
+    removedThemeRef.current = false;
     setIsThemeRemovalOpen(true);
   };
 
@@ -629,6 +631,7 @@ export function ThemeLibrary({
       notifyThemeRemovalFailure();
       return;
     }
+    removedThemeRef.current = true;
     setIsThemeRemovalOpen(false);
   };
 
@@ -952,7 +955,14 @@ export function ThemeLibrary({
         open={isImportOpen}
       />
       <AlertDialog open={isThemeRemovalOpen} onOpenChange={setIsThemeRemovalOpen}>
-        <AlertDialogPopup>
+        <AlertDialogPopup
+          // The button that opened this went away with its theme's card.
+          finalFocus={() =>
+            (removedThemeRef.current &&
+              document.querySelector<HTMLElement>(SELECTED_THEME_SELECTOR)) ||
+            true
+          }
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>
               {canRemoveCollection
