@@ -46,7 +46,7 @@ import {
 } from "./settingsLayout";
 import { SettingsEmpty } from "./SettingsEmpty";
 import { SettingsGroup } from "./SettingsGroup";
-import { requestListRowFocus } from "./SettingsListRow";
+import { focusSettingsItem } from "./settingsItemFocus";
 import { useLeaveSettingsDetail } from "./SettingsPageHeader";
 import { SettingsSelect } from "./SettingsSelect";
 import { ProjectFaviconPickerDialog } from "./ProjectFaviconPickerDialog";
@@ -418,7 +418,7 @@ function ProjectDetail({
 
     if (isWholeGroup && !hasOtherMembers) {
       showList();
-      if (neighborKey !== undefined) requestListRowFocus(neighborKey);
+      if (neighborKey !== undefined) focusSettingsItem(neighborKey);
     }
   };
 
