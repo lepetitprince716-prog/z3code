@@ -200,7 +200,7 @@ function ToastExpandableSection({
     <div className="min-w-0">
       <button
         aria-expanded={open}
-        className="inline-flex cursor-pointer items-center gap-1 rounded-sm py-0.5 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+        className="focus-ring inline-flex cursor-pointer items-center gap-1 rounded-sm px-1 py-0.5 -mx-1 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
         onClick={() => setOpen((prev) => !prev)}
         type="button"
       >

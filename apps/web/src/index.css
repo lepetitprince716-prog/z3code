@@ -651,7 +651,11 @@
   }
 
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
+  }
+  /* Whatever takes keyboard focus shows it, unless its component draws its own ring. */
+  :focus-visible {
+    outline: 2px solid var(--contrast-ring);
   }
   /* The app's 2px outlines stay inside controls at clipped and scrollport edges. */
   *,

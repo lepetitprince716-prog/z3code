@@ -269,7 +269,7 @@ export function SettingsSidebarNav({
         {close}
       </header>
       <div className="px-2 md:pt-3">
-        <div className="flex h-8 items-center gap-2.5 rounded-lg bg-sidebar-control-surface px-2.5 max-md:h-10 max-md:px-3">
+        <div className="flex h-8 items-center gap-2.5 rounded-lg bg-sidebar-control-surface px-2.5 has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-inset has-[input:focus-visible]:ring-ring max-md:h-10 max-md:px-3">
           <SearchIcon className="size-4 shrink-0 text-sidebar-muted-foreground" />
           {/* Native search inputs clear on Escape even during IME composition. */}
           <SidebarInput
