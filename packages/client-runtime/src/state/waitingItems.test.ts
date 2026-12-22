@@ -197,6 +197,30 @@ describe("waiting items", () => {
     ]);
     expect(registry.get(atom)).toBe(before);
   });
+
+  it("lists a snoozed request the moment it wakes", () => {
+    vi.useFakeTimers({ now: Date.parse(NOW) });
+    try {
+      const registry = AtomRegistry.make();
+      const atom = createWaitingItemsAtom({
+        threadShellsAtom: Atom.make([
+          thread("snoozed", {
+            ...asks(1, { kind: "user_input" }),
+            snoozedAt: at(30),
+            snoozedUntil: DateTime.makeUnsafe("2026-06-20T12:01:00.000Z"),
+          }),
+        ]),
+        delegatedUnderParentAtom: Atom.make<ReadonlySet<string>>(new Set<string>()),
+      });
+      registry.mount(atom);
+      expect(registry.get(atom)).toEqual([]);
+      vi.advanceTimersByTime(60_000);
+      expect(registry.get(atom).map((item) => item.title)).toEqual(["Title of snoozed"]);
+      registry.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 function makeWindow(shells: ReadonlyArray<EnvironmentThreadShell>) {

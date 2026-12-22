@@ -10,6 +10,7 @@ import { backgroundWorkNeedsUserAction } from "@t3tools/shared/orchestrationV2Pe
 import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
 
+import { deadlineStore } from "../clock.ts";
 import { arrayElementsEqual, threadKey } from "./entities.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 import { sameData } from "./sameData.ts";
@@ -143,11 +144,17 @@ export function createWaitingItemsAtom(input: {
 }) {
   let previous: ReadonlyArray<WaitingItem> = [];
   return Atom.make((get) => {
-    const next = resolveWaitingItems(get(input.threadShellsAtom), {
+    const threads = get(input.threadShellsAtom);
+    // @effect-diagnostics-next-line globalDate:off -- A snooze ends at a wall-clock time.
+    const now = new Date();
+    const next = resolveWaitingItems(threads, {
       delegatedUnderParent: get(input.delegatedUnderParentAtom),
-      // @effect-diagnostics-next-line globalDate:off -- A snooze ends at a wall-clock time.
-      now: new Date().toISOString(),
+      now: now.toISOString(),
     });
+    const wakeTimes = threads
+      .map((thread) => Date.parse(thread.snoozedUntil ?? ""))
+      .filter((wakeAt) => wakeAt > now.getTime());
+    get.addFinalizer(deadlineStore(Math.min(...wakeTimes)).subscribe(() => get.refreshSelf()));
     if (!sameData(previous, next)) previous = next;
     return previous;
   }).pipe(Atom.withLabel("waiting-items"));
