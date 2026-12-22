@@ -105,7 +105,7 @@ const DATABASE_FAILURES: Readonly<Record<string, string>> = {
 };
 
 /** Sentences the server sends as an error's text, by what it sends. */
-const SERVER_SENTENCES: Readonly<Record<string, string>> = {
+export const SERVER_SENTENCES: Readonly<Record<string, string>> = {
   "Git command exited with a non-zero status.": msg(
     "Git couldn't finish this. Try the same in a terminal to see what Git says.",
   ),
@@ -442,7 +442,7 @@ const SERVER_PATTERNS: ReadonlyArray<
   ],
   [
     /^This project lays out its worktrees with its own command \(worktreeLayout in z3code\.json\), which this request is not permitted to run\.$/,
-    () => [LAYOUT_COMMAND, msg("This connection isn't allowed to run it.")],
+    () => [LAYOUT_COMMAND, msg("This connection cannot run it.")],
   ],
   [
     /^This project lays out its worktrees with its own command \(worktreeLayout in z3code\.json\), which changed while/,
@@ -826,20 +826,20 @@ const providerName = (id: string): string => PROVIDER_DISPLAY_NAMES[id as Provid
 const editorName = (id: EditorId): string => EDITORS.find((editor) => editor.id === id)!.label;
 
 const MISSING_PERMISSIONS: Partial<Record<string, string>> = {
-  "orchestration:read": msg("This connection isn't allowed to view the workstation."),
-  "orchestration:operate": msg("This connection isn't allowed to manage threads and projects."),
-  "settings:write": msg("This connection isn't allowed to change workstation settings."),
-  "providers:manage": msg("This connection isn't allowed to manage providers."),
-  "environment:maintain": msg("This connection isn't allowed to maintain the workstation."),
-  "diagnostics:read": msg("This connection isn't allowed to view diagnostics and usage."),
-  "terminal:read": msg("This connection isn't allowed to view terminals."),
-  "terminal:operate": msg("This connection isn't allowed to use terminals."),
-  "source-control:write": msg("This connection isn't allowed to manage branches and worktrees."),
-  "filesystem:read": msg("This connection isn't allowed to read files."),
-  "filesystem:write": msg("This connection isn't allowed to write files."),
-  "instructions:manage": msg("This connection isn't allowed to edit instruction files."),
-  "access:read": msg("This connection isn't allowed to view who has access."),
-  "access:write": msg("This connection isn't allowed to manage access."),
+  "orchestration:read": msg("This connection cannot view the workstation."),
+  "orchestration:operate": msg("This connection cannot manage threads and projects."),
+  "settings:write": msg("This connection cannot change workstation settings."),
+  "providers:manage": msg("This connection cannot manage providers."),
+  "environment:maintain": msg("This connection cannot maintain the workstation."),
+  "diagnostics:read": msg("This connection cannot view diagnostics and usage."),
+  "terminal:read": msg("This connection cannot view terminals."),
+  "terminal:operate": msg("This connection cannot use terminals."),
+  "source-control:write": msg("This connection cannot manage branches and worktrees."),
+  "filesystem:read": msg("This connection cannot read files."),
+  "filesystem:write": msg("This connection cannot write files."),
+  "instructions:manage": msg("This connection cannot edit instruction files."),
+  "access:read": msg("This connection cannot view who has access."),
+  "access:write": msg("This connection cannot manage access."),
 } satisfies Partial<Record<AuthEnvironmentScope, string>>;
 
 function missingPermission(error: {

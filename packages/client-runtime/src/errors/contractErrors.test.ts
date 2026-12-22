@@ -27,6 +27,7 @@ import {
 import { initializeGT, m } from "gt-i18n";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 
+import { SERVER_SENTENCES } from "./contractErrors.ts";
 import { errorDisplayMessage, thrownErrorMessage } from "./translatable.ts";
 
 const catalog = new URL("../../../../apps/web/src/i18n/translations/zh.json", import.meta.url);
@@ -106,7 +107,7 @@ describe("contract errors on screen", () => {
       "what Git said behind a sentence of the server",
       gitError({ detail: "Could not create the worktree folder: fatal: disk quota exceeded" }),
       "Couldn't create the worktree's folder. fatal: disk quota exceeded",
-      "无法创建工作树的文件夹。 fatal: disk quota exceeded",
+      "无法创建工作树的文件夹。fatal: disk quota exceeded",
     ],
     [
       "Git's own words",
@@ -130,8 +131,8 @@ describe("contract errors on screen", () => {
         message: "The authenticated token is missing required scope: terminal:operate.",
         requiredScope: "terminal:operate",
       }),
-      "This connection isn't allowed to use terminals. Pair this device again with a link that allows it.",
-      "此连接没有使用终端的权限。 请用包含该权限的链接重新配对此设备。",
+      "This connection cannot use terminals. Pair this device again with a link that allows it.",
+      "此连接无权使用终端。请用包含该权限的链接重新配对此设备。",
     ],
     [
       "an expired sign-in",
@@ -142,7 +143,7 @@ describe("contract errors on screen", () => {
         traceId: "trace-1",
       }),
       "The sign-in expired. Pair this device again.",
-      "登录已过期。 请重新配对此设备。",
+      "登录已过期。请重新配对此设备。",
     ],
     [
       "why a linked workstation did not answer",
@@ -152,7 +153,7 @@ describe("contract errors on screen", () => {
           "This environment could not reach Studio: http://studio.test did not answer (ECONNREFUSED).",
       }),
       "Couldn't reach Studio from this workstation. http://studio.test did not answer (ECONNREFUSED).",
-      "无法从此工位访问 Studio。 http://studio.test 没有应答（ECONNREFUSED）。",
+      "无法从此工位访问 Studio。http://studio.test 没有应答（ECONNREFUSED）。",
     ],
     [
       "a folder that is gone",
@@ -223,6 +224,24 @@ describe("contract errors on screen", () => {
     for (const error of [unknownSentence, leftOut, new Error("fatal: {not} a 'message'")]) {
       expect(errorDisplayMessage(error, m)).toBe(error.message);
     }
+  });
+
+  it("knows only sentences the server still sends", () => {
+    const root = new URL("../../../../", import.meta.url);
+    const source = ["apps/server/src/", "packages/contracts/src/", "packages/shared/src/"]
+      .flatMap((folder) =>
+        NodeFS.readdirSync(new URL(folder, root), { recursive: true, encoding: "utf8" })
+          .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"))
+          .map((file) => NodeFS.readFileSync(new URL(folder + file, root), "utf8")),
+      )
+      .join("\n")
+      .replaceAll("\\", "")
+      .replace(/["`]\s*\+\s*["`]/g, "");
+    // Some are sent without their full stop, followed by a reason.
+    const gone = Object.keys(SERVER_SENTENCES).filter(
+      (sentence) => !source.includes(sentence.replace(/\.$/, "")),
+    );
+    expect(gone).toEqual([]);
   });
 
   it("lets marked text an error carries win over the table", () => {

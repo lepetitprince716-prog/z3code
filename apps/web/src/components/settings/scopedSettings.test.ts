@@ -495,7 +495,7 @@ describe("scoped settings writes", () => {
       fourth.label,
     ]);
     expect(result.failedEnvironments.map(({ message }) => message)).toEqual([
-      "This connection lacks permission to change settings.",
+      "This connection cannot change workstation settings. Pair this device again with a link that allows it.",
       "Disconnected during save",
     ]);
     expect(result.failedEnvironments.map(({ label }) => label)).toEqual([
