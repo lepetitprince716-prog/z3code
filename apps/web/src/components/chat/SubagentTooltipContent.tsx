@@ -140,8 +140,6 @@ export function SubagentTooltipContent(props: {
             displayName={entry?.displayName ?? props.provider?.displayName ?? driver}
             accentColor={entry?.accentColor}
             showBadge={showInstanceBadge && entry?.accentColor !== undefined}
-            badgeContent="none"
-            badgeClassName="h-2 min-w-2 px-0"
             iconClassName="size-3 shrink-0 opacity-60"
           />
         ) : (

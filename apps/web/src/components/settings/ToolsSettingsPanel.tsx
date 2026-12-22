@@ -354,7 +354,6 @@ function AgentIcons({
           key={source.driver}
           driverKind={source.driver}
           displayName={source.agent}
-          badgeContent="none"
           iconClassName="size-3.5"
         />
       ))}
@@ -370,7 +369,6 @@ function AgentOption({ source }: { readonly source: AgentMcpServerSource | undef
       <ProviderInstanceIcon
         driverKind={source.driver}
         displayName={source.agent}
-        badgeContent="none"
         iconClassName="size-3.5"
       />
       {source.agent}

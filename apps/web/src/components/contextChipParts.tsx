@@ -1,20 +1,13 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { CircleDashedIcon, FilmIcon, ImageIcon } from "lucide-react";
-import {
-  useEffect,
-  useState,
-  type ComponentProps,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
+import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { useAssetUrlState } from "~/assets/assetUrls";
 import { localFileUrl } from "~/components/files/archiveImageUrl";
-import { documentChipKindForFileName } from "~/pierre-icons";
 
 import { PierreEntryIcon } from "./chat/PierreEntryIcon";
 import { middleTruncateAttachmentName } from "./composerInlineChip";
-import { ContextChip, ContextChipLabel, type ContextChipKind } from "./ContextChip";
+import { ContextChip, ContextChipLabel } from "./ContextChip";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "./ui/popover";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
@@ -43,13 +36,10 @@ export function ContextChipShell({
 }
 
 export function ContextChipPopover(props: {
-  kind: ContextChipKind;
   icon: ReactNode;
   label: string;
   copyMarkdown?: string | undefined;
   accessibleLabel: string;
-  /** Overrides the kind's accent color. */
-  accent?: string | undefined;
   children: ReactNode;
 }) {
   const gt = useGT();
@@ -58,12 +48,6 @@ export function ContextChipPopover(props: {
       <PopoverTrigger
         render={
           <ContextChip
-            kind={props.kind}
-            style={
-              props.accent
-                ? ({ "--context-chip-accent": props.accent } as CSSProperties)
-                : undefined
-            }
             render={<button type="button" />}
             aria-label={gt`${{ label: props.accessibleLabel }}. Show details`}
             data-markdown-copy={props.copyMarkdown}
@@ -89,7 +73,7 @@ export function ImageChipButton({
   disabled,
   onPreviewError,
   ...props
-}: Omit<ComponentProps<typeof ContextChip>, "kind" | "render"> & {
+}: Omit<ComponentProps<typeof ContextChip>, "render"> & {
   name: string;
   previewUrl: string | undefined;
   size: string;
@@ -100,7 +84,6 @@ export function ImageChipButton({
   const gt = useGT();
   return (
     <ContextChip
-      kind="image"
       render={<button type="button" disabled={disabled} />}
       aria-label={gt`Image attachment, ${{ name }}, ${{ size }}`}
       {...props}
@@ -120,8 +103,8 @@ export function ImageChipButton({
         <span className="min-w-0 max-w-72 overflow-x-clip text-ellipsis whitespace-nowrap">
           {middleTruncateAttachmentName(name)}
         </span>
-        <span className="shrink-0 text-3xs text-current">{size}</span>
-        {suffix ? <span className="text-3xs text-current">{suffix}</span> : null}
+        <span className="shrink-0 text-2xs text-secondary-label">{size}</span>
+        {suffix ? <span className="text-2xs text-secondary-label">{suffix}</span> : null}
       </ContextChipLabel>
     </ContextChip>
   );
@@ -156,7 +139,6 @@ export function FileChip(props: {
       ? ("invalid" as const)
       : null;
   const attributes = {
-    kind: props.isVideo ? "video" : (documentChipKindForFileName(props.name) ?? "file"),
     ...(state ? { state } : {}),
     "aria-label": [props.accessibleLabel, props.suffix].filter(Boolean).join(", "),
     "data-markdown-copy": props.copyMarkdown,
@@ -270,8 +252,10 @@ function FileChipContent(props: {
         <span className="min-w-0 max-w-72 overflow-x-clip text-ellipsis whitespace-nowrap">
           {middleTruncateAttachmentName(props.name)}
         </span>
-        <span className="shrink-0 text-3xs text-current">{props.size}</span>
-        {props.suffix ? <span className="text-3xs text-current">{props.suffix}</span> : null}
+        <span className="shrink-0 text-2xs text-secondary-label">{props.size}</span>
+        {props.suffix ? (
+          <span className="text-2xs text-secondary-label">{props.suffix}</span>
+        ) : null}
       </ContextChipLabel>
     </>
   );

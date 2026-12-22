@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import { documentChipKindForFileName } from "~/pierre-icons";
 import { isProviderSkillUserInvocable } from "@t3tools/client-runtime/providerSkills";
 import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
 import {
@@ -312,7 +311,6 @@ function ComposerMentionNodeView({ node }: NodeViewProps) {
   const path = (node.attrs.path as string) ?? "";
   const chip = (
     <ContextChip
-      kind={documentChipKindForFileName(path) ?? "mention"}
       dir="ltr"
       render={<button type="button" />}
       onClick={() => actions.openMention(path)}

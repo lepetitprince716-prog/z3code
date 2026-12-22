@@ -116,7 +116,6 @@ export function TextGeneratorsSettings({
                   <ProviderInstanceIcon
                     driverKind={ProviderDriverKind.make(config.kind)}
                     displayName={name}
-                    badgeContent="none"
                   />
                   {name}
                 </span>

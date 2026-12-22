@@ -117,7 +117,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --sidebar-row-content-inset: 0.625rem;
   --command-shell-inset: 0.5rem;
   --command-content-inset: 1rem;
-  --floating-content-inset: 0.75rem;
   /* App layer order: the bottom terminal drawer (45, above the timeline minimap),
      docked sheets, then dialogs and popovers (50 and up), including the
      thread details card when it opens as a popover and the composer suggestion menu. */
@@ -211,18 +210,14 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --text-prose: 0.9375rem;
   --text-prose--line-height: 1.65;
   /* Two steps below Tailwind's text-xs (12px) for dense UI: metadata rows,
-     badges, counters, keyboard hints and diagnostics tables. 2xs is 11px,
-     3xs is 10px. Provider icon overlays use 4xs (8px) and 5xs (7px) to fit
-     their smaller badges. Registered with tailwind-merge in
-     lib/utils.ts so cn() treats them as font sizes, not colours. */
+     badges, counters, keyboard hints and diagnostics tables. 2xs is 11px, the
+     smallest size for text someone reads; 3xs is 10px. Registered with
+     tailwind-merge in lib/utils.ts so cn() treats them as font sizes, not
+     colours. */
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: calc(1 / 0.6875);
   --text-3xs: 0.625rem;
   --text-3xs--line-height: calc(0.875 / 0.625);
-  --text-4xs: 0.5rem;
-  --text-4xs--line-height: 1;
-  --text-5xs: 0.4375rem;
-  --text-5xs--line-height: 1;
   /* The decelerating curve for surfaces that slide or pop in (composer context, pills). */
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   /* The composer's elevation: a soft drop pulled in under the surface, shared
@@ -2113,27 +2108,23 @@ code {
   display: inline;
 }
 
-/* File links and context chips own their color and focus ring. */
-.chat-markdown a:not(.chat-markdown-file-link, :has([data-slot="context-chip-label"])) {
-  color: var(--info-foreground);
-}
+/* Links keep the text's color, so the underline carries them. File links and context chips have
+   an icon instead. */
+.chat-markdown
+  a:not(
+    .chat-markdown-file-link,
+    :has([data-slot="context-chip-label"]),
+    [data-markdown-image-link],
+    [data-footnote-ref],
+    [data-footnote-backref]
+  ) {
+  text-decoration: underline 1px color-mix(in srgb, currentcolor 35%, transparent);
+  text-underline-offset: 0.2em;
+  transition: text-decoration-color 120ms ease-out;
 
-.chat-markdown
-  a:not(
-    .chat-markdown-file-link,
-    :has([data-slot="context-chip-label"]),
-    [data-markdown-image-link]
-  ):hover,
-.chat-markdown
-  a:not(
-    .chat-markdown-file-link,
-    :has([data-slot="context-chip-label"]),
-    [data-markdown-image-link]
-  ):focus-visible {
-  background-image: radial-gradient(circle, currentcolor 0.75px, transparent 1px);
-  background-position: left bottom;
-  background-repeat: repeat-x;
-  background-size: 4px 2px;
+  &:is(:hover, :focus-visible) {
+    text-decoration-color: currentcolor;
+  }
 }
 
 :is(.chat-markdown, .composer-tiptap) blockquote {
@@ -2500,41 +2491,6 @@ code {
 
 .ultrathink-chroma {
   filter: saturate(1.2);
-}
-
-@keyframes preview-loading-progress {
-  from {
-    transform: scaleX(0.04);
-  }
-
-  to {
-    transform: scaleX(0.9);
-  }
-}
-
-.preview-loading-progress {
-  opacity: 0;
-  transform: scaleX(1);
-  transition:
-    transform 150ms ease-out,
-    opacity 150ms ease-out 220ms;
-}
-
-.preview-loading-progress[data-loading="true"] {
-  opacity: 1;
-  animation: preview-loading-progress 5.3s cubic-bezier(0.1, 0.5, 0.2, 1) forwards;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .preview-loading-progress,
-  .preview-loading-progress[data-loading="true"] {
-    transition: none;
-    animation: none;
-  }
-
-  .preview-loading-progress[data-loading="true"] {
-    transform: scaleX(0.9);
-  }
 }
 
 /* Let the sortable rows open label clearance before painting the dividers.

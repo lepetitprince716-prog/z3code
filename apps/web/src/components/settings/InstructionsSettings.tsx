@@ -661,7 +661,6 @@ function ToolSection({
         <ProviderInstanceIcon
           driverKind={tool.driver}
           displayName={tool.name}
-          badgeContent="none"
           iconClassName="size-4"
         />
       }

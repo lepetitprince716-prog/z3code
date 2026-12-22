@@ -34,8 +34,8 @@ function ToggleGroup({
           : variant !== "outline"
             ? "gap-0.5"
             : orientation === "horizontal"
-              ? "*:not-first:-ms-px *:not-first:rounded-s-none *:not-last:rounded-e-none"
-              : "*:not-first:-mt-px *:not-first:rounded-t-none *:not-last:rounded-b-none",
+              ? "*:not-first:rounded-s-none *:not-first:border-s-0 *:not-last:rounded-e-none"
+              : "*:not-first:rounded-t-none *:not-first:border-t-0 *:not-last:rounded-b-none",
         className,
       )}
       data-size={size}

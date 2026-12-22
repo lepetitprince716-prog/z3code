@@ -1,7 +1,6 @@
 import { msg, T, useGT, useMessages } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 import { parseUrl } from "@t3tools/shared/url";
-import { documentChipKindForFileName } from "~/pierre-icons";
 import { isSvgAttachment } from "@t3tools/shared/image";
 import { ReadOnlySourcePreview } from "../files/AttachmentFilePreview";
 import { useRightPanelStore } from "~/rightPanelStore";
@@ -56,7 +55,6 @@ function UserMessageMentionChip(props: {
     <SharedTooltipTrigger
       render={
         <ContextChip
-          kind={documentChipKindForFileName(props.record.path) ?? "mention"}
           render={<button type="button" />}
           aria-label={gt`Preview ${{ name: props.record.path }}`}
           data-markdown-copy={props.copyMarkdown}
@@ -415,7 +413,6 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
           <UserMessageContextPopover
             copyMarkdown={context.copyMarkdown}
             accessibleLabel={context.m(msg`Browser element, ${{ label: record.label }}`)}
-            kind="element"
             icon={<MousePointerClickIcon />}
             label={record.label}
           >
@@ -455,7 +452,6 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
           <UserMessageContextPopover
             copyMarkdown={context.copyMarkdown}
             accessibleLabel={context.m(msg`${{ kind: kindLabel }}, ${{ label }}`)}
-            kind="review-comment"
             icon={<MessageCircleIcon />}
             label={label}
           >
@@ -479,7 +475,6 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
           <UserMessageContextPopover
             copyMarkdown={context.copyMarkdown}
             accessibleLabel={context.m(msg`Preview annotation, ${{ label: record.label }}`)}
-            kind="preview-annotation"
             icon={<MousePointerClickIcon />}
             label={record.label}
           >

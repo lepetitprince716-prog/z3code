@@ -37,7 +37,7 @@ function EmptyMedia({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "mb-3 flex shrink-0 text-icon-muted [&_svg]:size-5 [&_svg]:shrink-0",
+        "mb-1 flex shrink-0 text-icon-muted [&_svg]:size-5 [&_svg]:shrink-0",
         className,
       )}
       data-slot="empty-media"

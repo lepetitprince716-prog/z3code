@@ -25,11 +25,6 @@ import {
   type ThemeSyntax,
   type ThemeVariants,
 } from "@t3tools/shared/themePalettes";
-import {
-  CONTEXT_CHIP_ACCENTS,
-  contextChipColorVariable,
-  type ContextChipAccentKind,
-} from "./lib/contextChipAccents";
 
 import { m } from "./i18n/messages";
 import { appAtomRegistry, subscribeAtomChanges } from "./rpc/atomRegistry";
@@ -744,59 +739,6 @@ export function readableThemeColorOn(color: string, surface: string, minContrast
   return themeRgbToHexColor(themeOklchToRgb(solved));
 }
 
-/** A chip kind's per-theme contrast-solved lightness with `color`'s hue and chroma. */
-export function contextChipAccentWithHueOf(
-  kind: ContextChipAccentKind,
-  color: string,
-): string | null {
-  const parsed = parseThemeColor(color);
-  if (!parsed) return null;
-  const { C, h } = parsed.color;
-  return `oklch(from var(${contextChipColorVariable(kind)}) l ${formatThemeColorNumber(C, 4)} ${formatThemeColorNumber(h, 2)})`;
-}
-
-const CONTEXT_CHIP_CONTRAST = 5;
-const CONTEXT_CHIP_MESSAGE_VARIABLE = "--context-chip-message";
-const CONTEXT_CHIP_INVALID_VARIABLE = "--context-chip-invalid";
-
-function contextChipVariables(colors: ThemeColors): Readonly<Record<string, string>> {
-  // CSS paints surfaces from their unrounded OKLCH, so measure them unrounded.
-  const parsedCanvas = parseThemeColor(colors.canvas);
-  const canvas = parsedCanvas ? themeOklchToRgb(parsedCanvas.color, false) : THEME_WHITE_FOREGROUND;
-  const onCanvas = (value: string) => {
-    const parsed = parseThemeColor(value);
-    return parsed
-      ? mixThemeRgbColors(canvas, themeOklchToRgb(parsed.color, false), parsed.alpha)
-      : canvas;
-  };
-  const isDark = (color: ThemeRgbColor) => themeRelativeLuminance(color) < 0.179;
-  const messageMatchesCanvas = isDark(onCanvas(colors.messageSurface)) === isDark(canvas);
-  const surfaces = [canvas, onCanvas(colors.surface), onCanvas(colors.surfaceRaised)];
-  if (messageMatchesCanvas) surfaces.push(onCanvas(colors.messageSurface));
-  const contrastOnSurfaces = (color: ThemeRgbColor) =>
-    Math.min(...surfaces.map((surface) => themeContrastRatio(color, surface)));
-  const blackContrast = contrastOnSurfaces(THEME_BLACK_FOREGROUND);
-  const whiteContrast = contrastOnSurfaces(THEME_WHITE_FOREGROUND);
-  const direction = blackContrast >= whiteContrast ? "darker" : "lighter";
-  const minContrast = Math.min(CONTEXT_CHIP_CONTRAST, Math.max(blackContrast, whiteContrast));
-  const accents: Array<[string, string]> = [
-    ...(Object.entries(CONTEXT_CHIP_ACCENTS) as Array<[ContextChipAccentKind, string]>).map(
-      ([kind, accent]): [string, string] => [contextChipColorVariable(kind), accent],
-    ),
-    [CONTEXT_CHIP_INVALID_VARIABLE, colors.errorForeground],
-  ];
-  const variables: Record<string, string> = Object.fromEntries(
-    accents.flatMap(([variable, accent]) => {
-      const parsed = parseThemeColor(accent);
-      if (!parsed) return [];
-      const solved = solveOklchLightness(parsed.color, surfaces, minContrast, direction);
-      return [[variable, themeRgbToHexColor(themeOklchToRgb(solved))]];
-    }),
-  );
-  if (!messageMatchesCanvas) variables[CONTEXT_CHIP_MESSAGE_VARIABLE] = colors.messageForeground;
-  return variables;
-}
-
 // Not theme roles: a stored theme lacks them, and a borrowed colour would ignore its canvas. So
 // they start from the default theme's and move only in lightness until this theme can show them.
 const SIGNALS = {
@@ -876,16 +818,6 @@ export function attentionMarkOf(colors: ThemeColors): string {
 /** Colours a theme never names, solved from its surfaces. */
 function applyDerivedThemeVariables(root: HTMLElement, colors: ThemeColors): void {
   for (const [variable, value] of Object.entries(themeSignalVariables(colors))) {
-    root.style.setProperty(variable, value);
-  }
-  applyContextChipVariables(root, colors);
-}
-
-function applyContextChipVariables(root: HTMLElement, colors: ThemeColors): void {
-  const variables = contextChipVariables(colors);
-  root.style.removeProperty(CONTEXT_CHIP_MESSAGE_VARIABLE);
-  root.style.removeProperty(CONTEXT_CHIP_INVALID_VARIABLE);
-  for (const [variable, value] of Object.entries(variables)) {
     root.style.setProperty(variable, value);
   }
 }
@@ -1785,7 +1717,6 @@ export function applyThemePalette(theme: ThemePreference, appearance?: ThemeAppe
   for (const variable of Object.values(APP_THEME_VARIABLES)) {
     root.style.removeProperty(variable);
   }
-  applyContextChipVariables(root, getStandardThemeColors(appearance ?? "light"));
 }
 
 export function resolveThemeAppearance(

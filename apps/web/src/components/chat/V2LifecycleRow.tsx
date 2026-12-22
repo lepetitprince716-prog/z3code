@@ -773,7 +773,6 @@ function HandoffEndpoint(props: {
             showBadge={showBadge}
             size="compact"
             iconClassName={cn(showBadge && "opacity-60")}
-            indicatorBackground="var(--background)"
           />
           <span
             className={cn("truncate font-medium", labelColor.className)}

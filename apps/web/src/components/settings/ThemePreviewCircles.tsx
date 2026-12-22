@@ -65,7 +65,7 @@ export function ThemePreviewCircle({
       aria-hidden
       className={cn("block size-14 shrink-0 rounded-full border border-input", className)}
       style={{
-        background: `conic-gradient(${colors.canvas} 25%, ${colors.messageAction} 25% 50%, ${colors.accent} 50% 75%, ${colors.canvas} 75%)`,
+        background: `conic-gradient(${colors.canvas} 25%, ${colors.messageAction} 25% 50%, ${colors.accent} 50% 75%, ${colors.canvas} 75%) border-box`,
       }}
     />
   );

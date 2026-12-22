@@ -273,7 +273,6 @@ export function AssistantCitationChip({
   );
   return (
     <ContextChip
-      kind="citation"
       contentEditable={false}
       data-assistant-citation-chip="true"
       data-markdown-copy={serializeAssistantCitation(citation)}

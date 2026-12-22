@@ -42,7 +42,6 @@ import {
   createContextPresentationRegistry,
   type ContextPresentationCapability,
 } from "./contextPresentationRegistry";
-import type { ContextChipKind } from "./ContextChip";
 import {
   ContextChipPopover,
   ContextChipShell,
@@ -182,14 +181,12 @@ function ContextChip(props: {
   kindLabel: string;
   details: ReactNode;
   detailsMode: ContextPresentationCapability["details"];
-  kind: ContextChipKind;
 }) {
   const m = useMessages();
   const kindLabel = m(props.kindLabel);
   if (props.detailsMode === "popover") {
     return (
       <ContextChipPopover
-        kind={props.kind}
         icon={props.icon}
         label={props.label}
         accessibleLabel={kindLabel + ", " + props.label}
@@ -200,7 +197,6 @@ function ContextChip(props: {
   }
   return (
     <ContextChipShell
-      kind={props.kind}
       icon={props.icon}
       label={props.label}
       aria-label={props.detailsMode === "tooltip" ? `${kindLabel}, ${props.label}` : undefined}
@@ -389,7 +385,6 @@ function PreviewAnnotationContextChip(props: {
         />
       }
       detailsMode={props.detailsMode}
-      kind="preview-annotation"
     />
   );
 }

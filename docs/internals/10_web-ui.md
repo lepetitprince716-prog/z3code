@@ -24,6 +24,28 @@ Style with Tailwind classes in the component that renders the element.
   runtime are fine.
 - Theme-only rules use `@variant dark` and `@variant light`, not `.dark` selectors.
 
+## Themes and shared looks
+
+The default theme's colors live in `index.css`. Every other theme is a `ThemeDefinition` whose roles
+[`themePalette.ts`](../../apps/web/src/themePalette.ts) writes to `--app-theme-*` variables, which
+`index.css` maps onto the same tokens.
+[`themePalettes.ts`](../../packages/shared/src/themePalettes.ts) holds a second copy of the default
+colors, because the theme editor, the previews and the server need them without a stylesheet, and
+`index.html` holds the few the page paints before the stylesheet loads. `themePalette.test.ts` and
+`themeBoot.test.ts` fail when a copy drifts.
+
+- Attention, success and info are not theme roles. `themeSignalVariables` derives them from each
+  theme's background, once for the page and once for the sidebar, so a theme can't make "waiting for
+  you" unreadable or the same color as its accent. Use `attention` only for what waits for the user.
+- A gray accent leaves actions in ink. A colored accent colors them.
+- Popups, menus and selects share `popup-motion`. On a phone, menus and selects open as a sheet
+  through `popup-sheet`; `dropdown-glass` and `dialog-glass` own the surface and the shadow.
+- Keyboard focus is `focus-ring`: two pixels inside the control's edge, where a scroll container
+  can't clip it.
+- Text is at least 11px (`text-2xs`). Lower emphasis with a text token, not with opacity.
+- Chips and links in prose keep the color of the text around them. A chip has its icon and a link
+  its underline, so an answer full of either stays readable.
+
 ## Composition
 
 The composer banners are the reference.
