@@ -36,6 +36,7 @@ import { Button } from "../ui/button";
 import { connectPairing as connectPairingAtom } from "~/connection/onboarding";
 
 import type { EnvironmentPresentation } from "~/state/environments";
+import { SETTINGS_ADD_PROPS } from "./settingsItemFocus";
 export interface AddEnvironmentPrefill {
   readonly environmentId: EnvironmentId;
   readonly label: string;
@@ -375,7 +376,12 @@ export function AddEnvironmentDialog({
     <Dialog open={open || restored !== null} onOpenChange={handleOpenChange}>
       <DialogTrigger
         render={
-          <Button size="sm" variant="outline" aria-label={gt`Add workstation`}>
+          <Button
+            size="sm"
+            variant="outline"
+            aria-label={gt`Add workstation`}
+            {...SETTINGS_ADD_PROPS}
+          >
             <PlusIcon />
             <span className="max-sm:sr-only">
               <T>Add workstation</T>

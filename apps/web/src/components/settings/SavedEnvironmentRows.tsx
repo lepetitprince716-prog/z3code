@@ -33,6 +33,7 @@ import { environmentTransportLabel } from "./environmentTransport";
 import { SettingsEmpty } from "./SettingsEmpty";
 import { SettingsFoldedText } from "./SettingsFold";
 import { SettingsListRow } from "./SettingsListRow";
+import { settingsItemProps } from "./settingsItemFocus";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -182,6 +183,7 @@ export function SavedBackendListRow({
 
   return (
     <SettingsListRow
+      {...settingsItemProps(environmentId)}
       icon={<EnvironmentMachineIcon aria-hidden kind={machineKind} />}
       title={environment.label}
       dimmed={!enabled}
