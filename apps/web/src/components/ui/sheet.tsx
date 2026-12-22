@@ -103,7 +103,7 @@ function SheetPopup({
       <SheetViewport className={coversTitlebar ? "z-50" : undefined} side={side} variant={variant}>
         <SheetPrimitive.Popup
           className={cn(
-            "relative flex max-h-full min-h-0 w-full min-w-0 flex-col bg-background text-popover-foreground transition-[translate] duration-200 ease-out will-change-transform",
+            "relative flex max-h-full min-h-0 w-full min-w-0 flex-col bg-background text-popover-foreground transition-[translate] duration-200 ease-out will-change-transform motion-reduce:transition-none",
             side === "bottom" &&
               "row-start-2 border-t data-ending-style:translate-y-full data-starting-style:translate-y-full",
             side === "top" &&

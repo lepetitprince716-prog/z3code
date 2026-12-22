@@ -22,6 +22,7 @@ import {
   threadWithHistory,
   type FakeDriver,
 } from "../../../test/fakeEnvironment";
+import { emulateReducedMotion } from "../../../test/reducedMotion";
 import { render } from "../../../test/render";
 
 // The socket is the only fake layer.
@@ -43,16 +44,6 @@ function watchMotion() {
   const moved = (selector: string) =>
     animate.mock.contexts.some((element) => (element as Element).matches(selector));
   return { moved, [Symbol.dispose]: () => animate.mockRestore() };
-}
-
-async function emulateReducedMotion(reduce: boolean): Promise<AsyncDisposable> {
-  const emulate = async (value: string) => {
-    await cdp().send("Emulation.setEmulatedMedia", {
-      features: [{ name: "prefers-reduced-motion", value }],
-    });
-  };
-  if (reduce) await emulate("reduce");
-  return { [Symbol.asyncDispose]: () => emulate("") };
 }
 
 it.each([
