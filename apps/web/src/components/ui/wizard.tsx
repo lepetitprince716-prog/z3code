@@ -91,7 +91,7 @@ export function WizardSteps({
               ? { type: "button" as const, disabled: isStepDisabled?.(index) }
               : {})}
             className={cn(
-              "focus-ring flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2.5 text-left text-muted-foreground transition-colors max-sm:h-9 max-sm:justify-center max-sm:px-2",
+              "focus-ring flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2.5 text-left text-muted-foreground transition-colors pointer-coarse:h-10 max-sm:h-10 max-sm:justify-center max-sm:px-2",
               onStepChange && "cursor-pointer hover:text-foreground disabled:cursor-default",
               index === currentStep && "bg-background text-foreground dark:bg-input",
             )}

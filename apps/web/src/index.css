@@ -460,23 +460,29 @@
 
 /* A menu on a phone is a sheet on the bottom edge. Positioners place themselves inline. */
 @utility popup-sheet-positioner {
-  @media (width < 40rem) {
+  @variant phone {
     position: fixed !important;
     inset: auto 0 0 0 !important;
     width: 100% !important;
     max-width: none !important;
     transform: none !important;
+
+    /* The sheet stands on its own, so it stays when the control that opened it is gone. */
+    &[data-anchor-hidden] {
+      opacity: 1 !important;
+      pointer-events: auto !important;
+    }
   }
 }
 
 @utility popup-sheet {
-  @media (width < 40rem) {
+  @variant phone {
     width: 100% !important;
     min-width: 0 !important;
     max-width: none !important;
     border-width: 1px 0 0 !important;
     border-radius: 1rem 1rem 0 0 !important;
-    padding-bottom: env(safe-area-inset-bottom);
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     --available-height: 75dvh;
 
     opacity: 1 !important;

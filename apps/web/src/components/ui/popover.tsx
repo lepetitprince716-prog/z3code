@@ -81,7 +81,7 @@ function PopoverPopup({
       {sheet ? (
         // On touch, the backdrop consumes outside taps so closing cannot also activate the control beneath.
         <PopoverPrimitive.Backdrop
-          className={cn(POPUP_SHEET_BACKDROP_CLASS, "sm:bg-transparent sm:pointer-coarse:block")}
+          className={cn(POPUP_SHEET_BACKDROP_CLASS, "pointer-coarse:block")}
           data-slot="popover-backdrop"
         />
       ) : null}
@@ -94,7 +94,7 @@ function PopoverPopup({
         className={cn(
           "h-(--positioner-height) max-h-(--available-height) w-(--positioner-width) max-w-(--available-width)",
           sheet
-            ? "popup-sheet-positioner sm:data-anchor-hidden:pointer-events-none sm:data-anchor-hidden:opacity-0"
+            ? "popup-sheet-positioner data-anchor-hidden:pointer-events-none data-anchor-hidden:opacity-0"
             : "data-anchor-hidden:pointer-events-none data-anchor-hidden:opacity-0",
           // Kept-mounted positioners first paint at the window origin, so a transform transition slides them in from there.
           !keepMounted && "transition-transform duration-160 data-instant:transition-none",

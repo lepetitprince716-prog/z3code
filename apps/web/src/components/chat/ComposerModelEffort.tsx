@@ -187,7 +187,7 @@ export function describeComposerEffort(
 }
 
 const COLUMN_ROW =
-  "flex h-7 w-full shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-64 max-sm:h-10";
+  "flex h-7 w-full shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-64 pointer-coarse:h-10 phone:h-10";
 const COLUMN_LABEL = "flex h-7 shrink-0 items-center px-2 text-secondary-label text-xs";
 
 function ColumnRow(props: {
@@ -386,7 +386,7 @@ function EffortRows(props: { control: ColumnControl; traits: TraitsSelection; lo
   );
 }
 
-const OPTION_ROW = cn(COLUMN_ROW, "h-auto py-1 max-sm:h-auto");
+const OPTION_ROW = cn(COLUMN_ROW, "h-auto py-1 pointer-coarse:h-auto phone:h-auto");
 
 /** An option's name over its current value. */
 function OptionRowText(props: { label: string; value: string }) {
@@ -594,7 +594,7 @@ export function ComposerEffortColumn(props: { traits: TraitsSelectionInput | nul
 }
 
 const FOOTER_SEGMENT =
-  "flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-muted-foreground text-sm outline-none hover:text-foreground data-checked:bg-accent data-checked:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset max-sm:h-10";
+  "flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-muted-foreground text-sm outline-none hover:text-foreground data-checked:bg-accent data-checked:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:h-10 phone:h-10";
 
 function SpeedSegment(props: {
   checked: boolean;

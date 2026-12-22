@@ -302,7 +302,7 @@ function OpenContentSearchDialog(props: {
                           : undefined
                       }
                       className={cn(
-                        "mx-1.5 flex h-7 w-[calc(100%-0.75rem)] min-w-0 scroll-mt-8 cursor-pointer items-center gap-3 rounded-lg px-2.5 text-left font-mono text-xs disabled:pointer-events-none max-sm:h-11",
+                        "mx-1.5 flex h-7 w-[calc(100%-0.75rem)] min-w-0 scroll-mt-8 cursor-pointer items-center gap-3 rounded-lg px-2.5 text-left font-mono text-xs disabled:pointer-events-none pointer-coarse:h-11 max-sm:h-11",
                         match.resultIndex === selectedIndex && "bg-accent text-accent-foreground",
                       )}
                       disabled={!canOpenMatches}

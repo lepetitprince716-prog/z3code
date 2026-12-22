@@ -257,7 +257,7 @@ export function UsageLegend({
                 type="button"
                 aria-pressed={!isHidden}
                 onClick={() => onToggle(provider)}
-                className="flex h-7 items-center gap-2 rounded-md px-2 text-xs outline-none transition-colors duration-120 hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-sm:h-10"
+                className="flex h-7 items-center gap-2 rounded-md px-2 text-xs outline-none transition-colors duration-120 hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:h-10 max-sm:h-10"
               />
             }
             label={
