@@ -11,7 +11,19 @@ Configure the default for new threads in **Settings → Threads → New threads 
 | **Auto**              | Uses the provider's automatic review to approve routine actions and ask about risky ones. |
 | **Full access**       | Runs commands and edits without approval prompts.                                         |
 
-Permission modes never stop an agent from asking clarifying questions. Subagent approval requests appear in the parent conversation with the subagent's name so you can approve without switching threads.
+Permission modes never stop an agent from asking clarifying questions.
+
+## Answer a request
+
+The request opens above the message box with the full command, file change or permission, and the turn waits for you.
+
+- **Approve** (`mod+Enter`) or **Decline** (`mod+Backspace`) it. The shortcuts work while the message box is empty, and only for the request that is open.
+- More choices, such as approving for the session or stopping the turn, are in the menu next to **Decline**.
+- When several requests wait, one is open at a time. Select another to open it.
+- A subagent's requests appear in the parent conversation with the subagent's name, so you can answer without switching threads.
+- If a decision can't be delivered, the reason appears on the request and you can try again.
+
+The conversation keeps a line for each answered request, marked **Approved** or **Declined**.
 
 ## Provider differences
 

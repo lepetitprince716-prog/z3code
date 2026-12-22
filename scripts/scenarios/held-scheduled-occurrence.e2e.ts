@@ -57,11 +57,11 @@ test(
       await t3.open(thread);
       await screen.getByRole("button", "Approve", { exact: true }).waitFor();
       await screen
-        .getByRole("button", "Automation Held recurring task")
+        .getByRole("button", "Scheduled task Held recurring task")
         .waitFor({ timeout: 100_000 });
       // Stopping the active turn holds the queued scheduled occurrence.
       await screen.getByRole("button", "Stop generation").tap();
-      await screen.getByRole("button", "Resume thread").waitFor();
+      await screen.getByRole("button", "Send queued message").waitFor();
       await screen.getByRole("button", "Edit queued message").waitFor();
 
       await app.open("/settings/scheduled-tasks");

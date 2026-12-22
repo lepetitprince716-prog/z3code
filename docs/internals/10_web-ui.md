@@ -26,18 +26,20 @@ Style with Tailwind classes in the component that renders the element.
 
 ## Composition
 
-The composer banners are the reference.
+The composer surface is the reference.
 
-- [`ComposerBanner.tsx`](../../apps/web/src/components/chat/ComposerBanner.tsx) exports one object
-  of small slots. Slots own their classes, take `className`, and spread the rest of their props,
-  merging classes with `cn`. Variants and density are props on `Root`. A slot that needs a control
-  renders `Button`.
-- [`ComposerBannerStack.tsx`](../../apps/web/src/components/chat/ComposerBannerStack.tsx) composes
-  the slots and owns only stack behavior: priority, expand and collapse, dismiss transitions.
+- [`ComposerSurface.tsx`](../../apps/web/src/components/chat/ComposerSurface.tsx) exports one object
+  of small slots: the card, the shelf that stands on it and the strip under it. Slots own their
+  classes, take `className`, and spread the rest of their props, merging classes with `cn`. Tone is
+  a prop. A slot that needs a control renders `Button`.
+- [`ComposerBannerStack.tsx`](../../apps/web/src/components/chat/ComposerBannerStack.tsx) and
+  [`YourTurnCard.tsx`](../../apps/web/src/components/chat/YourTurnCard.tsx) compose the shelf. The
+  stack owns the order of notices and folds all but the most urgent. The card owns everything that
+  waits for the user, approvals and questions alike, so none of it is answered in the timeline.
 
 Build new UI the same way. Compose or extend a component instead of copying its markup and classes.
 When a call site repeats a treatment another one already uses, make it a variant or a slot on the
-shared component. A new composer banner or notice uses the `ComposerBanner` slots.
+shared component. A new composer notice is an item of `ComposerBannerStack`.
 
 ## Handlers in large components
 

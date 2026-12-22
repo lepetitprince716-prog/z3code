@@ -1,10 +1,14 @@
-# Files in question answers
+# Questions from an agent
+
+A question opens above the message box. Select an option by clicking it or pressing its number, then press `Enter` or **Submit** to send it. Selecting alone never sends the answer. With several questions, `Enter` moves to the next one. To answer in your own words, type in the message box.
+
+## Attach files to an answer
 
 When an agent asks a question that accepts a custom answer, you can attach files or paste images alongside (or instead of) a typed response.
 
 Click **Attach files** or paste an image into the answer field.
 
-## Behavior and limits
+### Behavior and limits
 
 - **Limits**: Up to 100 files across one set of answers, with the same per-file and image size limits as the [composer](./composer.md#attach-files).
 - **Per-question drafts**: Each question keeps its own attachments while you move between questions, separate from your main composer draft. Wait for uploads to finish before submitting.
