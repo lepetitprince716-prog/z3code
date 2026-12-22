@@ -569,6 +569,7 @@ export function SettingsPageContainer({
   className,
   title,
   onBack,
+  scope,
   actions,
   searchTargetFallbacks,
 }: {
@@ -577,6 +578,8 @@ export function SettingsPageContainer({
   /** Replaces the page's name in the header while it shows one of its items. */
   title?: ReactNode;
   onBack?: () => void;
+  /** A scope menu of the page's own, where the shared ones sit on other pages. */
+  scope?: ReactNode;
   actions?: ReactNode;
   searchTargetFallbacks?: Readonly<Record<string, string | undefined>>;
 }) {
@@ -605,6 +608,7 @@ export function SettingsPageContainer({
       <SettingsPageHeaderContent
         {...(title !== undefined ? { title } : {})}
         {...(onBack ? { onBack } : {})}
+        scope={scope}
         actions={actions}
       />
       <div

@@ -28,7 +28,7 @@ import { useAccessEnvironment } from "./useAccessEnvironment";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { SettingsEmpty } from "./SettingsEmpty";
 import { SettingsFold } from "./SettingsFold";
-import { EnvironmentMenu } from "./SettingsScopeMenus";
+import { EnvironmentMenu, SettingsScopeRow } from "./SettingsScopeMenus";
 import { useSearchableSetting } from "./settingsSearch";
 import { EnvironmentIconMenu } from "./EnvironmentIconPicker";
 import { RenameEnvironmentDialog } from "./RenameEnvironmentDialog";
@@ -115,13 +115,15 @@ function AccessSettings() {
   const accessEnvironmentId = accessEnvironment?.environmentId ?? null;
   const picker =
     candidates.length > 1 && accessEnvironmentId !== null ? (
-      <EnvironmentMenu
-        ariaLabel={gt`Workstation`}
-        value={accessEnvironmentId}
-        missingLabel={gt`Unavailable workstation`}
-        environments={candidates}
-        onChange={(id) => setSelectedEnvironmentId(EnvironmentId.make(id))}
-      />
+      <SettingsScopeRow>
+        <EnvironmentMenu
+          ariaLabel={gt`Workstation`}
+          value={accessEnvironmentId}
+          missingLabel={gt`Unavailable workstation`}
+          environments={candidates}
+          onChange={(id) => setSelectedEnvironmentId(EnvironmentId.make(id))}
+        />
+      </SettingsScopeRow>
     ) : null;
   // Keyed so pairing credentials and pending work never carry over to another environment.
   return (
@@ -464,7 +466,7 @@ function ConnectionsSettingsContent({
   ) : null;
   if (view === "access") {
     return (
-      <SettingsPageContainer actions={accessEnvironmentPicker}>
+      <SettingsPageContainer scope={accessEnvironmentPicker}>
         {renameDialog}
         {accessEnvironmentId === null ? (
           <SettingsSection {...searchableSetting("connections-environment")} hideTitle>

@@ -85,6 +85,15 @@ interface SettingsScopeMenuProps {
   readonly onChange: (next: SettingsScopeSearch) => void;
 }
 
+/** Beside the actions on a wide window, a row of its own on a phone. */
+export function SettingsScopeRow({ children }: { readonly children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-1 max-md:order-last max-md:basis-full max-md:px-2.5 max-md:pb-1 md:max-w-sm">
+      {children}
+    </div>
+  );
+}
+
 /** The scope menus of the page, each only when it offers a choice. */
 export function SettingsScopeMenus({ pathname }: { pathname: string }) {
   const scope = useOptionalSettingsScope();
@@ -113,11 +122,11 @@ export function SettingsScopeMenus({ pathname }: { pathname: string }) {
       !environments.some((environment) => environment.environmentId === search.machine));
   if (!showsProject && !showsEnvironment && !hasCheckouts) return null;
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-1 max-md:order-last max-md:basis-full max-md:px-2.5 max-md:pb-1 md:max-w-sm">
+    <SettingsScopeRow>
       {showsProject ? <ProjectScopeMenu {...props} /> : null}
       {showsEnvironment ? <EnvironmentScopeMenu {...props} /> : null}
       {hasCheckouts ? <CheckoutScopeMenu {...props} /> : null}
-    </div>
+    </SettingsScopeRow>
   );
 }
 
