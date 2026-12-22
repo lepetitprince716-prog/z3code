@@ -416,16 +416,16 @@ export function planScopedSettingsPatch(
       : scope.kind === "unavailable"
         ? scope.message
         : unscopableKeys.length > 0
-          ? m(msg("This setting is environment-wide and cannot be overridden by a project."))
+          ? m(msg("This setting is workstation-wide and cannot be overridden by a project."))
           : isProjectScope
             ? m(
                 msg(
-                  "Connect the selected checkouts, or update their environments, to save a project override.",
+                  "Connect the selected checkouts, or update their workstations, to save a project override.",
                 ),
               )
             : scope.kind === "environment"
               ? m(msg`Connect ${{ environment: scope.label }} to save this setting.`)
-              : m(msg("Connect an environment to save this setting."));
+              : m(msg("Connect a workstation to save this setting."));
   return { clientPatch, hasClientWrite, serverWrites, unavailableReason };
 }
 
@@ -449,7 +449,7 @@ export function planScopedSettingsClear(
         ? null
         : m(
             msg(
-              "Connect the selected checkouts, or update their environments, to reset this override.",
+              "Connect the selected checkouts, or update their workstations, to reset this override.",
             ),
           ),
   };
@@ -507,7 +507,7 @@ export function planProjectOverridesClear(
     hasClientWrite: false,
     serverWrites,
     unavailableReason:
-      serverWrites.length > 0 ? null : m(msg("Connect the environments to reset these overrides.")),
+      serverWrites.length > 0 ? null : m(msg("Connect the workstations to reset these overrides.")),
   };
 }
 
@@ -707,7 +707,7 @@ async function persistScopedSettingsPlan(
       return [
         {
           ...environment,
-          message: m(msg("This environment does not support this setting. Update z3code on it.")),
+          message: m(msg("This workstation does not support this setting. Update z3code on it.")),
         },
       ];
     }

@@ -19,7 +19,9 @@ import { accessConfig } from "../auth/ConnectAgentSurface";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { formatAccessTimestamp } from "./ConnectionsSettings.logic";
-import { EnvironmentRow, EnvironmentTransportLabel } from "./EnvironmentRow";
+import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { EnvironmentTransportLabel } from "./environmentTransport";
+import { SettingsListRow } from "./SettingsListRow";
 import {
   type FleetEnvironmentNode,
   type FleetFocus,
@@ -133,7 +135,7 @@ export interface FleetDetailsProps {
   readonly onAddEnvironment: (target: AddEnvironmentPrefill) => void;
 }
 
-const SECTION = "px-3 py-3 sm:px-4";
+const SECTION = "px-3 py-3";
 
 /** What is selected on the map, with the controls the list keeps on each row. */
 export function FleetDetails(props: FleetDetailsProps) {
@@ -160,7 +162,7 @@ export function FleetDetails(props: FleetDetailsProps) {
       tabIndex={-1}
       role="group"
       aria-label={gt`Details`}
-      className="min-h-20 border-t border-border/60 text-xs outline-none"
+      className="min-h-20 text-xs outline-none"
       onKeyDown={(event) => {
         if (event.key !== "Escape" || selection === null || event.target !== panel.current) return;
         // Base UI's dialog closes on a document Esc listener.
@@ -263,8 +265,8 @@ function FleetSummary({
           ? gt`${plural(
               { machines },
               {
-                one: part`${n} machine`,
-                other: part`${n} machines`,
+                one: part`${n} workstation`,
+                other: part`${n} workstations`,
               },
             )}, ${plural(
               { links: summary.links },
@@ -277,8 +279,8 @@ function FleetSummary({
           : gt`${plural(
               { machines },
               {
-                one: part`${n} machine`,
-                other: part`${n} machines`,
+                one: part`${n} workstation`,
+                other: part`${n} workstations`,
               },
             )}`}
       </Heading>
@@ -307,12 +309,10 @@ function LinkButton({
         className="grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-1.5 py-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset lg:grid-cols-[auto_minmax(0,10rem)_minmax(0,10rem)_minmax(0,1fr)_auto]"
         onClick={() => onSelect({ kind: "edge", id: edge.id })}
       >
-        <AccessMeter access={edge.link.access} className="text-foreground/80" />
+        <AccessMeter access={edge.link.access} className="text-foreground" />
         <span className="truncate font-medium text-foreground">{label}</span>
-        <span className="truncate text-foreground/80">
-          {m(accessConfig[edge.link.access].label)}
-        </span>
-        <span className="hidden truncate font-mono text-2xs text-muted-foreground lg:block">
+        <span className="truncate text-foreground">{m(accessConfig[edge.link.access].label)}</span>
+        <span className="hidden truncate font-mono text-xs text-muted-foreground lg:block">
           {edge.link.urls[0]}
         </span>
         <span
@@ -443,8 +443,8 @@ function StackDetails({
                 gt`${plural(
                   { count: members.length },
                   {
-                    one: part`${n} environment`,
-                    other: part`${n} environments`,
+                    one: part`${n} workstation`,
+                    other: part`${n} workstations`,
                   },
                 )}`,
                 gt({ context: "these environments take part in no link" })`No links`,
@@ -453,8 +453,8 @@ function StackDetails({
                 gt`${plural(
                   { machines: members.length },
                   {
-                    one: part`${n} machine`,
-                    other: part`${n} machines`,
+                    one: part`${n} workstation`,
+                    other: part`${n} workstations`,
                   },
                 )}`,
                 sources.join(", "),
@@ -476,7 +476,7 @@ function StackDetails({
         >
           {range}
         </Heading>
-        <Button size="xs" variant="outline" onClick={onToggle}>
+        <Button size="sm" variant="outline" onClick={onToggle}>
           {stack.expanded
             ? gt({ context: "button: folds a group of machines back into one card" })`Collapse`
             : gt`Show on map`}
@@ -491,7 +491,7 @@ function StackDetails({
               type="text"
               role="searchbox"
               value={query}
-              aria-label={gt`Filter these machines by name`}
+              aria-label={gt`Filter these workstations by name`}
               placeholder={gt`Filter by name`}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={(event) => {
@@ -549,8 +549,8 @@ function MemberButton({
       onClick={() => onSelect({ kind: "node", id: member.id })}
     >
       <span className="truncate font-medium text-foreground">{member.label}</span>
-      <span className="truncate text-foreground/80">{member.detail}</span>
-      <span className="hidden truncate font-mono text-2xs text-muted-foreground lg:block">
+      <span className="truncate text-foreground">{member.detail}</span>
+      <span className="hidden truncate font-mono text-xs text-muted-foreground lg:block">
         {member.address}
       </span>
       {worst === null ? (
@@ -582,8 +582,8 @@ function LinkAnother({
   const canLink = useAtomValue(peerLinkEnvironment.link.permissionAtom(node.environmentId));
   if (!canLink || node.linking !== "ready") return null;
   return (
-    <Button size="xs" onClick={() => onLinkFrom(node.id)}>
-      <PlusIcon className="size-3" />
+    <Button size="sm" onClick={() => onLinkFrom(node.id)}>
+      <PlusIcon />
       {gt({ context: "verb, links an environment" })`Link`}
     </Button>
   );
@@ -599,7 +599,7 @@ function Reconnect({ environment }: { readonly environment: EnvironmentPresentat
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-muted-foreground">{savedBackendStatus(environment, m).text}</span>
       <Button
-        size="xs"
+        size="sm"
         variant="outline"
         disabled={phase === "connecting"}
         onClick={() => void retryNow(environment.environmentId)}
@@ -622,7 +622,7 @@ function linksNote(node: FleetEnvironmentNode, gt: GT): string | null {
     case "error":
       return gt`Could not load the links ${{ label: node.label }} holds: ${{ error: node.outgoingError ?? "" }}`;
     case "loading":
-      return gt`Loading linked environments…`;
+      return gt`Loading linked workstations…`;
     case "loaded":
       return null;
   }
@@ -685,7 +685,7 @@ function NodeDetails({
           {node.label}
         </Heading>
         <p className="text-muted-foreground">
-          {gt`Each line from here is a saved route to an environment.`}
+          {gt`Each line from here is a saved route to a workstation.`}
         </p>
       </div>
     );
@@ -697,9 +697,9 @@ function NodeDetails({
       title={gt`${plural(
         { count: incoming.length },
         {
-          "=0": "No known machine links here",
-          one: part`Linked from ${n} machine`,
-          other: part`Linked from ${n} machines`,
+          "=0": "No known workstation links here",
+          one: part`Linked from ${n} workstation`,
+          other: part`Linked from ${n} workstations`,
         },
       )}`}
       edges={incoming}
@@ -713,7 +713,7 @@ function NodeDetails({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <Heading detail={gt`Known only through a link`}>{node.label}</Heading>
           <Button
-            size="xs"
+            size="sm"
             variant="outline"
             onClick={() =>
               onAddEnvironment({
@@ -723,7 +723,7 @@ function NodeDetails({
               })
             }
           >
-            <PlusIcon className="size-3" />
+            <PlusIcon />
             {gt`Add workstation`}
           </Button>
         </div>
@@ -753,9 +753,14 @@ function NodeDetails({
     <>
       {saved ??
         (environment ? (
-          <EnvironmentRow
-            kind={resolveEnvironmentMachineKind(environment.serverConfig)}
-            label={environment.label}
+          <SettingsListRow
+            icon={
+              <EnvironmentMachineIcon
+                aria-hidden
+                kind={resolveEnvironmentMachineKind(environment.serverConfig)}
+              />
+            }
+            title={environment.label}
             subtitle={
               <>
                 <EnvironmentTransportLabel environment={environment} />
@@ -768,7 +773,7 @@ function NodeDetails({
             }
           />
         ) : null)}
-      <div className={cn(SECTION, "space-y-3 border-t border-border/60")}>
+      <div className={cn(SECTION, "space-y-4")}>
         {environment && saved !== null ? <Reconnect environment={environment} /> : null}
         {note ? <p className="max-w-2xl text-muted-foreground">{note}</p> : null}
         <LinkList
@@ -778,8 +783,8 @@ function NodeDetails({
                   { count: out.length },
                   {
                     "=0": "Links to no one",
-                    one: part`Links to ${n} machine`,
-                    other: part`Links to ${n} machines`,
+                    one: part`Links to ${n} workstation`,
+                    other: part`Links to ${n} workstations`,
                   },
                 )}`
               : null
@@ -849,13 +854,13 @@ function LinkDetails({
         </h3>
         <div className="flex items-center gap-2">
           {onLinkBack ? (
-            <Button size="xs" variant="outline" onClick={onLinkBack}>
+            <Button size="sm" variant="outline" onClick={onLinkBack}>
               {gt({ context: "button: also link the second machine to the first one" })`Link back…`}
             </Button>
           ) : null}
           {canUnlink ? (
             <Button
-              size="xs"
+              size="sm"
               variant="destructive-outline"
               disabled={busy}
               onClick={() => void forget()}
@@ -869,7 +874,7 @@ function LinkDetails({
         <dt className={term}>{gt({ context: "access level" })`Access`}</dt>
         <dd>
           <span className="flex items-center gap-2 font-medium text-foreground">
-            <AccessMeter access={link.access} className="text-foreground/80" />
+            <AccessMeter access={link.access} className="text-foreground" />
             {m(access.label)}
           </span>
           <span className="text-muted-foreground">{m(access.description)}</span>
@@ -887,7 +892,7 @@ function LinkDetails({
         <dt className={term}>{gt({ context: "label before the date a link expires" })`Expires`}</dt>
         <dd className="text-foreground">{when(link.expiresAt)}</dd>
         <dt className={term}>{gt`Addresses`}</dt>
-        <dd className="min-w-0 font-mono text-2xs break-all text-foreground">
+        <dd className="min-w-0 font-mono text-xs break-all text-foreground">
           {link.urls.map((url) => (
             <span key={url} className="block">
               {url}

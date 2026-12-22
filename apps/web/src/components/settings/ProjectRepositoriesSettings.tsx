@@ -30,11 +30,9 @@ import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { getEnvironmentBrowsePlatform } from "../CommandPalette.logic";
 import { resolveTrackedFolderInput, trackedFolderDisplayPath } from "./trackedFolders.logic";
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import {
   Dialog,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogPanel,
@@ -44,6 +42,7 @@ import {
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
+import { SettingsListRow } from "./SettingsListRow";
 
 const NO_TRACKED_FOLDERS: ReadonlyArray<ProjectTrackedFolder> = [];
 const BROWSE_SUGGESTION_LIMIT = 100;
@@ -145,52 +144,57 @@ function CheckoutRepositories({ member }: { member: SidebarProjectGroupMember })
   return (
     <>
       <SettingsRow
-        title={member.environmentLabel ?? gt`Environment`}
+        title={member.environmentLabel ?? gt`Workstation`}
         description={member.workspaceRoot}
         control={
           <Button
-            size="xs"
+            size="sm"
             variant="outline"
             disabled={disabled || folders.length >= PROJECT_TRACKED_FOLDERS_MAX}
             onClick={() => setIsAddingFolder(true)}
           >
-            <PlusIcon className="size-3.5" />
+            <PlusIcon />
             <T>Add folder</T>
           </Button>
         }
       />
       {folders.length === 0 ? (
-        <p className="px-3 py-2 text-base text-muted-foreground sm:px-4 sm:text-sm">
+        <p className="px-3 pb-2 text-xs text-pretty text-muted-foreground">
           <T>
-            Repositories inside this folder are part of the project as soon as they are there. Add a
-            folder to bring in one from somewhere else.
+            Repositories inside the project folder are found on their own. Add a folder to bring in
+            one from somewhere else.
           </T>
         </p>
       ) : (
         folders.map((folder) => (
-          <SettingsRow
+          <SettingsListRow
             key={folder.path}
-            className="py-2"
-            title={
-              <span className="flex min-w-0 items-center gap-2">
-                <span className="min-w-0 truncate">{folder.name}</span>
-                {folder.state ? (
-                  <Badge size="sm" variant={folder.state === "missing" ? "warning" : "outline"}>
-                    {m(FOLDER_STATE_LABELS[folder.state])}
-                  </Badge>
-                ) : null}
-              </span>
+            icon={<FolderIcon />}
+            title={folder.name}
+            titleSuffix={
+              folder.state ? (
+                <span
+                  className={
+                    folder.state === "missing"
+                      ? "shrink-0 text-xs text-warning-foreground"
+                      : "shrink-0 text-xs text-muted-foreground"
+                  }
+                >
+                  {m(FOLDER_STATE_LABELS[folder.state])}
+                </span>
+              ) : null
             }
-            description={
-              <code className="block max-w-full truncate font-mono">
+            subtitle={
+              <code className="font-mono">
                 {trackedFolderDisplayPath(folder.path, member.workspaceRoot)}
               </code>
             }
-            control={
+          >
+            {
               // A repository inside the project folder is there for as long as it is on disk.
               folder.discovered === true ? null : (
                 <Button
-                  size="xs"
+                  size="sm"
                   variant="ghost"
                   disabled={disabled}
                   aria-label={gt`Remove ${{ name: folder.name }} from the project`}
@@ -200,41 +204,39 @@ function CheckoutRepositories({ member }: { member: SidebarProjectGroupMember })
                 </Button>
               )
             }
-          />
+          </SettingsListRow>
         ))
       )}
       {suggested.map((folder) => (
-        <SettingsRow
+        <SettingsListRow
           key={folder.path}
-          className="py-2"
-          title={
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="min-w-0 truncate text-muted-foreground">{folder.name}</span>
-              <Badge size="sm" variant="outline">
-                <T>In workspace file</T>
-              </Badge>
+          icon={<FolderIcon />}
+          dimmed
+          title={folder.name}
+          titleSuffix={
+            <span className="shrink-0 text-xs text-muted-foreground">
+              <T>In workspace file</T>
             </span>
           }
-          description={
-            <code className="block max-w-full truncate font-mono">
+          subtitle={
+            <code className="font-mono">
               {trackedFolderDisplayPath(folder.path, member.workspaceRoot)}
             </code>
           }
-          control={
-            <Button
-              size="xs"
-              variant="ghost"
-              disabled={disabled}
-              aria-label={gt`Add ${{ name: folder.name }} to the project`}
-              onClick={() => void save({ track: folder }, gt`Failed to add folder`)}
-            >
-              <T>Add</T>
-            </Button>
-          }
-        />
+        >
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={disabled}
+            aria-label={gt`Add ${{ name: folder.name }} to the project`}
+            onClick={() => void save({ track: folder }, gt`Failed to add folder`)}
+          >
+            <T>Add</T>
+          </Button>
+        </SettingsListRow>
       ))}
       {listQuery.error ? (
-        <p role="alert" className="px-3 py-2 text-xs text-warning-foreground sm:px-4">
+        <p role="alert" className="px-3 py-2 text-xs text-warning-foreground">
           {listQuery.error}
         </p>
       ) : null}
@@ -292,7 +294,7 @@ function AddTrackedFolderDialog(props: {
   const parentPath = browsePath.canBrowseUp ? browsePath.parentPath : null;
   const hiddenCount = Math.max(0, visibleEntries.length - BROWSE_SUGGESTION_LIMIT);
   const rowClassName =
-    "flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm outline-none hover:bg-muted/50 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring";
+    "flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11";
 
   return (
     <Dialog
@@ -313,9 +315,6 @@ function AddTrackedFolderDialog(props: {
             <DialogTitle>
               <T>Add folder</T>
             </DialogTitle>
-            <DialogDescription>
-              <T>Track a repository or folder anywhere on this project's machine.</T>
-            </DialogDescription>
             <div className="flex flex-col gap-2 pt-1">
               <Label htmlFor={inputId}>
                 <T>Folder path</T>

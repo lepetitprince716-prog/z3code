@@ -228,7 +228,7 @@ describe("scoped settings writes", () => {
     const unsupported = [
       {
         label: server.label,
-        message: "This environment does not support this setting. Update z3code on it.",
+        message: "This workstation does not support this setting. Update z3code on it.",
       },
     ];
 
@@ -394,7 +394,7 @@ describe("scoped settings writes", () => {
       planScopedSettingsPatch(project, environments, { promptSuggestionsEnabled: true }),
     ).toMatchObject({
       serverWrites: [],
-      unavailableReason: "This setting is environment-wide and cannot be overridden by a project.",
+      unavailableReason: "This setting is workstation-wide and cannot be overridden by a project.",
     });
   });
 
@@ -410,7 +410,7 @@ describe("scoped settings writes", () => {
         hasClientWrite: false,
         serverWrites: [],
         unavailableReason:
-          "This setting is environment-wide and cannot be overridden by a project.",
+          "This setting is workstation-wide and cannot be overridden by a project.",
       });
       expect(
         planScopedSettingsPatch(

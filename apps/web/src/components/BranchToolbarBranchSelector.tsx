@@ -719,7 +719,6 @@ export function BranchToolbarBranchSelector({
     if (createBranchItemValue && itemValue === createBranchItemValue) {
       return (
         <ComboboxItem
-          hideIndicator
           key={itemValue}
           index={index}
           value={itemValue}

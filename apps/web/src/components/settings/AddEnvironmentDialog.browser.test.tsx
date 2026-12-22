@@ -1,3 +1,5 @@
+import { ConnectionTransientError } from "@t3tools/client-runtime/connection";
+import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import { useState } from "react";
@@ -36,7 +38,7 @@ vi.mock(import("~/connection/onboarding"), async (original) => ({
 }));
 
 import { EnvironmentId } from "@t3tools/contracts";
-import type { AddEnvironmentPrefill } from "./AddEnvironmentDialog";
+import type { AddEnvironmentError, AddEnvironmentPrefill } from "./AddEnvironmentDialog";
 import { AddEnvironmentDialog } from "./AddEnvironmentDialog";
 
 function Owner({
@@ -47,7 +49,7 @@ function Owner({
   readonly onLink?: (target: EnvironmentId, address: string) => Promise<boolean>;
 }) {
   const [open, setOpen] = useState(prefill !== null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AddEnvironmentError | null>(null);
   return (
     <AppAtomRegistryProvider>
       <AddEnvironmentDialog
@@ -80,6 +82,28 @@ describe("AddEnvironmentDialog", () => {
     expect(mocks.add).toHaveBeenCalledExactlyOnceWith("https://desk.example:3737");
     expect(mocks.connectPairing).not.toHaveBeenCalled();
     expect(sessionStorage.getItem("z3connect:pair")).toBeNull();
+  });
+
+  it("says that an address cannot be reached and keeps the original error behind Details", async () => {
+    const original = "Failed to fetch http://desk.example/ (transport error).";
+    mocks.connectPairing.mockResolvedValueOnce(
+      AsyncResult.failure(
+        Cause.fail(new ConnectionTransientError({ reason: "network", detail: original })),
+      ),
+    );
+    await using _screen = await render(<Owner />);
+    await userEvent.click(page.getByRole("button", { name: "Add workstation" }));
+    const dialog = page.getByRole("dialog");
+    await userEvent.fill(
+      dialog.getByLabelText("Pairing link or host"),
+      "https://desk.example/pair#token=abc",
+    );
+    await userEvent.click(dialog.getByRole("button", { name: "Add workstation" }));
+
+    await expect.element(dialog.getByText(/cannot reach that address/)).toBeVisible();
+    await expect.element(page.getByText(original)).not.toBeInTheDocument();
+    await userEvent.click(dialog.getByRole("button", { name: "Details" }));
+    await expect.element(dialog.getByText(original)).toBeVisible();
   });
 
   it("consumes a pairing code once after reload and preserves the route and link choice", async () => {

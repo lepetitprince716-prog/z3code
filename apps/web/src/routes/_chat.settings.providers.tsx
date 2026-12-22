@@ -1,11 +1,15 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { EnvironmentId, ProviderInstanceId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { useGT } from "gt-react";
+import { T, useGT } from "gt-react";
 
 import { ProviderSettingsPanel } from "../components/settings/ProviderSettingsPanel";
+import { SettingsEmpty } from "../components/settings/SettingsEmpty";
+import { SettingsGroup } from "../components/settings/SettingsGroup";
+import { SettingsPageContainer } from "../components/settings/settingsLayout";
 import { useSettingsScope } from "../components/settings/SettingsScopeContext";
+import { Button } from "../components/ui/button";
 
 const decodeEnvironmentId = Schema.decodeUnknownOption(EnvironmentId);
 const decodeProviderInstanceId = Schema.decodeUnknownOption(ProviderInstanceId);
@@ -16,17 +20,27 @@ function SettingsProvidersRoute() {
   const gt = useGT();
   if (!environment) {
     return (
-      <p className="p-8 text-sm text-muted-foreground">
-        {scope.kind === "environment"
-          ? gt`Reconnect ${{ label: scope.label }} to set up its providers.`
-          : gt`Connect an environment to set up its providers.`}
-      </p>
+      <SettingsPageContainer>
+        <SettingsGroup>
+          <SettingsEmpty
+            title={
+              scope.kind === "environment"
+                ? gt`Reconnect ${{ label: scope.label }} to set up its providers.`
+                : gt`Connect a workstation to set up its providers.`
+            }
+          >
+            <Button size="sm" variant="outline" render={<Link to="/settings/connections" />}>
+              <T>Open Workstations</T>
+            </Button>
+          </SettingsEmpty>
+        </SettingsGroup>
+      </SettingsPageContainer>
     );
   }
   return (
     <ProviderSettingsPanel
-      environmentId={environment.environmentId}
-      {...(target.instanceId ? { instanceId: target.instanceId } : {})}
+      environment={environment}
+      instanceId={target.instanceId}
       projectIds={
         scope.kind === "project" || scope.kind === "checkout"
           ? scope.members
@@ -34,7 +48,6 @@ function SettingsProvidersRoute() {
               .map((member) => member.id)
           : []
       }
-      scoped
     />
   );
 }

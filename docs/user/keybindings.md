@@ -31,7 +31,7 @@ In the model picker, use `Left`/`Shift+Tab` to move to the provider list, `Right
 
 - `mod+shift+c`: Copies a link to the current thread. Paste it into a composer to reference that thread.
 
-Remap **Thread: Copy Reference** in **Settings → Keybindings**.
+Remap **Thread: Copy reference** in **Settings → Keybindings**.
 
 ## Go to the next thread that needs you
 

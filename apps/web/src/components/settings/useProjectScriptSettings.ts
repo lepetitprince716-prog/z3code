@@ -81,7 +81,7 @@ export function useProjectScriptSettings(
     onSettingsSaved?: () => void,
   ): Promise<AtomCommandResult<void, unknown>> {
     if (savingRef.current || targets.length === 0) {
-      const message = m(msg("No available machine, or another action change is saving."));
+      const message = m(msg("No available workstation, or another action change is saving."));
       toastManager.add({
         type: "error",
         title: m(msg("Actions not saved")),
@@ -99,7 +99,7 @@ export function useProjectScriptSettings(
           Cause.fail(
             new EnvironmentAuthorizationError({
               requiredScope: AuthSettingsWriteScope,
-              message: m(msg("This connection cannot change environment settings.")),
+              message: m(msg("This connection cannot change workstation settings.")),
             }),
           ),
         ),

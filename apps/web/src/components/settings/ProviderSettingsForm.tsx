@@ -144,9 +144,9 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string | Msg> = new Map([
     msg("Compact after 100,000 to 1,000,000 tokens. Leave empty to use Claude's default."),
   ],
   [
-    "When to compact an idle thread over 200,000 tokens: after you return, just before its prompt cache expires, or never. Overrides the default in Providers > Advanced.",
+    "When to compact an idle thread over 200,000 tokens: after you return, just before its prompt cache expires, or never. Overrides the setting on the Providers page.",
     msg(
-      "When to compact an idle thread over 200,000 tokens: after you return, just before its prompt cache expires, or never. Overrides the default in Providers > Advanced.",
+      "When to compact an idle thread over 200,000 tokens: after you return, just before its prompt cache expires, or never. Overrides the setting on the Providers page.",
     ),
   ],
   [
@@ -260,7 +260,7 @@ export function deriveProviderSettingsFields(
                 ? packageFieldText(annotatedTitle, resolve)
                 : titleizeFieldKey(key),
           ...(isLocalAcp && key === "commandPath"
-            ? { description: resolve(msg("Executable name or path on this environment.")) }
+            ? { description: resolve(msg("Executable name or path on this workstation.")) }
             : annotatedDescription !== undefined
               ? { description: packageFieldText(annotatedDescription, resolve) }
               : {}),
@@ -529,7 +529,7 @@ function ProviderSettingsTextInput({
     setRejectedState(null);
   }
   return (
-    <div className="flex w-full min-w-0 flex-col gap-1 @min-[32rem]/settings-row:w-56">
+    <div className="flex w-full min-w-0 flex-col gap-1 @min-[32rem]/settings-row:w-64">
       <DraftInput
         id={inputId}
         aria-describedby={descriptionId}
@@ -550,7 +550,7 @@ function ProviderSettingsTextInput({
         spellCheck={false}
       />
       {rejected !== null ? (
-        <p className="text-2xs text-destructive">
+        <p className="text-xs text-destructive">
           <T>Enter a valid value. It was not saved.</T>
         </p>
       ) : null}
@@ -611,14 +611,14 @@ function ProviderSettingsFieldRow({
           value={value}
           inputId={inputId}
           size="sm"
-          className="w-full max-w-full @min-[32rem]/settings-row:w-56"
+          className="w-40 sm:w-48"
           onChange={onChange}
         />
       ) : field.control === "textarea" ? (
         <Textarea
           id={inputId}
           aria-describedby={descriptionId}
-          className="w-full max-w-full @min-[32rem]/settings-row:w-[min(24rem,50cqw)]"
+          className="w-full @min-[32rem]/settings-row:w-64"
           value={readProviderConfigString(value, field.key)}
           onChange={(event) =>
             onChange(nextProviderConfigWithFieldValue(value, field, event.target.value))
@@ -644,6 +644,7 @@ function ProviderSettingsFieldRow({
         description={
           field.description ? <span id={descriptionId}>{field.description}</span> : undefined
         }
+        wide={field.control !== "switch" && field.control !== "select"}
         control={control}
       />
     );

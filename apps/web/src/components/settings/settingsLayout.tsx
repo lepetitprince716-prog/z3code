@@ -3,7 +3,7 @@ import { AuthSettingsWriteScope } from "@t3tools/contracts";
 import { usePrimaryEnvironmentId, usePrimaryEnvironment } from "../../state/environments";
 import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 
-import { InfoIcon, Undo2Icon } from "lucide-react";
+import { Undo2Icon } from "lucide-react";
 import { type ServerSettings } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
@@ -11,12 +11,11 @@ import { createContext, type ComponentPropsWithoutRef, type ReactNode, useContex
 
 import { PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
-import { WorkspacePageContainer, type WorkspacePageWidth } from "../WorkspacePageContainer";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useOptionalSettingsScope } from "./SettingsScopeContext";
-import { SettingsScopeSentence } from "./SettingsScopeSentence";
+import { SettingsPageHeaderContent } from "./SettingsPageHeader";
 import {
   isProjectScopedSettingKey,
   listProjectOverrides,
@@ -37,6 +36,8 @@ const EMPTY_SETTING_KEYS: readonly (keyof ServerSettings)[] = [];
 declare module "@tanstack/react-router" {
   interface HistoryState {
     settingsTargetHighlight?: boolean;
+    /** Set when a list on a settings page opened this item, so Back returns to that list. */
+    settingsDetail?: boolean;
   }
 }
 
@@ -178,30 +179,9 @@ export function SettingsSearchTarget({
   );
 }
 
-// Settings pickers reuse composer controls but match the bordered selects beside them.
+// Settings pickers reuse composer controls but match the selects beside them.
 export const SETTINGS_PICKER_TRIGGER_CLASSNAME =
-  "min-w-0 max-w-none shrink-0 border-input bg-background font-normal text-foreground shadow-xs/5 hover:bg-accent/50 dark:bg-input/32 [&_svg[data-composer-control-chevron]]:stroke-[1.75] [&_svg[data-composer-control-chevron]]:opacity-70";
-
-export function PolicyTooltip({ children }: { readonly children: string }) {
-  const gt = useGT();
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        delay={200}
-        render={
-          <Button
-            size="icon-micro"
-            variant="ghost-muted"
-            aria-label={gt`Background policy details`}
-          >
-            <InfoIcon className="size-3.5" />
-          </Button>
-        }
-      />
-      <TooltipPopup side="top">{children}</TooltipPopup>
-    </Tooltip>
-  );
-}
+  "min-w-0 max-w-none shrink-0 border-input bg-background font-normal text-foreground hover:bg-accent dark:bg-input/32";
 
 export function SettingsSection({
   title,
@@ -210,7 +190,7 @@ export function SettingsSection({
   titleAction,
   headerAction,
   description,
-  variant = "grouped",
+  bare = false,
   children,
   className,
   ...sectionProps
@@ -222,64 +202,46 @@ export function SettingsSection({
   headerAction?: ReactNode;
   /** A line under the title on what the section is for, when its rows don't say. */
   description?: ReactNode;
-  variant?: "grouped" | "plain";
+  /** For content that brings its own surface, such as cards or a map. */
+  bare?: boolean;
   children: ReactNode;
 }) {
   const targetRef = useSettingsSearchTarget<HTMLElement>(sectionProps.id);
+  const scrollTarget = { "data-settings-scroll-target": hideTitle ? "" : undefined };
 
   return (
     <section
       {...sectionProps}
       ref={targetRef}
       tabIndex={sectionProps.id ? -1 : sectionProps.tabIndex}
-      className={cn(!hideTitle && "space-y-2.5", className)}
+      className={cn("outline-none", !hideTitle && "space-y-2", className)}
     >
       {hideTitle ? (
         <h2 className="sr-only">{title}</h2>
       ) : (
         <div
           data-settings-scroll-target
-          className="flex min-h-7 flex-wrap items-start justify-between gap-x-4 gap-y-1 px-3 sm:px-4"
+          className="flex min-h-7 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4"
         >
           <div className="flex min-w-0 items-center gap-1">
-            <h2 className="flex min-h-7 items-center gap-2 text-base font-semibold text-foreground">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
               {icon}
               {title}
             </h2>
             {titleAction}
           </div>
-          {headerAction ? (
-            <div className="flex min-h-7 min-w-7 items-center justify-end">{headerAction}</div>
-          ) : null}
+          {headerAction ? <div className="flex items-center gap-1">{headerAction}</div> : null}
           {description ? (
-            <p className="w-full text-xs text-muted-foreground">{description}</p>
+            <p className="w-full text-pretty text-xs text-muted-foreground">{description}</p>
           ) : null}
         </div>
       )}
-      <SettingsGroup data-settings-scroll-target={hideTitle ? "" : undefined} variant={variant}>
-        {children}
-      </SettingsGroup>
+      {bare ? (
+        <div {...scrollTarget}>{children}</div>
+      ) : (
+        <SettingsGroup {...scrollTarget}>{children}</SettingsGroup>
+      )}
     </section>
-  );
-}
-
-export function SettingsUnavailableGroup({
-  children,
-  message,
-}: {
-  children: ReactNode;
-  message?: ReactNode;
-}) {
-  if (message === undefined) return children;
-
-  return (
-    <div className="border-border/60 bg-muted/20 py-1.5">
-      <div className="flex items-start gap-2 px-3 py-2 text-xs leading-relaxed text-muted-foreground sm:px-4">
-        <InfoIcon className="mt-0.5 size-3.5 shrink-0 text-warning" />
-        <p>{message}</p>
-      </div>
-      <div className="[&_h3]:opacity-64 [&_p]:opacity-64">{children}</div>
-    </div>
   );
 }
 
@@ -320,6 +282,7 @@ export function SettingsRow({
   devicePreference = false,
   settingKeys = EMPTY_SETTING_KEYS,
   mixed: mixedOverride,
+  wide = false,
   children,
   className,
   ...rowProps
@@ -335,6 +298,8 @@ export function SettingsRow({
   devicePreference?: boolean;
   settingKeys?: readonly (keyof ServerSettings)[];
   mixed?: boolean;
+  /** The control is a text field or several controls, which need their own line on a narrow page. */
+  wide?: boolean;
   children?: ReactNode;
 }) {
   const gt = useGT();
@@ -400,15 +365,12 @@ export function SettingsRow({
       render={
         <span
           tabIndex={0}
-          className="flex w-full items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @min-[32rem]/settings-row:w-auto"
+          className="flex max-w-full items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         />
       }
       label={message}
     >
-      <div
-        inert
-        className="flex w-full items-center gap-2 opacity-50 @min-[32rem]/settings-row:w-auto"
-      >
+      <div inert className="flex w-full min-w-0 items-center gap-2 opacity-50">
         {control}
       </div>
     </SharedTooltipTrigger>
@@ -423,8 +385,8 @@ export function SettingsRow({
     return environments
       ? gt`This connection lacks permission to change settings on ${{ environments }}.`
       : context
-        ? gt`This connection lacks permission to change settings on the selected environment.`
-        : gt`This connection lacks permission to change settings on the primary environment.`;
+        ? gt`This connection lacks permission to change settings on the selected workstation.`
+        : gt`This connection lacks permission to change settings on the primary workstation.`;
   };
   const renderedControl =
     unavailable && control
@@ -432,11 +394,11 @@ export function SettingsRow({
           !canWriteSettings
             ? lackingPermissionMessage()
             : context
-              ? gt`Reconnect the selected environment to change this setting.`
+              ? gt`Reconnect the selected workstation to change this setting.`
               : PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE,
         )
       : environmentWide && control
-        ? inertControl(gt`Environment-wide setting. Select an environment to change it.`)
+        ? inertControl(gt`Workstation-wide setting. Select a workstation to change it.`)
         : deviceReadOnly && control
           ? inertControl(gt`Saved on this device. Select All projects to change it.`)
           : control;
@@ -452,7 +414,7 @@ export function SettingsRow({
       }),
     );
   const inheritance: { state: SettingInheritanceState; summary: string } = mixed
-    ? { state: "mixed", summary: gt`Mixed across selected environments` }
+    ? { state: "mixed", summary: gt`Mixed across selected workstations` }
     : source === "project"
       ? { state: "overridden", summary: gt`Overridden for this project` }
       : source === "z3code.json"
@@ -462,11 +424,11 @@ export function SettingsRow({
               state: "inherited",
               summary:
                 inheritedFrom === null
-                  ? gt`Inherited from environment`
+                  ? gt`Inherited from workstation`
                   : gt`Inherited from ${{ environment: inheritedFrom }}`,
             }
           : customized
-            ? { state: "environment", summary: gt`Set on the environment` }
+            ? { state: "environment", summary: gt`Set on the workstation` }
             : { state: "default", summary: gt`Built-in default` };
   const renderedInheritance =
     context && serverScoped && settingKeys.length > 0 ? (
@@ -485,7 +447,13 @@ export function SettingsRow({
           : {})}
       />
     ) : null;
-  const renderedStatus = status;
+  const hasDetail = Boolean(description || status);
+  const controlPlace = cn(
+    wide
+      ? "col-span-2 mt-2 @min-[32rem]/settings-row:col-span-1 @min-[32rem]/settings-row:mt-0 @min-[32rem]/settings-row:col-start-2 @min-[32rem]/settings-row:row-start-1"
+      : "col-start-2 row-start-1",
+    hasDetail && "@min-[32rem]/settings-row:row-end-3",
+  );
 
   return (
     <div
@@ -494,45 +462,44 @@ export function SettingsRow({
       tabIndex={rowProps.tabIndex ?? -1}
       data-slot="settings-row"
       className={cn(
-        "group/settings-row @container/settings-row rounded-xl px-3 sm:px-4 aria-disabled:opacity-64 aria-disabled:[&_*]:text-muted-foreground",
-        children ? "pt-3 pb-1" : "py-3",
+        "group/settings-row @container/settings-row rounded-lg px-3 py-2 outline-none",
         className,
       )}
     >
-      <div className="flex flex-col gap-3 @min-[32rem]/settings-row:grid @min-[32rem]/settings-row:grid-cols-[minmax(0,1fr)_auto] @min-[32rem]/settings-row:items-center @min-[32rem]/settings-row:gap-8">
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex min-h-5 items-center gap-1.5">
-            <h3 className="text-sm font-medium text-foreground">{title}</h3>
-            {renderedReset ? (
-              <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
-                {renderedReset}
-              </span>
-            ) : null}
-            {renderedInheritance ? (
-              <span
-                className={cn(
-                  "inline-flex h-5 w-5 shrink-0 items-center justify-center",
-                  // Values set right here explain nothing new, so their marker waits for hover or focus.
-                  (inheritance.state === "default" || inheritance.state === "environment") &&
-                    overridingProjects.length === 0 &&
-                    "opacity-0 group-hover/settings-row:opacity-100 has-focus-visible:opacity-100 has-data-popup-open:opacity-100",
-                )}
-              >
-                {renderedInheritance}
-              </span>
-            ) : null}
-          </div>
-          {description ? (
-            <p className="max-w-2xl text-pretty text-xs leading-normal text-muted-foreground">
-              {description}
-            </p>
-          ) : null}
-          {renderedStatus ? (
-            <div className="pt-0.5 text-xs text-muted-foreground">{renderedStatus}</div>
+      {/* The description runs under the control on a narrow page and beside it on a wide one. */}
+      <div className="grid min-h-7 grid-cols-[minmax(0,1fr)_fit-content(70%)] content-center items-center gap-x-4 @min-[32rem]/settings-row:gap-x-8">
+        <div
+          className={cn(
+            "flex min-w-0 items-center gap-1",
+            wide && "col-span-2 @min-[32rem]/settings-row:col-span-1",
+          )}
+        >
+          <h3 className="min-w-0 text-sm font-medium text-foreground">{title}</h3>
+          {renderedReset}
+          {renderedInheritance ? (
+            <span
+              className={cn(
+                "inline-flex shrink-0",
+                // Values set right here explain nothing new, so their marker waits for hover or focus.
+                (inheritance.state === "default" || inheritance.state === "environment") &&
+                  overridingProjects.length === 0 &&
+                  "opacity-0 group-hover/settings-row:opacity-100 has-focus-visible:opacity-100 has-data-popup-open:opacity-100",
+              )}
+            >
+              {renderedInheritance}
+            </span>
           ) : null}
         </div>
+        {hasDetail ? (
+          <div className="col-span-2 mt-0.5 min-w-0 max-w-prose space-y-0.5 text-pretty text-xs text-muted-foreground @min-[32rem]/settings-row:col-span-1 @min-[32rem]/settings-row:col-start-1">
+            {description ? <p>{description}</p> : null}
+            {status ? <div>{status}</div> : null}
+          </div>
+        ) : null}
         {renderedControl ? (
-          <div className="flex w-full min-w-0 shrink-0 items-center gap-2 @min-[32rem]/settings-row:w-auto @min-[32rem]/settings-row:justify-end @min-[32rem]/settings-row:[&_[data-slot=select-trigger]]:min-w-40">
+          <div
+            className={cn("flex min-w-0 max-w-full items-center justify-end gap-2", controlPlace)}
+          >
             {renderedControl}
           </div>
         ) : null}
@@ -591,12 +558,17 @@ export function SettingResetButton({
 export function SettingsPageContainer({
   children,
   className,
-  width = "readable",
+  title,
+  onBack,
+  actions,
   searchTargetFallbacks,
 }: {
   children: ReactNode;
   className?: string;
-  width?: WorkspacePageWidth;
+  /** Replaces the page's name in the header while it shows one of its items. */
+  title?: ReactNode;
+  onBack?: () => void;
+  actions?: ReactNode;
   searchTargetFallbacks?: Readonly<Record<string, string | undefined>>;
 }) {
   const navigate = useNavigate();
@@ -621,14 +593,23 @@ export function SettingsPageContainer({
       highlightTarget={highlightTarget}
       onTargetHandled={clearTargetHash}
     >
+      <SettingsPageHeaderContent
+        {...(title !== undefined ? { title } : {})}
+        {...(onBack ? { onBack } : {})}
+        actions={actions}
+      />
       <div
         className="topbar-scroll-fade scrollbar-gutter-both flex-1 overflow-y-auto"
         data-settings-page-scroll
       >
-        <WorkspacePageContainer width={width} className={cn("gap-8", className)}>
-          <SettingsScopeSentence />
+        <div
+          className={cn(
+            "mx-auto flex w-full max-w-3xl flex-col gap-8 px-3 pt-4 pb-12 md:px-6",
+            className,
+          )}
+        >
           {children}
-        </WorkspacePageContainer>
+        </div>
       </div>
     </SettingsSearchTargetProvider>
   );

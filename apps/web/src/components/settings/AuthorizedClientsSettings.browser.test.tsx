@@ -1,9 +1,10 @@
 import { AuthStandardClientScopes, EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../test/render";
+import { PAIRING_PRESETS } from "./ConnectionsSettings.logic";
 import { AuthorizedClientsHeaderAction } from "./AuthorizedClientsSettings";
 
 const localId = EnvironmentId.make("local");
@@ -43,6 +44,40 @@ describe("AuthorizedClientsHeaderAction", () => {
     await vi.waitFor(() => expect(state.createPairingCredential).toHaveBeenCalledTimes(1));
     expect(state.createPairingCredential).toHaveBeenCalledWith(
       expect.objectContaining({ input: expect.objectContaining({ label: "iPad" }) }),
+    );
+  });
+
+  it("offers whole access levels first and lists single permissions only on request", async () => {
+    state.createPairingCredential.mockReset();
+    state.createPairingCredential.mockReturnValue(new Promise(() => {}));
+    await using screen = await render(
+      <AuthorizedClientsHeaderAction
+        environmentId={localId}
+        onPairingLinkCreated={() => {}}
+        clientSessions={null}
+        isRevokingOtherClients={false}
+        onRevokeOtherClients={() => {}}
+        delegatableScopes={[...AuthStandardClientScopes]}
+      />,
+    );
+    await screen.getByRole("button", { name: "Create link" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect.element(dialog.getByRole("radio", { name: /^Standard/ })).toBeChecked();
+    expect(dialog.getByRole("checkbox").elements()).toHaveLength(0);
+
+    await dialog.getByRole("radio", { name: /^Read only/ }).click();
+    await dialog.getByRole("radio", { name: /^Choose permissions/ }).click();
+    // The list starts from the level that was selected.
+    await expect.element(dialog.getByRole("checkbox", { name: /^View workstation/ })).toBeChecked();
+    await expect
+      .element(dialog.getByRole("checkbox", { name: /^Operate threads/ }))
+      .not.toBeChecked();
+
+    await dialog.getByRole("radio", { name: /^Read only/ }).click();
+    await dialog.getByRole("button", { name: "Create link" }).click();
+    await vi.waitFor(() => expect(state.createPairingCredential).toHaveBeenCalledTimes(1));
+    expect(state.createPairingCredential).toHaveBeenCalledWith(
+      expect.objectContaining({ input: { scopes: PAIRING_PRESETS["read-only"] } }),
     );
   });
 });

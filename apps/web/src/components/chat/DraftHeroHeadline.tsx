@@ -306,7 +306,7 @@ export function DraftHeroHeadline({
           {(item: PickerItem) => {
             const entry = projectEntryByKey.get(item.value);
             return (
-              <ComboboxItem key={item.value} hideIndicator value={item}>
+              <ComboboxItem key={item.value} value={item}>
                 {item.value === ADD_PROJECT_VALUE ? (
                   <FolderPlusIcon />
                 ) : item.value === NO_PROJECT_VALUE ? (

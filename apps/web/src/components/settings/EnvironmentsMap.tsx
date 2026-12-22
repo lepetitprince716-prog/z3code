@@ -829,7 +829,7 @@ function FleetCanvas({
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-t-xl border-b border-border/60 bg-background/50 px-3 py-1.5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5">
         <div className="w-48">
           <InputGroup>
             <InputGroupAddon>
@@ -842,8 +842,8 @@ function FleetCanvas({
               role="searchbox"
               enterKeyHint="search"
               value={query}
-              aria-label={gt`Find a machine on the map`}
-              placeholder={gt`Find a machine`}
+              aria-label={gt`Find a workstation on the map`}
+              placeholder={gt`Find a workstation`}
               spellCheck={false}
               autoComplete="off"
               onChange={(event) => setQuery(event.target.value)}
@@ -865,11 +865,11 @@ function FleetCanvas({
             />
           </InputGroup>
         </div>
-        <p role="status" className="min-w-0 text-2xs text-muted-foreground">
+        <p role="status" className="min-w-0 text-xs text-muted-foreground">
           {matches === null
             ? null
             : matchIds.length === 0
-              ? gt`No machine by that name`
+              ? gt`No workstation by that name`
               : gt({ context: "how many machines a search by name found" })`${plural(
                   { count: matchIds.length },
                   {
@@ -880,7 +880,7 @@ function FleetCanvas({
         </p>
         <div className="ml-auto flex items-center gap-2">
           {selected.size > 0 ? (
-            <span className="flex items-center gap-1 text-2xs text-foreground">
+            <span className="flex items-center gap-1 text-xs text-foreground">
               <span role="status" className="tabular-nums">
                 {gt({ context: "how many machines are selected on a map" })`${plural(
                   { count: selected.size },
@@ -890,7 +890,7 @@ function FleetCanvas({
                   },
                 )}`}
               </span>
-              <Button size="xs" variant="ghost-muted" onClick={onClearTicked}>
+              <Button size="sm" variant="ghost-muted" onClick={onClearTicked}>
                 {gt({ context: "clears the selection of machines" })`Clear`}
               </Button>
             </span>
@@ -898,7 +898,7 @@ function FleetCanvas({
           {sources.length === 0 ? null : source !== undefined ? (
             <SharedTooltipTrigger
               render={
-                <Button size="xs" variant="outline" onClick={() => onLinkSeveral(source.id)}>
+                <Button size="sm" variant="outline" onClick={() => onLinkSeveral(source.id)}>
                   {gt`Link several…`}
                 </Button>
               }
@@ -910,7 +910,7 @@ function FleetCanvas({
                 render={
                   <MenuTrigger
                     render={
-                      <Button size="xs" variant="outline">
+                      <Button size="sm" variant="outline">
                         {gt`Link several…`}
                       </Button>
                     }
@@ -932,21 +932,21 @@ function FleetCanvas({
           <Popover>
             <PopoverTrigger
               render={
-                <Button size="icon-xs" variant="ghost" aria-label={gt`How to use the map`}>
+                <Button size="icon-sm" variant="ghost" aria-label={gt`How to use the map`}>
                   <CircleHelpIcon />
                 </Button>
               }
             />
             <PopoverPopup align="end" width="sm" padding="compact">
               <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
-                <li>{gt`Select a machine to manage it.`}</li>
+                <li>{gt`Select a workstation to manage it.`}</li>
                 {sources.length === 0 ? null : (
                   <>
-                    <li>{gt`Drag a plus onto a machine to link them.`}</li>
+                    <li>{gt`Drag a plus onto a workstation to link them.`}</li>
                     <li>{selectSeveral}</li>
                   </>
                 )}
-                <li>{gt`A link reaches one machine and stops there.`}</li>
+                <li>{gt`A link reaches one workstation and stops there.`}</li>
               </ul>
             </PopoverPopup>
           </Popover>
@@ -964,7 +964,7 @@ function FleetCanvas({
         ref={setCanvas}
         data-dragging={dragging || undefined}
         data-glide={glide || undefined}
-        className="relative min-h-45 cursor-grab touch-none overflow-clip bg-background/50 select-none data-dragging:cursor-grabbing data-glide:transition-[height,background-size,background-position] data-glide:duration-200 data-glide:ease-out motion-reduce:transition-none"
+        className="relative min-h-45 cursor-grab touch-none overflow-clip rounded-lg bg-background select-none data-dragging:cursor-grabbing data-glide:transition-[height,background-size,background-position] data-glide:duration-200 data-glide:ease-out motion-reduce:transition-none"
         style={
           view === null || size === null
             ? undefined
@@ -1010,11 +1010,11 @@ function FleetCanvas({
         )}
       </div>
       {/* Below the canvas, not over it: nothing on the map can end up under the controls. */}
-      <div className="flex items-center justify-between gap-3 bg-background/50 px-3 py-1">
+      <div className="flex items-center justify-between gap-3 px-3 py-1">
         <FleetLegend twoWay={fleetTwoWayLinks(graph).size > 0} />
-        <div className="flex shrink-0 items-center gap-1 rounded-lg border border-border/60 bg-popover/90 p-0.5 shadow-xs/5">
+        <div className="flex shrink-0 items-center gap-1">
           <Button
-            size="icon-xs"
+            size="icon-sm"
             variant="ghost"
             aria-label={gt`Zoom out`}
             onClick={() => zoom(0.8)}
@@ -1022,7 +1022,7 @@ function FleetCanvas({
             <MinusIcon />
           </Button>
           <Button
-            size="icon-xs"
+            size="icon-sm"
             variant="ghost"
             aria-label={gt`Zoom in`}
             onClick={() => zoom(1.25)}
@@ -1030,7 +1030,7 @@ function FleetCanvas({
             <PlusIcon />
           </Button>
           <Button
-            size="icon-xs"
+            size="icon-sm"
             variant="ghost"
             aria-label={gt`Fit the map to view`}
             disabled={held === null}
@@ -1060,7 +1060,7 @@ function FleetLegend({ twoWay }: { readonly twoWay: boolean }) {
   return (
     <ul
       aria-label={gt`How to read the lines`}
-      className="flex min-w-0 items-center gap-x-3 overflow-clip text-2xs whitespace-nowrap text-muted-foreground"
+      className="flex min-w-0 items-center gap-x-3 overflow-clip text-xs whitespace-nowrap text-muted-foreground"
     >
       <li className="flex items-center gap-1.5">
         {sample("in-use")}
@@ -1191,10 +1191,7 @@ function CodeOnlyNotice({
   const machines = dropped.machineIds.flatMap((id) => byId.get(id) ?? []);
   if (source === undefined || machines.length === 0) return null;
   return (
-    <div
-      role="status"
-      className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border/60 bg-background/50 px-3 py-2 text-xs"
-    >
+    <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2 text-xs">
       <p className="min-w-0 flex-1 basis-64 text-muted-foreground">
         {needsCodeText(machines.length, gt)}
       </p>
@@ -1202,7 +1199,7 @@ function CodeOnlyNotice({
       <Menu>
         <MenuTrigger
           render={
-            <Button size="xs" variant="outline">
+            <Button size="sm" variant="outline">
               {gt`Link one with a code…`}
             </Button>
           }
@@ -1215,7 +1212,7 @@ function CodeOnlyNotice({
           ))}
         </MenuPopup>
       </Menu>
-      <Button size="icon-xs" variant="ghost" aria-label={gt`Dismiss`} onClick={onDismiss}>
+      <Button size="icon-sm" variant="ghost" aria-label={gt`Dismiss`} onClick={onDismiss}>
         <XIcon />
       </Button>
     </div>
@@ -1226,8 +1223,8 @@ const needsCodeText = (count: number, gt: GT) =>
   gt`${plural(
     { count },
     {
-      one: part`${n} machine needs a pairing code`,
-      other: part`${n} machines each need a pairing code`,
+      one: part`${n} workstation needs a pairing code`,
+      other: part`${n} workstations each need a pairing code`,
     },
   )}`;
 
@@ -1238,8 +1235,8 @@ function actionText(action: FleetLinkAction | null, target: string, gt: GT): str
     return gt`${plural(
       { count: action.environmentIds.length },
       {
-        one: part`Link to ${n} machine`,
-        other: part`Link to ${n} machines`,
+        one: part`Link to ${n} workstation`,
+        other: part`Link to ${n} workstations`,
       },
     )}`;
   }
@@ -1270,8 +1267,8 @@ function foldGroupLabel(group: FleetFoldGroup, gt: GT): string {
 
 const COLUMN_TITLES = (gt: GT): Record<FleetColumn, string> => ({
   client: gt`This app`,
-  environments: gt`Environments`,
-  targets: gt`Linked machines`,
+  environments: gt`Workstations`,
+  targets: gt`Linked workstations`,
 });
 
 interface LinkDrag {
@@ -1349,7 +1346,7 @@ const FleetScene = memo(function FleetScene({
   const fadeName = (dimmed: boolean) =>
     cn(
       "transition-colors duration-150 motion-reduce:transition-none",
-      dimmed && "border-border/50 font-normal text-muted-foreground/45",
+      dimmed && "border-border font-normal text-secondary-label",
     );
   const routeLit = (edge: FleetRouteEdge) => lit === null || lit.edges.has(edge.id);
   // Painted last, so the routes in focus lie over the ones that are not.
@@ -1515,8 +1512,8 @@ const FleetScene = memo(function FleetScene({
   return (
     <div
       role="group"
-      aria-label={gt`Map of your machines`}
-      aria-description={gt`Arrow keys move between machines. Enter opens a machine's details, with its routes and links. Space selects a machine for linking several at once. Tab from an environment reaches its link button. Plus and minus zoom, zero fits the map.`}
+      aria-label={gt`Map of your workstations`}
+      aria-description={gt`Arrow keys move between workstations. Enter opens a workstation's details, with its routes and links. Space selects a workstation for linking several at once. Tab from a workstation reaches its link button. Plus and minus zoom, zero fits the map.`}
       onKeyDown={onKeyDown}
     >
       {layout.columns.map((column) => (
@@ -1760,11 +1757,11 @@ const FleetScene = memo(function FleetScene({
             ? range
             : stack.sources.length === 1 && only !== undefined
               ? gt`${{ access: m(accessConfig[only.access].label) }}. ${{ reachable: stack.reachable }} of ${{ count }} reachable`
-              : gt`${{ reachable: stack.reachable }} of ${{ count }} reachable, from ${{ sources: stack.sources.length }} environments`;
+              : gt`${{ reachable: stack.reachable }} of ${{ count }} reachable, from ${{ sources: stack.sources.length }} workstations`;
         const spoken =
           group !== null
-            ? gt`${{ group }}: ${{ count }} environments with no links, ${{ range }}`
-            : gt`${{ range }}, ${{ count }} machines linked from ${{
+            ? gt`${{ group }}: ${{ count }} workstations with no links, ${{ range }}`
+            : gt`${{ range }}, ${{ count }} workstations linked from ${{
                 sources: stack.sources
                   .map((source) => nodeById.get(source.sourceId)?.label ?? "")
                   .join(", "),
@@ -1798,10 +1795,7 @@ const FleetScene = memo(function FleetScene({
               <div
                 aria-hidden
                 style={{ left: tray.x, top: tray.y, width: tray.width, height: tray.height }}
-                className={cn(
-                  "absolute rounded-xl border border-border/70 bg-foreground/3",
-                  APPEAR,
-                )}
+                className={cn("absolute rounded-xl bg-muted", APPEAR)}
               />
             )}
             <button
@@ -1838,8 +1832,8 @@ const FleetScene = memo(function FleetScene({
                       {gt`${plural(
                         { machines: count },
                         {
-                          one: part`${n} machine`,
-                          other: part`${n} machines`,
+                          one: part`${n} workstation`,
+                          other: part`${n} workstations`,
                         },
                       )}`}
                     </span>
@@ -1880,10 +1874,10 @@ const FleetScene = memo(function FleetScene({
               tabIndex={stack.id === tabStop ? 0 : -1}
               aria-label={
                 stack.expanded
-                  ? gt`Collapse these machines`
+                  ? gt`Collapse these workstations`
                   : hidden > 0
-                    ? gt`Show the first ${{ shown: stack.shownIds.length }} machines on the map`
-                    : gt`Show each machine on the map`
+                    ? gt`Show the first ${{ shown: stack.shownIds.length }} workstations on the map`
+                    : gt`Show each workstation on the map`
               }
               aria-expanded={stack.expanded}
               style={{
@@ -2085,7 +2079,7 @@ const FleetScene = memo(function FleetScene({
             >
               <span
                 className={cn(
-                  "relative flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-foreground/80 forced-colors:border",
+                  "relative flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-foreground forced-colors:border",
                   dimmed && "opacity-60",
                 )}
               >
@@ -2121,7 +2115,7 @@ const FleetScene = memo(function FleetScene({
                 type="button"
                 data-fleet-item=""
                 tabIndex={node.id === tabStop ? 0 : -1}
-                aria-label={gt`Link ${{ label: node.label }} to another machine`}
+                aria-label={gt`Link ${{ label: node.label }} to another workstation`}
                 style={{ left: handle.x - 9, top: handle.y - 9 }}
                 onFocus={(event) => {
                   // Its own bounds: it straddles the card's edge, so the card can be in view
@@ -2167,7 +2161,7 @@ const FleetScene = memo(function FleetScene({
         <DragHint x={linkDrag.x} y={linkDrag.y}>
           {dragOver !== null
             ? actionText(dragAction(dragOver), nodeById.get(dragOver)?.label ?? "", gt)
-            : gt`Drop on a machine to link`}
+            : gt`Drop on a workstation to link`}
         </DragHint>
       ) : null}
     </div>

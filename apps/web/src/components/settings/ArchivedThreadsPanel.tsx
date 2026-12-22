@@ -2,9 +2,8 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { ContextMenuSource } from "@t3tools/contracts";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { m as resolveMessage } from "~/i18n/messages";
-import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
-import { Spinner } from "~/components/ui/spinner";
-import { ArchiveIcon, ArchiveX, Trash2Icon } from "lucide-react";
+import { settingsScopeEnvironmentLabel, settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
+import { ArchiveX, Trash2Icon } from "lucide-react";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { presentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
@@ -17,14 +16,16 @@ import { useSettingsScope } from "./SettingsScopeContext";
 import { useThreadActions } from "../../hooks/useThreadActions";
 import { readLocalApi } from "../../localApi";
 import { useArchivedThreadSnapshots } from "../../lib/archivedThreadsState";
-import { RelativeTime } from "../RelativeTime";
+import { useRelativeTimeState } from "../../hooks/useRelativeTimeState";
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
+import { SettingsEmpty } from "./SettingsEmpty";
+import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
+import { SettingsListRow } from "./SettingsListRow";
 import { useSearchableSetting } from "./settingsSearch";
 import { ProjectFavicon } from "../ProjectFavicon";
 
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, useGT, useMessages } from "gt-react";
 import { type ReactNode, useRef, useState } from "react";
 import { observeIntersection } from "~/lib/observeIntersection";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -34,21 +35,21 @@ const ARCHIVE_ACTIONS = [
     action: "unarchive",
     label: msg("Unarchive"),
     threadLabel: ({ title }: { title: string }) => msg`Unarchive ${{ title }}`,
-    failureTitle: msg("Failed to unarchive thread"),
+    failureTitle: msg("Could not unarchive the thread"),
     Icon: ArchiveX,
   },
   {
     action: "delete",
     label: msg({ context: "verb, deletes a thread" })`Delete`,
     threadLabel: ({ title }: { title: string }) => msg`Delete ${{ title }}`,
-    failureTitle: msg("Failed to delete thread"),
+    failureTitle: msg("Could not delete the thread"),
     Icon: Trash2Icon,
   },
 ] as const;
 type ArchiveAction = (typeof ARCHIVE_ACTIONS)[number]["action"];
 
 const ARCHIVED_ROW_CHUNK_SIZE = 50;
-const ESTIMATED_ARCHIVED_ROW_PX = 67;
+const ESTIMATED_ARCHIVED_ROW_PX = 52;
 
 // Thousands of archived threads would mount at once, so each chunk of rows mounts only near the
 // visible part of the settings scroller and otherwise keeps its last measured height.
@@ -76,12 +77,18 @@ function ArchivedThreadChunk(props: {
           { root: node.closest("[data-settings-page-scroll]"), rootMargin: "1200px 0px" },
         );
       }}
-      className="*:not-first:border-t *:not-first:border-border/50"
       style={view.near ? undefined : { height: view.rowHeight * rowCount }}
     >
       {view.near ? props.renderRows() : null}
     </div>
   );
+}
+
+// Plain text, because gt-react mistakes any component named RelativeTime inside <T> for its own.
+function ArchivedAt({ timestamp }: { readonly timestamp: string }) {
+  const gt = useGT();
+  const relative = useRelativeTimeState(timestamp);
+  return relative.status === "relative" ? gt`Archived ${{ time: relative.label }}` : null;
 }
 
 export function ArchivedThreadsPanel() {
@@ -94,10 +101,20 @@ export function ArchivedThreadsPanel() {
   const [pendingKeys, setPendingKeys] = useState<ReadonlySet<string>>(() => new Set());
   const {
     snapshots: archivedSnapshots,
-    error: archiveError,
-    isLoading: isLoadingArchive,
+    isLoading: isWaitingForArchive,
     refresh: refreshArchivedThreads,
   } = useArchivedThreadSnapshots(scope.environmentIds);
+
+  const loadedIds = new Set(archivedSnapshots.map(({ environmentId }) => environmentId));
+  const missing = environments.filter(
+    ({ environmentId }) =>
+      scope.environmentIds.includes(environmentId) && !loadedIds.has(environmentId),
+  );
+  const offline = missing.filter(({ connection }) => connection.phase !== "connected");
+  const unloaded = missing.filter(({ connection }) => connection.phase === "connected");
+  const isLoadingArchive = isWaitingForArchive && unloaded.length > 0;
+  const environmentNames = (list: typeof missing) =>
+    list.map((environment) => settingsScopeEnvironmentLabel(environment, environments)).join(", ");
 
   const { groups: archivedGroups, hasMultipleEnvironments } = (() => {
     const selectedProjectKeys =
@@ -264,9 +281,8 @@ export function ArchivedThreadsPanel() {
   const renderRow = (thread: ArchivedThread) => {
     const threadKey = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
     return (
-      <SettingsRow
+      <SettingsListRow
         key={`${thread.environmentId}:${thread.id}`}
-        className="rounded-none"
         onContextMenu={(event) => {
           event.preventDefault();
           void handleContextMenu(
@@ -276,39 +292,32 @@ export function ArchivedThreadsPanel() {
           );
         }}
         title={thread.title}
-        description={
-          <span className={hasMultipleEnvironments ? "block truncate" : undefined}>
+        subtitle={
+          <>
             {hasMultipleEnvironments ? `${thread.environmentLabel} · ` : null}
-            <T>
-              Archived <RelativeTime timestamp={thread.archivedAt ?? thread.createdAt} />
-              {" \u00b7 Created "}
-              <RelativeTime timestamp={thread.createdAt} />
-            </T>
-          </span>
+            <ArchivedAt timestamp={thread.archivedAt ?? thread.createdAt} />
+          </>
         }
-        control={
-          <div className="flex shrink-0 items-center gap-2">
-            {ARCHIVE_ACTIONS.map(({ action, label, threadLabel, Icon }) => (
-              <SharedTooltipTrigger
-                key={action}
-                render={
-                  <Button
-                    type="button"
-                    variant={action === "delete" ? "destructive-outline" : "outline"}
-                    size="icon-sm"
-                    aria-label={m(threadLabel({ title: thread.title }))}
-                    disabled={pendingKeys.has(threadKey)}
-                    onClick={() => void handleThreadAction(action, thread)}
-                  />
-                }
-                label={m(label)}
-              >
-                <Icon className="size-3.5" />
-              </SharedTooltipTrigger>
-            ))}
-          </div>
-        }
-      />
+      >
+        {ARCHIVE_ACTIONS.map(({ action, label, threadLabel, Icon }) => (
+          <SharedTooltipTrigger
+            key={action}
+            render={
+              <Button
+                type="button"
+                variant="ghost-muted"
+                size="icon-sm"
+                aria-label={m(threadLabel({ title: thread.title }))}
+                disabled={pendingKeys.has(threadKey)}
+                onClick={() => void handleThreadAction(action, thread)}
+              />
+            }
+            label={m(label)}
+          >
+            <Icon />
+          </SharedTooltipTrigger>
+        ))}
+      </SettingsListRow>
     );
   };
 
@@ -318,28 +327,20 @@ export function ArchivedThreadsPanel() {
         <SettingsSection
           id={isLoadingArchive ? undefined : searchableSetting("archive").id}
           title={searchableSetting("archive").title}
+          hideTitle
         >
-          <SettingsRow
-            title={
-              <span className="inline-flex items-center gap-2">
-                {isLoadingArchive ? (
-                  <Spinner size="sm" tone="muted" />
-                ) : (
-                  <ArchiveIcon className="size-3.5 text-muted-foreground" />
-                )}
-                {isLoadingArchive
-                  ? gt`Loading archived threads`
-                  : archiveError
-                    ? gt`Could not load archived threads`
-                    : gt`No archived threads`}
-              </span>
-            }
-            description={
-              isLoadingArchive
-                ? gt`Checking connected environments.`
-                : (archiveError ?? gt`Archived threads will appear here.`)
-            }
-          />
+          {isLoadingArchive ? (
+            <SettingsEmpty role="status" title={gt`Loading archived threads`} />
+          ) : loadedIds.size === 0 && unloaded.length > 0 ? (
+            <SettingsEmpty title={gt`Could not load archived threads`} />
+          ) : loadedIds.size === 0 && offline.length > 0 ? (
+            <SettingsEmpty title={gt`No workstation is connected`} />
+          ) : (
+            <SettingsEmpty
+              title={gt`No archived threads`}
+              description={gt`Archive a thread to take it out of the sidebar without deleting it.`}
+            />
+          )}
         </SettingsSection>
       ) : (
         archivedGroups.map(({ key, project, title, firstRow, threads: projectThreads }, index) => (
@@ -367,6 +368,16 @@ export function ArchivedThreadsPanel() {
           </SettingsSection>
         ))
       )}
+      {loadedIds.size > 0 && !isLoadingArchive && missing.length > 0 ? (
+        <div role="status" className="grid gap-1 px-4 text-xs text-muted-foreground">
+          {offline.length > 0 ? (
+            <p>{gt`Not connected: ${{ environments: environmentNames(offline) }}`}</p>
+          ) : null}
+          {unloaded.length > 0 ? (
+            <p>{gt`Could not load archived threads: ${{ environments: environmentNames(unloaded) }}`}</p>
+          ) : null}
+        </div>
+      ) : null}
     </SettingsPageContainer>
   );
 }

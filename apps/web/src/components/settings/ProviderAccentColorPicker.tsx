@@ -126,7 +126,7 @@ function ProviderCustomColorPicker(props: {
           <Button
             type="button"
             size="icon-sm"
-            variant="ghost-muted"
+            variant="outline"
             style={normalized ? { backgroundColor: normalized } : undefined}
             aria-label={
               normalized

@@ -138,6 +138,7 @@ import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { buildSidebarProjectSnapshots } from "../../sidebarProjectGrouping";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 import { ProjectsSettings } from "./ProjectsSettings";
+import { SettingsPageFrame } from "./SettingsPageHeader";
 import { SettingsScopeProvider } from "./SettingsScopeContext";
 import { validateSettingsScopeSearch, type SettingsScopeSearch } from "./settingsScope";
 import { retainSettingsScope, validateSettingsRouteSearch } from "./settingsScopeNavigation";
@@ -280,7 +281,9 @@ async function mountSettings(search: SettingsScopeSearch) {
         search={route.useSearch()}
         onChange={(next) => void router.navigate({ to: "/settings/projects", search: () => next })}
       >
-        <ProjectsSettings />
+        <SettingsPageFrame pathname="/settings/projects">
+          <ProjectsSettings />
+        </SettingsPageFrame>
       </SettingsScopeProvider>
     ),
   });
@@ -546,6 +549,16 @@ describe("project settings scope", () => {
         machine: primaryId,
       }),
     );
+  });
+
+  it("puts focus back on the project after Back from its page", async () => {
+    setup();
+    await using screen = await mountSettings({});
+    const project = page.getByRole("button", { name: /^Shared repo/ }).first();
+    await userEvent.click(project);
+    await userEvent.click(page.getByRole("button", { name: "Back" }).first());
+    await expect.element(project).toHaveFocus();
+    expect(screen.router.state.location.search).toEqual({});
   });
 
   it("reaches each checkout on one environment and returns to all of them", async () => {

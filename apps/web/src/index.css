@@ -940,7 +940,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   [data-settings-page-scroll] div.settings-search-target-pulse,
   [data-settings-page-scroll] section.settings-search-target-pulse > div:first-child {
     animation: settings-search-target-pulse 650ms ease-in-out 2;
-    border-radius: 0.75rem;
+    border-radius: 0.5rem;
   }
 
   /* The pulse is the destination indicator; without it (reduced motion), the
@@ -1207,14 +1207,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     --sidebar-row-selected: --alpha(var(--color-white) / 9%);
     --code-background: #18191c;
   }
-}
-
-/* Sections in the provider detail pane sit flat in its card instead of nesting cards inside
-   it. Headings and row dividers still separate them. */
-[data-provider-detail] [data-slot="settings-group"] {
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
 }
 
 /* Theme files are expressed in app color roles and mapped to the existing

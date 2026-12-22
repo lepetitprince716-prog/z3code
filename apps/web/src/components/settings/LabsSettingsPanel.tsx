@@ -10,10 +10,12 @@ import { useSettingsScope } from "./SettingsScopeContext";
 /** Features still settling in. */
 export function LabsSettingsPanel() {
   const gt = useGT();
+  const { boringSidebarEnabled } = useScopedSettings();
   return (
     <SettingsPageContainer>
-      <SettingsSection id="beta" title={gt`Beta`}>
+      <SettingsSection id="beta" title={gt`Labs`} hideTitle>
         <BoringSidebarRow />
+        {boringSidebarEnabled ? <BoringSidebarMultilineRow /> : null}
         <ThreadGroupsRow />
         <PromptSuggestionsRow />
         <FastWorktreeCheckoutRow />
@@ -31,21 +33,15 @@ function BoringSidebarRow() {
     <SettingsRow
       {...searchableSetting("boring-sidebar")}
       devicePreference
-      description={gt`Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.`}
+      description={gt`One folder for each project. Pinned threads stay on top, snoozed and settled ones below.`}
       control={
         <Switch
           checked={settings.boringSidebarEnabled}
           onCheckedChange={(checked) => updateSettings({ boringSidebarEnabled: Boolean(checked) })}
-          aria-label={gt`Boring sidebar (group by project)`}
+          aria-label={gt`Group the sidebar by project`}
         />
       }
-    >
-      {settings.boringSidebarEnabled ? (
-        <div className="mt-2 mb-2 border-l-2 border-border/60 ps-3">
-          <BoringSidebarMultilineRow />
-        </div>
-      ) : null}
-    </SettingsRow>
+    />
   );
 }
 
@@ -59,7 +55,7 @@ function ThreadGroupsRow() {
       serverScoped
       {...searchableSetting("thread-groups")}
       settingKeys={["threadGroupsEnabled"]}
-      description={gt`Keep this machine's related threads together in the sidebar, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. While off, its threads keep their groups but nothing shows them.`}
+      description={gt`Keeps related threads together in the sidebar, across projects and workstations. Agents can change the groups too. Turn it on for each workstation.`}
       control={
         <ScopedSwitch
           settingKeys={["threadGroupsEnabled"]}
@@ -81,8 +77,7 @@ function BoringSidebarMultilineRow() {
     <SettingsRow
       {...searchableSetting("boring-sidebar-multiline")}
       devicePreference
-      className="px-0 py-2 sm:px-0"
-      description={gt`Show folder threads on two lines: the title, then the items you place on the sidebar thread card in Appearance.`}
+      description={gt`The second line shows what you chose for sidebar threads in Appearance.`}
       control={
         <Switch
           checked={settings.boringSidebarMultilineRows}
@@ -106,7 +101,7 @@ function PromptSuggestionsRow() {
       serverScoped
       {...searchableSetting("prompt-suggestions-beta")}
       settingKeys={["promptSuggestionsEnabled"]}
-      description={gt`Show a predicted next message in the empty composer after a Claude or Codex turn. Tab uses it. Each is an extra cached request on your plan. Needs Codex 0.165+. Claude threads update on restart.`}
+      description={gt`After Claude or Codex replies, the empty composer suggests a message. Tab uses it. Each one costs a small request on your plan. Needs Codex 0.165 or newer.`}
       control={
         <ScopedSwitch
           settingKeys={["promptSuggestionsEnabled"]}
@@ -121,7 +116,7 @@ function PromptSuggestionsRow() {
   );
 }
 
-/** Shows only when every machine in scope is a Mac, since only macOS servers honor it. */
+/** Shows only when every workstation in scope is a Mac, since only macOS servers honor it. */
 function FastWorktreeCheckoutRow() {
   const searchableSetting = useSearchableSetting();
   const { scope, connectedEnvironments } = useSettingsScope();
@@ -143,7 +138,7 @@ function FastWorktreeCheckoutRow() {
       serverScoped
       {...searchableSetting("worktree-fast-checkout")}
       settingKeys={["fastWorktreeCheckout"]}
-      description={gt`On a Mac, clone new worktrees from a checkout cached in the z3code home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.`}
+      description={gt`Copies new worktrees from a cache instead of writing every file. Turning it off deletes the cache.`}
       control={
         <ScopedSwitch
           settingKeys={["fastWorktreeCheckout"]}
@@ -156,4 +151,4 @@ function FastWorktreeCheckoutRow() {
   );
 }
 
-/** Shows only when every machine in scope honors it; older servers drop the setting. */
+/** Shows only when every workstation in scope honors it; older servers drop the setting. */

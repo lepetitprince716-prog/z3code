@@ -44,7 +44,7 @@ const BACKGROUND_ACTIVITY_PROFILE_LABELS: Record<string, string | Msg> = {
   balanced: msg("Balanced"),
   performance: msg("Performance"),
   "battery-saver": msg("Battery saver"),
-  custom: msg({ context: "background activity power profile" })`Advanced`,
+  custom: msg({ context: "background activity power profile" })`Custom`,
 };
 
 function formatValue(
@@ -437,7 +437,7 @@ export function SettingInheritance({
                     {chain}
                     {hasMultipleEnvironments ? (
                       <p className="px-2 pt-1.5 text-xs text-muted-foreground">
-                        <T>Same on all machines</T>
+                        <T>Same on all workstations</T>
                       </p>
                     ) : null}
                   </>

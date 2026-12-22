@@ -5,7 +5,7 @@ Open the server in a browser while your agents run on the workstation. The host 
 ## Add a workstation to z3connect
 
 1. Start the other server with `z3code serve --lan` on a trusted network. By default, the server accepts connections only from its own machine.
-2. On that workstation, open **Settings → Workstations**. Under **Pair with this workstation**, select **Create link**. You can also run `z3code pair`.
+2. On that workstation, open **Settings → Sharing & access** and select **Create link**. **Standard** gives the other device the access you have, and **Read only** lets it look. You can also run `z3code pair`.
 3. On the machine you want to work from, open **Settings → Workstations → Add workstation**. Paste the link and choose a name. The address in the link must be reachable from your browser.
 4. Leave **Send tasks from here** checked to let agents on this machine propose work for the other one. Uncheck it if you only want to browse and manage its threads yourself.
 

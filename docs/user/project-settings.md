@@ -4,7 +4,7 @@ z3code separates **device preferences** (saved locally per browser/device, like 
 
 ## Scope and inheritance
 
-Use the **Applying settings for …** selector at the top of Settings to choose the workstation or project you are editing:
+A page that can differ between projects or workstations has a menu for each in its header. Choose what you are editing there:
 
 - **All environments**: Bulk-edits every currently connected environment (offline environments keep their values). Controls show **Mixed** where environments disagree.
 - **Project scope**: Creates a project override for that setting without changing environment defaults. Settings that cannot be overridden appear read-only.

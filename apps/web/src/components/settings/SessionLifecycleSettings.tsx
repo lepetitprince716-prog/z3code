@@ -47,12 +47,14 @@ import {
 
 function SessionLimit({
   label,
+  unit,
   value,
   max,
   disabled,
   commit,
 }: {
   readonly label: string;
+  readonly unit?: string;
   readonly value: number;
   readonly max: number;
   readonly disabled: boolean;
@@ -66,6 +68,7 @@ function SessionLimit({
       min={1}
       max={max}
       size="sm"
+      className="w-auto"
       disabled={disabled}
       onValueCommitted={(next) => {
         if (next !== null && next !== value) commit(Math.round(next));
@@ -79,6 +82,11 @@ function SessionLimit({
           className="w-auto grow-0 text-right"
           onKeyDown={commitNumberFieldOnEnter}
         />
+        {unit ? (
+          <span aria-hidden="true" className="self-center pe-2 text-xs text-muted-foreground">
+            {unit}
+          </span>
+        ) : null}
         <NumberFieldIncrement aria-label={gt`Increase ${{ label }}`} />
       </NumberFieldGroup>
     </NumberField>
@@ -99,9 +107,11 @@ function SessionTitle({
 function FreeMemoryButton({
   environmentId,
   label,
+  showWorkstation,
 }: {
   environmentId: EnvironmentId;
   label: string;
+  showWorkstation: boolean;
 }) {
   const gt = useGT();
   const [plan, setPlan] = useState<FreeMemoryPlan | null>(null);
@@ -143,10 +153,14 @@ function FreeMemoryButton({
   const empty = !plan || (plan.sessions.length === 0 && plan.orphans.length === 0);
   return (
     <>
-      <Button size="xs" variant="outline" disabled={busy} onClick={() => void showPlan()}>
-        <T>
-          Free memory on <Var>{label}</Var>
-        </T>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={busy}
+        aria-label={gt`Free memory on ${{ label }}`}
+        onClick={() => void showPlan()}
+      >
+        {showWorkstation ? label : <T context="button, opens a list to confirm">Free memory…</T>}
       </Button>
       <AlertDialog
         open={plan !== null}
@@ -163,8 +177,8 @@ function FreeMemoryButton({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {empty
-                ? gt`No sessions or orphan processes are eligible right now.`
-                : gt`These sessions will hibernate and their servers and background commands will stop. A new message resumes a session. Jobs keep running.`}
+                ? gt`Nothing can be stopped right now.`
+                : gt`These agents stop, with their servers and background commands. A new message starts them again. Jobs keep running.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {!empty && plan ? (
@@ -224,10 +238,11 @@ export function SessionLifecycleSettings() {
         serverScoped
         settingKeys={["sessionLifecycle"]}
         {...setting("session-hibernate")}
-        description={gt`Minutes to keep an idle agent running. Hibernation stops its processes, including servers. Active, pinned and waiting threads are protected.`}
+        description={gt`Stops an idle agent and the servers it started. Pinned threads and threads waiting for you are left alone.`}
         control={
           <SessionLimit
             label={gt`Idle minutes`}
+            unit={gt({ context: "unit after a number of minutes" })`min`}
             value={hibernateAfterIdleMinutes}
             max={43200}
             disabled={!writable}
@@ -239,7 +254,7 @@ export function SessionLifecycleSettings() {
         serverScoped
         settingKeys={["sessionLifecycle"]}
         {...setting("warm-session-limit")}
-        description={gt`Above this limit, hibernate the oldest sessions idle for at least 30 minutes. Sessions with servers or background work stay warm.`}
+        description={gt`Above the limit, agents idle for 30 minutes stop, longest idle first. Agents with servers or background work keep running.`}
         control={
           <div className="flex items-center gap-2">
             {warmSessionLimit !== null ? (
@@ -270,7 +285,7 @@ export function SessionLifecycleSettings() {
         serverScoped
         settingKeys={["sessionLifecycle"]}
         {...setting("session-memory-pressure")}
-        description={gt`Use the same 30-minute rule when the workstation runs low on memory, even without a session limit.`}
+        description={gt`The same rule when the workstation runs low on memory.`}
         control={
           <Switch
             aria-label={gt`Hibernate under memory pressure`}
@@ -284,11 +299,16 @@ export function SessionLifecycleSettings() {
       />
       <SettingsRow
         {...setting("free-memory-now")}
-        description={gt`Review sessions idle for at least 30 minutes and any orphan processes before stopping them. Jobs keep running.`}
+        description={gt`Stops agents idle for 30 minutes and leftover processes. You see the list first.`}
         control={
           <div className="flex flex-wrap justify-end gap-2">
             {targets.map(({ environmentId, label }) => (
-              <FreeMemoryButton key={environmentId} environmentId={environmentId} label={label} />
+              <FreeMemoryButton
+                key={environmentId}
+                environmentId={environmentId}
+                label={label}
+                showWorkstation={targets.length > 1}
+              />
             ))}
           </div>
         }

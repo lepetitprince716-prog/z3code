@@ -128,15 +128,12 @@ function InstanceSessionManagement(
   const deleteSession = useAtomCommand(serverEnvironment.deleteAcpRegistrySession, {
     reportFailure: false,
   });
-  const canList = props.provider.nativeSessions?.canList === true;
   const canImport =
     props.provider.nativeSessions?.canLoad === true ||
     props.provider.nativeSessions?.canResume === true;
   const canDelete = props.provider.nativeSessions?.canDelete === true;
   const projectOperationPending =
     loading || importingSessionId !== null || deletingSessionId !== null;
-
-  if (!canList) return null;
 
   const loadSessions = async (cursor?: string) => {
     const generation = projectGeneration.current;
@@ -260,18 +257,15 @@ function InstanceSessionManagement(
   };
 
   return (
-    <div className="grid gap-3">
+    <>
       <SettingsRow
-        title={gt`Native sessions`}
-        description={gt`Resume agent-owned conversations as z3code threads.`}
-        status={
-          canList && props.projects.length === 0
-            ? gt`Add a project before importing sessions.`
-            : undefined
-        }
+        title={gt`Conversations in this agent`}
+        description={gt`Import one to go on with it as a z3code thread.`}
+        status={props.projects.length === 0 ? gt`Add a project first.` : undefined}
+        wide
         control={
           <div className="flex flex-wrap items-center gap-2">
-            {canList && props.projects.length > 0 ? (
+            {props.projects.length > 0 ? (
               <>
                 <Select
                   value={projectId ?? ""}
@@ -283,7 +277,7 @@ function InstanceSessionManagement(
                 >
                   <SelectTrigger
                     aria-label={gt`Project for ACP sessions`}
-                    className="w-40"
+                    className="w-40 sm:w-48"
                     size="sm"
                   >
                     <SelectValue>
@@ -312,27 +306,27 @@ function InstanceSessionManagement(
           </div>
         }
       >
-        {canList && (sessions.length > 0 || nextCursor !== null) ? (
+        {sessions.length > 0 || nextCursor !== null ? (
           <>
             {sessions.length > 0 ? (
-              <div className="divide-y divide-border/60 border-y border-border/60">
+              <div className="mt-2">
                 {sessions.map((session) => (
                   <div
                     key={session.sessionId}
-                    className="flex min-w-0 items-center justify-between gap-3 py-2"
+                    className="flex min-h-11 min-w-0 items-center justify-between gap-3 py-1"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-xs text-foreground">
+                      <p className="truncate text-sm text-foreground">
                         {session.title ?? session.sessionId}
                       </p>
-                      <code className="block truncate text-3xs text-muted-foreground">
+                      <code className="block truncate text-xs text-muted-foreground">
                         {session.sessionId}
                       </code>
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
                       <Button
                         type="button"
-                        size="xs"
+                        size="sm"
                         variant="ghost-muted"
                         disabled={
                           !canOperate ||
@@ -351,7 +345,7 @@ function InstanceSessionManagement(
                       {canDelete ? (
                         <Button
                           type="button"
-                          size="xs"
+                          size="sm"
                           variant="ghost-muted"
                           disabled={
                             !canOperate ||
@@ -374,7 +368,7 @@ function InstanceSessionManagement(
             {nextCursor !== null ? (
               <Button
                 type="button"
-                size="xs"
+                size="sm"
                 variant="ghost-muted"
                 className="w-fit"
                 disabled={!canRead || loading}
@@ -386,6 +380,6 @@ function InstanceSessionManagement(
           </>
         ) : null}
       </SettingsRow>
-    </div>
+    </>
   );
 }

@@ -3688,7 +3688,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       {(item: (typeof projectScopeItems)[number]) => {
                         if (item.value === ADD_PROJECT_SCOPE_ITEM_VALUE) {
                           return (
-                            <ComboboxItem key={item.value} hideIndicator value={item}>
+                            <ComboboxItem key={item.value} value={item}>
                               <FolderPlusIcon className="size-4 shrink-0" />
                               <span className="min-w-0 truncate text-sm">{item.label}</span>
                               {/* Keeps "Add project" as tall as the project rows. */}
@@ -3703,7 +3703,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         return (
                           <ComboboxItem
                             key={item.value}
-                            hideIndicator
                             value={item}
                             aria-selected={isSelected}
                             // The icon badge marks selection; Base UI's single value would shade one row.

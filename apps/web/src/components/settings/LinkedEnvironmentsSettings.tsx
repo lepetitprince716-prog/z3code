@@ -50,11 +50,13 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { ITEM_ROW_CLASSNAME, ITEM_ROW_INNER_CLASSNAME } from "./itemRows";
 import { LinkAccessPicker } from "./LinkAccessPicker";
 import { LinkAddressWarning, LinkMachineSelect } from "./LinkMachineSelect";
 import { LinkSeveralEnvironmentsAction } from "./LinkSeveralEnvironments";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
+import { SettingsEmpty } from "./SettingsEmpty";
+import { SettingsFoldedText } from "./SettingsFold";
+import { SettingsListRow } from "./SettingsListRow";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { m as resolveMessage } from "../../i18n/messages";
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -128,8 +130,8 @@ function WorkstationLinkSwitch({
         title={label}
         description={
           enabled
-            ? gt`Can send and receive tasks over links you create. Switching off lets running tasks finish.`
-            : gt`Only browser access. Enable links here and on the other workstation to delegate tasks.`
+            ? gt`Sends and receives tasks over the links you create.`
+            : gt`Turn on here and on the other workstation to send tasks between them.`
         }
         control={
           <Switch
@@ -148,7 +150,7 @@ function WorkstationLinkSwitch({
       {enabled && settings ? (
         <SettingsRow
           title={gt`Dispatch without asking from ${{ workstation: label }}`}
-          description={gt`Send tasks to all linked workstations without a click. Only the link access level and the agent’s permission mode limit what it can do.`}
+          description={gt`The link's access and the agent's own permission mode still limit what it can do.`}
           control={
             <Switch
               aria-label={gt`Dispatch without asking from ${{ workstation: label }}`}
@@ -217,14 +219,15 @@ export function LinkedEnvironmentsSettings({
       }
     >
       {links.error ? (
-        <SettingsRow title={gt`Could not load linked environments`} description={links.error} />
+        <SettingsEmpty title={gt`Could not load the links`} role="alert">
+          <SettingsFoldedText summary={gt`Details`}>{links.error}</SettingsFoldedText>
+        </SettingsEmpty>
       ) : !links.data ? (
-        <SettingsRow title={gt`Loading linked environments…`} role="status" />
+        <SettingsEmpty title={gt`Loading links…`} role="status" />
       ) : links.data.links.length === 0 ? (
-        <SettingsRow
-          title={gt`No linked environments`}
-          description={gt`Create a one-way link so agents here can send tasks to another workstation.`}
-        />
+        <p className="px-3 py-3 text-sm text-muted-foreground">
+          <T>No task links yet</T>
+        </p>
       ) : (
         links.data.links.map((link) => (
           <LinkedEnvironmentRow
@@ -264,67 +267,76 @@ function LinkedEnvironmentRow({
   const canUnlink = useAtomValue(peerLinkEnvironment.unlink.permissionAtom(environmentId));
   const { busy, forget } = useForgetPeerLink(environmentId, link);
   const status = peerLinkStatusText(health, gt);
+  const [open, setOpen] = useState(false);
   return (
-    <div className={ITEM_ROW_CLASSNAME}>
-      <div className={ITEM_ROW_INNER_CLASSNAME}>
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex min-h-5 items-center gap-1.5">
-            <ConnectionStatusDot
-              tooltipText={status}
-              dotClassName={
-                health.kind === "reachable"
-                  ? health.expiresInDays === null
-                    ? "bg-success"
-                    : "bg-warning"
-                  : health.kind === "expired" || health.kind === "failing"
-                    ? "bg-destructive"
-                    : "bg-muted-foreground/30"
-              }
-              pingClassName={null}
-            />
-            <h3 className="text-sm font-medium text-foreground">{link.label}</h3>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {m(accessConfig[link.access].label)} · {status}
-            {link.urls.some((url) => url.startsWith("http://")) ? gt` · Unencrypted HTTP` : null}
-          </p>
-          <p className="truncate text-xs text-muted-foreground/80">{link.urls.join(", ")}</p>
-          {link.access !== "read-only" && !settings?.dispatchWithoutAsking ? (
-            <label className="mt-2 flex items-center gap-2 text-xs">
-              <Checkbox
-                checked={automatic.includes(link.environmentId)}
-                disabled={!canSave}
-                onCheckedChange={(checked) =>
-                  void update({
-                    environmentId,
-                    input: {
-                      patch: {
-                        dispatchWithoutAskingTo: checked
-                          ? [...automatic, link.environmentId]
-                          : automatic.filter((id) => id !== link.environmentId),
+    <SettingsListRow
+      icon={
+        <ConnectionStatusDot
+          tooltipText={status}
+          dotClassName={
+            health.kind === "reachable"
+              ? health.expiresInDays === null
+                ? "bg-success"
+                : "bg-warning"
+              : health.kind === "expired" || health.kind === "failing"
+                ? "bg-destructive"
+                : "bg-secondary-label"
+          }
+          pingClassName={null}
+        />
+      }
+      title={link.label}
+      subtitle={`${m(accessConfig[link.access].label)} · ${status}`}
+      expanded={open}
+      onOpen={() => setOpen((current) => !current)}
+      detail={
+        open ? (
+          <div className="grid gap-3 text-xs">
+            <ul className="wrap-anywhere text-muted-foreground select-text">
+              {link.urls.map((url) => (
+                <li key={url}>
+                  {url}
+                  {url.startsWith("http://") ? gt` · Unencrypted HTTP` : null}
+                </li>
+              ))}
+            </ul>
+            {link.access !== "read-only" && !settings?.dispatchWithoutAsking ? (
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={automatic.includes(link.environmentId)}
+                  disabled={!canSave}
+                  onCheckedChange={(checked) =>
+                    void update({
+                      environmentId,
+                      input: {
+                        patch: {
+                          dispatchWithoutAskingTo: checked
+                            ? [...automatic, link.environmentId]
+                            : automatic.filter((id) => id !== link.environmentId),
+                        },
                       },
-                    },
-                  })
-                }
-              />
-              {gt`Dispatch to ${{ workstation: link.label }} without asking`}
-            </label>
-          ) : null}
-        </div>
-        {canUnlink ? (
-          <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto sm:justify-end">
-            <Button
-              size="xs"
-              variant="destructive-outline"
-              disabled={busy}
-              onClick={() => void forget()}
-            >
-              {busy ? gt`Forgetting…` : gt`Forget`}
-            </Button>
+                    })
+                  }
+                />
+                {gt`Dispatch to ${{ workstation: link.label }} without asking`}
+              </label>
+            ) : null}
+            {canUnlink ? (
+              <div>
+                <Button
+                  size="sm"
+                  variant="destructive-outline"
+                  disabled={busy}
+                  onClick={() => void forget()}
+                >
+                  {busy ? gt`Forgetting…` : gt`Forget`}
+                </Button>
+              </div>
+            ) : null}
           </div>
-        ) : null}
-      </div>
-    </div>
+        ) : null
+      }
+    />
   );
 }
 
@@ -339,8 +351,8 @@ function LinkEnvironmentAction({ environmentId }: { readonly environmentId: Envi
       trigger={
         <DialogTrigger
           render={
-            <Button size="xs" variant="default">
-              <PlusIcon className="size-3" />
+            <Button size="sm" variant="outline">
+              <PlusIcon />
               {gt({ context: "verb, links an environment" })`Link`}
             </Button>
           }
@@ -447,7 +459,7 @@ export function LinkEnvironmentDialog({
     if (Result.isSuccess(minted)) return minted.success;
     setMintFailed((failed) => new Set(failed).add(targetId));
     failureToast(
-      gt`Could not link the environment`,
+      gt`Could not link the workstation`,
       linkRequestFailureMessage(minted.failure, resolveMessage),
     );
     return null;
@@ -526,7 +538,7 @@ export function LinkEnvironmentDialog({
       }
       handleOpenChange(false);
     } else if (!isAtomCommandInterrupted(result)) {
-      linkFailureToast(gt`Could not link the environment`, squashAtomCommandFailure(result));
+      linkFailureToast(gt`Could not link the workstation`, squashAtomCommandFailure(result));
     }
   };
   return (
@@ -542,9 +554,9 @@ export function LinkEnvironmentDialog({
         <DialogHeader>
           <DialogTitle>
             {source === null ? (
-              <T>Link an environment</T>
+              <T>Link a workstation</T>
             ) : machine === null ? (
-              gt`Link ${{ label: source.label }} to another machine`
+              gt`Link ${{ label: source.label }} to another workstation`
             ) : (
               gt`Link ${{ source: source.label }} to ${{ target: machine.label }}`
             )}
@@ -552,7 +564,7 @@ export function LinkEnvironmentDialog({
           <DialogDescription>
             <T>
               Agents here can then launch, message and wait on threads there. It appears under
-              Authorized clients in that environment's Sharing & access, where it can be revoked.
+              Authorized clients in that workstation's Sharing & access, where it can be revoked.
             </T>
           </DialogDescription>
         </DialogHeader>

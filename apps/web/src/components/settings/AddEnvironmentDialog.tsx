@@ -1,6 +1,8 @@
 import { ENVIRONMENT_NAME_MAX_LENGTH, type EnvironmentId } from "@t3tools/contracts";
 import { resolveRemotePairingTarget } from "@t3tools/shared/remote";
+import { ConnectionTransientError } from "@t3tools/client-runtime/connection";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import * as Schema from "effect/Schema";
 import { m } from "~/i18n/messages";
 
 import { PlusIcon } from "lucide-react";
@@ -39,9 +41,10 @@ export interface AddEnvironmentPrefill {
 import { useAtomCommand } from "../../state/use-atom-command";
 
 import { parsePairingUrlFields, parseRemotePairingFields } from "./ConnectionsSettings.logic";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { SettingsFoldedText } from "./SettingsFold";
 import { useWorkstationDirectory } from "./useWorkstationDirectory";
 
+const isConnectionTransientError = Schema.is(ConnectionTransientError);
 const pendingPairingKey = "z3connect:pair";
 interface PairingDraft {
   host: string;
@@ -50,6 +53,12 @@ interface PairingDraft {
   sendTasks: boolean;
   route: Pick<EnvironmentPresentation, "environmentId" | "label"> | null;
   prefill: AddEnvironmentPrefill | null;
+}
+
+export interface AddEnvironmentError {
+  readonly message: string;
+  /** The original failure, when `message` only says what it means. */
+  readonly detail?: string;
 }
 
 export function AddEnvironmentDialog({
@@ -65,9 +74,9 @@ export function AddEnvironmentDialog({
   /** A machine the user chose elsewhere to pair with; they supply only the pairing code. */
   readonly prefill?: AddEnvironmentPrefill | null;
   readonly routeTarget: EnvironmentPresentation | null;
-  readonly error: string | null;
+  readonly error: AddEnvironmentError | null;
   readonly onOpenChange: (open: boolean) => void;
-  readonly onErrorChange: (error: string | null) => void;
+  readonly onErrorChange: (error: AddEnvironmentError | null) => void;
   readonly onLink?: (environmentId: EnvironmentId, address: string) => Promise<boolean>;
 }) {
   const gt = useGT();
@@ -107,14 +116,7 @@ export function AddEnvironmentDialog({
     onErrorChange(null);
     const session = savedBackendSessionRef.current;
     const reportError = (message: string) => {
-      onErrorChange(message);
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: gt`Could not add backend`,
-          description: message,
-        }),
-      );
+      onErrorChange({ message });
       setIsAddingSavedBackend(false);
     };
     let fields: ReturnType<typeof parseRemotePairingFields>;
@@ -140,7 +142,7 @@ export function AddEnvironmentDialog({
       return reportError(
         error instanceof Error
           ? (thrownErrorMessage(error, m) ?? error.message)
-          : gt`Failed to add backend.`,
+          : gt`Could not add the workstation.`,
       );
     }
 
@@ -161,18 +163,29 @@ export function AddEnvironmentDialog({
       if (resumed) await directory.remove([new URL(address).origin]);
       if (!isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
-        const message =
+        const detail =
           error instanceof Error
             ? (thrownErrorMessage(error, m) ?? error.message)
-            : gt`Failed to add backend.`;
-        onErrorChange(message);
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: gt`Could not add backend`,
-            description: message,
-          }),
-        );
+            : gt`Could not add the workstation.`;
+        if (session === savedBackendSessionRef.current) {
+          onErrorChange(
+            isConnectionTransientError(error) &&
+              (error.reason === "network" || error.reason === "timeout")
+              ? {
+                  message: gt`This device cannot reach that address. Check that z3code is running there.`,
+                  detail,
+                }
+              : { message: detail },
+          );
+        } else {
+          toastManager.add(
+            stackedThreadToast({
+              type: "error",
+              title: gt`Could not add the workstation`,
+              description: detail,
+            }),
+          );
+        }
       }
       setIsAddingSavedBackend(false);
       return;
@@ -203,7 +216,7 @@ export function AddEnvironmentDialog({
               title: gt`Workstation added`,
               description: linked
                 ? gt`Agents here can now send tasks to this workstation.`
-                : gt`z3connect will reconnect automatically.`,
+                : gt`This browser connects to it from now on.`,
             },
     );
     setIsAddingSavedBackend(false);
@@ -266,7 +279,7 @@ export function AddEnvironmentDialog({
           <Input
             value={localName}
             onChange={(event) => setLocalName(event.target.value)}
-            placeholder={prefill?.label ?? gt`Use the workstation’s name`}
+            placeholder={prefill?.label ?? gt`Use the workstation's name`}
             maxLength={ENVIRONMENT_NAME_MAX_LENGTH}
             disabled={isAddingSavedBackend}
           />
@@ -275,7 +288,7 @@ export function AddEnvironmentDialog({
     </div>
   );
   const renderRemoteModeBody = () => (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       {renderRemoteFields()}
       {!routeTarget && onLink ? (
         <label className="flex cursor-pointer items-start gap-2.5 text-sm">
@@ -289,9 +302,7 @@ export function AddEnvironmentDialog({
               <T>Send tasks from here</T>
             </span>
             <span className="block text-xs text-muted-foreground">
-              <T>
-                Enable links on both workstations and create a one-way link. Tasks require approval.
-              </T>
+              <T>Lets agents here work there. Each task asks for approval first.</T>
             </span>
           </span>
         </label>
@@ -311,10 +322,16 @@ export function AddEnvironmentDialog({
           </T>
         </p>
       ) : null}
-      {error ? <p className="text-xs text-destructive">{error}</p> : null}
+      {error ? (
+        <div role="alert">
+          <p className="text-sm text-destructive">{error.message}</p>
+          {error.detail ? (
+            <SettingsFoldedText summary={gt`Details`}>{error.detail}</SettingsFoldedText>
+          ) : null}
+        </div>
+      ) : null}
       <Button
-        variant="outline"
-        className="w-full"
+        className="self-end"
         disabled={!canPair || !directory.ready || isAddingSavedBackend}
         onClick={() =>
           void handleAddSavedBackend({
@@ -329,33 +346,23 @@ export function AddEnvironmentDialog({
           })
         }
       >
-        <PlusIcon className="size-3.5" />
         {isAddingSavedBackend ? gt`Adding…` : routeTarget ? gt`Add route` : gt`Add workstation`}
       </Button>
     </div>
   );
   return (
     <Dialog open={open || restored !== null} onOpenChange={handleOpenChange}>
-      <SharedTooltipTrigger
+      <DialogTrigger
         render={
-          <DialogTrigger
-            render={
-              <Button size="xs" variant="ghost-muted" aria-label={gt`Add workstation`}>
-                <PlusIcon className="size-3" />
-                <span>
-                  <T>Add workstation</T>
-                </span>
-              </Button>
-            }
-          />
-        }
-        label={
-          <>
-            <T>Add workstation</T>
-          </>
+          <Button size="sm" variant="outline" aria-label={gt`Add workstation`}>
+            <PlusIcon />
+            <span className="max-sm:sr-only">
+              <T>Add workstation</T>
+            </span>
+          </Button>
         }
       />
-      <DialogPopup className="max-h-[80dvh] sm:max-w-3xl">
+      <DialogPopup className="max-w-lg">
         <DialogHeader>
           <DialogTitle>
             {routeTarget
@@ -366,10 +373,10 @@ export function AddEnvironmentDialog({
           </DialogTitle>
           <DialogDescription>
             {routeTarget
-              ? gt`Pair this machine again over another address, such as its LAN address. It joins the existing routes instead of adding a second machine.`
+              ? gt`Pair it again over another address, such as its LAN address.`
               : prefill
                 ? gt`Create a pairing code on ${{ environment: prefill.label }}, in its Settings → Sharing & access or with \`z3code pair\`, and enter it here.`
-                : gt`Paste a pairing link from the other workstation, or enter its address and pairing code. z3connect connects directly without a relay.`}
+                : gt`Paste a link from the other workstation, or enter its address and code. This browser connects to it directly.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>{renderRemoteModeBody()}</DialogPanel>

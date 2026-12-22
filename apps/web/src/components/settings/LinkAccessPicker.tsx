@@ -47,7 +47,7 @@ export function LinkAccessPicker({
             .map((option) => {
               const { label, description, icon: Icon } = accessConfig[option];
               return (
-                <SelectItem key={option} value={option} hideIndicator>
+                <SelectItem key={option} value={option}>
                   <span className="grid min-w-0 gap-0.5 py-0.5">
                     <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
                       <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
@@ -66,7 +66,7 @@ export function LinkAccessPicker({
         {m(selected.description)}{" "}
         <T>
           An agent never gets more access there than its own mode here. Below full access, it can
-          change only threads this link started, not that machine's own threads, projects or
+          change only threads this link started, not that workstation's own threads, projects or
           settings.
         </T>
       </p>

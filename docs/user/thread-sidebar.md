@@ -75,7 +75,7 @@ While the setting is off for a machine, its threads list as normal threads on ev
 
 ### Group threads by project (beta)
 
-Enable **Settings → Labs → Boring sidebar (group by project)** to group active threads into collapsible project folders. Pinned threads stay above; Snoozed and Settled stay below. The heading of a closed folder or group shows the most urgent state inside it. In this mode, the Working section and active thread reordering are disabled (dragging a thread onto the composer still works).
+Enable **Settings → Labs → Group the sidebar by project** to group active threads into collapsible project folders. Pinned threads stay above; Snoozed and Settled stay below. The heading of a closed folder or group shows the most urgent state inside it. In this mode, the Working section and active thread reordering are disabled (dragging a thread onto the composer still works).
 
 ## Settle, snooze, and archive
 
@@ -89,7 +89,7 @@ Enable **Settings → Labs → Boring sidebar (group by project)** to group acti
 
 ### Settlement rules and hooks
 
-- **Automatic settlement**: By default, environments settle threads after 7 days of inactivity (even while your apps are closed). Active work, pending questions/approvals, and waited-on background work block auto-settlement. Configure rules in **Settings → Threads** (per environment or **All environments**).
+- **Automatic settlement**: By default, environments settle threads after 7 days of inactivity (even while your apps are closed). Active work, pending questions/approvals, and waited-on background work block auto-settlement. Configure rules in **Settings → Threads** (per environment or **All workstations**).
 - **Per-thread override**: Open a thread's menu → **Auto-settle behavior → Never** to exempt a single thread.
 - **Drag-to-settle**: Press and drag down/up from a thread's **Settle**, **Un-settle**, or **Wake** button to act on a contiguous range (`Esc` cancels).
 - **Offline settle/snooze**: Queues locally (**Pending** / **Waiting to sync**) and syncs on reconnect; remote changes take precedence if the thread changed in the meantime.

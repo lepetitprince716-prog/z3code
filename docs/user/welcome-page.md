@@ -3,7 +3,7 @@
 Use the Welcome page to check a provider or import projects and conversations. You can open the app without an agent.
 
 - Reopen it anytime from **Settings → About → Welcome page → Open**.
-- To import more projects later, open **Settings → Projects → Import projects and their threads**. It scans the workstation shown there and opens the full project list; pick another workstation in Settings to import from it.
+- To import more projects later, open **Settings → Projects → Import…**. It scans the workstation shown there and opens the full project list. Pick another workstation in the page's header to import from it.
 
 ## Agents
 

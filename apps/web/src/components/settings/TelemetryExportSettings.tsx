@@ -52,11 +52,11 @@ function endpointStatus(
   if (url === "") {
     return {
       label: resolve(msg({ context: "export disabled" })`Off`),
-      dot: "bg-muted-foreground/40",
+      dot: "bg-secondary-label",
     };
   }
   if (check?.url !== url) {
-    return { label: resolve(msg("Not checked")), dot: "bg-muted-foreground/40" };
+    return { label: resolve(msg("Not checked")), dot: "bg-secondary-label" };
   }
   const { result } = check;
   if (result === null) return { label: resolve(msg("Checking…")), dot: "bg-warning" };
@@ -85,11 +85,9 @@ export function TelemetryExportSettings() {
   if (scope.kind !== "environment" || !environment) {
     return (
       <SettingsSection title={gt`OpenTelemetry export`} id="telemetry-export">
-        <div className="pt-3">
-          <SettingsScopeNotice inline target="environment">
-            {gt`Choose one environment to configure its telemetry exports.`}
-          </SettingsScopeNotice>
-        </div>
+        <SettingsScopeNotice target="environment">
+          {gt`Choose a workstation to set up its telemetry export.`}
+        </SettingsScopeNotice>
       </SettingsSection>
     );
   }
@@ -159,7 +157,7 @@ function TelemetryExportForm() {
   return (
     <SettingsSection title={gt`OpenTelemetry export`} id="telemetry-export">
       <form
-        className="grid gap-4 px-4 py-4 sm:px-5"
+        className="grid gap-4 px-3 py-2"
         onSubmit={async (event) => {
           event.preventDefault();
           if (!environment || saving) return;
@@ -190,15 +188,15 @@ function TelemetryExportForm() {
       >
         <p className="text-xs text-muted-foreground">
           <T>
-            Send traces, metrics, and logs to an OTLP HTTP receiver. Use environment variable names
-            for query values, for example ?api_key=$OTLP_KEY. Restart the server to apply.
+            Applies after the server restarts. Keep keys out of the address: ?api_key=$OTLP_KEY
+            reads an environment variable.
           </T>
         </p>
         {!canEdit && (
           <p className="text-xs text-muted-foreground">
             {environment
               ? gt`This connection lacks permission to change settings on ${{ environment: environment.label }}.`
-              : gt`This connection lacks permission to change settings on the selected environment.`}
+              : gt`This connection lacks permission to change settings on the selected workstation.`}
           </p>
         )}
         {SIGNALS.map(({ key, label, signal }) => {
@@ -264,7 +262,7 @@ function TelemetryExportForm() {
           <div className="flex shrink-0 gap-2">
             <Button
               type="button"
-              size="xs"
+              size="sm"
               variant="outline"
               disabled={!changed || saving || !canEdit}
               onClick={() => {
@@ -278,7 +276,7 @@ function TelemetryExportForm() {
             >
               <T>Discard</T>
             </Button>
-            <Button type="submit" size="xs" disabled={!changed || saving || !canEdit}>
+            <Button type="submit" size="sm" disabled={!changed || saving || !canEdit}>
               {saving ? gt`Saving…` : gt`Save`}
             </Button>
           </div>

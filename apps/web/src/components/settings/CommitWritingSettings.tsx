@@ -5,11 +5,11 @@ import { msg, T, useGT, useMessages } from "gt-react";
 
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 import { useSettingsScope } from "./SettingsScopeContext";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Textarea } from "../ui/textarea";
 import { Button } from "../ui/button";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
+import { SettingsSelect } from "./SettingsSelect";
 
 const MODE_OPTIONS: Record<SourceControlWritingStyleMode, { label: string; description: string }> =
   {
@@ -82,49 +82,35 @@ export function CommitWritingSettingsSection() {
           ) : null
         }
         control={
-          <Select
+          <SettingsSelect
+            label={gt`Commit message writing`}
             value={modeMixed ? null : style.mode}
-            onValueChange={(value) => {
+            options={(Object.keys(MODE_OPTIONS) as SourceControlWritingStyleMode[]).map((mode) => ({
+              value: mode,
+              label: messages(MODE_OPTIONS[mode].label),
+            }))}
+            onChange={(mode) => {
               const customInstructions = customInstructionsRef.current?.value.trim();
               updateSettings({
                 sourceControlWritingStyle: {
-                  mode: value as SourceControlWritingStyleMode,
+                  mode,
                   ...(customInstructions !== undefined ? { customInstructions } : {}),
                 },
               });
             }}
-          >
-            <SelectTrigger
-              size="sm"
-              className="w-full sm:w-56"
-              aria-label={gt`Commit message writing`}
-            >
-              <SelectValue>
-                {(value: SourceControlWritingStyleMode | null) =>
-                  value === null ? gt`Mixed` : messages(MODE_OPTIONS[value].label)
-                }
-              </SelectValue>
-            </SelectTrigger>
-            <SelectPopup align="end" alignItemWithTrigger={false}>
-              {(Object.keys(MODE_OPTIONS) as SourceControlWritingStyleMode[]).map((mode) => (
-                <SelectItem key={mode} hideIndicator value={mode}>
-                  {messages(MODE_OPTIONS[mode].label)}
-                </SelectItem>
-              ))}
-            </SelectPopup>
-          </Select>
+          />
         }
       >
         {writingStyleMixed ? (
-          <div className="mt-3 max-w-2xl space-y-2 pb-3.5">
+          <div className="mt-2 space-y-2 pb-1">
             {editingAllInstructions ? (
               <>
                 <Textarea
                   value={allInstructions ?? ""}
                   onChange={(event) => setAllInstructions(event.target.value)}
                   rows={4}
-                  aria-label={gt`Custom commit instructions for all selected environments`}
-                  placeholder={gt`Write the instructions each selected environment should use.`}
+                  aria-label={gt`Custom commit instructions for all selected workstations`}
+                  placeholder={gt`Write the instructions each selected workstation should use.`}
                 />
                 <Button
                   size="sm"
@@ -158,7 +144,7 @@ export function CommitWritingSettingsSection() {
             )}
           </div>
         ) : style.mode === "custom" ? (
-          <div className="mt-3 max-w-2xl pb-3.5">
+          <div className="mt-2 pb-1">
             <Textarea
               key={style.customInstructions}
               ref={customInstructionsRef}

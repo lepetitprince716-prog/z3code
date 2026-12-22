@@ -23,7 +23,7 @@ export function LinkAddressWarning({ address }: { readonly address: string }) {
       </AlertTitle>
       <AlertDescription>
         <T>
-          This app cannot confirm it is one of your machines. The pairing code you paste is sent
+          This app cannot confirm it is one of your workstations. The pairing code you paste is sent
           there.
         </T>
         <span className="block break-all">{linkDestination(address)}</span>
@@ -91,7 +91,7 @@ export function LinkMachineSelect({
               if (selected === ANOTHER_ADDRESS) return gt`Another address…`;
               const machine = machines.find((candidate) => candidate.environmentId === selected);
               return machine === undefined ? (
-                gt`Choose a machine`
+                gt`Choose a workstation`
               ) : (
                 <MachineName machine={machine} />
               );
@@ -100,14 +100,14 @@ export function LinkMachineSelect({
         </SelectTrigger>
         <SelectPopup alignItemWithTrigger={false}>
           {machines.map((machine) => (
-            <SelectItem key={machine.environmentId} value={machine.environmentId} hideIndicator>
+            <SelectItem key={machine.environmentId} value={machine.environmentId}>
               <span className="flex min-w-0 items-center justify-between gap-3">
                 <MachineName machine={machine} />
                 <LinkMachineBadge machine={machine} />
               </span>
             </SelectItem>
           ))}
-          <SelectItem value={ANOTHER_ADDRESS} hideIndicator>
+          <SelectItem value={ANOTHER_ADDRESS}>
             <T>Another address…</T>
           </SelectItem>
         </SelectPopup>

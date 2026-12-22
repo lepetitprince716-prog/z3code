@@ -191,11 +191,9 @@ function ComboboxPopup({
 function ComboboxItem({
   className,
   children,
-  hideIndicator: _hideIndicator = false,
   selectedFill = true,
   ...props
 }: ComboboxPrimitive.Item.Props & {
-  hideIndicator?: boolean;
   /** Off for rows that mark selection themselves, so a fill only means hover or highlight. */
   selectedFill?: boolean;
 }) {

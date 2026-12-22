@@ -81,6 +81,14 @@ export function getAppModalReturnThreadTarget() {
   return appModalReturnThreadTarget;
 }
 
+/** Whether the page before this one in history also belongs to Settings or Usage. */
+export function hasPreviousAppModalPage(router: AnyRouter): boolean {
+  return (
+    appModalReturnHistoryIndex !== null &&
+    router.state.location.state.__TSR_index - appModalReturnHistoryIndex > 1
+  );
+}
+
 /** Leaves Settings or Usage for the page that opened it. */
 export function useCloseAppModal() {
   const navigate = useNavigate();

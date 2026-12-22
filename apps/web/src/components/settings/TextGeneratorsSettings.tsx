@@ -57,6 +57,7 @@ import { Switch } from "../ui/switch";
 import { WizardFooter, WizardHeader, WizardPanel, WizardPopup, WizardSteps } from "../ui/wizard";
 import { useSearchableSetting } from "./settingsSearch";
 import { SETTINGS_PICKER_TRIGGER_CLASSNAME, SettingsRow, SettingsSection } from "./settingsLayout";
+import { SettingsListRow } from "./SettingsListRow";
 
 const decodeTextGenerator = Schema.decodeUnknownOption(TextGeneratorConfig);
 
@@ -93,7 +94,7 @@ export function TextGeneratorsSettings({
         {...setting("text-generators")}
         headerAction={
           !readOnly ? (
-            <Button size="xs" variant="outline" onClick={() => setEditing("new")}>
+            <Button size="sm" variant="outline" onClick={() => setEditing("new")}>
               <PlusIcon className="size-3" aria-hidden />
               <T>Add generator</T>
             </Button>
@@ -103,71 +104,63 @@ export function TextGeneratorsSettings({
         {generators.length === 0 ? (
           <SettingsRow
             title={gt`No text generators yet`}
-            description={gt`Add a model API to write thread titles without starting a coding agent.`}
+            description={gt`A model API can write thread titles without starting an agent.`}
           />
         ) : null}
         {generators.map(([id, config]) => {
           const name = textGeneratorDisplayName(config);
           return (
-            <SettingsRow
+            <SettingsListRow
               key={id}
-              title={
-                <span className="inline-flex items-center gap-2.5">
-                  <ProviderInstanceIcon
-                    driverKind={ProviderDriverKind.make(config.kind)}
-                    displayName={name}
-                  />
-                  {name}
-                </span>
+              icon={
+                <ProviderInstanceIcon
+                  driverKind={ProviderDriverKind.make(config.kind)}
+                  displayName={name}
+                />
               }
-              description={
-                // Indented past the icon so it lines up with the name.
-                <span className="block truncate ps-7.5">
-                  {config.enabled ? "" : gt`Off · `}
-                  {config.baseUrl.replace(/^https?:\/\//, "")}
-                </span>
-              }
-              control={
-                readOnly ? null : (
-                  <div className="flex items-center gap-2">
-                    <Menu>
-                      <MenuTrigger
-                        render={
-                          <Button
-                            size="icon-sm"
-                            variant="ghost-muted"
-                            aria-label={gt`More actions for ${{ name }}`}
-                          />
-                        }
-                      >
-                        <MoreVertical />
-                      </MenuTrigger>
-                      <MenuPopup align="end">
-                        <MenuItem onClick={() => setEditing({ id, config })}>
-                          <T>Edit</T>
-                        </MenuItem>
-                        <MenuItem
-                          disabled={!config.enabled}
-                          onClick={() => setViewing({ id, config })}
-                        >
-                          <T>Show models</T>
-                        </MenuItem>
-                        <MenuItem variant="destructive" onClick={() => setRemoving(id)}>
-                          <T>Remove</T>
-                        </MenuItem>
-                      </MenuPopup>
-                    </Menu>
-                    <Switch
-                      checked={config.enabled}
-                      onCheckedChange={(enabled) =>
-                        updateSettings({ textGenerators: { [id]: { ...config, enabled } } })
+              title={name}
+              dimmed={!config.enabled}
+              subtitle={config.baseUrl.replace(/^https?:\/\//, "")}
+            >
+              {readOnly ? null : (
+                <>
+                  <Menu>
+                    <MenuTrigger
+                      render={
+                        <Button
+                          size="icon-sm"
+                          variant="ghost-muted"
+                          aria-label={gt`More actions for ${{ name }}`}
+                        />
                       }
-                      aria-label={gt`Enable ${{ name }}`}
-                    />
-                  </div>
-                )
-              }
-            />
+                    >
+                      <MoreVertical />
+                    </MenuTrigger>
+                    <MenuPopup align="end">
+                      <MenuItem onClick={() => setEditing({ id, config })}>
+                        <T>Edit</T>
+                      </MenuItem>
+                      <MenuItem
+                        disabled={!config.enabled}
+                        onClick={() => setViewing({ id, config })}
+                      >
+                        <T>Show models</T>
+                      </MenuItem>
+                      <MenuItem variant="destructive" onClick={() => setRemoving(id)}>
+                        <T>Remove</T>
+                      </MenuItem>
+                    </MenuPopup>
+                  </Menu>
+                  <Switch
+                    checked={config.enabled}
+                    onCheckedChange={(enabled) =>
+                      updateSettings({ textGenerators: { [id]: { ...config, enabled } } })
+                    }
+                    aria-label={gt`Enable ${{ name }}`}
+                  />
+                </>
+              )}
+            </SettingsListRow>
           );
         })}
       </SettingsSection>
@@ -317,7 +310,7 @@ function TextGeneratorWizard({
               ? gt`Edit ${{ name: textGeneratorDisplayName(existing) }}`
               : gt`Add a text generator`
           }
-          description={gt`Writes thread titles without starting a coding agent. Set the API key in the server environment.`}
+          description={gt`Set the API key where z3code starts.`}
         >
           <WizardSteps
             steps={STEPS.map((step) => messages(step))}
@@ -498,7 +491,7 @@ function TextGenerationTaskPicker({
         ) : shown ? (
           <span role="status" className="text-xs text-muted-foreground">
             <T>
-              <Var>{selection.model}</Var> answered. It works.
+              <Var>{selection.model}</Var> answered.
             </T>
           </span>
         ) : own === null ? (
@@ -529,7 +522,7 @@ function TextGenerationTaskPicker({
       <div className="justify-self-end">
         {testable ? (
           <Button
-            size="xs"
+            size="sm"
             variant="outline"
             aria-busy={testing}
             disabled={testing}
@@ -595,7 +588,7 @@ function TextGeneratorModelList({
           }}
         />
       ) : null}
-      <div className="max-h-80 overflow-y-auto rounded-lg border divide-y divide-border/60">
+      <div className="max-h-80 overflow-y-auto rounded-lg bg-muted p-1">
         {shown.length === 0 ? (
           <p className="px-3 py-2 text-sm text-muted-foreground">
             <T>No models match.</T>
@@ -614,7 +607,7 @@ function TextGeneratorModelList({
                       </span>
                     ) : null}
                   </span>
-                  {isSelected ? <CheckIcon className="size-4 shrink-0 text-primary" /> : null}
+                  {isSelected ? <CheckIcon className="size-4 shrink-0" /> : null}
                 </>
               );
               return (
@@ -626,7 +619,7 @@ function TextGeneratorModelList({
                   {onSelect ? (
                     <button
                       type="button"
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                       onClick={() => onSelect(model.id)}
                     >
                       {label}

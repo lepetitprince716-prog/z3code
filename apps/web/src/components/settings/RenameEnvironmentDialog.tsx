@@ -47,11 +47,11 @@ function RenameEnvironmentForm({
   const blocked = target.localOnly
     ? null
     : serverConfig === null
-      ? gt`Connect to this environment to rename it.`
+      ? gt`Connect to this workstation to rename it.`
       : serverConfig.environment.capabilities.environmentName !== true
-        ? gt`Update z3code on this environment to rename it.`
+        ? gt`Update z3code on this workstation to rename it.`
         : !canWriteSettings
-          ? gt`Your session on this environment cannot change its settings.`
+          ? gt`Your session on this workstation cannot change its settings.`
           : null;
   // Follows the live name until edited, so a rename from another device is not undone here.
   const [draft, setDraft] = useState<string | null>(null);
@@ -96,7 +96,7 @@ function RenameEnvironmentForm({
     >
       <DialogHeader>
         <DialogTitle>
-          {target.localOnly ? gt`Rename workstation` : gt`Rename environment`}
+          {target.localOnly ? gt`Rename workstation` : gt`Rename workstation`}
         </DialogTitle>
       </DialogHeader>
       <DialogPanel>

@@ -4,7 +4,6 @@ import { useEnvironmentScope } from "../../state/session";
 import { useEnvironmentsWithScope, readEnvironmentScope } from "../../state/session";
 import {
   ChevronDownIcon,
-  CircleXIcon,
   EllipsisIcon,
   FileJsonIcon,
   MinusIcon,
@@ -49,7 +48,6 @@ import { cn } from "../../lib/utils";
 import { serverEnvironment } from "../../state/server";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { useClientSettings } from "../../hooks/useSettings";
-import { Badge } from "../ui/badge";
 import { Skeleton } from "../ui/skeleton";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -99,7 +97,13 @@ import {
   whenNodeRemoveLabel,
 } from "./KeybindingsSettings.logic";
 import { SettingsGroup } from "./SettingsGroup";
-import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
+import { SettingsEmpty } from "./SettingsEmpty";
+import {
+  SettingsPageContainer,
+  SettingsRow,
+  SettingsSearchTarget,
+  SettingsSection,
+} from "./settingsLayout";
 import { keybindingSearchAnchorId, useSearchableSetting } from "./settingsSearch";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -127,9 +131,9 @@ function KeybindingsSearchInput({
 }) {
   const gt = useGT();
   return (
-    <InputGroup className="min-w-0 basis-full **:[input]:h-9 sm:basis-0 sm:flex-1 sm:**:[input]:h-8">
+    <InputGroup className="w-full">
       <InputGroupAddon>
-        <SearchIcon aria-hidden className="size-3.5" />
+        <SearchIcon aria-hidden />
       </InputGroupAddon>
       {/* Native search inputs clear on Escape even during IME composition. */}
       <InputGroupInput
@@ -273,21 +277,13 @@ function UnknownWhenVariableWarning({
   );
 }
 
-function KeybindingConflictWarning({ labels }: { labels: ReadonlyArray<string> }) {
+function useConflictText(labels: ReadonlyArray<string>) {
   const gt = useGT();
   if (labels.length === 0) return null;
-  const description =
-    labels.length === 1
-      ? gt`Conflicts with ${{ command: labels[0] }}.`
-      : labels.length > 3
-        ? gt`Conflicts with ${{ commands: labels.slice(0, 3).join(", ") }}, and more.`
-        : gt`Conflicts with ${{ commands: labels.slice(0, 3).join(", ") }}.`;
-
-  return (
-    <WarningTooltipIcon label={description}>
-      {description} <T>The most recent matching binding wins when both conditions can apply.</T>
-    </WarningTooltipIcon>
-  );
+  const commands = labels.slice(0, 3).join(", ");
+  return labels.length > 3
+    ? gt`Also used by ${{ commands }}, and more. The one added last wins.`
+    : gt`Also used by ${{ commands }}. The one added last wins.`;
 }
 
 function WhenVariableSelect({
@@ -379,7 +375,7 @@ function WhenExpressionNodeEditor({
       : [condition.identifier];
 
     return (
-      <div className="flex items-center gap-2 rounded-md border border-border/70 bg-background/60 px-2 py-2">
+      <div className="flex items-center gap-2">
         <Toggle
           pressed={condition.negated}
           onPressedChange={(pressed) => onChange(setConditionNegated(node, pressed))}
@@ -408,12 +404,7 @@ function WhenExpressionNodeEditor({
 
   if (node.type === "not") {
     return (
-      <div
-        className={cn(
-          "space-y-2 rounded-lg border border-border/70 bg-muted/20 p-2",
-          depth > 0 && "border-border/50 bg-background/50",
-        )}
-      >
+      <div className={cn("space-y-2 rounded-lg p-2", depth % 2 === 0 ? "bg-muted" : "bg-accent")}>
         <div className="flex items-center gap-2">
           <Toggle
             pressed
@@ -433,16 +424,12 @@ function WhenExpressionNodeEditor({
             />
           ) : null}
         </div>
-        <div className="relative pl-4">
-          <span className="absolute top-0 bottom-0 left-1.5 w-px bg-border/70" aria-hidden />
-          <span className="absolute top-4 left-1.5 h-px w-2.5 bg-border/70" aria-hidden />
-          <WhenExpressionNodeEditor
-            node={node.node}
-            variables={variables}
-            depth={depth + 1}
-            onChange={(next) => onChange({ type: "not", node: next })}
-          />
-        </div>
+        <WhenExpressionNodeEditor
+          node={node.node}
+          variables={variables}
+          depth={depth + 1}
+          onChange={(next) => onChange({ type: "not", node: next })}
+        />
       </div>
     );
   }
@@ -510,12 +497,7 @@ function WhenExpressionNodeEditor({
   };
 
   return (
-    <div
-      className={cn(
-        "space-y-2 rounded-lg border border-border/60 bg-muted/10 p-2",
-        depth > 0 && "border-border/70 bg-background/55",
-      )}
-    >
+    <div className={cn("space-y-2 rounded-lg p-2", depth % 2 === 0 ? "bg-muted" : "bg-accent")}>
       <div className="flex flex-wrap items-center gap-2">
         <Select value={operator} onValueChange={(value) => setOperator(value as BooleanOperator)}>
           <SelectTrigger size="compact" className="w-24">
@@ -548,29 +530,14 @@ function WhenExpressionNodeEditor({
       </div>
       <div className="space-y-2">
         {childEntries.map(({ child, key }) => (
-          <div key={key} className="relative pl-4">
-            <span
-              className={cn(
-                "absolute top-0 bottom-0 left-1.5 w-px",
-                depth === 0 ? "bg-border" : "bg-border/70",
-              )}
-              aria-hidden
-            />
-            <span
-              className={cn(
-                "absolute top-4 left-1.5 h-px w-2.5",
-                depth === 0 ? "bg-border" : "bg-border/70",
-              )}
-              aria-hidden
-            />
-            <WhenExpressionNodeEditor
-              node={child}
-              variables={variables}
-              depth={depth + 1}
-              onChange={(next) => updateChild(child, next)}
-              onRemove={() => removeChild(child)}
-            />
-          </div>
+          <WhenExpressionNodeEditor
+            key={key}
+            node={child}
+            variables={variables}
+            depth={depth + 1}
+            onChange={(next) => updateChild(child, next)}
+            onRemove={() => removeChild(child)}
+          />
         ))}
       </div>
     </div>
@@ -679,43 +646,22 @@ function WhenExpressionBuilder({
           ) : null}
         </InputGroup>
         {parseError ? (
-          <div className="flex items-center gap-1.5 text-2xs text-destructive">
-            <CircleXIcon className="size-3.5" />
+          <p role="alert" className="text-xs text-destructive">
             {parseError}
-          </div>
+          </p>
         ) : null}
       </div>
 
-      <div className="relative">
-        <div inert={hasParseError}>
-          {value ? (
-            <WhenExpressionNodeEditor
-              node={value}
-              variables={variables}
-              onChange={updateExpressionValue}
-              onRemove={() => updateExpressionValue(undefined)}
-            />
-          ) : (
-            <div className="rounded-md border border-dashed border-border/80 bg-muted/15 p-3">
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" size="compact" onClick={addRootCondition}>
-                  <PlusIcon className="size-3.5" />
-                  {gt({ context: "button, adds a when-clause condition" })`Condition`}
-                </Button>
-                <Button type="button" variant="outline" size="compact" onClick={addRootGroup}>
-                  <PlusIcon className="size-3.5" />
-                  {gt({ context: "button, adds a group of when-clause conditions" })`Group`}
-                </Button>
-              </div>
-            </div>
-          )}
+      {value ? (
+        <div inert={hasParseError} className={cn(hasParseError && "opacity-50")}>
+          <WhenExpressionNodeEditor
+            node={value}
+            variables={variables}
+            onChange={updateExpressionValue}
+            onRemove={() => updateExpressionValue(undefined)}
+          />
         </div>
-        {parseError ? (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-lg border border-destructive/30 bg-background/75 p-4 text-center text-xs text-destructive backdrop-blur-xs">
-            <T>Fix the expression above to continue editing visually.</T>
-          </div>
-        ) : null}
-      </div>
+      ) : null}
     </div>
   );
 }
@@ -868,12 +814,10 @@ function KeybindingKeyControl({
   row,
   editor,
   isSaving,
-  pillClassName,
 }: {
   row: KeybindingRow;
   editor: KeybindingRowEditor;
   isSaving: boolean;
-  pillClassName?: string | undefined;
 }) {
   const {
     keyDraft,
@@ -911,10 +855,7 @@ function KeybindingKeyControl({
               ? gt({ context: "keyboard shortcut with no key assigned" })`Unassigned`
               : formatShortcutLabel(row.binding.shortcut),
           }}`}
-          className={cn(
-            "inline-flex h-8 cursor-pointer items-center rounded-md border border-transparent px-1.5 sm:h-7 outline-none transition-colors hover:border-border/70 hover:bg-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/24",
-            pillClassName,
-          )}
+          className="inline-flex h-7 cursor-pointer items-center justify-end rounded-md px-1.5 outline-none pointer-coarse:min-w-10 transition-colors duration-120 hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:h-10"
         >
           {row.isUnassigned ? (
             <span className="text-sm text-muted-foreground">
@@ -951,6 +892,7 @@ function WhenClauseControl({
   variables,
   onChange,
   onValidityChange,
+  defaultOpen = false,
 }: {
   editLabel: string;
   expression: string;
@@ -958,6 +900,7 @@ function WhenClauseControl({
   variables: ReadonlyArray<WhenVariableOption>;
   onChange: (value: KeybindingWhenNode | undefined) => void;
   onValidityChange: (valid: boolean) => void;
+  defaultOpen?: boolean;
 }) {
   const gt = useGT();
   const [openCount, setOpenCount] = useState(0);
@@ -967,7 +910,7 @@ function WhenClauseControl({
   };
 
   return (
-    <Popover onOpenChange={handleOpenChange}>
+    <Popover defaultOpen={defaultOpen} onOpenChange={handleOpenChange}>
       <PopoverTrigger
         render={
           <Button
@@ -979,7 +922,7 @@ function WhenClauseControl({
         aria-label={editLabel}
       >
         <span className="truncate font-mono">{expression || gt`Always`}</span>
-        <ChevronDownIcon className="size-3.5 shrink-0 opacity-60" />
+        <ChevronDownIcon className="size-3.5 shrink-0 text-secondary-label" />
       </PopoverTrigger>
       <PopoverContent align="start" sideOffset={6}>
         <WhenExpressionBuilder
@@ -997,12 +940,14 @@ function WhenClauseControl({
 function KeybindingRowMenu({
   row,
   isSaving,
+  onEditWhen,
   onReset,
   onUnassign,
   onRemove,
 }: {
   row: KeybindingRow;
   isSaving: boolean;
+  onEditWhen: (() => void) | undefined;
   onReset: (row: KeybindingRow) => void;
   onUnassign: (row: KeybindingRow) => void;
   onRemove: (row: KeybindingRow) => void;
@@ -1027,9 +972,14 @@ function KeybindingRowMenu({
           />
         }
       >
-        <EllipsisIcon className="size-3.5" />
+        <EllipsisIcon />
       </MenuTrigger>
       <MenuPopup align="end">
+        {onEditWhen ? (
+          <MenuItem disabled={isSaving} onClick={onEditWhen}>
+            {gt({ context: "menu item, edits when a keyboard shortcut applies" })`Edit condition…`}
+          </MenuItem>
+        ) : null}
         {canReset ? (
           <MenuItem disabled={isSaving} onClick={() => onReset(row)}>
             <T>Reset to default</T>
@@ -1050,22 +1000,19 @@ function KeybindingRowMenu({
   );
 }
 
-function KeybindingSourceBadge({ source }: { source: KeybindingRow["source"] }) {
-  const m = useMessages();
-  if (source === "Default") return null;
-  return (
-    <Badge variant="outline" size="sm">
-      {m(KEYBINDING_SOURCE_LABELS[source])}
-    </Badge>
-  );
-}
-
 function KeybindingRowTitle({ row }: { row: KeybindingRow }) {
   const m = useMessages();
   return (
-    <SharedTooltipTrigger render={<span className="flex items-center gap-2" />} label={row.command}>
+    <SharedTooltipTrigger
+      render={<span className="flex items-baseline gap-2" />}
+      label={row.command}
+    >
       {commandLabel(row.command, m)}
-      <KeybindingSourceBadge source={row.source} />
+      {row.source === "Default" ? null : (
+        <span className="text-xs font-normal text-muted-foreground">
+          {m(KEYBINDING_SOURCE_LABELS[row.source])}
+        </span>
+      )}
     </SharedTooltipTrigger>
   );
 }
@@ -1074,10 +1021,12 @@ function KeybindingRowWhen({
   row,
   editor,
   variables,
+  defaultOpen,
 }: {
   row: KeybindingRow;
   editor: KeybindingRowEditor;
   variables: ReadonlyArray<WhenVariableOption>;
+  defaultOpen: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -1093,21 +1042,8 @@ function KeybindingRowWhen({
         variables={variables}
         onChange={(whenDraft) => editor.setDraft({ whenDraft })}
         onValidityChange={(isWhenDraftValid) => editor.setDraft({ isWhenDraftValid })}
+        defaultOpen={defaultOpen}
       />
-    </span>
-  );
-}
-
-function KeybindingHoverRowMenu(props: {
-  row: KeybindingRow;
-  isSaving: boolean;
-  onReset: (row: KeybindingRow) => void;
-  onUnassign: (row: KeybindingRow) => void;
-  onRemove: (row: KeybindingRow) => void;
-}) {
-  return (
-    <span className="flex items-center opacity-0 transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100">
-      <KeybindingRowMenu {...props} />
     </span>
   );
 }
@@ -1116,36 +1052,39 @@ function KeybindingSettingsRow(props: KeybindingRowProps) {
   const { row, isSaving, anchorId, allRows, variables, onSave, onReset, onUnassign, onRemove } =
     props;
   const editor = useKeybindingRowEditor({ row, allRows, onSave });
+  const conflict = useConflictText(editor.conflictLabels);
+  // The defaults apply where they make sense, so only a changed row spells its condition out.
+  const [isEditingWhen, setIsEditingWhen] = useState(false);
+  const showsWhen =
+    isEditingWhen || editor.isDirty || (row.source !== "Default" && !row.isUnassigned);
 
   return (
     <SettingsRow
       id={anchorId}
-      className="group/row rounded-none"
       title={<KeybindingRowTitle row={row} />}
       description={
-        row.isUnassigned && !editor.isDirty ? (
-          <T>No keyboard shortcut assigned. Click Unassigned to set one.</T>
-        ) : (
-          <KeybindingRowWhen row={row} editor={editor} variables={variables} />
-        )
+        showsWhen ? (
+          <KeybindingRowWhen
+            row={row}
+            editor={editor}
+            variables={variables}
+            defaultOpen={isEditingWhen}
+          />
+        ) : null
       }
+      status={conflict ? <span className="text-warning-foreground">{conflict}</span> : null}
       control={
-        <div className="flex flex-wrap items-center justify-end gap-1.5">
-          <KeybindingConflictWarning labels={editor.conflictLabels} />
-          <KeybindingHoverRowMenu
+        <>
+          <KeybindingKeyControl row={row} editor={editor} isSaving={isSaving} />
+          <KeybindingRowMenu
             row={row}
             isSaving={isSaving}
+            onEditWhen={showsWhen || row.isUnassigned ? undefined : () => setIsEditingWhen(true)}
             onReset={onReset}
             onUnassign={onUnassign}
             onRemove={onRemove}
           />
-          <KeybindingKeyControl
-            row={row}
-            editor={editor}
-            isSaving={isSaving}
-            pillClassName="-mr-1.5"
-          />
-        </div>
+        </>
       }
     />
   );
@@ -1328,7 +1267,7 @@ function NewKeybindingKeyInput({
           : gt`Keybinding for ${{ command: draft.commandLabelText }}`
       }
       value={draft.isRecording ? "" : draft.keyDraft}
-      placeholder={draft.isRecording ? gt`Press shortcut` : gt`Unassigned`}
+      placeholder={gt`Press shortcut`}
       size="sm"
       font="mono"
       className={className}
@@ -1390,7 +1329,7 @@ function NewKeybindingCancelIcon({
         </>
       }
     >
-      <XIcon className="size-3.5" />
+      <XIcon />
     </SharedTooltipTrigger>
   );
 }
@@ -1398,12 +1337,14 @@ function NewKeybindingCancelIcon({
 function NewKeybindingSettingsRow(props: NewKeybindingProps) {
   const { commandOptions, allRows, variables, isSaving, onSave, onCancel } = props;
   const draft = useNewKeybindingDraft({ allRows, onSave });
+  const conflict = useConflictText(draft.conflictLabels);
   const gt = useGT();
 
   return (
     <SettingsRow
-      className="bg-muted/15"
+      wide
       title={gt`New keybinding`}
+      status={conflict ? <span className="text-warning-foreground">{conflict}</span> : null}
       description={
         <span className="flex h-6 items-center gap-1.5">
           <span className="text-xs leading-none text-muted-foreground">
@@ -1420,7 +1361,6 @@ function NewKeybindingSettingsRow(props: NewKeybindingProps) {
             allRows={allRows}
             className="w-56"
           />
-          <KeybindingConflictWarning labels={draft.conflictLabels} />
           <NewKeybindingKeyInput draft={draft} className="w-44" />
           <Button size="sm" disabled={isSaving || !draft.canSave} onClick={draft.save}>
             {isSaving ? gt`Saving` : gt({ context: "verb" })`Save`}
@@ -1459,35 +1399,15 @@ function KeybindingsGroups(props: KeybindingsGroupsProps) {
 function KeybindingsGroupsSkeleton() {
   return (
     <>
-      <div aria-hidden className="space-y-2.5">
+      <div aria-hidden className="space-y-2">
         <Skeleton shape="pill" className="h-3 w-24" />
         <Skeleton shape="card" className="h-96" />
       </div>
-      <div aria-hidden className="space-y-2.5">
+      <div aria-hidden className="space-y-2">
         <Skeleton shape="pill" className="h-3 w-24" />
         <Skeleton shape="card" className="h-72" />
       </div>
     </>
-  );
-}
-
-function BrowserKeybindingNotice() {
-  const gt = useGT();
-  const message = gt`The browser may claim some shortcuts first.`;
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        delay={200}
-        render={
-          <Button size="icon-micro" variant="ghost-muted" aria-label={message}>
-            <TriangleAlertIcon className="size-3.5 text-warning" />
-          </Button>
-        }
-      />
-      <TooltipPopup side="top" className="max-w-72">
-        {message}
-      </TooltipPopup>
-    </Tooltip>
   );
 }
 
@@ -1695,51 +1615,53 @@ export function KeybindingsSettingsPanel() {
   };
 
   return (
-    <SettingsPageContainer>
-      <SettingsSection
-        {...searchableSetting("keybindings")}
-        headerAction={<BrowserKeybindingNotice />}
-      >
-        <div className="flex flex-wrap items-center gap-2 px-3 py-3 sm:px-4">
-          <KeybindingsSearchInput query={query} onChange={setQuery} inputRef={searchInputRef} />
-          <Button
-            type="button"
-            variant="outline"
-            disabled={isAddingBinding || !canWriteSettings}
-            onClick={() => setIsAddingBinding(true)}
-          >
-            <PlusIcon aria-hidden className="size-4" />
-            <T>Add keybinding</T>
-          </Button>
+    <SettingsPageContainer
+      actions={
+        <>
           <SharedTooltipTrigger
             render={
               <Button
                 type="button"
-                variant="outline"
-                size="icon"
+                variant="ghost-muted"
+                size="icon-sm"
                 disabled={!keybindingsConfigPath || !canOpenKeybindingsFile}
                 onClick={openKeybindingsFile}
                 aria-label={gt`Open keybindings.json`}
               >
-                <FileJsonIcon aria-hidden className="size-4" />
+                <FileJsonIcon aria-hidden />
               </Button>
             }
-            label={
-              <>
-                <T>Open keybindings.json</T>
-              </>
-            }
+            label={gt`Open keybindings.json`}
           />
-        </div>
-      </SettingsSection>
-
-      {!canWriteSettings ? (
-        <p className="text-xs text-muted-foreground">
-          {connectedEnvironments.length === 0
-            ? gt`Connect an environment to change keybindings.`
-            : gt`This connection can view keybindings but cannot change them.`}
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-label={gt`Add keybinding`}
+            disabled={isAddingBinding || !canWriteSettings}
+            onClick={() => setIsAddingBinding(true)}
+          >
+            <PlusIcon aria-hidden />
+            <span className="max-sm:sr-only">
+              <T>Add keybinding</T>
+            </span>
+          </Button>
+        </>
+      }
+    >
+      <SettingsSearchTarget
+        {...searchableSetting("keybindings")}
+        className="grid gap-2 outline-none"
+      >
+        <KeybindingsSearchInput query={query} onChange={setQuery} inputRef={searchInputRef} />
+        <p className="px-3 text-xs text-muted-foreground">
+          {canWriteSettings
+            ? gt`The browser may take some shortcuts before z3code sees them.`
+            : connectedEnvironments.length === 0
+              ? gt`Connect a workstation to change keybindings.`
+              : gt`This connection can view keybindings but cannot change them.`}
         </p>
-      ) : null}
+      </SettingsSearchTarget>
       <div inert={!canWriteSettings} className="flex flex-col gap-8">
         {isAddingBinding ? (
           <SettingsGroup>
@@ -1765,9 +1687,7 @@ export function KeybindingsSettingsPanel() {
           />
         ) : (
           <SettingsGroup>
-            <div className="px-4 py-12 text-center text-sm text-muted-foreground">
-              <T>No keybindings match your search.</T>
-            </div>
+            <SettingsEmpty title={gt`No keybindings match your search.`} />
           </SettingsGroup>
         )}
       </div>
