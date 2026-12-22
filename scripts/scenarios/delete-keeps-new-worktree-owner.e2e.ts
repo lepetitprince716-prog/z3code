@@ -49,6 +49,7 @@ test(
 
     await t3.open({ threadId });
     await screen.getByRole("button", "Thread actions for Work to delete").tap();
+    await screen.getByRole("menuitem", "More").tap();
     await screen.getByRole("menuitem", "Delete", { exact: true }).tap();
     const dialog = screen.getByRole("alertdialog");
     await dialog.getByText('Delete thread "Work to delete"?', { exact: false }).waitFor();

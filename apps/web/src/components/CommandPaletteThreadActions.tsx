@@ -109,5 +109,8 @@ export function useCommandPaletteThreadActions(input: {
     };
   };
 
-  return menu.items.flatMap((item) => toPaletteItem(item) ?? []);
+  // The palette is searched, not browsed, so what the menu keeps under More is listed here.
+  return menu.items
+    .flatMap((item) => (item.id === "more" ? (item.children ?? []) : [item]))
+    .flatMap((item) => toPaletteItem(item) ?? []);
 }
