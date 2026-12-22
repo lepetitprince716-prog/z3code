@@ -6,6 +6,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import {
   AuthInstructionsManageScope,
+  AuthSettingsWriteScope,
   WORKSTATION_NOTE_MAX_BYTES,
   type ConfigInventory,
   type EnvironmentId,
@@ -20,7 +21,8 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { T, Var, part, plural, useGT, useMessages } from "gt-react";
 import { useContext, useRef, useState } from "react";
 
-import { useEnvironments } from "../../state/environments";
+import { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
+import { useEnvironment, useEnvironments } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
@@ -185,8 +187,9 @@ function WorkstationNoteRow({ environmentId }: { environmentId: EnvironmentId })
   const gt = useGT();
   const setting = useSearchableSetting();
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
-  const writable = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
-  const save = useAtomCommand(serverEnvironment.updateSettings);
+  const environments = useEnvironment(environmentId)?.label;
+  const writable = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const update = useUpdateEnvironmentSettings(environmentId);
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   if (settings === null) return null;
@@ -194,17 +197,29 @@ function WorkstationNoteRow({ environmentId }: { environmentId: EnvironmentId })
   const text = draft ?? saved;
   const bytes = new TextEncoder().encode(text).byteLength;
   const tooLong = bytes > WORKSTATION_NOTE_MAX_BYTES;
-  const commit = async () => {
+  const commit = () => {
     setSaving(true);
-    const result = await save({ environmentId, input: { patch: { workstationNote: text } } });
-    setSaving(false);
-    if (result._tag === "Success") setDraft(null);
+    update(
+      { workstationNote: text },
+      {
+        onSaved: () => {
+          setSaving(false);
+          setDraft(null);
+        },
+        onFailed: () => setSaving(false),
+      },
+    );
   };
   return (
     <SettingsSection id="instructions-local" title={gt`This workstation`}>
       <SettingsRow
         {...setting("workstation-note")}
         description={gt`Every new agent session on this workstation reads it.`}
+        status={
+          writable
+            ? null
+            : gt`This connection lacks permission to change settings on ${{ environments }}.`
+        }
         control={
           <div className="flex items-center gap-2">
             {bytes > WORKSTATION_NOTE_MAX_BYTES * 0.8 ? (
@@ -220,11 +235,7 @@ function WorkstationNoteRow({ environmentId }: { environmentId: EnvironmentId })
               </Button>
             ) : null}
             {text !== saved ? (
-              <Button
-                size="sm"
-                disabled={!writable || saving || tooLong}
-                onClick={() => void commit()}
-              >
+              <Button size="sm" disabled={!writable || saving || tooLong} onClick={commit}>
                 <T>Save</T>
               </Button>
             ) : null}

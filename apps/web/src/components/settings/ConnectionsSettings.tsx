@@ -28,7 +28,7 @@ import { useAccessEnvironment } from "./useAccessEnvironment";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { SettingsEmpty } from "./SettingsEmpty";
 import { SettingsFold } from "./SettingsFold";
-import { SettingsSelect } from "./SettingsSelect";
+import { EnvironmentMenu, SettingsScopeRow } from "./SettingsScopeMenus";
 import { useSearchableSetting } from "./settingsSearch";
 import { EnvironmentIconMenu } from "./EnvironmentIconPicker";
 import { RenameEnvironmentDialog } from "./RenameEnvironmentDialog";
@@ -73,13 +73,18 @@ import {
   toDesktopClientSessionRecord,
   isServerNetworkAccessible,
 } from "./ConnectionsSettings.logic";
-import { AuthorizedClientsHeaderAction, PairingClientsList } from "./AuthorizedClientsSettings";
+import {
+  AuthorizedClientsHeaderAction,
+  PairingClientsList,
+  RevokeOtherClientsButton,
+} from "./AuthorizedClientsSettings";
 import {
   EmptyRemoteEnvironments,
   LocalEnvironmentMcpUrlRow,
   SavedBackendListRow,
 } from "./SavedEnvironmentRows";
 import { AddEnvironmentDialog } from "./AddEnvironmentDialog";
+import { focusAfterRemoving, focusSettingsItem } from "./settingsItemFocus";
 
 /** Environments lists the machines this app connects to; access covers who may reach one of them. */
 export function ConnectionsSettings({ view }: { readonly view: "environments" | "access" }) {
@@ -110,18 +115,15 @@ function AccessSettings() {
   const accessEnvironmentId = accessEnvironment?.environmentId ?? null;
   const picker =
     candidates.length > 1 && accessEnvironmentId !== null ? (
-      <SettingsSelect
-        label={gt`Workstation`}
-        value={accessEnvironmentId}
-        options={candidates.map((environment) => ({
-          value: environment.environmentId,
-          label:
-            environment.connection.phase === "connected"
-              ? settingsScopeEnvironmentLabel(environment, candidates)
-              : gt`${{ workstation: settingsScopeEnvironmentLabel(environment, candidates) }} (offline)`,
-        }))}
-        onChange={setSelectedEnvironmentId}
-      />
+      <SettingsScopeRow>
+        <EnvironmentMenu
+          ariaLabel={gt`Workstation`}
+          value={accessEnvironmentId}
+          missingLabel={gt`Unavailable workstation`}
+          environments={candidates}
+          onChange={(id) => setSelectedEnvironmentId(EnvironmentId.make(id))}
+        />
+      </SettingsScopeRow>
     ) : null;
   // Keyed so pairing credentials and pending work never carry over to another environment.
   return (
@@ -246,8 +248,6 @@ function ConnectionsSettingsContent({
   });
   const desktopAccessManagementError =
     desktopAccessManagementMutationError ?? authAccessChanges.error;
-  const isLoadingDesktopAccessManagement =
-    authAccessChanges.isPending && authAccessChanges.data === null;
   const desktopPairingLinks = (() => {
     const event = authAccessChanges.data;
     if (event?.type !== "snapshot") return [];
@@ -332,6 +332,8 @@ function ConnectionsSettingsContent({
     setDesktopAccessManagementMutationError(null);
     const result = await revokeOtherClients({ environmentId: accessEnvironmentId, input: null });
     if (result._tag === "Success") {
+      // The button goes away with the last other device.
+      focusSettingsItem(undefined);
       toastManager.add({
         type: "success",
         title:
@@ -390,10 +392,12 @@ function ConnectionsSettingsContent({
     const environmentId = environment.environmentId;
     setRemovingSavedEnvironmentId(environmentId);
     setSavedBackendError(null);
+    const moveFocus = focusAfterRemoving(environmentId);
     // The row disappears as soon as the catalog changes. A reload then needs the new policy.
     await directory.remove(routeOrigins(connectionRoutes(environment.entry)));
     const result = await removeEnvironment(environmentId);
     setRemovingSavedEnvironmentId(null);
+    if (result._tag === "Success") moveFocus();
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       const message =
@@ -469,7 +473,7 @@ function ConnectionsSettingsContent({
   ) : null;
   if (view === "access") {
     return (
-      <SettingsPageContainer actions={accessEnvironmentPicker}>
+      <SettingsPageContainer scope={accessEnvironmentPicker}>
         {renameDialog}
         {accessEnvironmentId === null ? (
           <SettingsSection {...searchableSetting("connections-environment")} hideTitle>
@@ -480,7 +484,13 @@ function ConnectionsSettingsContent({
           </SettingsSection>
         ) : (
           <>
-            {canReadAccess || canWriteAccess ? (
+            {accessEnvironment && accessEnvironment.connection.phase !== "connected" ? (
+              <SettingsSection id="authorized-clients" title={gt`Authorized devices`}>
+                <SettingsEmpty
+                  title={gt`Reconnect ${{ label: accessEnvironment.label }} to see who can reach it`}
+                />
+              </SettingsSection>
+            ) : canReadAccess || canWriteAccess ? (
               <SettingsSection
                 id="authorized-clients"
                 title={gt`Authorized devices`}
@@ -490,15 +500,6 @@ function ConnectionsSettingsContent({
                       environmentId={accessEnvironmentId}
                       delegatableScopes={currentSessionScopes ?? []}
                       onPairingLinkCreated={handlePairingLinkCreated}
-                      clientSessions={
-                        canReadAccess &&
-                        authAccessChanges.error === null &&
-                        authAccessChanges.data?.type === "snapshot"
-                          ? desktopClientSessions
-                          : null
-                      }
-                      isRevokingOtherClients={isRevokingOtherDesktopClients}
-                      onRevokeOtherClients={handleRevokeOtherDesktopClients}
                     />
                   ) : undefined
                 }
@@ -512,7 +513,7 @@ function ConnectionsSettingsContent({
                     ) : null}
                     <PairingClientsList
                       servedByEnvironment={isPrimaryAccess}
-                      isLoading={isLoadingDesktopAccessManagement}
+                      isLoading={authAccessChanges.data === null}
                       pairingLinks={desktopPairingLinks}
                       createdPairingCredentials={createdPairingCredentials}
                       sharedPairingLinkId={newestPairingLinkId}
@@ -529,6 +530,19 @@ function ConnectionsSettingsContent({
                     title={gt`This browser can create links but not see who is connected.`}
                   />
                 )}
+                {canWriteAccess ? (
+                  <RevokeOtherClientsButton
+                    clientSessions={
+                      canReadAccess &&
+                      authAccessChanges.error === null &&
+                      authAccessChanges.data?.type === "snapshot"
+                        ? desktopClientSessions
+                        : null
+                    }
+                    isRevoking={isRevokingOtherDesktopClients}
+                    onRevoke={() => void handleRevokeOtherDesktopClients()}
+                  />
+                ) : null}
               </SettingsSection>
             ) : null}
             <SettingsSection
@@ -737,7 +751,11 @@ function ConnectionsSettingsContent({
             <LinkedEnvironmentsSettings
               key={environment.environmentId}
               environmentId={environment.environmentId}
-              environmentLabel={peerLinkHosts.length > 1 ? environment.label : null}
+              environmentLabel={
+                peerLinkHosts.length > 1
+                  ? settingsScopeEnvironmentLabel(environment, environments)
+                  : null
+              }
               isSearchTarget={index === 0}
             />
           ))

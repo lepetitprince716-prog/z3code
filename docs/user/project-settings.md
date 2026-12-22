@@ -57,11 +57,11 @@ Create and manage scheduled tasks in **Settings → Scheduled tasks**.
 
 - **Schedules**: Recurring fixed-time schedules use the target workstation's time zone. **Once** uses your local time zone (runs on reconnect if offline).
 - **Destination**: Choose **New thread each run**, **One thread, continuing the conversation**, or **One thread, fresh session each run**. Deleting a target thread deletes tasks bound to it; archiving a target thread causes runs to fail (settle it instead).
-- **Controls**: Edit, pause, resume, run now (except webhook tasks), or delete from the list.
+- **Controls**: Edit, pause, resume, run now (except webhook tasks), or delete from the list. **Run now** offers a link to the thread it started. Each task shows when it last ran and whether that run failed.
 
 ### Webhook tasks
 
-Choose **On webhook** as a task's schedule to trigger runs from external services (e.g., GitHub PR or CI events). Send requests directly to an address that can reach the workstation. Click **Rotate** to invalidate and replace the URL.
+Choose **On webhook** as a task's schedule to trigger runs from external services (e.g., GitHub PR or CI events). Send requests directly to an address that can reach the workstation. The URL appears as soon as you create the task, and **Copy webhook URL** in the task's menu copies it later. Click **Rotate** to invalidate and replace the URL.
 
 - **Prompt placeholders**: Insert `{{body.path}}`, `{{headers.name}}`, `{{query.name}}`, `{{body}}`, or `{{request}}`. Missing values render empty.
 - **Untrusted input protection**: Placeholder values are wrapped in `<webhook-data-…>` tags, and `$`/`@`/leading `/` tokens are neutralized so untrusted payloads can't invoke skills or commands.

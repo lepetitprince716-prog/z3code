@@ -271,6 +271,31 @@ function projectOverrides(
   });
 }
 
+/** A control that cannot be used here, with the reason on hover and focus. */
+export function InertControl({
+  reason,
+  children,
+}: {
+  readonly reason: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <SharedTooltipTrigger
+      render={
+        <span
+          tabIndex={0}
+          className="flex max-w-full items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        />
+      }
+      label={reason}
+    >
+      <div inert className="flex w-full min-w-0 items-center gap-2 opacity-50">
+        {children}
+      </div>
+    </SharedTooltipTrigger>
+  );
+}
+
 export function SettingsRow({
   title,
   description,
@@ -358,21 +383,7 @@ export function SettingsRow({
     ) : (
       resetAction
     );
-  const inertControl = (message: string) => (
-    <SharedTooltipTrigger
-      render={
-        <span
-          tabIndex={0}
-          className="flex max-w-full items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-        />
-      }
-      label={message}
-    >
-      <div inert className="flex w-full min-w-0 items-center gap-2 opacity-50">
-        {control}
-      </div>
-    </SharedTooltipTrigger>
-  );
+  const inertControl = (reason: string) => <InertControl reason={reason}>{control}</InertControl>;
   const lackingPermissionMessage = () => {
     const environments = context
       ? context.connectedEnvironments
@@ -558,6 +569,7 @@ export function SettingsPageContainer({
   className,
   title,
   onBack,
+  scope,
   actions,
   searchTargetFallbacks,
 }: {
@@ -566,6 +578,8 @@ export function SettingsPageContainer({
   /** Replaces the page's name in the header while it shows one of its items. */
   title?: ReactNode;
   onBack?: () => void;
+  /** A scope menu of the page's own, where the shared ones sit on other pages. */
+  scope?: ReactNode;
   actions?: ReactNode;
   searchTargetFallbacks?: Readonly<Record<string, string | undefined>>;
 }) {
@@ -594,6 +608,7 @@ export function SettingsPageContainer({
       <SettingsPageHeaderContent
         {...(title !== undefined ? { title } : {})}
         {...(onBack ? { onBack } : {})}
+        scope={scope}
         actions={actions}
       />
       {/* Positioned, or hidden headings far down the page would stretch the frame around it. */}

@@ -38,6 +38,7 @@ import {
   linkTroubleRank,
 } from "./environmentsMap.logic";
 import { peerLinkStatusText, useForgetPeerLink } from "./LinkedEnvironmentsSettings";
+import { useConnectionDiagnosis } from "./ConnectionDiagnosisDetails";
 import { savedBackendStatus } from "./SavedEnvironmentRows";
 
 type GT = ReturnType<typeof useGT>;
@@ -49,7 +50,7 @@ export const accessLevel = (access: AuthMcpClientAccess) => ACCESS_LEVELS.indexO
 export function healthTone(health: PeerLinkHealth): string {
   if (health.kind === "expired" || health.kind === "failing") return "text-destructive";
   if (health.kind === "unreachable") return "text-muted-foreground";
-  return health.expiresInDays === null ? "text-foreground/70" : "text-warning";
+  return health.expiresInDays === null ? "text-muted-foreground" : "text-warning";
 }
 
 export function healthLabel(health: PeerLinkHealth, gt: GT): string {
@@ -594,6 +595,8 @@ function Reconnect({ environment }: { readonly environment: EnvironmentPresentat
   const m = useMessages();
   const retryNow = useAtomCommand(environmentCatalog.retryNow);
   const { phase } = environment.connection;
+  // The row above says what failed and has its own Retry now.
+  if (useConnectionDiagnosis(environment).diagnosis !== null) return null;
   if (!environment.entry.enabled || phase === "connected" || phase === "unsupported") return null;
   return (
     <div className="flex flex-wrap items-center gap-2">

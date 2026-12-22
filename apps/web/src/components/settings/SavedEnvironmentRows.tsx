@@ -1,5 +1,5 @@
 import { SessionPermissions } from "./SessionPermissions";
-import { EllipsisIcon, PencilIcon, PinIcon, PinOffIcon } from "lucide-react";
+import { CopyIcon, EllipsisIcon, PencilIcon, PinIcon, PinOffIcon, Trash2Icon } from "lucide-react";
 
 import { useState } from "react";
 import { type EnvironmentId, resolveEnvironmentMachineKind } from "@t3tools/contracts";
@@ -33,6 +33,7 @@ import { environmentTransportLabel } from "./environmentTransport";
 import { SettingsEmpty } from "./SettingsEmpty";
 import { SettingsFoldedText } from "./SettingsFold";
 import { SettingsListRow } from "./SettingsListRow";
+import { settingsItemProps } from "./settingsItemFocus";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -182,6 +183,7 @@ export function SavedBackendListRow({
 
   return (
     <SettingsListRow
+      {...settingsItemProps(environmentId)}
       icon={<EnvironmentMachineIcon aria-hidden kind={machineKind} />}
       title={environment.label}
       dimmed={!enabled}
@@ -280,16 +282,19 @@ export function SavedBackendListRow({
           </MenuItem>
           {mcpUrl ? (
             <MenuItem onClick={() => copyMcpUrl(mcpUrl, { url: mcpUrl })}>
+              <CopyIcon />
               <T>Copy MCP URL</T>
             </MenuItem>
           ) : null}
           {errorTraceId ? (
             <MenuItem onClick={() => copyTraceId(errorTraceId)}>
+              <CopyIcon />
               <T>Copy trace ID</T>
             </MenuItem>
           ) : null}
           <MenuSeparator />
           <MenuItem variant="destructive" onClick={() => onRemove(environment)}>
+            <Trash2Icon />
             {isRemoving ? gt`Removing…` : gt`Remove from this device…`}
           </MenuItem>
         </MenuPopup>

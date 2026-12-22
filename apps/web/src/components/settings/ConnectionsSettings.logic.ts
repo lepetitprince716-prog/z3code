@@ -4,7 +4,11 @@ import { msg } from "gt-react";
 
 import { getPairingTokenFromUrl, setPairingTokenOnUrl } from "@t3tools/shared/remote";
 import { m, type MessageResolver } from "../../i18n/messages";
-import { formatDateTimeTimestamp } from "../../timestampFormat";
+import {
+  formatDateTimeTimestamp,
+  formatElapsedDurationLabel,
+  formatRelativeTimeLabel,
+} from "../../timestampFormat";
 import {
   isLoopbackHostname,
   type ServerClientSessionRecord,
@@ -59,6 +63,27 @@ export function canRevokeOtherClients(
   clientSessions: ReadonlyArray<{ readonly current: boolean }> | null,
 ): boolean {
   return clientSessions === null || clientSessions.some((session) => !session.current);
+}
+
+/** One short line; the full date belongs to the expanded row. */
+export function clientSessionStatus(
+  session: Pick<ServerClientSessionRecord, "current" | "connected" | "lastConnectedAt">,
+  nowMs: number,
+  resolve: MessageResolver = m,
+): string {
+  const { lastConnectedAt } = session;
+  if (session.current || session.connected) {
+    if (!lastConnectedAt) return resolve(msg("Connected"));
+    // Below this the duration itself reads "just now".
+    if (nowMs - Date.parse(lastConnectedAt) < 5_000) return resolve(msg("Connected just now"));
+    return resolve(
+      msg`Connected for ${{ duration: formatElapsedDurationLabel(lastConnectedAt, nowMs, resolve) }}`,
+    );
+  }
+  if (!lastConnectedAt) return resolve(msg("Not connected yet."));
+  return resolve(
+    msg`Last connected ${{ ago: formatRelativeTimeLabel(lastConnectedAt, nowMs, resolve) }}`,
+  );
 }
 
 export function formatAccessTimestamp(value: string, timestampFormat: TimestampFormat): string {

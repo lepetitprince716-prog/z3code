@@ -13,6 +13,7 @@ const TITLE_CLASS_NAME = "min-w-0 truncate text-xl font-semibold text-foreground
 
 interface HeaderSlots {
   readonly title: HTMLElement | null;
+  readonly scope: HTMLElement | null;
   readonly actions: HTMLElement | null;
 }
 
@@ -64,11 +65,12 @@ export function SettingsPageFrame({
 }) {
   const m = useMessages();
   const [title, setTitle] = useState<HTMLElement | null>(null);
+  const [scope, setScope] = useState<HTMLElement | null>(null);
   const [actions, setActions] = useState<HTMLElement | null>(null);
   const detailParent = SETTINGS_DETAIL_PAGE_PARENTS[pathname];
   const goBack = useSettingsBack(detailParent ?? "/settings");
   return (
-    <HeaderSlotsContext value={{ title, actions }}>
+    <HeaderSlotsContext value={{ title, scope, actions }}>
       <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 ps-2 pe-2 md:flex-nowrap md:ps-10 md:pe-3">
         {/* A page that opens a detail of its own puts its back button and title here. */}
         <div ref={setTitle} className="peer/title min-w-0 flex-1 empty:hidden md:min-w-32" />
@@ -81,6 +83,7 @@ export function SettingsPageFrame({
         </div>
         <div className="flex min-w-0 max-md:contents">
           <SettingsScopeMenus pathname={pathname} />
+          <div ref={setScope} className="contents" />
         </div>
         <div className="flex h-14 shrink-0 items-center gap-2">
           <div ref={setActions} className="contents" />
@@ -96,10 +99,12 @@ export function SettingsPageFrame({
 export function SettingsPageHeaderContent({
   title,
   onBack,
+  scope,
   actions,
 }: {
   title?: ReactNode;
   onBack?: () => void;
+  scope?: ReactNode;
   actions?: ReactNode;
 }) {
   const slots = use(HeaderSlotsContext);
@@ -111,9 +116,10 @@ export function SettingsPageHeaderContent({
       </div>
     );
   if (slots === null) {
-    return heading || actions ? (
+    return heading || scope || actions ? (
       <div className="flex items-center justify-between gap-2">
         {heading}
+        {scope}
         {actions}
       </div>
     ) : null;
@@ -121,6 +127,7 @@ export function SettingsPageHeaderContent({
   return (
     <>
       {slots.title && heading ? createPortal(heading, slots.title) : null}
+      {slots.scope && scope ? createPortal(scope, slots.scope) : null}
       {slots.actions && actions ? createPortal(actions, slots.actions) : null}
     </>
   );
