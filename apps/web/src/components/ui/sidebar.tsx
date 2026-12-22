@@ -364,7 +364,7 @@ function Sidebar({
             initialFocus={sheetRef}
             {...(panelAnimationsActive ? {} : { transitionDurationMs: 0 })}
             className={cn(
-              "w-full max-w-none border-0 bg-sidebar p-0 text-sidebar-foreground",
+              "w-full max-w-none border-0 bg-sidebar p-0 text-sidebar-foreground outline-none",
               className,
             )}
             data-mobile="true"
