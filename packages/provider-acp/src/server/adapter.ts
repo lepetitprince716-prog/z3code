@@ -2507,6 +2507,8 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             driver,
             nativeItemId: providerNativeId(nativeItemId),
           });
+        const toolNativeItemId = (context: ActiveAcpTurn, toolCallId: string) =>
+          `${context.nativeThreadId}:tool:${toolCallId}`;
         const providerMessageId = (nativeItemId: string) =>
           idAllocator.derive.messageFromProviderItem({
             driver,
@@ -6171,7 +6173,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           const status =
             projectedStatus ?? stoppedToolStatus(context, toolCall) ?? toolStatus(toolCall.status);
           const now = yield* DateTime.now;
-          const nativeItemId = `${context.nativeThreadId}:tool:${toolCall.toolCallId}`;
+          const nativeItemId = toolNativeItemId(context, toolCall.toolCallId);
           if (!context.itemOrdinals.has(nativeItemId)) {
             yield* closeTextStreamsForNewTool(context);
           }
@@ -7906,11 +7908,15 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             createdAt: now,
             resolvedAt: null,
           };
+          const toolItemId = toolNativeItemId(context, params.toolCall.toolCallId);
           const node: OrchestrationV2ExecutionNode = {
             id: nodeId,
             threadId: context.input.threadId,
             runId: context.input.runId,
-            parentNodeId: context.input.rootNodeId,
+            parentNodeId:
+              tracked !== undefined && context.itemOrdinals.has(toolItemId)
+                ? providerNodeId(toolItemId)
+                : context.input.rootNodeId,
             rootNodeId: context.input.rootNodeId,
             kind: "approval_request",
             status: "waiting",

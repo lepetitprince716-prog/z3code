@@ -1324,50 +1324,63 @@ describe("tool results in the timeline", () => {
       supportsConversationRollback: false,
     }).map((row) => row.kind);
 
+  const rootNodeId = NodeId.make("root");
+  const requestUnder = (parentNodeId: NodeId, status: "pending" | "resolved") => ({
+    nodes: [
+      {
+        id: NodeId.make("request"),
+        threadId: ThreadId.make("render-thread"),
+        runId,
+        parentNodeId,
+        rootNodeId,
+        kind: "approval_request" as const,
+        status: "waiting" as const,
+        countsForRun: false,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        runtimeRequestId: RuntimeRequestId.make("request"),
+        checkpointScopeId: null,
+        startedAt: at(1),
+        completedAt: null,
+      },
+    ],
+    runtimeRequests: [
+      {
+        id: RuntimeRequestId.make("request"),
+        nodeId: NodeId.make("request"),
+        providerTurnId: null,
+        nativeRequestRef: null,
+        kind: "command" as const,
+        status,
+        responseCapability: { type: "message" as const },
+        createdAt: at(1),
+        resolvedAt: null,
+      },
+    ],
+  });
+
   it.each([
-    { status: "pending" as const, shown: false },
-    { status: "resolved" as const, shown: true },
+    { status: "pending" as const, shown: ["other"] },
+    { status: "resolved" as const, shown: ["step", "other"] },
   ])("shows a step only once its request is $status", ({ status, shown }) => {
-    const stepNodeId = NodeId.make("step");
-    const requestNodeId = NodeId.make("request");
-    const step = { ...command("step", 1), nodeId: stepNodeId, status: "running" as const };
+    const nodeId = NodeId.make("step");
+    const step = { ...command("step", 1), nodeId, status: "running" as const };
     const entries = deriveTimelineEntriesFromVisibleTurnItems({
       visibleTurnItems: [visible(step), visible(command("other", 2))],
       optimisticMessages: [],
-      nodes: [
-        {
-          id: requestNodeId,
-          threadId: step.threadId,
-          runId,
-          parentNodeId: stepNodeId,
-          rootNodeId: NodeId.make("root"),
-          kind: "approval_request",
-          status: "waiting",
-          countsForRun: false,
-          providerThreadId: null,
-          providerTurnId: null,
-          nativeItemRef: null,
-          runtimeRequestId: RuntimeRequestId.make("request"),
-          checkpointScopeId: null,
-          startedAt: at(1),
-          completedAt: null,
-        },
-      ],
-      runtimeRequests: [
-        {
-          id: RuntimeRequestId.make("request"),
-          nodeId: requestNodeId,
-          providerTurnId: null,
-          nativeRequestRef: null,
-          kind: "command",
-          status,
-          responseCapability: { type: "message" },
-          createdAt: at(1),
-          resolvedAt: null,
-        },
-      ],
+      ...requestUnder(nodeId, status),
     });
-    expect(entries.map((entry) => entry.id)).toEqual(shown ? ["step", "other"] : ["other"]);
+    expect(entries.map((entry) => entry.id)).toEqual(shown);
+  });
+
+  it("keeps the turn's message while a request that names no step is pending", () => {
+    const entries = deriveTimelineEntriesFromVisibleTurnItems({
+      visibleTurnItems: [visible({ ...command("turn", 1), nodeId: rootNodeId })],
+      optimisticMessages: [],
+      ...requestUnder(rootNodeId, "pending"),
+    });
+    expect(entries.map((entry) => entry.id)).toEqual(["turn"]);
   });
 
   it("shows a sent message in place through the turn fold, and only once sent", () => {

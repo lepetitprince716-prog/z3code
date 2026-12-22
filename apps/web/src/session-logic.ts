@@ -634,10 +634,12 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
   const nodeById = new Map((input.nodes ?? []).map((node) => [node.id, node] as const));
   const planById = new Map((input.plans ?? []).map((plan) => [plan.id, plan] as const));
   // A step still waiting for permission has not started; its request stands above the composer.
+  // A request that names no step hangs under the turn itself, whose node carries the user's message.
   const waitingStepNodeIds = new Set(
-    (input.runtimeRequests ?? []).flatMap((request) =>
-      request.status === "pending" ? (nodeById.get(request.nodeId)?.parentNodeId ?? []) : [],
-    ),
+    (input.runtimeRequests ?? []).flatMap((request) => {
+      const node = request.status === "pending" ? nodeById.get(request.nodeId) : undefined;
+      return node?.parentNodeId === node?.rootNodeId ? [] : (node?.parentNodeId ?? []);
+    }),
   );
 
   const resolveAttempt = (item: OrchestrationV2TurnItem): TimelineAttempt | undefined => {

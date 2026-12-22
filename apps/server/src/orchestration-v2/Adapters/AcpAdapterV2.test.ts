@@ -5386,6 +5386,28 @@ describe("AcpAdapterV2", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.effect("hangs an approval under the step it is about", () =>
+    Effect.gen(function* () {
+      const harness = yield* makePromptInactivityHarness({
+        environment: () => ({ T3_ACP_EMIT_TOOL_CALLS: "1" }),
+        runtimeMode: "approval-required",
+      });
+      yield* harness.startTurn(1);
+      const nodes = yield* harness.runtime.events.pipe(
+        Stream.takeUntil(
+          (event) =>
+            event.type === "runtime_request.updated" && event.runtimeRequest.status === "pending",
+        ),
+        Stream.filter((event) => event.type === "node.updated"),
+        Stream.map((event) => event.node),
+        Stream.runCollect,
+      );
+      const step = nodes.find((node) => node.kind === "tool_call");
+      assert.isDefined(step);
+      assert.equal(nodes.find((node) => node.kind === "approval_request")?.parentNodeId, step.id);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.effect("holds the inactivity timeout while the agent waits on an approval", () =>
     Effect.gen(function* () {
       const harness = yield* makePromptInactivityHarness({
