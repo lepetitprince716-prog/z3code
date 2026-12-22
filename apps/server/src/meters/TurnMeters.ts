@@ -26,6 +26,7 @@ interface ProviderTurnRow {
   readonly status: string;
   readonly started_at: string | null;
   readonly usage_json: string | null;
+  readonly first_request_at: string | null;
   readonly first_delta_at: string | null;
   readonly last_delta_at: string | null;
 }
@@ -67,7 +68,7 @@ function providerTurnMeters(row: ProviderTurnRow, usage: TurnTokenUsage | undefi
 
 /**
  * One run, counted once however many provider turns its attempts took. The wait for the first
- * token is the first provider turn that streamed anything. A turn that ran a local command
+ * token is the first provider turn that produced anything. A turn that ran a local command
  * reports that command's counters, not model work, so it is left out.
  */
 function runMeters(rows: ReadonlyArray<ProviderTurnRow>): TurnMetersValue | null {
@@ -90,8 +91,11 @@ function runMeters(rows: ReadonlyArray<ProviderTurnRow>): TurnMetersValue | null
   );
   const firstTokenMs = turns
     .map((turn) => {
-      const first = parseTime(turn.row.first_delta_at);
-      return turn.startedAt === null || first === null || first < turn.startedAt
+      const first = Math.min(
+        parseTime(turn.row.first_delta_at) ?? Number.POSITIVE_INFINITY,
+        parseTime(turn.row.first_request_at) ?? Number.POSITIVE_INFINITY,
+      );
+      return turn.startedAt === null || !Number.isFinite(first) || first < turn.startedAt
         ? null
         : first - turn.startedAt;
     })
@@ -150,6 +154,14 @@ const make = Effect.gen(function* () {
         'file_search', 'dynamic_tool', 'web_search', 'todo_list', 'subagent'
       )
   `;
+  // A question for the person is a response too: what follows it waited for them, not the model.
+  const firstRequest = sql`
+    SELECT MIN(json_extract(item.payload_json, '$.startedAt'))
+    FROM orchestration_v2_projection_turn_items AS item
+    WHERE item.provider_turn_id = turn.provider_turn_id
+      AND item.parent_item_id IS NULL
+      AND item.type IN ('user_input_request', 'approval_request')
+  `;
   // Output starts with the first of those items and ends with the last streamed text, or with
   // the start of the last tool call: a tool's completion time is its run, not model output.
   const providerTurnColumns = sql`
@@ -160,6 +172,7 @@ const make = Effect.gen(function* () {
     (
       SELECT MIN(json_extract(item.payload_json, '$.startedAt')) ${modelOutputItems}
     ) AS first_delta_at,
+    (${firstRequest}) AS first_request_at,
     (
       SELECT MAX(
         CASE WHEN item.type IN ('assistant_message', 'reasoning', 'proposed_plan')

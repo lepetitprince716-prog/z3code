@@ -85,7 +85,7 @@ export function authoredImageSizeStyle(
 }
 
 /**
- * A loading or unavailable file has no dimensions, so its `aspect-video w-full`
+ * A loading file has no dimensions, so its `aspect-video w-full`
  * frame would fill the row and `max-height` would squash it. Bound the width so
  * the frame stays 16:9 at the height cap.
  */
@@ -194,7 +194,7 @@ export function ChatMarkdownImage(props: {
   readonly standalone: boolean;
   readonly className?: string | undefined;
   readonly style?: CSSProperties | undefined;
-  /** The loading or unavailable frame's size, when it differs from the image's. */
+  /** The loading frame's size, when it differs from the image's. */
   readonly frameStyle?: CSSProperties | undefined;
   readonly imageProps?:
     | Omit<ComponentProps<"img">, "src" | "alt" | "className" | "style">
@@ -253,15 +253,18 @@ export function ChatMarkdownImage(props: {
       </MediaActions>
     );
   }
-  if (!props.standalone) {
-    return failed ? (
+  if (failed) {
+    return (
       <ChatMarkdownImageFallback
         alt={props.alt}
         copyMarkdown={props.copyMarkdown}
         actionsSource={props.actionsSource}
         detail={props.unavailableDetail}
       />
-    ) : (
+    );
+  }
+  if (!props.standalone) {
+    return (
       <span
         id={props.imageProps?.id}
         data-markdown-copy={props.copyMarkdown}
@@ -282,15 +285,10 @@ export function ChatMarkdownImage(props: {
           "relative",
         )}
         style={props.frameStyle ?? props.style}
-        {...(failed
-          ? { role: "alert" as const }
-          : { role: "status" as const, "aria-label": gt`Loading image` })}
+        role="status"
+        aria-label={gt`Loading image`}
       >
-        {failed ? (
-          <span className="flex size-full items-center justify-center p-2 text-center text-xs text-muted-foreground">
-            <ChatMarkdownMediaUnavailableLabel alt={props.alt} detail={props.unavailableDetail} />
-          </span>
-        ) : src !== null ? (
+        {src !== null ? (
           <img
             ref={markLoadedIfComplete}
             src={src}

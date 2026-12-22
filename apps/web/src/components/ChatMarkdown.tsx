@@ -1101,18 +1101,12 @@ const CHAT_MARKDOWN_COMPONENTS = {
         role="note"
         data-markdown-alert={alertKind}
         dir={props.dir}
-        className={cn(
-          "chat-markdown-block rounded-lg p-3",
-          alert.surfaceClassName,
-        )}
+        className={cn("chat-markdown-block rounded-lg p-3", alert.surfaceClassName)}
       >
         <p
           data-thread-find-ignore="true"
           data-markdown-alert-label=""
-          className={cn(
-            "flex items-center gap-1.5 text-sm font-medium",
-            alert.titleClassName,
-          )}
+          className={cn("flex items-center gap-1.5 text-sm font-medium", alert.titleClassName)}
         >
           <alert.Icon aria-hidden className="size-3.5 shrink-0" />
           {m(alert.label)}

@@ -1,3 +1,4 @@
+import { TimelineFailureRow } from "./TimelineFailureRow";
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import { WorkLogDetails, WorkLogFailure, WorkLogRow } from "./WorkLog";
 import {
@@ -7,11 +8,7 @@ import {
   hasQuestionAnswer,
   userInputRequestQuestions,
 } from "@t3tools/client-runtime/work-log/user-input";
-import {
-  ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
-  type EnvironmentId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { type EnvironmentId, type ThreadId } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useSyncLayout } from "@legendapp/list/react";
 import { Link } from "@tanstack/react-router";
@@ -40,9 +37,8 @@ import ChatMarkdown from "../ChatMarkdown";
 import { ChatMarkdownAssetImage } from "./ChatMarkdownMedia";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 import { workGroupImageGallery } from "./markdownImageGallery";
-import { CircleAlertIcon, ExternalLinkIcon, RotateCcwIcon } from "lucide-react";
 import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
-import { Button, InlineButton } from "../ui/button";
+import { InlineButton } from "../ui/button";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { useAssetUrls } from "../../assets/assetUrls";
 import { observeResize } from "../../lib/observeResize";
@@ -56,7 +52,6 @@ import { useTurnItemDetail } from "../../state/queries";
 import { workEntryDisplayLabel, workEntryReadOutput } from "./MessagesTimeline.logic";
 import { cn } from "~/lib/utils";
 import type { MessageResolver } from "~/i18n/messages";
-import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { toolPanelClassName } from "./FileToolResult";
 import { FetchedToolOutput, TurnItemDetailStatus, V2ItemInspector } from "./V2ItemInspector";
 import { ReasoningTranslation } from "./ReasoningTranslation";
@@ -388,7 +383,6 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   const gt = useGT();
   const m = useMessages();
   const { threadRef, onImageExpand, timestampFormat } = ctx;
-  const { retryableWorkspacePreparationRunIds, onRetryWorkspacePreparation } = ctx;
   const threadTarget = useThreadReadTarget(
     workEntry,
     ctx.activeThreadEnvironmentId,
@@ -443,85 +437,13 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     item?.type === "approval_request" ? ctx.pendingApprovals.get(item.requestId) : undefined;
   if (pendingApproval) return <TimelinePendingApprovalRow approval={pendingApproval} />;
   if (item?.type === "error" && item.status === "failed") {
-    const warning = item.failure.class === "usage_limit";
-    const resetAt = item.failure.resetAt;
-    const verificationUrl = item.failure.verificationUrl;
-    // The reset time is the viewer's local time; naming the zone keeps it
-    // unambiguous. Both read the zone now, since the device's can change.
-    const timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const resetTime = resetAt
-      ? `${formatUpcomingTimestamp(resetAt, timestampFormat, undefined, timeZone, m)} (${timeZone})`
-      : null;
-    const label = warning
-      ? resetTime
-        ? gt`Usage limit reached. Retry after ${{ resetTime }}.`
-        : gt`Usage limit reached.`
-      : workEntry.label;
-    const retryRunId =
-      item.runId !== null &&
-      retryableWorkspacePreparationRunIds.has(item.runId) &&
-      item.failure.code === ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE
-        ? item.runId
-        : null;
     return (
-      <WorkLogRow
-        data-v2-item-type="error"
-        data-v2-item-visibility={workEntry.projectedItem?.visibility}
-        wrapLabel
-        icon={
-          <CircleAlertIcon
-            className={cn("size-4", warning ? "text-warning-foreground" : "text-error-foreground")}
-          />
-        }
-        label={
-          <span
-            className={cn(
-              "font-medium",
-              warning ? "text-warning-foreground" : "text-error-foreground",
-            )}
-          >
-            {label}
-          </span>
-        }
-        trailing={
-          <TimelineRowTimestamp
-            createdAt={workEntry.createdAt}
-            timestampFormat={timestampFormat}
-            alwaysVisible
-          />
-        }
-      >
-        {!warning ? (
-          <p className="ms-7 whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
-            {item.failure.message}
-          </p>
-        ) : null}
-        {verificationUrl !== undefined ? (
-          <div className="ms-7 py-2">
-            <Button
-              size="sm"
-              variant="outline"
-              render={<a href={verificationUrl} target="_blank" rel="noopener noreferrer" />}
-            >
-              <T>Verify Google account</T>
-              <ExternalLinkIcon aria-hidden />
-            </Button>
-          </div>
-        ) : null}
-        {retryRunId !== null && onRetryWorkspacePreparation ? (
-          <div className="ms-7 py-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => onRetryWorkspacePreparation(retryRunId)}
-            >
-              <RotateCcwIcon aria-hidden />
-              <T>Retry</T>
-            </Button>
-          </div>
-        ) : null}
-      </WorkLogRow>
+      <TimelineFailureRow
+        entry={workEntry}
+        item={item}
+        expanded={expanded}
+        onToggle={toggleExpanded}
+      />
     );
   }
   const iconConfig = workToneIcon(workEntry.tone);

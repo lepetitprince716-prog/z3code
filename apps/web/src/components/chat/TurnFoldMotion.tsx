@@ -11,8 +11,9 @@ interface TurnFoldMotionProps {
 function lastAnswer(list: LegendListRef | null): HTMLElement | null {
   const answers = list
     ?.getScrollableNode()
-    .querySelectorAll<HTMLElement>("[data-message-role=assistant]");
-  const frame = answers?.item(answers.length - 1)?.closest(".messages-timeline-row-frame");
+    ?.querySelectorAll<HTMLElement>("[data-message-role=assistant]");
+  const last = answers?.item(answers.length - 1);
+  const frame = last?.closest(".messages-timeline-row-frame");
   return frame?.parentElement ?? null;
 }
 

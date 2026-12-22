@@ -35,7 +35,7 @@ import { useThreadLifecycle } from "./chat/useThreadLifecycle";
 import { useRightPanelActions } from "./chat/useRightPanelActions";
 import { type TerminalLaunchContext, useChatTerminalActions } from "./chat/useChatTerminalActions";
 import { useComposerSend } from "./chat/useComposerSend";
-import { useComposerResume } from "./chat/useComposerResume";
+import { failedRunMessage, useComposerResume } from "./chat/useComposerResume";
 import { ThreadFind, ThreadFindCanvas } from "./chat/ThreadFindProvider";
 import { closeThreadFind, openThreadFind, useThreadFindOpen } from "./chat/threadFindStore";
 import { THREAD_FIND_BAR_RESERVED_HEIGHT } from "./chat/ThreadFindBar";
@@ -3001,7 +3001,7 @@ export default function ChatView(props: ChatViewProps) {
     setPendingServerThreadEnvModeEntry,
     scheduleComposerFocus: scheduleComposerFocusStable,
   });
-  const { onResume, isResuming } = useComposerResume({
+  const { onResume, onRetry, isResuming } = useComposerResume({
     environmentId,
     routeThreadKey,
     currentRouteThreadKeyRef,
@@ -3020,6 +3020,20 @@ export default function ChatView(props: ChatViewProps) {
     clearUsageLimitsFor,
     scrollToEnd,
     setThreadError,
+  });
+  const failedRunId =
+    canOperateThread &&
+    isServerThread &&
+    !activeEnvironmentUnavailable &&
+    missingWorkspace === null &&
+    !isWorking &&
+    activeLatestRun?.status === "failed"
+      ? activeLatestRun.runId
+      : null;
+  const failedMessage =
+    failedRunId === null ? undefined : failedRunMessage(timelineMessages, failedRunId);
+  const onRetryRun = useStableCallback(() => {
+    if (failedMessage !== undefined) void onRetry(failedMessage);
   });
   const { onSend } = useComposerSend({
     environmentId,
@@ -3601,6 +3615,8 @@ export default function ChatView(props: ChatViewProps) {
                   onCancelWorktreeSetup={onCancelWorktreeSetupStable}
                   retryableWorkspacePreparationRunIds={retryableWorkspacePreparationRunIds}
                   onRetryWorkspacePreparation={onRetryWorkspacePreparationStable}
+                  retryableRunId={failedMessage === undefined ? null : failedRunId}
+                  onRetryRun={onRetryRun}
                   {...(draftId
                     ? { onWorktreeSetupWorkLocally: onWorktreeSetupWorkLocallyStable }
                     : {})}

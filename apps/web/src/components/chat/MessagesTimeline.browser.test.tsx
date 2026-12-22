@@ -2367,10 +2367,13 @@ it("renders lone in-progress tools on settled failed turns in WorkGroupSection",
   });
 
   const props = baseProps();
+  const onRetryRun = vi.fn();
   await using screen = await renderElement(
     <MessagesTimeline
       {...props}
       timelineEntries={foldedEntries}
+      retryableRunId={foldedRunId}
+      onRetryRun={onRetryRun}
       latestRun={{
         runId: foldedRunId,
         status: "failed",
@@ -2380,7 +2383,12 @@ it("renders lone in-progress tools on settled failed turns in WorkGroupSection",
       isWorking={false}
     />,
   );
+  await expect.element(screen.getByText("The provider returned an error")).toBeVisible();
+  expect(screen.getByText("The provider stopped this turn.").query()).toBeNull();
+  await click(screen.button(/^Details/));
   await expect.element(screen.getByText("The provider stopped this turn.")).toBeVisible();
+  await click(screen.button(/^Retry/));
+  expect(onRetryRun).toHaveBeenCalledWith(foldedRunId);
   expect(screen.container.querySelector('[data-work-entry-id="cmd-before-error"]')).toBeNull();
 
   await click(screen.button(/^Worked/));

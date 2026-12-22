@@ -5846,6 +5846,15 @@
     },
     " more"
   ],
+  "9c14f6e0217c44d4": "The provider returned an error",
+  "cabdd3dca02649a1": "The connection to the provider was lost",
+  "fc2603fabc43a6b1": "The provider refused access",
+  "c736c066ea918a24": "The provider did not accept this message",
+  "befe430fd68a4ab5": "The agent stopped unexpectedly",
+  "6c7a46304d5a10a9": ["Usage limit reached. Retry after ", ["resetTime"], "."],
+  "1879b8ed43369156": "Usage limit reached.",
+  "1168d0b54232a485": "Failed",
+  "91aadfc843c600de": "Verify Google account",
   "b4d65967585aebbc": ["Jump to message: ", ["text"]],
   "2e428efbedf8ca48": "Previous turn",
   "97997b64983b4f64": "Next turn",
@@ -5908,8 +5917,6 @@
       }
     ]
   ],
-  "6c7a46304d5a10a9": ["Usage limit reached. Retry after ", ["resetTime"], "."],
-  "1879b8ed43369156": "Usage limit reached.",
   "f6d3932712b66fe8": [["label"], ", tool call failed"],
   "8ecb601325fea12b": ["Open ", ["title"]],
   "bbe34284050132a0": "Open created thread",
@@ -5994,7 +6001,6 @@
       "c": "”"
     }
   ],
-  "91aadfc843c600de": "Verify Google account",
   "c0d9607d287118d0": "Declined",
   "f942ec13807a6df0": "Failed",
   "a2aaca7ff8310186": "Open chat",
@@ -6088,8 +6094,9 @@
   "576dfa37e05731fb": "Open fork",
   "1e18736c5a0b0c8f": ["on ", ["environment"]],
   "173bb3a942561a0e": "New session",
-  "e068ab7312d3a55a": "Context handoff pending",
-  "50f167ba2a9765f4": "Context handoff",
+  "444f2070faf45e7d": "Handover failed",
+  "66436a45795dcb98": "Hands over with your next message",
+  "138a564088ede65a": "Handed over",
   "37c5c772522019f5": [
     "Created thread · ",
     {
@@ -6301,6 +6308,7 @@
   "5b64e8bec77304dd": "Run provider command",
   "e9be2b28ba668425": [["scope"], " skill"],
   "574819fc38a37ad1": "Run provider skill",
+  "ebe41f56810eeb65": "Could not retry.",
   "3dfea5720723bed0": "Could not resume thread.",
   "02da35530eecabd3": "Still sending your previous message.",
   "3c5a55eb59f37122": "Send again once it goes through or fails.",

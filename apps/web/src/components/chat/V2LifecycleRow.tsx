@@ -30,6 +30,7 @@ import {
 } from "@t3tools/client-runtime/state/subagent-display";
 import {
   ProviderDriverKind,
+  RUN_STOPPED_BY_USER_REASON,
   type ModelSelection,
   type OrchestrationV2ModelSwitch,
   type OrchestrationV2Notification,
@@ -94,8 +95,9 @@ export function V2LifecycleRow(props: {
     return (
       <>
         <TimelineEvent
-          label={gt`Run interrupted`}
-          detail={`· ${serverTextLabel(item.message, m)}`}
+          {...(item.message === RUN_STOPPED_BY_USER_REASON
+            ? { label: gt`You stopped this response` }
+            : { label: gt`Run interrupted`, detail: `· ${serverTextLabel(item.message, m)}` })}
           icon={CircleStopIcon}
         />
         {props.onRetryWorkspacePreparation ? (
@@ -700,7 +702,13 @@ export function HandoffRow(props: {
   const entries = settings ? applyProviderInstanceSettings(derived, settings, null) : derived;
   return (
     <TimelineEvent
-      label={props.pending ? gt`Context handoff pending` : gt`Context handoff`}
+      label={
+        props.failed
+          ? gt`Handover failed`
+          : props.pending
+            ? gt`Hands over with your next message`
+            : gt`Handed over`
+      }
       icon={ArrowRightLeftIcon}
       failed={props.failed === true}
       detail={

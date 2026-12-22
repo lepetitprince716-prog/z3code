@@ -62,6 +62,7 @@ import {
   idleCompactionOf,
   isCompactionCommandMessage,
   isOrchestrationV2WorkActive,
+  RUN_STOPPED_BY_USER_REASON,
   type MessageId,
   type OrchestrationV2IdleCompaction,
   type WorktreeSetupSnapshot,
@@ -1849,7 +1850,9 @@ export function deriveMessagesTimelineRows(
   const timelineEntryById = new Map(timelineEntries.map((entry) => [entry.id, entry]));
   const collapsedEntryIds = new Set<string>();
   const collapsedFoldMemberIds = new Set<string>();
+  const foldedRunIds = new Set<RunId>();
   for (const fold of foldsByAnchorEntryId.values()) {
+    foldedRunIds.add(fold.runId);
     if (!input.expandedRunIds?.has(fold.runId)) {
       for (const entryId of fold.hiddenEntryIds) {
         collapsedEntryIds.add(entryId);
@@ -2130,14 +2133,16 @@ export function deriveMessagesTimelineRows(
       });
     }
 
-    // A stopped compaction's own divider already says it stopped.
+    // A stopped compaction's own divider, or a stopped turn's fold, already says it stopped.
     if (
       timelineEntry.kind === "event" &&
       (timelineEntry.projectedItem.item.type === "run_interrupt_request" ||
         (timelineEntry.projectedItem.item.type === "run_interrupt_result" &&
           timelineEntry.projectedItem.item.runId !== null &&
-          compactionRuns.has(timelineEntry.projectedItem.item.runId) &&
-          compactedRunIds.has(timelineEntry.projectedItem.item.runId)))
+          ((compactionRuns.has(timelineEntry.projectedItem.item.runId) &&
+            compactedRunIds.has(timelineEntry.projectedItem.item.runId)) ||
+            (timelineEntry.projectedItem.item.message === RUN_STOPPED_BY_USER_REASON &&
+              foldedRunIds.has(timelineEntry.projectedItem.item.runId)))))
     ) {
       continue;
     }
