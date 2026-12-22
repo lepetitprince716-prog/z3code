@@ -40,6 +40,8 @@ import {
 } from "../panelAnimations";
 import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
 import ThreadSidebar from "./Sidebar";
+import { WaitingCount } from "./sidebar/WaitingCount";
+import { openNextWaitingThread, waitingThreadCountAtom } from "./sidebar/waitingThreads";
 import { SidebarBrandWidthProbe } from "./sidebar/SidebarChrome";
 import { isAppModalPage } from "./sidebar/mainAppLocation";
 import type { SidebarRouteReveal } from "./sidebar/routeReveal";
@@ -226,6 +228,24 @@ function registerThreadUndoCommands(
   };
 }
 
+function registerNextWaitingCommand(router: AnyRouter): () => void {
+  return registerCommands(
+    {
+      "thread.nextWaiting": (event) => {
+        if (isCommandPaletteOpen()) return false;
+        event.preventDefault();
+        event.stopPropagation();
+        openNextWaitingThread(router);
+      },
+    },
+    {
+      capture: true,
+      when: (event) => !isKeybindingCaptureTarget(event),
+      context: () => readRoutePanelsOpen(router),
+    },
+  );
+}
+
 /** Keyboard and menu commands that live as long as the app shell. */
 function registerAppShellCommands(router: AnyRouter, shellElement: Element): () => void {
   // The provider mirrors the visibility it renders onto its wrapper, so the
@@ -236,6 +256,7 @@ function registerAppShellCommands(router: AnyRouter, shellElement: Element): () 
   const disposers = [
     registerThreadUndoCommands(router, readSidebarVisible),
     registerNavigationHistoryCommands(router),
+    registerNextWaitingCommand(router),
     registerWorkspaceFocusCommands(router),
   ];
   return () => {
@@ -312,7 +333,7 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
     <div
       ref={appShellCommandsRef}
       className={cn(
-        "pointer-events-none fixed left-[var(--workspace-controls-left)] top-[var(--workspace-controls-top)] z-50 flex h-[var(--workspace-topbar-height)] items-center",
+        "pointer-events-none fixed left-[var(--workspace-controls-left)] top-[var(--workspace-controls-top)] z-50 flex h-[var(--workspace-topbar-height)] items-center gap-1",
         mobileSidebarSheetMounted && "hidden",
       )}
       data-sidebar-control=""
@@ -326,16 +347,20 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
                 "pointer-events-auto",
                 isSidebarVisible && stageBackdropVariant && "relative top-auto translate-y-0",
               )}
-              aria-label={gt`Toggle main sidebar`}
+              aria-label={gt`Toggle sidebar`}
             />
           }
           label={
-            shortcutLabel
-              ? gt`Toggle main sidebar (${{ shortcut: shortcutLabel }})`
-              : gt`Toggle main sidebar`
+            shortcutLabel ? gt`Toggle sidebar (${{ shortcut: shortcutLabel }})` : gt`Toggle sidebar`
           }
           side="bottom"
         />
+      ) : null}
+      {showSidebar && !isSidebarVisible ? (
+        // Phones show it in the page's own header.
+        <div className="pointer-events-auto flex phone:hidden">
+          <WaitingCount />
+        </div>
       ) : null}
     </div>
   );
@@ -349,6 +374,9 @@ export function AppSidebarLayout({
   showSidebar?: boolean;
 }) {
   const gt = useGT();
+  const router = useRouter();
+  const [startsOnThreadList] = useState(() => router.state.location.pathname === "/");
+  const someoneWaits = useAtomValue(waitingThreadCountAtom, (count) => count > 0);
   const sidebarArea = workspaceAreaProps("sidebar", 0, gt`Threads`);
   const [sidebarRouteReveal] = useState<SidebarRouteReveal>(() => ({
     observedKey: null,
@@ -387,7 +415,12 @@ export function AppSidebarLayout({
   return (
     <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
       <SidebarProvider
-        className="h-dvh! min-h-0!"
+        className={cn(
+          "h-dvh! min-h-0!",
+          // Room beside the toggle in the header of a page whose sidebar is collapsed.
+          someoneWaits && "[--workspace-waiting-width:--spacing(11)] phone:[--workspace-waiting-width:0px]",
+        )}
+        defaultOpenMobile={startsOnThreadList}
         data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
         storageKey="chat_thread_sidebar_open"
         style={sidebarProviderStyle}

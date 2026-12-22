@@ -9,7 +9,6 @@ import { SquarePenIcon, XIcon } from "lucide-react";
 import {
   memo,
   useState,
-  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
 } from "react";
@@ -17,7 +16,6 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useShallow } from "zustand/react/shallow";
 import { terminalContextDisplayLabels } from "~/lib/terminalContext";
-import { cn } from "~/lib/utils";
 import { markdownProseDirection } from "~/textDirection";
 import { useTerminalLabelsByThreadKey } from "~/state/terminalSessions";
 import { resolveSidebarRowAccessibility } from "../Sidebar.logic";
@@ -29,42 +27,14 @@ import {
   type ComposerThreadDraftState,
   type DraftSessionState,
 } from "../../composerDraftStore";
-import {
-  draftPenClassName,
-  draftSurfaceClassName,
-  JUMP_HINT_SLOT_CLASS_NAME,
-  JumpHintBadge,
-  sidebarCardHeightRem,
-} from "./SidebarThreadRow";
+import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { resolveSidebarRowLines, type SidebarRowLayout } from "./sidebarRowLayout";
-
-/**
- * As tall as a thread card with something for every item on the layout, but never shorter than the
- * draft's own two lines (header and preview).
- */
-function draftCardHeightRem(layout: SidebarRowLayout): number {
-  const titleLine =
-    (["top", "middle", "bottom"] as const).find((line) =>
-      layout[line].some((token) => token.id === "title"),
-    ) ?? "middle";
-  const lines = resolveSidebarRowLines({
-    lines: layout,
-    titleLine,
-    keepLines: layout.keepLines,
-    hasContent: () => true,
-  });
-  const titleWraps = (["top", "middle", "bottom"] as const).some((line) =>
-    layout[line].some((token) => token.id === "title" && token.form === "wrap"),
-  );
-  const threadCardHeight = sidebarCardHeightRem({
-    middleFolds: lines.middle === null,
-    bottomFolds: lines.bottom === null,
-    titleLine,
-    reservesWrappedTitle: titleWraps && (titleLine === "top" || layout.keepLines.length > 0),
-  });
-  return Math.max(threadCardHeight, 60 / 16);
-}
+import {
+  SidebarRowSlot,
+  SidebarRowTitle,
+  sidebarRowBox,
+  sidebarRowSurfaceClassName,
+} from "./SidebarRowParts";
 
 const EMPTY_COMPOSER_PARTS = {
   prompt: "",
@@ -130,7 +100,6 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   projectDisplayName: string | null;
   isActive: boolean;
   jumpLabel: string | null;
-  cardHeight: string;
   onNavigate: (draftId: DraftId) => void;
   onDiscard: (draftId: DraftId) => void;
   onContextMenu: (
@@ -207,8 +176,9 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
     event.stopPropagation();
     onDiscard(draftId);
   };
+  const box = sidebarRowBox({ titleLines: 1, otherLines: 1 });
   return (
-    <li className="list-none py-0.5">
+    <li className={box.itemClassName}>
       <div
         role="button"
         tabIndex={0}
@@ -216,61 +186,53 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
         aria-label={accessibility.label}
         aria-current={accessibility.current}
         data-testid="sidebar-draft-row"
-        className={cn(
-          "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left text-sidebar-foreground outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-          props.isActive ? "bg-sidebar-row-active" : draftSurfaceClassName,
-        )}
+        className={sidebarRowSurfaceClassName({ filled: props.isActive })}
         onClick={handleActivate}
         onContextMenu={handleContextMenu}
         onKeyDown={handleKeyDown}
       >
-        <div
-          className="relative z-10 h-(--sidebar-card-height) px-(--sidebar-row-content-inset) py-(--sidebar-content-inset)"
-          style={{ "--sidebar-card-height": props.cardHeight } as CSSProperties}
-        >
-          <div className="flex h-5 min-w-0 items-center gap-1.5">
-            <SquarePenIcon aria-hidden className={draftPenClassName} />
+        <div className={box.contentClassName} style={box.contentStyle}>
+          <div className="flex h-5 min-w-0 items-center">
+            <SidebarRowTitle
+              title={preview}
+              emphasized={false}
+              open={props.isActive}
+              dir={markdownProseDirection(preview)}
+              className="flex-1"
+            />
+          </div>
+          <div className="mt-0.5 flex h-4 min-w-0 items-center gap-1.5 text-xs text-secondary-label">
             {props.project ? (
               <ProjectFavicon
                 project={props.project}
                 fallbackProjects={props.projectIconFallbacks}
-                className="size-4 shrink-0"
+                className="size-3.5 shrink-0"
               />
             ) : null}
-            <span className="min-w-0 flex-1 truncate text-xs font-medium text-secondary-label">
-              {props.projectDisplayName}
-            </span>
-            <span
-              className={cn(
-                "ml-auto flex h-5 min-w-5 shrink-0 items-center justify-end",
-                props.jumpLabel && JUMP_HINT_SLOT_CLASS_NAME,
-              )}
-            >
-              <SharedTooltipTrigger
-                render={
-                  <button
-                    type="button"
-                    aria-label={gt`Discard draft`}
-                    onClick={handleDiscard}
-                    className="pointer-events-none inline-flex cursor-pointer items-center rounded-md bg-transparent px-1 text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/sidebar-row:pointer-events-auto group-hover/sidebar-row:opacity-100"
-                  >
-                    <XIcon className="size-3" />
-                  </button>
-                }
-                label={
-                  <>
-                    <T>Discard draft</T>
-                  </>
-                }
-              />
-              {props.jumpLabel ? <JumpHintBadge label={props.jumpLabel} /> : null}
-            </span>
-          </div>
-          <div
-            className="mt-0.5 truncate text-start text-sm font-medium text-foreground/90"
-            dir={markdownProseDirection(preview)}
-          >
-            {preview}
+            <span className="min-w-0 truncate">{props.projectDisplayName}</span>
+            <SidebarRowSlot
+              status={<SquarePenIcon aria-hidden className="size-3.5 text-icon-muted" />}
+              controls={
+                <SharedTooltipTrigger
+                  render={
+                    <Button
+                      size="icon-micro"
+                      variant="ghost-muted"
+                      aria-label={gt`Discard draft`}
+                      onClick={handleDiscard}
+                    />
+                  }
+                  label={
+                    <>
+                      <T>Discard draft</T>
+                    </>
+                  }
+                >
+                  <XIcon className="size-3.5" />
+                </SharedTooltipTrigger>
+              }
+              jumpLabel={props.jumpLabel}
+            />
           </div>
         </div>
       </div>
@@ -341,7 +303,6 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
   projectIconFallbacksByKey?: ReadonlyMap<string, ReadonlyArray<EnvironmentProject>>;
   projectDisplayNameByKey: ReadonlyMap<string, string>;
   routeDraftId: string | null;
-  layout: SidebarRowLayout;
   onNavigateToDraft: (draftId: DraftId) => void;
   onDraftContextMenu: (
     draftId: DraftId,
@@ -368,36 +329,23 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
   if (drafts.length === 0) {
     return null;
   }
-  const cardHeight = `${draftCardHeightRem(props.layout)}rem`;
-  return (
-    <>
-      {drafts.map(({ composer, draftId, session }) => {
-        const projectKey = `${session.environmentId}:${session.projectId}`;
-        return (
-          <SidebarDraftRow
-            key={draftId}
-            draftId={draftId}
-            composer={composer}
-            terminalLabel={draftTerminalLabel(session, props.terminalLabels)}
-            project={props.projectByKey.get(projectKey) ?? null}
-            projectIconFallbacks={
-              props.projectIconFallbacksByKey?.get(projectKey) ?? EMPTY_PROJECTS
-            }
-            projectDisplayName={props.projectDisplayNameByKey.get(projectKey) ?? null}
-            isActive={draftId === props.routeDraftId}
-            jumpLabel={props.jumpLabelByDraftId?.get(draftId) ?? null}
-            cardHeight={cardHeight}
-            onNavigate={props.onNavigateToDraft}
-            onDiscard={discardComposerDraft}
-            onContextMenu={props.onDraftContextMenu}
-          />
-        );
-      })}
-      <li
-        aria-hidden
-        data-testid="sidebar-draft-divider"
-        className="mx-2.5 my-1.5 h-px list-none bg-sidebar-border/60"
+  return drafts.map(({ composer, draftId, session }) => {
+    const projectKey = `${session.environmentId}:${session.projectId}`;
+    return (
+      <SidebarDraftRow
+        key={draftId}
+        draftId={draftId}
+        composer={composer}
+        terminalLabel={draftTerminalLabel(session, props.terminalLabels)}
+        project={props.projectByKey.get(projectKey) ?? null}
+        projectIconFallbacks={props.projectIconFallbacksByKey?.get(projectKey) ?? EMPTY_PROJECTS}
+        projectDisplayName={props.projectDisplayNameByKey.get(projectKey) ?? null}
+        isActive={draftId === props.routeDraftId}
+        jumpLabel={props.jumpLabelByDraftId?.get(draftId) ?? null}
+        onNavigate={props.onNavigateToDraft}
+        onDiscard={discardComposerDraft}
+        onContextMenu={props.onDraftContextMenu}
       />
-    </>
-  );
+    );
+  });
 });

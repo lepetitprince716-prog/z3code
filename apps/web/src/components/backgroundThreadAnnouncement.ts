@@ -8,10 +8,8 @@ import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "../i18n/messages";
 import type { SidebarThreadSummary } from "../types";
-import {
-  runOutcomeText,
-  THREAD_STATUS_TEXT,
-} from "@t3tools/client-runtime/state/thread-activity-announcement";
+import { runOutcomeText } from "@t3tools/client-runtime/state/thread-activity-announcement";
+import { THREAD_STATES } from "@t3tools/client-runtime/state/thread-status";
 
 export interface BackgroundThreadSnapshot {
   readonly key: string;
@@ -102,7 +100,7 @@ export function nextBackgroundThreadAnnouncement(
     ) {
       announcements.push(
         resolve(
-          msg`${{ status: resolve(THREAD_STATUS_TEXT[thread.request]) }}: ${{ title: thread.title }}`,
+          msg`${{ status: resolve(THREAD_STATES[thread.request].label) }}: ${{ title: thread.title }}`,
         ),
       );
     }

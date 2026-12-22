@@ -1698,11 +1698,6 @@
       }
     ]
   ],
-  "f5655e9e3559a718": "Working",
-  "8f87dd57633cf866": "Needs approval",
-  "775c4a4f12684201": "Needs your input",
-  "0a85b907cb9dc873": "Done",
-  "7648cd8201317d85": "Failed",
   "cfc3f175863ddf0f": "Stopped",
   "914c456caa0095e0": ["Loading ", ["provider"], " plugins"],
   "51922e4821d3a5fd": ["Starting ", ["provider"], " MCP servers"],
@@ -1713,9 +1708,11 @@
   "050c92d7ab3abe95": ["Starting ", ["provider"]],
   "f000b56920d8deae": "Starting",
   "552052a11ae4c14c": "Idle",
+  "f5655e9e3559a718": "Working",
   "522d9cf03359e241": "Waiting",
   "a9085ba0260e7e7b": "Completed",
   "8faa4d870b9d92cd": "Interrupted",
+  "7648cd8201317d85": "Failed",
   "50961c67ff831d25": "Cancelled",
   "ca61934875e62c42": "Starting",
   "4124c529476df32b": [["label"], " ", ["elapsed"]],
@@ -1942,6 +1939,22 @@
       }
     ]
   ],
+  "f6a43bc42835c997": "Needs approval",
+  "6fa59b1c3df325a6": "Needs an answer",
+  "70c3eaa4e23f91ab": "Plan ready",
+  "f2c2d92538d121a6": "Failed",
+  "7742cb5e4128eb27": "Limit reached",
+  "3289313a9cc92802": "Done",
+  "615d2fdc0a93bb24": "Woke",
+  "bf0224a1fa5bae1d": "Working on a goal",
+  "a64bf8a49e0b84ca": "Working",
+  "ddce0f47e9f13224": "Setting up",
+  "9842880493c5d4b3": "Waiting",
+  "1906b580fc086ade": "Connecting",
+  "3141f3f95751ddcc": "Reconnecting",
+  "a16df4c66580e3f6": "Offline",
+  "5d941e754e3b1b2f": "Snoozed",
+  "e60eeb3c897b4e9f": "Read",
   "435de8cfdaf4f8f6": [
     [
       "total",
@@ -3358,8 +3371,8 @@
   ],
   "10da7d087cc8511f": "Close",
   "68c3fc91482c027e": "Close (Esc)",
-  "9cf217639b7829ef": "Toggle main sidebar",
-  "5a5871ff4f304d82": ["Toggle main sidebar (", ["shortcut"], ")"],
+  "674a06a6b0479a5a": "Toggle sidebar",
+  "f87d09de300ed2c0": ["Toggle sidebar (", ["shortcut"], ")"],
   "3d57efc5e941cd4b": "Threads",
   "9ca05b5fe661652d": "Search refs...",
   "abe09be0859888d6": "current",
@@ -3563,6 +3576,7 @@
   "abd95723403df0ca": ["New thread in ", ["project"]],
   "7ad1ff3a368cfe88": "New thread in...",
   "571ffaa4bc0b1432": "New thread without a project",
+  "1286e6f2e86cd744": "Open the next thread that needs you",
   "f6386ab1adfc0f0a": "Find in current thread",
   "646a8bc95b317f8c": "Copy thread",
   "1157f537c401b4c1": "Show subagents",
@@ -3808,12 +3822,6 @@
   "8df5e79b235d946a": ["Regenerating… (", ["count"], ")"],
   "d5c00487eb087c4c": ["Regenerate titles (", ["count"], ")"],
   "b94750dcbef2bb4d": ["Unpin (", ["count"], ")"],
-  "652b166e9c350086": "Pending Approval",
-  "1fa6718f54a57470": "Awaiting Input",
-  "81637e5d81ca080e": "Connecting",
-  "290697130e4e1406": "Reconnecting",
-  "63017a5a1c6eb4e8": "Offline",
-  "6268469827bc3657": "Plan Ready",
   "1afc6188772d29dd": "Could not snooze thread",
   "feb74aaaa671c005": "That snooze time has passed. Choose another time.",
   "9fc9c45ad6a9bd17": "Thread action unavailable",
@@ -3940,10 +3948,6 @@
   "ab72d114d0d156a9": "Save",
   "17a26127d9e6c769": "Create group",
   "b1d47cb8da547ee1": "Threads stay in their current lists.",
-  "957f597e50409e51": "Thread completed",
-  "641b628eee739c41": "Approval needed",
-  "c49b9856256d0529": "Thread failed",
-  "fdfb7966ab932a7c": "Input needed",
   "c14ef1651db95d7f": "Open thread",
   "f3de0e2fedbaace6": "Could not load this thread",
   "70bdebaa3d291d3b": "Thread unavailable",
@@ -3952,7 +3956,7 @@
   "54fccb6e1ebbd42a": [["label"], ":"],
   "3e597ec938e7551b": "You:",
   "a1fbf2422c588292": "Agent:",
-  "81a0a9e28d128393": "Terminal process running",
+  "e91952ce5869d80c": "now",
   "156e2b42b0b5133e": [
     [
       "count",
@@ -3965,6 +3969,7 @@
   ],
   "e1d1f5b504ae072f": ["Worktree: ", ["path"], " (", ["branch"], ")"],
   "391fcf82f628f2a0": ["Worktree: ", ["path"]],
+  "81a0a9e28d128393": "Terminal process running",
   "3326a14ee3ac5341": "Add to chat",
   "54346cbaeca965aa": "Copy",
   "e210444d674a40d1": "Paste",
@@ -5106,6 +5111,7 @@
   "ab278e51c22e201a": "Erase a stroke (E)",
   "39aaa5d9fd739713": "Erase",
   "ad422c0ee1a91555": "Stroke color",
+  "0a85b907cb9dc873": "Done",
   "e1f48e1e3fde408a": "The drawing could not be saved. Try again or cancel.",
   "40feda290b02e463": ["Language: ", ["language"]],
   "851e344cd1d660bb": "Disable line wrap",
@@ -5811,6 +5817,7 @@
   "8285b08beb0ea60b": "Open in your browser.",
   "3c7763243445b28d": "Stop server",
   "43c5fbd02c6f330a": "Show less",
+  "8f87dd57633cf866": "Needs approval",
   "ab3eb29c2afd79f9": "Needs input",
   "bb587c71ad619254": "Could not load subagents",
   "56a3cb02e961194c": "No subagents yet",
@@ -6454,7 +6461,6 @@
   "61538f025c25d18f": "Failed to stop background work.",
   "7675677d0e0f3d4d": "This thread is no longer available",
   "28b9ab2fb372233a": ["Snoozed, ", ["remaining"], " left"],
-  "5d941e754e3b1b2f": "Snoozed",
   "4a837115df4980bb": "Waking...",
   "623ede11df14bf5a": ["Settled ", ["time"]],
   "8a93e58d6891b837": "Settled",
@@ -6862,7 +6868,6 @@
       }
     ]
   ],
-  "e91952ce5869d80c": "now",
   "216ab7514aea1d61": "Start without an agent",
   "f77d000c0710f066": "Turn on",
   "fc05a3512bf05489": "Checking…",
@@ -7585,6 +7590,7 @@
   "64de9ca9d84bb8cb": "A link reaches one machine and stops there.",
   "f02ff57194cbeff4": "Fit the map to view",
   "62b4e3182bebeb65": "How to read the lines",
+  "63017a5a1c6eb4e8": "Offline",
   "c64204c20545e11c": "Link",
   "4d23b5f990f701dd": "Two-way",
   "5cbab5f9826a2a0b": "Link one with a code…",
@@ -7651,6 +7657,7 @@
   "707b6166d96ab097": "Drop on a machine to link",
   "d6d44db75e57322b": "In use",
   "34592a8c83a457e2": "Standby",
+  "81637e5d81ca080e": "Connecting",
   "ac1779e153e2402e": "Not in use",
   "40f2237f3d34185f": "Sign-in refused",
   "6cf4ef73b9286a55": [
@@ -8058,6 +8065,7 @@
   "bc2de252931791fe": "Composer: Send and Go to Next Thread",
   "2f33fd4ba878579a": "Queue: Send First Queued Message",
   "f86dc7ceaa1160a9": "Queue: Edit Last Queued Message",
+  "3a23d73a3a244890": "Thread: Next That Needs You",
   "7d4dfe5f0b59c518": "Thread: Copy Reference",
   "7becdc6f3255bcdb": "Sidebar: Toggle",
   "1f7a97cb2d7aeefd": "Navigation: Back",
@@ -8911,6 +8919,7 @@
   "e3f32bcf2e8f7f4e": "Logical bytes by operation",
   "ac4bb722462e4592": "Native counters identify which process is reading or writing. These application-level counters identify known z3code operations so process spikes can be correlated with specific persistence and logging paths.",
   "7df42b68a7c35187": ["Reconnecting: ", ["error"]],
+  "290697130e4e1406": "Reconnecting",
   "03c0131f9b8891fe": ["Connection failed: ", ["error"]],
   "217b8df0fc8e3f8c": "Clipboard API is unavailable while copying MCP URL.",
   "1cd9f4b9279781b9": "Failed to copy MCP URL to the clipboard.",
@@ -9631,8 +9640,8 @@
   "c47dc3908b63dd1e": "Wrap to two lines",
   "e829707b333ba513": ["Show ", ["item"], " as"],
   "a7b09e936dbf1853": "Preview width",
-  "5ad5aa4104cfe16f": "Multiple environments",
-  "0d53796ea75b937d": "One environment",
+  "17417c1ebcd26ace": "Multiple workstations",
+  "d10f639e0c17d428": "One workstation",
   "8d4e9fe160369a13": "Studio Mac",
   "52d8225fa570dd7e": "Same height",
   "51b6768e2444e508": "Fit each thread",
@@ -9642,7 +9651,7 @@
   "6d49999f19231b80": "Reset",
   "5a0b65cefe9ba43f": "Layout · drag items to move them",
   "7a867ef413c4517b": "Spacer",
-  "0f7bd4a3bc5eb8e5": "A thread's status, such as Working or Done, shows in place of its time. With the time hidden, the status stays at the end of the top line.",
+  "3f2c3d1c43032595": "A thread's status, such as Working or Done, shows in place of its time. With the time hidden, the status stays at the end of the first line.",
   "53943fffe1a49f5a": "Drop an item here to hide it.",
   "a6fdb122dbfc803d": "space",
   "fa7abddc6635a0c7": "Preview",
@@ -10481,15 +10490,29 @@
   "4845d80ee1fe19a3": "Until it clears",
   "8ecce321b138f497": "For 1 hour",
   "ade891d044b9530c": "Until tomorrow",
-  "7737f15cc36390b8": ", needs you",
-  "47b0ec14afc8d78e": ", failed",
-  "d65c42826207b5ea": ", done",
-  "ed6d7d499e49f776": ", working",
+  "1e873c0ae926ec7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " terminal process running"],
+        "other": [["count"], " terminal processes running"]
+      }
+    ]
+  ],
+  "aca5896600bf173e": "You're currently checked out on another branch.",
+  "f3e8ac2b1320c301": [
+    "Handed off from ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "0d3c18666db35887": ["Group actions for ", ["name"]],
   "fff4e0dabbb7668d": "New thread in group",
   "e63f39d2dec63ede": "Unpin group",
   "9f574222c0dc9b59": "Pin group",
-  "d13b02f1d40e3334": "Reopen group",
+  "b702d9d5bf8c4532": "Un-settle group",
   "dd34a9899eea60c4": "Settle group",
   "1a6b9a352e22522d": "Wake group",
   "4f6d4b853f5e7adc": "Snooze group",
@@ -10511,28 +10534,7 @@
     ["usage"],
     " while this machine is overloaded. Stopping it helps the rest."
   ],
-  "1e873c0ae926ec7a": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " terminal process running"],
-        "other": [["count"], " terminal processes running"]
-      }
-    ]
-  ],
-  "5b43574dce682f85": "Error occurred",
   "f923e3ed6cf7fd31": "Snooze thread",
-  "9440a93941cd8f94": "Setting up",
-  "9d97a7f9e1151ede": "Goal",
-  "a64bf8a49e0b84ca": "Working",
-  "9842880493c5d4b3": "Waiting",
-  "4e36ecfa529e06a6": "Approval",
-  "853f8ef3cf7eddc8": "Input",
-  "4e2cda7e59c8b279": "Limited",
-  "f2c2d92538d121a6": "Failed",
-  "615d2fdc0a93bb24": "Woke",
-  "3289313a9cc92802": "Done",
   "915c92ecde05b381": "Pending",
   "5d951bbad16901a1": "Pinned",
   "c44f94c59e5d5430": [
@@ -10547,29 +10549,21 @@
   ],
   "4eee0e126aaba815": "Dismiss Woke notification",
   "2e39e8c8279662d7": "Wake thread now",
-  "a8f30f631e2b010e": "Waiting to sync with its environment",
+  "e8d095865ed9dbda": "Waiting to sync with its workstation",
   "374dac09151d4578": "Pending",
-  "aca5896600bf173e": "You're currently checked out on another branch.",
-  "f3e8ac2b1320c301": [
-    "Handed off from ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "4b53176b7af3d87a": "Snooze thread",
   "9f20632581a1de90": "Pin",
   "fcd14f3717170dae": "Unpin",
   "8e800a9dfe7f9487": "Settle",
   "dd46b84dfd8849bd": "Un-settle",
   "5c3e33c17a1c7cf2": "Wake",
-  "f8fec76a8dea38d4": "Unsent draft",
   "b0b811c800c8af57": "Unpin thread",
   "4851fe12e61ec84b": "Dismiss Woke notification",
-  "4fca00950ff1db87": "Regenerating title",
-  "6bf3499c98fc67f2": "Woke",
-  "467c8192b9726ba6": "Un-settle thread",
+  "f8fec76a8dea38d4": "Unsent draft",
   "9e8470dfcf1004d6": "Settle thread",
+  "509a9c76494bfdba": "Wake thread now",
+  "467c8192b9726ba6": "Un-settle thread",
+  "4fca00950ff1db87": "Regenerating title",
   "a50ebf873ed7e8af": [
     [
       "count",
@@ -10620,6 +10614,16 @@
       }
     ]
   ],
+  "7806019415edaa60": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread needs you"],
+        "other": [["count"], " threads need you"]
+      }
+    ]
+  ],
   "ce76597f83394625": ["Could not assign ", ["task"]],
   "de8514dc74e4914c": "Could not defer tasks",
   "2689cd13ac47dab8": ["Tasks in ", ["project"]],
@@ -10666,11 +10670,11 @@
   "d1e37949be64f38d": "Close",
   "38f796092bf8ccab": "Close",
   "01b207e2441ffb52": "Show sidebar",
-  "5cf7212ba26f2046": "Resize Sidebar",
+  "ee22de2ae4b104d8": "Resize sidebar",
   "8f4c3f16439debac": "Toggle Sidebar",
   "5e7d5c2a89f66d14": "Drag to resize sidebar",
   "0cf0be5f9640aeb9": "Displays the mobile sidebar.",
-  "c0e287e4508ed785": "Toggle Sidebar",
+  "b6c81ac32d1325d4": "Toggle sidebar",
   "f1e337dc6545b197": "Clipboard API is unavailable while copying error-message.",
   "5405ebf5286bcdb1": "Failed to copy error-message to the clipboard.",
   "413f7381578f8980": "Copied error",

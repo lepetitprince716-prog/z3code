@@ -48,41 +48,26 @@ type GroupMember = Pick<EnvironmentThreadShell, "environmentId" | "projectId" | 
 
 /** The traits that differ between the members of a group. Rows show only these. */
 export interface GroupDifferences {
-  readonly environment: boolean;
   readonly model: boolean;
-  readonly project: boolean;
-  /** Two or more traits differ, so they take a line under the title. */
-  readonly multiline: boolean;
+  /** Members with a trait to show put it under the title, beside their status. */
   readonly layout: SidebarRowLayout;
 }
 
 // One shared object for each combination, so a row re-renders only when its traits change.
 const DIFFERENCES: readonly GroupDifferences[] = Array.from({ length: 8 }, (_, mask) => {
   const [environment, model, project] = [1, 2, 4].map((bit) => (mask & bit) !== 0);
-  const multiline = environment! && model!;
-  const top = [...(project ? ["projectIcon"] : []), "title"];
-  const detail = [...(environment ? ["environment:wide"] : []), ...(model ? ["agents"] : [])];
+  const detail = [
+    ...(project ? ["projectIcon", "projectName"] : []),
+    ...(environment ? ["environment:wide"] : []),
+    ...(model ? ["agents"] : []),
+  ];
+  const end = ["terminals", "subagents", "time"];
   return {
-    environment: environment!,
     model: model!,
-    project: project!,
-    multiline,
-    // An item takes its first place, so a trait placed above is not hidden.
     layout: resolveSidebarRowLayout({
-      top: multiline ? top : [...top, ...detail],
-      bottom: multiline ? detail : [],
-      keep: multiline ? ["bottom"] : [],
-      hidden: [
-        "projectIcon",
-        "projectName",
-        "environment",
-        "branch",
-        "terminals",
-        "subagents",
-        "issues",
-        "agents",
-        "time",
-      ],
+      top: detail.length > 0 ? ["title"] : ["title", ...end],
+      bottom: detail.length > 0 ? [...detail, "spacer", ...end] : [],
+      hidden: ["projectIcon", "projectName", "environment", "branch", "agents"],
     }),
   };
 });

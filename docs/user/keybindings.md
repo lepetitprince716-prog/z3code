@@ -31,6 +31,12 @@ In the model picker, use `Left`/`Shift+Tab` to move to the provider list, `Right
 
 Remap **Thread: Copy Reference** in **Settings → Keybindings**.
 
+## Go to the next thread that needs you
+
+- `mod+shift+y`: Opens the thread that has waited longest for an approval, an answer or a plan decision. Press it again for the next one.
+
+Remap **Thread: Next That Needs You** in **Settings → Keybindings**.
+
 ## Find
 
 - **Current thread** (`chat.find`, default `mod+f` outside terminals): Searches all messages and plans in the thread (requires an up-to-date server). Use `Enter` / `Shift+Enter` to step through matches and `Esc` to close.
