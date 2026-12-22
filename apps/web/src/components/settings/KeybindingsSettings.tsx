@@ -1178,7 +1178,10 @@ function KeybindingSettingsRow(props: KeybindingRowProps) {
   // else tells it from another row.
   const [isEditingWhen, setIsEditingWhen] = useState(false);
   const showsWhen =
-    isEditingWhen || editor.isDirty || (row.source !== "Default" && !row.isUnassigned);
+    isEditingWhen ||
+    editor.isDirty ||
+    row.differsByCondition ||
+    (row.source !== "Default" && !row.isUnassigned);
 
   return (
     <SettingsRow
@@ -1496,18 +1499,22 @@ function KeybindingsGroups(props: KeybindingsGroupsProps) {
   ));
 }
 
+// The list usually takes a few frames, too short for a placeholder to do more than flash.
 function KeybindingsGroupsSkeleton() {
   return (
-    <>
-      <div aria-hidden className="space-y-2">
+    <div
+      aria-hidden
+      className="flex flex-col gap-8 transition-opacity delay-150 duration-160 starting:opacity-0"
+    >
+      <div className="space-y-2">
         <Skeleton shape="pill" className="h-3 w-24" />
         <Skeleton shape="card" className="h-96" />
       </div>
-      <div aria-hidden className="space-y-2">
+      <div className="space-y-2">
         <Skeleton shape="pill" className="h-3 w-24" />
         <Skeleton shape="card" className="h-72" />
       </div>
-    </>
+    </div>
   );
 }
 
