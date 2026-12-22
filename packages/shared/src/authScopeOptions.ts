@@ -25,28 +25,30 @@ export const AUTH_SCOPE_OPTIONS: ReadonlyArray<{
 }> = [
   {
     scope: AuthOrchestrationReadScope,
-    title: msg("View environment"),
+    title: msg("View workstation"),
     description: msg("Read threads, status, checkpoints, and configuration."),
   },
   {
     scope: AuthOrchestrationOperateScope,
-    title: msg("Operate tasks"),
-    description: msg("Start, update, and stop tasks."),
+    title: msg("Operate threads"),
+    description: msg("Start, message, and stop threads."),
   },
   {
     scope: AuthSettingsWriteScope,
-    title: msg("Change environment settings"),
-    description: msg("Edit environment preferences and keybindings."),
+    title: msg("Change workstation settings"),
+    description: msg("Edit workstation preferences and keybindings."),
   },
   {
     scope: AuthProvidersManageScope,
     title: msg("Manage providers"),
-    description: msg("Configure, install, sign in to, and update providers and usage sources."),
+    description: msg("Change provider settings and usage sources."),
   },
   {
     scope: AuthEnvironmentMaintainScope,
-    title: msg("Maintain environment"),
-    description: msg("Update the server and control environment processes."),
+    title: msg("Maintain workstation"),
+    description: msg(
+      "Stop processes, free memory, reclaim database space, and change the sleep setting.",
+    ),
   },
   {
     scope: AuthDiagnosticsReadScope,
@@ -65,8 +67,10 @@ export const AUTH_SCOPE_OPTIONS: ReadonlyArray<{
   },
   {
     scope: AuthSourceControlWriteScope,
-    title: msg("Change source control"),
-    description: msg("Commit, push, and manage branches and repositories."),
+    title: msg("Manage branches and worktrees"),
+    description: msg(
+      "Create and switch branches, add and remove worktrees, and start Git repositories.",
+    ),
   },
   {
     scope: AuthFilesystemReadScope,
@@ -109,9 +113,9 @@ export function sessionPermissionsUnavailableMessage(
   resolve: M = mFallback,
 ): string {
   if (!input.connected)
-    return resolve(msg("Connect to this environment to view this session’s permissions."));
+    return resolve(msg("Connect to this workstation to view this session's permissions."));
   if (input.rejected)
-    return resolve(msg("This environment did not accept your session. Reconnect to try again."));
+    return resolve(msg("This workstation did not accept your session. Reconnect to try again."));
   return input.failed
     ? resolve(msg("Could not verify your permissions. Retrying automatically."))
     : resolve(msg("Checking permissions…"));
