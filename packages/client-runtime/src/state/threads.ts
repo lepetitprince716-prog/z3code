@@ -1138,7 +1138,9 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
         }).pipe(Effect.provideService(HttpClient.HttpClient, httpClient.value), Effect.result);
         if (Result.isFailure(pageResult))
           return yield* failLoad(formatHistoryError(pageResult.failure));
-        const page = pageResult.success;
+        const { page, bytes } = pageResult.success;
+        // Decoding and applying a page are long tasks; input and a frame fit between them.
+        yield* Effect.yieldNow;
         if (workAnchorId !== undefined && expectsDeferredTurn && page.deferredTurn !== true) {
           yield* Ref.set(deferTurnsDisabled, true);
           const reloadResult = yield* snapshotLoader.load(preparedOption.value, threadId, {
@@ -1215,7 +1217,7 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
         const nextBudget =
           workAnchorId !== undefined || jumping || closesGap
             ? null
-            : nextEarlierHistoryContinuationBudget(page, continuationBudget);
+            : nextEarlierHistoryContinuationBudget(page, bytes, continuationBudget);
         const keepPaging =
           workAnchorId !== undefined
             ? page.nextCursor !== null

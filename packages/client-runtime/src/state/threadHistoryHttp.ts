@@ -13,6 +13,7 @@ import {
 
 const DEFAULT_THREAD_HISTORY_TIMEOUT_MS = 6_000;
 
+/** A page and the size of its response body, so callers can bound memory without measuring it. */
 export const fetchEnvironmentThreadHistoryPage = Effect.fn(
   "clientRuntime.state.fetchEnvironmentThreadHistoryPage",
 )(function* (input: {
@@ -49,6 +50,19 @@ export const fetchEnvironmentThreadHistoryPage = Effect.fn(
     url: (urls) => urls.threadHistoryPage(endpoint),
     timeoutMs: input.timeoutMs ?? DEFAULT_THREAD_HISTORY_TIMEOUT_MS,
     request: ({ client, headers }) =>
-      client.threadHistoryPage({ ...endpoint, headers: withOrchestrationProtocolHeader(headers) }),
-  }).pipe(Effect.map(restoreHistoryPageBodies));
+      client
+        .threadHistoryPage({
+          ...endpoint,
+          headers: withOrchestrationProtocolHeader(headers),
+          responseMode: "decoded-and-response",
+        })
+        .pipe(
+          Effect.flatMap(([page, response]) =>
+            Effect.map(response.arrayBuffer, ({ byteLength }) => ({
+              page: restoreHistoryPageBodies(page),
+              bytes: byteLength,
+            })),
+          ),
+        ),
+  });
 });

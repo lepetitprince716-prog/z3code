@@ -29,6 +29,9 @@ function collapsedRangeRect(range: Range, scroller: HTMLElement): DOMRect | null
   return box && box.height > 0 ? box : null;
 }
 
+/** Finding the line under the reader forces a layout, so a scroll in progress waits this long. */
+const SCROLL_SETTLED_MS = 100;
+
 /** Native anchoring keeps a paragraph's start fixed, losing the visible line in a long paragraph. */
 export function preserveReadingPosition(
   scroller: HTMLElement,
@@ -39,6 +42,7 @@ export function preserveReadingPosition(
   let width: number | null = null;
   let anchor: { range: Range; top: number; container: Node } | null = null;
   let frame: number | null = null;
+  let settling: ReturnType<typeof setTimeout> | null = null;
 
   const capture = () => {
     width ??= scroller.clientWidth;
@@ -114,28 +118,41 @@ export function preserveReadingPosition(
       capture();
     });
   });
-  scroller.addEventListener("scroll", capture, { passive: true });
+  const captureOnceSettled = () => {
+    // A resize before then finds no line rather than the one this scroll left behind.
+    anchor = null;
+    if (settling !== null) clearTimeout(settling);
+    settling = setTimeout(() => {
+      settling = null;
+      width = scroller.clientWidth;
+      capture();
+    }, SCROLL_SETTLED_MS);
+  };
+  // Only a reader's own scroll waits. Corrections after a resize scroll too, and the next step of
+  // that resize needs their line.
+  const onScroll = () => {
+    if (settling === null) capture();
+    else captureOnceSettled();
+  };
+  scroller.addEventListener("scroll", onScroll, { passive: true });
   scroller.addEventListener("input", capture);
   const captureSelection = () => {
     if (document.activeElement === scroller) capture();
   };
   if (scroller.isContentEditable) document.addEventListener("selectionchange", captureSelection);
   const interrupt = () => {
+    // Scrolling wins over a pending resize correction.
     if (frame !== null) cancelAnimationFrame(frame);
-    anchor = null;
-    // Scrolling wins over a pending resize correction; the next frame captures the reader's new place.
-    frame = requestAnimationFrame(() => {
-      frame = null;
-      width = scroller.clientWidth;
-      capture();
-    });
+    frame = null;
+    captureOnceSettled();
   };
   scroller.addEventListener("wheel", interrupt, { passive: true });
   scroller.addEventListener("touchmove", interrupt, { passive: true });
   return () => {
     stop();
     if (frame !== null) cancelAnimationFrame(frame);
-    scroller.removeEventListener("scroll", capture);
+    if (settling !== null) clearTimeout(settling);
+    scroller.removeEventListener("scroll", onScroll);
     scroller.removeEventListener("input", capture);
     document.removeEventListener("selectionchange", captureSelection);
     scroller.removeEventListener("wheel", interrupt);
