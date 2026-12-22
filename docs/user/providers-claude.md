@@ -18,7 +18,7 @@ CLAUDE_CONFIG_DIR=~/.claude_personal claude auth login
 Add a second Claude instance under **Settings → Providers**. Point **CLAUDE_CONFIG_DIR path** to the directory you signed in with. Leave it empty for the default directory.
 
 - Existing threads can only switch between Claude instances sharing the same config directory.
-- Keep credentials in Claude Code. Use **Environment variables** for non-sensitive overrides only.
+- Keep credentials in Claude Code. Use **Variables** for non-sensitive overrides only: a name that looks like a key is not saved.
 - Paths in `--settings` and `--append-system-prompt-file` expand `~` to the server's home directory; other relative paths resolve from the thread's workspace.
 
 ## Code Mode

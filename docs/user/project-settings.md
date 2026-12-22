@@ -7,7 +7,7 @@ z3code separates **device preferences** (saved locally per browser/device, like 
 A page that can differ between projects or workstations has a menu for each in its header. Choose what you are editing there:
 
 - **All workstations**: Bulk-edits every currently connected workstation (offline workstations keep their values). Controls show **Mixed** where workstations disagree.
-- **Project scope**: Creates a project override for that setting without changing workstation defaults. Settings that cannot be overridden appear read-only.
+- **Project scope**: Creates a project override for that setting without changing workstation defaults. Settings that cannot be overridden appear read-only. Opening a project in **Settings → Projects** shows that project only and leaves the scope of the other pages alone.
 - **Inheritance order**: `Project override` → `Environment setting` → `z3code.json` in the repo → `Built-in default`. Leave a setting on **Inherit** to defer to the next tier.
 - Click the **layers icon** beside a server setting to inspect its inheritance chain, jump to overriding projects, or **Reset all** back to the workstation default.
 - **Per-project providers**: With a project selected in **Settings → Providers**, toggling a provider enables or disables it for that project only (in either direction). Running turns finish; no new turns start on a disabled provider.
