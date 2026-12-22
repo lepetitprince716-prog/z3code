@@ -3478,6 +3478,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onDismiss: onDismissActivePendingUserInput,
       }
     : null;
+  const composerStashBadge = (
+    <ComposerStashBadge
+      count={stashQueue.length}
+      menuOpen={isStashMenuOpen}
+      onToggleMenu={toggleStashMenuStable}
+    />
+  );
   const composerPrimaryActions = (
     <ComposerPrimaryActions
       // Stop state belongs to one thread; the composer stays mounted across threads.
@@ -3596,12 +3603,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           {showCollapsedMobilePromptRow ? (
             <div
               data-chat-composer-collapsed-controls="true"
-              className="flex items-center justify-between gap-2 px-3 py-2"
+              className="flex items-center justify-between gap-2 py-2 ps-4 pe-2"
             >
               <button
                 type="button"
                 className={cn(
-                  "min-w-0 flex-1 truncate bg-transparent p-0 text-left text-(length:--font-size-prompt-touch) focus:outline-none",
+                  "focus-ring -m-1 min-w-0 flex-1 truncate rounded-md bg-transparent p-1 text-left text-(length:--font-size-prompt-touch)",
                   prompt.trim() ? "text-foreground" : "text-placeholder",
                 )}
                 onPointerDown={(event) => event.preventDefault()}
@@ -3842,11 +3849,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             >
               <div className="me-2 flex items-center gap-0.5 empty:hidden">
                 {composerAttachButton}
-                <ComposerStashBadge
-                  count={stashQueue.length}
-                  menuOpen={isStashMenuOpen}
-                  onToggleMenu={toggleStashMenuStable}
-                />
+                {composerStashBadge}
               </div>
               <div
                 data-chat-composer-actions="right"
@@ -3865,11 +3868,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             </div>
           )}
           {showInlineRestingControls ? (
-            <div className="h-8">
-              <div
-                ref={setInlineRestingControlsHost}
-                className="absolute bottom-2 inset-x-4 min-w-0"
-              >
+            <div className="flex h-8 items-center gap-2 px-2 pb-2">
+              <div ref={setInlineRestingControlsHost} className="min-w-0 flex-1">
                 <div
                   ref={attachRestingComposerControls}
                   data-chat-composer-resting-controls="true"
@@ -3883,6 +3883,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   {composerControls}
                 </div>
               </div>
+              {composerStashBadge}
             </div>
           ) : null}
         </div>
