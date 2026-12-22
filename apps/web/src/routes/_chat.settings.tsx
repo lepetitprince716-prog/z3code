@@ -170,11 +170,14 @@ function SettingsContentLayout() {
         <SettingsSidebarNav
           pathname={navPathname}
           close={<AppRouteModalClose />}
-          className={showsList ? undefined : "max-md:hidden"}
+          className={cn("settings-slide-list", !showsList && "max-md:hidden")}
         />
         <div
           {...contentArea}
-          className={cn("flex min-h-0 min-w-0 flex-1 flex-col", showsList && "max-md:hidden")}
+          className={cn(
+            "settings-slide-page flex min-h-0 min-w-0 flex-1 flex-col",
+            showsList && "max-md:hidden",
+          )}
         >
           {showsList ? (
             isWide ? (

@@ -2527,3 +2527,51 @@ code,
 .messages-timeline-scroll:focus-visible {
   outline: none;
 }
+
+/* The list of settings and a page pass each other on a phone. Only these two are pictures for the
+   time of the slide; the rest of the app stays as it is. */
+:root:active-view-transition-type(settings-page-in, settings-page-out) {
+  view-transition-name: none;
+
+  .settings-slide-list {
+    view-transition-name: settings-list;
+  }
+
+  .settings-slide-page {
+    view-transition-name: settings-page;
+  }
+
+  &::view-transition {
+    pointer-events: none;
+  }
+
+  &::view-transition-new(*) {
+    animation: settings-slide-in var(--settings-slide-duration) var(--ease-out);
+  }
+
+  &::view-transition-old(*) {
+    animation: settings-slide-out var(--settings-slide-duration) var(--ease-out) forwards;
+  }
+
+  &::view-transition-old(settings-list),
+  &::view-transition-new(settings-list) {
+    --settings-slide-side: -100%;
+  }
+
+  &::view-transition-old(settings-page),
+  &::view-transition-new(settings-page) {
+    --settings-slide-side: 100%;
+  }
+}
+
+@keyframes settings-slide-in {
+  from {
+    translate: var(--settings-slide-side) 0;
+  }
+}
+
+@keyframes settings-slide-out {
+  to {
+    translate: var(--settings-slide-side) 0;
+  }
+}

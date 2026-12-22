@@ -24,11 +24,11 @@ Turn on **Settings → Appearance → Render math** to render LaTeX in agent rep
 
 ## Motion
 
-The sidebar, the right panel and the terminal drawer slide open and closed. Adjust **Settings → Appearance → Panel animations** (0–400 ms); at 0 they open immediately, as they do when the operating system asks for reduced motion.
+The sidebar, the right panel and the terminal drawer slide open and closed. On a phone the settings list and its pages slide too. Adjust **Settings → Appearance → Panel animations** (0–400 ms); at 0 they open immediately, as they do when the operating system asks for reduced motion.
 
 ## Custom themes
 
-Choose **Create theme** in **Settings → Appearance** to edit a palette, import a z3code or VS Code theme, or export your theme as JSON. An imported VS Code theme also colors code with its syntax colors.
+Choose **Create theme** in **Settings → Appearance** to edit a palette, and **Import theme…** beside it to add a z3code or VS Code theme. A theme you made can be exported as JSON. An imported VS Code theme also colors code with its syntax colors.
 
 ### Custom CSS
 
