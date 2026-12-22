@@ -3,7 +3,7 @@ import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
 import { cn } from "~/lib/utils";
 
 const rootClassName =
-  "focus-ring relative inline-flex size-4.5 shrink-0 items-center justify-center rounded-sm border border-foreground/45 transition-colors pointer-coarse:after:absolute pointer-coarse:after:-inset-3 focus-visible:inset-shadow-[0_0_0_2px_var(--background)] aria-invalid:border-destructive data-checked:border-primary data-checked:bg-primary data-indeterminate:border-primary data-indeterminate:bg-primary data-disabled:opacity-64 sm:size-4";
+  "focus-ring relative inline-flex size-4.5 shrink-0 items-center justify-center rounded-sm border border-foreground/55 transition-colors pointer-coarse:after:absolute pointer-coarse:after:-inset-3 focus-visible:inset-shadow-[0_0_0_2px_var(--background)] aria-invalid:border-destructive data-checked:border-primary data-checked:bg-primary data-indeterminate:border-primary data-indeterminate:bg-primary data-disabled:opacity-64 sm:size-4";
 
 const indicatorClassName =
   "flex items-center justify-center text-primary-foreground data-unchecked:hidden";
