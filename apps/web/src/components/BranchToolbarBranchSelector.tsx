@@ -1,3 +1,4 @@
+import { useAtomMount } from "@effect/atom-react";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import { ComposerContextLabel } from "./ComposerContextLabel";
@@ -38,7 +39,7 @@ import { useEnvironmentQuery } from "../state/query";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { threadEnvironment } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
-import { vcsEnvironment } from "../state/vcs";
+import { vcsEnvironment, vcsPickerRevalidation } from "../state/vcs";
 import { cn } from "../lib/utils";
 import { THREAD_DETAILS_PANEL_ICON_CLASS } from "./chat/threadDetailsPanelStyles";
 import { useComposerMenuProps } from "./chat/composerEventScope";
@@ -273,6 +274,11 @@ export function BranchToolbarBranchSelector({
       query: sanitizeNewRefName(trimmedBranchQuery),
     },
     messages,
+  );
+  useAtomMount(
+    vcsPickerRevalidation(
+      isBranchMenuOpen && branchCwd !== null ? { environmentId, cwd: branchCwd } : null,
+    ),
   );
   const refs = branchRefState.refs;
   const branchByName = new Map(refs.map((refName) => [refName.name, refName] as const));
