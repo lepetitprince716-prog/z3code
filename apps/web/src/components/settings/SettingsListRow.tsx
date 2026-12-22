@@ -10,6 +10,7 @@ let openedRow: { readonly key: string; readonly historyIndex: number } | null = 
 function useFocusOnReturn(detailKey: string | undefined) {
   const router = useRouter({ warn: false });
   const button = useRef<HTMLButtonElement>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Focus can only move once the row that Back brings back is in the page.
   useEffect(() => {
     if (
       openedRow === null ||
