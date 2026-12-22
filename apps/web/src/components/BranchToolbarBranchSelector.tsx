@@ -812,19 +812,18 @@ export function BranchToolbarBranchSelector({
               displayMode === "panel" ? (
                 <ThreadDetailsControl part="select" />
               ) : (
-                <ComposerControl size="xs" />
+                <ComposerControl size="strip" />
               )
             }
-            className="min-w-0 max-w-full active:scale-100"
+            className="min-w-0 max-w-full"
             disabled={isInitialBranchesLoadPending || isBranchActionPending}
             // NVDA browse mode re-reads a combobox when its attributes change, not when its text does.
             aria-label={gt`Branch: ${{ branch: triggerLabel }}`}
           >
             <GitBranchIcon
-              className={cn(
-                "size-3 shrink-0",
-                displayMode === "panel" && THREAD_DETAILS_PANEL_ICON_CLASS,
-              )}
+              className={
+                displayMode === "panel" ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3.5 shrink-0"
+              }
             />
             <ComposerContextLabel displayMode={displayMode}>
               <MiddleTruncate

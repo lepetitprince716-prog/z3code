@@ -143,7 +143,8 @@ export function ComposerControlsBar(props: {
     overflowShowsPermissions,
     pickerOwnsModeShortcut,
   } = resolveComposerControlsOwnership({
-    matchesDefault: accessMatchesDefault || props.permissionsShownInStrip,
+    matchesDefault: accessMatchesDefault,
+    shownInStrip: props.permissionsShownInStrip,
     collapsed: composerControlsCollapsed,
     measuredHiddenBlockCount,
   });
@@ -230,9 +231,15 @@ export function ComposerControlsBar(props: {
       footer={
         <ComposerPickerFooter
           traits={traitsInput}
-          runtimeMode={compatibleRuntimeMode}
-          runtimeModeOptions={compatibleRuntimeModeOptions}
-          onRuntimeModeChange={handleRuntimeModeChange}
+          permissions={
+            props.permissionsShownInStrip
+              ? null
+              : {
+                  runtimeMode: compatibleRuntimeMode,
+                  options: compatibleRuntimeModeOptions,
+                  onChange: handleRuntimeModeChange,
+                }
+          }
         />
       }
       terminalOpen={terminalOpen}

@@ -3723,12 +3723,8 @@
       }
     ]
   ],
-  "b9e49ec03efc8383": "No active thread",
   "fc7b51a6f2a86236": "Pick a thread to continue",
-  "7543807a82fa9ccd": "Select an existing thread or create a new one to get started.",
   "bbf9419b8e6f5802": "Home",
-  "1077226a93f293de": "Add a project to start your first thread.",
-  "816f1f01719edfb5": "Add a project, or start without one.",
   "c5b11890aa7f406f": "What should we work on?",
   "01059eb93804de5a": "Add project",
   "dd2ac2de2ccbf08b": "Start without a project",
@@ -4893,7 +4889,6 @@
   "4a2910e1cc245da8": "No provider available",
   "aca49af80df5d1da": ["Permissions: ", ["mode"], ". ", ["description"]],
   "a780c1b51c861343": ["Permissions: ", ["mode"]],
-  "77a5a402f217da4b": "Permissions",
   "6e389393e0a32fda": "Your next message starts a fresh session",
   "e037b5138d879a2a": "The agent won't see earlier messages in this thread.",
   "47d48991411b7be7": "Keep the current session",
@@ -4916,10 +4911,8 @@
   "ec8f64656b3d83a8": "On",
   "5247616dc4bf5c38": "Off",
   "d8f19562174b57a4": "Options",
-  "3fbd7249c987df12": "Effort",
   "0ed645b93e33d0b7": "Fast",
   "12cf096dc7f93d43": "Standard",
-  "1ed68d1bf9db2d7a": "No effort levels",
   "c4a614427d045f96": "Cancel",
   "b4707ca271ed6492": "Decline",
   "bf587ec07350b1ba": "Always allow this session",
@@ -4928,6 +4921,7 @@
   "6c11f1262e9345cf": "Show the question and its options",
   "8d81f55316b149aa": "Hide the question and its options",
   "2b5e43938bc6c7cf": "Dismiss question without answering",
+  "77a5a402f217da4b": "Permissions",
   "22fd06b218d9da8a": "Submitting...",
   "90fb00d7799dd2a1": "Submit",
   "41f80cd5e5ee9ff2": "Next",
@@ -5047,9 +5041,8 @@
   "5c40f1cc9782862d": "Click to reveal account",
   "e8077c880effb48e": "Click to hide account",
   "4c363d865e9f082e": "Choose a project",
-  "348af08b0abfeedd": "Add a project",
+  "90f531e74be9f1ea": ["What should we build in ", ["project"], "?"],
   "3054a3b9fe618eeb": ["In group ", ["name"]],
-  "1bbfd30a652f7e0f": "or start without a project",
   "f003a9f95602d5f5": [
     {
       "i": 1,
@@ -5058,8 +5051,8 @@
     " to start"
   ],
   "99c183d2407cd36d": "Add a project to start",
-  "90f531e74be9f1ea": ["What should we build in ", ["project"], "?"],
-  "e89f7d6b263386e0": "What should we build?",
+  "a42f4e9913583153": [["reason"], ". Using ", ["provider"], " instead."],
+  "04702db7fc52f54c": "Settings",
   "2c283e575bd29741": "Media",
   "b03fcaabf3fbb5a4": "Show screenshot",
   "f25f86888fdd2484": "Show accessibility JSON",
@@ -5211,42 +5204,21 @@
   "3cd02de4e4cc8443": "Add to favorites",
   "5c07d8f2e865bc06": "Unavailable",
   "d0caab10e0d663f5": ["Model ", ["label"]],
-  "fb5da2e7b41533ea": ["Set up ", ["provider"]],
-  "b89a621d9a9fe022": "Open provider setup",
-  "a6979d1580d6e58e": "Searching project models...",
+  "6f062856f97127d0": "Updating…",
   "d410bd202b803e05": "Favorites",
   "d7ed4bbe19b84933": ["Model: ", ["name"]],
+  "23272f8283b03525": "Search models...",
+  "cd31d4062208981f": "All providers",
+  "7c8d8879807f87f4": "Show less",
+  "31339673e5f0d894": "Show more",
+  "08434be2072a0dad": "No favorites yet",
+  "1c0ea80db888744e": "No models found",
+  "c77fb2068a5a56ec": "Providers",
   "2ca3de6595dfc9f1": [
     ["provider"],
     " is unavailable in this thread. Start a new thread to switch providers."
   ],
-  "23272f8283b03525": "Search models...",
-  "7c8d8879807f87f4": "Show less",
-  "31339673e5f0d894": "Show more",
-  "15d6b137becbec62": "Unavailable",
-  "0b22b1c734847fe6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " model"],
-        "other": [["count"], " models"]
-      }
-    ]
-  ],
-  "08434be2072a0dad": "No favorites yet",
-  "1c0ea80db888744e": "No models found",
-  "573648d51e8407c4": [["label"], ": Disabled in settings."],
-  "4133fd562fbb0859": [["label"], ": Unavailable. ", ["message"]],
-  "bb351f81dd72771f": [["label"], ": Limited. ", ["message"]],
-  "6017236e639518e9": [["label"], ": Not ready. ", ["message"]],
-  "cb675b95853cbb90": [["label"], ": Unavailable."],
-  "81665d075454d4f3": [["label"], ": Limited."],
-  "c4c0a9a5a182aa6b": [["label"], ": Not ready."],
-  "c77fb2068a5a56ec": "Providers",
   "df0b1926f0b24578": "Add provider",
-  "3b205a1c17c06fbd": "Favorites",
-  "1a0c999db1e9896a": "Add provider",
   "d567966a45ff32be": "Subagent work",
   "4740c38b2edd194d": "Read only. These subagents cannot take messages.",
   "5a0125dd9241cdec": "Loading…",
@@ -5363,6 +5335,13 @@
   "cca1b18e73991009": [["model"], " subagent: ", ["status"]],
   "ae51240f58f43cb1": "Runs on its own",
   "6e213186f9f6f071": "Open parent",
+  "964bf1f1730cb384": [["provider"], " isn't installed"],
+  "f15bd8f891811c01": ["Sign in to use ", ["provider"]],
+  "5f2481b27420300c": ["This version of ", ["provider"], " doesn't work with z3code"],
+  "0b16bb8b73039c58": [["provider"], " can't start"],
+  "576579de14ae1752": [["provider"], " has no models to choose from"],
+  "85e6a043fddb4f78": "Open its settings",
+  "2b76b5cddf90cd46": "Details",
   "660cc8dae49b790d": "Could not send queued message",
   "c2d2854c41d42826": [
     [
@@ -8636,6 +8615,16 @@
   "c7e606cf784c839f": "Filter models",
   "9a2449c6baaee57c": "Enable all",
   "6b1b2a61ea19e415": "Disable all",
+  "0b22b1c734847fe6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " model"],
+        "other": [["count"], " models"]
+      }
+    ]
+  ],
   "d418eea30fe3a72c": [
     [
       "count",
@@ -8755,6 +8744,7 @@
   "a790a2086ff74099": "Run claude auth login in a terminal on this workstation.",
   "a589c2038d11e56c": "Run codex login in a terminal on this workstation.",
   "8692642720160391": ["Reset ", ["provider"], " provider settings to default"],
+  "1a0c999db1e9896a": "Add provider",
   "5f4280344b1853ea": "Refresh provider status",
   "add9fe899cdbb545": "Connect to this environment to rename it.",
   "07ad0683a0d8435e": "Update z3code on this environment to rename it.",
@@ -10845,7 +10835,6 @@
   "d66fb5526257009b": "Scanning…",
   "56d3f4a265db57b9": "Refreshing…",
   "9e0cde6ba449c59f": "Ready",
-  "cd31d4062208981f": "All providers",
   "8a34e6f68c332c58": "No providers",
   "ad11c55af6f82c01": [
     [

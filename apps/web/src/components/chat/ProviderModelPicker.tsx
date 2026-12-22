@@ -7,7 +7,6 @@ import {
 } from "@t3tools/contracts";
 import { T, useGT, plural, part } from "gt-react";
 import { createContext, memo, type ReactNode, useRef, useState } from "react";
-import { Badge } from "../ui/badge";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { cn } from "~/lib/utils";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
@@ -39,9 +38,7 @@ function lockBackgroundScroll(popup: HTMLElement | null) {
   const shouldAllowOverlayScroll = (target: EventTarget | null) => {
     return (
       target instanceof Element &&
-      target.closest(
-        "[data-model-picker-content], [data-model-picker-effort], [data-model-picker-option-menu]",
-      )
+      target.closest("[data-model-picker-content], [data-model-picker-option-menu]")
     );
   };
   const preventBackgroundWheel = (event: WheelEvent) => {
@@ -72,8 +69,10 @@ function lockBackgroundScroll(popup: HTMLElement | null) {
   };
 }
 
-/** What a docked effort column needs from its picker: the model it serves. */
-export const DockedPickerContext = createContext<{ modelLabel: string }>({ modelLabel: "" });
+/** Lets the effort column hand the keyboard back to its picker's search. */
+export const DockedPickerContext = createContext<{ focusSearch: () => void }>({
+  focusSearch: () => {},
+});
 
 export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   environmentId: EnvironmentId | null;
@@ -112,8 +111,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   /** Composer shortcuts this trigger answers besides the picker's own. */
   triggerShortcuts?: string;
   /**
-   * Docks an effort column beside the list and a footer under both. The popup then stays open
-   * until Escape or an outside press, and picking a model moves focus to its levels.
+   * Docks the selected model's levels beside the list and a footer under both. The popup then
+   * stays open until Escape or an outside press, and picking a model moves focus to its levels.
    */
   effortColumn?: ReactNode;
   footer?: ReactNode;
@@ -312,7 +311,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       onInstanceModelChange={handleInstanceModelChange}
       {...(docked
         ? {
-            docked,
+            effortColumn: props.effortColumn,
             onFocusEffort: () => void focusEffort("any"),
           }
         : {})}
@@ -427,9 +426,9 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
           )}
           {props.triggerSuffix}
           {selectedModel?.isUnavailable && !selectedEntries && props.triggerLabel === undefined ? (
-            <Badge variant="outline" size="sm">
+            <span className="shrink-0 text-secondary-label text-xs">
               <T context="badge on a model that cannot be selected">Unavailable</T>
-            </Badge>
+            </span>
           ) : null}
         </span>
       </PopoverTrigger>
@@ -454,33 +453,20 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         padding="none"
         touchBackdrop
       >
-        {props.effortColumn ? (
-          <DockedPickerContext value={{ modelLabel: triggerTitle }}>
-            <div className="flex max-h-(--available-height) flex-col">
-              {/* One fixed height, so a model with more options never resizes the popup. Short
-                  windows shrink it and keep the footer. */}
-              <div className="flex h-86.5 min-h-0 max-sm:h-120 max-sm:flex-col">
-                {picker}
-                <div
-                  data-model-picker-effort
-                  className="flex min-h-0 w-48 flex-col sm:shrink-0 border-l border-border/70 bg-muted/40 max-sm:max-h-1/2 max-sm:w-full max-sm:border-t max-sm:border-l-0"
-                  onKeyDown={(event) => {
-                    if (event.key !== "ArrowLeft" || event.altKey || event.ctrlKey || event.metaKey)
-                      return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    searchInputRef.current?.focus();
-                  }}
-                >
-                  {props.effortColumn}
-                </div>
-              </div>
-              {props.footer}
-            </div>
+        {/* One size for every provider, model and search, so nothing moves under the pointer. */}
+        <div
+          className={cn(
+            "flex h-92 max-h-(--available-height) max-w-[calc(100vw-1rem)] flex-col max-sm:h-128 max-sm:w-screen",
+            docked ? "w-130" : "w-90",
+          )}
+        >
+          <DockedPickerContext
+            value={{ focusSearch: () => searchInputRef.current?.focus({ preventScroll: true }) }}
+          >
+            {picker}
           </DockedPickerContext>
-        ) : (
-          picker
-        )}
+          {props.footer}
+        </div>
       </PopoverPopup>
     </Popover>
   );
