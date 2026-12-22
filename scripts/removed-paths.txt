@@ -1861,6 +1861,8 @@ scripts/release-smoke.ts
 scripts/resolve-nightly-release.ts
 scripts/resolve-previous-release-tag.test.ts
 scripts/resolve-previous-release-tag.ts
+scripts/scenarios/acp-sign-in-error-keeps-whole-characters.e2e.ts
+scripts/scenarios/acp-title-uses-replacement-after-clear.e2e.ts
 scripts/scenarios/archive-member-size-follows-app-language.e2e.ts
 scripts/scenarios/auto-machine-keeps-new-base.e2e.ts
 scripts/scenarios/auto-machine-uses-destination-workspace.e2e.ts
@@ -1978,6 +1980,7 @@ scripts/scenarios/queued-diff-comment-follows-quoted-line.e2e.ts
 scripts/scenarios/renamed-gzip-tar-keeps-archive-entries.e2e.ts
 scripts/scenarios/reopening-browser-keeps-the-newer-thread.e2e.ts
 scripts/scenarios/repository-lookup-keeps-corrected-name.e2e.ts
+scripts/scenarios/restored-worktree-retries-interrupted-submodules.e2e.ts
 scripts/scenarios/returning-to-diff-keeps-commit-repository.e2e.ts
 scripts/scenarios/review-comment-preserves-lines-across-hunks.e2e.ts
 scripts/scenarios/rtf-empty-page-break-group-keeps-paragraph.e2e.ts
@@ -1987,6 +1990,7 @@ scripts/scenarios/rtf-preview-decodes-gb18030.e2e.ts
 scripts/scenarios/rtf-preview-keeps-named-text-characters.e2e.ts
 scripts/scenarios/saved-file-shows-external-edit.e2e.ts
 scripts/scenarios/secret-check-keeps-new-attempt-pending.e2e.ts
+scripts/scenarios/server-git.ts
 scripts/scenarios/server-preview-app-link-stops-loading.e2e.ts
 scripts/scenarios/sidebar-drag-escape-keeps-pull-requests-open.e2e.ts
 scripts/scenarios/slower-pull-request-reference-keeps-newer-selection.e2e.ts
@@ -2002,6 +2006,7 @@ scripts/scenarios/utf16-merge-conflict-blocks-commit.e2e.ts
 scripts/scenarios/voice-download-equal-size-still-in-progress.e2e.ts
 scripts/scenarios/voice-language-filter-search-takes-keyboard-open.e2e.ts
 scripts/scenarios/voice-setup-keeps-connected-microphone.e2e.ts
+scripts/scenarios/volta-script-shim-offers-volta-update.e2e.ts
 scripts/scenarios/workflow-definition-follows-disk-after-undo.e2e.ts
 scripts/scenarios/workflow-mixed-line-endings-undo-clears-unsaved-changes.e2e.ts
 scripts/scenarios/workflow-run-title-keeps-whole-characters.e2e.ts
