@@ -2,7 +2,10 @@ import { usePreviewPanelInlineSize } from "../../hooks/usePreviewPanelInlineSize
 import { RightPanelSheet } from "../RightPanelSheet";
 import { RightPanelTabs, type RightPanelTabsProps } from "../RightPanelTabs";
 
-type ChatRightPanelProps = Omit<RightPanelTabsProps, "mode" | "inlineSize" | "maximized"> & {
+type ChatRightPanelProps = Omit<
+  RightPanelTabsProps,
+  "mode" | "inlineSize" | "maximized" | "onBack"
+> & {
   readonly sheet: boolean;
   readonly maximized: boolean;
   readonly workspaceLayoutElement: HTMLElement | null;
@@ -24,7 +27,6 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
     sheetAnimationDurationMs,
     onCloseSheet,
     maximized,
-    layoutControls,
     ...tabs
   } = props;
   const inlineSize = usePreviewPanelInlineSize({
@@ -40,12 +42,7 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
       open={tabs.open === true}
       onClose={onCloseSheet}
     >
-      <RightPanelTabs
-        {...tabs}
-        mode="sheet"
-        inlineSize={inlineSize}
-        layoutControls={layoutControls}
-      />
+      <RightPanelTabs {...tabs} mode="sheet" inlineSize={inlineSize} onBack={onCloseSheet} />
     </RightPanelSheet>
   );
 }

@@ -37,10 +37,10 @@ import {
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const STATUS_DOT_CLASS: Record<ScheduledTask["lastRunStatus"], string> = {
-  never: "bg-muted-foreground/40",
-  running: "bg-sky-500",
-  succeeded: "bg-emerald-500",
-  failed: "bg-destructive",
+  never: "hidden",
+  running: "bg-running",
+  succeeded: "bg-success",
+  failed: "bg-error",
 };
 
 function taskScheduleLine(
@@ -64,7 +64,7 @@ function taskScheduleLine(
       ) : (
         <>
           {" · "}
-          <T context="automation state">paused</T>
+          <T context="scheduled task state">paused</T>
         </>
       )}
     </>
@@ -123,7 +123,7 @@ export function ThreadAutomationsPanel(props: {
     });
     setBusyTaskId(null);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      reportFailure(gt`Could not update automation`, squashAtomCommandFailure(result));
+      reportFailure(gt`Could not update the scheduled task`, squashAtomCommandFailure(result));
     }
   };
 
@@ -140,14 +140,14 @@ export function ThreadAutomationsPanel(props: {
     });
     setBusyTaskId(null);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      reportFailure(gt`Could not run automation`, squashAtomCommandFailure(result));
+      reportFailure(gt`Could not run the scheduled task`, squashAtomCommandFailure(result));
     }
   };
 
   return (
     <ThreadDetailsSection
       headingId="thread-details-automations-heading"
-      title={gt`Automations`}
+      title={gt`Scheduled tasks`}
       data-thread-automations-panel
       actions={
         <SharedTooltipTrigger
@@ -206,7 +206,7 @@ export function ThreadAutomationsPanel(props: {
               }
               side="left"
             >
-              <span className="block truncate text-sm font-medium text-foreground/80">
+              <span className="block truncate text-sm font-medium text-foreground">
                 {task.title}
               </span>
               <p className="truncate text-2xs text-muted-foreground">
@@ -232,7 +232,7 @@ export function ThreadAutomationsPanel(props: {
               }
               label={
                 <>
-                  <T>Edit automation</T>
+                  <T>Edit scheduled task</T>
                 </>
               }
             />
@@ -275,9 +275,9 @@ export function ThreadAutomationsPanel(props: {
       </ul>
       {/* Kept last: the details card treats a section whose last child is empty as empty. */}
       {tasksQuery.error !== null ? (
-        <p className="px-2.5 py-1.5 text-2xs text-destructive">
+        <p className="px-2.5 py-1.5 text-xs text-error-foreground">
           <T>
-            Could not load automations: <Var>{tasksQuery.error}</Var>
+            Could not load scheduled tasks: <Var>{tasksQuery.error}</Var>
           </T>
         </p>
       ) : null}

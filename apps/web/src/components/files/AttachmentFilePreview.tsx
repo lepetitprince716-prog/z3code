@@ -10,7 +10,6 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
 import { filePreviewKind, FILE_TEXT_PREVIEW_MAX_BYTES } from "@t3tools/shared/filePreview";
 import {
-  ChevronRightIcon,
   DownloadIcon,
   FolderOpenIcon,
   MessageSquarePlusIcon,
@@ -37,7 +36,6 @@ import { toastManager } from "~/components/ui/toast";
 import { namedClipboardTarget, useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useClientSettings } from "~/hooks/useSettings";
 import { useFileContextMenu } from "~/fileContextMenu";
-import { cn } from "~/lib/utils";
 
 import type { AttachPreviewFile } from "../media/mediaContent";
 import { localFileUrl } from "./archiveImageUrl";
@@ -219,7 +217,7 @@ export function AttachmentFilePreview(props: {
     void refresh()
       .then((url) => {
         if (cancelled) return;
-        if (!url) throw new Error(m(msg("Reconnect to the environment and try again.")));
+        if (!url) throw new Error(m(msg("Reconnect to the workstation and try again.")));
         authorizedAt.current = Date.now();
         setRemoteUrl(url);
       })
@@ -251,7 +249,7 @@ export function AttachmentFilePreview(props: {
       if (!file && Date.now() - authorizedAt.current > STALE_URL_MS) {
         const target = await refresh();
         if (controller.signal.aborted) return;
-        if (!target) throw new Error(m(msg("Reconnect to the environment and try again.")));
+        if (!target) throw new Error(m(msg("Reconnect to the workstation and try again.")));
         authorizedAt.current = Date.now();
         if (target !== url) {
           setRemoteUrl(target);
@@ -290,7 +288,7 @@ export function AttachmentFilePreview(props: {
   const readFile = async () => {
     if (props.file) return props.file;
     const target = await prepareDownload();
-    if (!target) throw new Error(gt`Reconnect to the environment and try again.`);
+    if (!target) throw new Error(gt`Reconnect to the workstation and try again.`);
     const response = await fetch(target);
     if (!response.ok) throw new Error(gt`The file could not be loaded. Try again.`);
     return response.blob();
@@ -405,7 +403,7 @@ export function AttachmentFilePreview(props: {
       <p className="text-sm font-medium">
         <T>No preview for this file</T>
       </p>
-      <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">
+      <p className="max-w-sm text-sm text-muted-foreground">
         {extension ? (
           <T>
             Save it to open in an app that supports <Var>{extension}</Var> files.
@@ -423,20 +421,13 @@ export function AttachmentFilePreview(props: {
     </div>
   );
 
-  const breadcrumb = (
-    <div className="flex min-w-0 flex-1 items-center text-xs">
-      <span className="shrink-0 px-0.5 text-muted-foreground">
-        {props.origin ?? gt`Attachment`}
-      </span>
-      <ChevronRightIcon className="mx-1 size-3.5 shrink-0 text-muted-foreground/60" />
-      <span aria-current="page" className="min-w-0 truncate px-0.5 font-medium text-foreground">
-        {props.name}
-      </span>
+  const heading = (
+    <div className="flex min-w-0 flex-1 items-center gap-2 text-xs text-muted-foreground">
+      <span className="min-w-0 truncate text-foreground">{props.name}</span>
       {props.sizeBytes > 0 ? (
-        <span className="ml-2 shrink-0 text-muted-foreground">
-          {formatAttachmentSize(props.sizeBytes, messages, locale)}
-        </span>
+        <span className="shrink-0">{formatAttachmentSize(props.sizeBytes, messages, locale)}</span>
       ) : null}
+      <span className="shrink-0">{props.origin ?? gt`Attachment`}</span>
     </div>
   );
   const actions = (
@@ -547,8 +538,8 @@ export function AttachmentFilePreview(props: {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
-      <div className={cn(FILE_SURFACE_SUBHEADER_CLASS)} data-surface-subheader>
-        {breadcrumb}
+      <div className={FILE_SURFACE_SUBHEADER_CLASS} data-surface-subheader>
+        {heading}
         {actions}
       </div>
       {visibleContent?.truncated ? (

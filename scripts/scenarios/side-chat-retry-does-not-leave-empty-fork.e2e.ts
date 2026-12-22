@@ -105,7 +105,10 @@ test(
       .locator('[data-side-chat-pane] [data-message-role="user"]')
       .getByText("What should we check?", { exact: true })
       .waitFor();
-    await sidePane.getByRole("button", "Close side chat", { exact: true }).tap();
+    await browser
+      .locator('[data-right-panel-tab-list] [data-active-tab="true"]')
+      .getByRole("button", /^Close /)
+      .tap();
     await sidePane.waitFor({ state: "hidden" });
 
     await t3.open(parent);

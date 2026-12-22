@@ -5,7 +5,10 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 import { useClosedViewStore } from "./closedViewStore";
 import { resolveStorage } from "./lib/storage";
-import type { ThreadPanelPresentation } from "./rightPanelLayout";
+import {
+  RIGHT_PANEL_FULL_SCREEN_MEDIA_QUERY,
+  type ThreadPanelPresentation,
+} from "./rightPanelLayout";
 import type { ChatFileAttachment } from "./types";
 
 const RIGHT_PANEL_KINDS = ["file", "terminal", "subagents", "thread"] as const;
@@ -614,6 +617,12 @@ function mergeSubagentsKeys(seenKey: string | undefined, nextKey: string): strin
   return [...merged].sort().join(",");
 }
 
+// A panel that covers the conversation would hide it from someone who comes back to read it.
+const panelCoversWindow = () =>
+  typeof window !== "undefined" &&
+  typeof window.matchMedia === "function" &&
+  window.matchMedia(RIGHT_PANEL_FULL_SCREEN_MEDIA_QUERY).matches;
+
 export const useRightPanelStore = create<RightPanelStoreState>()(
   persist(
     (set, get) => ({
@@ -1041,7 +1050,14 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
       partialize: (state) => ({
         byThreadKey: Object.fromEntries(
           Object.entries(state.byThreadKey).flatMap(([threadKey, threadState]) =>
-            isPullRequestsPanelKey(threadKey) ? [] : [[threadKey, threadState]],
+            isPullRequestsPanelKey(threadKey)
+              ? []
+              : [
+                  [
+                    threadKey,
+                    panelCoversWindow() ? { ...threadState, isOpen: false } : threadState,
+                  ],
+                ],
           ),
         ),
         threadPanelVisibilityByThreadKey: Object.fromEntries(

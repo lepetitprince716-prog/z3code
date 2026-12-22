@@ -22,7 +22,7 @@ test(
       .getByRole("textbox", "Terminal input");
     await expect(input).toHaveAttribute("data-workspace-focus-default", "");
 
-    await screen.getByRole("button", "Add panel surface").tap();
+    await screen.getByRole("button", "Add a panel").tap();
     await screen.getByRole("menuitem", /^Files/).tap();
     await screen.getByRole("treeitem", "notes.txt").tap();
     await input.waitFor({ state: "hidden" });
