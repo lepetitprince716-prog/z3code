@@ -6,6 +6,7 @@ import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 
 import { T3_HOME } from "../e2e.config.ts";
+import { listNativeSessions } from "./native-sessions.ts";
 import { rpcClient, runPromise, test, WEB } from "./t3.ts";
 
 const SESSION_TITLE = "Native session to recover";
@@ -23,6 +24,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       authMethods: [],
     },
     "session/new": { sessionId: "health-probe" },
+    "session/prompt": { stopReason: "end_turn" },
     "session/list": {
       sessions: [{ sessionId: "native-draft", cwd: params?.cwd, title: ${JSON.stringify(SESSION_TITLE)} }],
     },
@@ -67,8 +69,7 @@ test(
       }).pipe(Effect.scoped),
     );
 
-    await t3.open(`/settings/providers?instanceId=${instanceId}`);
-    await screen.getByRole("button", "List sessions", { exact: true }).tap({ timeout: 60_000 });
+    await listNativeSessions(t3, screen, { project, instanceId });
     await screen.getByText(SESSION_TITLE, { exact: true }).waitFor();
     const remove = screen.getByRole("button", "Delete", { exact: true });
     expect(await remove.isEnabled()).toBe(true);
