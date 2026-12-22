@@ -150,10 +150,10 @@ it.each([["merge", "Could not merge back"]])(
 
     const runAction = async () => {
       if (action === "merge") {
-        await screen.getByRole("button", { name: "Merge back to source conversation" }).click();
+        await screen.getByRole("button", { name: "Merge back to source thread" }).click();
       } else {
         await screen.getByRole("button", { name: "More thread actions" }).click();
-        await page.getByRole("menuitem", { name: "Disconnect agent session" }).click();
+        await page.getByRole("menuitem", { name: "Disconnect agent" }).click();
       }
     };
 

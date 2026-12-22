@@ -22,11 +22,12 @@ vi.mock(import("~/hooks/useThreadActionMenu"), () => ({
 }));
 
 import { render } from "../../../test/render";
+import { SidebarProvider } from "../ui/sidebar";
 import { ChatHeader } from "./ChatHeader";
 
 function header(title: string) {
   return (
-    <>
+    <SidebarProvider>
       <ChatHeader
         activeThreadEnvironmentId={EnvironmentId.make("environment")}
         activeThreadId={ThreadId.make("thread")}
@@ -39,7 +40,7 @@ function header(title: string) {
         onNewThreadInProject={() => {}}
       />
       <div tabIndex={0}>Outside rename</div>
-    </>
+    </SidebarProvider>
   );
 }
 

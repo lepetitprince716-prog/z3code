@@ -19,12 +19,11 @@ import {
   normalizePlanMarkdownForExport,
 } from "../../proposedPlan";
 import ChatMarkdown from "../ChatMarkdown";
-import { EllipsisIcon } from "lucide-react";
+import { EllipsisIcon, ListChecksIcon } from "lucide-react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { cn } from "~/lib/utils";
-import { Badge } from "../ui/badge";
 import {
   Dialog,
   DialogDescription,
@@ -82,7 +81,7 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     target: {
       target: "plan",
-      unavailableMessage: msg("Clipboard API is unavailable while copying plan."),
+      unavailableMessage: msg("Your browser blocked clipboard access."),
       failureMessage: msg("Failed to copy plan to the clipboard."),
     },
     onError: (error) => {
@@ -182,18 +181,18 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
   };
 
   return (
-    <div className="rounded-2xl border border-border/80 bg-card/70 p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <Badge variant="secondary">{gt({ context: "badge, noun" })`Plan`}</Badge>
-          {}
-          <h3 data-thread-find-text="true" className="truncate text-sm font-medium text-foreground">
-            {title}
-          </h3>
-        </div>
+    <div className="min-w-0 rounded-xl bg-muted p-3">
+      <div className="flex items-center gap-3">
+        <ListChecksIcon aria-hidden className="size-4 shrink-0 text-icon-muted" />
+        <h3
+          data-thread-find-text="true"
+          className="min-w-0 flex-1 truncate text-sm font-medium text-foreground"
+        >
+          {title}
+        </h3>
         <Menu>
           <MenuTrigger
-            render={<Button aria-label={gt`Plan actions`} size="icon-xs" variant="outline" />}
+            render={<Button aria-label={gt`Plan actions`} size="icon-sm" variant="ghost-muted" />}
           >
             <EllipsisIcon aria-hidden="true" className="size-4" />
           </MenuTrigger>
@@ -213,7 +212,7 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
           </MenuPopup>
         </Menu>
       </div>
-      <div className="mt-4">
+      <div className="mt-2 sm:ms-7">
         <div
           ref={revealRef}
           className={cn("relative", isCollapsed && "max-h-104 overflow-hidden")}
@@ -250,15 +249,13 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
               headingLevelOffset={3}
             />
           )}
-          {isCollapsed ? (
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-card/95 via-card/80 to-transparent" />
-          ) : null}
         </div>
         {canCollapse ? (
-          <div className="mt-4 flex justify-center">
+          <div className="mt-2">
             <Button
               size="sm"
-              variant="outline"
+              variant="secondary"
+              aria-expanded={expanded}
               data-scroll-anchor-ignore
               onClick={() => setExpanded((value) => !value)}
             >
@@ -360,7 +357,7 @@ function SavePlanToWorkspaceForm({
           <T>Cancel</T>
         </Button>
         <Button type="submit" size="sm" disabled={!canWriteFiles || saving}>
-          {saving ? gt`Saving...` : gt`Save`}
+          {saving ? gt`Saving…` : gt`Save`}
         </Button>
       </DialogFooter>
     </form>

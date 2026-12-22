@@ -694,115 +694,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
-@keyframes live-tool-shine {
-  from {
-    background-position:
-      -4.5rem 0,
-      0 0;
-  }
-  to {
-    background-position:
-      calc(100% + 4.5rem) 0,
-      0 0;
-  }
-}
-
-@utility live-tool-shine {
-  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-    color: transparent;
-    background-image:
-      linear-gradient(to right, transparent, var(--contrast-foreground), transparent),
-      linear-gradient(var(--contrast-secondary-label), var(--contrast-secondary-label));
-    background-size:
-      4.5rem 100%,
-      100% 100%;
-    background-repeat: no-repeat;
-    background-clip: text;
-    animation: live-tool-shine 2.2s steps(30) infinite;
-    animation-play-state: var(--visible-animation-state, paused);
-  }
-}
-
 @utility visible-animate-spin {
   animation: var(--animate-spin);
   animation-play-state: var(--visible-animation-state, paused);
   will-change: var(--visible-animation-will-change, auto);
-}
-
-@keyframes live-activity-focus {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(100%);
-  }
-}
-
-@keyframes live-activity-focus-counter {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-100%);
-  }
-}
-
-@utility live-activity-focus {
-  --live-activity-focus-width: 4.5rem;
-
-  right: auto;
-  left: calc(-1 * var(--live-activity-focus-width));
-  width: calc(100% + var(--live-activity-focus-width) + var(--live-activity-focus-width));
-  -webkit-mask-image: linear-gradient(
-    to right,
-    transparent 0,
-    rgb(0 0 0 / 12%) 0.675rem,
-    rgb(0 0 0 / 55%) 1.575rem,
-    black 2.25rem,
-    rgb(0 0 0 / 55%) 2.925rem,
-    rgb(0 0 0 / 12%) 3.825rem,
-    transparent var(--live-activity-focus-width),
-    transparent 100%
-  );
-  -webkit-mask-repeat: no-repeat;
-  mask-image: linear-gradient(
-    to right,
-    transparent 0,
-    rgb(0 0 0 / 12%) 0.675rem,
-    rgb(0 0 0 / 55%) 1.575rem,
-    black 2.25rem,
-    rgb(0 0 0 / 55%) 2.925rem,
-    rgb(0 0 0 / 12%) 3.825rem,
-    transparent var(--live-activity-focus-width),
-    transparent 100%
-  );
-  mask-repeat: no-repeat;
-  animation: live-activity-focus 2.2s steps(30) infinite;
-  animation-play-state: var(--visible-animation-state, paused);
-  will-change: var(--visible-animation-will-change, auto);
-
-  @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-    animation: none;
-    opacity: 0;
-    will-change: auto;
-  }
-}
-
-@utility live-activity-focus-counter {
-  width: 100%;
-  animation: live-activity-focus-counter 2.2s steps(30) infinite;
-  animation-play-state: var(--visible-animation-state, paused);
-  will-change: var(--visible-animation-will-change, auto);
-
-  @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-    animation: none;
-    will-change: auto;
-  }
-}
-
-@utility live-activity-focus-aligned {
-  width: calc(100% - var(--live-activity-focus-width) - var(--live-activity-focus-width));
-  margin-inline-start: var(--live-activity-focus-width);
 }
 
 @property --assistant-citation-highlight-opacity {
@@ -1305,6 +1200,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --sidebar-border: transparent;
   --sidebar-stage-fade: var(--sidebar);
   --code-background: #f7f7f8;
+  /* Translucent, so a block keeps its edge inside cards and message bubbles too. */
+  --code-tone: color-mix(in srgb, var(--foreground) 4%, transparent);
   --code-foreground: var(--foreground);
   --terminal-background: var(--background);
   --terminal-foreground: var(--foreground);
@@ -1567,12 +1464,9 @@ html[data-theme-id] [data-chat-header] [data-slot="separator"] {
   background-color: var(--contrast-toolbar-border);
 }
 
-/* Chat code blocks join the other code surfaces on the code tokens. The
-   default look keeps its secondary/input tints; themed palettes tint those
-   surfaces with the accent, which fights syntax highlighting. */
+/* Chat code blocks join the other code surfaces on the code tokens in themed palettes. */
 html[data-theme-id] :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock {
   background-color: var(--code-background);
-  border-color: var(--contrast-border);
   color: var(--code-foreground);
 }
 
@@ -1596,7 +1490,6 @@ html[data-theme-id="t3-chat"] {
   @variant light {
     & .chat-markdown :not(pre) > code {
       background-color: var(--message-surface);
-      border-color: transparent;
       color: var(--contrast-message-foreground);
     }
   }
@@ -1919,10 +1812,14 @@ code,
 .chat-markdown ol,
 .chat-markdown blockquote,
 .chat-markdown pre,
-.chat-markdown .chat-markdown-table-container,
+.chat-markdown-block,
 .composer-tiptap ul,
 .composer-tiptap ol {
-  margin: 0.65rem 0;
+  margin: 0.75rem 0;
+}
+
+.chat-markdown li > :is(p, ul, ol) {
+  margin-block: 0.375rem;
 }
 
 :is(.chat-markdown, .composer-tiptap) h1,
@@ -1933,8 +1830,21 @@ code,
 :is(.chat-markdown, .composer-tiptap) h6 {
   margin: 1.25rem 0 0.5rem;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.4;
   color: var(--contrast-foreground);
+}
+
+/* A section starts further from the text above it than from its own. */
+.chat-markdown :is(h1, h2) {
+  margin-top: 1.75rem;
+}
+
+.chat-markdown h3 {
+  margin-top: 1.5rem;
+}
+
+.chat-markdown :is(h1, h2, h3, h4, h5, h6) + :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: 0.75rem;
 }
 
 :is(.chat-markdown, .composer-tiptap) h1 {
@@ -1949,13 +1859,14 @@ code,
   font-size: 1rem;
 }
 
+/* The text's own size: weight and space still tell them from a paragraph. */
 :is(.chat-markdown, .composer-tiptap) h4,
 :is(.chat-markdown, .composer-tiptap) h5,
 :is(.chat-markdown, .composer-tiptap) h6 {
-  font-size: 0.875rem;
+  font-size: 1em;
 }
 
-:is(.chat-markdown, .composer-tiptap) h6 {
+:is(.chat-markdown, .composer-tiptap) :is(h5, h6) {
   color: var(--contrast-muted-foreground);
 }
 
@@ -2066,20 +1977,41 @@ code,
   list-style-type: none;
 }
 
+.chat-markdown input[type="checkbox"] {
+  appearance: none;
+  position: relative;
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 1px solid var(--secondary-label);
+  border-radius: 0.25rem;
+  vertical-align: -0.125rem;
+}
+
+.chat-markdown input[type="checkbox"]:checked {
+  border-color: var(--contrast-foreground);
+  background: var(--contrast-foreground);
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0.1875rem;
+    left: 0.15625rem;
+    width: 0.4375rem;
+    height: 0.25rem;
+    border: solid var(--background);
+    border-width: 0 0 1.5px 1.5px;
+    rotate: -45deg;
+  }
+}
+
 .chat-markdown li.task-list-item input[type="checkbox"] {
-  margin-block: 0 0.15em;
-  margin-inline: calc(-1 * var(--list-gutter, 1.25rem)) 0.35em;
-  vertical-align: middle;
+  margin-inline: calc(-1 * var(--list-gutter, 1.25rem)) 0.375rem;
 }
 
 /* Markdown assumes inline images — GitHub comments lay button images out in a row — and the
    Tailwind preflight's block-level img would stack them one per line. */
 .chat-markdown img {
   display: inline-block;
-}
-
-.chat-markdown a {
-  text-decoration: none;
 }
 
 /* Triple-click selection stops at block-level boxes, flex items included, so file chips in
@@ -2140,24 +2072,44 @@ code,
 }
 
 :is(.chat-markdown, .composer-tiptap) blockquote {
-  border-inline-start: 2px solid color-mix(in srgb, currentcolor 35%, transparent);
-  padding-inline-start: 0.8rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, currentcolor 5%, transparent);
+  padding: 0.5rem 0.75rem;
   color: inherit;
 }
 
-.composer-tiptap blockquote {
-  margin: 0.65rem 0;
-}
-
-/* Surface borders can blend into dark message bubbles; rules need a readable color. */
-:is(.chat-markdown, .composer-tiptap) hr {
-  @variant dark {
-    border-color: var(--contrast-muted-foreground);
-  }
-}
-
+.composer-tiptap blockquote,
 .composer-tiptap hr {
-  margin: 0.65rem 0;
+  margin: 0.75rem 0;
+}
+
+.chat-markdown blockquote > :first-child {
+  margin-top: 0;
+}
+
+.chat-markdown blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+/* Surface borders can blend into message bubbles; a rule follows the text's own color. */
+.chat-markdown [data-markdown-alert] > p {
+  margin-block: 0.25rem 0;
+}
+
+.chat-markdown [data-markdown-alert] > :first-child {
+  margin-top: 0;
+}
+
+.chat-markdown [data-markdown-alert] > :last-child {
+  margin-bottom: 0;
+}
+
+:is(.chat-markdown, .composer-tiptap) hr {
+  border-color: color-mix(in srgb, currentcolor 16%, transparent);
+}
+
+.chat-markdown hr {
+  margin: 1.5rem 0;
 }
 
 /* Block spacing separates blocks, not the draft from the composer edge. A
@@ -2177,11 +2129,9 @@ code,
 }
 
 .chat-markdown section[data-footnotes] {
-  margin-top: 1.25rem;
-  border-top: 1px solid var(--contrast-border);
-  padding-top: 0.75rem;
+  margin-top: 1.5rem;
   color: var(--contrast-muted-foreground);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .chat-markdown section[data-footnotes] ol {
@@ -2192,8 +2142,7 @@ code,
   margin-top: 0.35rem;
 }
 
-.chat-markdown a[data-footnote-ref],
-.chat-markdown a[data-footnote-backref] {
+.chat-markdown a:is([data-footnote-ref], [data-footnote-backref]):not(.chat-markdown-file-link) {
   display: inline-flex;
   min-width: 1rem;
   align-items: center;
@@ -2201,18 +2150,17 @@ code,
   border-radius: 0.25rem;
   text-decoration: none;
   font-size: 0.6875rem;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .chat-markdown :not(pre) > code {
-  border: 1px solid transparent;
   border-radius: 0.25rem;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
-  background: color-mix(in srgb, var(--contrast-foreground) 10%, transparent);
-  padding: 0.1em 0.35em;
+  background: color-mix(in srgb, var(--contrast-foreground) 7%, transparent);
+  padding: 0.125em 0.3em;
   color: var(--contrast-foreground);
-  font-size: 0.85em;
+  font-size: 0.875em;
 }
 
 .chat-markdown.user-message-markdown :not(pre) > code {
@@ -2221,16 +2169,23 @@ code,
 }
 
 .chat-markdown strong {
-  font-weight: 700;
+  font-weight: 600;
+}
+
+/* A slant has no Chinese form, so emphasis is one step of weight below strong. */
+.chat-markdown em {
+  font-style: normal;
+  font-weight: 500;
 }
 
 .chat-markdown pre {
   max-width: 100%;
   overflow-x: auto;
-  border: 1px solid var(--contrast-border);
   border-radius: 0.5rem;
-  background: var(--muted);
-  padding: 0.8rem 0.9rem;
+  background: var(--code-tone);
+  padding: 0.75rem;
+  font-size: var(--font-size-code, 0.8125rem);
+  line-height: 1.55;
   scrollbar-width: thin;
   scrollbar-color: var(--app-scrollbar-thumb) transparent;
 }
@@ -2254,8 +2209,25 @@ code,
   background: var(--app-scrollbar-thumb-hover);
 }
 
+:is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock {
+  background-color: var(--code-tone);
+}
+
 :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock-header {
-  color: color-mix(in srgb, var(--contrast-foreground) 72%, transparent);
+  color: var(--muted-foreground);
+}
+
+@property --code-end-fade {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes code-end-fade {
+  from,
+  90% {
+    --code-end-fade: 2.5rem;
+  }
 }
 
 :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock pre {
@@ -2263,6 +2235,16 @@ code,
   border: none;
   border-radius: 0;
   background: transparent;
+  padding-top: 0.25rem;
+}
+
+/* Lines that run on fade at the edge until scrolled to their end. */
+@supports (animation-timeline: scroll()) {
+  .chat-markdown-codeblock[data-wrap="false"] pre {
+    mask-image: linear-gradient(to right, black calc(100% - var(--code-end-fade)), transparent);
+    animation: code-end-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
 }
 
 :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock[data-wrap="true"] pre {
@@ -2324,7 +2306,7 @@ code,
   .chat-markdown[data-streaming] > *,
   .chat-markdown[data-streaming] .chat-markdown-shiki,
   .chat-markdown[data-streaming] .chat-markdown-mermaid {
-    transition: opacity 600ms ease-out;
+    transition: opacity 240ms ease-out;
 
     @starting-style {
       opacity: 0;
@@ -2344,13 +2326,14 @@ code,
   word-break: normal;
   /* One step under 15px prose. */
   font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Top-aligned so wrapped rows share a first line, and the outer columns sit
    flush with the surrounding prose. */
 .chat-markdown th,
 .chat-markdown td {
-  padding: 0.45rem 0.75rem;
+  padding: 0.5rem 0.75rem;
   text-wrap: pretty;
   text-align: start;
   vertical-align: top;
@@ -2365,17 +2348,23 @@ code,
 }
 
 .chat-markdown thead th {
-  border-bottom: 1px solid color-mix(in srgb, var(--contrast-border) 60%, transparent);
-  padding-block: 0.55rem;
   font-weight: 600;
+  white-space: nowrap;
 }
 
-.chat-markdown tbody td {
-  border-bottom: 1px solid color-mix(in srgb, var(--contrast-border) 60%, transparent);
+/* Hairlines between rows only; a message bubble's own tone would swallow the border token. */
+.chat-markdown tbody tr > :is(th, td) {
+  border-top: 1px solid color-mix(in srgb, currentcolor 10%, transparent);
+}
+
+.chat-markdown table:not(:has(thead)) tbody tr:first-child > :is(th, td) {
+  border-top: none;
 }
 
 /* Caps a long path, URL, or chip at 24rem; text past the cap wraps. */
 .chat-markdown :is(th, td) {
+  /* Chinese breaks between any two characters, so a crowded column would narrow to one or two. */
+  min-width: 4rem;
   max-width: 24rem;
   overflow-wrap: break-word;
 }

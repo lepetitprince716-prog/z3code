@@ -11,6 +11,7 @@ import {
   ProviderTurnId,
   RunAttemptId,
   RunId,
+  RuntimeRequestId,
   ThreadId,
   TurnItemId,
   type TurnTokenUsage,
@@ -75,7 +76,7 @@ const createThread = Effect.fn("createThread")(function* (threadId: ThreadId) {
 });
 
 interface ItemInput {
-  readonly type: "reasoning" | "assistant_message" | "command_execution";
+  readonly type: "reasoning" | "assistant_message" | "command_execution" | "user_input_request";
   readonly startedAt: string;
   readonly completedAt: string | null;
   readonly child?: boolean;
@@ -203,13 +204,20 @@ const recordRun = Effect.fn("recordRun")(function* (input: {
           ? { ...base, type: "command_execution", input: "vp test run" }
           : item.type === "reasoning"
             ? { ...base, type: "reasoning", text: "Thinking", streaming: false }
-            : {
-                ...base,
-                type: "assistant_message",
-                messageId: MessageId.make(`message:${name}:${index}`),
-                text: "Done.",
-                streaming: false,
-              },
+            : item.type === "user_input_request"
+              ? {
+                  ...base,
+                  type: "user_input_request",
+                  requestId: RuntimeRequestId.make(`request:${name}:${index}`),
+                  questions: [],
+                }
+              : {
+                  ...base,
+                  type: "assistant_message",
+                  messageId: MessageId.make(`message:${name}:${index}`),
+                  text: "Done.",
+                  streaming: false,
+                },
     });
   }
 });
@@ -357,6 +365,35 @@ const recordTurns = Effect.gen(function* () {
     items: [{ type: "reasoning", startedAt: "2026-12-11T10:10:00.800Z", completedAt: null }],
   });
 });
+
+it.effect("counts a question as the first response, not the wait for its answer", () =>
+  Effect.gen(function* () {
+    yield* createThread(threadA);
+    yield* recordRun({
+      threadId: threadA,
+      name: "question",
+      ordinal: 1,
+      status: "completed",
+      startedAt: "2026-12-11T03:00:00.000Z",
+      completedAt: "2026-12-11T03:00:40.000Z",
+      items: [
+        {
+          type: "user_input_request",
+          startedAt: "2026-12-11T03:00:00.900Z",
+          completedAt: "2026-12-11T03:00:33.000Z",
+        },
+        {
+          type: "assistant_message",
+          startedAt: "2026-12-11T03:00:34.000Z",
+          completedAt: "2026-12-11T03:00:40.000Z",
+        },
+      ],
+    });
+    const meters = yield* TurnMeters.TurnMeters;
+    const thread = yield* meters.readThread({ threadId: threadA });
+    assert.equal(turnMeterRates(thread.meters).timeToFirstTokenMs, 900);
+  }).pipe(Effect.provide(layerTest)),
+);
 
 it.effect("meters each turn, thread and day from the recorded turns", () =>
   Effect.gen(function* () {

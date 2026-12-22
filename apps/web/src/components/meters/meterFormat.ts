@@ -1,3 +1,8 @@
+import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { msg } from "gt-react";
+
+import type { MessageResolver } from "../../i18n/messages";
+
 const decimalFormatters = new Map<string, Intl.NumberFormat>();
 
 function decimal(value: number, locale: string | undefined): string {
@@ -26,4 +31,9 @@ export function formatMeterSpeed(tokensPerSecond: number, locale?: string): stri
 
 export function formatExactTokens(tokens: number, locale?: string): string {
   return tokens.toLocaleString(locale);
+}
+
+/** A turn's length. Under a second the exact figure says nothing. */
+export function formatTurnDuration(durationMs: number, resolve: MessageResolver): string {
+  return durationMs < 1_000 ? resolve(msg("under 1s")) : formatDuration(durationMs, resolve);
 }

@@ -21,7 +21,8 @@ import {
   IDLE_COMPACTING_LABELS,
   IDLE_COMPACTION_TITLES,
 } from "@t3tools/client-runtime/user-message";
-import type { HandoffTimelineRun } from "@t3tools/client-runtime/handoff";
+import { formatTurnDuration } from "../meters/meterFormat";
+import type { TimelineRunInput } from "./timelineRowContext";
 import { renderCodexDirectivesForCopy } from "~/markdown/markdownText";
 import {
   commandDisplayText,
@@ -61,6 +62,7 @@ import {
   idleCompactionOf,
   isCompactionCommandMessage,
   isOrchestrationV2WorkActive,
+  RUN_STOPPED_BY_USER_REASON,
   type MessageId,
   type OrchestrationV2IdleCompaction,
   type WorktreeSetupSnapshot,
@@ -74,7 +76,6 @@ import type { ThreadHistoryGapSeam } from "@t3tools/client-runtime/state/threads
 import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import { resolveT3McpToolDefinition } from "@t3tools/shared/t3McpToolPresentation";
 import { compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
-import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { formatWorkspaceRelativePath } from "../../filePathDisplay";
 import { m, type MessageResolver } from "../../i18n/messages";
 import { collectToolFilePaths } from "@t3tools/shared/toolActivity";
@@ -1394,7 +1395,7 @@ function deriveTurnFolds(input: {
             maxIsoTimestamp(terminalEntry?.message.updatedAt ?? null, lastEntryEnd) ?? lastEntryEnd,
           );
     const { resolve } = input;
-    const duration = elapsedMs !== null ? formatDuration(elapsedMs, resolve) : null;
+    const duration = elapsedMs !== null ? formatTurnDuration(elapsedMs, resolve) : null;
     const label = isStoppedTurn
       ? duration
         ? resolve(msg`You stopped after ${{ duration }}`)
@@ -1436,7 +1437,7 @@ function deriveTurnFolds(input: {
         entryIds: new Set(entries.map((entry) => entry.id)),
         label:
           segmentMs !== null
-            ? resolve(msg`Continued for ${{ duration: formatDuration(segmentMs, resolve) }}`)
+            ? resolve(msg`Continued for ${{ duration: formatTurnDuration(segmentMs, resolve) }}`)
             : resolve(msg("Continued")),
       });
     }
@@ -1849,7 +1850,9 @@ export function deriveMessagesTimelineRows(
   const timelineEntryById = new Map(timelineEntries.map((entry) => [entry.id, entry]));
   const collapsedEntryIds = new Set<string>();
   const collapsedFoldMemberIds = new Set<string>();
+  const foldedRunIds = new Set<RunId>();
   for (const fold of foldsByAnchorEntryId.values()) {
+    foldedRunIds.add(fold.runId);
     if (!input.expandedRunIds?.has(fold.runId)) {
       for (const entryId of fold.hiddenEntryIds) {
         collapsedEntryIds.add(entryId);
@@ -2130,14 +2133,16 @@ export function deriveMessagesTimelineRows(
       });
     }
 
-    // A stopped compaction's own divider already says it stopped.
+    // A stopped compaction's own divider, or a stopped turn's fold, already says it stopped.
     if (
       timelineEntry.kind === "event" &&
       (timelineEntry.projectedItem.item.type === "run_interrupt_request" ||
         (timelineEntry.projectedItem.item.type === "run_interrupt_result" &&
           timelineEntry.projectedItem.item.runId !== null &&
-          compactionRuns.has(timelineEntry.projectedItem.item.runId) &&
-          compactedRunIds.has(timelineEntry.projectedItem.item.runId)))
+          ((compactionRuns.has(timelineEntry.projectedItem.item.runId) &&
+            compactedRunIds.has(timelineEntry.projectedItem.item.runId)) ||
+            (timelineEntry.projectedItem.item.message === RUN_STOPPED_BY_USER_REASON &&
+              foldedRunIds.has(timelineEntry.projectedItem.item.runId)))))
     ) {
       continue;
     }
@@ -2165,7 +2170,7 @@ export function deriveMessagesTimelineRows(
             ),
         runId: supersededFold.runId,
         attemptId: supersededFold.attemptId,
-        label: resolve(msg("Superseded attempt")),
+        label: resolve(msg("Cut off by a steer")),
         expanded,
       });
     }
@@ -3097,11 +3102,11 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
   }
 }
 
-export function handoffRunsSignature(runs: ReadonlyArray<HandoffTimelineRun>): string {
+export function timelineRunsSignature(runs: ReadonlyArray<TimelineRunInput>): string {
   return runs
     .map(
       (run) =>
-        `${run.id}\0${run.providerInstanceId}\0${run.ordinal}\0${run.modelSelection.instanceId}\0${run.modelSelection.model}`,
+        `${run.id}\0${run.providerInstanceId}\0${run.ordinal}\0${run.modelSelection.instanceId}\0${run.modelSelection.model}\0${run.completedAt ? "done" : ""}`,
     )
     .join("\n");
 }

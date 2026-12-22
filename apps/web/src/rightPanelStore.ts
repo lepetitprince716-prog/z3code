@@ -76,6 +76,8 @@ export interface ThreadRightPanelState {
 export interface ThreadPanelVisibility {
   inlineOpen: boolean;
   popoverOpen: boolean;
+  /** The start screen begins with the card closed, whatever the default elsewhere. */
+  openOnStartScreen?: true;
 }
 
 interface RightPanelStoreState {
@@ -150,7 +152,11 @@ interface RightPanelStoreState {
     presentation: ThreadPanelPresentation,
     open: boolean,
   ) => void;
-  toggleThreadPanel: (ref: ScopedThreadRef, presentation: ThreadPanelPresentation) => void;
+  toggleThreadPanel: (
+    ref: ScopedThreadRef,
+    presentation: ThreadPanelPresentation,
+    onStartScreen: boolean,
+  ) => void;
   removeThread: (ref: ScopedThreadRef) => void;
 }
 
@@ -268,7 +274,7 @@ const updateThreadPanelVisibilityMap = (
 ): Record<string, ThreadPanelVisibility> => {
   const current = byThreadKey[threadKey] ?? DEFAULT_THREAD_PANEL_VISIBILITY;
   const next = updater(current);
-  if (next.inlineOpen && !next.popoverOpen) {
+  if (next.inlineOpen && !next.popoverOpen && !next.openOnStartScreen) {
     if (!(threadKey in byThreadKey)) return byThreadKey;
     const { [threadKey]: _removed, ...rest } = byThreadKey;
     return rest;
@@ -276,6 +282,12 @@ const updateThreadPanelVisibilityMap = (
   if (next === current) return byThreadKey;
   return { ...byThreadKey, [threadKey]: next };
 };
+
+const toggleOnStartScreen = ({
+  openOnStartScreen,
+  ...visibility
+}: ThreadPanelVisibility): ThreadPanelVisibility =>
+  openOnStartScreen ? visibility : { ...visibility, openOnStartScreen: true };
 
 type RightPanelStoreData = Pick<
   RightPanelStoreState,
@@ -1000,15 +1012,17 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             },
           ),
         })),
-      toggleThreadPanel: (ref, presentation) =>
+      toggleThreadPanel: (ref, presentation, onStartScreen) =>
         set((state) => ({
           threadPanelVisibilityByThreadKey: updateThreadPanelVisibilityMap(
             state.threadPanelVisibilityByThreadKey,
             scopedThreadKey(ref),
             (visibility) =>
-              presentation === "inline"
-                ? { ...visibility, inlineOpen: !visibility.inlineOpen }
-                : { ...visibility, popoverOpen: !visibility.popoverOpen },
+              presentation === "popover"
+                ? { ...visibility, popoverOpen: !visibility.popoverOpen }
+                : onStartScreen
+                  ? toggleOnStartScreen(visibility)
+                  : { ...visibility, inlineOpen: !visibility.inlineOpen },
           ),
         })),
       removeThread: (ref) =>
@@ -1132,9 +1146,11 @@ export function selectThreadPanelOpen(
   byThreadKey: Record<string, ThreadPanelVisibility>,
   ref: ScopedThreadRef | null | undefined,
   presentation: ThreadPanelPresentation,
+  onStartScreen: boolean,
 ): boolean {
   const visibility = selectThreadPanelVisibility(byThreadKey, ref);
-  return presentation === "inline" ? visibility.inlineOpen : visibility.popoverOpen;
+  if (presentation === "popover") return visibility.popoverOpen;
+  return onStartScreen ? visibility.openOnStartScreen === true : visibility.inlineOpen;
 }
 
 export function selectActiveRightPanel(

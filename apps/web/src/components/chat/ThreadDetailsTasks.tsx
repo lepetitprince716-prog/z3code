@@ -1,5 +1,5 @@
 import type { OrchestrationV2PlanStep } from "@t3tools/contracts";
-import { CheckIcon, ChevronDownIcon, CircleDotIcon, CircleIcon } from "lucide-react";
+import { CheckIcon, CircleDotIcon, CircleIcon } from "lucide-react";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
 import { useState } from "react";
 
@@ -8,6 +8,7 @@ import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { type TaskListPlan } from "../../session-logic";
 import { Button } from "../ui/button";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
+import { DisclosureChevron } from "./WorkLog";
 
 const STATUS_LABEL = {
   pending: msg({ context: "task step that has not started" })`Pending`,
@@ -31,12 +32,7 @@ export function ThreadDetailsTasks({
     plan.steps.find((step) => step.status === "running") ??
     plan.steps.find((step) => step.status === "pending");
   const count = (
-    <span
-      className={cn(
-        "text-2xs font-medium tabular-nums",
-        done === plan.steps.length ? "text-success-foreground" : "text-muted-foreground",
-      )}
-    >
+    <span className="text-xs text-secondary-label tabular-nums">
       {done}/{plan.steps.length}
     </span>
   );
@@ -45,13 +41,14 @@ export function ThreadDetailsTasks({
     return (
       <ThreadDetailsSection
         headingId="thread-details-tasks-heading"
-        title={gt`Tasks`}
+        title={gt({ context: "the to-do list an agent keeps while it works" })`Tasks`}
         showHeading={false}
-        data-thread-details-compact-rows
       >
-        <div className="flex h-6 min-w-0 items-center gap-2 px-2.5 text-xs">
-          <span className="shrink-0 text-muted-foreground">{gt`Tasks`}</span>
-          <span className="min-w-0 flex-1 truncate text-foreground/80">
+        <div className="flex h-7 min-w-0 items-center gap-2.5 px-2.5 text-sm">
+          <span className="shrink-0 text-muted-foreground">{gt({
+            context: "the to-do list an agent keeps while it works",
+          })`Tasks`}</span>
+          <span className="min-w-0 flex-1 truncate text-foreground">
             {current?.text ?? gt`All done`}
           </span>
           {count}
@@ -63,7 +60,7 @@ export function ThreadDetailsTasks({
   return (
     <ThreadDetailsSection
       headingId="thread-details-tasks-heading"
-      title={gt`Tasks`}
+      title={gt({ context: "the to-do list an agent keeps while it works" })`Tasks`}
       actions={
         <Button
           variant="ghost-muted"
@@ -77,28 +74,21 @@ export function ThreadDetailsTasks({
           onClick={() => setExpanded((value) => !value)}
         >
           {count}
-          <ChevronDownIcon
-            aria-hidden
-            className={cn("size-3 shrink-0 transition-transform", !expanded && "-rotate-90")}
-          />
+          <DisclosureChevron expanded={expanded} />
         </Button>
       }
     >
-      <ul data-thread-details-task-list className="flex max-h-48 flex-col overflow-y-auto text-xs">
+      <ul data-thread-details-task-list className="flex max-h-48 flex-col overflow-y-auto text-sm">
         {!expanded && !current ? (
-          <li className="px-2.5 py-1 text-muted-foreground/60">{gt`All done`}</li>
+          <li className="px-2.5 py-1 text-secondary-label">{gt`All done`}</li>
         ) : null}
         {(expanded ? plan.steps : current ? [current] : []).map((step) => (
-          <li key={step.id} className="flex min-w-0 items-start gap-2 px-2.5 py-1">
+          <li key={step.id} className="flex min-w-0 items-start gap-2.5 px-2.5 py-1">
             <span
               aria-hidden
               className={cn(
-                "flex h-4 shrink-0 items-center [&>svg]:size-3.5",
-                step.status === "completed"
-                  ? "text-success"
-                  : step.status === "running"
-                    ? "text-primary"
-                    : "text-muted-foreground/40",
+                "flex h-[1lh] shrink-0 items-center [&>svg]:size-4",
+                step.status === "running" ? "text-foreground" : "text-icon-muted",
               )}
             >
               {step.status === "completed" ? (
@@ -113,9 +103,9 @@ export function ThreadDetailsTasks({
               className={cn(
                 "min-w-0 flex-1 wrap-anywhere",
                 step.status === "completed"
-                  ? "text-muted-foreground/60"
+                  ? "text-secondary-label"
                   : step.status === "running"
-                    ? "text-foreground/90"
+                    ? "text-foreground"
                     : "text-muted-foreground",
               )}
             >
@@ -123,7 +113,7 @@ export function ThreadDetailsTasks({
               {step.text}
             </span>
             {step.durationMs !== undefined ? (
-              <span className="shrink-0 text-3xs/4 text-muted-foreground/50 tabular-nums">
+              <span className="shrink-0 text-xs text-secondary-label tabular-nums">
                 {formatDuration(step.durationMs, m)}
               </span>
             ) : null}

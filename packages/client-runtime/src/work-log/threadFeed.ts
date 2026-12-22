@@ -80,7 +80,7 @@ import { truncate } from "@t3tools/shared/String";
 import { compactDynamicToolOutput, sentMessageFromToolItem } from "@t3tools/shared/toolOutput";
 import * as DateTime from "effect/DateTime";
 import { mFallback, msg, plural, part, type M, type Msg } from "gt-i18n";
-import { runStopReasonLabel } from "../contractLabels.ts";
+import { serverTextLabel } from "../contractLabels.ts";
 import { IDLE_COMPACTION_TITLES, IDLE_COMPACTING_LABELS } from "../userMessage.ts";
 
 export type PendingApproval = ThreadPendingApproval;
@@ -656,7 +656,7 @@ function itemSummary(
     case "approval_request":
       return resolve(msg("Approval requested"));
     case "user_input_request":
-      return resolve(msg("Input requested"));
+      return resolve(msg("Question asked"));
     case "checkpoint":
       return item.status === "failed"
         ? resolve(msg("Checkpoint timed out. For large projects, turn on Thin mode in Settings."))
@@ -747,7 +747,7 @@ function itemPreview(item: OrchestrationV2TurnItem, resolve: M): string | null {
     }
     case "run_interrupt_request":
     case "run_interrupt_result":
-      return item.message ? runStopReasonLabel(item.message, resolve) : null;
+      return item.message ? serverTextLabel(item.message, resolve) : null;
     case "system_notice":
       return systemNoticeText(item, resolve) || null;
     case "error":

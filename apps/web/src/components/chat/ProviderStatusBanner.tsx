@@ -111,7 +111,7 @@ export function getProviderStatusMessage(
   if (status.message) return status.message;
   const providerName = status.displayName?.trim() || formatProviderDriverKindLabel(status.driver);
   if (status.auth.status === "unauthenticated") {
-    return resolve(msg("Sign in via the CLI to authenticate again."));
+    return resolve(msg("Sign in again from a terminal."));
   }
   return status.status === "ready"
     ? resolve(msg("No models are available for this provider."))
@@ -176,7 +176,6 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
       <Alert
         variant={isWarning ? "warning" : "error"}
         role={incompatible && incompatible.status !== "broken" ? "status" : "alert"}
-        surface="glass"
         controlAlignment="first-line"
       >
         <InfoIcon />
@@ -204,7 +203,7 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
                 variant="outline"
               >
                 <RefreshIcon />
-                {isRefreshing ? gt`Refreshing...` : gt`Refresh`}
+                {isRefreshing ? gt`Refreshing…` : gt`Refresh`}
               </Button>
             </div>
           </div>

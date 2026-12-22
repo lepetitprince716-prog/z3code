@@ -1055,6 +1055,31 @@ describe("native provider presentation in the v2 timeline", () => {
     item,
   });
 
+  it("translates labels the server writes and keeps an agent's own words", () => {
+    const label = (fields: Record<string, unknown>) => {
+      const [entry] = deriveTimelineEntriesFromVisibleTurnItems({
+        visibleTurnItems: [visible({ ...base, ...fields } as OrchestrationV2TurnItem)],
+        optimisticMessages: [],
+        resolve: (() => "translated") as never,
+      });
+      return entry?.kind === "work" ? entry.entry.label : undefined;
+    };
+    const search = { type: "file_search", pattern: "export", results: [] };
+    expect(label({ ...search, title: "Searched export" })).toBe("translated");
+    expect(label({ ...search, title: "Searched files export in src" })).toBe("translated");
+    expect(label({ ...search, title: "Looked for the export route" })).toBe(
+      "Looked for the export route",
+    );
+    const notice = { type: "system_notice", level: "warning" };
+    expect(
+      label({
+        ...notice,
+        message: "Cancelled because the server restarted before the provider work completed.",
+      }),
+    ).toBe("translated");
+    expect(label({ ...notice, message: "Try again tomorrow" })).toBe("Try again tomorrow");
+  });
+
   it("shows a dispatch once, falling back to the task when the card is on another page", () => {
     const environmentId = EnvironmentId.make("lab");
     const providerInstanceId = ProviderInstanceId.make("review");

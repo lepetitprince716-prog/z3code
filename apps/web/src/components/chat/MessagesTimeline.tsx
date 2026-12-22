@@ -1,9 +1,5 @@
-import {
-  repositoryFilePath,
-  turnChanges,
-  turnHasChanges,
-} from "@t3tools/client-runtime/state/thread-repositories";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { turnHasChanges } from "@t3tools/client-runtime/state/thread-repositories";
+import { T, useGT, useMessages } from "gt-react";
 import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import type { ThreadRunSummary } from "@t3tools/client-runtime/state/models";
 import {
@@ -23,7 +19,8 @@ import { AudioPreviewUnmountContext } from "../files/AudioPreview";
 import { ThreadFindTimelineContext } from "./ThreadFindProvider";
 import { MarkdownFindContext } from "./markdownFindContext";
 import { ChatCanvasTimelineContext } from "./ChatCanvasContext";
-import { WorkLogBlock } from "./WorkLog";
+import { DisclosureChevron, WorkLogBlock } from "./WorkLog";
+import { TimelineChangedFiles } from "./TimelineChangedFiles";
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import type { WorktreeSetupSnapshot } from "@t3tools/contracts";
 import { deriveTimelineMinimapItems } from "./timelineMinimapItems";
@@ -51,7 +48,6 @@ const EMPTY_RESPONDING_REQUEST_IDS: TimelineRowSharedState["respondingRequestIds
 const NOOP_OPEN_ATTACHMENT = (_attachment: ChatFileAttachment) => {};
 
 import { resolveChatListAnchoredEndSpace } from "@t3tools/shared/chatList";
-import { observeVisibleAnimation } from "../../lib/visibleAnimation";
 import {
   memo,
   use,
@@ -72,15 +68,7 @@ import {
 import { type PendingApproval, type TimelineEntry } from "../../session-logic";
 import type { CodexArtifactTemplate } from "@t3tools/shared/codexArtifactTemplates";
 import { type ChatFileAttachment, type TurnDiffSummary } from "../../types";
-import {
-  ArrowRightIcon,
-  BotIcon,
-  CircleAlertIcon,
-  MessagesSquareIcon,
-  Minimize2Icon,
-  ChevronDownIcon,
-  ChevronRightIcon,
-} from "lucide-react";
+import { BotIcon, CircleAlertIcon, MessagesSquareIcon, Minimize2Icon } from "lucide-react";
 import { Skeleton } from "../ui/skeleton";
 import { ExpandedImagePreview } from "./ExpandedImagePreview";
 import {
@@ -116,20 +104,22 @@ import { WorktreeSetupCard } from "./WorktreeSetupCard";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { cn } from "~/lib/utils";
 import { type TimestampFormat } from "@t3tools/contracts/settings";
-import { type HandoffTimelineRun } from "./V2LifecycleRow";
-import { TimelineSystemDivider } from "./TimelineSystemDivider";
+import { TimelineEvent } from "./TimelineEvent";
 
 import { forwardWheelToTimeline } from "./timelineMinimapWheel";
 import { TimelineMinimap } from "./TimelineMinimap";
+import { ThreadFindBarSpace } from "./ThreadFindBar";
+import { TurnFoldMotion } from "./TurnFoldMotion";
 import {
   type TimelineRowSharedState,
+  type TimelineRunInput,
   type TimelineRowActivityState,
   TimelineRowCtx,
   TimelineRowActivityCtx,
   type WorkGroupViewState,
   type TimelineRow,
 } from "./timelineRowContext";
-import { TimelineRowTimestamp, ActivityShimmerOverlay } from "./TimelineRowParts";
+import { RunningDot, TimelineRowTimestamp } from "./TimelineRowParts";
 import {
   WorkGroupSection,
   WorkingTimelineRow,
@@ -155,8 +145,11 @@ import {
 } from "./timelineViewport";
 import { useThreadFindPositionReader } from "./useThreadFindPositionReader";
 import { ThreadActivityAnnouncer } from "./ThreadActivityAnnouncer";
-import { TurnMetersLine } from "../meters/TurnMetersLine";
-import { useStableHandoffRuns, useIncrementalTimelineRows, useStableRows } from "./useTimelineRows";
+import {
+  useStableTimelineRuns,
+  useIncrementalTimelineRows,
+  useStableRows,
+} from "./useTimelineRows";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useAtomValue } from "@effect/atom-react";
 import { serverEnvironment } from "../../state/server";
@@ -272,6 +265,8 @@ interface MessagesTimelineProps {
   onCancelWorktreeSetup?: () => void;
   retryableWorkspacePreparationRunIds?: ReadonlySet<RunId>;
   onRetryWorkspacePreparation?: (runId: RunId) => void;
+  retryableRunId?: RunId | null;
+  onRetryRun?: (runId: RunId) => void;
   onWorktreeSetupWorkLocally?: () => void;
   onOpenWorktreeSetupTerminal?: (terminalId: string) => void;
   isPreparingWorktree?: boolean;
@@ -337,7 +332,7 @@ interface MessagesTimelineProps {
   timestampFormat: TimestampFormat;
   workspaceRoot: string | undefined;
   skills?: ReadonlyArray<ServerProviderSkill>;
-  runs: ReadonlyArray<HandoffTimelineRun>;
+  runs: ReadonlyArray<TimelineRunInput>;
   anchorMessageId: MessageId | null;
   onAnchorReady: (messageId: MessageId, anchorIndex: number) => void;
   onAnchorSizeChanged: (messageId: MessageId, size: number) => void;
@@ -396,6 +391,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
   onCancelWorktreeSetup,
   retryableWorkspacePreparationRunIds = EMPTY_RUN_IDS,
   onRetryWorkspacePreparation,
+  retryableRunId = null,
+  onRetryRun,
   onWorktreeSetupWorkLocally,
   onOpenWorktreeSetupTerminal,
   isPreparingWorktree = false,
@@ -739,7 +736,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       isVisiblePendingApproval(approval) && !matchedApprovalRequestIds.has(approval.requestId),
   );
   // Run status/timestamps change per stream event; keep them out of shared row context.
-  const runs = useStableHandoffRuns(runsProp);
+  const runs = useStableTimelineRuns(runsProp);
   const minimapItems = deriveTimelineMinimapItems(rows);
   const minimapRowIndices = minimapItems.map((item) => item.rowIndex);
   const restoreRowIndex =
@@ -1277,6 +1274,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
     onCancelWorktreeSetup: onCancelWorktreeSetup ?? null,
     retryableWorkspacePreparationRunIds,
     onRetryWorkspacePreparation: onRetryWorkspacePreparation ?? null,
+    retryableRunId,
+    onRetryRun: onRetryRun ?? null,
     onWorktreeSetupWorkLocally: onWorktreeSetupWorkLocally ?? null,
     onOpenWorktreeSetupTerminal: onOpenWorktreeSetupTerminal ?? null,
     workGroupViewState,
@@ -1333,7 +1332,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     ) : (
       <div className="messages-timeline-row-frame">
         <div className="chat-content-lane pt-1 sm:pt-2">
-          <TimelineSystemDivider
+          <TimelineEvent
             label={
               parentThreadLink.relation?.label ??
               (parentThreadLink.sideChat
@@ -1362,6 +1361,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     );
   const listHeader = (
     <>
+      {findActive ? <ThreadFindBarSpace listRef={listRef} /> : null}
       {parentThreadLink === null ? listHeaderLeadingContent : null}
       {historyControls ? <TimelineHistoryControl {...historyControls} /> : null}
       {parentThreadLink !== null ? listHeaderLeadingContent : null}
@@ -1678,6 +1678,11 @@ const ConversationTimeline = memo(function ConversationTimeline({
               ListHeaderComponent={listHeader}
               ListFooterComponent={timelineListFooter}
             />
+            <TurnFoldMotion
+              listRef={listRef}
+              isWorking={isWorking}
+              disabled={prefersReducedMotion}
+            />
             <TimelineMinimap
               items={minimapItems}
               hasPersistentGutter={minimapHasPersistentGutter}
@@ -1710,18 +1715,17 @@ function TimelineHistoryControl(props: MessagesTimelineHistoryControls) {
   }
   return (
     <div className="messages-timeline-row-frame">
-      <div className="chat-content-lane flex flex-col gap-1.5 pb-2">
+      <div className="chat-content-lane pb-2">
         {props.hasMoreHistory ? (
-          <TimelineHistoryDivider
+          <TimelineEvent
+            label={props.loading ? gt`Loading earlier turns…` : gt`Load earlier turns`}
+            actionLabel={gt`Load earlier turns`}
             disabled={props.loading}
-            aria-label={gt`Load earlier turns`}
-            onClick={() => props.onLoadEarlier()}
-          >
-            {props.loading ? gt`Loading earlier turns…` : gt`Load earlier turns`}
-          </TimelineHistoryDivider>
+            onAction={() => props.onLoadEarlier()}
+          />
         ) : null}
         {props.error !== null ? (
-          <p role="status" className="wrap-anywhere text-center text-muted-foreground text-xs">
+          <p role="status" className="wrap-anywhere text-center text-error-foreground text-xs">
             {threadErrorText(props.error, messages)}
           </p>
         ) : null}
@@ -1741,45 +1745,15 @@ function TimelineHistoryGap({
   return (
     <div className="messages-timeline-row-frame">
       <div className="chat-content-lane pb-4">
-        <TimelineHistoryDivider
-          dashed
+        <TimelineEvent
+          label={loading ? gt`Loading skipped turns…` : gt`Load skipped turns`}
           disabled={loading}
-          onClick={() => {
+          onAction={() => {
             void onLoad();
           }}
-        >
-          {loading ? gt`Loading skipped turns…` : gt`Load skipped turns`}
-        </TimelineHistoryDivider>
+        />
       </div>
     </div>
-  );
-}
-
-function TimelineHistoryDivider({
-  dashed = false,
-  children,
-  ...props
-}: {
-  readonly dashed?: boolean;
-  readonly children: ReactNode;
-  readonly disabled: boolean;
-  readonly onClick: () => void;
-  readonly "aria-label"?: string;
-}) {
-  const rule = cn(
-    "h-px flex-1",
-    dashed ? "border-border/70 border-t border-dashed" : "bg-border/70",
-  );
-  return (
-    <button
-      type="button"
-      {...props}
-      className="flex w-full cursor-pointer items-center gap-3 py-1.5 text-muted-foreground text-xs hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default"
-    >
-      <span aria-hidden="true" className={rule} />
-      <span className="shrink-0">{children}</span>
-      <span aria-hidden="true" className={rule} />
-    </button>
   );
 }
 
@@ -1923,17 +1897,12 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
         <>
           <AssistantTimelineRow row={row} />
           {row.changedFiles && turnHasChanges(row.changedFiles) ? (
-            <TurnChangedFiles summary={row.changedFiles} />
+            <TimelineChangedFiles summary={row.changedFiles} rowId={row.id} />
           ) : null}
-          {row.showAssistantMeta ? <TimelineTurnMeters row={row} /> : null}
+          {row.showAssistantMeta ? <AssistantMetaTimelineRow row={row} /> : null}
         </>
       ) : null}
-      {row.kind === "assistant-meta" ? (
-        <>
-          <AssistantMetaTimelineRow row={row} />
-          <TimelineTurnMeters row={row} />
-        </>
-      ) : null}
+      {row.kind === "assistant-meta" ? <AssistantMetaTimelineRow row={row} /> : null}
       {row.kind === "proposed-plan" ? <ProposedPlanTimelineRow row={row} /> : null}
       {row.kind === "sent-message" ? <SentMessageTimelineRow row={row} /> : null}
       {row.kind === "viewed-images" ? <ViewedImagesTimelineRow row={row} /> : null}
@@ -1978,58 +1947,23 @@ function ContextCompactionTimelineRow({
         ? gt`${{ title: row.title }} ${{ before: row.tokenCounts.before }} → ${{ after: row.tokenCounts.after }} tokens`
         : row.title
       : row.label;
-  const content = (
-    <span className="flex min-w-0 items-center gap-1.5">
-      {row.failed ? (
-        <CircleAlertIcon aria-hidden="true" className="size-3 shrink-0" />
-      ) : (
-        <Minimize2Icon aria-hidden="true" className="size-3" />
-      )}
-      {row.tokenCounts ? (
-        <>
-          {row.title ? (
-            <T>
-              <Var>{row.title}</Var> <Var>{row.tokenCounts.before}</Var>
-              <ArrowRightIcon aria-hidden="true" className="size-3" />
-              <Var>{row.tokenCounts.after}</Var> tokens
-            </T>
-          ) : (
-            <T>
-              Context compacted <Var>{row.tokenCounts.before}</Var>
-              <ArrowRightIcon aria-hidden="true" className="size-3" />
-              <Var>{row.tokenCounts.after}</Var> tokens
-            </T>
-          )}
-        </>
-      ) : row.failure ? (
-        <span className="shrink-0 whitespace-nowrap">{label}</span>
-      ) : (
-        label
-      )}
-      {row.failure ? (
-        // oxlint-disable-next-line t3code/no-untranslated-copy -- separator before server-authored failure text
-        <span className="min-w-0 opacity-80">&middot; {row.failure}</span>
-      ) : null}
-    </span>
-  );
   return (
-    <div
-      role="separator"
-      aria-label={row.failure ? `${label}: ${row.failure}` : label}
-      className={cn(
-        "mx-auto flex w-full max-w-(--chat-content-max-width) items-center gap-3 py-1 text-xs",
-        row.failed ? "text-destructive" : "text-muted-foreground",
-      )}
-    >
-      <span className={cn("h-px flex-1", row.failed ? "bg-destructive/30" : "bg-border/70")} />
-      <span
-        ref={row.active ? observeVisibleAnimation : undefined}
-        className="relative min-w-0 overflow-hidden"
-      >
-        {content}
-        {row.active ? <ActivityShimmerOverlay>{content}</ActivityShimmerOverlay> : null}
-      </span>
-      <span className={cn("h-px flex-1", row.failed ? "bg-destructive/30" : "bg-border/70")} />
+    <div role="separator" aria-label={row.failure ? `${label}: ${row.failure}` : label}>
+      <TimelineEvent
+        icon={row.failed ? CircleAlertIcon : Minimize2Icon}
+        failed={row.failed === true}
+        label={
+          row.active ? (
+            <span className="inline-flex items-center gap-2">
+              {label}
+              <RunningDot />
+            </span>
+          ) : (
+            label
+          )
+        }
+        {...(row.failure ? { detail: `· ${row.failure}` } : {})}
+      />
     </div>
   );
 }
@@ -2091,6 +2025,9 @@ function WorkHistorySkeleton() {
   );
 }
 
+const foldButtonClassName =
+  "flex min-h-6 cursor-pointer select-none items-center gap-1 rounded-md px-1 text-start text-sm leading-relaxed text-muted-foreground tabular-nums transition-colors duration-120 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+
 function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-fold" }> }) {
   const ctx = use(TimelineRowCtx);
   const { loading, error, toggle } = useDeferredWorkLoading(row, () =>
@@ -2098,25 +2035,21 @@ function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-
   );
 
   return (
-    <div className="group/timeline-row border-b border-border/60 pb-2 pe-0.5 pt-1">
-      <div className="relative flex items-center gap-1">
+    <div className="group/timeline-row py-1">
+      <div className="flex items-center gap-2 pe-1">
         <button
           type="button"
           aria-expanded={row.expanded}
           data-scroll-anchor-ignore
           onClick={toggle}
           aria-busy={loading}
-          className="flex cursor-pointer select-none items-center gap-1 rounded-md px-1 text-sm leading-relaxed text-muted-foreground tabular-nums transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+          className={foldButtonClassName}
         >
           <span>
             {row.label}
             {error ? ` · ${error}` : ""}
           </span>
-          {row.expanded ? (
-            <ChevronDownIcon className="size-3.5" />
-          ) : (
-            <ChevronRightIcon className="size-3.5" />
-          )}
+          <DisclosureChevron expanded={row.expanded} />
         </button>
         <TimelineRowTimestamp
           createdAt={row.createdAt}
@@ -2144,69 +2077,15 @@ function AttemptFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "at
         data-superseded-attempt-id={row.attemptId}
         onClick={toggle}
         aria-busy={loading}
-        className="flex w-full cursor-pointer select-none items-center gap-2 rounded-md border border-border/60 bg-muted/20 px-2.5 py-2 text-left transition-colors hover:bg-muted/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+        className={foldButtonClassName}
       >
-        {row.expanded ? (
-          <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
-        ) : (
-          <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground" />
-        )}
-        <span className="text-xs font-medium text-foreground/80">
+        <span>
           {row.label}
           {error ? ` · ${error}` : ""}
         </span>
-        <span className="text-2xs text-muted-foreground">
-          <T>Cut off by a steer</T>
-        </span>
+        <DisclosureChevron expanded={row.expanded} />
       </button>
       {loading ? <WorkHistorySkeleton /> : null}
-    </div>
-  );
-}
-
-// The run's meta row carries its meters: on the answer, or after work that trails it.
-function TimelineTurnMeters({
-  row,
-}: {
-  row: Extract<TimelineRow, { kind: "message" } | { kind: "assistant-meta" }>;
-}) {
-  const ctx = use(TimelineRowCtx);
-  const runId = row.message.runId;
-  if (ctx.threadRef === null || runId === null) return null;
-  return (
-    <TurnMetersLine
-      environmentId={ctx.threadRef.environmentId}
-      threadId={row.projectedItem?.sourceThreadId ?? ctx.threadRef.threadId}
-      runId={runId}
-    />
-  );
-}
-
-function TurnChangedFiles({ summary }: { summary: TurnDiffSummary }) {
-  const { rootFiles, repositories, totals } = turnChanges(summary);
-  const files = [
-    ...rootFiles,
-    ...repositories.flatMap((repository) =>
-      repository.files.map((file) => ({
-        ...file,
-        path: repositoryFilePath(repository.relativePath ?? "", file.path),
-      })),
-    ),
-  ];
-  return (
-    <div className="mt-2 text-xs text-muted-foreground">
-      <p>
-        <T>Changed files</T> · {totals.count}
-      </p>
-      <ul className="mt-1 space-y-1">
-        {files.map(({ path, additions, deletions }) => (
-          <li key={path} className="flex gap-2">
-            <span className="min-w-0 wrap-anywhere font-mono">{path}</span>
-            <span className="shrink-0 tabular-nums text-diff-addition">+{additions}</span>
-            <span className="shrink-0 tabular-nums text-diff-deletion">−{deletions}</span>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

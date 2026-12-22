@@ -7,6 +7,7 @@ import {
   ProviderTurnId,
   RunAttemptId,
   TurnItemId,
+  RUN_STOPPED_BY_USER_REASON,
   RuntimeRequestId,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2TurnItem,
@@ -1722,7 +1723,7 @@ describe("v2 run and attempt history", () => {
     expect(collapsedRows.find((row) => row.kind === "attempt-fold")).toMatchObject({
       attemptId: supersededAttemptId,
       runId,
-      label: "Superseded attempt",
+      label: "Cut off by a steer",
       expanded: false,
       deferredWorkItemIds: ["old-work-anchor"],
     });
@@ -1991,11 +1992,11 @@ describe("v2 run and attempt history", () => {
             completedAt: null,
             updatedAt: {},
             type,
-            message: "Stopped",
+            message: RUN_STOPPED_BY_USER_REASON,
           },
         } as never,
       });
-      const rows = deriveMessagesTimelineRows({
+      const input = {
         timelineEntries: [
           message("prompt-1", "user", null, 0),
           ...(requestedFirst ? [interrupt("run_interrupt_request", 1)] : []),
@@ -2015,7 +2016,8 @@ describe("v2 run and attempt history", () => {
         isWorking: false,
         turnDiffSummaries: [],
         supportsConversationRollback: false,
-      });
+      } satisfies Parameters<typeof deriveMessagesTimelineRows>[0];
+      const rows = deriveMessagesTimelineRows(input);
 
       const foldedRunIds = rows.flatMap((row) => (row.kind === "turn-fold" ? [row.runId] : []));
       expect(foldedRunIds).toContain("turn-2");
@@ -2024,6 +2026,13 @@ describe("v2 run and attempt history", () => {
       expect(rows.find((row) => row.id === "turn-fold:turn-1")).toMatchObject({
         label: "You stopped after 4s",
       });
+      // The fold says it, so the turn's own line does not say it again.
+      const opened = deriveMessagesTimelineRows({
+        ...input,
+        expandedRunIds: new Set(["turn-1" as never]),
+      });
+      expect(opened.find((row) => row.id === "turn-fold:turn-1")).toMatchObject({ expanded: true });
+      expect(opened.some((row) => row.kind === "event")).toBe(false);
     },
   );
 });

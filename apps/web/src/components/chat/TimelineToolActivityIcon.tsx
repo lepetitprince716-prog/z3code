@@ -25,12 +25,6 @@ import { useAssetUrlState } from "../../assets/assetUrls";
 import { cn } from "~/lib/utils";
 import { TimelineRowCtx } from "./timelineRowContext";
 
-export const failedToolIconClassName = "text-tool-error-icon/40";
-
-export function toolIconAcceptsTint(toolIcon: ToolActivityIcon | undefined): boolean {
-  return toolIcon === undefined;
-}
-
 export type WorkEntryIconName =
   | "bot"
   | "brain"
@@ -79,9 +73,8 @@ export function ToolActivityIconView(props: {
   className: string;
   muted: boolean;
 }) {
-  const fallbackClassName = cn(props.className, props.muted && "opacity-70 light:brightness-60");
   if (!props.icon) {
-    return <WorkEntryIcon name={props.fallbackName} className={fallbackClassName} />;
+    return <WorkEntryIcon name={props.fallbackName} className={props.className} />;
   }
   if (props.icon._tag === "website" || props.icon._tag === "themed-logo") {
     const { resolvedTheme } = use(TimelineRowCtx);
@@ -91,7 +84,7 @@ export function ToolActivityIconView(props: {
         : [props.icon.logoUrl, props.icon.logoUrlDark];
     const src = resolvedTheme === "dark" ? (dark ?? light) : light;
     if (!src?.startsWith("data:")) {
-      return <WorkEntryIcon name={props.fallbackName} className={fallbackClassName} />;
+      return <WorkEntryIcon name={props.fallbackName} className={props.className} />;
     }
     return (
       <ToolActivityImageIcon
@@ -126,12 +119,7 @@ function NativeAppToolActivityIcon(props: {
     app: props.app,
   });
   if (asset._tag !== "Success") {
-    return (
-      <WorkEntryIcon
-        name={props.fallbackName}
-        className={cn(props.className, props.muted && "opacity-70 light:brightness-60")}
-      />
-    );
+    return <WorkEntryIcon name={props.fallbackName} className={props.className} />;
   }
   const cacheKey = getProjectFaviconCacheKey(
     activeThreadEnvironmentId,
@@ -172,10 +160,7 @@ function ToolActivityImageIcon(props: {
   return (
     <>
       {displayedSrc === null ? (
-        <WorkEntryIcon
-          name={props.fallbackName}
-          className={cn(props.className, props.muted && "opacity-70 light:brightness-60")}
-        />
+        <WorkEntryIcon name={props.fallbackName} className={props.className} />
       ) : null}
       {displayedSrc ? (
         <span

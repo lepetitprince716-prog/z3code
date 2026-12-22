@@ -22,6 +22,7 @@ interface RightPanelActionsInput {
   readonly activeThreadRef: ScopedThreadRef | null;
   readonly threadPanelPresentation: ThreadPanelPresentation;
   readonly rightPanelOpen: boolean;
+  readonly onStartScreen: boolean;
   readonly canMaximizeRightPanel: boolean;
   readonly rightPanelMaximized: boolean;
   readonly subagentsSurfaceAvailable: boolean;
@@ -37,6 +38,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     activeThreadRef,
     threadPanelPresentation,
     rightPanelOpen,
+    onStartScreen,
     canMaximizeRightPanel,
     rightPanelMaximized,
     subagentsSurfaceAvailable,
@@ -101,12 +103,13 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
         store.threadPanelVisibilityByThreadKey,
         activeThreadRef,
         "inline",
+        onStartScreen,
       );
       if (!open) requestWorkspaceFocus({ area: "details" });
       else if (document.activeElement?.closest('[data-workspace-area="details"]'))
         requestWorkspaceContentFocus();
     }
-    store.toggleThreadPanel(activeThreadRef, threadPanelPresentation);
+    store.toggleThreadPanel(activeThreadRef, threadPanelPresentation, onStartScreen);
   };
   const toggleThreadPanelStable = useStableCallback(toggleThreadPanel);
   const toggleRightPanelMaximized = () => {

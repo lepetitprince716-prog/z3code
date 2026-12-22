@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import type { LegendListRef } from "@legendapp/list/react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type RefObject,
+} from "react";
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, ChevronUpIcon, XIcon } from "lucide-react";
 import { Button } from "../ui/button";
@@ -31,6 +39,31 @@ interface ThreadFindBarProps {
 }
 
 export const THREAD_FIND_BAR_RESERVED_HEIGHT = 36 + THREAD_DETAILS_CARD_GAP;
+
+/**
+ * Room at the head of the timeline, so the bar never covers a match in the first message. Away
+ * from the top the scroll position takes it up, and nothing on screen moves.
+ */
+export function ThreadFindBarSpace({
+  listRef,
+}: {
+  readonly listRef: RefObject<LegendListRef | null>;
+}) {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the read position while the space above it comes and goes
+  useLayoutEffect(() => {
+    const scroller = listRef.current?.getScrollableNode();
+    if (!scroller) return;
+    if (scroller.scrollTop > THREAD_FIND_BAR_RESERVED_HEIGHT) {
+      scroller.scrollTop += THREAD_FIND_BAR_RESERVED_HEIGHT;
+    }
+    return () => {
+      if (scroller.scrollTop > THREAD_FIND_BAR_RESERVED_HEIGHT) {
+        scroller.scrollTop -= THREAD_FIND_BAR_RESERVED_HEIGHT;
+      }
+    };
+  }, [listRef]);
+  return <div aria-hidden style={{ height: THREAD_FIND_BAR_RESERVED_HEIGHT }} />;
+}
 
 export function ThreadFindBar(props: ThreadFindBarProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -113,7 +146,7 @@ export function ThreadFindBar(props: ThreadFindBarProps) {
             aria-hidden
             className={cn(
               "min-w-10 text-center text-xs tabular-nums",
-              noResults ? "text-destructive" : "text-muted-foreground",
+              noResults ? "text-error-foreground" : "text-secondary-label",
             )}
           >
             {label}

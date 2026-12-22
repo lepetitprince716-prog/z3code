@@ -161,6 +161,7 @@ describe("rightPanelStore", () => {
         useRightPanelStore.getState().threadPanelVisibilityByThreadKey,
         refA,
         "popover",
+        false,
       );
     store.open(refA, "subagents");
     store.setThreadPanelOpen(refA, "popover", true);
@@ -170,6 +171,24 @@ describe("rightPanelStore", () => {
     expect(selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, refA)?.id).toBe(
       "thread:child-1",
     );
+  });
+
+  it("keeps thread details closed on the start screen until it is opened there", () => {
+    const store = useRightPanelStore.getState();
+    const inlineOpen = (onStartScreen: boolean) =>
+      selectThreadPanelOpen(
+        useRightPanelStore.getState().threadPanelVisibilityByThreadKey,
+        refA,
+        "inline",
+        onStartScreen,
+      );
+    expect([inlineOpen(true), inlineOpen(false)]).toEqual([false, true]);
+    store.toggleThreadPanel(refA, "inline", true);
+    expect([inlineOpen(true), inlineOpen(false)]).toEqual([true, true]);
+    store.toggleThreadPanel(refA, "inline", false);
+    expect([inlineOpen(true), inlineOpen(false)]).toEqual([true, false]);
+    store.toggleThreadPanel(refA, "inline", true);
+    expect([inlineOpen(true), inlineOpen(false)]).toEqual([false, false]);
   });
 
   it("drops saved linked-thread tabs and keeps supported surfaces", () => {

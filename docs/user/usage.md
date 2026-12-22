@@ -26,12 +26,13 @@ With several workstations connected, choose which ones to include next to the pa
 
 ## Speed and cache
 
-Each answer shows its own input and output tokens, cache hit rate, time to first token and output speed. Hover over the token counts to see cache reads and writes. **Thread details → Tokens and speed** sums the figures for the thread.
+Each answer shows how long it took and its time to first token. Select them to see its input and output tokens, cache reads and writes, cache hit rate and output speed. **Thread details → Tokens and speed** sums the figures for the thread.
 
+- **Time to first token** ends at the first text, tool call or question, so the time you take to answer a question is not in it. A wait under 50 ms is too short to measure and isn't shown.
 - **Output speed** runs from the turn's first output to its last, so tool runs inside a turn lower it.
 - **Time to first token** is left out when an agent delivers its whole answer at once.
 - **Cache hit rate** is cache-read tokens divided by all input tokens, cache writes included. Turns from agents that do not report cache reads are left out of it.
-- **Network** use by an agent's processes shows as unavailable where the system does not report it per process.
+- **Network** use by an agent's processes is left out where the system does not report it per process.
 
 ## Model prices
 

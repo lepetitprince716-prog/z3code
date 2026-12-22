@@ -364,7 +364,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                 }
               />
             )}
-            <div className="mt-2 flex max-w-[var(--media-width)] items-center justify-center gap-1.5 text-xs text-white/80 max-sm:px-10">
+            <div className="mx-auto mt-3 flex w-fit max-w-[var(--media-width)] items-center justify-center gap-1.5 rounded-md bg-popover px-2 py-1 text-xs text-popover-foreground">
               <span className="truncate" aria-live="polite" aria-atomic="true">
                 {item.name}
                 {preview.images.length > 1 ? ` (${index + 1}/${preview.images.length})` : ""}

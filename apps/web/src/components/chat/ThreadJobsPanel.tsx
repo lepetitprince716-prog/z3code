@@ -193,13 +193,13 @@ export function ThreadJobsPanel(props: ThreadJobsPanelProps) {
         {jobs.map((job) => {
           const stoppable = canStop && job.state === "running";
           return (
-            <li key={job.id} className="group relative flex items-start gap-2 px-2.5 py-1.5">
+            <li key={job.id} className="group relative flex items-start gap-2.5 px-2.5 py-1">
               <TerminalSquareIcon aria-hidden className={THREAD_DETAILS_PANEL_ICON_CLASS} />
               <span className={cn("flex min-w-0 flex-1 flex-col gap-0.5", stoppable && "pe-6")}>
-                <span className="truncate font-mono text-xs leading-4 text-foreground/85">
+                <span className="truncate font-mono text-xs leading-5 text-foreground">
                   {job.command}
                 </span>
-                <span className="truncate text-2xs leading-4 text-muted-foreground">
+                <span className="truncate text-xs text-secondary-label">
                   <JobStatus job={job} />
                 </span>
                 {canReadLog ? (

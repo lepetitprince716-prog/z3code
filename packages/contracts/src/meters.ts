@@ -71,7 +71,7 @@ export function addTurnMeters(left: TurnMeters, right: TurnMeters): TurnMeters {
 export interface TurnMeterRates {
   /** Cache-read tokens over all input tokens of the turns that reported cache reads, 0 to 1. */
   readonly cacheHitRate: number | null;
-  /** Mean wait from sending the request to the first content delta. */
+  /** Mean wait from sending the request to the first content delta, when long enough to be one. */
   readonly timeToFirstTokenMs: number | null;
   /** Output tokens over the time from the first delta to the last. */
   readonly outputTokensPerSecond: number | null;

@@ -32,7 +32,7 @@ export const THREAD_DETAILS_ITEMS = [
   { id: "automations", label: msg("Automations"), defaultVisible: true },
   {
     id: "lineage",
-    label: msg({ context: "thread details item: parent and child agents" })`Lineage`,
+    label: msg({ context: "thread details item: parent and child agents" })`Thread relations`,
     defaultVisible: true,
   },
   { id: "sideChats", label: msg("Side chats"), defaultVisible: true },
@@ -118,7 +118,7 @@ export const THREAD_DETAILS_BLOCKS = [
     label: msg({ context: "thread details item: the agent's ego lite pages" })`Browser pages`,
   },
   { id: "automations", group: null, label: msg("Automations") },
-  { id: "relationships", group: null, label: msg("Lineage and side chats") },
+  { id: "relationships", group: null, label: msg("Thread relations and side chats") },
   { id: "tasks", group: null, label: msg("Agent tasks") },
   { id: "usage", group: null, label: msg("Usage limits") },
   { id: "context", group: null, label: msg("Context window") },

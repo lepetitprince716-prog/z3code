@@ -2,8 +2,6 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
-import { observeVisibleAnimation } from "~/lib/visibleAnimation";
-import { ActivityShimmerOverlay } from "../chat/TimelineRowParts";
 import { Kbd } from "../ui/kbd";
 
 /**
@@ -56,7 +54,7 @@ export function SidebarRowTitle(props: {
   title: string;
   emphasized: boolean;
   open: boolean;
-  /** Shimmers while a new title is on its way. */
+  /** Pulses while a new title is on its way. */
   regenerating?: boolean | undefined;
   wraps?: boolean | undefined;
   dir?: "ltr" | "rtl" | "auto" | undefined;
@@ -64,7 +62,6 @@ export function SidebarRowTitle(props: {
 }) {
   return (
     <span
-      ref={props.regenerating ? observeVisibleAnimation : undefined}
       className={cn(
         "min-w-0 text-start text-sm",
         props.wraps && !props.regenerating
@@ -72,7 +69,7 @@ export function SidebarRowTitle(props: {
           : "truncate",
         props.emphasized ? "font-medium" : "font-normal",
         props.regenerating
-          ? "relative text-sidebar-muted-foreground"
+          ? "text-sidebar-muted-foreground motion-safe:animate-status-pulse"
           : props.emphasized || props.open
             ? "text-sidebar-foreground"
             : "text-sidebar-muted-foreground group-hover/sidebar-row:text-sidebar-foreground group-focus-visible/sidebar-row:text-sidebar-foreground",
@@ -81,9 +78,6 @@ export function SidebarRowTitle(props: {
       dir={props.dir ?? textDirection(props.title)}
     >
       {props.title}
-      {props.regenerating ? (
-        <ActivityShimmerOverlay className="truncate">{props.title}</ActivityShimmerOverlay>
-      ) : null}
     </span>
   );
 }

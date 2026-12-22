@@ -14,6 +14,7 @@ import {
   type ToolActivityIcon,
   type ToolActivitySource,
 } from "@t3tools/contracts";
+import { serverTextLabel } from "@t3tools/client-runtime/contract-labels";
 import { extractToolActivityPresentation } from "@t3tools/client-runtime/work-log/tool-presentation";
 import { classifyToolActivity, collectToolFilePaths } from "@t3tools/shared/toolActivity";
 import { formatReadToolLabel, formatSearchToolLabel } from "@t3tools/shared/toolActivityCopy";
@@ -320,8 +321,8 @@ function providerErrorPresentation(
       label:
         item.failure.class === "usage_limit"
           ? resolve(msg("Usage limit reached"))
-          : item.title?.trim() || resolve(msg("Provider error")),
-      detail: item.failure.message,
+          : serverTextLabel(item.title?.trim() ?? "", resolve) || resolve(msg("Provider error")),
+      detail: serverTextLabel(item.failure.message, resolve),
     };
   }
   const progress =
@@ -375,6 +376,25 @@ function providerErrorPresentation(
     label,
     detail: `${item.failure.message}${retryDelay}`,
   };
+}
+
+/** Adapters title a search with its English label, so one that says no more than that is translated. */
+function fileSearchTitle(
+  title: string | null,
+  pattern: string | null | undefined,
+  resolve: MessageResolver,
+): string | null {
+  if (!title || !pattern) return title;
+  for (const input of [{ pattern }, { globPattern: pattern }]) {
+    const english = formatSearchToolLabel(input);
+    if (!english) continue;
+    if (title === english) return formatSearchToolLabel(input, resolve) ?? title;
+    if (title.startsWith(`${english} in `)) {
+      const target = title.slice(english.length + " in ".length);
+      return formatSearchToolLabel({ ...input, path: target }, resolve) ?? title;
+    }
+  }
+  return title;
 }
 
 function projectedWorkEntry(
@@ -449,7 +469,10 @@ function projectedWorkEntry(
     case "file_search":
       return {
         ...common,
-        label: title ?? formatSearchToolLabel(item, resolve) ?? resolve(msg("Searched files")),
+        label:
+          fileSearchTitle(title, item.pattern, resolve) ??
+          formatSearchToolLabel(item, resolve) ??
+          resolve(msg("Searched files")),
         ...(item.pattern ? { detail: item.pattern } : {}),
         toolTitle: title ?? resolve(msg({ context: "noun, a tool title" })`File search`),
         toolData: item,
@@ -543,7 +566,7 @@ function projectedWorkEntry(
           title ??
           (item.questionAnswer
             ? resolve(msg("Answered questions"))
-            : resolve(msg("Input requested"))),
+            : resolve(msg("Question asked"))),
         ...(item.questionAnswer ? { questionAnswer: item.questionAnswer } : {}),
         toolData: item,
       };

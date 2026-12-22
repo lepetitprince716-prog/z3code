@@ -13,7 +13,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { ThreadDetailsSection } from "../chat/ThreadDetailsSection";
 import { UsageRow } from "../chat/ThreadDetailsUsage";
 import { formatMeterSeconds, formatMeterSpeed } from "./meterFormat";
-import { MeterTokenBreakdown } from "./TurnMetersLine";
+import { MeterTokenBreakdown } from "./TurnMetersButton";
 
 /** The thread's meters summed over its turns, in the thread details card. */
 export function ThreadMetersSection({
@@ -32,6 +32,14 @@ export function ThreadMetersSection({
   if (data === null || data.meters.turns === 0) return null;
   const { meters, network } = data;
   const rates = turnMeterRates(meters);
+  if (
+    meters.reportedTurns === 0 &&
+    rates.timeToFirstTokenMs === null &&
+    rates.outputTokensPerSecond === null &&
+    network === null
+  ) {
+    return null;
+  }
   const turns = gt`${plural(
     { count: meters.turns },
     {
@@ -44,9 +52,8 @@ export function ThreadMetersSection({
       headingId="thread-details-meters-heading"
       title={gt`Tokens and speed`}
       showHeading={false}
-      data-thread-details-compact-rows
     >
-      <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
+      <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-sm">
         {meters.reportedTurns > 0 ? (
           <UsageRow
             label={gt`Tokens`}
@@ -104,25 +111,21 @@ export function ThreadMetersSection({
             }
           />
         )}
-        <UsageRow
-          label={gt({ context: "bytes sent and received by the agent's processes" })`Network`}
-          fill={null}
-          tone={null}
-          value={
-            network === null
-              ? gt`Unavailable`
-              : gt`${{ sent: formatBytes(network.bytesSent) }} sent · ${{
-                  received: formatBytes(network.bytesReceived),
-                }} received`
-          }
-          tooltip={
-            <span className="text-foreground">
-              {network === null
-                ? gt`No per-process counters are available for this session.`
-                : gt`Sent and received by this session's live agent processes since they started.`}
-            </span>
-          }
-        />
+        {network === null ? null : (
+          <UsageRow
+            label={gt({ context: "bytes sent and received by the agent's processes" })`Network`}
+            fill={null}
+            tone={null}
+            value={gt`${{ sent: formatBytes(network.bytesSent) }} sent · ${{
+              received: formatBytes(network.bytesReceived),
+            }} received`}
+            tooltip={
+              <span className="text-foreground">
+                {gt`Sent and received by this session's live agent processes since they started.`}
+              </span>
+            }
+          />
+        )}
       </div>
     </ThreadDetailsSection>
   );

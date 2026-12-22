@@ -11,18 +11,15 @@ import {
   MinusIcon,
   TerminalIcon,
   XIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
 import { Button } from "~/components/ui/button";
-import { Spinner } from "~/components/ui/spinner";
 import { MiddleTruncate } from "../ui/middle-truncate";
-import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { cn } from "~/lib/utils";
 import { useNowSecond } from "~/hooks/useNowSecond";
-import { WorkLogRow } from "./WorkLog";
+import { RunningDot } from "./TimelineRowParts";
+import { DisclosureChevron, WorkLogRow } from "./WorkLog";
 
 interface WorktreeSetupCardProps {
   snapshot: WorktreeSetupSnapshot;
@@ -70,7 +67,11 @@ function StageIcon({ status }: { status: WorktreeSetupStage["status"] }) {
     case "done":
       return <CheckIcon aria-hidden className={className} />;
     case "running":
-      return <Spinner size="md" className="shrink-0" />;
+      return (
+        <span className="flex size-4 items-center justify-center">
+          <RunningDot />
+        </span>
+      );
     case "failed":
       return <XIcon aria-hidden className={className} />;
     case "warning":
@@ -85,29 +86,17 @@ function StageIcon({ status }: { status: WorktreeSetupStage["status"] }) {
 function stageRowClassName(status: WorktreeSetupStage["status"]): string {
   switch (status) {
     case "failed":
-      return "text-destructive-foreground";
+      return "text-error-foreground";
     case "warning":
       return "text-warning-foreground";
     case "pending":
-      return "text-secondary-label opacity-40";
-    case "running":
     case "skipped":
-    case "done":
       return "text-secondary-label";
+    case "running":
+      return "text-foreground";
+    case "done":
+      return "text-muted-foreground";
   }
-}
-
-function ShimmerOverlay({ children }: { children: ReactNode }) {
-  return (
-    <span
-      aria-hidden
-      className="live-activity-focus pointer-events-none absolute inset-y-0 select-none"
-    >
-      <span className="live-activity-focus-counter block">
-        <span className="live-activity-focus-aligned block text-foreground">{children}</span>
-      </span>
-    </span>
-  );
 }
 
 function headerLabel(snapshot: WorktreeSetupSnapshot, resolve: MessageResolver): string {
@@ -121,7 +110,7 @@ function headerLabel(snapshot: WorktreeSetupSnapshot, resolve: MessageResolver):
     case "failed":
       return resolve(msg("Worktree setup failed"));
     case "cancelled":
-      return resolve(msg("Worktree setup cancelled"));
+      return resolve(msg("Worktree setup canceled"));
   }
 }
 
@@ -133,26 +122,21 @@ function SetupHeaderRow({ snapshot }: { snapshot: WorktreeSetupSnapshot }) {
     snapshot.phase === "done" && snapshot.stages.some((stage) => stage.status === "failed");
   const text = headerLabel(snapshot, m);
   const tone = failed
-    ? "text-destructive-foreground"
+    ? "text-error-foreground"
     : finishedWithFailedStage
       ? "text-warning-foreground"
       : "text-muted-foreground";
   return (
-    <div className="border-b border-border/60 pb-2 pt-1">
+    <div className="py-1">
       <div
         className={cn(
-          "flex h-6 min-w-0 items-baseline gap-2 px-1 text-sm leading-relaxed tabular-nums",
+          "flex h-6 min-w-0 items-center gap-2 px-1 text-sm leading-relaxed tabular-nums",
           tone,
         )}
       >
-        <span
-          ref={running ? observeVisibleAnimation : undefined}
-          className="relative min-w-0 shrink overflow-hidden whitespace-nowrap"
-        >
-          <span className="block truncate">{text}</span>
-          {running ? <ShimmerOverlay>{text}</ShimmerOverlay> : null}
-        </span>
-        <span className="ml-auto shrink-0 text-xs text-muted-foreground empty:hidden">
+        <span className="min-w-0 truncate">{text}</span>
+        {running ? <RunningDot /> : null}
+        <span className="ml-auto shrink-0 text-xs text-secondary-label empty:hidden">
           <Elapsed startedAt={snapshot.startedAt} endedAt={snapshot.endedAt} live={running} />
         </span>
       </div>
@@ -189,28 +173,20 @@ function StageRow({
       data-worktree-setup-stage={stage.id}
       data-worktree-setup-status={stage.status}
       icon={
-        <span className={cn("text-icon-muted", stage.status === "pending" && "opacity-40")}>
+        <span className="text-icon-muted">
           <StageIcon status={stage.status} />
         </span>
       }
-      label={
-        <span
-          ref={running ? observeVisibleAnimation : undefined}
-          className={cn("relative block truncate", stageRowClassName(stage.status))}
-        >
-          {label}
-          {running ? <ShimmerOverlay>{label}</ShimmerOverlay> : null}
-        </span>
-      }
+      label={<span className={cn("block truncate", stageRowClassName(stage.status))}>{label}</span>}
       trailing={
         <>
           {trailing ? (
-            <span className="max-w-1/2 min-w-0 truncate text-xs text-muted-foreground tabular-nums">
+            <span className="max-w-1/2 min-w-0 truncate text-xs text-secondary-label tabular-nums">
               {trailing}
             </span>
           ) : null}
           {stage.status !== "skipped" && stage.status !== "pending" ? (
-            <span className="shrink-0 text-xs text-muted-foreground tabular-nums empty:hidden">
+            <span className="shrink-0 text-xs text-secondary-label tabular-nums empty:hidden">
               <Elapsed
                 startedAt={stage.startedAt}
                 // A stage interrupted by the setup ending stops with it.
@@ -236,10 +212,8 @@ function OutputTail({ lines, failed }: { lines: ReadonlyArray<string>; failed: b
   return (
     <pre
       className={cn(
-        "mb-1 ml-8 overflow-hidden rounded-md border px-2.5 py-1.5 font-mono text-2xs leading-relaxed select-text",
-        failed
-          ? "border-destructive/20 bg-error-surface text-destructive-foreground"
-          : "border-border bg-code text-muted-foreground",
+        "my-1 ms-8 me-1 overflow-hidden rounded-lg px-3 py-2 font-mono text-(length:--font-size-code,var(--text-2xs)) leading-relaxed select-text",
+        failed ? "bg-error-surface text-error-foreground" : "bg-muted text-muted-foreground",
       )}
     >
       {rows.map(({ slot, line }) => (
@@ -253,10 +227,10 @@ function OutputTail({ lines, failed }: { lines: ReadonlyArray<string>; failed: b
 
 function SetupDetails({ snapshot }: { snapshot: WorktreeSetupSnapshot }) {
   return (
-    <dl className="mt-1 mb-1.5 ml-8 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+    <dl className="mt-1 mb-2 ms-8 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
       {snapshot.branch ? (
         <>
-          <dt className="text-foreground/80">
+          <dt className="text-secondary-label">
             <T>Branch</T>
           </dt>
           <dd className="min-w-0 font-mono">
@@ -266,7 +240,7 @@ function SetupDetails({ snapshot }: { snapshot: WorktreeSetupSnapshot }) {
       ) : null}
       {snapshot.baseRef ? (
         <>
-          <dt className="text-foreground/80">
+          <dt className="text-secondary-label">
             <T context="git base branch">Base</T>
           </dt>
           <dd className="min-w-0 font-mono">
@@ -276,7 +250,7 @@ function SetupDetails({ snapshot }: { snapshot: WorktreeSetupSnapshot }) {
       ) : null}
       {snapshot.worktreePath ? (
         <>
-          <dt className="text-foreground/80">
+          <dt className="text-secondary-label">
             <T>Path</T>
           </dt>
           <dd className="min-w-0 font-mono">
@@ -286,7 +260,7 @@ function SetupDetails({ snapshot }: { snapshot: WorktreeSetupSnapshot }) {
       ) : null}
       {snapshot.setupScript ? (
         <>
-          <dt className="text-foreground/80">
+          <dt className="text-secondary-label">
             <T context="setup script">Setup</T>
           </dt>
           <dd className="truncate font-mono">{snapshot.setupScript.command}</dd>
@@ -316,7 +290,7 @@ function CollapsedSummaryRow({ snapshot }: { snapshot: WorktreeSetupSnapshot }) 
       }
       label={<span className={stageRowClassName(status)}>{label}</span>}
       trailing={
-        <span className="shrink-0 text-xs text-muted-foreground tabular-nums empty:hidden">
+        <span className="shrink-0 text-xs text-secondary-label tabular-nums empty:hidden">
           <Elapsed startedAt={snapshot.startedAt} endedAt={snapshot.endedAt} live={false} />
         </span>
       }
@@ -369,10 +343,10 @@ export function WorktreeSetupCard({
       )}
 
       {snapshot.phase === "failed" && snapshot.error ? (
-        <p className="mt-1 ml-8 text-xs text-muted-foreground">{snapshot.error}</p>
+        <p className="ms-8 text-sm wrap-anywhere text-foreground">{snapshot.error}</p>
       ) : null}
 
-      <div className="mt-0.5 ml-[calc(--spacing(6)+2px-(--spacing(2)-1px))] flex flex-wrap items-center gap-0.5">
+      <div className="mt-0.5 ms-[calc(--spacing(8)-(--spacing(2)-1px))] flex flex-wrap items-center gap-0.5">
         <Button
           type="button"
           size="xs"
@@ -380,8 +354,8 @@ export function WorktreeSetupCard({
           aria-expanded={detailsOpen}
           onClick={() => setDetailsOpen((open) => !open)}
         >
-          {detailsOpen ? <ChevronDownIcon aria-hidden /> : <ChevronRightIcon aria-hidden />}
           <T>Details</T>
+          <DisclosureChevron expanded={detailsOpen} />
         </Button>
         {showTerminal ? (
           <Button type="button" size="xs" variant="ghost-muted" onClick={onOpenTerminal}>
