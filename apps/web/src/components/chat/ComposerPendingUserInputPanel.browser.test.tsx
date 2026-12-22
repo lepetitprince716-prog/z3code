@@ -7,6 +7,7 @@ import { userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
 import type { PendingUserInput } from "../../session-logic";
+import { BackgroundThreadContext } from "./backgroundThread";
 import type { ChatComposerHandle } from "./ChatComposer";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 import { useChatShortcuts } from "./useChatShortcuts";
@@ -267,6 +268,63 @@ it("only selects on a click or a digit, and sends the chosen option on Enter or 
   expect(onAdvance).toHaveBeenCalledTimes(1);
   await userEvent.click(screen.getByRole("button", { name: "Submit" }));
   expect(onAdvance).toHaveBeenCalledTimes(2);
+});
+
+it("sends the option a digit chose from the page on Enter, unless a control takes the key", async () => {
+  const onAdvance = vi.fn();
+  const answering = (chosen: string | null) => (
+    <>
+      <div tabIndex={0} aria-label="Timeline">
+        Timeline
+      </div>
+      <button type="button">Elsewhere</button>
+      <Panel
+        prompt={rollout}
+        answers={chosen === null ? {} : { question: { selectedOptionValues: [chosen] } }}
+        canAdvance
+        onAdvance={onAdvance}
+      />
+    </>
+  );
+  await using screen = await render(answering(null));
+  screen.getByLabelText("Timeline").element().focus();
+  await userEvent.keyboard("{Enter}");
+  await screen.rerender(answering("At once"));
+  screen.getByRole("button", { name: "Elsewhere" }).element().focus();
+  await userEvent.keyboard("{Enter}");
+  expect(onAdvance).not.toHaveBeenCalled();
+
+  screen.getByLabelText("Timeline").element().focus();
+  await userEvent.keyboard("{Enter}");
+  expect(onAdvance).toHaveBeenCalledTimes(1);
+});
+
+it("takes a side chat's digits only from its own pane", async () => {
+  const main = vi.fn();
+  const side = vi.fn();
+  await using screen = await render(
+    <>
+      <div tabIndex={0} aria-label="Timeline" />
+      {panel(main)}
+      <div role="dialog">
+        <div data-side-chat-pane>
+          <div tabIndex={0} aria-label="Side timeline" />
+          <div contentEditable data-testid="composer-editor" role="textbox" aria-label="Answer" />
+          <BackgroundThreadContext value>{panel(side)}</BackgroundThreadContext>
+        </div>
+      </div>
+    </>,
+  );
+  await expect.element(screen.getByText("Incremental").first()).toBeVisible();
+  screen.getByLabelText("Side timeline").element().focus();
+  await userEvent.keyboard("1");
+  expect([main.mock.calls.length, side.mock.calls.length]).toEqual([0, 1]);
+  screen.getByLabelText("Answer").element().focus();
+  await userEvent.keyboard("{Alt>}1{/Alt}");
+  expect([main.mock.calls.length, side.mock.calls.length]).toEqual([0, 2]);
+  screen.getByLabelText("Timeline", { exact: true }).element().focus();
+  await userEvent.keyboard("1");
+  expect([main.mock.calls.length, side.mock.calls.length]).toEqual([1, 2]);
 });
 
 it("starts a long question at its beginning when its first option is given the focus", async () => {

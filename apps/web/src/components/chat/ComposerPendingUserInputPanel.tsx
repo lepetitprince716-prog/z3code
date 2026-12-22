@@ -3,7 +3,8 @@ import { markdownProseDirection, textDirection } from "~/textDirection";
 import { questionText } from "@t3tools/client-runtime/contract-labels";
 import { useGT, useMessages } from "gt-react";
 import { memo, use, useEffect, useEffectEvent, useRef, useSyncExternalStore } from "react";
-import { BackgroundThreadContext } from "./backgroundThread";
+import { BackgroundThreadContext, HiddenThreadContext } from "./backgroundThread";
+import { eventPathContainsSelector, INTERACTIVE_SELECTOR } from "./composerFocusRedirect";
 import { type PendingUserInput } from "../../session-logic";
 import type { PendingUserInputDraftAnswer } from "@t3tools/client-runtime/state/pending-user-input";
 import { derivePendingUserInputProgress } from "../../pendingUserInput";
@@ -77,12 +78,21 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
     const options = optionListRef.current?.querySelectorAll<HTMLElement>("[data-question-option]");
     options?.[index]?.focus();
   });
-  const backgroundThread = use(BackgroundThreadContext);
+  const sendFromPage = useEffectEvent((event: globalThis.KeyboardEvent) => {
+    if (!canAdvance || !draftSelectedOptions?.includes(true)) return;
+    event.preventDefault();
+    if (!event.repeat) onAdvance();
+  });
+  const inSideChat = use(BackgroundThreadContext);
+  const hiddenThread = use(HiddenThreadContext);
   const shortcutOptionCount =
-    activeQuestion && !responseDisabled && open && !backgroundThread
+    activeQuestion && !responseDisabled && open && !hiddenThread
       ? Math.min(activeQuestion.options.length, 9)
       : 0;
-  const answerBoxFocused = useSyncExternalStore(subscribeToDocumentFocus, isAnswerBoxFocused);
+  const answerBoxFocused = useSyncExternalStore(
+    subscribeToDocumentFocus,
+    inSideChat ? isSideAnswerBoxFocused : isMainAnswerBoxFocused,
+  );
   const shortcutBadgePrefix =
     shortcutOptionCount > 0 && answerBoxFocused
       ? isMacPlatform(navigator.platform)
@@ -90,13 +100,14 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
         : "Alt+"
       : "";
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes a document keydown listener for digit shortcuts while a question is answerable
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes a document keydown listener for digits and Enter while a question is answerable
   useEffect(() => {
     if (!activeQuestion || shortcutOptionCount === 0) return;
     const handler = (event: globalThis.KeyboardEvent) => {
       if (event.defaultPrevented) return;
       const target = event.target;
-      if (isInSideChatPane(target)) return;
+      const options = optionListRef.current;
+      if (sideChatPaneOf(target) !== sideChatPaneOf(options)) return;
       // Focus starts in the answer box, where a bare digit types, so a modifier selects there.
       let digit: number;
       if (isComposerEditorElement(target)) {
@@ -104,12 +115,16 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
       } else {
         if (event.metaKey || event.ctrlKey || event.altKey) return;
         if (isEditableFocused(target)) return;
-        if (
+        const layer =
           target instanceof HTMLElement &&
           target.closest(
             '[role="dialog"], [aria-modal="true"], [role="menu"], [role="combobox"], [data-slot$="popup"]',
-          )
-        ) {
+          );
+        // A narrow window shows a side chat in a sheet, which then holds this question too.
+        if (layer && !layer.contains(options)) return;
+        if (event.key === "Enter") {
+          if (!event.shiftKey && !eventPathContainsSelector(event, INTERACTIVE_SELECTOR))
+            sendFromPage(event);
           return;
         }
         digit = Number.parseInt(event.key, 10);
@@ -208,12 +223,11 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
 });
 
 function isComposerEditorElement(target: EventTarget | null): boolean {
-  return (
-    target instanceof Element &&
-    !isInSideChatPane(target) &&
-    target.closest('[data-testid="composer-editor"]') !== null
-  );
+  return target instanceof Element && target.closest('[data-testid="composer-editor"]') !== null;
 }
+
+const sideChatPaneOf = (target: EventTarget | null) =>
+  target instanceof Element ? target.closest("[data-side-chat-pane]") : null;
 
 function subscribeToDocumentFocus(onChange: () => void) {
   document.addEventListener("focusin", onChange);
@@ -224,9 +238,10 @@ function subscribeToDocumentFocus(onChange: () => void) {
   };
 }
 
-function isAnswerBoxFocused(): boolean {
-  return isComposerEditorElement(document.activeElement);
-}
+const isMainAnswerBoxFocused = () =>
+  isComposerEditorElement(document.activeElement) && !isInSideChatPane(document.activeElement);
+const isSideAnswerBoxFocused = () =>
+  isComposerEditorElement(document.activeElement) && isInSideChatPane(document.activeElement);
 
 // Option+digit, plus Control+digit on macOS; the digit comes from event.code. Numpad is excluded
 // (Alt+numpad enters character codes on Windows). On macOS, Option+digit that types printable
