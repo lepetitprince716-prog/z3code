@@ -21,9 +21,9 @@ The composer renders Markdown live as you type and reveals raw markers when your
 Attach up to **100 files** per message:
 
 - **Images**: Up to 10 MiB each, 80 MiB total per message. HEIC/HEIF photos are converted to JPEG, and oversized photos are resized automatically.
-- **Other files (including videos)**: Up to 50 MiB each (subject to environment limits). Video attachments pass a file path; only [Antigravity](./providers-antigravity.md#skills-and-attachments) sends supported videos natively to Gemini models.
+- **Other files (including videos)**: Up to 50 MiB each (subject to workstation limits). Video attachments pass a file path; only [Antigravity](./providers-antigravity.md#skills-and-attachments) sends supported videos natively to Gemini models.
 
-Files upload to the environment's machine as soon as you attach them, and all uploads must finish before sending. Provider and model limits still apply.
+Files upload to the workstation as soon as you attach them, and all uploads must finish before sending. Provider and model limits still apply.
 
 - Drag, paste, or pick files. Reloading before an upload finishes requires re-attaching.
 
@@ -72,7 +72,7 @@ Quoted text and comments count toward the message length limit and are preserved
 
 ## Recall a sent prompt
 
-Press `ArrowUp` in an empty composer to recall earlier prompts in the thread. Older prompts load as you reach them. Press `ArrowDown` to move forward. Recall restores prompt text along with thread and machine mentions. Editing a recalled prompt turns it into a normal draft.
+Press `ArrowUp` in an empty composer to recall earlier prompts in the thread. Older prompts load as you reach them. Press `ArrowDown` to move forward. Recall restores prompt text along with thread and workstation mentions. Editing a recalled prompt turns it into a normal draft.
 
 ## Suggested next prompt
 
@@ -96,7 +96,7 @@ Rewinding removes later messages from the active thread and provider history (re
 Press `Cmd+S` (macOS) or `Ctrl+S` (Windows/Linux) to stash the current draft and its attachments (wait for uploads to finish first). Press the same shortcut in an empty composer to restore the stash (or open the stash menu if you have multiple).
 
 - Holds up to 100 prompts in browser storage; stashes are never auto-deleted.
-- Stashes with uploaded files must be restored in their original environment. Uploads expire after 24 hours; use **Attach again** or remove expired files before sending.
+- Stashes with uploaded files must be restored on their original workstation. Uploads expire after 24 hours; use **Attach again** or remove expired files before sending.
 
 ## Queued messages
 
@@ -110,7 +110,7 @@ If you stop the agent or the server restarts, queued messages pause in order. Cl
 
 ## Commands and skills
 
-Type `/` for commands or `$` for skills from the selected environment and provider.
+Type `/` for commands or `$` for skills from the selected workstation and provider.
 
 - Skills also appear in the `/` menu unless you disable **Settings → Chat → Show skills in slash menu**.
 - Provider commands must start the message; z3code commands (like `/model`) and `$` skills work on any line.
@@ -132,8 +132,8 @@ With Codex, Claude, and OpenCode 2.2.5+, send `/goal <criteria>` (for example, `
 
 Attached context (files, terminal excerpts, and threads) appears as inline chips at your cursor. Click a chip to inspect or open its source; copy/paste and [Prompt stash](#prompt-stash) preserve chips across drafts.
 
-- **Threads (`@`)**: Type `@` and part of a thread title to reference a thread on the same server. You can also drag threads from the sidebar onto the composer, or paste a copied thread link. The prompt carries only a reference. The agent reads the thread on demand. Dropping a thread from an unlinked environment attaches a snapshot transcript file instead.
-- **Projects (`@`)**: Type `@` and part of a project name to insert its folder path. Projects on the thread's machine appear with their full paths, even outside the current workspace. This references the project folder without changing the thread's workspace; the agent's file access permissions still apply.
+- **Threads (`@`)**: Type `@` and part of a thread title to reference a thread on the same server. You can also drag threads from the sidebar onto the composer, or paste a copied thread link. The prompt carries only a reference. The agent reads the thread on demand. Dropping a thread from an unlinked workstation attaches a snapshot transcript file instead.
+- **Projects (`@`)**: Type `@` and part of a project name to insert its folder path. Projects on the thread's workstation appear with their full paths, even outside the current workspace. This references the project folder without changing the thread's workspace; the agent's file access permissions still apply.
 - **Models (`@`)**: Type `@` and part of a model or provider name (e.g. `@opus` or `@opus:opencode`) to reference a model in your prompt (such as for delegation) without changing the thread's model.
 - **Images vs. files**: Images keep a thumbnail shelf above the composer plus optional inline chips; files live only as inline chips (deleting the last chip removes the file).
 
@@ -147,4 +147,4 @@ Select an image or video attachment or link to preview it.
 
 - Right-click media to save it or copy its path/URL.
 
-File links point to the file on the environment's machine, so moving or deleting the original breaks the preview. Save a copy if you need to keep it.
+File links point to the file on the workstation, so moving or deleting the original breaks the preview. Save a copy if you need to keep it.

@@ -39,9 +39,9 @@ Open **Custom CSS** in the theme editor for styling beyond palette colors. Custo
 - External resource loading (`@import`, `image-set()`, and non-`data:`/`#id` `url()`) is blocked for security. Use a [background image](#background-image) for full-size images.
 - **Recovery**: If custom CSS hides something you need, press `Cmd+Option+A` / `Ctrl+Alt+A` to switch themes.
 
-## Environment themes
+## Workstation themes
 
-Environment themes come from the workstation that serves the web app. Pairing other workstations doesn't change this default.
+Workstation themes come from the workstation that serves the web app. Pairing other workstations doesn't change this default.
 
 Select a published theme in **Settings → Appearance** to track server updates, or **Duplicate** it for an independent editable copy.
 

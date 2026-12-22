@@ -17,7 +17,7 @@ To free a default shortcut, choose **Unassign** from its row menu (**Reset to de
 | Approve a request           | `mod+Enter`     | While the turn waits for approval and the composer is empty (`approval.accept`).                                                         |
 | Decline a request           | `mod+Backspace` | Same conditions (`approval.decline`).                                                                                                    |
 | Pick model                  | `mod+shift+m`   | `mod+shift+up/down` switches providers inside the picker.                                                                                |
-| Pick host / environment     | `mod+shift+h`   | Bind **Composer: Cycle Host** to step without a menu.                                                                                    |
+| Pick a workstation          | `mod+shift+h`   | Bind **Composer: Next workstation** to step without a menu.                                                                              |
 | Pick effort                 | `mod+shift+e`   | Bind **Increase/Decrease Effort** to step without a menu.                                                                                |
 | Pick permissions            | `mod+shift+a`   |                                                                                                                                          |
 | Pick workspace mode         | `mod+shift+x`   | `mod+shift+l` reuses the previous worktree directly.                                                                                     |
@@ -37,7 +37,7 @@ Remap **Thread: Copy reference** in **Settings → Keybindings**.
 
 - `mod+shift+y`: Opens the thread that has waited longest for an approval, an answer or a plan decision. Press it again for the next one.
 
-Remap **Thread: Next That Needs You** in **Settings → Keybindings**.
+Remap **Thread: Next that needs you** in **Settings → Keybindings**.
 
 ## Find
 
@@ -45,7 +45,7 @@ Remap **Thread: Next That Needs You** in **Settings → Keybindings**.
 
 ## Edit the configuration file
 
-Keybindings are stored on the environment's machine at `~/.z3code/userdata/keybindings.json` as a JSON array:
+Keybindings are stored on the workstation at `~/.z3code/userdata/keybindings.json` as a JSON array:
 
 ```json
 [

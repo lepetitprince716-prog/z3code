@@ -14,11 +14,11 @@ Yes. The server owns the session. Reopening the page reconnects to it. To keep a
 
 ## Where is my code?
 
-On the workstation you chose. Use your editor or the [terminal](./terminal.md) there. [Sending a task](./remote-access.md#send-work) does not copy the repository to another machine. Give the recipient a brief and a reference it can access.
+On the workstation you chose. Use your editor or the [terminal](./terminal.md) there. [Sending a task](./remote-access.md#send-work) does not copy the repository to another workstation. Give the recipient a brief and a reference it can access.
 
 ## Why can't I add a workstation?
 
-Start the main page on loopback or over HTTPS. Make sure your browser can reach the other machine's address, and use a fresh [pairing link](./remote-access.md). A link created for one browser is not a password to reuse on another.
+Start the main page on loopback or over HTTPS. Make sure your browser can reach the other workstation's address, and use a fresh [pairing link](./remote-access.md). A link created for one browser is not a password to reuse on another.
 
 ## Does z3code connect to a model provider on startup?
 

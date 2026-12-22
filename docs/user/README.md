@@ -1,6 +1,6 @@
 # Use z3code
 
-[Build and start the server](./install.md), then [open a project](./welcome-page.md). You can work in the browser on that machine or [connect several workstations](./remote-access.md).
+[Build and start the server](./install.md), then [open a project](./welcome-page.md). You can work in the browser on that workstation or [connect several workstations](./remote-access.md).
 
 ## Agents
 

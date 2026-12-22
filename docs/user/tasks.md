@@ -14,7 +14,7 @@ An assignment uses the same workspace choice as a new thread. In a Git repositor
 
 If the work finishes with the task still assigned, choose **Close** to mark it complete or **Release** to make it available again. An interruption or failure releases an outstanding claim. A task the agent has already closed or blocked stays that way. The app does not claim a task on behalf of a different owner.
 
-## Send work to another machine
+## Send work to another workstation
 
 Use [Send to workstation](./remote-access.md#send-work) in the thread. The database stays on the original workstation. The other agent receives the task reference with your brief. The original workstation adds a note when the work leaves and when the result returns.
 
