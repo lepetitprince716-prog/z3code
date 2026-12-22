@@ -1,5 +1,6 @@
 import { showBootError, startFailedRecently } from "./lib/bootError";
 import { chunkLoadState, handleChunkLoadErrors } from "./lib/chunkReloadGuard";
+import { downloadRouteScripts, opensOnConversationRoute } from "./lib/routeScripts";
 
 handleChunkLoadErrors();
 
@@ -15,12 +16,15 @@ for (const name of ["dispose", "asyncDispose"] as const) {
 const { stackTraceLimit } = Error;
 if (!startFailedRecently()) Error.stackTraceLimit = 0;
 
+if (opensOnConversationRoute()) downloadRouteScripts();
+
 // Shared dev chunks need the React refresh preamble first. Catch failures before React mounts.
 export const boot = import("./main")
   .finally(() => {
     Error.stackTraceLimit = stackTraceLimit;
   })
   .then(({ startup }) => startup)
+  .then(downloadRouteScripts)
   .catch((error: unknown) => {
     if (!chunkLoadState.reloadScheduled) showBootError(error);
   });

@@ -349,7 +349,7 @@ export default defineConfig(({ command, mode }) => {
       devCompressionPlugin(),
       chunkCycleGuardPlugin(),
       dropUnreferencedAssetsPlugin(),
-      preloadRoutePlugin(["/src/main.tsx", "/src/routes/_chat.tsx?tsr-split=component"]),
+      preloadRoutePlugin("/src/main.tsx", "/src/routes/_chat.tsx?tsr-split=component"),
       thirdPartyLicensesPlugin({
         bundleName: "web",
         configFile: new URL("../../third-party-licenses.config.json", import.meta.url),

@@ -1,6 +1,9 @@
 import { expect, it, vi } from "vite-plus/test";
 
+import { rememberConversationRoute } from "./lib/routeScripts";
+
 const stackTraceLimits = vi.hoisted(() => ({ evaluating: -1, loading: -1, rendering: -1 }));
+const downloads = vi.hoisted(() => ({ list: [] as string[], duringStart: [] as string[] }));
 
 vi.mock("./appInit", () => {
   stackTraceLimits.evaluating = Error.stackTraceLimit;
@@ -10,6 +13,7 @@ vi.mock("./appInit", () => {
       load: async () => {
         await vi.waitFor(() => expect(Error.stackTraceLimit).not.toBe(0));
         stackTraceLimits.loading = Error.stackTraceLimit;
+        downloads.duringStart = [...downloads.list];
       },
     }),
   };
@@ -38,7 +42,12 @@ async function bootThenFailLazyChunk(sessionStorage: Map<string, string>) {
     location: { reload },
   });
   vi.stubGlobal("window", page);
-  vi.stubGlobal("document", { getElementById: () => null });
+  const content = ["chat.js"];
+  downloads.list = [];
+  vi.stubGlobal("document", {
+    getElementById: (id: string) => (id === "route-scripts" ? { content } : null),
+    head: { append: (scripts: string[]) => downloads.list.push(...scripts.splice(0)) },
+  });
   try {
     const { boot } = await import("./bootstrap");
     await boot;
@@ -62,4 +71,18 @@ it("captures no stacks while modules are evaluated, but does while the first rou
   await vi.waitFor(() => expect(stackTraceLimits.rendering).toBe(limit));
   expect(stackTraceLimits.loading).toBe(limit);
   expect(stackTraceLimits.evaluating).toBe(0);
+});
+
+it("downloads the conversation's scripts after the first page unless the browser has shown it", async () => {
+  await bootThenFailLazyChunk(new Map());
+  expect(downloads).toEqual({ duringStart: [], list: ["chat.js"] });
+
+  const localStorage = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => localStorage.get(key) ?? null,
+    setItem: (key: string, value: string) => localStorage.set(key, value),
+  });
+  rememberConversationRoute();
+  await bootThenFailLazyChunk(new Map());
+  expect(downloads).toEqual({ duringStart: ["chat.js"], list: ["chat.js"] });
 });

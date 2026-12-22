@@ -3,6 +3,7 @@ import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 import { ThreadRouteView } from "../components/ThreadRouteView";
 import { isAppModalPage } from "../components/sidebar/mainAppLocation";
 import { SidebarInset } from "../components/ui/sidebar";
+import { rememberConversationRoute } from "../lib/routeScripts";
 import { resolveThreadRouteTarget } from "../threadRoutes";
 import { retainThreadFindForRoute } from "../components/chat/threadFindStore";
 import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
@@ -33,7 +34,10 @@ export const Route = createFileRoute("/_chat")({
   },
   component: ChatRouteLayout,
   // Every match carries the whole location's params, so this layout sees the thread route's too.
-  onEnter: ({ context, params }) => retainThreadFindForRouteMatch(context.appModalPage, params),
+  onEnter: ({ context, params }) => {
+    rememberConversationRoute();
+    retainThreadFindForRouteMatch(context.appModalPage, params);
+  },
   onStay: ({ context, params }) => retainThreadFindForRouteMatch(context.appModalPage, params),
   onLeave: () => retainThreadFindForRoute({ modalPage: false, threadRef: null }),
 });

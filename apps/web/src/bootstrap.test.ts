@@ -48,6 +48,7 @@ async function bootWithFailingMainChunk(storage: Storage) {
     Object.assign(new EventTarget(), { sessionStorage: storage, location: { reload } }),
   );
   vi.stubGlobal("sessionStorage", storage);
+  vi.stubGlobal("document", { getElementById: () => null });
   try {
     const { boot } = await import("./bootstrap");
     await boot;
