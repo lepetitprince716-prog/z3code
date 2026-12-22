@@ -2,7 +2,7 @@ import { providerStatusText } from "@t3tools/client-runtime/contract-labels";
 import { CheckIcon, LayersIcon, PlusIcon, XIcon } from "lucide-react";
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
 import {
   isProviderDriverKind,
@@ -87,10 +87,12 @@ function makeEnvironmentDraftRow(
   };
 }
 
-function environmentRowBlocksPublish(row: EnvironmentDraftRow): boolean {
+/** Why a row is not saved, or null. An empty row is still being written. */
+function environmentRowProblem(row: EnvironmentDraftRow): "credential" | "name" | null {
   const name = row.name.trim();
-  if (isCredentialVariable(name)) return true;
-  return !ENVIRONMENT_VARIABLE_NAME_PATTERN.test(name) && (name.length > 0 || row.value !== "");
+  if (isCredentialVariable(name)) return "credential";
+  if (ENVIRONMENT_VARIABLE_NAME_PATTERN.test(name)) return null;
+  return name.length > 0 || row.value !== "" ? "name" : null;
 }
 
 const toEnvironmentDraftRows = (environment: ReadonlyArray<ProviderInstanceEnvironmentVariable>) =>
@@ -169,6 +171,8 @@ export function ProviderEnvironmentSection(props: {
   readonly onChange: (environment: ReadonlyArray<ProviderInstanceEnvironmentVariable>) => void;
 }) {
   const gt = useGT();
+  const problemId = useId();
+  const addButton = useRef<HTMLButtonElement>(null);
   const [storedDraft, setDraft] = useState(() =>
     seedRowsDraft(props.environment, toEnvironmentDraftRows),
   );
@@ -197,7 +201,6 @@ export function ProviderEnvironmentSection(props: {
   const publishRows = (nextRows: ReadonlyArray<EnvironmentDraftRow>) => {
     const published: ProviderInstanceEnvironmentVariable[] = [];
     for (const row of nextRows) {
-      if (environmentRowBlocksPublish(row)) return;
       const name = row.name.trim();
       if (!ENVIRONMENT_VARIABLE_NAME_PATTERN.test(name)) continue;
       const { id: _id, ...rest } = row;
@@ -224,6 +227,7 @@ export function ProviderEnvironmentSection(props: {
     const nextRows = rows.filter((row) => row.id !== id);
     setRows(nextRows);
     publishRows(nextRows);
+    addButton.current?.focus();
   };
 
   const addVariable = () =>
@@ -241,7 +245,7 @@ export function ProviderEnvironmentSection(props: {
       title={gt`Variables`}
       description={gt`Saved as plain text. Set API keys where z3code starts instead.`}
       control={
-        <Button type="button" size="sm" variant="outline" onClick={addVariable}>
+        <Button ref={addButton} type="button" size="sm" variant="outline" onClick={addVariable}>
           <PlusIcon />
           <T>Add variable</T>
         </Button>
@@ -250,42 +254,55 @@ export function ProviderEnvironmentSection(props: {
       {rows.length > 0 ? (
         <div className="mt-2 min-w-0 space-y-2 pb-1">
           {rows.map((variable, index) => {
+            const problem = environmentRowProblem(variable);
             return (
-              <div key={variable.id} className="flex min-w-0 items-center gap-2">
-                <DraftInput
-                  size="sm"
-                  font="mono"
-                  className="min-w-0 flex-1"
-                  value={variable.name}
-                  onCommit={(name) => updateVariable(variable.id, { name: name.trim() })}
-                  placeholder={ENVIRONMENT_VARIABLE_NAME_PLACEHOLDER}
-                  spellCheck={false}
-                  aria-label={gt`Environment variable name ${{ number: index + 1 }}`}
-                  aria-invalid={environmentRowBlocksPublish(variable) || undefined}
-                />
-                <DraftInput
-                  size="sm"
-                  font="mono"
-                  className="min-w-0 flex-1"
-                  disabled={isCredentialVariable(variable.name)}
-                  value={variable.value}
-                  onCommit={(value) => updateVariable(variable.id, { value })}
-                  autoComplete="off"
-                  placeholder={gt({
-                    context: "placeholder for an environment variable value",
-                  })`value`}
-                  spellCheck={false}
-                  aria-label={gt`Environment variable value ${{ number: index + 1 }}`}
-                />
-                <Button
-                  type="button"
-                  size="icon-sm"
-                  variant="ghost-muted"
-                  onClick={() => removeVariable(variable.id)}
-                  aria-label={gt`Remove environment variable ${{ name: variable.name || index + 1 }}`}
-                >
-                  <XIcon />
-                </Button>
+              <div key={variable.id}>
+                <div className="flex min-w-0 items-center gap-2">
+                  <DraftInput
+                    size="sm"
+                    font="mono"
+                    className="min-w-0 flex-1"
+                    value={variable.name}
+                    onCommit={(name) => updateVariable(variable.id, { name: name.trim() })}
+                    placeholder={ENVIRONMENT_VARIABLE_NAME_PLACEHOLDER}
+                    spellCheck={false}
+                    aria-label={gt`Environment variable name ${{ number: index + 1 }}`}
+                    aria-invalid={problem !== null || undefined}
+                    aria-describedby={problem === null ? undefined : `${problemId}-${index}`}
+                    // Only a row that was just added has this kind of id.
+                    autoFocus={variable.id.startsWith(DRAFT_ROW_ID_PREFIX)}
+                  />
+                  <DraftInput
+                    size="sm"
+                    font="mono"
+                    className="min-w-0 flex-1"
+                    disabled={isCredentialVariable(variable.name)}
+                    value={variable.value}
+                    onCommit={(value) => updateVariable(variable.id, { value })}
+                    autoComplete="off"
+                    placeholder={gt({
+                      context: "placeholder for an environment variable value",
+                    })`value`}
+                    spellCheck={false}
+                    aria-label={gt`Environment variable value ${{ number: index + 1 }}`}
+                  />
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost-muted"
+                    onClick={() => removeVariable(variable.id)}
+                    aria-label={gt`Remove environment variable ${{ name: variable.name || index + 1 }}`}
+                  >
+                    <XIcon />
+                  </Button>
+                </div>
+                {problem === null ? null : (
+                  <p id={`${problemId}-${index}`} className="mt-1 text-xs text-error-foreground">
+                    {problem === "credential"
+                      ? gt`Not saved. z3code keeps no keys, so set this one where z3code starts.`
+                      : gt`Not saved. Use only letters, digits and _, and don't start with a digit.`}
+                  </p>
+                )}
               </div>
             );
           })}

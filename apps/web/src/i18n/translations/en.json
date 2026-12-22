@@ -8473,6 +8473,8 @@
   "f8104fd35fd5272a": "value",
   "448ccd6e59d4ea70": ["Environment variable value ", ["number"]],
   "8b7c490563b1d818": ["Remove environment variable ", ["name"]],
+  "2079e604fd972ef3": "Not saved. z3code keeps no keys, so set this one where z3code starts.",
+  "d87f214c5536d397": "Not saved. Use only letters, digits and _, and don't start with a digit.",
   "4bdc66353acfe160": "Project",
   "8031865a56cfde07": "Workstation",
   "d4928279c839faef": "Overridden for this project. Show where this value comes from",
@@ -8635,13 +8637,13 @@
   "a8c47158ab868bc5": "It will also be turned off.",
   "2d18a407d27a6d71": "Couldn't reset provider instance",
   "7e711a0ac38e9d8c": "Refresh provider status",
-  "c1899370994a56c8": "Provider",
-  "1bea33d015f99469": "This provider is no longer set up on this workstation.",
   "6c1e6ec7603049ac": [
     "You can look at the providers on ",
     ["environment"],
     " but not change them."
   ],
+  "c1899370994a56c8": "Provider",
+  "1bea33d015f99469": "This provider is no longer set up on this workstation.",
   "1d48e30b99568d4b": "Idle threads",
   "c40a1eb48fd35be8": "Checked unavailable",
   "45b380abd2784dcd": [
