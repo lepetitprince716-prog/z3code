@@ -32,6 +32,7 @@ export type ThreadActionMenuId =
   | "copy-branch"
   | "copy-thread"
   | "copy-thread-id"
+  | "discard-draft"
   | "archive"
   | "delete";
 
@@ -124,6 +125,8 @@ export interface ThreadActionMenuState {
   readonly isRunning: boolean;
   /** The server marks unread against the latest run's completion, so in-flight runs cannot be. */
   readonly hasCompletedRun: boolean;
+  /** Written in the thread's message box and not sent. */
+  readonly hasUnsentDraft?: boolean;
   readonly supports: {
     readonly settlement: boolean;
     readonly autoSettleOptOut: boolean;
@@ -152,6 +155,7 @@ export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean
     "copy-branch",
     "copy-thread",
     "copy-thread-id",
+    "discard-draft",
   ].includes(action);
 }
 
@@ -396,6 +400,9 @@ export function buildThreadActionMenuItems(
                 ],
               },
         ]
+      : []),
+    ...(state.hasUnsentDraft
+      ? [{ id: "discard-draft" as const, label: resolve(msg("Discard draft")), icon: "trash" }]
       : []),
     {
       id: "archive",

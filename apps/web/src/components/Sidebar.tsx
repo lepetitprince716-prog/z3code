@@ -3165,6 +3165,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             ),
           ) ?? null;
         const groups = joinableGroups([thread]);
+        const draft = useComposerDraftStore.getState().getComposerDraft(threadRef);
         const clicked = await settlePromise(() =>
           api.contextMenu.show(
             buildThreadActionMenuItems({
@@ -3191,6 +3192,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               isRegeneratingTitle,
               isRunning: !threadRuntimeCanArchive(thread.runtime),
               hasCompletedRun: canMarkLatestRunUnread(thread.latestRun),
+              hasUnsentDraft: composerDraftHasUserContent(draft),
               canMoveWorkspace:
                 thread.lineage.relationshipToParent !== "subagent" &&
                 readCanMoveThreadWorkspace(threadRef.environmentId),
@@ -3277,6 +3279,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             }
             return;
           }
+          case "discard-draft":
+            discardComposerDraft(threadRef);
+            return;
           case "settle":
             attemptSettle(threadRef);
             return;

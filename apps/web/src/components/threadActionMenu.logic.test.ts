@@ -65,6 +65,17 @@ describe("buildThreadActionMenuItems", () => {
     expect(more?.find((item) => item.id === "turn-into-project")?.disabled).toBe(true);
   });
 
+  it("offers to discard what was typed and not sent, on any connection", () => {
+    const items = buildThreadActionMenuItems({
+      ...baseState,
+      canOperate: false,
+      hasUnsentDraft: true,
+    });
+    const discard = items.find((item) => item.id === "discard-draft");
+    expect(discard).toMatchObject({ label: "Discard draft" });
+    expect(discard?.disabled).toBeUndefined();
+  });
+
   it("leads with the everyday actions and keeps the rest one step away", () => {
     const items = buildThreadActionMenuItems(baseState);
     expect(items.map((item) => item.id)).toEqual([

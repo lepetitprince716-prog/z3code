@@ -498,6 +498,19 @@ describe("sidebar without settled threads", () => {
   });
 });
 
+describe("sidebar thread menu", () => {
+  it("discards what was typed in a thread and not sent", async () => {
+    await using screen = await renderTwoThreads();
+    const typedIn = scopeThreadRef(screen.threads[1].environmentId, screen.threads[1].id);
+    const store = useComposerDraftStore.getState();
+    await act(() => store.setPrompt(typedIn, "not sent yet"));
+
+    await screen.getByText("Thread 1").first().click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Discard draft" }).click();
+    expect(store.getComposerDraft(typedIn)?.prompt ?? "").toBe("");
+  });
+});
+
 describe("sidebar settled pagination", () => {
   it("retries a failed page without revealing another one", async () => {
     // Threads below `loaded` are listed; a page past them fails while `failing` is set.
