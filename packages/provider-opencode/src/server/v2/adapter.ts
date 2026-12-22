@@ -2692,6 +2692,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (
             readonly type: "user_input_request";
             readonly questions: ReadonlyArray<OrchestrationV2UserInputQuestion>;
           },
+      stepId?: string,
     ) {
       const target = requestTurn(sessionId);
       if (target === undefined) return;
@@ -2719,7 +2720,15 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (
         id: nodeId,
         threadId: turn.input.threadId,
         runId: turn.input.runId,
-        parentNodeId: turn.input.rootNodeId,
+        parentNodeId:
+          stepId !== undefined &&
+          turn.tools.has(stepId) &&
+          threads.get(sessionId)?.active === turn
+            ? idAllocator.derive.nodeFromProviderItem({
+                driver,
+                nativeItemId: `${turn.scope}${stepId}`,
+              })
+            : turn.input.rootNodeId,
         rootNodeId: turn.input.rootNodeId,
         kind: body.type,
         status: "waiting",
@@ -2813,6 +2822,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (
             { decision: "accept", label: "Approve" },
           ],
         },
+        data.source?.id,
       );
     });
 

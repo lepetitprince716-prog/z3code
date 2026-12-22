@@ -2183,6 +2183,55 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
     }),
   );
 
+  it.effect("hangs a permission request under the step it is about", () =>
+    Effect.gen(function* () {
+      const { runtime, thread } = yield* resumed(
+        [
+          out("session.prompt", { sessionID: SESSION, text: "<any>" }),
+          promptAccepted,
+          event("session.tool.input.started", {
+            ...toolOf(SESSION, shellAsk.data.source.id),
+            name: "shell",
+          }),
+          shellAskEvent,
+          out("permission.reply", {
+            sessionID: SESSION,
+            requestID: shellAsk.data.id,
+            decision: "once",
+          }),
+          reply("permission.reply", null),
+          event("permission.replied", {
+            sessionID: SESSION,
+            requestID: shellAsk.data.id,
+            reply: "once",
+          }),
+          event("session.execution.succeeded", { sessionID: SESSION }),
+        ],
+        { supervised: true },
+      );
+      const asked = yield* runtime.events.pipe(
+        Stream.takeUntil((event) => event.type === "runtime_request.updated"),
+        Stream.runCollect,
+        Effect.forkScoped,
+      );
+      yield* runtime.startTurn(turnInput(thread, bigPickle, "approval-required"));
+      const nodes = (yield* Fiber.join(asked)).flatMap((event) =>
+        event.type === "node.updated" ? [event.node] : [],
+      );
+      const request = nodes.find((node) => node.kind === "approval_request");
+      const step = nodes.find((node) => node.kind === "tool_call");
+      assert.isDefined(step);
+      assert.equal(request?.parentNodeId, step.id);
+
+      const terminal = yield* terminalOf(runtime).pipe(Effect.forkScoped);
+      yield* runtime.respondToRuntimeRequest({
+        requestId: request!.runtimeRequestId!,
+        decision: "accept",
+      });
+      assert.equal((yield* Fiber.join(terminal))?.status, "completed");
+    }),
+  );
+
   it.effect("keeps 'allow this session' in the session's rules, not OpenCode's saved grants", () =>
     Effect.gen(function* () {
       const { runtime, thread } = yield* resumed(

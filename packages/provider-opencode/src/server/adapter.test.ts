@@ -1420,6 +1420,12 @@ describe("OpenCodeAdapterV2", () => {
               event.type === "runtime_request.updated" && event.runtimeRequest.kind === "file-read",
           ),
         );
+        const nodes = events.flatMap((event) =>
+          event.type === "node.updated" ? [event.node] : [],
+        );
+        const read = nodes.find((node) => node.nativeItemRef?.nativeId === "part-read");
+        assert.isDefined(read);
+        assert.equal(nodes.find((node) => node.kind === "approval_request")?.parentNodeId, read.id);
         const assistant = items.filter((item) => item.type === "assistant_message");
         assert.equal(assistant.at(-1)?.text, "Tool results received");
         assert.equal(assistant.at(-1)?.status, "completed");
