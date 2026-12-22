@@ -13,6 +13,13 @@
 /* Window Controls Overlay: active when the browser exposes titlebar control geometry. */
 @custom-variant wco (&:is(.wco, .wco *));
 
+/* Phones, upright and on their side. Matches PHONE_LAYOUT_QUERY in hooks/useMediaQuery.ts. */
+@custom-variant phone {
+  @media (width < 768px), ((pointer: coarse) and (width < 960px) and (height < 480px)) {
+    @slot;
+  }
+}
+
 /* Secondary hovering pointers reveal sidebar actions on touch-primary devices. */
 @custom-variant any-hover {
   @media (any-hover: hover) {
@@ -126,7 +133,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --glass-saturation: 1.14;
   --glass-filter: none;
   --workspace-topbar-height: 52px;
-  --workspace-controls-top: 0px;
+  /* The app starts under the status bar, and so do the controls fixed over it. */
+  --workspace-controls-top: env(safe-area-inset-top);
   --workspace-titlebar-control-size: 2rem;
   --workspace-titlebar-control-gap: 0.75rem;
   /* Center the 1rem trigger glyph on the sidebar's 1.5rem icon column (Search and footer). */

@@ -61,8 +61,8 @@ export function SidebarThreadHeader({
 
   return (
     <div className="flex items-center gap-1">
-      <div className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-within:bg-sidebar-row-hover focus-within:text-sidebar-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring/70">
-        <SearchIcon className="size-4 shrink-0 text-(--sidebar-icon-color)" />
+      <div className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-sidebar-muted-foreground hover:bg-sidebar-row-hover focus-within:bg-sidebar-row-hover focus-within:text-sidebar-foreground has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-inset has-[input:focus-visible]:ring-ring phone:h-10">
+        <SearchIcon className="size-4 shrink-0 text-icon-muted" />
         <SidebarInput
           ref={searchInputRef}
           nativeInput
@@ -90,7 +90,7 @@ export function SidebarThreadHeader({
                 <Button size="icon-micro" variant="ghost-muted" aria-label={gt`Recent searches`} />
               }
             >
-              <HistoryIcon className="size-3" />
+              <HistoryIcon className="size-3.5" />
             </MenuTrigger>
             <MenuPopup align="end" finalFocus={searchInputRef}>
               {history.queries.map((query) => (
@@ -115,14 +115,13 @@ export function SidebarThreadHeader({
             type="button"
             size="icon-micro"
             variant="ghost-muted"
-            className="shrink-0"
             aria-label={gt`Clear thread search`}
             onClick={() => {
               onClearSearch();
               searchInputRef.current?.focus();
             }}
           >
-            <XIcon className="size-3" />
+            <XIcon className="size-3.5" />
           </Button>
         ) : null}
       </div>
@@ -144,6 +143,7 @@ export function SidebarThreadHeader({
               newThreadLabel
             )
           }
+          variant="strong"
           disabled={newThreadDisabled}
           onClick={onNewThread}
         >
@@ -177,7 +177,7 @@ export function SidebarHeaderIconButton({
           type="button"
           aria-label={label}
           {...rest}
-          className={cn("relative size-7 shrink-0", className)}
+          className={cn("relative shrink-0", className)}
         />
       }
       label={tooltip}

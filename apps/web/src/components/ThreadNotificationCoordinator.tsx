@@ -13,12 +13,6 @@ import { monitorHoldsWakeCompletion } from "@t3tools/shared/orchestrationV2Pendi
 import type { ClientSettings } from "@t3tools/contracts/settings";
 import * as Option from "effect/Option";
 import type { AtomRegistry } from "effect/reactivity";
-import {
-  CircleAlertIcon,
-  CircleCheckIcon,
-  MessageCircleQuestionIcon,
-  ShieldQuestionIcon,
-} from "lucide-react";
 
 import { getClientSettings, subscribeClientSettings } from "../hooks/useSettings";
 import { isWindowsPlatform } from "../lib/utils";
@@ -36,7 +30,10 @@ import {
 import { resolveBackgroundThreadRequest } from "./backgroundThreadAnnouncement";
 import {
   resolveThreadListStatus,
+  resolveThreadState,
+  THREAD_STATES,
   type ThreadListStatus,
+  type ThreadState,
 } from "@t3tools/client-runtime/state/thread-status";
 import {
   createThreadNotificationGate,
@@ -44,6 +41,7 @@ import {
   type ThreadNotificationKind,
   type ThreadNotificationObservation,
 } from "./ThreadNotificationCoordinator.logic";
+import { ThreadStateMark } from "./ThreadStateMark";
 import { toastManager } from "./ui/toast";
 
 interface NotificationState extends ThreadNotificationObservation {
@@ -170,16 +168,16 @@ export function startThreadNotifications(
       return;
     const { notificationMode: mode, inAppNotificationsEnabled } = getClientSettings();
     const active = activeThread();
-    const title =
-      kind === "completion"
-        ? m(msg("Thread completed"))
-        : status === "approval"
-          ? m(msg("Approval needed"))
-          : status === "limited"
-            ? m(msg("Usage limit reached"))
-            : status === "failed"
-              ? m(msg("Thread failed"))
-              : m(msg("Input needed"));
+    // The run just ended or asked, so a visit recorded meanwhile does not make it read.
+    const threadState: ThreadState =
+      kind !== "completion"
+        ? status === "approval" || status === "limited" || status === "failed"
+          ? status
+          : "input"
+        : resolveThreadState(thread) === "plan"
+          ? "plan"
+          : "unread";
+    const title = m(THREAD_STATES[threadState].label);
     if (hasNotificationSound(mode)) {
       void playNotificationSound(kind, () =>
         hasNotificationSound(getClientSettings().notificationMode),
@@ -199,18 +197,7 @@ export function startThreadNotifications(
         description: thread.title,
         data: {
           hideCopyButton: true,
-          leadingIcon:
-            kind === "completion" ? (
-              <CircleCheckIcon aria-hidden className="size-4 text-success-foreground" />
-            ) : status === "approval" ? (
-              <ShieldQuestionIcon aria-hidden className="size-4 text-warning-foreground" />
-            ) : status === "limited" ? (
-              <CircleAlertIcon aria-hidden className="size-4 text-warning-foreground" />
-            ) : status === "failed" ? (
-              <CircleAlertIcon aria-hidden className="size-4 text-destructive-foreground" />
-            ) : (
-              <MessageCircleQuestionIcon aria-hidden className="size-4 text-info-foreground" />
-            ),
+          leadingIcon: <ThreadStateMark state={threadState} size="card" />,
         },
         actionProps: {
           children: m(msg("Open thread")),

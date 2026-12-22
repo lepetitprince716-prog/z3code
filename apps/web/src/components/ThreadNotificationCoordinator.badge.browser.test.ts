@@ -275,7 +275,7 @@ it.each(["hasPendingApprovals"] as const)(
     state.shells.set("one", waiting("turn-1", "request-1"));
     state.shells.set("one", waiting("turn-2", "request-1"));
     state.shells.set("one", waiting("turn-2", "request-2"));
-    const title = flag === "hasPendingApprovals" ? "Approval needed" : "Input needed";
+    const title = flag === "hasPendingApprovals" ? "Needs approval" : "Needs an answer";
     expect(TestNotification.sent.map(({ title }) => title)).toEqual([title, title]);
   },
 );
@@ -314,31 +314,31 @@ it.each([false])(
       "one",
       watching("turn", "completed", "2026-09-13T07:00:01.000Z", false, monitor),
     );
-    expect(titles()).toEqual(["Thread completed"]);
+    expect(titles()).toEqual(["Done"]);
 
     state.shells.set("one", watching("wake", "running", null, true, monitor));
     state.shells.set(
       "one",
       watching("wake", "completed", "2026-09-13T07:00:09.000Z", true, monitor),
     );
-    expect(titles()).toEqual(["Thread completed"]);
+    expect(titles()).toEqual(["Done"]);
 
     // The adapter drains the roster before the final wake starts.
     state.shells.set("one", watching("wake", "completed", "2026-09-13T07:00:09.000Z", true, []));
-    expect(titles()).toEqual(["Thread completed"]);
+    expect(titles()).toEqual(["Done"]);
     if (disconnect) {
       state.shells.set("one", {
         ...watching("wake", "completed", "2026-09-13T07:00:09.000Z", true, []),
         status: "cached",
       });
       vi.advanceTimersByTime(RELEASED_COMPLETION_GRACE_MS);
-      expect(titles()).toEqual(["Thread completed"]);
+      expect(titles()).toEqual(["Done"]);
     }
 
     state.shells.set("one", watching("final", "running", null, false, []));
     vi.advanceTimersByTime(RELEASED_COMPLETION_GRACE_MS);
     state.shells.set("one", watching("final", "completed", "2026-09-13T07:00:11.000Z", false, []));
-    expect(titles()).toEqual(["Thread completed", "Thread completed"]);
+    expect(titles()).toEqual(["Done", "Done"]);
     expect(state.sound).toHaveBeenCalledTimes(2);
   },
 );
@@ -376,16 +376,16 @@ it.each(["hasPendingApprovals", "hasPendingUserInput"] as const)(
     state.shells.set("one", shell(completed, asking, offline, done));
 
     expect(TestNotification.sent.map(({ title }) => title)).toEqual([
-      "Approval needed",
-      "Thread completed",
-      flag === "hasPendingApprovals" ? "Approval needed" : "Input needed",
+      "Needs approval",
+      "Done",
+      flag === "hasPendingApprovals" ? "Needs approval" : "Needs an answer",
     ]);
     state.shells.set("one", { ...shell(completed, asking, offline, done), status: "cached" });
     state.shells.set("one", shell(completed, asking, offline, done));
     expect(TestNotification.sent.map(({ title }) => title)).toEqual([
-      "Approval needed",
-      "Thread completed",
-      flag === "hasPendingApprovals" ? "Approval needed" : "Input needed",
+      "Needs approval",
+      "Done",
+      flag === "hasPendingApprovals" ? "Needs approval" : "Needs an answer",
     ]);
   },
 );
@@ -410,7 +410,7 @@ it("closes a completion notification once the thread is read on another client",
   });
   state.shells.set("one", completed(null));
   const notification = TestNotification.sent[0]!;
-  expect(notification.title).toBe("Thread completed");
+  expect(notification.title).toBe("Done");
   expect(state.badge).toHaveBeenLastCalledWith(1);
 
   state.shells.set("one", completed("2026-09-13T07:06:00.000Z"));

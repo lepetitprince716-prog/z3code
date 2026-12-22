@@ -42,12 +42,9 @@ export function ThreadSearchMatchExcerpt(props: {
     readonly query: string;
   };
 }) {
-  const isUser = props.match.source === "user";
   return (
-    <span className="truncate text-xs text-muted-foreground/85">
-      <span className={isUser ? "text-info-foreground" : "text-success-foreground"}>
-        {isUser ? <T>You:</T> : <T>Agent:</T>}
-      </span>{" "}
+    <span className="min-w-0 truncate text-xs text-secondary-label">
+      {props.match.source === "user" ? <T>You:</T> : <T>Agent:</T>}{" "}
       <HighlightedSearchText
         text={props.match.snippet}
         ranges={findSearchTokenRanges(props.match.snippet, props.match.query)}

@@ -8,7 +8,7 @@ export const SIDEBAR_ROW_ITEMS = [
   { id: "title", label: msg("Thread title") },
   { id: "projectIcon", label: msg("Project icon") },
   { id: "projectName", label: msg("Project name") },
-  { id: "environment", label: msg("Environment") },
+  { id: "environment", label: msg("Workstation") },
   { id: "branch", label: msg("Branch and worktree") },
   { id: "terminals", label: msg("Running terminals") },
   // Stored as "agents" from before it was named; it is the provider running the thread.
@@ -54,7 +54,7 @@ export interface SidebarRowToken {
   readonly key: string;
 }
 
-/** Lines that may collapse when a thread has nothing for them; the top line always shows. */
+/** Lines that can be kept even when a thread has nothing for them. */
 export type SidebarRowCollapsibleLine = "middle" | "bottom";
 
 export type SidebarRowLayout = Readonly<Record<SidebarRowLine, ReadonlyArray<SidebarRowToken>>> & {
@@ -72,13 +72,19 @@ type DefaultStoredLayout = Readonly<Record<SidebarRowLine, ReadonlyArray<string>
 };
 
 // Stored as "id" or "id:form". Spacers may repeat; every other item appears once.
-// The card as it looked before rows could be arranged, so nobody's sidebar changes until they edit
-// it. Running subagents is new; it only shows while a thread runs some.
 const DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
-  top: ["projectIcon", "projectName", "spacer", "time"],
-  middle: ["title"],
-  bottom: ["environment:wide", "spacer", "terminals", "subagents", "agents"],
-  hidden: ["branch:wide"],
+  top: ["title"],
+  middle: [],
+  bottom: [
+    "projectIcon",
+    "projectName",
+    "environment:wide",
+    "spacer",
+    "terminals",
+    "subagents",
+    "time",
+  ],
+  hidden: ["branch:wide", "agents"],
 };
 
 const ITEM_IDS = new Set<string>(SIDEBAR_ROW_ITEMS.map((item) => item.id));
@@ -280,25 +286,25 @@ export function withoutSidebarRowItem(
 }
 
 export type SidebarRowVisibleLine = Exclude<SidebarRowLine, "hidden">;
+export const SIDEBAR_ROW_VISIBLE_LINES = ["top", "middle", "bottom"] as const;
 
 /**
  * What each line of a thread row holds, or null when it folds away. A line with nothing but
- * agents and spacers folds, and its agents join the title's line. A kept line holds its place
- * unless it has no items at all, which would only add an empty row to every card. A spacer counts:
- * a line holding only a spacer is a blank line someone asked for.
+ * agents and spacers folds, and its agents join the title's line. With the lines kept, a line holds
+ * its place unless it has no items at all, which would only add an empty row to every card. A
+ * spacer counts: a line holding only a spacer is a blank line someone asked for.
  */
 export function resolveSidebarRowLines(input: {
   readonly lines: Readonly<Record<SidebarRowVisibleLine, ReadonlyArray<SidebarRowToken>>>;
   readonly titleLine: SidebarRowVisibleLine;
   readonly keepLines: ReadonlyArray<SidebarRowCollapsibleLine>;
-  /** False when this thread has nothing to show for the item, such as no pull request. */
+  /** False when this thread has nothing to show for the item, such as no branch. */
   readonly hasContent: (token: SidebarRowToken) => boolean;
 }): Record<SidebarRowVisibleLine, ReadonlyArray<SidebarRowToken> | null> {
   const folds = (line: SidebarRowVisibleLine) => {
     const tokens = input.lines[line];
-    const kept = line !== "top" && input.keepLines.includes(line) && tokens.length > 0;
+    const kept = input.keepLines.length > 0 && tokens.length > 0;
     return (
-      line !== "top" &&
       line !== input.titleLine &&
       !kept &&
       !tokens.some(
@@ -306,15 +312,25 @@ export function resolveSidebarRowLines(input: {
       )
     );
   };
-  const folded = (["middle", "bottom"] as const).filter(folds);
+  const folded = SIDEBAR_ROW_VISIBLE_LINES.filter(folds);
   const foldedAgents = folded.flatMap((line) =>
     input.lines[line].filter((token) => token.id === "agents"),
   );
   const resolve = (line: SidebarRowVisibleLine) =>
-    folded.includes(line as SidebarRowCollapsibleLine)
+    folded.includes(line)
       ? null
       : line === input.titleLine
         ? [...input.lines[line], ...foldedAgents]
         : input.lines[line];
   return { top: resolve("top"), middle: resolve("middle"), bottom: resolve("bottom") };
+}
+
+/** The line a layout gives an item, or null when it is hidden. */
+export function sidebarRowLineOf(
+  layout: Readonly<Record<SidebarRowVisibleLine, ReadonlyArray<SidebarRowToken>>>,
+  id: SidebarRowItemId,
+): SidebarRowVisibleLine | null {
+  return (
+    SIDEBAR_ROW_VISIBLE_LINES.find((line) => layout[line].some((token) => token.id === id)) ?? null
+  );
 }

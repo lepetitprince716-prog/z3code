@@ -60,6 +60,7 @@ test(
     const dialog = screen.getByRole("dialog", "Move thread to project");
     const openMoveDialog = async (thread: string) => {
       await screen.getByRole("button", `Thread actions for ${thread}`).tap();
+      await screen.getByRole("menuitem", "More").tap();
       await screen.getByRole("menuitem", "Move to project…").tap();
       await dialog.waitFor();
     };

@@ -1,4 +1,3 @@
-import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { type ReactNode, useLayoutEffect } from "react";
@@ -8,6 +7,7 @@ import {
   sidebarMarkerId,
   type SidebarListMarker,
 } from "../Sidebar.logic";
+import { SidebarHeading } from "./SidebarHeading";
 import { SIDEBAR_SORTABLE_DRAG_DISABLED } from "./SidebarThreadRow";
 
 function SortableSidebarMarker(props: {
@@ -45,9 +45,9 @@ function SortableSidebarMarker(props: {
   );
 }
 
+/** Where a row lands in a section without rows. The section's heading above it names it. */
 export function SidebarSectionPlaceholder(props: {
   marker: "active-placeholder" | "settled-placeholder";
-  label: string;
   showHint: boolean;
   isDropTarget: boolean;
 }) {
@@ -64,12 +64,10 @@ export function SidebarSectionPlaceholder(props: {
       {props.showHint ? (
         <div
           className={cn(
-            "absolute inset-x-0 top-0 flex h-9 items-center justify-center rounded-md border border-dashed border-sidebar-foreground/25 text-xs text-sidebar-foreground/80",
-            props.isDropTarget && "border-primary/40 bg-primary/5 text-primary",
+            "absolute inset-x-0 top-0 h-9 rounded-lg border border-dashed",
+            props.isDropTarget ? "border-ring bg-sidebar-row-active" : "border-input",
           )}
-        >
-          {props.label}
-        </div>
+        />
       ) : null}
     </SortableSidebarMarker>
   );
@@ -88,22 +86,13 @@ export function SidebarDragBoundary(props: {
       className={cn("pointer-events-none relative mx-0.5 -mb-px", props.visible ? "h-6" : "h-0")}
     >
       {props.visible ? (
-        <div className="sidebar-drag-boundary-label absolute inset-x-2 top-1 flex h-4 items-center gap-2">
-          <span
-            className={cn(
-              "shrink-0 text-xs font-medium",
-              props.isDropTarget ? "text-primary" : "text-sidebar-foreground/80",
-            )}
-          >
-            {props.label}
-          </span>
-          <span
-            aria-hidden
-            className={cn(
-              "h-px flex-1",
-              props.isDropTarget ? "bg-primary/50" : "bg-sidebar-foreground/25",
-            )}
-          />
+        <div
+          className={cn(
+            "sidebar-drag-boundary-label absolute inset-x-2 top-1 flex h-4 items-center text-xs font-medium",
+            props.isDropTarget ? "text-sidebar-foreground" : "text-sidebar-muted-foreground",
+          )}
+        >
+          {props.label}
         </div>
       ) : null}
     </SortableSidebarMarker>
@@ -113,10 +102,10 @@ export function SidebarDragBoundary(props: {
 export function SidebarSectionHeader(props: {
   marker: "working-header" | "snoozed-header" | "settled-header";
   label: string;
-  /** A muted trailing count. */
   count: number;
   className?: string;
-  dragging?: boolean;
+  /** Keeps its place and stays a drop target, so a drag finds it, but draws nothing. */
+  hidden?: boolean;
   isDropTarget?: boolean;
   toggle: { expanded: boolean; onToggle: () => void };
 }) {
@@ -130,18 +119,17 @@ export function SidebarSectionHeader(props: {
     <SortableSidebarMarker
       marker={props.marker}
       data-testid={`sidebar-${props.marker}`}
-      className={cn("relative mx-0.5 h-8", props.className)}
+      className={cn("shrink-0", props.className, props.hidden && "invisible")}
     >
-      <CollapsibleSectionHeader
+      <SidebarHeading
         data-sidebar-row={`shelf:${shelf}`}
-        onClick={props.toggle.onToggle}
-        expanded={props.toggle.expanded}
-        tone={props.isDropTarget ? "target" : props.dragging ? "emphasized" : "muted"}
         data-testid={`sidebar-${shelf}-shelf-toggle`}
-        accessory={<span className="font-normal tabular-nums">{props.count}</span>}
-      >
-        {props.label}
-      </CollapsibleSectionHeader>
+        onClick={props.toggle.onToggle}
+        label={props.label}
+        count={props.count}
+        expanded={props.toggle.expanded}
+        highlighted={props.isDropTarget}
+      />
     </SortableSidebarMarker>
   );
 }

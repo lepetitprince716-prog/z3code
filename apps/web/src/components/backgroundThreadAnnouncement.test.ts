@@ -62,7 +62,7 @@ describe("nextBackgroundThreadAnnouncement", () => {
       ]),
     ).toEqual([
       "Needs approval: Fix login redirect",
-      "Needs your input: Fix login redirect",
+      "Needs an answer: Fix login redirect",
       "Done: Fix login redirect",
       "Failed: Fix login redirect",
       "Stopped: Fix login redirect",

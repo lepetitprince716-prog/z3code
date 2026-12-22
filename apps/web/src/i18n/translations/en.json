@@ -328,6 +328,16 @@
       "v": "v"
     }
   ],
+  "09f903630758b13d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Archive ", ["count"], " thread?"],
+        "other": ["Archive ", ["count"], " threads?"]
+      }
+    ]
+  ],
   "0a390286be34ef82": "Saving",
   "0a4cf0287cf73528": "Close stash",
   "0a4d897ac2f3206b": "Scroll tabs left",
@@ -449,7 +459,6 @@
   "0d152217ba893473": "Stopped by the provider",
   "0d15db4c81851479": "Requests with the same key run only once within 7 days.",
   "0d3c18666db35887": ["Group actions for ", ["name"]],
-  "0d53796ea75b937d": "One environment",
   "0d67a123a8dd869d": "Copy diagnostics",
   "0d6d366bbbfd7ebe": "Rewinding conversation",
   "0d6e856d1fabda98": "Could not create the project",
@@ -516,7 +525,6 @@
   "0f484a0f0e6fd385": ["Loading scheduled tasks on ", ["environments"]],
   "0f5b427987aa98b9": "Draft",
   "0f789aa53e979191": "Revoking…",
-  "0f7bd4a3bc5eb8e5": "A thread's status, such as Working or Done, shows in place of its time. With the time hidden, the status stays at the end of the top line.",
   "0f8308bcf13f9677": "Open context transfer in this chat",
   "0f9de8001f153304": "Automatic (mixed)",
   "0fa50fa46d12ad87": [
@@ -654,6 +662,7 @@
   ],
   "127d03b4d22e1c7e": ["The last attempt failed: ", ["reason"]],
   "1282bdb6f825543b": "Opening links is unavailable in this browser.",
+  "1286e6f2e86cd744": "Open the next thread that needs you",
   "128f0ff976464016": "does not equal",
   "12c17fc60b42a941": ["Connect ", ["environment"], " and try again."],
   "12c1de79bb31a6e0": "storage cleanup run now results report removed kept failed",
@@ -818,6 +827,7 @@
   "172d26ad9ab3c6e3": ["Could not remove ", ["path"], ". ", ["message"]],
   "1739c231b22644c5": "This file is not UTF-8 text. Open it in another app to view its contents.",
   "173bb3a942561a0e": "New session",
+  "17417c1ebcd26ace": "Multiple workstations",
   "1751980789931c79": "Show extracted text",
   "1751d18a38fa7550": "Could not connect to this device",
   "1781e62a22258800": "Overlay",
@@ -872,6 +882,7 @@
   ],
   "18b71ad624469523": "Reset where subagents and side chats open to default",
   "18f26fa9b4f77e2a": "The workspace folder could not be accessed.",
+  "1906b580fc086ade": "Connecting",
   "19074843c7d134dc": "No transcript yet.",
   "1910b49e5fdcbc02": "customize layout sidebar thread row card line branch worktree environment machine project terminals agents hide move",
   "19180f7cff28da58": "Failed to settle thread",
@@ -1138,7 +1149,6 @@
   "1f7eedafdb6423d7": "Sending message",
   "1f8486f9b5a75976": "Could not save usage access",
   "1f8bf7d711574275": "Thread",
-  "1fa6718f54a57470": "Awaiting Input",
   "1fb17cc578a26361": ["of ", ["total"]],
   "1fc10612259e5bb7": [
     [
@@ -1625,6 +1635,7 @@
       }
     ]
   ],
+  "2c11f3e9d65ddbc2": "More",
   "2c15cdae46e83e63": "The result comes back to this thread. Only the brief and references travel.",
   "2c20a3b0099346e8": "Middle",
   "2c283e575bd29741": "Media",
@@ -1836,6 +1847,7 @@
   ],
   "312240945c4480cd": "Could not open media menu",
   "31339673e5f0d894": "Show more",
+  "3141f3f95751ddcc": "Reconnecting",
   "3142a6397a47397d": "Choose a machine",
   "314c87d544d027f4": ["The file could not be fetched (HTTP ", ["status"], ")."],
   "3151fa577f0a6433": "Failed",
@@ -2264,6 +2276,7 @@
       }
     ]
   ],
+  "3a23d73a3a244890": "Thread: Next That Needs You",
   "3a374723d809ce08": "View log",
   "3a3b74e78a9cdfbb": "Checking the sign-in request",
   "3a47c1420ef44a91": "All agents",
@@ -2448,6 +2461,7 @@
   "3f14c9a413fb5094": "Shorten selection",
   "3f1877579ffd92cf": "Model Picker: Previous Provider",
   "3f2254956e8df58c": "Show Mermaid source",
+  "3f2c3d1c43032595": "A thread's status, such as Working or Done, shows in place of its time. With the time hidden, the status stays at the end of the first line.",
   "3f3e607fd236906e": "One thread, continuing the conversation",
   "3f3fb47cac945d51": "Stopping",
   "3f459a0b99bccb51": "Sa",
@@ -2849,7 +2863,6 @@
     ]
   ],
   "4793a391c3a259d1": "On request",
-  "47b0ec14afc8d78e": ", failed",
   "47ceb9578c6420dc": "Failed to update auto-settle",
   "47d3ba1a39016131": "Access goes to",
   "47d48991411b7be7": "Keep the current session",
@@ -3062,10 +3075,8 @@
   "4de828da2e8d95cf": "List z3code threads",
   "4e224d52b9ff3685": "Workspace",
   "4e2c7d3a46bfc1a4": "Could not authorize the environment request.",
-  "4e2cda7e59c8b279": "Limited",
   "4e35f20768655e8d": "The environment session has expired.",
   "4e3651869ea68676": "Setup progress",
-  "4e36ecfa529e06a6": "Approval",
   "4e3d361728cb9b37": "Read only",
   "4e611ce6c4dbc245": ["Expand ", ["label"]],
   "4e61e6a74e395adc": [
@@ -3156,6 +3167,7 @@
   "5082405bb2a3d920": "This connection cannot add projects.",
   "50961c67ff831d25": "Cancelled",
   "5097e97ca9105f0b": "Attempts",
+  "509a9c76494bfdba": "Wake thread now",
   "50a7e9b35b0be77b": "Each repository's default branch",
   "50abd8033ed14ca4": [
     "“",
@@ -3572,7 +3584,6 @@
     },
     " with a prompt in the composer to stash it."
   ],
-  "5a5871ff4f304d82": ["Toggle main sidebar (", ["shortcut"], ")"],
   "5a718fd2af64da40": "Create a one-way link so agents here can send tasks to another workstation.",
   "5a71c832489d5820": "Speed up the build cache",
   "5a75006af1c51b0b": ["Pause ", ["name"]],
@@ -3622,7 +3633,6 @@
   "5ac1024352ce36a5": "Settings content",
   "5ac8ffe5a0115823": "locale translation english deutsch german español spanish français french português portuguese brasil brazilian chinese 中文 japanese 日本語 korean 한국어 russian русский swedish svenska sprache idioma langue 语言 言語 언어 язык",
   "5acaf61225717fe3": "Use default",
-  "5ad5aa4104cfe16f": "Multiple environments",
   "5adbe01453656c71": "Usage period",
   "5adf4a9b90f2f182": ["Worked for ", ["duration"]],
   "5ae0d97a04f188e6": "model api api key openai compatible ollama lm studio custom endpoint base url thread titles",
@@ -3643,7 +3653,6 @@
   "5b2cf51e7db16b2b": "Page not found",
   "5b30ae788fdc4fd0": "Sending…",
   "5b314741dbfb9d80": "Create z3code threads",
-  "5b43574dce682f85": "Error occurred",
   "5b472f57107b9a40": "attach again",
   "5b56b7c5d024d2f2": "Loading output…",
   "5b5ed7a7a3fd3c62": "Goal set",
@@ -3685,7 +3694,6 @@
   "5cd280c3d9d2dd27": "This environment does not support this setting. Update z3code on it.",
   "5cd31e4a180d5252": [["count"], " done"],
   "5cd6a6cec7437809": [["tokens"], " in"],
-  "5cf7212ba26f2046": "Resize Sidebar",
   "5cfe84c84ebab779": ["Connect to ", ["environment"]],
   "5d0073f8f89c6872": "Launch a project thread",
   "5d029724f9064b65": "Text appears once the agent finishes its turn.",
@@ -3866,7 +3874,6 @@
   "624edfb10567d447": "Prices not loaded",
   "62510e88066336b3": "Reset language to default",
   "625344d95c2375c8": "Third-party notices",
-  "6268469827bc3657": "Plan Ready",
   "6274c9c302ffafc6": "Sidebar",
   "6281b40ab653c771": [["removed"], " removed, ", ["kept"], " kept, ", ["failed"], " failed"],
   "62845b3c74342bd8": "Edit scheduled task",
@@ -3961,7 +3968,6 @@
   ],
   "6402ef271989506f": "Rotate",
   "640914bc91985c4c": "Repository",
-  "641b628eee739c41": "Approval needed",
   "6420d1b544e25bc0": "Allow commands and edits without prompts.",
   "6423fe9168b2edb6": "starts with",
   "642ecfa8af2c8496": "Import threads and start",
@@ -4008,7 +4014,6 @@
     " of the records have no known price."
   ],
   "6526628c1a28d2a6": "Draft changed while preparing this message. Review it and send again.",
-  "652b166e9c350086": "Pending Approval",
   "652d49a870f94e28": ["Context compacted ", ["before"], " → ", ["after"], " tokens"],
   "652d4a6690b60fc0": "Job log",
   "652f4d960cad23e0": "Failed to reconnect.",
@@ -4073,6 +4078,7 @@
   "671bbeb40c37e051": "Add dynamic workflows to mobile",
   "6742274b2a6874d7": "Open parent agent in this chat",
   "6742616f8bdf1698": [["title"], " fork"],
+  "674a06a6b0479a5a": "Toggle sidebar",
   "675567eb861d9bf5": "The media action failed.",
   "67571d84e5950239": "Restoring...",
   "67684646fd3d0740": "Also include skills in the / command menu. Skills always appear when you type $.",
@@ -4277,7 +4283,6 @@
   "6be60e9733a1cef6": "Remove from favorites",
   "6bf1a44aeca7a170": ["Approve the ", ["kind"], " command"],
   "6bf2a0fd092728b2": "Structured accessibility elements were included, but they have no readable names or values.",
-  "6bf3499c98fc67f2": "Woke",
   "6bf6b4a1004d24fa": [
     [
       "count",
@@ -4436,6 +4441,7 @@
   "6f912b1f808787d4": ["Pin ", ["name"]],
   "6f925622a2aea2a8": "repository conventions conventional commits custom instructions commit messages subjects body style prompt write my own",
   "6f956eab589301bc": "This setting is saved on a server. Open the app from that server's address to change it.",
+  "6fa59b1c3df325a6": "Needs an answer",
   "6fe02f72ebeedc56": "Configure",
   "6fe2a1d2cdd2b639": "It may be overloaded, asleep, or off the network.",
   "6fe3385a8943d5ae": [["host"], " disconnected."],
@@ -4481,6 +4487,7 @@
     ]
   ],
   "70b4bb9938ab89c9": "Confirm thread deletion",
+  "70c3eaa4e23f91ab": "Plan ready",
   "70c81b621fe7253c": "Send to workstation",
   "70cf445fcddd0a13": "Unpin",
   "70e0e9dd62d303d5": [
@@ -4819,10 +4826,9 @@
       "v": "v"
     }
   ],
-  "7737f15cc36390b8": ", needs you",
   "773b27e0db18f18e": "Add existing project",
+  "7742cb5e4128eb27": "Limit reached",
   "775104da56d9c000": "Enter path (e.g. ~/projects/my-app)",
-  "775c4a4f12684201": "Needs your input",
   "7761fa9716fb211b": "Pasted text is too large for this message",
   "77653142b03d1f67": "Run automatically on worktree creation",
   "776b57ff6b80a04d": "Search settings",
@@ -4884,6 +4890,16 @@
   ],
   "77fd465402768fb9": "Blockers",
   "7802c1a28d81ded4": "This provider is not available on this environment.",
+  "7806019415edaa60": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread needs you"],
+        "other": [["count"], " threads need you"]
+      }
+    ]
+  ],
   "780aba71ed14255d": ["Unknown condition: ", ["condition"]],
   "780bf019846f3721": "Clipboard API is unavailable while copying branch name.",
   "780df6abf44cad3c": "ego lite is not running.",
@@ -5468,7 +5484,6 @@
   "84fa83b8efce4497": ["Inherited from ", ["environment"]],
   "851047236f2ca6d3": "This model already has a row. Edit its prices there.",
   "851e344cd1d660bb": "Disable line wrap",
-  "853f8ef3cf7eddc8": "Input",
   "854877f0d9daa54e": ["View project source for ", ["name"]],
   "854fe94fefc3a156": "Terminal font preview",
   "85597037a07d509b": ["Could not register connection: ", ["cause"]],
@@ -5560,6 +5575,16 @@
     " yet; it will be created."
   ],
   "8731715f1dd2fde8": "Detached HEAD",
+  "8738fbeb3a1cf5db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " selected"],
+        "other": [["count"], " selected"]
+      }
+    ]
+  ],
   "873b997a8ce6f204": "Wait for a z3code thread",
   "874677ba5dd6e121": "MCP URL copied",
   "8747248ce40d33be": "Branch",
@@ -5888,7 +5913,6 @@
   "8f20500901849848": "Blank cache rates use the input price. Enter 0 for free tokens. A mapped model’s usage counts as the model it maps to.",
   "8f3d078ad0b3d58a": "Contrast",
   "8f4856b31829e80b": "Theme appearance",
-  "8f4c3f16439debac": "Toggle Sidebar",
   "8f629b89edf71eeb": [
     [
       "count",
@@ -6027,7 +6051,6 @@
   "93fa9502d3486944": "Project actions",
   "9415847bb6dca558": [["error"], " The project is in ", ["path"], "."],
   "9438f05ee269d191": "Declined",
-  "9440a93941cd8f94": "Setting up",
   "9440ea81fc228a84": "View accessibility data",
   "9445febcf106dd58": "This provider instance is no longer available on this device.",
   "9457c6afcbccb4fb": [
@@ -6144,7 +6167,6 @@
     ]
   ],
   "9576ed9e37ba8a78": "Clear settings search",
-  "957f597e50409e51": "Thread completed",
   "9589508432b3f913": "Click the citation to try again.",
   "95937b8d260b6a03": [["timeLeft"], "% of the window left"],
   "95954cda3130bded": "Send approval feedback without attachments or added context.",
@@ -6291,6 +6313,7 @@
     },
     " history"
   ],
+  "9880288bddc83b5a": ["Archive (", ["count"], ")"],
   "9885c51393e9dc11": "Chat: Find",
   "988da29897defaed": "Try again.",
   "989a6088ad746efc": "Browser storage rejected the delete, so this prompt could reappear after a reload.",
@@ -6472,7 +6495,6 @@
   "9cdd66bcf2496b9b": [["percent"], "% zoom"],
   "9cdef6d684681d39": "Monthly",
   "9ce08bd22252c19e": "This file changed on disk after you opened it.",
-  "9cf217639b7829ef": "Toggle main sidebar",
   "9cfd588a0efbbefe": "Action unavailable",
   "9d058a18b3bf4322": "Toggle terminal drawer",
   "9d113ee027c7e647": "z3code process",
@@ -6510,7 +6532,6 @@
       }
     ]
   ],
-  "9d97a7f9e1151ede": "Goal",
   "9d9b9624c7bd95df": "Other folders",
   "9d9bb2b3999c408b": [
     {
@@ -6665,6 +6686,7 @@
   "a1603b50b8ebb692": "Failed spans",
   "a1614714cc5098ba": "Choose how power saving affects background activity.",
   "a16c00b0b70123d2": ["Could not remove connection: ", ["cause"]],
+  "a16df4c66580e3f6": "Offline",
   "a18ec34b0022c68b": "MacBook closed lid sleep pmset sudo",
   "a1959ad320a84f28": "Commands",
   "a1a3b45ced645479": "Max",
@@ -7072,7 +7094,6 @@
   "a8d56811af708de0": "Copy relative path",
   "a8ecaafbda7d8e05": "Updating queued message",
   "a8ee96b0bd7d584c": "One moment.",
-  "a8f30f631e2b010e": "Waiting to sync with its environment",
   "a8fad08ceff4e04f": "Disabled tasks stay saved but do not run.",
   "a907c8bc300025c5": "Red",
   "a9085ba0260e7e7b": "Completed",
@@ -7391,6 +7412,7 @@
     ]
   ],
   "b1334089f58d4000": "Drop files on a thread to attach them.",
+  "b149fb469599d6d0": "Clear selection",
   "b14f3ea04823081f": "just now",
   "b155a9a21242207e": "Context from",
   "b15891e39aabdcdc": "Sidebar threads with no activity for this long settle automatically.",
@@ -7605,12 +7627,14 @@
   "b6b07d6a9d9ac3d8": "No preview for this file",
   "b6b373dd217d8ca9": "Ask in side chat",
   "b6c07ff58fac32f9": "This browser",
+  "b6c81ac32d1325d4": "Toggle sidebar",
   "b6ea7bdab6c97a15": "Skills, plugins and MCP servers",
   "b6ed2aab885b4c44": "transparent transparency solid menus dialogs composer",
   "b6ef047cb7b6c0dd": "monitor",
   "b6f1e55be9def262": "All workstations",
   "b6fe0eff47b6e3ff": "Hidden from picker",
   "b7015c38581f686e": "Could not revoke client access",
+  "b702d9d5bf8c4532": "Un-settle group",
   "b708198b57dd1531": "Fast",
   "b7088cd1c566d9c9": "Replace",
   "b71568956ab7ff02": ["Pin ", ["label"]],
@@ -7902,6 +7926,7 @@
   "bebcd316dae945d9": "This removes only the project entries, not the files on disk.",
   "bec2ae5558e973aa": "from another machine",
   "bed514eecd80caa8": "Right Panel: New",
+  "bf0224a1fa5bae1d": "Working on a goal",
   "bf0a4aed5fcb516c": "Workstation default",
   "bf2bbdb6a851d03e": "Warning text",
   "bf3283f05a785a2d": "Folder",
@@ -7959,7 +7984,6 @@
   "c09ae2eda0c0bdb5": "This connection cannot change one or more selected threads.",
   "c0b6755ebd063022": "Reset override to default",
   "c0da2587fc795ced": "Preview media",
-  "c0e287e4508ed785": "Toggle Sidebar",
   "c10045b02d70533f": "Remove all entries",
   "c1063e828b48acfd": "Could not force stop the agent",
   "c1352e0a5ec0144f": [
@@ -8135,7 +8159,6 @@
   "c48f2bf0d17a0dce": "Subtle surface",
   "c49793ad30124210": "Maximize panel",
   "c49a17fe2c9e1346": "Dismiss notice",
-  "c49b9856256d0529": "Thread failed",
   "c4a5007af7ea4eb1": "Query",
   "c4a5b06fc0f4f2b0": "The text viewer stopped.",
   "c4a614427d045f96": "Cancel",
@@ -8389,6 +8412,7 @@
   "ca61934875e62c42": "Starting",
   "ca631f58b4dc43da": "No active threads in these projects",
   "ca6a5b920baac82c": "Could not copy the request",
+  "ca83a5dee133bace": "Actions for selected threads",
   "ca8b75a7d7d7ce7e": "Duplicate theme",
   "ca90d2aed2c19d8e": "Reset screen reader window title to default",
   "caa7eab3d2b45bf3": [["environment"], " is not connected."],
@@ -8725,8 +8749,8 @@
   ],
   "d0f59e3bd18a620a": "When to compact an idle Claude thread over 200,000 tokens: after you return, just before its prompt cache expires, or never. Each Claude provider can override this.",
   "d10c9348f818220f": "The diagram renderer failed to load.",
+  "d10f639e0c17d428": "One workstation",
   "d1138fa17117bacc": "Stashed prompt will not survive a reload",
-  "d13b02f1d40e3334": "Reopen group",
   "d13cfe60eca8e859": ["Created ", ["name"], " without a first commit"],
   "d13f97c11d2f322b": "Reset all",
   "d147da2eb1172649": [["label"], " brightness"],
@@ -8906,7 +8930,6 @@
   "d63f5cf5fed19b5b": "typography family size system sans",
   "d64269d2c1506700": "Hide this server's threads. Switch it on again in Environments.",
   "d65b72af52d06bad": "Goal blocked",
-  "d65c42826207b5ea": ", done",
   "d6692894399a0f92": [
     [
       "count",
@@ -9297,6 +9320,7 @@
   "dda62607690bac8e": "Code and terminal need a fixed-width font, so the current font was kept.",
   "ddad5f3e1b49fc82": "Titles kept",
   "ddc3377ea8cd893d": "Built-in default",
+  "ddce0f47e9f13224": "Setting up",
   "ddde8e6b50736297": "CPU average",
   "ddeef0c04500cfb2": "When",
   "de15a761c845d969": "Previous match",
@@ -9582,6 +9606,7 @@
   "e5dfaa50846e9451": ["Message ", ["title"]],
   "e5e19dc51cb59522": "What should the agent do each time this runs?",
   "e5ff1b8fe8ba62ee": "Choices in every snooze menu, listed soonest first. Weekdays mean the next one after today.",
+  "e60eeb3c897b4e9f": "Read",
   "e61305ccf2bbfec5": [
     [
       "count",
@@ -9683,6 +9708,7 @@
   "e89f7d6b263386e0": "What should we build?",
   "e8b408baefb26c78": "Sent to other hosts since server startup",
   "e8b66ff2206124b3": "Steer",
+  "e8d095865ed9dbda": "Waiting to sync with its workstation",
   "e8d82adfda357fd2": "Filter by name",
   "e8dc5de503e86139": "Match by Git remote",
   "e8e07f50232cd188": "0 bytes",
@@ -9874,7 +9900,6 @@
   "ed5f54a7566c9144": "That pairing code did not work. It may be used or expired, so get a new one.",
   "ed623618ac863429": ["Even use, ", ["timeLeft"], "% of the time is left"],
   "ed66a38561f3551f": "Toggle account email visibility",
-  "ed6d7d499e49f776": ", working",
   "ed75fe04bb98b225": [
     "z3code on ",
     {
@@ -9940,6 +9965,7 @@
   "ee153afb8b374cb0": "Could not stop the process",
   "ee21fef822c4f18b": "Display name",
   "ee22957b5fbb641a": "This connection cannot search host files.",
+  "ee22de2ae4b104d8": "Resize sidebar",
   "ee29435a561b86a5": "Not scheduled",
   "ee2ad3b1d1e2abc3": "Agents here can now send tasks to this workstation.",
   "ee361b7450085f83": "Copy preview",
@@ -10312,6 +10338,7 @@
   "f67e08a6379e5113": "You've reached your workspace's limit for using your ChatGPT plan in other apps. Copy a request to ask your workspace admin for increased usage limits.",
   "f6847180c0cc3391": ["Remove checkout ", ["path"]],
   "f6958f38dc87c712": "Fork from this response",
+  "f6a43bc42835c997": "Needs approval",
   "f6a91589456cca50": "Approved",
   "f6b33f6c6ccc404d": "Selection actions",
   "f6b8265f592c9ff9": [
@@ -10380,6 +10407,7 @@
   "f8506441067a9e6e": "Notices for dependencies, assets, and optional tools used by z3code.",
   "f854bef94bef8739": "failed",
   "f86dc7ceaa1160a9": "Queue: Edit Last Queued Message",
+  "f87d09de300ed2c0": ["Toggle sidebar (", ["shortcut"], ")"],
   "f89100d54ae622a7": "cancelled",
   "f891f15ec05ab81e": ["z3code uses ", ["value"]],
   "f8abce94738017ae": "Failed to compact context.",
@@ -10627,7 +10655,6 @@
   "fdf273ca647a967f": "Delete",
   "fdf333d770d205eb": "Failed to fork this response.",
   "fdf7427f8ae3ab9f": ["Search in ", ["project"]],
-  "fdfb7966ab932a7c": "Input needed",
   "fe215b38cb1b07f6": "Red & green",
   "fe23c9028563a843": "Failed to copy command to the clipboard.",
   "fe2704928c9f0189": "Forget",

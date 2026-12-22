@@ -475,7 +475,7 @@ type Handlers = Partial<Record<keyof SharedTooltipTriggerProps, (event: never) =
 /** The trigger's own handlers run first, then the shared tooltip's. */
 export function withSharedTooltip<Props>(
   element: ReactElement<Props>,
-  tooltip: SharedTooltipTriggerProps,
+  tooltip: Partial<SharedTooltipTriggerProps>,
   children?: ReactNode,
 ): ReactElement {
   const own = element.props as Handlers;
@@ -516,6 +516,7 @@ export function SharedTooltipTrigger({
   variant,
   className,
   disabled,
+  pointerOnly = false,
 }: {
   render: ReactElement;
   children?: ReactNode;
@@ -527,6 +528,8 @@ export function SharedTooltipTrigger({
   variant?: SharedTooltipContent["variant"];
   className?: SharedTooltipContent["className"];
   disabled?: boolean | undefined;
+  /** Keyboard focus leaves it closed: for a large card that would cover what the user reads. */
+  pointerOnly?: boolean;
 }) {
   const inactive = disabled ?? renderedDisabled(render);
   const tooltip = useSharedTooltip(
@@ -542,7 +545,10 @@ export function SharedTooltipTrigger({
     },
     !inactive,
   );
-  if (tooltip) return withSharedTooltip(render, tooltip, children);
+  if (tooltip) {
+    const { onFocus, ...pointer } = tooltip;
+    return withSharedTooltip(render, pointerOnly ? pointer : { onFocus, ...pointer }, children);
+  }
   return (
     <Tooltip disabled={inactive}>
       <TooltipTrigger render={render}>{children}</TooltipTrigger>

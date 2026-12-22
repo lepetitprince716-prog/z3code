@@ -49,6 +49,7 @@ import {
   FolderGit2Icon,
   FolderIcon,
   FolderPlusIcon,
+  MessageCircleQuestionIcon,
   MessageSquareDashedIcon,
   LinkIcon,
   ListTodoIcon,
@@ -111,6 +112,7 @@ import {
 } from "../state/entities";
 import { hasAnyThreadSubagents } from "@t3tools/client-runtime/state/thread-subagents";
 import { filterSearchableThreads } from "@t3tools/client-runtime/state/thread-search";
+import { openNextWaitingThread, waitingThreadCountAtom } from "./sidebar/waitingThreads";
 import { resolveThreadActionProjectRef, startNewThreadFromContext } from "../lib/chatThreadActions";
 import {
   appendBrowsePathSegment,
@@ -358,6 +360,7 @@ function OpenCommandPaletteDialog(props: {
   const gt = useGT();
   const messages = useMessages();
   const router = useRouter();
+  const otherThreadWaits = useAtomValue(waitingThreadCountAtom, (count) => count > 0);
   const navigate = useNavigate();
   const tasksTarget = useTasksEntryTarget();
   const { openChildSearch, setOpen } = props;
@@ -1223,6 +1226,20 @@ function OpenCommandPaletteDialog(props: {
       icon: <MessageSquareDashedIcon className={ITEM_ICON_CLASS} />,
       shortcutCommand: "chat.newWithoutProject",
       run: () => startScratchThread(scratchTargetEnvironmentId),
+    });
+  }
+
+  if (otherThreadWaits) {
+    actionItems.push({
+      kind: "action",
+      value: "action:next-waiting-thread",
+      title: gt`Open the next thread that needs you`,
+      searchTerms: ["next", "waiting", "approval", "answer", "question", "plan", "needs you"],
+      icon: <MessageCircleQuestionIcon className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "thread.nextWaiting",
+      run: async () => {
+        openNextWaitingThread(router);
+      },
     });
   }
 
