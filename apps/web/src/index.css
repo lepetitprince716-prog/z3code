@@ -2064,9 +2064,11 @@ code,
   font-weight: 600;
 }
 
-/* A slant has no Chinese form, so emphasis is one step of weight below strong. */
+/* Latin has a drawn italic. Chinese has none and would be slanted by the browser, so there emphasis
+   is one step of weight below strong. */
 .chat-markdown em {
-  font-style: normal;
+  font-style: italic;
+  font-synthesis-style: none;
   font-weight: 500;
 }
 
