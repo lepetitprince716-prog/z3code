@@ -47,7 +47,7 @@ Slash commands (such as `/compact` or `/context`) wait for the current turn to f
 
 ## Custom models and defaults
 
-- **Remembered defaults**: z3code remembers the provider, model, and options you last picked for a new thread. Changing them in an existing thread only affects that thread. A project's configured model overrides this. Leaving reasoning level or service tier unset uses the provider's default. If that provider cannot run, a line under the composer says why and which provider the thread uses instead.
+- **Remembered defaults**: z3code remembers the provider, model, and options you last picked for a new thread. Changing them in an existing thread only affects that thread. A project's configured model overrides this. Leaving reasoning level or service tier unset uses the provider's default. If that provider cannot run, a line under the composer says why, names the provider the thread uses instead, and links to its settings.
 - **Custom models**: Add unlisted models in **Settings → Providers → Models** (not supported for Antigravity, which uses its account catalog).
 - **Rename a built-in model across all clients**: Add an entry in the server's `userdata/settings.json`:
 

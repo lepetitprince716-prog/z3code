@@ -299,7 +299,11 @@ import {
   type ComposerPromptHistory,
 } from "./chat/composerPromptHistory";
 import { DraftHeroHeadline } from "./chat/DraftHeroHeadline";
-import { DraftProviderNote, unavailableDefaultProvider } from "./chat/DraftProviderNote";
+import {
+  DraftProviderNote,
+  isProviderUnusable,
+  unavailableDefaultProvider,
+} from "./chat/DraftProviderNote";
 import { ExpandedImageDialogHost, openExpandedImagePreview } from "./chat/ExpandedImageDialog";
 import { pendingDraftWork } from "./chat/pendingDraftWork";
 import {
@@ -1846,12 +1850,16 @@ export default function ChatView(props: ChatViewProps) {
     activeProviderStatus,
   );
   const providerStatusDismissed = useProviderStatusBannerDismissed(providerStatusDismissalKey);
-  const visibleProviderStatus = shouldShowProviderStatusBanner(
-    activeProviderStatus,
-    providerStatusDismissed,
-  )
-    ? activeProviderStatus
-    : null;
+  // A new thread says it in one line under its composer instead of in a banner.
+  const draftUnusableProvider =
+    isDraftHeroState && activeProviderStatus && isProviderUnusable(activeProviderStatus)
+      ? activeProviderStatus
+      : null;
+  const visibleProviderStatus =
+    draftUnusableProvider === null &&
+    shouldShowProviderStatusBanner(activeProviderStatus, providerStatusDismissed)
+      ? activeProviderStatus
+      : null;
   const activeProjectCwd = activeProject?.workspaceRoot ?? null;
   const activeThreadWorktreePath = activeThread?.worktreePath ?? null;
   const activeWorkspaceRoot = activeThreadWorktreePath ?? activeProjectCwd ?? undefined;
@@ -2669,13 +2677,14 @@ export default function ChatView(props: ChatViewProps) {
     messages,
   );
   const draftUnavailableProvider =
-    isDraftHeroState && multipleModelSelections === null && !composerModelSelectionExplicit
+    draftUnusableProvider ??
+    (isDraftHeroState && multipleModelSelections === null && !composerModelSelectionExplicit
       ? unavailableDefaultProvider({
           providers: providerStatuses,
           defaultSelection: draftDefaultModelSelection,
           usedInstanceId: activeProviderInstanceId,
         })
-      : null;
+      : null);
   const composerBannerItems = (() => {
     const fallbackSelection = draftFallback?.selection;
     const defaultSelection =
@@ -3981,10 +3990,14 @@ export default function ChatView(props: ChatViewProps) {
                         // Out of flow, like the headline, so a notice never moves the centered composer.
                         // Short windows keep the notice in flow so it can use the space above.
                         <div className="absolute inset-x-0 top-full flex flex-col gap-1 pt-4 [@media(max-height:34rem)]:static">
-                          {draftUnavailableProvider && selectedProviderEntry ? (
+                          {draftUnavailableProvider ? (
                             <DraftProviderNote
                               provider={draftUnavailableProvider}
-                              usedProviderName={selectedProviderEntry.displayName}
+                              usedProviderName={
+                                draftUnusableProvider === null
+                                  ? (selectedProviderEntry?.displayName ?? null)
+                                  : null
+                              }
                               onOpenSettings={() =>
                                 openProviderSetupStable(draftUnavailableProvider.instanceId)
                               }

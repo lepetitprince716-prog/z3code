@@ -6,7 +6,7 @@ import {
 } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
 
-import { unavailableDefaultProvider } from "./DraftProviderNote";
+import { isProviderUnusable, unavailableDefaultProvider } from "./DraftProviderNote";
 
 const provider = (id: string, overrides: Partial<ServerProvider> = {}): ServerProvider => ({
   instanceId: ProviderInstanceId.make(id),
@@ -42,6 +42,17 @@ it("names the provider a new thread falls back from", () => {
   expect(missing(notInstalled, null)).toBeNull();
   expect(missing({ ...broken, awaitingFirstCheck: true }, chosen)).toBeNull();
   expect(missing(provider("codex"), chosen)).toBeNull();
+});
+
+it("tells a provider that failed its check from one still being checked", () => {
+  const notInstalled = provider("codex", { installed: false, status: "warning" });
+  expect(isProviderUnusable(notInstalled)).toBe(true);
+  expect(isProviderUnusable(provider("codex", { status: "error" }))).toBe(true);
+  expect(isProviderUnusable(provider("codex", { auth: { status: "unauthenticated" } }))).toBe(true);
+  expect(isProviderUnusable({ ...notInstalled, awaitingFirstCheck: true })).toBe(false);
+  // A check that could not finish is not a failure.
+  expect(isProviderUnusable(provider("codex", { status: "warning" }))).toBe(false);
+  expect(isProviderUnusable(claude)).toBe(false);
 });
 
 it("says nothing while the provider in use is the default", () => {

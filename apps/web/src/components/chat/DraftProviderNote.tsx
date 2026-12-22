@@ -5,6 +5,14 @@ import { CircleAlertIcon } from "lucide-react";
 import { InlineButton } from "../ui/button";
 import { useProviderUnavailableText } from "./ProviderUnavailableNotice";
 
+/** Checked, and known to fail: a message sent to it would not get an answer. */
+export function isProviderUnusable(provider: ServerProvider): boolean {
+  if (provider.awaitingFirstCheck || provider.status === "disabled") return false;
+  return (
+    !provider.installed || provider.auth.status === "unauthenticated" || provider.status === "error"
+  );
+}
+
 /**
  * The provider a new thread would have used but cannot. A provider the user chose as default counts
  * whenever it is not ready; the first in the list counts only once it is set up and then fails, or
@@ -33,10 +41,11 @@ export function unavailableDefaultProvider(input: {
   return provider;
 }
 
-/** One line under a new thread's composer: which agent takes over, and where to fix the default. */
+/** One line under a new thread's composer: which agent cannot run, what takes over, and the fix. */
 export function DraftProviderNote(props: {
   provider: ServerProvider;
-  usedProviderName: string;
+  /** The agent that takes over; null while the thread still points at the broken one. */
+  usedProviderName: string | null;
   onOpenSettings: () => void;
 }) {
   const gt = useGT();
@@ -46,7 +55,9 @@ export function DraftProviderNote(props: {
     <p className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-4 text-center text-muted-foreground text-sm">
       <span className="inline-flex items-center gap-1.5">
         <CircleAlertIcon aria-hidden className="size-3.5 shrink-0" />
-        {gt`${{ reason }}. Using ${{ provider: props.usedProviderName }} instead.`}
+        {props.usedProviderName === null
+          ? reason
+          : gt`${{ reason }}. Using ${{ provider: props.usedProviderName }} instead.`}
       </span>
       <InlineButton touchTarget="padded" onClick={props.onOpenSettings}>
         <T context="opens the settings of the provider that cannot start">Settings</T>
