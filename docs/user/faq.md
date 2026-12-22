@@ -22,4 +22,4 @@ Start the main page on loopback or over HTTPS. Make sure your browser can reach 
 
 ## Does z3code connect to a model provider on startup?
 
-No. The agent CLI connects when you run a session. Optional text generation, translation, diagnostic export and workstation links use destinations you configure. See [Privacy](../../PRIVACY.md).
+No. The agent CLI connects when you run a session. Optional text generation, translation, diagnostic export and workstation links use destinations you configure. Review them in [Settings → Network](./network.md). See [Privacy](../../PRIVACY.md).

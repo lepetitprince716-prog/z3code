@@ -22,7 +22,7 @@ Below it:
 - **Running processes**, each with its conversation. **Stop** ends a process. Stopping the agent itself ends its current work and keeps the conversation; your next message starts the agent again.
 - **Recent failures**, grouped by cause. Open one to read the full error. **Open logs folder** opens the server's logs in your editor.
 
-**Technical details** holds everything else and loads only when you open it: [OpenTelemetry export](../operations/04_observability.md), the resource monitor, and the trace log with its slowest and most common spans.
+**Technical details** holds everything else and loads only when you open it: [OpenTelemetry export](./telemetry-export.md), the resource monitor, and the trace log with its slowest and most common spans.
 
 The resource monitor is optional. Without it you still see all of the above. With it you also see CPU use for each process, terminal processes, and up to an hour of history.
 
