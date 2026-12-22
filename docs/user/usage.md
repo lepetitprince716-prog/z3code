@@ -18,11 +18,12 @@ Usage aggregates history across Codex, Claude Code, OpenCode, Antigravity, and P
 
 **Usage → Turns** shows daily totals from turns recorded in the selected workstations. This view doesn't read the CLIs' conversation files. A dash means the agent didn't report a value.
 
-Each answer shows its own input and output tokens, cache hit rate, time to first token and output speed. Hover over the token counts to see cache reads and writes. **Thread details → Tokens and speed** sums the figures for the thread.
+Each answer shows how long it took and its time to first token. Select them to see its input and output tokens, cache reads and writes, cache hit rate and output speed. **Thread details → Tokens and speed** sums the figures for the thread.
 
+- **Time to first token** ends at the first text, tool call or question, so the time you take to answer a question is not in it. A wait under 50 ms is too short to measure and isn't shown.
 - **Output speed** runs from the turn's first output to its last, so tool runs inside a turn lower it.
 - **Cache hit rate** is cache-read tokens divided by all input tokens, cache writes included. Turns from agents that do not report cache reads are left out of it.
-- **Network** use by an agent's processes shows as unavailable where the system does not report it per process.
+- **Network** use by an agent's processes is left out where the system does not report it per process.
 - **Cost estimates** name the date of the price table that ships with the app.
 
 ## Custom model prices and filtering

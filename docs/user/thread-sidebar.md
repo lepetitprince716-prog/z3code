@@ -25,6 +25,8 @@ Threads don't require a project. Pick **No project** (or press `mod+alt+n`) to s
 
 Choose **Move to project…** from an idle thread's menu or the command palette. The thread keeps its conversation and link. The next message runs in the destination project folder. Files stay in the folder where you left them.
 
+If a turn fails, the conversation says why. **Retry** sends the same message again with its files, and **Details** shows the provider's own error text.
+
 If a turn fails because its workspace folder is missing, z3code pauses sending and shows recovery options at the end of the conversation. If you restore the folder yourself, use **Check again** to re-enable sending.
 
 - **Change project folder** opens the folder picker on the thread's machine. Threads that use the project folder pick up the new path. For a thread in a missing worktree, **Choose folder** changes that thread's workspace.

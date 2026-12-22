@@ -120,13 +120,11 @@ export function TimelineFailureRow({
         </div>
       )}
       {original !== null && expanded ? (
-        <div className="ms-7">
-          <WorkLogDetails kind="panel">
-            <p className="text-sm leading-relaxed break-words whitespace-pre-wrap text-foreground">
-              {original}
-            </p>
-          </WorkLogDetails>
-        </div>
+        <WorkLogDetails kind="panel">
+          <p className="text-sm leading-relaxed break-words whitespace-pre-wrap text-foreground">
+            {original}
+          </p>
+        </WorkLogDetails>
       ) : null}
     </WorkLogRow>
   );
