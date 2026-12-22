@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   type EnvironmentId,
   type ProviderDriverKind,
@@ -37,6 +38,7 @@ const promptKey = (prompt: UsageAccessPrompt) => `${prompt.environmentId}\0${pro
 /** Each environment keeps its own answer per agent; one choice here saves to every listed environment. */
 function useUsageAccessChoices(prompts: readonly UsageAccessPrompt[], onAnswered: () => void) {
   const gt = useGT();
+  const m = useMessages();
   const mutateProviderInstance = useAtomCommand(serverEnvironment.mutateProviderInstance, {
     reportFailure: false,
   });
@@ -92,7 +94,7 @@ function useUsageAccessChoices(prompts: readonly UsageAccessPrompt[], onAnswered
       toastManager.add({
         type: "error",
         title: gt`Couldn't save usage access`,
-        ...(cause instanceof Error ? { description: cause.message } : {}),
+        description: thrownErrorMessage(cause, m) ?? undefined,
       });
       return;
     }

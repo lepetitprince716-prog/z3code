@@ -10,6 +10,7 @@ import {
 import {
   wasBootstrapThreadDeleted,
   wasBootstrapThreadNotCreated,
+  thrownErrorMessage,
 } from "@t3tools/client-runtime/errors";
 import { Atom } from "effect/reactivity";
 import { msg, plural, part } from "gt-react";
@@ -120,7 +121,7 @@ export async function startFanoutThread(input: {
       stackedThreadToast({
         type: "error",
         title: m(msg`Couldn't start ${{ model: input.model }}`),
-        description: error instanceof Error ? error.message : m(msg("Couldn't send message.")),
+        description: thrownErrorMessage(error, m) ?? m(msg("Couldn't send message.")),
         ...(retainedThreadId
           ? {
               timeout: 0,
@@ -312,7 +313,7 @@ export async function rewindToMessage(input: {
     return { error: null, prompt: nextPrompt };
   } catch (error) {
     return {
-      error: error instanceof Error ? error.message : m(msg("Couldn't revert thread state.")),
+      error: thrownErrorMessage(error, m) ?? m(msg("Couldn't revert thread state.")),
     };
   }
 }

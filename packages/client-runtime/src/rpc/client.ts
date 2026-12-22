@@ -1,12 +1,6 @@
 import { routineSpan } from "@t3tools/shared/routineSpan";
 import { msg } from "gt-i18n";
-import {
-  MarkedText,
-  markedTextEnglish,
-  messageFromError,
-  translatableMessage,
-  withI18nMessage,
-} from "../errors/translatable.ts";
+import { MarkedText, messageFromError, translatableMessage } from "../errors/translatable.ts";
 import {
   EnvironmentAuthorizationError,
   clientRpcRequiredScopes,
@@ -112,14 +106,10 @@ export const isLostTransportCause = (cause: Cause.Cause<unknown>) =>
 const isEnvironmentAuthorizationError = Schema.is(EnvironmentAuthorizationError);
 
 export function scopeRequiredError(scope: AuthEnvironmentScope): EnvironmentAuthorizationError {
-  const text = msg`This connection requires ${{ scope }}.`;
-  return withI18nMessage(
-    new EnvironmentAuthorizationError({
-      ...authScopeRequiredResponse(scope),
-      message: markedTextEnglish([text]),
-    }),
-    text,
-  );
+  return new EnvironmentAuthorizationError({
+    ...authScopeRequiredResponse(scope),
+    message: `This connection requires ${scope}.`,
+  });
 }
 
 /** A subscription never retries an authorization failure on its own. */
