@@ -11,6 +11,8 @@ import { render } from "../../../test/render";
 import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
 
 const mocks = vi.hoisted(() => ({
+  scoped: false,
+  update: vi.fn(),
   link: vi.fn(async (_request: unknown): Promise<unknown> => undefined),
 }));
 
@@ -30,14 +32,32 @@ vi.mock(import("~/state/environments"), async (original) => ({
   ...(await original()),
   useEnvironment: ((environmentId: string | null) =>
     environmentId === "nucbox" ? { environmentId, label: "nucbox" } : null) as never,
+  useEnvironments: (() => ({
+    environments: [
+      {
+        environmentId: "nucbox",
+        label: "nucbox",
+        connection: { phase: "connected" },
+        serverConfig: { environment: { capabilities: { peerLinks: true } }, settings: {} },
+      },
+    ],
+  })) as never,
+}));
+vi.mock(import("../../hooks/useSettings"), async (original) => ({
+  ...(await original()),
+  useUpdateEnvironmentSettings: (() => mocks.update) as never,
 }));
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
   usePreparedConnection: (() => Option.none()) as never,
-  useEnvironmentScope: (() => false) as never,
+  useEnvironmentScope: (() => mocks.scoped) as never,
 }));
 
-import { LinkEnvironmentDialog, type LinkEnvironmentPrefill } from "./LinkedEnvironmentsSettings";
+import {
+  LinkEnvironmentDialog,
+  type LinkEnvironmentPrefill,
+  WorkstationLinkSettings,
+} from "./LinkedEnvironmentsSettings";
 
 const sourceId = EnvironmentId.make("mac");
 const vmId = EnvironmentId.make("vm");
@@ -125,4 +145,25 @@ describe("LinkEnvironmentDialog", () => {
     expect(linkInput()).toMatchObject({ url: "https://other.example" });
     expect(linkInput()).not.toHaveProperty("expectedEnvironmentId");
   });
+});
+
+describe("WorkstationLinkSettings", () => {
+  it.each([true, false])(
+    "lets only a client that may save settings allow links (%s)",
+    async (scoped) => {
+      mocks.scoped = scoped;
+      mocks.update.mockReset();
+      await using screen = await render(
+        <AppAtomRegistryProvider>
+          <WorkstationLinkSettings />
+        </AppAtomRegistryProvider>,
+      );
+      mocks.scoped = false;
+      const toggle = screen.getByRole("switch", { includeHidden: true });
+      expect(toggle.element().closest("[inert]") === null).toBe(scoped);
+      if (!scoped) return;
+      await userEvent.click(toggle);
+      expect(mocks.update).toHaveBeenCalledWith({ linkedEnvironmentsEnabled: true });
+    },
+  );
 });

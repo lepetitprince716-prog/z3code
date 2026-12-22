@@ -14,6 +14,7 @@ import { createPeerLinkEnvironmentAtoms } from "@t3tools/client-runtime/state/pe
 import {
   AuthAccessReadScope,
   AuthAccessWriteScope,
+  AuthSettingsWriteScope,
   type EnvironmentId,
   type ScopedThreadRef,
   type HandoffCard,
@@ -97,7 +98,7 @@ export async function linkPairedWorkstation(
     )
       return false;
     if (!config.settings.linkedEnvironmentsEnabled) {
-      if (!appAtomRegistry.get(serverEnvironment.updateSettings.permissionAtom(id))) return false;
+      if (!readEnvironmentScope(id, AuthSettingsWriteScope)) return false;
       enable.push(id);
     }
   }

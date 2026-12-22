@@ -7,6 +7,7 @@ import {
 import { ANOTHER_ADDRESS, linkRequestFailureMessage } from "@t3tools/client-runtime/link-request";
 import {
   AuthAccessWriteScope,
+  AuthSettingsWriteScope,
   type AuthMcpClientAccess,
   type EnvironmentId,
   type PeerLinkSummary,
@@ -31,7 +32,6 @@ import { useEnvironments } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScope, usePreparedConnection } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { serverEnvironment } from "~/state/server";
 import { accessConfig } from "../auth/ConnectAgentSurface";
 import { ConnectionStatusDot } from "../ConnectionStatusDot";
 import { Button } from "../ui/button";
@@ -53,11 +53,12 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { LinkAccessPicker } from "./LinkAccessPicker";
 import { LinkAddressWarning, LinkMachineSelect } from "./LinkMachineSelect";
 import { LinkSeveralEnvironmentsAction } from "./LinkSeveralEnvironments";
-import { SettingsRow, SettingsSection } from "./settingsLayout";
+import { InertControl, SettingsRow, SettingsSection } from "./settingsLayout";
 import { SettingsEmpty } from "./SettingsEmpty";
 import { SettingsFoldedText } from "./SettingsFold";
 import { SettingsListRow } from "./SettingsListRow";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
+import { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
 import { m as resolveMessage } from "../../i18n/messages";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useSearchableSetting } from "./settingsSearch";
@@ -111,6 +112,27 @@ export function WorkstationLinkSettings() {
   );
 }
 
+/** Greys out a control that saves a workstation's settings when this client may not. */
+function WorkstationSettingControl({
+  environmentId,
+  children,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly children: ReactNode;
+}) {
+  const gt = useGT();
+  const canSave = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const environments = useEnvironment(environmentId)?.label;
+  if (canSave) return children;
+  return (
+    <InertControl
+      reason={gt`This connection lacks permission to change settings on ${{ environments }}.`}
+    >
+      {children}
+    </InertControl>
+  );
+}
+
 function WorkstationLinkSwitch({
   environmentId,
   label,
@@ -122,8 +144,7 @@ function WorkstationLinkSwitch({
 }) {
   const gt = useGT();
   const settings = useEnvironment(environmentId)?.serverConfig?.settings;
-  const canSave = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
-  const update = useAtomCommand(serverEnvironment.updateSettings, "workstation link preference");
+  const update = useUpdateEnvironmentSettings(environmentId);
   return (
     <>
       <SettingsRow
@@ -134,17 +155,13 @@ function WorkstationLinkSwitch({
             : gt`Turn on here and on the other workstation to send tasks between them.`
         }
         control={
-          <Switch
-            aria-label={gt`Allow links on ${{ workstation: label }}`}
-            checked={enabled}
-            disabled={!canSave}
-            onCheckedChange={(checked) =>
-              void update({
-                environmentId,
-                input: { patch: { linkedEnvironmentsEnabled: Boolean(checked) } },
-              })
-            }
-          />
+          <WorkstationSettingControl environmentId={environmentId}>
+            <Switch
+              aria-label={gt`Allow links on ${{ workstation: label }}`}
+              checked={enabled}
+              onCheckedChange={(checked) => update({ linkedEnvironmentsEnabled: checked })}
+            />
+          </WorkstationSettingControl>
         }
       />
       {enabled && settings ? (
@@ -152,17 +169,13 @@ function WorkstationLinkSwitch({
           title={gt`Dispatch without asking from ${{ workstation: label }}`}
           description={gt`The link's access and the agent's own permission mode still limit what it can do.`}
           control={
-            <Switch
-              aria-label={gt`Dispatch without asking from ${{ workstation: label }}`}
-              checked={settings.dispatchWithoutAsking}
-              disabled={!canSave}
-              onCheckedChange={(checked) =>
-                void update({
-                  environmentId,
-                  input: { patch: { dispatchWithoutAsking: Boolean(checked) } },
-                })
-              }
-            />
+            <WorkstationSettingControl environmentId={environmentId}>
+              <Switch
+                aria-label={gt`Dispatch without asking from ${{ workstation: label }}`}
+                checked={settings.dispatchWithoutAsking}
+                onCheckedChange={(checked) => update({ dispatchWithoutAsking: checked })}
+              />
+            </WorkstationSettingControl>
           }
         />
       ) : null}
@@ -258,11 +271,7 @@ function LinkedEnvironmentRow({
   const nowMinute = useNowMinute();
   const health = peerLinkHealth(link, DateTime.makeUnsafe(nowMinute));
   const settings = useEnvironment(environmentId)?.serverConfig?.settings;
-  const canSave = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
-  const update = useAtomCommand(
-    serverEnvironment.updateSettings,
-    "workstation dispatch preference",
-  );
+  const update = useUpdateEnvironmentSettings(environmentId);
   const automatic = settings?.dispatchWithoutAskingTo ?? [];
   const canUnlink = useAtomValue(peerLinkEnvironment.unlink.permissionAtom(environmentId));
   const { busy, forget } = useForgetPeerLink(environmentId, link);
@@ -301,25 +310,21 @@ function LinkedEnvironmentRow({
               ))}
             </ul>
             {link.access !== "read-only" && !settings?.dispatchWithoutAsking ? (
-              <label className="flex items-center gap-2 text-sm">
-                <Checkbox
-                  checked={automatic.includes(link.environmentId)}
-                  disabled={!canSave}
-                  onCheckedChange={(checked) =>
-                    void update({
-                      environmentId,
-                      input: {
-                        patch: {
-                          dispatchWithoutAskingTo: checked
-                            ? [...automatic, link.environmentId]
-                            : automatic.filter((id) => id !== link.environmentId),
-                        },
-                      },
-                    })
-                  }
-                />
-                {gt`Dispatch to ${{ workstation: link.label }} without asking`}
-              </label>
+              <WorkstationSettingControl environmentId={environmentId}>
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={automatic.includes(link.environmentId)}
+                    onCheckedChange={(checked) =>
+                      update({
+                        dispatchWithoutAskingTo: checked
+                          ? [...automatic, link.environmentId]
+                          : automatic.filter((id) => id !== link.environmentId),
+                      })
+                    }
+                  />
+                  {gt`Dispatch to ${{ workstation: link.label }} without asking`}
+                </label>
+              </WorkstationSettingControl>
             ) : null}
             {canUnlink ? (
               <div>
