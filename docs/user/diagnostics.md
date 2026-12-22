@@ -6,7 +6,7 @@ Open **Settings → Maintenance** on the workstation you want to inspect. [Sessi
 
 Configure under **Settings → Maintenance** (per workstation):
 
-- **Background activity**: Choose **Balanced**, **Performance**, or **Battery saver**. Select **Advanced** to change when background checks pause, such as when the host is locked or a client reports low power.
+- **Policy**: Choose **Balanced**, **Performance**, or **Battery saver**. Select **Advanced** to change when background checks pause, such as when the host is locked or a client reports low power.
 - **Keep awake while agents work**: Prevents the host OS from sleeping while an agent turn is running.
 - **Continue threads after restarts**: Resume supported active threads when the server starts again.
 
