@@ -198,11 +198,14 @@ function TimelineListFooter({
     });
   }, [onGrow]);
   return (
-    <div>
-      <div ref={contentRef}>{children}</div>
+    // Invisible, so the browser does not count this empty space moving as a layout shift.
+    <div className="invisible">
+      <div ref={contentRef} className="visible">
+        {children}
+      </div>
       <div className="relative min-h-4 overflow-clip">
         {status === null ? null : (
-          <div className="pointer-events-none absolute inset-x-0 top-0">{status}</div>
+          <div className="pointer-events-none visible absolute inset-x-0 top-0">{status}</div>
         )}
         <div aria-hidden style={{ height: composerInset }} />
         <div aria-hidden className="h-3 sm:h-4" />

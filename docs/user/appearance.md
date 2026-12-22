@@ -24,7 +24,7 @@ Turn on **Settings → Appearance → Render math** to render LaTeX in agent rep
 
 ## Motion
 
-Sidebars, the right panel, and the terminal drawer open immediately by default. Adjust **Settings → Appearance → Panel animations** (0–400 ms) to enable transitions, unless OS reduced motion is enabled.
+The sidebar, the right panel and the terminal drawer slide open and closed. Adjust **Settings → Appearance → Panel animations** (0–400 ms); at 0 they open immediately, as they do when the operating system asks for reduced motion.
 
 ## Custom themes
 

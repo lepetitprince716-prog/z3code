@@ -369,10 +369,7 @@ import {
   latestProviderTurnTokenUsage,
   shouldOfferResumeCompaction,
 } from "@t3tools/client-runtime/state/context-window";
-import {
-  MOBILE_COMPOSER_VIEW_TRANSITION_NAME,
-  MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME,
-} from "./chat/draftHeroTransition";
+import { PanelGlide } from "./chat/PanelGlide";
 import {
   buildLocalDraftThread,
   deriveCommittedServerUserMessageIds,
@@ -414,7 +411,6 @@ import {
   type EnvironmentUnavailableState,
   useSystemComposerBanners,
 } from "./chat/useSystemComposerBanners";
-import { useDraftHeroLayoutTransition } from "./chat/useDraftHeroLayoutTransition";
 import { useLocalDispatchState } from "./chat/useLocalDispatchState";
 import { draftFanoutSelectionsAtom, draftSendState } from "./chat/chatViewSend";
 import {
@@ -834,6 +830,7 @@ export default function ChatView(props: ChatViewProps) {
     readonly branch: string | null;
   } | null>(null);
   const legendListRef = useRef<LegendListRef | null>(null);
+  const chatColumnRef = useRef<HTMLDivElement | null>(null);
   const conversationArea = workspaceAreaProps("conversation", 1, gt`Conversation`);
   const [composerOverlayElement, setComposerOverlayElement] = useState<HTMLDivElement | null>(null);
   const [composerTimelineInset, setComposerTimelineInset] = useState(0);
@@ -1713,26 +1710,12 @@ export default function ChatView(props: ChatViewProps) {
     userMessages: timelineMessages.filter((message) => message.role === "user"),
   });
   const onCancelWorktreeSetupStable = useStableCallback(() => void cancelWorktreeSetup());
-  const [dockedDraftHeroThreadKey, setDockedDraftHeroThreadKey] = useState<string | null>(null);
-  const draftHeroDockRequested =
-    activeThreadKey !== null && dockedDraftHeroThreadKey === activeThreadKey;
   const isDraftHeroState = resolveDraftHeroState({
     isLocalDraftThread,
     hasTimelineEntries: draftTimelineEntries.length > 0,
-    isWorking,
-    draftHeroDockRequested,
     backgroundSubmissionPending,
     hasWorktreeSetupCard: worktreeSetup !== null,
   });
-  const {
-    transitionGroupRef: draftHeroTransitionGroupRef,
-    composerAnchorRef: draftHeroComposerAnchorRef,
-    captureComposerRect: captureDraftHeroComposerRect,
-  } = useDraftHeroLayoutTransition(
-    isDraftHeroState,
-    panelAnimationsActive,
-    panelAnimationDurationMs,
-  );
   const turnDiffSummaries = useThreadCheckpointSummaries(routeThreadDetailRef);
   const availableRevertTurnCounts = deriveAvailableRevertTurnCounts(serverProjection);
   // A paged history window cannot identify the first loaded run as the thread start.
@@ -2388,17 +2371,11 @@ export default function ChatView(props: ChatViewProps) {
     }
     // Reserve the expanded composer height for the terminal drawer and empty placeholder.
     // Keep it while the mobile strip collapses, but allow growth from approvals or tasks.
-    // A hero overlay fills the pane, so reserve only its stack.
-    const stack = composerOverlayElement?.querySelector<HTMLElement>(
-      '[data-chat-composer-stack="true"]',
-    );
-    const expandedComposerHeight =
-      isDraftHeroState && stack ? Math.ceil(stack.getBoundingClientRect().height) : nextHeight;
     const mobileCollapsed = Boolean(
-      stack?.querySelector('[data-chat-composer-mobile-collapsed="true"]'),
+      composerOverlayElement?.querySelector('[data-chat-composer-mobile-collapsed="true"]'),
     );
-    if (!mobileCollapsed) composerExpandedHeightRef.current = expandedComposerHeight;
-    const reservedHeight = Math.max(composerExpandedHeightRef.current, expandedComposerHeight);
+    if (!mobileCollapsed) composerExpandedHeightRef.current = nextHeight;
+    const reservedHeight = Math.max(composerExpandedHeightRef.current, nextHeight);
     if (composerReservedHeightRef.current !== reservedHeight) {
       composerReservedHeightRef.current = reservedHeight;
       setComposerReservedHeight(reservedHeight);
@@ -2449,17 +2426,9 @@ export default function ChatView(props: ChatViewProps) {
     };
 
     updateHeight();
-    // The hero overlay fills the pane, so the composer's own growth only shows on its stack.
-    const stack = isDraftHeroState
-      ? composerOverlayElement.querySelector<HTMLElement>('[data-chat-composer-stack="true"]')
-      : null;
-    return observeResize(
-      stack ? [composerOverlayElement, stack] : composerOverlayElement,
-      updateHeight,
-    );
+    return observeResize(composerOverlayElement, updateHeight);
   }, [
     composerOverlayElement,
-    isDraftHeroState,
     publishComposerOverlayHeightStable,
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- The scroll-to-bottom button changes the overlay's height without resizing the observed node first.
     showScrollToBottom,
@@ -3093,9 +3062,6 @@ export default function ChatView(props: ChatViewProps) {
     activeEnvironmentUnavailable,
     isSendBusy,
     sendQueuesBehindSetup,
-    isDraftHeroState,
-    panelAnimationsActive,
-    panelAnimationDurationMs,
     keepFullHistory,
     freshSessionAvailable: freshSessionCommandAvailable,
     resumeCompactionTokens,
@@ -3112,8 +3078,6 @@ export default function ChatView(props: ChatViewProps) {
     beginLocalDispatch,
     resetLocalDispatch,
     beginWorktreeSetup,
-    captureDraftHeroComposerRect,
-    setDockedDraftHeroThreadKey,
     setSetupQueueSendThreadKey,
     setOptimisticUserMessages,
     optimisticBlobPreviews: {
@@ -3454,7 +3418,6 @@ export default function ChatView(props: ChatViewProps) {
     <WorkspaceTitlebarControls
       showMaximizeControl={!shouldUsePlanSidebarSheet}
       rightPanelOpen={rightPanelOpen}
-      animationsActive={panelAnimationsActive}
       maximized={rightPanelMaximized}
       onToggleMaximized={toggleRightPanelMaximizedStable}
       maximizeShortcutLabel={rightPanelMaximizeShortcutLabel}
@@ -3484,8 +3447,10 @@ export default function ChatView(props: ChatViewProps) {
     >
       {rightPanelControlsAtRoot && !embedded ? panelLayoutControls : null}
       <div
+        ref={chatColumnRef}
         className={cn(
-          "flex min-h-0 min-w-0 flex-col overflow-x-hidden",
+          // Its own stacking context, so the sidebar slides over the composer.
+          "isolate flex min-h-0 min-w-0 flex-col overflow-x-hidden",
           rightPanelMaximized ? "w-0 flex-none" : "flex-1",
         )}
         data-chat-column-maximized-away={rightPanelMaximized ? "true" : "false"}
@@ -3498,12 +3463,20 @@ export default function ChatView(props: ChatViewProps) {
         inert={rightPanelMaximized}
         onMouseUp={preventMiddleClickPasteOutsideEditable}
       >
+        <PanelGlide
+          columnRef={chatColumnRef}
+          durationMs={panelAnimationsActive ? panelAnimationDurationMs : 0}
+          threadKey={activeThreadKey}
+          rightPanelOpen={rightPanelOpen}
+          terminalOpen={Boolean(terminalUiState.terminalOpen)}
+          startScreen={isDraftHeroState}
+        />
         {embedded ? null : (
           <header
             ref={threadPanelPopoverAnchorRef}
             data-chat-header
             className={cn(
-              "relative bg-background [[data-panel-animations=true]_&]:motion-safe:transition-[padding-left] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-out",
+              "relative bg-background",
               "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center pl-(--workspace-gutter-start) pr-(--workspace-gutter-end)",
               COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
             )}
@@ -3601,7 +3574,7 @@ export default function ChatView(props: ChatViewProps) {
                   {...(activeProject && !runsOutsideHostCheckout
                     ? { onRunShellCommand: parentPanel?.runShellCommand ?? runShellCommandStable }
                     : {})}
-                  isWorking={isWorking}
+                  isWorking={isWorking && !isDraftHeroState}
                   runlessWorkActive={runlessWorkStartedAt !== null}
                   isCompacting={isCompacting}
                   awaitingUser={
@@ -3705,25 +3678,32 @@ export default function ChatView(props: ChatViewProps) {
             </div>
 
             <div
-              {...workspaceAreaProps(
-                "composer",
-                2,
-                showProviderSubagentBar ? "Subagent" : undefined,
-              )}
-              ref={(overlay: HTMLDivElement | null) => {
-                setComposerOverlayElement(overlay);
-                attachFollowComposerOverlay(overlay);
-              }}
-              inert={isRevertingCheckpoint}
-              data-chat-composer-overlay="true"
-              className={
+              className={cn(
+                "pointer-events-none absolute inset-0 z-20 flex flex-col *:shrink-0",
                 isDraftHeroState
-                  ? "pointer-events-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] *:shrink-0 [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))]"
-                  : // The canvas under the composer hides what scrolls past it, short of the scrollbar.
-                    "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 before:absolute before:inset-y-0 before:start-0 before:end-3 before:-z-10 before:bg-background sm:pt-2"
-              }
+                  ? "before:basis-[max(0px,calc(50%-5.5rem))] [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12.5rem))]"
+                  : "before:flex-1",
+              )}
             >
-              <div ref={draftHeroTransitionGroupRef} className="chat-composer-lane w-full">
+              <div
+                {...workspaceAreaProps(
+                  "composer",
+                  2,
+                  showProviderSubagentBar ? "Subagent" : undefined,
+                )}
+                ref={(overlay: HTMLDivElement | null) => {
+                  setComposerOverlayElement(overlay);
+                  attachFollowComposerOverlay(overlay);
+                }}
+                inert={isRevertingCheckpoint}
+                data-chat-composer-overlay="true"
+                className={cn(
+                  "chat-composer-lane relative w-full pt-1.5 sm:pt-2",
+                  // The canvas under the composer hides what scrolls past it, short of the scrollbar.
+                  !isDraftHeroState &&
+                    "before:absolute before:inset-y-0 before:start-0 before:end-3 before:-z-10 before:bg-background",
+                )}
+              >
                 <div
                   data-chat-composer-stack="true"
                   className="group/composer-stack pointer-events-auto relative z-10 mx-auto w-full max-w-(--chat-content-max-width)"
@@ -3731,14 +3711,7 @@ export default function ChatView(props: ChatViewProps) {
                   {isDraftHeroState ? (
                     // The suggestions open where the headline stands.
                     <div className="absolute inset-x-0 bottom-full group-has-data-suggesting/composer-stack:invisible">
-                      <div
-                        className="pb-4"
-                        style={
-                          forceExpandedMobileComposer
-                            ? { viewTransitionName: MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME }
-                            : undefined
-                        }
-                      >
+                      <div className="pb-4" data-draft-headline>
                         <DraftHeroHeadline
                           draftId={draftId}
                           activeProjectRef={activeProjectRef}
@@ -3747,15 +3720,7 @@ export default function ChatView(props: ChatViewProps) {
                       </div>
                     </div>
                   ) : null}
-                  <div
-                    ref={draftHeroComposerAnchorRef}
-                    className="relative z-10"
-                    style={
-                      forceExpandedMobileComposer
-                        ? { viewTransitionName: MOBILE_COMPOSER_VIEW_TRANSITION_NAME }
-                        : undefined
-                    }
-                  >
+                  <div className="relative z-10">
                     <div className="relative">
                       <ComposerSurface.Shell>
                         <div inert={queuedRunEdit.isSaving} aria-busy={queuedRunEdit.isSaving}>

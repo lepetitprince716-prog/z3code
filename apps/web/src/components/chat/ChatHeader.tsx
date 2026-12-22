@@ -266,6 +266,7 @@ export const ChatHeader = memo(function ChatHeader({
   return (
     <div
       ref={breadcrumbContainerRef}
+      data-chat-title
       className={cn(
         "flex min-w-0 flex-1 items-center gap-2",
         isMobile || rightPanelOpen ? "pr-10" : "pr-24",

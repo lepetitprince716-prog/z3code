@@ -182,18 +182,6 @@ export function codexArtifactTemplatePromptToAppend(
 
 export const LastInvokedScriptByProjectSchema = Schema.Record(ProjectId, Schema.String);
 
-export function shouldDockDraftHeroForSubmission(input: {
-  isDraftHeroState: boolean;
-  activeThreadKey: string | null;
-  submissionIntent: ComposerSubmissionIntent;
-}): boolean {
-  return (
-    input.submissionIntent === "foreground" &&
-    input.isDraftHeroState &&
-    input.activeThreadKey !== null
-  );
-}
-
 export function shouldReleaseTimelineAnchorForToolActivity(input: {
   anchorMessageId: MessageId | null;
   liveFollowEnabled: boolean;
@@ -247,8 +235,6 @@ export function resolveWorktreeSetupProgress(input: {
 export function resolveDraftHeroState(input: {
   isLocalDraftThread: boolean;
   hasTimelineEntries: boolean;
-  isWorking: boolean;
-  draftHeroDockRequested: boolean;
   backgroundSubmissionPending: boolean;
   hasWorktreeSetupCard?: boolean;
 }): boolean {
@@ -258,12 +244,8 @@ export function resolveDraftHeroState(input: {
   if (input.backgroundSubmissionPending) {
     return true;
   }
-  return (
-    input.isLocalDraftThread &&
-    !input.hasTimelineEntries &&
-    !input.isWorking &&
-    !input.draftHeroDockRequested
-  );
+  // A send that is still being checked has no message yet, so the screen stays until it does.
+  return input.isLocalDraftThread && !input.hasTimelineEntries;
 }
 
 /** Remounting or initially emptying LegendList flashes the chat pane, even for cached threads. */

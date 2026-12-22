@@ -13,14 +13,11 @@ export function resolveThreadDetailsCardDensity(
 
 export function resolveThreadDetailsCardLayout({
   container,
-  narrowestWidth = container.width,
   width,
   lane,
   topInset = 0,
 }: {
   container: { width: number; height: number };
-  // While a panel animates the container, the card fits only if it fits at both ends.
-  narrowestWidth?: number;
   /** The measured --thread-details-panel-width, which scales with the interface font size. */
   width: number;
   lane: { padding: number; minChatWidth: number };
@@ -28,10 +25,7 @@ export function resolveThreadDetailsCardLayout({
 }) {
   const gap = THREAD_DETAILS_CARD_GAP;
   const x = container.width - width - gap;
-  // The transition ends are sampled once, so a resize mid-animation can leave them
-  // wider than the container is now.
-  const fitWidth = Math.min(narrowestWidth, container.width);
-  if (fitWidth - width - gap - DETAILS_CARD_CLEARANCE - lane.padding < lane.minChatWidth)
+  if (container.width - width - gap - DETAILS_CARD_CLEARANCE - lane.padding < lane.minChatWidth)
     return null;
   const y = gap + topInset;
   const height = container.height - y - gap;
