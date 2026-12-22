@@ -15,5 +15,5 @@ test("Agent tasks follows the Chinese language setting", WEB, async ({ t3, app, 
 
   await app.screenshot("chinese-thread-details-options");
   await expect(screen.getByRole("menuitemcheckbox", "Agent tasks", { exact: true })).toHaveCount(0);
-  await expect(screen.getByRole("menuitemcheckbox", "智能体任务", { exact: true })).toHaveCount(1);
+  await expect(screen.getByRole("menuitemcheckbox", "待办", { exact: true })).toHaveCount(1);
 });
