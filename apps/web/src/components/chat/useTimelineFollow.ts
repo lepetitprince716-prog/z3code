@@ -374,6 +374,30 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     };
   };
 
+  const onIsAtEndChange = (isAtEnd: boolean) => {
+    const scroll = visitScroll();
+    // The list keeps still under a settled anchor, so only a growing answer takes its end away.
+    const outgrewView =
+      timelineAnchorMessageId !== null && scroll.settledAnchor === timelineAnchorMessageId;
+    if (!isAtEnd && !outgrewView && readFollow().mode === "following") {
+      scroll.showScrollDebouncer.cancel();
+      setShowScrollToBottom(false);
+      return;
+    }
+    const { before, after } = followStore.dispatch(visit, {
+      type: isAtEnd ? "reachedEnd" : outgrewView ? "outgrewView" : "leftEnd",
+    });
+    if (after === before) return;
+    if (after.mode === "following") {
+      setTimelineAnchor(releaseChatTimelineAnchor);
+      scroll.showScrollDebouncer.cancel();
+      setShowScrollToBottom(false);
+    } else {
+      scroll.showScrollDebouncer.maybeExecute();
+    }
+  };
+  const onIsAtEndChangeStable = useStableCallback(onIsAtEndChange);
+
   const onTimelineAnchorReady = (messageId: MessageId, anchorIndex: number) => {
     setLaidOutAnchor(messageId);
     const scroll = visitScroll();
@@ -421,6 +445,8 @@ export function useTimelineFollow(input: TimelineFollowInput) {
               scroll.settledAnchor = messageId;
               releaseHold();
               scroll.releaseAnchorScrollHold = null;
+              // An answer that arrived whole outgrew the view before the anchor settled.
+              if (resolveTimelineIsAtEnd(list.getState()) === false) onIsAtEndChangeStable(false);
             } else {
               abandon();
             }
@@ -470,27 +496,6 @@ export function useTimelineFollow(input: TimelineFollowInput) {
   };
   const onTimelineFooterGrowStable = useStableCallback(onTimelineFooterGrow);
 
-  const onIsAtEndChange = (isAtEnd: boolean) => {
-    const scroll = visitScroll();
-    if (!isAtEnd && readFollow().mode === "following") {
-      scroll.showScrollDebouncer.cancel();
-      setShowScrollToBottom(false);
-      return;
-    }
-    const { before, after } = followStore.dispatch(visit, {
-      type: isAtEnd ? "reachedEnd" : "leftEnd",
-    });
-    if (after === before) return;
-    if (after.mode === "following") {
-      setTimelineAnchor(releaseChatTimelineAnchor);
-      scroll.showScrollDebouncer.cancel();
-      setShowScrollToBottom(false);
-    } else {
-      scroll.showScrollDebouncer.maybeExecute();
-    }
-  };
-  const onIsAtEndChangeStable = useStableCallback(onIsAtEndChange);
-
   // timelineEntries leave out reasoning rows (their text is not in the
   // structure), and reasoning counts as tool activity, like any work row.
   const runningTurnHasReasoning =
@@ -505,6 +510,15 @@ export function useTimelineFollow(input: TimelineFollowInput) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the timeline to the end after the commit that drops anchored end space
   useLayoutEffect(() => {
     if (timelineAnchorMessageId === null || !timelineLiveFollowEnabled) return;
+    // The list anchors only the thread's first message. A later one goes to the end, where a
+    // reader who is still further up would not see it arrive.
+    const firstQuestion = timelineEntries.find(
+      (entry) => entry.kind === "message" && entry.message.role === "user",
+    );
+    if (firstQuestion?.kind === "message" && firstQuestion.message.id !== timelineAnchorMessageId) {
+      scrollToEndStable(true);
+      return;
+    }
     if (
       runningTurnHasReasoning ||
       shouldReleaseTimelineAnchorForToolActivity({

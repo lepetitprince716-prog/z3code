@@ -254,8 +254,8 @@ export function navigationReleasesFollow(
 /**
  * Whether the timeline keeps the live end in view. An anchored new turn is
  * following with an anchor present (the anchor lives with the thread's
- * timeline state). `atEnd` only matters once released: while following, the
- * list is at its end by definition.
+ * timeline state) for as long as its answer fits the view. `atEnd` only matters
+ * once released: while following, the list is at its end by definition.
  */
 export type TimelineFollow =
   | { readonly mode: "following" }
@@ -265,7 +265,8 @@ export type TimelineFollowEvent =
   | { readonly type: "navigated" }
   | { readonly type: "followEnd" }
   | { readonly type: "reachedEnd" }
-  | { readonly type: "leftEnd" };
+  | { readonly type: "leftEnd" }
+  | { readonly type: "outgrewView" };
 
 export const FOLLOWING: TimelineFollow = { mode: "following" };
 
@@ -290,5 +291,9 @@ export function transitionTimelineFollow(
       // While following, the list leaves the end band for a frame on every
       // streamed chunk before the follow scroll catches up.
       return state.mode === "released" && state.atEnd ? { mode: "released", atEnd: false } : state;
+    case "outgrewView":
+      // The answer below an anchored question fills the view. It is read from its start, so
+      // nothing moves the list to its end any more.
+      return state.mode === "following" ? { mode: "released", atEnd: false } : state;
   }
 }
