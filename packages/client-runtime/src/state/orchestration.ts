@@ -214,11 +214,13 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
         });
         const runEnd = refreshOnRunEnd(target);
         if (!detail) return runEnd;
-        // Hibernation changes the provider session long after the run ended.
+        // Hibernation changes the provider session long after the run ended. A session counts as
+        // working from its provider turn, which begins a moment after the run does.
         return Atom.make((get) => {
-          const sessions = get(detail)?.projection.providerSessions;
-          const statuses = sessions?.map((session) => session.status).join(",");
-          return `${runEnd ? get(runEnd) : ""}:${statuses ?? ""}`;
+          const projection = get(detail)?.projection;
+          const statuses = projection?.providerSessions.map((session) => session.status).join(",");
+          const turn = projection?.providerTurns.at(-1);
+          return [runEnd ? get(runEnd) : "", statuses, turn?.id, turn?.status].join(":");
         });
       },
       // The details card keeps its last row while a visit asks again, so it opens at its height.
