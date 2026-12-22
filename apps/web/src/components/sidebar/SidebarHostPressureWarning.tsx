@@ -157,7 +157,7 @@ function machinesTitle(gt: GT, strained: ReadonlyArray<Strained>): string {
   }
 }
 
-function kindTitle(gt: GT, kind: HostPressureKind, name: string | null): string {
+export function kindTitle(gt: GT, kind: HostPressureKind, name: string | null): string {
   switch (kind) {
     case "memory":
       return name === null ? gt`Low on memory` : gt`${{ name }} is low on memory`;
@@ -172,7 +172,11 @@ function kindTitle(gt: GT, kind: HostPressureKind, name: string | null): string 
 }
 
 /** Without a single machine's reading, the disk explanation leaves out the free space. */
-function kindExplanation(gt: GT, kind: HostPressureKind, pressure: HostPressure | null): string {
+export function kindExplanation(
+  gt: GT,
+  kind: HostPressureKind,
+  pressure: HostPressure | null,
+): string {
   switch (kind) {
     case "memory":
       return gt`Agents keep waiting while the system frees up memory, so they may stop responding. Stopping the largest agent helps the rest.`;
