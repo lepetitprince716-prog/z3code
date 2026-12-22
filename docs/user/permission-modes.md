@@ -29,7 +29,7 @@ The conversation keeps a line for each answered request, marked **Approved** or 
 
 Providers enforce permissions differently, and some read-only actions proceed even in **Supervised**:
 
-- **Auto mode**: Supported by Codex, Claude, and Antigravity (account-dependent; falls back to Supervised if unavailable). Providers without an equivalent (including OpenCode) fall back to asking.
+- **Auto mode**: Supported by Codex, Claude, and Antigravity (account-dependent; falls back to Supervised if unavailable). ACP agents run everything without asking. Other providers without an equivalent (including OpenCode) fall back to asking.
 - **Claude**: In **Auto**, asks about actions its review leaves open (unavailable if disabled in Claude settings or by the model). In **Full access**, Claude's own settings can still require approval or block dangerous removals. While an approval is pending, typing a reply declines it with feedback directly to that agent or subagent.
 - **Codex**: In **Full access**, skips dangerous-command prompts, though managed network restrictions can still prompt unless commands were allowed for the session.
 - **Antigravity**: May still send native approval prompts in **Full access**.

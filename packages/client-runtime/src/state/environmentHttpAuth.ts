@@ -73,7 +73,9 @@ const buildEnvironmentAuthHeaders = Effect.fn("environmentHttpAuth.buildEnvironm
     }
     if (Option.isNone(signer)) {
       return yield* new RemoteEnvironmentAuthFetchError({
-        ...translatableMessage(msg("There is no signing key to authorize this request.")),
+        ...translatableMessage(
+          msg("Couldn't sign in to the workstation. Try again, or pair this device again."),
+        ),
         cause: authorization._tag,
       });
     }
@@ -84,7 +86,7 @@ const buildEnvironmentAuthHeaders = Effect.fn("environmentHttpAuth.buildEnvironm
           (cause) =>
             new RemoteEnvironmentAuthFetchError({
               ...translatableMessage(
-                msg("Couldn't create the workstation request authorization proof."),
+                msg("Couldn't sign in to the workstation. Try again, or pair this device again."),
               ),
               cause,
             }),
@@ -228,7 +230,7 @@ const executeEnvironmentRequest = Effect.fnUntraced(function* <
         if (remote === undefined || Option.isNone(remote)) {
           return yield* new RemoteEnvironmentAuthFetchError({
             ...translatableMessage(
-              msg("No authorization service is available for the workstation request."),
+              msg("Couldn't sign in to the workstation. Try again, or pair this device again."),
             ),
             cause: input.prepared.target._tag,
           });

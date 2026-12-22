@@ -74,7 +74,8 @@ import {
   formatReadToolLabel,
   formatSearchToolLabel,
 } from "@t3tools/shared/toolActivityCopy";
-import { claudeResumeCompactionAge } from "@t3tools/shared/claudeCompaction";
+import { claudeResumeCompactionAgeMinutes } from "@t3tools/shared/claudeCompaction";
+import { formatDuration as formatIdleDuration } from "@t3tools/shared/usageLimitsCopy";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { truncate } from "@t3tools/shared/String";
 import { compactDynamicToolOutput, sentMessageFromToolItem } from "@t3tools/shared/toolOutput";
@@ -378,7 +379,7 @@ export function threadFeedCompactionLabels(
 ) {
   const labelsByRunId = new Map<RunId, { title: string; compacting: string }>();
   const labelsByEntryId = new Map<string, { title: string; compacting: string }>();
-  const pendingResumeAgeByRunId = new Map<RunId, string>();
+  const pendingResumeAgeByRunId = new Map<RunId, number>();
   for (const entry of feed) {
     const reason = entry.type === "message" ? idleCompactionOf(entry.message) : undefined;
     if (entry.type === "message" && entry.message.runId !== null && reason !== undefined) {
@@ -394,7 +395,9 @@ export function threadFeedCompactionLabels(
           (age === undefined
             ? undefined
             : {
-                title: resolve(msg`Context compacted after ${{ age }} idle`),
+                title: resolve(
+                  msg`Context compacted after ${{ age: formatIdleDuration(age * 60_000, resolve) }} idle`,
+                ),
                 compacting: resolve(msg("Compacting…")),
               });
         if (labels) labelsByEntryId.set(entry.id, labels);
@@ -402,7 +405,7 @@ export function threadFeedCompactionLabels(
       }
       for (const activity of entry.activities) {
         const age = activity.workEntry.questionAnswer
-          ? claudeResumeCompactionAge(activity.workEntry.questionAnswer)
+          ? claudeResumeCompactionAgeMinutes(activity.workEntry.questionAnswer)
           : null;
         if (age !== null) pendingResumeAgeByRunId.set(entry.runId, age);
       }
@@ -414,7 +417,7 @@ export function threadFeedCompactionLabels(
 function isResumeCompactionAnswerGroup(entry: ThreadFeedActivityGroup): boolean {
   return entry.activities.every((activity) => {
     const answer = activity.workEntry.questionAnswer;
-    return answer !== undefined && claudeResumeCompactionAge(answer) !== null;
+    return answer !== undefined && claudeResumeCompactionAgeMinutes(answer) !== null;
   });
 }
 

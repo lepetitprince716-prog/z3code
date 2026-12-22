@@ -8,7 +8,10 @@ import * as Schema from "effect/Schema";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
-export const DEFAULT_WEBHOOK_PROMPT = "Handle this webhook:\n{{body}}";
+/** Only the sentence is translated; `{{body}}` is the placeholder the server fills in. */
+export function defaultWebhookPrompt(resolve: M = mFallback): string {
+  return `${resolve(msg("Handle this webhook request:"))}\n{{body}}`;
+}
 
 /**
  * One editable filter row. `in` takes a comma-separated list, which is

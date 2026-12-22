@@ -26,7 +26,7 @@ export function webhookAddress(
     address: url.href,
     copyable: true,
     note: isLocalLoopbackHost(url.hostname)
-      ? resolve(msg("Only this computer can call this address."))
+      ? resolve(msg("Only this workstation can call this address."))
       : resolve(msg("Works wherever this workstation's address is reachable.")),
   };
 }

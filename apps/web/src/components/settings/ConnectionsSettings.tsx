@@ -437,7 +437,8 @@ function ConnectionsSettingsContent({
     gt`Other devices can connect to this workstation.`
   ) : currentAuthPolicy === "loopback-browser" ? (
     <T>
-      Only this machine can connect. To let other devices in, start z3code with <code>--lan</code>.
+      Only this workstation can connect. To let other devices in, start z3code with{" "}
+      <code>--lan</code>.
     </T>
   ) : (
     gt`Not known.`

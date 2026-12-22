@@ -129,7 +129,7 @@ function steps(
   switch (located.hop) {
     case "device":
       return [
-        resolve(msg("Restart z3code on this device.")),
+        resolve(msg("Reload this page.")),
         resolve(msg`If it keeps failing, remove ${{ host }} from this device and add it again.`),
       ];
     case "server":

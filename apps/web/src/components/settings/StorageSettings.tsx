@@ -692,7 +692,15 @@ export function WorktreeCleanupSection() {
             <SettingsRow
               title={gt`Delete worktrees with deleted threads`}
               status={ruleStatus("worktreeOnDelete")}
-              description={gt`Worktrees with local changes stay.`}
+              description={
+                ruleStatus("worktreeKeepWhen")
+                  ? gt`Which local changes keep a worktree differs between these workstations.`
+                  : settings.worktreeKeepWhen === "any-local-files"
+                    ? gt`Worktrees with any local files stay, except those in node_modules.`
+                    : settings.worktreeKeepWhen === "tracked-changes"
+                      ? gt`Worktrees with edited tracked files stay. Untracked and ignored files, including .env, are deleted.`
+                      : gt`Worktrees with uncommitted changes stay. Ignored files, including .env, are deleted.`
+              }
               serverScoped={!isProjectScope}
               control={
                 <Switch

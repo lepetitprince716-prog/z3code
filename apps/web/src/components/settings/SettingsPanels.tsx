@@ -220,7 +220,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt`Thread details`]
       : []),
     ...(settings.proactivePanelsEnabled !== DEFAULT_UNIFIED_SETTINGS.proactivePanelsEnabled
-      ? [gt`Open subagents panel proactively`]
+      ? [gt`Open the subagents panel automatically`]
       : []),
     ...(settings.showSkillsInSlashMenu !== DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu
       ? [gt`Show skills in slash menu`]
@@ -769,7 +769,7 @@ export function ChatSettingsPanel() {
           description={
             settings.sideThreadOpenTarget === "panel"
               ? gt`${{ modifier: modifierLabel }}-click or middle-click opens it in the main view.`
-              : gt`${{ modifier: modifierLabel }}-click or middle-click opens it in the side panel.`
+              : gt`${{ modifier: modifierLabel }}-click or middle-click opens it in the right panel.`
           }
           resetAction={reset(
             "sideThreadOpenTarget",
@@ -780,7 +780,7 @@ export function ChatSettingsPanel() {
               label={gt`Open subagents and side chats in`}
               value={settings.sideThreadOpenTarget}
               options={[
-                { value: "panel", label: gt`Side panel` },
+                { value: "panel", label: gt`Right panel` },
                 { value: "main", label: gt`Main view` },
               ]}
               onChange={(sideThreadOpenTarget) => updateSettings({ sideThreadOpenTarget })}

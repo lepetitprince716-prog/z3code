@@ -676,7 +676,7 @@ function FindProjectsSection({
           />
         </RowIcon>
         <span className="text-muted-foreground">
-          <T>Also show my usage stats from these agents' local conversation records</T>
+          <T>Also show my usage stats from these agents' conversation records on the workstation</T>
         </span>
       </label>
     </WelcomeSection>

@@ -3628,7 +3628,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     {offeredPromptSuggestion}
                   </span>
                 ) : isComposerApprovalState ? (
-                  gt`Send a message to decline…`
+                  gt`Send a message to decline`
                 ) : (
                   gt`Ask anything…`
                 )}

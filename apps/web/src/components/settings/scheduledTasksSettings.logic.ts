@@ -197,7 +197,7 @@ export function scheduleDraftErrors(draft: DraftState, resolve: MessageResolver 
   const errors: Array<{ title: string; description: string }> = [];
   for (const [description, value] of [
     [msg("Duplicate request key must contain a valid request placeholder."), draft.replayKey],
-    [msg("Coalesce key must contain a valid request placeholder."), draft.coalesceKey],
+    [msg("“Combine requests by” must contain a valid request placeholder."), draft.coalesceKey],
   ] as const) {
     if (value.trim() && !isWebhookDedupeTemplate(value.trim()))
       errors.push({
@@ -209,7 +209,7 @@ export function scheduleDraftErrors(draft: DraftState, resolve: MessageResolver 
   if (window && (!Number.isInteger(Number(window)) || Number(window) < 10 || Number(window) > 3600))
     errors.push({
       title: resolve(msg("Invalid webhook settings")),
-      description: resolve(msg("Coalesce window must be whole seconds from 10 to 3600.")),
+      description: resolve(msg("“Wait before running” must be whole seconds from 10 to 3600.")),
     });
   return errors;
 }
@@ -217,7 +217,7 @@ export function scheduleDraftErrors(draft: DraftState, resolve: MessageResolver 
 const WEBHOOK_DELIVERY_LABELS: Record<string, string | Msg> = {
   dispatch_failed: msg("Run failed"),
   duplicate: msg({ context: "webhook delivery outcome" })`Duplicate`,
-  coalesced: msg("Coalesced"),
+  coalesced: msg("Combined"),
   filtered: msg({ context: "webhook delivery outcome" })`Filtered`,
   rejected_signature: msg("Bad signature"),
   disabled: msg("Task paused"),

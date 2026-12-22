@@ -16,7 +16,8 @@ import {
 } from "@t3tools/client-runtime/state/subagentRuntime";
 import * as Equal from "effect/Equal";
 import { shallow } from "zustand/vanilla/shallow";
-import { claudeResumeCompactionAge } from "@t3tools/shared/claudeCompaction";
+import { claudeResumeCompactionAgeMinutes } from "@t3tools/shared/claudeCompaction";
+import { formatDuration as formatIdleDuration } from "@t3tools/shared/usageLimitsCopy";
 import {
   IDLE_COMPACTING_LABELS,
   IDLE_COMPACTION_TITLES,
@@ -1985,8 +1986,8 @@ export function deriveMessagesTimelineRows(
   // continuing?" question folds into the compaction it asked for.
   const compactionRuns = new Map<RunId, OrchestrationV2IdleCompaction | undefined>();
   const compactedRunIds = new Set<RunId>();
-  const pendingResumeCompactionAgeByRunId = new Map<RunId, string>();
-  const resumeCompactionAgeByEntryId = new Map<string, string>();
+  const pendingResumeCompactionAgeByRunId = new Map<RunId, number>();
+  const resumeCompactionAgeByEntryId = new Map<string, number>();
   for (const entry of timelineEntries) {
     if (
       entry.kind === "message" &&
@@ -2004,7 +2005,7 @@ export function deriveMessagesTimelineRows(
         }
       }
       const age = entry.entry.questionAnswer
-        ? claudeResumeCompactionAge(entry.entry.questionAnswer)
+        ? claudeResumeCompactionAgeMinutes(entry.entry.questionAnswer)
         : null;
       if (age !== null) pendingResumeCompactionAgeByRunId.set(entry.entry.runId, age);
     }
@@ -2014,7 +2015,11 @@ export function deriveMessagesTimelineRows(
     const reason = compactionRuns.get(runId);
     if (reason !== undefined) return resolve(IDLE_COMPACTION_TITLES[reason]);
     const age = resumeCompactionAgeByEntryId.get(entryId);
-    return age ? resolve(msg`Context compacted after ${{ age }} idle`) : undefined;
+    return age === undefined
+      ? undefined
+      : resolve(
+          msg`Context compacted after ${{ age: formatIdleDuration(age * 60_000, resolve) }} idle`,
+        );
   };
   const activeCompactionEntry = timelineEntries.find(
     (entry): entry is Extract<TimelineEntry, { kind: "work" }> =>
@@ -2237,7 +2242,7 @@ export function deriveMessagesTimelineRows(
       timelineEntry.entry.runId != null &&
       compactedRunIds.has(timelineEntry.entry.runId) &&
       timelineEntry.entry.questionAnswer !== undefined &&
-      claudeResumeCompactionAge(timelineEntry.entry.questionAnswer) !== null
+      claudeResumeCompactionAgeMinutes(timelineEntry.entry.questionAnswer) !== null
     ) {
       continue;
     }

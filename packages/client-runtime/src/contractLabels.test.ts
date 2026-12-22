@@ -48,7 +48,7 @@ describe("questionText", () => {
       estimatedTokens: 250_000,
     });
     const resume = questionText(question, translated);
-    expect(resume.question).toBe(`<${question}>`);
+    expect(resume.question).toBe(`<${question.replace("2h 5m", "<2h 5m>")}>`);
     expect(resume.label("Keep full history")).toBe("<Keep full history>");
 
     const agent = questionText("Which history should I keep?", translated);

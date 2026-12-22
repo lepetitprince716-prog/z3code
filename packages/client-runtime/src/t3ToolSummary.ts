@@ -1126,8 +1126,8 @@ export function summarizeT3ToolCalls(
             msg`${plural(
               { count },
               {
-                one: part`Checked orchestration capabilities ${{ count }} time`,
-                other: part`Checked orchestration capabilities ${{ count }} times`,
+                one: part`Checked what z3code can do ${{ count }} time`,
+                other: part`Checked what z3code can do ${{ count }} times`,
               },
             )}`,
           )
@@ -1135,8 +1135,8 @@ export function summarizeT3ToolCalls(
             msg`${plural(
               { count },
               {
-                one: part`Tried to check orchestration capabilities ${{ count }} time`,
-                other: part`Tried to check orchestration capabilities ${{ count }} times`,
+                one: part`Tried to check what z3code can do ${{ count }} time`,
+                other: part`Tried to check what z3code can do ${{ count }} times`,
               },
             )}`,
           );

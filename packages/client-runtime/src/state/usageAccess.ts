@@ -73,5 +73,5 @@ export function unansweredUsageAccessRequests(input: {
 }
 
 export function usageAccessReadsLabel(resolve: M = mFallback): string {
-  return resolve(msg("Local conversation records"));
+  return resolve(msg("Conversation records on the workstation"));
 }

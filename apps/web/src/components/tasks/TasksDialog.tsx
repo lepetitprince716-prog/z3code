@@ -205,7 +205,7 @@ function TasksDialog({ target }: { readonly target: TasksTarget }) {
         <DialogHeader>
           <div className="flex min-h-8 items-center gap-2 pe-8">
             <DialogTitle>
-              {project ? gt`Tasks in ${{ project: project.title }}` : gt`To-do`}
+              {project ? gt`Tasks in ${{ project: project.title }}` : gt`Tasks`}
             </DialogTitle>
             {board?.enabled === true || boardQuery.error !== null ? (
               <Button

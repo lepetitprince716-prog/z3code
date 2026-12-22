@@ -125,7 +125,7 @@ export function SidebarRowLayoutRow() {
   return (
     <SettingsRow
       {...searchableSetting("sidebar-row-layout")}
-      description={gt`Choose what sidebar thread cards show, and where.`}
+      description={gt`Choose what each thread row shows, and where.`}
       resetAction={
         isDefault ? null : (
           <SettingResetButton
@@ -499,7 +499,10 @@ function DraggableChip(props: {
 }) {
   const gt = useGT();
   const label = useItemLabel();
-  const { attributes, listeners, setNodeRef } = useDraggable({ id: props.token.key });
+  const { attributes, listeners, setNodeRef } = useDraggable({
+    id: props.token.key,
+    attributes: { roleDescription: gt`draggable` },
+  });
   const name = label(props.token.id);
   const chip = (
     <span

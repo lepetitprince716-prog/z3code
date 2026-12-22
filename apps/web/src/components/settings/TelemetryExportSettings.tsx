@@ -249,7 +249,7 @@ function TelemetryExportForm() {
               </div>
               {saved[key] !== (running?.[key] ?? "") && (
                 <p className="break-all text-xs text-muted-foreground">
-                  {running?.[key] ? gt`Running: ${{ url: running[key] }}` : gt`Running: Disabled`}
+                  {running?.[key] ? gt`Current: ${{ url: running[key] }}` : gt`Current: Disabled`}
                 </p>
               )}
             </div>

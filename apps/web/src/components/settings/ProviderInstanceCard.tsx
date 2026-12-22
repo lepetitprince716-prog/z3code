@@ -744,7 +744,7 @@ export function ProviderInstanceCard({
         {readsUsage ? (
           <SettingsRow
             title={gt`Usage access`}
-            description={gt`Usage reads this provider's local conversation records.`}
+            description={gt`Usage reads this provider's conversation records on the workstation.`}
             control={
               <Switch
                 checked={instance.usageAccess === "allowed"}

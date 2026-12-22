@@ -12,6 +12,7 @@ import {
 } from "@t3tools/contracts";
 import type { IdleCompactionMode } from "@t3tools/contracts/settings";
 import { parseClaudeResumeCompactionQuestion } from "@t3tools/shared/claudeCompaction";
+import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
 import { mFallback, msg, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -50,7 +51,7 @@ const SERVER_TEXT_LABELS: Readonly<Record<string, string>> = {
   "Queued provider could not start": msg("Queued provider could not start"),
   "Steer delivery not confirmed": msg("Steer delivery not confirmed"),
   "Answer delivery not confirmed": msg("Answer delivery not confirmed"),
-  "Workspace preparation cancelled": msg("Workspace preparation cancelled"),
+  "Workspace preparation cancelled": msg("Workspace preparation canceled"),
   "Workspace preparation failed": msg("Workspace preparation failed"),
   "Workspace ready": msg("Workspace ready"),
   "Provider handoff": msg("Provider handoff"),
@@ -65,10 +66,10 @@ const SERVER_TEXT_LABELS: Readonly<Record<string, string>> = {
     "Claude API rate limit reached. Try again later.",
   ),
   "Cancelled because the server restarted before the provider work completed.": msg(
-    "Cancelled because the server restarted before the provider work completed.",
+    "Canceled because the server restarted before the agent finished.",
   ),
   "Cancelled because the server shut down before the provider work completed.": msg(
-    "Cancelled because the server shut down before the provider work completed.",
+    "Canceled because the server shut down before the agent finished.",
   ),
   "The agent runtime exited and stopped background work": msg(
     "The agent process exited and stopped background work",
@@ -194,7 +195,7 @@ export function questionText(
   if (resume === null) return { question, label: (text) => text };
   return {
     question: resolve(
-      msg`This session is ${{ age: resume.age }} old and uses ${{ tokens: resume.tokens }} tokens. Compact it before continuing?`,
+      msg`This session is ${{ age: formatDuration(resume.ageMinutes * 60_000, resolve) }} old and uses ${{ tokens: resume.tokens }} tokens. Compact it before continuing?`,
     ),
     label: (text) => {
       const label = RESUME_QUESTION_LABELS[text];

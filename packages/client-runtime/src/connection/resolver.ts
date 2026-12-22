@@ -102,14 +102,14 @@ const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")
     entry: ConnectionCatalogEntry & { readonly target: BearerConnectionTarget },
   ) {
     const target = entry.target;
-    const profile = yield* Effect.fromOption(entry.profile, () =>
-      profileMissingError(target.connectionId),
-    );
+    const profile = yield* Effect.fromOption(entry.profile, () => profileMissingError());
     if (!isBearerProfile(profile)) {
       return yield* new ConnectionBlockedError({
         reason: "configuration",
         ...translatableDetail(
-          msg`Connection profile ${{ connectionId: target.connectionId }} is not a paired connection.`,
+          msg(
+            "This device's saved connection to the workstation can't be used. Pair this device again.",
+          ),
         ),
       });
     }
@@ -122,7 +122,7 @@ const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")
     const credential = yield* credentials.get(target.connectionId).pipe(
       Effect.flatMap(
         Option.match({
-          onNone: () => Effect.fail(credentialMissingError(target.connectionId)),
+          onNone: () => Effect.fail(credentialMissingError()),
           onSome: Effect.succeed,
         }),
       ),
