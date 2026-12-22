@@ -164,6 +164,16 @@ describe("waiting items", () => {
     ).toEqual([]);
   });
 
+  it("lists a side chat's plan, and leaves a subagent's to the agent that started it", () => {
+    expect(
+      ids([
+        thread("parent"),
+        thread("side", { ...under("parent", true), ...planned }),
+        thread("child", { ...under("parent"), ...planned }),
+      ]),
+    ).toEqual(["side"]);
+  });
+
   it("leaves out settled and archived threads with their children, and what was snoozed", () => {
     const snoozed = {
       snoozedAt: at(30),
@@ -359,6 +369,33 @@ describe("waiting rows", () => {
     window.list([thread("one", asks(9))]);
     window.details("one", [request(9)]);
     expect(window.rows()).toEqual([["one", "request-9", null]]);
+  });
+
+  it("keeps in step with the list when a thread is put away while its request waits", async () => {
+    const one = thread("one", asks(1));
+    const two = thread("two", asks(2));
+    const window = makeWindow([one, two]);
+    window.details("one", [request(1)]);
+    window.details("two", [request(2)]);
+    window.list([two]);
+    expect(window.rows()).toEqual([
+      ["one", "request-1", { kind: "away" }],
+      ["two", "request-2", null],
+    ]);
+    // Brought back, it waits again below what is on screen.
+    window.list([one, two]);
+    expect(window.rows()).toEqual([
+      ["one", "request-1", { kind: "gone" }],
+      ["two", "request-2", null],
+      ["one", "request-1", null],
+    ]);
+    // The list can hear of an answer before the thread does.
+    window.list([one]);
+    window.details("two", [request(2, { status: "resolved", decision: "accept" })]);
+    expect(window.rows()[1]).toEqual(["two", "request-2", { kind: "approved" }]);
+    window.details("one", [request(1, { status: "cancelled" })]);
+    window.list([]);
+    await vi.waitFor(() => expect(window.subscribed()).toEqual([]));
   });
 
   it("closes a plan's row once the thread moves on", () => {

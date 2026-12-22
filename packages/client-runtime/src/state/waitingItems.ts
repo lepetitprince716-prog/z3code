@@ -81,7 +81,11 @@ function waitingAsk(thread: EnvironmentThreadShell, underParent: boolean) {
       ask: { kind: "action", description: task.description ?? null },
     } as const;
   }
-  if (!underParent && resolveThreadState({ ...thread, pendingSubagentRequest: null }) === "plan") {
+  // A subagent's plan is for the agent that started it.
+  if (
+    (!underParent || sideChat) &&
+    resolveThreadState({ ...thread, pendingSubagentRequest: null }) === "plan"
+  ) {
     return {
       since: thread.latestRun?.completedAt ?? thread.updatedAt,
       ask: { kind: "plan" },
@@ -157,7 +161,9 @@ export type WaitingOutcome =
   | { readonly kind: "approved" | "declined" }
   | { readonly kind: "answered"; readonly answer: string }
   /** It no longer waits, and nobody decided: the turn ended, or the thread moved on. */
-  | { readonly kind: "gone" };
+  | { readonly kind: "gone" }
+  /** Its request still waits, but the thread was put away: snoozed, settled or archived. */
+  | { readonly kind: "away" };
 
 /** One line of the window that gathers what waits. It keeps its place once it is settled. */
 export interface WaitingRow {
@@ -218,14 +224,19 @@ function advanceRow(
       approval === null ? (requests?.userInputs.toSorted(oldestFirst)[0] ?? null) : null;
     return { ...row, item, approval, question };
   }
-  if (requests === null) return row;
+  if (requests === null) return item === undefined ? { ...row, outcome: { kind: "away" } } : row;
   const approval =
     requests.approvals.find((request) => request.requestId === row.approval?.requestId) ?? null;
   const question =
     requests.userInputs.find((request) => request.requestId === row.question?.requestId) ?? null;
-  return approval === null && question === null
-    ? { ...row, outcome: outcomeOf(row, readRequest(shown.requestId)) }
-    : { ...row, item: item ?? row.item, approval, question };
+  if (approval === null && question === null) {
+    return { ...row, outcome: outcomeOf(row, readRequest(shown.requestId)) };
+  }
+  if (item === undefined) return { ...row, outcome: { kind: "away" } };
+  // Back again, it waits in a new row: this line keeps its place.
+  return row.outcome === null
+    ? { ...row, item, approval, question }
+    : { ...row, outcome: { kind: "gone" } };
 }
 
 /**
@@ -247,7 +258,7 @@ export function createWaitingRowsAtom(input: {
       get(input.waitingItemsAtom).map((item) => [threadKey(item.thread), item] as const),
     );
     let rows = previous.map((row) => {
-      if (row.outcome !== null) return row;
+      if (row.outcome !== null && row.outcome.kind !== "away") return row;
       const { thread, ask } = row.item;
       const hasCard = ask.kind === "approval" || ask.kind === "question";
       const next = advanceRow(
@@ -270,8 +281,14 @@ export function createWaitingRowsAtom(input: {
     );
     const added: WaitingRow[] = [];
     for (const [key, item] of items) {
-      // The list can hear of an answer after the thread did.
-      if (open.has(key) || ("requestId" in item.ask && settled.has(item.ask.requestId))) continue;
+      if (open.has(key)) continue;
+      if ("requestId" in item.ask && settled.has(item.ask.requestId)) {
+        // The list can hear of an answer after the thread did.
+        const { requestId } = item.ask;
+        const requests = get(input.pendingRequestsAtom(item.thread));
+        const pending = [...(requests?.approvals ?? []), ...(requests?.userInputs ?? [])];
+        if (!pending.some((request) => request.requestId === requestId)) continue;
+      }
       const row = {
         key: `${key}:${(sequence += 1)}`,
         item,
