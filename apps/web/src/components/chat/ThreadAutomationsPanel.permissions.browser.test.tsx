@@ -1,5 +1,6 @@
 import { EnvironmentId, ThreadId, ScheduledTaskId, type ScheduledTask } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
 
 const state = vi.hoisted(() => ({ allowed: true, toggle: vi.fn(), run: vi.fn() }));
 vi.mock(import("../../state/session"), async (importOriginal) => ({
@@ -69,6 +70,9 @@ it.each([true, false])("runs scheduled work only with task permission (%s)", asy
   const { renderPanel, byLabel } = fixture;
   state.allowed = allowed;
   await renderPanel();
-  await act(async () => byLabel("Run Daily review now").click());
+  await userEvent.click(byLabel("Actions for Daily review"));
+  const run = page.getByRole("menuitem", { name: "Run now" });
+  if (allowed) await userEvent.click(run);
+  else await expect.element(run).toHaveAttribute("aria-disabled", "true");
   expect(state.run).toHaveBeenCalledTimes(allowed ? 1 : 0);
 });

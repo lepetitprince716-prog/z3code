@@ -5449,8 +5449,7 @@
   "0ff4c243254c32a3": "Couldn't run the scheduled task",
   "c1d65ff684515b18": "Scheduled tasks",
   "3077560fdab78024": "Manage scheduled tasks",
-  "381a989d1c911bf6": ["Edit ", ["title"]],
-  "c45431083208136c": ["Run ", ["title"], " now"],
+  "8e922e5211799412": ["Actions for ", ["title"]],
   "f5c63577e3b049cb": ["Pause ", ["title"]],
   "12dba92e457057bd": ["Resume ", ["title"]],
   "4a98174d589dc462": [
@@ -5462,8 +5461,8 @@
   ],
   "14f4b4075aa08dbf": "paused",
   "ac242b57dbfa5259": "Manage scheduled tasks",
-  "62845b3c74342bd8": "Edit scheduled task",
   "3fe420ed9b5bdb75": "Run now",
+  "f5b66c481aa3e4df": "Edit",
   "581eafc3722ba0a2": [
     "Couldn't load scheduled tasks: ",
     {
@@ -6034,7 +6033,6 @@
   "44d69f20f3e58313": "Dispatch",
   "9ef7fc9ce17c3a92": "Hand off",
   "bf0a4aed5fcb516c": "Workstation default",
-  "f5b66c481aa3e4df": "Edit",
   "353165fbf0e7a575": "Results arrive automatically. If the connection drops, retries can be up to five minutes apart.",
   "97cc8b70b81e5139": "Couldn't update the handoff.",
   "210a3b8c8aa35116": "When finished",
@@ -8808,7 +8806,6 @@
   "fc52382a95ac165d": "Running",
   "1c4e8f979f5fe1f0": "Listening",
   "ee29435a561b86a5": "Not scheduled",
-  "8e922e5211799412": ["Actions for ", ["title"]],
   "8b56e0605e19e3dc": "Scheduled run",
   "f0d49fad92e40d2e": "Prompt sent to the agent",
   "bb1b44f68d7576b1": "Run scheduled when the window closes; no run started yet.",

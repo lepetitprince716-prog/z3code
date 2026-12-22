@@ -4,7 +4,7 @@ import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
-import { CalendarClockIcon, PencilIcon, PlayIcon, Settings2Icon } from "lucide-react";
+import { CalendarClockIcon, EllipsisIcon, PencilIcon, PlayIcon, Settings2Icon } from "lucide-react";
 import { useState } from "react";
 import {
   AuthOrchestrationOperateScope,
@@ -28,6 +28,7 @@ import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 
 import { readEnvironmentScope } from "../../state/session";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
@@ -207,20 +208,40 @@ export function ThreadAutomationsPanel(props: {
               }
               side="left"
             >
-              <span className="block truncate text-sm font-medium text-foreground">
+              <span className="line-clamp-2 text-sm font-medium wrap-anywhere text-foreground">
                 {task.title}
               </span>
-              <p className="truncate text-2xs text-muted-foreground">
+              <p className="text-2xs text-muted-foreground">
                 {taskScheduleLine(task, timestampFormat, tasksQuery.data?.timeZone, m)}
               </p>
             </SharedTooltipTrigger>
-            <SharedTooltipTrigger
-              render={
-                <ThreadDetailsControl
-                  size="icon-xs"
-                  variant="ghost"
-                  part="icon"
-                  aria-label={gt`Edit ${{ title: task.title }}`}
+            <Menu>
+              <MenuTrigger
+                render={
+                  <ThreadDetailsControl
+                    size="icon-xs"
+                    variant="ghost"
+                    part="icon"
+                    aria-label={gt`Actions for ${{ title: task.title }}`}
+                  />
+                }
+              >
+                <EllipsisIcon className="size-3.5" />
+              </MenuTrigger>
+              <MenuPopup align="end">
+                {/* Webhook tasks need a request from their URL. */}
+                {task.schedule.type === "webhook" ? null : (
+                  <MenuItem
+                    disabled={
+                      !canOperate || busyTaskId !== null || task.lastRunStatus === "running"
+                    }
+                    onClick={() => void runNow(task)}
+                  >
+                    <PlayIcon />
+                    <T>Run now</T>
+                  </MenuItem>
+                )}
+                <MenuItem
                   onClick={() =>
                     void navigate({
                       to: "/settings/scheduled-tasks",
@@ -228,39 +249,11 @@ export function ThreadAutomationsPanel(props: {
                     })
                   }
                 >
-                  <PencilIcon className="size-3.5" />
-                </ThreadDetailsControl>
-              }
-              label={
-                <>
-                  <T>Edit scheduled task</T>
-                </>
-              }
-            />
-            {/* Webhook tasks need a request from their URL. */}
-            {task.schedule.type === "webhook" ? null : (
-              <SharedTooltipTrigger
-                render={
-                  <ThreadDetailsControl
-                    size="icon-xs"
-                    variant="ghost"
-                    part="icon"
-                    aria-label={gt`Run ${{ title: task.title }} now`}
-                    disabled={
-                      !canOperate || busyTaskId !== null || task.lastRunStatus === "running"
-                    }
-                    onClick={() => void runNow(task)}
-                  >
-                    <PlayIcon className="size-3.5" />
-                  </ThreadDetailsControl>
-                }
-                label={
-                  <>
-                    <T>Run now</T>
-                  </>
-                }
-              />
-            )}
+                  <PencilIcon />
+                  <T>Edit</T>
+                </MenuItem>
+              </MenuPopup>
+            </Menu>
             <Switch
               checked={task.enabled}
               disabled={!canOperate || busyTaskId !== null}
