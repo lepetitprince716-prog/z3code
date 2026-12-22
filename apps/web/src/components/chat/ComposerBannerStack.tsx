@@ -123,6 +123,7 @@ function Notice({
   return (
     <div
       role={item.variant === "error" || item.variant === "warning" ? "alert" : undefined}
+      data-variant={item.variant}
       className={cn("px-4 py-2 text-sm", className)}
     >
       <div className="flex flex-wrap items-start gap-x-3 gap-y-1">

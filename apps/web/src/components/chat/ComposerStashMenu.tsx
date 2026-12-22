@@ -283,7 +283,7 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
                 data-stash-entry={entry.id}
                 data-highlighted={highlighted || undefined}
                 className={cn(
-                  "relative flex min-h-10 items-center gap-2 rounded-md ps-2 pe-1 text-sm sm:min-h-8",
+                  "relative flex min-h-10 items-center gap-2 rounded-md ps-2 pe-1 text-sm sm:min-h-8 pointer-coarse:min-h-10",
                   highlighted && "bg-accent",
                 )}
                 onMouseMove={() => {

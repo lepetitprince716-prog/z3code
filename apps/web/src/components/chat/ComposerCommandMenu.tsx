@@ -312,7 +312,7 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
       render={<div id={props.optionId} />}
       aria-selected={props.isActive}
       value={props.item.id}
-      className="min-h-10 rounded-md py-1 sm:min-h-8"
+      className="min-h-10 rounded-md py-1 sm:min-h-8 pointer-coarse:min-h-10"
       data-composer-item-id={props.item.id}
       active={props.isActive}
       onMouseMove={() => {
