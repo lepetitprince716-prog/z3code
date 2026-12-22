@@ -1,4 +1,4 @@
-import { assert, describe, it } from "vite-plus/test";
+import { afterEach, assert, describe, it, vi } from "vite-plus/test";
 import {
   compileResolvedKeybindingsConfig,
   DEFAULT_RESOLVED_KEYBINDINGS,
@@ -516,6 +516,28 @@ describe("isSidebarToggleShortcut", () => {
         context: { terminalFocus: true },
       }),
     );
+  });
+});
+
+describe("shortcut labels in a browser tab", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("names only chords that reach the page", () => {
+    const label = (command: KeybindingCommand, terminalFocus = false) =>
+      shortcutLabelForCommand(DEFAULT_RESOLVED_KEYBINDINGS, command, {
+        platform: "MacIntel",
+        context: { terminalFocus },
+      });
+    const installed = [label("terminal.close", true), label("chat.newLocal")];
+    assert.deepStrictEqual(installed, ["\u2318W", "\u21e7\u2318N"]);
+
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(display-mode: browser)",
+    }));
+    assert.isNull(label("terminal.close", true));
+    assert.isNull(label("chat.newLocal"));
+    assert.strictEqual(label("chat.new"), "\u21e7\u2318O");
+    assert.strictEqual(label("commandPalette.toggle"), "\u2318K");
   });
 });
 

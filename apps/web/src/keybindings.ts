@@ -188,12 +188,23 @@ export function effectiveShortcutsForCommand(
   return effective;
 }
 
+// A browser tab never passes these on to the page. The installed app gets all of them.
+const isKeptByBrowserTab = (shortcut: KeybindingShortcut, platform: string) =>
+  ["n", "t", "w"].includes(shortcut.key) &&
+  !shortcut.altKey &&
+  (shortcut.modKey || (isMacPlatform(platform) ? shortcut.metaKey : shortcut.ctrlKey));
+
 function findEffectiveShortcutForCommand(
   keybindings: ResolvedKeybindingsConfig,
   command: KeybindingCommand,
   options?: ShortcutMatchOptions,
 ): KeybindingShortcut | null {
-  return effectiveShortcutsForCommand(keybindings, command, options)[0] ?? null;
+  const shortcuts = effectiveShortcutsForCommand(keybindings, command, options);
+  const inBrowserTab = globalThis.matchMedia?.("(display-mode: browser)").matches ?? false;
+  const usable = inBrowserTab
+    ? shortcuts.find((shortcut) => !isKeptByBrowserTab(shortcut, resolvePlatform(options)))
+    : shortcuts[0];
+  return usable ?? null;
 }
 
 function matchesCommandShortcut(

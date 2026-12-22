@@ -78,6 +78,5 @@ The last matching rule in `keybindings.json` wins, even across different command
 
 ## Reserved and platform shortcuts
 
-- Your browser may reserve `mod+w` for closing the current tab. Rebind the terminal and panel close commands if necessary.
-- `mod+shift+t`: Reopens the last closed view. Rebind if your browser intercepts it.
+- A browser tab keeps `mod+n`, `mod+t` and `mod+w` for itself, also with Shift. Menus and tooltips therefore name these shortcuts only when z3code runs as an installed app, where they all work. In a tab, use the second shortcut (`mod+shift+o` starts a thread) or bind another one.
 - Keep the focus condition above for shortcuts that shouldn't intercept terminal input. `sidebar.toggle` ignores `Ctrl+B` inside terminals so `tmux` keeps its prefix (`Cmd+B` still works on macOS).
