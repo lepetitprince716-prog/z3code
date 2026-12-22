@@ -829,8 +829,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     );
   }
   :root {
-    /* Keep the original z3code artwork palettes as the defaults. Built-in
-       themes override them with their own pigments in the components layer. */
+    /* The default theme's artwork. Built-in themes override it with their own
+       pigments in the components layer. */
     --stage-art-top: oklch(0.782169 0.123386 240.226);
     --stage-art-mid: oklch(0.616111 0.195824 259.735);
     --stage-art-bottom: oklch(0.441553 0.232394 265.474);
@@ -1367,8 +1367,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 /* Theme files are expressed in app color roles and mapped to the existing
    semantic surface tokens here. Keep this block after the sidebar-version
    compatibility overrides so both navigation implementations receive the
-   same palette. Success, info, provider, and channel identity colors remain
-   independent; error, warning, and update roles are themeable below. */
+   same palette. Attention, success and info are solved from the theme's surfaces
+   rather than named by it. Provider and channel identity colors stay independent. */
 /* The non-empty marker adds enough specificity to outrank the generated root
    dark variant without reintroducing raw `.dark` selectors. */
 html[data-theme-id]:not([data-theme-id=""]) {
@@ -1417,6 +1417,13 @@ html[data-theme-id]:not([data-theme-id=""]) {
   --warning-surface: var(--app-theme-warning-surface);
   --update: var(--app-theme-update);
   --update-foreground: var(--app-theme-update-foreground);
+  --attention: var(--app-theme-attention);
+  --attention-on: var(--app-theme-attention-on);
+  --attention-foreground: var(--app-theme-attention-foreground);
+  --success: var(--app-theme-success);
+  --success-foreground: var(--app-theme-success-foreground);
+  --info: var(--app-theme-info);
+  --info-foreground: var(--app-theme-info-foreground);
   --border: var(--app-theme-border);
   --input: var(--app-theme-input);
   --ring: var(--app-theme-focus);
@@ -1466,10 +1473,9 @@ html[data-theme-token-probe] *::after {
 }
 
 .theme-inspector-spotlight-glow {
-  fill: color-mix(in oklab, var(--ring) 9%, transparent);
-  stroke: color-mix(in oklab, var(--ring) 72%, white);
+  fill: transparent;
+  stroke: var(--contrast-ring);
   stroke-width: 2px;
-  opacity: 0.92;
   vector-effect: non-scaling-stroke;
 }
 
@@ -1477,11 +1483,8 @@ html[data-theme-token-probe] *::after {
   position: fixed;
   z-index: 101;
   pointer-events: none;
-  background: color-mix(in oklab, var(--ring) 7%, transparent);
-  border: 1px solid color-mix(in oklab, var(--ring) 70%, white);
-  box-shadow:
-    0 0 0 3px color-mix(in oklab, var(--ring) 16%, transparent),
-    0 0 18px color-mix(in oklab, var(--ring) 38%, transparent);
+  background: color-mix(in oklab, var(--ring) 12%, transparent);
+  border: 2px solid var(--contrast-ring);
 }
 
 #theme-inspector-hover [data-theme-inspector-hover-label] {
@@ -1489,11 +1492,11 @@ html[data-theme-token-probe] *::after {
   left: 0;
   max-width: 12rem;
   overflow: hidden;
-  padding: 0.2rem 0.45rem;
-  border: 1px solid color-mix(in oklab, var(--ring) 48%, var(--contrast-border));
-  border-radius: 0.4rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--contrast-border);
+  border-radius: 0.5rem;
   background: var(--popover);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 24%);
+  box-shadow: var(--popup-shadow);
   color: var(--contrast-popover-foreground);
   font-size: 0.6875rem;
   font-weight: 600;
@@ -1587,9 +1590,9 @@ html[data-theme-id] :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblo
   color: color-mix(in srgb, var(--code-foreground) 72%, transparent);
 }
 
-/* z3code renders inline code with its translucent
-   secondary surface flattened over the light chat canvas. The raw muted and
-   secondary tokens are substantially darker than those visible pixels. */
+/* Rose renders inline code with its translucent secondary surface flattened over
+   the light chat canvas. The raw muted and secondary tokens are substantially
+   darker than those visible pixels. */
 html[data-theme-id="t3-chat"] {
   @variant light {
     & .chat-markdown :not(pre) > code {
@@ -1621,6 +1624,13 @@ html[data-theme-id] [data-app-sidebar] {
   --sidebar-row-selected: var(--app-theme-sidebar-row-selected);
   --sidebar-border: var(--app-theme-sidebar-border);
   --sidebar-stage-fade: var(--app-theme-sidebar);
+  --attention: var(--app-theme-sidebar-attention);
+  --attention-on: var(--app-theme-sidebar-attention-on);
+  --attention-foreground: var(--app-theme-sidebar-attention-foreground);
+  --success: var(--app-theme-sidebar-success);
+  --success-foreground: var(--app-theme-sidebar-success-foreground);
+  --info: var(--app-theme-sidebar-info);
+  --info-foreground: var(--app-theme-sidebar-info-foreground);
   border-color: color-mix(in srgb, var(--contrast-sidebar-foreground) 10%, transparent);
 
   @variant dark {
@@ -1628,8 +1638,8 @@ html[data-theme-id] [data-app-sidebar] {
   }
 }
 
-/* z3code's panel divider is deliberately pink, and its resize affordance
-   keeps that color while hovered. Do not neutralize this branded edge. */
+/* Rose's panel divider is deliberately pink, and its resize affordance keeps
+   that color while hovered. */
 html[data-theme-id="t3-chat"] [data-app-sidebar] {
   @variant dark {
     border-color: var(--contrast-sidebar-border);

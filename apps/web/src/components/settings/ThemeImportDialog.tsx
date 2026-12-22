@@ -112,7 +112,7 @@ function ThemeJsonEditor({
   };
 
   return (
-    <div className="relative overflow-hidden rounded-xl border border-input bg-background shadow-xs/5 focus-within:border-ring focus-within:ring-3 focus-within:ring-inset focus-within:ring-ring/24">
+    <div className="relative overflow-hidden rounded-lg border border-input not-dark:bg-background transition-colors focus-within:border-ring focus-within:ring-1 focus-within:ring-ring focus-within:ring-inset">
       {isPlainText ? null : (
         <pre
           ref={highlightRef}
@@ -125,7 +125,7 @@ function ThemeJsonEditor({
       <textarea
         aria-label={gt`Theme JSON`}
         className={cn(
-          "relative z-10 block min-h-44 w-full resize-y overflow-auto bg-transparent p-3 font-mono text-xs leading-5 caret-foreground outline-none placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground",
+          "relative z-10 block min-h-44 w-full resize-y overflow-auto bg-transparent p-3 font-mono text-xs leading-5 caret-foreground outline-none placeholder:text-placeholder selection:bg-primary selection:text-primary-foreground",
           isPlainText ? "text-foreground" : "text-transparent",
         )}
         id={id}
@@ -482,7 +482,7 @@ function ThemeImportBody({
         if (conflicts) {
           return (
             <div className="space-y-3">
-              <div className="rounded-xl border border-border/70 bg-muted/20 p-3">
+              <div>
                 <p className="text-sm font-medium">
                   <T>Already installed</T>
                 </p>
@@ -511,8 +511,8 @@ function ThemeImportBody({
           <div className="space-y-4">
             <div
               className={cn(
-                "flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed px-3 py-3 transition-colors",
-                isDropTarget ? "border-ring bg-accent/20" : "border-border/80 bg-muted/20",
+                "flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-input p-3 transition-colors",
+                isDropTarget && "border-ring bg-accent",
               )}
               {...dropHandlers}
             >

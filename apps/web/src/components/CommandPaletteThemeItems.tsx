@@ -105,8 +105,7 @@ export function useCommandPaletteThemeItems() {
                   <ThemePreviewCircle
                     key={preview.mode}
                     colors={preview.colors}
-                    mode={preview.mode}
-                    className="size-3 border-0"
+                    className="size-3.5"
                   />
                 ))}
               </span>

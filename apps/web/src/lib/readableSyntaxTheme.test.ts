@@ -18,7 +18,7 @@ function contrast(foreground: string, background: string): number {
 // pierre-light's faintest syntax colors: yellow, cyan, orange, teal, green, pink.
 const PIERRE_LIGHT_FAINT = ["#d5a910", "#08c0ef", "#d5901c", "#1ca1c7", "#199f43", "#d32a61"];
 // Light code surfaces: the code background, added and deleted lines, and changed words on each.
-const LIGHT_CODE_SURFACES = ["#fcfcfc", "#ecf9f4", "#fef0f0", "#ccecdf", "#f8d3d4"];
+const LIGHT_CODE_SURFACES = ["#f7f7f8", "#ecf9f4", "#fef0f0", "#ccecdf", "#f8d3d4"];
 
 it("keeps dark syntax readable on both the editor and the raised code surface", async () => {
   const { zed } = await getResolvedOrResolveTheme(READABLE_DARK_THEME_NAME, "highlights");
@@ -28,7 +28,7 @@ it("keeps dark syntax readable on both the editor and the raised code surface", 
   for (const style of Object.values(syntax)) {
     const color = typeof style === "string" ? style : style.color;
     if (!color) continue;
-    for (const surface of ["#0a0a0a", "#171717"]) {
+    for (const surface of ["#18191c", "#1d1e22"]) {
       expect(contrast(surface, color)).toBeGreaterThanOrEqual(4.5);
     }
   }

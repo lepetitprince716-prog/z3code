@@ -35,10 +35,6 @@
       "types": "./src/themeCss.ts",
       "import": "./src/themeCss.ts"
     },
-    "./themePreview": {
-      "types": "./src/themePreview.ts",
-      "import": "./src/themePreview.ts"
-    },
     "./textDirection": {
       "types": "./src/textDirection.ts",
       "import": "./src/textDirection.ts"
