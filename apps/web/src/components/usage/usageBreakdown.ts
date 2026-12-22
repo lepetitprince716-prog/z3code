@@ -51,11 +51,11 @@ const ink = (percent: number) =>
   `color-mix(in oklab, var(--foreground) ${percent}%, var(--background))`;
 
 const TYPE_COLORS = {
-  input: ink(60),
-  cacheRead: ink(30),
-  cacheWrite: ink(72),
+  input: ink(70),
+  cacheRead: ink(50),
+  cacheWrite: ink(82),
   output: ink(100),
-  other: ink(44),
+  other: ink(60),
 };
 
 export function costTypeSegments(cost: CategoryCost): readonly ShareSegment[] {
@@ -93,8 +93,8 @@ export function tokenTypeSegments(
 
 export function speedCostSegments(cost: SpeedCost): readonly ShareSegment[] {
   return [
-    { label: msg("Standard"), value: cost.standard, color: ink(34) },
-    { label: msg("Fast"), value: cost.fast, color: ink(66) },
+    { label: msg("Standard"), value: cost.standard, color: ink(50) },
+    { label: msg("Fast"), value: cost.fast, color: ink(74) },
     { label: msg("Ultrafast"), value: cost.ultrafast, color: ink(100) },
   ];
 }
