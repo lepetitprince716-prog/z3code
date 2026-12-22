@@ -8,6 +8,7 @@ import { formatBytes } from "../../lib/formatBytes";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
+import { textGeneratorDisplayName } from "../../textGenerators";
 import { formatDateTimeTimestamp } from "../../timestampFormat";
 import { Button } from "../ui/button";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
@@ -38,7 +39,9 @@ function DestinationSetting({ source }: { source: string }) {
       hash={endpoint ? "telemetry-export" : "text-generators"}
       search={{ machine: environment?.environmentId }}
     >
-      {endpoint ? m(endpoint) : gt`Text generator: ${{ name: generator?.label || id }}`}
+      {endpoint
+        ? m(endpoint)
+        : gt`Text generator: ${{ name: generator ? textGeneratorDisplayName(generator) : id }}`}
     </Link>
   );
 }
