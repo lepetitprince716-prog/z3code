@@ -21,6 +21,7 @@ import {
   DIALOG_MOBILE_SHEET_CLASS,
   DIALOG_POPUP_CLASS,
 } from "~/components/ui/dialog-styles";
+import { CloseOnBack, PopupActionsProvider, usePopupActionsRef } from "~/components/ui/open-popups";
 import { ScrollArea } from "~/components/ui/scroll-area";
 
 const ControlledOpenContext = createContext<boolean | undefined>(undefined);
@@ -44,9 +45,12 @@ function renderRetainedPopup(props: ComponentProps<"div">, state: { open: boolea
 }
 
 function Dialog<Payload>(props: DialogPrimitive.Root.Props<Payload>) {
+  const actionsRef = usePopupActionsRef(props.actionsRef);
   return (
     <ControlledOpenContext value={props.open}>
-      <DialogPrimitive.Root {...props} />
+      <PopupActionsProvider value={actionsRef}>
+        <DialogPrimitive.Root {...props} actionsRef={actionsRef} />
+      </PopupActionsProvider>
     </ControlledOpenContext>
   );
 }
@@ -158,6 +162,7 @@ function DialogPopup({
   const nativeTitlebarHeight = useNativeTitlebarHeight();
   return (
     <DialogPortal>
+      <CloseOnBack />
       {/* Media opens from inside other overlays (a composer chip, a popover), so it sits above them. */}
       <DialogBackdrop className={variant === "media" ? "z-[60]" : undefined} variant={variant} />
       <DialogViewport

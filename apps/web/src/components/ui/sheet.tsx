@@ -1,15 +1,19 @@
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
 import { useGT } from "gt-react";
 import { XIcon } from "lucide-react";
-import type { CSSProperties } from "react";
+import { type CSSProperties, use } from "react";
 import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
 import { ControlledOpenContext, renderRetainedPopup } from "~/components/ui/dialog";
+import { CloseOnBack, PopupActionsProvider, usePopupActionsRef } from "~/components/ui/open-popups";
 
 function Sheet<Payload>(props: SheetPrimitive.Root.Props<Payload>) {
+  const actionsRef = usePopupActionsRef(props.actionsRef);
   return (
     <ControlledOpenContext value={props.open}>
-      <SheetPrimitive.Root {...props} />
+      <PopupActionsProvider value={actionsRef}>
+        <SheetPrimitive.Root {...props} actionsRef={actionsRef} />
+      </PopupActionsProvider>
     </ControlledOpenContext>
   );
 }
@@ -83,9 +87,11 @@ function SheetPopup({
       ? undefined
       : ({ transitionDuration: `${transitionDurationMs}ms` } satisfies CSSProperties);
   const instant = transitionDurationMs === 0;
+  const controlledOpen = use(ControlledOpenContext);
 
   return (
     <SheetPortal keepMounted={keepMounted}>
+      {(!keepMounted || controlledOpen) && <CloseOnBack />}
       <SheetBackdrop
         className={cn(
           coversTitlebar && "z-50",

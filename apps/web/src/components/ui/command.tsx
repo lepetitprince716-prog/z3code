@@ -17,9 +17,21 @@ import {
 } from "~/components/ui/autocomplete";
 import { DIALOG_BACKDROP_CLASS, DIALOG_POPUP_CLASS } from "~/components/ui/dialog-styles";
 import { Button } from "~/components/ui/button";
-import { closeOpenPopups } from "~/components/ui/open-popups";
+import {
+  CloseOnBack,
+  closeOpenPopups,
+  PopupActionsProvider,
+  usePopupActionsRef,
+} from "~/components/ui/open-popups";
 
-const CommandDialog = CommandDialogPrimitive.Root;
+function CommandDialog<Payload>(props: CommandDialogPrimitive.Root.Props<Payload>) {
+  const actionsRef = usePopupActionsRef(props.actionsRef);
+  return (
+    <PopupActionsProvider value={actionsRef}>
+      <CommandDialogPrimitive.Root {...props} actionsRef={actionsRef} />
+    </PopupActionsProvider>
+  );
+}
 
 function CommandDialogPortal(props: CommandDialogPrimitive.Portal.Props) {
   return <CommandDialogPrimitive.Portal {...props} />;
@@ -111,6 +123,7 @@ function CommandDialogPopup({
   return (
     <CommandDialogPortal>
       <CloseOpenPopups triggerRef={triggerRef} />
+      <CloseOnBack />
       <CommandDialogBackdrop onPointerDown={onBackdropPointerDown} />
       <CommandDialogViewport>
         <CommandDialogPrimitive.Popup
