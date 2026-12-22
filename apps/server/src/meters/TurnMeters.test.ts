@@ -21,6 +21,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
@@ -90,13 +91,15 @@ const recordRun = Effect.fn("recordRun")(function* (input: {
   readonly completedAt: string | null;
   readonly usage?: TurnTokenUsage;
   readonly items: ReadonlyArray<ItemInput>;
+  readonly selection?: ModelSelection;
 }) {
   const store = yield* ProjectionStore.ProjectionStoreV2;
-  const { threadId, name } = input;
+  const { threadId, name, selection: runSelection = modelSelection } = input;
+  const runInstanceId = runSelection.instanceId;
   const runId = RunId.make(`run:${name}`);
   const attemptId = RunAttemptId.make(`attempt:${name}`);
   const rootNodeId = NodeId.make(`node:${name}`);
-  const providerThreadId = ProviderThreadId.make(`provider-thread:${threadId}`);
+  const providerThreadId = ProviderThreadId.make(`provider-thread:${threadId}:${runInstanceId}`);
   const providerTurnId = ProviderTurnId.make(`provider-turn:${name}`);
   const startedAt = at(input.startedAt);
   const completedAt = input.completedAt === null ? null : at(input.completedAt);
@@ -107,14 +110,14 @@ const recordRun = Effect.fn("recordRun")(function* (input: {
     runId,
     nodeId: rootNodeId,
     driver,
-    providerInstanceId,
+    providerInstanceId: runInstanceId,
     occurredAt: startedAt,
     payload: {
       id: runId,
       threadId,
       ordinal: input.ordinal,
-      providerInstanceId,
-      modelSelection,
+      providerInstanceId: runInstanceId,
+      modelSelection: runSelection,
       providerThreadId,
       userMessageId: MessageId.make(`message:${name}`),
       rootNodeId,
@@ -140,7 +143,7 @@ const recordRun = Effect.fn("recordRun")(function* (input: {
       runId,
       attemptOrdinal: 1,
       rootNodeId,
-      providerInstanceId,
+      providerInstanceId: runInstanceId,
       providerThreadId,
       providerTurnId,
       reason: "initial",
@@ -238,8 +241,48 @@ const codexUsage: TurnTokenUsage = {
 };
 
 const recordTurns = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`
+    INSERT INTO projection_projects (
+      project_id, title, workspace_root, scripts_json, created_at, updated_at
+    )
+    VALUES (
+      'project:meters', 'Meters', '/tmp/meters', '[]',
+      '2026-12-11T00:00:00.000Z', '2026-12-11T00:00:00.000Z'
+    )
+  `;
   yield* createThread(threadA);
   yield* createThread(threadB);
+  // The driver comes from the provider thread; Codex has none recorded here.
+  yield* (yield* ProjectionStore.ProjectionStoreV2).apply({
+    id: EventId.make("event:provider-thread"),
+    type: "provider-thread.updated",
+    threadId: threadA,
+    driver,
+    providerInstanceId,
+    occurredAt: at("2026-12-11T00:00:00.000Z"),
+    payload: {
+      id: ProviderThreadId.make(`provider-thread:${threadA}:${providerInstanceId}`),
+      driver,
+      providerInstanceId,
+      providerSessionId: null,
+      appThreadId: threadA,
+      ownerNodeId: null,
+      nativeThreadRef: null,
+      nativeConversationHeadRef: null,
+      status: "idle",
+      firstRunOrdinal: null,
+      lastRunOrdinal: null,
+      handoffIds: [],
+      forkedFrom: null,
+      pendingBackgroundTasks: [],
+      contextUsage: null,
+      nativeMetadata: null,
+      goal: null,
+      createdAt: at("2026-12-11T00:00:00.000Z"),
+      updatedAt: at("2026-12-11T00:00:00.000Z"),
+    },
+  });
   // Sent at 03:00:00.000Z; thinking streams from 01.200, the answer ends at 01.800.
   yield* recordRun({
     threadId: threadA,
@@ -272,6 +315,7 @@ const recordTurns = Effect.gen(function* () {
     startedAt: "2026-12-11T10:05:00.000Z",
     completedAt: "2026-12-11T10:05:32.000Z",
     usage: codexUsage,
+    selection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.6-codex" },
     items: [
       {
         type: "assistant_message",
@@ -393,33 +437,60 @@ it.effect("meters each turn, thread and day from the recorded turns", () =>
       untilDay: UsageDay.make("2026-12-11"),
       timeZone: "America/New_York",
     });
+    const codexMeters = {
+      turns: 1,
+      reportedTurns: 1,
+      inputTokens: 22730,
+      outputTokens: 7,
+      cacheReadTokens: 6912,
+      cacheWriteTokens: 0,
+      cacheReadInputTokens: 22730,
+      firstTokenTurns: 1,
+      firstTokenMs: 2000,
+      streamedOutputTokens: 7,
+      streamingMs: 29500,
+    };
+    const claudeId = ProviderInstanceId.make("claude");
+    const codexId = ProviderInstanceId.make("codex");
+    const project = { projectId: ProjectId.make("project:meters"), projectTitle: "Meters" };
     assert.deepEqual(daily, {
       days: [
         { day: UsageDay.make("2026-12-10"), meters: claudeMeters },
         {
           day: UsageDay.make("2026-12-11"),
-          meters: {
-            turns: 2,
-            reportedTurns: 1,
-            inputTokens: 22730,
-            outputTokens: 7,
-            cacheReadTokens: 6912,
-            cacheWriteTokens: 0,
-            cacheReadInputTokens: 22730,
-            firstTokenTurns: 2,
-            firstTokenMs: 2800,
-            streamedOutputTokens: 7,
-            streamingMs: 29500,
-          },
+          meters: { ...codexMeters, turns: 2, firstTokenTurns: 2, firstTokenMs: 2800 },
         },
       ],
+      breakdown: {
+        periods: [
+          { start: "2026-12-10", providerInstanceId: claudeId, meters: claudeMeters },
+          { start: "2026-12-11", providerInstanceId: codexId, meters: codexMeters },
+          { start: "2026-12-11", providerInstanceId: claudeId, meters: running.meters },
+        ],
+        groups: [
+          {
+            providerInstanceId: claudeId,
+            driver,
+            model: "claude-sonnet-4-6",
+            ...project,
+            meters: { ...claudeMeters, turns: 2, firstTokenTurns: 2, firstTokenMs: 2000 },
+          },
+          {
+            providerInstanceId: codexId,
+            driver: null,
+            model: "gpt-5.6-codex",
+            ...project,
+            meters: codexMeters,
+          },
+        ],
+      },
     });
     const utcDay = yield* meters.readDaily({
       sinceDay: UsageDay.make("2026-12-10"),
       untilDay: UsageDay.make("2026-12-10"),
       timeZone: "UTC",
     });
-    assert.deepEqual(utcDay, { days: [] });
+    assert.deepEqual(utcDay, { days: [], breakdown: { periods: [], groups: [] } });
     const lastDay = yield* meters.readDaily({
       sinceDay: UsageDay.make("2026-12-10"),
       untilDay: UsageDay.make("2026-12-11"),
@@ -428,5 +499,8 @@ it.effect("meters each turn, thread and day from the recorded turns", () =>
       timeZone: "UTC",
     });
     assert.deepEqual(lastDay.days, [{ day: UsageDay.make("2026-12-11"), meters: claudeMeters }]);
+    assert.deepEqual(lastDay.breakdown?.periods, [
+      { start: "2026-12-11T02:05:00.000Z", providerInstanceId: claudeId, meters: claudeMeters },
+    ]);
   }).pipe(Effect.provide(layerTest)),
 );

@@ -1,49 +1,69 @@
-import {
-  addTurnMeters,
-  type DailyTurnMetersInput,
-  EMPTY_TURN_METERS,
-  type EnvironmentId,
-  type TurnMeters,
-} from "@t3tools/contracts";
+import { useAtomValue } from "@effect/atom-react";
+import type { DailyTurnMeters, DailyTurnMetersInput, EnvironmentId } from "@t3tools/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
+import { useState } from "react";
 
 import { serverEnvironment } from "./server";
 
-export interface DailyTurnMetersView {
-  /** Days with turns on any of the workstations, newest first. */
-  readonly days: ReadonlyArray<{ readonly day: string; readonly meters: TurnMeters }>;
-  readonly total: TurnMeters;
-  readonly isPending: boolean;
-  /** Workstations that could not answer. */
-  readonly failed: number;
+export interface TurnMetersAnswer {
+  readonly environmentId: EnvironmentId;
+  readonly meters: DailyTurnMeters;
 }
 
-/** Daily meters of several workstations added day by day; the key is the JSON of the read. */
-export const dailyTurnMetersAtom = Atom.family((key: string) =>
-  Atom.make((get): DailyTurnMetersView => {
+export interface TurnMetersRead {
+  readonly answers: readonly TurnMetersAnswer[];
+  readonly isPending: boolean;
+  /** Workstations that could not answer. */
+  readonly failed: readonly EnvironmentId[];
+}
+
+/** What each workstation recorded about its turns; the key is the JSON of the read. */
+const turnMetersAtom = Atom.family((key: string) =>
+  Atom.make((get): TurnMetersRead => {
     const { input, environmentIds } = JSON.parse(key) as {
       readonly input: DailyTurnMetersInput;
       readonly environmentIds: readonly EnvironmentId[];
     };
-    const byDay = new Map<string, TurnMeters>();
+    const answers: TurnMetersAnswer[] = [];
+    const failed: EnvironmentId[] = [];
     let isPending = false;
-    let failed = 0;
     for (const environmentId of environmentIds) {
       const result = get(serverEnvironment.dailyTurnMeters({ environmentId, input }));
-      if (result.waiting) isPending = true;
-      if (result._tag === "Failure") failed += 1;
-      for (const { day, meters } of AsyncResult.getOrElse(result, () => null)?.days ?? []) {
-        byDay.set(day, addTurnMeters(byDay.get(day) ?? EMPTY_TURN_METERS, meters));
-      }
+      const meters = AsyncResult.getOrElse(result, () => null);
+      if (meters !== null) answers.push({ environmentId, meters });
+      else if (result._tag === "Failure") failed.push(environmentId);
+      else isPending = true;
     }
-    const days = [...byDay]
-      .toSorted(([left], [right]) => right.localeCompare(left))
-      .map(([day, meters]) => ({ day, meters }));
-    return {
-      days,
-      total: days.reduce((sum, { meters }) => addTurnMeters(sum, meters), EMPTY_TURN_METERS),
-      isPending,
-      failed,
-    };
+    return { answers, isPending, failed };
   }).pipe(Atom.withLabel(`web-meters:daily:${key}`)),
 );
+
+export interface ShownTurnMeters<Window extends DailyTurnMetersInput> {
+  readonly window: Window;
+  readonly read: TurnMetersRead;
+}
+
+/**
+ * The turns of a window. While a new window loads, the last one that was answered stays, with its
+ * own `window`, so the page changes once instead of emptying first. Null before the first answer.
+ */
+export function useTurnMeters<Window extends DailyTurnMetersInput>(
+  window: Window,
+  environmentIds: readonly EnvironmentId[],
+): ShownTurnMeters<Window> | null {
+  const { sinceDay, untilDay, timeZone, sinceTime, untilTime } = window;
+  const read = useAtomValue(
+    turnMetersAtom(
+      JSON.stringify({
+        input: { sinceDay, untilDay, timeZone, sinceTime, untilTime },
+        environmentIds,
+      }),
+    ),
+  );
+  const [answered, setAnswered] = useState<ShownTurnMeters<Window> | null>(null);
+  if (read.isPending) return answered;
+  if (answered?.read === read && answered.window === window) return answered;
+  const next = { window, read };
+  setAnswered(next);
+  return next;
+}

@@ -1,86 +1,101 @@
-import type { UsageProviderKind } from "@t3tools/contracts";
+import {
+  PROVIDER_DISPLAY_NAMES,
+  ProviderDriverKind,
+  type ServerProvider,
+  type UsageProviderKind,
+} from "@t3tools/contracts";
 
-import { PROVIDER_DISPLAY_NAMES, ProviderDriverKind } from "@t3tools/contracts";
+import { providerClients } from "../settings/providerDriverMeta";
 
-import type { UsageMetric } from "./usageShortcuts";
-
-type UsageProviderPresentation = {
+interface UsageProviderPresentation {
   readonly label: string;
-  readonly color: string;
   readonly driverKind: ProviderDriverKind;
+}
+
+const presentation = (driver: string): UsageProviderPresentation => {
+  const driverKind = ProviderDriverKind.make(driver);
+  return { label: PROVIDER_DISPLAY_NAMES[driverKind] ?? driver, driverKind };
 };
 
 export const PROVIDER_PRESENTATION = {
-  codex: {
-    label: "Codex",
-    color: "var(--contrast-foreground)",
-    driverKind: ProviderDriverKind.make("codex"),
-  },
-  claude: {
-    label: "Claude Code",
-    color: "#d97757",
-    driverKind: ProviderDriverKind.make("claudeAgent"),
-  },
-  grok: {
-    label: PROVIDER_DISPLAY_NAMES[ProviderDriverKind.make("grok")] ?? "Grok",
-    color: "color-mix(in oklab, var(--contrast-foreground) 72%, var(--background))",
-    driverKind: ProviderDriverKind.make("grok"),
-  },
-  cursor: {
-    label: PROVIDER_DISPLAY_NAMES[ProviderDriverKind.make("cursor")] ?? "Grok Build",
-    color: "#8b8b8b",
-    driverKind: ProviderDriverKind.make("cursor"),
-  },
-  opencode: {
-    label: "OpenCode",
-    color: "#5b9bbd",
-    driverKind: ProviderDriverKind.make("opencode"),
-  },
-  antigravity: {
-    label: "Antigravity",
-    color: "#8c7bd1",
-    driverKind: ProviderDriverKind.make("antigravity"),
-  },
-  pi: {
-    label: "Pi",
-    color: "#4d9f8a",
-    driverKind: ProviderDriverKind.make("pi"),
-  },
-  muse: {
-    label: "Muse Code",
-    color: "#0866ff",
-    driverKind: ProviderDriverKind.make("muse"),
-  },
+  codex: presentation("codex"),
+  claude: presentation("claudeAgent"),
+  grok: presentation("grok"),
+  cursor: presentation("cursor"),
+  opencode: presentation("opencode"),
+  antigravity: presentation("antigravity"),
+  pi: presentation("pi"),
+  muse: presentation("muse"),
 } satisfies Record<UsageProviderKind, UsageProviderPresentation>;
 
-export const PROVIDER_ORDER = Object.keys(PROVIDER_PRESENTATION) as UsageProviderKind[];
+const PROVIDER_ORDER = Object.keys(PROVIDER_PRESENTATION) as UsageProviderKind[];
 
-export function providersWithUsage(
-  totals: readonly {
-    readonly provider: UsageProviderKind;
-    readonly costUsd: number;
-    readonly totalTokens: number;
-  }[],
-): readonly UsageProviderKind[] {
-  const active = new Set(
-    totals
-      .filter((entry) => entry.totalTokens > 0 || entry.costUsd > 0)
-      .map((entry) => entry.provider),
-  );
-  return PROVIDER_ORDER.filter((provider) => active.has(provider));
+export const isUsageProviderKind = (key: string): key is UsageProviderKind =>
+  Object.hasOwn(PROVIDER_PRESENTATION, key);
+
+/** A row or bar segment of the page: an agent, whichever accounts and workstations it ran on. */
+export interface UsageProviderRef {
+  readonly key: string;
+  readonly label: string;
+  readonly driverKind: ProviderDriverKind;
 }
 
-export function rankProvidersByMetric(
-  providers: readonly UsageProviderKind[],
-  totals: readonly {
-    readonly provider: UsageProviderKind;
-    readonly costUsd: number;
-    readonly totalTokens: number;
-  }[],
-  metric: UsageMetric,
-): readonly UsageProviderKind[] {
-  const field = metric === "cost" ? "costUsd" : "totalTokens";
-  const value = (provider: UsageProviderKind) =>
-    totals.find((entry) => entry.provider === provider)?.[field] ?? 0;
-  return providers.toSorted((left, right) => value(right) - value(left));
+export const usageProviderRef = (provider: UsageProviderKind): UsageProviderRef => ({
+  key: provider,
+  ...PROVIDER_PRESENTATION[provider],
+});
+
+/**
+ * Accounts of one known agent count together. An instance of any other driver is an agent of its
+ * own, because one ACP driver runs many different agents.
+ */
+export function usageProviderOfInstance(input: {
+  readonly instanceId: string;
+  readonly driver: ProviderDriverKind | null;
+  readonly snapshot: Pick<ServerProvider, "driver" | "displayName"> | undefined;
+}): UsageProviderRef {
+  const driver =
+    input.driver ?? input.snapshot?.driver ?? ProviderDriverKind.make(input.instanceId);
+  const known = PROVIDER_ORDER.find((kind) => PROVIDER_PRESENTATION[kind].driverKind === driver);
+  if (known !== undefined) return usageProviderRef(known);
+  return {
+    key: input.instanceId,
+    label: input.snapshot?.displayName ?? providerClients.get(driver)?.label ?? input.instanceId,
+    driverKind: driver,
+  };
+}
+
+/** One order everywhere, so a provider keeps its place and its tone when others come and go. */
+export function sortUsageProviders(
+  providers: Iterable<UsageProviderRef>,
+): readonly UsageProviderRef[] {
+  const rank = (key: string) => {
+    const index = PROVIDER_ORDER.indexOf(key as UsageProviderKind);
+    return index === -1 ? PROVIDER_ORDER.length : index;
+  };
+  const byKey = new Map([...providers].map((provider) => [provider.key, provider]));
+  return [...byKey.values()].toSorted(
+    (left, right) =>
+      rank(left.key) - rank(right.key) ||
+      left.label.localeCompare(right.label) ||
+      left.key.localeCompare(right.key),
+  );
+}
+
+const LIGHTEST_INK = 34;
+
+/**
+ * Providers are told apart by even lightness steps of ink. Eight steps still differ by 0.07 in
+ * OKLab lightness, and the lightest keeps 2.3:1 against the canvas in both appearances.
+ */
+export function usageProviderTones(
+  providers: readonly UsageProviderRef[],
+): ReadonlyMap<string, string> {
+  const step = providers.length < 2 ? 0 : (100 - LIGHTEST_INK) / (providers.length - 1);
+  return new Map(
+    providers.map((provider, index) => [
+      provider.key,
+      `color-mix(in oklab, var(--contrast-foreground) ${100 - index * step}%, var(--background))`,
+    ]),
+  );
 }

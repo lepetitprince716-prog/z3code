@@ -5,6 +5,8 @@ import {
   EMPTY_TURN_METERS,
   type ThreadMeters,
   type ThreadMetersInput,
+  type TurnMetersGroup,
+  type TurnMetersPeriod,
   TurnMetersReadError,
   TurnTokenUsage,
   type TurnMeters as TurnMetersValue,
@@ -29,6 +31,16 @@ interface ProviderTurnRow {
   readonly first_delta_at: string | null;
   readonly last_delta_at: string | null;
 }
+
+interface DailyProviderTurnRow extends ProviderTurnRow {
+  readonly provider_instance_id: TurnMetersGroup["providerInstanceId"];
+  readonly driver: TurnMetersGroup["driver"];
+  readonly model: string;
+  readonly project_id: TurnMetersGroup["projectId"];
+  readonly project_title: string | null;
+}
+
+const HOUR_MS = 3_600_000;
 
 const SETTLED_TURN_STATUSES = new Set(["completed", "interrupted", "failed", "cancelled"]);
 
@@ -109,14 +121,27 @@ function runMeters(rows: ReadonlyArray<ProviderTurnRow>): TurnMetersValue | null
   };
 }
 
-function groupByRun(rows: ReadonlyArray<ProviderTurnRow>) {
-  const byRun = new Map<string, ProviderTurnRow[]>();
+function groupByRun<Row extends ProviderTurnRow>(rows: ReadonlyArray<Row>) {
+  const byRun = new Map<string, Row[]>();
   for (const row of rows) {
     const runRows = byRun.get(row.run_id);
     if (runRows === undefined) byRun.set(row.run_id, [row]);
     else runRows.push(row);
   }
   return byRun;
+}
+
+/** Adds one run to the entry of its key; the first run of a key brings the entry's other fields. */
+function addRun<Entry extends { readonly meters: TurnMetersValue }>(
+  entries: Map<string, Entry>,
+  key: string,
+  entry: Entry,
+) {
+  const known = entries.get(key);
+  entries.set(
+    key,
+    known === undefined ? entry : { ...known, meters: addTurnMeters(known.meters, entry.meters) },
+  );
 }
 
 const shiftDay = (day: string, days: number) =>
@@ -197,22 +222,34 @@ const make = Effect.gen(function* () {
   const readDaily = Effect.fn("TurnMeters.readDaily")(
     function* (input: DailyTurnMetersInput) {
       // Started-at holds UTC ISO text, so a day of slack each side covers every zone's day.
-      const rows = yield* sql<ProviderTurnRow>`
-        SELECT ${providerTurnColumns}
+      const rows = yield* sql<DailyProviderTurnRow>`
+        SELECT ${providerTurnColumns},
+          run.provider_instance_id AS provider_instance_id,
+          provider_thread.driver AS driver,
+          json_extract(run.payload_json, '$.modelSelection.model') AS model,
+          thread.project_id AS project_id,
+          project.title AS project_title
         FROM orchestration_v2_projection_provider_turns AS turn
         JOIN orchestration_v2_projection_run_attempts AS attempt
           ON attempt.attempt_id = turn.run_attempt_id AND attempt.root_node_id = turn.node_id
+        JOIN orchestration_v2_projection_runs AS run ON run.run_id = attempt.run_id
+        LEFT JOIN orchestration_v2_projection_provider_threads AS provider_thread
+          ON provider_thread.provider_thread_id = turn.provider_thread_id
+        LEFT JOIN orchestration_v2_projection_threads AS thread
+          ON thread.thread_id = attempt.thread_id
+        LEFT JOIN projection_projects AS project ON project.project_id = thread.project_id
         WHERE turn.started_at >= ${shiftDay(input.sinceDay, -1)}
           AND turn.started_at < ${shiftDay(input.untilDay, 2)}
       `.pipe(NodeSqliteClient.readOnly);
       const toDay = makeUsageDayFormatter(input.timeZone);
-      const inRange = usageTimestampFilter({
-        ...input,
-        ...(input.sinceTime && input.untilTime
+      const hourly =
+        input.sinceTime && input.untilTime
           ? { sinceTimeMs: Date.parse(input.sinceTime), untilTimeMs: Date.parse(input.untilTime) }
-          : {}),
-      });
-      const byDay = new Map<string, TurnMetersValue>();
+          : null;
+      const inRange = usageTimestampFilter({ ...input, ...hourly });
+      const byDay = new Map<string, { day: UsageDay; meters: TurnMetersValue }>();
+      const byPeriod = new Map<string, TurnMetersPeriod>();
+      const byGroup = new Map<string, TurnMetersGroup>();
       for (const runRows of groupByRun(rows).values()) {
         const startedAt = Math.min(
           ...runRows.map((row) => parseTime(row.started_at) ?? Number.POSITIVE_INFINITY),
@@ -220,13 +257,35 @@ const make = Effect.gen(function* () {
         if (!inRange(startedAt)) continue;
         const day = toDay(startedAt);
         if (day === null) continue;
-        const run = runMeters(runRows);
-        if (run !== null) byDay.set(day, addTurnMeters(byDay.get(day) ?? EMPTY_TURN_METERS, run));
+        const [run] = runRows;
+        const meters = runMeters(runRows);
+        if (run === undefined || meters === null) continue;
+        const start =
+          hourly === null
+            ? day
+            : DateTime.formatIso(
+                DateTime.makeUnsafe(startedAt - ((startedAt - hourly.sinceTimeMs) % HOUR_MS)),
+              );
+        const providerInstanceId = run.provider_instance_id;
+        addRun(byDay, day, { day: UsageDay.make(day), meters });
+        addRun(byPeriod, `${start}\0${providerInstanceId}`, { start, providerInstanceId, meters });
+        addRun(byGroup, `${providerInstanceId}\0${run.model}\0${run.project_id}`, {
+          providerInstanceId,
+          driver: run.driver,
+          model: run.model,
+          projectId: run.project_id,
+          projectTitle: run.project_title,
+          meters,
+        });
       }
       return {
-        days: [...byDay]
-          .toSorted(([left], [right]) => left.localeCompare(right))
-          .map(([day, meters]) => ({ day: UsageDay.make(day), meters })),
+        days: [...byDay.values()].toSorted((left, right) => left.day.localeCompare(right.day)),
+        breakdown: {
+          periods: [...byPeriod.values()].toSorted((left, right) =>
+            left.start.localeCompare(right.start),
+          ),
+          groups: [...byGroup.values()],
+        },
       } satisfies DailyTurnMeters;
     },
     Effect.mapError((cause) => new TurnMetersReadError({ scope: "daily", cause })),
