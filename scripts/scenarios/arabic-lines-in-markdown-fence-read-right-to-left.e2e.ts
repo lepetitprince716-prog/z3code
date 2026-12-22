@@ -19,6 +19,8 @@ test(
     // A message sent through the CLI shows collapsed under its sender.
     await screen.getByRole("button", /^Agent Draft/).tap();
     await screen.getByText(ENGLISH, { exact: false }).waitFor({ timeout: 120_000 });
+    // Highlighting splits the block into lines a moment after its text appears.
+    await browser.locator('.chat-markdown-codeblock[data-language="md"] .line').first().waitFor();
 
     const layout = await browser.evaluate(
       ({ arabic, english }) => {
