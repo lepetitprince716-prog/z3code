@@ -1,10 +1,18 @@
 import { expect, it, vi } from "vite-plus/test";
 
-const stackTraceLimits = vi.hoisted(() => ({ evaluating: -1, rendering: -1 }));
+const stackTraceLimits = vi.hoisted(() => ({ evaluating: -1, loading: -1, rendering: -1 }));
 
 vi.mock("./appInit", () => {
   stackTraceLimits.evaluating = Error.stackTraceLimit;
-  return { startAppServices: () => ({ load: async () => {} }) };
+  return {
+    startAppServices: () => ({
+      // The first route asks the workstation who is there before it loads its own modules.
+      load: async () => {
+        await vi.waitFor(() => expect(Error.stackTraceLimit).not.toBe(0));
+        stackTraceLimits.loading = Error.stackTraceLimit;
+      },
+    }),
+  };
 });
 vi.mock("./AppRoot", () => ({ AppRoot: () => null }));
 vi.mock("./i18n/runtime", () => ({ whenLocaleReady: async () => {} }));
@@ -30,7 +38,7 @@ async function bootThenFailLazyChunk(sessionStorage: Map<string, string>) {
     location: { reload },
   });
   vi.stubGlobal("window", page);
-  vi.stubGlobal("document", { getElementById: () => ({}) });
+  vi.stubGlobal("document", { getElementById: () => null });
   try {
     const { boot } = await import("./bootstrap");
     await boot;
@@ -48,9 +56,10 @@ it("reloads only once when a lazy chunk fails after every boot", async () => {
   expect(await bootThenFailLazyChunk(sessionStorage)).not.toHaveBeenCalled();
 });
 
-it("captures no stacks while modules are evaluated, but does by the first render", async () => {
+it("captures no stacks while modules are evaluated, but does while the first route loads", async () => {
   const limit = Error.stackTraceLimit;
   await bootThenFailLazyChunk(new Map());
   await vi.waitFor(() => expect(stackTraceLimits.rendering).toBe(limit));
+  expect(stackTraceLimits.loading).toBe(limit);
   expect(stackTraceLimits.evaluating).toBe(0);
 });
