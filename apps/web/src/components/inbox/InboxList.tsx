@@ -25,6 +25,12 @@ const DONE_MS = 1_600;
 const isTyping = (target: EventTarget) =>
   isElementOfAnyWindow(target) && target.closest("textarea") !== null;
 
+function isInView(entry: Element, list: Element): boolean {
+  const { top, bottom } = entry.getBoundingClientRect();
+  const view = list.getBoundingClientRect();
+  return Math.min(bottom, view.bottom) - Math.max(top, view.top) >= (bottom - top) / 2;
+}
+
 /**
  * One entry for each request, the longest waiting first. A settled entry keeps its place, and its
  * room while the pointer is over the list, so a second press never lands on another request.
@@ -51,6 +57,7 @@ export function InboxList({
   const waiting = rows.filter((row) => row.outcome === null);
   const activeKey = nextWaitingKey(rows, chosen);
   const answerRef = useRef<InboxAnswerHandle>(null);
+  /** The pointer is in use over the list. A key takes over until it moves again. */
   const [pointerInside, setPointerInside] = useState(false);
   /** Settled before the pointer came in, so already one line high. */
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
@@ -64,8 +71,8 @@ export function InboxList({
     const entry = activeKey === null ? null : list.querySelector<HTMLElement>("[data-active]");
     if (entry?.contains(focused ?? null)) return;
     // Under the pointer the list stands still.
-    (entry ?? list).focus({ preventScroll: list.matches(":hover") });
-  }, [activeKey, listRef]);
+    (entry ?? list).focus({ preventScroll: pointerInside });
+  }, [activeKey, listRef, pointerInside]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer closes the panel once everything is settled and nobody is in it
   useEffect(() => {
@@ -110,8 +117,13 @@ export function InboxList({
     if (command === "inbox.toggle") {
       event.currentTarget.ownerDocument.defaultView?.close();
     } else if (command !== null) {
-      if (!event.repeat)
+      const entry = event.currentTarget.querySelector("[data-active]");
+      // The keys answer only what is on screen.
+      if (entry !== null && !isInView(entry, event.currentTarget)) {
+        entry.scrollIntoView({ block: "nearest" });
+      } else if (!event.repeat) {
         answerRef.current?.answer(command === "approval.accept" ? "accept" : "decline");
+      }
     } else if (typing || !plain) {
       return;
     } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -130,9 +142,16 @@ export function InboxList({
     } else {
       return;
     }
+    setPointerInside(false);
     // Consumed even when nothing took it: the thread behind the panel hears the same keys.
     event.preventDefault();
     event.stopPropagation();
+  };
+
+  const holdPlaces = () => {
+    if (pointerInside) return;
+    setPointerInside(true);
+    setFolded(new Set(rows.flatMap((row) => (row.outcome === null ? [] : [row.key]))));
   };
 
   return (
@@ -148,11 +167,8 @@ export function InboxList({
           surface === "sheet" ? "@container/composer-surface pb-safe" : "pb-2",
         )}
         onKeyDown={onKeyDown}
-        onPointerEnter={() => {
-          if (pointerInside) return;
-          setPointerInside(true);
-          setFolded(new Set(rows.flatMap((row) => (row.outcome === null ? [] : [row.key]))));
-        }}
+        onPointerMove={holdPlaces}
+        onPointerDown={holdPlaces}
         onPointerLeave={(event) => {
           // A lifted finger is not gone: the next tap comes to the same place.
           if (event.pointerType !== "touch") setPointerInside(false);

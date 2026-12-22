@@ -288,6 +288,20 @@ it("keeps every entry in place under the pointer, so a second press answers noth
   expect(top("two")).toBe(folded);
 });
 
+it("keeps the entry the keys answer in view while the pointer rests on the list", async () => {
+  const ids = ["one", "two", "three", "four", "five", "six"];
+  using _app = workstation(...ids.map((id) => [id, "approval"] as const));
+  await using _screen = await open();
+  await userEvent.hover(entry("two"));
+  for (const id of ids.slice(0, 5)) {
+    settleKeys();
+    await userEvent.keyboard("{Control>}{Enter}{/Control}");
+    await expect.element(page.getByText(`Approved · run ${id}`)).toBeInTheDocument();
+  }
+  await expect.element(entry("six")).toHaveFocus();
+  await expect.element(entry("six").getByRole("button", { name: /^Approve/ })).toBeInViewport();
+});
+
 it("shows what was decided elsewhere and never an error, then forgets it when opened again", async () => {
   using app = workstation(["one", "approval"], ["two", "approval"]);
   await using _screen = await open();
