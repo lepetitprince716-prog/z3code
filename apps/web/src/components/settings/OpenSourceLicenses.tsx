@@ -88,37 +88,39 @@ function LicenseNoticeRow({
     <Collapsible open={open} onOpenChange={onOpenChange}>
       <article>
         <div className="flex min-h-10 items-center hover:bg-muted/35 sm:min-h-9">
-          <CollapsibleTrigger className="group flex min-h-10 min-w-0 flex-1 items-center gap-2.5 px-3 text-left sm:min-h-9 sm:px-4">
+          <CollapsibleTrigger className="group flex min-h-10 min-w-0 flex-1 items-center gap-2.5 px-3 py-2 text-left sm:min-h-9 sm:px-4 sm:py-1">
             <ChevronRightIcon
               aria-hidden
               className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 group-data-panel-open:rotate-90"
             />
-            <span className="flex min-w-0 flex-1 items-baseline gap-2">
-              <span className="truncate font-medium text-foreground">{entry.name}</span>
+            <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5 [overflow-wrap:anywhere]">
+              <span className="min-w-0 basis-full font-medium text-foreground sm:basis-auto">
+                {entry.name}
+              </span>
               {entry.version ? (
-                <code className="shrink-0 text-xs text-muted-foreground">{entry.version}</code>
+                <code className="text-xs text-muted-foreground">{entry.version}</code>
               ) : null}
-            </span>
-            <span className="max-w-[42%] shrink-0 truncate text-xs text-muted-foreground">
-              {entry.license} · {formatLicenseBundles(entry.bundles, messages)}
+              <span className="text-xs text-muted-foreground sm:ms-auto">
+                {entry.license} · {formatLicenseBundles(entry.bundles, messages)}
+              </span>
             </span>
           </CollapsibleTrigger>
           {entry.sourceUrl ? (
             <Button
               aria-label={gt`View project source for ${{ name: entry.name }}`}
-              className="me-3 shrink-0 sm:me-4"
+              className="me-2 shrink-0 sm:me-4"
               render={<a href={entry.sourceUrl} rel="noreferrer noopener" target="_blank" />}
-              size="icon-micro"
+              size="icon"
               title={gt`Project source`}
               variant="ghost-muted"
             >
-              <ExternalLinkIcon aria-hidden className="size-3" />
+              <ExternalLinkIcon aria-hidden className="size-3.5" />
             </Button>
           ) : null}
         </div>
         <CollapsiblePanel>
           {open ? (
-            <div className="px-9 pt-1 pb-4 sm:px-10">
+            <div className="px-3 pt-1 pb-4 sm:px-10">
               <pre className="max-w-[76ch] whitespace-pre-wrap break-words font-mono text-xs/5 text-foreground/80">
                 {entry.noticeText}
               </pre>
@@ -238,7 +240,7 @@ function LicenseManifestError({ message, onRetry }: { message: string; onRetry: 
         <h3 className="text-sm font-medium text-foreground">
           <T>Open-source notices are unavailable</T>
         </h3>
-        <p className="max-w-[70ch] text-pretty text-xs leading-normal text-muted-foreground/80">
+        <p className="max-w-[70ch] text-pretty text-xs leading-normal text-muted-foreground">
           {message}
         </p>
       </div>
@@ -286,7 +288,7 @@ export function OpenSourceLicensesPanel() {
         }
       >
         {manifest ? (
-          <div className="text-base sm:text-sm">
+          <div className="text-sm">
             {filteredEntries.length > 0 ? (
               filteredEntries.map((entry) => {
                 const entryKey = thirdPartyLicenseEntryKey(entry);
