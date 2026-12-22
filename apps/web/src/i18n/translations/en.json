@@ -7091,6 +7091,7 @@
   "d63271c7d563fbea": "Delete",
   "a71dbfe78544267d": ["Delete ", ["title"]],
   "a360763126e4dee9": "Could not delete the thread",
+  "f57123e2731cfb3e": ["Archived ", ["time"]],
   "e2bc2d1444889418": "Archived thread action failed",
   "b248f0d328e78d43": "Loading archived threads",
   "27c561953cf60eb0": "Could not load archived threads",
@@ -7099,13 +7100,6 @@
   "298d8716ba9b5fef": "Archive a thread to take it out of the sidebar without deleting it.",
   "5ed7367e1d3779cb": ["Not connected: ", ["environments"]],
   "12e5a568bd1952d2": ["Could not load archived threads: ", ["environments"]],
-  "ab67052aeac0fb2c": [
-    "Archived ",
-    {
-      "i": 1,
-      "v": "rt"
-    }
-  ],
   "6c7942597907c88b": "Could not copy pairing URL",
   "d73be50d0ec65421": "Could not copy pairing code",
   "3485db010ff57d6d": "Clipboard copy unavailable",

@@ -16,7 +16,7 @@ import { useSettingsScope } from "./SettingsScopeContext";
 import { useThreadActions } from "../../hooks/useThreadActions";
 import { readLocalApi } from "../../localApi";
 import { useArchivedThreadSnapshots } from "../../lib/archivedThreadsState";
-import { RelativeTime } from "../RelativeTime";
+import { useRelativeTimeState } from "../../hooks/useRelativeTimeState";
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SettingsEmpty } from "./SettingsEmpty";
@@ -25,7 +25,7 @@ import { SettingsListRow } from "./SettingsListRow";
 import { useSearchableSetting } from "./settingsSearch";
 import { ProjectFavicon } from "../ProjectFavicon";
 
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, useGT, useMessages } from "gt-react";
 import { type ReactNode, useRef, useState } from "react";
 import { observeIntersection } from "~/lib/observeIntersection";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -82,6 +82,13 @@ function ArchivedThreadChunk(props: {
       {view.near ? props.renderRows() : null}
     </div>
   );
+}
+
+// Plain text, because gt-react mistakes any component named RelativeTime inside <T> for its own.
+function ArchivedAt({ timestamp }: { readonly timestamp: string }) {
+  const gt = useGT();
+  const relative = useRelativeTimeState(timestamp);
+  return relative.status === "relative" ? gt`Archived ${{ time: relative.label }}` : null;
 }
 
 export function ArchivedThreadsPanel() {
@@ -288,9 +295,7 @@ export function ArchivedThreadsPanel() {
         subtitle={
           <>
             {hasMultipleEnvironments ? `${thread.environmentLabel} · ` : null}
-            <T>
-              Archived <RelativeTime timestamp={thread.archivedAt ?? thread.createdAt} />
-            </T>
+            <ArchivedAt timestamp={thread.archivedAt ?? thread.createdAt} />
           </>
         }
       >
