@@ -3,7 +3,7 @@ import {
   MoonIcon,
   PaintbrushIcon,
   PenLineIcon,
-  PlusIcon,
+  DownloadIcon,
   SunIcon,
   Trash2Icon,
   UploadIcon,
@@ -314,8 +314,8 @@ function ThemeLibraryCard({
               />
             )}
           </div>
-          <div className="flex items-center gap-2 px-3 pb-3 pt-2">
-            <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-3 pt-2">
+            <div className="min-w-0 grow basis-20">
               <div className="flex items-center gap-1.5">
                 <button
                   aria-label={
@@ -340,7 +340,7 @@ function ThemeLibraryCard({
               </div>
             </div>
             {onEdit || onDuplicate || onDownload || onRemove ? (
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="ms-auto flex shrink-0 items-center gap-1">
                 {onDuplicate ? (
                   <SharedTooltipTrigger
                     render={
@@ -760,7 +760,10 @@ export function ThemeLibrary({
   const renderPairGrid = () => (
     <div
       className="grid w-full gap-2"
-      style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 16rem), 1fr))" }}
+      style={{
+        gridTemplateColumns:
+          "repeat(auto-fit, minmax(max(9.5rem, min(16rem, (100% - 0.5rem) / 2)), 1fr))",
+      }}
     >
       {STANDARD_THEME_CARDS.map((standardTheme) => (
         <ThemeLibraryCard
@@ -892,8 +895,8 @@ export function ThemeLibrary({
               <T>Create theme</T>
             </Button>
             <Button size="xs" variant="outline" onClick={() => onImportOpenChange(true)}>
-              <PlusIcon />
-              <T>Add theme</T>
+              <DownloadIcon />
+              <T>Import theme…</T>
             </Button>
           </div>
         </div>
