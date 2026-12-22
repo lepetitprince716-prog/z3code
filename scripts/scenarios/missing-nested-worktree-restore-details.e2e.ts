@@ -16,7 +16,7 @@ const decodeThread = Schema.decodeUnknownSync(
 test(
   "A failed worktree restore identifies the missing repository in a multi-repository thread",
   WEB,
-  async ({ t3, app, browser, screen }) => {
+  async ({ t3, app, screen }) => {
     const repositoryName = "inventory-api";
     const project = await t3.project("shop", { ".gitignore": `/${repositoryName}/\n` });
     const repository = `${project}/${repositoryName}`;
@@ -93,8 +93,8 @@ test(
     const composer = screen.getByRole("textbox");
     await composer.fill("Continue in the project");
     await composer.press("Enter");
-    const error = browser.locator('[role="alert"][data-variant="error"]');
-    await error.waitFor();
+    const error = screen.getByRole("region", "Activity", { exact: true });
+    await error.getByRole("button", "Details", { exact: true }).tap();
     await app.screenshot("nested-worktree-restore-failure");
     await expect(error).toContainText(missingCheckout);
   },
