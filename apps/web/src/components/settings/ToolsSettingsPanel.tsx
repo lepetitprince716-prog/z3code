@@ -52,15 +52,23 @@ export function ToolsSettingsPanel() {
 function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const canManage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const { scope, target } = useSettingsScope();
+  const gt = useGT();
   const project = target && scopedSettingsTargetMember(scope, target);
+  if (!canManage)
+    return (
+      <SettingsPageContainer>
+        <SettingsSection id="mcp-servers" title={gt`MCP servers`} hideTitle>
+          <SettingsEmpty
+            title={gt`This connection cannot see the tools on this workstation.`}
+            description={gt`Pair this device again with permission to manage providers.`}
+          />
+        </SettingsSection>
+      </SettingsPageContainer>
+    );
   return (
     <SettingsPageContainer>
-      {canManage ? (
-        <AgentMcpServerRows environmentId={environmentId} projectId={project?.id} />
-      ) : null}
-      {canManage && project ? (
-        <ProjectSkills environmentId={environmentId} cwd={project.workspaceRoot} />
-      ) : null}
+      <AgentMcpServerRows environmentId={environmentId} projectId={project?.id} />
+      {project ? <ProjectSkills environmentId={environmentId} cwd={project.workspaceRoot} /> : null}
     </SettingsPageContainer>
   );
 }
