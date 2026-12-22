@@ -3,7 +3,7 @@ import { AuthSettingsWriteScope } from "@t3tools/contracts";
 import { usePrimaryEnvironmentId, usePrimaryEnvironment } from "../../state/environments";
 import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 
-import { Undo2Icon } from "lucide-react";
+import { ChevronDownIcon, Undo2Icon } from "lucide-react";
 import { type ServerSettings } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
@@ -179,9 +179,16 @@ export function SettingsSearchTarget({
   );
 }
 
-// Settings pickers reuse composer controls but match the selects beside them.
-export const SETTINGS_PICKER_TRIGGER_CLASSNAME =
-  "min-w-0 max-w-none shrink-0 border-input bg-background font-normal text-foreground hover:bg-accent dark:bg-input/32";
+/** Settings pickers reuse composer controls but look like the selects beside them. */
+export const SETTINGS_PICKER_TRIGGER = {
+  triggerClassName:
+    "h-auto min-h-9 w-40 min-w-0 max-w-none shrink-0 justify-between rounded-lg border-input not-dark:bg-background px-[calc(--spacing(2.5)-1px)] text-sm font-normal text-foreground hover:bg-accent sm:min-h-7 sm:w-48 text-start sm:max-w-none [&_[data-composer-control-label]]:min-w-0 [&_[data-composer-control-label]]:grow [&_[data-composer-control-label]]:truncate",
+  triggerSuffix: (
+    <span className="ms-auto -me-0.5">
+      <ChevronDownIcon aria-hidden className="size-3.5 text-icon-muted" />
+    </span>
+  ),
+};
 
 export function SettingsSection({
   title,

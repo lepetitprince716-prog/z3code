@@ -146,7 +146,7 @@ import {
   SettingsPageContainer,
   SettingsSearchTarget,
   SettingsSection,
-  SETTINGS_PICKER_TRIGGER_CLASSNAME,
+  SETTINGS_PICKER_TRIGGER,
 } from "./settingsLayout";
 import { SettingsEmpty } from "./SettingsEmpty";
 import { WorkstationAwayRow } from "./SettingsOfflineNotice";
@@ -2189,7 +2189,7 @@ function ScheduledTaskEditorForm({
                 instanceEntries={instanceEntries}
                 modelOptionsByInstance={modelOptionsByInstance}
                 isComposerOwned={false}
-                triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                {...SETTINGS_PICKER_TRIGGER}
                 onInstanceModelChange={(instanceId, model) => {
                   if (instanceId === activeSelection?.instanceId && model === activeSelection.model)
                     return;
@@ -2208,7 +2208,7 @@ function ScheduledTaskEditorForm({
                   allowPromptInjectedEffort={false}
                   includePlanAgent={selectsPlanAgent(activeSelection.options)}
                   disabled={saving || !connected}
-                  triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                  {...SETTINGS_PICKER_TRIGGER}
                   onModelOptionsChange={(options) =>
                     setDraft((current) => ({
                       ...current,
