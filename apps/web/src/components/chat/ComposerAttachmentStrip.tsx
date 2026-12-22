@@ -149,7 +149,6 @@ export function ComposerAttachmentMediaRow({
         return (
           <div
             key={image.id}
-            data-chat-composer-expanded-image="true"
             className={cn(
               "group/attachment shrink-0 snap-start bg-background",
               source?.kind === "snap-shot"

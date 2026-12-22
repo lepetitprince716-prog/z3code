@@ -481,8 +481,15 @@
 
     &[data-starting-style],
     &[data-ending-style] {
+      opacity: 1;
       scale: none;
-      translate: 0 1rem;
+      translate: 0 100%;
+    }
+
+    @starting-style {
+      opacity: 1;
+      scale: none;
+      translate: 0 100%;
     }
   }
 }

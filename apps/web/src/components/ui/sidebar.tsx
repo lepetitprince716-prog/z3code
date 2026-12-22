@@ -19,7 +19,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { useResizeDrag } from "~/hooks/useResizeDrag";
 import { PHONE_LAYOUT_QUERY, useMediaQuery } from "~/hooks/useMediaQuery";
-import { useClientSettings } from "~/hooks/useSettings";
+import { usePanelAnimationSettings } from "~/panelAnimations";
 import {
   getLocalStorageItem,
   setLocalStorageItem,
@@ -39,8 +39,6 @@ type SidebarContextProps = {
   open: boolean;
   setOpen: (open: boolean) => void;
   openMobile: boolean;
-  mobileSheetMounted: boolean;
-  setMobileSheetMounted: (mounted: boolean) => void;
   setOpenMobile: (open: boolean) => void;
   isMobile: boolean;
   toggleSidebar: () => void;
@@ -113,12 +111,6 @@ function useSidebarMobile() {
 function useSidebarVisibility() {
   const { isMobile, open, openMobile } = useSidebar();
   return isMobile ? openMobile : open;
-}
-
-/** Whether the mobile sidebar sheet covers the page; false outside a SidebarProvider. */
-function useMobileSidebarSheetMounted() {
-  const context = React.use(SidebarContext);
-  return context !== null && context.isMobile && context.mobileSheetMounted;
 }
 
 // Read outside React when a shortcut fires.
@@ -227,23 +219,12 @@ function SidebarProvider({
     store.getSnapshot,
     store.getSnapshot,
   );
-  const [mobileSheetMounted, setMobileSheetMounted] = React.useState(false);
-  if (openMobile && !mobileSheetMounted) {
-    setMobileSheetMounted(true);
-  }
-  // Widening mid-close unmounts the sheet before its close completes.
-  if (!isMobile && !openMobile && mobileSheetMounted) {
-    setMobileSheetMounted(false);
-  }
-
   const state = resolveSidebarState({ isMobile, open, openMobile });
 
   const contextValue: SidebarContextProps = {
     isMobile,
     open,
     openMobile,
-    mobileSheetMounted,
-    setMobileSheetMounted,
     setOpen: store.setOpen,
     setOpenMobile: store.setOpenMobile,
     state,
@@ -315,15 +296,11 @@ function Sidebar({
   collapsible?: "offcanvas" | "icon" | "none";
   resizable?: boolean | SidebarResizableOptions;
 }) {
-  const { isMobile, state, openMobile, setOpenMobile, setMobileSheetMounted } = useSidebar();
+  const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
   const gt = useGT();
-  // Not usePanelAnimationSettings: its navigation suppression would snap the sheet shut mid-exit when an item navigates.
-  const panelAnimationDurationMs = useClientSettings(
-    (settings) => settings.panelAnimationDurationMs,
-  );
+  const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
+    usePanelAnimationSettings();
   const sheetRef = React.useRef<HTMLDivElement>(null);
-  const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
-  const panelAnimationsActive = panelAnimationDurationMs > 0 && !prefersReducedMotion;
   const offcanvasCollapsed = !isMobile && collapsible === "offcanvas" && state === "collapsed";
 
   const resolvedResizable = resolveSidebarResizable({ collapsible, isMobile, resizable });
@@ -349,20 +326,15 @@ function Sidebar({
   if (isMobile) {
     return (
       <SidebarInstanceContext value={instanceContextValue}>
-        <Sheet
-          onOpenChange={setOpenMobile}
-          onOpenChangeComplete={(open) => {
-            if (!open) setMobileSheetMounted(false);
-          }}
-          open={openMobile}
-        >
+        <Sheet onOpenChange={setOpenMobile} open={openMobile}>
           {/* Children stay mounted while closed so their window shortcuts, like thread jumps, keep working. */}
           <SheetPopup
             keepMounted
+            coversTitlebar
             ref={sheetRef}
             // The sheet itself: focus on its first button would ring it on every open.
             initialFocus={sheetRef}
-            {...(panelAnimationsActive ? {} : { transitionDurationMs: 0 })}
+            transitionDurationMs={panelAnimationsActive ? panelAnimationDurationMs : 0}
             className={cn(
               "w-full max-w-none border-0 bg-sidebar p-0 text-sidebar-foreground outline-none",
               className,
@@ -1039,7 +1011,6 @@ export {
   SidebarProvider,
   SidebarRail,
   SidebarTrigger,
-  useMobileSidebarSheetMounted,
   useSidebar,
   useSidebarMobile,
   useSidebarVisibility,

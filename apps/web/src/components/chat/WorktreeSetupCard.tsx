@@ -320,7 +320,16 @@ export function WorktreeSetupCard({
       (setupStage.status === "running" && setupStage.tail.length > 0));
 
   return (
-    <section aria-label={gt`Worktree setup`} data-worktree-setup-phase={snapshot.phase}>
+    <section
+      aria-label={gt`Worktree setup`}
+      data-worktree-setup-phase={snapshot.phase}
+      className={cn(
+        // Most setups are over at once; their steps would only flash by.
+        running &&
+          !embedded &&
+          "transition-opacity delay-400 duration-160 ease-out starting:opacity-0 motion-reduce:transition-none",
+      )}
+    >
       {showHeader ? <SetupHeaderRow snapshot={snapshot} /> : null}
       {collapsed ? (
         <CollapsedSummaryRow snapshot={snapshot} />

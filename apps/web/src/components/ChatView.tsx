@@ -3888,7 +3888,6 @@ export default function ChatView(props: ChatViewProps) {
                               terminalOpen={Boolean(terminalUiState.terminalOpen)}
                               gitCwd={gitCwd}
                               onOpenThread={onOpenRelatedThreadStable}
-                              onComposerOverlayHeightChange={publishComposerOverlayHeightStable}
                               permissionsShownInStrip={showComposerContextStrip && !isServerThread}
                               promptRef={promptRef}
                               composerImagesRef={composerImagesRef}
