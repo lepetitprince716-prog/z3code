@@ -755,9 +755,10 @@ export const EMPTY_EARLIER_HISTORY_CONTINUATION_BUDGET: EarlierHistoryContinuati
 };
 
 /**
- * Advances the per-click continuation budget with `page`, which arrived as `pageBytes`, and returns the next budget when
- * "Load earlier" should fetch another page to reach the preceding user message (or, when none
- * exists earlier, a human steer, agent turn or notification boundary), or `null` when it should stop.
+ * Advances the per-click continuation budget with `page`, which arrived as `pageBytes`, and returns
+ * the next budget when "Load earlier" should fetch another page to reach the preceding user message
+ * (or, when none exists earlier, a human steer, agent turn or notification boundary), or `null` when
+ * it should stop.
  */
 export function nextEarlierHistoryContinuationBudget(
   page: Pick<
