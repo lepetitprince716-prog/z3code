@@ -109,6 +109,7 @@ import { TimelineEvent } from "./TimelineEvent";
 
 import { forwardWheelToTimeline } from "./timelineMinimapWheel";
 import { TimelineMinimap } from "./TimelineMinimap";
+import { TurnFoldMotion } from "./TurnFoldMotion";
 import {
   type TimelineRowSharedState,
   type TimelineRunInput,
@@ -1669,6 +1670,11 @@ const ConversationTimeline = memo(function ConversationTimeline({
               )}
               ListHeaderComponent={listHeader}
               ListFooterComponent={timelineListFooter}
+            />
+            <TurnFoldMotion
+              listRef={listRef}
+              isWorking={isWorking}
+              disabled={prefersReducedMotion}
             />
             <TimelineMinimap
               items={minimapItems}
