@@ -2380,6 +2380,14 @@ it("renders lone in-progress tools on settled failed turns in WorkGroupSection",
   // The provider's own reason is in the row; only one that two lines cannot hold opens.
   await expect.element(screen.getByText("The provider stopped this turn.")).toBeVisible();
   expect(screen.buttons(/^Details/)).toHaveLength(0);
+  const middle = (element: Element) => {
+    const { top, bottom } = element.getBoundingClientRect();
+    return (top + bottom) / 2;
+  };
+  const failure = screen.container.querySelector('[data-v2-item-type="error"]')!;
+  const failedAt = failure.querySelector(".tabular-nums")!;
+  const title = screen.getByText("The provider returned an error").element();
+  expect(Math.abs(middle(failedAt) - middle(title))).toBeLessThan(3);
   await click(screen.button(/^Retry/));
   expect(onRetryRun).toHaveBeenCalledWith(foldedRunId);
   expect(screen.container.querySelector('[data-work-entry-id="cmd-before-error"]')).toBeNull();

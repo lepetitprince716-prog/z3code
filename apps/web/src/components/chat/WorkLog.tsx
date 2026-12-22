@@ -95,7 +95,7 @@ function WorkLogLine({
       {...lineProps}
       className={cn(
         "flex min-h-6 min-w-0 gap-2 text-sm leading-relaxed select-none [&_*]:select-none",
-        wrapLabel ? "items-start" : "items-center",
+        wrapLabel ? "items-baseline" : "items-center",
         lineProps.role === "button" && focusRingClassName,
       )}
     >
