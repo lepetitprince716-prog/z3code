@@ -642,7 +642,10 @@ interface ComposerDraftStoreState {
     options?: {
       instanceId?: ProviderInstanceId | null | undefined;
       model?: string | null | undefined;
+      /** The next new thread starts with these too. */
       persistSticky?: boolean;
+      /** Picking this model again, in any thread, brings these back. Implied by `persistSticky`. */
+      rememberForModel?: boolean;
     },
   ) => void;
   setRuntimeMode: (
@@ -3384,7 +3387,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             let nextStickyMap = state.stickyModelSelectionByProvider;
             let nextOptionsByModel = state.stickyOptionsByModelByProvider;
             let nextStickyActiveProvider = state.stickyActiveProvider;
-            if (options?.persistSticky === true) {
+            if (options?.persistSticky === true || options?.rememberForModel === true) {
               nextStickyMap = { ...state.stickyModelSelectionByProvider };
               const stickyBase =
                 nextStickyMap[instanceKey] ??
@@ -3393,7 +3396,8 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               const rememberedModel = normalizeCustomModelSlug(options?.model) ?? stickyBase.model;
               // Traits for another shown model belong in per-model memory only;
               // the sticky selection keeps its own model's traits.
-              const appliesToSticky = rememberedModel === stickyBase.model;
+              const appliesToSticky =
+                options.persistSticky === true && rememberedModel === stickyBase.model;
               if (providerOpts) {
                 if (appliesToSticky) {
                   nextStickyMap[instanceKey] = createModelSelection(
@@ -3423,9 +3427,11 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
                   [instanceKey]: rememberedByModel,
                 };
               }
-              nextStickyActiveProvider = options.instanceId
-                ? instanceKey
-                : (base.activeProvider ?? instanceKey);
+              if (options.persistSticky === true) {
+                nextStickyActiveProvider = options.instanceId
+                  ? instanceKey
+                  : (base.activeProvider ?? instanceKey);
+              }
             }
 
             const { modelSelectionExplicit: _previousExplicit, ...restBase } = base;
@@ -3444,13 +3450,9 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
 
             return {
               draftsByThreadKey: nextDraftsByThreadKey,
-              ...(options?.persistSticky === true
-                ? {
-                    stickyModelSelectionByProvider: nextStickyMap,
-                    stickyOptionsByModelByProvider: nextOptionsByModel,
-                    stickyActiveProvider: nextStickyActiveProvider,
-                  }
-                : {}),
+              stickyModelSelectionByProvider: nextStickyMap,
+              stickyOptionsByModelByProvider: nextOptionsByModel,
+              stickyActiveProvider: nextStickyActiveProvider,
             };
           });
         },
