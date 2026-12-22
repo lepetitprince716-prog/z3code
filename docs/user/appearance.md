@@ -10,6 +10,8 @@ Customize z3code's theme, light/dark appearance, math rendering, motion, and cus
 
 z3code comes with six themes: z3code, Rose, Grove, Ocean, Ember and Iris. Each has a light and a dark version. The colors for "waiting for you", success and information adjust to the theme you choose, so they stay readable on any background.
 
+The same goes for quiet text such as times and descriptions: where a theme's color would be too faint on one of its surfaces, z3code shows it slightly lighter or darker. The saved theme keeps the color you chose.
+
 ## Composer context
 
 Git-backed projects show branch and worktree controls below the composer before the first message. Turn on **Settings → Appearance → Composer context** to keep those controls visible after the thread starts.

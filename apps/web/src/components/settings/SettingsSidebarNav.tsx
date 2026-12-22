@@ -256,6 +256,7 @@ export function SettingsSidebarNav({
     <nav
       {...navArea}
       role="navigation"
+      data-sidebar-palette=""
       className={cn(
         "flex w-56 shrink-0 flex-col bg-sidebar text-sidebar-foreground outline-none max-md:w-full",
         className,

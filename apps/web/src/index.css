@@ -1142,8 +1142,8 @@
 /* Theme files are expressed in app color roles and mapped to the existing
    semantic surface tokens here. Keep this block after the sidebar-version
    compatibility overrides so both navigation implementations receive the
-   same palette. Attention, success and info are solved from the theme's surfaces
-   rather than named by it. Provider and channel identity colors stay independent. */
+   same palette. Attention, success, info and the diff counts are solved from the
+   theme's surfaces rather than named by it. Provider and channel identity colors stay independent. */
 /* The non-empty marker adds enough specificity to outrank the generated root
    dark variant without reintroducing raw `.dark` selectors. */
 html[data-theme-id]:not([data-theme-id=""]) {
@@ -1185,7 +1185,7 @@ html[data-theme-id]:not([data-theme-id=""]) {
   --error-foreground: var(--app-theme-error-foreground);
   --tool-error-icon: var(--error-foreground);
   --error-surface: var(--app-theme-error-surface);
-  --destructive: var(--error);
+  --destructive: var(--error-foreground);
   --destructive-foreground: var(--error-foreground);
   --warning: var(--app-theme-warning);
   --warning-foreground: var(--app-theme-warning-foreground);
@@ -1358,10 +1358,6 @@ html[data-theme-id] :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblo
   background-color: transparent;
 }
 
-html[data-theme-id] :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock-header {
-  color: color-mix(in srgb, var(--code-foreground) 72%, transparent);
-}
-
 /* Rose renders inline code with its translucent secondary surface flattened over
    the light chat canvas. The raw muted and secondary tokens are substantially
    darker than those visible pixels. */
@@ -1374,7 +1370,7 @@ html[data-theme-id="t3-chat"] {
   }
 }
 
-html[data-theme-id] [data-app-sidebar] {
+html[data-theme-id] :is([data-app-sidebar], [data-sidebar-palette]) {
   --background: var(--app-theme-canvas);
   --foreground: var(--app-theme-text);
   --card: var(--app-theme-surface);
@@ -1382,8 +1378,18 @@ html[data-theme-id] [data-app-sidebar] {
   --accent: var(--app-theme-accent-surface);
   --accent-foreground: var(--app-theme-accent-surface-foreground);
   --muted: var(--app-theme-muted);
-  --muted-foreground: var(--app-theme-muted-foreground);
-  --secondary-label: var(--app-theme-secondary-label);
+  --muted-foreground: var(--app-theme-sidebar-muted-foreground);
+  --secondary-label: var(--app-theme-sidebar-secondary-label);
+  --icon-muted: var(--app-theme-sidebar-icon-muted);
+  --placeholder: var(--app-theme-sidebar-placeholder);
+  --ring: var(--app-theme-sidebar-focus);
+  --error: var(--app-theme-sidebar-error);
+  --error-foreground: var(--app-theme-sidebar-error-foreground);
+  --tool-error-icon: var(--error-foreground);
+  --destructive: var(--error-foreground);
+  --destructive-foreground: var(--error-foreground);
+  --warning: var(--app-theme-sidebar-warning);
+  --warning-foreground: var(--app-theme-sidebar-warning-foreground);
   --border: var(--app-theme-border);
   --input: var(--app-theme-input);
   --sidebar: var(--app-theme-sidebar);
@@ -1419,7 +1425,8 @@ html[data-theme-id="t3-chat"] [data-app-sidebar] {
 
 /* Recompute contrast wherever a subtree owns its own semantic color palette. */
 :root,
-[data-app-sidebar] {
+[data-app-sidebar],
+[data-sidebar-palette] {
   --contrast-toolbar-foreground: color-mix(
     in oklab,
     color-mix(
@@ -2095,7 +2102,7 @@ code,
 }
 
 :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock-header {
-  color: var(--muted-foreground);
+  color: var(--contrast-muted-foreground);
 }
 
 @property --code-end-fade {
@@ -2279,8 +2286,14 @@ code,
     var(--color-red-500),
     color-mix(in srgb, var(--color-red-500) 90%, var(--color-white))
   );
-  --diff-addition-foreground: light-dark(var(--color-emerald-700), var(--color-emerald-400));
-  --diff-deletion-foreground: light-dark(var(--color-red-700), var(--color-red-400));
+  --diff-addition-foreground: var(
+    --app-theme-diff-addition-foreground,
+    light-dark(var(--color-emerald-700), var(--color-emerald-400))
+  );
+  --diff-deletion-foreground: var(
+    --app-theme-diff-deletion-foreground,
+    light-dark(var(--color-red-700), var(--color-red-400))
+  );
 }
 
 /* Chat width setting. Comfortable keeps the default --chat-content-max-width,
@@ -2296,8 +2309,14 @@ code,
 :root[data-diff-color-scheme="blue-orange"] {
   --diff-addition: light-dark(var(--color-blue-600), var(--color-blue-400));
   --diff-deletion: light-dark(var(--color-orange-600), var(--color-orange-400));
-  --diff-addition-foreground: var(--diff-addition);
-  --diff-deletion-foreground: var(--diff-deletion);
+  --diff-addition-foreground: var(
+    --app-theme-diff-addition-alternate-foreground,
+    light-dark(var(--color-blue-700), var(--color-blue-400))
+  );
+  --diff-deletion-foreground: var(
+    --app-theme-diff-deletion-alternate-foreground,
+    light-dark(var(--color-orange-700), var(--color-orange-400))
+  );
 }
 
 .diff-render-surface diffs-container {

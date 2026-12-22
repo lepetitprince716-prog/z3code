@@ -34,9 +34,14 @@ colors, because the theme editor, the previews and the server need them without 
 `index.html` holds the few the page paints before the stylesheet loads. `themePalette.test.ts` and
 `themeBoot.test.ts` fail when a copy drifts.
 
-- Attention, success and info are not theme roles. `themeSignalVariables` derives them from each
-  theme's background, once for the page and once for the sidebar, so a theme can't make "waiting for
-  you" unreadable or the same color as its accent. Use `attention` only for what waits for the user.
+- `themeDerivedVariables` solves colors from each theme's own surfaces, once for the page and once
+  for the sidebar. Attention, success and info are not theme roles, so a theme can't make "waiting for
+  you" unreadable or the same color as its accent. Quiet text, status colors and the focus ring are
+  roles, and move in lightness only where they would miss WCAG AA. The three levels of text stay apart,
+  and the saved theme keeps the value its author wrote. Use `attention` only for what waits for the
+  user.
+- A block painted in sidebar colors outside the sidebar, such as the settings navigation, carries
+  `data-sidebar-palette`, so its text is solved against those colors.
 - A gray accent leaves actions in ink. A colored accent colors them.
 - A panel gives or takes its room in one commit, so the conversation is laid out once and its text
   wraps once. [`PanelGlide`](../../apps/web/src/components/chat/PanelGlide.tsx) then moves what the

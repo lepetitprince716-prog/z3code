@@ -1,4 +1,4 @@
-import { THEME_COLOR_ROLES, getThemeColorVariable, type ThemeColorRole } from "../../themePalette";
+import { THEME_COLOR_ROLES, getThemeColorVariables, type ThemeColorRole } from "../../themePalette";
 
 export type ThemePaintKind = "background" | "border" | "foreground";
 
@@ -312,9 +312,8 @@ function withThemeTokenProbeSession<Result>(run: () => Result): Result {
   }
 }
 
-function applyThemeTokenProbe(role: ThemeColorRole): () => void {
+function applyThemeTokenProbe(variable: string): () => void {
   const root = document.documentElement;
-  const variable = getThemeColorVariable(role);
   const originalValue = root.style.getPropertyValue(variable);
   const originalPriority = root.style.getPropertyPriority(variable);
   const resolvedValue = originalValue.trim().toLowerCase();
@@ -334,7 +333,7 @@ function applyThemeTokenProbe(role: ThemeColorRole): () => void {
 }
 
 function applyThemeTokenProbes(roles: ReadonlyArray<ThemeColorRole>): () => void {
-  const restores = roles.map(applyThemeTokenProbe);
+  const restores = roles.flatMap(getThemeColorVariables).map(applyThemeTokenProbe);
   return () => {
     for (const restore of restores.toReversed()) restore();
   };
