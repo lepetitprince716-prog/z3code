@@ -39,6 +39,7 @@ import {
 } from "../../hooks/useSettings";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { ensureLocalApi } from "../../localApi";
+import { resolveProviderLoginCommand } from "../../onboarding/providerReadiness.logic";
 import { resolveAppModelSelectionState } from "../../modelSelection";
 import { type EnvironmentPresentation } from "../../state/environments";
 import {
@@ -240,6 +241,10 @@ export function EnvironmentProviderSettings({
   const supportsProjectProviderOverrides = useAtomValue(
     serverEnvironment.configValueAtom(environmentId),
     (config) => config?.environment.capabilities.projectProviderInstanceOverrides === true,
+  );
+  const platform = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config?.environment.platform,
   );
   const refreshServerProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     reportFailure: false,
@@ -544,10 +549,20 @@ export function EnvironmentProviderSettings({
     />
   );
 
+  const readOnlyNotice = (
+    <p className="px-3 py-2 text-xs text-muted-foreground">
+      {gt`You can look at the providers on ${{ environment: environmentLabel }} but not change them.`}
+    </p>
+  );
   const representativeProjectId = projectIds[0];
   const renderProviderInstance = (row: InstanceRow, mode: "list" | "editor") => {
     const showProjectOverride =
       representativeProjectId !== undefined && supportsProjectProviderOverrides;
+    const liveProvider = serverProviders.find((entry) => entry.instanceId === row.instanceId);
+    const signInCommand =
+      mode === "editor" && liveProvider && platform
+        ? resolveProviderLoginCommand(liveProvider, settings, platform.os)
+        : null;
     return (
       <ProviderInstanceRow
         key={row.instanceId}
@@ -560,7 +575,7 @@ export function EnvironmentProviderSettings({
         mode={mode}
         readOnly={readOnly}
         canWriteSettings={canWriteSettings}
-        liveProvider={serverProviders.find((candidate) => candidate.instanceId === row.instanceId)}
+        liveProvider={liveProvider}
         showProjectOverride={showProjectOverride}
         projectOverrideValue={
           showProjectOverride
@@ -582,6 +597,8 @@ export function EnvironmentProviderSettings({
         favorites={favorites}
         actions={actions}
         headerActions={refreshButton}
+        readOnlyNotice={readOnlyNotice}
+        signInCommand={signInCommand}
       />
     );
   };
@@ -620,11 +637,7 @@ export function EnvironmentProviderSettings({
       }
     >
       <SettingsSection {...searchableSetting("providers")} hideTitle>
-        {readOnly ? (
-          <p className="px-3 py-2 text-xs text-muted-foreground">
-            {gt`You can look at the providers on ${{ environment: environmentLabel }} but not change them.`}
-          </p>
-        ) : null}
+        {readOnly ? readOnlyNotice : null}
         {rows.map((row) => renderProviderInstance(row, "list"))}
       </SettingsSection>
 
@@ -698,6 +711,8 @@ function ProviderInstanceRow({
   favorites,
   actions,
   headerActions,
+  readOnlyNotice,
+  signInCommand,
 }: {
   readonly environmentId: EnvironmentId;
   readonly instanceId: ProviderInstanceId;
@@ -718,6 +733,8 @@ function ProviderInstanceRow({
   readonly favorites: UnifiedSettings["favorites"];
   readonly actions: ProviderInstanceRowActions;
   readonly headerActions: ReactNode;
+  readonly readOnlyNotice: ReactNode;
+  readonly signInCommand: string | null;
 }) {
   const allProjects = useProjects();
   const acpProjects =
@@ -753,13 +770,8 @@ function ProviderInstanceRow({
       onOpen={mode === "list" ? () => actions.openInstance(instanceId) : undefined}
       readOnly={readOnly}
       canWriteSettings={canWriteSettings}
-      signInCommand={
-        driver === "claudeAgent"
-          ? "claude auth login"
-          : driver === "codex"
-            ? "codex login"
-            : undefined
-      }
+      readOnlyNotice={readOnlyNotice}
+      signInCommand={signInCommand}
       onBack={actions.leaveInstance}
       onUpdate={(next) => actions.updateInstance(instanceId, instance, next)}
       onDelete={

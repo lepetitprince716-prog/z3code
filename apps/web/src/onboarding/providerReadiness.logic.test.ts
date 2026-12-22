@@ -6,10 +6,7 @@ import {
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  getOnboardingProviderState,
-  resolveOnboardingProviderLoginCommand,
-} from "./providerReadiness.logic";
+import { getOnboardingProviderState, resolveProviderLoginCommand } from "./providerReadiness.logic";
 
 const readyCodex: ServerProvider = {
   instanceId: ProviderInstanceId.make("codex"),
@@ -65,10 +62,10 @@ describe("getOnboardingProviderState", () => {
   });
 });
 
-describe("resolveOnboardingProviderLoginCommand", () => {
+describe("resolveProviderLoginCommand", () => {
   it("quotes a Codex path with spaces for PowerShell", () => {
     expect(
-      resolveOnboardingProviderLoginCommand(
+      resolveProviderLoginCommand(
         readyCodex,
         {
           ...DEFAULT_SERVER_SETTINGS,

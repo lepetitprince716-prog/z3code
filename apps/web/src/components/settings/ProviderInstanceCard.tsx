@@ -202,7 +202,7 @@ export function ProviderEnvironmentSection(props: {
     const published: ProviderInstanceEnvironmentVariable[] = [];
     for (const row of nextRows) {
       const name = row.name.trim();
-      if (!ENVIRONMENT_VARIABLE_NAME_PATTERN.test(name)) continue;
+      if (isCredentialVariable(name) || !ENVIRONMENT_VARIABLE_NAME_PATTERN.test(name)) continue;
       const { id: _id, ...rest } = row;
       published.push({ ...rest, name });
     }
@@ -415,12 +415,14 @@ interface ProviderInstanceCardProps {
   /** Buttons for the page header, in editor mode. */
   readonly headerActions?: ReactNode;
   readonly readOnly?: boolean | undefined;
+  /** Says why nothing on the page can be changed. */
+  readonly readOnlyNotice?: ReactNode;
   readonly canWriteSettings?: boolean;
   readonly onUpdate: (nextInstance: ProviderInstanceConfig) => Promise<boolean>;
   readonly onDelete?: (() => void) | undefined;
   readonly onReset?: (() => void) | undefined;
   /** How to sign in from a terminal, for providers whose CLI has a command for it. */
-  readonly signInCommand?: string | undefined;
+  readonly signInCommand?: string | null;
   readonly hiddenModels: ReadonlyArray<string>;
   readonly favoriteModels: ReadonlyArray<string>;
   readonly modelOrder: ReadonlyArray<string>;
@@ -484,6 +486,7 @@ export function ProviderInstanceCard({
   onBack,
   headerActions,
   readOnly = false,
+  readOnlyNotice,
   canWriteSettings = true,
   onUpdate,
   onDelete,
@@ -618,6 +621,35 @@ export function ProviderInstanceCard({
           ? gt`Limited support`
           : null;
 
+  const enableControl = (
+    <>
+      {projectOverride?.value !== undefined ? (
+        <>
+          <ProjectOverrideInheritance
+            projectEnabled={projectOverride.value}
+            deviceEnabled={resolveProviderInstanceEnabled(instance)}
+          />
+          <SettingResetButton
+            ariaLabel={gt`Reset ${{ provider: displayName }} enablement to default`}
+            tooltip={gt`Reset to the workstation setting`}
+            disabled={readOnly || !canWriteSettings}
+            onClick={projectOverride.onReset}
+          />
+        </>
+      ) : null}
+      <Switch
+        checked={enabled}
+        disabled={
+          instance.driver === "grok" ||
+          readOnly ||
+          (projectOverride !== undefined && !canWriteSettings)
+        }
+        onCheckedChange={(checked) => updateEnabled(Boolean(checked))}
+        aria-label={gt`Enable ${{ provider: displayName }}`}
+      />
+    </>
+  );
+
   if (mode === "list") {
     return (
       <SettingsListRow
@@ -635,30 +667,7 @@ export function ProviderInstanceCard({
         }
         onOpen={onOpen}
       >
-        {projectOverride?.value !== undefined ? (
-          <>
-            <ProjectOverrideInheritance
-              projectEnabled={projectOverride.value}
-              deviceEnabled={resolveProviderInstanceEnabled(instance)}
-            />
-            <SettingResetButton
-              ariaLabel={gt`Reset ${{ provider: displayName }} enablement to default`}
-              tooltip={gt`Reset to the workstation setting`}
-              disabled={readOnly || !canWriteSettings}
-              onClick={projectOverride.onReset}
-            />
-          </>
-        ) : null}
-        <Switch
-          checked={enabled}
-          disabled={
-            instance.driver === "grok" ||
-            readOnly ||
-            (projectOverride !== undefined && !canWriteSettings)
-          }
-          onCheckedChange={(checked) => updateEnabled(Boolean(checked))}
-          aria-label={gt`Enable ${{ provider: displayName }}`}
-        />
+        {enableControl}
       </SettingsListRow>
     );
   }
@@ -666,9 +675,14 @@ export function ProviderInstanceCard({
   const serverMessage = enabled ? liveProvider?.message : undefined;
   const serverText =
     liveProvider?.message == null ? undefined : providerStatusText(liveProvider.message, m);
+  const needsSignIn =
+    enabled && liveProvider?.installed === true && liveProvider.auth.status === "unauthenticated";
   const loginCommand =
     (instance.driver === "antigravity" ? signInCommandOf(serverMessage ?? null) : null) ??
-    (isAuthenticated ? null : signInCommand);
+    (needsSignIn ? signInCommand : null);
+  // A second account signs in with a home of its own, and only the server's message names it.
+  const signInNeedsHome =
+    needsSignIn && /CODEX_HOME|CLAUDE_CONFIG_DIR/.test(liveProvider.message ?? "");
   const readOnlySection = {
     inert: readOnly,
     "aria-disabled": readOnly || undefined,
@@ -687,6 +701,7 @@ export function ProviderInstanceCard({
       actions={headerActions}
     >
       <SettingsSection title={gt`Status`} hideTitle>
+        {readOnly ? readOnlyNotice : null}
         <SettingsRow
           title={
             <span className="flex min-w-0 items-center gap-1.5">
@@ -705,16 +720,21 @@ export function ProviderInstanceCard({
             </>
           }
           control={
-            versionLabel ? (
-              <code className="text-xs text-muted-foreground">{versionLabel}</code>
-            ) : null
+            <>
+              {versionLabel ? (
+                <code className="text-xs text-muted-foreground">{versionLabel}</code>
+              ) : null}
+              {enableControl}
+            </>
           }
         >
-          {enabled && serverText ? (
+          {enabled && serverText && !signInNeedsHome ? (
             <SettingsFoldedText summary={gt`Details`}>{serverText}</SettingsFoldedText>
           ) : null}
         </SettingsRow>
-        {loginCommand ? (
+        {signInNeedsHome ? (
+          <SettingsRow title={gt`Sign in`} description={serverText} />
+        ) : loginCommand ? (
           <SettingsRow
             title={gt`Sign in`}
             description={gt`Run this in a terminal on this workstation.`}
