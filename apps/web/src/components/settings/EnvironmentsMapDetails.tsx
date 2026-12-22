@@ -38,6 +38,7 @@ import {
   linkTroubleRank,
 } from "./environmentsMap.logic";
 import { peerLinkStatusText, useForgetPeerLink } from "./LinkedEnvironmentsSettings";
+import { useConnectionDiagnosis } from "./ConnectionDiagnosisDetails";
 import { savedBackendStatus } from "./SavedEnvironmentRows";
 
 type GT = ReturnType<typeof useGT>;
@@ -594,6 +595,8 @@ function Reconnect({ environment }: { readonly environment: EnvironmentPresentat
   const m = useMessages();
   const retryNow = useAtomCommand(environmentCatalog.retryNow);
   const { phase } = environment.connection;
+  // The row above says what failed and has its own Retry now.
+  if (useConnectionDiagnosis(environment).diagnosis !== null) return null;
   if (!environment.entry.enabled || phase === "connected" || phase === "unsupported") return null;
   return (
     <div className="flex flex-wrap items-center gap-2">
