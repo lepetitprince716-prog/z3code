@@ -7,13 +7,21 @@ import { useState } from "react";
 import { expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
+import "~/index.css";
 import { act, render } from "../../../test/render";
+import { ComposerEffortColumn } from "./ComposerModelEffort";
 import { deriveProviderInstanceEntries } from "../../providerInstances";
 import { ProviderModelPicker } from "./ProviderModelPicker";
 
 const instanceId = ProviderInstanceId.make("codex");
 
-function Picker({ keybindings = [] }: { keybindings?: ResolvedKeybindingsConfig }) {
+function Picker({
+  keybindings = [],
+  docked,
+}: {
+  keybindings?: ResolvedKeybindingsConfig;
+  docked?: boolean;
+}) {
   const [model, setModel] = useState("original");
   return (
     <>
@@ -51,11 +59,37 @@ function Picker({ keybindings = [] }: { keybindings?: ResolvedKeybindingsConfig 
           ])
         }
         triggerAriaLabel="Choose model"
+        effortColumn={docked ? <ComposerEffortColumn traits={null} /> : undefined}
         onInstanceModelChange={(_, selected) => setModel(selected)}
       />
     </>
   );
 }
+
+it("gives unused effort space to the list on a phone", async () => {
+  const { innerWidth, innerHeight } = window;
+  await using _viewport = {
+    [Symbol.asyncDispose]: () => page.viewport(innerWidth, innerHeight),
+  };
+  await page.viewport(390, 844);
+  await using screen = await render(<Picker docked />);
+  const trigger = screen.getByRole("button", { name: "Choose model" });
+  await trigger.click();
+  const empty = page.getByText("No effort levels");
+  await expect.element(empty).toBeVisible();
+  const list = page
+    .getByPlaceholder("Search models...")
+    .element()
+    .closest("[data-model-picker-content]")!;
+  const effort = empty.element().closest("[data-model-picker-effort]")!;
+  expect(list.clientWidth).toBeGreaterThan(window.innerWidth * 0.8);
+  expect(list.clientWidth).toBeLessThan(window.innerWidth);
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  expect(document.body.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  expect(list.clientHeight).toBeGreaterThan(effort.clientHeight * 2);
+  await userEvent.keyboard("{Escape}");
+  await expect.element(trigger).toHaveFocus();
+});
 
 it("keeps composition keys out of model selection and dismissal", async () => {
   await using screen = await render(<Picker />);
