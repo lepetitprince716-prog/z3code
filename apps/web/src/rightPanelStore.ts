@@ -629,7 +629,6 @@ function mergeSubagentsKeys(seenKey: string | undefined, nextKey: string): strin
   return [...merged].sort().join(",");
 }
 
-// A panel that covers the conversation would hide it from someone who comes back to read it.
 const panelCoversWindow = () =>
   typeof window !== "undefined" &&
   typeof window.matchMedia === "function" &&
@@ -1064,14 +1063,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
       partialize: (state) => ({
         byThreadKey: Object.fromEntries(
           Object.entries(state.byThreadKey).flatMap(([threadKey, threadState]) =>
-            isPullRequestsPanelKey(threadKey)
-              ? []
-              : [
-                  [
-                    threadKey,
-                    panelCoversWindow() ? { ...threadState, isOpen: false } : threadState,
-                  ],
-                ],
+            isPullRequestsPanelKey(threadKey) ? [] : [[threadKey, threadState]],
           ),
         ),
         threadPanelVisibilityByThreadKey: Object.fromEntries(
@@ -1087,6 +1079,21 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
         ),
       }),
       migrate: migratePersistedRightPanelState,
+      merge: (persisted, current) => {
+        const state = { ...current, ...(persisted as Partial<RightPanelStoreState> | undefined) };
+        // Over the conversation, a panel would hide it from someone who comes back to read it.
+        return panelCoversWindow()
+          ? {
+              ...state,
+              byThreadKey: Object.fromEntries(
+                Object.entries(state.byThreadKey).map(([threadKey, threadState]) => [
+                  threadKey,
+                  { ...threadState, isOpen: false },
+                ]),
+              ),
+            }
+          : state;
+      },
       onRehydrateStorage: () => (state) => {
         for (const thread of Object.values(state?.byThreadKey ?? {})) {
           for (const surface of thread.surfaces) {

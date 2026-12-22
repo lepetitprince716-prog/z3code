@@ -78,6 +78,22 @@ describe("rightPanelStore", () => {
     ).toHaveLength(2);
   });
 
+  it("keeps the other threads' panels when one is closed in a narrow window", async () => {
+    const store = useRightPanelStore.getState();
+    const isOpen = (ref: typeof refA) =>
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref).isOpen;
+    store.openFile(refA, "src/app.ts");
+    store.openFile(refB, "src/app.ts");
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: true }) });
+    try {
+      store.close(refB);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    await reloadRightPanelStore();
+    expect([isOpen(refA), isOpen(refB)]).toEqual([true, false]);
+  });
+
   it("records single and bulk tab closes, newest first", () => {
     const store = useRightPanelStore.getState();
     store.openFile(refA, "src/app.ts");
