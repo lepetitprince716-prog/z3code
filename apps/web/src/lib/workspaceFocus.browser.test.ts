@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { emulatePhone } from "../../test/phone";
+import { fakeTimers } from "../../test/render";
 import { createWorkspaceFocusController } from "./workspaceFocus";
 
 function setup() {
@@ -135,15 +136,15 @@ describe("workspace area focus", () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(list));
   });
 
-  it("leaves the message input alone when a popup closes under a finger", async () => {
+  it("leaves the message input alone when a popup closes under a finger", () => {
     using fixture = setup();
     using _phone = emulatePhone();
     fixture.area("composer", 2);
     const picker = fixture.append('<div role="listbox"><button>Model</button></div>');
     picker.querySelector("button")!.focus();
+    using _timers = fakeTimers();
     picker.remove();
-    await new Promise(requestAnimationFrame);
-    await new Promise(requestAnimationFrame);
+    vi.advanceTimersToNextFrame();
     expect(document.activeElement).toBe(document.body);
   });
 

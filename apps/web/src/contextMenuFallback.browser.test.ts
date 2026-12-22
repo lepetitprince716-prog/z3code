@@ -1,8 +1,9 @@
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import "./index.css";
 import { emulatePhone } from "../test/phone";
+import { fakeTimers } from "../test/render";
 import {
   dismissContextMenu,
   isContextMenuOpen,
@@ -78,11 +79,12 @@ it("activates the focused action with Space or Enter", async () => {
 
 it("ignores a click from the gesture that opened the menu", async () => {
   using _fixture = setup();
+  using _timers = fakeTimers();
   const result = showContextMenuFallback(items);
   const rename = page.getByRole("menuitem", { name: "Rename" }).element() as HTMLElement;
   rename.click();
   expect(isContextMenuOpen()).toBe(true);
-  await new Promise(requestAnimationFrame);
+  vi.advanceTimersToNextFrame();
   rename.click();
   await expect(result).resolves.toBe("rename");
 });
@@ -129,7 +131,6 @@ it("takes the tap beside it on a phone", async () => {
     opened = true;
   });
   const result = showContextMenuFallback(items, { x: 80, y: 80 }, "mouse");
-  await new Promise(requestAnimationFrame);
   await page.elementLocator(document.body).click({ position: { x: 20, y: 12 } });
   await expect(result).resolves.toBeNull();
   expect(opened).toBe(false);

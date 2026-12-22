@@ -1249,9 +1249,11 @@ describe("MessagesTimeline questions just sent", () => {
     await using screen = await renderElement(timeline([]));
     await click(screen.button("Send"));
     await screen.rerender(timeline([message("Short.", { role: "assistant" }, "answer")]));
-    await vi.waitFor(() => expect(screen.text()).toContain("Short."));
     const { viewport, distanceFromEnd } = viewportOf(screen.container);
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await vi.waitFor(() => {
+      expect(screen.text()).toContain("Short.");
+      expect(distanceFromEnd()).toBeLessThanOrEqual(2);
+    });
     expect(screen.buttons("Scroll to end")).toHaveLength(0);
 
     await screen.rerender(timeline([longAnswer("answer")]));
