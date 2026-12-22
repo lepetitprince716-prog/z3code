@@ -7126,7 +7126,7 @@
   "76370e819058dcdf": "Custom (one workstation)",
   "014b5099c1c0db8f": "Background activity",
   "d13f97c11d2f322b": "Reset all",
-  "385f91374ca780ef": "New worktrees get a branch like z3code/4a1b2c3d.",
+  "96a3b42d5bb34794": ["New worktrees get a branch like ", ["branch"], "."],
   "d6f4fc131b68cf58": "Reset branch prefix to default",
   "74676ac4a7cd9524": "Branch prefix",
   "254a0df29d26ca17": "Mixed",

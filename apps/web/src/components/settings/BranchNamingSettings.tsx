@@ -1,3 +1,4 @@
+import { formatWorktreeBranchName } from "@t3tools/shared/git";
 import { useGT } from "gt-react";
 import { useRef } from "react";
 import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts";
@@ -27,7 +28,13 @@ export function BranchNamingSettings() {
       serverScoped
       settingKeys={["branchNamePrefix"]}
       {...searchableSetting("worktree-branch-naming")}
-      description={gt`New worktrees get a branch like z3code/4a1b2c3d.`}
+      description={
+        prefixMixed
+          ? undefined
+          : gt`New worktrees get a branch like ${{
+              branch: formatWorktreeBranchName("4a1b2c3d", settings.branchNamePrefix),
+            }}.`
+      }
       wide
       resetAction={
         prefixMixed || settings.branchNamePrefix !== DEFAULT_SERVER_SETTINGS.branchNamePrefix ? (
