@@ -12,7 +12,7 @@ import { memo, type ReactNode, useRef } from "react";
 import { cn } from "~/lib/utils";
 import { requestWorkspaceContentFocus } from "~/lib/workspaceFocus";
 
-import { useMediaQuery } from "~/hooks/useMediaQuery";
+import { PHONE_LAYOUT_QUERY, useMediaQuery } from "~/hooks/useMediaQuery";
 import type { ThreadPanelPresentation } from "../../rightPanelLayout";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuItemLabel, MenuPopup, MenuTrigger } from "../ui/menu";
@@ -60,7 +60,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
   onToggleRightPanel,
 }: PanelLayoutControlsProps) {
   const gt = useGT();
-  const isMobile = useMediaQuery("max-md");
+  const isMobile = useMediaQuery(PHONE_LAYOUT_QUERY);
   const closeFromPanelByPointer = useRef(false);
   if (isMobile) {
     return (
