@@ -2546,3 +2546,45 @@ code,
 .messages-timeline-scroll:focus-visible {
   outline: none;
 }
+
+/* The system's own colours replace every fill here, so a state shown by a fill alone needs an
+   outline, and anything that is only a fill (a dot, a bar, a swatch, a switch thumb) keeps its own. */
+@media (forced-colors: active) {
+  :root,
+  [data-app-sidebar],
+  [data-sidebar-palette] {
+    --background: Canvas !important;
+    --foreground: CanvasText !important;
+    --primary: Highlight !important;
+    --primary-foreground: HighlightText !important;
+  }
+
+  :is(span, div, i):empty,
+  [data-slot="radio-indicator"] {
+    forced-color-adjust: none;
+  }
+
+  :is(.group\/switch, [data-slot="checkbox"], [data-slot="radio"]):is(
+    [data-checked],
+    [data-indeterminate]
+  ) {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background-color: Highlight;
+  }
+
+  [data-highlighted],
+  [data-active-tab="true"],
+  :is([aria-selected="true"], [aria-pressed="true"]),
+  [aria-current]:not(li, [aria-current="false"]),
+  [data-active="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  /* Rings are shadows, which the system removes. */
+  :focus-visible:not([role="dialog"], [role="alertdialog"], [data-slot$="-popup"]) {
+    outline: 3px solid Highlight !important;
+    outline-offset: -3px;
+  }
+}
