@@ -551,6 +551,16 @@ describe("project settings scope", () => {
     );
   });
 
+  it("puts focus back on the project after Back from its page", async () => {
+    setup();
+    await using screen = await mountSettings({});
+    const project = page.getByRole("button", { name: /^Shared repo/ }).first();
+    await userEvent.click(project);
+    await userEvent.click(page.getByRole("button", { name: "Back" }).first());
+    await expect.element(project).toHaveFocus();
+    expect(screen.router.state.location.search).toEqual({});
+  });
+
   it("reaches each checkout on one environment and returns to all of them", async () => {
     setup();
     const [first] = state.projects;

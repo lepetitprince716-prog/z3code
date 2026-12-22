@@ -56,8 +56,7 @@ import { Spinner } from "../ui/spinner";
 import { Switch } from "../ui/switch";
 import { WizardFooter, WizardHeader, WizardPanel, WizardPopup, WizardSteps } from "../ui/wizard";
 import { useSearchableSetting } from "./settingsSearch";
-import { SETTINGS_PICKER_TRIGGER_CLASSNAME, SettingsSection } from "./settingsLayout";
-import { SettingsEmpty } from "./SettingsEmpty";
+import { SETTINGS_PICKER_TRIGGER_CLASSNAME, SettingsRow, SettingsSection } from "./settingsLayout";
 import { SettingsListRow } from "./SettingsListRow";
 
 const decodeTextGenerator = Schema.decodeUnknownOption(TextGeneratorConfig);
@@ -103,7 +102,7 @@ export function TextGeneratorsSettings({
         }
       >
         {generators.length === 0 ? (
-          <SettingsEmpty
+          <SettingsRow
             title={gt`No text generators yet`}
             description={gt`A model API can write thread titles without starting an agent.`}
           />

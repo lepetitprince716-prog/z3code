@@ -719,7 +719,7 @@ export function WorktreeCleanupSection() {
               title={gt`Delete inactive worktrees`}
               wide
               status={ruleStatus("worktreeAfterDays")}
-              description={gt`Days without activity in their threads. Branches and conversations stay.`}
+              description={gt`When their threads have been inactive for a while. Branches and conversations stay.`}
               serverScoped={!isProjectScope}
               control={
                 <RetentionControl
@@ -864,7 +864,7 @@ export function StorageCleanupSections() {
             title={gt`Delete old rotated logs`}
             wide
             status={logsStatus}
-            description={gt`Days since a log was last written. Current logs stay.`}
+            description={gt`When they have not been written for a while. Current logs stay.`}
             serverScoped
             control={
               <RetentionControl

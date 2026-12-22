@@ -9483,7 +9483,7 @@
   "e8e8e11cadd9ad16": "Delete merged subagent worktrees",
   "9bbd6abefd102b6c": "Once their commits are in the default branch.",
   "bea353d916b41c16": "Delete inactive worktrees",
-  "ba36c900a8caff80": "Days without activity in their threads. Branches and conversations stay.",
+  "3ef4d9d3ea3a71c2": "When their threads have been inactive for a while. Branches and conversations stay.",
   "7050cd507ede0fab": "Delete settled worktrees",
   "82419f92306c8b8c": "Offline workstations will not get this setting",
   "7eaaba0c181cd40f": "Days after the thread settles. 0 deletes them at the next cleanup.",
@@ -9495,7 +9495,7 @@
   "574584b1cd0a6a88": "Keep worktrees with local changes",
   "594c5908a935e365": "Logs",
   "2c7c50c2fa083703": "Delete old rotated logs",
-  "71d0a58ab611cec2": "Days since a log was last written. Current logs stay.",
+  "98e472aa00e41afc": "When they have not been written for a while. Current logs stay.",
   "3c0300c97b7abfeb": [
     {
       "i": 1,

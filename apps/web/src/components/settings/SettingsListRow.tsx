@@ -1,7 +1,31 @@
+import { useRouter } from "@tanstack/react-router";
 import { ChevronRightIcon } from "lucide-react";
-import type { ComponentPropsWithoutRef, ReactNode } from "react";
+import { type ComponentPropsWithoutRef, type ReactNode, useEffect, useRef } from "react";
 
 import { cn } from "../../lib/utils";
+
+let openedRow: { readonly key: string; readonly historyIndex: number } | null = null;
+
+/** Puts focus back on the row that led to a page of its own, once Back returns to the list. */
+function useFocusOnReturn(detailKey: string | undefined) {
+  const router = useRouter({ warn: false });
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (
+      openedRow === null ||
+      openedRow.key !== detailKey ||
+      openedRow.historyIndex !== router?.state.location.state.__TSR_index
+    )
+      return;
+    openedRow = null;
+    button.current?.focus();
+  }, [detailKey, router]);
+  const remember = () => {
+    if (detailKey !== undefined && router)
+      openedRow = { key: detailKey, historyIndex: router.state.location.state.__TSR_index };
+  };
+  return { button, remember };
+}
 
 /**
  * One item of a list: a workstation, a project, a provider, a client. With `onOpen` the whole row
@@ -17,6 +41,7 @@ export function SettingsListRow({
   onOpen,
   openLabel,
   expanded,
+  detailKey,
   children,
   className,
   ...rowProps
@@ -33,7 +58,10 @@ export function SettingsListRow({
   readonly openLabel?: string;
   /** Set when `onOpen` shows and hides `detail` instead of leading somewhere. */
   readonly expanded?: boolean;
+  /** Names the item within its page when `onOpen` leads to a page about it. */
+  readonly detailKey?: string;
 }) {
+  const { button, remember } = useFocusOnReturn(detailKey);
   return (
     <div data-slot="settings-list-row" {...rowProps} className={className}>
       <div
@@ -59,7 +87,11 @@ export function SettingsListRow({
                 type="button"
                 aria-label={openLabel}
                 aria-expanded={expanded}
-                onClick={onOpen}
+                ref={button}
+                onClick={() => {
+                  remember();
+                  onOpen();
+                }}
                 className="min-w-0 cursor-pointer truncate text-left text-sm font-medium text-foreground outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
               >
                 {title}

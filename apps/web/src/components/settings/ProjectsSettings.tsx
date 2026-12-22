@@ -82,6 +82,7 @@ function ProjectListPage() {
   const row = (project: SidebarProjectSnapshot) => (
     <SettingsListRow
       key={project.projectKey}
+      detailKey={project.projectKey}
       icon={<ProjectFavicon project={project} className="size-5" />}
       title={project.displayName}
       titleSuffix={

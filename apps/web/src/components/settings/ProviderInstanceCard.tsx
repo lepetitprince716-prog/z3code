@@ -604,6 +604,7 @@ export function ProviderInstanceCard({
   if (mode === "list") {
     return (
       <SettingsListRow
+        detailKey={instanceId}
         icon={icon}
         title={displayName}
         dimmed={!enabled}
