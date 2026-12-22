@@ -57,6 +57,8 @@ export interface LocalApi {
       items: readonly ContextMenuItem<T>[],
       position?: { x: number; y: number },
       source?: ContextMenuSource,
+      /** What the menu acts on, named where the menu covers it, as on a phone. */
+      title?: string,
     ) => Promise<T | null>;
     close: () => Promise<void>;
   };

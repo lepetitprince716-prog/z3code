@@ -293,6 +293,7 @@ export function SidebarThreadGroup(props: {
         }
         count={`${members.length}${props.outline.partial ? "+" : ""}`}
         expanded={!collapsed}
+        highlighted={menuOpen}
         action={
           <Menu
             open={menuOpen}
@@ -329,6 +330,9 @@ export function SidebarThreadGroup(props: {
                   }
                 : {})}
             >
+              <p dir="auto" className="truncate px-2 pt-2 pb-1 font-medium text-sm sm:hidden">
+                {group.name}
+              </p>
               {destinations.length > 1 ? (
                 <MenuSub>
                   <MenuSubTrigger>

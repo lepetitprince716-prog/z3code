@@ -49,6 +49,7 @@ import { toggleInbox } from "./inbox/inboxStore";
 import { openNextWaitingThread, waitingThreadCountAtom } from "./sidebar/waitingThreads";
 import { SidebarBrandWidthProbe } from "./sidebar/SidebarChrome";
 import { isAppModalPage } from "./sidebar/mainAppLocation";
+import { holdPageUnderList, releasePageUnderList } from "./sidebar/pageUnderList";
 import type { SidebarRouteReveal } from "./sidebar/routeReveal";
 import { useSidebarStageBackdropVariant } from "./SidebarStageBackdrop";
 import {
@@ -283,10 +284,14 @@ function followNavigationWithPhoneList(
     // The page on screen: closing Settings passes through an older entry on its way.
     const left = (router.state.resolvedLocation ?? router.state.location).state.__TSR_index;
     const entered = location.state.__TSR_index;
-    if (isSidebarShown(shellElement)) leftFromList.add(left);
+    const wasShown = isSidebarShown(shellElement);
+    if (wasShown) leftFromList.add(left);
     else leftFromList.delete(left);
     if (entered > left) leftFromList.delete(entered);
-    setOpenMobile(leftFromList.has(entered));
+    const shows = leftFromList.has(entered);
+    if (shows && !wasShown) holdPageUnderList();
+    else releasePageUnderList();
+    setOpenMobile(shows);
   });
 }
 

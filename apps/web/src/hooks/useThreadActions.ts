@@ -59,6 +59,7 @@ import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { useClientSettings } from "./useSettings";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import { showThreadUndoNotice } from "./showThreadUndoNotice";
+import { forgetThreadRemoval, removeThreadHere } from "../state/removedThreads";
 import { useAtomCommand } from "../state/use-atom-command";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
@@ -390,6 +391,7 @@ export function useThreadActions() {
     if (result._tag === "Failure") {
       return result;
     }
+    forgetThreadRemoval(target);
     refreshArchivedThreadsForEnvironment(target.environmentId);
     if (opts.navigate) {
       // The reply arrives before the shell stream, and the route sends an unlisted thread home.
@@ -431,10 +433,12 @@ export function useThreadActions() {
       if (action.type !== "REPLACE") navigatedDuringArchive = true;
     });
     const action = ThreadUndo.begin("archive", scopedThreadKey(threadRef));
-    const archiveResult = await archiveThreadMutation({
-      environmentId: threadRef.environmentId,
-      input: { threadId: threadRef.threadId },
-    }).finally(stopWatchingHistory);
+    const archiveResult = await removeThreadHere(threadRef, () =>
+      archiveThreadMutation({
+        environmentId: threadRef.environmentId,
+        input: { threadId: threadRef.threadId },
+      }),
+    ).finally(stopWatchingHistory);
     if (archiveResult._tag === "Failure") {
       action.finish();
       return archiveResult;
@@ -488,10 +492,12 @@ export function useThreadActions() {
         });
         if (family._tag === "Success") threads = [...family.value.threads];
       }
-      const result = await deleteThreadMutation({
-        environmentId: target.environmentId,
-        input: { threadId: target.threadId },
-      });
+      const result = await removeThreadHere(target, () =>
+        deleteThreadMutation({
+          environmentId: target.environmentId,
+          input: { threadId: target.threadId },
+        }),
+      );
       if (result._tag === "Success") {
         for (const ref of [
           target,
@@ -644,10 +650,12 @@ export function useThreadActions() {
     const stopWatchingHistory = router.history.subscribe(({ action }) => {
       if (action.type !== "REPLACE") navigatedDuringDelete = true;
     });
-    const deleteResult = await deleteThreadMutation({
-      environmentId: threadRef.environmentId,
-      input: { threadId: threadRef.threadId },
-    }).finally(stopWatchingHistory);
+    const deleteResult = await removeThreadHere(threadRef, () =>
+      deleteThreadMutation({
+        environmentId: threadRef.environmentId,
+        input: { threadId: threadRef.threadId },
+      }),
+    ).finally(stopWatchingHistory);
     if (deleteResult._tag === "Failure") {
       return deleteResult;
     }

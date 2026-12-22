@@ -124,7 +124,7 @@ function EntryHeader({ row, environmentLabel, onOpenThread }: EntryProps) {
       <div className="flex min-w-0 flex-1 flex-col">
         <button
           type="button"
-          className="focus-ring relative max-w-full cursor-pointer self-start truncate rounded-sm text-start font-medium text-foreground text-sm underline-offset-2 hover:underline pointer-coarse:after:absolute pointer-coarse:after:-inset-y-2.5 pointer-coarse:after:inset-x-0"
+          className="focus-ring relative max-w-full cursor-pointer self-start truncate rounded-sm text-start text-muted-foreground text-xs underline-offset-2 hover:text-foreground hover:underline pointer-coarse:after:absolute pointer-coarse:after:-inset-y-2.5 pointer-coarse:after:inset-x-0"
           onClick={onOpenThread}
         >
           {item.title}
@@ -137,7 +137,7 @@ function EntryHeader({ row, environmentLabel, onOpenThread }: EntryProps) {
           </span>
         )}
       </div>
-      <span className="flex max-w-2/5 shrink-0 gap-2 text-secondary-label leading-5 tabular-nums">
+      <span className="flex max-w-2/5 shrink-0 gap-2 text-secondary-label tabular-nums">
         <span className="min-w-0 truncate">
           {[project?.title, environmentLabel].filter(Boolean).join(" · ")}
         </span>
@@ -163,7 +163,7 @@ function EntryBody({
 }) {
   return (
     <>
-      <div className="mt-0.5 text-foreground text-sm wrap-anywhere">{title}</div>
+      <div className="mt-1 text-foreground text-sm wrap-anywhere">{title}</div>
       {children}
       <div className="mt-3 flex min-h-11 items-center gap-3 sm:min-h-8 pointer-coarse:min-h-10 @max-[480px]/composer-surface:flex-col @max-[480px]/composer-surface:items-stretch">
         <div className="flex min-w-0 flex-1 flex-col items-start gap-1 text-muted-foreground text-xs empty:hidden">

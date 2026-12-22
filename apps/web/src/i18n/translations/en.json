@@ -4453,6 +4453,16 @@
   "9880288bddc83b5a": ["Archive (", ["count"], ")"],
   "0dd9c50df357f591": ["Mark unread (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Delete (", ["count"], ")"],
+  "8738fbeb3a1cf5db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " selected"],
+        "other": [["count"], " selected"]
+      }
+    ]
+  ],
   "09f903630758b13d": [
     [
       "count",
@@ -4555,14 +4565,22 @@
   "17a26127d9e6c769": "Create group",
   "b1d47cb8da547ee1": "Threads stay in their current lists.",
   "c14ef1651db95d7f": "Open thread",
+  "3ac84978dbff7674": ["“", ["title"], "” was archived"],
+  "f69d6f35c23252a1": ["“", ["title"], "” was deleted"],
+  "25a950d77f966619": "This thread is archived",
+  "59663bc2895bd020": "Thread not found",
+  "684d8cdb5a1785ee": "Unarchive it to open it again.",
+  "d94493448453b62d": "It was deleted, or the link is wrong.",
   "e3b2eb10ea758267": "This thread could not be opened",
   "be1da3273ffdb5bd": "Try again",
+  "68dbeab1f76a2112": "Open archived threads",
+  "a76e3ae104cb075e": "Go home",
   "5982ff664e0bfbcf": "This thread is on another workstation",
   "ca99e5cd735868e3": "This browser is not connected to it. Connect it to open the thread.",
   "b4965956fb9a27a0": "Open Workstations",
   "54fccb6e1ebbd42a": [["label"], ":"],
-  "3e597ec938e7551b": "You:",
-  "a1fbf2422c588292": "Agent:",
+  "7cce0e18c3b34eb8": "You:",
+  "8a8014097c2994b2": "Agent:",
   "e91952ce5869d80c": "now",
   "156e2b42b0b5133e": [
     [
@@ -5100,7 +5118,6 @@
   "df6ee9f0103a262c": "Your threads are safe on the workstation, and agents there keep working.",
   "f0f10661820bdfea": "Copied",
   "8aaa4a65ac8ecb40": "Copy error",
-  "a76e3ae104cb075e": "Go home",
   "23270c5b178a0c2c": "Error details",
   "dc51ec5b41e61ba0": "Home",
   "f090baa8d8150d28": "Couldn't start a new thread",
@@ -6975,10 +6992,10 @@
   "486630a1ad7a935c": "Un-settling…",
   "728c07da35340d07": "Un-settle",
   "a94e98bb5f6ae323": "Woke from snooze",
+  "1da94c5301239a7d": [["title"], " (fork)"],
   "cbf009f1ebed77fd": "This provider does not support reverting conversation history. Start a new thread instead.",
   "9f12d507f01db6a8": ["Reconnect ", ["environment"], " before reverting checkpoints."],
   "994ab7ae7bbd56f2": "Interrupt the current turn before reverting checkpoints.",
-  "6742616f8bdf1698": [["title"], " fork"],
   "63edda344dc98b5c": "Couldn't fork this response.",
   "9c6f5ea8d239c0b5": "The fork was created, but its thread data did not reach this client. Reconnect and try opening it from the sidebar.",
   "073385b60f0e5c2c": "Usage limits are unavailable for this provider",
@@ -10631,16 +10648,6 @@
   "4845d80ee1fe19a3": "Until it clears",
   "8ecce321b138f497": "For 1 hour",
   "ade891d044b9530c": "Until tomorrow",
-  "8738fbeb3a1cf5db": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " selected"],
-        "other": [["count"], " selected"]
-      }
-    ]
-  ],
   "ca83a5dee133bace": "Actions for selected threads",
   "b149fb469599d6d0": "Clear selection",
   "1e873c0ae926ec7a": [
@@ -10717,56 +10724,58 @@
   "509a9c76494bfdba": "Wake thread now",
   "467c8192b9726ba6": "Un-settle thread",
   "4fca00950ff1db87": "Regenerating title",
-  "a50ebf873ed7e8af": [
+  "03ef5c536b9b1d37": [
     [
       "count",
       "plural",
       {
-        "=1": "Settled,",
-        "other": ["Settled ", ["count"], ","]
+        "=1": "Settled",
+        "other": ["Settled ", ["count"]]
       }
     ]
   ],
-  "dd9debf2966578d0": [
+  "f1f769f848daddb0": [
     [
       "count",
       "plural",
       {
-        "=1": "Snoozed,",
-        "other": ["Snoozed ", ["count"], ","]
+        "=1": "Snoozed",
+        "other": ["Snoozed ", ["count"]]
       }
     ]
   ],
-  "926bd643c8c1d1a2": [
+  "3ac4892722601dec": [
     [
       "count",
       "plural",
       {
-        "=1": "Unpinned,",
-        "other": ["Unpinned ", ["count"], ","]
+        "=1": "Unpinned",
+        "other": ["Unpinned ", ["count"]]
       }
     ]
   ],
-  "4642a70079b3f5cd": [
+  "9ac348b44e864e21": [
     [
       "count",
       "plural",
       {
-        "=1": "Archived,",
-        "other": ["Archived ", ["count"], ","]
+        "=1": "Archived",
+        "other": ["Archived ", ["count"]]
       }
     ]
   ],
-  "3b1a59d8d8eeee6f": [
+  "3ef39238030d4dcf": [
     [
       "count",
       "plural",
       {
-        "=1": "Discarded,",
-        "other": ["Discarded ", ["count"], ","]
+        "=1": "Discarded",
+        "other": ["Discarded ", ["count"]]
       }
     ]
   ],
+  "09ecfca97b0a3d51": [["summary"], ", "],
+  "f510356291976f4f": "Undo",
   "7806019415edaa60": [
     [
       "count",

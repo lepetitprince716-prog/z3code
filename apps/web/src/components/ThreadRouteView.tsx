@@ -5,14 +5,19 @@ import { threadErrorText, visibilityParentKey } from "@t3tools/client-runtime/st
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { Link, Navigate, useNavigate, useRouterState } from "@tanstack/react-router";
-import { T, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { useEffect, useState } from "react";
 
 import ChatView from "./ChatView";
 import { BackgroundThreadContext, HiddenThreadContext } from "./chat/backgroundThread";
 import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
-import { SidebarInset } from "./ui/sidebar";
+import { SidebarInset, useSidebarMobile } from "./ui/sidebar";
+import { StandalonePage, StandalonePageActions, StandalonePageHeader } from "./ui/standalone-page";
+import { toastManager } from "./ui/toast";
+import { holdPageUnderList } from "./sidebar/pageUnderList";
+import { m } from "../i18n/messages";
+import { wasThreadRemovedHere } from "../state/removedThreads";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import { useAnyEnvironmentHiding, useQuietThreadShell } from "../state/entities";
@@ -171,7 +176,23 @@ export function ThreadRouteView({
     unlistedThreadDetail.error,
   );
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears pending file drops and navigates the router home once a server thread is confirmed missing
+  const archived = unlistedThread !== null && unlistedThread.archivedAt !== null;
+  // The thread this route has shown, under its latest title. Gone from under the reader, it leads
+  // away; an address that never led to a thread says so instead.
+  const [shown, setShown] = useState<{ key: string; title: string } | null>(null);
+  const routeKey = serverThreadRef === null ? null : scopedThreadKey(serverThreadRef);
+  const shownTitle = serverThreadShell?.title ?? unlistedThread?.title;
+  const nextShown =
+    routeKey === null || (shown?.key !== routeKey && renderState !== "ready")
+      ? null
+      : renderState !== "ready" || shownTitle === undefined || shown?.title === shownTitle
+        ? shown
+        : { key: routeKey, title: shownTitle };
+  if (nextShown !== shown) setShown(nextShown);
+  const shownThenGone = renderState === "missing" ? (nextShown?.title ?? null) : null;
+  const { isMobile, setOpenMobile } = useSidebarMobile();
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears pending file drops and leaves a server thread that goes while it is open
   useEffect(() => {
     if (target.kind !== "server" || !bootstrapComplete) {
       return;
@@ -180,11 +201,33 @@ export function ThreadRouteView({
       const { clearPendingFileDropsForThread } = useSidebarPendingFileDropStore.getState();
       clearPendingFileDropsForThread(target.threadRef);
       // A navigation under way, such as archive opening the project's draft, is not replaced.
-      if (!background && !navigating) {
-        void navigate({ to: "/", replace: true });
+      if (shownThenGone === null || background || navigating) return;
+      if (!wasThreadRemovedHere(target.threadRef)) {
+        toastManager.add({
+          type: "info",
+          title: archived
+            ? m(msg`“${{ title: shownThenGone }}” was archived`)
+            : m(msg`“${{ title: shownThenGone }}” was deleted`),
+        });
       }
+      if (isMobile) {
+        holdPageUnderList();
+        setOpenMobile(true);
+      }
+      void navigate({ to: "/", replace: true });
     }
-  }, [background, bootstrapComplete, navigate, navigating, renderState, target]);
+  }, [
+    archived,
+    background,
+    bootstrapComplete,
+    isMobile,
+    navigate,
+    navigating,
+    renderState,
+    setOpenMobile,
+    shownThenGone,
+    target,
+  ]);
 
   let view: React.ReactNode = null;
   let redirect: React.ReactNode = null;
@@ -244,6 +287,12 @@ export function ThreadRouteView({
     view = <UnreachableEnvironmentState />;
   } else if (hiddenByTagFilter) {
     redirect = <Navigate to="/" replace />;
+  } else if (
+    renderState === "missing" &&
+    shownThenGone === null &&
+    !(archived && offShellBlocked)
+  ) {
+    view = <MissingThreadState archived={archived} />;
   } else if (loadFailure !== null) {
     view = <ThreadLoadFailedState error={loadFailure} />;
   } else if (offShellBlocked) {
@@ -289,6 +338,33 @@ function ThreadLoadFailedState({ error }: { error: string }) {
         </Button>
       </EmptyContent>
     </Empty>
+  );
+}
+
+function MissingThreadState({ archived }: { archived: boolean }) {
+  const gt = useGT();
+  const { setOpenMobile } = useSidebarMobile();
+  return (
+    <StandalonePage>
+      <StandalonePageHeader
+        title={archived ? gt`This thread is archived` : gt`Thread not found`}
+        description={
+          archived ? gt`Unarchive it to open it again.` : gt`It was deleted, or the link is wrong.`
+        }
+      />
+      <StandalonePageActions>
+        {archived ? (
+          <Button render={<Link to="/settings/archived" />}>
+            <T>Open archived threads</T>
+          </Button>
+        ) : (
+          // On a phone the list is the home screen.
+          <Button render={<Link to="/" replace />} onClick={() => setOpenMobile(true)}>
+            <T>Go home</T>
+          </Button>
+        )}
+      </StandalonePageActions>
+    </StandalonePage>
   );
 }
 

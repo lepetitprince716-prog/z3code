@@ -1,7 +1,10 @@
 import { useDraggable } from "@dnd-kit/core";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
+import {
+  threadSearchSubject,
+  type EnvironmentThreadSearchMatch,
+} from "@t3tools/client-runtime/state/thread-search";
 import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import { resolveThreadState, THREAD_STATES } from "@t3tools/client-runtime/state/thread-status";
 import type {
@@ -9,7 +12,9 @@ import type {
   EnvironmentMachineKind,
   ScopedThreadRef,
 } from "@t3tools/contracts";
-import { useMessages } from "gt-react";
+import { foldSearchQuery, scoreThreadSearch } from "@t3tools/shared/paletteSearch";
+import { searchMatchHintLabel } from "@t3tools/shared/paletteSearchCopy";
+import { useGT, useMessages } from "gt-react";
 import { memo, useState } from "react";
 
 import { cn } from "~/lib/utils";
@@ -27,7 +32,7 @@ import {
   useSidebarRowSubscriptionLease,
 } from "../Sidebar.logic";
 import { ThreadHoverCardTrigger } from "../ThreadHoverCard";
-import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
+import { SearchExcerpt, SearchMatchHintLine, ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
 import { ThreadStateSlot } from "../ThreadStateMark";
 import {
   SidebarRowSlot,
@@ -35,6 +40,7 @@ import {
   sidebarRowBox,
   sidebarRowSurfaceClassName,
 } from "./SidebarRowParts";
+import { useRowMenuOpen } from "./openRowMenu";
 import { type SidebarProviderEntry, SidebarThreadCard } from "./SidebarThreadCard";
 import { useSidebarCheckout } from "./useSidebarCheckout";
 
@@ -68,6 +74,7 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
   ) => void;
   onFileDropThreads: (threadRef: ScopedThreadRef, files: File[]) => void;
 }) {
+  const gt = useGT();
   const messages = useMessages();
   const thread =
     useThreadShell(scopeThreadRef(props.thread.environmentId, props.thread.id)) ?? props.thread;
@@ -112,12 +119,27 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
     },
     addFolders: () => {},
   });
-  const box = sidebarRowBox({ titleLines: 1, otherLines: 1 });
+  const fieldMatch = props.searchMatch
+    ? null
+    : scoreThreadSearch(
+        foldSearchQuery(props.searchQuery),
+        threadSearchSubject(
+          thread,
+          props.project && !props.project.isScratch ? props.project.title : null,
+          props.environmentLabel,
+        ),
+        0,
+        { picks: false },
+      );
+  const titleMatches = fieldMatch?.ranges ?? [];
+  const hint = fieldMatch?.explain?.();
+  const marked = useRowMenuOpen(threadKey) || props.isHighlighted || props.isRouteActive;
+  const box = sidebarRowBox({ titleLines: 1, otherLines: 1, grows: titleMatches.length > 0 });
   return (
     <li
       ref={props.scrollIntoView ? scrollHighlightedResultIntoView : undefined}
       role="presentation"
-      className={box.itemClassName}
+      className={cn(box.itemClassName, "scroll-my-3")}
       {...fileDropHandlers}
     >
       <ThreadHoverCardTrigger
@@ -165,7 +187,7 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
             }}
             className={cn(
               sidebarRowSurfaceClassName({
-                filled: props.isHighlighted || props.isRouteActive || isFileDragOver,
+                filled: marked || isFileDragOver,
               }),
               isFileDragOver && "ring-2 ring-inset ring-ring",
             )}
@@ -173,11 +195,12 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
         }
       >
         <div className={box.contentClassName} style={box.contentStyle}>
-          <div className="flex h-5 min-w-0 items-center">
+          <div className="flex min-h-5 min-w-0 items-center">
             <SidebarRowTitle
               title={thread.title}
+              matches={titleMatches}
               emphasized={THREAD_STATES[state].emphasized}
-              open={props.isHighlighted || props.isRouteActive}
+              open={marked}
               regenerating={thread.titleRegeneration != null}
               className="flex-1"
             />
@@ -197,6 +220,16 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
                   snippet: props.searchMatch.snippet,
                   query: props.searchMatchQuery ?? props.searchQuery,
                 }}
+              />
+            ) : hint?.field === "reference" ? (
+              <span className="min-w-0 truncate">
+                <SearchMatchHintLine hint={hint} />
+              </span>
+            ) : hint ? (
+              <SearchExcerpt
+                label={gt`${{ label: searchMatchHintLabel(hint.field, messages) }}:`}
+                text={hint.text}
+                ranges={hint.ranges}
               />
             ) : (
               <span className="min-w-0 truncate">{props.projectDisplayName}</span>

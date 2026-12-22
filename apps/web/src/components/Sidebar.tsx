@@ -80,14 +80,7 @@ import {
 } from "@t3tools/contracts";
 import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
 
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  FolderIcon,
-  FolderPlusIcon,
-  PlusIcon,
-  SettingsIcon,
-} from "lucide-react";
+import { CheckIcon, ChevronDownIcon, FolderIcon, FolderPlusIcon, SettingsIcon } from "lucide-react";
 import {
   memo,
   useEffect,
@@ -291,6 +284,7 @@ import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrom
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { attachTouchContextMenu } from "../lib/touchContextMenu";
 import { SidebarProjectScope } from "./sidebar/SidebarProjectScope";
+import { withRowMenuOpen } from "./sidebar/openRowMenu";
 import { SidebarSelectionBar } from "./sidebar/SidebarSelectionBar";
 import type { SidebarProviderEntry } from "./sidebar/SidebarThreadCard";
 import { SidebarSearchResultRow } from "./sidebar/SidebarSearchResultRow";
@@ -1377,21 +1371,24 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       if (!api) return;
       void (async () => {
         const clicked = await settlePromise(() =>
-          api.contextMenu.show(
-            [
-              { id: "new-thread", label: gt`New thread` },
-              { id: "copy-path", label: gt`Copy path` },
-              ...(canPinProject(group)
-                ? [
-                    group.pinned
-                      ? { id: "unpin", label: gt`Unpin project`, icon: "pin-off" }
-                      : { id: "pin", label: gt`Pin project`, icon: "pin" },
-                  ]
-                : []),
-              { id: "project-settings", label: gt`Project settings`, icon: "settings" },
-            ],
-            position,
-            source,
+          withRowMenuOpen(sidebarFolderRowId(group.projectKey), () =>
+            api.contextMenu.show(
+              [
+                { id: "new-thread", label: gt`New thread` },
+                { id: "copy-path", label: gt`Copy path` },
+                ...(canPinProject(group)
+                  ? [
+                      group.pinned
+                        ? { id: "unpin", label: gt`Unpin project`, icon: "pin-off" }
+                        : { id: "pin", label: gt`Pin project`, icon: "pin" },
+                    ]
+                  : []),
+                { id: "project-settings", label: gt`Project settings`, icon: "settings" },
+              ],
+              position,
+              source,
+              group.displayName,
+            ),
           ),
         );
         if (clicked._tag === "Failure") return;
@@ -2881,6 +2878,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           ],
           position,
           source,
+          gt`${plural(
+            { count },
+            { one: part`${{ count }} selected`, other: part`${{ count }} selected` },
+          )}`,
         ),
       );
       if (clicked._tag === "Failure" || clicked.value === null) return;
@@ -3065,7 +3066,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   );
 
   const handleDraftContextMenu = useStableCallback(
-    (draftId: DraftId, position: { x: number; y: number }, source: ContextMenuSource) => {
+    (
+      draftId: DraftId,
+      position: { x: number; y: number },
+      source: ContextMenuSource,
+      title: string,
+    ) => {
       void (async () => {
         const api = readLocalApi();
         const session = useComposerDraftStore.getState().getDraftSession(draftId);
@@ -3080,14 +3086,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           session.worktreePath ??
           projectByKey.get(`${session.environmentId}:${session.projectId}`)?.workspaceRoot;
         const clicked = await settlePromise(() =>
-          api.contextMenu.show(
-            buildDraftActionMenuItems({
-              hasPath: Boolean(workspacePath),
-              hasBranch: Boolean(session.branch),
-              hasProject: projectGroup != null,
-            }),
-            position,
-            source,
+          withRowMenuOpen(`draft:${draftId}`, () =>
+            api.contextMenu.show(
+              buildDraftActionMenuItems({
+                hasPath: Boolean(workspacePath),
+                hasBranch: Boolean(session.branch),
+                hasProject: projectGroup != null,
+              }),
+              position,
+              source,
+              title,
+            ),
           ),
         );
         if (clicked._tag === "Failure") return;
@@ -3170,48 +3179,51 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         const groups = joinableGroups([thread]);
         const draft = useComposerDraftStore.getState().getComposerDraft(threadRef);
         const clicked = await settlePromise(() =>
-          api.contextMenu.show(
-            buildThreadActionMenuItems({
-              canOperate: readEnvironmentScope(
-                threadRef.environmentId,
-                AuthOrchestrationOperateScope,
-              ),
-              canTriage: threadTriagePermitted(threadRef.environmentId),
-              ...(groups ? { grouped: !!thread.group, groups } : {}),
-              branch: thread.branch ?? null,
-              // An archived project is not a filter choice.
-              projectFilter:
-                threadProjectGroup && !threadProjectGroup.archived
-                  ? {
-                      label: threadProjectGroup.displayName,
-                      isActive: projectScopeKeys.includes(threadProjectGroup.projectKey),
-                    }
-                  : null,
-              isPinned,
-              isSettled,
-              autoSettleEnabled: thread.autoSettleDisabledAt == null,
-              isSnoozed,
-              canSnoozeNow: canSnooze(thread, { now: new Date().toISOString() }),
-              isRegeneratingTitle,
-              isRunning: !threadRuntimeCanArchive(thread.runtime),
-              hasCompletedRun: canMarkLatestRunUnread(thread.latestRun),
-              hasUnsentDraft: composerDraftHasUserContent(draft),
-              canMoveWorkspace:
-                thread.lineage.relationshipToParent !== "subagent" &&
-                readCanMoveThreadWorkspace(threadRef.environmentId),
-              canTurnIntoProject: canTurnThreadIntoProject(threadRef),
-              canRename: !fromSearch,
-              supports: {
-                settlement: configLoaded,
-                autoSettleOptOut: supportsAutoSettleOptOut,
-                snooze: configLoaded,
-                pinning: configLoaded,
-                titleRegeneration: configLoaded,
-              },
-              snoozePresets,
-            }),
-            position,
-            source,
+          withRowMenuOpen(threadKey, () =>
+            api.contextMenu.show(
+              buildThreadActionMenuItems({
+                canOperate: readEnvironmentScope(
+                  threadRef.environmentId,
+                  AuthOrchestrationOperateScope,
+                ),
+                canTriage: threadTriagePermitted(threadRef.environmentId),
+                ...(groups ? { grouped: !!thread.group, groups } : {}),
+                branch: thread.branch ?? null,
+                // An archived project is not a filter choice.
+                projectFilter:
+                  threadProjectGroup && !threadProjectGroup.archived
+                    ? {
+                        label: threadProjectGroup.displayName,
+                        isActive: projectScopeKeys.includes(threadProjectGroup.projectKey),
+                      }
+                    : null,
+                isPinned,
+                isSettled,
+                autoSettleEnabled: thread.autoSettleDisabledAt == null,
+                isSnoozed,
+                canSnoozeNow: canSnooze(thread, { now: new Date().toISOString() }),
+                isRegeneratingTitle,
+                isRunning: !threadRuntimeCanArchive(thread.runtime),
+                hasCompletedRun: canMarkLatestRunUnread(thread.latestRun),
+                hasUnsentDraft: composerDraftHasUserContent(draft),
+                canMoveWorkspace:
+                  thread.lineage.relationshipToParent !== "subagent" &&
+                  readCanMoveThreadWorkspace(threadRef.environmentId),
+                canTurnIntoProject: canTurnThreadIntoProject(threadRef),
+                canRename: !fromSearch,
+                supports: {
+                  settlement: configLoaded,
+                  autoSettleOptOut: supportsAutoSettleOptOut,
+                  snooze: configLoaded,
+                  pinning: configLoaded,
+                  titleRegeneration: configLoaded,
+                },
+                snoozePresets,
+              }),
+              position,
+              source,
+              thread.title,
+            ),
           ),
         );
         if (clicked._tag === "Failure" || clicked.value === null) return;
@@ -3904,10 +3916,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               {projects.length === 0 ? (
                 <>
                   <T>No projects yet</T>
-                  <Button size="sm" variant="secondary" onClick={openAddProjectCommandPalette}>
-                    <PlusIcon />
-                    <T>Add project</T>
-                  </Button>
+                  {/* Beside the list, the start screen has the button. On a phone the list covers it. */}
+                  {isMobile ? (
+                    <Button onClick={openAddProjectCommandPalette}>
+                      <FolderPlusIcon />
+                      <T>Add project</T>
+                    </Button>
+                  ) : null}
                 </>
               ) : scopedProjectGroups.length > 0 ? (
                 <>

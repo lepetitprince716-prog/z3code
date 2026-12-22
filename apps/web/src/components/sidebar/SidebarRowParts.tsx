@@ -1,7 +1,10 @@
 import type { CSSProperties, ReactNode } from "react";
 
+import type { SearchRange } from "@t3tools/shared/paletteSearch";
+
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
+import { HighlightedSearchText } from "../ThreadSearchMatch";
 import { Kbd } from "../ui/kbd";
 
 /**
@@ -34,13 +37,16 @@ export function sidebarRowBox(row: {
   };
 }
 
-/** The fill and focus ring every row of the thread list shares. */
+/**
+ * The fill and focus ring every row of the thread list shares. Scrolled to, a row stops clear of
+ * the 12px in which the list fades out at its edges.
+ */
 export function sidebarRowSurfaceClassName(row: {
   readonly filled: boolean;
   readonly lifted?: boolean | undefined;
 }) {
   return cn(
-    "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-lg text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+    "group/sidebar-row relative w-full scroll-my-3 cursor-pointer overflow-hidden rounded-lg text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     row.lifted
       ? "bg-popover shadow-popup"
       : row.filled
@@ -57,16 +63,21 @@ export function SidebarRowTitle(props: {
   /** Pulses while a new title is on its way. */
   regenerating?: boolean | undefined;
   wraps?: boolean | undefined;
+  /** What a search found in the title. It then takes the lines it needs to show all of it. */
+  matches?: ReadonlyArray<SearchRange> | undefined;
   dir?: "ltr" | "rtl" | "auto" | undefined;
   className?: string | undefined;
 }) {
+  const matches = props.matches ?? [];
   return (
     <span
       className={cn(
         "min-w-0 text-start text-sm",
-        props.wraps && !props.regenerating
-          ? "line-clamp-2 break-words whitespace-normal"
-          : "truncate",
+        matches.length > 0
+          ? "wrap-anywhere"
+          : props.wraps && !props.regenerating
+            ? "line-clamp-2 break-words whitespace-normal"
+            : "truncate",
         props.emphasized ? "font-medium" : "font-normal",
         props.regenerating
           ? "text-sidebar-muted-foreground motion-safe:animate-status-pulse"
@@ -77,7 +88,7 @@ export function SidebarRowTitle(props: {
       )}
       dir={props.dir ?? textDirection(props.title)}
     >
-      {props.title}
+      <HighlightedSearchText text={props.title} ranges={matches} />
     </span>
   );
 }

@@ -1,13 +1,15 @@
 import { expect, it } from "vite-plus/test";
 
-import { leadingExcerpt } from "./ThreadSearchMatch";
+import { excerptLead } from "./ThreadSearchMatch";
 
-it("starts a long excerpt shortly before its match, on a word", () => {
-  const text = "The export now streams its rows, so a large file no longer times out";
-  const cut = leadingExcerpt(text, text.indexOf("file"));
-  expect(cut).toBe("…rows, so a large file no longer times out");
-  expect(leadingExcerpt(text, text.indexOf("streams"))).toBe(text);
-  // No spaces to cut at.
-  const chinese = "导出改成流式以后大文件不再超时也不会一次性读进内存里面去了";
-  expect(leadingExcerpt(chinese, chinese.indexOf("内存"))).toMatch(/^….{20}内存/u);
+const leadTo = (text: string, match: string) => excerptLead(text.slice(0, text.indexOf(match)));
+
+it("keeps a few words before the match, measured by the room they take", () => {
+  const english = "The export now streams its rows, so a large file no longer times out";
+  expect(leadTo(english, "file")).toBe("…so a large ");
+  expect(leadTo(english, "now")).toBe("The export ");
+  // A Chinese character takes the room of two letters, and no space says where a word starts.
+  const chinese = "导出改成流式以后，大文件不再超时，也不会一次性读进内存里面去了";
+  expect(leadTo(chinese, "内存")).toBe("…一次性读进");
+  expect(leadTo(chinese, "改成")).toBe("导出");
 });

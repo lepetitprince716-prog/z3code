@@ -3,10 +3,18 @@ import type { WaitingRow } from "@t3tools/client-runtime/state/waiting-items";
 import { useRouter } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { PictureInPicture2Icon } from "lucide-react";
-import { type RefObject, useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { resolveShortcutCommand, shortcutLabelForCommand } from "../../keybindings";
 import { isElementOfAnyWindow } from "../../lib/ownerWindow";
+import { observeResize } from "../../lib/observeResize";
 import { cn } from "../../lib/utils";
 import { useEnvironments } from "../../state/environments";
 import { primaryServerKeybindingsAtom } from "../../state/server";
@@ -37,6 +45,16 @@ function isInView(entry: Element, list: Element): boolean {
   const { top, bottom } = entry.getBoundingClientRect();
   const view = list.getBoundingClientRect();
   return Math.min(bottom, view.bottom) - Math.max(top, view.top) >= (bottom - top) / 2;
+}
+
+/** Ends the list in the middle of an entry when more follow, so its edge never looks like the end. */
+function cutThroughEntry(list: HTMLElement): void {
+  list.style.maxHeight = "";
+  if (list.scrollHeight <= list.clientHeight) return;
+  const middle = Array.from(list.querySelectorAll<HTMLElement>("[data-entry]"))
+    .map((entry) => entry.offsetTop - list.offsetTop + entry.offsetHeight / 2)
+    .findLast((height) => height <= list.clientHeight);
+  if (middle !== undefined) list.style.maxHeight = `${middle}px`;
 }
 
 /**
@@ -70,6 +88,8 @@ export function InboxList({
   const [pointerInside, setPointerInside] = useState(false);
   /** Settled before the pointer came in, so already one line high. */
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  /** Once in use, the list keeps the height it opened with. */
+  const inUseRef = useRef(false);
   const done = rows.length > 0 && waiting.length === 0 && count === 0;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a settled entry gives the focus it held to the next one
@@ -82,6 +102,16 @@ export function InboxList({
     // Under the pointer the list stands still.
     target?.focus({ preventScroll: pointerInside });
   }, [activeKey, listRef, pointerInside]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fits the panel's height to its entries, which reach their size as their requests arrive
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (surface !== "panel" || list === null || rows.length === 0) return;
+    cutThroughEntry(list);
+    return observeResize([list, ...list.querySelectorAll("[data-entry]")], () => {
+      if (!inUseRef.current) cutThroughEntry(list);
+    });
+  }, [listRef, rows.length, surface]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer closes the panel once everything is settled and nobody is in it
   useEffect(() => {
@@ -153,6 +183,7 @@ export function InboxList({
       return;
     }
     setPointerInside(false);
+    inUseRef.current = true;
     event.preventDefault();
     event.stopPropagation();
   });
@@ -186,6 +217,7 @@ export function InboxList({
 
   const holdPlaces = () => {
     if (pointerInside) return;
+    inUseRef.current = true;
     setPointerInside(true);
     setFolded(new Set(rows.flatMap((row) => (row.outcome === null ? [] : [row.key]))));
   };

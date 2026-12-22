@@ -87,6 +87,7 @@ import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuItemDetail, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { useRowMenuOpen } from "./openRowMenu";
 import {
   SidebarRowSlot,
   SidebarRowTitle,
@@ -512,6 +513,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const localLastVisitedAt = useUiStateStore((state) => state.threadLastVisitedAtById[threadKey]);
   const lastVisitedAt = resolveThreadLastVisitedAt(thread.lastVisitedAt, localLastVisitedAt);
   const isSelected = useThreadSelectionStore((state) => state.selectedThreadKeys.has(threadKey));
+  const menuOpen = useRowMenuOpen(threadKey);
   const runningTerminalIds = useThreadRunningTerminalIds({
     environmentId: thread.environmentId,
     threadId: thread.id,
@@ -735,7 +737,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     <SidebarRowTitle
       title={thread.title}
       emphasized={presentation.emphasized}
-      open={props.isActive || isSelected || isDragging}
+      open={props.isActive || isSelected || menuOpen || isDragging}
       regenerating={isRegeneratingTitle}
       wraps={titleWraps}
       className={sidebarRowItemFlexClassName(
@@ -1257,7 +1259,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             className={cn(
               sidebarRowSurfaceClassName({
                 filled:
-                  props.isActive || isSelected || props.sweepAction !== null || isFileDragOver,
+                  props.isActive ||
+                  isSelected ||
+                  menuOpen ||
+                  props.sweepAction !== null ||
+                  isFileDragOver,
                 lifted: isDragging,
               }),
               isFileDragOver && "ring-2 ring-inset ring-ring",
