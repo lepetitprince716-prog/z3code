@@ -29,6 +29,7 @@ export function ThreadHoverCardTrigger({
       align={align}
       sideOffset={sideOffset}
       variant="glass"
+      pointerOnly
       className={HOVER_CARD_CLASS_NAME}
     />
   );

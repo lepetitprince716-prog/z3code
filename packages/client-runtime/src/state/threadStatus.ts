@@ -1,7 +1,6 @@
 import { msg, type Msg } from "gt-i18n";
 
 import { resolveThreadConnectionStatus, type EnvironmentThreadShell } from "./models.ts";
-import { hasUnseenRunFailure } from "./threadSettled.ts";
 
 export type ThreadListStatus =
   | "connecting"
@@ -78,14 +77,6 @@ export function resolveThreadListStatus(thread: ThreadListStatusInput): ThreadLi
     return thread.runtime.lastErrorClass === "usage_limit" ? "limited" : "failed";
   }
   return "ready";
-}
-
-/** Row status: a failure the user has already opened settles to ready, like Done. */
-export function resolveThreadListRowStatus(thread: ThreadListRowStatusInput): ThreadListStatus {
-  const status = resolveThreadListStatus(thread);
-  // A runtime failure without a failed run has nothing to date it, so it stays.
-  if (status !== "failed" || thread.latestRun?.status !== "failed") return status;
-  return hasUnseenRunFailure(thread) ? status : "ready";
 }
 
 export type ThreadStateMark = "dot" | "pulse" | "alert" | "limit" | "snooze" | "connection";
@@ -229,7 +220,7 @@ export function resolveThreadState(
   thread: ThreadStateInput,
   options: { readonly woke?: boolean; readonly snoozed?: boolean } = {},
 ): ThreadState {
-  const status = resolveThreadListRowStatus(thread);
+  const status = resolveThreadListStatus(thread);
   // Background work keeps the runtime idle, not running, and does not hold back the plan.
   const planReady =
     (status === "ready" || (status === "waiting" && thread.runtime?.status === "idle")) &&

@@ -33,9 +33,12 @@ function pressableRow() {
     opened,
     clicked,
     touch,
+    // As browsers do: the click follows unless the page cancels the lift.
     lift: () => {
       touch("pointerup");
-      row.click();
+      if (row.dispatchEvent(new TouchEvent("touchend", { bubbles: true, cancelable: true }))) {
+        row.click();
+      }
     },
     [Symbol.dispose]: () => {
       detach?.();
@@ -53,7 +56,6 @@ describe("long press", () => {
     expect(press.opened).toHaveBeenCalledExactlyOnceWith(30, 40);
     press.lift();
     expect(press.clicked).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
     press.touch("pointerdown");
     press.lift();
     expect(press.clicked).toHaveBeenCalledOnce();

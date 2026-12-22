@@ -42,6 +42,7 @@ export function ThreadTerminalStatusButton({
         <Button
           size="icon-tiny"
           variant="ghost-muted"
+          tabIndex={-1}
           aria-label={label}
           data-testid={`sidebar-terminal-status-${threadRef.threadId}`}
           onPointerEnter={preloadThreadTerminalDrawer}

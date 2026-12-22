@@ -26,17 +26,16 @@ export function attachTouchContextMenu(element: HTMLElement | null) {
         pointerType: "touch",
       });
       if (target.dispatchEvent(menu)) return;
-      // The finger is still down. Lifting it must not also open the row under the menu.
-      const swallowClick = (click: Event) => {
-        click.preventDefault();
-        click.stopPropagation();
+      // The finger is still down. Unless its lift is cancelled, the browser follows it with a
+      // mouse press and a click, which would close the menu and open the row under it.
+      const lifted = new AbortController();
+      const lift = (event: TouchEvent) => {
+        lifted.abort();
+        if (event.type === "touchend") event.preventDefault();
       };
-      window.addEventListener("click", swallowClick, { capture: true, once: true });
-      window.addEventListener(
-        "pointerup",
-        () => window.setTimeout(() => window.removeEventListener("click", swallowClick, true), 0),
-        { capture: true, once: true },
-      );
+      const options = { capture: true, passive: false, signal: lifted.signal };
+      window.addEventListener("touchend", lift, options);
+      window.addEventListener("touchcancel", lift, options);
     }, LONG_PRESS_MS);
     press = { timer, x: clientX, y: clientY };
   };

@@ -3854,8 +3854,20 @@
   "4155b76a259950e4": ["Settle (", ["count"], ")"],
   "09c559484f1464e3": ["Snooze (", ["count"], ")"],
   "bc5ec5a92e253965": "Custom…",
+  "9880288bddc83b5a": ["Archive (", ["count"], ")"],
   "0dd9c50df357f591": ["Mark unread (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Delete (", ["count"], ")"],
+  "09f903630758b13d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Archive ", ["count"], " thread?"],
+        "other": ["Archive ", ["count"], " threads?"]
+      }
+    ]
+  ],
+  "bce781677dec6069": "Failed to archive thread",
   "67b15904fced4288": [
     [
       "count",
@@ -3876,7 +3888,6 @@
   "aed3c03f29d8a756": "This thread does not have a workspace path to copy.",
   "4bc62b1c19ddcfc8": ["Archive thread \"", ["title"], "\"?"],
   "0b4cbe90b5ec4cd8": "Thread archived, but navigation failed",
-  "bce781677dec6069": "Failed to archive thread",
   "5e26a7ec14a66804": ["Delete thread \"", ["title"], "\"?"],
   "58be89b53188dea6": "This permanently clears conversation history for this thread.",
   "2713f967f437f01d": "Failed to delete thread",
@@ -4149,13 +4160,6 @@
   "78b96e6088c4cb45": "Remove from group",
   "4764ea56fa675e1b": "Find in thread",
   "b0ee53f27b5d15c8": ["New thread on ", ["branch"]],
-  "b57c98da94af259e": "Unpin thread",
-  "2d8ddf92810b7fc5": "Pin thread",
-  "f3d6329e49155a25": "Un-settle thread",
-  "62430a10261a50af": "Settle thread",
-  "b4ed06cfd051c3f4": "Wake thread",
-  "05c1a270adf3cba8": "Snooze",
-  "8b6b79702f5776bd": "Rename thread",
   "3c857a9759c68dc6": "Regenerating…",
   "a63790d180d14271": "Regenerate title",
   "9d28d58651b90271": "Mark unread",
@@ -4169,8 +4173,16 @@
   "8f769eaef1b7d7e8": "Never",
   "1f8bf7d711574275": "Thread",
   "53f81ff92ff07943": "Thread ID",
-  "875235e18aff9e7e": "Archive thread",
   "22cdd22bba830acc": "Delete",
+  "8b6b79702f5776bd": "Rename thread",
+  "b57c98da94af259e": "Unpin thread",
+  "2d8ddf92810b7fc5": "Pin thread",
+  "f3d6329e49155a25": "Un-settle thread",
+  "62430a10261a50af": "Settle thread",
+  "b4ed06cfd051c3f4": "Wake thread",
+  "05c1a270adf3cba8": "Snooze",
+  "875235e18aff9e7e": "Archive thread",
+  "2c11f3e9d65ddbc2": "More",
   "6ac6617c5cc58099": "Title generation failed.",
   "9c3335ce1b33fac4": "Failed to regenerate thread title",
   "c08c99c7d9ab54c8": [
@@ -10490,6 +10502,18 @@
   "4845d80ee1fe19a3": "Until it clears",
   "8ecce321b138f497": "For 1 hour",
   "ade891d044b9530c": "Until tomorrow",
+  "8738fbeb3a1cf5db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " selected"],
+        "other": [["count"], " selected"]
+      }
+    ]
+  ],
+  "ca83a5dee133bace": "Actions for selected threads",
+  "b149fb469599d6d0": "Clear selection",
   "1e873c0ae926ec7a": [
     [
       "count",

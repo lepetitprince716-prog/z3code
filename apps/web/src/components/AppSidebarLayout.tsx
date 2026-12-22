@@ -418,7 +418,8 @@ export function AppSidebarLayout({
         className={cn(
           "h-dvh! min-h-0!",
           // Room beside the toggle in the header of a page whose sidebar is collapsed.
-          someoneWaits && "[--workspace-waiting-width:--spacing(11)] phone:[--workspace-waiting-width:0px]",
+          someoneWaits &&
+            "[--workspace-waiting-width:--spacing(11)] phone:[--workspace-waiting-width:0px]",
         )}
         defaultOpenMobile={startsOnThreadList}
         data-panel-animations={routePanelAnimationsActive ? "true" : "false"}

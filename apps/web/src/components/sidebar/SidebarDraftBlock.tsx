@@ -181,7 +181,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
     <li className={box.itemClassName}>
       <div
         role="button"
-        tabIndex={0}
+        tabIndex={-1}
         data-sidebar-row={`draft:${draftId}`}
         aria-label={accessibility.label}
         aria-current={accessibility.current}
@@ -218,6 +218,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
                     <Button
                       size="icon-micro"
                       variant="ghost-muted"
+                      tabIndex={-1}
                       aria-label={gt`Discard draft`}
                       onClick={handleDiscard}
                     />

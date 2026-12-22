@@ -6,8 +6,9 @@ export function attachSidebarTree(element: HTMLElement | null) {
 }
 
 /**
- * Arrow keys move focus between rows without opening them, as in VS Code's list commands.
- * Rows stay ordinary buttons in the Tab order so screen readers can browse the list.
+ * Arrow keys move focus between rows without opening them, as in VS Code's list commands. The list
+ * is one stop in the Tab order: the row last focused, else the open thread's. Right enters a row's
+ * own controls. Rows stay ordinary buttons, so screen readers can browse the list.
  */
 export function installSidebarTree(root: HTMLElement) {
   let focusedId: string | undefined;
@@ -15,6 +16,7 @@ export function installSidebarTree(root: HTMLElement) {
   let focusedIndex = -1;
   let ownsFocus = false;
   let contextMenuRow: HTMLElement | undefined;
+  let tabStop: HTMLElement | undefined;
 
   const isVisibleRow = (row: HTMLElement) => {
     const hidden = row.closest('[hidden], [inert], [aria-hidden="true"]');
@@ -24,6 +26,23 @@ export function installSidebarTree(root: HTMLElement) {
   };
   const visibleRows = () =>
     Array.from(root.querySelectorAll<HTMLElement>(ROW)).filter(isVisibleRow);
+
+  const setTabStop = (next: HTMLElement | undefined) => {
+    if (tabStop !== next && tabStop) tabStop.tabIndex = -1;
+    tabStop = next;
+    if (next) next.tabIndex = 0;
+  };
+  const chooseTabStop = () => {
+    const rows = visibleRows();
+    for (const row of rows) row.tabIndex = -1;
+    setTabStop(rows.find((row) => row.getAttribute("aria-current") === "page") ?? rows[0]);
+  };
+  const controlsOf = (row: HTMLElement) =>
+    Array.from(
+      root.querySelectorAll<HTMLButtonElement>(
+        `button:not(${ROW}), [data-sidebar-action-for="${CSS.escape(row.dataset.sidebarRow ?? "")}"]`,
+      ),
+    ).filter((control) => ownerRow(control) === row && !control.disabled);
 
   const ownerRow = (element: HTMLElement) => {
     const row = element.closest<HTMLElement>(ROW);
@@ -77,6 +96,7 @@ export function installSidebarTree(root: HTMLElement) {
     focusedId = row.dataset.sidebarRow;
     focusedParent = row.dataset.sidebarParent;
     focusedIndex = visibleRows().indexOf(row);
+    setTabStop(row);
   };
   const onKeyDown = (event: KeyboardEvent) => {
     const row = event.target;
@@ -104,7 +124,17 @@ export function installSidebarTree(root: HTMLElement) {
       event.shiftKey
     )
       return;
-    if (!(row instanceof HTMLElement) || !row.matches(ROW)) return;
+    if (!(row instanceof HTMLElement)) return;
+    if (!row.matches(ROW)) {
+      const owner = row instanceof HTMLButtonElement ? ownerRow(row) : null;
+      if (!owner || (event.key !== "ArrowRight" && event.key !== "ArrowLeft")) return;
+      const stops = [owner, ...controlsOf(owner)];
+      const next = stops[stops.indexOf(row) + (event.key === "ArrowRight" ? 1 : -1)];
+      event.preventDefault();
+      event.stopPropagation();
+      next?.focus({ preventScroll: true });
+      return;
+    }
     const rows = visibleRows();
     const index = rows.indexOf(row);
     if (index < 0) return;
@@ -125,9 +155,9 @@ export function installSidebarTree(root: HTMLElement) {
       case "ArrowRight":
         if (row.getAttribute("aria-expanded") === "false") row.click();
         else
-          target = rows.find(
-            (candidate) => candidate.dataset.sidebarParent === row.dataset.sidebarRow,
-          );
+          target =
+            rows.find((candidate) => candidate.dataset.sidebarParent === row.dataset.sidebarRow) ??
+            controlsOf(row)[0];
         break;
       case "ArrowLeft":
         if (row.getAttribute("aria-expanded") === "true") row.click();
@@ -166,12 +196,17 @@ export function installSidebarTree(root: HTMLElement) {
       }),
     );
   };
-  const observer = new MutationObserver(restoreFocus);
+  chooseTabStop();
+  const observer = new MutationObserver((records) => {
+    const opened = records.some((record) => record.attributeName === "aria-current");
+    if (opened || !tabStop?.isConnected || !isVisibleRow(tabStop)) chooseTabStop();
+    restoreFocus();
+  });
   observer.observe(root, {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ["hidden", "inert", "aria-hidden"],
+    attributeFilter: ["hidden", "inert", "aria-hidden", "aria-current"],
   });
   document.addEventListener("focusin", onFocus);
   document.addEventListener("pointerdown", onPointerDown, true);

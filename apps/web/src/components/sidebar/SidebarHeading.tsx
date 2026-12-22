@@ -41,6 +41,7 @@ export function SidebarHeading({
       <button
         {...buttonProps}
         type="button"
+        tabIndex={-1}
         aria-expanded={expanded}
         className={cn(
           "flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg px-(--sidebar-row-content-inset) text-left text-xs font-medium outline-none hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",

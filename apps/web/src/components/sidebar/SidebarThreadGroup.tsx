@@ -308,6 +308,7 @@ export function SidebarThreadGroup(props: {
               render={
                 <Button
                   data-sidebar-action-for={id}
+                  tabIndex={-1}
                   size="icon-micro"
                   variant="ghost-muted"
                   aria-label={gt`Group actions for ${{ name: group.name }}`}

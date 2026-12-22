@@ -197,6 +197,7 @@ function SnoozeMenuButton(props: {
               <Button
                 size="icon-micro"
                 variant="ghost-muted"
+                tabIndex={-1}
                 aria-label={gt`Snooze thread`}
                 onClick={(event) => event.stopPropagation()}
                 onDoubleClick={(event) => event.stopPropagation()}
@@ -755,6 +756,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           <Button
             size="icon-micro"
             variant="ghost-muted"
+            tabIndex={-1}
             aria-label={gt`Unpin thread`}
             onClick={handleUnpinClick}
           />
@@ -887,6 +889,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         <Button
           size="micro"
           variant="ghost-muted"
+          tabIndex={-1}
           aria-label={gt`Dismiss Woke notification`}
           onClick={handleAcknowledgeWokeClick}
         />
@@ -946,6 +949,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         <Button
           size="icon-micro"
           variant="ghost-muted"
+          tabIndex={-1}
           aria-label={gt`Discard draft`}
           onClick={handleDiscardDraftClick}
         />
@@ -975,6 +979,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         <Button
           size={oneLine ? "icon-micro" : "micro"}
           variant="ghost-muted"
+          tabIndex={-1}
           aria-label={gt`Settle thread`}
           onClick={handleSettleClick}
           onPointerDown={handleActionPointerDown}
@@ -990,58 +995,61 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       {oneLine ? null : <T>Settle</T>}
     </SharedTooltipTrigger>
   ) : null;
-  const controls =
-    variantAction === "unsnooze" ? (
-      props.snoozeSupported ? (
-        <SharedTooltipTrigger
-          side="right"
-          render={
-            <Button
-              size="icon-micro"
-              variant="ghost-muted"
-              aria-label={gt`Wake thread now`}
-              onClick={handleUnsnoozeClick}
-              onPointerDown={handleActionPointerDown}
-            />
-          }
-          label={
-            <>
-              <T>Wake thread now</T>
-            </>
-          }
-        >
-          <AlarmClockOffIcon className="size-3.5" />
-        </SharedTooltipTrigger>
-      ) : null
-    ) : variantAction === "unsettle" ? (
-      props.settlementSupported ? (
-        <SharedTooltipTrigger
-          side="right"
-          render={
-            <Button
-              size="icon-micro"
-              variant="ghost-muted"
-              aria-label={gt`Un-settle thread`}
-              onClick={handleUnsettleClick}
-              onPointerDown={handleActionPointerDown}
-            />
-          }
-          label={
-            <>
-              <T>Un-settle thread</T>
-            </>
-          }
-        >
-          <Undo2Icon className="size-3.5" />
-        </SharedTooltipTrigger>
-      ) : null
-    ) : discardControl || snoozeControl || settleControl ? (
-      <>
-        {discardControl}
-        {snoozeControl}
-        {settleControl}
-      </>
-    ) : null;
+  // A thread that waits on the user keeps saying so under the pointer, where a control that puts it
+  // away would invite a slip. Its menu still has them all.
+  const controls = presentation.needsYou ? null : variantAction === "unsnooze" ? (
+    props.snoozeSupported ? (
+      <SharedTooltipTrigger
+        side="right"
+        render={
+          <Button
+            size="icon-micro"
+            variant="ghost-muted"
+            tabIndex={-1}
+            aria-label={gt`Wake thread now`}
+            onClick={handleUnsnoozeClick}
+            onPointerDown={handleActionPointerDown}
+          />
+        }
+        label={
+          <>
+            <T>Wake thread now</T>
+          </>
+        }
+      >
+        <AlarmClockOffIcon className="size-3.5" />
+      </SharedTooltipTrigger>
+    ) : null
+  ) : variantAction === "unsettle" ? (
+    props.settlementSupported ? (
+      <SharedTooltipTrigger
+        side="right"
+        render={
+          <Button
+            size="icon-micro"
+            variant="ghost-muted"
+            tabIndex={-1}
+            aria-label={gt`Un-settle thread`}
+            onClick={handleUnsettleClick}
+            onPointerDown={handleActionPointerDown}
+          />
+        }
+        label={
+          <>
+            <T>Un-settle thread</T>
+          </>
+        }
+      >
+        <Undo2Icon className="size-3.5" />
+      </SharedTooltipTrigger>
+    ) : null
+  ) : discardControl || snoozeControl || settleControl ? (
+    <>
+      {discardControl}
+      {snoozeControl}
+      {settleControl}
+    </>
+  ) : null;
 
   const itemNode = (token: SidebarRowToken): ReactNode => {
     switch (token.id) {
@@ -1239,7 +1247,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           <div
             ref={rowRef}
             role="button"
-            tabIndex={0}
+            tabIndex={-1}
             data-sidebar-row={threadKey}
             data-sidebar-parent={props.navigationParent}
             aria-label={accessibility.label}

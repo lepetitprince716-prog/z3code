@@ -30,17 +30,29 @@ If a turn fails because its workspace folder is missing, z3code pauses sending a
 - **Change project folder** opens the folder picker on the thread's machine. Threads that use the project folder pick up the new path. For a thread in a missing worktree, **Choose folder** changes that thread's workspace.
 - **Continue without project** moves only this thread to an empty folder managed by z3code. Use **Move to project…** when you want to attach it to a project again.
 
+## See which thread needs you
+
+Each row shows the thread's title, then its project, with the thread's state or the time of its last activity at the end. Orange appears only where a thread waits for you: **Needs approval**, **Needs an answer** or **Plan ready**. A dot in the text color marks a finished turn you have not opened. A pulsing dot with a running time marks a thread at work. **Failed** stays until a retry succeeds or you settle the thread.
+
+The orange count at the top of the sidebar is the number of threads that wait for you. Click it, or press `mod+shift+y`, to open the next one. The count stays next to the sidebar button while the sidebar is hidden.
+
+Choose what each row shows in **Settings → Appearance → Sidebar thread rows**. With more than one workstation connected, rows also name the workstation.
+
 ## Sidebar layout and organization
 
 - **Resize or hide**: Drag the sidebar's right edge past its minimum width to hide it; hover the left window edge and click or drag the handle to bring it back.
 - **Drop files onto a thread**: Drag files from your computer onto any thread row to open it and attach them to its composer.
-- **Pin and reorder**: Pin a thread from its menu or drag threads between **Pinned**, **Active**, and **Settled** (or drag out of **Snoozed** to wake). Custom order syncs across devices.
+- **Pin and reorder**: Pin a thread from its menu or drag threads between **Pinned**, **Active**, and **Settled** (or drag out of **Snoozed** to wake). **Settled** is hidden while it is empty and appears when you drag a thread. Custom order syncs across devices.
+- **Thread menu**: Right-click a thread, or press and hold it on a touch screen. Less common actions are under **More**.
+- **Select several**: `mod`-click threads, or `Shift`-click for a range. A bar at the foot of the list shows how many are selected and holds their actions. Press `Esc` to clear the selection.
+- **Show some projects**: Pick a project from the folder button next to search. Its name stays above the list until you clear it with **×**.
+- **Keyboard**: `Tab` reaches the list once. Move with the arrow keys, open with `Enter`, rename with `F2`, open the menu with `Shift+F10`, and press the right arrow key to reach a row's own buttons.
 - **Undo**: Unpinning, settling, snoozing, archiving, or discarding a draft shows a 5-second **Undo** toast (`mod+z`).
 - **Titles**: Choose **Regenerate title** from a thread's menu, or customize title style in **Settings → Threads → Text generation → Thread title instructions** (global or per-project).
 
 ### Working section (beta)
 
-Enabled by default (**Settings → General → Working section**, per device). Unpinned threads that are actively running or waiting on subagents or monitors collapse into a **Working** section below Active, and return to the top of Active when they finish, fail, or need input. Threads in a group (beta) stay with their group in Active or Pinned.
+Running threads keep their place in the list. To gather them instead, turn on **Settings → General → Working section** (per device). Unpinned threads that are actively running or waiting on subagents or monitors then move to a **Working** section below Active, and return to the top of Active when they finish, fail, or need input. Threads in a group (beta) stay with their group in Active or Pinned.
 
 Drag a thread in **Active** to change its position. When a thread returns from **Working**, it goes to the top of **Active**. The other threads keep their order.
 
@@ -54,14 +66,14 @@ Enable **Settings → Labs → Thread groups** for each machine. A group keeps t
 - **Threads an agent starts**: When a thread starts another thread, the new thread joins its group. If the first thread has no group, both join a new group named after it. This also applies to a thread started on a linked machine when both machines have the setting on. A fork joins the group of the thread you forked, and a thread with no group joins a new group with its first fork. Subagents, side chats, delegated tasks, and workflow steps do not join groups, and a thread one of them starts gets no new group. A thread you take out of a group stays out. If you take the first thread out, the next thread it starts joins a new group with it.
 - **Ask an agent**: Agents can read each thread's group and add or remove threads, on this machine and on linked machines. Ask one to organize your threads, or schedule a task that keeps them organized.
 - **What each row shows**: Only the details that differ between the group's threads: machine, model, or project. Details that all threads share are left out.
-- **Act on the group**: Right-click the group's heading or open its **⋯** menu. It renames or ungroups the group's threads. Pin, settle, reopen, snooze, and wake act on the threads under that heading. **Unpin group** in **Pinned** unpins every pinned thread in the group, also threads in other projects and snoozed threads. Snoozed threads stay snoozed. A group with threads in more than one section has a heading in each. Each thread still has its own menu and hover controls. **Settled** lists a large group one page at a time: a count such as **10+** means more of the group's settled threads are below **Show more**.
+- **Act on the group**: Right-click the group's heading or open its **⋯** menu. It renames or ungroups the group's threads. Pin, settle, un-settle, snooze, and wake act on the threads under that heading. **Unpin group** in **Pinned** unpins every pinned thread in the group, also threads in other projects and snoozed threads. Snoozed threads stay snoozed. A group with threads in more than one section has a heading in each. Each thread still has its own menu and hover controls. **Settled** lists a large group one page at a time: a count such as **10+** means more of the group's settled threads are below **Show more**.
 - **Order**: A group stays in place while its threads run, ask for input, or finish, also with the **Working** section on. The first thread in the group lists first, and new threads join below the others. Snoozed and settled threads stay in their sections.
 
 While the setting is off for a machine, its threads list as normal threads on every device, and its agents cannot see or change groups. The threads keep their groups, which show again when you turn the setting on. A group with threads on several machines shows only the threads from machines that have it on.
 
 ### Group threads by project (beta)
 
-Enable **Settings → Labs → Boring sidebar (group by project)** to group active threads into collapsible project folders. Pinned threads stay above; Snoozed and Settled stay below. In this mode, the Working section and active thread reordering are disabled (dragging a thread onto the composer still works).
+Enable **Settings → Labs → Boring sidebar (group by project)** to group active threads into collapsible project folders. Pinned threads stay above; Snoozed and Settled stay below. The heading of a closed folder or group shows the most urgent state inside it. In this mode, the Working section and active thread reordering are disabled (dragging a thread onto the composer still works).
 
 ## Settle, snooze, and archive
 
@@ -92,7 +104,7 @@ Customize presets in **Settings → Threads → Snooze options** (durations like
 
 ## Usage limits, subagents, and thread details
 
-- **Usage limits**: When a provider hits a rate/usage limit (**Limited**), press **Resume** in an empty composer after reset (or send a message). If the provider reports a reset time, choose **Resume at reset** or **Snooze until reset** or enable defaults in **Settings → Threads** (**Resume after usage limits** / **Snooze until limits reset**).
+- **Usage limits**: When a provider hits a rate/usage limit (**Limit reached**), press **Resume** in an empty composer after reset (or send a message). If the provider reports a reset time, choose **Resume at reset** or **Snooze until reset** or enable defaults in **Settings → Threads** (**Resume after usage limits** / **Snooze until limits reset**).
 - **Subagents**: Follow delegated work from the conversation card, **Lineage**, or the right panel's **Subagents** tab (which opens automatically when proactive panels are enabled, stays closed for the same subagents after dismissal until a new subagent starts, and can always be opened manually). Stopping a parent thread also stops its delegated subagents. Subagents started internally by the provider are read-only; message the parent thread instead.
 - **Running dev servers**: The thread details card lists local servers started by the thread's terminals or Claude agent with their ports. Click one to open it in your browser, or **Stop** to end it (macOS/Linux only).
 - **Customize thread details**: Right-click the thread details card or open **Settings → Appearance → Thread details** to show/hide rows.

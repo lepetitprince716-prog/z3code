@@ -45,9 +45,9 @@ function SortableSidebarMarker(props: {
   );
 }
 
+/** Where a row lands in a section without rows. The section's heading above it names it. */
 export function SidebarSectionPlaceholder(props: {
   marker: "active-placeholder" | "settled-placeholder";
-  label: string;
   showHint: boolean;
   isDropTarget: boolean;
 }) {
@@ -64,14 +64,10 @@ export function SidebarSectionPlaceholder(props: {
       {props.showHint ? (
         <div
           className={cn(
-            "absolute inset-x-0 top-0 flex h-9 items-center justify-center rounded-lg border border-dashed text-xs",
-            props.isDropTarget
-              ? "border-ring bg-sidebar-row-active text-sidebar-foreground"
-              : "border-input text-sidebar-muted-foreground",
+            "absolute inset-x-0 top-0 h-9 rounded-lg border border-dashed",
+            props.isDropTarget ? "border-ring bg-sidebar-row-active" : "border-input",
           )}
-        >
-          {props.label}
-        </div>
+        />
       ) : null}
     </SortableSidebarMarker>
   );
