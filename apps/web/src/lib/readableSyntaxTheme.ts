@@ -2,6 +2,7 @@ import { getResolvedOrResolveTheme, registerCustomTheme, type DiffsTheme } from 
 
 /** pierre-light with every syntax color darkened until it reads on every light code surface. */
 export const READABLE_LIGHT_THEME_NAME = "t3-light";
+export const READABLE_DARK_THEME_NAME = "t3-dark";
 
 const MIN_CONTRAST = 4.5;
 // The darkest light code surface is a changed word on a deleted line (#f8d3d4, luminance
@@ -43,34 +44,50 @@ const FURTHER_COLORS = new Set(["#1ca1c7", "#636363", "#1a85d4"]);
 const FURTHER_MIN_CONTRAST = 6;
 
 /** The t3-light color for a pierre-light syntax color. */
-function readableSyntaxColor(color: string): string {
+function readableLightSyntaxColor(color: string): string {
   return readableOnLightCode(
     color,
     FURTHER_COLORS.has(color.toLowerCase()) ? FURTHER_MIN_CONTRAST : MIN_CONTRAST,
   );
 }
 
-function withReadableSyntax(theme: ZedTheme): ZedTheme {
+// Only the two grays in pierre-dark fall below 4.5:1. Keep comments brighter than punctuation.
+function readableDarkSyntaxColor(color: string): string {
+  if (color === "#636363") return "#858585";
+  if (color === "#737373") return "#949494";
+  return color;
+}
+
+function withReadableSyntax(
+  theme: ZedTheme,
+  name: string,
+  adjust: (color: string) => string,
+): ZedTheme {
   const syntax = Object.fromEntries(
     Object.entries(theme.style.syntax ?? {}).map(([scope, style]) => [
       scope,
       typeof style === "string"
-        ? readableSyntaxColor(style)
+        ? adjust(style)
         : style.color
-          ? { ...style, color: readableSyntaxColor(style.color) }
+          ? { ...style, color: adjust(style.color) }
           : style,
     ]),
   );
-  return { ...theme, name: READABLE_LIGHT_THEME_NAME, style: { ...theme.style, syntax } };
+  return { ...theme, name, style: { ...theme.style, syntax } };
 }
 
 // Themes resolve on the main thread and reach the diff workers already resolved.
-registerCustomTheme(
-  READABLE_LIGHT_THEME_NAME,
-  async () => {
-    const base = await getResolvedOrResolveTheme("pierre-light", "highlights");
-    if (!base.zed) throw new Error("pierre-light has no Highlights palette");
-    return withReadableSyntax(base.zed);
-  },
-  "zed",
-);
+for (const [name, source, adjust] of [
+  [READABLE_LIGHT_THEME_NAME, "pierre-light", readableLightSyntaxColor],
+  [READABLE_DARK_THEME_NAME, "pierre-dark", readableDarkSyntaxColor],
+] as const) {
+  registerCustomTheme(
+    name,
+    async () => {
+      const base = await getResolvedOrResolveTheme(source, "highlights");
+      if (!base.zed) throw new Error(`${source} has no Highlights palette`);
+      return withReadableSyntax(base.zed, name, adjust);
+    },
+    "zed",
+  );
+}

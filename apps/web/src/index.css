@@ -1198,7 +1198,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --secondary: var(--color-zinc-50);
   --secondary-foreground: var(--color-zinc-800);
   --muted: var(--color-zinc-50);
-  --muted-foreground: var(--color-zinc-500);
+  /* Muted text also sits on message bubbles and shortcut keys, not just the canvas. */
+  --muted-foreground: color-mix(in srgb, var(--color-zinc-500) 88%, var(--foreground));
   --placeholder: var(--muted-foreground);
   --secondary-label: var(--muted-foreground);
   --icon-muted: var(--muted-foreground);

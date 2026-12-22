@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { readableOnLightCode } from "./readableSyntaxTheme";
+import { getResolvedOrResolveTheme } from "@pierre/diffs";
+import { READABLE_DARK_THEME_NAME, readableOnLightCode } from "./readableSyntaxTheme";
 
 function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((start) => {
@@ -18,6 +19,20 @@ function contrast(foreground: string, background: string): number {
 const PIERRE_LIGHT_FAINT = ["#d5a910", "#08c0ef", "#d5901c", "#1ca1c7", "#199f43", "#d32a61"];
 // Light code surfaces: the code background, added and deleted lines, and changed words on each.
 const LIGHT_CODE_SURFACES = ["#fcfcfc", "#ecf9f4", "#fef0f0", "#ccecdf", "#f8d3d4"];
+
+it("keeps dark syntax readable on both the editor and the raised code surface", async () => {
+  const { zed } = await getResolvedOrResolveTheme(READABLE_DARK_THEME_NAME, "highlights");
+  const syntax = zed!.style.syntax!;
+  expect(syntax.punctuation).toBeDefined();
+  expect(syntax.comment).toBeDefined();
+  for (const style of Object.values(syntax)) {
+    const color = typeof style === "string" ? style : style.color;
+    if (!color) continue;
+    for (const surface of ["#0a0a0a", "#171717"]) {
+      expect(contrast(surface, color)).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+});
 
 describe("readableOnLightCode", () => {
   it("brings pierre-light's faint colors to 4.5:1 on every light code surface", () => {
