@@ -23,7 +23,7 @@ import {
   IDLE_COMPACTION_TITLES,
 } from "@t3tools/client-runtime/user-message";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
-import type { TimelineRunInput } from "./timelineRowContext";
+import type { TimelineRun, TimelineRunInput } from "./timelineRowContext";
 import { renderCodexDirectivesForCopy } from "~/markdown/markdownText";
 import {
   commandDisplayText,
@@ -1295,6 +1295,27 @@ function deriveStandaloneTrailingWorkEntryIds(input: {
   return standaloneIds;
 }
 
+// "Under 1s" has no digit to set apart, so languages without word spaces write it as one phrase.
+const isUnderOneSecond = (durationMs: number) => durationMs < 1_000;
+
+function workedForLabel(durationMs: number, resolve: MessageResolver): string {
+  return isUnderOneSecond(durationMs)
+    ? resolve(msg("Worked for under 1s"))
+    : resolve(msg`Worked for ${{ duration: formatDuration(durationMs, resolve) }}`);
+}
+
+function stoppedAfterLabel(durationMs: number, resolve: MessageResolver): string {
+  return isUnderOneSecond(durationMs)
+    ? resolve(msg("You stopped after under 1s"))
+    : resolve(msg`You stopped after ${{ duration: formatDuration(durationMs, resolve) }}`);
+}
+
+function continuedForLabel(durationMs: number, resolve: MessageResolver): string {
+  return isUnderOneSecond(durationMs)
+    ? resolve(msg("Continued for under 1s"))
+    : resolve(msg`Continued for ${{ duration: formatDuration(durationMs, resolve) }}`);
+}
+
 function deriveTurnFolds(input: {
   timelineEntries: ReadonlyArray<TimelineEntry>;
   turnGroups?: ReturnType<typeof groupTimelineEntriesByTurn>;
@@ -1304,6 +1325,7 @@ function deriveTurnFolds(input: {
   runlessWorkActive: boolean;
   liveSubagentEntryIds: ReadonlySet<string>;
   retainedAssistantReplyEntryIds: ReadonlySet<string>;
+  runs?: MessagesTimelineRowsInput["runs"];
   resolve: MessageResolver;
 }): ReadonlyMap<string, TurnFold> {
   const interruptedRunIds = new Set<RunId>();
@@ -1401,20 +1423,21 @@ function deriveTurnFolds(input: {
       group.entries.findLast((entry) => !lateSubagentIds.has(entry.id)) ?? lastEntry;
     const lastEntryEnd = timelineEntryEnd(lastTurnEntry);
     const elapsedMs =
-      input.latestRun?.runId === runId && input.latestRun.startedAt && input.latestRun.completedAt
+      input.runs?.find((run) => run.id === runId)?.durationMs ??
+      (input.latestRun?.runId === runId && input.latestRun.startedAt && input.latestRun.completedAt
         ? computeElapsedMs(input.latestRun.startedAt, input.latestRun.completedAt)
-        : computeElapsedMs(
+        : // Imported and inherited turns have no run here to ask.
+          computeElapsedMs(
             group.startBoundary ?? firstEntry.createdAt,
             maxIsoTimestamp(terminalEntry?.message.updatedAt ?? null, lastEntryEnd) ?? lastEntryEnd,
-          );
+          ));
     const { resolve } = input;
-    const duration = elapsedMs !== null ? formatDuration(elapsedMs, resolve) : null;
     const label = isStoppedTurn
-      ? duration
-        ? resolve(msg`You stopped after ${{ duration }}`)
+      ? elapsedMs !== null
+        ? stoppedAfterLabel(elapsedMs, resolve)
         : resolve(msg("You stopped this response"))
-      : duration
-        ? resolve(msg`Worked for ${{ duration }}`)
+      : elapsedMs !== null
+        ? workedForLabel(elapsedMs, resolve)
         : resolve(msg("Worked"));
 
     // The top row keeps the whole turn's time, steers included. Work after a
@@ -1449,9 +1472,7 @@ function deriveTurnFolds(input: {
         hiddenEntryIds: segmentHiddenIds(entries),
         entryIds: new Set(entries.map((entry) => entry.id)),
         label:
-          segmentMs !== null
-            ? resolve(msg`Continued for ${{ duration: formatDuration(segmentMs, resolve) }}`)
-            : resolve(msg("Continued")),
+          segmentMs !== null ? continuedForLabel(segmentMs, resolve) : resolve(msg("Continued")),
       });
     }
   }
@@ -1801,6 +1822,8 @@ export function deriveMessagesTimelineRows(
     /** Requests that wait on the user. The composer shows them, so the timeline leaves them out. */
     pendingRequestIds?: ReadonlySet<RuntimeRequestId>;
     latestRun?: TimelineLatestRun | null;
+    /** Each finished run's own duration, which the line under its answer shows too. */
+    runs?: ReadonlyArray<Pick<TimelineRun, "id" | "durationMs">>;
     runningRunId?: RunId | null;
     expandedRunIds?: ReadonlySet<RunId>;
     expandedAttemptIds?: ReadonlySet<RunAttemptId>;
@@ -1870,6 +1893,7 @@ export function deriveMessagesTimelineRows(
             ...retainedAssistantReplyIds,
             ...deriveFoldRetainedAssistantEntryIds(input.timelineEntries),
           ]),
+          ...(input.runs === undefined ? {} : { runs: input.runs }),
           resolve,
         });
   const standaloneTrailingWorkEntryIds =

@@ -5677,6 +5677,9 @@
       }
     ]
   ],
+  "de2b44ee0b5d405c": "Worked for under 1s",
+  "2dfcb87541b611ac": "You stopped after under 1s",
+  "8323750094e71ac8": "Continued for under 1s",
   "2731b547f09f43e2": "Cut off by a steer",
   "c2cd1abeed1da46d": "Context compaction",
   "b155a9a21242207e": "Context from",
@@ -7231,6 +7234,7 @@
   "f4268528d4a9d039": "Network",
   "1e41297b5a593de2": [["sent"], " sent · ", ["received"], " received"],
   "80fd8beb1a9a6b84": "Sent and received by this thread's running agent processes since they started.",
+  "1bc35bef43dce2ae": "took under 1s",
   "3ef72248aecef948": ["took ", ["duration"]],
   "20b53566893d8d2c": [["seconds"], " s to first token"],
   "33cac42bbec860d9": [["tokens"], " out"],
