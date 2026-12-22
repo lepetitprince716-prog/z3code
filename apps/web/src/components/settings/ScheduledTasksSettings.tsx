@@ -988,9 +988,12 @@ function ScheduledTaskThreadLink({
     <Link
       to="/$environmentId/$threadId"
       params={buildThreadRouteParams(ref)}
-      className="inline-flex min-h-7 max-w-64 items-center truncate rounded-md text-muted-foreground outline-none transition-colors duration-120 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      className="group inline-flex min-h-7 max-w-64 items-center gap-1.5 rounded-md text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:min-h-11"
     >
-      {title || gt`Open thread`}
+      <MessageSquareIcon aria-hidden className="size-3.5 shrink-0 text-icon-muted" />
+      <span className="truncate underline-offset-2 group-hover:underline">
+        {title || gt`Open thread`}
+      </span>
     </Link>
   );
 }
