@@ -344,34 +344,32 @@ function ScopeMenu({
   );
 }
 
-function EnvironmentScopeMenu({
+/** The compact workstation menu of a page header. */
+export function EnvironmentMenu({
+  ariaLabel,
   value,
-  groups,
+  missingLabel,
   environments,
+  options = environments,
+  allOption = null,
   onChange,
-  singleEnvironment,
-}: SettingsScopeMenuProps) {
-  const messages = useMessages();
+}: {
+  readonly ariaLabel: string;
+  readonly value: string;
+  /** What the menu reads while `value` names none of the environments. */
+  readonly missingLabel: string;
+  readonly environments: readonly EnvironmentPresentation[];
+  /** The environments to offer, when not all of them. */
+  readonly options?: readonly EnvironmentPresentation[];
+  readonly allOption?: ScopeOption | null;
+  readonly onChange: (next: string) => void;
+}) {
   const gt = useGT();
   const setEnvironmentPinned = useSetEnvironmentPinned();
-  const resolved = resolveSettingsScope(value, groups, environments, messages);
-  const environmentValue = environmentAxisValue(
-    value,
-    resolved.kind === "checkout" ? resolved.environmentId : null,
-  );
-  const selected = environments.find(
-    (environment) => environment.environmentId === environmentValue,
-  );
-  const project = groups.find((group) => group.projectKey === value.project);
-  const memberEnvironmentIds = project
-    ? new Set(project.memberProjects.map((member) => member.environmentId))
-    : null;
-  const options = memberEnvironmentIds
-    ? environments.filter((environment) => memberEnvironmentIds.has(environment.environmentId))
-    : environments;
+  const selected = environments.find((environment) => environment.environmentId === value);
   return (
     <ScopeMenu
-      ariaLabel={gt`Workstation scope`}
+      ariaLabel={ariaLabel}
       icon={
         selected ? (
           <EnvironmentMachineIcon
@@ -381,27 +379,11 @@ function EnvironmentScopeMenu({
           />
         ) : null
       }
-      label={
-        selected
-          ? settingsScopeEnvironmentLabel(selected, environments)
-          : environmentValue !== ALL_ENVIRONMENTS_VALUE
-            ? gt`Unavailable workstation`
-            : singleEnvironment
-              ? gt`No workstations`
-              : gt`All workstations`
-      }
-      value={environmentValue}
-      onChange={(next) => onChange(selectEnvironmentAxis(value, next))}
+      label={selected ? settingsScopeEnvironmentLabel(selected, environments) : missingLabel}
+      value={value}
+      onChange={onChange}
       searchLabel={gt`Search workstations`}
-      allOption={
-        singleEnvironment
-          ? null
-          : {
-              value: ALL_ENVIRONMENTS_VALUE,
-              label: gt`All workstations`,
-              icon: <LayersIcon aria-hidden className="size-3.5 shrink-0" />,
-            }
-      }
+      allOption={allOption}
       options={options.map((environment) => {
         const { primary, secondary } = settingsScopeEnvironmentLabels(environment, environments);
         return {
@@ -426,6 +408,57 @@ function EnvironmentScopeMenu({
           },
         };
       })}
+    />
+  );
+}
+
+function EnvironmentScopeMenu({
+  value,
+  groups,
+  environments,
+  onChange,
+  singleEnvironment,
+}: SettingsScopeMenuProps) {
+  const messages = useMessages();
+  const gt = useGT();
+  const resolved = resolveSettingsScope(value, groups, environments, messages);
+  const environmentValue = environmentAxisValue(
+    value,
+    resolved.kind === "checkout" ? resolved.environmentId : null,
+  );
+  const project = groups.find((group) => group.projectKey === value.project);
+  const memberEnvironmentIds = project
+    ? new Set(project.memberProjects.map((member) => member.environmentId))
+    : null;
+  return (
+    <EnvironmentMenu
+      ariaLabel={gt`Workstation scope`}
+      value={environmentValue}
+      missingLabel={
+        environmentValue !== ALL_ENVIRONMENTS_VALUE
+          ? gt`Unavailable workstation`
+          : singleEnvironment
+            ? gt`No workstations`
+            : gt`All workstations`
+      }
+      environments={environments}
+      options={
+        memberEnvironmentIds
+          ? environments.filter((environment) =>
+              memberEnvironmentIds.has(environment.environmentId),
+            )
+          : environments
+      }
+      allOption={
+        singleEnvironment
+          ? null
+          : {
+              value: ALL_ENVIRONMENTS_VALUE,
+              label: gt`All workstations`,
+              icon: <LayersIcon aria-hidden className="size-3.5 shrink-0" />,
+            }
+      }
+      onChange={(next) => onChange(selectEnvironmentAxis(value, next))}
     />
   );
 }

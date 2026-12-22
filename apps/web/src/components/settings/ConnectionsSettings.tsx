@@ -28,7 +28,7 @@ import { useAccessEnvironment } from "./useAccessEnvironment";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { SettingsEmpty } from "./SettingsEmpty";
 import { SettingsFold } from "./SettingsFold";
-import { SettingsSelect } from "./SettingsSelect";
+import { EnvironmentMenu } from "./SettingsScopeMenus";
 import { useSearchableSetting } from "./settingsSearch";
 import { EnvironmentIconMenu } from "./EnvironmentIconPicker";
 import { RenameEnvironmentDialog } from "./RenameEnvironmentDialog";
@@ -115,17 +115,12 @@ function AccessSettings() {
   const accessEnvironmentId = accessEnvironment?.environmentId ?? null;
   const picker =
     candidates.length > 1 && accessEnvironmentId !== null ? (
-      <SettingsSelect
-        label={gt`Workstation`}
+      <EnvironmentMenu
+        ariaLabel={gt`Workstation`}
         value={accessEnvironmentId}
-        options={candidates.map((environment) => ({
-          value: environment.environmentId,
-          label:
-            environment.connection.phase === "connected"
-              ? settingsScopeEnvironmentLabel(environment, candidates)
-              : gt`${{ workstation: settingsScopeEnvironmentLabel(environment, candidates) }} (offline)`,
-        }))}
-        onChange={setSelectedEnvironmentId}
+        missingLabel={gt`Unavailable workstation`}
+        environments={candidates}
+        onChange={(id) => setSelectedEnvironmentId(EnvironmentId.make(id))}
       />
     ) : null;
   // Keyed so pairing credentials and pending work never carry over to another environment.
