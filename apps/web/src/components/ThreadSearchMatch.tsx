@@ -35,10 +35,13 @@ export function SearchMatchHintLine(props: { hint: SearchMatchHint }) {
 
 /** How much of a snippet stays before its first match, so one line still shows the match. */
 const EXCERPT_LEAD_CHARS = 20;
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 export function leadingExcerpt(text: string, matchStart: number): string {
   if (matchStart <= EXCERPT_LEAD_CHARS) return text;
-  const from = matchStart - EXCERPT_LEAD_CHARS;
+  // A cut inside a joined emoji would leave its remaining parts on show.
+  const cut = matchStart - EXCERPT_LEAD_CHARS;
+  const from = graphemes.segment(text).containing(cut)?.index ?? cut;
   const wordStart = text.slice(from, matchStart).search(/\s\S/);
   return `…${text.slice(from + wordStart + 1)}`;
 }

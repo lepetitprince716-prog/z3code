@@ -11,3 +11,8 @@ it("starts a long excerpt shortly before its match, on a word", () => {
   const chinese = "导出改成流式以后大文件不再超时也不会一次性读进内存里面去了";
   expect(leadingExcerpt(chinese, chinese.indexOf("内存"))).toMatch(/^….{20}内存/u);
 });
+
+it("keeps the emoji at the start of a cut excerpt whole", () => {
+  const text = `x${"👩‍💻".repeat(6)}--needle`;
+  expect(leadingExcerpt(text, text.indexOf("needle"))).toBe(`…${"👩‍💻".repeat(4)}--needle`);
+});
