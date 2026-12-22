@@ -75,7 +75,7 @@ export function TurnMetersButton({
         ]),
   ];
   const text = (
-    <>
+    <span>
       {lead}
       {firstToken === null ? null : (
         <span className={lead === null ? undefined : "max-md:hidden"}>
@@ -83,7 +83,7 @@ export function TurnMetersButton({
           {firstToken}
         </span>
       )}
-    </>
+    </span>
   );
   if (rows.length === 0) return <p>{text}</p>;
   return (

@@ -90,7 +90,7 @@ export function TimelineFailureRow({
       }
     >
       {retry === null && original === null && failure.verificationUrl === undefined ? null : (
-        <div className="ms-7 flex flex-wrap items-center gap-3 py-1">
+        <div className="ms-7 flex flex-wrap items-center gap-3 py-1 text-sm">
           {failure.verificationUrl === undefined ? null : (
             <Button
               size="sm"

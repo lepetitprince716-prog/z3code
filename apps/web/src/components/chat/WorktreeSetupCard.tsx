@@ -15,7 +15,6 @@ import {
 import { useState } from "react";
 
 import { Button } from "~/components/ui/button";
-import { Spinner } from "~/components/ui/spinner";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { cn } from "~/lib/utils";
 import { useNowSecond } from "~/hooks/useNowSecond";
@@ -68,7 +67,11 @@ function StageIcon({ status }: { status: WorktreeSetupStage["status"] }) {
     case "done":
       return <CheckIcon aria-hidden className={className} />;
     case "running":
-      return <Spinner size="md" className="shrink-0" />;
+      return (
+        <span className="flex size-4 items-center justify-center">
+          <RunningDot />
+        </span>
+      );
     case "failed":
       return <XIcon aria-hidden className={className} />;
     case "warning":
