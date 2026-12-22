@@ -1,17 +1,21 @@
 import {
+  EllipsisIcon,
   PanelBottomIcon,
   PanelRightIcon,
   SquareMenuIcon,
   Maximize2Icon,
   Minimize2Icon,
 } from "lucide-react";
-import { useGT } from "gt-react";
+import { T, useGT } from "gt-react";
 import { memo, type ReactNode, useLayoutEffect, useRef } from "react";
 
 import { cn } from "~/lib/utils";
 import { requestWorkspaceContentFocus } from "~/lib/workspaceFocus";
 
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import type { ThreadPanelPresentation } from "../../rightPanelLayout";
+import { Button } from "../ui/button";
+import { Menu, MenuItem, MenuItemLabel, MenuPopup, MenuTrigger } from "../ui/menu";
 import { PopoverCreateHandle, PopoverTrigger } from "../ui/popover";
 import { useMobileSidebarSheetMounted } from "../ui/sidebar";
 import { Toggle } from "../ui/toggle";
@@ -59,7 +63,52 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
   onToggleRightPanel,
 }: PanelLayoutControlsProps) {
   const gt = useGT();
+  const isMobile = useMediaQuery("max-md");
   const closeFromPanelByPointer = useRef(false);
+  if (isMobile) {
+    return (
+      <Menu>
+        <MenuTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={gt`Thread panels`}
+              data-panel-layout-controls
+            />
+          }
+        >
+          <EllipsisIcon />
+        </MenuTrigger>
+        <MenuPopup align="end" className="min-w-44">
+          {showThreadPanelControl ? (
+            <MenuItem density="touch" onClick={onToggleThreadPanel}>
+              <SquareMenuIcon />
+              <MenuItemLabel>
+                <T>Thread details</T>
+              </MenuItemLabel>
+            </MenuItem>
+          ) : null}
+          {showTerminalControl ? (
+            <MenuItem density="touch" disabled={!terminalAvailable} onClick={onToggleTerminal}>
+              <PanelBottomIcon />
+              <MenuItemLabel>
+                <T>Terminal</T>
+              </MenuItemLabel>
+            </MenuItem>
+          ) : null}
+          {showRightPanelControl ? (
+            <MenuItem density="touch" disabled={!rightPanelAvailable} onClick={onToggleRightPanel}>
+              <PanelRightIcon />
+              <MenuItemLabel>
+                <T>Right panel</T>
+              </MenuItemLabel>
+            </MenuItem>
+          ) : null}
+        </MenuPopup>
+      </Menu>
+    );
+  }
   const threadPanelToggle = (
     <Toggle
       className="relative shrink-0 [-webkit-app-region:no-drag]"
