@@ -1258,6 +1258,11 @@ describe("OrchestratorMcpService provider resolution", () => {
         { ...checked, modelsIncomplete: true },
         "example/local",
       );
+      // Before the first check the list is only a placeholder.
+      yield* OrchestratorMcpService.requireAdvertisedModel(
+        { ...checked, awaitingFirstCheck: true },
+        "example/local",
+      );
       const error = yield* Effect.flip(
         OrchestratorMcpService.requireAdvertisedModel(checked, "example/local"),
       );
