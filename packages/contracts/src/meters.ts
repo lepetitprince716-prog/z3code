@@ -1,6 +1,13 @@
 import * as Schema from "effect/Schema";
 
-import { NonNegativeInt, RunId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import {
+  NonNegativeInt,
+  ProjectId,
+  RunId,
+  ThreadId,
+  TrimmedNonEmptyString,
+} from "./baseSchemas.ts";
+import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 import { UsageDay } from "./usage.ts";
 
 /**
@@ -70,14 +77,19 @@ export interface TurnMeterRates {
   readonly outputTokensPerSecond: number | null;
 }
 
+/** No model answers faster; a shorter mean means the agent delivered its whole answer at once. */
+const MIN_FIRST_TOKEN_MS = 50;
+
 export function turnMeterRates(meters: TurnMeters): TurnMeterRates {
+  const firstTokenMs =
+    meters.firstTokenTurns > 0 ? meters.firstTokenMs / meters.firstTokenTurns : null;
   return {
     cacheHitRate:
       meters.cacheReadTokens !== undefined && meters.cacheReadInputTokens > 0
         ? meters.cacheReadTokens / meters.cacheReadInputTokens
         : null,
     timeToFirstTokenMs:
-      meters.firstTokenTurns > 0 ? meters.firstTokenMs / meters.firstTokenTurns : null,
+      firstTokenMs !== null && firstTokenMs >= MIN_FIRST_TOKEN_MS ? firstTokenMs : null,
     outputTokensPerSecond:
       meters.streamingMs > 0 ? meters.streamedOutputTokens / (meters.streamingMs / 1000) : null,
   };
@@ -116,9 +128,36 @@ export const DailyTurnMetersInput = Schema.Struct({
 });
 export type DailyTurnMetersInput = typeof DailyTurnMetersInput.Type;
 
+/** One provider instance's turns in one day, or in one hour. */
+export const TurnMetersPeriod = Schema.Struct({
+  /** The day; for a read with exact times, the start of the hour, counted from `sinceTime`. */
+  start: TrimmedNonEmptyString,
+  providerInstanceId: ProviderInstanceId,
+  meters: TurnMeters,
+});
+export type TurnMetersPeriod = typeof TurnMetersPeriod.Type;
+
+/** The turns of one model in one project over the whole read. */
+export const TurnMetersGroup = Schema.Struct({
+  providerInstanceId: ProviderInstanceId,
+  driver: Schema.NullOr(ProviderDriverKind),
+  model: TrimmedNonEmptyString,
+  projectId: Schema.NullOr(ProjectId),
+  projectTitle: Schema.NullOr(Schema.String),
+  meters: TurnMeters,
+});
+export type TurnMetersGroup = typeof TurnMetersGroup.Type;
+
 export const DailyTurnMeters = Schema.Struct({
   /** Days with at least one turn, oldest first. */
   days: Schema.Array(Schema.Struct({ day: UsageDay, meters: TurnMeters })),
+  /** The same turns by what they ran on. Absent from older servers. */
+  breakdown: Schema.optionalKey(
+    Schema.Struct({
+      periods: Schema.Array(TurnMetersPeriod),
+      groups: Schema.Array(TurnMetersGroup),
+    }),
+  ),
 });
 export type DailyTurnMeters = typeof DailyTurnMeters.Type;
 
