@@ -16,12 +16,7 @@ test(
       ),
     );
     try {
-      const added = await runPromise(
-        makeState(T3_HOME).cli(["project", "add", project, "--title", "demo"]),
-      );
-      const projectId = /Added project (\S+) /.exec(added.stdout)?.[1];
-      if (!projectId) throw new Error("The fixture project was not added.");
-      t3.trackProject(projectId);
+      await runPromise(makeState(T3_HOME).cli(["project", "add", project, "--title", "demo"]));
       await t3.open();
       await screen.getByRole("button", "New thread in demo", { exact: true }).first().tap();
       const details = screen.getByRole("button", "Toggle thread details", { exact: true });
@@ -56,7 +51,7 @@ test(
       await app.screenshot("after-switching-branch-in-terminal");
       // The composer and thread details each show the branch.
       await expect(
-        screen.getByRole("combobox", "Branch: topic", { exact: true }).first(),
+        screen.getByRole("combobox", "Branch: From topic", { exact: true }).first(),
       ).toBeVisible();
     } finally {
       await runPromise(

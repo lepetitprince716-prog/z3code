@@ -40,10 +40,7 @@ test(
         return folder;
       }),
     );
-    const added = await runPromise(makeState(T3_HOME).cli(["project", "add", folder]));
-    const projectId = /Added project (\S+) /.exec(added.stdout)?.[1];
-    if (!projectId) throw new Error("The fixture project was not added.");
-    t3.trackProject(projectId);
+    await runPromise(makeState(T3_HOME).cli(["project", "add", folder]));
 
     await t3.open();
     await screen.getByRole("button", /^Repositories in the new worktree/).focus();
