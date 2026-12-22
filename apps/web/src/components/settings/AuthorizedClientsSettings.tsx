@@ -636,7 +636,10 @@ export function RevokeOtherClientsButton({
           )}`;
     const message = `${question}\n${gt`Each one needs a new pairing link to connect again.`}`;
     const confirmed =
-      (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message);
+      (await requestConfirmDialog(message, {
+        variant: "destructive",
+        confirmLabel: gt`Revoke`,
+      })) ?? window.confirm(message);
     if (confirmed) onRevoke();
   };
   return (

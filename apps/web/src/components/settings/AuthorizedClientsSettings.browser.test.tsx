@@ -89,7 +89,7 @@ describe("RevokeOtherClientsButton", () => {
     expect(onRevoke).not.toHaveBeenCalled();
 
     await userEvent.click(revoke);
-    await userEvent.click(dialog.getByRole("button", { name: "Confirm" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Revoke", exact: true }));
     await vi.waitFor(() => expect(onRevoke).toHaveBeenCalledOnce());
   });
 });
