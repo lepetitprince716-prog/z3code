@@ -33,7 +33,7 @@ export function SidebarHeading({
   expanded: boolean;
   /** A dragged thread lands here. */
   highlighted?: boolean | undefined;
-  /** A button that takes the count's place on hover and stays visible on touch. */
+  /** A button that takes the count's place on hover, and stands beside it on touch. */
   action?: ReactNode;
 }) {
   return (
@@ -59,7 +59,7 @@ export function SidebarHeading({
             className={cn(
               "text-right font-normal text-secondary-label tabular-nums",
               action !== undefined &&
-                "min-w-5 group-hover/sidebar-heading:invisible group-has-[[data-sidebar-action-for]:focus-visible]/sidebar-heading:invisible group-has-[[data-popup-open]]/sidebar-heading:invisible pointer-coarse:invisible",
+                "min-w-5 group-hover/sidebar-heading:invisible group-has-[[data-sidebar-action-for]:focus-visible]/sidebar-heading:invisible group-has-[[data-popup-open]]/sidebar-heading:invisible pointer-coarse:me-7 pointer-coarse:min-w-0",
             )}
           >
             {count}
