@@ -733,7 +733,11 @@ function ConnectionsSettingsContent({
             <LinkedEnvironmentsSettings
               key={environment.environmentId}
               environmentId={environment.environmentId}
-              environmentLabel={peerLinkHosts.length > 1 ? environment.label : null}
+              environmentLabel={
+                peerLinkHosts.length > 1
+                  ? settingsScopeEnvironmentLabel(environment, environments)
+                  : null
+              }
               isSearchTarget={index === 0}
             />
           ))

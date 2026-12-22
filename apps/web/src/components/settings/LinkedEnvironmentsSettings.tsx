@@ -57,6 +57,7 @@ import { InertControl, SettingsRow, SettingsSection } from "./settingsLayout";
 import { SettingsEmpty } from "./SettingsEmpty";
 import { SettingsFoldedText } from "./SettingsFold";
 import { SettingsListRow } from "./SettingsListRow";
+import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
 import { m as resolveMessage } from "../../i18n/messages";
@@ -104,7 +105,7 @@ export function WorkstationLinkSettings() {
         <WorkstationLinkSwitch
           key={environment.environmentId}
           environmentId={environment.environmentId}
-          label={environment.label}
+          label={settingsScopeEnvironmentLabel(environment, environments)}
           enabled={environment.serverConfig?.settings.linkedEnvironmentsEnabled === true}
         />
       ))}
@@ -216,6 +217,14 @@ export function LinkedEnvironmentsSettings({
   // A batch needs at least two other machines this app has saved.
   const { environments } = useEnvironments();
   const otherMachines = environments.length - 1;
+  const linkedMachines = (links.data?.links ?? []).map(
+    (link) =>
+      environments.find((item) => item.environmentId === link.environmentId) ?? {
+        environmentId: link.environmentId,
+        label: link.label,
+        displayUrl: link.urls[0] ?? null,
+      },
+  );
   return (
     <SettingsSection
       {...(isSearchTarget ? { id: search.id } : {})}
@@ -242,15 +251,16 @@ export function LinkedEnvironmentsSettings({
           <T>No task links yet</T>
         </p>
       ) : (
-        links.data.links.map((link) => (
+        links.data.links.map((link, index) => (
           <LinkedEnvironmentRow
             key={link.environmentId}
             environmentId={environmentId}
             link={{
               ...link,
-              label:
-                environments.find((item) => item.environmentId === link.environmentId)?.label ??
-                link.label,
+              label: settingsScopeEnvironmentLabel(linkedMachines[index]!, [
+                ...environments,
+                ...linkedMachines,
+              ]),
             }}
           />
         ))

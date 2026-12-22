@@ -12,6 +12,7 @@ import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
 
 const mocks = vi.hoisted(() => ({
   scoped: false,
+  machines: [{ environmentId: "nucbox", label: "nucbox", displayUrl: "http://nucbox:3737" }],
   update: vi.fn(),
   link: vi.fn(async (_request: unknown): Promise<unknown> => undefined),
 }));
@@ -33,14 +34,11 @@ vi.mock(import("~/state/environments"), async (original) => ({
   useEnvironment: ((environmentId: string | null) =>
     environmentId === "nucbox" ? { environmentId, label: "nucbox" } : null) as never,
   useEnvironments: (() => ({
-    environments: [
-      {
-        environmentId: "nucbox",
-        label: "nucbox",
-        connection: { phase: "connected" },
-        serverConfig: { environment: { capabilities: { peerLinks: true } }, settings: {} },
-      },
-    ],
+    environments: mocks.machines.map((machine) => ({
+      ...machine,
+      connection: { phase: "connected" },
+      serverConfig: { environment: { capabilities: { peerLinks: true } }, settings: {} },
+    })),
   })) as never,
 }));
 vi.mock(import("../../hooks/useSettings"), async (original) => ({
@@ -166,4 +164,20 @@ describe("WorkstationLinkSettings", () => {
       expect(mocks.update).toHaveBeenCalledWith({ linkedEnvironmentsEnabled: true });
     },
   );
+
+  it("tells workstations with the same name apart by their address", async () => {
+    const before = mocks.machines;
+    mocks.machines = [
+      { environmentId: "a", label: "Studio", displayUrl: "http://desk:3737" },
+      { environmentId: "b", label: "Studio", displayUrl: "http://attic:3737" },
+    ];
+    using _machines = { [Symbol.dispose]: () => void (mocks.machines = before) };
+    await using screen = await render(
+      <AppAtomRegistryProvider>
+        <WorkstationLinkSettings />
+      </AppAtomRegistryProvider>,
+    );
+    await expect.element(screen.getByText("Studio · desk:3737")).toBeVisible();
+    await expect.element(screen.getByText("Studio · attic:3737")).toBeVisible();
+  });
 });
