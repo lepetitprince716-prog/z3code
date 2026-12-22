@@ -13,6 +13,9 @@ interface PanelLayout {
   readonly notices: string;
 }
 
+/** Popups take as long to leave. */
+const REQUEST_FADE_MS = 100;
+
 const PANELS = ["startScreen", "terminalOpen", "rightPanelOpen", "sidebarOpen", "notices"] as const;
 
 interface PanelGlideMotionProps extends PanelLayout {
@@ -21,12 +24,20 @@ interface PanelGlideMotionProps extends PanelLayout {
   readonly durationMs: number;
 }
 
+/** A copy of something about to leave the page, and where it stood. */
+interface Leaving {
+  readonly element: HTMLElement;
+  readonly rect: DOMRect;
+}
+
 interface Before {
   readonly leftStartScreen: boolean;
   readonly composer: DOMRect | null;
   readonly title: DOMRect | null;
   readonly row: { readonly element: HTMLElement; readonly top: number } | null;
-  readonly headline: { readonly element: HTMLElement; readonly rect: DOMRect } | null;
+  readonly headline: Leaving | null;
+  /** The card of the request that waited, and itself, to tell whether it has left. */
+  readonly request: (Leaving & { readonly live: HTMLElement }) | null;
   /** How far the motion this one turns back had come. */
   readonly progress: number;
 }
@@ -47,24 +58,30 @@ function lastRow(column: HTMLElement): Before["row"] {
   return element ? { element, top: element.getBoundingClientRect().top } : null;
 }
 
-/** The question leaves with the start screen, so a copy fades where it stood. */
-function fadeHeadline(column: HTMLElement, headline: Before["headline"], duration: number) {
-  const canvas = find(column, "[data-chat-canvas]");
-  if (!headline || !canvas) return;
-  const origin = canvas.getBoundingClientRect();
-  const { element, rect } = headline;
+const leaving = (element: HTMLElement): Leaving => ({
+  element: element.cloneNode(true) as HTMLElement,
+  rect: element.getBoundingClientRect(),
+});
+
+/** What left the page in this commit fades as a copy where it stood. */
+function fadeOut(place: HTMLElement | null, left: Leaving | null, duration: number) {
+  if (!left || !place) return;
+  const origin = place.getBoundingClientRect();
+  const { element, rect } = left;
   Object.assign(element.style, {
     position: "absolute",
     left: `${rect.left - origin.left}px`,
     top: `${rect.top - origin.top}px`,
     width: `${rect.width}px`,
+    height: `${rect.height}px`,
+    margin: "0",
     pointerEvents: "none",
   });
   element.inert = true;
   element.setAttribute("aria-hidden", "true");
-  canvas.append(element);
+  place.append(element);
   const animation = element.animate([{ opacity: 1 }, { opacity: 0 }], {
-    duration: duration / 2,
+    duration,
     easing: GLIDE_EASING,
     fill: "forwards",
   });
@@ -95,17 +112,14 @@ class PanelGlideMotion extends Component<PanelGlideMotionProps> {
     const movesPage = toggled !== "notices";
     const leftStartScreen = previous.startScreen && !props.startScreen;
     const headline = leftStartScreen ? find(column, "[data-draft-headline]") : null;
+    const request = toggled === "notices" ? find(column, "[data-your-turn-card]") : null;
     return {
       leftStartScreen,
       composer: (movesPage && composerCard(column)?.getBoundingClientRect()) || null,
       title: (movesPage && titleOf(column)?.getBoundingClientRect()) || null,
       row: toggled === "terminalOpen" || toggled === "notices" ? lastRow(column) : null,
-      headline: headline
-        ? {
-            element: headline.cloneNode(true) as HTMLElement,
-            rect: headline.getBoundingClientRect(),
-          }
-        : null,
+      headline: headline && leaving(headline),
+      request: request && { ...leaving(request), live: request },
       progress: turnedBack ? Math.min(...glided.map((element) => glideProgress(element))) : 1,
     };
   }
@@ -117,6 +131,12 @@ class PanelGlideMotion extends Component<PanelGlideMotionProps> {
   ) {
     const column = this.props.columnRef.current;
     if (!before || !column) return;
+    if (before.request && !before.request.live.isConnected) {
+      // Nothing may take the copy for a request that still waits.
+      delete before.request.element.dataset.yourTurnCard;
+      // In the composer, whose width decides how the card is laid out.
+      fadeOut(find(column, '[data-slot="composer-shell"]'), before.request, REQUEST_FADE_MS);
+    }
     // The composer's place on the start screen follows from this commit alone. Started here, the
     // browser sees it stay where it was; the observer below corrects it for the details card.
     if (before.leftStartScreen) this.moveComposer(column, before);
@@ -179,7 +199,7 @@ class PanelGlideMotion extends Component<PanelGlideMotionProps> {
       const y = before.row.top - before.row.element.getBoundingClientRect().top;
       glideFrom(rows, { x: 0, y }, duration);
     }
-    fadeHeadline(column, before.headline, duration);
+    fadeOut(find(column, "[data-chat-canvas]"), before.headline, duration / 2);
   }
 
   override render() {

@@ -297,6 +297,44 @@ it("asks for the answer to a question before it offers to decline a command", as
     );
 });
 
+it("lets the last request fade where it stood while the message box is already in place", async () => {
+  const { thread, live, requests } = threadAwaitingApproval("leaving", ["vp test export"]);
+  using _environment = installFakeEnvironment([thread]);
+  await using screen = await openThread(thread);
+  await expect.element(page.getByText("Run this command?").first()).toBeVisible();
+  const card = screen.container.querySelector("[data-your-turn-card]")!;
+  const { top } = card.getBoundingClientRect();
+  let copy: { top: number; reachable: boolean } | null = null;
+  const seen = new MutationObserver((records) => {
+    for (const node of records.flatMap((record) => [...record.addedNodes])) {
+      if (node instanceof HTMLElement && node.textContent?.includes("vp test export") && node.inert)
+        copy = { top: node.getBoundingClientRect().top, reachable: !node.ariaHidden };
+    }
+  });
+  seen.observe(screen.container, { subtree: true, childList: true });
+  await act(() =>
+    pushThreadItem(thread.id, (sequence) => ({
+      kind: "event",
+      sequence,
+      event: {
+        id: EventId.make(`event-${sequence}`),
+        threadId: thread.id,
+        runId: live.id,
+        nodeId: NodeId.make(`node-${requests[0]}`),
+        occurredAt: at(5),
+        type: "runtime-request.updated",
+        payload: { ...thread.runtimeRequests![0]!, status: "resolved", resolvedAt: at(5) },
+      },
+    })),
+  );
+  await vi.waitFor(() => expect(copy).toEqual({ top, reachable: false }));
+  expect(screen.container.querySelector("[data-your-turn-card]")).toBeNull();
+  await vi.waitFor(() =>
+    expect(screen.container.querySelector("[data-slot=composer-shell] > [inert]")).toBeNull(),
+  );
+  seen.disconnect();
+});
+
 it("keeps a waiting request, its answers, the message box and Stop inside a short window", async () => {
   const { thread } = threadAwaitingApproval("short-window", [
     Array.from({ length: 30 }, (_, line) => `echo line ${line}`).join("\n"),
