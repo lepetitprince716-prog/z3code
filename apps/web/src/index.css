@@ -649,6 +649,12 @@
   * {
     @apply border-border outline-ring;
   }
+
+  /* The highlight lifts a menu row above the surface the quietest label is measured on. */
+  [data-highlighted] {
+    --contrast-secondary-label: var(--contrast-muted-foreground);
+  }
+
   /* Whatever takes keyboard focus shows it, unless its component draws its own ring. */
   :focus-visible {
     outline: 2px solid var(--contrast-ring);
