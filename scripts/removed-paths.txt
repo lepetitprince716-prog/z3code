@@ -638,18 +638,27 @@ apps/web/src/components/SourceControlAppAccessNotice.tsx
 apps/web/src/components/StartTruncatedPath.tsx
 apps/web/src/components/T3AppIcon.tsx
 apps/web/src/components/T3Wordmark.tsx
+apps/web/src/components/ThreadCommandSubtitle.tsx
+apps/web/src/components/ThreadLinkPicker.logic.test.ts
+apps/web/src/components/ThreadLinkPicker.logic.ts
 apps/web/src/components/ThreadLinkPicker.tsx
 apps/web/src/components/ThreadPopoutHost.tsx
 apps/web/src/components/ThreadStatusIndicators.linkedPr.browser.test.tsx
 apps/web/src/components/ThreadStatusIndicators.test.ts
+apps/web/src/components/WorkspacePageContainer.tsx
+apps/web/src/components/WorkspacePageHeader.tsx
 apps/web/src/components/auth/ApproveAgentSurface.tsx
 apps/web/src/components/auth/PairingRouteSurface.browser.test.tsx
 apps/web/src/components/changeRequestTerm.ts
 apps/web/src/components/chat/ChatGptSharingControl.tsx
+apps/web/src/components/chat/ChildThreadApprovals.browser.test.tsx
+apps/web/src/components/chat/ChildThreadApprovals.tsx
+apps/web/src/components/chat/ComposerBanner.tsx
 apps/web/src/components/chat/ComposerFeedback.tsx
 apps/web/src/components/chat/ComposerServerUpdateStatus.tsx
 apps/web/src/components/chat/ComposerSpeechButton.tsx
 apps/web/src/components/chat/DiffStatLabel.tsx
+apps/web/src/components/chat/DraftHeroProjectHeading.tsx
 apps/web/src/components/chat/FeedbackRequestCard.tsx
 apps/web/src/components/chat/GlobalVoiceInputIndicator.tsx
 apps/web/src/components/chat/GuestMessageAttachments.tsx
@@ -676,6 +685,8 @@ apps/web/src/components/chat/ThreadDetailsUsage.logic.test.ts
 apps/web/src/components/chat/ThreadHandoffBanner.tsx
 apps/web/src/components/chat/ThreadHandoffDialog.tsx
 apps/web/src/components/chat/ThreadServersPanel.browser.test.tsx
+apps/web/src/components/chat/TimelinePendingApprovalRow.tsx
+apps/web/src/components/chat/TimelineSystemDivider.tsx
 apps/web/src/components/chat/TriageDraftHero.tsx
 apps/web/src/components/chat/UserMessageReviewCommentCard.tsx
 apps/web/src/components/chat/VoiceInputErrorPill.tsx
@@ -684,6 +695,8 @@ apps/web/src/components/chat/VoiceInputSetup.browser.test.tsx
 apps/web/src/components/chat/VoiceInputSetup.tsx
 apps/web/src/components/chat/composerMentionDrag.test.ts
 apps/web/src/components/chat/composerMentionDrag.ts
+apps/web/src/components/chat/draftHeroTransition.test.ts
+apps/web/src/components/chat/draftHeroTransition.ts
 apps/web/src/components/chat/folderDrop.test.ts
 apps/web/src/components/chat/folderDrop.ts
 apps/web/src/components/chat/guestShareAvailability.ts
@@ -692,6 +705,8 @@ apps/web/src/components/chat/mcpAppDocumentLink.ts
 apps/web/src/components/chat/rightPanelSurfacePreload.ts
 apps/web/src/components/chat/useAutoBalanceUpdateBanner.tsx
 apps/web/src/components/chat/useComposerImageGroups.ts
+apps/web/src/components/chat/useComposerRestingTransition.ts
+apps/web/src/components/chat/useDraftHeroLayoutTransition.ts
 apps/web/src/components/chat/useHandoffProject.tsx
 apps/web/src/components/chat/useProjectCloneBanner.tsx
 apps/web/src/components/chat/useProviderWorkspaceSnapshotRefresh.ts
@@ -859,6 +874,8 @@ apps/web/src/components/issue/
 apps/web/src/components/mcp/
 apps/web/src/components/media/AttachmentImage.browser.test.tsx
 apps/web/src/components/media/AttachmentImage.tsx
+apps/web/src/components/meters/TurnMetersLine.tsx
+apps/web/src/components/meters/UsageTurnMeters.tsx
 apps/web/src/components/onboarding/WelcomePage.agents.browser.test.tsx
 apps/web/src/components/permissions/PermissionChecklist.tsx
 apps/web/src/components/preview/AgentBrowserCursor.tsx
@@ -917,6 +934,7 @@ apps/web/src/components/settings/AddCodexAccountDialog.tsx
 apps/web/src/components/settings/AddUsageLimitSourceDialog.logic.test.ts
 apps/web/src/components/settings/AddUsageLimitSourceDialog.logic.ts
 apps/web/src/components/settings/AddUsageLimitSourceDialog.tsx
+apps/web/src/components/settings/AdvancedSettings.tsx
 apps/web/src/components/settings/BrowserImportWizard.tsx
 apps/web/src/components/settings/CaptureShortcutConfig.browser.test.tsx
 apps/web/src/components/settings/CaptureShortcutConfig.tsx
@@ -934,6 +952,8 @@ apps/web/src/components/settings/ConnectDeviceApprovalSettings.tsx
 apps/web/src/components/settings/DeviceHostEditor.tsx
 apps/web/src/components/settings/DeviceSourcesSettings.tsx
 apps/web/src/components/settings/EasDeviceHostEditor.tsx
+apps/web/src/components/settings/EnvironmentRow.tsx
+apps/web/src/components/settings/FoldedSettingsSection.tsx
 apps/web/src/components/settings/IntegrationsSettings.logic.test.ts
 apps/web/src/components/settings/IntegrationsSettings.tsx
 apps/web/src/components/settings/IntervalSecondsField.tsx
@@ -945,6 +965,7 @@ apps/web/src/components/settings/MicrophoneTest.tsx
 apps/web/src/components/settings/MobileAppSettingsRow.tsx
 apps/web/src/components/settings/ModelCatalogToolbar.tsx
 apps/web/src/components/settings/OpenRouterSignIn.tsx
+apps/web/src/components/settings/ProcessSignalActions.tsx
 apps/web/src/components/settings/ProviderAuthTerminal.tsx
 apps/web/src/components/settings/ProviderAuthenticationSection.tsx
 apps/web/src/components/settings/ProviderInstanceCard.test.ts
@@ -964,6 +985,8 @@ apps/web/src/components/settings/SecretSourceInput.browser.test.tsx
 apps/web/src/components/settings/SecretSourceInput.tsx
 apps/web/src/components/settings/SecretsSettings.logic.ts
 apps/web/src/components/settings/SecretsSettings.tsx
+apps/web/src/components/settings/SettingsBreadcrumb.tsx
+apps/web/src/components/settings/SettingsScopeSentence.tsx
 apps/web/src/components/settings/SimlockDeviceHostEditor.tsx
 apps/web/src/components/settings/SnapShotSettings.logic.test.ts
 apps/web/src/components/settings/SnapShotSettings.logic.ts
@@ -982,6 +1005,7 @@ apps/web/src/components/settings/SourceControlWritingSettings.tsx
 apps/web/src/components/settings/SpeechLanguageSelect.tsx
 apps/web/src/components/settings/SpeechModelComparison.tsx
 apps/web/src/components/settings/SpeechProviderIcon.tsx
+apps/web/src/components/settings/TelemetryExportSettings.browser.test.tsx
 apps/web/src/components/settings/ThemeSearchSection.test.ts
 apps/web/src/components/settings/ThemeSearchSection.tsx
 apps/web/src/components/settings/UpdateTrackSwitchDialog.tsx
@@ -996,6 +1020,7 @@ apps/web/src/components/settings/deviceHostsSettings.logic.test.ts
 apps/web/src/components/settings/deviceHostsSettings.logic.ts
 apps/web/src/components/settings/easDeviceHostsSettings.logic.test.ts
 apps/web/src/components/settings/easDeviceHostsSettings.logic.ts
+apps/web/src/components/settings/itemRows.ts
 apps/web/src/components/settings/pairingUrls.test.ts
 apps/web/src/components/settings/pairingUrls.ts
 apps/web/src/components/settings/providerSignInRouting.ts
@@ -1024,11 +1049,15 @@ apps/web/src/components/ui/discovery-list.tsx
 apps/web/src/components/ui/portal-container.ts
 apps/web/src/components/ui/preview-card.tsx
 apps/web/src/components/usage/UsageAccessReads.tsx
+apps/web/src/components/usage/UsageLimitsPooled.tsx
+apps/web/src/components/usage/UsageProviderChart.tsx
 apps/web/src/components/workflows/
 apps/web/src/connection/desktopLocal.test.ts
 apps/web/src/connection/desktopLocal.ts
 apps/web/src/connection/platform.test.ts
 apps/web/src/connection/useDesktopLocalBootstraps.ts
+apps/web/src/contextMenuFallback.keyboard.browser.test.ts
+apps/web/src/contextMenuFallback.test.ts
 apps/web/src/desktopAppActivation.test.ts
 apps/web/src/desktopAppActivation.ts
 apps/web/src/desktopFrontend.test.ts
@@ -1051,6 +1080,7 @@ apps/web/src/hooks/usePullRequestLinking.ts
 apps/web/src/hooks/useRemoveClonedProject.ts
 apps/web/src/hooks/useStartTriage.ts
 apps/web/src/hooks/useSupportsMultiplePullRequests.ts
+apps/web/src/hooks/useWorkspaceMutationRefresh.ts
 apps/web/src/hostedPairing.test.ts
 apps/web/src/hostedPairing.ts
 apps/web/src/i18n/translations/de.json
@@ -1065,6 +1095,9 @@ apps/web/src/i18n/translations/sv.json
 apps/web/src/legalLinks.ts
 apps/web/src/lib/addProjectToMachine.test.ts
 apps/web/src/lib/addProjectToMachine.ts
+apps/web/src/lib/baseRefChoices.test.ts
+apps/web/src/lib/baseRefChoices.ts
+apps/web/src/lib/contextChipAccents.ts
 apps/web/src/lib/desktopPasteAsText.ts
 apps/web/src/lib/desktopSnapShot.ts
 apps/web/src/lib/diffCollapse.ts
@@ -1075,6 +1108,8 @@ apps/web/src/lib/openIssueLink.test.ts
 apps/web/src/lib/openIssueLink.ts
 apps/web/src/lib/openPullRequestLink.browser.test.tsx
 apps/web/src/lib/openPullRequestLink.ts
+apps/web/src/lib/previewAnnotation.test.ts
+apps/web/src/lib/previewAnnotation.ts
 apps/web/src/lib/runtime.test.ts
 apps/web/src/lib/snapShotAnimation.ts
 apps/web/src/lib/snapShotSetupResume.ts
@@ -1501,6 +1536,7 @@ packages/shared/src/speechCopy.ts
 packages/shared/src/speechRecommendationPolicy.json
 packages/shared/src/telemetryId.test.ts
 packages/shared/src/telemetryId.ts
+packages/shared/src/themePreview.ts
 packages/shared/src/threadPullRequests.ts
 packages/shared/src/triagePrompt.test.ts
 packages/shared/src/triagePrompt.ts
