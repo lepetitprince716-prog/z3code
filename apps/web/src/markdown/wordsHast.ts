@@ -19,6 +19,7 @@ import {
 } from "@t3tools/shared/markdownHast";
 
 import { rehypeChipPunctuation } from "../components/chat/markdownChipPunctuation";
+import { rehypeEmphasis } from "../components/chat/markdownEmphasis";
 import { rehypeHeadingIds } from "../components/chat/markdownFragments";
 import { rehypeTextDirection } from "../components/chat/markdownTextDirection";
 
@@ -1009,6 +1010,7 @@ function restoreMath(node: Root | Element, math: Map<string, Element>) {
 }
 
 const addHeadingIds = rehypeHeadingIds();
+const markEmphasis = rehypeEmphasis();
 const addTextDirection = rehypeTextDirection();
 const preserveImageSourceMeta = rehypePreserveImageSourceMeta();
 const normalizeLocalFileLinks = rehypeNormalizeLocalFileLinks();
@@ -1388,6 +1390,7 @@ export function wordsHast(text: string, options: WordsHastOptions): Root {
   if (extensions.inert) makeInert(hast);
   if (extensions.preview) return flattenPreview(hast, extensions.preview);
   addHeadingIds(hast);
+  markEmphasis(hast);
   addTextDirection(hast as never);
   groupChipPunctuation(hast as never);
   return hast;

@@ -7,10 +7,11 @@ import {
   useLocation,
   useRouter,
 } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useGT, useMessages } from "gt-react";
 
 import { AppRouteModal, AppRouteModalClose } from "../components/AppRouteModal";
+import { LeavingSettingsPage } from "../components/settings/LeavingSettingsPage";
 import { SettingsEmpty } from "../components/settings/SettingsEmpty";
 import { SettingsGroup } from "../components/settings/SettingsGroup";
 import { SettingsPageFrame } from "../components/settings/SettingsPageHeader";
@@ -21,6 +22,7 @@ import {
 } from "../components/settings/SettingsScopeContext";
 import { useEnvironments } from "../state/environments";
 import { useMediaQuery } from "../hooks/useMediaQuery";
+import { usePanelAnimationSettings } from "../panelAnimations";
 import { cn } from "../lib/utils";
 import { SettingsScopeNotice } from "../components/settings/SettingsScopeNotice";
 import { SETTINGS_DEVICE_ONLY_PATHS } from "../components/settings/SettingsScopeMenus";
@@ -132,16 +134,37 @@ function SettingsContentLayout() {
   const isWide = useMediaQuery(SETTINGS_WIDE_QUERY);
   // Below md the section list is a page of its own.
   const showsList = pathname === "/settings";
+  const pageRef = useRef<HTMLDivElement>(null);
+  const { active: slides, durationMs } = usePanelAnimationSettings();
+  const slideDurationMs = slides && !isWide ? durationMs : 0;
+  // The list is already in place when settings opens on it.
+  const [openedPathname] = useState(pathname);
+  const [hasMoved, setHasMoved] = useState(false);
+  if (!hasMoved && pathname !== openedPathname) setHasMoved(true);
 
   return (
     <AppRouteModal label={gt`Settings`} size="settings">
-      <div className="flex min-h-0 flex-1">
+      <div
+        className="relative flex min-h-0 flex-1 overflow-clip"
+        style={
+          {
+            "--settings-slide-duration": `${slideDurationMs}ms`,
+          } as CSSProperties
+        }
+      >
         <SettingsSidebarNav
           pathname={navPathname}
           close={<AppRouteModalClose />}
-          className={showsList ? undefined : "max-md:hidden"}
+          className={cn(
+            // Below md it lies on the page, slides off it to the left and back over it.
+            "max-md:absolute max-md:inset-0 max-md:z-10 max-md:transition-[translate,display] max-md:transition-discrete max-md:duration-(--settings-slide-duration) max-md:ease-out",
+            hasMoved && "max-md:starting:-translate-x-full",
+            !showsList && "max-md:pointer-events-none max-md:hidden max-md:-translate-x-full",
+          )}
         />
+        <LeavingSettingsPage pageRef={pageRef} showsList={showsList} durationMs={slideDurationMs} />
         <div
+          ref={pageRef}
           {...contentArea}
           className={cn("flex min-h-0 min-w-0 flex-1 flex-col", showsList && "max-md:hidden")}
         >

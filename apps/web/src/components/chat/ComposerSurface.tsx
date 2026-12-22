@@ -54,7 +54,7 @@ function Shelf({
     <div
       data-composer-banner-surface={detached ? "detached" : "attached"}
       className={cn(
-        "overflow-clip border border-border bg-card shadow-composer transition-opacity duration-160 ease-out starting:opacity-0 motion-reduce:transition-none",
+        "overflow-clip border border-border bg-card shadow-composer",
         detached ? "rounded-2xl" : "-mb-4 rounded-t-2xl border-b-0",
         className,
       )}

@@ -1,15 +1,7 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import {
-  EventId,
-  NodeId,
-  type OrchestrationV2TurnItem,
-  ProviderSessionId,
-  RuntimeRequestId,
-  TurnItemId,
-} from "@t3tools/contracts";
+import { EventId, NodeId, type OrchestrationV2TurnItem, TurnItemId } from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
-import * as DateTime from "effect/DateTime";
 import { memo, Profiler } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -20,12 +12,14 @@ import "~/components/ChatView";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { getRouter } from "~/router";
 import {
+  at,
   dispatchedCommands,
   ENVIRONMENT_ID,
   installFakeEnvironment,
   pushThreadItem,
   pushThreadShell,
-  threadWithHistory,
+  runningThread,
+  threadAwaitingApproval,
   type FakeDriver,
   type FakeThread,
 } from "../../../test/fakeEnvironment";
@@ -59,25 +53,6 @@ vi.mock(
     return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
   },
 );
-
-const at = (second: number) => DateTime.makeUnsafe(Date.UTC(2026, 2, 17, 19, 13, second));
-
-/** A thread whose second turn is running and has started to answer. */
-function runningThread(name: string) {
-  const history = threadWithHistory(name, 2);
-  const live = history.runs[1]!;
-  const reply = history.items.at(-1)!;
-  if (reply.type !== "assistant_message") throw new Error("The fixture ends with a reply");
-  const thread: FakeThread = {
-    ...history,
-    runs: [history.runs[0]!, { ...live, status: "running", completedAt: null }],
-    items: [
-      ...history.items.slice(0, -1),
-      { ...reply, text: "Reading", streaming: true, status: "running", completedAt: null },
-    ],
-  };
-  return { thread, live, reply };
-}
 
 async function openThread(thread: FakeThread) {
   __setClientSettingsForTests({
@@ -158,43 +133,6 @@ it("does not re-render while a turn streams its reply and its steps", async () =
   );
   expect(composer.renders).toBe(settled);
 });
-
-/** A running thread that waits for `commands` to be approved. */
-function threadAwaitingApproval(name: string, commands: ReadonlyArray<string>) {
-  const { thread, live, reply } = runningThread(name);
-  const requests = commands.map((_, index) => RuntimeRequestId.make(`${name}-request-${index}`));
-  const waiting: FakeThread = {
-    ...thread,
-    runtimeRequests: requests.map((id, index) => ({
-      id,
-      nodeId: NodeId.make(`node-${id}`),
-      providerTurnId: null,
-      nativeRequestRef: null,
-      kind: "command",
-      status: "pending",
-      responseCapability: { type: "live", providerSessionId: ProviderSessionId.make("session") },
-      createdAt: at(2 + index),
-      resolvedAt: null,
-    })),
-    items: [
-      ...thread.items,
-      ...requests.map((requestId, index) => ({
-        ...reply,
-        id: TurnItemId.make(`${name}-approval-${index}`),
-        ordinal: 9 + index,
-        startedAt: at(2 + index),
-        updatedAt: at(2 + index),
-        type: "approval_request" as const,
-        status: "waiting" as const,
-        completedAt: null,
-        requestId,
-        requestKind: "command" as const,
-        prompt: commands[index]!,
-      })),
-    ],
-  };
-  return { thread: waiting, live, requests };
-}
 
 const decisions = () =>
   dispatchedCommands().flatMap((command) =>

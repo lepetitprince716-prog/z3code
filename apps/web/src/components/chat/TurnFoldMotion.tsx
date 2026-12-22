@@ -3,6 +3,7 @@ import { Component, type RefObject } from "react";
 
 interface TurnFoldMotionProps {
   readonly listRef: RefObject<LegendListRef | null>;
+  readonly threadKey: string | null;
   readonly isWorking: boolean;
   readonly disabled: boolean;
 }
@@ -23,8 +24,10 @@ function lastAnswer(list: LegendListRef | null): HTMLElement | null {
  */
 export class TurnFoldMotion extends Component<TurnFoldMotionProps> {
   override getSnapshotBeforeUpdate(previous: TurnFoldMotionProps): number | null {
-    if (!previous.isWorking || this.props.isWorking || this.props.disabled) return null;
-    return lastAnswer(this.props.listRef.current)?.getBoundingClientRect().top ?? null;
+    const { props } = this;
+    if (!previous.isWorking || props.isWorking || props.disabled) return null;
+    if (previous.threadKey !== props.threadKey) return null;
+    return lastAnswer(props.listRef.current)?.getBoundingClientRect().top ?? null;
   }
 
   override componentDidUpdate(_props: TurnFoldMotionProps, _state: unknown, before: number | null) {
