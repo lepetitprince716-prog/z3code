@@ -61,8 +61,12 @@ async function checkPortable(archive: string) {
     `${hash}  ${NodePath.basename(archive)}\n`,
   );
 
-  using temp = NodeFS.mkdtempDisposableSync(NodePath.join(NodeOS.tmpdir(), "portable-check-"));
-  const work = temp.path;
+  const work = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "portable-check-"));
+  // Windows keeps the files of the stopped server's helper processes locked for a moment.
+  using _temp = {
+    [Symbol.dispose]: () =>
+      NodeFS.rmSync(work, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }),
+  };
   const home = NodePath.join(work, "home");
   const state = NodePath.join(work, "state");
   const project = NodePath.join(work, "project");
