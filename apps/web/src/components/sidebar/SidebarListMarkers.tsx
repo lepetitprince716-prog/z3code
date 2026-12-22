@@ -15,6 +15,7 @@ function SortableSidebarMarker(props: {
   className?: string;
   children?: ReactNode;
   revealOverflow?: boolean;
+  inert?: boolean | undefined;
   "data-testid"?: string;
 }) {
   const { node, setNodeRef, transform, transition } = useSortable({
@@ -33,6 +34,7 @@ function SortableSidebarMarker(props: {
       ref={setNodeRef}
       data-thread-selection-safe
       data-testid={props["data-testid"]}
+      inert={props.inert}
       className={cn("list-none", props.className)}
       style={{
         transform: CSS.Translate.toString(transform),
@@ -119,6 +121,7 @@ export function SidebarSectionHeader(props: {
     <SortableSidebarMarker
       marker={props.marker}
       data-testid={`sidebar-${props.marker}`}
+      inert={props.hidden}
       className={cn("shrink-0", props.className, props.hidden && "invisible")}
     >
       <SidebarHeading

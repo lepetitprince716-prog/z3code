@@ -459,6 +459,45 @@ describe("sidebar thread click", () => {
   });
 });
 
+/** Two threads in one project, neither of them settled, with the first one open. */
+async function renderTwoThreads() {
+  const activeProject = project("active");
+  const threads = [threadShell(activeProject.id, 0), threadShell(activeProject.id, 1)] as const;
+  const routeThreadRef = scopeThreadRef(activeProject.environmentId, threads[0].id);
+  vi.mocked(useProjects).mockReturnValue([activeProject]);
+  vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+  vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef: routeThreadRef });
+  vi.mocked(useHandleNewThread).mockReturnValue({
+    activeDraftThread: null,
+    activeThread: null,
+    defaultProjectRef: scopeProjectRef(activeProject.environmentId, activeProject.id),
+    defaultProjectFallbackReady: true,
+    handleNewThread: vi.fn().mockResolvedValue(null),
+    routeDraftId: null,
+    routeThreadRef,
+  });
+  const screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+    { router: "/local/thread-0" },
+  );
+  return Object.assign(screen, { threads });
+}
+
+describe("sidebar without settled threads", () => {
+  it("ends its keys at the last thread, not at the empty section below", async () => {
+    await using screen = await renderTwoThreads();
+    const rows = [...screen.container.querySelectorAll<HTMLElement>("[data-sidebar-row]")].filter(
+      (row) => row.dataset.sidebarRow?.includes("thread-"),
+    );
+    expect(rows).toHaveLength(2);
+    rows[0]!.focus();
+    await userEvent.keyboard("{End}");
+    expect(document.activeElement).toBe(rows[1]);
+  });
+});
+
 describe("sidebar settled pagination", () => {
   it("retries a failed page without revealing another one", async () => {
     // Threads below `loaded` are listed; a page past them fails while `failing` is set.
