@@ -8270,7 +8270,7 @@
       "count",
       "plural",
       {
-        "one": [["count"], " notices"],
+        "one": [["count"], " notice"],
         "other": [["count"], " notices"]
       }
     ]
