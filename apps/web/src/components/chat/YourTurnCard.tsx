@@ -7,16 +7,12 @@ import {
   type ScopedThreadRef,
   type ThreadId,
 } from "@t3tools/contracts";
-import {
-  FULL_ACCESS_OVERRIDE_QUESTION,
-  fullAccessOverrideExplanation,
-  type ChildThreadApproval,
-} from "@t3tools/client-runtime/state/thread-requests";
+import type { ChildThreadApproval } from "@t3tools/client-runtime/state/thread-requests";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 import {
   type ComponentProps,
   type ReactNode,
@@ -31,12 +27,12 @@ import { useEnvironmentScope } from "../../state/session";
 import { childThreadApprovalsAtom, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { InlineButton } from "../ui/button";
-import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { APPROVAL_COPY, APPROVAL_KEY_GUARD_MS, approvalDetail } from "./approvalRequest";
 import { ApprovalText } from "./ApprovalText";
 import { approvalOptions, ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 import { ComposerSurface } from "./ComposerSurface";
-import { RequestError, RequestGone, YourTurnActions, YourTurnItem } from "./YourTurnItem";
+import { RequestError, RequestGone, WhyAsked, YourTurnActions, YourTurnItem } from "./YourTurnItem";
 
 export interface ApprovalAnswerHandle {
   /** False when the open request does not take this answer now. */
@@ -46,49 +42,6 @@ export interface ApprovalAnswerHandle {
 export interface ApprovalKeyHints {
   readonly accept: string | null;
   readonly decline: string | null;
-}
-
-// A key meant for something else can land just as a request opens.
-const APPROVAL_KEY_GUARD_MS = 500;
-
-const APPROVAL_COPY = {
-  command: {
-    title: msg("Run this command?"),
-    label: msg("Command approval"),
-    detailLabel: msg({ context: "noun, shell command awaiting approval" })`Command`,
-  },
-  "file-change": {
-    title: msg("Change these files?"),
-    label: msg("File change approval"),
-    detailLabel: msg("File change"),
-  },
-  "file-read": {
-    title: msg("Read this file?"),
-    label: msg("File read approval"),
-    detailLabel: msg("File to read"),
-  },
-  permission: {
-    title: msg("Allow this?"),
-    label: msg("App permission approval"),
-    detailLabel: msg("Permission request"),
-  },
-  "mcp-elicitation": {
-    title: msg("Allow access to this app?"),
-    label: msg("App access approval"),
-    detailLabel: msg("App access request"),
-  },
-} satisfies Record<
-  PendingApproval["requestKind"],
-  { title: string; label: string; detailLabel: string | Msg }
->;
-
-/** Paths in the working folder read shorter without it. */
-function withoutFolder(text: string, cwd: string | null) {
-  if (cwd === null) return text;
-  return text
-    .split("\n")
-    .map((line) => (line.startsWith(`${cwd}/`) ? line.slice(cwd.length + 1) : line))
-    .join("\n");
 }
 
 interface ApprovalRequestProps {
@@ -132,8 +85,7 @@ function ApprovalRequest({
   const copy = APPROVAL_COPY[approval.requestKind];
   const live = approval.responseCapability === "live";
   const canAnswer = live && canOperate && !responding;
-  const file = approval.requestKind === "file-change" || approval.requestKind === "file-read";
-  const detail = withoutFolder(approval.detail || m(copy.label), file ? cwd : null);
+  const detail = approvalDetail(approval, cwd, m);
   const openedAt = useRef(0);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- times the key guard from the frame the request opened in
   useLayoutEffect(() => {
@@ -180,21 +132,7 @@ function ApprovalRequest({
             {approval.reason}
           </p>
         ) : null}
-        {approval.fullAccessOverride ? (
-          <Popover>
-            <PopoverTrigger openOnHover render={<InlineButton tone="muted" />}>
-              <span className="text-sm">{m(FULL_ACCESS_OVERRIDE_QUESTION)}</span>
-            </PopoverTrigger>
-            <PopoverPopup
-              aria-label={m(FULL_ACCESS_OVERRIDE_QUESTION)}
-              tooltipStyle
-              side="top"
-              className="max-w-[min(22rem,calc(100vw-2rem))] whitespace-normal"
-            >
-              {fullAccessOverrideExplanation(approval.fullAccessOverride, m)}
-            </PopoverPopup>
-          </Popover>
-        ) : null}
+        {approval.fullAccessOverride ? <WhyAsked override={approval.fullAccessOverride} /> : null}
         {live ? null : <RequestGone child={source !== null} />}
         <RequestError error={error} />
       </div>

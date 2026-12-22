@@ -1,8 +1,14 @@
-import { T, useGT } from "gt-react";
+import {
+  FULL_ACCESS_OVERRIDE_QUESTION,
+  fullAccessOverrideExplanation,
+} from "@t3tools/client-runtime/state/thread-requests";
+import type { ProviderApprovalFullAccessOverride } from "@t3tools/contracts";
+import { T, useGT, useMessages } from "gt-react";
 import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "~/lib/utils";
-import { Button } from "../ui/button";
+import { Button, InlineButton } from "../ui/button";
+import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 
 /** One request in the card: a row when closed, its body and answers when open. */
 export function YourTurnItem({
@@ -94,6 +100,26 @@ export function YourTurnActions({ note, children }: { note?: ReactNode; children
         {children}
       </div>
     </div>
+  );
+}
+
+/** Why an agent with full access still asks. */
+export function WhyAsked({ override }: { override: ProviderApprovalFullAccessOverride }) {
+  const m = useMessages();
+  return (
+    <Popover>
+      <PopoverTrigger openOnHover render={<InlineButton tone="muted" />}>
+        <span className="text-sm">{m(FULL_ACCESS_OVERRIDE_QUESTION)}</span>
+      </PopoverTrigger>
+      <PopoverPopup
+        aria-label={m(FULL_ACCESS_OVERRIDE_QUESTION)}
+        tooltipStyle
+        side="top"
+        className="max-w-[min(22rem,calc(100vw-2rem))] whitespace-normal"
+      >
+        {fullAccessOverrideExplanation(override, m)}
+      </PopoverPopup>
+    </Popover>
   );
 }
 

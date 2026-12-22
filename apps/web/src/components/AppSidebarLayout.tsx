@@ -47,6 +47,8 @@ import {
 import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
 import ThreadSidebar from "./Sidebar";
 import { WaitingCount } from "./sidebar/WaitingCount";
+import { InboxHost } from "./inbox/InboxHost";
+import { toggleInbox } from "./inbox/inboxStore";
 import { openNextWaitingThread, waitingThreadCountAtom } from "./sidebar/waitingThreads";
 import { SidebarBrandWidthProbe } from "./sidebar/SidebarChrome";
 import { isAppModalPage } from "./sidebar/mainAppLocation";
@@ -234,7 +236,7 @@ function registerThreadUndoCommands(
   };
 }
 
-function registerNextWaitingCommand(router: AnyRouter): () => void {
+function registerWaitingCommands(router: AnyRouter): () => void {
   return registerCommands(
     {
       "thread.nextWaiting": (event) => {
@@ -242,6 +244,12 @@ function registerNextWaitingCommand(router: AnyRouter): () => void {
         event.preventDefault();
         event.stopPropagation();
         openNextWaitingThread(router);
+      },
+      "inbox.toggle": (event) => {
+        if (isCommandPaletteOpen()) return false;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat) toggleInbox();
       },
     },
     {
@@ -272,7 +280,7 @@ function registerAppShellCommands(router: AnyRouter, shellElement: Element): () 
   const disposers = [
     registerThreadUndoCommands(router, readSidebarVisible),
     registerNavigationHistoryCommands(router),
-    registerNextWaitingCommand(router),
+    registerWaitingCommands(router),
     registerWorkspaceFocusCommands(router),
   ];
   return () => {
@@ -476,6 +484,7 @@ export function AppSidebarLayout({
         {children}
         <BackgroundThreadAnnouncer />
         <SidebarControl showSidebar={showSidebar} />
+        <InboxHost />
       </SidebarProvider>
     </PanelAnimationSuppressionProvider>
   );

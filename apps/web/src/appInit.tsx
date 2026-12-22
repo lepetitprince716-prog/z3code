@@ -20,6 +20,7 @@ import { startLegacyThreadMigrationToast } from "./components/LegacyThreadMigrat
 import { startPermissionUpdateNotices } from "./components/PermissionUpdateNotice";
 import { startMainAppLocationTracking } from "./components/sidebar/mainAppLocation";
 import { startSlowRpcRequestToasts } from "./components/SlowRpcRequestToastCoordinator";
+import { startWaitingSignal } from "./components/inbox/waitingSignal";
 import { startThreadNotifications } from "./components/ThreadNotificationCoordinator";
 import { APP_BASE_NAME, APP_DISPLAY_NAME, APP_STAGE_LABEL } from "./branding";
 import { resolveServerBackedAppDisplayName, resolveWindowTitle } from "./branding.logic";
@@ -272,6 +273,7 @@ export function startAppServices(): AppRouter {
   startLegacyThreadMigrationToast();
   startPermissionUpdateNotices(router);
   startThreadNotifications(appAtomRegistry, router);
+  startWaitingSignal(appAtomRegistry);
 
   return router;
 }

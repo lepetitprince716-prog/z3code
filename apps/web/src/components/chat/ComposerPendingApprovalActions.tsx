@@ -39,7 +39,11 @@ export function approvalOptions(
 
 function KeyHint({ label }: { label: string | null }) {
   return label === null ? null : (
-    <span aria-hidden className="font-normal text-2xs tabular-nums pointer-coarse:hidden">
+    <span
+      aria-hidden
+      data-key-hint
+      className="font-normal text-2xs tabular-nums pointer-coarse:hidden"
+    >
       {label}
     </span>
   );

@@ -77,6 +77,7 @@ export const STATIC_KEYBINDING_COMMANDS = [
   "view.reopenClosed",
   "preview.find",
   "commandPalette.toggle",
+  "inbox.toggle",
   "filePicker.toggle",
   "projectSearch.toggle",
   "usage.open",

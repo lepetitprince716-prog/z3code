@@ -1,24 +1,22 @@
 import { useAtomValue } from "@effect/atom-react";
-import { useRouter } from "@tanstack/react-router";
 import { part, plural, useGT } from "gt-react";
 
 import { shortcutLabelForCommand } from "../../keybindings";
 import { primaryServerKeybindingsAtom } from "../../state/server";
+import { toggleInbox, useInboxStore } from "../inbox/inboxStore";
 import { ThreadStateMark } from "../ThreadStateMark";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { useSidebarMobile } from "../ui/sidebar";
-import { openNextWaitingThread, waitingThreadCountAtom } from "./waitingThreads";
+import { waitingThreadCountAtom } from "./waitingThreads";
 
-/** How many threads wait on the user; a press opens the next one. Nothing while none does. */
+/** How many threads wait on the user; a press lists them. Nothing while none does. */
 export function WaitingCount() {
   const gt = useGT();
-  const router = useRouter();
   const count = useAtomValue(waitingThreadCountAtom);
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
-  const { isMobile, setOpenMobile } = useSidebarMobile();
+  const open = useInboxStore((state) => state.view.kind === "panel");
   if (count === 0) return null;
-  const shortcut = shortcutLabelForCommand(keybindings, "thread.nextWaiting");
+  const shortcut = shortcutLabelForCommand(keybindings, "inbox.toggle");
   const label = gt`${plural(
     { count },
     {
@@ -35,10 +33,9 @@ export function WaitingCount() {
           variant="ghost-muted"
           aria-label={label}
           data-testid="waiting-count"
-          onClick={() => {
-            if (isMobile) setOpenMobile(false);
-            openNextWaitingThread(router);
-          }}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={toggleInbox}
         />
       }
       label={shortcut ? `${label} (${shortcut})` : label}

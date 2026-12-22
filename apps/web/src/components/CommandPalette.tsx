@@ -39,6 +39,7 @@ import {
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import {
+  InboxIcon,
   BotIcon,
   ChartNoAxesColumnIcon,
   ChevronRightIcon,
@@ -110,6 +111,7 @@ import {
 } from "../state/entities";
 import { hasAnyThreadSubagents } from "@t3tools/client-runtime/state/thread-subagents";
 import { filterSearchableThreads } from "@t3tools/client-runtime/state/thread-search";
+import { toggleInbox } from "./inbox/inboxStore";
 import { openNextWaitingThread, waitingThreadCountAtom } from "./sidebar/waitingThreads";
 import { resolveThreadActionProjectRef, startNewThreadFromContext } from "../lib/chatThreadActions";
 import {
@@ -361,7 +363,7 @@ function OpenCommandPaletteDialog(props: {
   const gt = useGT();
   const messages = useMessages();
   const router = useRouter();
-  const otherThreadWaits = useAtomValue(waitingThreadCountAtom, (count) => count > 0);
+  const someoneWaits = useAtomValue(waitingThreadCountAtom, (count) => count > 0);
   const navigate = useNavigate();
   const tasksTarget = useTasksEntryTarget();
   const { openChildSearch, setOpen } = props;
@@ -1231,7 +1233,18 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  if (otherThreadWaits) {
+  if (someoneWaits) {
+    actionItems.push({
+      kind: "action",
+      value: "action:your-turn",
+      title: gt`Your turn`,
+      searchTerms: ["inbox", "waiting", "approval", "approve", "answer", "question", "plan"],
+      icon: <InboxIcon className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "inbox.toggle",
+      run: async () => {
+        toggleInbox();
+      },
+    });
     actionItems.push({
       kind: "action",
       value: "action:next-waiting-thread",

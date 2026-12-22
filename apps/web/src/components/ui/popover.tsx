@@ -4,6 +4,7 @@ import { cn } from "~/lib/utils";
 
 import { renderClosingPositioner } from "./closing-positioner";
 import { OpenPopupRegistration, PopupActionsProvider, usePopupActionsRef } from "./open-popups";
+import { usePopupContainer } from "./popup-container";
 import { POPUP_SHEET_BACKDROP_CLASS } from "./popup-styles";
 
 const PopoverCreateHandle = PopoverPrimitive.createHandle;
@@ -69,11 +70,12 @@ function PopoverPopup({
   /** Opens from the bottom edge on a phone, as menus do. For popovers people pick from. */
   sheet?: boolean;
 }) {
+  const container = usePopupContainer();
   // Viewport rekeys on close; persistent single-trigger forms need stable containers for drafts and submit
   // guards.
   const Viewport = keepMounted ? "div" : PopoverPrimitive.Viewport;
   return (
-    <PopoverPrimitive.Portal keepMounted={keepMounted}>
+    <PopoverPrimitive.Portal container={container} keepMounted={keepMounted}>
       {/* A kept-mounted portal stays mounted while closed, so it cannot tell when it is open. */}
       {keepMounted ? null : <OpenPopupRegistration />}
       {sheet ? (

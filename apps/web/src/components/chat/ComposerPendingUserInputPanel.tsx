@@ -1,19 +1,17 @@
 import { type RuntimeRequestId, type ScopedThreadRef } from "@t3tools/contracts";
 import { markdownProseDirection, textDirection } from "~/textDirection";
 import { questionText } from "@t3tools/client-runtime/contract-labels";
-import { T, useGT, useMessages } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { memo, use, useEffect, useEffectEvent, useRef, useSyncExternalStore } from "react";
 import { BackgroundThreadContext } from "./backgroundThread";
 import { type PendingUserInput } from "../../session-logic";
 import type { PendingUserInputDraftAnswer } from "@t3tools/client-runtime/state/pending-user-input";
 import { derivePendingUserInputProgress } from "../../pendingUserInput";
-import { CheckboxMark } from "../ui/checkbox";
-import { Button } from "../ui/button";
-import { Kbd } from "../ui/kbd";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { isEditableFocused } from "~/lib/editableFocus";
 import { isInSideChatPane } from "~/lib/sideChatPane";
 import ChatMarkdown from "../ChatMarkdown";
+import { PendingQuestionActions, PendingQuestionOptions } from "./PendingQuestion";
 import { RequestError, RequestGone, YourTurnActions, YourTurnItem } from "./YourTurnItem";
 
 interface PendingUserInputPanelProps {
@@ -173,135 +171,38 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
       hideLabel={gt`Hide the question and its options`}
       toggleProps={{ "data-pending-user-input-toggle": open ? "expanded" : "collapsed" }}
     >
-      <div ref={optionListRef} className="flex flex-col px-2 pt-1.5 wrap-anywhere">
-        {activeQuestion.options.map((option, index) => {
-          const optionValue = option.value ?? option.label;
-          const isSelected = draftSelectedOptions?.[index] === true;
-          // The h-5 slots match the label's line box, so the indicator and shortcut stay on its first line.
-          return (
-            // The preview sits outside the button: it can hold links.
-            <div key={`${activeQuestion.id}:${optionValue}`}>
-              <button
-                type="button"
-                aria-pressed={isSelected}
-                disabled={responseDisabled}
-                data-question-option
-                data-workspace-focus-default={optionsOnly && index === 0 ? "" : undefined}
-                onClick={() => onToggleOption(activeQuestion.id, optionValue)}
-                onKeyDown={(event) => {
-                  // Space still clears the option; Enter on a chosen one sends it.
-                  if (event.key !== "Enter" || !isSelected || !canAdvance) return;
-                  event.preventDefault();
-                  if (!event.repeat) onAdvance();
-                }}
-                className={cn(
-                  questionTextAlign,
-                  "flex min-h-11 w-full cursor-pointer items-start gap-2.5 rounded-md px-2 py-3 text-foreground outline-none transition-colors duration-120 hover:bg-accent focus-visible:bg-accent disabled:cursor-default disabled:text-muted-foreground disabled:hover:bg-transparent sm:min-h-8 sm:py-1.5 pointer-coarse:min-h-10 pointer-coarse:py-2.5",
-                  isSelected && "bg-accent",
-                )}
-              >
-                <span className="flex h-5 shrink-0 items-center">
-                  {activeQuestion.multiSelect ? (
-                    <CheckboxMark checked={isSelected} />
-                  ) : (
-                    <OptionRadio checked={isSelected} />
-                  )}
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="font-medium text-sm" dir={textDirection(option.label)}>
-                    {shown.label(option.label)}
-                  </span>
-                  {option.description && option.description !== option.label ? (
-                    <span
-                      className="text-muted-foreground text-xs"
-                      dir={textDirection(option.description)}
-                    >
-                      {shown.label(option.description)}
-                    </span>
-                  ) : null}
-                </span>
-                {index < 9 ? (
-                  <span className="flex h-5 shrink-0 items-center pointer-coarse:hidden">
-                    <Kbd>{`${shortcutBadgePrefix}${index + 1}`}</Kbd>
-                  </span>
-                ) : null}
-              </button>
-              {option.preview ? (
-                <ChatMarkdown
-                  text={option.preview}
-                  cwd={cwd}
-                  threadRef={threadRef}
-                  lineBreaks
-                  className="ps-9 pe-2 pb-1.5 text-muted-foreground text-xs"
-                />
-              ) : null}
-            </div>
-          );
-        })}
-      </div>
+      <PendingQuestionOptions
+        ref={optionListRef}
+        question={activeQuestion}
+        cwd={cwd}
+        threadRef={threadRef}
+        selected={draftSelectedOptions ?? []}
+        disabled={responseDisabled}
+        canAdvance={canAdvance}
+        optionsOnly={optionsOnly}
+        textAlign={questionTextAlign}
+        shortcutBadgePrefix={shortcutBadgePrefix}
+        onToggleOption={onToggleOption}
+        onAdvance={onAdvance}
+      />
       <div className="flex flex-col gap-1 px-4 pt-1 empty:hidden">
         {canRespond ? null : <RequestGone />}
         <RequestError error={error} />
       </div>
       <YourTurnActions>
-        {prompt.dismissible ? (
-          <Button
-            size="multiline-touch"
-            variant="ghost-muted"
-            className="@max-[480px]/composer-surface:flex-1"
-            aria-label={gt`Dismiss question without answering`}
-            disabled={isResponding}
-            data-pending-user-input-dismiss
-            onClick={() => onDismiss(prompt.requestId)}
-          >
-            <T context="verb, closes a question without answering it">Dismiss</T>
-          </Button>
-        ) : null}
-        {questionIndex > 0 ? (
-          <Button
-            size="multiline-touch"
-            variant="outline"
-            className="@max-[480px]/composer-surface:flex-1"
-            disabled={responseDisabled}
-            onClick={onPrevious}
-          >
-            <T context="button that goes to the previous question">Previous</T>
-          </Button>
-        ) : null}
-        <Button
-          size="multiline-touch"
-          variant={canAdvance ? "default" : "secondary"}
-          className="@max-[480px]/composer-surface:flex-1"
-          disabled={responseDisabled || !canAdvance}
-          onClick={onAdvance}
-        >
-          {isResponding ? (
-            <T>Submitting…</T>
-          ) : progress.isLastQuestion ? (
-            <T context="verb, submits answers">Submit</T>
-          ) : (
-            <T context="button that goes to the next question">Next</T>
-          )}
-        </Button>
+        <PendingQuestionActions
+          onDismiss={prompt.dismissible ? () => onDismiss(prompt.requestId) : null}
+          onPrevious={questionIndex > 0 ? onPrevious : null}
+          onAdvance={onAdvance}
+          canAdvance={canAdvance}
+          isLastQuestion={progress.isLastQuestion}
+          isResponding={isResponding}
+          disabled={responseDisabled}
+        />
       </YourTurnActions>
     </YourTurnItem>
   );
 });
-
-// Drawn with ui/radio-group's look instead of using its Radio: Radio only checks inside a
-// RadioGroup, whose arrow keys would change the answer while moving through the options.
-function OptionRadio({ checked }: { checked: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className="relative inline-flex size-4.5 shrink-0 items-center justify-center rounded-full border border-muted-foreground sm:size-4"
-    >
-      {checked ? (
-        <span className="-inset-px absolute flex items-center justify-center rounded-full bg-primary before:size-2 before:rounded-full before:bg-primary-foreground sm:before:size-1.5" />
-      ) : null}
-    </span>
-  );
-}
 
 function isComposerEditorElement(target: EventTarget | null): boolean {
   return (

@@ -497,6 +497,7 @@ export function buildKeybindingCommandOptions(
 const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "workspace.focusNext": msg("Focus next area"),
   "workspace.focusPrevious": msg("Focus previous area"),
+  "inbox.toggle": msg("Your turn: Toggle"),
   "approval.accept": msg("Approval: Approve"),
   "approval.decline": msg("Approval: Decline"),
   "composer.sendAlternate": msg("Composer: Opposite queue or steer action"),

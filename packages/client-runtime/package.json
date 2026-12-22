@@ -355,6 +355,10 @@
       "types": "./src/state/threadList.ts",
       "default": "./src/state/threadList.ts"
     },
+    "./state/waiting-items": {
+      "types": "./src/state/waitingItems.ts",
+      "default": "./src/state/waitingItems.ts"
+    },
     "./state/thread-status": {
       "types": "./src/state/threadStatus.ts",
       "default": "./src/state/threadStatus.ts"

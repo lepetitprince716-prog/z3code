@@ -36,7 +36,20 @@ If a turn fails because its workspace folder is missing, z3code pauses sending a
 
 Each row shows the thread's title, then its project, with the thread's state or the time of its last activity at the end. Orange appears only where a thread waits for you: **Needs approval**, **Needs an answer** or **Plan ready**. A dot in the text color marks a finished turn you have not opened. A pulsing dot with a running time marks a thread at work. **Failed** stays until a retry succeeds or you settle the thread.
 
-The orange count at the top of the sidebar is the number of threads that wait for you. Click it, or press `mod+shift+y`, to open the next one. The count stays next to the sidebar button while the sidebar is hidden.
+The orange count at the top of the sidebar is the number of requests that wait for you, one for each thread. A subagent's approval, or one from a task on another workstation, counts as its own and not again for its parent. The count stays next to the sidebar button while the sidebar is hidden, and the browser tab's icon shows the same number. Press `mod+shift+y` to open the next waiting thread.
+
+## Answer from one place
+
+Click the count, or press `mod+shift+k`, to open **Your turn**: every request that waits for you, the oldest first. Approve or decline a command or a file change, or answer a question, without leaving the thread you're in. **Read the plan** opens a thread whose plan waits. Click a title to open its thread.
+
+- An answered request stays in its place as one line until you open the list again, so a second click never reaches another request.
+- A request you or someone else answered on another device turns into the same line.
+- When a workstation is offline, or your connection can't answer there, the request says so and has no buttons.
+- After the last answer the list closes by itself, unless you're still using it.
+
+In Chrome and Edge on a computer, **Pop out** puts the list in a small window that stays above other apps. Close that window to return to the list in the page. For the keys, see [Keybindings](keybindings.md#answer-what-waits-for-you).
+
+## What each row shows
 
 Choose what each row shows in **Settings → Appearance → Sidebar thread rows**. With more than one workstation connected, rows also name the workstation.
 
