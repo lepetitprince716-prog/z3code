@@ -62,6 +62,7 @@ import {
   hasActiveFamilySubagents,
 } from "./chat/threadSubagentsPanel.logic";
 import { subagentRequest } from "@t3tools/client-runtime/state/threads";
+import { derivePendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
 import { usePendingThreadRequests } from "./chat/usePendingThreadRequests";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { resolveWorktreeRepositorySelection } from "@t3tools/client-runtime/state/thread-repositories";
@@ -1466,7 +1467,10 @@ export default function ChatView(props: ChatViewProps) {
   } = usePendingThreadRequests({
     environmentId,
     activeThreadId,
-    serverProjection,
+    pendingRequests:
+      serverProjection !== null && serverProjection.thread.id === activeThreadId
+        ? derivePendingThreadRequests(serverProjection)
+        : null,
     supportsQuestionAttachments,
     composerDraftTarget,
     setComposerDraftPrompt,

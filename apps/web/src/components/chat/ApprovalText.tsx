@@ -16,10 +16,13 @@ export function ApprovalText({
   text,
   label,
   className,
+  onClipped,
 }: {
   text: string;
   label?: string;
   className?: string;
+  /** For a caller with its own way to read on: takes the place of the note that says to scroll. */
+  onClipped?: (clipped: boolean) => void;
 }) {
   const gt = useGT();
   const [clipped, setClipped] = useState(false);
@@ -33,7 +36,7 @@ export function ApprovalText({
         label={label}
         className={className}
         detail={cut ? "cut" : "complete"}
-        onClipped={setClipped}
+        onClipped={onClipped ?? setClipped}
       />
       {cut ? (
         <>
