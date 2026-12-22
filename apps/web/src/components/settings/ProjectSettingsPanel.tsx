@@ -46,6 +46,7 @@ import {
 } from "./settingsLayout";
 import { SettingsEmpty } from "./SettingsEmpty";
 import { SettingsGroup } from "./SettingsGroup";
+import { requestListRowFocus } from "./SettingsListRow";
 import { useLeaveSettingsDetail } from "./SettingsPageHeader";
 import { SettingsSelect } from "./SettingsSelect";
 import { ProjectFaviconPickerDialog } from "./ProjectFaviconPickerDialog";
@@ -93,10 +94,9 @@ function CheckoutGroupingSelect({ member }: { member: SidebarProjectGroupMember 
       value={selection}
       options={GROUPING_CHOICES.map((value) => ({
         value,
-        label:
-          value === "inherit"
-            ? gt`Default (${{ mode: m(PROJECT_GROUPING_MODE_LABELS[globalMode]) }})`
-            : m(PROJECT_GROUPING_MODE_LABELS[value]),
+        ...(value === "inherit"
+          ? { label: gt`Default`, description: m(PROJECT_GROUPING_MODE_LABELS[globalMode]) }
+          : { label: m(PROJECT_GROUPING_MODE_LABELS[value]) }),
       }))}
       onChange={(value) => {
         persistClientSettingsUpdate((current) => ({
@@ -231,12 +231,14 @@ export function ProjectSettingsPanel({
       </SettingsPageContainer>
     );
   const scopedGroup = scopeProjectSettingsGroup(selected, members);
+  const index = groups.indexOf(selected);
   return (
     <ProjectDetail
       key={`${selected.projectKey}:${environmentId ?? "all"}:${checkoutKey ?? "all"}`}
       group={scopedGroup}
       allMembers={selected.memberProjects}
       hasOtherMembers={members.length < selected.memberProjects.length}
+      neighborKey={(groups[index + 1] ?? groups[index - 1])?.projectKey}
     />
   );
 }
@@ -245,11 +247,14 @@ function ProjectDetail({
   group,
   allMembers,
   hasOtherMembers,
+  neighborKey,
 }: {
   group: SidebarProjectSnapshot;
   /** Pin and archive belong to the whole project, even when one workstation is picked. */
   allMembers: ReadonlyArray<SidebarProjectGroupMember>;
   hasOtherMembers: boolean;
+  /** The project beside this one in the list, which takes the focus once this one is removed. */
+  neighborKey: string | undefined;
 }) {
   const gt = useGT();
   const navigate = useNavigate({ from: "/settings" });
@@ -353,7 +358,10 @@ function ProjectDetail({
       resolveMessage,
     );
     const confirmed = await settlePromise(() =>
-      api.dialogs.confirm(confirmationMessage, { variant: "destructive" }),
+      api.dialogs.confirm(confirmationMessage, {
+        variant: "destructive",
+        confirmLabel: gt({ context: "verb, removes a project" })`Remove`,
+      }),
     );
     if (confirmed._tag === "Failure" || !confirmed.value) return;
     if (checkProjectAccess(members, gt`Couldn't remove project`)) return;
@@ -408,7 +416,10 @@ function ProjectDetail({
       draftStore.clearProjectDraftThreadId(projectRef);
     }
 
-    if (isWholeGroup && !hasOtherMembers) showList();
+    if (isWholeGroup && !hasOtherMembers) {
+      showList();
+      if (neighborKey !== undefined) requestListRowFocus(neighborKey);
+    }
   };
 
   const checkoutsByEnvironment = new Map<EnvironmentId, SidebarProjectGroupMember[]>();

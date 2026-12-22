@@ -40,4 +40,33 @@ describe("ProviderEnvironmentSection", () => {
       .element(screen.getByRole("textbox", { name: "Environment variable name 2" }))
       .toHaveValue("UNPUBLISHED_ONE");
   });
+
+  it("saves the other variables while one is refused, and says why that one is not", async () => {
+    const onChange = vi.fn();
+    await using screen = await render(
+      <ProviderEnvironmentSection
+        environment={[{ name: "LOG_LEVEL", value: "info" }]}
+        onChange={onChange}
+      />,
+    );
+    const add = screen.getByRole("button", { name: "Add variable" });
+    await userEvent.click(add);
+    const name = screen.getByRole("textbox", { name: "Environment variable name 2" });
+    await expect.element(name).toHaveFocus();
+    await userEvent.keyboard("OPENAI_API_KEY{Tab}");
+    await expect.element(name).toHaveAccessibleDescription(/^Not saved\. z3code keeps no keys/);
+
+    await userEvent.fill(screen.getByLabelText("Environment variable value 1"), "debug");
+    await userEvent.tab();
+    expect(onChange).toHaveBeenLastCalledWith([{ name: "LOG_LEVEL", value: "debug" }]);
+
+    await userEvent.fill(name, "2FAST");
+    await userEvent.tab();
+    await expect.element(name).toHaveAccessibleDescription(/^Not saved\. Use only letters/);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Remove environment variable 2FAST" }),
+    );
+    await expect.element(add).toHaveFocus();
+  });
 });

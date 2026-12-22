@@ -150,7 +150,7 @@ import {
 } from "./settingsLayout";
 import { SettingsEmpty } from "./SettingsEmpty";
 import { SettingsFold, SettingsFoldedText } from "./SettingsFold";
-import { SettingsListRow } from "./SettingsListRow";
+import { requestListRowFocus, SettingsListRow } from "./SettingsListRow";
 
 const isSigningKeyName = Schema.is(ProviderInstanceEnvironmentVariableName);
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
@@ -409,6 +409,8 @@ export function ScheduledTasksSettings(target: {
   const closeEditor = () => {
     setEditor(null);
     if (target.taskId === undefined) return;
+    // The control that led here is behind this page.
+    requestListRowFocus(target.taskId);
     void navigate({
       to: "/settings/scheduled-tasks",
       search: ({ taskId: _closed, ...rest }) => rest,
@@ -741,8 +743,10 @@ function ScheduledTaskRow({
     if (action === "delete") {
       const message = `${gt`Delete "${{ title: task.title }}"?`}\n${gt`This cannot be undone.`}`;
       const confirmed =
-        (await requestConfirmDialog(message, { variant: "destructive" })) ??
-        window.confirm(message);
+        (await requestConfirmDialog(message, {
+          variant: "destructive",
+          confirmLabel: gt({ context: "verb, deletes a scheduled task" })`Delete`,
+        })) ?? window.confirm(message);
       if (!confirmed) return;
     }
     setBusy(true);
@@ -776,6 +780,7 @@ function ScheduledTaskRow({
   const knownRunError = RUN_ERROR_LABELS.get(task.lastRunError ?? "The run failed.");
   return (
     <SettingsListRow
+      data-detail-key={task.id}
       title={task.title}
       dimmed={!task.enabled}
       onOpen={canOperate ? onEdit : undefined}
@@ -1120,6 +1125,7 @@ function WebhookEndpointField({
         `${gt`Rotate this webhook URL?`}\n${gt`The current URL stops working.`}`,
         {
           variant: "destructive",
+          confirmLabel: gt({ context: "verb, replace the webhook URL" })`Rotate`,
         },
       )) ?? window.confirm(gt`Rotate this webhook URL? The current URL stops working.`);
     if (!confirmed) return;

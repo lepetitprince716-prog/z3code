@@ -700,9 +700,9 @@ function useStopProcess(environmentId: EnvironmentId, onChanged: () => void) {
       description: thrownErrorMessage(error, resolveMessage) ?? undefined,
     });
   };
-  const confirmStop = (message: string) =>
+  const confirmStop = (message: string, confirmLabel: string) =>
     ensureLocalApi()
-      .dialogs.confirm(message, { variant: "destructive" })
+      .dialogs.confirm(message, { variant: "destructive", confirmLabel })
       .catch(() => false);
 
   const canStop = ({ stop }: RunningProcess) =>
@@ -720,6 +720,7 @@ function useStopProcess(environmentId: EnvironmentId, onChanged: () => void) {
     if (stop.kind === "agent") {
       const confirmed = await confirmStop(
         gt`Stop the agent in “${{ title: title ?? process.name }}”? Work in progress ends. The conversation stays, and your next message starts the agent again.`,
+        gt({ context: "verb, stops a process" })`Stop`,
       );
       if (!confirmed) return;
       setStoppingKey(process.key);
@@ -737,6 +738,7 @@ function useStopProcess(environmentId: EnvironmentId, onChanged: () => void) {
         force &&
         !(await confirmStop(
           gt`Force stop ${{ name: process.name }}? It ends at once and cannot save its work.`,
+          gt`Force stop`,
         ))
       ) {
         return;

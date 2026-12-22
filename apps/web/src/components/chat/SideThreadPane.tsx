@@ -176,7 +176,10 @@ export default function SideThreadPane(props: {
             gt`Delete side chat "${{ title: shell.title }}"?`,
             gt`This permanently clears its conversation history.`,
           ].join("\n"),
-          { variant: "destructive" },
+          {
+            variant: "destructive",
+            confirmLabel: gt({ context: "verb, deletes a thread" })`Delete`,
+          },
         ),
       );
       if (confirmed._tag === "Failure" || !confirmed.value) return;

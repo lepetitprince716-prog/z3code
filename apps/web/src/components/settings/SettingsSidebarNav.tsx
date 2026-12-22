@@ -40,6 +40,8 @@ import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
 import { SidebarInput } from "../ui/sidebar";
+import { useOptionalSettingsScope } from "./SettingsScopeContext";
+import { PROJECTS_SETTINGS_PATH, settingsSectionSearch } from "./settingsScopeNavigation";
 import { scrollToSettingsTarget } from "./settingsLayout";
 import { useSettingsSectionPrefetch } from "./useSettingsSectionPrefetch";
 import {
@@ -125,6 +127,7 @@ export function SettingsSidebarNav({
   const m = useMessages();
   const navArea = workspaceAreaProps("settings-nav", 0, gt`Settings sections`);
   const navigate = useNavigate();
+  const sharedSearch = useOptionalSettingsScope()?.sharedSearch ?? {};
   const preloadSection = useSettingsSectionPrefetch();
   const currentHash = useLocation({ select: (location) => location.hash });
   const activePath = SETTINGS_DETAIL_PAGE_PARENTS[pathname] ?? pathname;
@@ -190,6 +193,7 @@ export function SettingsSidebarNav({
   const handleSectionClick = (to: SettingsPath) => {
     void navigate({
       to,
+      search: () => settingsSectionSearch(to, sharedSearch),
       hash: "",
       replace: !isListPage,
       hashScrollIntoView: false,
@@ -209,8 +213,12 @@ export function SettingsSidebarNav({
       scrollToSettingsTarget(targetId);
       return;
     }
+    // A setting of a project opens in the project at hand, if there is one.
+    const staysInProject =
+      item.to === PROJECTS_SETTINGS_PATH && item.scope !== "environment-defaults";
     void navigate({
       to: item.to,
+      ...(staysInProject ? {} : { search: () => settingsSectionSearch(item.to, sharedSearch) }),
       hash: targetId,
       replace: !isListPage,
       hashScrollIntoView: false,

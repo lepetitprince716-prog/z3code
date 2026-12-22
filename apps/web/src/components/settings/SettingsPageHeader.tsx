@@ -69,20 +69,20 @@ export function SettingsPageFrame({
   const goBack = useSettingsBack(detailParent ?? "/settings");
   return (
     <HeaderSlotsContext value={{ title, actions }}>
-      <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 ps-2 pe-2 md:ps-10 md:pe-3">
+      <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 ps-2 pe-2 md:flex-nowrap md:ps-10 md:pe-3">
         {/* A page that opens a detail of its own puts its back button and title here. */}
-        <div ref={setTitle} className="peer/title contents" />
-        <div className="flex min-w-0 items-center gap-1 peer-[:not(:empty)]/title:hidden">
+        <div ref={setTitle} className="peer/title min-w-0 flex-1 empty:hidden md:min-w-32" />
+        <div className="flex min-w-0 flex-1 items-center gap-1 peer-[:not(:empty)]/title:hidden md:min-w-max">
           <BackButton
             className={detailParent ? "shrink-0 md:-ms-9" : "shrink-0 md:hidden"}
             onClick={goBack}
           />
           <h1 className={TITLE_CLASS_NAME}>{m(settingsPageTitle(pathname))}</h1>
         </div>
-        <div className="flex min-w-0 max-md:contents md:ms-auto">
+        <div className="flex min-w-0 max-md:contents">
           <SettingsScopeMenus pathname={pathname} />
         </div>
-        <div className="flex h-14 shrink-0 items-center gap-2 max-md:ms-auto">
+        <div className="flex h-14 shrink-0 items-center gap-2">
           <div ref={setActions} className="contents" />
           {close}
         </div>

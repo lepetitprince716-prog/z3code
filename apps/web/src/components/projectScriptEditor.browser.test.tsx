@@ -5,10 +5,12 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { isMacPlatform } from "~/lib/utils";
 
+const access = vi.hoisted(() => ({ canEdit: true }));
+
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
-  readEnvironmentScope: () => true,
-  useEnvironmentScope: () => true,
+  readEnvironmentScope: () => access.canEdit,
+  useEnvironmentScope: () => access.canEdit,
 }));
 
 import {
@@ -36,6 +38,7 @@ const open = (screen: Screen, nextRequest: ProjectScriptEditorRequest) =>
   );
 
 function setup() {
+  access.canEdit = true;
   onSubmit.mockReset();
   onClose.mockReset();
   onDelete.mockReset();
@@ -53,19 +56,20 @@ describe("project action editor keybinding capture", () => {
     await field.click();
     await expect.element(field).toHaveFocus();
 
-    const mod = isMacPlatform(navigator.platform) ? "Meta" : "Control";
+    const isMac = isMacPlatform(navigator.platform);
+    const mod = isMac ? "Meta" : "Control";
     await userEvent.keyboard(`{${mod}>}{Backspace}{/${mod}}`);
-    await expect.element(field).toHaveValue("mod+backspace");
+    await expect.element(field).toHaveValue(isMac ? "⌘⌫" : "Ctrl+Backspace");
     await userEvent.keyboard("{Backspace}");
     await expect.element(field).toHaveValue("");
 
     await userEvent.keyboard("{Alt>}{Delete}{/Alt}");
-    await expect.element(field).toHaveValue("alt+delete");
+    await expect.element(field).toHaveValue(isMac ? "⌥⌦" : "Alt+Delete");
     await userEvent.keyboard("{Delete}");
     await expect.element(field).toHaveValue("");
 
     await userEvent.keyboard("{Shift>}{Escape}{/Shift}");
-    await expect.element(field).toHaveValue("shift+esc");
+    await expect.element(field).toHaveValue(isMac ? "⇧Esc" : "Shift+Esc");
     expect(onClose).not.toHaveBeenCalled();
 
     for (const composition of [
@@ -81,11 +85,11 @@ describe("project action editor keybinding capture", () => {
         field.element().dispatchEvent(keydown);
       });
       expect(keydown.defaultPrevented).toBe(false);
-      await expect.element(field).toHaveValue("shift+esc");
+      await expect.element(field).toHaveValue(isMac ? "⇧Esc" : "Shift+Esc");
     }
 
     await userEvent.keyboard("{Escape}");
-    await expect.element(field).toHaveValue("shift+esc");
+    await expect.element(field).toHaveValue(isMac ? "⇧Esc" : "Shift+Esc");
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
@@ -106,4 +110,18 @@ describe("project action editor delete", () => {
 
     await expect.element(page.getByText('Delete script "Test"?')).toBeVisible();
   });
+});
+
+it("says why the fields are closed to a connection that cannot change scripts", async () => {
+  setup();
+  access.canEdit = false;
+  await using screen = await render(null);
+  await open(screen, {
+    scriptId: "test",
+    initial: { ...EMPTY_PROJECT_SCRIPT_INPUT, name: "Test", command: "bun test" },
+  });
+  await expect
+    .element(page.getByText("This connection cannot change project scripts."))
+    .toBeVisible();
+  await expect.element(page.getByLabelText("Command")).toBeDisabled();
 });

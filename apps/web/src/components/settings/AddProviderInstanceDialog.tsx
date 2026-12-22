@@ -306,8 +306,7 @@ export function AddProviderInstanceDialog({
     onCreated?.(brandedId, driver);
     toastManager.add({
       type: "success",
-      title: gt`Provider instance added`,
-      description: gt`${{ provider: providerLabel }} instance '${{ instanceId }}' was added.`,
+      title: gt`${{ provider: label.trim() || providerLabel }} added`,
     });
     onOpenChange(false);
   };
@@ -531,7 +530,7 @@ export function AddProviderInstanceDialog({
 
           <WizardFooter>
             <Button
-              variant={wizardStep === 0 ? "ghost-muted" : "outline"}
+              variant="outline"
               size="sm"
               disabled={isSaving}
               onClick={() => {
@@ -554,7 +553,7 @@ export function AddProviderInstanceDialog({
                 disabled={isSaving || !canManageProviders}
                 onClick={() => void handleSave()}
               >
-                {isSaving ? gt`Adding…` : gt`Add instance`}
+                {isSaving ? gt`Adding…` : gt`Add provider`}
               </Button>
             )}
           </WizardFooter>

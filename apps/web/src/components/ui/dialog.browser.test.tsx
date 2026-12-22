@@ -5,6 +5,55 @@ import { requestConfirmDialog, resetConfirmDialogForTests } from "~/confirmDialo
 import { act, render } from "../../../test/render";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
 
+it("names the action on the button that confirms", async () => {
+  resetConfirmDialogForTests();
+  await using _screen = await render(<ConfirmDialogHost />);
+  let confirmation: Promise<boolean> | undefined;
+  await act(() => {
+    confirmation = requestConfirmDialog("Delete the project?", {
+      variant: "destructive",
+      confirmLabel: "Delete",
+    });
+  });
+  await expect
+    .element(page.getByRole("button", { name: "Confirm", exact: true }))
+    .not.toBeInTheDocument();
+  await userEvent.keyboard("{Tab}");
+  await expect.element(page.getByRole("button", { name: "Delete", exact: true })).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await expect(confirmation).resolves.toBe(true);
+});
+
+it("moves focus to the neighbor when the confirmed action removes the row that asked", async () => {
+  resetConfirmDialogForTests();
+  const rows = (names: ReadonlyArray<string>) => (
+    <>
+      <button type="button">Elsewhere</button>
+      <ul data-slot="settings-group">
+        {names.map((name) => (
+          <li key={name}>
+            <button type="button">{name}</button>
+          </li>
+        ))}
+      </ul>
+      <ConfirmDialogHost />
+    </>
+  );
+  await using screen = await render(rows(["First", "Second", "Third"]));
+  await act(() => {
+    page.getByRole("button", { name: "Second" }).element().focus();
+  });
+  let confirmation: Promise<boolean> | undefined;
+  await act(() => {
+    confirmation = requestConfirmDialog("Remove it?", { initialFocus: "confirm" });
+  });
+  await expect.element(page.getByRole("button", { name: "Confirm" })).toHaveFocus();
+  await screen.rerender(rows(["First", "Third"]));
+  await userEvent.keyboard("{Enter}");
+  await expect(confirmation).resolves.toBe(true);
+  await expect.element(page.getByRole("button", { name: "Third" })).toHaveFocus();
+});
+
 describe("dialog initial focus", () => {
   it.each([
     {

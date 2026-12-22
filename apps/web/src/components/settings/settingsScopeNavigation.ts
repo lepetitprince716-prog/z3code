@@ -30,3 +30,34 @@ export const retainSettingsScope: SearchMiddleware<SettingsScopeSearch> = ({ sea
   );
   return { ...previousScope, ...result };
 };
+
+export const PROJECTS_SETTINGS_PATH = "/settings/projects";
+
+/**
+ * The selection the settings pages share. The Projects page keeps the project it shows in the URL
+ * as well, which is no choice for the other pages, so only the workstation of its list counts.
+ */
+export function sharedSettingsScope(
+  previous: SettingsScopeSearch,
+  pathname: string,
+  search: SettingsScopeSearch,
+): SettingsScopeSearch {
+  const { project, machine, checkout } = search;
+  if (pathname === PROJECTS_SETTINGS_PATH) {
+    return project !== undefined || machine === previous.machine ? previous : { machine };
+  }
+  return SCOPE_KEYS.every((key) => previous[key] === search[key])
+    ? previous
+    : { project, machine, checkout };
+}
+
+/** Where a click in the settings list leads: Projects opens its list, other pages the shared selection. */
+export function settingsSectionSearch(
+  to: string,
+  { project, machine, checkout }: SettingsScopeSearch,
+): SettingsScopeSearch {
+  // Every key is set, so `retainSettingsScope` adds nothing.
+  return to === PROJECTS_SETTINGS_PATH
+    ? { project: undefined, machine, checkout: undefined }
+    : { project, machine, checkout };
+}

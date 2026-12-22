@@ -596,8 +596,9 @@ export function SettingsPageContainer({
         {...(onBack ? { onBack } : {})}
         actions={actions}
       />
+      {/* Positioned, or hidden headings far down the page would stretch the frame around it. */}
       <div
-        className="topbar-scroll-fade scrollbar-gutter-both flex-1 overflow-y-auto"
+        className="topbar-scroll-fade scrollbar-gutter-both relative flex-1 overflow-y-auto"
         data-settings-page-scroll
       >
         <div

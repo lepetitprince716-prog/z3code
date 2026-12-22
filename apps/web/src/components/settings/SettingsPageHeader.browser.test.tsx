@@ -4,7 +4,7 @@ import { page } from "vite-plus/test/browser";
 import "~/index.css";
 import { render } from "../../../test/render";
 import { Button } from "../ui/button";
-import { SettingsPageContainer } from "./settingsLayout";
+import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
 import { SettingsPageFrame } from "./SettingsPageHeader";
 
 it("keeps a page's name, actions and close button in the header", async () => {
@@ -56,4 +56,37 @@ it("leads back from a page that belongs to another one", async () => {
   );
   await screen.getByRole("button", { name: "Back" }).click();
   await vi.waitFor(() => expect(screen.router?.state.location.pathname).toBe("/settings/about"));
+});
+
+it.each([1000, 390])("cuts a long name instead of moving the buttons at %i px", async (width) => {
+  await page.viewport(width, 700);
+  await using screen = await render(
+    <SettingsPageFrame pathname="/settings/projects" close={<Button>Close</Button>}>
+      <SettingsPageContainer title={"storefront ".repeat(30)} onBack={() => {}}>
+        item
+      </SettingsPageContainer>
+    </SettingsPageFrame>,
+    { router: "/settings/projects" },
+  );
+  const header = screen.container.querySelector("header")!.getBoundingClientRect();
+  const close = screen.getByRole("button", { name: "Close" }).element().getBoundingClientRect();
+  const back = screen.getByRole("button", { name: "Back" }).element().getBoundingClientRect();
+  expect(header.height).toBe(56);
+  expect(header.right - close.right).toBeLessThan(20);
+  expect(close.top + close.height / 2).toBeCloseTo(back.top + back.height / 2, 0);
+});
+
+it("keeps a hidden heading far down the page from stretching the frame", async () => {
+  await using _screen = await render(
+    <div data-testid="frame" className="relative flex h-64 flex-col overflow-hidden">
+      <SettingsPageContainer>
+        <div className="h-[600px] shrink-0" />
+        <SettingsSection title="General" hideTitle>
+          rows
+        </SettingsSection>
+      </SettingsPageContainer>
+    </div>,
+  );
+  const frame = page.getByTestId("frame").element();
+  expect(frame.scrollHeight).toBe(frame.clientHeight);
 });

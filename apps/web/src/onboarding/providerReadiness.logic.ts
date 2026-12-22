@@ -51,7 +51,7 @@ export function getOnboardingProviderState(provider: ServerProvider | undefined)
 }
 
 /** The terminal sign-in command for Claude Code and Codex; other agents have none. */
-export function resolveOnboardingProviderLoginCommand(
+export function resolveProviderLoginCommand(
   provider: ServerProvider,
   settings: ServerSettings,
   platform: ExecutionEnvironmentPlatformOs,

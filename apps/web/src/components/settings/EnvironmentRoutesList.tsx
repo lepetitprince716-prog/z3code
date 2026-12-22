@@ -79,7 +79,7 @@ export function EnvironmentRoutesList({
         ? gt`Remove ${{ route: connectionRouteLabelText(route, messages) }} route?`
         : gt`Remove ${{ route: connectionRouteLabelText(route, messages) }} route?
 ${{ address }}`,
-      { variant: "destructive" },
+      { variant: "destructive", confirmLabel: gt({ context: "verb, removes a route" })`Remove` },
     );
     if (confirmed !== true) return;
     const remaining = routeOrigins(saved.filter((item) => item !== route));

@@ -1463,7 +1463,8 @@ function OpenCommandPaletteDialog(props: {
     title: gt`Open settings`,
     icon: <SettingsIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
-      await navigate({ to: "/settings" });
+      // Set, so that Settings does not keep the project page it may be showing.
+      await navigate({ to: "/settings", search: { project: undefined } });
     },
   });
 

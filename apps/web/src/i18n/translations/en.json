@@ -4160,7 +4160,6 @@
   "5234737e45cde7ee": "Delete script",
   "c85a61559ca38707": "Edit script",
   "5ebb2de25c363e38": "Add script",
-  "a2bed2a144e1d6d3": "Scripts are commands for this project. Run them from the top bar or with a shortcut.",
   "4614a422f1430cd7": "Name",
   "256a718904049152": "Shortcut",
   "fa64d5dc9a91d770": [
@@ -6982,15 +6981,12 @@
   "41f5ded3b43327ed": "Local ACP command",
   "e91b1f941b1bfb72": "Couldn't add provider instance",
   "bdd4f321d5e8a584": "The settings update failed.",
-  "6b2748dff14da0f2": "Provider instance added",
-  "2d287723ff1c491a": [["provider"], " instance '", ["instanceId"], "' was added."],
   "c269e209043238c5": "Show more",
   "a839cb18fa16d918": ["Runs a program already installed on ", ["environment"], "."],
   "912790f27bfcf28f": "Name",
   "f127c8501fcc93c3": "e.g. Work",
   "42c550438a206e01": "Color",
   "1c277eb45a885127": "Tells accounts of the same provider apart.",
-  "8e7ed4a9fd24edb6": "Add instance",
   "0be7f1ad388358d6": [
     "On ",
     {
@@ -7204,16 +7200,6 @@
     "Remove ",
     ["environment"],
     "? This ends the pairing and clears cached threads on this device. Switch it off instead to keep it saved."
-  ],
-  "bba71decef3089b7": [
-    "Forget ",
-    ["environment"],
-    " and its cached threads on this device? It is offline, so you'll need to revoke this device's sign-in on that workstation."
-  ],
-  "e3f22578d47a3236": [
-    "Couldn't confirm that the sign-in ended on ",
-    ["environment"],
-    ". Forget it here anyway? You can revoke it on that workstation."
   ],
   "9556cab140e3027b": "Other devices can connect to this workstation.",
   "1f0d7a65bea3554f": "Not known.",
@@ -8366,7 +8352,6 @@
   ],
   "f08b0edca3adb547": "This connection cannot browse folders. Enter an absolute path.",
   "15acc9e2fc4d0919": ["Grouping rule for ", ["path"], " on ", ["environment"]],
-  "078a838cc1bfe7d2": ["Default (", ["mode"], ")"],
   "dba7a89ce78dc2cb": "Couldn't save grouping rule",
   "784b49560c5d717d": "No projects yet",
   "29e7261b794acd00": "This checkout is no longer available in the selected project and workstation.",
@@ -9426,8 +9411,6 @@
     },
     ": Nothing needed cleanup."
   ],
-  "5a475a056edfe29f": "Tasks are set for each workstation",
-  "0578d48ddcc87dc5": "Projects can't override them.",
   "bda23c2714c5134b": "Task database",
   "350f7d7414ae10ed": "Task directory",
   "81a298a8c6997e01": "For projects without their own .beads folder. Empty turns tasks off for them.",
@@ -9460,7 +9443,6 @@
   "cfe3ec51e6372cf5": "Thread titles",
   "6cb5f2443c1202cc": "No text generators yet",
   "5833840e116bd914": "A model API can write thread titles without starting an agent.",
-  "9f06f839d33cb550": ["More actions for ", ["name"]],
   "1d487dc5b3bc2704": ["Enable ", ["name"]],
   "d8fd23684b5eb65e": "OpenAI-compatible endpoint",
   "0faf99576edf98ea": "Add a text generator",
@@ -9505,22 +9487,6 @@
   ],
   "6ea933f0a2f54eea": "Add generator",
   "c38a2b82dbc18e94": "Show models",
-  "086f5a6d6476d383": [
-    "Remove ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "?"
-  ],
-  "f21c87edcebf6db7": [
-    "This removes the generator from ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Anything set to use this generator falls back to the text generation model."
-  ],
   "c732b08a5fa8c3d7": "Base URL",
   "686f4ded92ba8ef4": "API key environment variable (optional)",
   "9b401321b85b6028": [
@@ -10458,5 +10424,43 @@
   "8e50048484d7af0b": "Enter a pairing code to continue.",
   "9ba66f2a14778651": "Sign-in failed.",
   "79183ccad52902e4": "Terminal input",
-  "44d5235a44eca3e1": "Terminal scrollback"
+  "44d5235a44eca3e1": "Terminal scrollback",
+  "c041e34e0f0eb3d6": "Scripts are commands for this project. Run them from the thread's details or with a shortcut.",
+  "d321bbad47197523": "Archive",
+  "0eba8eab6c85aa02": "Delete worktree",
+  "9c80850758255257": "Unpin",
+  "31c38e1a1178be2c": "Close",
+  "4b9667152cc9392b": "Remove",
+  "3368bf13f62b9406": [["provider"], " added"],
+  "c0aa1afe30eb2e4c": [
+    "Remove ",
+    ["environment"],
+    " and its cached threads from this device? It is offline, so you'll need to revoke this device's sign-in on that workstation."
+  ],
+  "126c8aaf4907fbdd": "Remove",
+  "3bf9c1149a3a4b9a": [
+    "Couldn't confirm that the sign-in ended on ",
+    ["environment"],
+    ". Remove it here anyway? You can revoke it on that workstation."
+  ],
+  "dda8483396df8afc": "Stop",
+  "59e5d2811cc6d5c8": "Force stop",
+  "f3350a69cb77b731": "Remove",
+  "0325cfcb0fe86647": "Remove",
+  "2079e604fd972ef3": "Not saved. z3code keeps no keys, so set this one where z3code starts.",
+  "d87f214c5536d397": "Not saved. Use only letters, digits and _, and don't start with a digit.",
+  "81641ed0b859c69a": "Remove",
+  "ca609cfd1d8252aa": "Reset",
+  "09de686bc7327f51": "Delete",
+  "0e518931a3263996": "Rotate",
+  "abeb11d6e3ff16ba": "Restore",
+  "c471e82bc5af6421": [
+    "This removes the generator from ",
+    ["environment"],
+    ". Anything set to use this generator falls back to the text generation model."
+  ],
+  "3d82e47755a19e14": ["Remove ", ["name"], "?"],
+  "11b5c8cecd020f4a": "Remove",
+  "5a5f425a01bddbb0": "This connection cannot see the tools on this workstation.",
+  "cfdcd08be1c00ea1": "Pair this device again with permission to manage providers."
 }

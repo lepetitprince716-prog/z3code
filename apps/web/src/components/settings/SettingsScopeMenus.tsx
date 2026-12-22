@@ -38,6 +38,7 @@ import {
 } from "../ui/menu";
 import { PickerRowContent } from "../ui/picker-row-content";
 import { useOptionalSettingsScope } from "./SettingsScopeContext";
+import { PROJECTS_SETTINGS_PATH } from "./settingsScopeNavigation";
 import { resolveSettingsScope, type SettingsScopeSearch } from "./settingsScope";
 import {
   ALL_CHECKOUTS_VALUE,
@@ -68,8 +69,8 @@ export const SETTINGS_DEVICE_ONLY_PATHS: ReadonlySet<string> = new Set([
   "/settings/open-source-licenses",
 ]);
 
-// Nothing on these pages can differ between projects.
-const SETTINGS_WORKSTATION_PATHS: ReadonlySet<string> = new Set([
+/** Nothing on these pages can differ between projects, so they ignore a chosen one. */
+export const SETTINGS_WORKSTATION_PATHS: ReadonlySet<string> = new Set([
   "/settings/keybindings",
   "/settings/tasks",
   "/settings/network",
@@ -101,12 +102,11 @@ export function SettingsScopeMenus({ pathname }: { pathname: string }) {
   const group = groups.find((candidate) => candidate.projectKey === search.project);
   const hasCheckouts =
     group !== undefined && settingsScopeCheckoutChoices(group, search).length > 0;
-  // A project chosen on another page still applies here, so it stays visible and changeable. The
-  // Projects page is itself the list to choose from.
+  // The Projects page is itself the list to choose from.
   const showsProject =
-    pathname !== "/settings/projects" &&
-    (search.project !== undefined ||
-      (groups.length > 0 && !SETTINGS_WORKSTATION_PATHS.has(pathname)));
+    pathname !== PROJECTS_SETTINGS_PATH &&
+    !SETTINGS_WORKSTATION_PATHS.has(pathname) &&
+    (search.project !== undefined || groups.length > 0);
   const showsEnvironment =
     environments.length > 1 ||
     (search.machine !== undefined &&
@@ -198,7 +198,7 @@ function ScopeMenu({
     <Trigger
       aria-label={`${ariaLabel}: ${label}`}
       render={<Button variant="ghost-muted" size="sm" />}
-      className="min-w-0 max-w-56"
+      className="min-w-0 max-w-56 shrink"
     >
       {icon}
       <span className="min-w-0 truncate">{label}</span>

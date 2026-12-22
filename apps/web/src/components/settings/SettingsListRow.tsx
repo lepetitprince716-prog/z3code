@@ -3,6 +3,7 @@ import { ChevronRightIcon } from "lucide-react";
 import { type ComponentPropsWithoutRef, type ReactNode, useEffect, useRef } from "react";
 
 import { cn } from "../../lib/utils";
+import { requestWorkspaceFocus } from "../../lib/workspaceFocus";
 
 let openedRow: { readonly key: string; readonly historyIndex: number } | null = null;
 
@@ -26,6 +27,14 @@ function useFocusOnReturn(detailKey: string | undefined) {
       openedRow = { key: detailKey, historyIndex: router.state.location.state.__TSR_index };
   };
   return { button, remember };
+}
+
+/** Moves focus to an item of a list on its way to the screen, such as the one after a removed item. */
+export function requestListRowFocus(detailKey: string) {
+  requestWorkspaceFocus({
+    area: "settings",
+    selector: `[data-detail-key="${CSS.escape(detailKey)}"] button`,
+  });
 }
 
 /**
@@ -64,7 +73,12 @@ export function SettingsListRow({
 }) {
   const { button, remember } = useFocusOnReturn(detailKey);
   return (
-    <div data-slot="settings-list-row" {...rowProps} className={className}>
+    <div
+      data-slot="settings-list-row"
+      data-detail-key={detailKey}
+      {...rowProps}
+      className={className}
+    >
       <div
         className={cn(
           "group/list-row relative flex min-h-11 items-center gap-3 rounded-lg px-3 py-2",

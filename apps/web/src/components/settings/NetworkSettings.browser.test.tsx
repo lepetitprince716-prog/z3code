@@ -16,7 +16,14 @@ const { data, refresh } = vi.hoisted(() => ({
 
 vi.mock(import("./SettingsScopeContext"), async (original) => ({
   ...(await original()),
-  useSettingsScope: (() => ({ environment: { environmentId: "desk" } })) as never,
+  useSettingsScope: (() => ({
+    environment: {
+      environmentId: "desk",
+      serverConfig: {
+        settings: { textGenerators: { local: { baseUrl: "http://models.test:8080/v1" } } },
+      },
+    },
+  })) as never,
 }));
 vi.mock(import("../../state/session"), async (original) => ({
   ...(await original()),
@@ -70,7 +77,7 @@ it("links every source of a host and shows the total even when only the latest r
     .toHaveAttribute("href", "/settings/connections#remote-environments");
   for (const [name, target] of [
     ["Metrics endpoint", "/settings/diagnostics?machine=desk#telemetry-export"],
-    ["Text generator: local", "/settings/providers?machine=desk#text-generators"],
+    ["Text generator: models.test:8080", "/settings/providers?machine=desk#text-generators"],
     ["Linked workstation", "/settings/connections?machine=desk#linked-environments"],
   ] as const) {
     await expect.element(screen.getByRole("link", { name })).toHaveAttribute("href", target);
