@@ -103,7 +103,7 @@ export function BranchPicker({
       {children}
       <ComboboxPopup {...popupProps}>
         <ComboboxSearchInput
-          placeholder={gt`Search refs...`}
+          placeholder={gt`Search branches…`}
           value={query}
           onChange={(event) => {
             onQueryChange(event.target.value);
@@ -126,7 +126,7 @@ export function BranchPicker({
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {!isLoadingRefs ? (
             <ComboboxEmpty>
-              <T>No refs found.</T>
+              <T>No branches found.</T>
             </ComboboxEmpty>
           ) : null}
           <div className="relative flex min-h-0 w-full max-h-56 flex-1 flex-col overflow-hidden">
@@ -147,7 +147,7 @@ export function BranchPicker({
                 onEndReached={fetchNextBranchPage}
                 onEndReachedThreshold={0.5}
                 className={cn(
-                  "min-h-0 max-h-56 scrollbar-gutter-stable overflow-x-hidden overscroll-y-contain ps-1 pe-0 py-2",
+                  "min-h-0 max-h-56 scrollbar-gutter-stable overflow-x-hidden overscroll-y-contain ps-1 pe-0 pb-1.5",
                   getVirtualizedScrollFadeClassName({
                     top: showTopBranchScrollFade,
                     bottom: showBottomBranchScrollFade,
@@ -206,7 +206,7 @@ export function BranchPickerRefItem({
     >
       <div className="flex w-full min-w-0 items-center justify-between gap-2">
         <MiddleTruncate value={itemValue} className="flex-1" />
-        {badge && <span className="shrink-0 text-3xs text-muted-foreground/45">{badge}</span>}
+        {badge && <span className="shrink-0 text-secondary-label text-xs">{badge}</span>}
       </div>
     </ComboboxItem>
   );

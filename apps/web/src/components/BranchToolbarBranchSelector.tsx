@@ -344,15 +344,15 @@ export function BranchToolbarBranchSelector({
   const [isBranchActionPending, startBranchActionTransition] = useTransition();
   const totalBranchCount = branchRefState.data?.totalCount ?? 0;
   const branchStatusText = branchRefState.isLoadingFirstPage
-    ? gt`Loading refs...`
+    ? gt`Loading branches…`
     : isFetchingNextPage
-      ? gt`Loading more refs...`
+      ? gt`Loading more branches…`
       : hasNextPage
         ? gt`${plural(
             { total: totalBranchCount },
             {
-              one: part`Showing ${{ shown: refs.length }} of ${{ total: totalBranchCount }} refs`,
-              other: part`Showing ${{ shown: refs.length }} of ${{ total: totalBranchCount }} refs`,
+              one: part`Showing ${{ shown: refs.length }} of ${{ total: totalBranchCount }} branches`,
+              other: part`Showing ${{ shown: refs.length }} of ${{ total: totalBranchCount }} branches`,
             },
           )}`
         : null;
@@ -561,7 +561,7 @@ export function BranchToolbarBranchSelector({
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt`Failed to switch ref.`,
+            title: gt`Failed to switch branch.`,
             description: toBranchActionErrorMessage(squashAtomCommandFailure(checkoutResult)),
           }),
         );
@@ -613,7 +613,7 @@ export function BranchToolbarBranchSelector({
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt`Failed to create and switch ref.`,
+            title: gt`Failed to create and switch branch.`,
             description: toBranchActionErrorMessage(squashAtomCommandFailure(createBranchResult)),
           }),
         );
@@ -727,7 +727,7 @@ export function BranchToolbarBranchSelector({
         >
           <span className="truncate">
             <T>
-              Create new ref &quot;<Var>{newRefName}</Var>&quot;
+              Create new branch &quot;<Var>{newRefName}</Var>&quot;
             </T>
           </span>
         </ComboboxItem>
@@ -785,8 +785,8 @@ export function BranchToolbarBranchSelector({
       renderItem={renderPickerItem}
       getItemType={(item) => (item === createBranchItemValue ? "create-branch" : "branch")}
       popupProps={{
-        align: displayMode === "panel" ? "start" : "end",
-        side: displayMode === "panel" ? "bottom" : "top",
+        align: "start",
+        side: "bottom",
         className: cn("flex flex-col", displayMode === "panel" ? "w-(--anchor-width)" : "w-80"),
         ...(displayMode === "toolbar" ? composerFloatingLayerProps : {}),
       }}
@@ -812,19 +812,18 @@ export function BranchToolbarBranchSelector({
               displayMode === "panel" ? (
                 <ThreadDetailsControl part="select" />
               ) : (
-                <ComposerControl size="xs" />
+                <ComposerControl size="strip" />
               )
             }
-            className="min-w-0 max-w-full active:scale-100"
+            className="min-w-0 max-w-full"
             disabled={isInitialBranchesLoadPending || isBranchActionPending}
             // NVDA browse mode re-reads a combobox when its attributes change, not when its text does.
             aria-label={gt`Branch: ${{ branch: triggerLabel }}`}
           >
             <GitBranchIcon
-              className={cn(
-                "size-3 shrink-0",
-                displayMode === "panel" && THREAD_DETAILS_PANEL_ICON_CLASS,
-              )}
+              className={
+                displayMode === "panel" ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3.5 shrink-0"
+              }
             />
             <ComposerContextLabel displayMode={displayMode}>
               <MiddleTruncate

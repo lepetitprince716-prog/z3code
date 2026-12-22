@@ -47,7 +47,7 @@ Slash commands (such as `/compact` or `/context`) wait for the current turn to f
 
 ## Custom models and defaults
 
-- **Remembered defaults**: z3code remembers your last provider, model, and options for new threads. A project's configured model overrides this. Leaving reasoning level or service tier unset uses the provider's default.
+- **Remembered defaults**: z3code remembers the provider, model, and options you last picked for a new thread. Changing them in an existing thread only affects that thread. A project's configured model overrides this. Leaving reasoning level or service tier unset uses the provider's default. If that provider cannot run, a line under the composer says why, names the provider the thread uses instead, and links to its settings.
 - **Custom models**: Add unlisted models in **Settings → Providers → Models** (not supported for Antigravity, which uses its account catalog).
 - **Rename a built-in model across all clients**: Add an entry in the server's `userdata/settings.json`:
 
@@ -114,7 +114,7 @@ Type `/` for commands or `$` for skills from the selected environment and provid
 - Provider commands must start the message; z3code commands (like `/model`) and `$` skills work on any line.
 - `/compact` reduces context usage when supported by the provider.
 - `/clear` starts a fresh provider session in the same thread (earlier messages stay visible above a **New session** divider).
-- After adding or changing skills, plugins, or MCP servers, run **Restart agent session** from the command palette so your next message picks up the new config.
+- After adding or changing skills, plugins, or MCP servers, run **Restart agent** from the command palette so your next message picks up the new config.
 - Turn on **Settings → Appearance → Thread details → Context window** to view reported context usage. For automatic idle compaction on Claude, see [compact long conversations](./providers-claude.md#compact-long-conversations).
 
 ## Goals

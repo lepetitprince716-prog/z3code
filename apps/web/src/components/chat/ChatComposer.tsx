@@ -3188,7 +3188,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           .setProviderModelOptions(composerDraftTarget, selectedProvider, change.modelOptions, {
             instanceId: selectedInstanceId,
             model: selectedModel,
-            persistSticky: true,
+            ...(typeof composerDraftTarget === "string"
+              ? { persistSticky: true }
+              : { rememberForModel: true }),
           });
         applyThreadModelPick(composerDraftTarget);
         if (change.prompt !== promptRef.current) {

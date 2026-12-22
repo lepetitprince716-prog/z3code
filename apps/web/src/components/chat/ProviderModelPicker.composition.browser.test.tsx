@@ -2,6 +2,7 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   type ResolvedKeybindingsConfig,
+  type ServerProvider,
 } from "@t3tools/contracts";
 import { useState } from "react";
 import { expect, it } from "vite-plus/test";
@@ -14,13 +15,30 @@ import { deriveProviderInstanceEntries } from "../../providerInstances";
 import { ProviderModelPicker } from "./ProviderModelPicker";
 
 const instanceId = ProviderInstanceId.make("codex");
+const otherInstanceId = ProviderInstanceId.make("claudeAgent");
+
+const readyProvider = (id: ProviderInstanceId): ServerProvider => ({
+  instanceId: id,
+  driver: ProviderDriverKind.make(id),
+  enabled: true,
+  installed: true,
+  version: null,
+  status: "ready",
+  auth: { status: "authenticated" },
+  checkedAt: "2026-01-01T00:00:00.000Z",
+  models: [],
+  slashCommands: [],
+  skills: [],
+});
 
 function Picker({
   keybindings = [],
   docked,
+  activeInstanceId = instanceId,
 }: {
   keybindings?: ResolvedKeybindingsConfig;
   docked?: boolean;
+  activeInstanceId?: ProviderInstanceId;
 }) {
   const [model, setModel] = useState("original");
   return (
@@ -28,23 +46,12 @@ function Picker({
       <output aria-label="Selected model">{model}</output>
       <ProviderModelPicker
         environmentId={null}
-        activeInstanceId={instanceId}
+        activeInstanceId={activeInstanceId}
         model={model}
         lockedProvider={null}
         instanceEntries={deriveProviderInstanceEntries([
-          {
-            instanceId,
-            driver: ProviderDriverKind.make("codex"),
-            enabled: true,
-            installed: true,
-            version: null,
-            status: "ready",
-            auth: { status: "authenticated" },
-            checkedAt: "2026-01-01T00:00:00.000Z",
-            models: [],
-            slashCommands: [],
-            skills: [],
-          },
+          readyProvider(instanceId),
+          readyProvider(otherInstanceId),
         ])}
         keybindings={keybindings}
         modelOptionsByInstance={
@@ -56,6 +63,7 @@ function Picker({
                 { slug: "target", name: "Target model" },
               ],
             ],
+            [otherInstanceId, [{ slug: "other", name: "Other model" }]],
           ])
         }
         triggerAriaLabel="Choose model"
@@ -66,7 +74,7 @@ function Picker({
   );
 }
 
-it("gives unused effort space to the list on a phone", async () => {
+it("draws no effort column for a model without levels", async () => {
   const { innerWidth, innerHeight } = window;
   await using _viewport = {
     [Symbol.asyncDispose]: () => page.viewport(innerWidth, innerHeight),
@@ -75,20 +83,31 @@ it("gives unused effort space to the list on a phone", async () => {
   await using screen = await render(<Picker docked />);
   const trigger = screen.getByRole("button", { name: "Choose model" });
   await trigger.click();
-  const empty = page.getByText("No effort levels");
-  await expect.element(empty).toBeVisible();
-  const list = page
-    .getByPlaceholder("Search models...")
-    .element()
-    .closest("[data-model-picker-content]")!;
-  const effort = empty.element().closest("[data-model-picker-effort]")!;
+  const search = page.getByPlaceholder("Search models...");
+  await expect.element(search).toBeVisible();
+  const list = search.element().closest("[data-model-picker-content]")!;
+  expect(document.querySelector("[data-model-picker-effort]")).toBeNull();
   expect(list.clientWidth).toBeGreaterThan(window.innerWidth * 0.8);
-  expect(list.clientWidth).toBeLessThan(window.innerWidth);
+  expect(list.clientWidth).toBeLessThanOrEqual(window.innerWidth);
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   expect(document.body.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
-  expect(list.clientHeight).toBeGreaterThan(effort.clientHeight * 2);
   await userEvent.keyboard("{Escape}");
   await expect.element(trigger).toHaveFocus();
+});
+
+it("lists the provider in use until another one is picked", async () => {
+  await using screen = await render(<Picker />);
+  await screen.getByRole("button", { name: "Choose model" }).click();
+  await expect.element(page.getByRole("option", { name: /Original model/ })).toBeVisible();
+
+  await screen.rerender(<Picker activeInstanceId={otherInstanceId} />);
+  await expect.element(page.getByRole("option", { name: /Other model/ })).toBeVisible();
+  await expect
+    .element(page.getByRole("option", { name: /Original model/ }))
+    .not.toBeInTheDocument();
+
+  await page.getByRole("button", { name: "Codex" }).click();
+  await expect.element(page.getByRole("option", { name: /Original model/ })).toBeVisible();
 });
 
 it("keeps composition keys out of model selection and dismissal", async () => {

@@ -6,6 +6,7 @@ import { T, useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { NoProjectsHero } from "../components/NoProjectsHero";
+import { StartScreenPlaceholder } from "../components/StartScreenPlaceholder";
 import { sortScopedProjectsForSidebar } from "../components/Sidebar.logic";
 import { Button } from "../components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../components/ui/empty";
@@ -69,10 +70,12 @@ function IndexDraftLanding() {
           }));
         }}
       />
-    ) : null;
+    ) : (
+      <StartScreenPlaceholder />
+    );
   }
   // A pending environment cannot prove the workspace is empty.
-  return bootstrapped ? <NoProjectsHero /> : null;
+  return bootstrapped ? <NoProjectsHero /> : <StartScreenPlaceholder />;
 }
 
 function DraftStartError({ onRetry }: { readonly onRetry: () => void }) {

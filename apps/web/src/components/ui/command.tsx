@@ -1,5 +1,6 @@
 import { Dialog as CommandDialogPrimitive } from "@base-ui/react/dialog";
-import { SearchIcon } from "lucide-react";
+import { useGT } from "gt-react";
+import { SearchIcon, XIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type * as React from "react";
 import { cn } from "~/lib/utils";
@@ -15,7 +16,11 @@ import {
   AutocompleteListHeading,
   AutocompleteListVirtualized,
 } from "~/components/ui/autocomplete";
-import { DIALOG_BACKDROP_CLASS, DIALOG_POPUP_CLASS } from "~/components/ui/dialog-styles";
+import {
+  DIALOG_BACKDROP_CLASS,
+  DIALOG_MOBILE_SHEET_CLASS,
+  DIALOG_POPUP_CLASS,
+} from "~/components/ui/dialog-styles";
 import { Button } from "~/components/ui/button";
 import {
   CloseOnBack,
@@ -37,10 +42,6 @@ function CommandDialogPortal(props: CommandDialogPrimitive.Portal.Props) {
   return <CommandDialogPrimitive.Portal {...props} />;
 }
 
-function CommandDialogTrigger(props: CommandDialogPrimitive.Trigger.Props) {
-  return <CommandDialogPrimitive.Trigger data-slot="command-dialog-trigger" {...props} />;
-}
-
 function CommandDialogBackdrop({ className, ...props }: CommandDialogPrimitive.Backdrop.Props) {
   return (
     <CommandDialogPrimitive.Backdrop
@@ -60,7 +61,7 @@ function CommandDialogViewport({ className, ...props }: CommandDialogPrimitive.V
   return (
     <CommandDialogPrimitive.Viewport
       className={cn(
-        "pointer-events-none fixed inset-0 z-50 flex flex-col items-center px-4 [-webkit-app-region:no-drag] pt-[max(--spacing(4),4vh,calc(var(--command-titlebar-height)+--spacing(2)))] pb-[max(--spacing(4),4vh)] sm:pt-[max(min(25vh,calc(90vh-26.25rem)),10vh,calc(var(--command-titlebar-height)+--spacing(2)))] sm:pb-[10vh]",
+        "pointer-events-none fixed inset-0 z-50 flex flex-col items-center pt-[max(env(safe-area-inset-top),--spacing(3))] [-webkit-app-region:no-drag] sm:px-4 sm:pt-[max(min(14vh,calc(94vh-32rem)),--spacing(4),calc(var(--command-titlebar-height)+--spacing(2)))] sm:pb-4",
         className,
       )}
       data-slot="command-dialog-viewport"
@@ -92,11 +93,15 @@ function CommandDialogPopup({
   className,
   children,
   finalFocus,
+  inputFocus = true,
   onBackdropPointerDown,
   ...props
 }: CommandDialogPrimitive.Popup.Props & {
+  /** Off opens with focus on the dialog, so a list to pick from keeps the on-screen keyboard down. */
+  inputFocus?: boolean;
   onBackdropPointerDown?: React.PointerEventHandler<HTMLDivElement>;
 }) {
+  const gt = useGT();
   const popupRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
   // A popup open under the palette had focus, and that element is hidden once the popup closes,
@@ -130,21 +135,38 @@ function CommandDialogPopup({
           // The first tabbable can be an input addon, such as a submenu's Back button.
           // Skip disabled inputs and Autocomplete's hidden sync input so Base UI focuses the popup.
           initialFocus={() =>
-            popupRef.current?.querySelector<HTMLInputElement>(
-              'input:not(:disabled):not([aria-hidden="true"])',
-            ) ?? true
+            (inputFocus
+              ? popupRef.current?.querySelector<HTMLInputElement>(
+                  'input:not(:disabled):not([aria-hidden="true"])',
+                )
+              : popupRef.current) ?? true
           }
           finalFocus={resolveFinalFocus}
           ref={popupRef}
           className={cn(
             DIALOG_POPUP_CLASS,
-            "pointer-events-auto max-h-105 max-w-xl text-foreground data-ending-style:pointer-events-none",
+            DIALOG_MOBILE_SHEET_CLASS,
+            "pointer-events-auto max-w-160 text-foreground data-ending-style:pointer-events-none max-sm:flex-1 sm:max-h-128",
             className,
           )}
           data-slot="command-dialog-popup"
           {...props}
         >
           {children}
+          {/* A phone has no Escape key, and the sheet leaves little of the page to tap. */}
+          <CommandDialogPrimitive.Close
+            data-slot="command-dialog-close"
+            render={
+              <Button
+                variant="ghost-muted"
+                size="icon"
+                className="absolute end-2 top-2 sm:hidden"
+                aria-label={gt`Close`}
+              />
+            }
+          >
+            <XIcon />
+          </CommandDialogPrimitive.Close>
         </CommandDialogPrimitive.Popup>
       </CommandDialogViewport>
     </CommandDialogPortal>
@@ -170,28 +192,30 @@ function Command({
 function CommandInput({
   className,
   placeholder,
+  startAddon,
   ...props
 }: React.ComponentProps<typeof AutocompleteInput>) {
+  const addon = startAddon === undefined ? <SearchIcon /> : startAddon;
   return (
-    <div className="px-2 pt-2">
-      <AutocompleteInput
-        autoFocus
-        className={cn(
-          "border-transparent bg-transparent has-focus-visible:border-transparent has-focus-visible:ring-0",
-          className,
-        )}
-        placeholder={placeholder}
-        startAddon={<SearchIcon />}
-        {...props}
-      />
-    </div>
+    <AutocompleteInput
+      autoFocus
+      className={cn(
+        "*:data-[slot=autocomplete-input]:text-ellipsis border-transparent bg-transparent has-focus-visible:border-transparent has-focus-visible:ring-0",
+        // The text starts where the rows' titles start.
+        addon && "sm:*:data-[slot=autocomplete-input]:ps-[calc(--spacing(8.5)-1px)]",
+        className,
+      )}
+      placeholder={placeholder}
+      startAddon={addon}
+      {...props}
+    />
   );
 }
 
 function CommandList({ className, ...props }: React.ComponentProps<typeof AutocompleteList>) {
   return (
     <AutocompleteList
-      className={cn("not-empty:scroll-py-2 not-empty:p-2", className)}
+      className={cn("not-empty:scroll-py-1.5 not-empty:p-1.5", className)}
       data-slot="command-list"
       {...props}
     />
@@ -204,7 +228,7 @@ function CommandListVirtualized({
 }: React.ComponentProps<typeof AutocompleteListVirtualized>) {
   return (
     <AutocompleteListVirtualized
-      className={cn("flex max-h-[inherit] min-h-0 flex-col", className)}
+      className={cn("flex min-h-0 flex-col", className)}
       data-slot="command-list"
       {...props}
     />
@@ -224,7 +248,7 @@ function CommandPanel({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "relative min-h-0 overflow-hidden rounded-[inherit] **:data-[slot=scroll-area-scrollbar]:mt-2 [touch-action:pan-y]",
+        "relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[inherit] **:data-[slot=scroll-area-scrollbar]:mt-2 [touch-action:pan-y]",
         className,
       )}
       {...props}
@@ -275,7 +299,10 @@ function CommandItem({
 function CommandShortcut({ className, ...props }: React.ComponentProps<"kbd">) {
   return (
     <kbd
-      className={cn("ms-auto font-medium font-sans text-secondary-label text-xs", className)}
+      className={cn(
+        "shrink-0 font-medium font-sans text-secondary-label text-xs pointer-coarse:hidden",
+        className,
+      )}
       data-slot="command-shortcut"
       {...props}
     />
@@ -286,7 +313,7 @@ function CommandFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "relative flex items-center justify-between gap-2 px-4 pt-1 pb-3 text-secondary-label text-xs",
+        "relative flex items-center gap-4 px-4 pt-1 pb-3 text-secondary-label text-xs",
         className,
       )}
       data-slot="command-footer"
@@ -295,21 +322,12 @@ function CommandFooter({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function CommandFooterAction({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof Button>, "size" | "variant">) {
-  return <Button {...props} variant="ghost-muted" size="xs" className={cn("-my-1", className)} />;
-}
-
 export {
   Command,
   CommandCollection,
   CommandDialog,
   CommandDialogPopup,
-  CommandDialogTrigger,
   CommandFooter,
-  CommandFooterAction,
   CommandGroup,
   CommandGroupLabel,
   CommandInput,

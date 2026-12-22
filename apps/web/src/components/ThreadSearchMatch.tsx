@@ -8,7 +8,7 @@ import {
 } from "@t3tools/shared/paletteSearch";
 
 /** `text` with each range in semibold foreground. */
-function HighlightedSearchText(props: { text: string; ranges: ReadonlyArray<SearchRange> }) {
+export function HighlightedSearchText(props: { text: string; ranges: ReadonlyArray<SearchRange> }) {
   if (props.ranges.length === 0) return props.text;
   return splitSearchText(props.text, props.ranges).map((part) =>
     part.highlighted ? (
@@ -26,13 +26,21 @@ export function SearchMatchHintLine(props: { hint: SearchMatchHint }) {
   const gt = useGT();
   const messages = useMessages();
   return (
-    <span className="truncate text-xs text-muted-foreground/85">
-      <span className="text-muted-foreground/70">
-        {gt`${{ label: searchMatchHintLabel(props.hint.field, messages) }}:`}
-      </span>{" "}
+    <span>
+      {gt`${{ label: searchMatchHintLabel(props.hint.field, messages) }}:`}{" "}
       <HighlightedSearchText text={props.hint.text} ranges={props.hint.ranges} />
     </span>
   );
+}
+
+/** How much of a snippet stays before its first match, so one line still shows the match. */
+const EXCERPT_LEAD_CHARS = 20;
+
+export function leadingExcerpt(text: string, matchStart: number): string {
+  if (matchStart <= EXCERPT_LEAD_CHARS) return text;
+  const from = matchStart - EXCERPT_LEAD_CHARS;
+  const wordStart = text.slice(from, matchStart).search(/\s\S/);
+  return `…${text.slice(from + wordStart + 1)}`;
 }
 
 export function ThreadSearchMatchExcerpt(props: {
@@ -42,13 +50,13 @@ export function ThreadSearchMatchExcerpt(props: {
     readonly query: string;
   };
 }) {
+  const { source, snippet, query } = props.match;
+  const [first] = findSearchTokenRanges(snippet, query);
+  const text = first ? leadingExcerpt(snippet, first.start) : snippet;
   return (
-    <span className="min-w-0 truncate text-xs text-secondary-label">
-      {props.match.source === "user" ? <T>You:</T> : <T>Agent:</T>}{" "}
-      <HighlightedSearchText
-        text={props.match.snippet}
-        ranges={findSearchTokenRanges(props.match.snippet, props.match.query)}
-      />
+    <span className="truncate text-xs">
+      <span className="max-sm:hidden">{source === "user" ? <T>You:</T> : <T>Agent:</T>} </span>
+      <HighlightedSearchText text={text} ranges={findSearchTokenRanges(text, query)} />
     </span>
   );
 }

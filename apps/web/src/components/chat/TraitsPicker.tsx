@@ -339,7 +339,7 @@ export function useTraitsSelection({
     setProviderModelOptions(threadTarget, provider, nextOptions, {
       ...(instanceId ? { instanceId } : {}),
       model,
-      persistSticky: true,
+      ...(persistence.threadRef ? { rememberForModel: true } : { persistSticky: true }),
     });
     persistence.onDraftModelOptionsChange?.();
   };

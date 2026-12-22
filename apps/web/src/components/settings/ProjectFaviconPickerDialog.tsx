@@ -111,7 +111,6 @@ export function ProjectFaviconPickerDialog(props: {
               setHighlightedItemValue(null);
               setQuery(value);
             }}
-            panelSize="tall-list"
             testId="project-favicon-picker"
             value={query}
           >

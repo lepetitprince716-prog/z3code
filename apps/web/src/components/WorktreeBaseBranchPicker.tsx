@@ -91,15 +91,15 @@ export function WorktreeBaseBranchPicker({
   const statusText =
     branches.error ??
     (branches.isLoadingFirstPage
-      ? gt`Loading refs...`
+      ? gt`Loading branches…`
       : branches.isFetchingNextPage
-        ? gt`Loading more refs...`
+        ? gt`Loading more branches…`
         : hasNextPage
           ? gt`${plural(
               { total },
               {
-                one: part`Showing ${{ shown }} of ${{ total }} refs`,
-                other: part`Showing ${{ shown }} of ${{ total }} refs`,
+                one: part`Showing ${{ shown }} of ${{ total }} branches`,
+                other: part`Showing ${{ shown }} of ${{ total }} branches`,
               },
             )}`
           : null);

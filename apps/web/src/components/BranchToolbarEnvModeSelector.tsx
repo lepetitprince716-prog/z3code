@@ -1,5 +1,5 @@
 import { ComposerSelectControl } from "./chat/ComposerControl";
-import { ComposerContextLabel } from "./ComposerContextLabel";
+import { COMPOSER_CONTEXT_FIXED_CLASS, ComposerContextLabel } from "./ComposerContextLabel";
 import { FolderGit2Icon, FolderGitIcon, FolderIcon } from "lucide-react";
 import { memo, type MouseEvent as ReactMouseEvent } from "react";
 import { T, useGT, useMessages } from "gt-react";
@@ -75,16 +75,13 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
 
   if (envLocked || forceNewWorktree) {
     const lockedRow = (
-      <span
-        className="inline-flex h-7 min-w-0 items-center gap-1.5 border border-transparent px-1.75 font-normal text-muted-foreground/70 text-sm sm:h-6 sm:text-xs"
-        data-composer-context-control
-      >
+      <span className={COMPOSER_CONTEXT_FIXED_CLASS} data-composer-context-control>
         {activeWorktreePath ? (
-          <FolderGitIcon className="size-3" />
+          <FolderGitIcon />
         ) : effectiveEnvMode === "worktree" ? (
-          <FolderGit2Icon className="size-3" />
+          <FolderGit2Icon />
         ) : (
-          <FolderIcon className="size-3" />
+          <FolderIcon />
         )}
         <ComposerContextLabel>
           {forceNewWorktree
@@ -123,7 +120,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
       <SharedTooltipTrigger
         render={
           <ComposerSelectControl
-            size="xs"
+            size="strip"
             className="min-w-0 shrink"
             aria-label={gt`Workspace`}
             data-composer-shortcut="composer.workspace"
@@ -141,11 +138,11 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
         }
       >
         {effectiveEnvMode === "worktree" ? (
-          <FolderGit2Icon className="size-3" />
+          <FolderGit2Icon />
         ) : activeWorktreePath ? (
-          <FolderGitIcon className="size-3" />
+          <FolderGitIcon />
         ) : (
-          <FolderIcon className="size-3" />
+          <FolderIcon />
         )}
         <ComposerContextLabel>
           <SelectValue />
@@ -161,18 +158,14 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
             <T>Workspace</T>
           </SelectGroupLabel>
           <SelectItem value="local">
-            <span className="inline-flex items-center gap-1.5">
-              {activeWorktreePath ? (
-                <FolderGitIcon className="size-3" />
-              ) : (
-                <FolderIcon className="size-3" />
-              )}
+            <span className="inline-flex items-center gap-2">
+              {activeWorktreePath ? <FolderGitIcon /> : <FolderIcon />}
               {resolveCurrentWorkspaceLabel(activeWorktreePath, m)}
             </span>
           </SelectItem>
           <SelectItem value="worktree">
-            <span className="inline-flex items-center gap-1.5">
-              <FolderGit2Icon className="size-3" />
+            <span className="inline-flex items-center gap-2">
+              <FolderGit2Icon />
               {resolveEnvModeLabel("worktree", m)}
             </span>
           </SelectItem>
