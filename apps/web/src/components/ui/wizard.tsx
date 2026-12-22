@@ -112,7 +112,12 @@ export function WizardSteps({
             >
               {index < currentStep ? <CheckIcon className="size-3 shrink-0" /> : index + 1}
             </span>
-            <span className="min-w-0 truncate text-sm font-medium max-sm:hidden">
+            <span
+              className={cn(
+                "min-w-0 truncate text-sm font-medium",
+                index !== currentStep && "max-sm:hidden",
+              )}
+            >
               {step}
               {showSummaries && index < currentStep && summaries?.[index]
                 ? `: ${summaries[index]}`
