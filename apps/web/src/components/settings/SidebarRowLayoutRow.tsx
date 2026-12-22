@@ -499,7 +499,10 @@ function DraggableChip(props: {
 }) {
   const gt = useGT();
   const label = useItemLabel();
-  const { attributes, listeners, setNodeRef } = useDraggable({ id: props.token.key });
+  const { attributes, listeners, setNodeRef } = useDraggable({
+    id: props.token.key,
+    attributes: { roleDescription: gt`draggable` },
+  });
   const name = label(props.token.id);
   const chip = (
     <span

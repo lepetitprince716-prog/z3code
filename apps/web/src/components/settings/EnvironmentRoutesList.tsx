@@ -182,7 +182,7 @@ function SortableRouteRow({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id });
+  } = useSortable({ id, attributes: { roleDescription: gt`sortable` } });
 
   return (
     <li

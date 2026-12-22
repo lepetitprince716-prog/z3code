@@ -83,7 +83,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/providers": msg("Providers"),
   "/settings/threads": msg("Threads"),
   "/settings/scheduled-tasks": msg("Scheduled tasks"),
-  "/settings/tasks": msg("To-do"),
+  "/settings/tasks": msg("Tasks"),
   "/settings/tools": msg("Tools"),
   "/settings/instructions": msg("Instructions"),
   "/settings/worktrees": msg("Worktrees"),
