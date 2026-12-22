@@ -276,7 +276,7 @@ function SnoozePresetList(props: {
 
   return (
     <div
-      className="flex flex-col gap-1.5 pt-2 pb-1"
+      className="flex flex-col gap-3 pt-2 pb-1 @min-[32rem]/settings-row:gap-1.5"
       onBlur={(event) => {
         const list = event.currentTarget;
         const next = event.relatedTarget;
@@ -299,7 +299,7 @@ function SnoozePresetList(props: {
             className="flex flex-wrap items-center gap-2"
           >
             <SnoozePresetFields preset={preset} onChange={(next) => props.onChange(index, next)} />
-            <div className="ms-auto flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+            <div className="flex w-full min-w-0 items-center justify-between gap-2 text-xs text-muted-foreground @min-[32rem]/settings-row:ms-auto @min-[32rem]/settings-row:w-auto">
               {preview.tone === "menu" ? (
                 <span className="truncate">
                   <span className="text-foreground">{preview.label}</span>
@@ -361,7 +361,7 @@ function SnoozePresetFields(props: {
   // misclick on "When" can be undone without retyping it.
   const [memory, setMemory] = useState<KindMemory>({ minutes: 60, time: "09:00" });
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
+    <div className="flex w-full min-w-0 items-center gap-2 @min-[32rem]/settings-row:w-auto">
       <Select
         value={when}
         items={Object.fromEntries(WHEN_VALUES.map((value) => [value, whenLabel(value, m, locale)]))}
@@ -378,7 +378,11 @@ function SnoozePresetFields(props: {
           onChange(next);
         }}
       >
-        <SelectTrigger size="sm" className="w-32" aria-label={gt`When`}>
+        <SelectTrigger
+          size="sm"
+          className="w-0 min-w-0 grow @min-[32rem]/settings-row:w-36 @min-[32rem]/settings-row:grow-0"
+          aria-label={gt`When`}
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectPopup>
@@ -395,7 +399,7 @@ function SnoozePresetFields(props: {
           onChange={(minutes) => onChange({ ...preset, minutes })}
         />
       ) : (
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <>
           <span className="text-xs text-muted-foreground">
             {gt({ context: "before a time of day, as in: Monday at 09:00" })`at`}
           </span>
@@ -412,7 +416,7 @@ function SnoozePresetFields(props: {
               }
             }}
           />
-        </div>
+        </>
       )}
     </div>
   );
@@ -436,10 +440,10 @@ function DurationFields(props: { minutes: number; onChange: (minutes: number) =>
     setDraft(amount);
   }
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
+    <>
       <NumberField
         size="sm"
-        className="w-32"
+        className="w-32 shrink-0"
         min={1}
         max={maxAmount}
         step={1}
@@ -478,7 +482,7 @@ function DurationFields(props: { minutes: number; onChange: (minutes: number) =>
       >
         <SelectTrigger
           size="sm"
-          className="w-28"
+          className="w-0 min-w-0 grow @min-[32rem]/settings-row:w-28 @min-[32rem]/settings-row:grow-0"
           aria-label={gt({ context: "unit of time" })`Unit`}
         >
           <SelectValue />
@@ -491,6 +495,6 @@ function DurationFields(props: { minutes: number; onChange: (minutes: number) =>
           ))}
         </SelectPopup>
       </Select>
-    </div>
+    </>
   );
 }
