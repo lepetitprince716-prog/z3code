@@ -210,9 +210,7 @@ it("approves and declines from the keyboard while the message box is empty", asy
   const now = performance.now.bind(performance);
   let skipped = 0;
   let heldAt: number | null = null;
-  using _clock = vi
-    .spyOn(performance, "now")
-    .mockImplementation(() => (heldAt ?? now()) + skipped);
+  using _clock = vi.spyOn(performance, "now").mockImplementation(() => (heldAt ?? now()) + skipped);
   await using _app = await openThread(thread);
   await act(() => pushThreadShell(thread, { status: "running", activeRunId: live.id }));
   await expect.element(page.getByText("Run this command?").first()).toBeVisible();
