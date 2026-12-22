@@ -64,9 +64,9 @@ Slash commands (such as `/compact` or `/context`) wait for the current turn to f
 }
 ```
 
-## Quote an assistant response
+## Quote an agent response
 
-- Select text in an assistant message or an expanded proposed plan and click **Cite** in the toolbar next to the selection. Click the pencil on the chip to add or edit a comment; click the chip to jump back to the source.
+- Select text in an agent message or an expanded proposed plan and click **Cite** in the toolbar next to the selection. Click the pencil on the chip to add or edit a comment; click the chip to jump back to the source.
 
 Quoted text and comments count toward the message length limit and are preserved across copy/paste and [stashed prompts](#prompt-stash).
 

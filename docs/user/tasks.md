@@ -12,7 +12,7 @@ Open **Tasks**. **Waiting on you** lists the blocked tasks with their latest not
 
 An assignment uses the same workspace choice as a new thread. In a Git repository it starts in a separate worktree unless you or the [project settings](./project-settings.md) select the current checkout. Thin mode always uses the current checkout.
 
-If the work finishes with the task still assigned, choose **Close** to mark it complete or **Release** to make it available again. An interruption or failure releases an outstanding claim. A task the agent has already closed or blocked stays that way. The app does not claim a task on behalf of a different owner.
+If the work finishes with the task still assigned, choose **Close task** to mark it complete or **Release task** to make it available again. An interruption or failure releases an outstanding claim. A task the agent has already closed or blocked stays that way. The app does not claim a task on behalf of a different owner.
 
 ## Send work to another workstation
 

@@ -10,7 +10,7 @@ Open **Settings → Providers** and check it on the workstation running the proj
 
 ## Can I close the browser?
 
-Yes. The server owns the session. Reopening the page reconnects to it. To keep a command running across hibernation or a server restart, make it a [job](./sessions.md).
+Yes. The server owns the session. Reopening the page reconnects to it. To keep a command running when an idle agent stops or the server restarts, make it a [job](./sessions.md).
 
 ## Where is my code?
 

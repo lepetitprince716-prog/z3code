@@ -8,7 +8,7 @@ A page that can differ between projects or workstations has a menu for each in i
 
 - **All workstations**: Bulk-edits every currently connected workstation (offline workstations keep their values). Controls show **Mixed** where workstations disagree.
 - **Project scope**: Creates a project override for that setting without changing workstation defaults. Settings that cannot be overridden appear read-only.
-- **Inheritance order**: `Project override` → `Environment setting` → `z3code.json` in the repo → `Built-in default`. Leave a setting on **Inherit** to defer to the next tier.
+- **Inheritance order**: `Project override` → `Workstation setting` → `z3code.json` in the repo → `Built-in default`. Leave a setting on **Inherit** to defer to the next tier.
 - Click the **layers icon** beside a server setting to inspect its inheritance chain, jump to overriding projects, or **Reset all** back to the workstation default.
 - **Per-project providers**: With a project selected in **Settings → Providers**, toggling a provider enables or disables it for that project only (in either direction). Running turns finish; no new turns start on a disabled provider.
 
@@ -42,7 +42,7 @@ Enable automatic cleanup in **Settings → Worktrees → Cleanup** (off by defau
 
 - **Triggers**: Inactive days, days after settlement (`0` = next cleanup), or settled/archived threads with no commits beyond the default branch.
 - **Safety**: Active sessions and shared worktrees are never removed. **Keep worktrees with local changes** defaults to **Uncommitted changes** (protects tracked edits and untracked files; removes ignored files like `.env`/build output). Choose **Any local files** (also protects ignored files except `node_modules`) or **Edited tracked files** (protects tracked edits only).
-- **Delete with deleted threads**: Enable **Delete worktrees with deleted threads** to automatically clean up safe worktrees once their last thread is deleted.
+- **Delete with deleted threads**: Enable **Delete worktrees with deleted threads** to delete a worktree once its last thread is deleted. **Keep worktrees with local changes** decides which ones stay; by default a worktree whose only local files are ignored ones, such as `.env`, is deleted.
 - **Scratch folders**: Inactive and settled rules also apply to [no-project scratch folders](./thread-sidebar.md#start-without-a-project) (skipped if they contain a Git repo or enabled scheduled task). Because scratch files aren't in Git, deleted files cannot be recovered.
 - **Manual run**: Click **Delete now** to run rules immediately and inspect what was removed, kept, or orphaned (untracked folders are listed but never auto-deleted).
 - **Logs**: Check the workstation's log retention settings under Maintenance.
@@ -56,7 +56,7 @@ Turn on [Thin mode](./diffs.md#large-projects) for projects with many untracked 
 Create and manage scheduled tasks in **Settings → Scheduled tasks**.
 
 - **Schedules**: Recurring fixed-time schedules use the target workstation's time zone. **Once** uses your local time zone (runs on reconnect if offline).
-- **Destination**: Choose **New thread each run**, **One thread (continue conversation)**, or **One thread (fresh session each run)**. Deleting a target thread deletes tasks bound to it; archiving a target thread causes runs to fail (settle it instead).
+- **Destination**: Choose **New thread each run**, **One thread, continuing the conversation**, or **One thread, fresh session each run**. Deleting a target thread deletes tasks bound to it; archiving a target thread causes runs to fail (settle it instead).
 - **Controls**: Edit, pause, resume, run now (except webhook tasks), or delete from the list.
 
 ### Webhook tasks
@@ -67,5 +67,5 @@ Choose **On webhook** as a task's schedule to trigger runs from external service
 - **Untrusted input protection**: Placeholder values are wrapped in `<webhook-data-…>` tags, and `$`/`@`/leading `/` tokens are neutralized so untrusted payloads can't invoke skills or commands.
 - **Signatures**: Enable **Require signature** to verify HMAC signatures (for GitHub, keep `x-hub-signature-256`, hex, and `sha256=` prefix and use `application/json`). Set the shared signing key in the server environment and enter only its variable name. A signed webhook rejects deliveries if the variable is missing.
 - **Filters**: Add conditions (using paths without braces, e.g. `headers.x-github-event` equals `pull_request`, or `body.action` is one of `opened, reopened`). All filters must match; non-matching requests are logged as **Filtered**.
-- **Deduplication & coalescing**: Set a **Duplicate request key** (e.g. `{{headers.delivery-id}}`; ignores repeats for 7 days) or a **Coalesce key** with a 10–3600s window (default 120s; runs once with the latest payload when the window closes). Coalesced updates are rate-limited to 60/min (`HTTP 429`).
+- **Repeated requests**: Set a **Duplicate request key** (e.g. `{{headers.delivery-id}}`; ignores repeats for 7 days) or fill in **Combine requests by** (e.g. `{{body.id}}`) and **Wait before running** (10–3600 seconds, 120 by default): requests with the same key that arrive within this time run once, with the latest one. Combined requests are rate-limited to 60/min (`HTTP 429`).
 - **Debugging**: Open **Deliveries** from a task's menu to inspect recent payloads and rendered prompts.

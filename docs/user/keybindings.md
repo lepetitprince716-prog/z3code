@@ -18,7 +18,7 @@ To free a default shortcut, choose **Unassign** from its row menu (**Reset to de
 | Decline a request           | `mod+Backspace` | Same conditions (`approval.decline`).                                                                                                    |
 | Pick model                  | `mod+shift+m`   | `mod+shift+up/down` switches providers inside the picker.                                                                                |
 | Pick a workstation          | `mod+shift+h`   | Bind **Composer: Next workstation** to step without a menu.                                                                              |
-| Pick effort                 | `mod+shift+e`   | Bind **Increase/Decrease Effort** to step without a menu.                                                                                |
+| Pick effort                 | `mod+shift+e`   | Bind **Composer: Increase effort** or **Composer: Decrease effort** to step without a menu.                                              |
 | Pick permissions            | `mod+shift+a`   |                                                                                                                                          |
 | Pick workspace mode         | `mod+shift+x`   | `mod+shift+l` reuses the previous worktree directly.                                                                                     |
 | Pick Git branch             | `mod+shift+g`   |                                                                                                                                          |
