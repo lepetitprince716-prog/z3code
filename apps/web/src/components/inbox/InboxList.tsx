@@ -3,7 +3,7 @@ import type { WaitingRow } from "@t3tools/client-runtime/state/waiting-items";
 import { useRouter } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { PictureInPicture2Icon } from "lucide-react";
-import { type KeyboardEvent, type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { resolveShortcutCommand, shortcutLabelForCommand } from "../../keybindings";
 import { isElementOfAnyWindow } from "../../lib/ownerWindow";
@@ -15,15 +15,23 @@ import { openWaitingThread, waitingThreadCountAtom } from "../sidebar/waitingThr
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { type InboxAnswerHandle, InboxEntry } from "./InboxEntry";
-import { closeInbox, popOutInbox } from "./inboxStore";
+import { closeInbox, popOutInbox, useInboxStore } from "./inboxStore";
 import { canPopOut } from "./inboxWindow";
 
 const ANSWER_CONTEXT = { approvalPending: true, composerEmpty: true, composerFocus: false };
 /** How long "All done" stays before the panel closes by itself. */
 const DONE_MS = 1_600;
 
-const isTyping = (target: EventTarget) =>
+const isTyping = (target: EventTarget | null) =>
   isElementOfAnyWindow(target) && target.closest("textarea") !== null;
+
+/** The entry the keys answer, or the list itself when nothing waits. */
+export const activeEntry = (list: HTMLElement | null) =>
+  list?.querySelector<HTMLElement>("[data-active]") ?? list;
+
+/** Whether the target is in the surface or merely around it, as the popup and the body are. */
+const isAtSurface = (target: EventTarget | null, surface: Element) =>
+  isElementOfAnyWindow(target) && (surface.contains(target) || target.contains(surface));
 
 function isInView(entry: Element, list: Element): boolean {
   const { top, bottom } = entry.getBoundingClientRect();
@@ -56,6 +64,7 @@ export function InboxList({
   const [chosen, setChosen] = useState<string | null>(null);
   const waiting = rows.filter((row) => row.outcome === null);
   const activeKey = nextWaitingKey(rows, chosen);
+  const surfaceRef = useRef<HTMLDivElement>(null);
   const answerRef = useRef<InboxAnswerHandle>(null);
   /** The pointer is in use over the list. A key takes over until it moves again. */
   const [pointerInside, setPointerInside] = useState(false);
@@ -66,34 +75,35 @@ export function InboxList({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a settled entry gives the focus it held to the next one
   useEffect(() => {
     const list = listRef.current;
-    const focused = list?.ownerDocument.activeElement;
-    if (!list || (focused !== list.ownerDocument.body && !list.contains(focused ?? null))) return;
-    const entry = activeKey === null ? null : list.querySelector<HTMLElement>("[data-active]");
-    if (entry?.contains(focused ?? null)) return;
+    const focused = list?.ownerDocument.activeElement ?? null;
+    if (!list || !surfaceRef.current || !isAtSurface(focused, surfaceRef.current)) return;
+    const target = activeKey === null ? list : activeEntry(list);
+    if (target !== list && target?.contains(focused)) return;
     // Under the pointer the list stands still.
-    (entry ?? list).focus({ preventScroll: pointerInside });
+    target?.focus({ preventScroll: pointerInside });
   }, [activeKey, listRef, pointerInside]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer closes the panel once everything is settled and nobody is in it
   useEffect(() => {
     const list = listRef.current;
-    if (!done || surface === "window" || list === null) return;
+    const root = surfaceRef.current;
+    if (!done || surface === "window" || root === null) return;
     let timer: ReturnType<typeof setTimeout>;
     const closeSoon = () => {
       clearTimeout(timer);
       timer = setTimeout(() => {
         const { activeElement } = document;
         const inUse =
-          (window.matchMedia("(hover: hover)").matches && list.matches(":hover")) ||
-          (activeElement !== list && list.contains(activeElement));
+          (window.matchMedia("(hover: hover)").matches && root.matches(":hover")) ||
+          (activeElement !== list && root.contains(activeElement));
         if (!inUse) closeInbox();
       }, DONE_MS);
     };
     closeSoon();
-    list.addEventListener("pointerleave", closeSoon);
+    root.addEventListener("pointerleave", closeSoon);
     return () => {
       clearTimeout(timer);
-      list.removeEventListener("pointerleave", closeSoon);
+      root.removeEventListener("pointerleave", closeSoon);
     };
   }, [done, listRef, surface]);
 
@@ -103,10 +113,10 @@ export function InboxList({
     openWaitingThread(router, row.item.thread);
   };
 
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+  const onKeyDown = useEffectEvent((event: KeyboardEvent, list: HTMLElement) => {
+    if (event.defaultPrevented || event.isComposing) return;
     const typing = isTyping(event.target);
-    const command = resolveShortcutCommand(event.nativeEvent, keybindings, {
+    const command = resolveShortcutCommand(event, keybindings, {
       matchCommand: (candidate) =>
         candidate === "approval.accept" ||
         (candidate === "approval.decline" && !typing) ||
@@ -115,11 +125,11 @@ export function InboxList({
     });
     const plain = !(event.metaKey || event.ctrlKey || event.altKey || event.shiftKey);
     if (command === "inbox.toggle") {
-      event.currentTarget.ownerDocument.defaultView?.close();
+      list.ownerDocument.defaultView?.close();
     } else if (command !== null) {
-      const entry = event.currentTarget.querySelector("[data-active]");
+      const entry = list.querySelector("[data-active]");
       // The keys answer only what is on screen.
-      if (entry !== null && !isInView(entry, event.currentTarget)) {
+      if (entry !== null && !isInView(entry, list)) {
         entry.scrollIntoView({ block: "nearest" });
       } else if (!event.repeat) {
         answerRef.current?.answer(command === "approval.accept" ? "accept" : "decline");
@@ -131,7 +141,7 @@ export function InboxList({
       const next = waiting[index + (event.key === "ArrowDown" ? 1 : -1)];
       if (next) setChosen(next.key);
     } else if (/^[1-9]$/.test(event.key)) {
-      if (event.repeat || answerRef.current?.choose(Number(event.key) - 1) !== true) return;
+      if (!event.repeat) answerRef.current?.choose(Number(event.key) - 1);
     } else if (
       event.key === "Enter" &&
       isElementOfAnyWindow(event.target) &&
@@ -143,10 +153,36 @@ export function InboxList({
       return;
     }
     setPointerInside(false);
-    // Consumed even when nothing took it: the thread behind the panel hears the same keys.
     event.preventDefault();
     event.stopPropagation();
-  };
+  });
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the keys work wherever in the window the focus is, also on the body once a focused control is gone
+  useEffect(() => {
+    const list = listRef.current;
+    const root = surfaceRef.current;
+    if (!list || !root) return;
+    const { ownerDocument } = root;
+    const isOpenAt = (target: EventTarget | null) =>
+      useInboxStore.getState().view.kind !== "closed" && isAtSurface(target, root);
+    const onDocumentKeyDown = (event: KeyboardEvent) => {
+      if (isOpenAt(event.target)) onKeyDown(event, list);
+    };
+    // A press on empty space, or a control that goes away, leaves the focus around the list.
+    const onFocusOut = () =>
+      requestAnimationFrame(() => {
+        const { activeElement } = ownerDocument;
+        if (!root.contains(activeElement) && isOpenAt(activeElement)) {
+          activeEntry(list)?.focus({ preventScroll: true });
+        }
+      });
+    ownerDocument.addEventListener("keydown", onDocumentKeyDown);
+    ownerDocument.addEventListener("focusout", onFocusOut);
+    return () => {
+      ownerDocument.removeEventListener("keydown", onDocumentKeyDown);
+      ownerDocument.removeEventListener("focusout", onFocusOut);
+    };
+  }, [listRef]);
 
   const holdPlaces = () => {
     if (pointerInside) return;
@@ -155,7 +191,13 @@ export function InboxList({
   };
 
   return (
-    <>
+    <div
+      ref={surfaceRef}
+      className={cn(
+        "flex min-h-0 flex-1 flex-col",
+        surface !== "panel" && "@container/composer-surface",
+      )}
+    >
       <InboxHeader surface={surface} count={count} done={done} />
       <div
         ref={listRef}
@@ -164,9 +206,8 @@ export function InboxList({
         tabIndex={-1}
         className={cn(
           "flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain px-2 outline-none [&>[data-entry]:has([data-unmeasured])~*]:invisible",
-          surface === "sheet" ? "@container/composer-surface pb-safe" : "pb-2",
+          surface === "sheet" ? "pb-safe" : "pb-2",
         )}
-        onKeyDown={onKeyDown}
         onPointerMove={holdPlaces}
         onPointerDown={holdPlaces}
         onPointerLeave={(event) => {
@@ -200,7 +241,7 @@ export function InboxList({
           />
         ))}
       </div>
-    </>
+    </div>
   );
 }
 

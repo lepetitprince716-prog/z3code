@@ -25,6 +25,8 @@ function SheetPortal(props: SheetPrimitive.Portal.Props) {
 function SheetBackdrop({ className, ...props }: SheetPrimitive.Backdrop.Props) {
   return (
     <SheetPrimitive.Backdrop
+      // The page is inside the command palette's dialog, which makes every sheet a nested one.
+      forceRender
       className={cn(
         "dialog-backdrop fixed inset-0 z-(--z-sheet) transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0",
         className,

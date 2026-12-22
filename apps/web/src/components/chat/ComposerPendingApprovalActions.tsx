@@ -42,7 +42,7 @@ function KeyHint({ label }: { label: string | null }) {
     <span
       aria-hidden
       data-key-hint
-      className="font-normal text-2xs tabular-nums pointer-coarse:hidden"
+      className="font-normal text-2xs tabular-nums @max-[420px]/composer-surface:hidden pointer-coarse:hidden"
     >
       {label}
     </span>
