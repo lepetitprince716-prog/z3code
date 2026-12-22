@@ -87,7 +87,7 @@ Customize presets in **Settings → Threads → Snooze options** (durations like
 
 ## Find and reference work
 
-- **Command palette** (`Cmd/Ctrl+K`): Searches threads across connected environments by title, branch, project, and message contents (use `"exact phrase"` for exact matches).
+- **Command palette** (`Cmd/Ctrl+K`): Opens on your most recent threads and what each one waits for. Typing searches threads across connected environments by title, branch, project, and message contents (use `"exact phrase"` for exact matches).
 - **Copy reference**: Copies a thread link that pastes into a composer as a thread chip. Use **Thread ID** for scripts and the `z3code` CLI.
 
 ## Usage limits, subagents, and thread details

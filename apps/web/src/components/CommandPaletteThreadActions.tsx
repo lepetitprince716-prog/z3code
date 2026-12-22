@@ -24,7 +24,6 @@ import {
 
 import { useThreadActionMenu } from "../hooks/useThreadActionMenu";
 import {
-  ADDON_ICON_CLASS,
   ITEM_ICON_CLASS,
   type CommandPaletteActionItem,
   type CommandPaletteSubmenuItem,
@@ -76,7 +75,8 @@ export function useCommandPaletteThreadActions(input: {
   const toPaletteItem = (
     item: ContextMenuItem<ThreadActionMenuId>,
   ): CommandPaletteActionItem | CommandPaletteSubmenuItem | null => {
-    if (SKIPPED.has(item.id)) return null;
+    // The palette lists what can be done now.
+    if (SKIPPED.has(item.id) || item.disabled) return null;
     const Icon = item.icon ? ICONS[item.icon] : undefined;
     const shared = {
       value: `thread-action:${item.id}`,
@@ -84,18 +84,13 @@ export function useCommandPaletteThreadActions(input: {
       title: item.label,
       icon: Icon ? <Icon className={ITEM_ICON_CLASS} /> : null,
       ...(item.detail ? { description: item.detail } : {}),
-      ...(item.disabled ? { disabled: true } : {}),
     };
     if (item.children) {
-      // Palette search lists children directly, so they inherit the parent's disabled state.
-      const children = item.children.flatMap(
-        (child) => toPaletteItem(item.disabled ? { ...child, disabled: true } : child) ?? [],
-      );
+      const children = item.children.flatMap((child) => toPaletteItem(child) ?? []);
       if (children.length === 0) return null;
       return {
         ...shared,
         kind: "submenu",
-        addonIcon: Icon ? <Icon className={ADDON_ICON_CLASS} /> : null,
         groups: [{ value: shared.value, label: item.label, items: children }],
       };
     }

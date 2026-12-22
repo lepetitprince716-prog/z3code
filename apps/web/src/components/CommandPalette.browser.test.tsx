@@ -165,6 +165,35 @@ describe("CommandPalette open intents", () => {
     );
   });
 
+  it("says what a recent thread waits for and leaves the open one out", async () => {
+    const environmentId = EnvironmentId.make("local");
+    const open = makeThreadFixture({ id: ThreadId.make("open"), environmentId, title: "Open now" });
+    setup({
+      projects: [makeProject("server")],
+      activeThread: open,
+      threads: [
+        open,
+        makeThreadFixture({
+          id: ThreadId.make("waiting"),
+          environmentId,
+          projectId: ProjectId.make("server"),
+          title: "Archive old orders",
+          hasPendingApprovals: true,
+        }),
+      ],
+    });
+    await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+
+    openCommandPalette();
+    const waiting = page.getByRole("option", { name: /Archive old orders/ });
+    await expect.element(waiting).toMatchTextContent(/server.*Needs approval/);
+    await expect.element(page.getByRole("option", { name: /^Open now/ })).not.toBeInTheDocument();
+    // Nothing the open thread has no use for.
+    await expect
+      .element(page.getByRole("option", { name: "Show subagents" }))
+      .not.toBeInTheDocument();
+  });
+
   it("shows the environment label on scratch threads without a project", async () => {
     const environmentId = EnvironmentId.make("remote");
     setup({

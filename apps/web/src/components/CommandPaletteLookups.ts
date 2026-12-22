@@ -1,8 +1,4 @@
-import {
-  type ClientSettings,
-  type EnvironmentId,
-  resolveEnvironmentMachineKind,
-} from "@t3tools/contracts";
+import type { ClientSettings, EnvironmentId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react";
 
 import { useClientSettings } from "../hooks/useSettings";
@@ -30,7 +26,6 @@ export function useEnvironmentLookups() {
         {
           kind: isPrimary ? "local" : "remote",
           label: isPrimary ? gt({ context: "machine location" })`Local` : environment.label,
-          machine: resolveEnvironmentMachineKind(environment.serverConfig),
         },
       ] as const;
     }),
