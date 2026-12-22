@@ -1400,15 +1400,13 @@ function ScheduledTaskDestination({
     if (!next) setQuery("");
   };
   const detail =
-    threadMode === "new_thread"
-      ? gt`Each run starts a new thread.`
-      : ref === null
-        ? threadMode === "continue"
-          ? gt`The first run starts a thread. Later runs continue that conversation.`
-          : gt`The first run starts a thread. Later runs post there, each in a fresh session without earlier runs' context.`
-        : threadMode === "continue"
-          ? gt`Each run continues this conversation, in its workspace and with its current model.`
-          : gt`Each run starts a fresh session in this thread, without earlier runs' context.`;
+    ref === null
+      ? threadMode === "continue"
+        ? gt`The first run starts a thread. Later runs continue that conversation.`
+        : gt`The first run starts a thread. Later runs post there, each in a fresh session without earlier runs' context.`
+      : threadMode === "continue"
+        ? gt`Each run continues this conversation, in its workspace and with its current model.`
+        : gt`Each run starts a fresh session in this thread, without earlier runs' context.`;
   return (
     <Field label={gt`Destination`} htmlFor="scheduled-task-destination">
       {onThreadModeChange ? (
@@ -1489,14 +1487,14 @@ function ScheduledTaskDestination({
           </ComboboxPopup>
         </Combobox>
       ) : null}
-      <div className="space-y-1 text-sm">
-        <p className="text-muted-foreground">{detail}</p>
-        {threadMode !== "new_thread" ? (
-          <p className="text-muted-foreground">
+      {threadMode !== "new_thread" ? (
+        <div className="space-y-1 text-xs text-muted-foreground">
+          <p>{detail}</p>
+          <p>
             <T>Deleting the thread also deletes this task.</T>
           </p>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </Field>
   );
 }
@@ -1899,165 +1897,170 @@ function ScheduledTaskEditorForm({
                   <p className="text-xs text-muted-foreground">
                     {gt`Each request runs the prompt. Use ${{ bodyPath: "{{body.path}}" }}, ${{ headerName: "{{headers.name}}" }}, ${{ queryName: "{{query.name}}" }}, ${{ body: "{{body}}" }} or ${{ request: "{{request}}" }} in the prompt; only what it names reaches the agent.`}
                   </p>
-                  <SettingsFold
-                    summary={gt`Filters, duplicates, signature`}
-                    defaultOpen={
-                      readOnly ||
-                      draft.filters.length > 0 ||
-                      draft.replayKey !== "" ||
-                      draft.coalesceKey !== "" ||
-                      draft.signatureEnabled
-                    }
-                  >
-                    <div className="space-y-4 px-3 pt-1 pb-2">
-                      <WebhookFiltersField
-                        filters={draft.filters}
-                        onChange={(filters) => setDraft((current) => ({ ...current, filters }))}
-                      />
-                      <Field
-                        label={gt`Duplicate request key`}
-                        hint={gt`template, optional`}
-                        htmlFor="scheduled-task-replay-key"
-                      >
-                        <Input
-                          id="scheduled-task-replay-key"
-                          placeholder="{{headers.delivery-id}}"
-                          value={draft.replayKey}
-                          onChange={(event) =>
-                            setDraft((current) => ({ ...current, replayKey: event.target.value }))
-                          }
+                  <div className="-mx-3">
+                    <SettingsFold
+                      summary={gt`Filters, duplicates, signature`}
+                      defaultOpen={
+                        readOnly ||
+                        draft.filters.length > 0 ||
+                        draft.replayKey !== "" ||
+                        draft.coalesceKey !== "" ||
+                        draft.signatureEnabled
+                      }
+                    >
+                      <div className="space-y-4 px-3 pt-1 pb-2">
+                        <WebhookFiltersField
+                          filters={draft.filters}
+                          onChange={(filters) => setDraft((current) => ({ ...current, filters }))}
                         />
-                      </Field>
-                      <p className="text-xs text-muted-foreground">
-                        <T>Requests with the same key run only once within 7 days.</T>
-                      </p>
-                      <Field
-                        label={gt`Coalesce key`}
-                        hint={gt`template, optional`}
-                        htmlFor="scheduled-task-coalesce-key"
-                      >
-                        <Input
-                          id="scheduled-task-coalesce-key"
-                          placeholder="{{body.id}}"
-                          value={draft.coalesceKey}
-                          onChange={(event) =>
-                            setDraft((current) => ({ ...current, coalesceKey: event.target.value }))
-                          }
-                        />
-                      </Field>
-                      <Field
-                        label={gt`Coalesce window`}
-                        hint={gt`seconds, 10–3600`}
-                        htmlFor="scheduled-task-coalesce-window"
-                      >
-                        <Input
-                          id="scheduled-task-coalesce-window"
-                          type="number"
-                          nativeInput
-                          min={10}
-                          max={3600}
-                          placeholder="120"
-                          value={draft.coalesceWindowSeconds}
-                          onChange={(event) =>
-                            setDraft((current) => ({
-                              ...current,
-                              coalesceWindowSeconds: event.target.value,
-                            }))
-                          }
-                        />
-                      </Field>
-                      <p className="text-xs text-muted-foreground">
-                        <T>
-                          Coalescing runs the latest payload once when the window from the first
-                          delivery closes. Empty keys run normally.
-                        </T>
-                      </p>
-                      <div className="flex items-center justify-between gap-4">
-                        <div className="min-w-0 space-y-1">
-                          <Label htmlFor="scheduled-task-signature">
-                            <T>Require signature</T>
-                          </Label>
-                          <p className="text-sm text-muted-foreground">
-                            <T>
-                              Reject requests without a valid HMAC-SHA256 signature of the body.
-                            </T>
-                          </p>
+                        <Field
+                          label={gt`Duplicate request key`}
+                          hint={gt`template, optional`}
+                          htmlFor="scheduled-task-replay-key"
+                        >
+                          <Input
+                            id="scheduled-task-replay-key"
+                            placeholder="{{headers.delivery-id}}"
+                            value={draft.replayKey}
+                            onChange={(event) =>
+                              setDraft((current) => ({ ...current, replayKey: event.target.value }))
+                            }
+                          />
+                        </Field>
+                        <p className="text-xs text-muted-foreground">
+                          <T>Requests with the same key run only once within 7 days.</T>
+                        </p>
+                        <Field
+                          label={gt`Coalesce key`}
+                          hint={gt`template, optional`}
+                          htmlFor="scheduled-task-coalesce-key"
+                        >
+                          <Input
+                            id="scheduled-task-coalesce-key"
+                            placeholder="{{body.id}}"
+                            value={draft.coalesceKey}
+                            onChange={(event) =>
+                              setDraft((current) => ({
+                                ...current,
+                                coalesceKey: event.target.value,
+                              }))
+                            }
+                          />
+                        </Field>
+                        <Field
+                          label={gt`Coalesce window`}
+                          hint={gt`seconds, 10–3600`}
+                          htmlFor="scheduled-task-coalesce-window"
+                        >
+                          <Input
+                            id="scheduled-task-coalesce-window"
+                            type="number"
+                            nativeInput
+                            min={10}
+                            max={3600}
+                            placeholder="120"
+                            value={draft.coalesceWindowSeconds}
+                            onChange={(event) =>
+                              setDraft((current) => ({
+                                ...current,
+                                coalesceWindowSeconds: event.target.value,
+                              }))
+                            }
+                          />
+                        </Field>
+                        <p className="text-xs text-muted-foreground">
+                          <T>
+                            Coalescing runs the latest payload once when the window from the first
+                            delivery closes. Empty keys run normally.
+                          </T>
+                        </p>
+                        <div className="flex items-center justify-between gap-4">
+                          <div className="min-w-0 space-y-1">
+                            <Label htmlFor="scheduled-task-signature">
+                              <T>Require signature</T>
+                            </Label>
+                            <p className="text-sm text-muted-foreground">
+                              <T>
+                                Reject requests without a valid HMAC-SHA256 signature of the body.
+                              </T>
+                            </p>
+                          </div>
+                          <Switch
+                            id="scheduled-task-signature"
+                            checked={draft.signatureEnabled}
+                            onCheckedChange={(signatureEnabled) =>
+                              setDraft((current) => ({ ...current, signatureEnabled }))
+                            }
+                          />
                         </div>
-                        <Switch
-                          id="scheduled-task-signature"
-                          checked={draft.signatureEnabled}
-                          onCheckedChange={(signatureEnabled) =>
-                            setDraft((current) => ({ ...current, signatureEnabled }))
-                          }
-                        />
-                      </div>
-                      {draft.signatureEnabled ? (
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <Field label={gt`Header`} htmlFor="scheduled-task-signature-header">
-                            <Input
-                              id="scheduled-task-signature-header"
-                              value={draft.signatureHeader}
-                              onChange={(event) =>
-                                setDraft((current) => ({
-                                  ...current,
-                                  signatureHeader: event.target.value,
-                                }))
-                              }
-                            />
-                          </Field>
-                          <Field label={gt`Prefix`} htmlFor="scheduled-task-signature-prefix">
-                            <Input
-                              id="scheduled-task-signature-prefix"
-                              value={draft.signaturePrefix}
-                              placeholder={gt`None`}
-                              onChange={(event) =>
-                                setDraft((current) => ({
-                                  ...current,
-                                  signaturePrefix: event.target.value,
-                                }))
-                              }
-                            />
-                          </Field>
-                          <Field label={gt`Encoding`} htmlFor="scheduled-task-signature-encoding">
-                            <Select
-                              value={draft.signatureEncoding}
-                              onValueChange={(value) =>
-                                setDraft((current) => ({
-                                  ...current,
-                                  signatureEncoding: value === "base64" ? "base64" : "hex",
-                                }))
-                              }
+                        {draft.signatureEnabled ? (
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <Field label={gt`Header`} htmlFor="scheduled-task-signature-header">
+                              <Input
+                                id="scheduled-task-signature-header"
+                                value={draft.signatureHeader}
+                                onChange={(event) =>
+                                  setDraft((current) => ({
+                                    ...current,
+                                    signatureHeader: event.target.value,
+                                  }))
+                                }
+                              />
+                            </Field>
+                            <Field label={gt`Prefix`} htmlFor="scheduled-task-signature-prefix">
+                              <Input
+                                id="scheduled-task-signature-prefix"
+                                value={draft.signaturePrefix}
+                                placeholder={gt`None`}
+                                onChange={(event) =>
+                                  setDraft((current) => ({
+                                    ...current,
+                                    signaturePrefix: event.target.value,
+                                  }))
+                                }
+                              />
+                            </Field>
+                            <Field label={gt`Encoding`} htmlFor="scheduled-task-signature-encoding">
+                              <Select
+                                value={draft.signatureEncoding}
+                                onValueChange={(value) =>
+                                  setDraft((current) => ({
+                                    ...current,
+                                    signatureEncoding: value === "base64" ? "base64" : "hex",
+                                  }))
+                                }
+                              >
+                                <SelectTrigger size="sm" id="scheduled-task-signature-encoding">
+                                  <SelectValue>{draft.signatureEncoding}</SelectValue>
+                                </SelectTrigger>
+                                <SelectPopup>
+                                  <SelectItem value="hex">hex</SelectItem>
+                                  <SelectItem value="base64">base64</SelectItem>
+                                </SelectPopup>
+                              </Select>
+                            </Field>
+                            <Field
+                              label={gt`Signing key environment variable`}
+                              htmlFor="scheduled-task-signature-secret"
                             >
-                              <SelectTrigger size="sm" id="scheduled-task-signature-encoding">
-                                <SelectValue>{draft.signatureEncoding}</SelectValue>
-                              </SelectTrigger>
-                              <SelectPopup>
-                                <SelectItem value="hex">hex</SelectItem>
-                                <SelectItem value="base64">base64</SelectItem>
-                              </SelectPopup>
-                            </Select>
-                          </Field>
-                          <Field
-                            label={gt`Signing key environment variable`}
-                            htmlFor="scheduled-task-signature-secret"
-                          >
-                            <Input
-                              id="scheduled-task-signature-secret"
-                              spellCheck={false}
-                              autoComplete="off"
-                              value={draft.signatureSecretEnv}
-                              onChange={(event) =>
-                                setDraft((current) => ({
-                                  ...current,
-                                  signatureSecretEnv: event.target.value,
-                                }))
-                              }
-                            />
-                          </Field>
-                        </div>
-                      ) : null}
-                    </div>
-                  </SettingsFold>
+                              <Input
+                                id="scheduled-task-signature-secret"
+                                spellCheck={false}
+                                autoComplete="off"
+                                value={draft.signatureSecretEnv}
+                                onChange={(event) =>
+                                  setDraft((current) => ({
+                                    ...current,
+                                    signatureSecretEnv: event.target.value,
+                                  }))
+                                }
+                              />
+                            </Field>
+                          </div>
+                        ) : null}
+                      </div>
+                    </SettingsFold>
+                  </div>
                 </div>
               ) : draft.scheduleMode === "once" ? (
                 <div className="flex flex-wrap items-center gap-2">

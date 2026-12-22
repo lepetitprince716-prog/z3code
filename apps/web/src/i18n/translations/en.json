@@ -8819,7 +8819,6 @@
   "983199e7de9c8875": "Webhook URL",
   "8ff45796457632f4": ["Thread ", ["id"]],
   "9d1b5fc49478c312": "Started by the first run",
-  "2103f4975328c00d": "Each run starts a new thread.",
   "7bcd97a22458ce08": "The first run starts a thread. Later runs continue that conversation.",
   "233f03cfd80eaa85": "The first run starts a thread. Later runs post there, each in a fresh session without earlier runs' context.",
   "245d7f75e82193d6": "Each run continues this conversation, in its workspace and with its current model.",
