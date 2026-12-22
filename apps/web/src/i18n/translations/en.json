@@ -8781,6 +8781,8 @@
   "d416e2f05b26c9e4": ["Reconnect ", ["label"], " to see its scheduled tasks"],
   "3a416b3d9e32aa9d": "This connection can view scheduled tasks but cannot change them.",
   "cb7082b43eca91e3": "Loading scheduled tasks…",
+  "8b2e693256edb036": "Webhook URL copied",
+  "efb01383ac0729bb": "Couldn't copy the webhook URL",
   "7471c20c56b69684": "Run started",
   "5c31830a0107114a": ["Delete \"", ["title"], "\"?"],
   "916cac37cfe13e64": "This cannot be undone.",
@@ -8905,6 +8907,7 @@
     }
   ],
   "86bb3f412192c229": "The last run failed",
+  "865a98a2d1bbf2de": "Copy webhook URL",
   "f2a687289f3b3c81": "Deliveries",
   "fdf273ca647a967f": "Delete",
   "bb8f728be563f991": [
@@ -8920,6 +8923,7 @@
   "a2caf8e617dec086": "No requests yet.",
   "97528ac911519be9": "The URL appears after you save.",
   "6402ef271989506f": "Rotate",
+  "f3bf5cb64a4a5fa9": "The task is saved. It runs whenever this URL is called.",
   "e5ba045957d50f0e": "No threads found.",
   "3099b310230e538b": "Deleting the thread also deletes this task.",
   "dd753631c9f6c722": "Reconnect this workstation before saving.",

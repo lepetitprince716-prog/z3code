@@ -714,6 +714,11 @@ function ScheduledTaskRowsSkeleton() {
   );
 }
 
+const WEBHOOK_URL_CLIPBOARD = {
+  target: "webhook URL",
+  failureMessage: msg("Couldn't copy webhook URL to the clipboard."),
+};
+
 function ScheduledTaskRow({
   environmentId,
   task,
@@ -737,6 +742,23 @@ function ScheduledTaskRow({
   const [deliveriesOpen, setDeliveriesOpen] = useState(false);
   const navigate = useNavigate();
   const isWebhook = task.schedule.type === "webhook";
+  const httpBaseUrl = useEnvironmentHttpBaseUrl(environmentId);
+  const webhook = task.webhook ? webhookAddress(task.webhook, httpBaseUrl, messages) : null;
+  const { copyToClipboard: copyWebhookUrl } = useCopyToClipboard({
+    target: WEBHOOK_URL_CLIPBOARD,
+    onCopy: () => {
+      toastManager.add({ type: "success", title: gt`Webhook URL copied`, description: task.title });
+    },
+    onError: (error) => {
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`Couldn't copy the webhook URL`,
+          description: error.message,
+        }),
+      );
+    },
+  });
   const toggle = useAtomCommand(serverEnvironment.setScheduledTaskEnabled, {
     label: "scheduled task enabled",
   });
@@ -916,6 +938,12 @@ function ScheduledTaskRow({
               <PencilIcon />
               <T>Edit</T>
             </MenuItem>
+            {webhook?.copyable ? (
+              <MenuItem onClick={() => copyWebhookUrl(webhook.address, undefined)}>
+                <CopyIcon />
+                <T>Copy webhook URL</T>
+              </MenuItem>
+            ) : null}
             {isWebhook ? (
               <MenuItem onClick={() => setDeliveriesOpen(true)}>
                 <InboxIcon />
@@ -1155,9 +1183,11 @@ function DeliveryBlock({ title, children }: { title: string; children: ReactNode
 function WebhookEndpointField({
   environmentId,
   task,
+  autoFocus = false,
 }: {
   readonly environmentId: EnvironmentId;
   readonly task: ScheduledTask | null;
+  readonly autoFocus?: boolean;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -1165,18 +1195,13 @@ function WebhookEndpointField({
     serverEnvironment.rotateScheduledTaskWebhookToken.permissionAtom(environmentId),
   );
   const httpBaseUrl = useEnvironmentHttpBaseUrl(environmentId);
-  const { copyToClipboard, isCopied } = useCopyToClipboard({
-    target: {
-      target: "webhook URL",
-      failureMessage: msg("Couldn't copy webhook URL to the clipboard."),
-    },
-  });
+  const { copyToClipboard, isCopied } = useCopyToClipboard({ target: WEBHOOK_URL_CLIPBOARD });
   const rotate = useAtomCommand(serverEnvironment.rotateScheduledTaskWebhookToken, {
     label: "scheduled task rotate webhook token",
   });
   const [rotating, setRotating] = useState(false);
   const endpoint = task?.webhook;
-  if (!task || !endpoint) {
+  if (task === null || endpoint === undefined) {
     return (
       <p className="text-sm text-muted-foreground">
         <T>The URL appears after you save.</T>
@@ -1211,6 +1236,7 @@ function WebhookEndpointField({
       <div className="flex items-center gap-2">
         <Input
           readOnly
+          autoFocus={autoFocus}
           aria-label={gt`Webhook URL`}
           value={url}
           onFocus={(event) => event.currentTarget.select()}
@@ -1237,6 +1263,37 @@ function WebhookEndpointField({
       </div>
       {note !== null ? <p className="text-xs text-muted-foreground">{note}</p> : null}
     </div>
+  );
+}
+
+/** Shown once a task has got its URL: whatever should start the task needs it next. */
+function WebhookCreated({
+  environmentId,
+  task,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly task: ScheduledTask;
+}) {
+  const gt = useGT();
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{task.title}</DialogTitle>
+        <DialogDescription>
+          <T>The task is saved. It runs whenever this URL is called.</T>
+        </DialogDescription>
+      </DialogHeader>
+      <DialogPanel>
+        <Field label={gt`Webhook URL`}>
+          <WebhookEndpointField autoFocus environmentId={environmentId} task={task} />
+        </Field>
+      </DialogPanel>
+      <DialogFooter>
+        <DialogClose render={<Button size="sm" />}>
+          <T>Done</T>
+        </DialogClose>
+      </DialogFooter>
+    </>
   );
 }
 
@@ -1509,6 +1566,7 @@ function ScheduledTaskEditorForm({
     )
     .sort((left, right) => Number(right.pinnedAt != null) - Number(left.pinnedAt != null));
   const submissionPending = useRef(false);
+  const [created, setCreated] = useState<ScheduledTask | null>(null);
   const [triedToSave, setTriedToSave] = useState(false);
   // Belongs to the draft it was found in, so any change to the form clears it.
   const [problem, setProblem] = useState<{
@@ -1683,8 +1741,19 @@ function ScheduledTaskEditorForm({
       }
       return;
     }
-    onClose();
+    // A URL that did not exist before is what the user needs next, so it takes the form's place.
+    if (result.value.task.webhook && !task?.webhook) setCreated(result.value.task);
+    else onClose();
   };
+
+  if (created !== null) {
+    return (
+      <WebhookCreated
+        environmentId={environmentId}
+        task={tasksQuery.data?.tasks.find((entry) => entry.id === created.id) ?? created}
+      />
+    );
+  }
 
   return (
     <>

@@ -95,7 +95,7 @@ function setup() {
   state.readOnly = false;
   state.providers = Atom.make<ReadonlyArray<ServerProvider>>([]);
   state.settings = DEFAULT_UNIFIED_SETTINGS;
-  state.upsert.mockReset().mockReturnValue(Effect.succeed({ id: task.id }));
+  state.upsert.mockReset().mockReturnValue(Effect.succeed({ task }));
   permissions.clear();
   taskLists.clear();
   permissions.set(environmentId, Atom.make(true));
@@ -191,6 +191,7 @@ vi.mock(import("../../state/query"), async (original) => ({
 }));
 vi.mock(import("../../state/environments"), async (original) => ({
   ...(await original()),
+  useEnvironmentHttpBaseUrl: () => "http://laptop.example:3737",
   useEnvironment: ((id: EnvironmentId) =>
     id === secondaryId ? secondaryEnvironment() : environment()) as never,
 }));
@@ -391,6 +392,30 @@ describe("ScheduledTasksSettings", () => {
       .toHaveAttribute("readonly");
     await expect.element(dialog.getByRole("combobox", { name: "Project" })).toBeDisabled();
     expect(dialog.getByRole("button", { name: "Save task" }).query()).toBeNull();
+  });
+
+  it("shows the URL of a new webhook task before the editor closes", async () => {
+    setupEffortTask();
+    const created: ScheduledTask = {
+      ...task,
+      id: ScheduledTaskId.make("hook"),
+      schedule: { type: "webhook", signature: null },
+      webhook: { path: "/hooks/new-token", hasSecret: false },
+    };
+    state.upsert.mockReturnValue(Effect.succeed({ task: created }));
+    await using screen = await render(<ScheduledTasksSettings />);
+    await screen.getByRole("button", { name: "New task" }).click();
+    await page.getByRole("combobox", { name: "Workspace" }).click();
+    await page.getByRole("option", { name: "Use the project checkout" }).click();
+    await page.getByRole("button", { name: "On webhook" }).click();
+    await fillTitleAndPrompt();
+    await page.getByRole("button", { name: "Create task" }).click();
+
+    const url = page.getByRole("textbox", { name: "Webhook URL" });
+    await expect.element(url).toHaveValue("http://laptop.example:3737/hooks/new-token");
+    await expect.element(url).toHaveFocus();
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("marks the fields that are missing and clears each mark once it is filled in", async () => {
