@@ -38,12 +38,11 @@ export const chatGitStatusAtom = Atom.family((status: ReturnType<typeof vcsEnvir
 export const NO_CHAT_GIT_STATUS_ATOM: ReturnType<typeof chatGitStatusAtom> = Atom.make(null);
 
 /**
- * Refreshes a checkout's status when the user comes back to the window, where
- * edits made in another app or terminal may be waiting.
+ * Reloads an open picker's branches when the user comes back to the window, where a fetch or a
+ * checkout made in another app or terminal may be waiting.
  */
-export const vcsStatusRevalidation = createVcsStatusRevalidationAtomFamily({
-  refreshStatus: vcsEnvironment.refreshStatus,
-  makeInput: (cwd) => ({ cwd, omitResult: true }),
+export const vcsPickerRevalidation = createVcsStatusRevalidationAtomFamily({
+  refreshStatus: vcsEnvironment.refreshLocalStatusForPicker,
   subscribeWake: subscribeDocumentReturn,
   wakeDebounceMs: 250,
 });

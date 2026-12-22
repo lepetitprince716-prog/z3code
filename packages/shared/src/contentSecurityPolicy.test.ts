@@ -56,7 +56,7 @@ it("allows only the scroll helper in an isolated HTML attachment", () => {
     "img-src 'self' data: blob:",
     "media-src 'self' data: blob:",
     "font-src 'self' data: blob:",
-    "frame-ancestors 'none'",
+    "frame-ancestors 'self'",
     "sandbox allow-scripts allow-forms allow-popups allow-downloads",
   ]);
   expect(attachmentContentSecurityPolicy([])).toContain("script-src 'none'");

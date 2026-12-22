@@ -4,6 +4,7 @@ import * as NodeHttp from "node:http";
 import type * as NodeNet from "node:net";
 import * as NodePath from "node:path";
 
+import { writeFakeCli } from "@t3tools/provider-testing/fakeCli";
 import { expect } from "e2e";
 
 import { T3_HOME } from "../e2e.config.ts";
@@ -158,6 +159,9 @@ function fakeOpenCode() {
     }
     if (path === "/agent") return json([{ name: "build", mode: "primary" }]);
     if (path === "/command" || path === "/skill") return json([]);
+    if (path === "/mcp" && request.method === "POST") {
+      return json({ [JSON.parse(body).name]: { status: "connected" } });
+    }
     if (path === "/session/status") return json({});
     if (path === "/session" && request.method === "POST") return json(session(ROOT));
     const match = /^\/session\/([^/]+)(?:\/([a-z_]+))?$/.exec(path);
@@ -185,16 +189,29 @@ test(
     await new Promise<void>((resolve) => opencode.server.listen(0, "127.0.0.1", resolve));
     try {
       const { port } = opencode.server.address() as NodeNet.AddressInfo;
+      const project = await t3.project("demo");
+      // z3code starts its own `opencode serve`; this one names the fake server and stays up.
+      const binaryPath = writeFakeCli({
+        directory: NodePath.join(project, "../bin"),
+        name: "opencode",
+        source: `
+          if (process.argv[2] === "serve") {
+            console.log("opencode server listening on http://127.0.0.1:${port}");
+            setInterval(() => {}, 60_000);
+          } else {
+            console.log("1.19.5");
+          }
+        `,
+      });
       const settingsPath = NodePath.join(T3_HOME, "userdata/settings.json");
       const settings = JSON.parse(await NodeFSP.readFile(settingsPath, "utf8"));
       settings.providerInstances.opencode = {
         driver: "opencode",
         enabled: true,
-        config: { serverUrl: `http://127.0.0.1:${port}` },
+        config: { binaryPath },
       };
       await NodeFSP.writeFile(settingsPath, JSON.stringify(settings));
 
-      const project = await t3.project("demo");
       const { cli } = makeState(T3_HOME);
       const start = [
         "thread",

@@ -6,6 +6,7 @@ import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 
 import { T3_HOME } from "../e2e.config.ts";
+import { listNativeSessions } from "./native-sessions.ts";
 import { rpcClient, runPromise, test, WEB } from "./t3.ts";
 
 const ACP = `
@@ -26,6 +27,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       authMethods: [],
     } :
     method === "session/new" ? { sessionId: "health-probe" } :
+    method === "session/prompt" ? { stopReason: "end_turn" } :
     method === "session/list" ? (
       params.cursor === "older"
         ? { sessions: [session(258, params.cwd)] }
@@ -71,8 +73,7 @@ test(
       }).pipe(Effect.scoped),
     );
 
-    await t3.open(`/settings/providers?instanceId=${instanceId}`);
-    await screen.getByRole("button", "List sessions", { exact: true }).tap({ timeout: 60_000 });
+    await listNativeSessions(t3, screen, { project, instanceId });
     const more = screen.getByRole("button", "Load more", { exact: true });
     const loading = screen.getByRole("button", "Loading", { exact: true });
     await more.tap();

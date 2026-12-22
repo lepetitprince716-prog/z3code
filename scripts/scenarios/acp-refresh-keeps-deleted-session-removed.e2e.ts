@@ -7,6 +7,7 @@ import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 
 import { T3_HOME } from "../e2e.config.ts";
+import { listNativeSessions } from "./native-sessions.ts";
 import { rpcClient, runPromise, test, WEB } from "./t3.ts";
 
 const SESSION_TITLE = "Native draft to delete";
@@ -25,6 +26,7 @@ const handle = async ({ method, params }) => {
     };
   }
   if (method === "session/new") return { sessionId: "health-probe" };
+  if (method === "session/prompt") return { stopReason: "end_turn" };
   if (method === "session/list") {
     const response = await fetch(origin + "/list");
     const { present, title } = await response.json();
@@ -109,8 +111,7 @@ test(
           });
         }).pipe(Effect.scoped),
       );
-      await t3.open(`/settings/providers?instanceId=${instanceId}`);
-      await screen.getByRole("button", "List sessions", { exact: true }).tap({ timeout: 60_000 });
+      await listNativeSessions(t3, screen, { project, instanceId });
       const entry = screen.getByText(SESSION_TITLE, { exact: true });
       await entry.waitFor();
 

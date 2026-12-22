@@ -16,7 +16,8 @@ test(
       title: "Workspace notes",
       messages: ["Start"],
     });
-    await browser.setViewport({ width: 1440, height: 900 });
+    // Wide enough for the panel to take every tab and still leave the conversation its minimum.
+    await browser.setViewport({ width: 1800, height: 900 });
     await t3.open(thread);
     await screen.getByText("fixture turn complete", { exact: false }).waitFor();
     for (const name of names) {

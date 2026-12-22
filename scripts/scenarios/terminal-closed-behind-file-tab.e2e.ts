@@ -24,7 +24,7 @@ test(
 
     await screen.getByRole("button", "Add a panel").tap();
     await screen.getByRole("menuitem", /^Files/).tap();
-    await screen.getByRole("treeitem", "notes.txt").tap();
+    await screen.getByRole("option", "notes.txt", { exact: true }).tap();
     await input.waitFor({ state: "hidden" });
 
     const label = await runPromise(

@@ -45,23 +45,30 @@ export interface T3State {
   /**
    * Starts a thread in a project and plays one replayed turn per message before returning.
    * `model` is a dev replay recording: showcase, todo-list, approval, question, multi-turn,
-   * command-output.
+   * command-output. `provider` names another agent the scenario added.
    */
   readonly thread: (input: {
     readonly project: string;
     readonly title: string;
     readonly messages: ReadonlyArray<string>;
     readonly model?: string;
+    readonly provider?: string;
   }) => Promise<T3Thread>;
 }
+
+/**
+ * Project files that keep new threads in the project folder instead of a worktree of their own, for
+ * scenarios whose terminal, agent or file links use the project's path.
+ */
+export const THREADS_IN_PROJECT_FOLDER = {
+  "z3code.json": JSON.stringify({ defaultThreadEnvMode: "local" }),
+};
 
 export interface T3Thread {
   readonly threadId: string;
 }
 
 export interface T3 extends T3State {
-  /** Registers a project created through the UI for deletion during fixture teardown. */
-  readonly trackProject: (id: string) => void;
   /**
    * Opens the app, signed in, at a path or on a thread `t3.thread` returned. Opening the thread
    * by its link is the reliable way to reach it: a sidebar row covers its own title text.
@@ -160,7 +167,9 @@ export function makeState(home: string, env: NodeJS.ProcessEnv = {}) {
         Effect.mapError((cause) => new ScenarioError({ message: `${mutation.type}: ${cause}` })),
       );
   });
-  const projects: Array<ProjectId> = [];
+  const settingsFile = Effect.map(Path.Path, (path) =>
+    path.join(home, "userdata", "settings.json"),
+  );
 
   const project = Effect.fn("scenario.project")(function* (
     title: string,
@@ -186,14 +195,13 @@ export function makeState(home: string, env: NodeJS.ProcessEnv = {}) {
     yield* git(["init", "--quiet", "--initial-branch=main"]);
     yield* git(["add", "--all"]);
     yield* git([...author, "commit", "--quiet", "--message", "Initial commit"]);
-    const created = yield* mutate({
+    yield* mutate({
       type: "project.create",
       commandId: CommandId.make(yield* uuid),
       projectId: ProjectId.make(yield* uuid),
       title,
       workspaceRoot: workspace,
     });
-    projects.push(created.id);
     return workspace;
   });
 
@@ -202,12 +210,14 @@ export function makeState(home: string, env: NodeJS.ProcessEnv = {}) {
     readonly title: string;
     readonly messages: ReadonlyArray<string>;
     readonly model?: string;
+    readonly provider?: string;
   }) {
     // Exit code 2 means the turn waits for an answer, which a scenario may want to start from.
     const turn = (args: ReadonlyArray<string>) =>
       cli(["thread", ...args, "--wait", "--json"], [0, 2]);
     const [first = "Start", ...rest] = input.messages;
-    const replay = ["--provider", "devReplay", "--model", input.model ?? "multi-turn"];
+    const provider = input.provider ?? "devReplay";
+    const selection = ["--provider", provider, "--model", input.model ?? "multi-turn"];
     // Until its first ACP probe finishes, the replay provider advertises only a placeholder model.
     const started = yield* turn([
       "start",
@@ -215,12 +225,12 @@ export function makeState(home: string, env: NodeJS.ProcessEnv = {}) {
       first,
       "--title",
       input.title,
-      ...replay,
+      ...selection,
     ]).pipe(
       Effect.retry({
         schedule: Schedule.spaced("250 millis"),
         times: 40,
-        while: (error) => error.message.includes("is not advertised by provider devReplay"),
+        while: (error) => error.message.includes(`is not advertised by provider ${provider}`),
       }),
     );
     const { threadId } = yield* decodeLaunched(started.stdout);
@@ -230,27 +240,40 @@ export function makeState(home: string, env: NodeJS.ProcessEnv = {}) {
 
   return {
     cli,
-    trackProject: (id: string) => {
-      projects.push(ProjectId.make(id));
-    },
     state: {
       project: (title, files = {}) => runPromise(project(title, files)),
       thread: (input) => runPromise(thread(input)),
     } satisfies T3State,
-    // The server outlives the test, so the next one must not see this one's projects.
-    cleanup: Effect.forEach(
-      projects,
-      (projectId) =>
-        Effect.flatMap(uuid, (commandId) =>
-          mutate({
-            type: "project.delete",
-            commandId: CommandId.make(commandId),
-            projectId,
-            force: true,
-          }),
-        ),
-      { discard: true },
-    ),
+    /**
+     * The server outlives the test, so the next one must not see this one's projects, those it
+     * added in the browser included, or the agents and settings it left. Run before the test, this
+     * returns the step to run after it.
+     */
+    isolate: Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const settings = yield* fs.readFileString(yield* settingsFile);
+      return Effect.gen(function* () {
+        const { client, headers } = yield* api;
+        const snapshot = yield* client.projects.snapshot({ headers });
+        yield* Effect.forEach(
+          snapshot.projects.filter((project) => project.deletedAt === null),
+          (project) =>
+            Effect.flatMap(uuid, (commandId) =>
+              mutate({
+                type: "project.delete",
+                commandId: CommandId.make(commandId),
+                projectId: project.id,
+                force: true,
+              }),
+            ),
+          { discard: true },
+        );
+        const file = yield* settingsFile;
+        if ((yield* fs.readFileString(file)) !== settings) {
+          yield* fs.writeFileString(file, settings);
+        }
+      });
+    }),
   };
 }
 
@@ -344,10 +367,10 @@ export const rpcClient = Effect.fn("scenario.rpcClient")(function* (home: string
 
 export const test = base.extend<{ t3: T3 }>({
   t3: async ({ app, browser }, use) => {
-    const { state, cleanup, trackProject } = makeState(T3_HOME);
+    const { state, isolate } = makeState(T3_HOME);
+    const cleanup = await runPromise(isolate);
     await use({
       ...state,
-      trackProject,
       open: async (target = "/") => {
         const baseUrl = app.baseUrl ?? "";
         await browser.setCookies(await runPromise(signIn(baseUrl)));

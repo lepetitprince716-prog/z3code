@@ -41,7 +41,7 @@ test(
         }),
       );
 
-      const added = await runPromise(
+      await runPromise(
         makeState(T3_HOME).cli([
           "project",
           "add",
@@ -52,9 +52,6 @@ test(
           repository,
         ]),
       );
-      const projectId = /Added project (\S+) /.exec(added.stdout)?.[1];
-      if (!projectId) throw new Error("The fixture project was not added.");
-      t3.trackProject(projectId);
       await browser.addInitScript(() => {
         const send = WebSocket.prototype.send;
         const watched = new WeakSet<WebSocket>();

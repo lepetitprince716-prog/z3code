@@ -67,7 +67,9 @@ test(
       );
 
       try {
-        await expect(theme("Edited Restored Tree Palette")).toBeVisible();
+        // No watch sees a folder above the link's target being swapped, so the server looks once a
+        // minute (REPLACEMENT_PROBE_INTERVAL in watchDirectoryReplacements.ts).
+        await expect(theme("Edited Restored Tree Palette")).toBeVisible({ timeout: 75_000 });
       } finally {
         await app.screenshot("appearance-after-editing-restored-theme-tree");
       }

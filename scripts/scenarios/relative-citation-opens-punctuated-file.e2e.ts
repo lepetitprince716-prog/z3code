@@ -36,7 +36,10 @@ test(
     await citation.tap();
     await expect.poll(sourceText).toContain("Quarterly draft body");
     const path = await browser.evaluate(
-      () => document.querySelector('[data-current-file-crumb="true"]')?.textContent?.trim() ?? null,
+      () =>
+        document
+          .querySelector("[data-surface-subheader]")
+          ?.firstElementChild?.textContent?.trim() ?? null,
     );
     expect(path).toBe(FILE);
     expect(path?.split("/").includes(".")).toBe(false);

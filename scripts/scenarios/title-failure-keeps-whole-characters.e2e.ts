@@ -18,6 +18,7 @@ test(
       await t3.open(thread);
 
       await screen.getByRole("button", "Thread actions for Earlier work").tap();
+      await screen.getByRole("menuitem", "More").tap();
       await screen.getByRole("menuitem", "Regenerate title").tap();
       await expect(screen.getByText("Couldn't regenerate thread title")).toBeVisible();
       // Read the toast once: it closes by itself, and its four-line clamp hides the cut.

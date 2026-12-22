@@ -9,9 +9,9 @@ import * as Stream from "effect/Stream";
 import { T3_HOME } from "../e2e.config.ts";
 import { makeState, rpcClient, runPromise, test, WEB } from "./t3.ts";
 
-// The agent drops "model-a" from its model list after its first reply, as an agent that lost its
-// network can, and offers it again once the scenario creates the online flag. Each agent process
-// names its own session, so a reply says which native session answered it.
+// The agent drops "model-a" from its model list after the first request's reply, as an agent that
+// lost its network can, and offers it again once the scenario creates the online flag. Each agent
+// process names its own session, so a reply says which native session answered it.
 const ACP = `
 import { existsSync, watch } from "node:fs";
 import { basename, dirname } from "node:path";
@@ -39,7 +39,7 @@ const watcher = watch(dirname(onlineFlag), (_event, name) => {
   update({ sessionUpdate: "config_option_update", configOptions: [modelOption(true)] });
 });
 for await (const line of createInterface({ input: process.stdin })) {
-  const { id, method } = JSON.parse(line);
+  const { id, method, params } = JSON.parse(line);
   if (id === undefined) continue;
   if (method === "initialize") {
     respond(id, { protocolVersion: 1, agentInfo: { name: "refusing-agent", version: "1.0.0" }, agentCapabilities: {}, authMethods: [] });
@@ -53,8 +53,8 @@ for await (const line of createInterface({ input: process.stdin })) {
       sessionUpdate: "agent_message_chunk",
       content: { type: "text", text: sessionId + " answered prompt " + prompts },
     });
-    // The first reply ends with the agent no longer offering the thread's model.
-    if (prompts === 1) update({ sessionUpdate: "config_option_update", configOptions: [modelOption(false)] });
+    // The first request ends with the agent no longer offering the thread's model.
+    if (params.prompt.some((part) => part.text?.includes("First request"))) update({ sessionUpdate: "config_option_update", configOptions: [modelOption(false)] });
     respond(id, { stopReason: "end_turn" });
   } else {
     send({ id, error: { code: -32601, message: "Method not found" } });
@@ -81,7 +81,14 @@ test(
     };
     try {
       await NodeFSP.writeFile(settingsPath, JSON.stringify(settings));
-      // The initial provider snapshot has only a placeholder; wait for the advertised model.
+      // The server learns an agent's models from its first session; until then it has a placeholder.
+      await t3.thread({
+        project,
+        title: "First conversation",
+        messages: ["Hello"],
+        provider: "refusing-agent",
+        model: "default",
+      });
       await runPromise(
         Effect.gen(function* () {
           const client = yield* rpcClient(T3_HOME, app.baseUrl ?? "");

@@ -44,13 +44,13 @@ test(
         return send.call(this, data);
       };
     });
-    // The app loads the renderer once at startup; hold only the fetch the panel terminal makes.
+    // Hold the renderer itself, not the module that names its URL, which the panel's code needs.
     let holdRenderer = false;
     let releaseRenderer = () => {};
     const rendererHeld = new Promise<void>((resolve) => {
       releaseRenderer = resolve;
     });
-    await browser.route(/ghostty-vt[^/?]*\.wasm(?!\?url)/, async (route) => {
+    await browser.route(/ghostty-vt[^/?]*\.wasm(?!\?.*\burl\b)/, async (route) => {
       if (holdRenderer) await rendererHeld;
       await route.continue();
     });

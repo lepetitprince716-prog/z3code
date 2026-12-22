@@ -65,13 +65,14 @@ test(
       await expect(models.first()).toBeVisible();
 
       // Both machines are named Scenario; the draft runs on the checked one.
-      const runOn = () => screen.getByText("Scenario").last().tap();
-      const machine = (index: number) => browser.locator('[role="menuitemradio"]').nth(index);
+      const runOn = () => screen.getByRole("combobox", "Run on", { exact: true }).tap();
+      const machine = (index: number) =>
+        screen.getByRole("option", "Scenario", { exact: true }).nth(index);
       await runOn();
-      const target = (await machine(0).getAttribute("aria-checked")) === "true" ? 1 : 0;
+      const target = (await machine(0).getAttribute("aria-selected")) === "true" ? 1 : 0;
       await machine(target).click();
       await runOn();
-      await expect(machine(target)).toHaveAttribute("aria-checked", "true");
+      await expect(machine(target)).toHaveAttribute("aria-selected", "true");
       await browser.keyboard.press("Escape");
 
       await app.screenshot("after-machine-switch");

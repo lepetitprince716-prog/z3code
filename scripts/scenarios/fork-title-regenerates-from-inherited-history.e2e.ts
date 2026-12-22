@@ -19,6 +19,7 @@ test(
       await expect(forkActions).toBeVisible();
 
       await forkActions.tap();
+      await screen.getByRole("menuitem", "More").tap();
       await screen.getByRole("menuitem", "Regenerate title").tap();
       await expect(screen.getByText("Couldn't regenerate thread title")).toBeVisible();
       await app.screenshot("regenerate-result");
