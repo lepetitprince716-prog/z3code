@@ -499,7 +499,10 @@ export function SettingsRow({
           the title takes the next line. */}
       <div className="flex min-h-7 flex-wrap content-center items-center gap-x-4 gap-y-1 @min-[32rem]/settings-row:grid @min-[32rem]/settings-row:grid-cols-[minmax(0,1fr)_fit-content(70%)] @min-[32rem]/settings-row:gap-x-8 @min-[32rem]/settings-row:gap-y-0">
         <div
-          className={cn("flex min-w-0 grow items-center gap-1", wide ? "basis-full" : "basis-28")}
+          className={cn(
+            "flex grow items-center gap-1",
+            wide ? "min-w-0 basis-full" : "min-w-min basis-16 @min-[32rem]/settings-row:min-w-0",
+          )}
         >
           <h3 className="min-w-0 text-sm font-medium text-foreground">{title}</h3>
           {renderedReset}
