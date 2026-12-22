@@ -295,15 +295,11 @@ export function createWorkspaceFocusController(doc: Document) {
   const recover = (event: FocusEvent) => {
     const lost = event.target;
     if (!(lost instanceof HTMLElement) || event.relatedTarget) return;
-    const dialog = lost.closest<HTMLElement>(DIALOG_SELECTOR);
     const areaName = workspaceArea(lost)?.dataset.workspaceArea;
     const inChat = areaName === "conversation" || areaName === "composer";
-    const touch = inChat && doc.defaultView?.matchMedia("(pointer: coarse)").matches === true;
-    const recoveryArea = touch
-      ? "conversation"
-      : areaName === "conversation"
-        ? "composer"
-        : areaName;
+    const touch = doc.defaultView?.matchMedia("(pointer: coarse)").matches === true;
+    const recoveryArea =
+      touch && inChat ? "conversation" : areaName === "conversation" ? "composer" : areaName;
     const label = lost.getAttribute("aria-label");
     // Removal fires focusout while the row is still laid out, so its list and place are known.
     const list = scrollingAncestors(lost)[0];
@@ -344,7 +340,12 @@ export function createWorkspaceFocusController(doc: Document) {
       if (remounted) remounted.focus({ preventScroll: true });
       else if (neighbour) neighbour.focus({ preventScroll: true });
       else if (!recoveryArea || !focus(recoveryArea, true, undefined, true)) {
-        if (dialog && isWorkspaceElementVisible(dialog)) dialog.focus({ preventScroll: true });
+        // A popup belongs to no area. The dialog it opened from, such as a phone's list, may
+        // still cover the page.
+        const dialog = Array.from(doc.querySelectorAll<HTMLElement>(DIALOG_SELECTOR))
+          .filter(isWorkspaceElementVisible)
+          .at(-1);
+        dialog?.focus({ preventScroll: true });
         // A dialog without a tabindex cannot take focus.
         if (doc.activeElement !== dialog && !touch) focus("content");
       }

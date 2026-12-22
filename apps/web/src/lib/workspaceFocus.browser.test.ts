@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
+
+import { emulatePhone } from "../../test/phone";
 import { createWorkspaceFocusController } from "./workspaceFocus";
 
 function setup() {
@@ -122,14 +124,32 @@ describe("workspace area focus", () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(expected));
   });
 
+  it("stays in the dialog a popup was opened from, not behind it", async () => {
+    using fixture = setup();
+    fixture.area("composer", 2);
+    const list = fixture.append('<div role="dialog" tabindex="-1"></div>');
+    fixture.area("sidebar", 0, list);
+    const filter = fixture.append('<div role="listbox"><button>All projects</button></div>');
+    filter.querySelector("button")!.focus();
+    filter.remove();
+    await vi.waitFor(() => expect(document.activeElement).toBe(list));
+  });
+
+  it("leaves the message input alone when a popup closes under a finger", async () => {
+    using fixture = setup();
+    using _phone = emulatePhone();
+    fixture.area("composer", 2);
+    const picker = fixture.append('<div role="listbox"><button>Model</button></div>');
+    picker.querySelector("button")!.focus();
+    picker.remove();
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it("returns focus to the conversation instead of the message input under a finger", async () => {
     using fixture = setup();
-    const matchMedia = window.matchMedia.bind(window);
-    using _touch = vi
-      .spyOn(window, "matchMedia")
-      .mockImplementation((query) =>
-        query === "(pointer: coarse)" ? ({ matches: true } as MediaQueryList) : matchMedia(query),
-      );
+    using _phone = emulatePhone();
     const conversation = fixture.area("conversation", 1);
     const composer = fixture.area("composer", 2);
     const approve = document.createElement("button");
