@@ -242,10 +242,19 @@ export function keybindingConflictLabels(
   if (!shortcut) return [];
   // Compare resolved chords so mod+k and ctrl+k collide where mod is Ctrl.
   const conflictKey = shortcutConflictKey(shortcut, platform);
+  // Some defaults share a key on purpose: the later one takes over where its condition holds.
+  const isUntouchedDefault = rows.some(
+    (row) =>
+      row.id === input.rowId &&
+      row.source === "Default" &&
+      row.key === input.key &&
+      row.when === input.when,
+  );
   const conflicts: Array<string> = [];
   for (const candidate of rows) {
     if (
       candidate.id !== input.rowId &&
+      !(isUntouchedDefault && candidate.source === "Default") &&
       shortcutConflictKey(candidate.binding.shortcut, platform) === conflictKey &&
       conflictsWithWhen(candidate.when, input.when)
     ) {

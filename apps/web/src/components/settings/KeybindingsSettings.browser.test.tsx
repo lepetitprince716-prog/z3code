@@ -110,3 +110,16 @@ it("re-enables Save when a When editor closes on an expression it could not pars
   await expect.element(expression).toHaveValue("terminalFocus");
   await expect.element(screen.getByRole("button", { name: "Save" })).toBeEnabled();
 });
+
+it("marks the shortcuts a browser tab keeps for itself", async () => {
+  await using screen = await render(<KeybindingsSettingsPanel />);
+  const row = (command: string) =>
+    screen
+      .getByRole("button", { name: `Actions for ${command}` })
+      .element()
+      .closest("[data-slot=settings-row]")?.textContent;
+
+  await expect.element(screen.getByText("Sidebar: Toggle")).toBeVisible();
+  expect(row("Terminal: Close")).toContain("A browser tab keeps this one");
+  expect(row("Sidebar: Toggle")).not.toContain("A browser tab keeps this one");
+});

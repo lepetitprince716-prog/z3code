@@ -188,11 +188,15 @@ export function effectiveShortcutsForCommand(
   return effective;
 }
 
-// A browser tab never passes these on to the page. The installed app gets all of them.
-const isKeptByBrowserTab = (shortcut: KeybindingShortcut, platform: string) =>
+/** A browser tab never passes these on to the page. The installed app gets all of them. */
+export const isShortcutKeptByBrowser = (
+  shortcut: KeybindingShortcut,
+  platform = navigator.platform,
+) =>
   ["n", "t", "w"].includes(shortcut.key) &&
   !shortcut.altKey &&
-  (shortcut.modKey || (isMacPlatform(platform) ? shortcut.metaKey : shortcut.ctrlKey));
+  (shortcut.modKey || (isMacPlatform(platform) ? shortcut.metaKey : shortcut.ctrlKey)) &&
+  (globalThis.matchMedia?.("(display-mode: browser)").matches ?? false);
 
 function findEffectiveShortcutForCommand(
   keybindings: ResolvedKeybindingsConfig,
@@ -200,11 +204,8 @@ function findEffectiveShortcutForCommand(
   options?: ShortcutMatchOptions,
 ): KeybindingShortcut | null {
   const shortcuts = effectiveShortcutsForCommand(keybindings, command, options);
-  const inBrowserTab = globalThis.matchMedia?.("(display-mode: browser)").matches ?? false;
-  const usable = inBrowserTab
-    ? shortcuts.find((shortcut) => !isKeptByBrowserTab(shortcut, resolvePlatform(options)))
-    : shortcuts[0];
-  return usable ?? null;
+  const platform = resolvePlatform(options);
+  return shortcuts.find((shortcut) => !isShortcutKeptByBrowser(shortcut, platform)) ?? null;
 }
 
 function matchesCommandShortcut(
@@ -346,10 +347,10 @@ function formatShortcutKeyLabel(key: string, isMac: boolean): string {
   if (key === " ") return "Space";
   if (key.length === 1) return key.toUpperCase();
   if (key === "escape") return "Esc";
-  if (key === "arrowup") return "Up";
-  if (key === "arrowdown") return "Down";
-  if (key === "arrowleft") return "Left";
-  if (key === "arrowright") return "Right";
+  if (key === "arrowup") return "\u2191";
+  if (key === "arrowdown") return "\u2193";
+  if (key === "arrowleft") return "\u2190";
+  if (key === "arrowright") return "\u2192";
   if (key === "pageup") return "PageUp";
   if (key === "pagedown") return "PageDown";
   return key.slice(0, 1).toUpperCase() + key.slice(1);

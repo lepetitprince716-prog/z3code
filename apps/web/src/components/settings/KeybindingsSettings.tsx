@@ -35,6 +35,7 @@ import {
 } from "@t3tools/contracts";
 import {
   mergeWithDefaultKeybindings,
+  parseKeybindingShortcut,
   parseKeybindingWhenExpression,
 } from "@t3tools/shared/keybindings";
 import {
@@ -43,7 +44,11 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 
 import { useOpenInPreferredEditor } from "../../editorPreferences";
-import { formatShortcutKeyParts, formatShortcutLabel } from "../../keybindings";
+import {
+  formatShortcutKeyParts,
+  formatShortcutLabel,
+  isShortcutKeptByBrowser,
+} from "../../keybindings";
 import { cn } from "../../lib/utils";
 import { serverEnvironment } from "../../state/server";
 import { useSettingsScope } from "./SettingsScopeContext";
@@ -277,13 +282,22 @@ function UnknownWhenVariableWarning({
   );
 }
 
-function useConflictText(labels: ReadonlyArray<string>) {
+function useKeybindingStatus(key: string, conflictLabels: ReadonlyArray<string>): ReactNode {
   const gt = useGT();
-  if (labels.length === 0) return null;
-  const commands = labels.slice(0, 3).join(", ");
-  return labels.length > 3
-    ? gt`Also used by ${{ commands }}, and more. The one added last wins.`
-    : gt`Also used by ${{ commands }}. The one added last wins.`;
+  if (conflictLabels.length > 0) {
+    const commands = conflictLabels.slice(0, 3).join(", ");
+    return (
+      <span className="text-warning-foreground">
+        {conflictLabels.length > 3
+          ? gt`Also used by ${{ commands }}, and more. The one added last wins.`
+          : gt`Also used by ${{ commands }}. The one added last wins.`}
+      </span>
+    );
+  }
+  const shortcut = parseKeybindingShortcut(key);
+  return shortcut !== null && isShortcutKeptByBrowser(shortcut)
+    ? gt`A browser tab keeps this one. It works once z3code is installed as an app.`
+    : null;
 }
 
 function WhenVariableSelect({
@@ -1052,7 +1066,10 @@ function KeybindingSettingsRow(props: KeybindingRowProps) {
   const { row, isSaving, anchorId, allRows, variables, onSave, onReset, onUnassign, onRemove } =
     props;
   const editor = useKeybindingRowEditor({ row, allRows, onSave });
-  const conflict = useConflictText(editor.conflictLabels);
+  const status = useKeybindingStatus(
+    row.isUnassigned && !editor.isDirty ? "" : editor.keyDraft,
+    editor.conflictLabels,
+  );
   // The defaults apply where they make sense, so only a changed row spells its condition out.
   const [isEditingWhen, setIsEditingWhen] = useState(false);
   const showsWhen =
@@ -1072,7 +1089,7 @@ function KeybindingSettingsRow(props: KeybindingRowProps) {
           />
         ) : null
       }
-      status={conflict ? <span className="text-warning-foreground">{conflict}</span> : null}
+      status={status}
       control={
         <>
           <KeybindingKeyControl row={row} editor={editor} isSaving={isSaving} />
@@ -1337,14 +1354,14 @@ function NewKeybindingCancelIcon({
 function NewKeybindingSettingsRow(props: NewKeybindingProps) {
   const { commandOptions, allRows, variables, isSaving, onSave, onCancel } = props;
   const draft = useNewKeybindingDraft({ allRows, onSave });
-  const conflict = useConflictText(draft.conflictLabels);
+  const status = useKeybindingStatus(draft.keyDraft, draft.conflictLabels);
   const gt = useGT();
 
   return (
     <SettingsRow
       wide
       title={gt`New keybinding`}
-      status={conflict ? <span className="text-warning-foreground">{conflict}</span> : null}
+      status={status}
       description={
         <span className="flex h-6 items-center gap-1.5">
           <span className="text-xs leading-none text-muted-foreground">
@@ -1654,13 +1671,13 @@ export function KeybindingsSettingsPanel() {
         className="grid gap-2 outline-none"
       >
         <KeybindingsSearchInput query={query} onChange={setQuery} inputRef={searchInputRef} />
-        <p className="px-3 text-xs text-muted-foreground">
-          {canWriteSettings
-            ? gt`The browser may take some shortcuts before z3code sees them.`
-            : connectedEnvironments.length === 0
+        {canWriteSettings ? null : (
+          <p className="px-3 text-xs text-muted-foreground">
+            {connectedEnvironments.length === 0
               ? gt`Connect a workstation to change keybindings.`
               : gt`This connection can view keybindings but cannot change them.`}
-        </p>
+          </p>
+        )}
       </SettingsSearchTarget>
       <div inert={!canWriteSettings} className="flex flex-col gap-8">
         {isAddingBinding ? (

@@ -2,6 +2,7 @@ import { assert, describe, expect, it } from "vite-plus/test";
 import { type ResolvedKeybindingsConfig } from "@t3tools/contracts";
 import {
   compileResolvedKeybindingsConfig,
+  DEFAULT_RESOLVED_KEYBINDINGS,
   parseKeybindingShortcut,
 } from "@t3tools/shared/keybindings";
 import { resolveShortcutCommand } from "../../keybindings";
@@ -230,6 +231,18 @@ describe("KeybindingsSettings.logic", () => {
         },
       },
     });
+  });
+
+  it("stays quiet about defaults that share a key until one of them changes", () => {
+    const rows = buildKeybindingRows(DEFAULT_RESOLVED_KEYBINDINGS, "MacIntel");
+    expect(rows.flatMap((row) => row.conflicts)).toEqual([]);
+
+    const next = rows.find((row) => row.command === "thread.next")!;
+    const moved = { rowId: next.id, key: "mod+shift+[", when: next.when };
+    expect(keybindingConflictLabels(rows, moved, "MacIntel")).toEqual([
+      "Terminal: Previous",
+      "Thread: Previous",
+    ]);
   });
 
   it("reports conflicting shortcuts that share an active when context", () => {
