@@ -1,11 +1,11 @@
-import { AuthStandardClientScopes, EnvironmentId } from "@t3tools/contracts";
+import { AuthSessionId, AuthStandardClientScopes, EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../test/render";
 import { PAIRING_PRESETS } from "./ConnectionsSettings.logic";
-import { AuthorizedClientsHeaderAction } from "./AuthorizedClientsSettings";
+import { AuthorizedClientsHeaderAction, PairingClientsList } from "./AuthorizedClientsSettings";
 
 const localId = EnvironmentId.make("local");
 
@@ -21,6 +21,46 @@ vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
   readEnvironmentScope: (() => true) as never,
 }));
+
+const sessions = (["current", "phone", "tablet"] as const).map((id) => ({
+  sessionId: AuthSessionId.make(id),
+  subject: id,
+  scopes: [],
+  method: "browser-session-cookie" as const,
+  client: { label: id, deviceType: "mobile" as const },
+  issuedAt: "2026-12-01T09:00:00.000Z",
+  expiresAt: "2027-12-01T09:00:00.000Z",
+  lastConnectedAt: "2026-12-01T09:00:00.000Z",
+  connected: false,
+  current: id === "current",
+}));
+
+describe("PairingClientsList", () => {
+  it.each([true, false])(
+    "offers Revoke only to a client that may use it (%s)",
+    async (canRevoke) => {
+      await using screen = await render(
+        <PairingClientsList
+          servedByEnvironment
+          isLoading={false}
+          pairingLinks={[]}
+          createdPairingCredentials={new Map()}
+          sharedPairingLinkId={null}
+          clientSessions={sessions}
+          revokingPairingLinkId={null}
+          revokingClientSessionId={null}
+          onRevokePairingLink={() => {}}
+          onRevokeClientSession={() => {}}
+          canRevoke={canRevoke}
+        />,
+      );
+      await expect.element(screen.getByText("tablet")).toBeVisible();
+      expect(screen.getByRole("button", { name: "Revoke" }).elements()).toHaveLength(
+        canRevoke ? 2 : 0,
+      );
+    },
+  );
+});
 
 describe("AuthorizedClientsHeaderAction", () => {
   it("creates the link when Enter is pressed in the client label field", async () => {

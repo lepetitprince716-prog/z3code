@@ -285,14 +285,16 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
           </DialogFooter>
         </DialogPopup>
       </Dialog>
-      <Button
-        size="sm"
-        variant="ghost-muted"
-        disabled={!canRevoke || revokingPairingLinkId === pairingLink.id}
-        onClick={() => void onRevoke(pairingLink.id)}
-      >
-        {revokingPairingLinkId === pairingLink.id ? gt`Revoking…` : gt`Revoke`}
-      </Button>
+      {canRevoke ? (
+        <Button
+          size="sm"
+          variant="ghost-muted"
+          disabled={revokingPairingLinkId === pairingLink.id}
+          onClick={() => void onRevoke(pairingLink.id)}
+        >
+          {revokingPairingLinkId === pairingLink.id ? gt`Revoking…` : gt`Revoke`}
+        </Button>
+      ) : null}
     </SettingsListRow>
   );
 });
@@ -359,11 +361,11 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
         ) : null
       }
     >
-      {!clientSession.current ? (
+      {canRevoke && !clientSession.current ? (
         <Button
           size="sm"
           variant="ghost-muted"
-          disabled={!canRevoke || revokingClientSessionId === clientSession.sessionId}
+          disabled={revokingClientSessionId === clientSession.sessionId}
           onClick={() => void onRevokeSession(clientSession.sessionId)}
         >
           {revokingClientSessionId === clientSession.sessionId ? gt`Revoking…` : gt`Revoke`}
