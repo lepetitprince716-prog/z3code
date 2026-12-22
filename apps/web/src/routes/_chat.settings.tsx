@@ -7,7 +7,7 @@ import {
   useLocation,
   useRouter,
 } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useGT, useMessages } from "gt-react";
 
 import { AppRouteModal, AppRouteModalClose } from "../components/AppRouteModal";
@@ -23,11 +23,17 @@ import { useEnvironments } from "../state/environments";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { cn } from "../lib/utils";
 import { SettingsScopeNotice } from "../components/settings/SettingsScopeNotice";
-import { SETTINGS_DEVICE_ONLY_PATHS } from "../components/settings/SettingsScopeMenus";
+import {
+  SETTINGS_DEVICE_ONLY_PATHS,
+  SETTINGS_WORKSTATION_PATHS,
+} from "../components/settings/SettingsScopeMenus";
 import { SettingsPageContainer } from "../components/settings/settingsLayout";
+import type { SettingsScopeSearch } from "../components/settings/settingsScope";
 import { useRenderedSettingsPathname } from "../components/settings/useRenderedSettingsPathname";
 import {
+  PROJECTS_SETTINGS_PATH,
   retainSettingsScope,
+  sharedSettingsScope,
   validateSettingsRouteSearch,
 } from "../components/settings/settingsScopeNavigation";
 import {
@@ -90,7 +96,7 @@ function SettingsScopeBoundary({ pathname, children }: { pathname: string; child
   // Scheduled tasks shows disconnected machines itself and must keep an open editor's draft.
   if (
     SETTINGS_DEVICE_ONLY_PATHS.has(pathname) ||
-    pathname === "/settings/projects" ||
+    pathname === PROJECTS_SETTINGS_PATH ||
     pathname === "/settings/scheduled-tasks"
   ) {
     return children;
@@ -169,9 +175,13 @@ function SettingsRouteLayout() {
   const navigate = Route.useNavigate();
   const router = useRouter();
   const pathname = useRenderedSettingsPathname();
+  const [storedSharedSearch, setSharedSearch] = useState<SettingsScopeSearch>({});
+  const sharedSearch = sharedSettingsScope(storedSharedSearch, pathname, rawSearch);
+  if (sharedSearch !== storedSharedSearch) setSharedSearch(sharedSearch);
   return (
     <SettingsScopeProvider
-      search={rawSearch}
+      search={SETTINGS_WORKSTATION_PATHS.has(pathname) ? { machine: rawSearch.machine } : rawSearch}
+      sharedSearch={sharedSearch}
       singleEnvironment={
         pathname === "/settings/network" ||
         pathname === "/settings/providers" ||

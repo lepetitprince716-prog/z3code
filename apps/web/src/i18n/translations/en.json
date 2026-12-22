@@ -9438,8 +9438,6 @@
     },
     ": Nothing needed cleanup."
   ],
-  "5a475a056edfe29f": "Tasks are set for each workstation",
-  "0578d48ddcc87dc5": "Projects can't override them.",
   "bda23c2714c5134b": "Task database",
   "350f7d7414ae10ed": "Task directory",
   "81a298a8c6997e01": "For projects without their own .beads folder. Empty turns tasks off for them.",

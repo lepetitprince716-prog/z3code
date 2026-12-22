@@ -119,13 +119,11 @@ function PromptSuggestionsRow() {
 /** Shows only when every workstation in scope is a Mac, since only macOS servers honor it. */
 function FastWorktreeCheckoutRow() {
   const searchableSetting = useSearchableSetting();
-  const { scope, connectedEnvironments } = useSettingsScope();
+  const { connectedEnvironments } = useSettingsScope();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const gt = useGT();
   if (
-    scope.kind === "project" ||
-    scope.kind === "checkout" ||
     connectedEnvironments.length === 0 ||
     connectedEnvironments.some(
       (environment) =>

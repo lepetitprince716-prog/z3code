@@ -1,12 +1,9 @@
 import { DEFAULT_TASK_ACTOR_TEMPLATE, type TaskSettings } from "@t3tools/contracts";
 import { resolvePastedPath } from "@t3tools/shared/path";
-import { T, useGT } from "gt-react";
+import { useGT } from "gt-react";
 import { useRef } from "react";
 
-import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import { SettingsEmpty } from "./SettingsEmpty";
-import { SettingsGroup } from "./SettingsGroup";
 import { useSettingsScope } from "./SettingsScopeContext";
 import {
   SettingResetButton,
@@ -23,29 +20,6 @@ import {
 
 export function TasksSettingsPanel() {
   const gt = useGT();
-  const { scope, search, selectScope } = useSettingsScope();
-  if (scope.kind === "project" || scope.kind === "checkout") {
-    return (
-      <SettingsPageContainer>
-        <SettingsGroup>
-          <SettingsEmpty
-            title={gt`Tasks are set for each workstation`}
-            description={gt`Projects can't override them.`}
-          >
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() =>
-                selectScope(search.machine === undefined ? {} : { machine: search.machine })
-              }
-            >
-              <T>Show all projects</T>
-            </Button>
-          </SettingsEmpty>
-        </SettingsGroup>
-      </SettingsPageContainer>
-    );
-  }
   return (
     <SettingsPageContainer>
       <SettingsSection id="tasks" title={gt`Task database`} hideTitle>

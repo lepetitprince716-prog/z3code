@@ -7,7 +7,12 @@ import {
   redirect,
 } from "@tanstack/react-router";
 import { describe, expect, it } from "vite-plus/test";
-import { retainSettingsScope, validateSettingsRouteSearch } from "./settingsScopeNavigation";
+import {
+  retainSettingsScope,
+  settingsSectionSearch,
+  sharedSettingsScope,
+  validateSettingsRouteSearch,
+} from "./settingsScopeNavigation";
 
 import { Route as ProvidersRoute } from "../../routes/_chat.settings.providers";
 import { validateScheduledTasksSearch } from "./scheduledTasksSettings.logic";
@@ -154,6 +159,38 @@ describe("settings scope navigation", () => {
     });
     await router.navigate({ to: "/settings/general", hash: "" });
     expect(router.state.location.search).toEqual({ machine: "provider-server" });
+  });
+});
+
+describe("the project open on the Projects page", () => {
+  const chosen = { project: "storefront", machine: "studio", checkout: undefined };
+
+  it("does not become the selection of the other pages", () => {
+    const shared = sharedSettingsScope({}, "/settings/threads", chosen);
+    expect(shared).toEqual(chosen);
+    const opened = { project: "mobile", machine: "attic", checkout: "attic:/work/mobile" };
+    expect(sharedSettingsScope(shared, "/settings/projects", opened)).toBe(shared);
+    expect(settingsSectionSearch("/settings/threads", shared)).toEqual(chosen);
+    expect(sharedSettingsScope({}, "/settings/projects", opened)).toEqual({});
+  });
+
+  it("shares the workstation chosen for the list", () => {
+    expect(sharedSettingsScope(chosen, "/settings/projects", { machine: "studio" })).toBe(chosen);
+    expect(sharedSettingsScope(chosen, "/settings/projects", { machine: "attic" })).toEqual({
+      machine: "attic",
+    });
+  });
+
+  it("closes for its list, and leaves the URL when another page opens", async () => {
+    const router = createSettingsRouter();
+    await router.navigate({ to: "/settings/projects", search: checkoutSearch });
+    for (const [to, search] of [
+      ["/settings/projects", { machine: "remote-server" }],
+      ["/settings/worktrees", {}],
+    ] as const) {
+      await router.navigate({ to, search: () => settingsSectionSearch(to, search) });
+      expect(router.state.location.search).toEqual(search);
+    }
   });
 });
 
