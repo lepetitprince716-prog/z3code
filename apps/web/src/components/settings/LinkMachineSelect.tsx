@@ -53,7 +53,7 @@ function LinkMachineBadge({ machine }: { readonly machine: LinkableMachine }) {
 function MachineName({ machine }: { readonly machine: LinkableMachine }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
-      <EnvironmentMachineIcon kind={machine.machine} className="size-4 shrink-0 opacity-80" />
+      <EnvironmentMachineIcon kind={machine.machine} className="size-4 shrink-0 text-icon-muted" />
       <span className="min-w-0 truncate">{machine.label}</span>
     </span>
   );

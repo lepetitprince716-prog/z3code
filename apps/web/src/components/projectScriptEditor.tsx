@@ -469,10 +469,11 @@ function ProjectScriptEditorForm({
                           <button
                             key={entry.id}
                             type="button"
-                            className={`relative flex flex-col items-center gap-2 rounded-md border px-2 py-2 text-xs dark:border-transparent ${
+                            aria-pressed={isSelected}
+                            className={`focus-ring relative flex cursor-pointer flex-col items-center gap-2 rounded-lg border px-2 py-2 text-xs ${
                               isSelected
-                                ? "border-primary/70 bg-primary/10 ring-inset dark:ring-1 dark:ring-primary/30"
-                                : "border-border/70 hover:bg-accent/60 dark:bg-white/[0.035]"
+                                ? "border-primary bg-accent"
+                                : "border-transparent bg-muted hover:bg-accent"
                             }`}
                             onClick={() => {
                               setIcon(entry.id);
@@ -529,47 +530,49 @@ function ProjectScriptEditorForm({
                 onChange={(event) => setCommand(event.target.value)}
               />
             </div>
-            <label className="flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035]">
-              <span>
-                <T>Run automatically on worktree creation</T>
-              </span>
-              <Switch
-                checked={runOnWorktreeCreate}
-                onCheckedChange={(checked) => setRunOnWorktreeCreate(Boolean(checked))}
-              />
-            </label>
-            <label
-              className={`flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035] ${
-                runOnWorktreeCreate ? "" : "opacity-60"
-              }`}
-            >
-              <span>
-                <T>Wait for it to finish before the agent starts</T>
-              </span>
-              <Switch
-                checked={waitForSetup}
-                disabled={!runOnWorktreeCreate}
-                onCheckedChange={(checked) => setWaitForSetup(Boolean(checked))}
-              />
-            </label>
-            <label className="flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035]">
-              <span>
-                <T>Run in the thread's worktree when the thread settles</T>
-              </span>
-              <Switch
-                checked={runOnSettle}
-                onCheckedChange={(checked) => setRunOnSettle(Boolean(checked))}
-              />
-            </label>
-            <label className="flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035]">
-              <span>
-                <T>Stop this script when the thread settles</T>
-              </span>
-              <Switch
-                checked={stopOnSettle}
-                onCheckedChange={(checked) => setStopOnSettle(Boolean(checked))}
-              />
-            </label>
+            <div className="rounded-lg bg-muted py-1">
+              <label className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                <span>
+                  <T>Run automatically on worktree creation</T>
+                </span>
+                <Switch
+                  checked={runOnWorktreeCreate}
+                  onCheckedChange={(checked) => setRunOnWorktreeCreate(Boolean(checked))}
+                />
+              </label>
+              <label
+                className={`flex items-center justify-between gap-3 px-3 py-2 text-sm ${
+                  runOnWorktreeCreate ? "" : "opacity-64"
+                }`}
+              >
+                <span>
+                  <T>Wait for it to finish before the agent starts</T>
+                </span>
+                <Switch
+                  checked={waitForSetup}
+                  disabled={!runOnWorktreeCreate}
+                  onCheckedChange={(checked) => setWaitForSetup(Boolean(checked))}
+                />
+              </label>
+              <label className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                <span>
+                  <T>Run in the thread's worktree when the thread settles</T>
+                </span>
+                <Switch
+                  checked={runOnSettle}
+                  onCheckedChange={(checked) => setRunOnSettle(Boolean(checked))}
+                />
+              </label>
+              <label className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                <span>
+                  <T>Stop this script when the thread settles</T>
+                </span>
+                <Switch
+                  checked={stopOnSettle}
+                  onCheckedChange={(checked) => setStopOnSettle(Boolean(checked))}
+                />
+              </label>
+            </div>
             {validationError && <p className="text-sm text-destructive">{validationError}</p>}
           </fieldset>
         </form>

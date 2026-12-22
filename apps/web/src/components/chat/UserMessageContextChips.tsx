@@ -112,11 +112,11 @@ function UserMessagePreviewAnnotationDetails(props: {
   const visibleElements = props.record.elements ?? [];
   const targetText = previewAnnotationTargetText(props.record, messages);
   return (
-    <div className="max-w-full overflow-hidden rounded-lg border border-border/70 bg-background/70">
+    <div className="max-w-full overflow-hidden rounded-lg border border-border bg-background">
       {props.image?.previewUrl ? (
         <button
           type="button"
-          className="block max-h-64 w-full cursor-zoom-in overflow-hidden border-b border-border/70 bg-muted"
+          className="block max-h-64 w-full cursor-zoom-in overflow-hidden border-b border-border bg-muted"
           aria-label={gt`Preview ${{ name: props.image.name }}`}
           onClick={() => {
             if (!props.image) return;
@@ -131,7 +131,7 @@ function UserMessagePreviewAnnotationDetails(props: {
           />
         </button>
       ) : (
-        <div className="border-b border-border/70 bg-muted/40 px-3 py-2 text-secondary-label text-xs">
+        <div className="border-b border-border bg-muted px-3 py-2 text-secondary-label text-xs">
           <T>Screenshot unavailable</T>
         </div>
       )}
@@ -154,7 +154,7 @@ function UserMessagePreviewAnnotationDetails(props: {
           ) : null}
         </div>
         {visibleElements.length > 0 ? (
-          <div className="mt-2 space-y-2 border-t border-border/60 pt-2">
+          <div className="mt-2 space-y-2 border-t border-border pt-2">
             {visibleElements.map((element) => {
               const source = element.source;
               const sourceLabel = source?.fileName
@@ -174,7 +174,7 @@ function UserMessagePreviewAnnotationDetails(props: {
                     ) : null}
                   </div>
                   {element.htmlPreview?.trim() ? (
-                    <pre className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap rounded bg-muted/60 px-2 py-1.5 text-2xs leading-relaxed">
+                    <pre className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap rounded bg-muted px-2 py-1.5 text-2xs leading-relaxed">
                       {element.htmlPreview.trim()}
                     </pre>
                   ) : null}
@@ -197,8 +197,8 @@ function UserMessageElementDetails({
     ? `${record.source.fileName}${record.source.lineNumber === null ? "" : `:${record.source.lineNumber}`}`
     : null;
   return (
-    <div className="max-w-full overflow-hidden rounded-lg border border-border/70 bg-background/70">
-      <div className="border-b border-border/70 px-3 py-2.5">
+    <div className="max-w-full overflow-hidden rounded-lg border border-border bg-background">
+      <div className="border-b border-border px-3 py-2.5">
         <div className="truncate text-message-foreground text-xs font-medium">
           {record.pageTitle?.trim() || record.pageUrl}
         </div>
@@ -458,9 +458,7 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
             <div className="space-y-2">
               <ChatMarkdown text={record.text} cwd={undefined} parseRawHtml={false} lineBreaks />
               {record.diff.trim().length > 0 ? (
-                <pre className="overflow-x-auto rounded-md bg-muted/40 p-2 text-xs">
-                  {record.diff}
-                </pre>
+                <pre className="overflow-x-auto rounded-md bg-muted p-2 text-xs">{record.diff}</pre>
               ) : null}
             </div>
           </UserMessageContextPopover>
