@@ -125,13 +125,18 @@ spread and writes a floor per metric, and which are too noisy to gate on; pass i
 
 ## Start and hover invariants
 
-- Modules evaluate with `Error.stackTraceLimit` at 0, because Effect captures a stack for each
-  definition. [`bootstrap.ts`](../../apps/web/src/bootstrap.ts) restores it once the app mounts or
-  fails. A start within five minutes of a failed one in the same tab keeps its stacks.
-- [`preloadRoute.ts`](../../apps/web/vite/preloadRoute.ts) announces the conversation route's
-  scripts in `index.html` from the build's own chunk graph.
+- The app's own modules evaluate with `Error.stackTraceLimit` at 0, because Effect captures a stack
+  for each definition. [`bootstrap.ts`](../../apps/web/src/bootstrap.ts) restores it before the
+  first route loads, so a route's failure shows where it broke. A start within five minutes of a
+  failed one in the same tab keeps its stacks.
+- [`preloadRoute.ts`](../../apps/web/vite/preloadRoute.ts) lists the conversation route's scripts in
+  `index.html` from the build's own chunk graph. A browser that has shown the route before downloads
+  them with the app. Any other opens on the pairing page and downloads them once that page is ready.
 - The production CSS has no `:is(… :hover *)` selector. The browser restyles every descendant of
   a hovered group for one, so [`tailwind.ts`](../../apps/web/vite/tailwind.ts) rewrites them.
+  Three forms it cannot rewrite fail the check below. Write `*:group-hover:` for `group-hover:*:`
+  and `group-hover:[&_svg]:` for `[&_svg]:group-hover:`. Replace `not-group-hover:` with a plain
+  class that `group-hover:` overrides.
 
 [`verify-built-boot.ts`](../../apps/web/scripts/verify-built-boot.ts) checks the first and the last
 against the production build in CI.
