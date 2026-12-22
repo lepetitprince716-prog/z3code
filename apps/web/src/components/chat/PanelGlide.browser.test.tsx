@@ -18,12 +18,17 @@ import {
   ENVIRONMENT_ID,
   PROJECT_ID,
   answerRpc,
+  at,
   installFakeEnvironment,
+  pushThreadShell,
+  pushThreadSnapshot,
+  threadAwaitingApproval,
   threadWithHistory,
   type FakeDriver,
+  type FakeThread,
 } from "../../../test/fakeEnvironment";
 import { emulateReducedMotion } from "../../../test/reducedMotion";
-import { render } from "../../../test/render";
+import { act, render } from "../../../test/render";
 
 // The socket is the only fake layer.
 vi.mock(
@@ -45,6 +50,100 @@ function watchMotion() {
     animate.mock.contexts.some((element) => (element as Element).matches(selector));
   return { moved, [Symbol.dispose]: () => animate.mockRestore() };
 }
+
+/** Long enough to look at a motion while it is under way. */
+const SLOW_MS = 400;
+
+async function openThread(thread: FakeThread) {
+  localStorage.clear();
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    panelAnimationDurationMs: SLOW_MS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  await page.viewport(1200, 800);
+  const pathOf = (target: FakeThread) => `/${ENVIRONMENT_ID}/${target.id}`;
+  const history = createMemoryHistory({ initialEntries: [pathOf(thread)] });
+  const router = getRouter(history);
+  await router.load();
+  const app = await render(<AppRoot router={router} />, { router: false });
+  await expect.element(page.getByText(`${thread.id}: question 0`).first()).toBeVisible();
+  return {
+    column: app.container.querySelector("[data-chat-column]")!,
+    open: async (target: FakeThread) => {
+      await act(() => router.navigate({ to: pathOf(target) }));
+      await expect.element(page.getByText(`${target.id}: question 0`).first()).toBeVisible();
+    },
+    [Symbol.asyncDispose]: () => app[Symbol.asyncDispose](),
+  };
+}
+
+const REQUEST_CARD = "[data-composer-banner-surface]";
+const toggleSidebar = () => page.getByRole("button", { name: "Toggle sidebar" }).click();
+
+it("opens another conversation with its request and its answer in place", async () => {
+  const { thread: waiting, live } = threadAwaitingApproval("waits", ["vp test export"]);
+  const finished = threadWithHistory("finished", 2);
+  using _environment = installFakeEnvironment([waiting, finished]);
+  await using app = await openThread(waiting);
+  await act(() => pushThreadShell(waiting, { status: "running", activeRunId: live.id }));
+  await expect.element(page.getByText("Run this command?")).toBeVisible();
+  await app.open(finished);
+
+  using motion = watchMotion();
+  await app.open(waiting);
+  expect(app.column.querySelector(REQUEST_CARD)!.getAnimations()).toEqual([]);
+  await expect.element(page.getByText("Needs approval").first()).toBeVisible();
+  await app.open(finished);
+  await expect.element(page.getByText("Needs approval")).not.toBeInTheDocument();
+  // A later motion starts once any of the switch's own have.
+  await toggleSidebar();
+  await vi.waitFor(() => expect(motion.moved("[data-chat-composer-stack]")).toBe(true));
+  expect(motion.moved(REQUEST_CARD)).toBe(false);
+  expect(motion.moved(":has(> .messages-timeline-row-frame)")).toBe(false);
+});
+
+it("fades a request in without ending the sidebar's motion", async () => {
+  const { thread: waiting } = threadAwaitingApproval("asks", ["vp test export"]);
+  using _environment = installFakeEnvironment([{ ...waiting, runtimeRequests: [] }]);
+  await using app = await openThread(waiting);
+  using motion = watchMotion();
+  await toggleSidebar();
+  const title = app.column.querySelector("[data-chat-title]")!;
+  await vi.waitFor(() => expect(title.getAnimations()).toHaveLength(1));
+  const [glide] = title.getAnimations();
+  await act(() => pushThreadSnapshot(waiting));
+  await expect.element(page.getByText("Run this command?")).toBeVisible();
+  await vi.waitFor(() => expect(motion.moved(REQUEST_CARD)).toBe(true));
+  // A cancelled motion is idle.
+  expect(glide!.playState).not.toBe("idle");
+});
+
+it("moves the composer for the first terminal, whose code is still to load", async () => {
+  const thread = threadWithHistory("first-terminal", 1);
+  using _environment = installFakeEnvironment([thread]);
+  await using _app = await openThread(thread);
+  using motion = watchMotion();
+  await page.getByRole("button", { name: "Toggle terminal" }).click();
+  await vi.waitFor(() => expect(motion.moved("[data-chat-composer-overlay]")).toBe(true));
+});
+
+it("shows the count beside a closed sidebar once the sidebar has carried its own out", async () => {
+  const { thread: waiting, requests } = threadAwaitingApproval("counted", ["vp test export"]);
+  using _environment = installFakeEnvironment([waiting]);
+  await using _app = await openThread(waiting);
+  await act(() =>
+    pushThreadShell(waiting, {
+      pendingRuntimeRequest: { id: requests[0]!, kind: "command", createdAt: at(2) },
+    }),
+  );
+  await expect.element(page.getByTestId("waiting-count")).toBeVisible();
+  await toggleSidebar();
+  const beside = () =>
+    document.querySelector("[data-sidebar-control] [data-testid=waiting-count]")!.parentElement!;
+  expect(getComputedStyle(beside()).opacity).toBe("0");
+  await vi.waitFor(() => expect(getComputedStyle(beside()).opacity).toBe("1"));
+});
 
 it.each([
   { name: "by default", settings: {}, reducedMotion: false, moves: true },

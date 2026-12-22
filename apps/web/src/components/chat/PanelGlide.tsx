@@ -1,6 +1,7 @@
 import { Component, type RefObject } from "react";
 
 import { GLIDE_EASING, glideFrom, glideProgress, stopGlide } from "../../lib/glide";
+import { useThreadTerminalDrawerLoaded } from "../PersistentThreadTerminals";
 import { useSidebarVisibility } from "../ui/sidebar";
 
 interface PanelLayout {
@@ -22,10 +23,12 @@ interface PanelGlideMotionProps extends PanelLayout {
 }
 
 interface Before {
+  readonly movesPage: boolean;
   readonly leftStartScreen: boolean;
   readonly composer: DOMRect | null;
   readonly title: DOMRect | null;
   readonly row: { readonly element: HTMLElement; readonly top: number } | null;
+  readonly surfaces: ReadonlyArray<Element>;
   readonly headline: { readonly element: HTMLElement; readonly rect: DOMRect } | null;
   /** How far the motion this one turns back had come. */
   readonly progress: number;
@@ -46,6 +49,9 @@ function lastRow(column: HTMLElement): Before["row"] {
   const element = rows.item(rows.length - 1);
   return element ? { element, top: element.getBoundingClientRect().top } : null;
 }
+
+const surfacesOf = (column: HTMLElement) =>
+  Array.from(column.querySelectorAll("[data-composer-banner-surface]"));
 
 /** The question leaves with the start screen, so a copy fades where it stood. */
 function fadeHeadline(column: HTMLElement, headline: Before["headline"], duration: number) {
@@ -89,17 +95,19 @@ class PanelGlideMotion extends Component<PanelGlideMotionProps> {
     const glided = [composerDock(column), composerCard(column)].filter(
       (element) => element !== null,
     );
-    const turnedBack = toggled === this.toggled;
-    this.toggled = toggled;
     // The composer stays where it is when a notice comes; only the rows make room.
     const movesPage = toggled !== "notices";
+    const turnedBack = movesPage && toggled === this.toggled;
+    if (movesPage) this.toggled = toggled;
     const leftStartScreen = previous.startScreen && !props.startScreen;
     const headline = leftStartScreen ? find(column, "[data-draft-headline]") : null;
     return {
+      movesPage,
       leftStartScreen,
       composer: (movesPage && composerCard(column)?.getBoundingClientRect()) || null,
       title: (movesPage && titleOf(column)?.getBoundingClientRect()) || null,
       row: toggled === "terminalOpen" || toggled === "notices" ? lastRow(column) : null,
+      surfaces: surfacesOf(column),
       headline: headline
         ? {
             element: headline.cloneNode(true) as HTMLElement,
@@ -151,12 +159,36 @@ class PanelGlideMotion extends Component<PanelGlideMotionProps> {
   }
 
   private move(column: HTMLElement, before: Before) {
+    // Rows move only down and up, the page sideways as well, so neither ends the other's motion.
+    this.moveRows(column, before);
+    if (before.movesPage) this.movePage(column, before);
+    else this.fadeInSurfaces(column, before);
+  }
+
+  private moveRows(column: HTMLElement, before: Before) {
+    const rows = rowsOf(column);
+    if (!rows || !before.row?.element.isConnected) return;
+    stopGlide(rows);
+    const y = before.row.top - before.row.element.getBoundingClientRect().top;
+    glideFrom(rows, { x: 0, y }, this.duration(before));
+  }
+
+  /** Only what comes to the conversation on screen fades in; opening another shows it at once. */
+  private fadeInSurfaces(column: HTMLElement, before: Before) {
+    for (const surface of surfacesOf(column)) {
+      if (before.surfaces.includes(surface)) continue;
+      surface.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: this.duration(before),
+        easing: GLIDE_EASING,
+      });
+    }
+  }
+
+  private movePage(column: HTMLElement, before: Before) {
     const title = titleOf(column);
     const conversation = conversationOf(column);
-    const rows = rowsOf(column);
-    for (const element of [title, conversation, rows]) {
-      if (element) stopGlide(element);
-    }
+    if (title) stopGlide(title);
+    if (conversation) stopGlide(conversation);
     const duration = this.duration(before);
     const x = this.moveComposer(column, before);
     if (conversation) {
@@ -175,10 +207,6 @@ class PanelGlideMotion extends Component<PanelGlideMotionProps> {
       // The page clips what reaches under the sidebar, so a title from there starts at the edge.
       glideFrom(title, { x: Math.max(from, edge), y: 0 }, duration, from < edge);
     }
-    if (rows && before.row?.element.isConnected) {
-      const y = before.row.top - before.row.element.getBoundingClientRect().top;
-      glideFrom(rows, { x: 0, y }, duration);
-    }
     fadeHeadline(column, before.headline, duration);
   }
 
@@ -187,7 +215,15 @@ class PanelGlideMotion extends Component<PanelGlideMotionProps> {
   }
 }
 
-/** Reads the sidebar here, so opening it does not re-render the chat. */
+/** Reads the sidebar and the drawer's code here, so neither re-renders the chat. */
 export function PanelGlide(props: Omit<PanelGlideMotionProps, "sidebarOpen">) {
-  return <PanelGlideMotion {...props} sidebarOpen={useSidebarVisibility()} />;
+  const sidebarOpen = useSidebarVisibility();
+  const drawerLoaded = useThreadTerminalDrawerLoaded();
+  return (
+    <PanelGlideMotion
+      {...props}
+      sidebarOpen={sidebarOpen}
+      terminalOpen={props.terminalOpen && drawerLoaded}
+    />
+  );
 }

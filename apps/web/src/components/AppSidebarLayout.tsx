@@ -377,8 +377,8 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
         />
       ) : null}
       {showSidebar && !isSidebarVisible ? (
-        // Phones show it in the page's own header.
-        <div className="pointer-events-auto flex phone:hidden">
+        // Phones show it in the page's own header. The sidebar carries its own count out first.
+        <div className="pointer-events-auto flex transition-opacity delay-(--panel-animation-duration) duration-120 starting:opacity-0 in-data-[panel-animations=false]:transition-none phone:hidden">
           <WaitingCount />
         </div>
       ) : null}

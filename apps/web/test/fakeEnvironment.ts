@@ -6,12 +6,15 @@ import {
   EnvironmentId,
   ExecutionEnvironmentDescriptor,
   MessageId,
+  NodeId,
   OrchestrationV2DispatchCommandError,
   ORCHESTRATION_PROTOCOL_VERSION,
   ORCHESTRATION_V2_WS_METHODS,
   ProjectId,
   ProviderInstanceId,
+  ProviderSessionId,
   RunId,
+  RuntimeRequestId,
   ServerConfig,
   ThreadId,
   TurnItemId,
@@ -282,6 +285,62 @@ export function threadWithHistory(
     );
   }
   return { id, title: `Thread ${name}`, modelSelection, runs, items };
+}
+
+export const at = (second: number) => DateTime.makeUnsafe(Date.UTC(2026, 2, 17, 19, 13, second));
+
+/** A thread whose second turn is running and has started to answer. */
+export function runningThread(name: string) {
+  const history = threadWithHistory(name, 2);
+  const live = history.runs[1]!;
+  const reply = history.items.at(-1)!;
+  if (reply.type !== "assistant_message") throw new Error("The fixture ends with a reply");
+  const thread: FakeThread = {
+    ...history,
+    runs: [history.runs[0]!, { ...live, status: "running", completedAt: null }],
+    items: [
+      ...history.items.slice(0, -1),
+      { ...reply, text: "Reading", streaming: true, status: "running", completedAt: null },
+    ],
+  };
+  return { thread, live, reply };
+}
+
+/** A running thread that waits for `commands` to be approved. */
+export function threadAwaitingApproval(name: string, commands: ReadonlyArray<string>) {
+  const { thread, live, reply } = runningThread(name);
+  const requests = commands.map((_, index) => RuntimeRequestId.make(`${name}-request-${index}`));
+  const waiting: FakeThread = {
+    ...thread,
+    runtimeRequests: requests.map((id, index) => ({
+      id,
+      nodeId: NodeId.make(`node-${id}`),
+      providerTurnId: null,
+      nativeRequestRef: null,
+      kind: "command",
+      status: "pending",
+      responseCapability: { type: "live", providerSessionId: ProviderSessionId.make("session") },
+      createdAt: at(2 + index),
+      resolvedAt: null,
+    })),
+    items: [
+      ...thread.items,
+      ...requests.map((requestId, index) => ({
+        ...reply,
+        id: TurnItemId.make(`${name}-approval-${index}`),
+        ordinal: 9 + index,
+        startedAt: at(2 + index),
+        updatedAt: at(2 + index),
+        type: "approval_request" as const,
+        status: "waiting" as const,
+        completedAt: null,
+        requestId,
+        requestKind: "command" as const,
+        prompt: commands[index]!,
+      })),
+    ],
+  };
+  return { thread: waiting, live, requests };
 }
 
 const parentOf = (thread: FakeThread) => thread.sideChatOf ?? thread.providerSubagentOf;
@@ -699,6 +758,15 @@ export function pushThreadItem(
   if (!subscriber) throw new Error(`No open subscription to ${threadId}`);
   sequence += 1;
   Effect.runSync(Queue.offer(subscriber, item(sequence)));
+}
+
+/** Replaces the thread's open detail with this one, as a resubscription does. */
+export function pushThreadSnapshot(thread: FakeThread): void {
+  pushThreadItem(thread.id, (snapshotSequence) => ({
+    kind: "snapshot",
+    snapshotSequence,
+    projection: projectionOf(thread),
+  }));
 }
 
 /** Sends a thread's shell row to the open shell subscription, as every step of a turn does. */

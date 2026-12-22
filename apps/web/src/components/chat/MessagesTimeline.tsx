@@ -1637,6 +1637,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
             />
             <TurnFoldMotion
               listRef={listRef}
+              threadKey={listIdentityKey}
               isWorking={isWorking}
               disabled={prefersReducedMotion}
             />
