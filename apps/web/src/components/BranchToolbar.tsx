@@ -64,6 +64,7 @@ import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
 import {
   THREAD_DETAILS_PANEL_ICON_CLASS,
   THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS,
+  THREAD_DETAILS_PANEL_SELECT_ICON_CLASS,
 } from "./chat/threadDetailsPanelStyles";
 import { ComposerControl } from "./chat/ComposerControl";
 import {
@@ -265,24 +266,25 @@ const RunContextSelector = memo(function RunContextSelector({
     </SharedTooltipTrigger>
   );
   const icon = showEnvironmentIndicator ? environmentIcon : workspaceIcon;
-  const triggerContent = (
+  const content = (
     <>
       {icon}
       <ComposerContextLabel displayMode={displayMode}>
         {showEnvironmentIndicator ? (activeEnvironment?.label ?? gt`Run on`) : workspaceLabel}
       </ComposerContextLabel>
-      {/* Trailing in the panel, so every row label starts on the same edge. */}
-      {isPanel && showEnvironmentIndicator ? workspaceIcon : null}
     </>
   );
+  // Trailing in the panel, so every row label starts on the same edge.
+  const trailingIcon = isPanel && showEnvironmentIndicator ? workspaceIcon : null;
 
   if (isLocked) {
     return (
       <span
-        className={cn(
-          COMPOSER_CONTEXT_FIXED_CLASS,
-          isPanel ? THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS : "max-w-1/2 flex-initial",
-        )}
+        className={
+          isPanel
+            ? cn("inline-flex items-center", THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS)
+            : cn(COMPOSER_CONTEXT_FIXED_CLASS, "max-w-1/2 flex-initial")
+        }
         onContextMenu={handleContextMenu}
         aria-label={
           isPanel
@@ -293,7 +295,12 @@ const RunContextSelector = memo(function RunContextSelector({
         }
         data-composer-context-control
       >
-        {triggerContent}
+        {content}
+        {trailingIcon ? (
+          <span className={cn(THREAD_DETAILS_PANEL_SELECT_ICON_CLASS, "-mr-2.5")}>
+            {trailingIcon}
+          </span>
+        ) : null}
       </span>
     );
   }
@@ -324,7 +331,8 @@ const RunContextSelector = memo(function RunContextSelector({
           !workspaceModesLocked ? "composer.workspace" : "",
         ].join(" ")}
       >
-        {triggerContent}
+        {content}
+        {trailingIcon}
       </MenuTrigger>
       <MenuPopup
         align="start"

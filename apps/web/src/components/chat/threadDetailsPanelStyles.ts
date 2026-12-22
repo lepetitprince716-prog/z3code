@@ -18,7 +18,7 @@ export const THREAD_DETAILS_PANEL_SELECT_ROW_CLASS = `${THREAD_DETAILS_PANEL_ROW
 export const THREAD_DETAILS_PANEL_SELECT_LABEL_CLASS = `flex h-full min-w-0 flex-1 items-center ${THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS}`;
 
 export const THREAD_DETAILS_PANEL_SELECT_ICON_CLASS =
-  "flex h-full w-8 shrink-0 items-center justify-center";
+  "flex h-full w-7.5 shrink-0 items-center justify-center";
 
 export const THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS = `${ROW_HEIGHT_CLASS} w-full min-w-0 justify-start rounded-md border border-transparent ${THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS} text-sm text-foreground`;
 
