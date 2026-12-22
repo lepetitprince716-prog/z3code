@@ -951,7 +951,18 @@ function KeybindingKeyControl({
   isSaving: boolean;
   menu: ReactNode;
 }) {
-  const { keyDraft, isRecording, isDirty, isWhenDraftValid } = editor;
+  const {
+    keyDraft,
+    isRecording,
+    isDirty,
+    isWhenDraftValid,
+    pillRef,
+    saveRef,
+    setDraft,
+    record,
+    save,
+    cancel,
+  } = editor;
   const gt = useGT();
   const m = useMessages();
   const command = commandLabel(row.command, m);
@@ -965,19 +976,19 @@ function KeybindingKeyControl({
           isRecording
           placeholder={gt`Press shortcut`}
           className="@min-[32rem]/settings-row:w-44"
-          onRecordingChange={(next) => editor.setDraft({ isRecording: next })}
-          onRecord={editor.record}
-          onCancel={editor.cancel}
+          onRecordingChange={(next) => setDraft({ isRecording: next })}
+          onRecord={record}
+          onCancel={cancel}
         />
       ) : (
         <ShortcutPillButton
-          ref={editor.pillRef}
+          ref={pillRef}
           shortcut={shortcut}
-          onClick={() => editor.setDraft({ isRecording: true })}
+          onClick={() => setDraft({ isRecording: true })}
           onKeyDown={(event) => {
             if (!isDirty || !isBareEscape(event)) return;
             event.stopPropagation();
-            editor.cancel();
+            cancel();
           }}
           aria-label={gt`Edit shortcut for ${{ command }}: ${{
             shortcut: shortcut
@@ -989,12 +1000,12 @@ function KeybindingKeyControl({
       )}
       {isDirty ? (
         <ShortcutDraftActions
-          saveRef={editor.saveRef}
+          saveRef={saveRef}
           isSaving={isSaving}
           canSave={isWhenDraftValid}
           cancelLabel={gt`Cancel changes to ${{ command }}`}
-          onSave={editor.save}
-          onCancel={editor.cancel}
+          onSave={save}
+          onCancel={cancel}
         />
       ) : (
         menu

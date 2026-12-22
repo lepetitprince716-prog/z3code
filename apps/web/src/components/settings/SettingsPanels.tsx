@@ -1208,7 +1208,7 @@ export function ThreadsSettingsPanel() {
 }
 
 export function MaintenanceSettingsPanel() {
-  const diagnostics = useFocusOnReturn<HTMLButtonElement>("diagnostics");
+  const { button, remember } = useFocusOnReturn<HTMLButtonElement>("diagnostics");
   const setting = useSearchableSetting();
   const gt = useGT();
   const settings = useScopedSettings();
@@ -1224,8 +1224,8 @@ export function MaintenanceSettingsPanel() {
           description={gt`Processes, resource use, recent failures and logs.`}
           control={
             <Button
-              ref={diagnostics.button}
-              onClick={diagnostics.remember}
+              ref={button}
+              onClick={remember}
               render={
                 <Link to="/settings/diagnostics" search={{ machine: target?.environmentId }} />
               }
@@ -1290,7 +1290,7 @@ export function MaintenanceSettingsPanel() {
 }
 
 export function AboutSettingsPanel() {
-  const licenses = useFocusOnReturn<HTMLButtonElement>("open-source-licenses");
+  const { button, remember } = useFocusOnReturn<HTMLButtonElement>("open-source-licenses");
   const setting = useSearchableSetting();
   const gt = useGT();
   // The Welcome page sets up this computer, so it needs one.
@@ -1314,8 +1314,8 @@ export function AboutSettingsPanel() {
           {...setting("open-source-licenses")}
           control={
             <Button
-              ref={licenses.button}
-              onClick={licenses.remember}
+              ref={button}
+              onClick={remember}
               render={<Link to="/settings/open-source-licenses" />}
               size="sm"
               variant="outline"
