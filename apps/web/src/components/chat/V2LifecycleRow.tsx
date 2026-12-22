@@ -1,5 +1,5 @@
 import { T, Var, msg, useGT, useMessages, type Msg } from "gt-react";
-import { runStopReasonLabel } from "@t3tools/client-runtime/contract-labels";
+import { serverTextLabel } from "@t3tools/client-runtime/contract-labels";
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { AgentElapsed } from "./AgentElapsed";
 import { projectedSubagentsToRuntime } from "@t3tools/client-runtime/state/subagentRuntime";
@@ -95,7 +95,7 @@ export function V2LifecycleRow(props: {
       <>
         <TimelineEvent
           label={gt`Run interrupted`}
-          detail={`· ${runStopReasonLabel(item.message, m)}`}
+          detail={`· ${serverTextLabel(item.message, m)}`}
           icon={CircleStopIcon}
         />
         {props.onRetryWorkspacePreparation ? (

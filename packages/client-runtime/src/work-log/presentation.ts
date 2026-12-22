@@ -33,6 +33,7 @@ import {
   type T3ToolSummaryCall,
 } from "@t3tools/client-runtime/t3ToolSummary";
 import { mFallback, msg, plural, part } from "gt-i18n";
+import { serverTextLabel } from "../contractLabels.ts";
 import { t3ToolSentence } from "./t3ToolSentences.ts";
 import type { M } from "gt-i18n";
 
@@ -95,7 +96,7 @@ export function systemNoticeText(
 ): string {
   switch (item.codeMode?.state) {
     case undefined:
-      return item.message;
+      return serverTextLabel(item.message, resolve);
     case "active":
       return resolve(msg("Code Mode is on: Claude can write code that calls its tools."));
     case "refused":

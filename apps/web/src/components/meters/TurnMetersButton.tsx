@@ -42,18 +42,20 @@ export function TurnMetersButton({
   const meters = query.data?.meters;
   const rates = meters && turnMeterRates(meters);
   const reported = meters !== undefined && meters.reportedTurns > 0;
-  const summary = [
-    durationMs === null ? null : gt`took ${{ duration: formatDuration(durationMs, m) }}`,
+  const duration =
+    durationMs === null ? null : gt`took ${{ duration: formatDuration(durationMs, m) }}`;
+  const firstToken =
     rates == null || rates.timeToFirstTokenMs === null
       ? null
-      : gt`${{ seconds: formatMeterSeconds(rates.timeToFirstTokenMs, locale) }} s to first token`,
-    durationMs === null && reported
+      : gt`${{ seconds: formatMeterSeconds(rates.timeToFirstTokenMs, locale) }} s to first token`;
+  const output =
+    duration === null && reported
       ? gt({ context: "output tokens of one turn, e.g. 900 out" })`${{
           tokens: formatTokens(meters.outputTokens, locale),
         }} out`
-      : null,
-  ].filter((part) => part !== null);
-  if (summary.length === 0) return null;
+      : null;
+  const lead = duration ?? output;
+  if (lead === null && firstToken === null) return null;
   const rows: ReadonlyArray<MeterRow> = [
     ...(reported ? tokenRows(meters, gt, locale) : []),
     ...(rates == null || rates.cacheHitRate === null
@@ -68,7 +70,17 @@ export function TurnMetersButton({
           },
         ]),
   ];
-  const text = summary.join(" · ");
+  const text = (
+    <>
+      {lead}
+      {firstToken === null ? null : (
+        <span className={lead === null ? undefined : "max-md:hidden"}>
+          {lead === null ? null : " · "}
+          {firstToken}
+        </span>
+      )}
+    </>
+  );
   if (rows.length === 0) return <p>{text}</p>;
   return (
     <Popover>

@@ -27,15 +27,45 @@ export function worktreeSetupStageLabel(id: WorktreeSetupStageId, resolve: M = m
   return resolve(WORKTREE_SETUP_STAGE_LABELS[english] ?? english);
 }
 
-// Other stop reasons are an agent's own words and show as written.
-const RUN_STOP_REASON_LABELS: Readonly<Record<string, string>> = {
+// The server stores these in English. Anything else is an agent's own words and shows as written.
+const SERVER_TEXT_LABELS: Readonly<Record<string, string>> = {
   [RUN_STOPPED_BY_USER_REASON]: msg("Stopped by user"),
   [RUN_STOPPED_BY_PROVIDER_REASON]: msg("Stopped by the provider"),
+  "Message is too long": msg("Message is too long"),
+  "Cannot compact an empty thread": msg("Cannot compact an empty thread"),
+  "Couldn't recreate thread workspace": msg("Couldn't recreate thread workspace"),
+  "Couldn't set up restored workspace": msg("Couldn't set up restored workspace"),
+  "Couldn't read thread state": msg("Couldn't read thread state"),
+  "Provider turn recovery failed": msg("Provider turn recovery failed"),
+  "Provider session failed to open": msg("Provider session failed to open"),
+  "Nothing to compact yet": msg("Nothing to compact yet"),
+  "Provider turn failed to start": msg("Provider turn failed to start"),
+  "Turn failed to start": msg("Turn failed to start"),
+  "Recovered context": msg("Recovered context"),
+  "Native fork failed": msg("Native fork failed"),
+  "Native resume is unavailable": msg("Native resume is unavailable"),
+  "Queued provider could not start": msg("Queued provider could not start"),
+  "Steer delivery not confirmed": msg("Steer delivery not confirmed"),
+  "Answer delivery not confirmed": msg("Answer delivery not confirmed"),
+  "Workspace preparation cancelled": msg("Workspace preparation cancelled"),
+  "Workspace preparation failed": msg("Workspace preparation failed"),
+  "Stopped to apply /goal": msg("Stopped to apply /goal"),
+  "Stopped to send a new message": msg("Stopped to send a new message"),
+  "Killed: out of memory.": msg("Killed: out of memory."),
+  "Claude API rate limit reached. Try again later.": msg(
+    "Claude API rate limit reached. Try again later.",
+  ),
+  "Cancelled because the server restarted before the provider work completed.": msg(
+    "Cancelled because the server restarted before the provider work completed.",
+  ),
+  "Cancelled because the server shut down before the provider work completed.": msg(
+    "Cancelled because the server shut down before the provider work completed.",
+  ),
 };
 
-export function runStopReasonLabel(reason: string, resolve: M = mFallback): string {
-  const label = RUN_STOP_REASON_LABELS[reason];
-  return label === undefined ? reason : resolve(label);
+export function serverTextLabel(text: string, resolve: M = mFallback): string {
+  const label = SERVER_TEXT_LABELS[text];
+  return label === undefined ? text : resolve(label);
 }
 
 /** Why a provider cannot run `mode` in the current folder, or undefined when it can. */

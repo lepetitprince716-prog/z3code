@@ -71,12 +71,12 @@ export function MarkdownTable({ children, ...props }: ComponentProps<"table">) {
   };
 
   return (
-    <div ref={containerRef} className="chat-markdown-table-container group/table mt-3 mb-1">
+    <div ref={containerRef} className="chat-markdown-table-container group/table mt-3">
       <ScrollArea radius="none" chainVerticalScroll scrollFade className="w-full max-w-full">
         <table {...props}>{children}</table>
       </ScrollArea>
       {/* Stays within the row's px-1: the chat lane clips sideways overflow. */}
-      <div className="-mx-1 flex items-center justify-end opacity-0 transition-opacity duration-120 select-none group-hover/table:opacity-100 focus-within:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100">
+      <div className="-mx-1 -mb-3 flex items-center justify-end opacity-0 transition-opacity duration-120 select-none group-hover/table:opacity-100 focus-within:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100">
         <Menu>
           <SharedTooltipTrigger
             render={

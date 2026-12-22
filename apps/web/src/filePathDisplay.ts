@@ -13,6 +13,7 @@ function stripRelativePrefixes(path: string): string {
   return path.replace(/^\.\/+/, "").replace(/^\/+/, "");
 }
 
+/** A path inside the workspace without the workspace's own folder name, which for a worktree is an id. */
 export function formatWorkspaceRelativePath(
   pathWithPosition: string,
   workspaceRoot: string | undefined,
@@ -30,24 +31,17 @@ export function formatWorkspaceRelativePath(
   let displayPath = normalizedPath;
   if (workspaceRoot) {
     const normalizedWorkspaceRoot = normalize(workspaceRoot).replace(/\/+$/, "");
-    const workspaceLabel = normalizedWorkspaceRoot.split("/").pop() ?? "";
     const pathForCompare = windows ? normalizedPath.toLowerCase() : normalizedPath;
     const workspaceForCompare = windows
       ? normalizedWorkspaceRoot.toLowerCase()
       : normalizedWorkspaceRoot;
-    const workspaceWithSeparator = `${workspaceForCompare}/`;
-    const workspaceLabelWithSeparator = `${windows ? workspaceLabel.toLowerCase() : workspaceLabel}/`;
 
     if (pathForCompare === workspaceForCompare) {
-      displayPath = workspaceLabel;
-    } else if (pathForCompare.startsWith(workspaceWithSeparator)) {
-      const relativeSuffix = normalizedPath.slice(normalizedWorkspaceRoot.length + 1);
-      displayPath = `${workspaceLabel}/${relativeSuffix}`;
+      displayPath = normalizedWorkspaceRoot.split("/").pop() ?? "";
+    } else if (pathForCompare.startsWith(`${workspaceForCompare}/`)) {
+      displayPath = normalizedPath.slice(normalizedWorkspaceRoot.length + 1);
     } else if (!isHostPath(normalizedPath)) {
-      const relativePath = stripRelativePrefixes(normalizedPath);
-      displayPath = pathForCompare.startsWith(workspaceLabelWithSeparator)
-        ? normalizedPath
-        : `${workspaceLabel}/${relativePath}`;
+      displayPath = stripRelativePrefixes(normalizedPath);
     }
   }
 

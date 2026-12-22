@@ -80,7 +80,7 @@ import { truncate } from "@t3tools/shared/String";
 import { compactDynamicToolOutput, sentMessageFromToolItem } from "@t3tools/shared/toolOutput";
 import * as DateTime from "effect/DateTime";
 import { mFallback, msg, plural, part, type M, type Msg } from "gt-i18n";
-import { runStopReasonLabel } from "../contractLabels.ts";
+import { serverTextLabel } from "../contractLabels.ts";
 import { IDLE_COMPACTION_TITLES, IDLE_COMPACTING_LABELS } from "../userMessage.ts";
 
 export type PendingApproval = ThreadPendingApproval;
@@ -747,7 +747,7 @@ function itemPreview(item: OrchestrationV2TurnItem, resolve: M): string | null {
     }
     case "run_interrupt_request":
     case "run_interrupt_result":
-      return item.message ? runStopReasonLabel(item.message, resolve) : null;
+      return item.message ? serverTextLabel(item.message, resolve) : null;
     case "system_notice":
       return systemNoticeText(item, resolve) || null;
     case "error":

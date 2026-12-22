@@ -1677,6 +1677,42 @@ describe("MessagesTimeline attachments", () => {
     );
   });
 
+  it("says how long an answer took and names a failed tool in words", async () => {
+    const runId = RunId.make("run-took");
+    const startedAt = DateTime.makeUnsafe(CREATED_AT);
+    await using _screen = await renderTimeline(
+      [
+        work("failed-command", {
+          runId,
+          label: "Command",
+          command: "vp test",
+          itemType: "command_execution",
+          tone: "tool",
+          toolLifecycleStatus: "failed",
+        }),
+        message("Done", { role: "assistant", runId }, "took-answer"),
+      ],
+      {
+        runs: [
+          {
+            id: runId,
+            ordinal: 1,
+            providerInstanceId: ProviderInstanceId.make("codex"),
+            modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "model" },
+            startedAt,
+            completedAt: DateTime.add(startedAt, { milliseconds: 7_600 }),
+          },
+        ],
+        routeThreadKey: scopedThreadKey(
+          scopeThreadRef(EnvironmentId.make("env"), ThreadId.make("took-thread")),
+        ),
+      },
+    );
+    await expect.element(page.getByText("took 7.6s")).toBeInTheDocument();
+    await page.getByRole("button", { name: /^Worked/ }).click();
+    await expect.element(page.getByText("Failed", { exact: true })).toBeVisible();
+  });
+
   it("shows changed files beneath the reply, five at first, and opens one in the file viewer", async () => {
     const runId = RunId.make("run-changes");
     const threadRef = scopeThreadRef(EnvironmentId.make("env"), ThreadId.make("changes-thread"));

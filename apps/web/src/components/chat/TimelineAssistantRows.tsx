@@ -5,7 +5,6 @@ import { agentWorkingDirectories } from "@t3tools/client-runtime/workspace-basen
 import { T, useGT, useMessages } from "gt-react";
 import { use, useState } from "react";
 import { APP_BASE_NAME } from "../../branding";
-import * as DateTime from "effect/DateTime";
 import { type ChatMessage } from "../../types";
 import ChatMarkdown from "../ChatMarkdown";
 import { selectMessageImageResources } from "../../session-logic";
@@ -189,10 +188,6 @@ export function AssistantMetaTimelineRow({
   const m = useMessages();
   const { projectedItem, message } = row;
   const run = message.runId === null ? undefined : ctx.runs.find(({ id }) => id === message.runId);
-  const durationMs =
-    run?.startedAt && run.completedAt
-      ? DateTime.toEpochMillis(run.completedAt) - DateTime.toEpochMillis(run.startedAt)
-      : null;
 
   return (
     <div
@@ -230,7 +225,7 @@ export function AssistantMetaTimelineRow({
           environmentId={ctx.threadRef.environmentId}
           threadId={projectedItem?.sourceThreadId ?? ctx.threadRef.threadId}
           runId={message.runId}
-          durationMs={durationMs}
+          durationMs={run?.durationMs ?? null}
         />
       ) : null}
     </div>

@@ -29,8 +29,11 @@ import { type MessagesTimelineRow, type WorkGroupScrollAnchor } from "./Messages
 import { type TimestampFormat } from "@t3tools/contracts/settings";
 import { type HandoffTimelineRun } from "./V2LifecycleRow";
 
-export type TimelineRun = HandoffTimelineRun &
+export type TimelineRunInput = HandoffTimelineRun &
   Partial<Pick<OrchestrationV2Run, "startedAt" | "completedAt">>;
+
+/** `durationMs` is null until the run ends, so a running turn re-renders no finished row. */
+export type TimelineRun = HandoffTimelineRun & { readonly durationMs: number | null };
 
 export interface TimelineRowSharedState {
   pendingApprovals: ReadonlyMap<RuntimeRequestId, PendingApproval>;

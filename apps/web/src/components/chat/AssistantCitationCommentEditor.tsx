@@ -116,7 +116,7 @@ export function AssistantCitationCommentEditor({
         }}
       />
       {commentTooLong ? (
-        <p role="status" className="pt-1 text-xs text-destructive">
+        <p role="status" className="pt-1 text-xs text-error-foreground">
           <T>
             Comments can contain up to{" "}
             <Var>{ASSISTANT_CITATION_MAX_COMMENT_LENGTH.toLocaleString(locale)}</Var> characters.

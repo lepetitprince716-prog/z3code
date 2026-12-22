@@ -468,7 +468,11 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
         data-v2-item-type="error"
         data-v2-item-visibility={workEntry.projectedItem?.visibility}
         wrapLabel
-        icon={<CircleAlertIcon className={cn("size-4", warning ? "text-warning" : "text-error")} />}
+        icon={
+          <CircleAlertIcon
+            className={cn("size-4", warning ? "text-warning-foreground" : "text-error-foreground")}
+          />
+        }
         label={
           <span
             className={cn(
@@ -611,18 +615,14 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   const iconWrapperClass = cn(
     "flex size-4 items-center justify-center",
     showWarningIndicator
-      ? "text-warning"
+      ? "text-warning-foreground"
       : showDestructiveRowStyle
-        ? "text-error"
+        ? "text-error-foreground"
         : workEntry.tone === "tool"
           ? "text-icon-muted"
           : iconConfig.className,
   );
-  const headingClass = showWarningIndicator
-    ? "font-medium text-warning-foreground"
-    : showDestructiveRowStyle
-      ? "font-medium text-error-foreground"
-      : undefined;
+  const headingClass = showDestructiveRowStyle ? "text-error-foreground" : undefined;
   // Labels of z3code's own tools and of runtime errors already name the outcome.
   const labelNamesOutcome =
     !workLogEntryIsToolLike(workEntry) ||
