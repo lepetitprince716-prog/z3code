@@ -8,7 +8,7 @@ export const SIDEBAR_ROW_ITEMS = [
   { id: "title", label: msg("Thread title") },
   { id: "projectIcon", label: msg("Project icon") },
   { id: "projectName", label: msg("Project name") },
-  { id: "environment", label: msg("Environment") },
+  { id: "environment", label: msg("Workstation") },
   { id: "branch", label: msg("Branch and worktree") },
   { id: "terminals", label: msg("Running terminals") },
   // Stored as "agents" from before it was named; it is the provider running the thread.

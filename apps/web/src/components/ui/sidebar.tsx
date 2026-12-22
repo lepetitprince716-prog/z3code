@@ -602,8 +602,8 @@ function SidebarRail({
   const suppressClickRef = React.useRef(false);
   const resolvedResizable = sidebarInstance?.resizable ?? null;
   const canResize = resolvedResizable !== null && open;
-  const railLabel = canResize ? gt`Resize sidebar` : gt`Toggle Sidebar`;
-  const railTitle = canResize ? gt`Drag to resize sidebar` : gt`Toggle Sidebar`;
+  const railLabel = canResize ? gt`Resize sidebar` : gt`Toggle sidebar`;
+  const railTitle = canResize ? gt`Drag to resize sidebar` : gt`Toggle sidebar`;
   const resize = useResizeDrag<HTMLButtonElement>((event) => {
     const options = resolvedResizable;
     if (!options || !open) return null;
