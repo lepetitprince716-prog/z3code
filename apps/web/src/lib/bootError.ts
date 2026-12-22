@@ -87,14 +87,20 @@ function readEnvironment(): BootErrorEnvironment {
   };
 }
 
-/** Opens More options by default when startup already failed in this tab a moment ago. */
-function isRepeatFailure(now: number) {
+/** Whether startup already failed in this tab a moment ago. */
+export function startFailedRecently() {
   try {
-    const previous = Number(sessionStorage.getItem(LAST_FAILURE_KEY));
-    sessionStorage.setItem(LAST_FAILURE_KEY, String(now));
-    return now - previous < REPEAT_FAILURE_MS;
+    return Date.now() - Number(sessionStorage.getItem(LAST_FAILURE_KEY)) < REPEAT_FAILURE_MS;
   } catch {
     return false;
+  }
+}
+
+function rememberFailure() {
+  try {
+    sessionStorage.setItem(LAST_FAILURE_KEY, String(Date.now()));
+  } catch {
+    // Without storage every failure reads as the first one.
   }
 }
 
@@ -196,7 +202,7 @@ export function showBootError(error: unknown) {
     ),
   );
 
-  const more = element("details", { open: isRepeatFailure(Date.now()) }, [
+  const more = element("details", { open: startFailedRecently() }, [
     element("summary", { textContent: "Error details" }),
     element("div", {}, [
       details,
@@ -207,6 +213,7 @@ export function showBootError(error: unknown) {
     ]),
   ]);
 
+  rememberFailure();
   bootShell.replaceChildren(
     element("div", { id: "boot-error" }, [
       message,

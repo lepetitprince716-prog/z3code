@@ -1,4 +1,4 @@
-import { showBootError } from "./lib/bootError";
+import { showBootError, startFailedRecently } from "./lib/bootError";
 import { chunkLoadState, handleChunkLoadErrors } from "./lib/chunkReloadGuard";
 
 handleChunkLoadErrors();
@@ -10,9 +10,17 @@ for (const name of ["dispose", "asyncDispose"] as const) {
   }
 }
 
+// Effect captures a stack for each of the thousands of definitions the app evaluates, a third of
+// the start. A start right after a failed one keeps its stacks for the error report.
+const { stackTraceLimit } = Error;
+if (!startFailedRecently()) Error.stackTraceLimit = 0;
+
 // Shared dev chunks need the React refresh preamble first. Catch failures before React mounts.
 export const boot = import("./main")
   .then(({ startup }) => startup)
+  .finally(() => {
+    Error.stackTraceLimit = stackTraceLimit;
+  })
   .catch((error: unknown) => {
     if (!chunkLoadState.reloadScheduled) showBootError(error);
   });

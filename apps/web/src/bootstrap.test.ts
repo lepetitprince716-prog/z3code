@@ -1,11 +1,18 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 
-const mocks = vi.hoisted(() => ({ showBootError: vi.fn().mockName("showBootError") }));
+const mocks = vi.hoisted(() => ({
+  showBootError: vi.fn().mockName("showBootError"),
+  stackTraceLimitInMain: undefined as number | undefined,
+}));
 
-vi.mock("./lib/bootError", () => ({ showBootError: mocks.showBootError }));
+vi.mock(import("./lib/bootError"), async (original) => ({
+  ...(await original()),
+  showBootError: mocks.showBootError,
+}));
 
 // Mirrors Vite's build preload helper when main's CSS or JS chunk fails to load.
 vi.mock("./main", () => {
+  mocks.stackTraceLimitInMain = Error.stackTraceLimit;
   const error = new TypeError("Failed to fetch dynamically imported module: /assets/main.js");
   const event = Object.assign(new Event("vite:preloadError", { cancelable: true }), {
     payload: error,
@@ -40,6 +47,7 @@ async function bootWithFailingMainChunk(storage: Storage) {
     "window",
     Object.assign(new EventTarget(), { sessionStorage: storage, location: { reload } }),
   );
+  vi.stubGlobal("sessionStorage", storage);
   try {
     const { boot } = await import("./bootstrap");
     await boot;
@@ -64,5 +72,22 @@ describe("bootstrap", () => {
 
     expect(reload).not.toHaveBeenCalled();
     expect(showBootError).toHaveBeenCalledTimes(1);
+  });
+
+  it("captures stacks while the app loads only after a failed start", async () => {
+    vi.setSystemTime("2026-01-01T00:01:00.000Z");
+    onTestFinished(() => void vi.useRealTimers());
+    const limit = Error.stackTraceLimit;
+    await bootWithFailingMainChunk(createStorageStub());
+    expect(mocks.stackTraceLimitInMain).toBe(0);
+    expect(Error.stackTraceLimit, "after a failed start").toBe(limit);
+
+    await bootWithFailingMainChunk(
+      createStorageStub({
+        "t3code:boot-failed-at": String(Date.parse("2026-01-01T00:00:00.000Z")),
+      }),
+    );
+    expect(mocks.stackTraceLimitInMain).toBe(limit);
+    expect(Error.stackTraceLimit).toBe(limit);
   });
 });
