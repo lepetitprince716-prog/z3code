@@ -10,7 +10,7 @@ import { m, type MessageResolver } from "../i18n/messages";
 // Register extra font sizes so tailwind-merge does not treat text-2xs as a color.
 const twMerge = extendTailwindMerge({
   extend: {
-    theme: { text: ["prose", "2xs", "3xs"] },
+    theme: { text: ["prose", "2xs"] },
   },
 });
 

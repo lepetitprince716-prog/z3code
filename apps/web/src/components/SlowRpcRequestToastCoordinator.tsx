@@ -40,7 +40,7 @@ function SlowRequestDetails({ requests }: { requests: ReadonlyArray<SlowRpcAckRe
           key={request.requestId}
         >
           <div className="wrap-break-word font-medium text-foreground">{request.tag}</div>
-          <div className="mt-0.5 text-3xs opacity-75">
+          <div className="mt-0.5 text-2xs text-secondary-label">
             <T>
               Started <Var>{formatStartedAt(request.startedAt, timestampFormat)}</Var>
             </T>

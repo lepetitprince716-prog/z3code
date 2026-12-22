@@ -140,12 +140,12 @@ export function SubagentTooltipContent(props: {
             displayName={entry?.displayName ?? props.provider?.displayName ?? driver}
             accentColor={entry?.accentColor}
             showBadge={showInstanceBadge && entry?.accentColor !== undefined}
-            iconClassName="size-3 shrink-0 opacity-60"
+            iconClassName="size-3 shrink-0"
           />
         ) : (
           <BotIcon className="size-3 shrink-0" />
         )}
-        <span className="inline-flex min-w-0 items-center gap-1 text-foreground/75">
+        <span className="inline-flex min-w-0 items-center gap-1 text-muted-foreground">
           <span className="min-w-0 truncate">
             {showInstanceBadge ? `${modelLabel} · ${entry.displayName}` : modelLabel}
           </span>

@@ -143,15 +143,11 @@
   /* Conversation text, one step above the interface around it. */
   --text-prose: 0.9375rem;
   --text-prose--line-height: 1.65;
-  /* Two steps below Tailwind's text-xs (12px) for dense UI: metadata rows,
-     badges, counters, keyboard hints and diagnostics tables. 2xs is 11px, the
-     smallest size for text someone reads; 3xs is 10px. Registered with
-     tailwind-merge in lib/utils.ts so cn() treats them as font sizes, not
-     colours. */
+  /* The smallest size, one step below Tailwind's text-xs (12px), for dense UI: metadata rows,
+     badges, counters, keyboard hints and diagnostics tables. Registered with tailwind-merge in
+     lib/utils.ts so cn() treats it as a font size, not a colour. */
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: calc(1 / 0.6875);
-  --text-3xs: 0.625rem;
-  --text-3xs--line-height: calc(0.875 / 0.625);
   /* The decelerating curve for surfaces that slide or pop in (composer context, pills). */
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   /* The composer's elevation: a soft drop pulled in under the surface, shared
@@ -2412,8 +2408,7 @@ code,
 
 /* Markdown delimiters shown, as editable text, around styled text with the caret in it. */
 .composer-rich-marker {
-  color: var(--muted-foreground);
-  opacity: 0.75;
+  color: var(--contrast-secondary-label);
   font-weight: 400;
   font-style: normal;
   text-decoration: none;
