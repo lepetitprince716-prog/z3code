@@ -6,7 +6,9 @@ import {
   type ServerProvider,
   type TurnMeters,
   type UsageProviderKind,
+  type UsageSummaryInput,
 } from "@t3tools/contracts";
+import { usageDayOf } from "@t3tools/shared/usageFormat";
 import {
   isModelCostUnknown,
   type DailyTotals,
@@ -71,10 +73,11 @@ export function mergeTurnUsage(input: {
   readonly answers: readonly TurnMetersAnswer[];
   readonly providersOf: (environmentId: EnvironmentId) => readonly ServerProvider[];
   readonly hiddenProviders: ReadonlySet<string>;
-  readonly hourly: boolean;
+  readonly window: Pick<UsageSummaryInput, "sinceTime" | "timeZone">;
 }): TurnUsage {
-  const byHour =
-    input.hourly && input.answers.every(({ meters }) => meters.breakdown !== undefined);
+  const { sinceTime, timeZone } = input.window;
+  const hourly = sinceTime !== undefined;
+  const byHour = hourly && input.answers.every(({ meters }) => meters.breakdown !== undefined);
   const providers: UsageProviderRef[] = [];
   const periods = new Map<string, Map<string, TurnMeters>>();
   const models = new Map<string, TurnModel>();
@@ -100,12 +103,11 @@ export function mergeTurnUsage(input: {
 
   for (const { environmentId, meters } of input.answers) {
     const { breakdown } = meters;
-    const split = breakdown !== undefined && byHour === input.hourly;
-    if (!split && meters.days.length > 0) {
-      providers.push(UNNAMED_PROVIDER);
+    if (breakdown === undefined) {
+      if (meters.days.length > 0) providers.push(UNNAMED_PROVIDER);
       for (const day of meters.days) addPeriod(day.day, UNNAMED_PROVIDER.key, day.meters);
+      continue;
     }
-    if (breakdown === undefined) continue;
     const snapshots = input.providersOf(environmentId);
     const byInstance = new Map<string, UsageProviderRef>();
     for (const group of breakdown.groups) {
@@ -129,11 +131,11 @@ export function mergeTurnUsage(input: {
         meters: group.meters,
       });
     }
-    if (!split) continue;
-    for (const period of breakdown.periods) {
-      const provider = byInstance.get(period.providerInstanceId);
+    for (const { start, providerInstanceId, meters } of breakdown.periods) {
+      const provider = byInstance.get(providerInstanceId);
       if (provider === undefined || input.hiddenProviders.has(provider.key)) continue;
-      addPeriod(period.start, provider.key, period.meters);
+      // An hour counts for the day it starts on when another server knows only its days.
+      addPeriod(hourly && !byHour ? usageDayOf(start, timeZone) : start, provider.key, meters);
     }
   }
 

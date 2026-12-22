@@ -316,19 +316,23 @@ export function formatRelativeHourShort(
     return formatDateTimeShort(hourStart, timeZone, hour12, locale);
   }
 
-  const dayFormat = dateTimeFormatter("en-CA", {
-    ...(timeZone === undefined ? {} : { timeZone }),
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
-  const instantDay = Date.parse(`${dayFormat.format(instant)}T00:00:00Z`);
-  const referenceDay = Date.parse(`${dayFormat.format(reference)}T00:00:00Z`);
+  const instantDay = Date.parse(`${usageDayOf(hourStart, timeZone)}T00:00:00Z`);
+  const referenceDay = Date.parse(`${usageDayOf(relativeTo, timeZone)}T00:00:00Z`);
   const calendarDaysAgo = Math.round((referenceDay - instantDay) / (24 * HOUR_MS));
   const hour = formatHourShort(hourStart, timeZone, hour12, locale);
 
   if (calendarDaysAgo === 0 || calendarDaysAgo === 1) return relativeDay(hour, calendarDaysAgo);
   return formatDateTimeShort(hourStart, timeZone, hour12, locale);
+}
+
+/** The day an instant falls on in a time zone, or in the local one. */
+export function usageDayOf(instant: string, timeZone?: string): string {
+  return dateTimeFormatter("en-CA", {
+    ...(timeZone === undefined ? {} : { timeZone }),
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(instant));
 }
 
 export function makeWindow(

@@ -204,7 +204,7 @@ export function UsageOverview({
     answers: turns.read.answers,
     providersOf: (id) => presentations.get(id)?.serverConfig?.providers ?? [],
     hiddenProviders,
-    hourly: turns.window.sinceTime !== undefined,
+    window: turns.window,
   });
   const transcripts = shown?.merged ?? mergeAnsweredUsage([]);
   const recordedProviders = transcriptProviders(

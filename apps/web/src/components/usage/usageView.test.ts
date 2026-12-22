@@ -78,7 +78,7 @@ const merge = (
     })),
     providersOf: () => [],
     hiddenProviders: new Set(options.hidden),
-    hourly: options.hourly ?? false,
+    window: { timeZone: "UTC", ...(options.hourly && { sinceTime: "2026-12-10T00:30:00.000Z" }) },
   });
 const turnsOf = (usage: ReturnType<typeof merge>) =>
   Object.fromEntries(
@@ -120,11 +120,30 @@ describe("mergeTurnUsage", () => {
   });
 
   it("falls back to days when one server cannot split the last 24 hours", () => {
-    expect(merge([current], { hourly: true }).resolution).toBe("hour");
-    const mixed = merge([current, old], { hourly: true });
+    const hours = {
+      ...current,
+      breakdown: {
+        groups: current.breakdown!.groups,
+        periods: [
+          period("2026-12-10T08:30:00.000Z", "codex", meters(1, 100)),
+          period("2026-12-10T09:30:00.000Z", "codex-work", meters(2, 200)),
+          period("2026-12-10T23:30:00.000Z", "claude", meters(3, 300)),
+        ],
+      },
+    };
+    expect(merge([hours], { hourly: true }).resolution).toBe("hour");
+    const mixed = merge([hours, old], { hourly: true });
     expect(mixed.resolution).toBe("day");
     expect(mixed.total.turns).toBe(11);
-    expect(turnsOf(mixed)).toEqual({ "2026-12-10": { [UNNAMED_PROVIDER.key]: 11 } });
+    expect(turnsOf(mixed)).toEqual({
+      "2026-12-10": { codex: 3, claude: 3, [UNNAMED_PROVIDER.key]: 5 },
+    });
+    // A hidden agent is left out of the days and of the lists alike.
+    const hidden = merge([hours, old], { hourly: true, hidden: ["codex"] });
+    expect(hidden.total.turns).toBe(8);
+    expect(hidden.models.map(({ model, meters: { turns } }) => [model, turns])).toEqual([
+      ["opus", 3],
+    ]);
   });
 });
 
