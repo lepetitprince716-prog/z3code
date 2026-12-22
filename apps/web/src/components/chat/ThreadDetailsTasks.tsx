@@ -41,13 +41,13 @@ export function ThreadDetailsTasks({
     return (
       <ThreadDetailsSection
         headingId="thread-details-tasks-heading"
-        title={gt({ context: "the to-do list an agent keeps while it works" })`Tasks`}
+        title={gt({ context: "the to-do list an agent keeps while it works" })`To-do`}
         showHeading={false}
       >
         <div className="flex h-7 min-w-0 items-center gap-2.5 px-2.5 text-sm">
           <span className="shrink-0 text-muted-foreground">{gt({
             context: "the to-do list an agent keeps while it works",
-          })`Tasks`}</span>
+          })`To-do`}</span>
           <span className="min-w-0 flex-1 truncate text-foreground">
             {current?.text ?? gt`All done`}
           </span>
@@ -60,7 +60,7 @@ export function ThreadDetailsTasks({
   return (
     <ThreadDetailsSection
       headingId="thread-details-tasks-heading"
-      title={gt({ context: "the to-do list an agent keeps while it works" })`Tasks`}
+      title={gt({ context: "the to-do list an agent keeps while it works" })`To-do`}
       actions={
         <Button
           variant="ghost-muted"
@@ -68,8 +68,8 @@ export function ThreadDetailsTasks({
           aria-expanded={expanded}
           aria-label={
             expanded
-              ? gt`Collapse tasks, ${{ done }} of ${{ total: plan.steps.length }} completed`
-              : gt`Expand tasks, ${{ done }} of ${{ total: plan.steps.length }} completed`
+              ? gt`Collapse to-do, ${{ done }} of ${{ total: plan.steps.length }} completed`
+              : gt`Expand to-do, ${{ done }} of ${{ total: plan.steps.length }} completed`
           }
           onClick={() => setExpanded((value) => !value)}
         >

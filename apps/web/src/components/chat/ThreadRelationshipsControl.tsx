@@ -1,3 +1,4 @@
+import { sideChatTitle } from "@t3tools/client-runtime/contract-labels";
 import { useAtomValue } from "@effect/atom-react";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
@@ -58,7 +59,7 @@ import {
   UnplugIcon,
   MergeIcon,
 } from "lucide-react";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, T, useGT, useMessages, Var, type M } from "gt-react";
 import { useRef, useState, type ComponentProps, type ReactNode } from "react";
 import type { MessageResolver } from "~/i18n/messages";
 
@@ -255,11 +256,14 @@ function relationshipHint(
     : resolve(msg("Open parent thread in this thread"));
 }
 
-function relationshipThreadTitle(input: {
-  readonly title: string;
-  readonly isSubagent: boolean;
-}): string {
-  if (!input.isSubagent) return input.title;
+function relationshipThreadTitle(
+  input: {
+    readonly title: string;
+    readonly isSubagent: boolean;
+  },
+  resolve: M,
+): string {
+  if (!input.isSubagent) return sideChatTitle(input.title, resolve);
   return formatSubagentDisplayTitle(input.title);
 }
 
@@ -339,10 +343,13 @@ function RemoteSubagentRow(props: {
     completedAt: props.agent.completedAt ? DateTime.formatIso(props.agent.completedAt) : null,
   };
   const showElapsed = !failed && deriveSubagentElapsedMs(timing, 0) !== null;
-  const title = relationshipThreadTitle({
-    title: child?.title ?? titles.data?.[childRef.threadId] ?? props.agent.title ?? gt`Subagent`,
-    isSubagent: true,
-  });
+  const title = relationshipThreadTitle(
+    {
+      title: child?.title ?? titles.data?.[childRef.threadId] ?? props.agent.title ?? gt`Subagent`,
+      isSubagent: true,
+    },
+    m,
+  );
   const opener = useLinkedThreadOpener(props.parentRef, remoteChild);
   const trigger = useSideThreadTrigger();
   return (
@@ -431,7 +438,7 @@ function DelegatedFromRow(props: {
     // The read can outlast the user's stay on this thread; a late answer must not pull them back.
     if (router.latestLocation !== location) return;
     if (result._tag === "Failure") {
-      toastManager.add({ type: "error", title: gt`Could not open the parent thread` });
+      toastManager.add({ type: "error", title: gt`Couldn't open the parent thread` });
       return;
     }
     // Deleted and unknown threads are absent from the titles.
@@ -787,7 +794,7 @@ export function ThreadRelationshipsPanel(props: {
     if (result._tag === "Failure") {
       mergeErrorToastId.current = toastManager.add({
         type: "error",
-        title: gt`Could not merge back`,
+        title: gt`Couldn't merge back`,
       });
       return;
     }
@@ -809,7 +816,7 @@ export function ThreadRelationshipsPanel(props: {
     if (result._tag === "Failure") {
       detachErrorToastId.current = toastManager.add({
         type: "error",
-        title: gt`Could not disconnect agent`,
+        title: gt`Couldn't disconnect agent`,
       });
     }
   };
@@ -826,7 +833,7 @@ export function ThreadRelationshipsPanel(props: {
     });
     setStoppingId(null);
     if (result._tag === "Failure") {
-      toastManager.add({ type: "error", title: gt`Could not stop subagent` });
+      toastManager.add({ type: "error", title: gt`Couldn't stop subagent` });
     }
   };
 
@@ -839,7 +846,7 @@ export function ThreadRelationshipsPanel(props: {
     });
     setStoppingId(null);
     if (result._tag === "Failure") {
-      toastManager.add({ type: "error", title: gt`Could not stop workflow` });
+      toastManager.add({ type: "error", title: gt`Couldn't stop workflow` });
     }
   };
 
@@ -890,18 +897,21 @@ export function ThreadRelationshipsPanel(props: {
           ["pending", "running", "waiting"].includes(agent.nativeStatus))) &&
       agent.startedAt &&
       ["pending", "running", "waiting"].includes(agent.status);
-    const threadTitle = relationshipThreadTitle({
-      title:
-        workflowGroup?.workflow.workflowName ??
-        // Fresher than an archived snapshot's copy.
-        (Object.hasOwn(resolvedThreadTitles, threadId)
-          ? resolvedThreadTitles[threadId]
-          : undefined) ??
-        childThread?.title ??
-        agent?.title ??
-        threadId,
-      isSubagent,
-    });
+    const threadTitle = relationshipThreadTitle(
+      {
+        title:
+          workflowGroup?.workflow.workflowName ??
+          // Fresher than an archived snapshot's copy.
+          (Object.hasOwn(resolvedThreadTitles, threadId)
+            ? resolvedThreadTitles[threadId]
+            : undefined) ??
+          childThread?.title ??
+          agent?.title ??
+          threadId,
+        isSubagent,
+      },
+      m,
+    );
     const childSelection = agent?.origin === "app_owned" ? childThread?.modelSelection : undefined;
     const providerInstanceId =
       childSelection?.instanceId ?? agent?.providerInstanceId ?? childThread?.providerInstanceId;
@@ -1061,7 +1071,7 @@ export function ThreadRelationshipsPanel(props: {
               }
               label={
                 latestMergeBackRun === null
-                  ? gt`Complete a run in this fork before merging it back`
+                  ? gt`Finish a turn in this fork before merging it back`
                   : parentTitle
                     ? gt`Merge this thread back into ${{ parentTitle }}`
                     : gt`Merge this thread back into its source`

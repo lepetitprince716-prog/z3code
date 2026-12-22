@@ -1333,8 +1333,8 @@ export class ThemeLibraryStorageError extends Schema.TaggedError<ThemeLibrarySto
 ) {
   override get message(): string {
     return this.operation === "read"
-      ? m(msg`Failed to read the theme library from ${{ storageKey: this.storageKey }}.`)
-      : m(msg`Failed to write the theme library to ${{ storageKey: this.storageKey }}.`);
+      ? m(msg`Couldn't read the theme library from ${{ storageKey: this.storageKey }}.`)
+      : m(msg`Couldn't write the theme library to ${{ storageKey: this.storageKey }}.`);
   }
 }
 

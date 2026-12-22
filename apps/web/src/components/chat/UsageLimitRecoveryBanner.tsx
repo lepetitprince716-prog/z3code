@@ -165,7 +165,7 @@ function RecoveryActions({ runId, resetAt, recovery, snoozedUntil, onChange }: R
     if (action === "snooze" && !snoozed && Date.parse(resetAt) <= Date.now()) {
       toastManager.add({
         type: "error",
-        title: m(msg("Could not snooze thread")),
+        title: m(msg("Couldn't snooze thread")),
         description: m(msg("The reset time has passed. Retry the thread manually.")),
       });
       // The deadline timer can lag after a throttled tab or sleep; disable now.
@@ -184,8 +184,8 @@ function RecoveryActions({ runId, resetAt, recovery, snoozedUntil, onChange }: R
         type: "error",
         title:
           action === "resume"
-            ? m(msg("Could not change auto-resume"))
-            : m(msg("Could not snooze thread")),
+            ? m(msg("Couldn't change auto-resume"))
+            : m(msg("Couldn't snooze thread")),
         description: thrownErrorMessage(cause, m) ?? m(msg("An error occurred.")),
       });
     }
@@ -196,7 +196,7 @@ function RecoveryActions({ runId, resetAt, recovery, snoozedUntil, onChange }: R
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
       <InlineButton touchTarget="padded" disabled={pending} onClick={() => void toggle("resume")}>
         {pending
-          ? gt`Saving...`
+          ? gt`Saving…`
           : scheduled
             ? gt`Cancel auto-resume`
             : resetPassed
@@ -208,7 +208,7 @@ function RecoveryActions({ runId, resetAt, recovery, snoozedUntil, onChange }: R
         disabled={pending || (!snoozed && resetPassed)}
         onClick={() => void toggle("snooze")}
       >
-        {pending ? gt`Saving...` : snoozed ? gt`Wake now` : gt`Snooze until reset`}
+        {pending ? gt`Saving…` : snoozed ? gt`Wake now` : gt`Snooze until reset`}
       </InlineButton>
     </span>
   );

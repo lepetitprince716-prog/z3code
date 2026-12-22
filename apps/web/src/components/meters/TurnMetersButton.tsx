@@ -1,3 +1,4 @@
+import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import {
   type EnvironmentId,
   type RunId,
@@ -13,12 +14,7 @@ import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
 import { InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
-import {
-  formatExactTokens,
-  formatMeterSeconds,
-  formatMeterSpeed,
-  formatTurnDuration,
-} from "./meterFormat";
+import { formatExactTokens, formatMeterSeconds, formatMeterSpeed } from "./meterFormat";
 
 interface MeterRow {
   readonly label: string;
@@ -47,7 +43,7 @@ export function TurnMetersButton({
   const rates = meters && turnMeterRates(meters);
   const reported = meters !== undefined && meters.reportedTurns > 0;
   const duration =
-    durationMs === null ? null : gt`took ${{ duration: formatTurnDuration(durationMs, m) }}`;
+    durationMs === null ? null : gt`took ${{ duration: formatDuration(durationMs, m) }}`;
   const firstToken =
     rates == null || rates.timeToFirstTokenMs === null
       ? null

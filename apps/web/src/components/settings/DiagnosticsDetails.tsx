@@ -172,8 +172,7 @@ function TraceId({ traceId }: { readonly traceId: string }) {
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     target: {
       target: "trace ID",
-      unavailableMessage: msg("Your browser blocked clipboard access."),
-      failureMessage: msg("Failed to copy trace ID to the clipboard."),
+      failureMessage: msg("Couldn't copy trace ID to the clipboard."),
     },
     timeout: 1_200,
   });

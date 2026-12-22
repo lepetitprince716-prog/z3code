@@ -73,7 +73,7 @@ function ThreadServersList(props: ThreadServersPanelProps) {
 
   const open = (server: DiscoveredLocalServer) => {
     openInSystemBrowser(server.url).catch((error: unknown) =>
-      reportFailure(gt`Unable to open in browser`, error),
+      reportFailure(gt`Couldn't open in browser`, error),
     );
   };
 
@@ -86,14 +86,14 @@ function ThreadServersList(props: ThreadServersPanelProps) {
     });
     setStoppingKey(null);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      reportFailure(gt`Could not stop server`, squashAtomCommandFailure(result));
+      reportFailure(gt`Couldn't stop server`, squashAtomCommandFailure(result));
     }
   };
 
   return (
     <ThreadDetailsSection
       headingId="thread-details-servers-heading"
-      title={gt({ context: "thread details section: running dev servers" })`Servers`}
+      title={gt({ context: "thread details section: running dev servers" })`Local servers`}
     >
       <ul className="m-0 list-none p-0">
         {servers.slice(0, visibleCount).map((server, index) => {

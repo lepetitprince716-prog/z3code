@@ -70,7 +70,7 @@ test(
     });
 
     await t3.open(thread);
-    const toggle = screen.getByRole("button", "Toggle terminal drawer");
+    const toggle = screen.getByRole("button", "Toggle terminal");
     const first = screen.getByLabel("Terminal input");
     await browser.evaluate(() => {
       const frame = document.createElement("iframe");
@@ -83,7 +83,7 @@ test(
     });
     const second = browser.frameLocator("#second-viewer");
     const secondInput = second.getByLabel("Terminal input");
-    const secondToggle = second.getByRole("button", "Toggle terminal drawer");
+    const secondToggle = second.getByRole("button", "Toggle terminal");
     await secondToggle.waitFor();
     const showSecond = (show: boolean) =>
       browser.evaluate((visible) => {

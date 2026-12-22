@@ -35,14 +35,14 @@ const ARCHIVE_ACTIONS = [
     action: "unarchive",
     label: msg("Unarchive"),
     threadLabel: ({ title }: { title: string }) => msg`Unarchive ${{ title }}`,
-    failureTitle: msg("Could not unarchive the thread"),
+    failureTitle: msg("Couldn't unarchive the thread"),
     Icon: ArchiveX,
   },
   {
     action: "delete",
     label: msg({ context: "verb, deletes a thread" })`Delete`,
     threadLabel: ({ title }: { title: string }) => msg`Delete ${{ title }}`,
-    failureTitle: msg("Could not delete the thread"),
+    failureTitle: msg("Couldn't delete the thread"),
     Icon: Trash2Icon,
   },
 ] as const;
@@ -332,7 +332,7 @@ export function ArchivedThreadsPanel() {
           {isLoadingArchive ? (
             <SettingsEmpty role="status" title={gt`Loading archived threads`} />
           ) : loadedIds.size === 0 && unloaded.length > 0 ? (
-            <SettingsEmpty title={gt`Could not load archived threads`} />
+            <SettingsEmpty title={gt`Couldn't load archived threads`} />
           ) : loadedIds.size === 0 && offline.length > 0 ? (
             <SettingsEmpty title={gt`No workstation is connected`} />
           ) : (
@@ -374,7 +374,7 @@ export function ArchivedThreadsPanel() {
             <p>{gt`Not connected: ${{ environments: environmentNames(offline) }}`}</p>
           ) : null}
           {unloaded.length > 0 ? (
-            <p>{gt`Could not load archived threads: ${{ environments: environmentNames(unloaded) }}`}</p>
+            <p>{gt`Couldn't load archived threads: ${{ environments: environmentNames(unloaded) }}`}</p>
           ) : null}
         </div>
       ) : null}

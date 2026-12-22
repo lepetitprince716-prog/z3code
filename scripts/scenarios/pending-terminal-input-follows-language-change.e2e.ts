@@ -23,7 +23,7 @@ test(
       return null;
     });
 
-    await screen.getByRole("button", "Toggle terminal drawer").tap();
+    await screen.getByRole("button", "Toggle terminal").tap();
     const input = browser.locator(".z3code-ghostty-input:not([data-workspace-focus-default])");
     await expect(input).toHaveAttribute("aria-label", "Terminal input");
     await browser.evaluate(() => {

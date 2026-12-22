@@ -143,7 +143,7 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
     if (result._tag === "Failure") {
       setError(
         errorDisplayMessage(squashAtomCommandFailure(result), m) ??
-          gt`Could not change the workspace.`,
+          gt`Couldn't change the workspace.`,
       );
       return;
     }

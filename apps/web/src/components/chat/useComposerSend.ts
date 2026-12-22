@@ -646,7 +646,7 @@ export function useComposerSend(input: ComposerSendInput) {
         const error = squashAtomCommandFailure(started);
         setThreadError(
           activeThread.id,
-          error instanceof Error ? error.message : m(msg("Could not start a side chat.")),
+          error instanceof Error ? error.message : m(msg("Couldn't start a side chat.")),
         );
       }
       if (sendsDraft) {
@@ -1498,7 +1498,7 @@ export function useComposerSend(input: ComposerSendInput) {
           toastManager.add(
             stackedThreadToast({
               type: "warning",
-              title: m(msg("Could not open a fresh composer")),
+              title: m(msg("Couldn't open a fresh composer")),
               description: thrownErrorMessage(error, m) ?? undefined,
             }),
           );
@@ -1649,8 +1649,7 @@ export function useComposerSend(input: ComposerSendInput) {
                         failedText,
                         {
                           target: "failed message",
-                          unavailableMessage: msg("Your browser blocked clipboard access."),
-                          failureMessage: msg("Failed to copy failed message to the clipboard."),
+                          failureMessage: msg("Couldn't copy failed message to the clipboard."),
                         },
                         failedFragment
                           ? { [COMPOSER_CONTEXT_CLIPBOARD_MIME]: failedFragment }
@@ -1663,7 +1662,7 @@ export function useComposerSend(input: ComposerSendInput) {
                             title:
                               error instanceof Error
                                 ? error.message
-                                : m(msg("Failed to copy failed message to the clipboard.")),
+                                : m(msg("Couldn't copy failed message to the clipboard.")),
                           }),
                         );
                       });
@@ -1694,7 +1693,7 @@ export function useComposerSend(input: ComposerSendInput) {
         const error = squashAtomCommandFailure(failure);
         setThreadError(
           threadIdForSend,
-          thrownErrorMessage(error, m) ?? m(msg("Failed to send message.")),
+          thrownErrorMessage(error, m) ?? m(msg("Couldn't send message.")),
         );
         if (
           draftId &&
@@ -1706,8 +1705,8 @@ export function useComposerSend(input: ComposerSendInput) {
               title:
                 submissionIntent === "background"
                   ? m(msg("Background task failed"))
-                  : m(msg("Could not start thread")),
-              description: thrownErrorMessage(error, m) ?? m(msg("Failed to send message.")),
+                  : m(msg("Couldn't start thread")),
+              description: thrownErrorMessage(error, m) ?? m(msg("Couldn't send message.")),
               actionProps: {
                 children: m(msg("Open draft")),
                 onClick: () => {

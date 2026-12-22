@@ -120,7 +120,7 @@ export default function PreviewImageContent(props: {
                 })
               }
               onError={() => {
-                const message = gt`Unable to load image.`;
+                const message = gt`Couldn't load image.`;
                 setError(message);
                 props.onError?.(message);
               }}

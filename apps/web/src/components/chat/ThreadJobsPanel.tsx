@@ -177,7 +177,7 @@ export function ThreadJobsPanel(props: ThreadJobsPanelProps) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Could not stop the job`,
+          title: gt`Couldn't stop the job`,
           description: thrownErrorMessage(error, m) ?? String(error),
         }),
       );

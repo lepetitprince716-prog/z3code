@@ -37,7 +37,7 @@ export function useNewProject() {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: m(msg("Could not create the project")),
+            title: m(msg("Couldn't create the project")),
             description: errorMessage(squashAtomCommandFailure(result)),
           }),
         );
@@ -69,7 +69,7 @@ export function useNewProject() {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: m(msg("Failed to open project")),
+          title: m(msg("Couldn't open project")),
           description: m(
             msg`${{ error: errorMessage(error) }} It will appear in the sidebar once this client catches up.`,
           ),
@@ -82,7 +82,7 @@ export function useNewProject() {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: m(msg("Failed to open project")),
+          title: m(msg("Couldn't open project")),
           description: errorMessage(error),
         }),
       );

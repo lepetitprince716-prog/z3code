@@ -176,7 +176,7 @@ function FirstRunRecovery({
   return (
     <StandalonePage>
       <StandalonePageHeader
-        title={settingsReadFailed ? gt`Could not read your settings` : gt`Still connecting`}
+        title={settingsReadFailed ? gt`Couldn't read your settings` : gt`Still connecting`}
         description={
           settingsReadFailed
             ? gt`This browser did not return the settings saved in it.`

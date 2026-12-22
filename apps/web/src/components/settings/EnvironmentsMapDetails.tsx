@@ -620,7 +620,7 @@ function linksNote(node: FleetEnvironmentNode, gt: GT): string | null {
     case "unknown":
       return gt`This app may not read the links ${{ label: node.label }} holds.`;
     case "error":
-      return gt`Could not load the links ${{ label: node.label }} holds: ${{ error: node.outgoingError ?? "" }}`;
+      return gt`Couldn't load the links ${{ label: node.label }} holds: ${{ error: node.outgoingError ?? "" }}`;
     case "loading":
       return gt`Loading linked workstations…`;
     case "loaded":

@@ -1,3 +1,4 @@
+import { POINTER_DRAG_ACCESSIBILITY } from "../lib/pointerDragAccessibility";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { m } from "../i18n/messages";
@@ -1050,7 +1051,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Failed to copy path`,
+          title: gt`Couldn't copy path`,
           description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
         }),
       );
@@ -1059,14 +1060,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const { copyToClipboard: copyBranchToClipboard } = useCopyToClipboard<{ branch: string }>({
     target: {
       target: "branch name",
-      unavailableMessage: msg("Clipboard API is unavailable while copying branch name."),
-      failureMessage: msg("Failed to copy branch name to the clipboard."),
+      failureMessage: msg("Couldn't copy branch name to the clipboard."),
     },
     onError: (error) => {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Failed to copy branch`,
+          title: gt`Couldn't copy branch`,
           description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
         }),
       );
@@ -1077,7 +1077,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Failed to copy thread ID`,
+          title: gt`Couldn't copy thread ID`,
           description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
         }),
       );
@@ -1759,7 +1759,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt`Failed to rename thread`,
+            title: gt`Couldn't rename thread`,
             description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
           }),
         );
@@ -1858,7 +1858,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           toastManager.add(
             stackedThreadToast({
               type: "error",
-              title: gt`Failed to settle thread`,
+              title: gt`Couldn't settle thread`,
               description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
             }),
           );
@@ -1906,7 +1906,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt`Failed to un-settle thread`,
+            title: gt`Couldn't un-settle thread`,
             description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
           }),
         );
@@ -1921,7 +1921,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt`Failed to wake thread`,
+            title: gt`Couldn't wake thread`,
             description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
           }),
         );
@@ -2154,7 +2154,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt`Failed to pin thread`,
+            title: gt`Couldn't pin thread`,
             description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
           }),
         );
@@ -2172,7 +2172,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt`Failed to unpin thread`,
+            title: gt`Couldn't unpin thread`,
             description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
           }),
         );
@@ -2577,7 +2577,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           settlingThreadKeysRef.current.add(activeKey);
           const navigateAfterSettle = planForwardNavigation(activeKey);
           if (navigateAfterSettle) departRouteThread(activeKey);
-          const settled = await run(settleThread(threadRef), gt`Failed to settle thread`).finally(
+          const settled = await run(settleThread(threadRef), gt`Couldn't settle thread`).finally(
             () => settlingThreadKeysRef.current.delete(activeKey),
           );
           if (
@@ -2595,21 +2595,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           return;
         }
         case "move-active":
-          if (plan.unpin && !(await run(unpinThread(threadRef), gt`Failed to unpin thread`)))
-            return;
+          if (plan.unpin && !(await run(unpinThread(threadRef), gt`Couldn't unpin thread`))) return;
           if (
             plan.unsettle &&
-            !(await run(unsettleThread(threadRef), gt`Failed to un-settle thread`))
+            !(await run(unsettleThread(threadRef), gt`Couldn't un-settle thread`))
           )
             return;
-          if (plan.unsnooze && !(await run(unsnoozeThread(threadRef), gt`Failed to wake thread`)))
+          if (plan.unsnooze && !(await run(unsnoozeThread(threadRef), gt`Couldn't wake thread`)))
             return;
           break;
         case "pin":
           if (
             !(await run(
               pinThread(threadRef, plan.orderKey === undefined ? {} : { orderKey: plan.orderKey }),
-              gt`Failed to pin thread`,
+              gt`Couldn't pin thread`,
             ))
           )
             return;
@@ -2630,8 +2629,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               assignment.orderKey,
             ),
             plan.kind === "move-active"
-              ? gt`Failed to reorder active threads`
-              : gt`Failed to reorder pinned threads`,
+              ? gt`Couldn't reorder active threads`
+              : gt`Couldn't reorder pinned threads`,
           ))
         )
           return;
@@ -2646,7 +2645,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               expectedGroup: activeThread.group ?? null,
             },
           }),
-          gt`Failed to update the thread group`,
+          gt`Couldn't update the thread group`,
         );
       }
     })();
@@ -2698,7 +2697,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           toastManager.add(
             stackedThreadToast({
               type: "error",
-              title: gt`Failed to snooze thread`,
+              title: gt`Couldn't snooze thread`,
               description: thrownErrorMessage(outcome.error, m) ?? gt`An error occurred.`,
             }),
           );
@@ -2739,11 +2738,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               ? gt`${plural(
                   { count: failures.length },
                   {
-                    one: part`Failed to snooze ${{ count: failures.length }} thread`,
-                    other: part`Failed to snooze ${{ count: failures.length }} threads`,
+                    one: part`Couldn't snooze ${{ count: failures.length }} thread`,
+                    other: part`Couldn't snooze ${{ count: failures.length }} threads`,
                   },
                 )}`
-              : gt`Failed to snooze threads`,
+              : gt`Couldn't snooze threads`,
           description: thrownErrorMessage(firstError, m) ?? gt`An error occurred.`,
         }),
       );
@@ -2997,7 +2996,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           toastManager.add(
             stackedThreadToast({
               type: "error",
-              title: gt`Failed to archive thread`,
+              title: gt`Couldn't archive thread`,
               description:
                 thrownErrorMessage(squashAtomCommandFailure(failure), m) ?? gt`An error occurred.`,
             }),
@@ -3048,7 +3047,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt`Failed to delete threads`,
+            title: gt`Couldn't delete threads`,
             description: thrownErrorMessage(firstError, m) ?? gt`An error occurred.`,
           }),
         );
@@ -3271,7 +3270,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               toastManager.add(
                 stackedThreadToast({
                   type: "error",
-                  title: gt`Could not create thread`,
+                  title: gt`Couldn't create thread`,
                   description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
                 }),
               );
@@ -3306,7 +3305,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               toastManager.add(
                 stackedThreadToast({
                   type: "error",
-                  title: gt`Could not turn thread into a project`,
+                  title: gt`Couldn't turn thread into a project`,
                   description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
                 }),
               );
@@ -3324,7 +3323,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               toastManager.add(
                 stackedThreadToast({
                   type: "error",
-                  title: gt`Failed to update auto-settle`,
+                  title: gt`Couldn't update auto-settle`,
                   description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
                 }),
               );
@@ -3397,7 +3396,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   type: "error",
                   title: didArchive
                     ? gt`Thread archived, but navigation failed`
-                    : gt`Failed to archive thread`,
+                    : gt`Couldn't archive thread`,
                   description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
                 }),
               );
@@ -3424,7 +3423,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               toastManager.add(
                 stackedThreadToast({
                   type: "error",
-                  title: gt`Failed to delete thread`,
+                  title: gt`Couldn't delete thread`,
                   description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
                 }),
               );
@@ -3636,7 +3635,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   >
                     <ComboboxSearchInput
                       aria-label={gt`Search projects`}
-                      placeholder={gt`Search projects...`}
+                      placeholder={gt`Search projects…`}
                       value={projectScopeMenuState.query}
                       onKeyDown={(event) => {
                         if (
@@ -3811,6 +3810,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             threadSearchResults.length > 0 ? (
               <DndContext
                 sensors={dndSensors}
+                accessibility={POINTER_DRAG_ACCESSIBILITY}
                 autoScroll={false}
                 onDragStart={(event) => {
                   contextDragKeyRef.current = String(event.active.id);
@@ -3924,6 +3924,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           {!isSearchingThreads ? (
             <DndContext
               sensors={dndSensors}
+              accessibility={POINTER_DRAG_ACCESSIBILITY}
               autoScroll={isContextDrag ? false : SIDEBAR_AUTO_SCROLL}
               collisionDetection={dndCollisionDetection}
               modifiers={dndModifiers}
@@ -4380,7 +4381,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         {olderSettledShelf.loading
                           ? gt`Loading`
                           : olderSettledShelf.failed
-                            ? gt`Could not load older threads. Retry`
+                            ? gt`Couldn't load older threads. Retry`
                             : gt`${plural(
                                 {
                                   count: Math.min(

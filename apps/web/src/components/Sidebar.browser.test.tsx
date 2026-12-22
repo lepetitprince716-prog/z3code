@@ -517,7 +517,7 @@ describe("sidebar settled pagination", () => {
         '[data-sidebar-parent="shelf:settled"][data-sidebar-row]:not([data-sidebar-row="settled:more"])',
       ).length;
     const retryButton = screen.getByRole("button", {
-      name: "Could not load older threads. Retry",
+      name: "Couldn't load older threads. Retry",
       exact: true,
     });
     const moreButton = screen.getByRole("button", { name: /^Show \d+ more$/ });

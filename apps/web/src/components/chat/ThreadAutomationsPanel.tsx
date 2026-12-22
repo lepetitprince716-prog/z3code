@@ -51,7 +51,8 @@ function taskScheduleLine(
 ) {
   return (
     <>
-      {scheduleLabel(task.schedule, timestampFormat, timeZone, task.nextRunAt, resolve)}
+      {/* The schedule repeats all year, so it names the zone and not today's offset. */}
+      {scheduleLabel(task.schedule, timestampFormat, timeZone, null, resolve)}
       {task.enabled && task.nextRunAt !== null ? (
         <>
           {" · "}
@@ -123,7 +124,7 @@ export function ThreadAutomationsPanel(props: {
     });
     setBusyTaskId(null);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      reportFailure(gt`Could not update the scheduled task`, squashAtomCommandFailure(result));
+      reportFailure(gt`Couldn't update the scheduled task`, squashAtomCommandFailure(result));
     }
   };
 
@@ -140,7 +141,7 @@ export function ThreadAutomationsPanel(props: {
     });
     setBusyTaskId(null);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      reportFailure(gt`Could not run the scheduled task`, squashAtomCommandFailure(result));
+      reportFailure(gt`Couldn't run the scheduled task`, squashAtomCommandFailure(result));
     }
   };
 
@@ -277,7 +278,7 @@ export function ThreadAutomationsPanel(props: {
       {tasksQuery.error !== null ? (
         <p className="px-2.5 py-1.5 text-xs text-error-foreground">
           <T>
-            Could not load scheduled tasks: <Var>{tasksQuery.error}</Var>
+            Couldn't load scheduled tasks: <Var>{tasksQuery.error}</Var>
           </T>
         </p>
       ) : null}

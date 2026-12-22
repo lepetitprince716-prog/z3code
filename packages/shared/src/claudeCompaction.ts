@@ -14,10 +14,17 @@ export function formatClaudeResumeCompactionQuestion(input: {
 }
 
 const CLAUDE_RESUME_COMPACTION_QUESTION_PATTERN =
-  /^This session is (\d+h \d+m|\d+m) old and uses \d{1,3}(?:,\d{3})* tokens\. Compact it before continuing\?$/u;
+  /^This session is (\d+h \d+m|\d+m) old and uses (\d{1,3}(?:,\d{3})*) tokens\. Compact it before continuing\?$/u;
 
 export function isClaudeResumeCompactionQuestion(question: string): boolean {
   return CLAUDE_RESUME_COMPACTION_QUESTION_PATTERN.test(question);
+}
+
+export function parseClaudeResumeCompactionQuestion(
+  question: string,
+): { readonly age: string; readonly tokens: string } | null {
+  const match = CLAUDE_RESUME_COMPACTION_QUESTION_PATTERN.exec(question);
+  return match?.[1] && match[2] ? { age: match[1], tokens: match[2] } : null;
 }
 
 /**

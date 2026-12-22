@@ -46,7 +46,7 @@ const HISTORY_LOAD_ERROR = "Could not load history.";
 
 const COULD_NOT_LOAD = {
   _tag: "failed",
-  title: msg("Could not load the cited response"),
+  title: msg("Couldn't load the cited response"),
   description: msg(
     "Load earlier turns, then click the citation to try again. Your saved quote is unchanged.",
   ),
@@ -79,7 +79,7 @@ export async function loadCitedHistory(input: {
     if (thread.message === "other") {
       return {
         _tag: "failed",
-        title: msg("The citation does not refer to an assistant response"),
+        title: msg("The citation does not refer to an agent response"),
         description: msg("The selected text is still saved in your citation."),
       };
     }

@@ -64,7 +64,7 @@ export class PrimaryEnvironmentRequestError extends Schema.TaggedError<PrimaryEn
 
   override get message(): string {
     return m(
-      msg`Primary environment request failed during ${{ operation: this.operation }} (HTTP ${{ status: this.status }}).`,
+      msg`Primary workstation request failed during ${{ operation: this.operation }} (HTTP ${{ status: this.status }}).`,
     );
   }
 }
@@ -321,7 +321,7 @@ async function bootstrapServerAuth(urlCredential: string | null): Promise<Server
     return {
       status: "requires-auth",
       auth: currentSession.auth,
-      errorMessage: thrownErrorMessage(error, m) ?? m(msg("Authentication failed.")),
+      errorMessage: thrownErrorMessage(error, m) ?? m(msg("Sign-in failed.")),
     };
   }
 }

@@ -214,7 +214,7 @@ function Diagnostics({ environmentId }: { readonly environmentId: EnvironmentId 
       .map((provider): Problem => ({
         key: `provider:${provider.instanceId}`,
         title: gt`${{ agent: agentName(provider) }} cannot start`,
-        detail: gt`New conversations with it will fail until this is fixed.`,
+        detail: gt`New threads with it will fail until this is fixed.`,
         action: (
           <Button
             size="xs"
@@ -329,8 +329,7 @@ function Verdict({
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     target: {
       target: "diagnostics report",
-      unavailableMessage: msg("Your browser blocked clipboard access."),
-      failureMessage: msg("Failed to copy the report to the clipboard."),
+      failureMessage: msg("Couldn't copy the report to the clipboard."),
     },
   });
   const healthy = problems.length === 0;
@@ -510,8 +509,8 @@ function Numbers({
               : gt`${plural(
                   { count: conversationCount },
                   {
-                    one: part`in ${{ count: conversationCount }} conversation`,
-                    other: part`in ${{ count: conversationCount }} conversations`,
+                    one: part`in ${{ count: conversationCount }} thread`,
+                    other: part`in ${{ count: conversationCount }} threads`,
                   },
                 )}`
           }
@@ -613,7 +612,7 @@ function ProcessList({
                 <p className="flex min-w-0 items-baseline gap-2 text-xs text-muted-foreground">
                   {process.threadId === null ? (
                     <span className="truncate">
-                      <T>Not part of a conversation</T>
+                      <T>Not part of a thread</T>
                     </span>
                   ) : process.command === null ? (
                     <span className="truncate">{process.name}</span>
@@ -695,7 +694,7 @@ function useStopProcess(environmentId: EnvironmentId, onChanged: () => void) {
     const error = squashAtomCommandFailure(result);
     toastManager.add({
       type: "error",
-      title: gt`Could not stop the process`,
+      title: gt`Couldn't stop the process`,
       description: thrownErrorMessage(error, resolveMessage) ?? undefined,
     });
   };
@@ -899,7 +898,7 @@ function OpenLogsButton({ environmentId }: { readonly environmentId: Environment
     const error = squashAtomCommandFailure(result);
     toastManager.add({
       type: "error",
-      title: gt`Could not open the logs folder`,
+      title: gt`Couldn't open the logs folder`,
       description:
         error instanceof Error ? (thrownErrorMessage(error, resolveMessage) ?? error.message) : "",
     });

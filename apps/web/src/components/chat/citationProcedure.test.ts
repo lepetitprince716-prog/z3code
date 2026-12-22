@@ -102,7 +102,7 @@ describe("loadCitedHistory", () => {
     const history = scriptedHistory([{ ...notLoaded, deferredTurnFolds: 3 }]);
     await expect(history.run()).resolves.toMatchObject({
       _tag: "failed",
-      title: "Could not load the cited response",
+      title: "Couldn't load the cited response",
     });
     expect(history.loads).toBe(20);
   });

@@ -1294,7 +1294,7 @@ describe("MessagesTimeline automation prompts", () => {
     await using screen = await renderTimeline([
       message(AUTOMATION_PROMPT, { scheduledTaskId: TASK_ID }),
     ]);
-    const row = screen.button(/^Automation/);
+    const row = screen.button(/^Scheduled task/);
     expect(row.textContent).toContain("Nightly triage");
     expect(row.getAttribute("aria-expanded")).toBe("false");
     expect(screen.text()).not.toContain("close duplicates");
@@ -1302,7 +1302,7 @@ describe("MessagesTimeline automation prompts", () => {
     await click(row);
     expect(screen.text()).toContain("Label every new issue and close duplicates.");
     const link = [...screen.container.querySelectorAll("a")].find(
-      (anchor) => anchor.textContent === "Open automation",
+      (anchor) => anchor.textContent === "Open scheduled task",
     );
     expect(link?.getAttribute("href")).toContain(`taskId=${TASK_ID}`);
     expect(screen.buttons(/copy/i)).not.toHaveLength(0);
@@ -1400,7 +1400,7 @@ describe("MessagesTimeline attachments", () => {
       ],
       { onImageExpand },
     );
-    const preview = screen.getByRole("button", { name: "Preview Assistant image" });
+    const preview = screen.getByRole("button", { name: "Preview Image from the agent" });
     await expect.element(preview).toBeVisible();
     await expect.element(preview).toHaveAttribute("src", stubbedAsset.url);
     expect(screen.text()).not.toContain("(empty response)");

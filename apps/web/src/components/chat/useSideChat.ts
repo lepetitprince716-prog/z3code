@@ -104,7 +104,7 @@ export function useSideChat(input: {
       (isAtomCommandOutcomeUnknown(fork) || isAtomCommandInterrupted(fork));
     if (!outcomeUnknown) unconfirmedForks.write(threadRef, null);
     if (fork._tag === "Failure") {
-      reportFailure(fork, m(msg("Could not start a side chat.")));
+      reportFailure(fork, m(msg("Couldn't start a side chat.")));
       return false;
     }
     // Drops the empty side chat a failed start leaves behind; one that got its message stays.
@@ -135,7 +135,7 @@ export function useSideChat(input: {
         input: { threadId: targetThreadId, runtimeMode, createdAt: new Date().toISOString() },
       });
       if (mode._tag === "Failure") {
-        reportFailure(mode, m(msg("Could not set the side chat's permission mode.")));
+        reportFailure(mode, m(msg("Couldn't set the side chat's permission mode.")));
         discard();
         return false;
       }
@@ -159,7 +159,7 @@ export function useSideChat(input: {
         },
       });
       if (turn._tag === "Failure") {
-        reportFailure(turn, m(msg("Could not send the side chat message.")));
+        reportFailure(turn, m(msg("Couldn't send the side chat message.")));
         discard();
         return false;
       }

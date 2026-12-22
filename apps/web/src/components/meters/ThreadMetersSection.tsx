@@ -121,7 +121,7 @@ export function ThreadMetersSection({
             }} received`}
             tooltip={
               <span className="text-foreground">
-                {gt`Sent and received by this session's live agent processes since they started.`}
+                {gt`Sent and received by this thread's running agent processes since they started.`}
               </span>
             }
           />

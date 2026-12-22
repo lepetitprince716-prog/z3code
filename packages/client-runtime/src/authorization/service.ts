@@ -234,7 +234,7 @@ const makeWithOptions = Effect.fn("RemoteEnvironmentAuthorization.make")(functio
           })
           .pipe(
             Effect.mapError(
-              proofError(msg("Could not create the environment authorization proof.")),
+              proofError(msg("Couldn't create the workstation authorization proof.")),
             ),
           );
         const access = yield* exchangeRemoteDpopAccessToken({
@@ -287,7 +287,7 @@ const makeWithOptions = Effect.fn("RemoteEnvironmentAuthorization.make")(functio
               .createProof(proof)
               .pipe(
                 Effect.mapError(
-                  proofError(msg("Could not create the websocket authorization proof.")),
+                  proofError(msg("Couldn't create the websocket authorization proof.")),
                 ),
               ),
         }).pipe(Effect.provideService(HttpClient.HttpClient, httpClient), Effect.result);

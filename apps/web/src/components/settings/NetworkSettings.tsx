@@ -76,7 +76,7 @@ export function NetworkSettingsPanel() {
                 ? gt`You need permission to view diagnostics.`
                 : error === null
                   ? gt`Loading…`
-                  : gt`Could not read the network use of this workstation`
+                  : gt`Couldn't read the network use of this workstation`
             }
           >
             {error === null ? null : (

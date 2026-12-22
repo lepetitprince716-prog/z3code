@@ -91,8 +91,8 @@ test(
       });
       await t3.open();
       await screen.getByRole("button", "New thread in demo", { exact: true }).first().tap();
-      const details = screen.getByRole("button", "Toggle thread details panel", { exact: true });
-      const repositories = screen.getByRole("button", "Other repositories...", { exact: true });
+      const details = screen.getByRole("button", "Toggle thread details", { exact: true });
+      const repositories = screen.getByRole("button", "Other repositories…", { exact: true });
       if ((await details.getAttribute("aria-pressed")) !== "true") await details.tap();
       await repositories.tap();
       await screen.getByRole("menuitem", "library", { exact: true }).tap();

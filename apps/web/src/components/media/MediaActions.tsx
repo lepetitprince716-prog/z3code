@@ -76,7 +76,7 @@ export function useMediaActions(source: MediaActionSource) {
     (fileSession.error === null && fileSession.data !== null && allowsHostMedia(fileSession.data));
   const assertCanReadMedia = () => {
     if (!canReadHostMedia(hostEnvironmentId)) {
-      throw new Error(m(msg("This connection cannot read host files.")));
+      throw new Error(m(msg("This connection cannot read files on this workstation.")));
     }
   };
   const createAssetUrl = useAtomQueryRunner(assetEnvironment.createUrl, {
@@ -93,12 +93,12 @@ export function useMediaActions(source: MediaActionSource) {
     }
     const { environmentId, resource } = source.asset;
     const connection = readPreparedConnection(environmentId);
-    if (!connection) throw new Error(m(msg("Reconnect to this environment and try again.")));
+    if (!connection) throw new Error(m(msg("Reconnect to this workstation and try again.")));
     const result = await createAssetUrl({ environmentId, input: { resource } });
     if (result._tag === "Failure") throw squashAtomCommandFailure(result);
     assertCanReadMedia();
     const url = resolveAssetUrl(connection.httpBaseUrl, result.value.relativeUrl);
-    if (!url) throw new Error(m(msg("The environment returned an invalid media URL.")));
+    if (!url) throw new Error(m(msg("The workstation returned an invalid media URL.")));
     return url;
   };
   const save = async () => {
@@ -149,7 +149,7 @@ export function MediaActions({
     if (!api || menuOpen.current) return;
     menuOpen.current = true;
     setTooltipOpen(false);
-    let failureTitle = m(msg("Could not open media menu"));
+    let failureTitle = m(msg("Couldn't open media menu"));
     let progressToast: ReturnType<typeof toastManager.add> | undefined;
     const result = await settlePromise(async () => {
       const isImage = source.kind === "image";
@@ -187,25 +187,24 @@ export function MediaActions({
       if (!action) return;
       failureTitle =
         action === "copy-full-path"
-          ? m(msg("Could not copy full path"))
+          ? m(msg("Couldn't copy full path"))
           : action === "copy-relative-path"
-            ? m(msg("Could not copy relative path"))
+            ? m(msg("Couldn't copy relative path"))
             : action === "open-file"
-              ? m(msg("Could not open in file viewer"))
+              ? m(msg("Couldn't open in file viewer"))
               : action === "save"
                 ? isImage
-                  ? m(msg("Could not save image"))
-                  : m(msg("Could not save video"))
+                  ? m(msg("Couldn't save image"))
+                  : m(msg("Couldn't save video"))
                 : action === "copy-image"
-                  ? m(msg("Could not copy image"))
-                  : m(msg("Could not complete media action"));
+                  ? m(msg("Couldn't copy image"))
+                  : m(msg("Couldn't complete media action"));
       if (action === "copy-full-path" || action === "copy-relative-path") {
         const path = action === "copy-full-path" ? reference?.path : reference?.relativePath;
         if (path !== undefined) {
           await writeTextToClipboard(formatFilePathForClipboard(path, reference?.path), {
             target: "file path",
-            unavailableMessage: msg("Clipboard API is unavailable while copying file path."),
-            failureMessage: msg("Failed to copy file path to the clipboard."),
+            failureMessage: msg("Couldn't copy file path to the clipboard."),
           });
         }
       } else if (action === "open-file") {

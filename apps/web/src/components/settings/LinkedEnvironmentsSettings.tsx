@@ -219,7 +219,7 @@ export function LinkedEnvironmentsSettings({
       }
     >
       {links.error ? (
-        <SettingsEmpty title={gt`Could not load the links`} role="alert">
+        <SettingsEmpty title={gt`Couldn't load the links`} role="alert">
           <SettingsFoldedText summary={gt`Details`}>{links.error}</SettingsFoldedText>
         </SettingsEmpty>
       ) : !links.data ? (
@@ -459,7 +459,7 @@ export function LinkEnvironmentDialog({
     if (Result.isSuccess(minted)) return minted.success;
     setMintFailed((failed) => new Set(failed).add(targetId));
     failureToast(
-      gt`Could not link the workstation`,
+      gt`Couldn't link the workstation`,
       linkRequestFailureMessage(minted.failure, resolveMessage),
     );
     return null;
@@ -532,13 +532,13 @@ export function LinkEnvironmentDialog({
       });
       if (back?.kind === "failed") {
         failureToast(
-          gt`Could not link ${{ target: names.target }} back to ${{ source: names.source }}`,
+          gt`Couldn't link ${{ target: names.target }} back to ${{ source: names.source }}`,
           back.detail ?? linkBatchFailureLabel(back.failure, m),
         );
       }
       handleOpenChange(false);
     } else if (!isAtomCommandInterrupted(result)) {
-      linkFailureToast(gt`Could not link the workstation`, squashAtomCommandFailure(result));
+      linkFailureToast(gt`Couldn't link the workstation`, squashAtomCommandFailure(result));
     }
   };
   return (
@@ -564,7 +564,8 @@ export function LinkEnvironmentDialog({
           <DialogDescription>
             <T>
               Agents here can then launch, message and wait on threads there. It appears under
-              Authorized clients in that workstation's Sharing & access, where it can be revoked.
+              Authorized devices in that workstation&apos;s Sharing &amp; access, where it can be
+              revoked.
             </T>
           </DialogDescription>
         </DialogHeader>
@@ -616,8 +617,8 @@ export function LinkEnvironmentDialog({
                 {machine !== null ? (
                   <span className="block text-xs text-muted-foreground">
                     <T>
-                      This app has no address for <Var>{machine.label}</Var> that another machine
-                      can reach. Enter its HTTP or HTTPS address.
+                      This app has no address for <Var>{machine.label}</Var> that another
+                      workstation can reach. Enter its HTTP or HTTPS address.
                     </T>
                   </span>
                 ) : null}
@@ -655,8 +656,8 @@ export function LinkEnvironmentDialog({
                 {machine !== null ? (
                   <span className="block text-xs text-muted-foreground">
                     <T>
-                      Create a link on <Var>{machine.label}</Var>: Settings → Sharing & access →
-                      Authorized clients → Create link, then paste its code here.
+                      Create a link on <Var>{machine.label}</Var>: Settings → Sharing &amp; access →
+                      Create link, then paste its code here.
                     </T>
                   </span>
                 ) : null}
@@ -729,7 +730,7 @@ export function useForgetPeerLink(environmentId: EnvironmentId, link: PeerLinkSu
   const [busy, setBusy] = useState(false);
   const forget = async () => {
     const confirmed = await (requestConfirmDialog(
-      gt`Forget ${{ label: link.label }}? Agents here stop working there, and their session on ${{ label: link.label }} ends too if it answers.`,
+      gt`Forget ${{ label: link.label }}? Agents here stop working there, and their sign-in to ${{ label: link.label }} ends too if it answers.`,
       { variant: "destructive" },
     ) ?? Promise.resolve(false));
     if (!confirmed) return;
@@ -741,11 +742,11 @@ export function useForgetPeerLink(environmentId: EnvironmentId, link: PeerLinkSu
         toastManager.add({
           type: "warning",
           title: gt`${{ label: link.label }} did not answer`,
-          description: gt`Revoke "z3code · …" in ${{ label: link.label }}'s Sharing & access to end the session there too.`,
+          description: gt`Revoke "z3code · …" in ${{ label: link.label }}'s Sharing & access to end its access there too.`,
         });
       }
     } else if (!isAtomCommandInterrupted(result)) {
-      failureToast(gt`Could not forget the link`, String(squashAtomCommandFailure(result)));
+      failureToast(gt`Couldn't forget the link`, String(squashAtomCommandFailure(result)));
     }
   };
   return { busy, forget };

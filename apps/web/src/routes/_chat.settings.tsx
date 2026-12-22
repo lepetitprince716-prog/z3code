@@ -83,7 +83,7 @@ function SettingsScopeBoundary({ pathname, children }: { pathname: string; child
         : "all";
     return (
       <SettingsScopeNotice target={target} targetId={hash}>
-        {gt`${{ title: m(searchTarget.title) }} is not available for the selected target. Choose its owning scope to continue.`}
+        {gt`${{ title: m(searchTarget.title) }} can't be changed here. Choose where it applies to continue.`}
       </SettingsScopeNotice>
     );
   }

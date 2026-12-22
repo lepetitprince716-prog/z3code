@@ -65,7 +65,7 @@ export function ThreadChipHoverCard(props: {
       ) : null}
       {props.unreadable ? (
         <ThreadHoverCardLine wraps icon={<CircleAlertIcon aria-hidden />}>
-          {gt`On another machine, so this machine's agent can't read it. Remove it or switch back to send.`}
+          {gt`On another workstation, so this workstation's agent can't read it. Remove it or switch back to send.`}
         </ThreadHoverCardLine>
       ) : null}
     </ThreadHoverCard>

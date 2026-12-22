@@ -41,6 +41,6 @@ export function threadChipCopyTarget(
     },
     clipboardTarget: "thread",
     successTitle: resolve(msg("Thread copied")),
-    failureTitle: resolve(msg("Failed to copy thread")),
+    failureTitle: resolve(msg("Couldn't copy thread")),
   };
 }

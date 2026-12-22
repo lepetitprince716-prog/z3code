@@ -566,7 +566,7 @@ describe("authenticated environment HTTP requests", () => {
 
       expect(error).toMatchObject({
         _tag: "RemoteEnvironmentAuthFetchError",
-        message: "The environment rejected the renewed session authorization.",
+        message: "The workstation rejected the renewed sign-in.",
       });
       expect(harness.calls).toHaveLength(2);
       const rejectedLookup = AsyncResult.failure<AuthSessionState, typeof error>(Cause.fail(error));
@@ -617,7 +617,7 @@ describe("authenticated environment HTTP requests", () => {
 
       expect(error).toMatchObject({
         _tag: "RemoteEnvironmentAuthFetchError",
-        message: "Could not authorize the environment request.",
+        message: "Couldn't authorize the workstation request.",
         cause: failure,
       });
       expect(harness.calls).toEqual([]);

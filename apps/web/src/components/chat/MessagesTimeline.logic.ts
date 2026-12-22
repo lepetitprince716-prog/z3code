@@ -21,7 +21,7 @@ import {
   IDLE_COMPACTING_LABELS,
   IDLE_COMPACTION_TITLES,
 } from "@t3tools/client-runtime/user-message";
-import { formatTurnDuration } from "../meters/meterFormat";
+import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import type { TimelineRunInput } from "./timelineRowContext";
 import { renderCodexDirectivesForCopy } from "~/markdown/markdownText";
 import {
@@ -1404,7 +1404,7 @@ function deriveTurnFolds(input: {
             maxIsoTimestamp(terminalEntry?.message.updatedAt ?? null, lastEntryEnd) ?? lastEntryEnd,
           );
     const { resolve } = input;
-    const duration = elapsedMs !== null ? formatTurnDuration(elapsedMs, resolve) : null;
+    const duration = elapsedMs !== null ? formatDuration(elapsedMs, resolve) : null;
     const label = isStoppedTurn
       ? duration
         ? resolve(msg`You stopped after ${{ duration }}`)
@@ -1446,7 +1446,7 @@ function deriveTurnFolds(input: {
         entryIds: new Set(entries.map((entry) => entry.id)),
         label:
           segmentMs !== null
-            ? resolve(msg`Continued for ${{ duration: formatTurnDuration(segmentMs, resolve) }}`)
+            ? resolve(msg`Continued for ${{ duration: formatDuration(segmentMs, resolve) }}`)
             : resolve(msg("Continued")),
       });
     }

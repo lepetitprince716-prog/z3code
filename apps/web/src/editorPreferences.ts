@@ -32,7 +32,7 @@ export class PreferredEditorEnvironmentRequiredError extends Schema.TaggedError<
 ) {
   override get message(): string {
     return m(
-      msg`Cannot open ${{ targetPath: this.targetPath }} because no environment is selected.`,
+      msg`Cannot open ${{ targetPath: this.targetPath }} because no workstation is selected.`,
     );
   }
 }
@@ -47,7 +47,7 @@ export class PreferredEditorUnavailableError extends Schema.TaggedError<Preferre
 ) {
   override get message(): string {
     return m(
-      msg`No available editor can open ${{ targetPath: this.targetPath }} in environment ${{ environmentId: this.environmentId }}.`,
+      msg`No available editor can open ${{ targetPath: this.targetPath }} on workstation ${{ environmentId: this.environmentId }}.`,
     );
   }
 }
@@ -118,7 +118,7 @@ export function useOpenInPreferredEditor(
         Cause.fail(
           new EnvironmentAuthorizationError({
             requiredScope: AuthOrchestrationOperateScope,
-            message: m(msg("This connection cannot open an editor on this environment.")),
+            message: m(msg("This connection cannot open an editor on this workstation.")),
           }),
         ),
       );

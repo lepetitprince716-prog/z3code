@@ -60,7 +60,7 @@ export function ThreadProcessesSection({
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result)) {
         toastManager.add(
-          stackedThreadToast({ type: "error", title: gt`Could not stop the process` }),
+          stackedThreadToast({ type: "error", title: gt`Couldn't stop the process` }),
         );
       }
     } else if (!result.value) {

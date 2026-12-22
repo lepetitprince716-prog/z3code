@@ -169,7 +169,7 @@ function SidebarTasksItem({ onOpen }: { onOpen: () => void }) {
           ) : null}
         </span>
       }
-      label={gt`Tasks`}
+      label={gt`To-do`}
       onClick={() => {
         onOpen();
         openTasksDialog(target);

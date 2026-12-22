@@ -40,7 +40,7 @@ export function ThemeEditorHost() {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: m(msg("Could not save your theme")),
+            title: m(msg("Couldn't save your theme")),
             description: m(msg("Browser storage is unavailable, so the change was not kept.")),
           }),
         );
@@ -62,7 +62,7 @@ export function ThemeEditorHost() {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: m(msg("Could not save your theme")),
+          title: m(msg("Couldn't save your theme")),
           description: m(msg("Browser storage is unavailable, so the change was not kept.")),
         }),
       );

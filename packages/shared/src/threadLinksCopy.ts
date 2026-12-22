@@ -18,7 +18,7 @@ export function unknownThreadLinkLabel(
 ): string {
   return link.environmentId === null || link.environmentId === messageEnvironmentId
     ? resolve(msg("Thread no longer available"))
-    : resolve(msg("Thread on another machine"));
+    : resolve(msg("Thread on another workstation"));
 }
 
 /**

@@ -257,7 +257,7 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
     if (sendResult._tag === "Failure") {
       const error = squashAtomCommandFailure(sendResult);
       failedSelections.push(...selections);
-      setThreadError(threadId, thrownErrorMessage(error, m) ?? m(msg("Failed to send messages.")));
+      setThreadError(threadId, thrownErrorMessage(error, m) ?? m(msg("Couldn't send messages.")));
     }
     const restoreFailedDraft = () => {
       appAtomRegistry.set(fanoutSelectionsAtom, failedSelections);

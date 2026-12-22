@@ -17,8 +17,7 @@ export async function copyThreadReference(target: ThreadReferenceCopyTarget): Pr
       target.value,
       {
         target: target.clipboardTarget,
-        unavailableMessage: msg("Clipboard API is unavailable while copying thread."),
-        failureMessage: msg("Failed to copy thread to the clipboard."),
+        failureMessage: msg("Couldn't copy thread to the clipboard."),
       },
       fragment ? { [COMPOSER_CONTEXT_CLIPBOARD_MIME]: fragment } : undefined,
     );

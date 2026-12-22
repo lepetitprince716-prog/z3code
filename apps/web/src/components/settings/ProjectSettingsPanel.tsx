@@ -111,7 +111,7 @@ function CheckoutGroupingSelect({ member }: { member: SidebarProjectGroupMember 
           toastManager.add(
             stackedThreadToast({
               type: "error",
-              title: gt`Could not save grouping rule`,
+              title: gt`Couldn't save grouping rule`,
               description:
                 error instanceof Error
                   ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
@@ -297,7 +297,7 @@ function ProjectDetail({
       return;
     }
     if (!projectGroupTitleNeedsUpdate(group.memberProjects, title, wasEdited)) return;
-    await updateAllMembers({ title }, gt`Failed to rename project`);
+    await updateAllMembers({ title }, gt`Couldn't rename project`);
   };
 
   const [faviconPickerOpen, setFaviconPickerOpen] = useComposerMenuState(!canEditGroup);
@@ -308,7 +308,7 @@ function ProjectDetail({
     if (savingFaviconRef.current) return;
     savingFaviconRef.current = true;
     setIsSavingFavicon(true);
-    await updateAllMembers(input, gt`Failed to update project icon`);
+    await updateAllMembers(input, gt`Couldn't update project icon`);
     for (const member of group.memberProjects) {
       const update = typeof input === "function" ? input(member) : input;
       if (update.faviconPath === undefined || update.projectIcon) continue;
@@ -337,7 +337,7 @@ function ProjectDetail({
   const leave = useLeaveSettingsDetail(showList);
 
   const removeMembers = async (members: ReadonlyArray<SidebarProjectGroupMember>) => {
-    if (checkProjectAccess(members, gt`Failed to remove project`)) return;
+    if (checkProjectAccess(members, gt`Couldn't remove project`)) return;
     const api = readLocalApi();
     if (!api) return;
 
@@ -356,7 +356,7 @@ function ProjectDetail({
       api.dialogs.confirm(confirmationMessage, { variant: "destructive" }),
     );
     if (confirmed._tag === "Failure" || !confirmed.value) return;
-    if (checkProjectAccess(members, gt`Failed to remove project`)) return;
+    if (checkProjectAccess(members, gt`Couldn't remove project`)) return;
 
     const draftStore = useComposerDraftStore.getState();
     const remainingMember = allMembers.find(
@@ -367,7 +367,7 @@ function ProjectDetail({
         ),
     );
     for (const member of members) {
-      if (checkProjectAccess([member], gt`Failed to remove project`)) return;
+      if (checkProjectAccess([member], gt`Couldn't remove project`)) return;
       const memberThreads = projectThreads.filter(
         (thread) => thread.environmentId === member.environmentId && thread.projectId === member.id,
       );
@@ -382,7 +382,7 @@ function ProjectDetail({
         () => undefined,
       );
       if (result._tag === "Failure") {
-        reportProjectFailure(gt`Failed to remove "${{ title: member.title }}"`, result);
+        reportProjectFailure(gt`Couldn't remove "${{ title: member.title }}"`, result);
         return;
       }
       const projectRef = scopeProjectRef(member.environmentId, member.id);
@@ -541,7 +541,7 @@ function ProjectDetail({
                   onClick={() =>
                     void updateAllMembers(
                       { title: SCRATCH_PROJECT_TITLE },
-                      gt`Failed to rename project`,
+                      gt`Couldn't rename project`,
                     )
                   }
                 />
@@ -619,7 +619,7 @@ function ProjectDetail({
                     onCheckedChange={(checked) =>
                       void organize(
                         { pinned: Boolean(checked) },
-                        checked ? gt`Failed to pin project` : gt`Failed to unpin project`,
+                        checked ? gt`Couldn't pin project` : gt`Couldn't unpin project`,
                       )
                     }
                     aria-label={gt`Pin project`}
@@ -638,8 +638,8 @@ function ProjectDetail({
                       void organize(
                         { archived: !group.archived },
                         group.archived
-                          ? gt`Failed to unarchive project`
-                          : gt`Failed to archive project`,
+                          ? gt`Couldn't unarchive project`
+                          : gt`Couldn't archive project`,
                       )
                     }
                   >

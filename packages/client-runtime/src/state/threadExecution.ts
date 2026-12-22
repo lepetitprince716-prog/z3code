@@ -434,8 +434,8 @@ const SUBAGENT_STATUS_LABELS: Record<OrchestrationV2ExecutionNode["status"], str
   completed: msg("Completed"),
   interrupted: msg("Interrupted"),
   failed: msg("Failed"),
-  cancelled: msg("Cancelled"),
-  rolled_back: msg("Cancelled"),
+  cancelled: msg("Canceled"),
+  rolled_back: msg("Canceled"),
 };
 
 export function formatProviderSubagentStatus(

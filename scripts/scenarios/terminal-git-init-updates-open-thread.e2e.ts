@@ -24,7 +24,7 @@ test(
       t3.trackProject(projectId);
       await t3.open();
       await screen.getByRole("button", "New thread in demo", { exact: true }).first().tap();
-      const details = screen.getByRole("button", "Toggle thread details panel", { exact: true });
+      const details = screen.getByRole("button", "Toggle thread details", { exact: true });
       if ((await details.getAttribute("aria-pressed")) !== "true") await details.tap();
       // A folder that is not a repository runs threads in place, so it offers no workspace choice.
       const workspacePicker = browser

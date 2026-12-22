@@ -60,8 +60,7 @@ export function DatabaseStorageNotice({
   const { copyToClipboard } = useCopyToClipboard({
     target: {
       target: "command",
-      unavailableMessage: msg("Your browser blocked clipboard access."),
-      failureMessage: msg("Failed to copy command to the clipboard."),
+      failureMessage: msg("Couldn't copy command to the clipboard."),
     },
   });
   const visible = recommendations
@@ -165,7 +164,7 @@ function ReclaimRow({
     const error = squashAtomCommandFailure(result);
     toastManager.add({
       type: "error",
-      title: gt`Could not reclaim space on ${{ environment: label }}`,
+      title: gt`Couldn't reclaim space on ${{ environment: label }}`,
       description:
         error instanceof Error
           ? (thrownErrorMessage(error, m) ?? error.message)

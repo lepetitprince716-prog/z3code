@@ -158,8 +158,7 @@ function CopyErrorButton({ text }: { text: string }) {
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     target: {
       target: "error-message",
-      unavailableMessage: msg("Your browser blocked clipboard access."),
-      failureMessage: msg("Failed to copy error-message to the clipboard."),
+      failureMessage: msg("Couldn't copy error message to the clipboard."),
     },
   });
   const gt = useGT();

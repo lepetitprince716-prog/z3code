@@ -43,7 +43,7 @@ function reportScriptFailure(result: AtomCommandResult<unknown, unknown>) {
     const error = squashAtomCommandFailure(result);
     toastManager.add({
       type: "error",
-      title: m(msg("Failed to save project actions")),
+      title: m(msg("Couldn't save project scripts")),
       description:
         error instanceof Error
           ? (thrownErrorMessage(error, m) ?? error.message)
@@ -81,10 +81,10 @@ export function useProjectScriptSettings(
     onSettingsSaved?: () => void,
   ): Promise<AtomCommandResult<void, unknown>> {
     if (savingRef.current || targets.length === 0) {
-      const message = m(msg("No available workstation, or another action change is saving."));
+      const message = m(msg("No available workstation, or another script change is saving."));
       toastManager.add({
         type: "error",
-        title: m(msg("Actions not saved")),
+        title: m(msg("Scripts not saved")),
         description: message,
       });
       return AsyncResult.failure(Cause.fail(new Error(message)));

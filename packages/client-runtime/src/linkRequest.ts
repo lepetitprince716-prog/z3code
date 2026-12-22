@@ -62,7 +62,7 @@ export const linkDestination = (address: string): string => originOf(address) ??
 export const linkRequestTargetName = (
   item: { readonly url?: string | undefined },
   resolve: M = mFallback,
-): string => (item.url === undefined ? resolve(msg("a machine")) : linkDestination(item.url));
+): string => (item.url === undefined ? resolve(msg("a workstation")) : linkDestination(item.url));
 
 /** A machine the user could link a thread's environment to. */
 export interface LinkableMachine {
@@ -136,5 +136,5 @@ export function linkRequestFailureMessage(failure: unknown, resolve: M = mFallba
   ) {
     return errorDisplayMessage(failure, resolve) ?? failure.message;
   }
-  return resolve(msg("Could not answer the request. Try again."));
+  return resolve(msg("Couldn't answer the request. Try again."));
 }

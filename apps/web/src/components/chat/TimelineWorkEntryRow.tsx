@@ -681,7 +681,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               }}
               onKeyDown={stopRowToggle}
             >
-              <T>Open chat</T>
+              <T>Open thread</T>
             </InlineButton>
           ) : null}
           {notifiedSubagentThreadId ? (

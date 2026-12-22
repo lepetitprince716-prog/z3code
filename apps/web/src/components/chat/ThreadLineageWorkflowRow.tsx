@@ -87,7 +87,7 @@ function WorkflowMemberRow({
           render={
             <ThreadDetailsControl
               part="row"
-              aria-label={gt`Open ${{ title: member.title }} chat`}
+              aria-label={gt`Open ${{ title: member.title }} thread`}
               disabled={!canOpen}
               {...(canOpen ? trigger((intent) => onOpen(threadId, intent)) : {})}
             />

@@ -10,7 +10,7 @@ import {
   paceRemainingPercent,
   remainingPercent,
 } from "@t3tools/shared/usageLimits";
-import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
+import { formatDuration, limitWindowLabel } from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
 import { msg, useGT, useLocale, useMessages } from "gt-react";
 import { useId, type ReactNode } from "react";
@@ -152,6 +152,7 @@ function LimitRow({
   const gt = useGT();
   const m = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
+  const label = limitWindowLabel(window, m);
   const left = remainingPercent(window);
   const pace = paceOf(window, now);
   const timeLeft = paceRemainingPercent(window, now);
@@ -166,7 +167,7 @@ function LimitRow({
   ].filter((detail) => detail !== null);
   return (
     <UsageRow
-      label={window.label}
+      label={label}
       fill={left}
       tone={limitTone(left)}
       tick={timeLeft}
@@ -176,9 +177,7 @@ function LimitRow({
       opensUsage
       tooltip={
         <>
-          <span className="text-foreground">
-            {gt`${{ label: window.label }}: ${{ left }}% left`}
-          </span>
+          <span className="text-foreground">{gt`${{ label }}: ${{ left }}% left`}</span>
           {details.map((detail) => (
             <span key={detail} className="text-muted-foreground">
               {detail}

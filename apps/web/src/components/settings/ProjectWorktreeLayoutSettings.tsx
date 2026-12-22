@@ -68,9 +68,9 @@ function CheckoutWorktreeLayout({
   // A failed first read is not a project without commands.
   if (query.data === null && query.error !== null) {
     return (
-      <SettingsSection id="project-worktree-layout" title={gt`Worktree layout`}>
+      <SettingsSection id="project-worktree-layout" title={gt`Worktree commands`}>
         <SettingsRow
-          title={gt`Could not load the worktree layout commands`}
+          title={gt`Couldn't load the worktree commands`}
           description={query.error}
           control={
             <Button size="sm" variant="outline" onClick={query.refresh}>
@@ -99,7 +99,7 @@ function CheckoutWorktreeLayout({
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: approved ? gt`Could not approve the command` : gt`Could not revoke the approval`,
+        title: approved ? gt`Couldn't approve the command` : gt`Couldn't revoke the approval`,
         ...(error instanceof Error ? { description: error.message } : {}),
       });
     }
@@ -109,7 +109,7 @@ function CheckoutWorktreeLayout({
   return (
     <SettingsSection
       id="project-worktree-layout"
-      title={gt`Worktree layout`}
+      title={gt`Worktree commands`}
       description={
         <>
           <T>

@@ -429,7 +429,7 @@ export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props
   const missingFileAccess =
     assetUrl._tag === "Failure" && assetUrl.reason === "missing-file-access";
   const unavailableDetail = missingFileAccess
-    ? gt`This connection cannot read host files. Pair again with a new link to view it.`
+    ? gt`This connection cannot read files on this workstation. Pair again with a new link to view it.`
     : undefined;
   const src = assetUrl._tag === "Success" ? assetUrl.url + (props.srcFragment ?? "") : null;
   const knownSize = assetUrl._tag === "Success" ? assetUrl.imageDimensions : undefined;

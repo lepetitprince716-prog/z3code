@@ -811,11 +811,10 @@ function TerminalSessionViewport({
         try {
           await writeTextToClipboard(text, {
             target: "terminal selection",
-            unavailableMessage: msg("Your browser blocked clipboard access."),
-            failureMessage: msg("Could not copy the selected terminal text."),
+            failureMessage: msg("Couldn't copy the selected terminal text."),
           });
         } catch (error) {
-          reportIfCurrent(requestId, error, m(msg("Unable to copy terminal selection")));
+          reportIfCurrent(requestId, error, m(msg("Couldn't copy terminal selection")));
         }
         focusIfCurrent(requestId);
       };
@@ -830,13 +829,12 @@ function TerminalSessionViewport({
             () =>
               readTextFromClipboard({
                 target: "terminal input",
-                unavailableMessage: msg("Your browser blocked clipboard access."),
-                failureMessage: msg("Could not read the clipboard."),
+                failureMessage: msg("Couldn't read the clipboard."),
               }),
             () => requestId === selectionActionRequestIdRef.current,
           );
         } catch (error) {
-          reportIfCurrent(requestId, error, m(msg("Could not read the clipboard.")));
+          reportIfCurrent(requestId, error, m(msg("Couldn't read the clipboard.")));
           return;
         }
         focusIfCurrent(requestId);
@@ -861,7 +859,7 @@ function TerminalSessionViewport({
             contextMenuSourceOf(event),
           );
         } catch (error) {
-          reportIfCurrent(requestId, error, m(msg("Unable to open the terminal context menu")));
+          reportIfCurrent(requestId, error, m(msg("Couldn't open the terminal context menu")));
           focusIfCurrent(requestId);
           return;
         }
@@ -1014,7 +1012,7 @@ function TerminalSessionViewport({
             const error = squashAtomCommandFailure(result);
             if (isTerminalProcessChanged(error)) return true;
             if (!isAtomCommandInterrupted(result)) {
-              report(thrownErrorMessage(error, m) ?? m(msg("Failed to close interrupted paste")));
+              report(thrownErrorMessage(error, m) ?? m(msg("Couldn't close interrupted paste")));
             }
             return false;
           },
@@ -1048,7 +1046,7 @@ function TerminalSessionViewport({
         if (navigationData !== null) {
           event.preventDefault();
           event.stopPropagation();
-          void sendTerminalInput(navigationData, m(msg("Failed to move cursor")));
+          void sendTerminalInput(navigationData, m(msg("Couldn't move cursor")));
           return false;
         }
 
@@ -1056,14 +1054,14 @@ function TerminalSessionViewport({
         if (deleteData !== null) {
           event.preventDefault();
           event.stopPropagation();
-          void sendTerminalInput(deleteData, m(msg("Failed to delete terminal input")));
+          void sendTerminalInput(deleteData, m(msg("Couldn't delete terminal input")));
           return false;
         }
 
         if (!isTerminalClearShortcut(event)) return true;
         event.preventDefault();
         event.stopPropagation();
-        void sendTerminalInput("\u000c", m(msg("Failed to clear terminal")));
+        void sendTerminalInput("\u000c", m(msg("Couldn't clear terminal")));
         return false;
       }
 
@@ -1086,7 +1084,7 @@ function TerminalSessionViewport({
           void openLinkInSystemBrowser(text).catch((error: unknown) => {
             writeSystemMessage(
               latestTerminal,
-              thrownErrorMessage(error, m) ?? m(msg("Unable to open link")),
+              thrownErrorMessage(error, m) ?? m(msg("Couldn't open link")),
             );
           });
           return;
@@ -1100,7 +1098,7 @@ function TerminalSessionViewport({
           const error = squashAtomCommandFailure(result);
           writeSystemMessage(
             latestTerminal,
-            thrownErrorMessage(error, m) ?? m(msg("Unable to open path")),
+            thrownErrorMessage(error, m) ?? m(msg("Couldn't open path")),
           );
         })();
       }
@@ -1156,8 +1154,7 @@ function TerminalSessionViewport({
         setupTerminal?.dispose();
         setupTerminal = null;
         if (cancelled) return;
-        const message =
-          thrownErrorMessage(error, m) ?? m(msg("Unable to initialize libghostty-vt"));
+        const message = thrownErrorMessage(error, m) ?? m(msg("Couldn't start the terminal"));
         mount.textContent = m(msg`${{ message }}. Close and reopen the terminal to retry.`);
       });
 

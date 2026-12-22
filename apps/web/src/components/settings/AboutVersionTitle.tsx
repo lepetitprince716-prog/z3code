@@ -11,14 +11,13 @@ export function AboutVersionTitle() {
   const { copyToClipboard } = useCopyToClipboard<void>({
     target: {
       target: "version",
-      unavailableMessage: msg("Your browser blocked clipboard access."),
-      failureMessage: msg("Failed to copy version to the clipboard."),
+      failureMessage: msg("Couldn't copy version to the clipboard."),
     },
     onError: (error) => {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Could not copy version`,
+          title: gt`Couldn't copy version`,
           description: error.message,
         }),
       );

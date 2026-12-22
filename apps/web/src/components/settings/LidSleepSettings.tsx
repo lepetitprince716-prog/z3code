@@ -56,7 +56,7 @@ function LidSleepRow({ environmentId }: { environmentId: EnvironmentId }) {
         changing ? (
           <T>Approve the change in macOS…</T>
         ) : state?.enabled == null && !query.isPending ? (
-          <T>Could not read the Mac's sleep setting.</T>
+          <T>Couldn&apos;t read the Mac&apos;s sleep setting.</T>
         ) : state?.canChange === false ? (
           <T>Open z3code on this Mac to change it.</T>
         ) : (

@@ -50,7 +50,7 @@ export function WorkstationCard({
     blocked: gt`Blocked`,
     returned: gt`Returned`,
     declined: gt`Declined`,
-    cancelled: gt`Cancelled`,
+    cancelled: gt`Canceled`,
   } satisfies Record<HandoffUpdate["status"], string>;
   const latest = updates.at(-1);
   const editable = direction === "draft" && local && allowed;

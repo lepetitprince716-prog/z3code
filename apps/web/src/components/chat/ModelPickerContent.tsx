@@ -935,7 +935,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           <div className="flex min-w-0 flex-1 flex-col">
             <ComboboxSearchInput
               ref={searchInputRef}
-              placeholder={gt`Search models...`}
+              placeholder={gt`Search models…`}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onKeyDown={(e) => {

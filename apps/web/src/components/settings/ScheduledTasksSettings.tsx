@@ -576,7 +576,7 @@ function ScheduledTaskEnvironmentList({
           ) : loaded.length > 0 ? (
             <NoScheduledTasks filtered={loaded.some((state) => state.hasTasksElsewhere)} />
           ) : failed.length > 0 ? (
-            <SettingsEmpty title={gt`Could not load scheduled tasks`} />
+            <SettingsEmpty title={gt`Couldn't load scheduled tasks`} />
           ) : (
             <SettingsEmpty title={gt`No workstation is connected`} />
           )}
@@ -590,7 +590,7 @@ function ScheduledTaskEnvironmentList({
           ) : null}
           {failed.length > 0 ? (
             <SettingsFoldedText
-              summary={gt`Could not load scheduled tasks: ${{ environments: names(failed) }}`}
+              summary={gt`Couldn't load scheduled tasks: ${{ environments: names(failed) }}`}
             >
               {failed.map((state) => state.error).join("\n")}
             </SettingsFoldedText>
@@ -660,7 +660,7 @@ function ScheduledTaskEnvironmentSection({
           title={gt`Reconnect ${{ label: environment.label }} to see its scheduled tasks`}
         />
       ) : tasksQuery.error ? (
-        <SettingsEmpty title={gt`Could not load scheduled tasks`}>
+        <SettingsEmpty title={gt`Couldn't load scheduled tasks`}>
           <SettingsFoldedText summary={gt`Details`}>{tasksQuery.error}</SettingsFoldedText>
         </SettingsEmpty>
       ) : !tasks ? (
@@ -757,7 +757,7 @@ function ScheduledTaskRow({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Could not update scheduled task`,
+          title: gt`Couldn't update scheduled task`,
           description: failureText(squashAtomCommandFailure(result)),
         }),
       );
@@ -1098,8 +1098,7 @@ function WebhookEndpointField({
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     target: {
       target: "webhook URL",
-      unavailableMessage: msg("Your browser blocked clipboard access."),
-      failureMessage: msg("Failed to copy webhook URL to the clipboard."),
+      failureMessage: msg("Couldn't copy webhook URL to the clipboard."),
     },
   });
   const rotate = useAtomCommand(serverEnvironment.rotateScheduledTaskWebhookToken, {
@@ -1131,7 +1130,7 @@ function WebhookEndpointField({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Could not rotate webhook URL`,
+          title: gt`Couldn't rotate webhook URL`,
           description: failureText(squashAtomCommandFailure(result)),
         }),
       );
@@ -1609,7 +1608,7 @@ function ScheduledTaskEditorForm({
     if (result._tag === "Failure") {
       submissionPending.current = false;
       if (!isAtomCommandInterrupted(result)) {
-        reportFailure(gt`Could not save scheduled task`, squashAtomCommandFailure(result));
+        reportFailure(gt`Couldn't save scheduled task`, squashAtomCommandFailure(result));
       }
       return;
     }

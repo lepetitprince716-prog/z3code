@@ -595,9 +595,9 @@ export function UsagePriceOverrides({
                   ))}
               </datalist>
               <p className="text-xs text-muted-foreground">
-                {gt`Blank cache rates use the input price. Enter 0 for free tokens. A mapped model’s usage counts as the model it maps to.`}
+                {gt`Blank cache rates use the input price. Enter 0 for free tokens. A mapped model's usage counts as the model it maps to.`}
                 {selected.length > 1
-                  ? ` ${gt`Mixed cells keep each workstation’s rate until you edit them.`}`
+                  ? ` ${gt`Mixed cells keep each workstation's rate until you edit them.`}`
                   : ""}
               </p>
             </>

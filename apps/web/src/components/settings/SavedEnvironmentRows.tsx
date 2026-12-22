@@ -99,8 +99,7 @@ function useCopyMcpUrl() {
   return useCopyToClipboard<{ url: string }>({
     target: {
       target: "MCP URL",
-      unavailableMessage: msg("Your browser blocked clipboard access."),
-      failureMessage: msg("Failed to copy MCP URL to the clipboard."),
+      failureMessage: msg("Couldn't copy MCP URL to the clipboard."),
     },
     onCopy: ({ url }) => {
       toastManager.add({
@@ -113,7 +112,7 @@ function useCopyMcpUrl() {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Could not copy MCP URL`,
+          title: gt`Couldn't copy MCP URL`,
           description: error.message,
         }),
       );
@@ -144,14 +143,13 @@ export function SavedBackendListRow({
   const { copyToClipboard: copyTraceIdToClipboard } = useCopyToClipboard<{ traceId: string }>({
     target: {
       target: "trace ID",
-      unavailableMessage: msg("Your browser blocked clipboard access."),
-      failureMessage: msg("Failed to copy trace ID to the clipboard."),
+      failureMessage: msg("Couldn't copy trace ID to the clipboard."),
     },
     onError: (error) => {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Could not copy trace ID`,
+          title: gt`Couldn't copy trace ID`,
           description: error.message,
         }),
       );
@@ -326,7 +324,7 @@ export function LocalEnvironmentMcpUrlRow({ entry }: { readonly entry: Connectio
       {...setting("mcp-url")}
       description={
         loopback
-          ? gt`For agents running on this machine.`
+          ? gt`For agents running on this workstation.`
           : gt`For agents that can reach this workstation.`
       }
       status={<code className="wrap-anywhere select-text">{mcpUrl}</code>}

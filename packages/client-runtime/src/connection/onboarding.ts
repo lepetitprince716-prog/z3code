@@ -97,7 +97,7 @@ function differentMachineError(label: string) {
   return new ConnectionBlockedError({
     reason: "configuration",
     ...translatableDetail(
-      msg`That address reaches ${{ host: label }}, a different machine. Add it as its own environment instead.`,
+      msg`That address reaches ${{ host: label }}, a different workstation. Add it separately.`,
     ),
   });
 }
@@ -146,7 +146,7 @@ export const preparePairingRegistration = Effect.fn(
   const unsupportedHost = () =>
     new ConnectionBlockedError({
       reason: "unsupported",
-      ...translatableDetail(msg("This workstation does not support key-bound sessions.")),
+      ...translatableDetail(msg("This workstation does not support key-bound sign-in.")),
     });
   if (descriptor.capabilities.accessTokenRenewal !== true) return yield* unsupportedHost();
   const signer = yield* Effect.serviceOption(ManagedRelayDpopSigner);
@@ -155,7 +155,7 @@ export const preparePairingRegistration = Effect.fn(
       reason: "unsupported",
       ...translatableDetail(
         msg(
-          "Could not sign the pairing request. Open this page over HTTPS or on localhost and allow site storage.",
+          "Couldn't sign the pairing request. Open this page over HTTPS or on localhost and allow site storage.",
         ),
       ),
     });
@@ -214,7 +214,7 @@ const reachesEnvironment = Effect.fn("clientRuntime.connection.onboarding.reache
       catch: () =>
         new ConnectionBlockedError({
           reason: "configuration",
-          ...translatableDetail(msg("The environment URL is invalid.")),
+          ...translatableDetail(msg("The workstation URL is invalid.")),
         }),
     });
     const descriptor = yield* fetchRemoteEnvironmentDescriptor({
@@ -270,7 +270,7 @@ export const prepareBearerConnectionUpdate = Effect.fn(
   ) {
     return yield* new ConnectionBlockedError({
       reason: "configuration",
-      ...translatableDetail(msg("Only saved bearer environments can be edited.")),
+      ...translatableDetail(msg("Only paired workstations can be edited.")),
     });
   }
 
@@ -278,7 +278,7 @@ export const prepareBearerConnectionUpdate = Effect.fn(
   if (Option.isNone(credential)) {
     return yield* new ConnectionBlockedError({
       reason: "authentication",
-      ...translatableDetail(msg("The saved bearer credential is unavailable.")),
+      ...translatableDetail(msg("The saved credential is unavailable.")),
     });
   }
 
@@ -291,7 +291,7 @@ export const prepareBearerConnectionUpdate = Effect.fn(
         reason: "configuration",
         ...(cause instanceof Error
           ? detailFromError(cause)
-          : translatableDetail(msg("The environment URL is invalid."))),
+          : translatableDetail(msg("The workstation URL is invalid."))),
       }),
   });
   const connectionId = entry.target.connectionId;

@@ -1,3 +1,5 @@
+import { POINTER_DRAG_ACCESSIBILITY } from "../lib/pointerDragAccessibility";
+import { sideChatTitle } from "@t3tools/client-runtime/contract-labels";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import { m, type MessageResolver } from "../i18n/messages";
@@ -150,15 +152,6 @@ type TabContextMenuAction =
 
 const TAB_SCROLL_EDGE_TOLERANCE = 1;
 // Tabs move by pointer only, so the keyboard instructions dnd-kit announces would be wrong here.
-const TAB_DRAG_ACCESSIBILITY = {
-  screenReaderInstructions: { draggable: "" },
-  announcements: {
-    onDragStart: () => undefined,
-    onDragOver: () => undefined,
-    onDragEnd: () => undefined,
-    onDragCancel: () => undefined,
-  },
-};
 const TAB_DRAG_MODIFIERS = [restrictToHorizontalAxis, restrictToFirstScrollableAncestor];
 
 function tabScrollViewport(root: HTMLDivElement | null): HTMLDivElement | null {
@@ -400,7 +393,7 @@ function SurfaceIcon({
 
 const SIDE_CHAT_STATE_LABELS = {
   "needs approval": msg("needs approval"),
-  "needs input": msg("needs input"),
+  "needs input": msg("needs an answer"),
   running: msg({ context: "side chat status" })`running`,
 } as const;
 
@@ -494,7 +487,7 @@ function SortableTabList(props: {
   return (
     <DndContext
       sensors={sensors}
-      accessibility={TAB_DRAG_ACCESSIBILITY}
+      accessibility={POINTER_DRAG_ACCESSIBILITY}
       collisionDetection={closestCenter}
       modifiers={TAB_DRAG_MODIFIERS}
       onDragStart={({ active }) => {
@@ -568,10 +561,7 @@ function RightPanelTab(
     sideChatShell === null
       ? props.title
       : sideChatShell.lineage.sideChat === true
-        ? // A side chat is saved under this title until its first message names it.
-          sideChatShell.title === "Side chat"
-          ? gt`Side chat`
-          : sideChatShell.title
+        ? sideChatTitle(sideChatShell.title, messages)
         : formatSubagentDisplayTitle(sideChatShell.title);
   const sideChatState = sideChatTabState(sideChatShell);
   const subagentsTabState =

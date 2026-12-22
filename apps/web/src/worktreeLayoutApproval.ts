@@ -104,7 +104,7 @@ export async function ensureWorktreeLayoutApproved(input: {
       status: "blocked",
       message: m(
         msg(
-          "This project sets up worktrees with its own command, which nobody has approved as it is written now. This connection cannot approve it: approve it from a client that can use the terminal.",
+          "This project sets up worktrees with its own command, and nobody has approved its current text. This connection can't approve it. Use a client that can use the terminal.",
         ),
       ),
     };
@@ -129,9 +129,7 @@ export async function ensureWorktreeLayoutApproved(input: {
     return {
       status: "blocked",
       message:
-        error instanceof Error
-          ? error.message
-          : m(msg("Could not approve the worktree layout command.")),
+        error instanceof Error ? error.message : m(msg("Couldn't approve the worktree command.")),
     };
   }
   return { status: "proceed" };

@@ -36,8 +36,8 @@ describe("presentConnectionDiagnosis", () => {
         ),
       ),
     );
-    expect(expired?.headline).toBe("This device's session on Mac mini expired");
-    expect(expired?.steps.join(" ")).toContain("session on Mac mini expired");
+    expect(expired?.headline).toBe("This device's sign-in to Mac mini expired");
+    expect(expired?.steps.join(" ")).toContain("sign-in to Mac mini expired");
     expect(expired?.facts).toContainEqual(["Cause", "session_expired"]);
 
     const revoked = diagnose(

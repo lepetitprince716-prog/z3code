@@ -173,7 +173,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       : []),
     ...(settings.environmentIdentificationMode !==
     DEFAULT_UNIFIED_SETTINGS.environmentIdentificationMode
-      ? [gt`Environment identification`]
+      ? [gt`Build marker`]
       : []),
     ...(settings.language !== DEFAULT_UNIFIED_SETTINGS.language ? [gt`Language`] : []),
     ...(settings.timestampFormat !== DEFAULT_UNIFIED_SETTINGS.timestampFormat
@@ -714,10 +714,10 @@ export function ChatSettingsPanel() {
           {...setting("follow-up-behavior")}
           description={
             settings.sendShortcut === "mod-enter-multiline"
-              ? gt`Queue follow-ups while the agent runs or steer the current run. Press ${{ modifier: modifierLabel }} + Enter for single-line prompts or ${{ modifier: modifierLabel }} + Shift + Enter for multiline prompts to do the opposite for one message.`
+              ? gt`While the agent works, queue your next message or steer the current turn. To do the opposite for one message, press ${{ modifier: modifierLabel }} + Enter for a single line or ${{ modifier: modifierLabel }} + Shift + Enter for several.`
               : settings.sendShortcut === "mod-enter"
-                ? gt`Queue follow-ups while the agent runs or steer the current run. Press ${{ modifier: modifierLabel }} + Shift + Enter to do the opposite for one message.`
-                : gt`Queue follow-ups while the agent runs or steer the current run. Press ${{ modifier: modifierLabel }} + Enter to do the opposite for one message.`
+                ? gt`While the agent works, queue your next message or steer the current turn. Press ${{ modifier: modifierLabel }} + Shift + Enter to do the opposite for one message.`
+                : gt`While the agent works, queue your next message or steer the current turn. Press ${{ modifier: modifierLabel }} + Enter to do the opposite for one message.`
           }
           resetAction={reset("followUpBehavior", gt`Reset follow-up behavior to default`)}
           control={
@@ -1159,7 +1159,7 @@ export function ThreadsSettingsPanel() {
             {...setting("response-streaming")}
             description={
               mixedResponseStreamingMode
-                ? gt`The selected targets use different streaming modes.`
+                ? gt`The selected workstations and projects use different modes.`
                 : messages(RESPONSE_STREAMING_MODE_DESCRIPTIONS[settings.responseStreamingMode])
             }
             resetAction={reset("responseStreamingMode", gt`Reset response streaming to default`)}

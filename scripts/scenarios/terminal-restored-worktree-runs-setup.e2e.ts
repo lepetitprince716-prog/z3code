@@ -86,7 +86,7 @@ test(
     await runPromise(run("git", ["worktree", "remove", worktreePath], { cwd: project }));
 
     await t3.open(thread);
-    await screen.getByRole("button", "Toggle terminal drawer").tap();
+    await screen.getByRole("button", "Toggle terminal").tap();
     const exists = (file: string) =>
       runPromise(
         Effect.flatMap(FileSystem.FileSystem, (fs) => fs.exists(`${worktreePath}/${file}`)),

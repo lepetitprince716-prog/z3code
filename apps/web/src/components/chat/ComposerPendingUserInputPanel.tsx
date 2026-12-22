@@ -1,6 +1,7 @@
 import { type RuntimeRequestId, type ScopedThreadRef } from "@t3tools/contracts";
 import { markdownProseDirection, textDirection } from "~/textDirection";
-import { T, useGT } from "gt-react";
+import { questionText } from "@t3tools/client-runtime/contract-labels";
+import { T, useGT, useMessages } from "gt-react";
 import { memo, use, useEffect, useEffectEvent, useRef, useSyncExternalStore } from "react";
 import { BackgroundThreadContext } from "./backgroundThread";
 import { type PendingUserInput } from "../../session-logic";
@@ -55,6 +56,7 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
   onDismiss,
 }: PendingUserInputPanelProps) {
   const gt = useGT();
+  const m = useMessages();
   // Message-mode requests remain answerable after their provider turn ends.
   const canRespond = prompt.responseCapability !== "not_resumable";
   const responseDisabled = disabled || isResponding || !canRespond;
@@ -131,6 +133,9 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
     return null;
   }
 
+  const shown = questionText(activeQuestion.question, m);
+  const header = shown.label(activeQuestion.header);
+
   const promptDirection = markdownProseDirection(
     prompt.questions
       .flatMap((question) => [
@@ -153,22 +158,18 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
       title={
         open ? (
           <ChatMarkdown
-            text={activeQuestion.question}
+            text={shown.question}
             cwd={cwd}
             threadRef={threadRef}
             lineBreaks
             className={cn("text-foreground", questionTextAlign)}
           />
         ) : (
-          <span dir={textDirection(activeQuestion.header)}>{activeQuestion.header}</span>
+          <span dir={textDirection(header)}>{header}</span>
         )
       }
-      summary={activeQuestion.question}
-      meta={
-        open
-          ? [activeQuestion.header, position].filter(Boolean).join(" · ")
-          : (position ?? undefined)
-      }
+      summary={shown.question}
+      meta={open ? [header, position].filter(Boolean).join(" · ") : (position ?? undefined)}
       hideLabel={gt`Hide the question and its options`}
       toggleProps={{ "data-pending-user-input-toggle": open ? "expanded" : "collapsed" }}
     >
@@ -208,14 +209,14 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="font-medium text-sm" dir={textDirection(option.label)}>
-                    {option.label}
+                    {shown.label(option.label)}
                   </span>
                   {option.description && option.description !== option.label ? (
                     <span
                       className="text-muted-foreground text-xs"
                       dir={textDirection(option.description)}
                     >
-                      {option.description}
+                      {shown.label(option.description)}
                     </span>
                   ) : null}
                 </span>

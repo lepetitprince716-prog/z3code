@@ -487,7 +487,7 @@ export function getAntigravitySendBlockReason(
   if (provider.auth.status !== "authenticated") return null;
   if (provider.models.length === 0) {
     return resolve(
-      msg("Antigravity did not report any models. Check the instance’s sign-in and try again."),
+      msg("Antigravity did not report any models. Check the instance's sign-in and try again."),
     );
   }
   if (
@@ -565,7 +565,7 @@ export async function resolveFileAttachmentUrl(input: {
   });
   if (result._tag === "Failure") throw squashAtomCommandFailure(result);
   const url = resolveAssetUrl(input.httpBaseUrl, result.value.relativeUrl);
-  if (url === null) throw new Error(m(msg("The environment returned an invalid attachment URL.")));
+  if (url === null) throw new Error(m(msg("The workstation returned an invalid attachment URL.")));
   return url;
 }
 
@@ -594,10 +594,10 @@ export async function prepareRevertedMessageAttachments(input: {
       if (result._tag === "Failure") throw squashAtomCommandFailure(result);
       const url = resolveAssetUrl(input.httpBaseUrl, result.value.relativeUrl);
       if (url === null)
-        throw new Error(m(msg("The environment returned an invalid attachment URL.")));
+        throw new Error(m(msg("The workstation returned an invalid attachment URL.")));
       const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
       if (!response.ok)
-        throw new Error(m(msg`Could not restore attachment: ${{ name: attachment.name }}`));
+        throw new Error(m(msg`Couldn't restore attachment: ${{ name: attachment.name }}`));
       const file = new File([await response.blob()], attachment.name, {
         type: attachment.mimeType,
       });
@@ -855,7 +855,7 @@ export function getStartedThreadModelChangeBlockReason(
     return null;
   }
   return {
-    title: resolve(msg("Start a new chat to switch providers")),
+    title: resolve(msg("Start a new thread to switch providers")),
     description: resolve(
       msg("This thread does not support switching providers after it has started."),
     ),

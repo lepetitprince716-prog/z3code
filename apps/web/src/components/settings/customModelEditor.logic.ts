@@ -44,7 +44,7 @@ const EFFORT_CHOICES = [
   { id: "low", label: msg({ context: "reasoning level" })`Low` },
   { id: "medium", label: msg({ context: "reasoning level" })`Medium`, isDefault: true },
   { id: "high", label: msg({ context: "reasoning level" })`High` },
-  { id: "xhigh", label: msg({ context: "reasoning level" })`Extra High` },
+  { id: "xhigh", label: msg({ context: "reasoning level" })`Extra high` },
 ] as const;
 
 export const DESCRIPTOR_PRESETS_BY_KIND: Partial<
@@ -76,11 +76,11 @@ export const DESCRIPTOR_PRESETS_BY_KIND: Partial<
         { id: "low", label: msg({ context: "reasoning level" })`Low` },
         { id: "medium", label: msg({ context: "reasoning level" })`Medium` },
         { id: "high", label: msg({ context: "reasoning level" })`High`, isDefault: true },
-        { id: "xhigh", label: msg({ context: "reasoning level" })`Extra High` },
+        { id: "xhigh", label: msg({ context: "reasoning level" })`Extra high` },
         { id: "max", label: msg({ context: "reasoning level" })`Max` },
       ],
     },
-    { id: "fastMode", label: msg({ context: "model option name" })`Fast Mode`, type: "boolean" },
+    { id: "fastMode", label: msg({ context: "model option name" })`Fast mode`, type: "boolean" },
     { id: "thinking", label: msg({ context: "model option name" })`Thinking`, type: "boolean" },
   ],
   [ProviderDriverKind.make("pi")]: [
@@ -94,7 +94,7 @@ export const DESCRIPTOR_PRESETS_BY_KIND: Partial<
         { id: "low", label: msg({ context: "reasoning level" })`Low` },
         { id: "medium", label: msg({ context: "reasoning level" })`Medium`, isDefault: true },
         { id: "high", label: msg({ context: "reasoning level" })`High` },
-        { id: "xhigh", label: msg({ context: "reasoning level" })`Extra High` },
+        { id: "xhigh", label: msg({ context: "reasoning level" })`Extra high` },
         { id: "max", label: msg({ context: "reasoning level" })`Max` },
       ],
     },

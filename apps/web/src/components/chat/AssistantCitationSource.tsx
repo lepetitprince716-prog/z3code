@@ -202,7 +202,7 @@ function observeAssistantCitationSource({
             request.onComplete();
             toastManager.add({
               type: "warning",
-              title: m(msg("Could not open the cited response")),
+              title: m(msg("Couldn't open the cited response")),
               description: m(msg("Click the citation to try again.")),
             });
           },

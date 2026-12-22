@@ -71,7 +71,7 @@ export class ThreadArchiveBlockedError extends Schema.TaggedError<ThreadArchiveB
   },
 ) {
   override get message(): string {
-    return m(msg("Cannot archive while the provider is active."));
+    return m(msg("Can't archive while the agent is working."));
   }
 }
 
@@ -85,7 +85,7 @@ export class ThreadSettlementUnsupportedError extends Schema.TaggedError<ThreadS
   override get message(): string {
     return m(
       msg(
-        "This environment's server does not support settling yet. Update the server to use Settle.",
+        "This workstation's server does not support settling yet. Update the server to use Settle.",
       ),
     );
   }
@@ -101,7 +101,7 @@ export class ThreadSnoozeUnsupportedError extends Schema.TaggedError<ThreadSnooz
   override get message(): string {
     return m(
       msg(
-        "This environment's server does not support snoozing yet. Update the server to use Snooze.",
+        "This workstation's server does not support snoozing yet. Update the server to use Snooze.",
       ),
     );
   }
@@ -140,7 +140,7 @@ export class ThreadAutoSettleOptOutUnsupportedError extends Schema.TaggedError<T
   override get message(): string {
     return m(
       msg(
-        "This environment's server does not support turning auto-settle off per thread yet. Update the server to use it.",
+        "This workstation's server does not support turning auto-settle off per thread yet. Update the server to use it.",
       ),
     );
   }
@@ -155,7 +155,7 @@ export class ThreadPinningUnsupportedError extends Schema.TaggedError<ThreadPinn
 ) {
   override get message(): string {
     return m(
-      msg("This environment's server does not support pinning yet. Update the server to use Pin."),
+      msg("This workstation's server does not support pinning yet. Update the server to use Pin."),
     );
   }
 }
@@ -170,7 +170,7 @@ export class ThreadPinReorderUnsupportedError extends Schema.TaggedError<ThreadP
   override get message(): string {
     return m(
       msg(
-        "This environment's server does not support reordering pinned threads yet. Update the server to reorder pins.",
+        "This workstation's server does not support reordering pinned threads yet. Update the server to reorder pins.",
       ),
     );
   }
@@ -184,7 +184,7 @@ export class ThreadActiveReorderUnsupportedError extends Schema.TaggedError<Thre
   },
 ) {
   override get message(): string {
-    return m(msg("Update this environment's server to reorder active threads."));
+    return m(msg("Update this workstation's server to reorder active threads."));
   }
 }
 
@@ -450,7 +450,7 @@ export function useThreadActions() {
       action: "Archived",
       claim: action,
       undo: () => unarchiveThread(threadRef, { navigate: shouldNavigateToDraft }),
-      failureTitle: m(msg("Failed to undo archive")),
+      failureTitle: m(msg("Couldn't undo archive")),
     });
 
     if (shouldNavigateToDraft && !navigatedDuringArchive) {
@@ -749,11 +749,11 @@ export function useThreadActions() {
         stackedThreadToast({
           type: "error",
           title: removalFailed
-            ? m(msg("Failed to delete worktree"))
+            ? m(msg("Couldn't delete worktree"))
             : m(msg("Worktree deleted, but Git status refresh failed")),
           description: removalFailed
             ? m(
-                msg`Could not remove ${{ path: displayWorktreePath ?? orphanedWorktreePath }}. ${{ message }}`,
+                msg`Couldn't remove ${{ path: displayWorktreePath ?? orphanedWorktreePath }}. ${{ message }}`,
               )
             : message,
         }),
@@ -858,7 +858,7 @@ export function useThreadActions() {
         action: "Unpinned",
         claim: action,
         undo: () => runUndoPlan(target, undoPlan),
-        failureTitle: m(msg("Failed to undo unpin")),
+        failureTitle: m(msg("Couldn't undo unpin")),
       });
     } else {
       action.finish();
@@ -901,7 +901,7 @@ export function useThreadActions() {
       action: "Settled",
       claim: action,
       undo: () => runUndoPlan(target, undoPlan),
-      failureTitle: m(msg("Failed to undo settle")),
+      failureTitle: m(msg("Couldn't undo settle")),
     });
     return result;
   };
@@ -934,9 +934,7 @@ export function useThreadActions() {
     const confirmationResult = await (confirmation ??
       requestUnpinConfirmation(
         [
-          title === undefined
-            ? m(msg('Unpin thread "this thread"?'))
-            : m(msg`Unpin thread "${{ title }}"?`),
+          title === undefined ? m(msg("Unpin this thread?")) : m(msg`Unpin thread "${{ title }}"?`),
           m(msg("This will move the thread out of your pinned section.")),
         ].join("\n"),
       ));
@@ -1037,7 +1035,7 @@ export function useThreadActions() {
       action: "Snoozed",
       claim: action,
       undo: () => runUndoPlan(target, ThreadUndo.planThreadUndo("snooze")),
-      failureTitle: m(msg("Failed to wake thread")),
+      failureTitle: m(msg("Couldn't wake thread")),
     });
     return result;
   };
@@ -1088,9 +1086,7 @@ export function useThreadActions() {
       const confirmationResult = await settlePromise(() =>
         localApi.dialogs.confirm(
           [
-            title === null
-              ? m(msg('Delete thread "this thread"?'))
-              : m(msg`Delete thread "${{ title }}"?`),
+            title === null ? m(msg("Delete this thread?")) : m(msg`Delete thread "${{ title }}"?`),
             m(msg("This permanently clears conversation history for this thread.")),
           ].join("\n"),
           { variant: "destructive" },

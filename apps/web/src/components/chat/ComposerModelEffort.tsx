@@ -1,3 +1,4 @@
+import { modelOptionLabel } from "@t3tools/client-runtime/contract-labels";
 import {
   buildTraitsTriggerDisplay,
   getDescriptorStringValue,
@@ -72,6 +73,10 @@ function columnControls(
   return { effort, others: controls.filter((control) => control !== effort) };
 }
 
+function translateOption(label: string | null, resolve: MessageResolver) {
+  return label === null ? null : modelOptionLabel(label, resolve);
+}
+
 /**
  * What the model trigger shows after the model name: the effort word (or bars, per the
  * Appearance setting), a bolt for Fast, a workflow icon for Ultracode, and other traits such as a
@@ -117,20 +122,23 @@ export function describeComposerEffort(
       : null;
   // Workflow levels such as Ultracode always show their name; the setting names every level.
   const word = glyph
-    ? (glyph.special ?? (effortDisplay === "label" ? glyph.label : null))
+    ? (glyph.special ?? (effortDisplay === "label" ? modelOptionLabel(glyph.label, resolve) : null))
     : !reasoning
       ? null
       : reasoning.type === "boolean"
         ? reasoning.currentValue === true
-          ? resolve(msg`${{ option: reasoning.label }} On`)
-          : resolve(msg`${{ option: reasoning.label }} Off`)
+          ? resolve(msg`${{ option: modelOptionLabel(reasoning.label, resolve) }} On`)
+          : resolve(msg`${{ option: modelOptionLabel(reasoning.label, resolve) }} Off`)
         : ultrathink
           ? "Ultrathink"
-          : (getProviderOptionCurrentLabel(
-              reasoning,
-              modelSelection,
-              traits.reportedModelSelection,
-            ) ?? (reasoning.id === "thinking" ? reasoning.label : null));
+          : translateOption(
+              getProviderOptionCurrentLabel(
+                reasoning,
+                modelSelection,
+                traits.reportedModelSelection,
+              ) ?? (reasoning.id === "thinking" ? reasoning.label : null),
+              resolve,
+            );
   const fast = display.speedLabel === "Fast" || display.speedLabel === "Ultrafast";
   // Agent options such as modes live in the picker; the trigger adds only the context window.
   const contextWindow =
@@ -193,6 +201,7 @@ function ColumnRow(props: {
   disabled?: boolean;
   onPick: () => void;
 }) {
+  const messages = useMessages();
   const gt = useGT();
   const rowProps = {
     type: "button",
@@ -209,7 +218,7 @@ function ColumnRow(props: {
   } as const;
   const content = (
     <>
-      <span className="min-w-0 flex-1 truncate">{props.label}</span>
+      <span className="min-w-0 flex-1 truncate">{modelOptionLabel(props.label, messages)}</span>
       {props.selected ? (
         <>
           {props.isDefault ? (
@@ -268,6 +277,7 @@ function moveBetweenRows(event: KeyboardEvent<HTMLElement>) {
 }
 
 function EffortLevels(props: { traits: TraitsSelectionInput }) {
+  const messages = useMessages();
   const traits = useTraitsSelection(props.traits);
   const { effort, others } = columnControls(traits.selectDescriptors, traits.booleanDescriptors);
   if (traits.modelIsUnavailable) {
@@ -277,8 +287,8 @@ function EffortLevels(props: { traits: TraitsSelectionInput }) {
           const value = traits.currentLabel(descriptor);
           return value ? (
             <div key={descriptor.id}>
-              <div className={COLUMN_LABEL}>{descriptor.label}</div>
-              <div className="px-2 pb-1.5 text-sm">{value}</div>
+              <div className={COLUMN_LABEL}>{modelOptionLabel(descriptor.label, messages)}</div>
+              <div className="px-2 pb-1.5 text-sm">{modelOptionLabel(value, messages)}</div>
             </div>
           ) : null;
         })}
@@ -325,7 +335,11 @@ function EffortRows(props: { control: ColumnControl; traits: TraitsSelection; lo
   const { descriptor } = control;
   if (control.kind === "boolean") {
     return (
-      <div role="radiogroup" aria-label={descriptor.label} className="flex flex-col gap-0.5">
+      <div
+        role="radiogroup"
+        aria-label={modelOptionLabel(descriptor.label, messages)}
+        className="flex flex-col gap-0.5"
+      >
         {([true, false] as const).map((value) => (
           <ColumnRow
             key={String(value)}
@@ -346,7 +360,11 @@ function EffortRows(props: { control: ColumnControl; traits: TraitsSelection; lo
   // An "Ultrathink:" prefix selects a level the column does not offer.
   const shown = choices.some((option) => option.id === value);
   return (
-    <div role="radiogroup" aria-label={descriptor.label} className="flex flex-col gap-0.5">
+    <div
+      role="radiogroup"
+      aria-label={modelOptionLabel(descriptor.label, messages)}
+      className="flex flex-col gap-0.5"
+    >
       {locked ? (
         <div className="px-2 pb-1.5 text-muted-foreground text-xs">
           {messages(ULTRATHINK_IN_BODY_NOTE)}
@@ -390,6 +408,7 @@ function OptionMenuRow(props: {
   /** Holds the column's tab stop when the model has no levels. */
   tabStop: boolean;
 }) {
+  const messages = useMessages();
   const gt = useGT();
   const { descriptor, traits } = props;
   const [open, setOpen] = useState(false);
@@ -397,7 +416,11 @@ function OptionMenuRow(props: {
   const popupRef = useRef<HTMLDivElement>(null);
   const choices = selectableProviderOptionChoices(descriptor);
   const value = traits.selectValue(descriptor);
-  const current = choices.find((choice) => choice.id === value)?.label ?? "";
+  const current = modelOptionLabel(
+    choices.find((choice) => choice.id === value)?.label ?? "",
+    messages,
+  );
+  const name = modelOptionLabel(descriptor.label, messages);
   return (
     <Menu
       open={open}
@@ -421,7 +444,7 @@ function OptionMenuRow(props: {
             type="button"
             data-effort-row
             tabIndex={props.tabStop ? 0 : -1}
-            aria-label={`${descriptor.label}: ${current}`}
+            aria-label={`${name}: ${current}`}
             className={cn(OPTION_ROW, "data-popup-open:bg-accent")}
             onKeyDown={(event) => {
               if (event.key !== "ArrowRight") return;
@@ -432,7 +455,7 @@ function OptionMenuRow(props: {
           />
         }
       >
-        <OptionRowText label={descriptor.label} value={current} />
+        <OptionRowText label={name} value={current} />
         <ChevronRightIcon
           aria-hidden="true"
           className="-me-1 size-3.5 shrink-0 text-muted-foreground"
@@ -468,7 +491,7 @@ function OptionMenuRow(props: {
         }}
       >
         <MenuRadioGroup
-          aria-label={descriptor.label}
+          aria-label={modelOptionLabel(descriptor.label, messages)}
           value={value}
           onValueChange={(next: string) => {
             if (next !== value) traits.changeSelect(descriptor, next);
@@ -478,7 +501,7 @@ function OptionMenuRow(props: {
             <MenuRadioItem key={choice.id} value={choice.id} closeOnClick>
               <span className="flex items-center gap-3">
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate">{choice.label}</span>
+                  <span className="truncate">{modelOptionLabel(choice.label, messages)}</span>
                   {choice.description ? (
                     <span className="line-clamp-2 text-muted-foreground text-xs">
                       {choice.description}
@@ -506,19 +529,20 @@ function OptionSwitchRow(props: {
   tabStop: boolean;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const { descriptor, traits } = props;
   const checked = descriptor.currentValue === true;
   return (
     <label className={cn(OPTION_ROW, "has-focus-visible:bg-accent")}>
       <OptionRowText
-        label={descriptor.label}
+        label={modelOptionLabel(descriptor.label, messages)}
         value={checked ? gt({ context: "option state" })`On` : gt({ context: "option state" })`Off`}
       />
       <Switch
         size="sm"
         checked={checked}
         onCheckedChange={(next) => traits.changeBoolean(descriptor.id, next)}
-        aria-label={descriptor.label}
+        aria-label={modelOptionLabel(descriptor.label, messages)}
         data-effort-row
         tabIndex={props.tabStop ? 0 : -1}
       />
@@ -555,7 +579,7 @@ export function ComposerEffortColumn(props: { traits: TraitsSelectionInput | nul
             ? gt({ context: "heading for model options" })`Options`
             : effort.descriptor.label === "Reasoning"
               ? gt`Reasoning effort`
-              : effort.descriptor.label}
+              : modelOptionLabel(effort.descriptor.label, messages)}
         </div>
       )}
       <div
@@ -606,6 +630,7 @@ function SpeedSegment(props: {
 }
 
 function SpeedControl(props: { traits: TraitsSelectionInput }) {
+  const messages = useMessages();
   const gt = useGT();
   const traits = useTraitsSelection(props.traits);
   const { speedSelect, fastToggle } = splitSpeed(
@@ -616,7 +641,7 @@ function SpeedControl(props: { traits: TraitsSelectionInput }) {
   return (
     <div
       role="radiogroup"
-      aria-label={speedSelect?.label ?? fastToggle?.label}
+      aria-label={modelOptionLabel(speedSelect?.label ?? fastToggle?.label ?? "", messages)}
       className="flex gap-0.5"
     >
       {speedSelect
@@ -624,7 +649,8 @@ function SpeedControl(props: { traits: TraitsSelectionInput }) {
             <SpeedSegment
               key={option.id}
               checked={option.id === traits.selectValue(speedSelect)}
-              label={option.label}
+              speed={option.label}
+              label={modelOptionLabel(option.label, messages)}
               description={option.description}
               onPick={() => traits.changeSelect(speedSelect, option.id)}
             />

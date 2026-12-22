@@ -106,7 +106,7 @@ function WorkstationDialog({ request }: { readonly request: WorkstationDialogReq
     if (result._tag === "Failure") {
       setError(
         errorDisplayMessage(squashAtomCommandFailure(result), m) ??
-          gt`Could not update the handoff.`,
+          gt`Couldn't update the handoff.`,
       );
       return;
     }
@@ -237,17 +237,17 @@ function WorkstationDialog({ request }: { readonly request: WorkstationDialogReq
                       />
                     </label>
                     <label className="grid gap-1.5">
-                      <T>Git ref</T>
+                      <T>Branch or commit</T>
                       <Input value={ref} onChange={(event) => setRef(event.currentTarget.value)} />
                     </label>
                   </div>
                   <p className="text-muted-foreground">
-                    <T>Paths and Git refs are shared as text. No files are uploaded.</T>
+                    <T>Paths and branch names are shared as text. No files are uploaded.</T>
                   </p>
                 </details>
                 {normalizedBrief.goal && !isHandoffBrief(normalizedBrief) ? (
                   <p role="alert" className="text-sm text-destructive">
-                    <T>Keep the goal and context within 2,048 UTF-8 bytes in total.</T>
+                    <T>Keep the goal and context within 2,048 bytes in total.</T>
                   </p>
                 ) : null}
               </>

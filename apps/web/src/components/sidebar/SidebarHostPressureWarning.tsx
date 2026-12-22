@@ -311,7 +311,7 @@ function HostPressureAgentRow(props: {
           disabled={forceStop.stoppingThreadId === threadId}
           onClick={() => void forceStop.forceStopThread(threadId)}
         >
-          {forceStop.stoppingThreadId === threadId ? <T>Force stopping...</T> : <T>Force stop</T>}
+          {forceStop.stoppingThreadId === threadId ? <T>Force stopping…</T> : <T>Force stop</T>}
         </InlineButton>
       ) : null}
     </li>

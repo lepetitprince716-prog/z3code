@@ -112,14 +112,13 @@ export function ConnectionDiagnosisPanel({
   const { copyToClipboard } = useCopyToClipboard({
     target: {
       target: "connection diagnostics",
-      unavailableMessage: msg("Your browser blocked clipboard access."),
-      failureMessage: msg("Failed to copy connection diagnostics to the clipboard."),
+      failureMessage: msg("Couldn't copy connection diagnostics to the clipboard."),
     },
     onError: (error) =>
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Could not copy diagnostics`,
+          title: gt`Couldn't copy diagnostics`,
           description: error.message,
         }),
       ),

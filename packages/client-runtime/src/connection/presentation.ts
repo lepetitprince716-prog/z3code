@@ -101,11 +101,11 @@ export function connectionStatusText(
     case "offline":
       return resolve(msg({ context: "connection status" })`Offline`);
     case "connecting":
-      return resolve(msg("Connecting..."));
+      return resolve(msg("Connecting…"));
     case "reconnecting":
       return error
-        ? resolve(msg`Failed to connect. Reconnecting... Reason: ${{ error }}`)
-        : resolve(msg("Reconnecting..."));
+        ? resolve(msg`Couldn't connect. Reconnecting… Reason: ${{ error }}`)
+        : resolve(msg("Reconnecting…"));
     case "connected":
       return resolve(msg({ context: "connection status" })`Connected`);
     case "unsupported":
@@ -122,7 +122,7 @@ export function connectionStatusTitle(
   resolve: M = mFallback,
 ): string {
   if (connection.phase === "reconnecting" && connection.error) {
-    return resolve(msg("Failed to connect. Reconnecting..."));
+    return resolve(msg("Couldn't connect. Reconnecting…"));
   }
   return connectionStatusText({ ...connection, error: null }, resolve);
 }

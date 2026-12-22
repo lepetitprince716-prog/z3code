@@ -76,7 +76,7 @@ test(
 
     const worktreeExists = () =>
       runPromise(Effect.flatMap(FileSystem.FileSystem, (fs) => fs.exists(worktree)));
-    const failure = screen.getByText("Failed to delete worktree", { exact: true });
+    const failure = screen.getByText("Couldn't delete worktree", { exact: true });
     await expect
       .poll(async () => (await failure.isVisible()) || !(await worktreeExists()))
       .toBe(true);

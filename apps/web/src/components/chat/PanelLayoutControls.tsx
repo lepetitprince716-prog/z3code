@@ -111,7 +111,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
       className="relative shrink-0 [-webkit-app-region:no-drag]"
       pressed={threadPanelOpen}
       onPressedChange={threadPanelPresentation === "popover" ? undefined : onToggleThreadPanel}
-      aria-label={gt`Toggle thread details panel`}
+      aria-label={gt`Toggle thread details`}
       variant="ghost"
       size="sm"
     >
@@ -148,9 +148,9 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
           label={
             terminalAvailable
               ? terminalShortcutLabel
-                ? gt`Toggle terminal drawer (${{ shortcut: terminalShortcutLabel }})`
-                : gt`Toggle terminal drawer`
-              : gt`Terminal drawer is unavailable`
+                ? gt`Toggle terminal (${{ shortcut: terminalShortcutLabel }})`
+                : gt`Toggle terminal`
+              : gt`Terminal is unavailable`
           }
           side="bottom"
         >
@@ -160,7 +160,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
             onPointerEnter={terminalAvailable ? preloadThreadTerminalDrawer : undefined}
             onFocus={terminalAvailable ? preloadThreadTerminalDrawer : undefined}
             onPressedChange={onToggleTerminal}
-            aria-label={gt`Toggle terminal drawer`}
+            aria-label={gt`Toggle terminal`}
             variant="ghost"
             size="sm"
             disabled={!terminalAvailable}

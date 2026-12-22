@@ -193,7 +193,7 @@ export default function LargeTextViewer(props: {
         setError({
           type: "error",
           operation: "open",
-          message: m(msg("Could not load the text viewer. Close the file and try again.")),
+          message: m(msg("Couldn't load the text viewer. Close the file and try again.")),
         });
       });
       engine.postMessage(
@@ -327,7 +327,7 @@ export default function LargeTextViewer(props: {
       if (clipboardSession.current === session) {
         toastManager.add({
           type: "error",
-          title: gt`Could not copy file`,
+          title: gt`Couldn't copy file`,
           description: thrownErrorMessage(cause, m) ?? gt`Try again.`,
         });
       }

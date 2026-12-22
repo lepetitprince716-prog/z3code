@@ -620,7 +620,7 @@ function itemSummary(
   toolPresentation: T3McpToolPresentation | null,
   resolve: M,
 ): string {
-  if (item.type === "notification") return item.summary;
+  if (item.type === "notification") return serverTextLabel(item.summary, resolve);
   if (item.type === "system_notice") return systemNoticeText(item, resolve);
   if (item.type === "compaction") return contextCompactionLabel(item, resolve);
   const title =
@@ -629,7 +629,8 @@ function itemSummary(
       : undefined) ?? item.title?.trim();
   if (item.type === "subagent")
     return formatSubagentDisplayTitle(title || resolve(msg("Subagent")));
-  if (title) return toolPresentation?.displayName ?? capitalizePhrase(title);
+  if (title)
+    return toolPresentation?.displayName ?? capitalizePhrase(serverTextLabel(title, resolve));
   switch (item.type) {
     case "reasoning":
       return resolve(msg("Thinking"));
@@ -664,7 +665,7 @@ function itemSummary(
     case "run_interrupt_request":
       return resolve(msg("Interrupt requested"));
     case "run_interrupt_result":
-      return resolve(msg("Run interrupted"));
+      return resolve(msg("Turn stopped"));
     case "error":
       return item.failure.class === "usage_limit"
         ? resolve(msg("Usage limit reached"))
@@ -710,7 +711,7 @@ function itemSummary(
     case "user_message":
       return resolve(msg("User message"));
     case "assistant_message":
-      return resolve(msg("Assistant message"));
+      return resolve(msg("Agent message"));
   }
 }
 
@@ -792,7 +793,7 @@ function toWorkLogEntry(
   detail: string | null,
   resolve: M,
 ): WorkLogPresentationEntry {
-  const title = item.title?.trim() || null;
+  const title = serverTextLabel(item.title?.trim() ?? "", resolve) || null;
   const common = {
     ...extractToolActivityPresentation(item),
     id: item.id,

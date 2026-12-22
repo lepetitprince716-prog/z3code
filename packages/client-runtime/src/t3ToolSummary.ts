@@ -1057,8 +1057,8 @@ export function summarizeT3ToolCalls(
             msg`${plural(
               { count },
               {
-                one: part`Checked environment preferences ${{ count }} time`,
-                other: part`Checked environment preferences ${{ count }} times`,
+                one: part`Checked workstation settings ${{ count }} time`,
+                other: part`Checked workstation settings ${{ count }} times`,
               },
             )}`,
           )
@@ -1066,8 +1066,8 @@ export function summarizeT3ToolCalls(
             msg`${plural(
               { count },
               {
-                one: part`Tried to check environment preferences ${{ count }} time`,
-                other: part`Tried to check environment preferences ${{ count }} times`,
+                one: part`Tried to check workstation settings ${{ count }} time`,
+                other: part`Tried to check workstation settings ${{ count }} times`,
               },
             )}`,
           );
@@ -1080,8 +1080,8 @@ export function summarizeT3ToolCalls(
             msg`${plural(
               { count },
               {
-                one: part`Updated environment preferences ${{ count }} time`,
-                other: part`Updated environment preferences ${{ count }} times`,
+                one: part`Updated workstation settings ${{ count }} time`,
+                other: part`Updated workstation settings ${{ count }} times`,
               },
             )}`,
           )
@@ -1089,8 +1089,8 @@ export function summarizeT3ToolCalls(
             msg`${plural(
               { count },
               {
-                one: part`Tried to update environment preferences ${{ count }} time`,
-                other: part`Tried to update environment preferences ${{ count }} times`,
+                one: part`Tried to update workstation settings ${{ count }} time`,
+                other: part`Tried to update workstation settings ${{ count }} times`,
               },
             )}`,
           );
@@ -1103,8 +1103,8 @@ export function summarizeT3ToolCalls(
             msg`${plural(
               { count },
               {
-                one: part`Listed linked environments ${{ count }} time`,
-                other: part`Listed linked environments ${{ count }} times`,
+                one: part`Listed linked workstations ${{ count }} time`,
+                other: part`Listed linked workstations ${{ count }} times`,
               },
             )}`,
           )
@@ -1112,8 +1112,8 @@ export function summarizeT3ToolCalls(
             msg`${plural(
               { count },
               {
-                one: part`Tried to list linked environments ${{ count }} time`,
-                other: part`Tried to list linked environments ${{ count }} times`,
+                one: part`Tried to list linked workstations ${{ count }} time`,
+                other: part`Tried to list linked workstations ${{ count }} times`,
               },
             )}`,
           );

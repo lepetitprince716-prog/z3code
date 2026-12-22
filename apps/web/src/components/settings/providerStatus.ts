@@ -1,3 +1,4 @@
+import { providerStatusText } from "@t3tools/client-runtime/contract-labels";
 import type { ServerProvider } from "@t3tools/contracts";
 import { msg } from "gt-react";
 
@@ -60,17 +61,15 @@ export function getProviderSummary(
   if (!provider) {
     return {
       headline: resolve(msg("Checking provider status")),
-      detail: resolve(
-        msg("Waiting for the server to report installation and authentication details."),
-      ),
+      detail: resolve(msg("Waiting for the server to report installation and sign-in details.")),
     };
   }
+  const message =
+    provider.message == null ? undefined : providerStatusText(provider.message, resolve);
   if (!provider.enabled || provider.status === "disabled") {
     return {
       headline: resolve(msg({ context: "provider status" })`Disabled`),
-      detail:
-        provider.message ??
-        resolve(msg("This provider is installed but disabled for new sessions in z3code.")),
+      detail: message ?? resolve(msg("This provider is installed but turned off for new threads.")),
     };
   }
   if (provider.awaitingFirstCheck) {
@@ -79,50 +78,50 @@ export function getProviderSummary(
   if (!provider.installed) {
     return {
       headline: resolve(msg({ context: "provider status, CLI is missing" })`Not found`),
-      detail: provider.message ?? resolve(msg("CLI not detected on PATH.")),
+      detail: message ?? resolve(msg("CLI not detected on PATH.")),
     };
   }
   if (provider.auth.status === "unauthenticated") {
     const authLabel = providerAuthLabel(provider.auth, resolve);
     return {
       headline: authLabel
-        ? resolve(msg`Not authenticated · ${{ method: authLabel }}`)
-        : resolve(msg("Not authenticated")),
-      detail: provider.message ?? null,
+        ? resolve(msg`Not signed in · ${{ method: authLabel }}`)
+        : resolve(msg("Not signed in")),
+      detail: message ?? null,
     };
   }
   if (isAntigravitySignInUnchecked(provider)) {
     return {
       headline: resolve(msg("Installed · Sign-in not checked")),
-      detail: provider.message ?? null,
+      detail: message ?? null,
     };
   }
   if (provider.status === "warning") {
     return {
       headline: resolve(msg("Needs attention")),
       detail:
-        provider.message ??
+        message ??
         resolve(msg("The provider is installed, but the server could not fully verify it.")),
     };
   }
   if (provider.status === "error") {
     return {
       headline: resolve(msg({ context: "provider status" })`Unavailable`),
-      detail: provider.message ?? resolve(msg("The provider failed its startup checks.")),
+      detail: message ?? resolve(msg("The provider failed its startup checks.")),
     };
   }
   if (provider.auth.status === "authenticated") {
     const authLabel = providerAuthLabel(provider.auth, resolve);
     return {
       headline: authLabel
-        ? resolve(msg`Authenticated · ${{ method: authLabel }}`)
-        : resolve(msg("Authenticated")),
-      detail: provider.message ?? null,
+        ? resolve(msg`Signed in · ${{ method: authLabel }}`)
+        : resolve(msg("Signed in")),
+      detail: message ?? null,
     };
   }
   return {
     headline: resolve(msg({ context: "provider status" })`Available`),
-    detail: provider.message ?? null,
+    detail: message ?? null,
   };
 }
 

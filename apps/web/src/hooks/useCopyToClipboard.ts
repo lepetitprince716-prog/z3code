@@ -10,13 +10,10 @@ import { msg, type Msg } from "gt-react";
 import { m } from "../i18n/messages";
 import { useStableCallback } from "./useStableCallback";
 
-/** `msg()` sentences, resolved when the error is shown, so users read whole ones. */
 export interface ClipboardTarget {
   /** An English noun for logs. */
   readonly target: string;
-  /** Shown when the clipboard API is missing. */
-  readonly unavailableMessage: string | Msg;
-  /** Shown when the browser rejects the copy or read. */
+  /** A `msg()` sentence for a rejected copy or read, resolved when the error is shown. */
   readonly failureMessage: string | Msg;
 }
 
@@ -24,34 +21,25 @@ export interface ClipboardTarget {
 export function namedClipboardTarget(name: string): ClipboardTarget {
   return {
     target: name,
-    unavailableMessage: msg`Clipboard API is unavailable while copying ${{ target: name }}.`,
-    failureMessage: msg`Failed to copy ${{ target: name }} to the clipboard.`,
+    failureMessage: msg`Couldn't copy ${{ target: name }} to the clipboard.`,
   };
 }
 
 const DEFAULT_CLIPBOARD_TARGET = "text";
 
-function clipboardTargetFields(
-  target: ClipboardTarget | undefined,
-  failure: "unavailable" | "failure",
-) {
+function clipboardFailureFields(target: ClipboardTarget | undefined) {
   if (target === undefined) return { target: DEFAULT_CLIPBOARD_TARGET };
-  return {
-    target: target.target,
-    displayMessage: failure === "unavailable" ? target.unavailableMessage : target.failureMessage,
-  };
+  return { target: target.target, displayMessage: target.failureMessage };
 }
 
 export class ClipboardApiUnavailableError extends Schema.TaggedError<ClipboardApiUnavailableError>()(
   "ClipboardApiUnavailableError",
   {
     target: Schema.String,
-    displayMessage: Schema.optional(Marked),
   },
 ) {
   override get message(): string {
-    if (this.displayMessage !== undefined) return m(this.displayMessage);
-    return m(msg("Clipboard API is unavailable while copying text."));
+    return m(msg("Your browser blocked clipboard access."));
   }
 }
 
@@ -65,7 +53,7 @@ export class ClipboardWriteError extends Schema.TaggedError<ClipboardWriteError>
 ) {
   override get message(): string {
     if (this.displayMessage !== undefined) return m(this.displayMessage);
-    return m(msg("Failed to copy text to the clipboard."));
+    return m(msg("Couldn't copy text to the clipboard."));
   }
 }
 
@@ -73,12 +61,10 @@ export class ClipboardReadUnavailableError extends Schema.TaggedError<ClipboardR
   "ClipboardReadUnavailableError",
   {
     target: Schema.String,
-    displayMessage: Schema.optional(Marked),
   },
 ) {
   override get message(): string {
-    if (this.displayMessage !== undefined) return m(this.displayMessage);
-    return m(msg("Clipboard API is unavailable while reading text."));
+    return m(msg("Your browser blocked clipboard access."));
   }
 }
 
@@ -92,7 +78,7 @@ export class ClipboardReadError extends Schema.TaggedError<ClipboardReadError>()
 ) {
   override get message(): string {
     if (this.displayMessage !== undefined) return m(this.displayMessage);
-    return m(msg("Failed to read text from the clipboard."));
+    return m(msg("Couldn't read text from the clipboard."));
   }
 }
 
@@ -149,7 +135,7 @@ export async function writeTextToClipboard(
   options?: { requireHtml?: boolean },
 ) {
   if (typeof window === "undefined") {
-    throw new ClipboardApiUnavailableError(clipboardTargetFields(target, "unavailable"));
+    throw new ClipboardApiUnavailableError({ target: target?.target ?? DEFAULT_CLIPBOARD_TARGET });
   }
 
   if (!value) return false;
@@ -171,7 +157,7 @@ export async function writeTextToClipboard(
 
   if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
     if (writeTextWithExecCommand(value, extraFlavors, options?.requireHtml)) return true;
-    throw new ClipboardApiUnavailableError(clipboardTargetFields(target, "unavailable"));
+    throw new ClipboardApiUnavailableError({ target: target?.target ?? DEFAULT_CLIPBOARD_TARGET });
   }
 
   try {
@@ -212,7 +198,7 @@ export async function writeTextToClipboard(
     await navigator.clipboard.writeText(value);
     return true;
   } catch (cause) {
-    throw new ClipboardWriteError({ ...clipboardTargetFields(target, "failure"), cause });
+    throw new ClipboardWriteError({ ...clipboardFailureFields(target), cause });
   }
 }
 
@@ -226,7 +212,7 @@ export async function writePngToClipboard(
     !navigator.clipboard?.write ||
     typeof ClipboardItem === "undefined"
   ) {
-    throw new ClipboardApiUnavailableError(clipboardTargetFields(target, "unavailable"));
+    throw new ClipboardApiUnavailableError({ target: target?.target ?? DEFAULT_CLIPBOARD_TARGET });
   }
   try {
     const image = png();
@@ -236,7 +222,7 @@ export async function writePngToClipboard(
     await navigator.clipboard.write([new ClipboardItem({ "image/png": image })]);
     return true;
   } catch (cause) {
-    throw new ClipboardWriteError({ ...clipboardTargetFields(target, "failure"), cause });
+    throw new ClipboardWriteError({ ...clipboardFailureFields(target), cause });
   }
 }
 
@@ -246,13 +232,13 @@ export async function readTextFromClipboard(target?: ClipboardTarget): Promise<s
     typeof navigator === "undefined" ||
     !navigator.clipboard?.readText
   ) {
-    throw new ClipboardReadUnavailableError(clipboardTargetFields(target, "unavailable"));
+    throw new ClipboardReadUnavailableError({ target: target?.target ?? DEFAULT_CLIPBOARD_TARGET });
   }
 
   try {
     return await navigator.clipboard.readText();
   } catch (cause) {
-    throw new ClipboardReadError({ ...clipboardTargetFields(target, "failure"), cause });
+    throw new ClipboardReadError({ ...clipboardFailureFields(target), cause });
   }
 }
 

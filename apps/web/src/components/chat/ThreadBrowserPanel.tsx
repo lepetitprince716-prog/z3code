@@ -60,7 +60,7 @@ function spaceStatus(space: BrowserTaskSpace): ReactNode {
     case "NotRunning":
       return <T>ego lite is not running.</T>;
     case "WithUser":
-      return <T>With you in ego lite. Its pages show once the agent takes it back.</T>;
+      return <T>With you in ego lite. Its pages show once you hand it back.</T>;
     case "Finished":
       return <T>Finished. The pages left in ego lite are yours.</T>;
     case "WithAgent":

@@ -48,7 +48,7 @@ test(
     await browser.locator("#script-command").fill("echo checks");
     await browser.locator("#script-keybinding").press("ControlOrMeta+Shift+7");
     const editor = browser.locator('[data-slot="dialog-popup"][data-open]');
-    const save = editor.getByRole("button", "Save action", { exact: true });
+    const save = editor.getByRole("button", "Save script", { exact: true });
 
     let firstSettings;
     try {

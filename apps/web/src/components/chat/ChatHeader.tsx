@@ -206,7 +206,7 @@ export const ChatHeader = memo(function ChatHeader({
         const error = squashAtomCommandFailure(result);
         toastManager.add({
           type: "error",
-          title: gt`Failed to rename thread`,
+          title: gt`Couldn't rename thread`,
           description: error instanceof Error ? error.message : gt`An error occurred.`,
         });
       }

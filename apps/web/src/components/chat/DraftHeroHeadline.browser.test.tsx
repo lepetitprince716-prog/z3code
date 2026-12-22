@@ -72,7 +72,7 @@ it("starting without a project moves focus to the newly mounted No project trigg
   const picker = document.querySelector<HTMLElement>("[data-draft-project-trigger]")!;
   picker.focus();
   await userEvent.keyboard("{Enter}");
-  await expect.element(page.getByPlaceholder("Search projects...")).toBeVisible();
+  await expect.element(page.getByPlaceholder("Search projects…")).toBeVisible();
   await userEvent.keyboard("no pro");
   await expect.element(page.getByRole("option", { name: "No project" })).toBeVisible();
   await userEvent.keyboard("{Enter}");

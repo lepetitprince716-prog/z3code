@@ -1,3 +1,4 @@
+import { providerStatusText } from "@t3tools/client-runtime/contract-labels";
 import { CheckIcon, LayersIcon, PlusIcon, XIcon } from "lucide-react";
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
@@ -645,8 +646,9 @@ export function ProviderInstanceCard({
     );
   }
 
-  // The server writes its message in English, so it stays behind Details.
   const serverMessage = enabled ? liveProvider?.message : undefined;
+  const serverText =
+    liveProvider?.message == null ? undefined : providerStatusText(liveProvider.message, m);
   const loginCommand =
     (instance.driver === "antigravity" ? signInCommandOf(serverMessage ?? null) : null) ??
     (isAuthenticated ? null : signInCommand);
@@ -675,9 +677,7 @@ export function ProviderInstanceCard({
               {summary.headline}
             </span>
           }
-          description={
-            summary.detail === liveProvider?.message ? undefined : (summary.detail ?? undefined)
-          }
+          description={summary.detail === serverText ? undefined : (summary.detail ?? undefined)}
           status={
             <>
               {isAuthenticated && authEmail ? <ProviderAuthEmail email={authEmail} /> : null}
@@ -693,8 +693,8 @@ export function ProviderInstanceCard({
             ) : null
           }
         >
-          {serverMessage ? (
-            <SettingsFoldedText summary={gt`Details`}>{serverMessage}</SettingsFoldedText>
+          {enabled && serverText ? (
+            <SettingsFoldedText summary={gt`Details`}>{serverText}</SettingsFoldedText>
           ) : null}
         </SettingsRow>
         {loginCommand ? (
@@ -724,7 +724,7 @@ export function ProviderInstanceCard({
               className="w-full @min-[32rem]/settings-row:w-64"
               value={instance.displayName ?? ""}
               onCommit={updateDisplayName}
-              placeholder={driverOption?.label ?? gt`Instance label`}
+              placeholder={driverOption?.label ?? gt`Instance name`}
               spellCheck={false}
             />
           }

@@ -309,7 +309,7 @@ function DiagramError({
       <div className="flex items-center justify-between gap-2">
         <p className="m-0 text-xs text-error-foreground">
           <T>
-            Unable to render diagram: <Var>{message}</Var>
+            Couldn&apos;t render diagram: <Var>{message}</Var>
           </T>
         </p>
         {onRetry ? (

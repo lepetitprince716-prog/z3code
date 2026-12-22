@@ -148,7 +148,7 @@ function ThreadMcpServersControl(
       setEditing(null);
       toastManager.add({
         type: "error",
-        title: gt`Could not change MCP servers`,
+        title: gt`Couldn't change MCP servers`,
         description:
           thrownErrorMessage(squashAtomCommandFailure(result), m) ??
           gt`Check the connection and try again.`,

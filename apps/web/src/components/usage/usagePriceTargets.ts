@@ -69,9 +69,9 @@ export async function writeUsagePrices(input: {
           result =
             saved._tag === "Success"
               ? { status: "saved" }
-              : { status: "failed", error: m(msg("Could not save. Try again.")) };
+              : { status: "failed", error: m(msg("Couldn't save. Try again.")) };
         } catch {
-          result = { status: "failed", error: m(msg("Could not save. Try again.")) };
+          result = { status: "failed", error: m(msg("Couldn't save. Try again.")) };
         }
       }
       input.onResult(target.environmentId, result);

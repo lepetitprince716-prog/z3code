@@ -169,7 +169,7 @@ function TasksDialog({ target }: { readonly target: TasksTarget }) {
         params: buildThreadRouteParams(scopeThreadRef(environmentId, result.value.threadId)),
       });
     } else if (!isAtomCommandInterrupted(result)) {
-      reportFailure(gt`Could not assign ${{ task: task.id }}`, squashAtomCommandFailure(result));
+      reportFailure(gt`Couldn't assign ${{ task: task.id }}`, squashAtomCommandFailure(result));
     }
   };
 
@@ -183,7 +183,7 @@ function TasksDialog({ target }: { readonly target: TasksTarget }) {
     setBusyTaskId(null);
     registry.refresh(boardAtom);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      reportFailure(gt`Could not defer tasks`, squashAtomCommandFailure(result));
+      reportFailure(gt`Couldn't defer tasks`, squashAtomCommandFailure(result));
     }
   };
 
@@ -205,7 +205,7 @@ function TasksDialog({ target }: { readonly target: TasksTarget }) {
         <DialogHeader>
           <div className="flex min-h-8 items-center gap-2 pe-8">
             <DialogTitle>
-              {project ? gt`Tasks in ${{ project: project.title }}` : gt`Tasks`}
+              {project ? gt`Tasks in ${{ project: project.title }}` : gt`To-do`}
             </DialogTitle>
             {board?.enabled === true || boardQuery.error !== null ? (
               <Button

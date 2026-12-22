@@ -23,8 +23,7 @@ import { ExpandableText } from "../settings/ExpandableText";
 export function copyAdminRequest() {
   void writeTextToClipboard(CHATGPT_WORKSPACE_ADMIN_REQUEST, {
     target: "admin request",
-    unavailableMessage: msg("Your browser blocked clipboard access."),
-    failureMessage: msg("Failed to copy admin request to the clipboard."),
+    failureMessage: msg("Couldn't copy admin request to the clipboard."),
   }).then(
     () =>
       toastManager.add({
@@ -32,7 +31,7 @@ export function copyAdminRequest() {
         title: m(msg("Request copied")),
         description: m(msg("Send it to your workspace admin.")),
       }),
-    () => toastManager.add({ type: "error", title: m(msg("Could not copy the request")) }),
+    () => toastManager.add({ type: "error", title: m(msg("Couldn't copy the request")) }),
   );
 }
 

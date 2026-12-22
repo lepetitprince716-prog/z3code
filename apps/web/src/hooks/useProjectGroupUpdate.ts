@@ -57,7 +57,7 @@ export function useProjectGroupUpdate() {
       return failWith(
         failureTitle,
         unavailable.environmentLabel == null
-          ? m(msg("Connect the selected environment and try again."))
+          ? m(msg("Connect the selected workstation and try again."))
           : m(msg`Connect ${{ environment: unavailable.environmentLabel }} and try again.`),
       );
     }
@@ -79,7 +79,7 @@ export function useProjectGroupUpdate() {
         reportProjectFailure(
           members.length > 1
             ? member.environmentLabel == null
-              ? m(msg`${{ title: failureTitle }} on the current environment`)
+              ? m(msg`${{ title: failureTitle }} on the current workstation`)
               : m(msg`${{ title: failureTitle }} on ${{ environment: member.environmentLabel }}`)
             : failureTitle,
           result,
@@ -122,7 +122,7 @@ export function useProjectPin() {
     void updateProjectGroup(
       group.memberProjects,
       { pinned },
-      pinned ? m(msg("Failed to pin project")) : m(msg("Failed to unpin project")),
+      pinned ? m(msg("Couldn't pin project")) : m(msg("Couldn't unpin project")),
     );
   };
   return {
@@ -144,9 +144,9 @@ export function checkProjectAccess(
     ? failWith(
         failureTitle,
         denied.environmentLabel == null
-          ? m(msg("This connection cannot change projects in this environment."))
+          ? m(msg("This connection cannot change projects on this workstation."))
           : m(
-              msg`This connection cannot change projects in ${{ environment: denied.environmentLabel }}.`,
+              msg`This connection cannot change projects on ${{ environment: denied.environmentLabel }}.`,
             ),
       )
     : null;

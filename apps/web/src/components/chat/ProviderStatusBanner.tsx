@@ -1,3 +1,4 @@
+import { providerStatusText } from "@t3tools/client-runtime/contract-labels";
 import {
   type EnvironmentId,
   type ProviderInstanceId,
@@ -108,7 +109,7 @@ export function getProviderStatusMessage(
   ) {
     return status.compatibilityAdvisory.message;
   }
-  if (status.message) return status.message;
+  if (status.message) return providerStatusText(status.message, resolve);
   const providerName = status.displayName?.trim() || formatProviderDriverKindLabel(status.driver);
   if (status.auth.status === "unauthenticated") {
     return resolve(msg("Sign in again from a terminal."));

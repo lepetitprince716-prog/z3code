@@ -76,7 +76,7 @@ export function LinkMachineSelect({
   return (
     <div className="space-y-1.5">
       <span id={labelId} className="block text-xs font-medium text-foreground">
-        <T>Machine</T>
+        <T>Workstation</T>
       </span>
       <Select
         value={value}

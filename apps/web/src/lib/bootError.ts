@@ -2,7 +2,35 @@ const LAST_FAILURE_KEY = "t3code:boot-failed-at";
 const REPEAT_FAILURE_MS = 5 * 60_000;
 const MAX_CAUSES = 3;
 const MAX_ERROR_CHARS = 6_000;
-const COPY_BLOCKED = "Copy was blocked. The text is selected so you can copy it manually.";
+
+// This page appears when the app's own code did not load, so it carries its few sentences itself.
+const ENGLISH = {
+  // oxlint-disable-next-line t3code/no-untranslated-copy -- boot failure page renders before the i18n runtime loads
+  title: "z3code couldn't start",
+  offline: "This browser appears to be offline. Check the connection, then reload.",
+  unknown: "The cause is unknown. Try reloading first.",
+  reload: "Reload",
+  copyDetails: "Copy error details",
+  copied: "Copied",
+  copyBlocked: "Copying was blocked. The text is selected, so you can copy it yourself.",
+  pressToCopy: (keys: string) => `Press ${keys} to copy`,
+  details: "Error details",
+  detailsNote: "Details may include local file paths and names. Check before sharing.",
+};
+const CHINESE: typeof ENGLISH = {
+  // oxlint-disable-next-line t3code/no-untranslated-copy -- boot failure page renders before the i18n runtime loads
+  title: "z3code 无法启动",
+  offline: "浏览器似乎已离线。请检查网络，然后重新加载。",
+  unknown: "原因不明。请先重新加载试试。",
+  reload: "重新加载",
+  copyDetails: "复制错误详情",
+  copied: "已复制",
+  copyBlocked: "浏览器不允许复制。文字已选中，你可以自己复制。",
+  pressToCopy: (keys) => `按 ${keys} 复制`,
+  details: "错误详情",
+  detailsNote: "详情里可能有本机的文件路径和名称。分享前请先看一遍。",
+};
+
 function safeString(value: unknown) {
   try {
     return String(value);
@@ -125,13 +153,16 @@ function copySelection() {
 }
 
 /** Plain http has no Clipboard API, but the legacy copy command still works on a selection. */
-function copyText(target: HTMLElement, onCopied: () => void, onBlocked: (hint: string) => void) {
+function copyText(
+  target: HTMLElement,
+  copy: typeof ENGLISH,
+  onCopied: () => void,
+  onBlocked: (hint: string) => void,
+) {
   const fallback = () => {
     selectContents(target);
     if (copySelection()) return onCopied();
-    onBlocked(
-      /Mac|iPhone|iPad/.test(navigator.platform) ? "Press ⌘C to copy" : "Press Ctrl+C to copy",
-    );
+    onBlocked(copy.pressToCopy(/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘C" : "Ctrl+C"));
   };
   const clipboard = window.isSecureContext ? navigator.clipboard : undefined;
   if (typeof clipboard?.writeText !== "function") return fallback();
@@ -145,6 +176,7 @@ export function showBootError(error: unknown) {
 
   const environment = readEnvironment();
   const offline = navigator.onLine === false;
+  const copy = /^zh\b/i.test(navigator.language) ? CHINESE : ENGLISH;
 
   const status = element("span", { className: "boot-error-sr" });
   status.setAttribute("aria-live", "polite");
@@ -157,11 +189,9 @@ export function showBootError(error: unknown) {
   };
 
   const message = element("div", {}, [
-    element("h1", { textContent: "z3code failed to start" }),
+    element("h1", { textContent: copy.title }),
     element("p", {
-      textContent: offline
-        ? "This browser appears to be offline. Check the connection, then reload."
-        : "We are not sure why. Try a reload first.",
+      textContent: offline ? copy.offline : copy.unknown,
     }),
   ]);
   message.setAttribute("role", "alert");
@@ -169,7 +199,7 @@ export function showBootError(error: unknown) {
   const reload = element("button", {
     id: "boot-error-reload",
     type: "button",
-    textContent: "Reload",
+    textContent: copy.reload,
   });
   reload.addEventListener("click", () => window.location.reload());
 
@@ -180,28 +210,28 @@ export function showBootError(error: unknown) {
     console.warn("Could not describe the startup error.", reportError);
   }
   const details = element("pre", { id: "boot-error-details", tabIndex: 0, textContent: report });
-  const copyDetails = element("button", { type: "button", textContent: "Copy error details" });
+  const copyDetails = element("button", { type: "button", textContent: copy.copyDetails });
   copyDetails.addEventListener("click", () =>
     copyText(
       details,
+      copy,
       () => {
-        copyDetails.textContent = "Copied";
-        // oxlint-disable-next-line t3code/no-untranslated-copy -- boot failure page renders before the i18n runtime loads
-        announce("Copied to clipboard.");
+        copyDetails.textContent = copy.copied;
+        announce(copy.copied);
       },
       (hint) => {
         copyDetails.textContent = hint;
-        announce(COPY_BLOCKED);
+        announce(copy.copyBlocked);
       },
     ),
   );
 
   const more = element("details", { open: isRepeatFailure(Date.now()) }, [
-    element("summary", { textContent: "Error details" }),
+    element("summary", { textContent: copy.details }),
     element("div", {}, [
       details,
       element("p", {
-        textContent: "Details may include local file paths and names. Check before sharing.",
+        textContent: copy.detailsNote,
       }),
       element("div", { id: "boot-error-report" }, [copyDetails]),
     ]),

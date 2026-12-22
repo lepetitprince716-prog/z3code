@@ -370,7 +370,7 @@ function providerErrorPresentation(
   const retryDelay =
     item.status === "running" && item.retry.retryDelayMs !== null && item.retry.retryDelayMs > 0
       ? item.retry.retryDelayMs < 1_000
-        ? ` ${resolve(msg`Retrying in ${{ delay: item.retry.retryDelayMs }}ms.`)}`
+        ? ` ${resolve(msg("Retrying in under 1s."))}`
         : ` ${resolve(
             msg`Retrying in ${{ delay: (item.retry.retryDelayMs / 1_000).toFixed(1).replace(/\.0$/u, "") }}s.`,
           )}`
@@ -427,7 +427,7 @@ function projectedWorkEntry(
   resolve: MessageResolver,
 ): WorkLogEntry {
   const { item } = row;
-  const title = item.title?.trim() || null;
+  const title = serverTextLabel(item.title?.trim() ?? "", resolve) || null;
   const common = {
     id: item.id,
     createdAt: projectedItemCreatedAt(row),
@@ -572,9 +572,9 @@ function projectedWorkEntry(
         ...common,
         label: current
           ? resolve(
-              msg`Tasks ${{ done }}/${{ total: item.steps.length }} · ${{ current: current.text }}`,
+              msg`To-do ${{ done }}/${{ total: item.steps.length }} · ${{ current: current.text }}`,
             )
-          : resolve(msg`Tasks ${{ done }}/${{ total: item.steps.length }}`),
+          : resolve(msg`To-do ${{ done }}/${{ total: item.steps.length }}`),
       };
     }
     case "approval_request":
@@ -685,7 +685,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
           id: item.id,
           createdAt,
           runId: item.runId,
-          label: item.summary,
+          label: serverTextLabel(item.summary, input.resolve ?? m),
           tone: "info",
           itemType: item.type,
           structuredPayload: item,

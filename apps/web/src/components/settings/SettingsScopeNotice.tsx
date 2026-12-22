@@ -69,7 +69,7 @@ export function SettingsScopeNotice({
           const { primary, secondary } = environment
             ? settingsScopeEnvironmentLabels(environment, environments)
             : {
-                primary: member.environmentLabel ?? gt`Environment`,
+                primary: member.environmentLabel ?? gt`Workstation`,
                 secondary: member.environmentId,
               };
           return {

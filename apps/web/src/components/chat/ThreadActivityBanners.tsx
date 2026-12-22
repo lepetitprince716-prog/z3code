@@ -150,7 +150,7 @@ export function browserWaitNowItem(
           onClick={() =>
             void onSendCommand(
               resolve(msg("I'm done in ego lite. Take the task space back and continue.")),
-              resolve(msg("Failed to tell the agent to continue.")),
+              resolve(msg("Couldn't tell the agent to continue.")),
             )
           }
         >
@@ -205,7 +205,7 @@ export function goalNowItem(
           <>
             <InlineButton
               onClick={() =>
-                void onSendCommand("/goal resume", resolve(msg("Failed to resume goal.")))
+                void onSendCommand("/goal resume", resolve(msg("Couldn't resume goal.")))
               }
             >
               <T context="verb, resumes the goal">Resume</T>
@@ -215,7 +215,7 @@ export function goalNowItem(
         ) : null}
         <InlineButton
           tone="muted"
-          onClick={() => void onSendCommand("/goal clear", resolve(msg("Failed to clear goal.")))}
+          onClick={() => void onSendCommand("/goal clear", resolve(msg("Couldn't clear goal.")))}
         >
           <T context="verb, clears the goal">Clear</T>
         </InlineButton>

@@ -102,7 +102,7 @@ export function createThreadFamilyAtoms<R, ER, E>(
       if (Option.isNone(session)) {
         return yield* new EnvironmentRpcUnavailableError({
           environmentId: supervisor.target.environmentId,
-          ...translatableMessage(msg("The environment has no session.")),
+          ...translatableMessage(msg("You aren't signed in to this workstation.")),
         });
       }
       // A config failure fails the read: an empty family would read as "the thread is gone".

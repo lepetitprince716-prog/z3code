@@ -752,7 +752,7 @@ export default function ChatView(props: ChatViewProps) {
       toastManager.add({
         type: "warning",
         title: gt`The composer is not ready`,
-        description: gt`Try citing the selection after the connection or pending input is resolved.`,
+        description: gt`Reconnect or answer the pending request, then cite the selection again.`,
       });
     }
     return inserted;
@@ -764,7 +764,7 @@ export default function ChatView(props: ChatViewProps) {
       toastManager.add({
         type: "warning",
         title: gt`The composer is not ready`,
-        description: gt`Try replying after the connection or pending input is resolved.`,
+        description: gt`Reconnect or answer the pending request, then reply again.`,
       });
     }
     return accepted;
@@ -1605,7 +1605,7 @@ export default function ChatView(props: ChatViewProps) {
   const downloadFileAttachment = async (attachment: ChatFileAttachment) => {
     const connection = readPreparedConnection(environmentId);
     if (!connection) {
-      toastManager.add({ type: "error", title: gt`The environment is not connected.` });
+      toastManager.add({ type: "error", title: gt`The workstation is not connected.` });
       return;
     }
 
@@ -1623,7 +1623,7 @@ export default function ChatView(props: ChatViewProps) {
     } catch (error) {
       toastManager.add({
         type: "error",
-        title: gt`Could not download ${{ name: attachment.name }}`,
+        title: gt`Couldn't download ${{ name: attachment.name }}`,
         description: thrownErrorMessage(error, m) ?? gt`The attachment is unavailable.`,
       });
     }
@@ -1969,7 +1969,7 @@ export default function ChatView(props: ChatViewProps) {
       const error = squashAtomCommandFailure(result);
       setThreadError(
         activeThread.id,
-        thrownErrorMessage(error, m) ?? gt`Failed to interrupt the current turn.`,
+        thrownErrorMessage(error, m) ?? gt`Couldn't interrupt the current turn.`,
       );
     }
   };
@@ -1983,7 +1983,7 @@ export default function ChatView(props: ChatViewProps) {
     if (prompt !== null && !composer.insertTextAtEnd(prompt, { ensureLeadingBoundary: true })) {
       toastManager.add({
         type: "error",
-        title: gt`Unable to add to chat`,
+        title: gt`Couldn't add to chat`,
         description: gt`The composer is busy; try again once it is ready.`,
       });
       return;
@@ -2957,7 +2957,7 @@ export default function ChatView(props: ChatViewProps) {
         : serverConfig === null
           ? gt`Side chats are not ready yet. Try again in a moment.`
           : serverConfig.environment.capabilities.sideChats !== true
-            ? gt`Update this environment's z3code server to use side chats.`
+            ? gt`Update this workstation's z3code server to use side chats.`
             : sideChatsOffered && !isServerThread
               ? gt`Side chats start after the first message.`
               : sideChat.available &&
@@ -2996,7 +2996,7 @@ export default function ChatView(props: ChatViewProps) {
     });
   const onCompactContext = () => {
     if (compactDisabled) return;
-    void sendStandaloneCommand("/compact", gt`Failed to compact context.`);
+    void sendStandaloneCommand("/compact", gt`Couldn't compact context.`);
   };
 
   const {
@@ -3176,8 +3176,8 @@ export default function ChatView(props: ChatViewProps) {
       }
       toastManager.add({
         type: "error",
-        title: gt`Unable to add to chat`,
-        description: gt`The chat isn't ready to accept input right now.`,
+        title: gt`Couldn't add to chat`,
+        description: gt`This thread can't take input right now.`,
       });
     };
     // A .finally() call, since the React Compiler cannot compile try/finally.
@@ -3190,7 +3190,7 @@ export default function ChatView(props: ChatViewProps) {
           return;
         toastManager.add({
           type: "error",
-          title: gt`Unable to add to chat`,
+          title: gt`Couldn't add to chat`,
           description: thrownErrorMessage(error, m) ?? gt`The attachment is unavailable.`,
         });
       })
@@ -3858,9 +3858,9 @@ export default function ChatView(props: ChatViewProps) {
                                       ? gt`Workspace folder missing`
                                       : null) ??
                                     (isEnvironmentChanging
-                                      ? gt`Preparing machine`
+                                      ? gt`Preparing workstation`
                                       : isRevertingCheckpoint
-                                        ? gt`Rewinding conversation`
+                                        ? gt`Rewinding thread`
                                         : threadDetailLoading
                                           ? gt`Messages loading`
                                           : worktreeSetupBlocksSend

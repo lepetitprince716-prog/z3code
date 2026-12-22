@@ -18,7 +18,7 @@ export function webhookAddress(
     return {
       address: endpoint.path,
       copyable: false,
-      note: resolve(msg("Connect to this environment before copying a webhook URL.")),
+      note: resolve(msg("Connect to this workstation before copying a webhook URL.")),
     };
   }
   const url = new URL(endpoint.path, httpBaseUrl);
@@ -27,6 +27,6 @@ export function webhookAddress(
     copyable: true,
     note: isLocalLoopbackHost(url.hostname)
       ? resolve(msg("Only this computer can call this address."))
-      : resolve(msg("Works wherever this environment's address is reachable.")),
+      : resolve(msg("Works wherever this workstation's address is reachable.")),
   };
 }
